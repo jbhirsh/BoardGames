@@ -39,8 +39,9 @@ export function connection(env: Env): Connection | null {
   return null;
 }
 
-export function open(conn: Connection): Opened {
-  const client = createClient(conn);
+/** Opens the database; `wrap` sees the client first (the API's traces its queries, client.ts). */
+export function open(conn: Connection, wrap: (client: Client) => Client = (client) => client): Opened {
+  const client = wrap(createClient(conn));
   return { db: drizzle(client), client };
 }
 

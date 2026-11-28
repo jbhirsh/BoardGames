@@ -29,7 +29,7 @@ describe('the API database client', () => {
     expect(deployEnvironment({})).toBeUndefined();
   });
 
-  it('times its first open as the phase db-open of the request that opened it, and only that', async () => {
+  it('times its first open as the phase db-open of the request that opened it, its check inside it, and only that', async () => {
     current = await testDb();
     await current.db.insert(meta).values({ key: 'environment', value: 'preview' });
     const { database } = await load();
@@ -44,7 +44,7 @@ describe('the API database client', () => {
       await database(env);
       return read();
     });
-    expect(first.phases.map((p) => p.name)).toEqual(['db-open']);
+    expect(first.phases.map((p) => p.name)).toEqual(['db.check', 'db-open']);
     expect(later.phases).toEqual([]);
   });
 

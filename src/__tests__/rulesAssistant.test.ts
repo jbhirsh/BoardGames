@@ -276,6 +276,20 @@ describe('streamRulesAnswer', () => {
   });
 });
 
+describe('streamRulesAnswer, instrumented', () => {
+  it("calls Gemini through the client `instrument` hands back, given Gemini's own client", async () => {
+    const stream = fakeStream('traced');
+    const traced = { models: { generateContentStream: vi.fn(async () => stream) } };
+    const instrument = vi.fn(() => traced as never);
+    mocks.generateContentStream.mockClear();
+    expect(await streamRulesAnswer({ rulesText: 'R', message: 'q', apiKey: 'k', instrument })).toBe(stream);
+    expect(instrument).toHaveBeenCalledOnce();
+    expect(instrument.mock.calls[0]).toEqual([expect.objectContaining({ models: expect.any(Object) as unknown })]);
+    expect(traced.models.generateContentStream).toHaveBeenCalledOnce();
+    expect(mocks.generateContentStream).not.toHaveBeenCalled();
+  });
+});
+
 describe('askRulesAssistant', () => {
   it('loads the rules text, streams at the given temperature, and concatenates chunk text', async () => {
     mocks.generateContentStream.mockResolvedValue(fakeStream('Seven ', undefined, 'cards', '', '.'));

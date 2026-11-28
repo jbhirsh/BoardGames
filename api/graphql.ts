@@ -5,11 +5,11 @@ import { toNodeHandler } from 'better-auth/node';
 import { auth, ownerSessionReader } from './_auth.js';
 import { bggSpelling, fetchBggItem, lookupById, lookupGame } from './_lib/bgg.js';
 import { isJsonRequest } from './_lib/json.js';
-import { ownerEmail, baseUrl, resendMailer } from './_lib/mail.js';
-import { getLimiter } from './_lib/rateLimit.js';
+import { ownerEmail, baseUrl, resendMailer, type Mailer } from './_lib/mail.js';
+import { getLimiter, type RateLimiter } from './_lib/rateLimit.js';
 import { database } from './_db/client.js';
 import { assembleRulesText, streamRulesAnswer } from './_lib/rulesAssistant.js';
-import { flushSentry, initSentry, reportError, tagSynthetic } from './_lib/sentry.js';
+import { flushSentry, initSentry, instrumentGemini, reportError, tagSynthetic } from './_lib/sentry.js';
 import { markLoaded, phase, phaseSync, serverTimingHeader, timeRequest, type Timing } from './_lib/timing.js';
 import { CHAT_DAILY_LIMIT } from './_resolvers/chat.js';
 import type { ApiDeps } from './_resolvers/context.js';
@@ -51,8 +51,22 @@ function realDeps(): ApiDeps {
   return (deps ??= phaseSync('deps', buildDeps));
 }
 
+/** A limiter whose every count is the phase `limit.<name>`. */
+function timedLimiter(name: string, limiter: RateLimiter | null): RateLimiter | null {
+  return limiter && { limit: (key, defer) => phase(`limit.${name}`, () => limiter.limit(key, defer)) };
+}
+
+/** The mailer, each send the phase `mail.send`. */
+function timedMailer(mailer: Mailer | null): Mailer | null {
+  return mailer && { send: (mail) => phase('mail.send', () => mailer.send(mail)) };
+}
+
+// Every call out of the function (BoardGameGeek, Resend, the limiters'
+// counts, Gemini) is a phase here, where it's injected, so each is a span
+// and a Server-Timing entry of its own (#354); the services themselves stay
+// free of Sentry, as the build's scripts and the eval load some of them.
 function buildDeps(): ApiDeps {
-  const mailer = resendMailer();
+  const mailer = timedMailer(resendMailer());
   const db = () => database();
   return {
     db,
@@ -60,19 +74,22 @@ function buildDeps(): ApiDeps {
       db,
       mailer,
       baseUrl,
-      lookup: (name) => lookupGame(name, process.env.BGG_API_TOKEN, fetch, 6000),
-      lookupById: (bggId) => lookupById(bggId, process.env.BGG_API_TOKEN, fetch, 6000),
-      spelling: (name) => bggSpelling(name, process.env.BGG_API_TOKEN, fetch, 3000),
-      item: (bggId) => fetchBggItem(bggId, fetch, 4000),
+      lookup: (name) => phase('bgg.lookup', () => lookupGame(name, process.env.BGG_API_TOKEN, fetch, 6000)),
+      lookupById: (bggId) => phase('bgg.lookup-by-id', () => lookupById(bggId, process.env.BGG_API_TOKEN, fetch, 6000)),
+      spelling: (name) => phase('bgg.spelling', () => bggSpelling(name, process.env.BGG_API_TOKEN, fetch, 3000)),
+      item: (bggId) => phase('bgg.item', () => fetchBggItem(bggId, fetch, 4000)),
     },
     chat: {
-      limiter: chatLimiter,
-      dailyLimiter: chatDailyLimiter,
-      assembleRulesText,
-      streamRulesAnswer,
+      limiter: timedLimiter('chat', chatLimiter),
+      dailyLimiter: timedLimiter('chat-global', chatDailyLimiter),
+      assembleRulesText: (slug, parts) => phaseSync('rules.text', () => assembleRulesText(slug, parts)),
+      // Until Gemini's answer starts; the `gen_ai` span instrumentGemini
+      // adds runs on to the stream's end.
+      streamRulesAnswer: (options) =>
+        phase('gemini', () => streamRulesAnswer({ ...options, instrument: instrumentGemini })),
       apiKey: process.env.GEMINI_API_KEY ?? '',
     },
-    limiters,
+    limiters: { votes: timedLimiter('votes', limiters.votes), suggest: timedLimiter('suggestions', limiters.suggest) },
     ownerSession: ownerSessionReader(auth, ownerEmail),
   };
 }
