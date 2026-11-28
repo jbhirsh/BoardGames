@@ -97,6 +97,10 @@ changing the module.
 - **Every field resolver is timed into `Server-Timing`** by `api/_resolvers/timed.ts`, wrapped round
   the schema `createSchema` builds in `api/_resolvers/index.ts`: a resolver added any other way (a
   second schema, a Yoga plugin) isn't timed.
+- **Every outside call goes through `phase()` where `realDeps()` injects it** (`api/graphql.ts`), so
+  it's a span and a `Server-Timing` entry; the services stay free of Sentry, as **nothing the build's
+  scripts or the eval load may import it** (`connection.ts`, `rulesAssistant.ts`, `bggSite.ts`):
+  database spans are added in `api/_db/client.ts`, Gemini's through `streamRulesAnswer`'s `instrument`.
 - **Don't mix a filter `dispatch` with `navigate()`** in one handler: the dispatch wins and the
   navigation's params are dropped.
 
