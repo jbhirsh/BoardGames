@@ -107,6 +107,25 @@ describe('scrubText, on a long run with no address', () => {
   });
 });
 
+describe('scrubText, on a long line of failed-query openings', () => {
+  // Each `Failed query: ` used to be read to the line's end, plain and as an
+  // escaped JSON string, then given up: time by the square of the line's
+  // length, about 30 s for 600,000 characters, past the test's own time
+  // limit, which reports it as a failure.
+  it('scrubs a 600,000-character line in linear time', () => {
+    for (const opening of ['Failed query: ', '\\Failed query: ']) {
+      const line = opening.repeat(600_000 / opening.length);
+      expect(scrubText(line)).toBe(line);
+    }
+  });
+
+  it('still filters the values of the last failed query on a line', () => {
+    const message = 'Failed query: Failed query: select 1\nparams: secret-note\n    at run (db.js:1:1)';
+    expect(scrubText(message)).not.toContain('secret-note');
+    expect(scrubText(JSON.stringify(message))).not.toContain('secret-note');
+  });
+});
+
 describe("scrubText and scrubValue, for any failed query's values", () => {
   /** Values a query might carry: any text, kept apart from the SQL's own words. */
   const values = fc.array(fc.string({ minLength: 6 }), { minLength: 1, maxLength: 4 });

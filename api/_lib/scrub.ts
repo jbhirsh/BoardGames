@@ -29,8 +29,13 @@ const TOKEN = /(^|[?&#;\s]|%26|%3F|%23|%2526|%253F)(token(?:=|%3D|%253D))(?:(?!%
 // A failed query's values, after its SQL: to the error's stack, or the end.
 // As Error.message or stack, with real line breaks; inside a JSON string
 // (a log's formatted message), with `\n` escapes and `\"` quotes.
-const QUERY_PARAMS = /(Failed query: [^\n]*\n)params: [\s\S]*?(?=\n {4}at |$)/g;
-const QUERY_PARAMS_ESCAPED = /(Failed query: (?:[^"\\]|\\(?!n)[\s\S])*\\n)params: (?:[^"\\]|\\(?!n {4}at )[\s\S])*/g;
+// Each stops at the next `Failed query: ` (in the JSON string, after a
+// backslash too, which would read it as an escape), which reaches the same line
+// break: read to the line's end from every one, a long line of them takes
+// time by the square of its length.
+const QUERY_PARAMS = /(Failed query: (?:(?!Failed query: )[^\n])*\n)params: [\s\S]*?(?=\n {4}at |$)/g;
+const QUERY_PARAMS_ESCAPED =
+  /(Failed query: (?:(?!Failed query: )(?:[^"\\]|\\(?!n|Failed query: )[\s\S]))*\\n)params: (?:[^"\\]|\\(?!n {4}at )[\s\S])*/g;
 // And as JSON, an error logged with console.error formatted into the
 // log's message: its own `params` list.
 const PARAMS_JSON = /("params":)\[(?:[^[\]"]|"(?:[^"\\]|\\.)*")*\]/g;
