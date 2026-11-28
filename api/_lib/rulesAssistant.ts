@@ -168,13 +168,16 @@ export interface StreamRulesAnswerOptions {
   maxOutputTokens?: number;
   /** Abandons the call, streamed reply included, after this long; omitted, it waits indefinitely. */
   timeoutMs?: number;
+  /** Wraps Gemini's client before the call: the API traces it (api/graphql.ts), the eval doesn't. */
+  instrument?: (client: GoogleGenAI) => GoogleGenAI;
 }
 
 /** Prompt construction + Gemini call; returns the streaming response. */
 export async function streamRulesAnswer(
   options: StreamRulesAnswerOptions,
 ): Promise<AsyncGenerator<GenerateContentResponse>> {
-  const ai = new GoogleGenAI({ apiKey: options.apiKey });
+  const client = new GoogleGenAI({ apiKey: options.apiKey });
+  const ai = options.instrument ? options.instrument(client) : client;
   return ai.models.generateContentStream({
     model: RULES_ASSISTANT_MODEL,
     contents: buildContents(options.rulesText, options.history, options.message),
