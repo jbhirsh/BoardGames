@@ -40,11 +40,22 @@
 // ends, on a clock that only moves forward, so neither reaches past the
 // request's `total`. `loaded` has none: it ends before the request starts.
 //
-// Imports only Node's own modules: no Sentry yet (#354's later PR makes
-// each phase a span too), nothing of the app's.
+// Each phase is also a Sentry span of the same name (op `phase`), and so
+// is each field that does work (op `graphql.field`, named by its
+// `Type.field`, with its path): a root field always, as a span the work
+// under it nests in, and any other only for a call of at least
+// FIELD_SPAN_MS, made once the call has ended, so a list of 30 items
+// doesn't make 30 trivial spans. A span carries its name and path alone,
+// never a field's arguments or value. Spans open only inside a traced
+// request (`onlyIfParent`), never on their own. A cold request's trace
+// carries `loaded` as `instance.loaded_ms`.
+//
+// Imports Node's own modules and Sentry, nothing of the app's: only the API
+// loads it (api/_db/client.ts, api/graphql.ts), never the build's scripts.
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { performance } from 'node:perf_hooks';
+import * as Sentry from '@sentry/node';
 
 /** One timed phase of a request. */
 export interface Phase {
@@ -92,6 +103,11 @@ export const FIELDS_SHOWN = 10;
 export const FIELD_SHOWN_MS = 1;
 /** The most characters a field's entry name (`field.<path>`) takes in the header. */
 export const FIELD_NAME_LENGTH = 64;
+/** A call of a field besides a root one gets a span once it takes this long. */
+export const FIELD_SPAN_MS = 1;
+
+const PHASE_OP = 'phase';
+const FIELD_OP = 'graphql.field';
 
 interface Request {
   /** When it started, on performance.now()'s clock. */
@@ -120,6 +136,8 @@ export function timeRequest<T>(work: (timing: () => Timing) => Promise<T>): Prom
   const request: Request = { start, phases: [], fields: new Map() };
   const cold = !served;
   served = true;
+  const active = Sentry.getActiveSpan();
+  if (cold && loadedAt !== undefined && active) Sentry.getRootSpan(active).setAttribute('instance.loaded_ms', loadedAt);
   const timing = (): Timing => ({
     cold,
     ...(cold && loadedAt !== undefined ? { loadedMs: loadedAt } : {}),
@@ -130,15 +148,19 @@ export function timeRequest<T>(work: (timing: () => Timing) => Promise<T>): Prom
   return store.run(request, () => work(timing));
 }
 
+/** A phase's span: its name alone. */
+const phaseSpan = (name: string) => ({ name, op: PHASE_OP, onlyIfParent: true });
+
 /**
- * Times `work` as the phase `name` of the request it runs in, and passes
- * its result or error through. Outside a request it only runs the work.
+ * Times `work` as the phase `name` of the request it runs in, as a span of
+ * that name too, and passes its result or error through. Outside a request
+ * it only runs the work.
  */
 export async function phase<T>(name: string, work: () => Promise<T> | T): Promise<T> {
   const request = store.getStore();
   const start = performance.now();
   try {
-    return await work();
+    return await Sentry.startSpan(phaseSpan(name), work);
   } finally {
     request?.phases.push({ name, ms: performance.now() - start, startMs: start - request.start });
   }
@@ -149,7 +171,7 @@ export function phaseSync<T>(name: string, work: () => T): T {
   const request = store.getStore();
   const start = performance.now();
   try {
-    return work();
+    return Sentry.startSpan(phaseSpan(name), work);
   } finally {
     request?.phases.push({ name, ms: performance.now() - start, startMs: start - request.start });
   }
@@ -202,6 +224,17 @@ export function fieldsShown(fields: readonly FieldTime[]): FieldTime[] {
 const isThenable = (value: unknown): value is PromiseLike<unknown> =>
   typeof (value as { then?: unknown } | null)?.then === 'function';
 
+/** A field's span: its `Type.field` and its path, nothing else. */
+const fieldSpan = (label: string, path: string) => ({
+  name: label,
+  op: FIELD_OP,
+  onlyIfParent: true,
+  attributes: { 'graphql.field.path': path },
+});
+
+/** A time on performance.now()'s clock as Sentry takes one: ms since the epoch. */
+const epochMs = (at: number) => performance.timeOrigin + at;
+
 /**
  * Times one call of a field as part of the request it runs in, whether its
  * resolver answers at once or with a promise, and passes its result or
@@ -210,17 +243,24 @@ const isThenable = (value: unknown): value is PromiseLike<unknown> =>
 export function timeField<T>(label: string, responsePath: string, resolve: () => T): T {
   const request = store.getStore();
   if (!request) return resolve();
+  const path = fieldPath(responsePath);
+  const root = !path.includes('.');
+  // Any other field's span is made once its call is known to be worth one,
+  // under the span the call started in.
+  const parent = root ? undefined : Sentry.getActiveSpan();
   const start = performance.now();
-  const done = () =>
-    addFieldCall(request.fields, {
-      responsePath,
-      label,
-      ms: performance.now() - start,
-      startMs: start - request.start,
-    });
+  const done = () => {
+    const end = performance.now();
+    addFieldCall(request.fields, { responsePath, label, ms: end - start, startMs: start - request.start });
+    if (parent && end - start >= FIELD_SPAN_MS) {
+      Sentry.startInactiveSpan({ ...fieldSpan(label, path), parentSpan: parent, startTime: epochMs(start) }).end(
+        epochMs(end),
+      );
+    }
+  };
   let result: T;
   try {
-    result = resolve();
+    result = root ? Sentry.startSpan(fieldSpan(label, path), resolve) : resolve();
   } catch (err) {
     done();
     throw err;

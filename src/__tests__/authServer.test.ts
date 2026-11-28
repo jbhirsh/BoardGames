@@ -36,7 +36,11 @@ vi.mock('@simplewebauthn/server', async (importActual) => ({
 }));
 
 const sentry = vi.hoisted(() => ({ captureException: vi.fn() }));
-vi.mock('@sentry/node', () => ({ captureException: sentry.captureException, flush: vi.fn(async () => true) }));
+vi.mock('@sentry/node', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@sentry/node')>()),
+  captureException: sentry.captureException,
+  flush: vi.fn(async () => true),
+}));
 
 const OWNER = 'jess@example.com';
 const SECRETS = {

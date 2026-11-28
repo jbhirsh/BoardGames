@@ -1,3 +1,5 @@
+import { once } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { toNodeHandler } from 'better-auth/node';
 import { auth, ownerSessionReader } from './_auth.js';
@@ -7,7 +9,7 @@ import { ownerEmail, baseUrl, resendMailer } from './_lib/mail.js';
 import { getLimiter } from './_lib/rateLimit.js';
 import { database } from './_db/client.js';
 import { assembleRulesText, streamRulesAnswer } from './_lib/rulesAssistant.js';
-import { initSentry, reportError } from './_lib/sentry.js';
+import { flushSentry, initSentry, reportError, tagSynthetic } from './_lib/sentry.js';
 import { markLoaded, phase, phaseSync, serverTimingHeader, timeRequest, type Timing } from './_lib/timing.js';
 import { CHAT_DAILY_LIMIT } from './_resolvers/chat.js';
 import type { ApiDeps } from './_resolvers/context.js';
@@ -98,7 +100,8 @@ const badJson = () => Response.json({ errors: [{ message: 'Requests must be vali
  */
 async function signIn(req: IncomingMessage, res: ServerResponse): Promise<void> {
   try {
-    await toNodeHandler(await phase('auth-init', () => auth()))(req, res);
+    const route = toNodeHandler(await phase('auth-init', () => auth()));
+    await phase('auth.route', () => route(req, res));
   } catch (err) {
     if (err instanceof SyntaxError && !res.headersSent) return refuse(res, badJson());
     await reportError('auth api error:', err);
@@ -108,18 +111,35 @@ async function signIn(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
 }
 
+// How long the handler waits for its response to close before flushing
+// anyway: only ends a hang, never the usual path.
+const CLOSE_WAIT_MS = 2000;
+
 /**
  * The Node-style handler Vercel calls. Sign-in goes to Better Auth, ahead
  * of the rest. A POST that isn't JSON, or whose JSON doesn't parse, is
  * refused here. It resolves only once work left running after the answer (a
- * suggestion's email) has finished, so the function isn't frozen with it
- * half done.
+ * suggestion's email) has finished, and what Sentry holds of the request
+ * has been sent, so the function isn't frozen with either half done.
  */
-export default function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  return timeRequest((timing) => {
-    withServerTiming(res, timing);
-    return answer(req, res);
-  });
+export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  tagSynthetic(req.headers);
+  try {
+    await timeRequest((timing) => {
+      withServerTiming(res, timing);
+      return answer(req, res);
+    });
+  } finally {
+    // The request's own span ends on the response's close, a tick or more
+    // after it was ended: flushed before then, it would wait behind the
+    // SDK's 5 s timer, which a frozen instance may never reach. The wait
+    // is bounded only so a socket that never closes can't hold the
+    // function: the flush goes ahead either way.
+    if (res.writableEnded && !res.closed) {
+      await Promise.race([once(res, 'close').catch(() => {}), delay(CLOSE_WAIT_MS, undefined, { ref: false })]);
+    }
+    await flushSentry();
+  }
 }
 
 /**
