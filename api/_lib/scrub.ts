@@ -17,8 +17,11 @@
 // An address: a local part of any of the characters one may hold (RFC
 // 5322's atext and dots), an @, then a domain of at least two labels. A
 // path such as `node_modules/@sentry/node` has no dot in what follows its @,
-// so it stays.
-const EMAIL = /[\w.!#$%&'*+/=?^`{|}~-]+@[\w-]+(?:\.[\w-]+)+/g;
+// so it stays. The local part is at most 64 characters, an address's own
+// limit (RFC 5321): unbounded, a long run with no @ (a base64 blob in a log
+// line) is tried from each of its characters, each try reading to its end,
+// which takes time by the square of its length.
+const EMAIL = /[\w.!#$%&'*+/=?^`{|}~-]{1,64}@[\w-]+(?:\.[\w-]+)+/g;
 // A `token` parameter's value, up to the next separator: plain (`token=`),
 // encoded once (`token%3D`, inside another URL's parameter, its `&` as
 // `%26`) or twice.
