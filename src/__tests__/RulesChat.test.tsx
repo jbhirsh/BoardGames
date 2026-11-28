@@ -87,6 +87,15 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+// A frame can run before React has re-rendered the chat box enabled, as it
+// can under load; a frame run at once is that order every time.
+function frameAtOnce() {
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+    cb(0);
+    return 0;
+  });
+}
+
 describe('RulesChat', () => {
   it('hides the panel until toggled open, then shows the welcome message', () => {
     setup();
@@ -528,6 +537,7 @@ describe('RulesChat', () => {
   });
 
   it('offers starter questions until the first is asked, and asks the one tapped', async () => {
+    frameAtOnce();
     const fetchMock = vi.fn(async () => streamResponse(['Deal 7 each.']));
     vi.stubGlobal('fetch', fetchMock);
     render(
@@ -812,6 +822,19 @@ describe('RulesChat', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('hands focus back after a failure even when the frame comes before the re-render', async () => {
+    frameAtOnce();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: false, status: 500 }) as Response),
+    );
+    setup();
+    openPanel();
+    send('How many players?');
+    await screen.findByRole('alert');
+    await waitFor(() => expect(screen.getByPlaceholderText('Ask a rules question...')).toHaveFocus());
   });
 
   it('hands focus back to the box after a failure', async () => {

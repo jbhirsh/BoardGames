@@ -219,6 +219,8 @@ export function RulesChatPanel({
   const panelRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  // Asked for as an answer ends; done once the box is enabled again.
+  const refocusRef = useRef(false);
   // Gone offline with Send, a starter or Retry in focus, which going offline
   // turns off, the person goes to the box, rather than left on a button
   // that does nothing (or, as the browser moves focus off it, nowhere).
@@ -232,6 +234,19 @@ export function RulesChatPanel({
   // The request in flight, aborted if the page goes away under it.
   const requestRef = useRef<AbortController | null>(null);
   useEffect(() => () => requestRef.current?.abort(), []);
+  // The input was disabled while waiting; put the person back in it, a frame
+  // after the re-render that enables it (a frame asked for before that render
+  // could run first and focus a disabled box), unless they have moved on
+  // meanwhile (a citation tapped mid-answer put focus on its page). Without
+  // scrolling, which would take them back up from wherever they are reading.
+  useEffect(() => {
+    if (isLoading || !refocusRef.current) return;
+    refocusRef.current = false;
+    requestAnimationFrame(() => {
+      const at = document.activeElement;
+      if (at === document.body || panelRef.current?.contains(at)) inputRef.current?.focus({ preventScroll: true });
+    });
+  }, [isLoading]);
   // Back online, a request that found no network may be sent again.
   useEffect(() => {
     const back = () => setUnavailable((u) => (u === 'offline' ? null : u));
@@ -387,19 +402,10 @@ export function RulesChatPanel({
       clearTimeout(timer);
       if (requestRef.current === controller) requestRef.current = null;
       if (!controller.signal.aborted || timedOut) {
+        // Back to the box after a failure, or when the starter they tapped
+        // has gone with focus (the effect above).
+        if (failed || !fromBox) refocusRef.current = true;
         setIsLoading(false);
-        // The input was disabled while waiting; put the person back in it
-        // after a failure, or when the starter they tapped has gone with focus,
-        // unless they have moved on meanwhile (a citation tapped mid-answer
-        // put focus on its page). Without scrolling, which would take them
-        // back up from wherever they are reading.
-        if (failed || !fromBox) {
-          requestAnimationFrame(() => {
-            const at = document.activeElement;
-            if (at === document.body || panelRef.current?.contains(at))
-              inputRef.current?.focus({ preventScroll: true });
-          });
-        }
       }
     }
   }
