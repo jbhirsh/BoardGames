@@ -82,6 +82,31 @@ describe('scrubText, for any text', () => {
   });
 });
 
+describe('scrubText, on a long run with no address', () => {
+  // The pattern used to be tried from each character of a run, reading to its
+  // end each time: a 200,000-character run took about 20 s, past the test's own
+  // time limit, which reports it as a failure.
+  it('scrubs a 200,000-character run in linear time', () => {
+    const blob = 'a'.repeat(200_000);
+    expect(scrubText(`${blob} and ${blob}@nowhere`)).toBe(`${blob} and ${blob}@nowhere`);
+  });
+
+  it('filters the same addresses as a pattern with no cap on the local part', () => {
+    const everyStart = /[\w.!#$%&'*+/=?^`{|}~-]+@[\w-]+(?:\.[\w-]+)+/g;
+    const text = fc.array(fc.oneof(fc.emailAddress(), fc.string(), fc.constantFrom('@', '.', ' ', 'a', '-')), {
+      maxLength: 8,
+    });
+    fc.assert(
+      fc.property(text, (parts) => {
+        const joined = parts.join('');
+        // Past 64 characters before an @ it isn't an address, and only the last 64 are filtered.
+        fc.pre(!/[\w.!#$%&'*+/=?^`{|}~-]{65}@/.test(joined));
+        expect(scrubText(joined)).toBe(scrubText(joined.replace(everyStart, '[Filtered]')));
+      }),
+    );
+  });
+});
+
 describe("scrubText and scrubValue, for any failed query's values", () => {
   /** Values a query might carry: any text, kept apart from the SQL's own words. */
   const values = fc.array(fc.string({ minLength: 6 }), { minLength: 1, maxLength: 4 });
