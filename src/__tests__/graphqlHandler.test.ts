@@ -12,7 +12,8 @@ const yoga = vi.hoisted(() => ({
   answer: undefined as ((res: ServerResponse) => void) | undefined,
 }));
 
-vi.mock('@sentry/node', () => ({
+vi.mock('@sentry/node', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@sentry/node')>()),
   init: vi.fn(),
   captureException: vi.fn(),
   captureMessage: vi.fn(),
@@ -179,6 +180,8 @@ describe('api/graphql.ts', () => {
   it('puts it on an answer whose headers go out with its body, as Node does for a bare end()', async () => {
     yoga.answer = (res) => {
       res.end('{}');
+      // Its socket is no real one, so it never closes on its own; the handler waits for that.
+      Object.defineProperty(res, 'closed', { value: true });
     };
     const res = new ServerResponse(new IncomingMessage(new Socket()));
     await handler({ method: 'GET', headers: {} } as IncomingMessage, res);

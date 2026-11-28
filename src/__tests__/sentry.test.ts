@@ -1,16 +1,32 @@
+// @vitest-environment node
 import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from 'vitest';
 
-vi.mock('@sentry/node', () => ({
+vi.mock('@sentry/node', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@sentry/node')>()),
   init: vi.fn(),
   captureException: vi.fn(),
   flush: vi.fn(async () => true),
+  setTag: vi.fn(),
+  setAttribute: vi.fn(),
+  instrumentGoogleGenAIClient: vi.fn(<T>(client: T) => client),
 }));
 
 import * as Sentry from '@sentry/node';
-import { initSentry, reportError } from '../../api/_lib/sentry';
+import {
+  DATA_COLLECTION,
+  flushSentry,
+  initSentry,
+  instrumentGemini,
+  isPing,
+  reportError,
+  scrubLog,
+  tagSynthetic,
+} from '../../api/_lib/sentry';
+
+// The API's Sentry setup (api/_lib/sentry.ts), its options as passed; what
+// they make the SDK send is apiTracing.test.ts's.
 
 describe('api Sentry helpers', () => {
-  const env = { ...process.env };
   let consoleError: MockInstance<typeof console.error>;
 
   beforeEach(() => {
@@ -18,17 +34,95 @@ describe('api Sentry helpers', () => {
     consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
   });
   afterEach(() => {
-    process.env = { ...env };
+    vi.unstubAllEnvs();
     consoleError.mockRestore();
   });
 
-  it('initSentry starts Sentry with the server DSN and a 10% trace sample', () => {
-    process.env.SENTRY_DSN = 'https://key@sentry.example/1';
+  it("initSentry traces every request under the deployment's environment, but the health check", () => {
+    vi.stubEnv('SENTRY_DSN', 'https://key@sentry.example/1');
+    vi.stubEnv('VERCEL_ENV', 'preview');
     initSentry();
-    expect(vi.mocked(Sentry.init)).toHaveBeenCalledWith({
+    const [options] = vi.mocked(Sentry.init).mock.calls[0];
+    expect(options).toMatchObject({
       dsn: 'https://key@sentry.example/1',
-      tracesSampleRate: 0.1,
+      environment: 'preview',
+      tracesSampleRate: 1,
+      dataCollection: DATA_COLLECTION,
+      beforeSendLog: scrubLog,
     });
+    expect((options?.integrations as Array<{ name: string }>).map((i) => i.name)).toEqual(['Http', 'ConsoleLogs']);
+    expect(options?.transport).toBeUndefined();
+  });
+
+  it('initSentry takes a transport of its own, for tests', () => {
+    const transport = vi.fn();
+    initSentry({ transport });
+    expect(vi.mocked(Sentry.init).mock.calls[0][0]?.transport).toBe(transport);
+  });
+
+  it('collects no user, cookies, bodies, query strings, GraphQL variables, Gemini text, database values or local variables', () => {
+    expect(DATA_COLLECTION).toEqual({
+      userInfo: false,
+      cookies: false,
+      httpHeaders: {
+        request: { allow: ['accept', 'content-type', 'content-length', 'user-agent', 'x-synthetic'] },
+        response: { allow: ['content-type', 'content-length', 'cache-control', 'server-timing'] },
+      },
+      httpBodies: [],
+      urlQueryParams: false,
+      graphQL: { document: true, variables: false },
+      genAI: { inputs: false, outputs: false },
+      databaseQueryData: false,
+      stackFrameVariables: false,
+    });
+  });
+
+  it.each([
+    ['/_vercel/ping', true],
+    ['/_vercel/ping?x=1', true],
+    ['/api/graphql', false],
+    ['/_vercel/pingx', false],
+    ['/api/_vercel/ping', false],
+  ])('isPing(%s) is %s', (path, ping) => {
+    expect(isPing(path)).toBe(ping);
+  });
+
+  it('scrubLog takes addresses and tokens out of the message and every text attribute', () => {
+    expect(
+      scrubLog({
+        level: 'warn',
+        message: 'no session for owner@example.com',
+        attributes: { 'sentry.message.parameter.0': '/approve?token=abc', count: 2 },
+      }),
+    ).toEqual({
+      level: 'warn',
+      message: 'no session for [Filtered]',
+      attributes: { 'sentry.message.parameter.0': '/approve?token=[Filtered]', count: 2 },
+    });
+    expect(scrubLog({ level: 'error', message: 'plain' })).toEqual({ level: 'error', message: 'plain' });
+  });
+
+  it("tagSynthetic marks a request by its x-synthetic header's own name, and ignores anything else", () => {
+    tagSynthetic({ 'x-synthetic': 'probe' });
+    expect(vi.mocked(Sentry.setTag)).toHaveBeenCalledExactlyOnceWith('synthetic', 'probe');
+    expect(vi.mocked(Sentry.setAttribute)).toHaveBeenCalledExactlyOnceWith('synthetic', 'probe');
+    vi.clearAllMocks();
+    for (const value of [undefined, '', 'Probe', 'a@b.example', 'x'.repeat(33), ['probe', 'smoke']]) {
+      tagSynthetic({ 'x-synthetic': value });
+    }
+    expect(vi.mocked(Sentry.setTag)).not.toHaveBeenCalled();
+    expect(vi.mocked(Sentry.setAttribute)).not.toHaveBeenCalled();
+  });
+
+  it('flushSentry waits for what the request left unsent, for at most 2 s', async () => {
+    await flushSentry();
+    expect(vi.mocked(Sentry.flush)).toHaveBeenCalledExactlyOnceWith(2000);
+  });
+
+  it("instrumentGemini traces Gemini's client through Sentry's own wrapper", () => {
+    const client = { models: {} };
+    expect(instrumentGemini(client)).toBe(client);
+    expect(vi.mocked(Sentry.instrumentGoogleGenAIClient)).toHaveBeenCalledExactlyOnceWith(client);
   });
 
   it('reportError captures, waits for the flush, then logs under the label', async () => {

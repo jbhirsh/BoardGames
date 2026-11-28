@@ -6,6 +6,7 @@
 
 import { isJsonRequest, type Headers } from '../_lib/json.js';
 import { clientIp, rateLimitRefusal, type RateLimiter } from '../_lib/rateLimit.js';
+import { phase } from '../_lib/timing.js';
 import type { ChatDeps } from './chat.js';
 import { ApiError } from './errors.js';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
@@ -36,7 +37,7 @@ export interface ApiContext {
   ip: string;
   /** Whether the request is a POST whose body is JSON, as every owner mutation must be. */
   json: boolean;
-  /** Whether the session is the owner's; asked once per request, its renewed cookie set as it's read. */
+  /** Whether the session is the owner's; asked once per request (the `auth.session` phase), its renewed cookie set as it's read. */
   admin: () => Promise<boolean>;
   setCookie: (value: string) => void;
   /** Keeps work (an email) running after the answer has gone. */
@@ -60,7 +61,7 @@ export function buildContext(deps: ApiDeps, request: RequestParts): ApiContext {
     ip: clientIp({ headers: request.headers, socket: { remoteAddress: request.remoteAddress } }),
     json: request.method === 'POST' && isJsonRequest(request.headers),
     admin: () =>
-      (admin ??= deps.ownerSession(request.headers).then(({ owner, setCookies = [] }) => {
+      (admin ??= phase('auth.session', () => deps.ownerSession(request.headers)).then(({ owner, setCookies = [] }) => {
         for (const value of setCookies) request.setCookie(value);
         return owner;
       })),
