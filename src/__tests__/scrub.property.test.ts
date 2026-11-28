@@ -2,9 +2,12 @@ import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import { DrizzleQueryError } from 'drizzle-orm';
 import { scrubText, scrubValue } from '../../api/_lib/scrub';
+import { filterTokens } from '../utils/emailedLinks';
 
-// The scrub that keeps personal data out of what reaches Sentry, over any
-// text a log line might hold: the API's logs' (api/_lib/scrub.ts).
+// The scrubs that keep personal data out of what reaches Sentry, over any
+// text a log line, a span's name or an address might hold: the API's logs'
+// (api/_lib/scrub.ts) and the browser's spans' and logs'
+// (src/utils/emailedLinks.ts, used by src/instrument.ts).
 
 /** A link token's value as an emailed link carries one, or any run of URL-safe characters. */
 const token = fc.stringMatching(/^[A-Za-z0-9_~.%-]{1,40}$/);
@@ -19,7 +22,10 @@ const tokenUrl = fc
   });
 const inText = (part: string, around: string[]) => [...around.slice(0, 2), part, ...around.slice(2)].join(' ');
 
-describe.each([['scrubText (the API)', scrubText]])('%s, for any text', (_, scrub) => {
+describe.each([
+  ['scrubText (the API)', scrubText],
+  ['filterTokens (the browser)', filterTokens],
+])('%s, for any text', (_, scrub) => {
   it('never throws, and scrubbing twice changes nothing more', () => {
     fc.assert(
       fc.property(

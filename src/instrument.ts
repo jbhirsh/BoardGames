@@ -2,13 +2,32 @@
 // statically: src/client/sentry.ts fetches it once the page is up, so it
 // builds into a chunk of its own, and reports through the two functions
 // below, sending what was reported before it came.
+//
+// What it sends (#354):
+//   - Every page load and navigation is traced, named by its route's
+//     pattern (src/routes.ts) rather than its address (namePageLoad,
+//     nameNavigation). The page load
+//     continues the trace src/client/graphql.ts began at start-up, which the
+//     page's first requests to the API carried before this loaded.
+//   - Console warnings and errors go to Sentry as logs.
+//   - DATA_COLLECTION, as the API's (api/_lib/sentry.ts), keeps personal
+//     data out: no user, cookies, bodies or query strings, only the headers
+//     listed, no GraphQL variables. An emailed link's page carries its token
+//     in its address, so every span, log, event and breadcrumb also goes
+//     through filterTokens, and span headers are cut to the exact names
+//     listed (dataCollection's list matches by substring).
 import * as Sentry from '@sentry/react';
-import type { ErrorEvent } from '@sentry/react';
-import { withoutToken } from './utils/emailedLinks';
+import type { ErrorEvent, Log, Span } from '@sentry/react';
+import { endStartupTrace, startupPath } from './client/graphql';
+import { routeName } from './routes';
+import { withoutToken, filterTokens } from './utils/emailedLinks';
 
 export { captureException, captureMessage } from '@sentry/react';
 
 type Replay = ReturnType<typeof import('./sentryReplay').replayIntegration>;
+
+type StartSpanOptions = Parameters<typeof Sentry.startSpan>[0];
+type StreamedSpanJSON = Parameters<NonNullable<Sentry.BrowserOptions['beforeSendSpan']>>[0];
 
 /** The replay integration, once added. */
 let replay: Replay | undefined;
@@ -102,15 +121,107 @@ function scrubbed<E extends { request?: { url?: string } }>(event: E): E {
   return event;
 }
 
+/**
+ * A value with any emailed link's token taken out: each text in it, in
+ * lists and objects however deep, as an error logged with console.error
+ * is an attribute Sentry serializes only after beforeSendLog.
+ */
+function scrubValue(value: unknown): unknown {
+  if (typeof value === 'string') return filterTokens(value);
+  if (Array.isArray(value)) return value.map(scrubValue);
+  if (typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>).map(([key, inner]) => [key, scrubValue(inner)]),
+  );
+}
+
+/** Each attribute with any emailed link's token taken out. */
+const scrubAttributes = (attributes: Record<string, unknown>) => scrubValue(attributes) as Record<string, unknown>;
+
+const HEADER_ATTRIBUTE = /^http\.(request|response)\.header\.(.+)$/;
+
+/** Whether an attribute is a header, by a name not on its list: dataCollection's allow-list matches by substring. */
+function unlistedHeader(key: string): boolean {
+  const [, direction, name] = HEADER_ATTRIBUTE.exec(key) ?? [];
+  return !!name && !(direction === 'request' ? REQUEST_HEADERS : RESPONSE_HEADERS).includes(name.toLowerCase());
+}
+
+/** A span with any emailed link's token taken out of its name and attributes, and only the headers listed. */
+function scrubSpan(span: StreamedSpanJSON): StreamedSpanJSON {
+  const attributes = Object.fromEntries(Object.entries(span.attributes).filter(([key]) => !unlistedHeader(key)));
+  return { ...span, name: filterTokens(span.name), attributes: scrubAttributes(attributes) };
+}
+
+/** A log with any emailed link's token taken out of its message and attributes. */
+function scrubLog(log: Log): Log {
+  return {
+    ...log,
+    message: typeof log.message === 'string' ? filterTokens(log.message) : log.message,
+    ...(log.attributes ? { attributes: scrubAttributes(log.attributes) } : {}),
+  };
+}
+
+/** Request headers Sentry may record on the page's own requests; every other is left out. */
+const REQUEST_HEADERS = ['accept', 'content-type', 'user-agent'];
+const RESPONSE_HEADERS = ['content-type', 'content-length', 'cache-control', 'server-timing'];
+
+/** What Sentry may collect, as on the API (api/_lib/sentry.ts). */
+const DATA_COLLECTION: Sentry.BrowserOptions['dataCollection'] = {
+  userInfo: false,
+  cookies: false,
+  httpHeaders: { request: { allow: REQUEST_HEADERS }, response: { allow: RESPONSE_HEADERS } },
+  httpBodies: [],
+  urlQueryParams: false,
+  graphQL: { document: true, variables: false },
+  genAI: { inputs: false, outputs: false },
+  stackFrameVariables: false,
+};
+
+/**
+ * A page load's span, named by the route of the page the visit began on
+ * (startupPath): this loads after the first paint, by when the visitor
+ * may have moved on.
+ */
+function namePageLoad(options: StartSpanOptions): StartSpanOptions {
+  return options.op === 'pageload' ? { ...options, name: routeName(startupPath ?? window.location.pathname) } : options;
+}
+
+/**
+ * A navigation's span, renamed by its route as it starts, from the path
+ * the SDK gave it: beforeStartSpan can't name one, as a navigation's span
+ * starts before the address changes and isn't handed the new one.
+ */
+function nameNavigation(span: Span): void {
+  const { attributes } = Sentry.spanToJSON(span);
+  const path = attributes?.['url.path'];
+  const op = attributes?.['sentry.op'];
+  // A redirect's span (`navigation.redirect`) too.
+  if (typeof op === 'string' && op.startsWith('navigation') && typeof path === 'string')
+    span.updateName(routeName(path));
+}
+
 Sentry.init({
   dsn: import.meta.env.VITE_SENTRY_DSN,
-  integrations: [Sentry.browserTracingIntegration()],
-  tracesSampleRate: 0.1,
+  // Vercel's own (production, preview or development), from the build.
+  environment: __VERCEL_ENV__ ?? undefined,
+  integrations: [
+    Sentry.browserTracingIntegration({
+      beforeStartSpan: namePageLoad,
+      // A span for every image is mostly the lazy-loaded box art, many a
+      // visit, now that every visit is traced: the quota's, not ours to use.
+      ignoreResourceSpans: ['resource.img'],
+    }),
+    Sentry.consoleLoggingIntegration({ levels: ['warn', 'error'] }),
+  ],
+  // Every visit: traffic is low, so a sample saw almost none (#354).
+  tracesSampleRate: 1,
   replaysSessionSampleRate: 0,
   replaysOnErrorSampleRate: 1.0,
-  // An emailed link's page carries its token in the address; no event,
-  // transaction or breadcrumb takes it to Sentry.
-  beforeSendTransaction: scrubbed,
+  dataCollection: DATA_COLLECTION,
+  // An emailed link's page carries its token in the address; no span, log,
+  // event or breadcrumb takes it to Sentry.
+  beforeSendSpan: scrubSpan,
+  beforeSendLog: scrubLog,
   beforeBreadcrumb(breadcrumb) {
     const data: Record<string, unknown> | undefined = breadcrumb.data;
     for (const key of ['from', 'to', 'url']) {
@@ -137,5 +248,9 @@ Sentry.init({
     return event;
   },
 });
+
+Sentry.getClient()?.on('spanStart', nameNavigation);
+// The SDK traces the page's requests from here on.
+endStartupTrace();
 
 resumeReplay();

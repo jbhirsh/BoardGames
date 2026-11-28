@@ -96,3 +96,19 @@ export function withoutToken(url: string): string {
   const path = `${parsed.pathname}${rest ? `?${rest}` : ''}${parsed.hash}`;
   return parsed.origin === 'https://x.invalid' ? path : `${parsed.origin}${path}`;
 }
+
+// A `token` parameter's value in any text, up to the next separator:
+// plain (`token=`), or URL-encoded once (`token%3D`, as a link inside
+// another's parameter, such as sign-in's `callbackURL`, carries it, its `&`
+// as `%26`) or twice.
+const TOKEN_VALUE = /(^|[?&#;\s]|%26|%3F|%23|%2526|%253F)(token(?:=|%3D|%253D))(?:(?!%26|%2526)[^&#\s"'])*/gi;
+
+/**
+ * Text with every link token's value replaced by `[Filtered]`, wherever it
+ * sits: withoutToken works on a URL, this on any text, as span names and
+ * log lines carry URLs among other words. Sentry marks what it filters the
+ * same way.
+ */
+export function filterTokens(text: string): string {
+  return text.replace(TOKEN_VALUE, '$1$2[Filtered]');
+}

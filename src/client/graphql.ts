@@ -11,11 +11,85 @@
 // GET instead, which only the games query uses, so the service worker can
 // keep its answer (it can't keep a POST's). Documents are sent as the
 // strings codegen wrote, so no GraphQL library reaches the browser.
+//
+// The page's first requests go out before Sentry's SDK loads
+// (client/sentry.ts), so at start-up this module begins the page's trace
+// itself (#354): a fresh trace id in `sentry-trace` and `baggage` meta tags,
+// which the SDK's page load continues once it's in
+// (browserTracingIntegration reads them), and the same trace on each
+// request in the same two headers, so the API's trace of each joins the
+// page's.
+//   - The baggage is the trace's dynamic sampling context: its id, the
+//     DSN's public key, the environment and a random number for sampling,
+//     so both sides send Sentry a complete one (one taken from a
+//     `sentry-trace` alone is frozen empty).
+//   - It carries no sampling decision, leaving each side to its own rate.
+//   - Its parent span id is one no span ever has: the page load and each
+//     early request are siblings under it, in the trace it names.
+//   - Once the SDK is in, it sends its own trace on each request instead
+//     (src/instrument.ts calls endStartupTrace()), and names the page load
+//     by startupPath, the page the visit began on, as by then the visitor
+//     may have moved on.
+//   - Without a valid DSN nothing would continue the trace, so none is
+//     begun.
 
 import type { TypedDocumentString } from '../gql/graphql';
 
 const ENDPOINT = '/api/graphql';
 const GENERIC_ERROR = 'Something went wrong. Try again in a minute.';
+
+/** `bytes` random bytes as hex: a trace id is 16, a span id 8. */
+const randomHex = (bytes: number) =>
+  Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+
+/** The DSN's public key, or none for no DSN or one that isn't a URL. */
+function publicKey(dsn: string | undefined): string | undefined {
+  try {
+    return dsn ? new URL(dsn).username || undefined : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** A random number in [0, 1), as Sentry samples by. */
+const sampleRand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+
+/** The start-up trace's two headers, `sentry-trace` and `baggage`; none without a valid DSN. */
+function beginTrace(): Record<string, string> | undefined {
+  const key = publicKey(import.meta.env.VITE_SENTRY_DSN);
+  if (!key) return undefined;
+  const traceId = randomHex(16);
+  const context: Record<string, string> = {
+    'sentry-trace_id': traceId,
+    'sentry-public_key': key,
+    ...(__VERCEL_ENV__ ? { 'sentry-environment': __VERCEL_ENV__ } : {}),
+    'sentry-sample_rand': String(sampleRand()),
+  };
+  const baggage = Object.entries(context)
+    .map(([name, value]) => `${name}=${encodeURIComponent(value)}`)
+    .join(',');
+  return { 'sentry-trace': `${traceId}-${randomHex(8)}`, baggage };
+}
+
+/** The page's trace until Sentry's SDK takes over: its headers, also its meta tags. */
+let startupTrace = beginTrace();
+for (const [name, content] of Object.entries(startupTrace ?? {})) {
+  const meta = document.createElement('meta');
+  meta.name = name;
+  meta.content = content;
+  document.head.append(meta);
+}
+
+/** The path the visit began on, before any navigation: the page load's, when a trace was begun. */
+export const startupPath = startupTrace ? window.location.pathname : undefined;
+
+/** Stops sending the start-up trace: Sentry's SDK, now in, sends its own. */
+export function endStartupTrace(): void {
+  startupTrace = undefined;
+}
+
+/** The trace header a request carries, while the start-up trace lasts. */
+const traceHeader = (): Record<string, string> => startupTrace ?? {};
 
 /** What a request comes to: its data, or a readable error and the API's code for it. */
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string; code?: string; status?: string };
@@ -85,7 +159,7 @@ export function openStream<TResult, TVariables>(
 ): Promise<Response> {
   return fetch(ENDPOINT, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+    headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream', ...traceHeader() },
     body: body(document, variables),
     signal,
   });
@@ -152,7 +226,7 @@ export async function request<TResult, TVariables>(
   try {
     const response = await fetch(ENDPOINT, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...traceHeader() },
       body: body(document, variables),
       ...(signal ? { signal } : {}),
     });
@@ -190,7 +264,7 @@ export async function query<TResult, TVariables>(
 ): Promise<Result<TResult>> {
   try {
     const response = await fetch(queryUrl(document, variables), {
-      headers: { 'x-graphql-yoga-csrf': '1' },
+      headers: { 'x-graphql-yoga-csrf': '1', ...traceHeader() },
       ...(signal ? { signal } : {}),
       ...(fresh ? { cache: 'reload' as const } : {}),
     });

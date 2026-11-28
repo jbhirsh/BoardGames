@@ -4,3 +4,6 @@ interface ImportMetaEnv {
   /** Sentry's browser DSN; unset, the client reports nothing. */
   readonly VITE_SENTRY_DSN?: string;
 }
+
+/** Vercel's environment at build time (production, preview or development), null outside Vercel: vite.config.ts's define. */
+declare const __VERCEL_ENV__: string | null;
