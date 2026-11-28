@@ -198,6 +198,9 @@ const RULEBOOK_SIZES = Object.fromEntries(
 export default defineConfig({
   define: {
     __RULEBOOK_SIZES__: JSON.stringify(RULEBOOK_SIZES),
+    // Vercel's environment (production, preview or development), for
+    // Sentry's `environment` (src/instrument.ts); null outside Vercel.
+    __VERCEL_ENV__: JSON.stringify(process.env.VERCEL_ENV ?? null),
   },
   build: {
     // Maps for Sentry's upload, without a sourceMappingURL comment pointing a

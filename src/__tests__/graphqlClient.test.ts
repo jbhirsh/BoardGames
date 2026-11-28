@@ -173,3 +173,82 @@ describe('subscriptions over server-sent events', () => {
     expect(await errorCode(Response.json({ errors: [] }))).toBeUndefined();
   });
 });
+
+describe("the page's start-up trace", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+    document.head.querySelectorAll('meta[name="sentry-trace"], meta[name="baggage"]').forEach((meta) => meta.remove());
+  });
+
+  /** A fresh copy of the client, as a page starting with or without Sentry's DSN would load it. */
+  const load = async (dsn: string) => {
+    vi.stubEnv('VITE_SENTRY_DSN', dsn);
+    vi.resetModules();
+    return import('../client/graphql');
+  };
+  const metaTrace = () => document.head.querySelector<HTMLMetaElement>('meta[name="sentry-trace"]')?.content;
+  const sentHeaders = (init: RequestInit | undefined) => (init?.headers ?? {}) as Record<string, string>;
+
+  it("puts a fresh trace in the page, which the first games request carries, until Sentry's SDK takes over", async () => {
+    const client = await load('https://key@o1.ingest.sentry.io/1');
+    const trace = metaTrace();
+    // A trace id and a span id, and no sampling decision: each side samples by its own rate.
+    expect(trace).toMatch(/^[0-9a-f]{32}-[0-9a-f]{16}$/);
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => json({ data: null }));
+    await client.query(GamesDocument, {});
+    const [traceId] = sentHeaders(spy.mock.calls[0][1])['sentry-trace'].split('-');
+    expect(traceId).toBe(trace!.split('-')[0]);
+    expect(sentHeaders(spy.mock.calls[0][1])['sentry-trace']).toBe(trace);
+    // Its sampling context, so neither side freezes an empty one: the trace,
+    // the DSN's public key and a number to sample by, and no decision.
+    const baggage = document.head.querySelector<HTMLMetaElement>('meta[name="baggage"]')?.content;
+    expect(sentHeaders(spy.mock.calls[0][1]).baggage).toBe(baggage);
+    const context: Record<string, string> = Object.fromEntries(
+      baggage!.split(',').map((entry): [string, string] => [entry.split('=')[0], entry.split('=')[1]]),
+    );
+    expect(Object.keys(context)).toEqual(['sentry-trace_id', 'sentry-public_key', 'sentry-sample_rand']);
+    expect(context['sentry-trace_id']).toBe(traceId);
+    expect(context['sentry-public_key']).toBe('key');
+    expect(Number(context['sentry-sample_rand'])).toBeGreaterThanOrEqual(0);
+    expect(Number(context['sentry-sample_rand'])).toBeLessThan(1);
+    await client.request(SessionDocument, {});
+    expect(sentHeaders(spy.mock.calls[1][1])['sentry-trace']).toBe(trace);
+    await client.openStream(AskRulesDocument, { slug: 'catan', message: 'q' }, new AbortController().signal);
+    expect(sentHeaders(spy.mock.calls[2][1])['sentry-trace']).toBe(trace);
+
+    client.endStartupTrace();
+    await client.query(GamesDocument, {});
+    expect(sentHeaders(spy.mock.calls[3][1])).toEqual({ 'x-graphql-yoga-csrf': '1' });
+  });
+
+  it('begins a different trace on each page', async () => {
+    await load('https://key@o1.ingest.sentry.io/1');
+    const first = metaTrace();
+    document.head.querySelectorAll('meta[name="sentry-trace"]').forEach((meta) => meta.remove());
+    await load('https://key@o1.ingest.sentry.io/1');
+    expect(metaTrace()).not.toBe(first);
+  });
+
+  it.each(['', 'not a url'])('begins none without a valid DSN (%j), as nothing would continue it', async (dsn) => {
+    const client = await load(dsn);
+    expect(metaTrace()).toBeUndefined();
+    expect(document.head.querySelector('meta[name="baggage"]')).toBeNull();
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => json({ data: null }));
+    await client.query(GamesDocument, {});
+    expect(sentHeaders(spy.mock.calls[0][1])).toEqual({ 'x-graphql-yoga-csrf': '1' });
+  });
+});
+
+describe('the start-up path', () => {
+  it('is the path the page began on, whatever it navigates to after', async () => {
+    vi.stubEnv('VITE_SENTRY_DSN', 'https://key@o1.ingest.sentry.io/1');
+    window.history.replaceState(null, '', '/rules/catan');
+    vi.resetModules();
+    const client = await import('../client/graphql');
+    vi.unstubAllEnvs();
+    document.head.querySelectorAll('meta[name="sentry-trace"], meta[name="baggage"]').forEach((meta) => meta.remove());
+    window.history.replaceState(null, '', '/');
+    expect(client.startupPath).toBe('/rules/catan');
+  });
+});

@@ -2,11 +2,14 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { BrowserOptions, ErrorEvent } from '@sentry/react';
 
 const dsn = vi.hoisted(() => ({ value: 'https://key@o1.ingest.sentry.io/1' as string | undefined }));
+const client = vi.hoisted(() => ({ getDsn: () => dsn.value, on: vi.fn<(hook: string, callback: unknown) => void>() }));
 const sentry = vi.hoisted(() => ({
   init: vi.fn<(options: BrowserOptions) => void>(),
   addIntegration: vi.fn(),
-  browserTracingIntegration: vi.fn(() => ({ name: 'BrowserTracing' })),
-  getClient: vi.fn(() => ({ getDsn: () => dsn.value })),
+  browserTracingIntegration: vi.fn<(options?: object) => { name: string }>(() => ({ name: 'BrowserTracing' })),
+  consoleLoggingIntegration: vi.fn<(options?: object) => { name: string }>(() => ({ name: 'ConsoleLogs' })),
+  getClient: vi.fn(() => client),
+  spanToJSON: (span: { json: object }) => span.json,
 }));
 const integration = vi.hoisted(() => ({
   name: 'Replay',
@@ -18,6 +21,8 @@ const lazy = vi.hoisted(() => ({
 }));
 vi.mock('@sentry/react', () => sentry);
 vi.mock('../sentryReplay', () => lazy);
+const graphql = vi.hoisted(() => ({ endStartupTrace: vi.fn(), startupPath: '/' }));
+vi.mock('../client/graphql', () => graphql);
 
 /** A fresh instrument.ts (it initialises Sentry on import) and its init options. */
 async function instrument() {
@@ -62,17 +67,72 @@ describe('instrument', () => {
     vi.useRealTimers();
   });
 
-  it("keeps an emailed link's token out of every event, transaction and breadcrumb", async () => {
+  it("keeps an emailed link's token out of every event, span, log and breadcrumb", async () => {
     const { options, beforeSend } = await instrument();
     const url = 'https://games.example/approve?id=sug-1&token=secret';
     const event = await beforeSend({ ...warning, request: { url } });
     expect(event?.request?.url).toBe('https://games.example/approve?id=sug-1');
-    const transaction = { type: 'transaction' as const, request: { url } };
-    expect(options.beforeSendTransaction!(transaction, {})).toEqual({
-      type: 'transaction',
-      request: { url: 'https://games.example/approve?id=sug-1' },
+    const span = {
+      trace_id: 't',
+      span_id: 's',
+      name: 'GET /approve?token=secret',
+      start_timestamp: 1,
+      status: 'ok' as const,
+      is_segment: true,
+      attributes: {
+        'url.full': url,
+        'url.query': 'id=sug-1&token=secret',
+        count: 3,
+        list: [url],
+        'http.request.header.accept': ['*/*'],
+        'http.request.header.accept-language': ['en-GB'],
+        'http.response.header.server-timing': ['total;dur=1'],
+        'http.response.header.set-cookie': ['[Filtered]'],
+      },
+    };
+    expect(options.beforeSendSpan!(span)).toEqual({
+      ...span,
+      name: 'GET /approve?token=[Filtered]',
+      attributes: {
+        'url.full': 'https://games.example/approve?id=sug-1&token=[Filtered]',
+        'url.query': 'id=sug-1&token=[Filtered]',
+        count: 3,
+        list: ['https://games.example/approve?id=sug-1&token=[Filtered]'],
+        // Only the headers listed, by their exact names.
+        'http.request.header.accept': ['*/*'],
+        'http.response.header.server-timing': ['total;dur=1'],
+      },
     });
-    expect(options.beforeSendTransaction!({ type: 'transaction' }, {})).toEqual({ type: 'transaction' });
+    expect(
+      options.beforeSendLog!({ level: 'warn', message: `failed at ${url}`, attributes: { 'page.url': url, n: 1 } }),
+    ).toEqual({
+      level: 'warn',
+      message: 'failed at https://games.example/approve?id=sug-1&token=[Filtered]',
+      attributes: { 'page.url': 'https://games.example/approve?id=sug-1&token=[Filtered]', n: 1 },
+    });
+    expect(options.beforeSendLog!({ level: 'error', message: 'plain' })).toEqual({ level: 'error', message: 'plain' });
+    // An error logged as one of a console line's values, and a URL-encoded token inside another link.
+    const encoded = encodeURIComponent('/deny?id=sug-1&token=secret');
+    expect(
+      options.beforeSendLog!({
+        level: 'error',
+        message: 'x',
+        attributes: {
+          'sentry.message.parameter.0': { message: `at ${url}`, stack: [`/sign-in?callbackURL=${encoded}`] },
+        },
+      }),
+    ).toEqual({
+      level: 'error',
+      message: 'x',
+      attributes: {
+        'sentry.message.parameter.0': {
+          message: 'at https://games.example/approve?id=sug-1&token=[Filtered]',
+          stack: ['/sign-in?callbackURL=%2Fdeny%3Fid%3Dsug-1%26token%3D[Filtered]'],
+        },
+      },
+    });
+    // Spans stream: the SDK ignores beforeSendTransaction.
+    expect(options.beforeSendTransaction).toBeUndefined();
     const crumb = { category: 'navigation', data: { from: '/', to: '/deny?token=secret', url } };
     expect(options.beforeBreadcrumb!(crumb)).toEqual({
       category: 'navigation',
@@ -85,15 +145,92 @@ describe('instrument', () => {
     });
   });
 
-  it('traces a tenth of sessions and records replay only after an error', async () => {
+  it('traces every visit, sends console warnings and errors as logs, and records replay only after an error', async () => {
     const { options } = await instrument();
-    expect(options.tracesSampleRate).toBe(0.1);
+    expect(options.tracesSampleRate).toBe(1);
     expect(options.replaysSessionSampleRate).toBe(0);
     expect(options.replaysOnErrorSampleRate).toBe(1.0);
+    expect(sentry.consoleLoggingIntegration).toHaveBeenCalledWith({ levels: ['warn', 'error'] });
     // Replay isn't set up at start-up: its code stays out of the main bundle.
-    expect(options.integrations).toEqual([{ name: 'BrowserTracing' }]);
+    expect(options.integrations).toEqual([{ name: 'BrowserTracing' }, { name: 'ConsoleLogs' }]);
     expect(lazy.replayIntegration).not.toHaveBeenCalled();
     expect(sentry.addIntegration).not.toHaveBeenCalled();
+  });
+
+  it('keeps personal data out: no user, cookies, bodies, query strings or GraphQL variables, and only the headers listed', async () => {
+    const { options } = await instrument();
+    expect(options.dataCollection).toEqual({
+      userInfo: false,
+      cookies: false,
+      httpHeaders: {
+        request: { allow: ['accept', 'content-type', 'user-agent'] },
+        response: { allow: ['content-type', 'content-length', 'cache-control', 'server-timing'] },
+      },
+      httpBodies: [],
+      urlQueryParams: false,
+      graphQL: { document: true, variables: false },
+      genAI: { inputs: false, outputs: false },
+      stackFrameVariables: false,
+    });
+    // Outside Vercel's build there's no environment to name, and Sentry says production.
+    expect(options.environment).toBeUndefined();
+  });
+
+  it('names a page load by the route of the page the visit began on, from the route list, wherever it is now', async () => {
+    // The visit began on a rulebook; by the time Sentry loads, it's on the home page.
+    graphql.startupPath = '/rules/catan/expansion';
+    window.history.replaceState(null, '', '/');
+    await instrument();
+    const [options] = sentry.browserTracingIntegration.mock.calls[0] as [
+      { beforeStartSpan: (o: object) => { name: string }; ignoreResourceSpans: string[] },
+    ];
+    const namePageLoad = options.beforeStartSpan;
+    expect(namePageLoad({ name: '/pageload', op: 'pageload', attributes: { a: 1 } })).toEqual({
+      name: '/rules/:slug/:part?',
+      op: 'pageload',
+      attributes: { a: 1 },
+    });
+    // A navigation's is named once it starts, below.
+    expect(namePageLoad({ name: '/navigation', op: 'navigation' })).toEqual({ name: '/navigation', op: 'navigation' });
+    graphql.startupPath = '/no/such/page';
+    await instrument();
+    const [again] = sentry.browserTracingIntegration.mock.calls[1] as [
+      { beforeStartSpan: (o: object) => { name: string } },
+    ];
+    expect(again.beforeStartSpan({ name: '/pageload', op: 'pageload' }).name).toBe('*');
+    graphql.startupPath = '/';
+  });
+
+  it("sends no span for each image: the lazy-loaded box art's would be most of a visit's", async () => {
+    await instrument();
+    const [options] = sentry.browserTracingIntegration.mock.calls[0] as [{ ignoreResourceSpans: string[] }];
+    expect(options.ignoreResourceSpans).toEqual(['resource.img']);
+  });
+
+  it('names a navigation, or a redirect, by the route it goes to, as its span starts', async () => {
+    await instrument();
+    expect(client.on).toHaveBeenCalledExactlyOnceWith('spanStart', expect.any(Function));
+    const nameNavigation = client.on.mock.calls[0][1] as (span: never) => void;
+    const span = (attributes: Record<string, unknown>) => ({ json: { attributes }, updateName: vi.fn() });
+    const navigation = span({ 'sentry.op': 'navigation', 'url.path': '/score/hearts' });
+    nameNavigation(navigation as never);
+    expect(navigation.updateName).toHaveBeenCalledExactlyOnceWith('/score/:slug/:part?');
+    const redirect = span({ 'sentry.op': 'navigation.redirect', 'url.path': '/sign-in' });
+    nameNavigation(redirect as never);
+    expect(redirect.updateName).toHaveBeenCalledExactlyOnceWith('/sign-in');
+    for (const other of [
+      span({ 'sentry.op': 'http.client', 'url.path': '/api/graphql' }),
+      span({ 'sentry.op': 'navigation' }),
+    ]) {
+      nameNavigation(other as never);
+      expect(other.updateName).not.toHaveBeenCalled();
+    }
+  });
+
+  it("ends the page's start-up trace once the SDK is in, which traces the page's requests from then on", async () => {
+    await instrument();
+    expect(graphql.endStartupTrace).toHaveBeenCalledOnce();
+    expect(sentry.init.mock.invocationCallOrder[0]).toBeLessThan(graphql.endStartupTrace.mock.invocationCallOrder[0]);
   });
 
   it('loads replay on the first error, once, records the rest of the session and links the error to it', async () => {

@@ -9,10 +9,12 @@ import PageFrame from './components/PageFrame';
 import RouteFallback, { RulesFallback } from './components/RouteFallback';
 import { AuthProvider } from './context/AuthContext';
 import { SIGN_IN_INTRO, SIGN_IN_TITLE } from './data/signIn';
+import { appRoutes } from './routes';
 import { opensRulesPage, opensScorePad } from './utils/subPages';
 
 // The app's entry: error reporting first (./startSentry; client/sentry.ts
-// fetches Sentry's SDK once the page is up), then the router. Its pages:
+// fetches Sentry's SDK once the page is up), then the router, built from the
+// route list in routes.ts (which also names the traces). Its pages:
 //   /                    HomePage (App.tsx): the hero, the filter bar, then the
 //                        collection or the wishlist
 //   /rules/:slug/:part?  a game's rulebooks and the AI rules assistant
@@ -35,63 +37,50 @@ import { opensRulesPage, opensScorePad } from './utils/subPages';
 // header in grey (components/RouteFallback.tsx; the sign-in page's words come
 // from data/signIn.ts for both), and code that won't load
 // reaches RouteError (components/NotFoundPage.tsx), which reloads once.
-const router = createBrowserRouter([
-  {
-    element: <App />,
-    errorElement: <RouteError />,
-    children: [
-      { path: '/', element: <HomePage /> },
-      {
-        path: '/rules/:slug/:part?',
-        element: (
-          <PageFrame fallback={<RulesFallback />} opens={({ slug }) => opensRulesPage(slug)}>
-            <RulesPage />
+const decision = (choice: 'approve' | 'deny') => (
+  <AuthProvider>
+    <PageFrame fallback={<RouteFallback title={choice === 'approve' ? 'Approve' : 'Deny'} art={false} />}>
+      <EmailedDecisionPage />
+    </PageFrame>
+  </AuthProvider>
+);
+
+const router = createBrowserRouter(
+  appRoutes(
+    { element: <App />, errorElement: <RouteError /> },
+    {
+      home: <HomePage />,
+      rules: (
+        <PageFrame fallback={<RulesFallback />} opens={({ slug }) => opensRulesPage(slug)}>
+          <RulesPage />
+        </PageFrame>
+      ),
+      score: (
+        <PageFrame
+          fallback={<RouteFallback title="Score Calculator" />}
+          opens={({ slug, part }) => opensScorePad(slug, part)}
+        >
+          <ScoreCalculatorPage />
+        </PageFrame>
+      ),
+      wordChecker: (
+        <PageFrame fallback={<RouteFallback title="Word Checker" />}>
+          <WordCheckerPage />
+        </PageFrame>
+      ),
+      signIn: (
+        <AuthProvider>
+          <PageFrame fallback={<RouteFallback title={SIGN_IN_TITLE} desc={SIGN_IN_INTRO} art={false} narrow />}>
+            <SignInPage />
           </PageFrame>
-        ),
-      },
-      {
-        path: '/score/:slug/:part?',
-        element: (
-          <PageFrame
-            fallback={<RouteFallback title="Score Calculator" />}
-            opens={({ slug, part }) => opensScorePad(slug, part)}
-          >
-            <ScoreCalculatorPage />
-          </PageFrame>
-        ),
-      },
-      {
-        path: '/word-checker',
-        element: (
-          <PageFrame fallback={<RouteFallback title="Word Checker" />}>
-            <WordCheckerPage />
-          </PageFrame>
-        ),
-      },
-      {
-        path: '/sign-in',
-        element: (
-          <AuthProvider>
-            <PageFrame fallback={<RouteFallback title={SIGN_IN_TITLE} desc={SIGN_IN_INTRO} art={false} narrow />}>
-              <SignInPage />
-            </PageFrame>
-          </AuthProvider>
-        ),
-      },
-      ...(['approve', 'deny'] as const).map((decision) => ({
-        path: `/${decision}`,
-        element: (
-          <AuthProvider>
-            <PageFrame fallback={<RouteFallback title={decision === 'approve' ? 'Approve' : 'Deny'} art={false} />}>
-              <EmailedDecisionPage />
-            </PageFrame>
-          </AuthProvider>
-        ),
-      })),
-      { path: '*', element: <NotFoundPage /> },
-    ],
-  },
-]);
+        </AuthProvider>
+      ),
+      approve: decision('approve'),
+      deny: decision('deny'),
+      notFound: <NotFoundPage />,
+    },
+  ),
+);
 
 // Offline support (src/sw/sw.ts), for game nights with no signal. Production
 // only: in dev it would serve yesterday's code over Vite's.
