@@ -89,7 +89,9 @@ changing the module.
   bundle can't hold (a native addon) goes in `API_EXTERNALS` (vite.config.ts). The build fails
   on an import left to Node but a built-in or one of those; on a free `__dirname` or
   `__filename`, or a require of a computed path or of anything else, in the bundle's code; and on
-  the profiler in a chunk every start loads. `apiBundle.test.ts` loads the bundle beside only
+  a package of `LAZY_PACKAGES` (the profiler, Gemini's client, Better Auth) in a chunk every start
+  loads: each is reached only by an `import()`, so nothing a start loads may import one, or
+  `api/_auth.ts`, statically. `apiBundle.test.ts` loads the bundle beside only
   `API_EXTERNALS` and checks its answers and spans.
 - **`rules-text/**` and the schema reach the function only through `vercel.json`'s
   `includeFiles`**, read from the working directory (not beside the code, which runs from the

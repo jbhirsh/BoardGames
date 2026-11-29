@@ -5,7 +5,7 @@
 // and its crypto packages are a fifth of the API's bundle, a chunk of its
 // own that a plain visit's cold start never compiles (#385), so nothing
 // here may import it or _auth.ts but by `import()`, which the bundle's
-// build check enforces (vite.config.ts, upFront).
+// build check enforces (vite.config.ts, lazyUpFront).
 
 import type { Headers } from './_lib/json.js';
 import type { OwnerSession } from './_resolvers/context.js';

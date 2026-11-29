@@ -225,8 +225,8 @@ const BOX_ART = readdirSync(IMAGES)
 // api/graphql.ts, the function Vercel deploys, re-exports. Node then loads
 // about 20 chunks rather than some 2,300 modules one at a time, the cold start's
 // long pole. Code splitting keeps a dynamic import() its own chunk, loaded
-// only when it runs: the profiler (api/_lib/sentry.ts) stays out of every
-// start but Vercel's.
+// only when it runs: the profiler, Gemini's client and Better Auth stay out
+// of a start that doesn't need them (LAZY_PACKAGES).
 const API_ENTRY = fileURLToPath(new URL('./api/_api.ts', import.meta.url));
 const API_OUT = fileURLToPath(new URL('./api/_bundle/', import.meta.url));
 // Committed beside the bundle, so api/graphql.ts type-checks without a build.
@@ -257,19 +257,70 @@ export function unexpectedImports(chunks: ApiChunk[]): string[] {
   return [...new Set(left)].sort();
 }
 
-const PROFILER_CODE = /[\\/]node_modules[\\/]@sentry[\\/]profiling-node[\\/]/;
+// The packages a start must not load, each behind an import() of its own:
+// the profiler (api/_lib/sentry.ts), which only Vercel's starts load;
+// Gemini's client (loadGemini, api/_lib/rulesAssistant.ts), which only a
+// chat needs; and Better Auth with what it alone uses (api/_session.ts),
+// which only sign-in and a signed-in request need (#385). Together they
+// were over 40% of the code a cold start compiled. `ws` isn't here, as
+// libsql's client needs it at start too. A name ending `/*` is a scope.
+const LAZY_PACKAGES = [
+  '@sentry/profiling-node',
+  '@google/genai',
+  'google-auth-library',
+  'gaxios',
+  'gcp-metadata',
+  'google-logging-utils',
+  'json-bigint',
+  'bignumber.js',
+  'jws',
+  'jwa',
+  'better-auth',
+  '@better-auth/*',
+  'better-call',
+  '@simplewebauthn/*',
+  '@peculiar/*',
+  'asn1js',
+  'kysely',
+  'jose',
+  'tsyringe',
+  'reflect-metadata',
+  '@noble/*',
+  '@hexagon/base64',
+  '@levischuck/tiny-cbor',
+];
+
+/** The package a module's path is in (its last node_modules/), or undefined for the app's own. */
+export function packageOf(id: string): string | undefined {
+  const parts = id.split(/[\\/]node_modules[\\/]/);
+  if (parts.length < 2) return undefined;
+  const [first, second] = parts[parts.length - 1]!.split(/[\\/]/);
+  return first!.startsWith('@') ? `${first}/${second}` : first;
+}
+
+const isLazy = (name: string) =>
+  LAZY_PACKAGES.some((lazy) => (lazy.endsWith('/*') ? name.startsWith(lazy.slice(0, -1)) : name === lazy));
 
 /**
  * The chunks every start loads (each entry and what it imports statically)
- * that hold the profiler's code: it must stay behind its import()
- * (api/_lib/sentry.ts), or every start pays for it, development's and the
- * tests' too. A single-file bundle, say, would hoist it.
+ * that hold a package of LAZY_PACKAGES, each as `chunk: packages`: those
+ * must stay behind their import(), or every start compiles them,
+ * development's and the tests' too. A static import of one, or a
+ * single-file bundle, would hoist it.
  */
-export function profilerUpFront(chunks: ApiChunk[]): string[] {
+export function lazyUpFront(chunks: ApiChunk[]): string[] {
   const byName = new Map(chunks.map((chunk) => [chunk.fileName, chunk]));
   const entries = chunks.filter((chunk) => chunk.isEntry).map((chunk) => chunk.fileName);
   const upFront = loadedWith(entries, (name) => byName.get(name)?.imports);
-  return [...upFront].filter((name) => byName.get(name)!.moduleIds.some((id) => PROFILER_CODE.test(id)));
+  return [...upFront].flatMap((name) => {
+    const held = new Set(
+      byName
+        .get(name)!
+        .moduleIds.map(packageOf)
+        .filter((p) => p !== undefined && isLazy(p)),
+    );
+    return held.size ? [`${name}: ${[...held].sort().join(', ')}`] : [];
+  });
 }
 
 // What a CommonJS package bundled into ESM does to find a file of its own,
@@ -335,7 +386,7 @@ export function unshippedCode(code: string): string[] {
  * - in any chunk's code, a free `__dirname` or `__filename`, a require of a
  *   computed path, or a require of anything but a built-in or
  *   API_EXTERNALS (unshippedCode);
- * - the profiler's code in a chunk every start loads (profilerUpFront).
+ * - a package of LAZY_PACKAGES in a chunk every start loads (lazyUpFront).
  */
 function apiBundle(): Plugin {
   return {
@@ -366,8 +417,10 @@ function apiBundle(): Plugin {
       if (unshipped.length) {
         throw new Error(`the API bundle has code that would load nothing once deployed: ${unshipped.join('; ')}`);
       }
-      const hoisted = profilerUpFront(chunks);
-      if (hoisted.length) throw new Error(`the profiler is in ${hoisted.join(', ')}, which every start loads`);
+      const hoisted = lazyUpFront(chunks);
+      if (hoisted.length) {
+        throw new Error(`every start would load what only some requests need (LAZY_PACKAGES): ${hoisted.join('; ')}`);
+      }
     },
   };
 }
@@ -409,8 +462,10 @@ const API_ENVIRONMENT: EnvironmentOptions = {
     emptyOutDir: false,
     copyPublicDir: false,
     target: 'node24',
-    // Readable names, for now: minifying saves about 50 ms more, but
-    // renames what reads `constructor.name`.
+    // Off: with sign-in and Gemini split off, minifying (names kept) saved
+    // only about 25 ms of a 230 ms load (#385), and it renames `__require`,
+    // the helper unshippedCode finds a computed require by, so that check
+    // would pass what it exists to catch.
     minify: false,
     rollupOptions: {
       input: { graphql: API_ENTRY },
