@@ -1,9 +1,12 @@
-// The rules assistant's text: every rulebook in public/rules/*.pdf, extracted
-// with unpdf (or, for an image-only PDF, OCR'd with tesseract.js by
-// ./ocr-pdfs.mjs), to rules-text/*.txt, which vercel.json bundles into the
-// api/graphql.ts function (the rules chat, api/_resolvers/chat.ts).
+// The rules assistant's text: a rulebook PDF's words, extracted with unpdf
+// (or, for an image-only PDF, OCR'd with tesseract.js by ./ocr-pdfs.mjs), each
+// page headed `[Page N]`. The text lives in the database's `rulebook_text`
+// table (#384): scripts/index-files.ts reads each PDF from Vercel Blob, takes
+// its text from here, checks it (./rules-text-quality.mjs) and writes it.
+// This file's own command extracts a folder of PDFs to .txt files, to see
+// what a rulebook's text will be before it is uploaded:
 //
-//   npm run rules-text
+//   npm run rules-text -- <pdf folder> <text folder>
 //
 // Give a newly added scan an OCR text layer first (npm run rules-text-layer,
 // ./add-text-layer.mjs), so it is searchable in the reader too. A scan whose
@@ -12,18 +15,17 @@
 // transcription and never OCRs over it (Cranium's scanned pages also had
 // their garbled text layer removed); the Dominion books end with typed pages
 // of what they print only as pictures, card costs and coin amounts.
-// src/__tests__/rulesTextQuality.test.ts fails a file below a words-per-page
-// or dictionary-word floor, above a stray-letter ceiling, or sharing most of
+// ./rules-text-quality.mjs fails a text below a words-per-page or
+// dictionary-word floor, above a stray-letter ceiling, or sharing most of
 // its text with another.
 //
 // It runs only when executed directly; the tests import its functions.
-import { readdir, readFile, writeFile, mkdir } from 'node:fs/promises';
-import { join, basename } from 'node:path';
+import { mkdtemp, readdir, readFile, rm, writeFile, mkdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, basename, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { extractText } from 'unpdf';
 
-const RULES_DIR = join(import.meta.dirname, '..', 'public', 'rules');
-const OUTPUT_DIR = join(import.meta.dirname, '..', 'rules-text');
 // A page with real text runs to hundreds of characters; an image-only scan
 // gives next to none. The test is the whole PDF's text against this much per
 // page (an average across its pages, not each page on its own), so a one-page
@@ -57,21 +59,30 @@ export const withoutCardPrint = (text) =>
     .join('\n');
 
 /**
+ * A PDF's text with its pages marked, and whether it has enough to answer
+ * from: false for a scan (next to none), which is left to OCR. Throws when
+ * unpdf can't read the PDF.
+ */
+export async function extractPdfText(bytes) {
+  const result = await extractText(new Uint8Array(bytes));
+  const pages = (Array.isArray(result.text) ? result.text : [result.text]).map(withoutCardPrint);
+  return {
+    text: withPageMarkers(pages),
+    enough: pages.join('\n\n').trim().length >= MIN_CHARS_PER_PAGE * result.totalPages,
+  };
+}
+
+/**
  * Extracts one PDF in `rulesDir` to its .txt in `outputDir`, returning
  * whether it did: false when it has too little text (a scan) or unpdf can't
  * read it, which leaves it to OCR.
  */
 export async function extractFile(file, { rulesDir, outputDir }) {
-  const pdfPath = join(rulesDir, file);
   const outName = basename(file, '.pdf') + '.txt';
 
   try {
-    const buffer = await readFile(pdfPath);
-    const result = await extractText(new Uint8Array(buffer));
-    const pages = (Array.isArray(result.text) ? result.text : [result.text]).map(withoutCardPrint);
-    const text = withPageMarkers(pages);
-
-    if (pages.join('\n\n').trim().length >= MIN_CHARS_PER_PAGE * result.totalPages) {
+    const { text, enough } = await extractPdfText(await readFile(join(rulesDir, file)));
+    if (enough) {
       await writeFile(join(outputDir, outName), text);
       console.log(`${file} -> ${outName} (${Buffer.byteLength(text)} bytes)`);
       return true;
@@ -83,20 +94,46 @@ export async function extractFile(file, { rulesDir, outputDir }) {
   return false;
 }
 
-/** OCRs `files` in a child process, apart from unpdf's pdf.js: ./ocr-pdfs.mjs. */
-const ocrInChild = (files) =>
-  execFileSync('node', [join(import.meta.dirname, 'ocr-pdfs.mjs'), ...files], { stdio: 'inherit' });
+/** OCRs `files` (names in `rulesDir`) in a child process, apart from unpdf's pdf.js: ./ocr-pdfs.mjs, which writes their .txt to `outputDir`. */
+const ocrInChild = (files, { rulesDir, outputDir }) =>
+  execFileSync('node', [join(import.meta.dirname, 'ocr-pdfs.mjs'), rulesDir, outputDir, ...files], {
+    stdio: 'inherit',
+  });
+
+/**
+ * A rulebook's text from its bytes: extracted, or OCR'd when it is a scan or
+ * unpdf can't read it. `ocr` is OCR's seam, by default the child process.
+ * Throws when even OCR gives nothing.
+ */
+export async function rulesTextOf(bytes, key, ocr = ocrInChild) {
+  try {
+    const { text, enough } = await extractPdfText(bytes);
+    if (enough) return text;
+  } catch {
+    // Left to OCR, as extractFile leaves it.
+  }
+  const dir = await mkdtemp(join(tmpdir(), 'ocr-'));
+  try {
+    await writeFile(join(dir, `${key}.pdf`), bytes);
+    ocr([`${key}.pdf`], { rulesDir: dir, outputDir: dir });
+    return await readFile(join(dir, `${key}.txt`), 'utf8');
+  } catch (err) {
+    throw new Error(`${key}: no text in the PDF and OCR gave none (${err.message})`, { cause: err });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
 
 /**
  * Extracts every PDF in `rulesDir`, then hands the ones with no text to
- * `ocr` (by default ./ocr-pdfs.mjs, which reads public/rules/ and writes
- * rules-text/ whatever the dirs here are).
+ * `ocr` (by default ./ocr-pdfs.mjs, which reads `rulesDir` and writes
+ * `outputDir`).
  */
-export async function run({ rulesDir = RULES_DIR, outputDir = OUTPUT_DIR, ocr = ocrInChild } = {}) {
+export async function run({ rulesDir, outputDir, ocr = ocrInChild }) {
   await mkdir(outputDir, { recursive: true });
 
   const files = (await readdir(rulesDir)).filter((f) => f.endsWith('.pdf'));
-  console.log(`Found ${files.length} PDF file(s) in public/rules/`);
+  console.log(`Found ${files.length} PDF file(s) in ${rulesDir}`);
 
   // Step 1: try unpdf text extraction for every file.
   const needsOcr = [];
@@ -107,10 +144,14 @@ export async function run({ rulesDir = RULES_DIR, outputDir = OUTPUT_DIR, ocr = 
   // Step 2: OCR the rest.
   if (needsOcr.length > 0) {
     console.log(`\nRunning OCR on ${needsOcr.length} file(s)...`);
-    ocr(needsOcr);
+    ocr(needsOcr, { rulesDir, outputDir });
   }
 
   console.log('Done.');
 }
 
-if (import.meta.main) await run();
+if (import.meta.main) {
+  const [rulesDir, outputDir] = process.argv.slice(2);
+  if (!rulesDir || !outputDir) throw new Error('usage: npm run rules-text -- <pdf folder> <text folder>');
+  await run({ rulesDir: resolve(rulesDir), outputDir: resolve(outputDir) });
+}

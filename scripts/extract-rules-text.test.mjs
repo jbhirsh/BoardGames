@@ -1,11 +1,18 @@
 // @vitest-environment node
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { extractText } from 'unpdf';
-import { extractFile, run, withPageMarkers, withoutCardPrint } from './extract-rules-text.mjs';
+import {
+  extractFile,
+  extractPdfText,
+  rulesTextOf,
+  run,
+  withPageMarkers,
+  withoutCardPrint,
+} from './extract-rules-text.mjs';
 
 vi.mock('unpdf', () => ({ extractText: vi.fn() }));
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
@@ -123,7 +130,8 @@ describe('run', () => {
     expect(readdirSync(dirs.outputDir)).toEqual(['azul.txt']);
     expect(ocr).toHaveBeenCalledOnce();
     expect(ocr.mock.calls[0][0].toSorted()).toEqual(['odd.pdf', 'scan.pdf']);
-    expect(console.log).toHaveBeenCalledWith('Found 3 PDF file(s) in public/rules/');
+    expect(ocr.mock.calls[0][1]).toEqual(dirs);
+    expect(console.log).toHaveBeenCalledWith(`Found 3 PDF file(s) in ${dirs.rulesDir}`);
     expect(console.log).toHaveBeenCalledWith('\nRunning OCR on 2 file(s)...');
     expect(console.log).toHaveBeenLastCalledWith('Done.');
   });
@@ -134,9 +142,11 @@ describe('run', () => {
 
     await run(dirs);
 
-    expect(execFileSync).toHaveBeenCalledWith('node', [join(import.meta.dirname, 'ocr-pdfs.mjs'), 'scan.pdf'], {
-      stdio: 'inherit',
-    });
+    expect(execFileSync).toHaveBeenCalledWith(
+      'node',
+      [join(import.meta.dirname, 'ocr-pdfs.mjs'), dirs.rulesDir, dirs.outputDir, 'scan.pdf'],
+      { stdio: 'inherit' },
+    );
   });
 
   it('runs no OCR when every PDF has text', async () => {
@@ -147,5 +157,49 @@ describe('run', () => {
 
     expect(execFileSync).not.toHaveBeenCalled();
     expect(read('azul.txt')).toBe(`[Page 1]\n${page('tile')}`);
+  });
+});
+
+describe('extractPdfText', () => {
+  it('marks each page, and says whether there is enough text to answer from', async () => {
+    extractsTo({ 'a.pdf': [page('tile'), page('bag')], 'b.pdf': [''] });
+
+    expect(await extractPdfText(Buffer.from('a.pdf'))).toEqual({
+      text: `[Page 1]\n${page('tile')}\n\n[Page 2]\n${page('bag')}`,
+      enough: true,
+    });
+    expect(await extractPdfText(Buffer.from('b.pdf'))).toEqual({ text: '[Page 1]\n', enough: false });
+  });
+
+  it('throws for a PDF unpdf cannot read', async () => {
+    extractsTo({ 'odd.pdf': new Error('bad XRef') });
+    await expect(extractPdfText(Buffer.from('odd.pdf'))).rejects.toThrow('bad XRef');
+  });
+});
+
+describe('rulesTextOf', () => {
+  it('is the extracted text when there is enough, with no OCR', async () => {
+    extractsTo({ 'azul.pdf': [page('tile')] });
+    const ocr = vi.fn();
+
+    expect(await rulesTextOf(Buffer.from('azul.pdf'), 'azul', ocr)).toBe(`[Page 1]\n${page('tile')}`);
+    expect(ocr).not.toHaveBeenCalled();
+  });
+
+  it('OCRs a scan, or a PDF unpdf cannot read, in a folder of its own, and takes away what it made', async () => {
+    extractsTo({ 'scan.pdf': [''], 'odd.pdf': new Error('bad XRef') });
+    let seen;
+    const ocr = vi.fn((files, { rulesDir, outputDir }) => {
+      seen = rulesDir;
+      expect(readFileSync(join(rulesDir, files[0]), 'utf8')).toMatch(/pdf$/);
+      writeFileSync(join(outputDir, 'scan.txt'), '[Page 1]\nread by OCR');
+    });
+
+    expect(await rulesTextOf(Buffer.from('scan.pdf'), 'scan', ocr)).toBe('[Page 1]\nread by OCR');
+    expect(ocr).toHaveBeenCalledOnce();
+    expect(existsSync(seen)).toBe(false);
+    await expect(rulesTextOf(Buffer.from('odd.pdf'), 'odd', vi.fn())).rejects.toThrow(
+      'odd: no text in the PDF and OCR gave none',
+    );
   });
 });

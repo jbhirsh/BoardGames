@@ -1,15 +1,18 @@
 // Fetch the box art of the collection and of the wishlist from
 // BoardGameGeek: each game's flat front cover, cropped to fill a square, so
-// every tile on either list is the same kind of picture. A game's goes to
-// the `image` data/seed.json's collection gives it (public/images/<slug>.webp);
-// a written wishlist entry's to public/images/wishlist/<id>.webp, and each
-// entry's `image` in data/seed.json, which the tests render, is rewritten
-// from what is on disk there. Run `npm run format` after it. The seed is
-// only the tests' fixture now (the collection is in the database, imported
-// once): it lists the same games, so it is what this reads for them.
+// every tile on either list is the same kind of picture. The games are read
+// from the database (every row of `games`, by id: a game's cover is cut for
+// its BoardGameGeek id) and each cover is written to <out>/<game id>.webp, a
+// folder to upload to Vercel Blob with `npm run upload-files -- --art <out>`
+// (#384), which names it by its contents' hash.
 //
-//   npm run box-art                      every game and wishlist entry
-//   npm run box-art -- catan ark-nova    just these (a game's slug or an entry's id)
+//   npm run box-art -- preview                      every game, from the preview database
+//   npm run box-art -- preview catan ark-nova       just these (a game's id)
+//   npm run box-art -- --out covers preview         into ./covers instead of ./box-art
+//
+// The database is the one at TURSO_URL (with TURSO_TOKEN), which must record
+// the environment named, as scripts/index-files.ts takes them, or the
+// development database (DEV_DB_PATH) with none named. It is only read.
 //
 // Needs ImageMagick (`magick`, or `convert` from version 6) on the PATH.
 // It goes by id through the site's own endpoints, which need no token: an
@@ -20,17 +23,19 @@
 // to frame it: a square cut from it, or, where no square keeps the whole
 // title, the whole cover on bands of its own colour. A game missing from
 // COVERS falls back to its main image; a game marked `keep` is left as it is
-// on disk. COVERS is keyed by slug and id alike, so a wished-for game that
-// joins the collection under the same slug keeps its pick.
+// (its picture is already in the store). COVERS is keyed by game id, so a
+// wished-for game that joins the collection under the same id keeps its pick.
 import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { WISHLIST_ART_DIR } from '../src/utils/precache.ts';
+import { pathToFileURL } from 'node:url';
+import type { LibSQLDatabase } from 'drizzle-orm/libsql';
+import type { Env } from '../api/_db/connection.ts';
+import { games as gamesTable } from '../api/_db/schema.ts';
+import { openFor } from './db.ts';
 
 const SIZE = 400;
-const SEED_FILE = 'data/seed.json';
-const ART = `/${WISHLIST_ART_DIR}/`;
 const QUALITY = '82';
 const UA = 'TheGameRoom-art-script (personal collection site)';
 const ITEM_URL = (bgg: number) => `https://api.geekdo.com/api/geekitems?objectid=${bgg}&objecttype=thing&nosession=1`;
@@ -57,14 +62,10 @@ interface Cover {
 }
 type Entry = Cover | { keep: string };
 
-/**
- * A game or a wishlist entry in data/seed.json: its slug (an entry's id),
- * its box art's path and, where it has one, its BoardGameGeek id.
- */
+/** A game as this script reads it: its id, its name and, where it has one, its BoardGameGeek id. */
 export interface Game {
   name: string;
   slug: string;
-  img: string;
   bgg: number | undefined;
 }
 
@@ -73,7 +74,8 @@ export type Exec = (cmd: string, args: string[], options?: { stdio: 'ignore' }) 
 
 /** What a run reaches outside itself: the folder it writes under, the network and ImageMagick. */
 export interface Deps {
-  dir?: string;
+  /** The folder the covers are written to. */
+  out?: string;
   fetch?: typeof fetch;
   exec?: Exec;
 }
@@ -153,58 +155,12 @@ const COVERS: Record<string, Entry> = {
   'zombie-burrito': { image: 8321601 },
 };
 
-/** The collection's games in data/seed.json, as far as this script reads them. */
-interface SeedCollection {
-  collection?: Array<{ id: string; name: string; image: string; bggId: number | null }>;
-}
-
-/**
- * The collection's games in the seed (data/seed.json's text), each named
- * by its id (`slug`), with its box art's path and its own BGG id (the games
- * inside it have their own, and no art of their own).
- */
-export function readGames(seed: string): Game[] {
-  const { collection } = JSON.parse(seed) as SeedCollection;
-  const games = (collection ?? []).map(({ id, name, image, bggId }) => ({
-    name,
-    slug: id,
-    img: image,
-    bgg: bggId ?? undefined,
-  }));
-  if (games.length === 0) throw new Error(`no collection games found in ${SEED_FILE}`);
-  return games;
-}
-
-/** The written wishlist entries in data/seed.json, as far as this script reads them. */
-interface Seed {
-  wishlist: Array<{ id: string; name: string; bggId?: number; image?: string }>;
-}
-
-/**
- * The entries in the seed (data/seed.json's text), each named by its id
- * (`slug`), its art at /images/wishlist/<id>.webp.
- */
-export function readWishlist(seed: string): Game[] {
-  const { wishlist } = JSON.parse(seed) as Seed;
-  const entries = (wishlist ?? []).map(({ id, name, bggId }) => ({
-    name,
-    slug: id,
-    img: `${ART}${id}.webp`,
-    bgg: bggId,
-  }));
-  if (entries.length === 0) throw new Error(`no wishlist entries found in ${SEED_FILE}`);
-  return entries;
-}
-
-/** The seed's text with each entry's `image` the file on disk (`have`, by id), or none without one. */
-export function withArt(seed: string, have: Record<string, string>): string {
-  const parsed = JSON.parse(seed) as Seed & Record<string, unknown>;
-  parsed.wishlist = parsed.wishlist.map((entry) => {
-    const rest = { ...entry };
-    delete rest.image;
-    return have[entry.id] ? { ...rest, image: have[entry.id] } : rest;
-  });
-  return `${JSON.stringify(parsed, null, 2)}\n`;
+/** Every game in the database, by id, as this script reads them. */
+export async function readGames(db: LibSQLDatabase): Promise<Game[]> {
+  const rows = await db.select({ id: gamesTable.id, name: gamesTable.name, bggId: gamesTable.bggId }).from(gamesTable);
+  return rows
+    .map((r) => ({ name: r.name, slug: r.id, bgg: r.bggId ?? undefined }))
+    .sort((a, b) => a.slug.localeCompare(b.slug));
 }
 
 /** The ImageMagick command on the PATH: `magick`, or version 6's `convert`. */
@@ -223,22 +179,20 @@ export function findMagick(exec: Exec): string {
 class Stop extends Error {}
 
 /**
- * The command: writes the cover of each game and wishlist entry under `dir`
- * (of those in `only`, when it names any), then the seed's entries' art as
- * it is on disk, and returns how many covers it wrote.
+ * The command: writes the cover of each of `games` (of those in `only`, when
+ * it names any) under `out`, and returns how many covers it wrote.
  */
 export async function run(
+  games: Game[],
   only: string[],
   {
-    dir = '.',
+    out = 'box-art',
     fetch: request = fetch,
     exec = (cmd, args, options) => execFileSync(cmd, args, { encoding: 'utf8', ...options }),
   }: Deps = {},
 ): Promise<number> {
-  const seed = await readFile(join(dir, SEED_FILE), 'utf8');
-  const games = [...readGames(seed), ...readWishlist(seed)];
   const unknown = only.filter((slug) => !games.some((g) => g.slug === slug));
-  if (unknown.length) throw new Error(`not in ${SEED_FILE}: ${unknown.join(', ')}`);
+  if (unknown.length) throw new Error(`not in the database: ${unknown.join(', ')}`);
 
   const magick = findMagick(exec);
 
@@ -265,7 +219,7 @@ export async function run(
     }
   };
 
-  await mkdir(join(dir, `public${ART}`), { recursive: true });
+  await mkdir(out, { recursive: true });
   const work = await mkdtemp(join(tmpdir(), 'box-art-'));
   let written = 0;
   try {
@@ -273,19 +227,19 @@ export async function run(
       if (only.length && !only.includes(game.slug)) continue;
       const entry = COVERS[game.slug];
       if (entry && 'keep' in entry) {
-        console.log(`${game.name}: keeping ${game.img} (${entry.keep})`);
+        console.log(`${game.name}: keeping its picture (${entry.keep})`);
         continue;
       }
       let cover: Cover | undefined = entry;
       if (!cover) {
         if (!game.bgg) {
-          console.warn(`${game.name}: no bgg id and no entry in COVERS; keeping ${game.img}`);
+          console.warn(`${game.name}: no bgg id and no entry in COVERS; keeping its picture`);
           continue;
         }
         const r = await get(ITEM_URL(game.bgg));
         const image = r.ok ? Number(json<{ item?: { imageid?: string } }>(r)?.item?.imageid) : NaN;
         if (!image) {
-          console.warn(`${game.name}: item ${game.bgg} has no main image (${r.status}); keeping ${game.img}`);
+          console.warn(`${game.name}: item ${game.bgg} has no main image (${r.status}); keeping its picture`);
           continue;
         }
         console.warn(
@@ -295,19 +249,19 @@ export async function run(
       }
       const info = await get(IMAGE_URL(cover.image));
       if (!info.ok) {
-        console.warn(`${game.name}: image ${cover.image} answered ${info.status}; keeping ${game.img}`);
+        console.warn(`${game.name}: image ${cover.image} answered ${info.status}; keeping its picture`);
         continue;
       }
       const sizes = json<{ images?: Record<string, { url?: string }> }>(info)?.images;
       // `large` fits in 1024 px without upscaling: plenty for a 400 px tile.
       const url = sizes?.large?.url ?? sizes?.original?.url;
       if (!url) {
-        console.warn(`${game.name}: image ${cover.image} has no download; keeping ${game.img}`);
+        console.warn(`${game.name}: image ${cover.image} has no download; keeping its picture`);
         continue;
       }
       const file = await get(url);
       if (!file.ok) {
-        console.warn(`${game.name}: download of image ${cover.image} answered ${file.status}; keeping ${game.img}`);
+        console.warn(`${game.name}: download of image ${cover.image} answered ${file.status}; keeping its picture`);
         continue;
       }
       const raw = join(work, `${game.slug}.src`);
@@ -320,7 +274,7 @@ export async function run(
         .map(Number);
       const [bl, bt, bw, bh] = cover.box ?? [0, 0, 1, 1];
       const box = { x: Math.round(bl * w), y: Math.round(bt * h), w: Math.round(bw * w), h: Math.round(bh * h) };
-      const out = join(dir, `public${game.img}`);
+      const target = join(out, `${game.slug}.webp`);
       const load = [
         `${raw}[0]`,
         '-auto-orient',
@@ -330,7 +284,7 @@ export async function run(
         `${box.w}x${box.h}+${box.x}+${box.y}`,
         '+repage',
       ];
-      const save = ['-strip', '-quality', QUALITY, '-define', 'webp:method=6', out];
+      const save = ['-strip', '-quality', QUALITY, '-define', 'webp:method=6', target];
       if (cover.fit) {
         const trimmed = join(work, `${game.slug}.png`);
         // A white border first makes the trim take off white margins only.
@@ -389,29 +343,48 @@ export async function run(
           ...save,
         ]);
       }
-      // An entry fetched before the wishlist's art was webp has its old file.
-      if (game.img.startsWith(ART))
-        for (const ext of ['jpg', 'png']) await rm(join(dir, `public${ART}${game.slug}.${ext}`), { force: true });
       written++;
-      console.log(`${game.name}: image ${cover.image} (${w}x${h}) -> ${out}`);
+      console.log(`${game.name}: image ${cover.image} (${w}x${h}) -> ${target}`);
     }
   } catch (e) {
     if (!(e instanceof Stop)) throw e;
     console.error(e.message);
   } finally {
     await rm(work, { recursive: true, force: true });
-    // The seed's art is rebuilt from the files, so a run cut short, by
-    // whatever, still names only files that are there.
-    const files = await readdir(join(dir, `public${ART}`));
-    const have: Record<string, string> = {};
-    for (const { slug } of games.filter((g) => g.img.startsWith(ART))) {
-      const file = ['webp', 'jpg', 'png'].map((ext) => `${slug}.${ext}`).find((f) => files.includes(f));
-      if (file) have[slug] = `${ART}${file}`;
-    }
-    await writeFile(join(dir, SEED_FILE), withArt(seed, have));
   }
   console.log(`${written} cover${written === 1 ? '' : 's'} written.`);
   return written;
 }
 
-if (import.meta.main) await run(process.argv.slice(2));
+/** The command's own arguments: the folder, the environment (if one is named) and the game ids. */
+export function parseArgs(argv: string[]): { out?: string; name?: 'preview' | 'production'; only: string[] } {
+  const rest = [...argv];
+  const at = rest.indexOf('--out');
+  let out: string | undefined;
+  if (at >= 0) {
+    out = rest[at + 1];
+    if (out === undefined || out.startsWith('--')) throw new Error('--out needs a folder');
+    rest.splice(at, 2);
+  }
+  const [first, ...others] = rest;
+  const name = first === 'preview' || first === 'production' ? first : undefined;
+  return {
+    ...(out === undefined ? {} : { out }),
+    ...(name === undefined ? {} : { name }),
+    only: name === undefined ? rest : others,
+  };
+}
+
+/** The command: reads the games from the database and writes the covers. */
+export async function main(env: Env, argv: string[]): Promise<number> {
+  const { out, name, only } = parseArgs(argv);
+  const { db, client } = await openFor(env, name);
+  try {
+    return await run(await readGames(db), only, out === undefined ? {} : { out });
+  } finally {
+    client.close();
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+  await main(process.env, process.argv.slice(2));

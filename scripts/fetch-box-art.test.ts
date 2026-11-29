@@ -1,58 +1,32 @@
 // @vitest-environment node
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { findMagick, readGames, readWishlist, run, withArt, type Exec } from './fetch-box-art.ts';
+import { importCollection } from '../src/__tests__/helpers/importCollection.ts';
+import { testDb } from '../src/__tests__/helpers/testDb.ts';
+import seed from '../data/seed.json';
+import type { CollectionGame } from '../api/_db/collectionRules.ts';
+import { findMagick, main, parseArgs, readGames, run, type Exec, type Game } from './fetch-box-art.ts';
 
 type Fetch = typeof fetch;
 
-/** A collection game as data/seed.json holds it, as far as the script reads it, with `over` changed. */
-const game = (id: string, name: string, bggId: number | null, over: Record<string, unknown> = {}) => ({
-  id,
-  name,
-  status: 'OWNED',
-  image: `/images/${id}.webp`,
-  bggId,
-  subgames: [],
-  ...over,
-});
+/** A game as the script reads it. */
+const game = (slug: string, name: string, bgg?: number): Game => ({ slug, name, bgg });
 
-// The seed (data/seed.json's shape), with the rest of the file, which the
-// script must keep. Its collection's slugs are COVERS' own, but for the two
-// that are not in it; a game inside one has an id of its own and no art.
-// Lost Cities, on the wishlist, is in COVERS.
-const SEED = `${JSON.stringify(
-  {
-    '//': 'kept as it is',
-    collection: [
-      game('catan', 'Catan', 13, {
-        subgames: [{ slug: 'seafarers', kind: 'expansion', name: 'Seafarers', bggId: 325 }],
-      }),
-      game('azul', 'Azul', 230802),
-      game('7-wonders', '7 Wonders', 68448, { image: '/images/7w.webp' }),
-      game('exploding-kittens', 'Exploding Kittens', 172225),
-      game('dungeon-crawler-carl-rpg-starter-set', 'DCC RPG', null),
-      game('analyze-me', 'Analyze Me', 1),
-      game('mystery', 'Mystery', 999),
-      game('homemade', 'Homemade', null),
-    ],
-    wishlist: [
-      { id: 'lost-cities', name: 'Lost Cities', bggId: 50, players: '2', image: '/images/wishlist/lost-cities.jpg' },
-      { id: 'no-id', name: 'No Id' },
-      { id: 'unnamed', name: 'Unnamed', bggId: 7 },
-    ],
-    awards: [{ bggId: 50, name: "As d'Or", year: 2009 }],
-  },
-  null,
-  2,
-)}\n`;
-
-/** The seed's entries' art, as the run left it in `dir`. */
-const seedArt = (dir: string) =>
-  (
-    JSON.parse(readFileSync(join(dir, 'data/seed.json'), 'utf8')) as { wishlist: Array<{ id: string; image?: string }> }
-  ).wishlist.flatMap(({ id, image }) => (image ? [[id, image]] : []));
+// Slugs that are COVERS' own, but for the two that are not in it, and Lost
+// Cities, which is in COVERS and was on the wishlist.
+const GAMES: Game[] = [
+  game('catan', 'Catan', 13),
+  game('azul', 'Azul', 230802),
+  game('7-wonders', '7 Wonders', 68448),
+  game('exploding-kittens', 'Exploding Kittens', 172225),
+  game('dungeon-crawler-carl-rpg-starter-set', 'DCC RPG'),
+  game('analyze-me', 'Analyze Me', 1),
+  game('mystery', 'Mystery', 999),
+  game('homemade', 'Homemade'),
+  game('lost-cities', 'Lost Cities', 50),
+];
 
 const ITEM = (bgg: number) => `https://api.geekdo.com/api/geekitems?objectid=${bgg}&objecttype=thing&nosession=1`;
 const IMAGE = (id: number) => `https://api.geekdo.com/api/images/${id}`;
@@ -98,84 +72,48 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('readGames', () => {
-  it("reads each game with its own id, not its games inside', and its art's path", () => {
-    const games = readGames(SEED);
-    expect(games.map((g) => g.slug)).not.toContain('seafarers');
-    expect(games[0]).toEqual({ name: 'Catan', slug: 'catan', img: '/images/catan.webp', bgg: 13 });
-    expect(games[2]).toEqual({ name: '7 Wonders', slug: '7-wonders', img: '/images/7w.webp', bgg: 68448 });
-    expect(games[4].bgg).toBeUndefined();
+  it("reads every game's id, name and BoardGameGeek id from the database, in id order", async () => {
+    const db = await testDb();
+    try {
+      await importCollection(
+        db.db,
+        (seed.collection as CollectionGame[]).filter((g) => ['catan', 'azul', 'risk', 'uno', 'taboo'].includes(g.id)),
+      );
+      const games = await readGames(db.db);
+      expect(games.map((g) => g.slug)).toEqual([...games.map((g) => g.slug)].sort());
+      expect(games).toHaveLength(5);
+      expect(games).toContainEqual({ name: 'Catan', slug: 'catan', bgg: 13 });
+    } finally {
+      db.close();
+    }
   });
 
-  it('reads every game in data/seed.json as it stands', () => {
-    const seed = readFileSync('data/seed.json', 'utf8');
-    const games = readGames(seed);
-    expect(games).toHaveLength((JSON.parse(seed) as { collection: unknown[] }).collection.length);
-    expect(games).toContainEqual({
-      name: 'One Night Werewolf',
-      slug: 'one-night-werewolf',
-      img: '/images/one-night-werewolf.webp',
-      bgg: 147949,
-    });
-  });
-
-  it('refuses a seed with no collection', () => {
-    expect(() => readGames('{"wishlist": []}')).toThrow('no collection games found in data/seed.json');
-  });
-});
-
-describe('readWishlist', () => {
-  it('reads each entry by its id and name, its art a webp named by its id', () => {
-    expect(readWishlist(SEED)).toEqual([
-      { name: 'Lost Cities', slug: 'lost-cities', img: '/images/wishlist/lost-cities.webp', bgg: 50 },
-      { name: 'No Id', slug: 'no-id', img: '/images/wishlist/no-id.webp', bgg: undefined },
-      { name: 'Unnamed', slug: 'unnamed', img: '/images/wishlist/unnamed.webp', bgg: 7 },
-    ]);
-  });
-
-  it('reads every entry in data/seed.json as it stands, each with its id', () => {
-    const seed = readFileSync('data/seed.json', 'utf8');
-    const entries = readWishlist(seed);
-    expect(entries).toHaveLength((JSON.parse(seed) as { wishlist: unknown[] }).wishlist.length);
-    expect(entries.every((e) => e.bgg)).toBe(true);
-    expect(entries).toContainEqual({
-      name: 'Cascadia',
-      slug: 'cascadia',
-      img: '/images/wishlist/cascadia.webp',
-      bgg: 295947,
-    });
-  });
-
-  it('refuses a seed with no entries', () => {
-    expect(() => readWishlist('{"wishlist": []}')).toThrow('no wishlist entries found in data/seed.json');
+  it('leaves the id off a game with none', async () => {
+    const db = await testDb();
+    try {
+      await importCollection(
+        db.db,
+        (seed.collection as CollectionGame[]).filter((g) => g.bggId === null),
+      );
+      expect((await readGames(db.db)).every((g) => g.bgg === undefined)).toBe(true);
+    } finally {
+      db.close();
+    }
   });
 });
 
-describe('withArt', () => {
-  it("sets each entry's art to its file on disk, drops it where there is none, and keeps the rest of the seed", () => {
-    const out = withArt(SEED, { 'no-id': '/images/wishlist/no-id.webp' });
-    const parsed = JSON.parse(out) as Record<string, unknown> & { wishlist: Array<Record<string, unknown>> };
-    expect(parsed.wishlist).toEqual([
-      { id: 'lost-cities', name: 'Lost Cities', bggId: 50, players: '2' },
-      { id: 'no-id', name: 'No Id', image: '/images/wishlist/no-id.webp' },
-      { id: 'unnamed', name: 'Unnamed', bggId: 7 },
-    ]);
-    expect(parsed['//']).toBe('kept as it is');
-    expect(parsed.awards).toEqual([{ bggId: 50, name: "As d'Or", year: 2009 }]);
-    expect(out.endsWith('}\n')).toBe(true);
+describe('parseArgs and main', () => {
+  it('reads the folder, the environment and the game ids, in any order', () => {
+    expect(parseArgs([])).toEqual({ only: [] });
+    expect(parseArgs(['catan', 'azul'])).toEqual({ only: ['catan', 'azul'] });
+    expect(parseArgs(['preview', 'catan'])).toEqual({ name: 'preview', only: ['catan'] });
+    expect(parseArgs(['--out', 'covers', 'production'])).toEqual({ out: 'covers', name: 'production', only: [] });
+    expect(() => parseArgs(['--out'])).toThrow('--out needs a folder');
+    expect(() => parseArgs(['--out', '--x'])).toThrow('--out needs a folder');
   });
 
-  it("names each written entry's art as it is on disk", () => {
-    const seed = readFileSync('data/seed.json', 'utf8');
-    const have = Object.fromEntries(
-      readWishlist(seed).flatMap(({ slug }) =>
-        ['webp', 'jpg', 'png']
-          .map((ext) => `/images/wishlist/${slug}.${ext}`)
-          .filter((path) => existsSync(join('public', path)))
-          .slice(0, 1)
-          .map((path) => [slug, path]),
-      ),
-    );
-    expect(JSON.parse(withArt(seed, have))).toEqual(JSON.parse(seed));
+  it('refuses an environment with no database, before doing anything', async () => {
+    await expect(main({}, ['production'])).rejects.toThrow('TURSO_URL is not set');
   });
 });
 
@@ -200,18 +138,18 @@ describe('findMagick', () => {
 });
 
 describe('run', () => {
-  let dir: string;
+  let out: string;
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'box-art-test-'));
-    mkdirSync(join(dir, 'data'), { recursive: true });
-    writeFileSync(join(dir, 'data/seed.json'), SEED);
+    out = mkdtempSync(join(tmpdir(), 'box-art-test-'));
   });
-  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+  afterEach(() => rmSync(out, { recursive: true, force: true }));
+  const go = (only: string[], deps: Omit<Parameters<typeof run>[2] & object, 'out'>) =>
+    run(GAMES, only, { out, ...deps });
 
-  it('refuses a name neither list has, before fetching anything', async () => {
+  it('refuses a name no game has, before fetching anything', async () => {
     const fetch = fakeFetch({});
-    await expect(run(['catan', 'lost-cities', 'nope', 'seafarers'], { dir, fetch, exec: () => '' })).rejects.toThrow(
-      'not in data/seed.json: nope, seafarers',
+    await expect(go(['catan', 'lost-cities', 'nope', 'seafarers'], { fetch, exec: () => '' })).rejects.toThrow(
+      'not in the database: nope, seafarers',
     );
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -222,9 +160,9 @@ describe('run', () => {
       'https://cf.geekdo.com/catan.jpg': () => new Response('catan bytes'),
     });
     const magick = fakeMagick('1000 800');
-    expect(await run(['catan'], { dir, fetch, exec: magick.exec })).toBe(1);
+    expect(await go(['catan'], { fetch, exec: magick.exec })).toBe(1);
     expect(magick.downloads.map((d) => d.bytes)).toEqual(['catan bytes']);
-    const out = join(dir, 'public/images/catan.webp');
+    const file = join(out, 'catan.webp');
     expect(magick.writes()).toEqual([
       [
         'magick',
@@ -246,14 +184,14 @@ describe('run', () => {
           '82',
           '-define',
           'webp:method=6',
-          out,
+          file,
         ],
       ],
     ]);
     expect(fetch.mock.calls[0][1]?.headers).toEqual({
       'User-Agent': 'TheGameRoom-art-script (personal collection site)',
     });
-    expect(console.log).toHaveBeenCalledWith(`Catan: image 9156909 (1000x800) -> ${out}`);
+    expect(console.log).toHaveBeenCalledWith(`Catan: image 9156909 (1000x800) -> ${file}`);
     expect(console.log).toHaveBeenLastCalledWith('1 cover written.');
     // The downloads' folder is gone.
     expect(existsSync(magick.downloads[0].path)).toBe(false);
@@ -267,13 +205,13 @@ describe('run', () => {
       'https://cf.geekdo.com/7w.png': () => new Response('7w'),
     });
     const magick = fakeMagick('600 1000');
-    expect(await run(['azul', '7-wonders'], { dir, fetch, exec: magick.exec })).toBe(2);
+    expect(await go(['azul', '7-wonders'], { fetch, exec: magick.exec })).toBe(2);
     const [azul, wonders] = magick.writes().map(([, args]) => args);
     // 0.2 of the way down a 400 px overhang.
     expect(azul.slice(5, 9)).toEqual(['600x1000+0+0', '+repage', '-crop', '600x600+0+80']);
     // box [0.036, 0.032, 0.928, 0.936] of 600x1000.
     expect(wonders.slice(5, 9)).toEqual(['557x936+22+32', '+repage', '-crop', '557x557+0+76']);
-    expect(wonders.at(-1)).toBe(join(dir, 'public/images/7w.webp'));
+    expect(wonders.at(-1)).toBe(join(out, '7-wonders.webp'));
     expect(console.log).toHaveBeenLastCalledWith('2 covers written.');
   });
 
@@ -283,7 +221,7 @@ describe('run', () => {
       'https://cf.geekdo.com/ek.jpg': () => new Response('ek'),
     });
     const magick = fakeMagick('1200 700', '800 400');
-    await run(['exploding-kittens'], { dir, fetch, exec: magick.exec });
+    await go(['exploding-kittens'], { fetch, exec: magick.exec });
     const edges = magick.exec.mock.calls.filter(([, args]) => args.includes('%[pixel:p{0,0}]'));
     // A 3 px strip 2% of the height in from each edge.
     expect(edges.map(([, args]) => args.slice(1, 5))).toEqual([
@@ -308,7 +246,7 @@ describe('run', () => {
       'https://cf.geekdo.com/dcc.jpg': () => new Response('dcc'),
     });
     const magick = fakeMagick('1000 1000', '300 600');
-    await run(['dungeon-crawler-carl-rpg-starter-set'], { dir, fetch, exec: magick.exec });
+    await go(['dungeon-crawler-carl-rpg-starter-set'], { fetch, exec: magick.exec });
     expect(magick.exec.mock.calls.some(([, args]) => args.includes('%[pixel:p{0,0}]'))).toBe(false);
     // The box [0, 0, 0.775, 1] is cut before the trim.
     const trim = magick.exec.mock.calls.find(([, args]) => args.includes('-trim'));
@@ -328,15 +266,13 @@ describe('run', () => {
   it('leaves a kept cover, and one with neither a pin nor an id, as they are', async () => {
     const fetch = fakeFetch({});
     const magick = fakeMagick('0 0');
-    expect(await run(['analyze-me', 'homemade'], { dir, fetch, exec: magick.exec })).toBe(0);
+    expect(await go(['analyze-me', 'homemade'], { fetch, exec: magick.exec })).toBe(0);
     expect(fetch).not.toHaveBeenCalled();
     expect(magick.writes()).toEqual([]);
     expect(console.log).toHaveBeenCalledWith(
-      "Analyze Me: keeping /images/analyze-me.webp (BGG only has the 2011 tin; this edition's box front, flattened from a product photo)",
+      "Analyze Me: keeping its picture (BGG only has the 2011 tin; this edition's box front, flattened from a product photo)",
     );
-    expect(console.warn).toHaveBeenCalledWith(
-      'Homemade: no bgg id and no entry in COVERS; keeping /images/homemade.webp',
-    );
+    expect(console.warn).toHaveBeenCalledWith('Homemade: no bgg id and no entry in COVERS; keeping its picture');
     expect(console.log).toHaveBeenLastCalledWith('0 covers written.');
   });
 
@@ -347,7 +283,7 @@ describe('run', () => {
       'https://cf.geekdo.com/m.jpg': () => new Response('m'),
     });
     const magick = fakeMagick('500 500');
-    expect(await run(['mystery'], { dir, fetch, exec: magick.exec })).toBe(1);
+    expect(await go(['mystery'], { fetch, exec: magick.exec })).toBe(1);
     expect(console.warn).toHaveBeenCalledWith(
       'Mystery: not in COVERS, using its main image 4242; check it is a flat front cover and pin it',
     );
@@ -356,22 +292,19 @@ describe('run', () => {
   it('keeps the art on disk where BGG has no image for it', async () => {
     const magick = fakeMagick('500 500');
     const cases: [Record<string, () => Response>, string][] = [
-      [
-        { [ITEM(999)]: () => json({ item: {} }) },
-        'Mystery: item 999 has no main image (200); keeping /images/mystery.webp',
-      ],
+      [{ [ITEM(999)]: () => json({ item: {} }) }, 'Mystery: item 999 has no main image (200); keeping its picture'],
       [
         { [ITEM(999)]: () => new Response('<html>a challenge page</html>') },
-        'Mystery: item 999 has no main image (200); keeping /images/mystery.webp',
+        'Mystery: item 999 has no main image (200); keeping its picture',
       ],
-      [{ [ITEM(999)]: () => status(404) }, 'Mystery: item 999 has no main image (404); keeping /images/mystery.webp'],
+      [{ [ITEM(999)]: () => status(404) }, 'Mystery: item 999 has no main image (404); keeping its picture'],
       [
         { [ITEM(999)]: () => json({ item: { imageid: '1' } }), [IMAGE(1)]: () => status(500) },
-        'Mystery: image 1 answered 500; keeping /images/mystery.webp',
+        'Mystery: image 1 answered 500; keeping its picture',
       ],
       [
         { [ITEM(999)]: () => json({ item: { imageid: '1' } }), [IMAGE(1)]: () => json({ images: {} }) },
-        'Mystery: image 1 has no download; keeping /images/mystery.webp',
+        'Mystery: image 1 has no download; keeping its picture',
       ],
       [
         {
@@ -379,11 +312,11 @@ describe('run', () => {
           [IMAGE(1)]: () => sizes('https://cf.geekdo.com/1.jpg'),
           'https://cf.geekdo.com/1.jpg': () => status(404),
         },
-        'Mystery: download of image 1 answered 404; keeping /images/mystery.webp',
+        'Mystery: download of image 1 answered 404; keeping its picture',
       ],
     ];
     for (const [answers, warning] of cases) {
-      expect(await run(['mystery'], { dir, fetch: fakeFetch(answers), exec: magick.exec })).toBe(0);
+      expect(await go(['mystery'], { fetch: fakeFetch(answers), exec: magick.exec })).toBe(0);
       expect(console.warn).toHaveBeenLastCalledWith(warning);
     }
     expect(magick.writes()).toEqual([]);
@@ -396,7 +329,7 @@ describe('run', () => {
         'https://cf.geekdo.com/catan.jpg': () => new Response('catan'),
         [IMAGE(6973671)]: () => status(code),
       });
-      expect(await run(['catan', 'azul', '7-wonders'], { dir, fetch, exec: fakeMagick('10 10').exec })).toBe(1);
+      expect(await go(['catan', 'azul', '7-wonders'], { fetch, exec: fakeMagick('10 10').exec })).toBe(1);
       expect(fetch).toHaveBeenCalledTimes(3);
       expect(console.error).toHaveBeenLastCalledWith(
         `BoardGameGeek answered ${code} for ${IMAGE(6973671)}; stopping, re-run later for the rest.`,
@@ -407,7 +340,7 @@ describe('run', () => {
 
   it('stops when BGG stalls, before answering or partway through its answer', async () => {
     const fetch = vi.fn<Fetch>(() => Promise.reject(new DOMException('timed out', 'TimeoutError')));
-    expect(await run(['catan'], { dir, fetch, exec: fakeMagick('10 10').exec })).toBe(0);
+    expect(await go(['catan'], { fetch, exec: fakeMagick('10 10').exec })).toBe(0);
     expect(console.error).toHaveBeenCalledWith(
       `BoardGameGeek stopped answering for ${IMAGE(9156909)}; stopping, re-run later for the rest.`,
     );
@@ -418,57 +351,45 @@ describe('run', () => {
       [IMAGE(9156909)]: () => sizes('https://cf.geekdo.com/catan.jpg'),
       'https://cf.geekdo.com/catan.jpg': () => stalled,
     });
-    expect(await run(['catan'], { dir, fetch: partway, exec: fakeMagick('10 10').exec })).toBe(0);
+    expect(await go(['catan'], { fetch: partway, exec: fakeMagick('10 10').exec })).toBe(0);
     expect(console.error).toHaveBeenLastCalledWith(
       'BoardGameGeek stopped answering for https://cf.geekdo.com/catan.jpg; stopping, re-run later for the rest.',
     );
   });
 
-  it('fails on any other error, still clearing its downloads and writing the art into the seed', async () => {
+  it('fails on any other error, still clearing its downloads and keeping what it wrote', async () => {
     const fetch = fakeFetch({
       [IMAGE(9156909)]: () => sizes('https://cf.geekdo.com/catan.jpg'),
       'https://cf.geekdo.com/catan.jpg': () => new Response('catan'),
       [IMAGE(6973671)]: () => Promise.reject(new TypeError('fetch failed')),
     });
     const magick = fakeMagick('10 10');
-    const art = join(dir, 'public/images/wishlist');
-    mkdirSync(art, { recursive: true });
-    writeFileSync(join(art, 'lost-cities.webp'), 'webp');
-    await expect(run(['catan', 'azul'], { dir, fetch, exec: magick.exec })).rejects.toThrow('fetch failed');
+    await expect(go(['catan', 'azul'], { fetch, exec: magick.exec })).rejects.toThrow('fetch failed');
     expect(existsSync(magick.downloads[0].path)).toBe(false);
-    // The seed still names what is on disk.
-    expect(seedArt(dir)).toEqual([['lost-cities', '/images/wishlist/lost-cities.webp']]);
+    expect(readdirSync(out)).toEqual(['catan.webp']);
   });
 
-  it("writes a wishlist entry's cover as webp, drops its file in an old format, and names what is on disk in the seed", async () => {
-    const art = join(dir, 'public/images/wishlist');
-    mkdirSync(art, { recursive: true });
-    writeFileSync(join(art, 'lost-cities.jpg'), 'old');
-    writeFileSync(join(art, 'unnamed.png'), 'kept');
-    writeFileSync(join(art, 'stray.jpg'), 'not an entry');
+  it("writes a game's cover as <id>.webp in the folder, making it where there is none", async () => {
+    const into = join(out, 'covers', 'here');
     const fetch = fakeFetch({
       [IMAGE(4597095)]: () => sizes('https://cf.geekdo.com/lc.jpg'),
       'https://cf.geekdo.com/lc.jpg': () => new Response('lc'),
     });
     const magick = fakeMagick('1000 1000');
-    expect(await run(['lost-cities'], { dir, fetch, exec: magick.exec })).toBe(1);
-    expect(magick.writes()[0][1].at(-1)).toBe(join(art, 'lost-cities.webp'));
-    expect(readdirSync(art).sort()).toEqual(['lost-cities.webp', 'stray.jpg', 'unnamed.png']);
-    expect(seedArt(dir)).toEqual([
-      ['lost-cities', '/images/wishlist/lost-cities.webp'],
-      ['unnamed', '/images/wishlist/unnamed.png'],
-    ]);
+    expect(await run(GAMES, ['lost-cities'], { out: into, fetch, exec: magick.exec })).toBe(1);
+    expect(magick.writes()[0][1].at(-1)).toBe(join(into, 'lost-cities.webp'));
+    expect(readdirSync(into)).toEqual(['lost-cities.webp']);
   });
 
-  it('still names what is on disk when a run stops, making the folder where there is none', async () => {
+  it('writes nothing when a run is stopped at its first game, but still makes the folder', async () => {
     const fetch = vi.fn<Fetch>(() => Promise.resolve(status(429)));
-    expect(await run(['lost-cities'], { dir, fetch, exec: fakeMagick('10 10').exec })).toBe(0);
-    expect(seedArt(dir)).toEqual([]);
+    expect(await go(['lost-cities'], { fetch, exec: fakeMagick('10 10').exec })).toBe(0);
+    expect(readdirSync(out)).toEqual([]);
   });
 
   it('goes through every game when given none', async () => {
     const fetch = vi.fn<Fetch>(() => Promise.resolve(status(429)));
-    await run([], { dir, fetch, exec: fakeMagick('10 10').exec });
+    await go([], { fetch, exec: fakeMagick('10 10').exec });
     // Catan is first, and stops the run.
     expect(fetch).toHaveBeenCalledWith(IMAGE(9156909), expect.anything());
   });
