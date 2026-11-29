@@ -1,7 +1,7 @@
 // Where a request's time goes, read straight off its response: each phase
 // timed with phase() during the request, and each GraphQL field that did
 // work, are written into the response's `Server-Timing` header
-// (api/graphql.ts), so `curl -i` or the browser's dev tools show it, and
+// (api/_api.ts), so `curl -i` or the browser's dev tools show it, and
 // jbhirsh/ci's probe (jbhirsh/ci#151) reads it on each deployment (#354).
 //
 // An instance's first API request also carries `cold`, and `loaded`: the
@@ -51,7 +51,7 @@
 // carries `loaded` as `instance.loaded_ms`.
 //
 // Imports Node's own modules and Sentry, nothing of the app's: only the API
-// loads it (api/_db/client.ts, api/graphql.ts), never the build's scripts.
+// loads it (api/_db/client.ts, api/_api.ts), never the build's scripts.
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { performance } from 'node:perf_hooks';

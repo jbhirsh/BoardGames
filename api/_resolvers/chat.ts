@@ -68,7 +68,7 @@ const RETRY_DELAY_MS = 1000;
 // covers them and Sentry's flush after.
 const GEMINI_BUDGET_MS = 45_000;
 
-/** How many questions a day every caller shares; see api/graphql.ts, which builds the limiter. */
+/** How many questions a day every caller shares; see api/_api.ts, which builds the limiter. */
 export const CHAT_DAILY_LIMIT = 500;
 
 // The client keys its notice on the code; the message reads sensibly on its own.

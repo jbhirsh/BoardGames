@@ -15,7 +15,7 @@ import { reportError } from './_lib/sentry.js';
 // Files in api/ that start with `_` are not exposed as routes by Vercel.
 //
 // The owner's sign-in (#296), with Better Auth at /api/auth/* (vercel.json
-// rewrites it to api/graphql.ts, which hands it here): Google by redirect,
+// rewrites it to the function, api/_api.ts, which hands it here): Google by redirect,
 // then a passkey (Face ID) added once signed in. Any Google account can sign
 // in; only the one whose verified email is SUGGESTIONS_TO is the owner
 // (ownerSessionReader), and everyone else's session counts for nothing, as

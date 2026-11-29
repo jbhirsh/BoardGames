@@ -48,7 +48,7 @@ changing the module.
 - **Owner mutations must be JSON.** CSRF protection is Better Auth's session cookie's
   SameSite=Lax, then the JSON media type (`api/_lib/json.ts`), which a cross-site form can't
   send without a preflight: every POST to `/api/graphql` must be JSON (checked on the headers as
-  they arrived, in `api/graphql.ts`), Yoga's CSRF plugin refuses a GET without its header, only
+  they arrived, in `api/_api.ts`), Yoga's CSRF plugin refuses a GET without its header, only
   a query is served over GET, and CORS stays off. `/api/auth/*` is Better Auth's (`api/_auth.ts`),
   ahead of that gate: it checks the Origin of every POST itself, and answers only the routes the
   app uses.
@@ -97,7 +97,7 @@ changing the module.
 - **Every field resolver is timed into `Server-Timing`** by `api/_resolvers/timed.ts`, wrapped round
   the schema `createSchema` builds in `api/_resolvers/index.ts`: a resolver added any other way (a
   second schema, a Yoga plugin) isn't timed.
-- **Every outside call goes through `phase()` where `realDeps()` injects it** (`api/graphql.ts`), so
+- **Every outside call goes through `phase()` where `realDeps()` injects it** (`api/_api.ts`), so
   it's a span and a `Server-Timing` entry; the services stay free of Sentry, as **nothing the build's
   scripts or the eval load may import it** (`connection.ts`, `rulesAssistant.ts`, `bggSite.ts`):
   database spans are added in `api/_db/client.ts`, Gemini's through `streamRulesAnswer`'s `instrument`.

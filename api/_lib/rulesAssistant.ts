@@ -168,7 +168,7 @@ export interface StreamRulesAnswerOptions {
   maxOutputTokens?: number;
   /** Abandons the call, streamed reply included, after this long; omitted, it waits indefinitely. */
   timeoutMs?: number;
-  /** Wraps Gemini's client before the call: the API traces it (api/graphql.ts), the eval doesn't. */
+  /** Wraps Gemini's client before the call: the API traces it (api/_api.ts), the eval doesn't. */
   instrument?: (client: GoogleGenAI) => GoogleGenAI;
 }
 
