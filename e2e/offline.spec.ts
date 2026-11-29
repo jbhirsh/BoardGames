@@ -1,6 +1,6 @@
 import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { test, expect, operationOf } from './fixtures';
-import { GAMES_ANSWER } from './games';
+import { GAMES, GAMES_ANSWER } from './games';
 
 // The service worker (src/sw/sw.ts) is blocked for every other spec.
 test.use({ serviceWorkers: 'allow' });
@@ -34,9 +34,26 @@ async function workerWith(context: BrowserContext, ...preludes: string[]) {
 
 test.beforeEach(({ context }) => workerWith(context));
 
-/** Waits until the service worker has installed and controls the page. */
+/**
+ * Waits until the service worker has installed and controls the page, and
+ * has the games query's answer saved. A page's first ask goes past a worker
+ * that doesn't control it yet, so the saved answer is the one the page asks
+ * for again when the worker takes control: going offline before that leaves
+ * the collection with no copy to come from.
+ */
 async function controlled(page: Page) {
   await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+  await answerSaved(page);
+}
+
+/**
+ * Waits until the service worker has the games query's answer saved (under
+ * GAMES_KEY, src/utils/offline.ts), which the collection offline comes from.
+ */
+async function answerSaved(page: Page) {
+  await expect
+    .poll(() => page.evaluate(async () => (await caches.match('/api/graphql?operationName=Games')) !== undefined))
+    .toBe(true);
 }
 
 /** A rulebook no test here saves, so only the network could give it. */
@@ -174,6 +191,7 @@ test('after a first visit, the installed site lists the collection, checks words
 }) => {
   await page.goto('/');
   await controlled(page);
+  await answerSaved(page);
   // Box art opened in its own tab is a page too, and must not stand in for
   // the app.
   await page.goto('/images/catan.webp');
@@ -181,6 +199,7 @@ test('after a first visit, the installed site lists the collection, checks words
 
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 2, name: 'Our Collection' })).toBeVisible();
+  await expect(page.getByText(`${GAMES.length} games`, { exact: true })).toBeVisible();
   // Box art, saved at install: the hero's Catan box drew.
   const box = page.getByRole('button', { name: 'Show Catan in the list' });
   await expect.poll(() => box.evaluate((cover) => cover.querySelector('img')?.naturalWidth ?? 0)).toBeGreaterThan(0);
@@ -205,6 +224,25 @@ test('after a first visit, the installed site lists the collection, checks words
   await page.getByRole('spinbutton', { name: /Military/ }).fill('5');
   await page.getByRole('spinbutton', { name: /Civilian/ }).fill('10');
   await expect(page.getByText('15 VP', { exact: true })).toBeVisible();
+});
+
+test('a first visit has the collection saved once the service worker takes control, and lists it offline', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/');
+  await expect(page.getByText(`${GAMES.length} games`, { exact: true })).toBeVisible();
+  // That first ask went past a worker not yet in charge. Taking control, it
+  // has the page ask once more, and keeps that answer: no reload needed.
+  await controlled(page);
+  await answerSaved(page);
+  await goOffline(context);
+
+  await page.reload();
+  await expect(page.getByText(`${GAMES.length} games`, { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: `Show details for ${GAMES[0].name}` })).toBeVisible();
+  await expect(page.getByText("The collection didn't load", { exact: false })).toHaveCount(0);
+  await goOnline(context);
 });
 
 test("the wishlist, seen once online, lists its games offline from the games query's saved answer", async ({

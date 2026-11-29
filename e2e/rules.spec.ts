@@ -1,6 +1,15 @@
 import { GAMES } from './games';
 import type { Locator } from '@playwright/test';
-import { test, expect, nextOperation, stubOperation, answerStream, streamRefusal, CHAT_ANSWER } from './fixtures';
+import {
+  test,
+  expect,
+  holdGames,
+  nextOperation,
+  stubOperation,
+  answerStream,
+  streamRefusal,
+  CHAT_ANSWER,
+} from './fixtures';
 
 const GAME = 'Far-Out Questions';
 const SLUG = 'far-out-questions';
@@ -39,6 +48,19 @@ test('a rules page shows the rulebook and the assistant answers a question', asy
   await expect(page.getByText('Every player', { exact: true })).toHaveRole('strong');
   await expect(page.getByText(CHAT_ANSWER)).toHaveCount(0);
   await expect(page.getByPlaceholder('Ask a rules question...')).toHaveValue('');
+});
+
+test('a rules page opened before the games query answers waits behind its grey header, then opens the book', async ({
+  page,
+}) => {
+  const release = await holdGames(page);
+  await page.goto('/rules/catan');
+  await expect(page.getByText('Loading…')).toBeAttached();
+  await expect(page.getByRole('banner')).toHaveAttribute('aria-busy', 'true');
+  await expect(page.getByRole('heading', { name: 'Game not found' })).toHaveCount(0);
+  release();
+  await expect(page.getByRole('heading', { level: 1, name: 'Catan' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Catan rules' }).getByRole('button', { name: 'Search' })).toBeEnabled();
 });
 
 test("a game's house rules open above its rulebook, on every tab", async ({ page }) => {

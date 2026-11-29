@@ -44,6 +44,28 @@ test('players and time filters narrow the list and survive a reload', async ({ p
   await expect(page).toHaveURL(/\/\?d=15&p=2$/);
 });
 
+test('a full reload scrolled down the list loads the collection again, keeping its filters and open row', async ({
+  page,
+}) => {
+  await page.goto('/?p=4');
+  const toggle = page.getByRole('button', { name: 'Show details for Catan' });
+  await toggle.click();
+  await expect(page.getByRole('button', { name: 'Hide details for Catan' })).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const before = await page.evaluate(() => window.scrollY);
+  expect(before).toBeGreaterThan(0);
+
+  await page.reload();
+  // The list is empty on the first render, until the games query answers,
+  // so the browser's restore can't reach as far down as it was: the page
+  // lands no lower (#376's plan accepts this for a reload; in-app Back keeps
+  // its place). What the address and its history entry hold is kept.
+  await expect(page).toHaveURL(/\/\?p=4$/);
+  await expect(page.getByRole('button', { name: 'Hide details for Catan' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '4 players', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => window.scrollY)).toBeLessThanOrEqual(before);
+});
+
 test('a time budget keeps the quick games, and an old bucket link opens one', async ({ page }) => {
   // "Medium" from before budgets opens as up to an hour.
   await page.goto('/?d=medium');

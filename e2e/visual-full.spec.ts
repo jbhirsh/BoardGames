@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { CORE, GRID, MORE, prepare, shoot } from './visual';
+import { CORE, GRID, MORE, collectionIn, prepare, shoot } from './visual';
 
 // Every state in both themes, in desktop Safari (see visual.ts), which
 // covers every style the app has.
@@ -35,6 +35,7 @@ for (const theme of ['light', 'dark'] as const) {
         await prepare(page, theme);
         await page.goto(url);
         await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();
+        await collectionIn(page);
         await shoot(page, `${name}-${theme}`, true);
       });
     }
@@ -44,6 +45,7 @@ for (const theme of ['light', 'dark'] as const) {
 test("the toggle's dark theme", async ({ page }) => {
   await prepare(page, 'light');
   await page.goto('/');
+  await collectionIn(page);
   await page.getByRole('radio', { name: 'Dark' }).click();
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
   await shoot(page, 'home-toggled-dark');

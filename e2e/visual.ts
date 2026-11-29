@@ -84,6 +84,7 @@ export const CORE: Scenario[] = [
     open: async (page) => {
       await page.goto('/');
       await expect(page.getByRole('heading', { level: 1, name: 'Our Game Room' })).toBeVisible();
+      await collectionIn(page);
     },
   },
   {
@@ -120,6 +121,7 @@ export const GRID: Scenario[] = [
     open: async (page) => {
       await page.goto('/?v=grid');
       await expect(page.getByRole('heading', { level: 2, name: 'Our Collection' })).toBeVisible();
+      await collectionIn(page);
     },
   },
   {
@@ -328,8 +330,8 @@ export const SIGN_IN: Scenario[] = [
 
 /**
  * Holds the games query out for good, as a first visit's slow network does
- * before the service worker has an answer saved: what it brings shows as
- * grey bars (`waitingForBgg`, the wishlist's loading cards).
+ * before the service worker has an answer saved: the collection and the
+ * wishlist show their grey cards or rows, the pages their grey headers.
  */
 async function gamesNeverAnswer(page: Page): Promise<void> {
   await page.route(
@@ -339,6 +341,22 @@ async function gamesNeverAnswer(page: Page): Promise<void> {
   );
 }
 
+/** Fails the games query, as no network and nothing saved does: the pages say it didn't load. */
+async function gamesFail(page: Page): Promise<void> {
+  await page.route(
+    (url) => url.pathname === '/api/graphql',
+    (route) => (operationOf(route.request())?.operationName === 'Games' ? route.abort('failed') : route.fallback()),
+  );
+}
+
+/**
+ * Waits until the collection is in: its count, which is there only then. Not
+ * visible: a page showing the wishlist keeps the collection mounted, hidden.
+ */
+export async function collectionIn(page: Page): Promise<void> {
+  await expect(page.getByText(/^\d+ games?$/).first()).toBeAttached();
+}
+
 /** The games query's states: a first visit still waiting for it, and the owner's tools on every entry it brings. */
 export const GAMES_STATES: Scenario[] = [
   {
@@ -346,7 +364,7 @@ export const GAMES_STATES: Scenario[] = [
     open: async (page) => {
       await gamesNeverAnswer(page);
       await page.goto('/');
-      await expect(page.getByRole('heading', { level: 2, name: 'Our Collection' })).toBeVisible();
+      await expect(page.getByLabel('Loading the collection')).toBeVisible();
     },
   },
   {
@@ -354,7 +372,50 @@ export const GAMES_STATES: Scenario[] = [
     open: async (page) => {
       await gamesNeverAnswer(page);
       await page.goto('/?v=grid');
-      await expect(page.getByRole('heading', { level: 3, name: 'Azul' })).toBeVisible();
+      await expect(page.getByLabel('Loading the collection')).toBeVisible();
+    },
+  },
+  {
+    name: 'collection-failed',
+    open: async (page) => {
+      await gamesFail(page);
+      await page.goto('/');
+      await expect(page.getByText("The collection didn't load.", { exact: false })).toBeVisible();
+    },
+  },
+  {
+    name: 'rules-loading',
+    open: async (page) => {
+      await gamesNeverAnswer(page);
+      await page.goto('/rules/catan');
+      await expect(page.getByRole('banner')).toHaveAttribute('aria-busy', 'true');
+    },
+  },
+  {
+    name: 'rules-failed',
+    open: async (page) => {
+      await gamesFail(page);
+      await page.goto('/rules/catan');
+      await expect(page.getByText("The rules didn't load.", { exact: false })).toBeVisible();
+    },
+  },
+  {
+    // The pad works from code; only its header waits.
+    name: 'score-loading',
+    open: async (page) => {
+      await gamesNeverAnswer(page);
+      await page.goto('/score/7-wonders');
+      await expect(page.getByRole('banner')).toHaveAttribute('aria-busy', 'true');
+      await expect(page.getByRole('spinbutton').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'word-checker-loading',
+    open: async (page) => {
+      await gamesNeverAnswer(page);
+      await page.goto('/word-checker');
+      await expect(page.getByRole('banner')).toHaveAttribute('aria-busy', 'true');
+      await expect(page.getByPlaceholder('Enter a word...')).toBeVisible();
     },
   },
   {
@@ -454,6 +515,7 @@ export const MORE: Scenario[] = [
     name: 'filter-open',
     open: async (page) => {
       await page.goto('/?d=60&k=strategy');
+      await collectionIn(page);
       await page.getByRole('button', { name: 'Players', exact: true }).click();
       await expect(page.getByRole('radio', { name: '2 players' })).toBeVisible();
     },
@@ -521,6 +583,7 @@ export const MORE: Scenario[] = [
     name: 'score-hearts',
     open: async (page) => {
       await page.goto('/score/card-deck/hearts');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       for (const [i, name] of ['Ana', 'Ben', 'Cy'].entries()) await page.getByLabel(`Player ${i + 1} name`).fill(name);
       await page.getByRole('spinbutton', { name: 'Ana' }).fill('13');
       await page.getByRole('spinbutton', { name: 'Ben' }).fill('9');
@@ -540,6 +603,7 @@ export const MORE: Scenario[] = [
     open: async (page) => {
       await stubDefinition(page, 'A curved fruit.');
       await page.goto('/word-checker');
+      await expect(page.getByRole('heading', { level: 1, name: 'Word Checker' })).toBeVisible();
       await page.getByPlaceholder('Enter a word...').fill('banana');
       await page.getByRole('button', { name: 'Check' }).click();
       await expect(page.getByText('A curved fruit.')).toBeVisible();

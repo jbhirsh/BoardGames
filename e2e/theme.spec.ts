@@ -61,6 +61,15 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.addScriptTag({ content: axe.source });
       const failures = await page.evaluate(async () => {
         const { axe: injected } = window as unknown as { axe: Axe };
+        // Measured at rest: the heading shows before the collection arrives, and
+        // a control fading in from its loading state would read mid-fade. Looping
+        // animations (a loading pulse) never finish, so they aren't waited for.
+        await Promise.allSettled(
+          document
+            .getAnimations()
+            .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+            .map((a) => a.finished),
+        );
         const result = await injected.run(document, { runOnly: ['color-contrast'] });
         return result.violations.flatMap((v) => v.nodes.map((n) => n.target.join(' ')));
       });

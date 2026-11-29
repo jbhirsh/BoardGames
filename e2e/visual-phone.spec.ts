@@ -1,10 +1,11 @@
 import { test, expect } from './fixtures';
-import { GAMES_STATES, GRID, LINKS, SIGN_IN, prepare, shoot } from './visual';
+import { GAMES_STATES, GRID, LINKS, SIGN_IN, collectionIn, prepare, shoot } from './visual';
 
 // What only a phone shows, on the iPhone (see visual.ts).
 test('the filter sheet', async ({ page }) => {
   await prepare(page, 'light');
   await page.goto('/');
+  await collectionIn(page);
   await page.getByRole('button', { name: /^Filters/ }).click();
   await expect(page.getByRole('dialog', { name: 'Filters' })).toBeVisible();
   await shoot(page, 'filter-sheet-light');
