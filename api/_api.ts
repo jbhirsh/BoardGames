@@ -1,19 +1,18 @@
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { toNodeHandler } from 'better-auth/node';
-import { auth, ownerSessionReader } from './_auth.js';
 import { bggSpelling, fetchBggItem, lookupById, lookupGame } from './_lib/bgg.js';
 import { isJsonRequest } from './_lib/json.js';
 import { ownerEmail, baseUrl, resendMailer, type Mailer } from './_lib/mail.js';
 import { getLimiter, type RateLimiter } from './_lib/rateLimit.js';
 import { database } from './_db/client.js';
-import { assembleRulesText, streamRulesAnswer } from './_lib/rulesAssistant.js';
+import { assembleRulesText, loadGemini, streamRulesAnswer } from './_lib/rulesAssistant.js';
 import { flushSentry, initSentry, instrumentGemini, reportError, tagSynthetic } from './_lib/sentry.js';
 import { markLoaded, phase, phaseSync, serverTimingHeader, timeRequest, type Timing } from './_lib/timing.js';
 import { CHAT_DAILY_LIMIT } from './_resolvers/chat.js';
 import type { ApiDeps } from './_resolvers/context.js';
 import { createApi, notJson } from './_resolvers/index.js';
+import { lazyOwnerSession } from './_session.js';
 
 await initSentry();
 
@@ -44,6 +43,25 @@ const chatLimiter = getLimiter('chat', 10, 60);
 // production deployment with no database (getLimiter). Its window is a UTC
 // day, so the budget frees at midnight UTC.
 const chatDailyLimiter = getLimiter('chat-global', CHAT_DAILY_LIMIT, 86400, { timeoutMs: 2000, failClosed: true });
+
+/**
+ * A module loaded on first use, that load timed as the phase `name`; later
+ * calls reuse it, untimed. A failed load isn't kept here, so the next call
+ * tries again (though Node keeps a module's own error as it ran).
+ * Sign-in and Gemini load this way: each is a chunk of the bundle that a
+ * cold start doesn't compile (#385).
+ */
+function onFirstUse<T>(name: string, load: () => Promise<T>): () => Promise<T> {
+  let loaded: Promise<T> | undefined;
+  return () =>
+    (loaded ??= phase(name, load).catch((err: unknown) => {
+      loaded = undefined;
+      throw err;
+    }));
+}
+
+const signInCode = onFirstUse('auth.load', () => import('./_auth.js'));
+const geminiCode = onFirstUse('gemini.load', loadGemini);
 
 let deps: ApiDeps | undefined;
 
@@ -87,12 +105,20 @@ function buildDeps(): ApiDeps {
       assembleRulesText: (slug, parts) => phaseSync('rules.text', () => assembleRulesText(slug, parts)),
       // Until Gemini's answer starts; the `gen_ai` span instrumentGemini
       // adds runs on to the stream's end.
-      streamRulesAnswer: (options) =>
-        phase('gemini', () => streamRulesAnswer({ ...options, instrument: instrumentGemini })),
+      streamRulesAnswer: async (options) => {
+        await geminiCode();
+        return phase('gemini', () => streamRulesAnswer({ ...options, instrument: instrumentGemini }));
+      },
       apiKey: process.env.GEMINI_API_KEY ?? '',
     },
     limiters: { votes: timedLimiter('votes', limiters.votes), suggest: timedLimiter('suggestions', limiters.suggest) },
-    ownerSession: ownerSessionReader(auth, ownerEmail),
+    ownerSession: lazyOwnerSession(
+      async () => {
+        const { auth, ownerSessionReader } = await signInCode();
+        return ownerSessionReader(auth, ownerEmail);
+      },
+      (err) => reportError('auth: the session could not be read', err),
+    ),
   };
 }
 
@@ -119,6 +145,7 @@ const badJson = () => Response.json({ errors: [{ message: 'Requests must be vali
  */
 async function signIn(req: IncomingMessage, res: ServerResponse): Promise<void> {
   try {
+    const { auth, toNodeHandler } = await signInCode();
     const route = toNodeHandler(await phase('auth-init', () => auth()));
     await phase('auth.route', () => route(req, res));
   } catch (err) {

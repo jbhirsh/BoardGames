@@ -27,7 +27,9 @@ const signIn = vi.hoisted(() => ({
   fail: undefined as Error | undefined,
 }));
 
-vi.mock('../../api/_auth.js', () => ({
+vi.mock('../../api/_auth.js', async () => ({
+  // Better Auth's own adapter to Node, which _auth.ts passes on to _api.ts.
+  toNodeHandler: (await import('better-auth/node')).toNodeHandler,
   auth: vi.fn(async () => {
     if (signIn.fail) throw signIn.fail;
     return {
@@ -390,6 +392,19 @@ describe('api/_api.ts at /api/auth/*', () => {
     await handler(authReq('GET', '/api/auth/ok', {}), res as unknown as ServerResponse);
     await vi.waitFor(() => expect(res.body).toBe('{"ok":true}'));
     expect(res.headers['Server-Timing']).toMatch(/(^|, )auth-init;dur=[\d.]+;start=[\d.]+, total;dur=[\d.]+$/);
+  });
+
+  it("times loading sign-in's code on an instance's first sign-in request only", async () => {
+    vi.resetModules();
+    const fresh = (await import('../../api/_api')).default;
+    const first = streamRes();
+    await fresh(authReq('GET', '/api/auth/ok', {}), first as unknown as ServerResponse);
+    await vi.waitFor(() => expect(first.body).toBe('{"ok":true}'));
+    expect(first.headers['Server-Timing']).toMatch(/(^|, )auth\.load;dur=[\d.]+;start=[\d.]+, auth-init;/);
+    const second = streamRes();
+    await fresh(authReq('GET', '/api/auth/ok', {}), second as unknown as ServerResponse);
+    await vi.waitFor(() => expect(second.body).toBe('{"ok":true}'));
+    expect(second.headers['Server-Timing']).not.toMatch(/auth\.load/);
   });
 
   it("puts the Server-Timing on the plain error when Better Auth can't start", async () => {

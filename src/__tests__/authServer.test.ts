@@ -9,7 +9,6 @@ import {
   authLog,
   reportAuthError,
   authOrigin,
-  hasSessionCookie,
   makeAuth,
   ownerSessionReader,
   trustedOrigins,
@@ -394,15 +393,6 @@ describe('the owner check', () => {
     const read = await ownerSessionReader(getAuth, () => OWNER)({ cookie: 'better-auth.session_token=x.y' });
     expect(read).toEqual({ owner: false });
     expect(sentry.captureException).toHaveBeenCalledWith(new Error('BETTER_AUTH_SECRET not set'));
-  });
-
-  it('knows the cookie under either of its names, and nothing like it', () => {
-    expect(hasSessionCookie('better-auth.session_token=a')).toBe(true);
-    expect(hasSessionCookie('x=1; __Secure-better-auth.session_token=a')).toBe(true);
-    expect(hasSessionCookie(['x=1', '__Secure-better-auth.session_token=a'])).toBe(true);
-    expect(hasSessionCookie('my-better-auth.session_token=a')).toBe(false);
-    expect(hasSessionCookie('better-auth.session_data=a')).toBe(false);
-    expect(hasSessionCookie(undefined)).toBe(false);
   });
 });
 

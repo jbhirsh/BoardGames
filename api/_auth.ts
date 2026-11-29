@@ -2,6 +2,9 @@ import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, createAuthMiddleware, isAPIError } from 'better-auth/api';
 import { fromNodeHeaders } from 'better-auth/node';
+
+// For api/_api.ts, which loads this module only when a request needs it.
+export { toNodeHandler } from 'better-auth/node';
 import { oAuthProxy } from 'better-auth/plugins/oauth-proxy';
 import { passkey } from '@better-auth/passkey';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
@@ -9,6 +12,7 @@ import { database } from './_db/client.js';
 import { authAccount, authPasskey, authSession, authUser, authVerification } from './_db/schema.js';
 import type { Headers } from './_lib/json.js';
 import { isOwnerEmail } from './_lib/owner.js';
+import { hasSessionCookie } from './_session.js';
 import type { OwnerSession } from './_resolvers/context.js';
 import { reportError } from './_lib/sentry.js';
 
@@ -234,16 +238,6 @@ export function auth(env: Env = process.env): Promise<Auth> {
       throw err;
     });
   return instance;
-}
-
-// Better Auth's session cookie, under either of its names (`__Secure-` on
-// https). A request without one is signed out, with no lookup to make.
-const SESSION_COOKIE = /(^|;\s*)(__Secure-)?better-auth\.session_token=/;
-
-/** Whether a request carries a session cookie at all. */
-export function hasSessionCookie(cookie: string | string[] | undefined): boolean {
-  const value = Array.isArray(cookie) ? cookie.join('; ') : cookie;
-  return typeof value === 'string' && SESSION_COOKIE.test(value);
 }
 
 /**
