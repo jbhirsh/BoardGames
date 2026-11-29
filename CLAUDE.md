@@ -101,6 +101,10 @@ changing the module.
   it's a span and a `Server-Timing` entry; the services stay free of Sentry, as **nothing the build's
   scripts or the eval load may import it** (`connection.ts`, `rulesAssistant.ts`, `bggSite.ts`):
   database spans are added in `api/_db/client.ts`, Gemini's through `streamRulesAnswer`'s `instrument`.
+- **The CPU profiler crashes a worker thread's process**: `@sentry/profiling-node`'s native addon,
+  loaded in a worker, puts a timer on the main thread's event loop, and the worker's exit unloads
+  the addon before that timer's close runs (SIGSEGV). Tests that load it (`apiTracing.test.ts`)
+  run in forks, Vitest's default, and so does Stryker (`stryker.config.json`'s `vitest.pool`).
 - **Don't mix a filter `dispatch` with `navigate()`** in one handler: the dispatch wins and the
   navigation's params are dropped.
 

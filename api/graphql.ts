@@ -15,7 +15,7 @@ import { CHAT_DAILY_LIMIT } from './_resolvers/chat.js';
 import type { ApiDeps } from './_resolvers/context.js';
 import { createApi, notJson } from './_resolvers/index.js';
 
-initSentry();
+await initSentry();
 
 // The whole API: one Vercel function serving GraphQL (Yoga) at /api/graphql,
 // the schema in _schema.graphql and the resolvers in _resolvers/, and the

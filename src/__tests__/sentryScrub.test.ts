@@ -13,9 +13,9 @@ import { sentryCapture } from './helpers/sentry';
 const capture = sentryCapture();
 let consoleError: MockInstance<typeof console.error>;
 
-beforeAll(() => {
+beforeAll(async () => {
   vi.stubEnv('SENTRY_DSN', 'https://key@o1.ingest.sentry.io/1');
-  initSentry({ transport: capture.transport });
+  await initSentry({ transport: capture.transport });
 });
 
 afterAll(async () => {
