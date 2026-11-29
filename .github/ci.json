@@ -109,5 +109,15 @@
     "headers": { "x-synthetic": "probe" },
     "timeout": 60,
     "coldFirst": "Games"
+  },
+  "probe-node": {
+    "entry": ".vercel/output/functions/api/graphql.func/api/graphql.js",
+    "request": {
+      "name": "Games",
+      "path": "/api/graphql?operationName=Games&query=query%20Games%20%7B%20games%20%7B%20wishlist%20%7B%20id%20%7D%20%7D%20%7D",
+      "headers": { "x-graphql-yoga-csrf": "1" }
+    },
+    "env": ["DEV_DB_PATH"],
+    "timeout": 60
   }
 }
