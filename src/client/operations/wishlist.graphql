@@ -42,6 +42,10 @@ query Games {
       expands
       video
       image
+      art {
+        url
+        hash
+      }
       bggId
       year
     }
@@ -72,6 +76,10 @@ query Games {
       keywords
       video
       image
+      art {
+        url
+        hash
+      }
       bggId
       bggSummary
       detail {
@@ -87,6 +95,9 @@ query Games {
         sub
         slug
         label
+        url
+        size
+        hash
       }
       subgames {
         slug

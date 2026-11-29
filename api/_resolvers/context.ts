@@ -4,6 +4,7 @@
 // POST, whether its session is the owner's, and a way to set a cookie or
 // leave work running after the answer.
 
+import type { BlobBase } from '../_lib/blobFiles.js';
 import { isJsonRequest, type Headers } from '../_lib/json.js';
 import { clientIp, rateLimitRefusal, type RateLimiter } from '../_lib/rateLimit.js';
 import { phase } from '../_lib/timing.js';
@@ -24,6 +25,8 @@ export interface ApiDeps {
   /** The wishlist and suggestions: the database, the mailer and BoardGameGeek. */
   suggestions: SuggestionsDeps;
   chat: ChatDeps;
+  /** The public address of the Blob store the files are in (blobFiles.ts), or null where none is configured: the answer then names no files. */
+  blobBase: BlobBase | null;
   /** Per-IP limits, each failing open: votes (reads and writes), new suggestions. */
   limiters: { votes: RateLimiter | null; suggest: RateLimiter | null };
   /** Reads whether a request's session is the owner's (lazyOwnerSession in api/_session.ts, which loads api/_auth.ts's ownerSessionReader; a fake in tests). */

@@ -14,6 +14,13 @@
 // the wins the owner confirmed that BGG doesn't list (`owner_awards`),
 // which count as wins.
 //
+// The files are in Vercel Blob (#384): a rulebook carries its PDF's address,
+// size and hash and a game its box art's address and hash, each once the
+// indexing run (scripts/index-files.ts) has seen the file, and the page
+// links straight to them. The address is the store's public one
+// (api/_lib/blobFiles.ts) and a path. A rulebook's text is never in the
+// answer: the rules assistant reads it from its own table.
+//
 // The answer is the same for every caller, signed in or not, so it can be
 // served over GET and kept by the service worker; it reads no session.
 // Deliberately no rate limit: it's one read with no write, and a per-IP
@@ -24,6 +31,7 @@ import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { bggInfo, games, ownerAwards, rulebooks, subGames } from '../_db/schema.js';
 import type { CollectionGame } from '../_db/collectionRules.js';
 import type { Honour } from '../_lib/bgg.js';
+import { blobUrl, rulebookPath, type BlobBase } from '../_lib/blobFiles.js';
 import { wishlist, type SuggestionsDeps, type WishlistGame } from './suggestions.js';
 
 interface BggView {
@@ -42,11 +50,33 @@ type GameRow = typeof games.$inferSelect;
  * them for every collection game, and the schema's non-null fields would
  * refuse an answer without one.
  */
-type CollectionView = Omit<CollectionGame, 'players' | 'dur' | 'short' | 'group' | 'video' | 'image'> &
-  Pick<GameRow, 'players' | 'dur' | 'short' | 'video' | 'image'> & { group: string | null };
+type CollectionView = Omit<CollectionGame, 'players' | 'dur' | 'short' | 'group' | 'video' | 'image' | 'rulebooks'> &
+  Pick<GameRow, 'players' | 'dur' | 'short' | 'video' | 'image'> & {
+    group: string | null;
+    art: Art | null;
+    rulebooks: Array<CollectionGame['rulebooks'][number] & RulebookFile>;
+  };
+
+/** A game's box art in storage. */
+interface Art {
+  url: string;
+  hash: string;
+}
+
+/** Where a rulebook's PDF is and what it is, or nulls until it is indexed. */
+interface RulebookFile {
+  url: string | null;
+  size: number | null;
+  hash: string | null;
+}
+
+/** A game's art, when the store is known and the indexing run has seen its picture. */
+function artOf(base: BlobBase | null, g: Pick<GameRow, 'artPath' | 'artHash'>): Art | null {
+  return base && g.artPath && g.artHash ? { url: blobUrl(base, g.artPath), hash: g.artHash } : null;
+}
 
 export interface GamesAnswer {
-  wishlist: WishlistGame[];
+  wishlist: Array<WishlistGame & { art: Art | null }>;
   bgg: BggView[];
   collection: CollectionView[];
 }
@@ -59,7 +89,7 @@ function byGame<T extends { gameId: string }>(rows: T[]): Map<string, T[]> {
 }
 
 /** The collection's three tables, read at once, as the answer's list. */
-async function collection(db: LibSQLDatabase): Promise<CollectionView[]> {
+async function collection(db: LibSQLDatabase, base: BlobBase | null): Promise<CollectionView[]> {
   const [owned, subs, books] = await Promise.all([
     db
       .select()
@@ -87,11 +117,21 @@ async function collection(db: LibSQLDatabase): Promise<CollectionView[]> {
     keywords: g.keywords,
     video: g.video,
     image: g.image,
+    art: artOf(base, g),
     bggId: g.bggId,
     bggSummary: g.bggSummary,
     detail: g.detail,
     houseRules: g.houseRules,
-    rulebooks: (booksOf.get(g.id) ?? []).map((r) => ({ key: r.key, sub: r.subSlug, slug: r.slug, label: r.label })),
+    rulebooks: (booksOf.get(g.id) ?? []).map((r) => ({
+      key: r.key,
+      sub: r.subSlug,
+      slug: r.slug,
+      label: r.label,
+      // Only a file the indexing run has seen (it gave the hash) is linked.
+      url: base && r.hash ? blobUrl(base, rulebookPath(r.key)) : null,
+      size: r.size,
+      hash: r.hash,
+    })),
     subgames: (subsOf.get(g.id) ?? []).map((s) => ({
       slug: s.slug,
       kind: s.kind,
@@ -110,11 +150,11 @@ async function collection(db: LibSQLDatabase): Promise<CollectionView[]> {
   }));
 }
 
-export async function listGames(deps: Pick<SuggestionsDeps, 'db'>): Promise<GamesAnswer> {
+export async function listGames(deps: Pick<SuggestionsDeps, 'db'>, base: BlobBase | null): Promise<GamesAnswer> {
   const db = await deps.db();
   const [wanted, shelf, infos, awards] = await Promise.all([
     wishlist(deps),
-    collection(db),
+    collection(db, base),
     db.select().from(bggInfo),
     db.select().from(ownerAwards),
   ]);
@@ -142,5 +182,5 @@ export async function listGames(deps: Pick<SuggestionsDeps, 'db'>): Promise<Game
     bgg.push({ bggId, name: named?.name ?? `BoardGameGeek ${bggId}`, summary: null, weight: null, honours });
   }
   bgg.sort((a, b) => a.bggId - b.bggId);
-  return { wishlist: wanted, bgg, collection: shelf };
+  return { wishlist: wanted.map((g) => ({ ...g, art: artOf(base, g) })), bgg, collection: shelf };
 }

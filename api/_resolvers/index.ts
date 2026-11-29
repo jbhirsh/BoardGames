@@ -64,7 +64,8 @@ const Query = {
       return readVotes(await ctx.deps.db(), args.ids, args.anonId);
     }),
 
-  games: (_: unknown, __: unknown, ctx: ApiContext) => guarded(...SUGGESTIONS, () => listGames(ctx.deps.suggestions)),
+  games: (_: unknown, __: unknown, ctx: ApiContext) =>
+    guarded(...SUGGESTIONS, () => listGames(ctx.deps.suggestions, ctx.deps.blobBase)),
 
   pendingSuggestions: (_: unknown, __: unknown, ctx: ApiContext) =>
     guarded(...SUGGESTIONS, async () => {
