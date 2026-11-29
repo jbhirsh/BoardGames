@@ -232,6 +232,9 @@ export default defineConfig({
       sourcemaps: {
         filesToDeleteAfterUpload: ['./dist/**/*.map'],
       },
+      // Off for the cold-start bench's offline build (scripts/bench-cold.ts):
+      // no upload, release or telemetry, whatever token it finds.
+      disable: process.env.SENTRY_BUILD_PLUGIN === 'off',
     }),
   ],
   test: {

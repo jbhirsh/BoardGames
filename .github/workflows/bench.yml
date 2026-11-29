@@ -1,0 +1,122 @@
+# The API's cold start, benched (#368): scripts/bench-cold.ts builds the
+# API as Vercel deploys it (`vercel build`, offline), then jbhirsh/ci's
+# probe/node starts the built function in nine fresh Node processes, each
+# serving one games request, and reads the cold phases from its own
+# Server-Timing (`loaded`, `deps`, `db-open`, `total`, their medians); three
+# profiled load-only runs name the slowest imports. Its settings are the
+# `probe-node` key in .github/ci.json. job-summary tracks the numbers as it
+# does the deployments' probe (smoke.yml): a PR's are compared with main's
+# push runs, and one slower than usual is marked in the report and the PR's
+# comment. The runs need no outside service: a local database, no Turso,
+# Google or Sentry (the build fetches Vercel's builder from npm).
+#
+# Not a required check, so its trigger-level `paths:` filter is allowed (a
+# filtered-out required check would wait forever): it runs on a PR that
+# changes what the API loads or how it's built, and on every push to main,
+# unfiltered, so main's history fills. A slow number never fails it; only a
+# measuring that broke does (the build, an answer that isn't 2xx or lacks
+# Server-Timing, a run that hangs).
+name: Cold-start bench
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "api/**"
+      - "drizzle/**"
+      - "package.json"
+      - "package-lock.json"
+      - "vercel.json"
+      - "tsconfig*.json"
+      - "patches/**"
+      - ".github/ci.json"
+      - "scripts/bench-cold*"
+      - "scripts/db-migrate.ts"
+      - "scripts/db.ts"
+      - "scripts/check-auth-env.ts"
+      - "scripts/bgg-refresh.ts"
+      - "vite.config.ts"
+      - "rules-text/**"
+      - ".github/workflows/bench.yml"
+  push:
+    branches: [main]
+
+# A new push to a PR cancels the run for its old head, whose numbers no
+# longer matter. Each push to main is grouped by its own commit, so none
+# waits on, cancels or is cancelled by another: every one reaches the
+# history the PRs are compared with.
+concurrency:
+  group: bench-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('push-{0}', github.sha) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+# Nothing by default; each job asks for its own.
+permissions: {}
+
+jobs:
+  bench:
+    name: Cold-start bench
+    runs-on: ubuntu-latest
+    # Only a hang limit: the build takes about two minutes, and the runs
+    # wait on events (the server's listening line, each process's exit),
+    # each limited to the settings' `timeout`.
+    timeout-minutes: 15
+    # contents to check out the app; actions for the job summary's steps
+    # and earlier runs.
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      # No token is left in .git/config: nothing here uses git again.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      # `vercel build`, offline, into .vercel/output, migrating the bench's
+      # own database (.vercel/bench.db); scripts/bench-cold.ts says how and
+      # what it refuses. The driver runs in the next step, as its own action.
+      - name: Build the API as Vercel does
+        run: node scripts/bench-cold.ts --build-only
+
+      # The runs see only PATH, HOME and DEV_DB_PATH (the settings' `env`):
+      # no VERCEL_ENV, so Sentry's profiler isn't loaded (api/_lib/sentry.ts),
+      # and no DSN, so nothing is sent.
+      - name: Bench the cold start
+        id: probe
+        uses: jbhirsh/ci/probe/node@main
+        env:
+          DEV_DB_PATH: ${{ github.workspace }}/.vercel/bench.db
+
+      # The job's summary and report, with the bench's numbers tracked
+      # against main's push runs (`measurements-history-event`), the
+      # results file written even when the bench fails.
+      - name: Job summary
+        if: ${{ !cancelled() }}
+        uses: jbhirsh/ci/job-summary@main
+        with:
+          job: Cold-start bench
+          measurements: ${{ steps.probe.outputs.results }}
+          measurements-history-event: push
+
+  # Publishes the run's job report to the repository's Pages and keeps one
+  # comment on the PR with every job's summary (jbhirsh/ci's
+  # job-reports.yml), once the bench is done, failed or not; a push to main
+  # comments on no PR. Not a required check. The workflow's permissions: {}
+  # grants nothing, so it asks for what job-reports.yml's jobs need.
+  reports:
+    needs: [bench]
+    if: ${{ !cancelled() }}
+    permissions:
+      contents: write
+      actions: read
+      pull-requests: write
+    uses: jbhirsh/ci/.github/workflows/job-reports.yml@main
