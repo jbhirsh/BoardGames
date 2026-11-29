@@ -10,7 +10,14 @@ import { pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { createBuilder, type Rolldown } from 'vite';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { API_EXTERNALS, profilerUpFront, unexpectedImports, unshippedCode, type ApiChunk } from '../../vite.config.ts';
+import {
+  API_EXTERNALS,
+  lazyUpFront,
+  packageOf,
+  unexpectedImports,
+  unshippedCode,
+  type ApiChunk,
+} from '../../vite.config.ts';
 import { GamesDocument, SessionDocument } from '../gql/graphql';
 import { testDb, type TestDb } from './helpers/testDb';
 
@@ -193,12 +200,42 @@ describe('the API bundle', () => {
     );
   });
 
-  it("keeps the profiler in a chunk of its own, which only its import() loads (the build's own check)", () => {
-    const profiler = chunks.filter((chunk) =>
-      Object.keys(chunk.modules).some((id) => /[\\/]@sentry[\\/]profiling-node[\\/]/.test(id)),
+  it("keeps the profiler, Gemini and sign-in out of what a start loads, behind their import() (the build's own check)", () => {
+    const apiChunks = chunks.map((chunk) => ({ ...chunk, moduleIds: Object.keys(chunk.modules) }));
+    expect(lazyUpFront(apiChunks)).toEqual([]);
+    const held = (pattern: RegExp) =>
+      apiChunks.filter((chunk) => chunk.moduleIds.some((id) => pattern.test(id))).map((chunk) => chunk.isEntry);
+    for (const lazy of [
+      /[\\/]@sentry[\\/]profiling-node[\\/]/,
+      /[\\/]@google[\\/]genai[\\/]/,
+      /[\\/]better-auth[\\/]/,
+    ]) {
+      expect(held(lazy), String(lazy)).not.toContain(true);
+      expect(held(lazy), String(lazy)).not.toEqual([]);
+    }
+  });
+
+  it('loads every chunk beside only API_EXTERNALS, as the first chat or sign-in loads its own', async () => {
+    // A request that loads one fails the same way whether its chunk is
+    // missing or its call fails after (a chat with no key), so each is
+    // imported here directly, in a process of its own.
+    const files = chunks
+      .filter((chunk) => !chunk.isEntry)
+      .map((chunk) => pathToFileURL(join(dir, 'api/_bundle', chunk.fileName)).href);
+    const loader = spawn(
+      process.execPath,
+      ['--input-type=module', '-e', 'for (const file of process.argv.slice(1)) await import(file);', ...files],
+      {
+        cwd: process.cwd(),
+        env: { PATH: process.env.PATH, TMPDIR: process.env.TMPDIR },
+        stdio: ['ignore', 'ignore', 'pipe'],
+      },
     );
-    expect(profiler.map((chunk) => chunk.isEntry)).toEqual([false]);
-    expect(chunks.find((chunk) => chunk.isEntry)?.dynamicImports).toContain(profiler[0].fileName);
+    let stderr = '';
+    loader.stderr!.on('data', (data: Buffer) => (stderr += data.toString()));
+    const [code] = (await once(loader, 'exit')) as [number | null];
+    expect(stderr).toBe('');
+    expect(code).toBe(0);
   });
 
   it("gives every chunk a debug ID, so Sentry reads each one's stack frames as source", () => {
@@ -231,20 +268,50 @@ describe('unexpectedImports', () => {
   });
 });
 
-describe('profilerUpFront', () => {
+describe('lazyUpFront', () => {
   const PROFILER = '/app/node_modules/@sentry/profiling-node/build/esm/index.js';
+  const GEMINI = '/app/node_modules/@google/genai/dist/node/index.mjs';
+  const PASSKEY = '/app/node_modules/@better-auth/passkey/dist/index.mjs';
 
-  it('passes a profiler that only a dynamic import reaches', () => {
-    const entry = chunk('graphql.mjs', ['chunks/a.mjs'], { isEntry: true, dynamicImports: ['chunks/p.mjs'] });
-    const lazy = chunk('chunks/p.mjs', ['chunks/a.mjs'], { moduleIds: [PROFILER] });
-    expect(profilerUpFront([entry, chunk('chunks/a.mjs', []), lazy])).toEqual([]);
+  it('passes lazy packages that only a dynamic import reaches', () => {
+    const entry = chunk('graphql.mjs', ['chunks/a.mjs'], {
+      isEntry: true,
+      dynamicImports: ['chunks/p.mjs', 'chunks/g.mjs'],
+    });
+    const profiler = chunk('chunks/p.mjs', ['chunks/a.mjs'], { moduleIds: [PROFILER] });
+    const gemini = chunk('chunks/g.mjs', ['chunks/a.mjs'], { moduleIds: [GEMINI, PASSKEY] });
+    expect(lazyUpFront([entry, chunk('chunks/a.mjs', []), profiler, gemini])).toEqual([]);
   });
 
-  it('names the entry, or any chunk it imports statically, that holds the profiler', () => {
+  it('names the entry, or any chunk it imports statically, with the lazy packages each holds', () => {
     const entry = chunk('graphql.mjs', ['chunks/a.mjs'], { isEntry: true, moduleIds: [PROFILER] });
     const shared = chunk('chunks/a.mjs', ['chunks/b.mjs']);
-    const deeper = chunk('chunks/b.mjs', [], { moduleIds: ['/app/src/x.ts', PROFILER] });
-    expect(profilerUpFront([entry, shared, deeper])).toEqual(['graphql.mjs', 'chunks/b.mjs']);
+    const deeper = chunk('chunks/b.mjs', [], { moduleIds: ['/app/src/x.ts', PASSKEY, GEMINI, `${GEMINI}?x`] });
+    expect(lazyUpFront([entry, shared, deeper])).toEqual([
+      'graphql.mjs: @sentry/profiling-node',
+      'chunks/b.mjs: @better-auth/passkey, @google/genai',
+    ]);
+  });
+
+  it('passes packages a start needs, such as Sentry itself', () => {
+    const entry = chunk('graphql.mjs', [], {
+      isEntry: true,
+      moduleIds: ['/app/node_modules/@sentry/node/build/esm/index.js'],
+    });
+    expect(lazyUpFront([entry])).toEqual([]);
+  });
+});
+
+describe('packageOf', () => {
+  it('names the package a module is in, scoped or not, by its last node_modules', () => {
+    expect(packageOf('/app/node_modules/zod/v4/index.js')).toBe('zod');
+    expect(packageOf('/app/node_modules/@sentry/node/build/esm/index.js')).toBe('@sentry/node');
+    expect(packageOf('/app/node_modules/a/node_modules/@b/c/x.js')).toBe('@b/c');
+    expect(packageOf('C:\\app\\node_modules\\jose\\x.js')).toBe('jose');
+  });
+
+  it("answers undefined for the app's own modules", () => {
+    expect(packageOf('/app/api/_api.ts')).toBeUndefined();
   });
 });
 
