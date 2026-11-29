@@ -206,11 +206,41 @@ describe('AdminItemControls', () => {
       change.focus();
       fireEvent.click(change);
       const sheet = await screen.findByRole('dialog');
-      // The dialog takes focus in an effect after it mounts; move focus only once it has.
-      await waitFor(() => expect(sheet).toHaveFocus());
+      expect(sheet).toHaveFocus();
       const use = within(sheet).getAllByRole('button', { name: /^Use / })[0];
       use.focus();
       // Typing in the form re-renders the parent, and its inline onClose with it.
+      fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Root 2' } });
+      expect(use).toHaveFocus();
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+      expect(change).toHaveFocus();
+    });
+
+    it('has the sheet hold focus the moment it appears, so a card focused straight away keeps it', async () => {
+      stubGraphql({ PreviewGame: () => ({ previewGame: two }) });
+      const { form } = open();
+      const change = within(form).getByRole('button', { name: 'Change match' });
+      change.focus();
+      // A MutationObserver runs as soon as the sheet is in the DOM, before
+      // anything React leaves for a later task: as early as a person can act.
+      let focusedOnArrival: Element | null = null;
+      let use: HTMLElement | undefined;
+      const seen = new MutationObserver(() => {
+        const dialog = document.querySelector('[role="dialog"]');
+        if (!dialog || use) return;
+        focusedOnArrival = document.activeElement;
+        use = within(dialog as HTMLElement).getAllByRole('button', { name: /^Use / })[0];
+        use.focus();
+      });
+      seen.observe(document.body, { childList: true, subtree: true });
+      let sheet: HTMLElement;
+      try {
+        fireEvent.click(change);
+        sheet = await screen.findByRole('dialog');
+      } finally {
+        seen.disconnect();
+      }
+      expect(focusedOnArrival).toBe(sheet);
       fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Root 2' } });
       expect(use).toHaveFocus();
       fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
