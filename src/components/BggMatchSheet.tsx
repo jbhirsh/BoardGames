@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import type { PreviewDetails } from '../utils/lookupNotice';
 import { useDialogFocus } from '../hooks/useDialogFocus';
@@ -33,12 +33,14 @@ export default function BggMatchSheet({ name, matches, current, onPick, onClose 
   // to the dialog each time its close function changes, which a parent's
   // re-render (an inline onClose) would do while a card button is focused.
   const closing = useRef(onClose);
-  useEffect(() => {
+  useLayoutEffect(() => {
     closing.current = onClose;
   });
   const close = useCallback(() => closing.current(), []);
-  // Before the dialog takes focus, so it is what had it that gets it back.
-  useEffect(() => {
+  // Before the dialog takes focus (in useDialogFocus's layout effect, below),
+  // so it is what had it that gets it back; a layout effect too, or it would
+  // run after that one and record the dialog.
+  useLayoutEffect(() => {
     const opener = document.activeElement;
     return () => {
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus();

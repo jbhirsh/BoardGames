@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from 'react';
+import { useLayoutEffect, type RefObject } from 'react';
 
 const FOCUSABLE =
   'a[href], area[href], input:not([disabled]), select:not([disabled]), ' +
@@ -11,12 +11,19 @@ const FOCUSABLE =
  * dialog, Escape closes it, and Tab and Shift+Tab cycle through what is
  * inside rather than leaving it. The dialog itself takes tabIndex={-1} so it
  * can hold focus before anything inside does.
+ *
+ * A layout effect, so the dialog holds focus from the commit that puts it
+ * in the DOM. A passive effect runs a task later when the render was not
+ * an input's (a dialog opened once a request answers): anything focused
+ * in between, a card button tapped as the sheet appeared, would have focus
+ * taken back by the dialog when the effect caught up. Without scrolling:
+ * the page stays where it was under the dialog.
  */
 export function useDialogFocus(ref: RefObject<HTMLElement | null>, open: boolean, onClose: () => void) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return;
     const dialog = ref.current;
-    dialog?.focus();
+    dialog?.focus({ preventScroll: true });
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         onClose();
