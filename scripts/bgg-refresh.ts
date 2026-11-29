@@ -1,12 +1,13 @@
 // Keeps `bgg_info` (api/_db/schema.ts) current: in a production build, after
-// the migrations (vercel.json's buildCommand), it fills the row of any BGG
-// id the site knows but the table lacks (a game new in src/data/games.ts, a
-// wishlist game BGG didn't answer for), then refreshes the oldest rows past
-// REFRESH_AFTER_MS, at most PER_BUILD in all, one request at a time with no
-// pause between them (jbhirsh/ci#58). It never fails the build: a miss (a
-// 429 included) is logged and tried again by the next one. Previews (a PR's,
-// Dependabot's) never run it, so they add nothing to BGG's load; nor does a
-// production build of any branch but main.
+// the migrations and the collection's import (vercel.json's buildCommand),
+// it fills the row of any BGG id the site knows but the table lacks (a game
+// new in src/data/games.ts or in the collection's rows, the games inside
+// them included; a wishlist game BGG didn't answer for), then refreshes the
+// oldest rows past REFRESH_AFTER_MS, at most PER_BUILD in all, one request
+// at a time with no pause between them (jbhirsh/ci#58). It never fails the
+// build: a miss (a 429 included) is logged and tried again by the next one.
+// Previews (a PR's, Dependabot's) never run it, so they add nothing to BGG's
+// load; nor does a production build of any branch but main.
 //
 //   npm run bgg-refresh          the development database (DEV_DB_PATH)
 //
@@ -21,7 +22,7 @@ import { asc, eq, ne } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { open, recordedEnvironment, type Env } from '../api/_db/connection.ts';
 import { checkEnvironment } from '../api/_db/environment.ts';
-import { bggInfo, games, ownerAwards } from '../api/_db/schema.ts';
+import { bggInfo, games, ownerAwards, subGames } from '../api/_db/schema.ts';
 import { fetchBggItem, fetchBggWeight, type FetchLike } from '../api/_lib/bggSite.ts';
 import { deployTarget } from './db-migrate.ts';
 
@@ -109,6 +110,7 @@ export async function refresh(env: Env, arg: string | undefined, deps: RefreshDe
         deps.collection ?? (() => readFile(new URL('../src/data/games.ts', import.meta.url), 'utf8'))
       )();
       const listed = await db.select({ bggId: games.bggId }).from(games).where(ne(games.status, 'removed'));
+      const inside = await db.select({ bggId: subGames.bggId }).from(subGames);
       const rows = await db
         .select({ bggId: bggInfo.bggId, fetchedAt: bggInfo.fetchedAt, honoursFrom: bggInfo.honoursFrom })
         .from(bggInfo)
@@ -119,7 +121,7 @@ export async function refresh(env: Env, arg: string | undefined, deps: RefreshDe
       const known = [
         ...new Set([
           ...collectionIds(source),
-          ...listed.flatMap((g) => (g.bggId ? [g.bggId] : [])),
+          ...[...listed, ...inside].flatMap((g) => (g.bggId ? [g.bggId] : [])),
           ...rows.flatMap((r) => (r.honoursFrom ? [r.honoursFrom] : [])),
           ...awarded.map((a) => a.bggId),
         ]),
