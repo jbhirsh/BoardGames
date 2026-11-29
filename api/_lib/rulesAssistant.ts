@@ -176,7 +176,8 @@ export interface StreamRulesAnswerOptions {
 export async function streamRulesAnswer(
   options: StreamRulesAnswerOptions,
 ): Promise<AsyncGenerator<GenerateContentResponse>> {
-  const client = new GoogleGenAI({ apiKey: options.apiKey });
+  // v1beta pinned: @google/genai 3 defaults the Developer API to v1, which lacks some models.
+  const client = new GoogleGenAI({ apiKey: options.apiKey, apiVersion: 'v1beta' });
   const ai = options.instrument ? options.instrument(client) : client;
   return ai.models.generateContentStream({
     model: RULES_ASSISTANT_MODEL,
