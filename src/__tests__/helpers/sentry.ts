@@ -15,9 +15,16 @@ export interface SentSpan {
   attributes: Record<string, { value: unknown }>;
 }
 
-/** What the SDK sent: each span, log and error event, and every envelope's raw text. */
+/** A profile chunk as the SDK sends it: its profiler's id, and what it sampled. */
+interface SentProfileChunk {
+  profiler_id: string;
+  profile: { samples: unknown[]; frames: Array<{ function?: string }> };
+}
+
+/** What the SDK sent: each span, log, error event and profile chunk, and every envelope's raw text. */
 export interface Sent {
   spans: SentSpan[];
+  profileChunks: SentProfileChunk[];
   logs: Array<{ body: string; level: string; attributes?: Record<string, { value: unknown }> }>;
   events: Array<Record<string, unknown>>;
   /** Each envelope's trace header: its trace's dynamic sampling context. */
@@ -54,7 +61,7 @@ export function sentryCapture(): Capture {
 }
 
 function parse(bodies: readonly string[]): Sent {
-  const sent: Sent = { spans: [], logs: [], events: [], traces: [], raw: bodies.join('\n') };
+  const sent: Sent = { spans: [], profileChunks: [], logs: [], events: [], traces: [], raw: bodies.join('\n') };
   for (const body of bodies) {
     // An envelope is its header, then each item's header and payload, one JSON line each.
     const [header, ...lines] = body.split('\n').filter(Boolean);
@@ -66,6 +73,7 @@ function parse(bodies: readonly string[]): Sent {
       if (type === 'span') sent.spans.push(...(payload.items as SentSpan[]));
       else if (type === 'log') sent.logs.push(...(payload.items as Sent['logs']));
       else if (type === 'event') sent.events.push(payload);
+      else if (type === 'profile_chunk') sent.profileChunks.push(payload as unknown as SentProfileChunk);
     }
   }
   return sent;

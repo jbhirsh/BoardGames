@@ -14,9 +14,9 @@ import { sentryCapture, type SentSpan } from './helpers/sentry';
 
 const capture = sentryCapture();
 
-beforeAll(() => {
+beforeAll(async () => {
   vi.stubEnv('SENTRY_DSN', 'https://key@o1.ingest.sentry.io/1');
-  initSentry({ transport: capture.transport });
+  await initSentry({ transport: capture.transport });
 });
 
 afterAll(async () => {

@@ -11,6 +11,16 @@
 //     and Gemini's client is wrapped explicitly (instrumentGemini): Sentry's
 //     automatic patching can't reach a module imported before init, as
 //     every import is in ESM.
+//   - On Vercel (production and previews), every traced request is
+//     profiled too (nodeProfilingIntegration): a CPU profile runs while any
+//     sampled span is open, and each span links it. Loading the profiler
+//     adds about 137 ms to a cold start's `loaded` (about 3 s), over #354's
+//     limit of 50 ms; the owner chose real traffic's profiles over it.
+//     Anywhere else (development, tests, the build's scripts) it isn't
+//     imported. A profiler that fails to load (its native binary, for an
+//     unsupported Node or platform) leaves Sentry up without profiling, and
+//     says why in a warning. It starts with init, after the function's
+//     imports, so module loading (`loaded`) lies outside every profile.
 //   - Console warnings and errors go to Sentry as logs, and errors as
 //     events, through scrub.ts (addresses, tokens, a failed query's
 //     values), and a failed query is reported by its SQL alone
@@ -26,6 +36,8 @@
 
 import type { IncomingHttpHeaders } from 'node:http';
 import * as Sentry from '@sentry/node';
+// A type alone: the profiler itself is imported only on Vercel (profilingOptions).
+import type { nodeProfilingIntegration } from '@sentry/profiling-node';
 import { DrizzleQueryError } from 'drizzle-orm';
 import { scrubText, scrubValue } from './scrub.js';
 
@@ -121,11 +133,44 @@ function withoutQueryValues(err: unknown): unknown {
 }
 
 /**
- * Starts Sentry for this function. api/graphql.ts calls it from its module
+ * What profiling adds to init: on Vercel's production and previews, a
+ * profile while any sampled span is open (`trace`: the profiler starts with
+ * the first and stops when none is left), with the profiler imported only
+ * then; nothing elsewhere.
+ * The profiler loads its native binary as it's imported, which throws on a
+ * Node or platform it has none for: then there's no profiling, and
+ * `unavailable` holds why. `@sentry/profiling-node` stays at
+ * `@sentry/node`'s exact version (sentryVersions.test.ts).
+ */
+/** The deployments profiled: Vercel's own, never development or a test. */
+const PROFILED = ['production', 'preview'];
+
+async function profilingOptions(): Promise<
+  Pick<Sentry.NodeOptions, 'profileSessionSampleRate' | 'profileLifecycle'> & {
+    integrations: Array<ReturnType<typeof nodeProfilingIntegration>>;
+    unavailable?: unknown;
+  }
+> {
+  if (!PROFILED.includes(process.env.VERCEL_ENV ?? '')) return { integrations: [] };
+  try {
+    const profiler = await import('@sentry/profiling-node');
+    return {
+      profileSessionSampleRate: 1,
+      profileLifecycle: 'trace',
+      integrations: [profiler.nodeProfilingIntegration()],
+    };
+  } catch (err) {
+    return { integrations: [], unavailable: err };
+  }
+}
+
+/**
+ * Starts Sentry for this function. api/graphql.ts awaits it from its module
  * body, after its imports, so it runs once per instance before any request
  * reaches the handler. Tests pass a transport of their own.
  */
-export function initSentry(options: Pick<Sentry.NodeOptions, 'transport'> = {}): void {
+export async function initSentry(options: Pick<Sentry.NodeOptions, 'transport'> = {}): Promise<void> {
+  const { integrations: profiling, unavailable, ...profilingRates } = await profilingOptions();
   Sentry.init({
     dsn: process.env.SENTRY_DSN,
     // Vercel's own: production, preview or development.
@@ -133,9 +178,11 @@ export function initSentry(options: Pick<Sentry.NodeOptions, 'transport'> = {}):
     // Every request: traffic is low, and the ping, the bulk of it, is
     // dropped below. Lowering it later is this number alone.
     tracesSampleRate: 1,
+    ...profilingRates,
     integrations: [
       Sentry.httpIntegration({ ignoreIncomingRequests: isPing }),
       Sentry.consoleLoggingIntegration({ levels: ['warn', 'error'] }),
+      ...profiling,
     ],
     dataCollection: DATA_COLLECTION,
     beforeSend: scrubEvent,
@@ -143,6 +190,8 @@ export function initSentry(options: Pick<Sentry.NodeOptions, 'transport'> = {}):
     beforeSendLog: scrubLog,
     ...options,
   });
+  // After init, so consoleLoggingIntegration sends it as a log.
+  if (unavailable) console.warn('sentry: profiling is off, as its profiler failed to load', unavailable);
 }
 
 // A synthetic request's own name for itself: the probe's `probe`, the smoke
