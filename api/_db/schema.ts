@@ -46,6 +46,18 @@ interface StoredHonour {
   result: string;
 }
 
+/** One section of a collection game's long write-up: a heading over a paragraph of plain text. */
+interface StoredSection {
+  heading: string;
+  body: string;
+}
+
+/** One of our table's changes to a game's printed rules. */
+interface StoredHouseRule {
+  name: string;
+  text: string;
+}
+
 /** A game's place: on the wishlist, bought and on its way, on the shelf, or taken off the wishlist. */
 export const GAME_STATUSES = ['wanted', 'arriving', 'owned', 'removed'] as const;
 /** Where a game came from: the hand-written list (data/seed.json, once src/data/wishlist.ts), a friend, or the owner on the site. */
@@ -60,6 +72,14 @@ export const GAME_SOURCES = ['curated', 'friend', 'owner'] as const;
  * and `minutes` are what the filters read (1, 99 and 0 when unknown, which
  * every filter lets through). Its weight, summary and awards are BoardGameGeek's,
  * kept by BGG id in `bgg_info` (with `owner_awards`), as the collection's are.
+ *
+ * A collection game (`owned` or `arriving`, #290's part 4) also fills
+ * `short`, `bggSummary`, `collectionGroup`, `position`, `detail` and
+ * `houseRules`, imported once from data/seed.json, by a script run by hand; its
+ * games inside it are `sub_games` and its rulebooks `rulebooks`. None of
+ * these columns has a CHECK: with one on a new column drizzle-kit rebuilds
+ * the whole table, and that migration fails. collectionRules.ts holds them
+ * to their values instead, as the seed they came from.
  */
 export const games = sqliteTable(
   'games',
@@ -90,12 +110,88 @@ export const games = sqliteTable(
     year: integer('year'),
     /** When it was added on the site, in ms; none for a hand-written entry. */
     createdAt: integer('created_at'),
+    /** A collection game's hand-written one line, which its card shows. */
+    short: text('short'),
+    /** Its card takes BoardGameGeek's summary in place of `short` (the owner's pick). */
+    bggSummary: integer('bgg_summary', { mode: 'boolean' }).default(false).notNull(),
+    /** A collection game's group (social, word, party, strat, coop), which the group sort reads. */
+    collectionGroup: text('collection_group'),
+    /** When a game on its way is due ("December 2"); none once it's here. */
+    arriving: text('arriving'),
+    /** A collection game's place in the owner's order, which the carousel and group sort keep. */
+    position: integer('position'),
+    /** A collection game's write-up, a section at a time. */
+    detail: text('detail', { mode: 'json' }).$type<StoredSection[]>().default([]).notNull(),
+    /** The ways our table plays it differently from the printed rules. */
+    houseRules: text('house_rules', { mode: 'json' }).$type<StoredHouseRule[]>().default([]).notNull(),
   },
   (t) => [
     index('games_status').on(t.status),
     oneOf('games_status_known', t.status, GAME_STATUSES),
     oneOf('games_source_known', t.source, GAME_SOURCES),
   ],
+);
+
+/**
+ * What a game inside another one is: an expansion adds rules or pieces, an
+ * extension adds seats, a version is a complete game in the same line, and
+ * a card game is one played with the parent's deck.
+ */
+export const SUB_GAME_KINDS = ['expansion', 'extension', 'version', 'card-game'] as const;
+
+/**
+ * A game inside a collection game (Catan's add-ons, the games a deck of
+ * cards plays), in its parent's order. Its slug is unique within the
+ * parent, and its rulebooks are `rulebooks` rows naming it as `sub_slug`.
+ */
+export const subGames = sqliteTable(
+  'sub_games',
+  {
+    gameId: text('game_id')
+      .notNull()
+      .references(() => games.id),
+    slug: text('slug').notNull(),
+    position: integer('position').notNull(),
+    kind: text('kind', { enum: SUB_GAME_KINDS }).notNull(),
+    name: text('name').notNull(),
+    players: text('players').notNull(),
+    minPlayers: integer('min_players').notNull(),
+    maxPlayers: integer('max_players').notNull(),
+    dur: text('dur').notNull(),
+    minutes: integer('minutes').notNull(),
+    short: text('short').notNull(),
+    /** The fuller description its row opens to, after `short`; none for most. */
+    description: text('description'),
+    video: text('video').notNull(),
+    /** A deck's game or a version has one; an add-on, learned on top of its game, doesn't. */
+    bggId: integer('bgg_id'),
+    detail: text('detail', { mode: 'json' }).$type<StoredSection[]>().default([]).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.gameId, t.slug] }), oneOf('sub_games_kind_known', t.kind, SUB_GAME_KINDS)],
+);
+
+/**
+ * One rulebook tab, one PDF at /rules/<key>.pdf and its text at
+ * rules-text/<key>.txt: a game's own (`key` its id), a further one of the
+ * game's (`slug` set), a game inside it's own (`sub_slug` set) or a further
+ * one of that game's (both set). The key of any but the game's own is
+ * <game>.<slug or sub_slug>. `label` is the tab's name where it isn't the
+ * default ("Base game", or the game inside's name). `position` orders the
+ * game's tabs. A game or a game inside with no bundled rulebook has no row.
+ */
+export const rulebooks = sqliteTable(
+  'rulebooks',
+  {
+    key: text('key').primaryKey(),
+    gameId: text('game_id')
+      .notNull()
+      .references(() => games.id),
+    subSlug: text('sub_slug'),
+    slug: text('slug'),
+    label: text('label'),
+    position: integer('position').notNull(),
+  },
+  (t) => [index('rulebooks_game_id').on(t.gameId), check('rulebooks_position_counted', sql`${t.position} >= 0`)],
 );
 
 /** Where a friend's suggestion is: waiting, decided, its email failed, or taken off the wishlist after approval. */
