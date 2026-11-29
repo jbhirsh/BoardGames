@@ -154,8 +154,15 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     // SDK's 5 s timer, which a frozen instance may never reach. The wait
     // is bounded only so a socket that never closes can't hold the
     // function: the flush goes ahead either way.
+    // The limit's timer neither keeps the process up nor outlives the wait:
+    // aborted once the close wins, its rejection settles the finished race.
     if (res.writableEnded && !res.closed) {
-      await Promise.race([once(res, 'close').catch(() => {}), delay(CLOSE_WAIT_MS, undefined, { ref: false })]);
+      const limit = new AbortController();
+      await Promise.race([
+        once(res, 'close').catch(() => {}),
+        delay(CLOSE_WAIT_MS, undefined, { ref: false, signal: limit.signal }),
+      ]);
+      limit.abort();
     }
     await flushSentry();
   }
