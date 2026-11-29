@@ -40,7 +40,12 @@ vi.mock('../../api/_auth.js', () => ({
   ownerSessionReader: vi.fn(() => vi.fn(async () => ({ owner: false }))),
 }));
 
-// Each phase, as a spy of the real one.
+// The handler's close wait's limit, and each phase, as spies of the real ones.
+vi.mock('node:timers/promises', async (importActual) => {
+  const actual = await importActual<typeof import('node:timers/promises')>();
+  return { ...actual, setTimeout: vi.fn(actual.setTimeout) };
+});
+
 vi.mock('../../api/_lib/timing.js', async (importActual) => {
   const actual = await importActual<typeof import('../../api/_lib/timing.js')>();
   return { ...actual, phase: vi.fn(actual.phase), phaseSync: vi.fn(actual.phaseSync) };
@@ -81,6 +86,7 @@ import { getLimiter } from '../../api/_lib/rateLimit.js';
 import { bggSpelling, fetchBggItem, lookupById, lookupGame } from '../../api/_lib/bgg.js';
 import { assembleRulesText } from '../../api/_lib/rulesAssistant.js';
 import { phase, phaseSync } from '../../api/_lib/timing.js';
+import { setTimeout as delay } from 'node:timers/promises';
 import { createApi } from '../../api/_resolvers/index.js';
 import type { ApiDeps } from '../../api/_resolvers/context';
 
@@ -252,6 +258,24 @@ describe('api/_api.ts', () => {
     await handler({ method: 'GET', headers: {} } as IncomingMessage, res);
     expect(res.headersSent).toBe(true);
     expect(res.getHeader('server-timing')).toMatch(/(^|, )total;dur=[\d.]+$/);
+  });
+
+  it("waits for an ended answer's close with an unref'd limit, which it stops once the close comes", async () => {
+    yoga.answer = (res) => {
+      res.end('{}');
+    };
+    const res = new ServerResponse(new IncomingMessage(new Socket()));
+    const handled = handler({ method: 'GET', headers: {} } as IncomingMessage, res);
+    await vi.waitFor(() => expect(delay).toHaveBeenCalled());
+    const [ms, value, options] = vi.mocked(delay).mock.calls.at(-1)!;
+    expect([ms, value]).toEqual([2000, undefined]);
+    expect(Object.keys(options ?? {}).sort()).toEqual(['ref', 'signal']);
+    expect(options?.ref).toBe(false);
+    expect(options?.signal).toBeInstanceOf(AbortSignal);
+    expect(options?.signal?.aborted).toBe(false);
+    res.emit('close');
+    await handled;
+    expect(options?.signal?.aborted).toBe(true);
   });
 
   it('builds the services once, from the environment', () => {
