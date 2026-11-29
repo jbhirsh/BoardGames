@@ -10,6 +10,8 @@ import {
   authVerification,
   games,
   meta,
+  rulebooks,
+  subGames,
   suggestions,
   votes,
 } from '../../api/_db/schema';
@@ -96,11 +98,59 @@ describe('the committed migrations', () => {
     await db.insert(games).values({ ...game, status: 'owned', source: 'owner' });
   });
 
-  it('index what the API filters on, and point votes and suggestions at their game', () => {
+  it("keep a collection game's write-up, its games inside it and its rulebooks, each held to its game", async () => {
+    current = await testDb();
+    const { db } = current;
+    // A row written without the collection's columns (a wishlist game) gets empty ones.
+    await db.insert(games).values({
+      id: 'catan',
+      name: 'Catan',
+      status: 'owned',
+      source: 'curated',
+      minPlayers: 3,
+      maxPlayers: 4,
+      minutes: 90,
+      description: '',
+      keywords: [],
+    });
+    const [row] = await db.select().from(games);
+    expect([row.bggSummary, row.detail, row.houseRules, row.short, row.position]).toEqual([false, [], [], null, null]);
+
+    const sub = {
+      gameId: 'catan',
+      slug: 'seafarers',
+      position: 0,
+      kind: 'expansion',
+      name: 'Seafarers',
+      players: '3–4',
+      minPlayers: 3,
+      maxPlayers: 4,
+      dur: '90 min',
+      minutes: 90,
+      short: 'Ships.',
+      video: 'Seafarers',
+    } as const;
+    await db.insert(subGames).values(sub);
+    // One slug per game, and a game inside a game the database has.
+    await expect(db.insert(subGames).values(sub)).rejects.toThrow();
+    await db.run(sql`PRAGMA foreign_keys = ON`);
+    await expect(db.insert(subGames).values({ ...sub, gameId: 'brass' })).rejects.toThrow();
+    await expect(
+      db.run(sql`INSERT INTO sub_games (game_id, slug, position, kind, name, players, min_players, max_players, dur,
+        minutes, short, video) VALUES ('catan', 'x', 1, 'board', 'X', '1', 1, 1, '1 min', 1, 'x', 'x')`),
+    ).rejects.toThrow();
+
+    await db.insert(rulebooks).values({ key: 'catan', gameId: 'catan', position: 0 });
+    await expect(db.insert(rulebooks).values({ key: 'catan', gameId: 'catan', position: 1 })).rejects.toThrow();
+    await expect(db.insert(rulebooks).values({ key: 'x', gameId: 'catan', position: -1 })).rejects.toThrow();
+    await expect(db.insert(rulebooks).values({ key: 'brass', gameId: 'brass', position: 0 })).rejects.toThrow();
+  });
+
+  it('index what the API filters on, and point votes, suggestions, games inside games and rulebooks at their game', () => {
     expect(getTableConfig(games).indexes.map((i) => i.config.name)).toEqual(['games_status']);
     expect(getTableConfig(suggestions).indexes.map((i) => i.config.name)).toEqual(['suggestions_status']);
     expect(getTableConfig(votes).primaryKeys[0].columns.map((c) => c.name)).toEqual(['game_id', 'anon_id']);
-    for (const table of [votes, suggestions]) {
+    for (const table of [votes, suggestions, subGames, rulebooks]) {
       const [fk] = getTableConfig(table).foreignKeys;
       expect(getTableConfig(fk.reference().foreignTable).name).toBe('games');
     }
