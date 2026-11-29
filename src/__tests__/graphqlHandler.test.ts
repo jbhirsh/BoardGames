@@ -40,6 +40,26 @@ vi.mock('../../api/_auth.js', () => ({
   ownerSessionReader: vi.fn(() => vi.fn(async () => ({ owner: false }))),
 }));
 
+// Each phase, as a spy of the real one.
+vi.mock('../../api/_lib/timing.js', async (importActual) => {
+  const actual = await importActual<typeof import('../../api/_lib/timing.js')>();
+  return { ...actual, phase: vi.fn(actual.phase), phaseSync: vi.fn(actual.phaseSync) };
+});
+
+// The services the function wires in, each a spy: what realDeps() hands them.
+vi.mock('../../api/_lib/bgg.js', async (importActual) => ({
+  ...(await importActual<typeof import('../../api/_lib/bgg.js')>()),
+  lookupGame: vi.fn(async () => ({ found: false })),
+  lookupById: vi.fn(async () => ({ found: false })),
+  bggSpelling: vi.fn(async () => null),
+  fetchBggItem: vi.fn(async () => null),
+}));
+
+vi.mock('../../api/_lib/rulesAssistant.js', async (importActual) => ({
+  ...(await importActual<typeof import('../../api/_lib/rulesAssistant.js')>()),
+  assembleRulesText: vi.fn(() => 'the rules'),
+}));
+
 vi.mock('../../api/_lib/rateLimit.js', async (importActual) => ({
   ...(await importActual<typeof import('../../api/_lib/rateLimit.js')>()),
   getLimiter: vi.fn(() => null),
@@ -58,11 +78,15 @@ vi.mock('../../api/_resolvers/index.js', async (importActual) => ({
 
 import handler from '../../api/_api';
 import { getLimiter } from '../../api/_lib/rateLimit.js';
+import { bggSpelling, fetchBggItem, lookupById, lookupGame } from '../../api/_lib/bgg.js';
+import { assembleRulesText } from '../../api/_lib/rulesAssistant.js';
+import { phase, phaseSync } from '../../api/_lib/timing.js';
 import { createApi } from '../../api/_resolvers/index.js';
 import type { ApiDeps } from '../../api/_resolvers/context';
 
 // Read before any test clears the mocks: the function builds them on import.
 const limiterCalls = vi.mocked(getLimiter).mock.calls.map((call) => [...call]);
+const apiOptions = vi.mocked(createApi).mock.calls[0][1];
 const getDeps = vi.mocked(createApi).mock.calls[0][0] as () => ApiDeps;
 
 function nodeRes() {
@@ -160,6 +184,47 @@ describe('api/_api.ts', () => {
     expect(done).toBe(true);
   });
 
+  it('keeps waiting, turn after turn, while that work runs', async () => {
+    let finish = () => {};
+    yoga.deferred = new Promise<void>((resolve) => (finish = resolve));
+    let done = false;
+    const pending = call('POST', { 'content-type': 'application/json' }).then(() => (done = true));
+    await vi.waitFor(() => expect(yoga.calls).toHaveLength(1));
+    // A yield to the next turn, not a wait: every microtask has run by then.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(done).toBe(false);
+    finish();
+    await pending;
+  });
+
+  it('reads the body only of a POST: a GET has none for Vercel to parse', async () => {
+    const req = { method: 'GET', headers: {} };
+    Object.defineProperty(req, 'body', {
+      get() {
+        throw new SyntaxError('no body to parse');
+      },
+    });
+    await handler(req as IncomingMessage, nodeRes() as unknown as ServerResponse);
+    expect(yoga.calls).toHaveLength(1);
+  });
+
+  it('answers a refusal as JSON, in its Content-Type', async () => {
+    const res = await call('POST', { 'content-type': 'text/plain' });
+    expect(res.headers['Content-Type']).toBe('application/json');
+  });
+
+  it('serves the schema for introspection outside production', () => {
+    expect(apiOptions).toEqual({ production: false });
+  });
+
+  it("hides it in production's function", async () => {
+    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.resetModules();
+    const resolvers = await import('../../api/_resolvers/index.js');
+    await import('../../api/_api');
+    expect(vi.mocked(resolvers.createApi).mock.calls.at(-1)?.[1]).toEqual({ production: true });
+  });
+
   it("puts the request's Server-Timing on a refusal, before Yoga sees it", async () => {
     const res = await call('POST', { 'content-type': 'text/plain' });
     expect(res.status).toBe(415);
@@ -202,6 +267,30 @@ describe('api/_api.ts', () => {
     expect(deps.suggestions.db).toBe(deps.db);
     expect(deps.limiters).toEqual({ votes: null, suggest: null });
     expect(deps.ownerSession).toEqual(expect.any(Function));
+  });
+
+  it('hands each service its token, fetch and time limit, each call a phase', async () => {
+    vi.stubEnv('BGG_API_TOKEN', 'bgg-token');
+    const deps = getDeps();
+    vi.mocked(phase).mockClear();
+    vi.mocked(phaseSync).mockClear();
+    await deps.suggestions.lookup!('Azul');
+    expect(lookupGame).toHaveBeenCalledWith('Azul', 'bgg-token', fetch, 6000);
+    await deps.suggestions.lookupById!(230802);
+    expect(lookupById).toHaveBeenCalledWith(230802, 'bgg-token', fetch, 6000);
+    await deps.suggestions.spelling!('Azull');
+    expect(bggSpelling).toHaveBeenCalledWith('Azull', 'bgg-token', fetch, 3000);
+    await deps.suggestions.item!(230802);
+    expect(fetchBggItem).toHaveBeenCalledWith(230802, fetch, 4000);
+    expect(deps.chat.assembleRulesText('catan', ['seafarers'])).toBe('the rules');
+    expect(assembleRulesText).toHaveBeenCalledWith('catan', ['seafarers']);
+    expect(vi.mocked(phase).mock.calls.map(([name]) => name)).toEqual([
+      'bgg.lookup',
+      'bgg.lookup-by-id',
+      'bgg.spelling',
+      'bgg.item',
+    ]);
+    expect(vi.mocked(phaseSync).mock.calls.map(([name]) => name)).toEqual(['rules.text']);
   });
 });
 
@@ -303,8 +392,25 @@ describe('api/_api.ts at /api/auth/*', () => {
     const res = streamRes();
     await handler(authReq('GET', '/api/auth/ok', {}), res as unknown as ServerResponse);
     expect(res.statusCode).toBe(500);
+    expect(res.headers['Content-Type']).toBe('application/json');
     expect(JSON.parse(res.body)).toEqual({ message: 'Sign-in failed' });
     expect(sentry.captureException).toHaveBeenCalledWith(signIn.fail);
+  });
+
+  it('leaves an answer already under way as it is when sending it throws, and reports it', async () => {
+    const sentry = await import('@sentry/node');
+    vi.mocked(sentry.captureException).mockClear();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const broken = new Error('socket closed');
+    const res = streamRes();
+    // Its head goes out, then the connection fails under it.
+    res.writeHead = () => {
+      res.headersSent = true;
+      throw broken;
+    };
+    await handler(authReq('GET', '/api/auth/ok', {}), res as unknown as ServerResponse);
+    expect(sentry.captureException).toHaveBeenCalledWith(broken);
+    expect(res.body).toBe('');
   });
 
   it("answers a body Vercel can't parse with a plain 400, unreported, never the parser's stack", async () => {
