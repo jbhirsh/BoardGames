@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { isBuiltin } from 'node:module';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, parseAst, type EnvironmentOptions, type Plugin, type UserConfig } from 'vite';
 import { configDefaults } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -70,6 +71,23 @@ const SENTRY_CODE = /[\\/]node_modules[\\/](@sentry|@sentry-internal)[\\/]/;
 const REPLAY_CODE =
   /[\\/]node_modules[\\/](@sentry[\\/]replay|@sentry-internal[\\/]replay|@sentry-internal[\\/]rrweb|rrweb)[\\/-]/;
 
+/**
+ * The chunks loading `roots` loads: each of them and every chunk they import
+ * statically, transitively. `importsOf` gives a chunk's static imports, or
+ * undefined for a name that is no chunk.
+ */
+function loadedWith(roots: string[], importsOf: (name: string) => string[] | undefined): Set<string> {
+  const loaded = new Set<string>();
+  const visit = (name: string) => {
+    const imports = importsOf(name);
+    if (!imports || loaded.has(name)) return;
+    loaded.add(name);
+    imports.forEach(visit);
+  };
+  roots.forEach(visit);
+  return loaded;
+}
+
 // The service worker (src/sw/sw.ts), bundled to /sw.js with the files it
 // saves at install, the rulebook reader's files it saves with the first
 // rulebook (src/utils/precache.ts sorts them), a version naming that saved
@@ -123,15 +141,13 @@ function serviceWorker(): Plugin {
       }
       // Nor is any of Sentry in what every visit downloads, the entry and the
       // chunks it imports: src/client/sentry.ts fetches it once the page is up.
-      const upFront = new Set<string>();
-      const visit = (name: string) => {
+      const entries = Object.entries(bundle)
+        .filter(([name, file]) => file.type === 'chunk' && file.isEntry && name !== 'sw.js')
+        .map(([name]) => name);
+      const upFront = loadedWith(entries, (name) => {
         const file = bundle[name];
-        if (upFront.has(name) || file?.type !== 'chunk') return;
-        upFront.add(name);
-        file.imports.forEach(visit);
-      };
-      for (const [name, file] of Object.entries(bundle))
-        if (file.type === 'chunk' && file.isEntry && name !== 'sw.js') visit(name);
+        return file?.type === 'chunk' ? file.imports : undefined;
+      });
       for (const name of upFront) {
         const file = bundle[name];
         if (file.type !== 'chunk') continue;
@@ -194,14 +210,221 @@ const RULEBOOK_SIZES = Object.fromEntries(
     .map((file) => [`/rules/${file}`, statSync(join(RULES, file)).size]),
 );
 
+// The API (#379): api/_api.ts and its packages bundled for Node, as ESM
+// (it awaits Sentry's start-up at the top level), into api/_bundle/, which
+// api/graphql.ts, the function Vercel deploys, re-exports. Node then loads
+// about 20 chunks rather than some 2,300 modules one at a time, the cold start's
+// long pole. Code splitting keeps a dynamic import() its own chunk, loaded
+// only when it runs: the profiler (api/_lib/sentry.ts) stays out of every
+// start but Vercel's.
+const API_ENTRY = fileURLToPath(new URL('./api/_api.ts', import.meta.url));
+const API_OUT = fileURLToPath(new URL('./api/_bundle/', import.meta.url));
+// Committed beside the bundle, so api/graphql.ts type-checks without a build.
+const API_TYPES = 'graphql.d.mts';
+
+// What the bundle leaves to Node, which Vercel's tracing ships beside it:
+// native addons (libsql's, loaded by a computed require; the profiler's,
+// loaded by path) and the optional requires inside `ws`, which stay
+// unresolved when they aren't installed, as they aren't. Anything else left
+// out, but Node's built-ins, fails the build (apiExternals).
+export const API_EXTERNALS = ['libsql', '@sentry/node-cpu-profiler', 'bufferutil', 'utf-8-validate'];
+
+/** A chunk of the API's bundle, as far as its checks read it. */
+export interface ApiChunk {
+  fileName: string;
+  isEntry: boolean;
+  imports: string[];
+  dynamicImports: string[];
+  moduleIds: string[];
+}
+
+/** The bundle's imports that are neither its own chunks, Node's built-ins nor API_EXTERNALS. */
+export function unexpectedImports(chunks: ApiChunk[]): string[] {
+  const own = new Set(chunks.map((chunk) => chunk.fileName));
+  const left = chunks
+    .flatMap((chunk) => [...chunk.imports, ...chunk.dynamicImports])
+    .filter((id) => !own.has(id) && !isBuiltin(id) && !API_EXTERNALS.includes(id));
+  return [...new Set(left)].sort();
+}
+
+const PROFILER_CODE = /[\\/]node_modules[\\/]@sentry[\\/]profiling-node[\\/]/;
+
+/**
+ * The chunks every start loads (each entry and what it imports statically)
+ * that hold the profiler's code: it must stay behind its import()
+ * (api/_lib/sentry.ts), or every start pays for it, development's and the
+ * tests' too. A single-file bundle, say, would hoist it.
+ */
+export function profilerUpFront(chunks: ApiChunk[]): string[] {
+  const byName = new Map(chunks.map((chunk) => [chunk.fileName, chunk]));
+  const entries = chunks.filter((chunk) => chunk.isEntry).map((chunk) => chunk.fileName);
+  const upFront = loadedWith(entries, (name) => byName.get(name)?.imports);
+  return [...upFront].filter((name) => byName.get(name)!.moduleIds.some((id) => PROFILER_CODE.test(id)));
+}
+
+// What a CommonJS package bundled into ESM does to find a file of its own,
+// a native addon's binary above all: `__dirname` and `__filename`, which an
+// ES module has no binding for, and a require of a path it computes, which
+// tracing can't follow. Read from the chunk's syntax tree, so a comment or a
+// string that names them (an example in a JSDoc, say) isn't one.
+const FILE_PATHS = ['__dirname', '__filename'];
+const REQUIRE = /^__require(\$\d+)?$/;
+
+type SyntaxNode = Record<string, unknown>;
+const isNode = (value: unknown): value is SyntaxNode =>
+  typeof value === 'object' && value !== null && typeof (value as SyntaxNode).type === 'string';
+
+/**
+ * What in a chunk's code would load nothing once deployed: a free
+ * `__dirname` or `__filename` (one the chunk never declares), a require
+ * whose argument isn't a string literal, and a required name that is neither
+ * Node's built-in nor in API_EXTERNALS (anything else bundled was resolved
+ * at build time and became an import).
+ */
+export function unshippedCode(code: string): string[] {
+  const found = new Set<string>();
+  const used = new Set<string>();
+  const declared = new Set<string>();
+  const visit = (node: SyntaxNode, parent: SyntaxNode | undefined, key: string): void => {
+    if (node.type === 'Identifier' && FILE_PATHS.includes(node.name as string)) {
+      const name = node.name as string;
+      const declares =
+        (parent?.type === 'VariableDeclarator' && key === 'id') ||
+        (/Function/.test(`${parent?.type}`) && key === 'params');
+      const named =
+        (parent?.type === 'MemberExpression' && key === 'property' && !parent.computed) ||
+        (parent?.type === 'Property' && key === 'key' && !parent.computed);
+      if (declares) declared.add(name);
+      else if (!named) used.add(name);
+    }
+    const callee = node.callee;
+    if (node.type === 'CallExpression' && isNode(callee) && REQUIRE.test(`${callee.name}`)) {
+      const [argument] = node.arguments as unknown[];
+      const literal = isNode(argument) && argument.type === 'Literal' ? argument.value : undefined;
+      if (typeof literal !== 'string') found.add('a require of a computed path');
+      else if (!isBuiltin(literal) && !API_EXTERNALS.includes(literal)) found.add(`require("${literal}")`);
+    }
+    for (const [childKey, child] of Object.entries(node)) {
+      for (const item of Array.isArray(child) ? (child as unknown[]) : [child]) {
+        if (isNode(item)) visit(item, node, childKey);
+      }
+    }
+  };
+  visit(parseAst(code) as unknown as SyntaxNode, undefined, '');
+  for (const name of used) if (!declared.has(name)) found.add(name);
+  return [...found].sort();
+}
+
+/**
+ * The API environment's own steps: it empties api/_bundle/ but for the
+ * committed types (Vite's emptyOutDir would take them too), and fails the
+ * build, so a new native or dynamic dependency fails it rather than the
+ * deployed function, on:
+ * - an import left to Node that is neither a built-in nor in API_EXTERNALS
+ *   (unexpectedImports);
+ * - in any chunk's code, a free `__dirname` or `__filename`, a require of a
+ *   computed path, or a require of anything but a built-in or
+ *   API_EXTERNALS (unshippedCode);
+ * - the profiler's code in a chunk every start loads (profilerUpFront).
+ */
+function apiBundle(): Plugin {
+  return {
+    name: 'api-bundle',
+    buildStart() {
+      const outDir = this.environment.config.build.outDir;
+      if (!existsSync(outDir)) return;
+      for (const name of readdirSync(outDir)) {
+        if (name !== API_TYPES) rmSync(join(outDir, name), { recursive: true, force: true });
+      }
+    },
+    generateBundle(_, bundle) {
+      const chunks = Object.values(bundle)
+        .filter((file) => file.type === 'chunk')
+        .map((chunk) => ({
+          ...chunk,
+          moduleIds: Object.entries(chunk.modules)
+            .filter(([, module]) => module.renderedLength > 0)
+            .map(([id]) => id),
+        }));
+      const left = unexpectedImports(chunks);
+      if (left.length) {
+        throw new Error(`the API bundle leaves these to Node, which aren't in API_EXTERNALS: ${left.join(', ')}`);
+      }
+      const unshipped = chunks.flatMap((chunk) =>
+        unshippedCode(chunk.code).map((what) => `${what} in ${chunk.fileName}`),
+      );
+      if (unshipped.length) {
+        throw new Error(`the API bundle has code that would load nothing once deployed: ${unshipped.join('; ')}`);
+      }
+      const hoisted = profilerUpFront(chunks);
+      if (hoisted.length) throw new Error(`the profiler is in ${hoisted.join(', ')}, which every start loads`);
+    },
+  };
+}
+
+/**
+ * Plugins for one environment alone: the browser's, or the API's. The
+ * others get none of their build hooks. applyToEnvironment doesn't scope a
+ * plugin's `config` hooks, which shape every environment's config (React's
+ * `onwarn`, say, reaches the API's build too).
+ */
+const onlyIn = (name: 'client' | 'api', plugins: Array<Plugin | Plugin[]>): Plugin[] =>
+  plugins.flat().map((plugin) => ({ ...plugin, applyToEnvironment: (environment) => environment.name === name }));
+
+// Sentry's build plugin, one for each environment: a debug ID in every
+// chunk, and each one's maps uploaded to the one release. Each deletes only
+// its own maps.
+const SENTRY_BUILD = {
+  org: 'solo-23',
+  project: 'game_room',
+  // No usage reports to Sentry: once an environment, and from the tests that
+  // build.
+  telemetry: false,
+  // Off for the cold-start bench's offline build (scripts/bench-cold.ts): no
+  // upload, release or telemetry, whatever token it finds.
+  disable: process.env.SENTRY_BUILD_PLUGIN === 'off',
+};
+
+// The API, into api/_bundle/ (API_ENTRY above), built with the app by
+// `vite build --app` (npm run build) and only when building: Vitest creates
+// every environment the config names, and this one's noExternal would
+// change how its tests load packages.
+const API_ENVIRONMENT: EnvironmentOptions = {
+  consumer: 'server',
+  // Every package goes into the bundle but API_EXTERNALS.
+  resolve: { noExternal: true },
+  build: {
+    outDir: API_OUT,
+    // apiBundle empties it, keeping the committed types.
+    emptyOutDir: false,
+    copyPublicDir: false,
+    target: 'node24',
+    // Readable names, for now: minifying saves about 50 ms more, but
+    // renames what reads `constructor.name`.
+    minify: false,
+    rollupOptions: {
+      input: { graphql: API_ENTRY },
+      external: API_EXTERNALS,
+      output: {
+        format: 'es',
+        entryFileNames: '[name].mjs',
+        chunkFileNames: 'chunks/[name]-[hash].mjs',
+      },
+    },
+  },
+};
+
 // https://vite.dev/config/
-export default defineConfig({
+const config: UserConfig = {
+  // The browser's, here for every environment, as Vitest reads only these:
+  // the API names neither, so neither reaches its bundle.
   define: {
     __RULEBOOK_SIZES__: JSON.stringify(RULEBOOK_SIZES),
     // Vercel's environment (production, preview or development), for
     // Sentry's `environment` (src/instrument.ts); null outside Vercel.
     __VERCEL_ENV__: JSON.stringify(process.env.VERCEL_ENV ?? null),
   },
+  // The browser app is the `client` environment, into dist/ (build below).
   build: {
     // Maps for Sentry's upload, without a sourceMappingURL comment pointing a
     // browser at them; the Sentry plugin deletes them after the upload (below)
@@ -219,23 +442,23 @@ export default defineConfig({
     headers: { 'Accept-Ranges': 'bytes' },
   },
   plugins: [
-    react(),
-    // The styles: utility classes in the components, built from src/index.css.
-    tailwindcss(),
-    pdfjsAssets(),
-    serviceWorker(),
-    sentryVitePlugin({
-      org: 'solo-23',
-      project: 'game_room',
-      // Runs whether or not there was an upload (no SENTRY_AUTH_TOKEN), so a
-      // build never ships its maps.
-      sourcemaps: {
-        filesToDeleteAfterUpload: ['./dist/**/*.map'],
-      },
-      // Off for the cold-start bench's offline build (scripts/bench-cold.ts):
-      // no upload, release or telemetry, whatever token it finds.
-      disable: process.env.SENTRY_BUILD_PLUGIN === 'off',
-    }),
+    ...onlyIn('client', [
+      react(),
+      // The styles: utility classes in the components, built from src/index.css.
+      tailwindcss(),
+      pdfjsAssets(),
+      serviceWorker(),
+      sentryVitePlugin({
+        ...SENTRY_BUILD,
+        // Runs whether or not there was an upload (no SENTRY_AUTH_TOKEN), so a
+        // build never ships its maps.
+        sourcemaps: {
+          filesToDeleteAfterUpload: ['./dist/**/*.map'],
+        },
+      }),
+    ]),
+    // The API's maps stay on disk, as tracing ships none of them.
+    ...onlyIn('api', [apiBundle(), sentryVitePlugin(SENTRY_BUILD)]),
   ],
   test: {
     globals: true,
@@ -282,4 +505,8 @@ export default defineConfig({
       },
     },
   },
-});
+};
+
+export default defineConfig(({ command }) =>
+  command === 'build' ? { ...config, environments: { api: API_ENVIRONMENT } } : config,
+);

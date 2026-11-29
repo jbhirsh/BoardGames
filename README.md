@@ -69,7 +69,8 @@ A sortable list view is also available:
   (`src/components/`), and the service worker (`src/sw/`).
 - **`api/`, the one function:** a GraphQL API over the rules assistant, wishlist votes,
   suggestions with email approval and the owner's edits, and the owner's sign-in (Better Auth,
-  at `/api/auth/*`).
+  at `/api/auth/*`), bundled by Vite with its packages into about 20 chunks, so a cold
+  start loads them rather than some 2,300 modules.
 - **`scripts/`, the rules pipeline:** turns `public/rules/*.pdf` into the text the assistant
   reads (`rules-text/`), with OCR for scanned rulebooks, and fetches box art and game weights
   from BoardGameGeek.

@@ -7,6 +7,11 @@
   "entry": [
     // Vercel Functions (a file starting `_` is a module, not a function).
     "api/[^_]*.ts",
+    // The API, which vite.config.ts bundles for api/graphql.ts, and the
+    // bundle's types, which api/graphql.ts type-checks against (git ignores
+    // the bundle itself, and so does knip).
+    "api/_api.ts",
+    "api/_bundle/graphql.d.mts",
     // Run as a child process by extract-rules-text.mjs.
     "scripts/ocr-pdfs.mjs",
     // Scenarios, which PR GIFs (pr-gif.yml) records when a PR changes one and

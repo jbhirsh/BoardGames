@@ -40,7 +40,7 @@ assistant, wishlist, suggestions, sign-in and monitoring need the variables belo
 | Command | What it does |
 | --- | --- |
 | `npm run dev` / `npm run preview` | the dev server / the production build, served locally |
-| `npm run build` | type-check, then build to `dist/` |
+| `npm run build` | type-check, then build the app to `dist/` and the API to `api/_bundle/` |
 | `npm run typecheck` / `npm run typecov` | TypeScript 7 over every project / type coverage at 100% |
 | `npm run lint` / `npm run lint:fix` | ESLint (accessibility and Tailwind rules included) / its fixes |
 | `npm run format` | Prettier |
@@ -110,5 +110,8 @@ The CI tooling is shared with fog-and-frontier and sift from
 ## Deployment
 
 Vercel (`vercel.json`): the build served from `dist/`, SPA routes falling back to
-`index.html`, and `/api/graphql` the one function, bundling `rules-text/**` for the rules
-assistant. The build applies the database's migrations once the app has built.
+`index.html`, and `/api/graphql` the one function: the API's bundle (`api/_bundle/`, which the
+build writes), the native packages it leaves out, the schema and `rules-text/**` for the rules
+assistant. The build applies the database's migrations once the app has built. `vercel dev`
+serves the function from that bundle, so run `npm run build` before it; `npm run dev` doesn't
+need it.
