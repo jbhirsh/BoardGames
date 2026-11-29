@@ -4,8 +4,9 @@ import type { Root } from 'react-dom/client';
 import { screen } from '@testing-library/react';
 import { Outlet, useParams } from 'react-router';
 import type { Auth } from '../hooks/useAuth';
+import type { GamesData } from '../context/gamesContextValue';
 import { SIGN_IN_TITLE } from '../data/signIn';
-import { stubGraphql } from './helpers/graphqlFetch';
+import { operations, stubGraphql } from './helpers/graphqlFetch';
 
 // main.tsx renders the app and wires the service worker as it loads, so each
 // test sets the address, then loads a fresh copy. What it adds is the routes:
@@ -19,6 +20,8 @@ const state = vi.hoisted(() => ({
   roots: [] as Root[],
   /** The owner session's context, as the fresh main.tsx's modules have it. */
   auth: null as Context<Auth> | null,
+  /** The games query's context, likewise. */
+  games: null as Context<GamesData> | null,
 }));
 
 vi.mock('../startSentry', () => ({}));
@@ -47,14 +50,34 @@ const stand = vi.hoisted(() => (name: string) => {
   }
   return Page;
 });
-vi.mock('../App', () => ({
-  default: () => (
-    <div data-testid="layout">
-      <Outlet />
-    </div>
-  ),
-  HomePage: stand('HomePage'),
-}));
+// The layout stands in with the games query's answer in, as App's
+// GamesProvider gives it: the seed's collection, in the context the fresh
+// main.tsx's modules read (a mocked module outlives vi.resetModules).
+vi.mock('../App', async () => {
+  const { COMING_SOON, SHELF } = await import('./helpers/collection');
+  function Layout() {
+    const Games = state.games!;
+    return (
+      <Games.Provider
+        value={{
+          wishlist: [],
+          bgg: new Map(),
+          collection: SHELF,
+          comingSoon: COMING_SOON,
+          collectionStatus: 'loaded',
+          loaded: true,
+          failed: false,
+          reload: () => {},
+        }}
+      >
+        <div data-testid="layout">
+          <Outlet />
+        </div>
+      </Games.Provider>
+    );
+  }
+  return { default: Layout, HomePage: stand('HomePage') };
+});
 vi.mock('../lazyPages', () => ({
   RulesPage: stand('RulesPage'),
   ScoreCalculatorPage: stand('ScoreCalculatorPage'),
@@ -69,6 +92,7 @@ async function open(path: string) {
   document.body.innerHTML = '<div id="root"></div>';
   vi.resetModules();
   state.auth = (await import('../context/authContextValue')).AuthContext;
+  state.games = (await import('../context/gamesContextValue')).GamesContext;
   await act(async () => {
     await import('../main');
   });
@@ -116,10 +140,10 @@ describe('the routes', () => {
     expect(await screen.findByRole('heading', { name: `${page} admin` })).toBeInTheDocument();
   });
 
-  it('checks no session for the pages that need none', async () => {
+  it('checks no session for the pages that need none, and asks the games query as it loads', async () => {
     await open('/word-checker');
     expect(await heading()).toHaveTextContent('WordCheckerPage');
-    expect(fetch).not.toHaveBeenCalled();
+    expect(operations(vi.mocked(fetch)).map((op) => op.operationName)).toEqual(['Games']);
   });
 
   it('shows the not-found page at an address that leads nowhere', async () => {

@@ -186,7 +186,9 @@ function serviceWorker(): Plugin {
 
 // Each rulebook's size in bytes, by its path, for the rules page to tell
 // offline whether opening one would have saved it (src/pdfjs/saved.ts):
-// the HEAD that asks its size online has no answer then.
+// the HEAD that asks its size online has no answer then. The page also
+// leaves out a rulebook the database names but this build has no file for
+// (src/context/GamesContext.tsx), as its Rules link then searches the web.
 const RULES = fileURLToPath(new URL('./public/rules/', import.meta.url));
 const RULEBOOK_SIZES = Object.fromEntries(
   readdirSync(RULES)
@@ -194,10 +196,19 @@ const RULEBOOK_SIZES = Object.fromEntries(
     .map((file) => [`/rules/${file}`, statSync(join(RULES, file)).size]),
 );
 
+// The collection's box art, by path, for the page to leave out art the
+// database names but this build doesn't have (src/context/GamesContext.tsx):
+// a game added after the build gets its file with the next deploy.
+const IMAGES = fileURLToPath(new URL('./public/images/', import.meta.url));
+const BOX_ART = readdirSync(IMAGES)
+  .filter((file) => file.endsWith('.webp'))
+  .map((file) => `/images/${file}`);
+
 // https://vite.dev/config/
 export default defineConfig({
   define: {
     __RULEBOOK_SIZES__: JSON.stringify(RULEBOOK_SIZES),
+    __BOX_ART__: JSON.stringify(BOX_ART),
     // Vercel's environment (production, preview or development), for
     // Sentry's `environment` (src/instrument.ts); null outside Vercel.
     __VERCEL_ENV__: JSON.stringify(process.env.VERCEL_ENV ?? null),

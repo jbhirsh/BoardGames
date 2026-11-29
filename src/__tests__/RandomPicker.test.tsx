@@ -1,12 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useParams, useLocation, type Location } from 'react-router';
-import { GAMES } from '../data/games';
+import { SHELF } from './helpers/collection';
 import RandomPicker from '../components/RandomPicker';
 import { pickRandom } from '../utils/pickRandom';
 import { cameFromList } from '../utils/fromList';
 import FilterBar from '../components/FilterBar/FilterBar';
 import { FilterProvider } from '../context/FilterContext';
+import { CollectionFixture } from './helpers/GamesFixture';
 
 describe('pickRandom', () => {
   const first = () => 0;
@@ -50,14 +51,16 @@ function RulesStub() {
 function renderPicker(picker = <RandomPicker />) {
   return render(
     <MemoryRouter>
-      <FilterProvider>
-        <FilterBar />
-        {picker}
-        <Routes>
-          <Route path="/rules/:slug" element={<RulesStub />} />
-          <Route path="*" element={null} />
-        </Routes>
-      </FilterProvider>
+      <CollectionFixture>
+        <FilterProvider>
+          <FilterBar />
+          {picker}
+          <Routes>
+            <Route path="/rules/:slug" element={<RulesStub />} />
+            <Route path="*" element={null} />
+          </Routes>
+        </FilterProvider>
+      </CollectionFixture>
     </MemoryRouter>,
   );
 }
@@ -227,7 +230,7 @@ describe('RandomPicker', () => {
     expect(screen.queryByText('Spinning…')).toBeNull();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     // The reason reads from the list the pick came from, not the empty one.
-    expect(screen.getByText(`One of ${GAMES.length} games`)).toBeInTheDocument();
+    expect(screen.getByText(`One of ${SHELF.length} games`)).toBeInTheDocument();
   });
 
   it('keeps focus inside the dialog on initial Shift+Tab from the card', () => {
@@ -329,13 +332,15 @@ describe('RandomPicker picks something playable', () => {
   function renderAt(url: string) {
     return render(
       <MemoryRouter initialEntries={[url]}>
-        <FilterProvider>
-          <RandomPicker />
-          <Routes>
-            <Route path="/rules/:slug/:part?" element={<RulesProbe />} />
-            <Route path="*" element={null} />
-          </Routes>
-        </FilterProvider>
+        <CollectionFixture>
+          <FilterProvider>
+            <RandomPicker />
+            <Routes>
+              <Route path="/rules/:slug/:part?" element={<RulesProbe />} />
+              <Route path="*" element={null} />
+            </Routes>
+          </FilterProvider>
+        </CollectionFixture>
       </MemoryRouter>,
     );
   }
@@ -404,7 +409,7 @@ describe('RandomPicker picks something playable', () => {
   });
 
   it('names an add-on with its game, and says so on the card', () => {
-    const catan = GAMES.find((g) => g.slug === 'catan')!;
+    const catan = SHELF.find((g) => g.slug === 'catan')!;
     const addon = catan.subgames!.find((s) => s.kind !== 'card-game')!;
     renderAt(`/?q=${encodeURIComponent(addon.name)}`);
     spin();
@@ -415,7 +420,7 @@ describe('RandomPicker picks something playable', () => {
   it('starts the list over without repeating the game just shown', () => {
     renderAt('/?q=Ca');
     const shown: string[] = [];
-    const total = GAMES.filter(
+    const total = SHELF.filter(
       (g) =>
         g.name.toLowerCase().includes('ca') ||
         g.desc.toLowerCase().includes('ca') ||

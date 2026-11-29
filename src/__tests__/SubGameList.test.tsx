@@ -6,7 +6,7 @@ import { FilterProvider } from '../context/FilterContext';
 import { deckGame, addonGame } from './testData';
 import type { Game } from '../data/types';
 import { renderRouted } from './routed';
-import { ALL_GAMES } from '../data/games';
+import { COLLECTION } from './helpers/collection';
 
 type WithSubs = Game & { subgames: NonNullable<Game['subgames']> };
 
@@ -104,7 +104,7 @@ describe('SubGameList', () => {
   });
 
   it('links a game with a score pad to it, keeping the click from the row around it', () => {
-    const cardDeck = ALL_GAMES.find((g) => g.slug === 'card-deck')!;
+    const cardDeck = COLLECTION.find((g) => g.slug === 'card-deck')!;
     const { onParentClick } = renderList(cardDeck);
     const pad = screen.getByRole('link', { name: 'Hearts score pad' });
     expect(pad).toHaveAttribute('href', '/score/card-deck/hearts');

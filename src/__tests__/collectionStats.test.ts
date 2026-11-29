@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { formatMinutes, collectionSpan } from '../utils/collectionStats';
-import { GAMES } from '../data/games';
+import { SHELF } from './helpers/collection';
 import type { Game } from '../data/types';
 
 function game(mins: number): Game {
@@ -48,9 +48,15 @@ describe('collectionSpan', () => {
     expect(collectionSpan([game(60)])).toEqual({ shortest: '1 hr', longest: '1 hr' });
   });
 
+  it('leaves out a game of unknown length, and gives none when no length is known', () => {
+    expect(collectionSpan([game(0), game(20), game(90)])).toEqual({ shortest: '20 min', longest: '1.5 hrs' });
+    expect(collectionSpan([game(0)])).toBeNull();
+    expect(collectionSpan([])).toBeNull();
+  });
+
   it('tracks the real collection so the hero cannot go stale', () => {
-    const { shortest, longest } = collectionSpan(GAMES);
-    const mins = GAMES.map((g) => g.mins);
+    const { shortest, longest } = collectionSpan(SHELF)!;
+    const mins = SHELF.map((g) => g.mins);
     expect(shortest).toBe(formatMinutes(Math.min(...mins)));
     expect(longest).toBe(formatMinutes(Math.max(...mins)));
   });

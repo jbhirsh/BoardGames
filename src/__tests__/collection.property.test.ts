@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import { collectionGame, type AnsweredGame, type AnsweredRulebook, type AnsweredSubGame } from '../data/collection';
-import { KW } from '../data/keywords';
+import { GROUPS, KW } from '../data/keywords';
+import { readCollection, type UncheckedGame } from '../utils/collectionAnswer';
 import type { Game, GroupId, SubGameKind } from '../data/types';
 
-// The adapter (src/data/collection.ts) over any collection the games query
+// The adapter (src/data/collection.ts), and the page's reading of its answer
+// (src/utils/collectionAnswer.ts), over any collection the games query
 // could answer: any text, any numbers, any keywords, and any mix of
 // rulebooks a game and the games inside it can have.
 
@@ -114,6 +116,47 @@ describe('collectionGame, for any answered game', () => {
       fc.property(game, (g) => {
         expect(collectionGame(g).kw).toEqual(g.keywords.filter((k) => KNOWN.includes(k)));
       }),
+    );
+  });
+});
+
+/** An answer as the client gets it: a group or a kind may be one this build doesn't know. */
+const unchecked: fc.Arbitrary<UncheckedGame> = fc
+  .record({
+    g: game,
+    group: fc.option(fc.oneof(fc.string(), fc.constantFrom('constructor', '__proto__')), { nil: undefined }),
+    kind: fc.option(fc.string(), { nil: undefined }),
+  })
+  .map(({ g, group, kind }) => ({
+    ...g,
+    group: group ?? g.group,
+    subgames: g.subgames.map((s, i) => (i === 0 && kind !== undefined ? { ...s, kind } : s)),
+  }));
+
+describe('readCollection, for any answered collection and build', () => {
+  it("never throws, keeps the answer's order, and serves only the files the build has", () => {
+    fc.assert(
+      fc.property(
+        fc.array(unchecked, { maxLength: 6 }),
+        fc.func(fc.boolean()),
+        fc.func(fc.boolean()),
+        (answered, hasBook, hasArt) => {
+          const books = answered.flatMap((g) => g.rulebooks.map((r) => `/rules/${r.key}.pdf`));
+          const files = {
+            rulebooks: Object.fromEntries(books.filter((p) => hasBook(p)).map((p) => [p, 1])),
+            art: new Set(answered.map((g) => g.image).filter((p) => hasArt(p))),
+          };
+          const { shelf, comingSoon } = readCollection(answered, files);
+          const known = answered.filter((g) => Object.hasOwn(GROUPS, g.group));
+          expect(shelf.map((g) => g.slug)).toEqual(known.filter((g) => g.status === 'OWNED').map((g) => g.id));
+          expect(comingSoon.map((g) => g.slug)).toEqual(known.filter((g) => g.status === 'ARRIVING').map((g) => g.id));
+          for (const g of [...shelf, ...comingSoon]) {
+            for (const pdf of pdfsOf(g)) expect(Object.hasOwn(files.rulebooks, pdf)).toBe(true);
+            if (g.img !== undefined) expect(files.art.has(g.img)).toBe(true);
+            if (g.rulesLabel !== undefined) expect(g.rules).toBeDefined();
+          }
+        },
+      ),
     );
   });
 });

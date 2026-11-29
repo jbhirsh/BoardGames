@@ -6,7 +6,8 @@ import GameCard from './GameCard';
 import { cardGridClass, groupHeadingClass } from './sharedClasses';
 
 /**
- * Games we've bought that haven't come yet (`arriving` in games.ts), as cards
+ * Games we've bought that haven't come yet (status ARRIVING in the games
+ * query's collection), as cards
  * under the collection. They follow the same filters and search, but they
  * aren't in the collection's count and the random pick never lands on one.
  * Nothing shows while none is due, or none fits the filters; it hides with

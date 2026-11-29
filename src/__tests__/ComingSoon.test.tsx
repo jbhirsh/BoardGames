@@ -4,7 +4,8 @@ import { MemoryRouter } from 'react-router';
 import ComingSoon from '../components/ComingSoon';
 import { FilterProvider } from '../context/FilterContext';
 import { useFilter } from '../context/useFilter';
-import { ALL_GAMES, COMING_SOON, GAMES } from '../data/games';
+import { COLLECTION, COMING_SOON, SHELF } from './helpers/collection';
+import { CollectionFixture } from './helpers/GamesFixture';
 
 function renderComingSoon() {
   function WithControls() {
@@ -19,9 +20,11 @@ function renderComingSoon() {
   }
   return render(
     <MemoryRouter>
-      <FilterProvider>
-        <WithControls />
-      </FilterProvider>
+      <CollectionFixture>
+        <FilterProvider>
+          <WithControls />
+        </FilterProvider>
+      </CollectionFixture>
     </MemoryRouter>,
   );
 }
@@ -30,8 +33,8 @@ describe('the games on their way', () => {
   it('keeps them out of the collection and in their own list', () => {
     expect(COMING_SOON.length).toBeGreaterThan(0);
     expect(COMING_SOON.every((g) => g.arriving)).toBe(true);
-    expect(GAMES.some((g) => g.arriving)).toBe(false);
-    expect(ALL_GAMES).toHaveLength(GAMES.length + COMING_SOON.length);
+    expect(SHELF.some((g) => g.arriving)).toBe(false);
+    expect(COLLECTION).toHaveLength(SHELF.length + COMING_SOON.length);
   });
 });
 
@@ -57,9 +60,11 @@ describe('ComingSoon', () => {
   it('hides with the collection while the wishlist is showing', () => {
     const { container } = render(
       <MemoryRouter>
-        <FilterProvider>
-          <ComingSoon hidden />
-        </FilterProvider>
+        <CollectionFixture>
+          <FilterProvider>
+            <ComingSoon hidden />
+          </FilterProvider>
+        </CollectionFixture>
       </MemoryRouter>,
     );
     expect(container.querySelector('section.coming-soon')).toHaveAttribute('hidden');

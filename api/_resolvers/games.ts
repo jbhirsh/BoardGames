@@ -7,7 +7,7 @@
 // order, with its games inside it and its rulebooks: the three tables
 // imported once from data/seed.json, answered in the seed's
 // own shape (CollectionGame), so e2e can stub the seed as it is. The page
-// still reads src/data/games.ts until #376's second PR asks for it.
+// reads the collection from here alone (src/context/GamesContext.tsx).
 //
 // A game's honours are its BGG id's, or those of the id `honours_from`
 // names (a later edition with none of its own shows the original's), plus

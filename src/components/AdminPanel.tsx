@@ -3,7 +3,7 @@ import { WISHLIST_TYPES } from '../data/keywords';
 import { GAME_MAX, GAME_MIN, NAME_MAX, NOTE_MAX } from '../data/suggestionLimits';
 import { getDisplayName, setDisplayName } from '../client/displayName';
 import { useWishlistItems } from '../context/useWishlistItems';
-import { alreadyListed } from '../utils/alreadyListed';
+import { useAlreadyListed } from '../context/useAlreadyListed';
 import { isValidDisplayName, NAME_HINT } from '../utils/displayName';
 import { lookupNotice, type LookupOutcome, type PreviewDetails } from '../utils/lookupNotice';
 import { normalizeName } from '../utils/normalizeName';
@@ -63,7 +63,7 @@ function QueueRow({
   onDecide: Decide;
   inTurn: InTurn;
 }) {
-  const { items: wishlist } = useWishlistItems();
+  const listed = useAlreadyListed();
   const [game, setGame] = useState(item.game);
   const [looked, setLooked] = useState<Looked | null>(null);
   // The name a lookup is out for; the friend's from the start.
@@ -117,7 +117,7 @@ function QueueRow({
   const approve = () => {
     if (renamed) {
       // The server only checks stored entries, as for an add.
-      const known = alreadyListed(typed, wishlist);
+      const known = listed(typed);
       if (known) {
         setError(known);
         return;
@@ -360,7 +360,8 @@ function ChooseMatch({
  * or without any, to fill in with Edit.
  */
 function AddGameForm() {
-  const { reload, items: wishlist } = useWishlistItems();
+  const { reload } = useWishlistItems();
+  const listed = useAlreadyListed();
   const [game, setGame] = useState('');
   const [name, setName] = useState(() => getDisplayName() ?? 'Jess');
   const [note, setNote] = useState('');
@@ -400,9 +401,9 @@ function AddGameForm() {
       setStatus({ kind: 'error', message: NAME_HINT });
       return;
     }
-    // The server refuses a game already on the wishlist too; this also
-    // catches one we own, which it doesn't know about.
-    const known = alreadyListed(game, wishlist);
+    // The server refuses a game we own or one already on the wishlist too;
+    // this says so before asking.
+    const known = listed(game);
     if (known) {
       setStatus({ kind: 'error', message: known });
       return;

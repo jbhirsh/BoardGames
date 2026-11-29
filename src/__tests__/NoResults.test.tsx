@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router';
 import NoResults from '../components/NoResults';
 import { FilterProvider } from '../context/FilterContext';
 import { useFilter } from '../context/useFilter';
+import { CollectionFixture } from './helpers/GamesFixture';
 
 function Probe() {
   const { state } = useFilter();
@@ -19,17 +20,19 @@ function Probe() {
 function renderAt(url: string, kind: 'games' | 'wishlist' = 'games') {
   return render(
     <MemoryRouter initialEntries={[url]}>
-      <FilterProvider>
-        <WishlistFixture>
-          <section id="collection">
-            <h2 tabIndex={-1} data-focus-target="title">
-              Our Collection
-            </h2>
-          </section>
-          <NoResults kind={kind} />
-          <Probe />
-        </WishlistFixture>
-      </FilterProvider>
+      <CollectionFixture>
+        <FilterProvider>
+          <WishlistFixture>
+            <section id="collection">
+              <h2 tabIndex={-1} data-focus-target="title">
+                Our Collection
+              </h2>
+            </section>
+            <NoResults kind={kind} />
+            <Probe />
+          </WishlistFixture>
+        </FilterProvider>
+      </CollectionFixture>
     </MemoryRouter>,
   );
 }

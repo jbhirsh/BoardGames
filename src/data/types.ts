@@ -131,8 +131,12 @@ export interface Filterable {
 }
 
 export interface Game extends Filterable, TableInfo {
-  /** Box art, /images/<slug>.webp unless its entry names another (games.ts fills both in). */
-  img: string;
+  /**
+   * Box art, a path on this site (/images/<slug>.webp). Absent when this
+   * build has no file there (art added to the collection after it was
+   * built), so the art's place shows empty rather than a broken image.
+   */
+  img?: string;
   /**
    * Its own rulebook, /rules/<slug>.pdf. Only a game on its way (`arriving`)
    * may have none yet, and its Rules link searches the web instead
@@ -157,10 +161,26 @@ export interface Game extends Filterable, TableInfo {
    * When a game we've bought hasn't come yet, when it's due ("December 2",
    * "December 2027"). Such a game is listed under Coming Soon, below the
    * collection, and stays out of the collection itself: its count, filters,
-   * covers and the random pick (games.ts splits them). Delete the field when
-   * it arrives.
+   * covers and the random pick (GamesProvider splits them by the game's
+   * status). Cleared when it arrives.
    */
   arriving?: string;
+}
+
+/**
+ * Where the collection stands, as the games query brings it: still out
+ * (`loading`), in (`loaded`), or settled with none to show (`failed`: no
+ * answer at all, or a saved answer from before the query carried it).
+ */
+export type CollectionStatus = 'loading' | 'loaded' | 'failed';
+
+/** The collection as the games query's answer stands (GamesProvider's, in part). */
+export interface CollectionAnswer {
+  /** The games on the shelf; empty until it is `loaded`. */
+  collection: readonly Game[];
+  /** The games on their way. */
+  comingSoon: readonly Game[];
+  collectionStatus: CollectionStatus;
 }
 
 /** A game with games inside it, as the add-ons tag and list take it. */

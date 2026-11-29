@@ -1,17 +1,39 @@
 import { describe, it, expect } from 'vitest';
-import { ALL_GAMES } from '../data/games';
+import { COLLECTION, COMING_SOON, SHELF } from './helpers/collection';
+import type { CollectionAnswer } from '../data/types';
 import { SCORE_PAD_KEYS } from '../data/scoreCalculators';
 import { rulebooks } from '../utils/rulebooks';
-import { opensRulesPage, opensScorePad } from '../utils/subPages';
+import { findGame, opensRulesPage, opensScorePad } from '../utils/subPages';
+
+const LOADED: CollectionAnswer = { collection: SHELF, comingSoon: COMING_SOON, collectionStatus: 'loaded' };
+
+describe('findGame', () => {
+  it('finds a game on the shelf or on its way by its slug, and nothing else', () => {
+    for (const game of COLLECTION) expect(findGame(LOADED, game.slug)).toEqual(game);
+    expect(findGame(LOADED, 'no-such-game')).toBeUndefined();
+    expect(findGame(LOADED, undefined)).toBeUndefined();
+  });
+});
 
 describe('opensRulesPage', () => {
   it('opens every game with a rulebook, and none without', () => {
-    for (const game of ALL_GAMES) expect(opensRulesPage(game.slug), game.slug).toBe(rulebooks(game).length > 0);
+    for (const game of COLLECTION) {
+      expect(opensRulesPage(game.slug, LOADED), game.slug).toBe(rulebooks(game).length > 0);
+    }
   });
 
   it.each([undefined, '', 'no-such-game'])('opens no page for %j', (slug) => {
-    expect(opensRulesPage(slug)).toBe(false);
+    expect(opensRulesPage(slug, LOADED)).toBe(false);
   });
+
+  it.each(['loading', 'failed'] as const)(
+    'opens any address while the collection is %s, to wait or say so',
+    (status) => {
+      const none: CollectionAnswer = { collection: [], comingSoon: [], collectionStatus: status };
+      expect(opensRulesPage('no-such-game', none)).toBe(true);
+      expect(opensRulesPage('catan', none)).toBe(true);
+    },
+  );
 });
 
 describe('opensScorePad', () => {

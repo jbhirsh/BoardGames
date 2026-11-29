@@ -4,6 +4,11 @@ type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
 /** Internal type. DO NOT USE DIRECTLY. */
 export type Incremental<T> = T | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never };
 import type { DocumentTypeDecoration } from '@graphql-typed-document-node/core';
+/** Where a collection game is: on the shelf, or bought and on its way. */
+export type CollectionStatus =
+  | 'ARRIVING'
+  | 'OWNED';
+
 export type Decision =
   | 'APPROVE'
   | 'DENY';
@@ -184,7 +189,7 @@ export type VoteMutation = { vote: { count: number } };
 export type GamesQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type GamesQuery = { games: { wishlist: Array<{ id: string, name: string, source: GameSource, suggestedBy: string | null, note: string, players: string | null, minPlayers: number, maxPlayers: number, dur: string | null, minutes: number, description: string, keywords: Array<string>, section: string | null, expands: string | null, video: string | null, image: string | null, bggId: number | null, year: number | null }>, bgg: Array<{ bggId: number, name: string, summary: string | null, weight: number | null, honours: Array<{ name: string, year: number | null, result: string }> }> } };
+export type GamesQuery = { games: { wishlist: Array<{ id: string, name: string, source: GameSource, suggestedBy: string | null, note: string, players: string | null, minPlayers: number, maxPlayers: number, dur: string | null, minutes: number, description: string, keywords: Array<string>, section: string | null, expands: string | null, video: string | null, image: string | null, bggId: number | null, year: number | null }>, bgg: Array<{ bggId: number, name: string, summary: string | null, weight: number | null, honours: Array<{ name: string, year: number | null, result: string }> }>, collection: Array<{ id: string, status: CollectionStatus, arriving: string | null, group: string, name: string, players: string, minPlayers: number, maxPlayers: number, dur: string, minutes: number, short: string, description: string, keywords: Array<string>, video: string, image: string, bggId: number | null, bggSummary: boolean, detail: Array<{ heading: string, body: string }>, houseRules: Array<{ name: string, text: string }>, rulebooks: Array<{ key: string, sub: string | null, slug: string | null, label: string | null }>, subgames: Array<{ slug: string, kind: string, name: string, players: string, minPlayers: number, maxPlayers: number, dur: string, minutes: number, short: string, description: string | null, video: string, bggId: number | null, detail: Array<{ heading: string, body: string }> }> }> } };
 
 export type SuggestGameMutationVariables = Exact<{
   game: string;
@@ -481,6 +486,57 @@ export const GamesDocument = new TypedDocumentString(`
         name
         year
         result
+      }
+    }
+    collection {
+      id
+      status
+      arriving
+      group
+      name
+      players
+      minPlayers
+      maxPlayers
+      dur
+      minutes
+      short
+      description
+      keywords
+      video
+      image
+      bggId
+      bggSummary
+      detail {
+        heading
+        body
+      }
+      houseRules {
+        name
+        text
+      }
+      rulebooks {
+        key
+        sub
+        slug
+        label
+      }
+      subgames {
+        slug
+        kind
+        name
+        players
+        minPlayers
+        maxPlayers
+        dur
+        minutes
+        short
+        description
+        video
+        bggId
+        detail {
+          heading
+          body
+        }
       }
     }
   }

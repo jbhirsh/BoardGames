@@ -3,13 +3,12 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import { stubResizeObserver } from './helpers/stubResizeObserver';
 import { MemoryRouter } from 'react-router';
 import GameCard from '../components/GameCard';
-import { GAMES } from '../data/games';
+import { SHELF } from './helpers/collection';
 import { FilterProvider } from '../context/FilterContext';
 import { useFilter } from '../context/useFilter';
 import { quickGame, mediumGame, bananagramsGame, sevenWondersGame, deckGame, addonGame } from './testData';
 import type { Game } from '../data/types';
 import { renderRouted } from './routed';
-import { GamesContext } from '../context/gamesContextValue';
 
 function renderWithContext(ui: React.ReactElement, url = '/') {
   return render(
@@ -96,7 +95,7 @@ describe('GameCard', () => {
   });
 
   it('points Rules at the add-on the players filter admits the game through', () => {
-    const catan = GAMES.find((g) => g.slug === 'catan')!;
+    const catan = SHELF.find((g) => g.slug === 'catan')!;
     renderWithContext(<GameCard game={catan} />, '/?p=5');
     expect(screen.getByTitle('Rules for Catan').closest('a')).toHaveAttribute(
       'href',
@@ -184,29 +183,11 @@ describe('GameCard', () => {
     expect(document.querySelector('.card-foot .awards')).toBeNull();
   });
 
-  it("holds the waiting bar in the sticker's place on a first visit, and none in the footer", () => {
-    render(
-      <MemoryRouter>
-        <GamesContext.Provider
-          value={{
-            wishlist: [],
-            bgg: new Map(),
-            collection: [],
-            comingSoon: [],
-            loaded: false,
-            failed: false,
-            reload: () => {},
-          }}
-        >
-          <FilterProvider>
-            <GameCard game={{ ...quickGame, bgg: 1 }} />
-          </FilterProvider>
-        </GamesContext.Provider>
-      </MemoryRouter>,
-    );
-    const art = screen.getByRole('img', { name: 'Quick Game box art' });
-    expect(art.parentElement!.querySelector('.animate-pulse')).not.toBeNull();
-    expect(document.querySelector('.card-foot .animate-pulse')).toBeNull();
+  it("keeps the art's place empty, not a broken image, for a game with no art in this build", () => {
+    const noArt = { ...quickGame, img: undefined };
+    renderWithContext(<GameCard game={noArt} />);
+    expect(screen.queryByRole('img', { name: 'Quick Game box art' })).not.toBeInTheDocument();
+    expect(document.querySelector('.card-corner-img')).toHaveAttribute('aria-hidden', 'true');
   });
 
   describe('games inside a game', () => {

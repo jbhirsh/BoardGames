@@ -4,14 +4,17 @@ import { MemoryRouter } from 'react-router';
 import GridView from '../components/GridView';
 import { FilterProvider } from '../context/FilterContext';
 import { useFilter } from '../context/useFilter';
-import { GAMES } from '../data/games';
+import { SHELF } from './helpers/collection';
+import { CollectionFixture } from './helpers/GamesFixture';
 
 function renderGridView() {
   return render(
     <MemoryRouter>
-      <FilterProvider>
-        <GridView />
-      </FilterProvider>
+      <CollectionFixture>
+        <FilterProvider>
+          <GridView />
+        </FilterProvider>
+      </CollectionFixture>
     </MemoryRouter>,
   );
 }
@@ -19,7 +22,7 @@ function renderGridView() {
 describe('GridView', () => {
   it('renders game cards for all games in a flat grid', () => {
     renderGridView();
-    for (const game of GAMES) {
+    for (const game of SHELF) {
       expect(screen.getByText(game.name)).toBeInTheDocument();
     }
     expect(document.querySelector('.games-grid')).toBeInTheDocument();
@@ -38,9 +41,11 @@ describe('GridView', () => {
 
     render(
       <MemoryRouter>
-        <FilterProvider>
-          <GroupGridTest />
-        </FilterProvider>
+        <CollectionFixture>
+          <FilterProvider>
+            <GroupGridTest />
+          </FilterProvider>
+        </CollectionFixture>
       </MemoryRouter>,
     );
 
@@ -61,9 +66,11 @@ describe('GridView', () => {
 
     render(
       <MemoryRouter>
-        <FilterProvider>
-          <EmptyTest />
-        </FilterProvider>
+        <CollectionFixture>
+          <FilterProvider>
+            <EmptyTest />
+          </FilterProvider>
+        </CollectionFixture>
       </MemoryRouter>,
     );
 
@@ -84,9 +91,11 @@ describe('GridView', () => {
 
     render(
       <MemoryRouter>
-        <FilterProvider>
-          <EmptyTest />
-        </FilterProvider>
+        <CollectionFixture>
+          <FilterProvider>
+            <EmptyTest />
+          </FilterProvider>
+        </CollectionFixture>
       </MemoryRouter>,
     );
 
@@ -95,6 +104,6 @@ describe('GridView', () => {
 
     fireEvent.click(screen.getByText('Clear filters'));
     expect(screen.queryByText('No games match your filters.')).not.toBeInTheDocument();
-    expect(screen.getByText(GAMES[0].name)).toBeInTheDocument();
+    expect(screen.getByText(SHELF[0].name)).toBeInTheDocument();
   });
 });

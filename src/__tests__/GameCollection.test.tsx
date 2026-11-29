@@ -7,15 +7,18 @@ import { FilterProvider } from '../context/FilterContext';
 import { useFilter } from '../context/useFilter';
 import type { FilterAction } from '../context/filterReducer';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
+import { CollectionFixture } from './helpers/GamesFixture';
 
 function renderWithFilter(hidden = false) {
   return render(
     <MemoryRouter>
-      <FilterProvider>
-        <div data-sticky-header />
-        <FilterBar />
-        <GameCollection hidden={hidden} />
-      </FilterProvider>
+      <CollectionFixture>
+        <FilterProvider>
+          <div data-sticky-header />
+          <FilterBar />
+          <GameCollection hidden={hidden} />
+        </FilterProvider>
+      </CollectionFixture>
     </MemoryRouter>,
   );
 }
@@ -122,11 +125,13 @@ describe('GameCollection scroll on a change of filters', () => {
   function renderScrolled() {
     render(
       <MemoryRouter>
-        <FilterProvider>
-          <div data-sticky-header />
-          <Dispatcher />
-          <GameCollection />
-        </FilterProvider>
+        <CollectionFixture>
+          <FilterProvider>
+            <div data-sticky-header />
+            <Dispatcher />
+            <GameCollection />
+          </FilterProvider>
+        </CollectionFixture>
       </MemoryRouter>,
     );
     stubHeaderHeight(80);

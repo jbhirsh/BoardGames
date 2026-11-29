@@ -1,7 +1,7 @@
 // What the collection (data/seed.json's `collection`, #290's part 4) must
 // hold, and what its files must be:
 // the rules src/__tests__/gamesData.test.ts and gamesAssets.test.ts checked
-// on src/data/games.ts, which nothing else notices when they break (a card
+// on the collection while it was compiled in, which nothing else notices when they break (a card
 // whose players or time disagree with its filters, a rules page with no
 // PDF, a rules assistant with no text to read). The committed seed is held
 // to them in CI (collectionRules.test.ts), and the one-off import that put

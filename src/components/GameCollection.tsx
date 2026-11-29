@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { useFilterResults } from '../context/useFilter';
+import { useGames } from '../context/useGames';
 import { useKeepSectionInView } from '../hooks/useKeepSectionInView';
 import { useIsPhone } from '../hooks/useIsPhone';
 import ViewToggle from './ViewToggle';
@@ -10,6 +11,8 @@ import ListView from './ListView';
 import PhoneListView from './PhoneListView';
 import RandomPicker from './RandomPicker';
 import ComingSoon from './ComingSoon';
+import Notice from './Notice';
+import { LoadingCards, LoadingRows } from './LoadingList';
 import {
   sectionCountClass,
   sectionHeadClass,
@@ -23,10 +26,14 @@ import {
  * section of its own, so nothing that reads the collection reads those).
  * Stays mounted while the wishlist is showing (just hidden) so its expanded
  * row survives a toggle; only the visible section carries the `collection`
- * anchor id.
+ * anchor id. The collection comes with the games query: until it is in, the
+ * list is grey cards or rows and the count is left off, and with no answer
+ * (none saved, or a saved one from before the query carried it) it says the
+ * collection didn't load, with Try again, never "0 games".
  */
 export default function GameCollection({ hidden = false }: { hidden?: boolean }) {
   const { state, filteredGames } = useFilterResults();
+  const { collectionStatus, reload } = useGames();
   // A phone's list is its own (PhoneListView, a line a game): the table has
   // too few columns to be useful there. Its Pick for us and Own/Want move to
   // the bar along the bottom (PhoneNav), leaving the heading one line, with
@@ -51,9 +58,11 @@ export default function GameCollection({ hidden = false }: { hidden?: boolean })
             <h2 className={sectionTitleClass} tabIndex={-1} data-focus-target="title">
               Our Collection
             </h2>
-            <span className={sectionCountClass}>
-              {filteredGames.length} {filteredGames.length === 1 ? 'game' : 'games'}
-            </span>
+            {collectionStatus === 'loaded' && (
+              <span className={sectionCountClass}>
+                {filteredGames.length} {filteredGames.length === 1 ? 'game' : 'games'}
+              </span>
+            )}
           </div>
           {/* On the heading's line, beside the count it picks from. */}
           {!isPhone && <RandomPicker />}
@@ -62,7 +71,19 @@ export default function GameCollection({ hidden = false }: { hidden?: boolean })
             {isPhone ? <ViewFlip /> : <ViewToggle />}
           </div>
         </div>
-        {state.view === 'grid' ? <GridView /> : isPhone ? <PhoneListView /> : <ListView />}
+        {collectionStatus === 'loaded' &&
+          (state.view === 'grid' ? <GridView /> : isPhone ? <PhoneListView /> : <ListView />)}
+        {collectionStatus === 'loading' &&
+          (state.view === 'grid' ? (
+            <LoadingCards label="Loading the collection" />
+          ) : (
+            <LoadingRows label="Loading the collection" />
+          ))}
+        {collectionStatus === 'failed' && (
+          <Notice tone="error" action={{ label: 'Try again', onClick: reload }}>
+            The collection didn't load. Check your connection and try again.
+          </Notice>
+        )}
       </section>
       <ComingSoon hidden={hidden} />
     </>

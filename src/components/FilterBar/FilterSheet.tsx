@@ -3,6 +3,7 @@ import { tapTargetClass } from '../sharedClasses';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useFilter } from '../../context/useFilter';
 import { useFilteredWishlist } from '../../context/useFilteredWishlist';
+import { useGames } from '../../context/useGames';
 import { activeFilters } from '../../utils/relaxFilters';
 import type { FilterField } from '../../utils/filterState';
 import { filterToSearchParams } from '../../utils/filterUrl';
@@ -19,11 +20,13 @@ const SHEET_FILTERS: readonly FilterField[] = ['duration', 'players', 'keywords'
  * The phone's filters: one "Filters" button beside the search, so the sticky
  * bar stays a single row, and a bottom sheet with every choice laid out.
  * Picks apply as they are made; the sheet stays open until Done, which says
- * how many games the choices leave.
+ * how many games the choices leave (once the collection is in: until then,
+ * "Show games", as there is nothing to count yet).
  */
 export default function FilterSheet() {
   const { state, dispatch, filteredGames } = useFilter();
   const filteredWishlist = useFilteredWishlist();
+  const { collectionStatus } = useGames();
   const [open, setOpen] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -54,7 +57,9 @@ export default function FilterSheet() {
   // Search has its own box in the bar; the button counts, and Clear all
   // clears, the rest.
   const on = activeFilters(state).filter((f) => f.id !== 'search').length;
-  const shown = state.collection === 'want' ? filteredWishlist.length : filteredGames.length;
+  const want = state.collection === 'want';
+  const shown = want ? filteredWishlist.length : filteredGames.length;
+  const counted = want || collectionStatus === 'loaded';
 
   function clearFilters() {
     dispatch({ type: 'CLEAR_FILTERS', payload: SHEET_FILTERS });
@@ -136,7 +141,7 @@ export default function FilterSheet() {
                 className="h-11 flex-1 cursor-pointer rounded-xl bg-blue-fill text-[14px] font-semibold text-on-fill"
                 onClick={close}
               >
-                {`Show ${shown} ${shown === 1 ? 'game' : 'games'}`}
+                {counted ? `Show ${shown} ${shown === 1 ? 'game' : 'games'}` : 'Show games'}
               </button>
             </div>
           </div>

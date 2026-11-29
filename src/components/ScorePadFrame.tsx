@@ -23,8 +23,10 @@ function measureDigitNudge(): number {
 interface Props {
   /** What the pad scores, under the heading: "7 Wonders", "Hearts". */
   name: string;
-  /** The box art beside the heading: the game's, or for a deck's game the deck's. */
-  art: Pick<Game, 'img' | 'name'>;
+  /** The box art beside the heading: the game's, or for a deck's game the deck's; none without the games query's answer. */
+  art?: Pick<Game, 'img' | 'name'>;
+  /** The header in grey, while the games query, which brings the game, is out; the pad works meanwhile. */
+  loading?: boolean;
   children: ReactNode;
 }
 
@@ -36,13 +38,13 @@ interface Props {
  * wake lock (useWakeLock), so a phone on the table doesn't lock between
  * turns.
  */
-export default function ScorePadFrame({ name, art, children }: Props) {
+export default function ScorePadFrame({ name, art, loading = false, children }: Props) {
   const [nudge] = useState(measureDigitNudge);
   useWakeLock(true);
   return (
     <>
       <title>{`${name} score · The Game Room`}</title>
-      <PageHeader title="Score Calculator" desc={name} art={art} />
+      <PageHeader title="Score Calculator" desc={name} art={art ?? true} loading={loading} />
       {/* 720px at most: across the page's whole 960px a row's label sat
           some 870px from its box. A phone's pads are narrower anyway. */}
       <div className="max-w-180" style={{ '--digit-nudge': `${nudge}px` } as CSSProperties}>

@@ -1,5 +1,5 @@
 import seed from '../../../data/seed.json';
-import { ALL_GAMES, COMING_SOON, GAMES } from '../../data/games';
+import { ANSWERED, COLLECTION, COMING_SOON, SHELF } from './collection';
 import type { WishlistItem } from '../../data/types';
 import {
   collectionWithBgg,
@@ -11,7 +11,8 @@ import {
 } from '../../utils/bggInfo';
 
 // The wishlist the tests render: the 39 written entries (data/seed.json), as the
-// games query answers them and GamesProvider shapes them.
+// games query answers them and GamesProvider shapes them, and the games
+// query's whole answer, the seed's collection with them (./collection.ts).
 
 const SOURCES = { curated: 'CURATED', friend: 'FRIEND', owner: 'OWNER' } as const;
 
@@ -69,14 +70,16 @@ const fixtureWeight = (bggId: number) => 1 + ((bggId * 7) % 40) / 10;
 
 /** Made-up weights for every game in the collection and the games inside them, with FIXTURE_BGG's honours. */
 export const COLLECTION_BGG: BggEntry[] = [
-  ...new Set(ALL_GAMES.flatMap((g) => [g, ...(g.subgames ?? [])]).flatMap((t) => (t.bgg === undefined ? [] : [t.bgg]))),
+  ...new Set(
+    COLLECTION.flatMap((g) => [g, ...(g.subgames ?? [])]).flatMap((t) => (t.bgg === undefined ? [] : [t.bgg])),
+  ),
 ].map((bggId) => FIXTURE_BGG.find((f) => f.bggId === bggId) ?? { bggId, weight: fixtureWeight(bggId), honours: [] });
 
 /** The collection as the page shows it with COLLECTION_BGG. */
-export const WEIGHED_GAMES = collectionWithBgg(GAMES, indexBgg(COLLECTION_BGG));
+export const WEIGHED_GAMES = collectionWithBgg(SHELF, indexBgg(COLLECTION_BGG));
 export const WEIGHED_COMING_SOON = collectionWithBgg(COMING_SOON, indexBgg(COLLECTION_BGG));
 
-/** The games query's answer: the seed's wishlist and `more` games after it, and `bgg` (FIXTURE_BGG by default). */
+/** The games query's answer: the seed's wishlist and `more` games after it, `bgg` (FIXTURE_BGG by default), and the seed's collection. */
 export const gamesAnswer = (more: ListedGame[] = [], bgg: BggEntry[] = FIXTURE_BGG) => ({
-  games: { wishlist: [...LISTED, ...more], bgg },
+  games: { wishlist: [...LISTED, ...more], bgg, collection: ANSWERED },
 });

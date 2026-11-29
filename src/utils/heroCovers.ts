@@ -42,7 +42,15 @@ export const STILL_COUNT = FAVOURITES.length;
  */
 export const SECONDS_PER_COVER = 2.4;
 
-/** Every game in the collection, the favourites first and the rest in the collection's order. */
+/** Box art the site serves itself, which loads with the page and offline (see wantCovers). */
+const bundled = (img: string | undefined): img is string => img?.startsWith('/images/') === true;
+
+/**
+ * Every game in the collection with its art served from this site, the
+ * favourites first and the rest in the collection's order. A game whose art
+ * this build lacks, or that the database points elsewhere, stays out of the
+ * row, as the wishlist's thumbnails do, rather than leave a blank tile.
+ */
 export function ownCovers(games: readonly Game[]): HeroCover[] {
   const rank = (g: Game) => {
     const i = FAVOURITES.indexOf(g.slug);
@@ -50,7 +58,7 @@ export function ownCovers(games: readonly Game[]): HeroCover[] {
   };
   return [...games]
     .sort((a, b) => rank(a) - rank(b))
-    .map((g) => ({ id: g.slug, name: g.name, img: g.img, anchor: gameAnchor(g.slug) }));
+    .flatMap((g) => (bundled(g.img) ? [{ id: g.slug, name: g.name, img: g.img, anchor: gameAnchor(g.slug) }] : []));
 }
 
 /**
@@ -62,6 +70,6 @@ export function ownCovers(games: readonly Game[]): HeroCover[] {
  */
 export function wantCovers(items: readonly WishlistItem[]): HeroCover[] {
   return items.flatMap((w) =>
-    w.img?.startsWith('/images/') ? [{ id: w.id, name: w.name, img: w.img, anchor: wishAnchor(w.id) }] : [],
+    bundled(w.img) ? [{ id: w.id, name: w.name, img: w.img, anchor: wishAnchor(w.id) }] : [],
   );
 }

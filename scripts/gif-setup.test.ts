@@ -135,12 +135,20 @@ describe('stubApi', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const live = await routes(false);
     expect([...LIVE_READS]).toEqual(['Games', 'WishlistVotes']);
-    const answer = { ok: () => true };
+    const answer = { ok: () => true, json: () => Promise.resolve({ data: { games: { wishlist: [] } } }) };
     const read = await live(`${ORIGIN}/api/graphql`, op('Games'), answer);
     expect(read.fetch).toHaveBeenCalledWith({ url: `${LIVE}/api/graphql` });
     expect(read.fulfill).toHaveBeenCalledWith({ response: answer });
     const refused = await live(`${ORIGIN}/api/graphql`, op('Games'), { ok: () => false });
     expect(body(refused)).toEqual({ data: { games: { wishlist: [], bgg: [], collection: seed.collection } } });
+    // A live site on an older version answers a field it lacks with a 200 and GraphQL's error.
+    const older = {
+      ok: () => true,
+      json: () => Promise.resolve({ errors: [{ message: 'Cannot query field "collection" on type "Games".' }] }),
+    };
+    const stubbed = await live(`${ORIGIN}/api/graphql`, op('Games'), older);
+    expect(stubbed.fulfill).toHaveBeenCalledTimes(1);
+    expect(body(stubbed)).toEqual({ data: { games: { wishlist: [], bgg: [], collection: seed.collection } } });
     await live(`${ORIGIN}/api/graphql`, op('WishlistVotes'), new Error('offline'));
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledWith(

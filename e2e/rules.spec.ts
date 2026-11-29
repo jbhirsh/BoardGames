@@ -1,4 +1,4 @@
-import { GAMES } from '../src/data/games';
+import { GAMES } from './games';
 import type { Locator } from '@playwright/test';
 import { test, expect, nextOperation, stubOperation, answerStream, streamRefusal, CHAT_ANSWER } from './fixtures';
 

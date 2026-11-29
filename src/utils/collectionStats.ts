@@ -16,14 +16,16 @@ export function formatMinutes(mins: number): string {
 }
 
 /**
- * Shortest and longest play time across the collection.
+ * Shortest and longest play time across the collection, leaving out a game
+ * of unknown length (`mins` 0); null when no game's length is known.
  *
  * Derived rather than written by hand: the hero used to state "10 min" and
  * "8 hrs" as string literals with no link to the data, so adding or removing
  * a game would have made it quietly wrong with nothing to catch it.
  */
-export function collectionSpan(games: Game[]): { shortest: string; longest: string } {
-  const mins = games.map((g) => g.mins);
+export function collectionSpan(games: readonly Game[]): { shortest: string; longest: string } | null {
+  const mins = games.map((g) => g.mins).filter((m) => m > 0);
+  if (mins.length === 0) return null;
   return {
     shortest: formatMinutes(Math.min(...mins)),
     longest: formatMinutes(Math.max(...mins)),

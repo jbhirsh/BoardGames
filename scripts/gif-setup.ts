@@ -47,6 +47,25 @@ export function operation(request: Pick<Request, 'method' | 'postDataJSON' | 'ur
   };
 }
 
+/**
+ * Whether the live site's games answer holds the games: a site still on an
+ * older version answers a query asking for a field it doesn't have (the
+ * collection, until this change is live) with a 200 and GraphQL's error,
+ * which a page would show as failing, not as the stub's.
+ */
+async function holdsGames(response: { json(): Promise<unknown> }): Promise<boolean> {
+  const body = await response.json();
+  return (
+    typeof body === 'object' &&
+    body !== null &&
+    'data' in body &&
+    typeof body.data === 'object' &&
+    body.data !== null &&
+    'games' in body.data &&
+    body.data.games !== null
+  );
+}
+
 type Routes = Pick<Page, 'route'>;
 type Handler = (route: Route) => Promise<void> | void;
 
@@ -106,7 +125,7 @@ export async function stubApi(page: Routes, origin: string, fixtures: boolean, l
     if (!op || !LIVE_READS.has(op.name)) return r.fallback();
     try {
       const response = await r.fetch({ url: `${live}/api/graphql${new URL(r.request().url()).search}` });
-      if (response.ok()) return await r.fulfill({ response });
+      if (response.ok() && (op.name !== 'Games' || (await holdsGames(response)))) return await r.fulfill({ response });
     } catch {
       // Out of reach: the stub's empty answer.
     }

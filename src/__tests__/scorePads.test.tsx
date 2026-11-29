@@ -2,14 +2,17 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, within, act } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, createMemoryRouter, RouterProvider } from 'react-router';
 import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
+import { CollectionFixture } from './helpers/GamesFixture';
 
 function renderPage(path: string) {
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/score/:slug/:part?" element={<ScoreCalculatorPage />} />
-      </Routes>
-    </MemoryRouter>,
+    <CollectionFixture>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/score/:slug/:part?" element={<ScoreCalculatorPage />} />
+        </Routes>
+      </MemoryRouter>
+    </CollectionFixture>,
   );
 }
 
@@ -430,7 +433,11 @@ describe('the round-by-round pad', () => {
     const router = createMemoryRouter([{ path: '/score/:slug/:part?', element: <ScoreCalculatorPage /> }], {
       initialEntries: ['/score/card-deck/hearts'],
     });
-    render(<RouterProvider router={router} />);
+    render(
+      <CollectionFixture>
+        <RouterProvider router={router} />
+      </CollectionFixture>,
+    );
     expect(screen.getByLabelText('Player 1 name')).toHaveValue('Ana');
     await act(async () => {
       await router.navigate('/score/card-deck/golf');

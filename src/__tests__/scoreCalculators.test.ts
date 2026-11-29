@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_GAMES } from '../data/games';
+import { COLLECTION } from './helpers/collection';
 import {
   CARD_GAMES,
   SCORE_CALCULATORS,
@@ -13,7 +13,7 @@ import {
 describe('the score pads', () => {
   it.each(SCORE_PAD_KEYS)('%s is a game in the collection, or a game inside one with its rulebook', (key) => {
     const [slug, part] = key.split('/');
-    const game = ALL_GAMES.find((g) => g.slug === slug);
+    const game = COLLECTION.find((g) => g.slug === slug);
     expect(game, slug).toBeDefined();
     if (part) expect(game!.subgames?.find((s) => s.slug === part)?.rules, key).toBeDefined();
   });
@@ -40,7 +40,7 @@ describe('the score pads', () => {
     expect([...SCORE_CALCULATORS].sort()).toEqual(['7-wonders', 'dominion', 'ticket-to-ride', 'uno']);
   });
 
-  // Each card game's pad seats as many as the game in games.ts says it plays.
+  // Each card game's pad seats as many as the game in the collection says it plays.
   const seated: [CardGameId, string, string?][] = [
     ['uno', 'uno'],
     ['rummy', 'card-deck', 'rummy'],
@@ -50,7 +50,7 @@ describe('the score pads', () => {
     ['euchre', 'card-deck', 'euchre'],
   ];
   it.each(seated)('%s seats the players the game plays with, and states its goal', (id, slug, part) => {
-    const game = ALL_GAMES.find((g) => g.slug === slug)!;
+    const game = COLLECTION.find((g) => g.slug === slug)!;
     const played = part ? game.subgames!.find((s) => s.slug === part)! : game;
     const rules = CARD_GAMES[id];
     expect([rules.minPlayers, rules.maxPlayers]).toEqual([played.min, played.max]);

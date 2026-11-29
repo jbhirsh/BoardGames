@@ -4,17 +4,20 @@ import { render, screen, fireEvent, cleanup, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router';
 import FilterBar from '../components/FilterBar/FilterBar';
 import { FilterProvider } from '../context/FilterContext';
-import { GAMES } from '../data/games';
+import { SHELF } from './helpers/collection';
 import { WISHLIST } from './helpers/wishlist';
+import { CollectionFixture } from './helpers/GamesFixture';
 
 function renderFilterBar(url = '/') {
   return render(
     <MemoryRouter initialEntries={[url]}>
-      <FilterProvider>
-        <WishlistFixture>
-          <FilterBar />
-        </WishlistFixture>
-      </FilterProvider>
+      <CollectionFixture>
+        <FilterProvider>
+          <WishlistFixture>
+            <FilterBar />
+          </WishlistFixture>
+        </FilterProvider>
+      </CollectionFixture>
     </MemoryRouter>,
   );
 }
@@ -233,7 +236,7 @@ describe('KeywordsDropdown', () => {
       const opt = screen.getByText('Strategy').closest('.dd-opt')!;
       return Number(opt.querySelector('.dd-opt-ct')!.textContent);
     };
-    const owned = GAMES.filter((g) => g.kw.includes('strategy')).length;
+    const owned = SHELF.filter((g) => g.kw.includes('strategy')).length;
     const wanted = WISHLIST.filter((w) => w.kw.includes('strategy')).length;
     expect(owned).not.toBe(wanted);
 

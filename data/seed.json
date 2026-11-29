@@ -2,7 +2,7 @@
   "//": [
     "The hand-written data the tests and e2e render, and scripts/fetch-box-art.ts reads.",
     "wishlist: the 39 entries src/data/wishlist.ts held, as games rows, their box art included (`npm run box-art` rewrites each `image`).",
-    "collection: the collection (src/data/games.ts's games, on the shelf and on their way), in the games query's answer shape, which `npm run db:seed` imports once."
+    "collection: the collection's games, on the shelf and on their way, in the games query's answer shape, which was imported into the database once, by hand; it is now the tests' fixture."
   ],
   "wishlist": [
     {

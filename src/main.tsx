@@ -10,6 +10,7 @@ import RouteFallback, { RulesFallback } from './components/RouteFallback';
 import { AuthProvider } from './context/AuthContext';
 import { SIGN_IN_INTRO, SIGN_IN_TITLE } from './data/signIn';
 import { appRoutes } from './routes';
+import { askGamesEarly } from './client/gamesQuery';
 import { opensRulesPage, opensScorePad } from './utils/subPages';
 
 // The app's entry: error reporting first (./startSentry; client/sentry.ts
@@ -37,6 +38,11 @@ import { opensRulesPage, opensScorePad } from './utils/subPages';
 // header in grey (components/RouteFallback.tsx; the sign-in page's words come
 // from data/signIn.ts for both), and code that won't load
 // reaches RouteError (components/NotFoundPage.tsx), which reloads once.
+
+// The games query, which every page's collection waits for, asked now
+// rather than from GamesProvider's effect after the first render.
+askGamesEarly();
+
 const decision = (choice: 'approve' | 'deny') => (
   <AuthProvider>
     <PageFrame fallback={<RouteFallback title={choice === 'approve' ? 'Approve' : 'Deny'} art={false} />}>
@@ -51,7 +57,7 @@ const router = createBrowserRouter(
     {
       home: <HomePage />,
       rules: (
-        <PageFrame fallback={<RulesFallback />} opens={({ slug }) => opensRulesPage(slug)}>
+        <PageFrame fallback={<RulesFallback />} opens={({ slug }, games) => opensRulesPage(slug, games)}>
           <RulesPage />
         </PageFrame>
       ),

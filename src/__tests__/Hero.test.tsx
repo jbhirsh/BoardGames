@@ -3,15 +3,18 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import Hero from '../components/Hero';
 import { FilterProvider } from '../context/FilterContext';
-import { GAMES } from '../data/games';
+import { SHELF } from './helpers/collection';
 import { collectionSpan } from '../utils/collectionStats';
+import { CollectionFixture } from './helpers/GamesFixture';
 
 function renderHero(want = false) {
   return render(
     <MemoryRouter>
-      <FilterProvider>
-        <Hero want={want} />
-      </FilterProvider>
+      <CollectionFixture>
+        <FilterProvider>
+          <Hero want={want} />
+        </FilterProvider>
+      </CollectionFixture>
     </MemoryRouter>,
   );
 }
@@ -27,9 +30,9 @@ describe('Hero', () => {
 
   it('states the collection size and span from the data, not literals', () => {
     renderHero();
-    const { shortest, longest } = collectionSpan(GAMES);
+    const { shortest, longest } = collectionSpan(SHELF)!;
     expect(
-      screen.getByText(`${GAMES.length} games, ${shortest} to ${longest}. What fits tonight?`),
+      screen.getByText(`${SHELF.length} games, ${shortest} to ${longest}. What fits tonight?`),
     ).toBeInTheDocument();
   });
 

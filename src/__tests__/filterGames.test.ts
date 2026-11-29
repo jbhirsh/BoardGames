@@ -14,7 +14,7 @@ import {
   groupGames,
   groupItems,
 } from '../utils/filterGames';
-import { GAMES } from '../data/games';
+import { SHELF } from './helpers/collection';
 import { initialFilterState } from '../data/initialFilterState';
 import { testGames, quickGame, mediumGame, longGame } from './testData';
 import type { BaseSort, FilterState, Filterable, Game, SortMode, SubGame } from '../data/types';
@@ -340,7 +340,7 @@ describe('sortGames', () => {
     const known = (m: number) => m || Number.MAX_SAFE_INTEGER;
     const rank = (m: number) => (m ? RANK[durationCategory(m)] : RANK.medium);
     const unknown = { ...WISHLIST[0], id: 'sug-x', name: 'Mystery', mins: 0, dur: '' };
-    for (const list of [GAMES, [...WISHLIST, unknown]] as Filterable[][]) {
+    for (const list of [SHELF, [...WISHLIST, unknown]] as Filterable[][]) {
       expect(sortItems(list, 'dur-asc', () => 0)).toEqual(
         [...list].sort((a, b) => known(a.mins) - known(b.mins) || rank(a.mins) - rank(b.mins)),
       );
@@ -537,7 +537,7 @@ describe('groupGames', () => {
       for (const sort of SORTS) {
         for (const filter of filters) {
           const state = makeState({ ...filter, sort, baseSort });
-          const games = filterGames(GAMES, state);
+          const games = filterGames(SHELF, state);
           expect(groupGames(games, state), `${sort} on ${baseSort} ${JSON.stringify(filter)}`).toEqual(
             viewsGrouping(games, state),
           );
@@ -548,18 +548,18 @@ describe('groupGames', () => {
 
   it("heads each kind of game in the groups' order, by name within", () => {
     const state = makeState({ sort: 'group', baseSort: 'group' });
-    const groups = groupGames(filterGames(GAMES, state), state);
-    expect(groups.map((g) => g.key)).toEqual(GROUP_ORDER.filter((id) => GAMES.some((g) => g.group === id)));
+    const groups = groupGames(filterGames(SHELF, state), state);
+    expect(groups.map((g) => g.key)).toEqual(GROUP_ORDER.filter((id) => SHELF.some((g) => g.group === id)));
     for (const { key, items } of groups) {
       expect(items.every((g) => g.group === key)).toBe(true);
       expect(items.map((g) => g.name)).toEqual(items.map((g) => g.name).sort((a, b) => a.localeCompare(b)));
     }
-    expect(groups.flatMap((g) => g.items)).toHaveLength(GAMES.length);
+    expect(groups.flatMap((g) => g.items)).toHaveLength(SHELF.length);
   });
 
   it('keeps the groups under a column sort, ordering each by the column', () => {
     const state = makeState({ sort: 'players-desc', baseSort: 'group' });
-    const sorted = filterGames(GAMES, state);
+    const sorted = filterGames(SHELF, state);
     for (const { key, items } of groupGames(sorted, state)) {
       expect(items).toEqual(sorted.filter((g) => g.group === key));
     }
@@ -567,7 +567,7 @@ describe('groupGames', () => {
 
   it('is one flat list, the same array, under any other sort', () => {
     const state = makeState({ sort: 'quick', baseSort: 'quick' });
-    const games = filterGames(GAMES, state);
+    const games = filterGames(SHELF, state);
     const groups = groupGames(games, state);
     expect(groups).toHaveLength(1);
     expect(groups[0].key).toBeNull();
@@ -576,7 +576,7 @@ describe('groupGames', () => {
 
   it('heads only the groups with a game showing', () => {
     const state = makeState({ sort: 'group', baseSort: 'group', search: 'pandemic' });
-    expect(groupGames(filterGames(GAMES, state), state).map((g) => g.key)).toEqual(['coop']);
+    expect(groupGames(filterGames(SHELF, state), state).map((g) => g.key)).toEqual(['coop']);
     expect(groupGames([], state)).toEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { screen } from '@testing-library/react';
 import RouteFallback, { RulesFallback } from '../components/RouteFallback';
-import { GAMES } from '../data/games';
+import { SHELF } from './helpers/collection';
 import { renderRouted } from './routed';
 
 /** The fallback's bars, the header's text laid out unseen: heading first, then the line under it. */
@@ -37,14 +37,14 @@ describe('RulesFallback', () => {
     [...screen.getByRole('banner').querySelectorAll('.rules-chat-toggle')].map((b) => b.textContent);
 
   it("sizes the header by the game's name and its rulebook's line, beside the assistant's button", () => {
-    const catan = GAMES.find((g) => g.slug === 'catan')!;
+    const catan = SHELF.find((g) => g.slug === 'catan')!;
     render('/rules/catan');
     expect(bars(screen.getByRole('banner'))).toEqual(['Catan', catan.short]);
     expect(buttons()).toEqual(['AI Rules Assistant']);
   });
 
   it('takes the line of the rulebook the tab shows', () => {
-    const extension = GAMES.find((g) => g.slug === 'catan')!.subgames!.find((s) => s.slug === '5-6-player-extension')!;
+    const extension = SHELF.find((g) => g.slug === 'catan')!.subgames!.find((s) => s.slug === '5-6-player-extension')!;
     render('/rules/catan/5-6-player-extension');
     expect(bars(screen.getByRole('banner'))).toEqual(['Catan', extension.short]);
   });

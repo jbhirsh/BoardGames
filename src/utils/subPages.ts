@@ -1,4 +1,4 @@
-import { ALL_GAMES } from '../data/games';
+import type { CollectionAnswer, Game } from '../data/types';
 import { scorePadFor } from '../data/scoreCalculators';
 import { rulebooks } from './rulebooks';
 
@@ -11,15 +11,28 @@ import { rulebooks } from './rulebooks';
  * ways of being false.
  */
 
-/** /rules/:slug: a game in the collection with a rulebook (a game on its way may have none yet). */
-export function opensRulesPage(slug: string | undefined): boolean {
-  const game = ALL_GAMES.find((g) => g.slug === slug);
+/** A game on the shelf or on its way, by its slug. */
+export function findGame(games: CollectionAnswer, slug: string | undefined): Game | undefined {
+  return games.collection.find((g) => g.slug === slug) ?? games.comingSoon.find((g) => g.slug === slug);
+}
+
+/**
+ * /rules/:slug: a game in the collection with a rulebook (a game on its way
+ * may have none yet). Until the collection is in, any slug may be one, so
+ * the page opens and waits for it (or says it didn't load): a link to a
+ * game's rules never flashes "not found".
+ */
+export function opensRulesPage(slug: string | undefined, games: CollectionAnswer): boolean {
+  if (games.collectionStatus !== 'loaded') return true;
+  const game = findGame(games, slug);
   return game !== undefined && rulebooks(game).length > 0;
 }
 
-/** /score/:slug/:part?: a game with a pad, or a game inside it with one of its own. */
+/**
+ * /score/:slug/:part?: a game with a pad, or a game inside it with one of
+ * its own. Decided from the pads alone (data/scoreCalculators.ts, by slug),
+ * so a pad opens with no games query answer at all.
+ */
 export function opensScorePad(slug: string | undefined, part: string | undefined): boolean {
-  const game = ALL_GAMES.find((g) => g.slug === slug);
-  if (!game || !scorePadFor(game.slug, part)) return false;
-  return part === undefined || game.subgames?.some((s) => s.slug === part) === true;
+  return slug !== undefined && scorePadFor(slug, part) !== undefined;
 }
