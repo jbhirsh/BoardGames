@@ -10,7 +10,7 @@ import { testDb, type TestDb } from './helpers/testDb';
 
 // What the API sends Sentry (#354), through its real setup (initSentry,
 // with a fake transport: helpers/sentry.ts) and its real handler
-// (api/graphql.ts) over HTTP, as Vercel serves it: the database is a fresh
+// (api/_api.ts) over HTTP, as Vercel serves it: the database is a fresh
 // one, and only the outside services are fakes (the mailer, Gemini's
 // client, the owner check). A chat question, a suggestion, an emailed
 // link's token, a cookie and the owner's address go in, and none of them
@@ -188,7 +188,7 @@ beforeAll(async () => {
   vi.stubEnv('SUGGESTIONS_TO', OWNER);
   vi.stubEnv('APP_URL', 'https://games.example');
   vi.stubEnv('GEMINI_API_KEY', 'test-key');
-  const { default: handler } = await import('../../api/graphql');
+  const { default: handler } = await import('../../api/_api');
   server = createServer((req, res) => void handled.push(handler(req, res)));
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   ({ port } = server.address() as { port: number });

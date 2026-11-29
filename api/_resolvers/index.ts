@@ -1,5 +1,5 @@
 // The API's GraphQL server: the SDL (api/_schema.graphql) joined to these
-// resolvers on GraphQL Yoga, which api/graphql.ts serves as the one Vercel
+// resolvers on GraphQL Yoga, which api/_api.ts serves as the one Vercel
 // function. Each resolver checks what the old endpoint did, in the same
 // order (a per-IP limit first, then the input, then the owner's session),
 // and runs under guarded() with that endpoint's label and time limit.
@@ -199,14 +199,14 @@ const schema = timedResolvers(
 /** The request's headers as a plain record, as the session and rate-limit helpers read them. */
 const headerRecord = (headers: globalThis.Headers): Headers => Object.fromEntries(headers.entries());
 
-/** What Yoga's server context holds when api/graphql.ts serves a Node request. */
+/** What Yoga's server context holds when api/_api.ts serves a Node request. */
 interface NodeServerContext {
   req?: { headers: Headers; socket?: { remoteAddress?: string } };
 }
 
 /**
  * A POST whose body isn't JSON is refused before anything reads it.
- * api/graphql.ts makes the same check on the Node request's own headers,
+ * api/_api.ts makes the same check on the Node request's own headers,
  * which on Vercel are what arrived: Vercel parses a form body into an
  * object, and Yoga's adapter then labels the request JSON.
  */

@@ -4,7 +4,7 @@ import { IncomingMessage, ServerResponse } from 'node:http';
 import { Socket } from 'node:net';
 import { Readable } from 'node:stream';
 
-// api/graphql.ts only wires the real services into the server; the server
+// api/_api.ts only wires the real services into the server; the server
 // itself (createApi) is driven through graphqlApi.test.ts and the rest.
 const yoga = vi.hoisted(() => ({
   calls: [] as Array<{ req: unknown; waitUntil: (work: Promise<void> | void) => void }>,
@@ -56,7 +56,7 @@ vi.mock('../../api/_resolvers/index.js', async (importActual) => ({
   ),
 }));
 
-import handler from '../../api/graphql';
+import handler from '../../api/_api';
 import { getLimiter } from '../../api/_lib/rateLimit.js';
 import { createApi } from '../../api/_resolvers/index.js';
 import type { ApiDeps } from '../../api/_resolvers/context';
@@ -93,7 +93,7 @@ const call = (method: string, headers: Record<string, string> = {}) => {
   return handler({ method, headers } as IncomingMessage, res as unknown as ServerResponse).then(() => res);
 };
 
-describe('api/graphql.ts', () => {
+describe('api/_api.ts', () => {
   beforeEach(() => {
     yoga.calls = [];
     yoga.deferred = undefined;
@@ -253,7 +253,7 @@ function authReq(method: string, url: string, headers: Record<string, string>, b
   return req as unknown as IncomingMessage;
 }
 
-describe('api/graphql.ts at /api/auth/*', () => {
+describe('api/_api.ts at /api/auth/*', () => {
   beforeEach(() => {
     yoga.calls = [];
     signIn.requests = [];
