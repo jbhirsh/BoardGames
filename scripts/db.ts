@@ -7,8 +7,16 @@ import { fileURLToPath } from 'node:url';
 import { sql } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { migrate } from 'drizzle-orm/libsql/migrator';
-import { ENVIRONMENT_KEY, recordedEnvironment } from '../api/_db/connection.ts';
-import type { DbEnvironment } from '../api/_db/environment.ts';
+import {
+  ENVIRONMENT_KEY,
+  connection,
+  open,
+  recordedEnvironment,
+  type Connection,
+  type Env,
+  type Opened,
+} from '../api/_db/connection.ts';
+import { checkEnvironment, isDbEnvironment, type DbEnvironment } from '../api/_db/environment.ts';
 import { meta } from '../api/_db/schema.ts';
 
 /** The committed migrations, beside the scripts' folder. */
@@ -42,4 +50,43 @@ export async function recordEnvironment(db: LibSQLDatabase, env: DbEnvironment):
   }
   await db.insert(meta).values({ key: ENVIRONMENT_KEY, value: env });
   return true;
+}
+
+/**
+ * The database a script run by hand is for: the environment it names, whose
+ * address and write token are TURSO_URL and TURSO_TOKEN: one pair, which the
+ * caller sets for that environment alone (the indexing workflow picks the
+ * chosen environment's secrets into them, so a run never holds the other's;
+ * locally they are in .env.local). The name says which environment the
+ * database must record, checked on opening. With no name, the development
+ * database (DEV_DB_PATH). Any other name is refused.
+ */
+export function databaseFor(
+  env: Env,
+  name: string | undefined,
+): { expected: DbEnvironment | undefined; conn: Connection } {
+  if (name !== undefined && !isDbEnvironment(name))
+    throw new Error(`no database belongs to "${name}": name production or preview`);
+  const conn = connection(
+    name === undefined
+      ? { DEV_DB_PATH: env.DEV_DB_PATH }
+      : { TURSO_DATABASE_URL: env.TURSO_URL, TURSO_AUTH_TOKEN: env.TURSO_TOKEN },
+  );
+  if (!conn) {
+    throw new Error(name === undefined ? 'set DEV_DB_PATH, or name production or preview' : 'TURSO_URL is not set');
+  }
+  return { expected: name, conn };
+}
+
+/** The database `databaseFor` names, opened and checked to record that environment; the caller closes its client. */
+export async function openFor(env: Env, name: string | undefined): Promise<Opened> {
+  const { expected, conn } = databaseFor(env, name);
+  const opened = open(conn);
+  try {
+    checkEnvironment(await recordedEnvironment(opened.db), expected);
+  } catch (error) {
+    opened.client.close();
+    throw error;
+  }
+  return opened;
 }

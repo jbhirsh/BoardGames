@@ -4,13 +4,18 @@
 // "searchable PDF" does; the page images are left as they are. Only PDFs with
 // no text at all are touched, so running it again changes nothing.
 //
-//   npm run rules-text-layer                 # every rulebook with no text
-//   npm run rules-text-layer -- suspicion.pdf
+//   npm run rules-text-layer -- <folder>                  # every PDF in the folder with no text
+//   npm run rules-text-layer -- <folder> suspicion.pdf    # just these
+//
+// The folder holds copies of the rulebooks (the PDFs live in Vercel Blob,
+// #384, which keeps them at rules/<key>.pdf): download the one that needs a
+// layer, run this on it, then upload the result with `npm run upload-files`
+// and its --replace flag, as it changes a file Blob already holds.
 //
 // It runs only when executed directly; the tests import its functions.
 
 import { readFile, readdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { createWorker } from 'tesseract.js';
 // pdf.js's legacy build: it is the one pdf.js supports in Node, where it
 // sets up a canvas to draw on (the app uses the modern build, which needs a
@@ -32,7 +37,6 @@ import {
   showText,
 } from 'pdf-lib';
 
-const RULES_DIR = join(import.meta.dirname, '..', 'public', 'rules');
 // Render each page about this many pixels on its long side: small pages (One
 // Night's are 342pt wide) need it for tesseract to read their print.
 const TARGET_PX = 3000;
@@ -85,7 +89,7 @@ export function baselineAt(line, x) {
  * OCRs `file` in `rulesDir` with the tesseract `worker` and writes its words
  * back into it as invisible text, unless it already has text.
  */
-export async function addTextLayer(file, worker, rulesDir = RULES_DIR) {
+export async function addTextLayer(file, worker, rulesDir) {
   const path = join(rulesDir, file);
   const bytes = await readFile(path);
   if (await hasText(bytes)) {
@@ -160,7 +164,7 @@ export async function addTextLayer(file, worker, rulesDir = RULES_DIR) {
 }
 
 /** Adds a text layer to each of `args` (names in `rulesDir`), or to every PDF there if none are given. */
-export async function run(args, rulesDir = RULES_DIR) {
+export async function run(args, rulesDir) {
   const files = args.length > 0 ? args : (await readdir(rulesDir)).filter((f) => f.endsWith('.pdf')).sort();
 
   const worker = await createWorker('eng');
@@ -168,4 +172,8 @@ export async function run(args, rulesDir = RULES_DIR) {
   await worker.terminate();
 }
 
-if (import.meta.main) await run(process.argv.slice(2));
+if (import.meta.main) {
+  const [folder, ...files] = process.argv.slice(2);
+  if (!folder) throw new Error('name the folder holding the PDFs: npm run rules-text-layer -- <folder> [file.pdf ...]');
+  await run(files, resolve(folder));
+}
