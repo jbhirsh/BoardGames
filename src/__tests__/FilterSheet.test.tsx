@@ -5,9 +5,10 @@ import { MemoryRouter } from 'react-router';
 import FilterBar from '../components/FilterBar/FilterBar';
 import { FilterProvider } from '../context/FilterContext';
 import { useFilter } from '../context/useFilter';
-import { GAMES } from '../data/games';
+import { SHELF } from './helpers/collection';
 import { WISHLIST } from './helpers/wishlist';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
+import { CollectionFixture } from './helpers/GamesFixture';
 
 function Probe() {
   const { state } = useFilter();
@@ -19,13 +20,15 @@ function Probe() {
 function renderBar(url = '/') {
   return render(
     <MemoryRouter initialEntries={[url]}>
-      <FilterProvider>
-        <WishlistFixture>
-          <FilterBar />
-          <section id="collection" />
-          <Probe />
-        </WishlistFixture>
-      </FilterProvider>
+      <CollectionFixture>
+        <FilterProvider>
+          <WishlistFixture>
+            <FilterBar />
+            <section id="collection" />
+            <Probe />
+          </WishlistFixture>
+        </FilterProvider>
+      </CollectionFixture>
     </MemoryRouter>,
   );
 }
@@ -67,7 +70,7 @@ describe('the filter bar on a phone', () => {
         .getAllByRole('heading', { level: 3 })
         .map((h) => h.textContent),
     ).toEqual(['Time', 'Players', 'Keywords', 'Sort']);
-    expect(within(sheet()).getByRole('button', { name: `Show ${GAMES.length} games` })).toBeInTheDocument();
+    expect(within(sheet()).getByRole('button', { name: `Show ${SHELF.length} games` })).toBeInTheDocument();
     // Nothing to clear yet.
     expect(within(sheet()).queryByRole('button', { name: 'Clear all' })).not.toBeInTheDocument();
 

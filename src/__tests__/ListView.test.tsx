@@ -131,9 +131,11 @@ describe('ListView', () => {
 
     render(
       <MemoryRouter>
-        <FilterProvider>
-          <GroupListTest />
-        </FilterProvider>
+        <GamesFixture>
+          <FilterProvider>
+            <GroupListTest />
+          </FilterProvider>
+        </GamesFixture>
       </MemoryRouter>,
     );
 
@@ -154,9 +156,11 @@ describe('ListView', () => {
 
     render(
       <MemoryRouter>
-        <FilterProvider>
-          <EmptyTest />
-        </FilterProvider>
+        <GamesFixture>
+          <FilterProvider>
+            <EmptyTest />
+          </FilterProvider>
+        </GamesFixture>
       </MemoryRouter>,
     );
 
@@ -177,9 +181,11 @@ describe('ListView', () => {
 
     render(
       <MemoryRouter>
-        <FilterProvider>
-          <EmptyTest />
-        </FilterProvider>
+        <GamesFixture>
+          <FilterProvider>
+            <EmptyTest />
+          </FilterProvider>
+        </GamesFixture>
       </MemoryRouter>,
     );
 
@@ -208,9 +214,11 @@ function renderListRoutes(entries: string[] = ['/']) {
     [
       {
         element: (
-          <FilterProvider>
-            <Outlet />
-          </FilterProvider>
+          <GamesFixture>
+            <FilterProvider>
+              <Outlet />
+            </FilterProvider>
+          </GamesFixture>
         ),
         children: [
           {

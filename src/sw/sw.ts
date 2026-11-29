@@ -137,10 +137,35 @@ async function page(request: Request): Promise<Response> {
 }
 
 /**
+ * Whether an answer holds the games rather than GraphQL's error: the body
+ * is the network's, so it is read as untrusted.
+ */
+async function holdsGames(response: Response): Promise<boolean> {
+  try {
+    const body: unknown = await response.json();
+    return (
+      typeof body === 'object' &&
+      body !== null &&
+      'data' in body &&
+      typeof body.data === 'object' &&
+      body.data !== null &&
+      'games' in body.data &&
+      body.data.games !== null &&
+      body.data.games !== undefined
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
  * The games query: the network's answer within PAGE_TIMEOUT_MS, or the last
  * answer saved. The network's is saved for next time even when it comes too
- * late for this one. Only a 200 is saved, so an outage's error never
- * replaces a good answer. With nothing saved yet (a first visit's query
+ * late for this one. Only an answer that holds the games is saved or
+ * served in place of the saved copy: a 200 whose `data` is null (a resolver
+ * failing, as the database does for a moment) is GraphQL's error, and an
+ * outage's error status is not saved either, so neither replaces a good
+ * answer, and the collection is only in this copy offline. With nothing saved yet (a first visit's query
  * never came through the worker, which didn't control the page yet), a slow
  * network is waited for rather than given up on. So is it for a request
  * that asks for the network's answer (`cache: 'reload'`, the page's reload
@@ -150,12 +175,13 @@ async function games(event: FetchEvent): Promise<Response> {
   const saved = () => caches.match(GAMES_KEY, { cacheName: GAMES });
   // Saved however late it comes: a slow answer served the old copy this
   // time, and is the copy next time.
-  const fresh = fetch(event.request).then((response) => {
-    if (response.ok) {
+  const fresh = fetch(event.request).then(async (response) => {
+    const good = response.ok && (await holdsGames(response.clone()));
+    if (good) {
       const copy = response.clone();
       event.waitUntil(caches.open(GAMES).then((cache) => cache.put(GAMES_KEY, copy)));
     }
-    return response;
+    return { response, good };
   });
   event.waitUntil(
     fresh.then(
@@ -163,19 +189,19 @@ async function games(event: FetchEvent): Promise<Response> {
       () => undefined,
     ),
   );
-  if (event.request.cache === 'reload') return fresh;
+  if (event.request.cache === 'reload') return (await fresh).response;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const response = await Promise.race([
+    const { response, good } = await Promise.race([
       fresh,
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new Error('slow')), PAGE_TIMEOUT_MS);
       }),
     ]);
-    return response.ok ? response : ((await saved()) ?? response);
+    return good ? response : ((await saved()) ?? response);
   } catch {
     // Offline, fresh has failed and respondWith gets a network error.
-    return (await saved()) ?? fresh;
+    return (await saved()) ?? (await fresh).response;
   } finally {
     clearTimeout(timer);
   }

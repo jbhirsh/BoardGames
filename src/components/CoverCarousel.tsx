@@ -10,9 +10,9 @@ import {
   type PointerEvent,
 } from 'react';
 import { flushSync } from 'react-dom';
-import { GAMES } from '../data/games';
 import { useFilter } from '../context/useFilter';
 import { useWishlistItems } from '../context/useWishlistItems';
+import { useGames } from '../context/useGames';
 import { useFilteredWishlist } from '../context/useFilteredWishlist';
 import { REDUCED_MOTION, useMediaQuery } from '../hooks/useMediaQuery';
 import { focusTarget } from '../client/focus';
@@ -87,6 +87,8 @@ function jumpTo(anchor: string) {
 export default function CoverCarousel({ want }: { want: boolean }) {
   const { dispatch, filteredGames } = useFilter();
   const { items } = useWishlistItems();
+  // Empty until the games query brings the collection: the row waits, empty.
+  const { collection } = useGames();
   const filteredWishlist = useFilteredWishlist();
   const still = useMediaQuery(REDUCED_MOTION);
   const [paused, setPaused] = useState(false);
@@ -106,7 +108,7 @@ export default function CoverCarousel({ want }: { want: boolean }) {
   // Set as a drag is let go, so the click that follows doesn't open a game.
   const dragged = useRef(false);
 
-  const covers = useMemo(() => (want ? wantCovers(items) : ownCovers(GAMES)), [want, items]);
+  const covers = useMemo(() => (want ? wantCovers(items) : ownCovers(collection)), [want, items, collection]);
   const shown = still ? covers.slice(0, STILL_COUNT) : covers;
   const stop = Math.min(active, shown.length - 1);
 

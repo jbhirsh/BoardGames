@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { useNavigate } from 'react-router';
 import { useFilterResults } from '../context/useFilter';
+import { useGames } from '../context/useGames';
 import type { FilterState, Game } from '../data/types';
 import { pickRandom } from '../utils/pickRandom';
 import { pickFresh, resolvePick, type Pick } from '../utils/resolvePick';
@@ -47,6 +48,7 @@ export default function RandomPicker({
   hidden?: boolean;
 }) {
   const { state, filteredGames } = useFilterResults();
+  const { collectionStatus } = useGames();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [spinning, setSpinning] = useState(false);
@@ -157,7 +159,9 @@ export default function RandomPicker({
         onClick={pick}
         disabled={disabled}
         hidden={hidden}
-        title={disabled ? 'No games match your filters' : undefined}
+        // Until the collection is in, there's nothing to pick from, and no
+        // filters to blame.
+        title={disabled && collectionStatus === 'loaded' ? 'No games match your filters' : undefined}
       >
         {variant === 'bar' && <DiceIcon />}
         Pick for us
@@ -186,11 +190,16 @@ export default function RandomPicker({
               <div id="pick-eyebrow" className="mb-3 text-[11px] font-semibold tracking-[2px] text-text3 uppercase">
                 {spinning ? 'Spinning…' : 'Tonight, play'}
               </div>
-              <img
-                src={current.img}
-                alt=""
-                className={`mx-auto mb-3.5 block size-30 rounded-[14px] bg-art-matte object-cover filter-(--art-dim) [transition:transform_0.25s_ease] ${spinning ? 'animate-pick-shake' : ''}`}
-              />
+              {/* With no art in this build, its place stays empty, the size of the art. */}
+              {current.img ? (
+                <img
+                  src={current.img}
+                  alt=""
+                  className={`mx-auto mb-3.5 block size-30 rounded-[14px] bg-art-matte object-cover filter-(--art-dim) [transition:transform_0.25s_ease] ${spinning ? 'animate-pick-shake' : ''}`}
+                />
+              ) : (
+                <span className="mx-auto mb-3.5 block size-30 rounded-[14px] bg-bg2" aria-hidden="true" />
+              )}
               <div className="mb-1.5 font-display text-[24px] font-bold tracking-[-0.3px] text-dark">
                 {spinning ? current.name : playName}
               </div>

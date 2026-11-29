@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { useParams } from 'react-router';
-import { ALL_GAMES } from '../data/games';
+import { useGames } from '../context/useGames';
 import { scorePadLink } from '../data/scoreCalculators';
 import { WORD_CHECKER_GAME } from '../data/wordChecker';
 import { rulebooks } from '../utils/rulebooks';
+import { findGame } from '../utils/subPages';
 import PageHeader from './PageHeader';
 import { AiRulesIcon, CalculatorIcon } from './Icons';
 import { headerButtonClass } from './sharedClasses';
@@ -48,12 +49,13 @@ const buttonClass = `${headerButtonClass} cursor-default border-transparent bg-b
 
 /**
  * The rules page's, sized by its game's name and rulebook line and the
- * buttons RulesPage puts beside them (the data is in the main bundle), since
- * on a phone a long name wraps and two buttons may stack.
+ * buttons RulesPage puts beside them, since on a phone a long name wraps and
+ * two buttons may stack. Until the games query brings the collection (which
+ * RulesPage also waits for behind this), the plain grey header.
  */
 export function RulesFallback() {
   const { slug, part } = useParams<{ slug: string; part?: string }>();
-  const game = ALL_GAMES.find((g) => g.slug === slug);
+  const game = findGame(useGames(), slug);
   const book = game && rulebooks(game).find((b) => b.part === part);
   if (!game || !book) return <RouteFallback />;
   return (

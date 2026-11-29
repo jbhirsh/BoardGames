@@ -2,16 +2,41 @@ import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import WordCheckerPage from '../components/WordCheckerPage';
+import { CollectionFixture } from './helpers/GamesFixture';
 
 function renderPage() {
   return render(
-    <MemoryRouter>
-      <WordCheckerPage />
-    </MemoryRouter>,
+    <CollectionFixture>
+      <MemoryRouter>
+        <WordCheckerPage />
+      </MemoryRouter>
+    </CollectionFixture>,
   );
 }
 
 describe('WordCheckerPage', () => {
+  it('waits in grey for its header while the games answer is out, and names the game once there is none', () => {
+    const { unmount } = render(
+      <CollectionFixture collection={[]} comingSoon={[]} collectionStatus="loading">
+        <MemoryRouter>
+          <WordCheckerPage />
+        </MemoryRouter>
+      </CollectionFixture>,
+    );
+    expect(screen.queryByText('Bananagrams')).not.toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Enter a word...')).toBeInTheDocument();
+    unmount();
+    render(
+      <CollectionFixture collection={[]} comingSoon={[]} collectionStatus="failed">
+        <MemoryRouter>
+          <WordCheckerPage />
+        </MemoryRouter>
+      </CollectionFixture>,
+    );
+    expect(screen.getByText('Bananagrams')).toBeInTheDocument();
+    expect(screen.queryByText('Loading')).not.toBeInTheDocument();
+  });
+
   it('renders the page title', () => {
     renderPage();
     expect(screen.getByText('Word Checker')).toBeInTheDocument();

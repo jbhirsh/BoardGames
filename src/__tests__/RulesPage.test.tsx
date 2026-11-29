@@ -7,7 +7,8 @@ import { FROM_LIST } from '../utils/fromList';
 import { renderRouted } from './routed';
 import { PROBE_MS, type SaveState } from '../pdfjs/saved';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
-import { ALL_GAMES } from '../data/games';
+import { COLLECTION } from './helpers/collection';
+import { CollectionFixture } from './helpers/GamesFixture';
 
 /** The Download PDF link's name: its words, then its size once known. */
 const DOWNLOAD = /^Download PDF( \d+(\.\d)? [KM]B)?$/;
@@ -55,11 +56,13 @@ vi.mock('../components/PdfReader', async () => {
 
 function renderAt(path: string) {
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/rules/:slug/:part?" element={<RulesPage />} />
-      </Routes>
-    </MemoryRouter>,
+    <CollectionFixture>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/rules/:slug/:part?" element={<RulesPage />} />
+        </Routes>
+      </MemoryRouter>
+    </CollectionFixture>,
   );
 }
 
@@ -85,14 +88,14 @@ const sse = (text: string) => `event: next\ndata: ${JSON.stringify({ data: { ask
 
 describe('RulesPage', () => {
   it('shows a not-found message when the slug matches no game', () => {
-    // Guards the `if (!game)` branch and the GAMES.find lookup: an unknown slug
+    // Guards the `if (!game)` branch and the SHELF.find lookup: an unknown slug
     // must render the not-found view, and only an unknown slug.
     renderAt('/rules/does-not-exist');
     expect(screen.getByText('Game not found')).toBeInTheDocument();
   });
 
   it('says there is no rulebook yet for a game on its way without one, rather than redirecting', () => {
-    const game = ALL_GAMES.find((g) => !g.rules)!;
+    const game = COLLECTION.find((g) => !g.rules)!;
     renderAt(`/rules/${game.slug}`);
     expect(screen.getByText('No rulebook yet')).toBeInTheDocument();
     expect(

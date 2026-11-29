@@ -5,19 +5,22 @@ import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router';
 import App, { HomePage } from '../App';
 import CoverCarousel from '../components/CoverCarousel';
 import { FilterProvider } from '../context/FilterContext';
-import { GAMES } from '../data/games';
+import { collectionIn, SHELF } from './helpers/collection';
 import { WISHLIST } from './helpers/wishlist';
 import { FAVOURITES, SECONDS_PER_COVER, ownCovers, wantCovers } from '../utils/heroCovers';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
+import { CollectionFixture } from './helpers/GamesFixture';
 
 function renderReel(want = false) {
   return render(
     <MemoryRouter>
-      <FilterProvider>
-        <WishlistFixture>
-          <CoverCarousel want={want} />
-        </WishlistFixture>
-      </FilterProvider>
+      <CollectionFixture>
+        <FilterProvider>
+          <WishlistFixture>
+            <CoverCarousel want={want} />
+          </WishlistFixture>
+        </FilterProvider>
+      </CollectionFixture>
     </MemoryRouter>,
   );
 }
@@ -57,10 +60,10 @@ describe('CoverCarousel', () => {
     renderReel();
     const covers = within(screen.getByRole('list', { name: 'Collection covers' })).getAllByRole('button');
     expect(covers.map((b) => b.getAttribute('aria-label'))).toEqual(
-      ownCovers(GAMES).map((c) => `Show ${c.name} in the list`),
+      ownCovers(SHELF).map((c) => `Show ${c.name} in the list`),
     );
-    expect(covers[0]).toHaveAttribute('title', GAMES.find((g) => g.slug === FAVOURITES[0])!.name);
-    expect(covers[0].querySelector('img')).toHaveAttribute('src', GAMES.find((g) => g.slug === 'catan')!.img);
+    expect(covers[0]).toHaveAttribute('title', SHELF.find((g) => g.slug === FAVOURITES[0])!.name);
+    expect(covers[0].querySelector('img')).toHaveAttribute('src', SHELF.find((g) => g.slug === 'catan')!.img);
     // The copy that closes the loop is there but hidden.
     expect(screen.getAllByRole('button', { name: 'Show Catan in the list' })).toHaveLength(1);
   });
@@ -78,11 +81,13 @@ describe('CoverCarousel', () => {
     const { rerender } = renderReel();
     rerender(
       <MemoryRouter>
-        <FilterProvider>
-          <WishlistFixture>
-            <CoverCarousel want />
-          </WishlistFixture>
-        </FilterProvider>
+        <CollectionFixture>
+          <FilterProvider>
+            <WishlistFixture>
+              <CoverCarousel want />
+            </WishlistFixture>
+          </FilterProvider>
+        </CollectionFixture>
       </MemoryRouter>,
     );
     const covers = within(screen.getByRole('list', { name: 'Wishlist covers' })).getAllByRole('button');
@@ -95,7 +100,7 @@ describe('CoverCarousel', () => {
     expect(lists).toHaveLength(2);
     expect(lists[0]).not.toHaveAttribute('aria-hidden');
     expect(lists[1]).toHaveAttribute('aria-hidden', 'true');
-    expect(lists[1].querySelectorAll('button')).toHaveLength(GAMES.length);
+    expect(lists[1].querySelectorAll('button')).toHaveLength(SHELF.length);
     for (const b of lists[1].querySelectorAll('button')) expect(b).toHaveAttribute('tabindex', '-1');
   });
 
@@ -163,16 +168,18 @@ describe('CoverCarousel', () => {
     it('keeps its stop on the last cover when the row turns to a shorter list', () => {
       const { container, rerender } = renderReel(true);
       const wish = within(screen.getByRole('list', { name: 'Wishlist covers' })).getAllByRole('button');
-      expect(wish.length).toBeGreaterThan(GAMES.length);
+      expect(wish.length).toBeGreaterThan(SHELF.length);
       wish[0].focus();
       fireEvent.keyDown(wish[0], { key: 'End' });
       rerender(
         <MemoryRouter>
-          <FilterProvider>
-            <WishlistFixture>
-              <CoverCarousel want={false} />
-            </WishlistFixture>
-          </FilterProvider>
+          <CollectionFixture>
+            <FilterProvider>
+              <WishlistFixture>
+                <CoverCarousel want={false} />
+              </WishlistFixture>
+            </FilterProvider>
+          </CollectionFixture>
         </MemoryRouter>,
       );
       expect(tabbable(container)).toEqual([covers().at(-1)]);
@@ -182,7 +189,7 @@ describe('CoverCarousel', () => {
   it('times a lap by the number of covers, so the speed is the same in both lists', () => {
     const { container } = renderReel();
     const reel = container.querySelector<HTMLElement>('.hero-reel')!;
-    expect(reel.style.getPropertyValue('--reel-lap')).toBe(`${GAMES.length * SECONDS_PER_COVER}s`);
+    expect(reel.style.getPropertyValue('--reel-lap')).toBe(`${SHELF.length * SECONDS_PER_COVER}s`);
   });
 
   it('loads the first covers at once and the rest once the page has settled', () => {
@@ -278,7 +285,7 @@ describe('CoverCarousel', () => {
     expect(container.querySelector('.hero-reel')).toHaveClass('hero-reel--still');
     const covers = within(screen.getByRole('list', { name: 'Collection covers' })).getAllByRole('button');
     expect(covers.map((b) => b.getAttribute('aria-label'))).toEqual(
-      FAVOURITES.map((slug) => `Show ${GAMES.find((g) => g.slug === slug)!.name} in the list`),
+      FAVOURITES.map((slug) => `Show ${SHELF.find((g) => g.slug === slug)!.name} in the list`),
     );
     expect(container.querySelectorAll('.hero-reel-list')).toHaveLength(1);
     expect(container.querySelector('[aria-hidden="true"]')).toBeNull();
@@ -558,8 +565,9 @@ describe('CoverCarousel', () => {
 });
 
 describe('a cover in the home page', () => {
-  it("brings its game's row into view and puts focus on its toggle", () => {
+  it("brings its game's row into view and puts focus on its toggle", async () => {
     renderHome();
+    await collectionIn();
     const focus = vi.spyOn(HTMLElement.prototype, 'focus');
     fireEvent.click(screen.getByRole('button', { name: 'Show Azul in the list' }));
     const row = document.getElementById('game-azul')!;
@@ -580,8 +588,9 @@ describe('a cover in the home page', () => {
     expect(row).toHaveClass('jump-arrive');
   });
 
-  it("brings its game's card into view in the grid, with focus on its name", () => {
+  it("brings its game's card into view in the grid, with focus on its name", async () => {
     renderHome('/?v=grid');
+    await collectionIn();
     fireEvent.click(screen.getByRole('button', { name: 'Show Codenames in the list' }));
     const card = document.getElementById('game-codenames')!;
     expect(card).toHaveClass('game-card');
@@ -589,8 +598,9 @@ describe('a cover in the home page', () => {
     expect(within(card).getByRole('heading', { name: 'Codenames' })).toHaveFocus();
   });
 
-  it('clears the filters that hide its game, keeping the view, so there is a card to go to', () => {
+  it('clears the filters that hide its game, keeping the view, so there is a card to go to', async () => {
     const router = renderHome('/?q=catan&v=grid');
+    await collectionIn();
     expect(document.getElementById('game-azul')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Show Azul in the list' }));
     expect(router.state.location.search).toBe('?v=grid');
@@ -598,16 +608,18 @@ describe('a cover in the home page', () => {
     expect(screen.getByRole('heading', { name: 'Azul' })).toHaveFocus();
   });
 
-  it('keeps the filters when its game is already listed', () => {
+  it('keeps the filters when its game is already listed', async () => {
     const router = renderHome('/?p=2');
+    await collectionIn();
     fireEvent.click(screen.getByRole('button', { name: 'Show Azul in the list' }));
     expect(router.state.location.search).toBe('?p=2');
     expect(screen.getByRole('button', { name: 'Show details for Azul' })).toHaveFocus();
   });
 
   describe('dragged', () => {
-    function setUp() {
+    async function setUp() {
       renderHome();
+      await collectionIn();
       const view = document.querySelector<HTMLElement>('.hero-reel-view')!;
       const track = document.querySelector<HTMLElement>('.hero-reel-track')!;
       const anim = { currentTime: 0, effect: { getComputedTiming: () => ({ duration: 72000 }) } };
@@ -619,8 +631,8 @@ describe('a cover in the home page', () => {
       return cover;
     }
 
-    it("doesn't open the game the drag let go over", () => {
-      const cover = setUp();
+    it("doesn't open the game the drag let go over", async () => {
+      const cover = await setUp();
       fireEvent.pointerMove(cover, { pointerId: 1, clientX: 540 });
       fireEvent.pointerUp(cover, { pointerId: 1 });
       expect(fireEvent.click(cover)).toBe(false);
@@ -630,9 +642,9 @@ describe('a cover in the home page', () => {
       expect(scrolled).toHaveBeenCalledWith(document.getElementById('game-azul'));
     });
 
-    it('forgets the drag once its click has had its chance, so a later click from the keyboard opens', () => {
+    it('forgets the drag once its click has had its chance, so a later click from the keyboard opens', async () => {
+      const cover = await setUp();
       vi.useFakeTimers();
-      const cover = setUp();
       fireEvent.pointerMove(cover, { pointerId: 1, clientX: 540 });
       fireEvent.pointerUp(cover, { pointerId: 1 });
       act(() => {
@@ -642,16 +654,16 @@ describe('a cover in the home page', () => {
       expect(scrolled).toHaveBeenCalledWith(document.getElementById('game-azul'));
     });
 
-    it('still opens the game on a press that hardly moved', () => {
-      const cover = setUp();
+    it('still opens the game on a press that hardly moved', async () => {
+      const cover = await setUp();
       fireEvent.pointerMove(cover, { pointerId: 1, clientX: 503 });
       fireEvent.pointerUp(cover, { pointerId: 1 });
       fireEvent.click(cover);
       expect(scrolled).toHaveBeenCalledWith(document.getElementById('game-azul'));
     });
 
-    it("opens it after a drag taken over by the page's scroll", () => {
-      const cover = setUp();
+    it("opens it after a drag taken over by the page's scroll", async () => {
+      const cover = await setUp();
       fireEvent.pointerMove(cover, { pointerId: 1, clientX: 540 });
       fireEvent.pointerCancel(cover, { pointerId: 1 });
       fireEvent.click(cover);
@@ -659,8 +671,9 @@ describe('a cover in the home page', () => {
     });
   });
 
-  it('starts the ring over when the same cover is clicked again', () => {
+  it('starts the ring over when the same cover is clicked again', async () => {
     renderHome();
+    await collectionIn();
     const cover = screen.getByRole('button', { name: 'Show Azul in the list' });
     fireEvent.click(cover);
     fireEvent.click(cover);

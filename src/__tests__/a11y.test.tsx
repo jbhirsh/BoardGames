@@ -10,6 +10,7 @@ import SignInPage from '../components/SignInPage';
 import RulesPage from '../components/RulesPage';
 import SaveOffline from '../components/SaveOffline';
 import { WISHLIST, gamesAnswer, suggested } from './helpers/wishlist';
+import { collectionIn } from './helpers/collection';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { graphqlFetch } from './helpers/graphqlFetch';
 import { AuthContext } from '../context/authContextValue';
@@ -50,6 +51,7 @@ describe('accessibility', () => {
     async () => {
       const router = createMemoryRouter([{ element: <App />, children: [{ path: '/', element: <HomePage /> }] }]);
       const { container } = render(<RouterProvider router={router} />);
+      await collectionIn();
       const results = await axe(container, axeOptions);
       expect(results).toHaveNoViolations();
     },
@@ -63,6 +65,7 @@ describe('accessibility', () => {
         initialEntries: ['/?d=30'],
       });
       const { container } = render(<RouterProvider router={router} />);
+      await collectionIn();
       fireEvent.click(screen.getByRole('button', { name: 'Up to 30 min' }));
       expect(screen.getByRole('radiogroup', { name: 'Time available' })).toBeInTheDocument();
       expect(await axe(container, axeOptions)).toHaveNoViolations();
@@ -83,6 +86,7 @@ describe('accessibility', () => {
           initialEntries: ['/?d=30&k=party'],
         });
         render(<RouterProvider router={router} />);
+        await collectionIn();
         fireEvent.click(screen.getByRole('button', { name: 'Filters 2' }));
         expect(screen.getByRole('dialog', { name: 'Filters' })).toBeInTheDocument();
         expect(await axe(document.body, bodyAxeOptions)).toHaveNoViolations();
@@ -100,6 +104,7 @@ describe('accessibility', () => {
         initialEntries: ['/?p=2&v=grid'],
       });
       const { container } = render(<RouterProvider router={router} />);
+      await collectionIn();
       fireEvent.click(screen.getByRole('button', { name: /games fit$/ }));
       expect(screen.getByRole('list', { name: 'Card Deck games' })).toBeInTheDocument();
       const results = await axe(container, axeOptions);
@@ -115,6 +120,7 @@ describe('accessibility', () => {
         initialEntries: ['/?q=catan'],
       });
       const { container } = render(<RouterProvider router={router} />);
+      await collectionIn();
       fireEvent.click(screen.getByRole('button', { name: 'Show details for Catan' }));
       fireEvent.click(screen.getByRole('button', { name: 'More about Cities & Knights' }));
       expect(screen.getByRole('button', { name: 'Less about Cities & Knights' })).toHaveAttribute(
@@ -134,6 +140,7 @@ describe('accessibility', () => {
         initialEntries: ['/?q=catan'],
       });
       render(<RouterProvider router={router} />);
+      await collectionIn();
       // The tag is in the description column and again in the description
       // folded under the name for narrow widths; open the column's.
       fireEvent.click(screen.getAllByRole('button', { name: 'Catan: +2 add-ons, show which' })[1]);
@@ -153,7 +160,7 @@ describe('accessibility', () => {
         { initialEntries: ['/rules/catan/cities-and-knights'] },
       );
       const { container } = render(<RouterProvider router={router} />);
-      expect(screen.getByRole('navigation', { name: 'Rulebooks' })).toBeInTheDocument();
+      expect(await screen.findByRole('navigation', { name: 'Rulebooks' })).toBeInTheDocument();
       const results = await axe(container, axeOptions);
       expect(results).toHaveNoViolations();
     },
@@ -168,7 +175,7 @@ describe('accessibility', () => {
         { initialEntries: ['/rules/hogwarts-battle'] },
       );
       const { container } = render(<RouterProvider router={router} />);
-      screen.getByText('House rules').closest('details')!.open = true;
+      (await screen.findByText('House rules')).closest('details')!.open = true;
       const results = await axe(container, axeOptions);
       expect(results).toHaveNoViolations();
     },
@@ -491,6 +498,7 @@ describe('accessibility on a phone', () => {
     'the collection, with the bar and a line open, has no axe violations',
     async () => {
       const { container } = renderHome('/');
+      await collectionIn();
       fireEvent.click(screen.getByRole('button', { name: 'Show details for Catan' }));
       expect(await axe(container, axeOptions)).toHaveNoViolations();
     },

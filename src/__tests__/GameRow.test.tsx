@@ -5,7 +5,7 @@ import GameRow from '../components/GameRow';
 import { FilterProvider } from '../context/FilterContext';
 import { quickGame, bananagramsGame, sevenWondersGame, deckGame, addonGame } from './testData';
 import type { Game } from '../data/types';
-import { GAMES } from '../data/games';
+import { SHELF } from './helpers/collection';
 import { renderRouted } from './routed';
 
 function renderRow(game: Game, isOpen = false, onToggle = vi.fn()) {
@@ -129,7 +129,7 @@ describe('GameRow', () => {
   });
 
   it('points Rules at the add-on the players filter admits the game through', () => {
-    const catan = GAMES.find((g) => g.slug === 'catan')!;
+    const catan = SHELF.find((g) => g.slug === 'catan')!;
     render(
       <MemoryRouter initialEntries={['/?p=5']}>
         <FilterProvider>

@@ -60,7 +60,7 @@ export default function PageHeader({ title, desc, art, loading = false, narrow =
         aria-hidden={loading || undefined}
       >
         {art &&
-          (loading || art === true ? (
+          (loading || art === true || !art.img ? (
             <div className={artClass} />
           ) : (
             <img src={art.img} alt={`${art.name} box art`} className={artClass} />

@@ -11,6 +11,7 @@ import ViewFlip from './ViewFlip';
 import NoResults from './NoResults';
 import AdminPanel from './AdminPanel';
 import Notice from './Notice';
+import { LoadingCards } from './LoadingList';
 import { useFilterResults } from '../context/useFilter';
 import { useFilteredWishlist } from '../context/useFilteredWishlist';
 import { useAuth } from '../context/useAuth';
@@ -37,21 +38,6 @@ import {
   sectionSwitchClass,
   sectionTitleClass,
 } from './sharedClasses';
-
-/**
- * A first visit's wishlist while the games query is out (a later one has
- * the service worker's last answer at once): six grey cards in the grid,
- * pulsing as the routes' fallback does.
- */
-function LoadingCards() {
-  return (
-    <div className={cardGridClass} aria-busy="true" aria-label="Loading the wishlist">
-      {Array.from({ length: 6 }, (_, i) => (
-        <div key={i} className="h-56 animate-pulse rounded-panel border border-border bg-bg2" />
-      ))}
-    </div>
-  );
-}
 
 /**
  * The "We want" view: the static wishlist plus approved friend suggestions,
@@ -170,7 +156,8 @@ export default function Wishlist({ hidden = false }: { hidden?: boolean }) {
       ) : loaded ? (
         <WishlistBody items={items} filtered={filtered} isPhone={isPhone} />
       ) : (
-        <LoadingCards />
+        // A first visit's, while the games query is out: grey cards.
+        <LoadingCards label="Loading the wishlist" />
       )}
     </section>
   );

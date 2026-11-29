@@ -1,5 +1,7 @@
 import { WishlistFixture } from './helpers/WishlistFixture';
+import { GamesFixture } from './helpers/GamesFixture';
 import { WISHLIST } from './helpers/wishlist';
+import { COLLECTION } from './helpers/collection';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import SuggestForm from '../components/SuggestForm';
@@ -21,9 +23,11 @@ describe('SuggestForm', () => {
 
   it('marks each placeholder as an example, not a typed value', () => {
     render(
-      <WishlistFixture>
-        <SuggestForm />
-      </WishlistFixture>,
+      <GamesFixture>
+        <WishlistFixture>
+          <SuggestForm />
+        </WishlistFixture>
+      </GamesFixture>,
     );
     for (const field of [
       screen.getByLabelText('Game'),
@@ -36,22 +40,26 @@ describe('SuggestForm', () => {
 
   it('gives an example game that is on neither the collection nor the wishlist', () => {
     render(
-      <WishlistFixture>
-        <SuggestForm />
-      </WishlistFixture>,
+      <GamesFixture>
+        <WishlistFixture>
+          <SuggestForm />
+        </WishlistFixture>
+      </GamesFixture>,
     );
     const example = screen
       .getByLabelText('Game')
       .getAttribute('placeholder')!
       .replace(/^e\.g\. /, '');
-    expect(alreadyListed(example, WISHLIST)).toBeNull();
+    expect(alreadyListed(example, WISHLIST, COLLECTION)).toBeNull();
   });
 
   it('bounds each field as the API does', () => {
     render(
-      <WishlistFixture>
-        <SuggestForm />
-      </WishlistFixture>,
+      <GamesFixture>
+        <WishlistFixture>
+          <SuggestForm />
+        </WishlistFixture>
+      </GamesFixture>,
     );
     expect(screen.getByLabelText('Game')).toHaveAttribute('minlength', String(GAME_MIN));
     expect(screen.getByLabelText('Game')).toHaveAttribute('maxlength', String(GAME_MAX));
@@ -62,9 +70,11 @@ describe('SuggestForm', () => {
   it('prefills the name the browser remembers', () => {
     localStorage.setItem('gameroom:name', 'Jess');
     render(
-      <WishlistFixture>
-        <SuggestForm />
-      </WishlistFixture>,
+      <GamesFixture>
+        <WishlistFixture>
+          <SuggestForm />
+        </WishlistFixture>
+      </GamesFixture>,
     );
     expect(screen.getByLabelText('Your name')).toHaveValue('Jess');
   });
@@ -72,9 +82,11 @@ describe('SuggestForm', () => {
   it('posts the trimmed fields, remembers the name, and confirms', async () => {
     const fetchSpy = stubGraphql({ SuggestGame: () => sent });
     render(
-      <WishlistFixture>
-        <SuggestForm />
-      </WishlistFixture>,
+      <GamesFixture>
+        <WishlistFixture>
+          <SuggestForm />
+        </WishlistFixture>
+      </GamesFixture>,
     );
     fill();
     fireEvent.click(screen.getByRole('button', { name: 'Send suggestion' }));
@@ -91,9 +103,11 @@ describe('SuggestForm', () => {
   it('refuses an invalid name before posting and shows the hint', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     render(
-      <WishlistFixture>
-        <SuggestForm />
-      </WishlistFixture>,
+      <GamesFixture>
+        <WishlistFixture>
+          <SuggestForm />
+        </WishlistFixture>
+      </GamesFixture>,
     );
     fill();
     fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'a@b' } });
@@ -105,9 +119,11 @@ describe('SuggestForm', () => {
   it('refuses games already owned or already on the wishlist before posting', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     render(
-      <WishlistFixture>
-        <SuggestForm />
-      </WishlistFixture>,
+      <GamesFixture>
+        <WishlistFixture>
+          <SuggestForm />
+        </WishlistFixture>
+      </GamesFixture>,
     );
     fill();
     fireEvent.change(screen.getByLabelText('Game'), { target: { value: 'codenames' } });
@@ -122,9 +138,11 @@ describe('SuggestForm', () => {
   it('shows the server error message when the request is refused', async () => {
     stubGraphql({ SuggestGame: () => gqlError('Suggestions are not open yet', 'UNAVAILABLE', 503) });
     render(
-      <WishlistFixture>
-        <SuggestForm />
-      </WishlistFixture>,
+      <GamesFixture>
+        <WishlistFixture>
+          <SuggestForm />
+        </WishlistFixture>
+      </GamesFixture>,
     );
     fill();
     fireEvent.click(screen.getByRole('button', { name: 'Send suggestion' }));
@@ -134,9 +152,11 @@ describe('SuggestForm', () => {
   it('shows a generic error when the network fails', async () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
     render(
-      <WishlistFixture>
-        <SuggestForm />
-      </WishlistFixture>,
+      <GamesFixture>
+        <WishlistFixture>
+          <SuggestForm />
+        </WishlistFixture>
+      </GamesFixture>,
     );
     fill();
     fireEvent.click(screen.getByRole('button', { name: 'Send suggestion' }));
@@ -151,9 +171,11 @@ describe('SuggestForm', () => {
       }),
     );
     render(
-      <WishlistFixture>
-        <SuggestForm />
-      </WishlistFixture>,
+      <GamesFixture>
+        <WishlistFixture>
+          <SuggestForm />
+        </WishlistFixture>
+      </GamesFixture>,
     );
     fill();
     fireEvent.click(screen.getByRole('button', { name: 'Send suggestion' }));

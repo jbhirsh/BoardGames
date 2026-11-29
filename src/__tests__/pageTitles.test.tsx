@@ -5,19 +5,22 @@ import RulesPage from '../components/RulesPage';
 import WordCheckerPage from '../components/WordCheckerPage';
 import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
 import NotFoundPage from '../components/NotFoundPage';
+import { CollectionFixture } from './helpers/GamesFixture';
 
 // React 19 hoists a <title> rendered anywhere into <head>, so each page names
 // its own browser tab.
 function renderAt(path: string) {
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/rules/:slug/:part?" element={<RulesPage />} />
-        <Route path="/score/:slug" element={<ScoreCalculatorPage />} />
-        <Route path="/word-checker" element={<WordCheckerPage />} />
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
-    </MemoryRouter>,
+    <CollectionFixture>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/rules/:slug/:part?" element={<RulesPage />} />
+          <Route path="/score/:slug" element={<ScoreCalculatorPage />} />
+          <Route path="/word-checker" element={<WordCheckerPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </MemoryRouter>
+    </CollectionFixture>,
   );
 }
 

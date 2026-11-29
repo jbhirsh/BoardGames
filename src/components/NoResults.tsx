@@ -1,7 +1,7 @@
 import { useFilter } from '../context/useFilter';
 import { useWishlistItems } from '../context/useWishlistItems';
 import { useFilteredWishlist } from '../context/useFilteredWishlist';
-import { COMING_SOON, GAMES } from '../data/games';
+import { useGames } from '../context/useGames';
 import { filterGames, filterWishlist } from '../utils/filterGames';
 import { activeFilters, listFilters, relaxations } from '../utils/relaxFilters';
 import { focusSection } from '../client/focus';
@@ -29,10 +29,11 @@ export default function NoResults({ kind }: Props) {
     focusSection();
   };
   const { items } = useWishlistItems();
+  const { collection, comingSoon } = useGames();
   const filteredWishlist = useFilteredWishlist();
   const count =
     kind === 'games'
-      ? (s: typeof state) => filterGames(GAMES, s).length
+      ? (s: typeof state) => filterGames(collection, s).length
       : (s: typeof state) => filterWishlist(items, s).length;
   const filters = activeFilters(state);
   const options = relaxations(state, count).slice(0, 3);
@@ -40,7 +41,7 @@ export default function NoResults({ kind }: Props) {
   const noun = kind === 'games' ? 'games' : 'wishlist games';
   // Games on their way are listed under the collection, filters and all:
   // when only those match, say so rather than seem to contradict them.
-  const arriving = kind === 'games' ? filterGames(COMING_SOON, state).length : 0;
+  const arriving = kind === 'games' ? filterGames(comingSoon, state).length : 0;
 
   return (
     <div className="col-span-full rounded-panel border border-border bg-surface px-10 py-16 text-center">

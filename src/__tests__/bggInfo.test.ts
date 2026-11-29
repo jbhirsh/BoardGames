@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ALL_GAMES } from '../data/games';
+import { COLLECTION } from './helpers/collection';
 import { collectionWithBgg, indexBgg, toWishlistItem, type ListedGame } from '../utils/bggInfo';
 import { awardLine, honoursSummary, splitHonours } from '../utils/honours';
 
@@ -8,14 +8,14 @@ const win = { name: 'Fixture Award', year: 2020, result: 'Winner' };
 const nominee = { name: 'Fixture Prize', year: 2021, result: 'Nominee' };
 
 describe('collectionWithBgg', () => {
-  const catan = ALL_GAMES.find((g) => g.slug === 'catan')!;
-  const azul = ALL_GAMES.find((g) => g.slug === 'azul')!;
+  const catan = COLLECTION.find((g) => g.slug === 'catan')!;
+  const azul = COLLECTION.find((g) => g.slug === 'azul')!;
   const info = indexBgg([
     { bggId: catan.bgg!, summary: 'Trade and build.', weight: 2.3, honours: [win, nominee] },
     { bggId: azul.bgg!, summary: 'Tiles.', weight: 1.8, honours: [] },
   ]);
   const [withCatan, withAzul] = ['catan', 'azul'].map((slug) =>
-    collectionWithBgg(ALL_GAMES, info).find((g) => g.slug === slug)!,
+    collectionWithBgg(COLLECTION, info).find((g) => g.slug === slug)!,
   );
 
   it("gives each game BGG's weight and honours, and BGG's summary only to a game the owner picked", () => {
@@ -26,12 +26,12 @@ describe('collectionWithBgg', () => {
   });
 
   it('leaves a game BGG has nothing for as it is', () => {
-    expect(collectionWithBgg(ALL_GAMES, new Map())).toEqual(ALL_GAMES);
+    expect(collectionWithBgg(COLLECTION, new Map())).toEqual(COLLECTION);
   });
 
   it("keeps a picked game's own line when BGG has no summary", () => {
     const none = indexBgg([{ bggId: catan.bgg!, summary: null, weight: null, honours: [] }]);
-    expect(collectionWithBgg(ALL_GAMES, none).find((g) => g.slug === 'catan')!.short).toBe(catan.short);
+    expect(collectionWithBgg(COLLECTION, none).find((g) => g.slug === 'catan')!.short).toBe(catan.short);
   });
 });
 

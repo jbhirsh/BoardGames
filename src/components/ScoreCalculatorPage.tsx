@@ -1,13 +1,21 @@
 import { useParams } from 'react-router';
-import { ALL_GAMES } from '../data/games';
-import { scorePadFor } from '../data/scoreCalculators';
-import { opensScorePad } from '../utils/subPages';
+import { useGames } from '../context/useGames';
+import { CARD_GAMES, scorePadFor, type ScorePad } from '../data/scoreCalculators';
+import { findGame, opensScorePad } from '../utils/subPages';
 import NotFoundPage from './NotFoundPage';
 import ScorePadFrame from './ScorePadFrame';
 import SevenWondersPad from './SevenWondersPad';
 import TicketToRidePad from './TicketToRidePad';
 import DominionPad from './DominionPad';
 import RoundScorePad from './RoundScorePad';
+
+/** The game a pad scores, as the pads themselves know it, for a header with no answer to name it. */
+const OWN_PADS: Record<Exclude<ScorePad['kind'], 'rounds'>, string> = {
+  'seven-wonders': '7 Wonders',
+  'ticket-to-ride': 'Ticket to Ride',
+  dominion: 'Dominion',
+};
+const padName = (pad: ScorePad) => (pad.kind === 'rounds' ? CARD_GAMES[pad.game].name : OWN_PADS[pad.kind]);
 
 /**
  * /score/:slug/:part?: the score pad for a game in data/scoreCalculators.ts,
@@ -21,9 +29,14 @@ import RoundScorePad from './RoundScorePad';
  *     printed pad (PlayerScorePad).
  *   - The card games run round by round, every player's score in one table
  *     to the game's target (RoundScorePad).
+ *
+ * A pad is code, by slug, so it works with no games query answer at all:
+ * only its header waits for the game (its name and box art), grey while the
+ * answer is out, and named from the pad itself if none comes.
  */
 export default function ScoreCalculatorPage() {
   const { slug = '', part } = useParams<{ slug: string; part?: string }>();
+  const games = useGames();
   // Asked as PageFrame asks it, so a not-found page is never drawn in its frame.
   if (!opensScorePad(slug, part)) {
     return (
@@ -33,12 +46,16 @@ export default function ScoreCalculatorPage() {
       />
     );
   }
-  const game = ALL_GAMES.find((g) => g.slug === slug)!;
-  const sub = part === undefined ? undefined : game.subgames!.find((s) => s.slug === part);
+  const game = findGame(games, slug);
+  const sub = part === undefined ? undefined : game?.subgames?.find((s) => s.slug === part);
   const pad = scorePadFor(slug, part)!;
 
   return (
-    <ScorePadFrame name={sub?.name ?? game.name} art={game}>
+    <ScorePadFrame
+      name={sub?.name ?? game?.name ?? padName(pad)}
+      art={game}
+      loading={!game && games.collectionStatus === 'loading'}
+    >
       {pad.kind === 'seven-wonders' && <SevenWondersPad />}
       {pad.kind === 'ticket-to-ride' && <TicketToRidePad />}
       {pad.kind === 'dominion' && <DominionPad />}

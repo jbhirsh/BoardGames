@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import seed from '../../data/seed.json';
 import { checked, gameRow } from '../../api/_db/validation';
-import { ALL_GAMES } from '../data/games';
+import { COLLECTION } from './helpers/collection';
 import { KW } from '../data/keywords';
 import { normalizeName } from '../utils/normalizeName';
 import { expectCoherentTable } from './coherentTable';
@@ -32,7 +32,7 @@ describe('the seed wishlist', () => {
   });
 
   it('names, for every expansion, a base game in the collection or on the wishlist', () => {
-    const known = new Set([...ALL_GAMES, ...WISHLIST].map((g) => g.name));
+    const known = new Set([...COLLECTION, ...WISHLIST].map((g) => g.name));
     const expansions = WISHLIST.filter((w) => w.expands);
     expect(expansions.map((w) => w.id)).toEqual(
       expect.arrayContaining(['catan-seafarers', 'dominion-seaside', 'dominion-prosperity', 'wyrmspan-dragon-academy']),

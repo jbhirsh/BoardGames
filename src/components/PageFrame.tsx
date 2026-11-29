@@ -1,5 +1,7 @@
 import { Suspense, type ReactNode } from 'react';
 import { useParams, type Params } from 'react-router';
+import { useGames } from '../context/useGames';
+import type { GamesData } from '../context/gamesContextValue';
 import BackLink from './BackLink';
 import { pageClass } from './sharedClasses';
 
@@ -7,10 +9,11 @@ interface Props {
   /** What shows while the page's code loads: its header in grey (RouteFallback). */
   fallback: ReactNode;
   /**
-   * Whether the address opens the page (utils/subPages.ts). Where it doesn't,
-   * the page's code draws its full-screen not-found page, with no frame.
+   * Whether the address opens the page (utils/subPages.ts), from its params
+   * and the games query's answer as it stands. Where it doesn't, the page's
+   * code draws its full-screen not-found page, with no frame.
    */
-  opens?: (params: Params) => boolean;
+  opens?: (params: Params, games: GamesData) => boolean;
   /** The page, loaded on first open (lazyPages.ts). */
   children: ReactNode;
 }
@@ -25,7 +28,8 @@ interface Props {
  */
 export default function PageFrame({ fallback, opens, children }: Props) {
   const params = useParams();
-  if (opens && !opens(params)) return <Suspense fallback={null}>{children}</Suspense>;
+  const games = useGames();
+  if (opens && !opens(params, games)) return <Suspense fallback={null}>{children}</Suspense>;
   return (
     <div className={pageClass}>
       <BackLink />

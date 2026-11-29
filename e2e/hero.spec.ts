@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { GAMES } from '../src/data/games';
+import { GAMES } from './games';
 import { test, expect } from './fixtures';
 
 /** The row of covers; its parent is the moving track that holds both copies. */

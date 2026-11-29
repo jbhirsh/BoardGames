@@ -5,9 +5,7 @@ import { sortedKw, tableFiltered } from '../utils/filterGames';
 import KeywordPill from './KeywordPill';
 import AwardsBadge, { AwardsSection } from './AwardsBadge';
 import SubGameList from './SubGameList';
-import DifficultyMeta, { WaitingBar } from './DifficultyMeta';
-import { useGames } from '../context/useGames';
-import { waitingForBgg } from '../utils/bggInfo';
+import DifficultyMeta from './DifficultyMeta';
 import GameActions from './GameActions';
 import GameDetail from './GameDetail';
 import Popover from './Popover';
@@ -55,8 +53,6 @@ interface Props {
 export default memo(GameCard);
 
 function GameCard({ game }: Props) {
-  const { loaded } = useGames();
-  const waiting = waitingForBgg(game, loaded);
   const filter = useItemFilter();
   const dispatch = useFilterDispatch();
   const [subsOpen, setSubsOpen] = useState(false);
@@ -112,23 +108,21 @@ function GameCard({ game }: Props) {
           ))}
         </div>
         <div className={cornerClass}>
-          <img src={game.img} alt={`${game.name} box art`} className={cornerArtClass} loading="lazy" />
+          {/* With no art in this build, its place stays empty rather than a broken image. */}
+          {game.img ? (
+            <img src={game.img} alt={`${game.name} box art`} className={cornerArtClass} loading="lazy" />
+          ) : (
+            <span className={`${cornerArtClass} block`} aria-hidden="true" />
+          )}
           <div className={stickerClass}>
-            {/* The awards come with the games query; a bar waits for them on a first visit. */}
-            {waiting.awards ? (
-              <WaitingBar className="w-10" />
-            ) : (
-              <AwardsBadge itemName={game.name} awards={game.awards} sticker />
-            )}
+            <AwardsBadge itemName={game.name} awards={game.awards} sticker />
           </div>
         </div>
       </div>
       <div className={cardBodyClass}>
         {/* More opens the long write-up a list row shows when expanded. */}
         <p className={cardDescClass}>
-          {/* A game the owner picked for BGG's summary waits for it on a
-              first visit, a bar in its own line's place. */}
-          {waiting.summary ? <WaitingBar className="w-full" /> : game.short}{' '}
+          {game.short}{' '}
           <button
             type="button"
             className={cardMoreClass}

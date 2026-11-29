@@ -10,7 +10,8 @@ import {
   type ReactNode,
 } from 'react';
 import { useParams, useLocation, useNavigate, Link, Navigate, type Location } from 'react-router';
-import { ALL_GAMES } from '../data/games';
+import { useGames } from '../context/useGames';
+import { findGame } from '../utils/subPages';
 import { rulebooks, rulebookPath, chatParts, chatScope, citedPageParam, starterQuestions } from '../utils/rulebooks';
 import { citationsIn, citedPage, linkCitations, mentionedRulebooks } from '../utils/citations';
 import { scorePadLink } from '../data/scoreCalculators';
@@ -21,6 +22,7 @@ import RulesChatProvider, { RulesChatToggle, RulesChatPanel } from './RulesChat'
 import WordChecker from './WordChecker';
 import Notice from './Notice';
 import NotFoundPage from './NotFoundPage';
+import { RulesFallback } from './RouteFallback';
 import PageHeader from './PageHeader';
 import { revealInStrip } from '../client/revealInStrip';
 import { useScrollEdges } from '../hooks/useScrollEdges';
@@ -195,7 +197,8 @@ export default function RulesPage() {
   // location's key tells one tap from the next, so a second tap on the same
   // citation, after scrolling away, still jumps.
   const citedAt = citedPageParam(search);
-  const game = ALL_GAMES.find((g) => g.slug === slug);
+  const games = useGames();
+  const game = findGame(games, slug);
   const [wordCheckerOpen, setWordCheckerOpen] = useState(false);
   // The rulebook that couldn't be shown, and whether that was for want of a
   // network (outOfReach): undefined until that is known. Forgotten when the
@@ -251,6 +254,20 @@ export default function RulesPage() {
     if (strip) scrollToChosenTab(strip);
   }, [strip, book?.pdf]);
 
+  // The collection comes with the games query: until it is in, the page
+  // waits behind its grey header, and with no answer at all it says so,
+  // rather than call a game it hasn't seen not found.
+  if (!game && games.collectionStatus === 'loading') return <RulesFallback />;
+  if (!game && games.collectionStatus === 'failed') {
+    return (
+      <>
+        <title>Rules · The Game Room</title>
+        <Notice tone="error" action={{ label: 'Try again', onClick: games.reload }} className="mt-4">
+          The rules didn't load. Check your connection and try again.
+        </Notice>
+      </>
+    );
+  }
   // Together, the two not-found pages below are where opensRulesPage is
   // false, which is where PageFrame draws no frame.
   if (!game) {

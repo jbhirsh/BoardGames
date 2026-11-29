@@ -1,10 +1,11 @@
 import seed from '../data/seed.json' with { type: 'json' };
-import { ALL_GAMES, COMING_SOON as COMPILED_COMING_SOON, GAMES as COMPILED_GAMES } from '../src/data/games';
+import { collectionGame, type AnsweredGame } from '../src/data/collection';
 import type { Game } from '../src/data/types';
 
 /**
- * The games query's stubbed answer (Query.games): the written wishlist
- * (data/seed.json), one approved friend's suggestion, and made-up BoardGameGeek data for every game the site knows,
+ * The games query's stubbed answer (Query.games): the collection and the
+ * written wishlist (data/seed.json; the collection verbatim, as the API
+ * answers it), one approved friend's suggestion, and made-up BoardGameGeek data for every game the site knows,
  * so the collection and the wishlist show difficulties and awards as they
  * would. None of it is BoardGameGeek's: a weight is worked out from the id,
  * and the honours are a few made up for the specs that open them.
@@ -40,6 +41,12 @@ const HONOURS: Record<number, Array<{ name: string; year: number; result: string
 };
 
 const SOURCES = { curated: 'CURATED', friend: 'FRIEND', owner: 'OWNER' } as const;
+
+/** The seed's collection, as the API answers it. Its group and kind are plain strings to TypeScript; the API holds them to the app's lists. */
+const COLLECTION = seed.collection as AnsweredGame[];
+
+/** Every game, through the page's own adapter (src/data/collection.ts). */
+const ALL_GAMES = COLLECTION.map(collectionGame);
 
 const ids = [
   ...ALL_GAMES.flatMap((g) => [g, ...(g.subgames ?? [])]).flatMap((t) => (t.bgg === undefined ? [] : [t.bgg])),
@@ -86,6 +93,7 @@ export const GAMES_ANSWER = {
       weight: fixtureWeight(bggId),
       honours: HONOURS[bggId] ?? [],
     })),
+    collection: seed.collection,
   },
 };
 
@@ -97,8 +105,9 @@ function withFixture<T extends { bgg?: number }>(t: T): T {
 const shown = (games: Game[]): Game[] =>
   games.map((g) => withFixture({ ...g, ...(g.subgames ? { subgames: g.subgames.map(withFixture) } : {}) }));
 
-export const GAMES = shown(COMPILED_GAMES);
-export const COMING_SOON = shown(COMPILED_COMING_SOON);
+/** The shelf, and the games on their way, as GamesProvider splits them by status. */
+export const GAMES = shown(ALL_GAMES.filter((_, i) => COLLECTION[i].status === 'OWNED'));
+export const COMING_SOON = shown(ALL_GAMES.filter((_, i) => COLLECTION[i].status === 'ARRIVING'));
 
 /** The wishlist's entries by name, in the seed's order. */
 export const WISHLIST = seed.wishlist;

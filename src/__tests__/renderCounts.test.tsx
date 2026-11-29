@@ -6,7 +6,7 @@ import App, { HomePage } from '../App';
 import { useFilter } from '../context/useFilter';
 import type { FilterAction } from '../context/filterReducer';
 import type { FilterState } from '../data/types';
-import { GAMES } from '../data/games';
+import { SHELF } from './helpers/collection';
 import { WISHLIST, gamesAnswer } from './helpers/wishlist';
 import { filterGames, filterWishlist } from '../utils/filterGames';
 import { gameAnchor } from '../utils/heroCovers';
@@ -136,7 +136,7 @@ describe('what a filter change re-renders', () => {
     const before = new Map(seen.renders);
     act(() => send({ type: 'SET_SORT', payload: 'long' }));
     expect([...document.querySelectorAll('#collection .card-name')].map((h) => h.textContent)).toEqual(
-      filterGames(GAMES, probe.state).map((g) => g.name),
+      filterGames(SHELF, probe.state).map((g) => g.name),
     );
     expect(since(before)).toEqual({});
   });
@@ -155,7 +155,7 @@ describe('what a filter change re-renders', () => {
   it('a search that lights a keyword lights it on the cards', async () => {
     renderHome('/?v=grid');
     await settled();
-    const card = document.getElementById(gameAnchor(GAMES.find((g) => g.kw.includes('strategy'))!.slug))!;
+    const card = document.getElementById(gameAnchor(SHELF.find((g) => g.kw.includes('strategy'))!.slug))!;
     const pill = () => within(card).getByRole('button', { name: 'Strategy' });
     expect(pill()).toHaveAttribute('aria-pressed', 'false');
     fireEvent.change(search(), { target: { value: 'strat' } });
@@ -170,7 +170,7 @@ describe('every filter change still reaches the visible list', () => {
       .map((b) => b.getAttribute('aria-label')!.replace('Show details for ', ''));
   const shownCards = () =>
     [...document.getElementById('collection')!.querySelectorAll('.card-name')].map((h) => h.textContent);
-  const expectedGames = () => filterGames(GAMES, probe.state).map((g) => g.name);
+  const expectedGames = () => filterGames(SHELF, probe.state).map((g) => g.name);
 
   it.each<[string, FilterAction]>([
     ['players', { type: 'SET_PLAYERS', payload: 4 }],
@@ -197,7 +197,7 @@ describe('every filter change still reaches the visible list', () => {
     act(() => send({ type: 'CLEAR_FILTERS', payload: ['duration'] }));
     expect(shownGames()).toEqual(expectedGames());
     act(() => send({ type: 'CLEAR_ALL' }));
-    expect(shownGames()).toHaveLength(GAMES.length);
+    expect(shownGames()).toHaveLength(SHELF.length);
 
     // The wishlist, hidden until now, shows what the filters leave of it.
     act(() => send({ type: 'SET_SEARCH', payload: 'the' }));

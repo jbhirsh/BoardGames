@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import App, { HomePage } from '../App';
 import { focusSection, focusTarget } from '../client/focus';
-import { GAMES } from '../data/games';
+import { collectionIn, SHELF } from './helpers/collection';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -87,22 +87,22 @@ describe("the home page's focus targets", () => {
   }
   const marked = (el: Element, target: string) => expect(el).toHaveAttribute('data-focus-target', target);
 
-  it("marks the section headings, the Own/Want buttons and every row's landing spot", () => {
-    vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}));
+  it("marks the section headings, the Own/Want buttons and every row's landing spot", async () => {
     renderHome('/');
+    await collectionIn();
     marked(screen.getByRole('heading', { level: 2, name: 'Our Collection' }), 'title');
     const section = document.getElementById('collection')!;
     marked(within(section).getByRole('button', { name: 'We own' }), 'own-toggle');
     marked(within(section).getByRole('button', { name: 'We want' }), 'want-toggle');
-    for (const game of GAMES) {
+    for (const game of SHELF) {
       marked(screen.getByRole('button', { name: `Show details for ${game.name}` }), 'item');
     }
   });
 
-  it("marks every card's name in the grid", () => {
-    vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}));
+  it("marks every card's name in the grid", async () => {
     renderHome('/?v=grid');
-    for (const game of GAMES) {
+    await collectionIn();
+    for (const game of SHELF) {
       marked(within(document.getElementById(`game-${game.slug}`)!).getByRole('heading', { name: game.name }), 'item');
     }
   });

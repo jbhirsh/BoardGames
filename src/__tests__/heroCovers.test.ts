@@ -1,21 +1,30 @@
 import { describe, it, expect } from 'vitest';
-import { GAMES } from '../data/games';
+import { SHELF } from './helpers/collection';
 import { WISHLIST } from './helpers/wishlist';
 import type { WishlistItem } from '../data/types';
 import { FAVOURITES, STILL_COUNT, gameAnchor, ownCovers, wantCovers, wishAnchor } from '../utils/heroCovers';
 
 describe('ownCovers', () => {
   it("holds every game once, the favourites first in their order, then the collection's", () => {
-    const covers = ownCovers(GAMES);
-    expect(covers).toHaveLength(GAMES.length);
+    const covers = ownCovers(SHELF);
+    expect(covers).toHaveLength(SHELF.length);
     expect(covers.slice(0, FAVOURITES.length).map((c) => c.id)).toEqual(FAVOURITES);
-    const rest = GAMES.filter((g) => !FAVOURITES.includes(g.slug)).map((g) => g.slug);
+    const rest = SHELF.filter((g) => !FAVOURITES.includes(g.slug)).map((g) => g.slug);
     expect(covers.slice(FAVOURITES.length).map((c) => c.id)).toEqual(rest);
   });
 
   it("gives each cover its game's name, box art and card anchor", () => {
-    const catan = GAMES.find((g) => g.slug === 'catan')!;
-    expect(ownCovers(GAMES)[0]).toEqual({ id: 'catan', name: catan.name, img: catan.img, anchor: 'game-catan' });
+    const catan = SHELF.find((g) => g.slug === 'catan')!;
+    expect(ownCovers(SHELF)[0]).toEqual({ id: 'catan', name: catan.name, img: catan.img, anchor: 'game-catan' });
+  });
+
+  it('leaves out a game with no art in this build, or art served from elsewhere, rather than a blank tile', () => {
+    const [first, second, ...rest] = SHELF;
+    const noArt = { ...first, img: undefined };
+    const covers = ownCovers([noArt, { ...second, img: 'https://cf.geekdo-images.com/x/pic1.jpg' }, ...rest]);
+    expect(covers.map((c) => c.id)).not.toContain(first.slug);
+    expect(covers.map((c) => c.id)).not.toContain(second.slug);
+    expect(covers).toHaveLength(SHELF.length - 2);
   });
 
   it('keeps a still row of the favourites', () => {

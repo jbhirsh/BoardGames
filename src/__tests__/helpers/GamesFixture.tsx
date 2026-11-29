@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { GamesContext } from '../../context/gamesContextValue';
+import { GamesContext, type GamesData } from '../../context/gamesContextValue';
 import { indexBgg } from '../../utils/bggInfo';
+import { COMING_SOON, SHELF } from './collection';
 import { COLLECTION_BGG, WEIGHED_COMING_SOON, WEIGHED_GAMES, WISHLIST } from './wishlist';
 
 /** The games query's answer already in, with made-up weights for the collection, for a component's own test. */
@@ -12,9 +13,35 @@ export function GamesFixture({ children }: { children: ReactNode }) {
         bgg: indexBgg(COLLECTION_BGG),
         collection: WEIGHED_GAMES,
         comingSoon: WEIGHED_COMING_SOON,
+        collectionStatus: 'loaded',
         loaded: true,
         failed: false,
         reload: () => {},
+      }}
+    >
+      {children}
+    </GamesContext.Provider>
+  );
+}
+
+/**
+ * The seed's collection as it is, with nothing of BoardGameGeek's and no
+ * wishlist, already in, for a component's own test; `over` sets a state of
+ * its own (the collection still loading, or failed).
+ */
+export function CollectionFixture({ children, ...over }: { children: ReactNode } & Partial<GamesData>) {
+  return (
+    <GamesContext.Provider
+      value={{
+        wishlist: [],
+        bgg: new Map(),
+        collection: SHELF,
+        comingSoon: COMING_SOON,
+        collectionStatus: 'loaded',
+        loaded: true,
+        failed: false,
+        reload: () => {},
+        ...over,
       }}
     >
       {children}

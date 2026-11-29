@@ -3,10 +3,10 @@ import type { DetailSection, ExtraRulebook, Game, GroupId, KeywordId, SubGame, S
 
 // The collection as the games query answers it (Query.games's `collection`,
 // #290's part 4, in data/seed.json's shape), turned into the `Game`s the
-// page has always read from src/data/games.ts. Pure, and in src/data so
-// e2e may use it too. A game's box art and rulebooks are named by their
-// keys: each rulebook's PDF is /rules/<key>.pdf, as games.ts's withPaths
-// named them. A keyword this build doesn't know (one added since it was
+// page reads (GamesProvider, through utils/collectionAnswer.ts, which also
+// leaves out what this build lacks). Pure, and in src/data so e2e may use it
+// too. A game's box art and rulebooks are named by their keys: each
+// rulebook's PDF is /rules/<key>.pdf. A keyword this build doesn't know (one added since it was
 // built) is left off, as the wishlist's are. The group and kind are the
 // API's, held to the same lists as the app's (api/_db/collectionRules.ts).
 

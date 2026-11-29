@@ -320,16 +320,18 @@ describe('fetch', () => {
 
   describe('the games query', () => {
     const GAMES_URL = '/api/graphql?operationName=Games&query=query%20Games';
+    // An answer that holds the games, as the worker saves only those.
+    const answer = (name: string) => JSON.stringify({ data: { games: { name } } });
     const savedAnswer = async () => (await caches.match('/api/graphql', { cacheName: GAMES }))?.text();
 
     beforeEach(load);
 
     it("is the network's, saved for next time", async () => {
-      network.set('/api/graphql', () => new Response('fresh'));
+      network.set('/api/graphql', () => new Response(answer('fresh')));
       const { event, response } = await get(GAMES_URL);
-      expect(await response!.text()).toBe('fresh');
+      expect(await response!.text()).toBe(answer('fresh'));
       await event.done();
-      expect(await savedAnswer()).toBe('fresh');
+      expect(await savedAnswer()).toBe(answer('fresh'));
     });
 
     it('is the saved answer offline, or when the network answers an error, which is not saved', async () => {
@@ -340,6 +342,30 @@ describe('fetch', () => {
       expect(await response!.text()).toBe('saved');
       await event.done();
       expect(await savedAnswer()).toBe('saved');
+    });
+
+    it("keeps the saved answer when the network answers 200 with GraphQL's error, or no JSON", async () => {
+      await (await caches.open(GAMES)).put('/api/graphql', new Response('saved'));
+      for (const body of [
+        JSON.stringify({ data: null, errors: [{ message: 'database unreachable' }] }),
+        JSON.stringify({ data: {} }),
+        '<html>an error page</html>',
+      ]) {
+        network.set('/api/graphql', () => new Response(body));
+        const { event, response } = await get(GAMES_URL);
+        expect(await response!.text()).toBe('saved');
+        await event.done();
+        expect(await savedAnswer()).toBe('saved');
+      }
+    });
+
+    it("gives the page GraphQL's error when nothing is saved, so it can say so", async () => {
+      const error = JSON.stringify({ data: null, errors: [{ message: 'database unreachable' }] });
+      network.set('/api/graphql', () => new Response(error));
+      const { event, response } = await get(GAMES_URL);
+      expect(await response!.text()).toBe(error);
+      await event.done();
+      expect(await savedAnswer()).toBeUndefined();
     });
 
     it('fails as the network did, offline with nothing saved', async () => {
@@ -355,9 +381,9 @@ describe('fetch', () => {
       const event = dispatch('fetch', new FakeFetchEvent(request(GAMES_URL)));
       await vi.advanceTimersByTimeAsync(4000);
       expect(await (await event.answer!).text()).toBe('saved');
-      land(new Response('late'));
+      land(new Response(answer('late')));
       await event.done();
-      expect(await savedAnswer()).toBe('late');
+      expect(await savedAnswer()).toBe(answer('late'));
     });
 
     it("waits for a slow network when the page asks for the network's answer, though a copy is saved", async () => {
@@ -367,10 +393,10 @@ describe('fetch', () => {
       vi.mocked(fetch).mockImplementationOnce(() => new Promise<Response>((resolve) => (land = resolve)));
       const event = dispatch('fetch', new FakeFetchEvent(request(GAMES_URL, { cache: 'reload' })));
       await vi.advanceTimersByTimeAsync(10_000);
-      land(new Response('edited'));
-      expect(await (await event.answer!).text()).toBe('edited');
+      land(new Response(answer('edited')));
+      expect(await (await event.answer!).text()).toBe(answer('edited'));
       await event.done();
-      expect(await savedAnswer()).toBe('edited');
+      expect(await savedAnswer()).toBe(answer('edited'));
     });
 
     it('waits for a slow network when nothing is saved yet', async () => {

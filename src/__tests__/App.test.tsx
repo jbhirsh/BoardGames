@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import App, { HomePage } from '../App';
-import { GAMES } from '../data/games';
+import { SHELF } from './helpers/collection';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { operations } from './helpers/graphqlFetch';
 
@@ -29,25 +29,26 @@ describe('App', () => {
     expect(screen.getByText(/Our Collection/)).toBeInTheDocument();
   });
 
-  it('shows the correct total game count in hero', () => {
+  it('shows the correct total game count in hero', async () => {
     renderApp();
-    const count = GAMES.length.toString();
+    const count = SHELF.length.toString();
     // The count reads inside the hero sentence rather than as a standalone
-    // figure in the deleted stat strip.
-    const elements = screen.getAllByText(new RegExp(`\\b${count}\\b`));
+    // figure in the deleted stat strip, once the games query brings it.
+    const elements = await screen.findAllByText(new RegExp(`\\b${count}\\b`));
     expect(elements.length).toBeGreaterThanOrEqual(1);
   });
 
-  it('renders all game names in the list', () => {
+  it('renders all game names in the list', async () => {
     renderApp();
-    for (const game of GAMES) {
+    await screen.findByText(SHELF[0].name);
+    for (const game of SHELF) {
       expect(screen.getByText(game.name)).toBeInTheDocument();
     }
   });
 
   it('shows only the owned games by default, and the wishlist in want mode', async () => {
     renderApp();
-    expect(screen.getByText('Codenames')).toBeVisible();
+    expect(await screen.findByText('Codenames')).toBeVisible();
     // The wishlist stays mounted but hidden, so its rows exist without showing.
     expect(await screen.findByText('Lost Cities')).not.toBeVisible();
     expect(document.querySelectorAll('#collection')).toHaveLength(1);

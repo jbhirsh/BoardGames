@@ -65,23 +65,6 @@ function withBggInfo<T extends Game | SubGame>(game: T, info: BggIndex): T {
   };
 }
 
-/**
- * What of a collection game still waits for the games query on a first
- * visit (`loaded` false): its difficulty when it or a game inside it has a
- * BGG id (a deck's spans its games'), its award count when it has one
- * itself (a game inside one shows its own), and its line when the owner
- * picked BGG's summary for it. Each shows as a grey bar until then; once the query has answered
- * (or failed), what it brought, or the game's own, shows instead.
- */
-export function waitingForBgg(
-  game: Pick<Game, 'bgg' | 'subgames' | 'bggSummary'>,
-  loaded: boolean,
-): { bgg: boolean; awards: boolean; summary: boolean } {
-  const bgg = !loaded && (game.bgg !== undefined || (game.subgames ?? []).some((s) => s.bgg !== undefined));
-  const awards = !loaded && game.bgg !== undefined;
-  return { bgg, awards, summary: awards && game.bggSummary === true };
-}
-
 /** The collection with BGG's data, its games inside games included. */
 export function collectionWithBgg(games: readonly Game[], info: BggIndex): Game[] {
   return games.map((g) =>

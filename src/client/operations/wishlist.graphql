@@ -1,5 +1,6 @@
-# The wishlist's games, votes and friends' suggestions (context/GamesContext.tsx,
-# hooks/useWishlistVotes.ts, components/SuggestForm.tsx).
+# The games query, which carries the wishlist and the collection
+# (context/GamesContext.tsx), and the wishlist's votes and friends'
+# suggestions (hooks/useWishlistVotes.ts, components/SuggestForm.tsx).
 
 query WishlistVotes($ids: [String!]!, $anonId: String) {
   wishlistVotes(ids: $ids, anonId: $anonId) {
@@ -53,6 +54,57 @@ query Games {
         name
         year
         result
+      }
+    }
+    collection {
+      id
+      status
+      arriving
+      group
+      name
+      players
+      minPlayers
+      maxPlayers
+      dur
+      minutes
+      short
+      description
+      keywords
+      video
+      image
+      bggId
+      bggSummary
+      detail {
+        heading
+        body
+      }
+      houseRules {
+        name
+        text
+      }
+      rulebooks {
+        key
+        sub
+        slug
+        label
+      }
+      subgames {
+        slug
+        kind
+        name
+        players
+        minPlayers
+        maxPlayers
+        dur
+        minutes
+        short
+        description
+        video
+        bggId
+        detail {
+          heading
+          body
+        }
       }
     }
   }

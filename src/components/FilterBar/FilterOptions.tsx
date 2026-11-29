@@ -1,7 +1,7 @@
 import { useFilter } from '../../context/useFilter';
 import { useWishlistItems } from '../../context/useWishlistItems';
 import { DUR_LABELS, KW, PLAYER_OPTIONS, SORT_OPTIONS, TIME_BUDGETS, playersLabel } from '../../data/keywords';
-import { GAMES } from '../../data/games';
+import { useGames } from '../../context/useGames';
 import { sortAllowed } from '../../utils/filterState';
 import { CheckIcon } from '../Icons';
 import RadioOptions from './RadioOptions';
@@ -91,9 +91,13 @@ function modeClass(chosen: boolean): string {
 export function KeywordOptions({ chips = false }: Pick<PickProps, 'chips'>) {
   const { state, dispatch } = useFilter();
   const { items: wishlist } = useWishlistItems();
+  const { collection, collectionStatus } = useGames();
   // Counts follow the Own/Want toggle: the list a keyword would filter is
-  // the one whose tally sits next to it.
-  const pool: readonly Filterable[] = state.collection === 'want' ? wishlist : GAMES;
+  // the one whose tally sits next to it. Until the collection is in, there
+  // is nothing of it to count, so none shows.
+  const want = state.collection === 'want';
+  const pool: readonly Filterable[] = want ? wishlist : collection;
+  const counted = want || collectionStatus === 'loaded';
   const allKw = Object.entries(KW) as [KeywordId, string][];
 
   return (
@@ -137,9 +141,11 @@ export function KeywordOptions({ chips = false }: Pick<PickProps, 'chips'>) {
                 {sel && <CheckIcon />}
               </span>
               {name}
-              <span className={`dd-opt-ct ml-auto text-[11px] font-normal ${sel ? 'text-text2' : 'text-text3'}`}>
-                {pool.filter((g) => g.kw.includes(id)).length}
-              </span>
+              {counted && (
+                <span className={`dd-opt-ct ml-auto text-[11px] font-normal ${sel ? 'text-text2' : 'text-text3'}`}>
+                  {pool.filter((g) => g.kw.includes(id)).length}
+                </span>
+              )}
             </button>
           );
         })}
