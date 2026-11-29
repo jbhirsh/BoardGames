@@ -11,7 +11,7 @@ const config = JSON.parse(readFileSync(join(process.cwd(), 'vercel.json'), 'utf-
   buildCommand?: string;
   headers?: Rule[];
   rewrites?: { source: string; destination: string }[];
-  functions?: Record<string, { maxDuration?: number }>;
+  functions?: Record<string, { maxDuration?: number; includeFiles?: string }>;
 };
 const cacheControl = (rule: Rule) => rule.headers.find((h) => h.key.toLowerCase() === 'cache-control')?.value;
 
@@ -58,6 +58,12 @@ describe('vercel.json rewrites', () => {
 });
 
 describe('vercel.json functions', () => {
+  it('ships the files the API reads at run time, from the working directory, beside its bundle', () => {
+    // api/_resolvers/index.ts reads the schema, api/_lib/rulesAssistant.ts
+    // the rules text; the bundle in api/_bundle/ names neither file itself.
+    expect(config.functions?.['api/graphql.ts']?.includeFiles).toBe('{rules-text/**,api/_schema.graphql}');
+  });
+
   it('gives every API function its own time limit, of at most 60 s', () => {
     // A file whose name starts with `_` is a module, never a function.
     const functions = readdirSync(join(process.cwd(), 'api'))
