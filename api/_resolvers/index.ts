@@ -13,6 +13,7 @@
 // limits.ts also bounds a document's size, aliases and depth.
 
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createSchema, createYoga, type Plugin } from 'graphql-yoga';
 // Renamed: it is a Yoga plugin, not a React hook.
 import { useCSRFPrevention as csrfPrevention } from '@graphql-yoga/plugin-csrf-prevention';
@@ -27,7 +28,10 @@ import { listGames } from './games.js';
 import * as suggestions from './suggestions.js';
 import { castVote, readVotes } from './votes.js';
 
-const typeDefs = readFileSync(new URL('../_schema.graphql', import.meta.url), 'utf8');
+// From the working directory, as the rules text is (rulesAssistant.ts), not
+// beside this module: the deployed function runs this from a bundle in
+// api/_bundle/, and vercel.json's includeFiles ships the file itself.
+const typeDefs = readFileSync(join(process.cwd(), 'api/_schema.graphql'), 'utf8');
 
 // The old endpoints' labels and time limits (their maxDuration).
 const VOTES = ['votes api error:', 10_000] as const;
