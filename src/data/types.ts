@@ -136,7 +136,7 @@ export interface Game extends Filterable, TableInfo {
   /**
    * Its own rulebook, /rules/<slug>.pdf. Only a game on its way (`arriving`)
    * may have none yet, and its Rules link searches the web instead
-   * (gamesAssets.test.ts holds every game on the shelf to a PDF).
+   * (api/_db/collectionRules.ts holds every game on the shelf to a PDF).
    */
   rules?: string;
   /**
