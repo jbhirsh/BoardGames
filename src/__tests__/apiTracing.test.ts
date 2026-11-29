@@ -43,11 +43,12 @@ vi.mock('../../api/_lib/mail.js', async (importOriginal) => ({
 // table that isn't there, and the failure reported as api/_auth.ts's
 // ownerSessionReader reports one.
 const OWNER_COOKIE = 'better-auth.session_token=owner-session-secret';
-vi.mock('../../api/_auth.js', () => ({
+vi.mock('../../api/_auth.js', async () => ({
+  toNodeHandler: (await import('better-auth/node')).toNodeHandler,
   auth: async () => ({ handler: async () => Response.json({ ok: true }) }),
   ownerSessionReader: () => async (headers: Record<string, string | string[] | undefined>) => {
     const cookie = String(headers.cookie ?? '');
-    const broken = /broken_session=([^;]+)/.exec(cookie)?.[1];
+    const broken = /session_token=broken\.([^;]+)/.exec(cookie)?.[1];
     if (broken) {
       const [{ database }, { sql }, { reportError }] = await Promise.all([
         import('../../api/_db/client'),
@@ -240,7 +241,10 @@ beforeAll(async () => {
   expect(failed.text).toContain('error');
 
   // A database that fails mid-request: a session read, and a suggestion's insert.
-  const session = await post({ query: '{ session { admin } }' }, { cookie: `broken_session=${BROKEN_SESSION}` });
+  const session = await post(
+    { query: '{ session { admin } }' },
+    { cookie: `better-auth.session_token=broken.${BROKEN_SESSION}` },
+  );
   expect(session.text).toContain('"admin":false');
   await db.client.execute(
     `CREATE TRIGGER "refuse" BEFORE INSERT ON "suggestions" BEGIN SELECT RAISE(ABORT, 'the database is out of reach'); END`,
@@ -353,11 +357,13 @@ describe("the API's traces", () => {
       'db-open',
       'db.check',
       'auth.session',
+      'auth.load',
       'limit.suggestions',
       'mail.send',
       'limit.chat',
       'limit.chat-global',
       'rules.text',
+      'gemini.load',
       'gemini',
       'bgg.spelling',
       'bgg.lookup',

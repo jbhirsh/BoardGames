@@ -3,8 +3,7 @@
 // eval/run-eval.ts) without going through HTTP. Files under api/_lib are not
 // exposed as Vercel endpoints (underscore-prefixed paths are ignored).
 
-import { GoogleGenAI } from '@google/genai';
-import type { Content, GenerateContentResponse } from '@google/genai';
+import type { Content, GenerateContentResponse, GoogleGenAI } from '@google/genai';
 import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 
@@ -172,10 +171,21 @@ export interface StreamRulesAnswerOptions {
   instrument?: (client: GoogleGenAI) => GoogleGenAI;
 }
 
+/**
+ * Loads Gemini's client. It's about a fifth of the API's bundle, which only
+ * a chat uses, so it's a chunk of its own that a cold start doesn't compile
+ * (#385); Node keeps it once loaded. The API times the first load as
+ * `gemini.load` (api/_api.ts), as this file stays free of Sentry.
+ */
+export function loadGemini(): Promise<typeof import('@google/genai')> {
+  return import('@google/genai');
+}
+
 /** Prompt construction + Gemini call; returns the streaming response. */
 export async function streamRulesAnswer(
   options: StreamRulesAnswerOptions,
 ): Promise<AsyncGenerator<GenerateContentResponse>> {
+  const { GoogleGenAI } = await loadGemini();
   // v1beta pinned: @google/genai 3 defaults the Developer API to v1, which lacks some models.
   const client = new GoogleGenAI({ apiKey: options.apiKey, apiVersion: 'v1beta' });
   const ai = options.instrument ? options.instrument(client) : client;

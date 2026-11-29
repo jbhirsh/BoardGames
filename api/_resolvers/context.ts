@@ -26,7 +26,7 @@ export interface ApiDeps {
   chat: ChatDeps;
   /** Per-IP limits, each failing open: votes (reads and writes), new suggestions. */
   limiters: { votes: RateLimiter | null; suggest: RateLimiter | null };
-  /** Reads whether a request's session is the owner's (ownerSessionReader in api/_auth.ts; a fake in tests). */
+  /** Reads whether a request's session is the owner's (lazyOwnerSession in api/_session.ts, which loads api/_auth.ts's ownerSessionReader; a fake in tests). */
   ownerSession: (headers: Headers) => Promise<OwnerSession>;
 }
 
