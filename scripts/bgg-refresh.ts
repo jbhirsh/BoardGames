@@ -1,8 +1,8 @@
 // Keeps `bgg_info` (api/_db/schema.ts) current: in a production build, after
 // the migrations and the collection's import (vercel.json's buildCommand),
 // it fills the row of any BGG id the site knows but the table lacks (a game
-// new in src/data/games.ts or in the collection's rows, the games inside
-// them included; a wishlist game BGG didn't answer for), then refreshes the
+// new in the collection's rows, the games inside them included; a wishlist
+// game BGG didn't answer for), then refreshes the
 // oldest rows past REFRESH_AFTER_MS, at most PER_BUILD in all, one request
 // at a time with no pause between them (jbhirsh/ci#58). It never fails the
 // build: a miss (a 429 included) is logged and tried again by the next one.
@@ -16,7 +16,6 @@
 // Imports only what Node loads as it stands (the schema, the connection,
 // BGG's site module).
 
-import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { asc, eq, ne } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
@@ -30,10 +29,6 @@ import { deployTarget } from './db-migrate.ts';
 export const PER_BUILD = 10;
 /** How old a row may get before a build refreshes it. */
 export const REFRESH_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
-
-/** Every BGG id in src/data/games.ts's source, the games inside games included. */
-export const collectionIds = (source: string): number[] =>
-  [...new Set([...source.matchAll(/\bbgg:\s*(\d+)/g)].map((m) => Number(m[1])))].sort((a, b) => a - b);
 
 /**
  * The ids to ask about this build: those with no row first, then the
@@ -58,8 +53,6 @@ export interface RefreshDeps {
   fetch?: FetchLike;
   now?: () => number;
   log?: (line: string) => void;
-  /** src/data/games.ts's source. */
-  collection?: () => Promise<string>;
 }
 
 /** How long a row BGG didn't answer for waits before it's asked again: a day, so it can't hold up the rest. */
@@ -106,9 +99,6 @@ export async function refresh(env: Env, arg: string | undefined, deps: RefreshDe
     const { db, client } = open(conn);
     try {
       checkEnvironment(await recordedEnvironment(db), expected);
-      const source = await (
-        deps.collection ?? (() => readFile(new URL('../src/data/games.ts', import.meta.url), 'utf8'))
-      )();
       const listed = await db.select({ bggId: games.bggId }).from(games).where(ne(games.status, 'removed'));
       const inside = await db.select({ bggId: subGames.bggId }).from(subGames);
       const rows = await db
@@ -120,7 +110,6 @@ export async function refresh(env: Env, arg: string | undefined, deps: RefreshDe
       const awarded = await db.select({ bggId: ownerAwards.bggId }).from(ownerAwards);
       const known = [
         ...new Set([
-          ...collectionIds(source),
           ...[...listed, ...inside].flatMap((g) => (g.bggId ? [g.bggId] : [])),
           ...rows.flatMap((r) => (r.honoursFrom ? [r.honoursFrom] : [])),
           ...awarded.map((a) => a.bggId),

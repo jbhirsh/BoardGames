@@ -4,9 +4,12 @@
 // site's (LIVE, read with GETs only), the BoardGameGeek art is loaded, and
 // nothing is sent to it: any other API call is stubbed (not signed in; a
 // POST is refused unless the scenario's setup routes it). --fixtures stubs
-// the reads too, with nothing on the wishlist, for a recording that can't
-// change with the live data.
+// the reads too, with the seed's collection (data/seed.json, as the API
+// answers it) and nothing on the wishlist, for a recording that can't change
+// with the live data; the same stub stands in when the live site doesn't
+// answer.
 import type { Page, Request, Route } from '@playwright/test';
+import seed from '../data/seed.json' with { type: 'json' };
 import type { Setup } from './gif-types.ts';
 
 /** The live site, whose wishlist and votes the recordings show (smoke.yml's TARGET_URL). */
@@ -14,6 +17,9 @@ export const LIVE = 'https://board-games-silk.vercel.app';
 
 /** The reads a recording takes from the live site: the games query (the wishlist, BGG's data) and vote counts. */
 export const LIVE_READS = new Set(['Games', 'WishlistVotes']);
+
+/** The games query's stub answer: the seed's collection, no wishlist, nothing of BGG's. */
+const STUB_GAMES = { data: { games: { wishlist: [], bgg: [], collection: seed.collection } } };
 
 function json(body: unknown) {
   return { status: 200, contentType: 'application/json', body: JSON.stringify(body) };
@@ -84,7 +90,7 @@ export async function stubApi(page: Routes, origin: string, fixtures: boolean, l
   await route(api, (r) => {
     const op = operation(r.request());
     if (op?.name === 'Session') return r.fulfill(json({ data: { session: { admin: false } } }));
-    if (op?.name === 'Games') return r.fulfill(json({ data: { games: { wishlist: [], bgg: [] } } }));
+    if (op?.name === 'Games') return r.fulfill(json(STUB_GAMES));
     if (op?.name === 'WishlistVotes') {
       const ids = Array.isArray(op.variables.ids) ? op.variables.ids : [];
       return r.fulfill(

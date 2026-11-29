@@ -7,68 +7,36 @@ import { findMagick, readGames, readWishlist, run, withArt, type Exec } from './
 
 type Fetch = typeof fetch;
 
-// Games as Prettier lays them out (games.ts's shape). The slugs are COVERS'
-// own, but for the two that are not in it; an award's name is not a game's.
-const GAMES = `const ENTRIES: GameEntry[] = [
-  {
-    name: 'Catan',
-    slug: 'catan',
-    players: '3–4',
-    bgg: 13,
-    awards: [{ name: "As d'Or", year: 1996 }],
-    subgames: [
-      {
-        name: 'Seafarers',
-        slug: 'seafarers',
-        kind: 'expansion',
-        bgg: 325,
-      },
-    ],
-  },
-  {
-    name: 'Azul',
-    slug: 'azul',
-    bgg: 230802,
-  },
-  {
-    name: '7 Wonders',
-    slug: '7-wonders',
-    img: '/images/7w.webp',
-    bgg: 68448,
-  },
-  {
-    name: 'Exploding Kittens',
-    slug: 'exploding-kittens',
-    bgg: 172225,
-  },
-  {
-    name: 'DCC RPG',
-    slug: 'dungeon-crawler-carl-rpg-starter-set',
-    players: '1–4',
-  },
-  {
-    name: 'Analyze Me',
-    slug: 'analyze-me',
-    bgg: 1,
-  },
-  {
-    name: 'Mystery',
-    slug: 'mystery',
-    bgg: 999,
-  },
-  {
-    name: 'Homemade',
-    slug: 'homemade',
-    players: '2',
-  },
-];
-`;
+/** A collection game as data/seed.json holds it, as far as the script reads it, with `over` changed. */
+const game = (id: string, name: string, bggId: number | null, over: Record<string, unknown> = {}) => ({
+  id,
+  name,
+  status: 'OWNED',
+  image: `/images/${id}.webp`,
+  bggId,
+  subgames: [],
+  ...over,
+});
 
-// The seed's written wishlist entries (data/seed.json's shape), with the
-// rest of the file, which the script must keep. Lost Cities is in COVERS.
-const WISHLIST = `${JSON.stringify(
+// The seed (data/seed.json's shape), with the rest of the file, which the
+// script must keep. Its collection's slugs are COVERS' own, but for the two
+// that are not in it; a game inside one has an id of its own and no art.
+// Lost Cities, on the wishlist, is in COVERS.
+const SEED = `${JSON.stringify(
   {
     '//': 'kept as it is',
+    collection: [
+      game('catan', 'Catan', 13, {
+        subgames: [{ slug: 'seafarers', kind: 'expansion', name: 'Seafarers', bggId: 325 }],
+      }),
+      game('azul', 'Azul', 230802),
+      game('7-wonders', '7 Wonders', 68448, { image: '/images/7w.webp' }),
+      game('exploding-kittens', 'Exploding Kittens', 172225),
+      game('dungeon-crawler-carl-rpg-starter-set', 'DCC RPG', null),
+      game('analyze-me', 'Analyze Me', 1),
+      game('mystery', 'Mystery', 999),
+      game('homemade', 'Homemade', null),
+    ],
     wishlist: [
       { id: 'lost-cities', name: 'Lost Cities', bggId: 50, players: '2', image: '/images/wishlist/lost-cities.jpg' },
       { id: 'no-id', name: 'No Id' },
@@ -130,25 +98,18 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('readGames', () => {
-  it("reads each game with its own id, not its subgames', and its art's path", () => {
-    const games = readGames(GAMES);
+  it("reads each game with its own id, not its games inside', and its art's path", () => {
+    const games = readGames(SEED);
     expect(games.map((g) => g.slug)).not.toContain('seafarers');
     expect(games[0]).toEqual({ name: 'Catan', slug: 'catan', img: '/images/catan.webp', bgg: 13 });
     expect(games[2]).toEqual({ name: '7 Wonders', slug: '7-wonders', img: '/images/7w.webp', bgg: 68448 });
     expect(games[4].bgg).toBeUndefined();
   });
 
-  it('reads a string in double quotes, as Prettier writes one holding an apostrophe', () => {
-    expect(readGames(`[\n  {\n    name: "Tzolk'in",\n    slug: "tzolkin",\n    bgg: 126163,\n  },\n]`)).toEqual([
-      { name: "Tzolk'in", slug: 'tzolkin', img: '/images/tzolkin.webp', bgg: 126163 },
-    ]);
-  });
-
-  it('reads every game in games.ts as it stands', () => {
-    const source = readFileSync('src/data/games.ts', 'utf8');
-    const games = readGames(source);
-    // Each game opens a literal at the list's own indent.
-    expect(games).toHaveLength(source.match(/^ {2}\{$/gm)?.length ?? 0);
+  it('reads every game in data/seed.json as it stands', () => {
+    const seed = readFileSync('data/seed.json', 'utf8');
+    const games = readGames(seed);
+    expect(games).toHaveLength((JSON.parse(seed) as { collection: unknown[] }).collection.length);
     expect(games).toContainEqual({
       name: 'One Night Werewolf',
       slug: 'one-night-werewolf',
@@ -157,14 +118,14 @@ describe('readGames', () => {
     });
   });
 
-  it('refuses a source with no games', () => {
-    expect(() => readGames('export const GAMES = [];')).toThrow('no games found in src/data/games.ts');
+  it('refuses a seed with no collection', () => {
+    expect(() => readGames('{"wishlist": []}')).toThrow('no collection games found in data/seed.json');
   });
 });
 
 describe('readWishlist', () => {
   it('reads each entry by its id and name, its art a webp named by its id', () => {
-    expect(readWishlist(WISHLIST)).toEqual([
+    expect(readWishlist(SEED)).toEqual([
       { name: 'Lost Cities', slug: 'lost-cities', img: '/images/wishlist/lost-cities.webp', bgg: 50 },
       { name: 'No Id', slug: 'no-id', img: '/images/wishlist/no-id.webp', bgg: undefined },
       { name: 'Unnamed', slug: 'unnamed', img: '/images/wishlist/unnamed.webp', bgg: 7 },
@@ -191,7 +152,7 @@ describe('readWishlist', () => {
 
 describe('withArt', () => {
   it("sets each entry's art to its file on disk, drops it where there is none, and keeps the rest of the seed", () => {
-    const out = withArt(WISHLIST, { 'no-id': '/images/wishlist/no-id.webp' });
+    const out = withArt(SEED, { 'no-id': '/images/wishlist/no-id.webp' });
     const parsed = JSON.parse(out) as Record<string, unknown> & { wishlist: Array<Record<string, unknown>> };
     expect(parsed.wishlist).toEqual([
       { id: 'lost-cities', name: 'Lost Cities', bggId: 50, players: '2' },
@@ -242,17 +203,15 @@ describe('run', () => {
   let dir: string;
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'box-art-test-'));
-    mkdirSync(join(dir, 'src/data'), { recursive: true });
     mkdirSync(join(dir, 'data'), { recursive: true });
-    writeFileSync(join(dir, 'src/data/games.ts'), GAMES);
-    writeFileSync(join(dir, 'data/seed.json'), WISHLIST);
+    writeFileSync(join(dir, 'data/seed.json'), SEED);
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
   it('refuses a name neither list has, before fetching anything', async () => {
     const fetch = fakeFetch({});
     await expect(run(['catan', 'lost-cities', 'nope', 'seafarers'], { dir, fetch, exec: () => '' })).rejects.toThrow(
-      'not in src/data/games.ts or data/seed.json: nope, seafarers',
+      'not in data/seed.json: nope, seafarers',
     );
     expect(fetch).not.toHaveBeenCalled();
   });

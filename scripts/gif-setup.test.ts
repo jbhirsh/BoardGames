@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Page, Route } from '@playwright/test';
 import setup, { LIVE, LIVE_READS, operation, stubApi } from './gif-setup.ts';
+import seed from '../data/seed.json' with { type: 'json' };
 
 const ORIGIN = 'http://127.0.0.1:4192';
 
@@ -107,7 +108,7 @@ describe('stubApi', () => {
     const stub = await routes(true);
     expect(body(await stub(`${ORIGIN}/api/graphql`, op('Session')))).toEqual({ data: { session: { admin: false } } });
     expect(body(await stub(`${ORIGIN}/api/graphql`, op('Games')))).toEqual({
-      data: { games: { wishlist: [], bgg: [] } },
+      data: { games: { wishlist: [], bgg: [], collection: seed.collection } },
     });
     expect(body(await stub(`${ORIGIN}/api/graphql`, op('WishlistVotes', { ids: ['a', 'b'] })))).toEqual({
       data: {
@@ -139,7 +140,7 @@ describe('stubApi', () => {
     expect(read.fetch).toHaveBeenCalledWith({ url: `${LIVE}/api/graphql` });
     expect(read.fulfill).toHaveBeenCalledWith({ response: answer });
     const refused = await live(`${ORIGIN}/api/graphql`, op('Games'), { ok: () => false });
-    expect(body(refused)).toEqual({ data: { games: { wishlist: [], bgg: [] } } });
+    expect(body(refused)).toEqual({ data: { games: { wishlist: [], bgg: [], collection: seed.collection } } });
     await live(`${ORIGIN}/api/graphql`, op('WishlistVotes'), new Error('offline'));
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledWith(
