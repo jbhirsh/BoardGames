@@ -18,8 +18,8 @@ type Query {
   wishlistVotes(ids: [String!]!, anonId: String): WishlistVotes!
 
   """
-  Every game on the wishlist, and what BoardGameGeek says about every game
-  the site knows (the collection's too), with the owner's own awards. The
+  Every game on the wishlist and in the collection, and what BoardGameGeek
+  says about every game the site knows, with the owner's own awards. The
   same for every caller, so it's served over GET and the service worker
   keeps the last answer for offline use.
   """
@@ -148,10 +148,108 @@ type Suggestion {
   source: Source!
 }
 
-"The wishlist and what BoardGameGeek says about every game the site knows."
+"The wishlist, the collection and what BoardGameGeek says about every game the site knows."
 type Games {
   wishlist: [WishlistGame!]!
   bgg: [BggInfo!]!
+  "The collection, on the shelf and on its way, in the owner's order."
+  collection: [CollectionGame!]!
+}
+
+"Where a collection game is: on the shelf, or bought and on its way."
+enum CollectionStatus {
+  OWNED
+  ARRIVING
+}
+
+"""
+A game in the collection (#290's part 4), as data/seed.json holds it and
+it was imported once into the database. Its weight, awards and BoardGameGeek's
+summary are in `bgg`, by `bggId`.
+"""
+type CollectionGame {
+  "Its slug, which its pages, box art and rulebooks are named by."
+  id: String!
+  status: CollectionStatus!
+  "When a game on its way is due (\"December 2\"); null once it's here."
+  arriving: String
+  "social, word, party, strat or coop: what the group sort files it under."
+  group: String!
+  name: String!
+  "The words a card shows (\"2–4\")."
+  players: String!
+  minPlayers: Int!
+  maxPlayers: Int!
+  "\"30–45 min\"."
+  dur: String!
+  "The long end of the playing time."
+  minutes: Int!
+  "The hand-written line its card shows."
+  short: String!
+  description: String!
+  keywords: [String!]!
+  "What its video link searches YouTube for."
+  video: String!
+  "Its box art, a path on this site."
+  image: String!
+  "Null for a deck of cards, whose games carry their own."
+  bggId: Int
+  "Its card takes BoardGameGeek's summary in place of `short`, where BGG has one."
+  bggSummary: Boolean!
+  "Its write-up, a section at a time."
+  detail: [DetailSection!]!
+  "The ways our table plays it differently from the printed rules."
+  houseRules: [HouseRule!]!
+  "Its rulebooks and its games inside it's, one tab each, in order."
+  rulebooks: [Rulebook!]!
+  "The games inside it: add-ons, or the games a deck plays."
+  subgames: [SubGame!]!
+}
+
+"A game inside a collection game; its rulebooks are its game's, by `sub`."
+type SubGame {
+  "Unique within its game."
+  slug: String!
+  "expansion, extension, version or card-game."
+  kind: String!
+  name: String!
+  players: String!
+  minPlayers: Int!
+  maxPlayers: Int!
+  dur: String!
+  minutes: Int!
+  short: String!
+  "The fuller description its row opens to, after `short`."
+  description: String
+  video: String!
+  "A deck's game or a version has one; an add-on doesn't."
+  bggId: Int
+  detail: [DetailSection!]!
+}
+
+"One section of a write-up: a heading over a paragraph of plain text."
+type DetailSection {
+  heading: String!
+  body: String!
+}
+
+type HouseRule {
+  name: String!
+  "What to do, in plain text."
+  text: String!
+}
+
+"""
+A rulebook tab: its PDF is /rules/<key>.pdf. A game's own has `sub` and
+`slug` null; `sub` names the game inside it the rulebook is for, and
+`slug` a further rulebook's name.
+"""
+type Rulebook {
+  key: String!
+  sub: String
+  slug: String
+  "The tab's name, where it isn't the default (\"Base game\", or the game inside's name)."
+  label: String
 }
 
 enum GameSource {

@@ -363,10 +363,19 @@ async function loadGame(db: LibSQLDatabase, id: unknown): Promise<GameRowType> {
   return found;
 }
 
-/** The game, other than `exceptId`, already listing this name: any not taken off the list. */
+/**
+ * The game, other than `exceptId`, already listing this name: any not taken
+ * off the list, the collection's (on the shelf or on its way) included.
+ */
 async function listedAs(db: LibSQLDatabase, game: string, exceptId?: string): Promise<GameRowType | undefined> {
   const listed = await db.select().from(games).where(ne(games.status, 'removed'));
   return listed.find((g) => g.id !== exceptId && normalize(g.name) === normalize(game));
+}
+
+/** The refusal of a name `dup` already has: it's in our collection, or on the wishlist (`where` words it). */
+function alreadyListed(dup: GameRowType, where: 'list' | 'wishlist'): ApiError {
+  const place = dup.status === 'owned' || dup.status === 'arriving' ? 'in our collection' : `on the ${where}`;
+  return new ApiError(409, `${dup.name} is already ${place}`);
 }
 
 /**
@@ -622,7 +631,7 @@ export async function decideSuggestion(
       game = g.game;
     }
     const dup = await listedAs(db, game, item.id);
-    if (dup) throw new ApiError(409, `${dup.name} is already on the list`);
+    if (dup) throw alreadyListed(dup, 'list');
     const given =
       input.details === undefined ? undefined : input.details === null ? null : ok(previewedDetails(input.details));
     saved = await detailsFor(deps, game, given);
@@ -702,7 +711,7 @@ export async function addGame(deps: SuggestionsDeps, input: AddInput): Promise<D
   const given =
     input.details === undefined ? undefined : input.details === null ? null : ok(previewedDetails(input.details));
   const dup = await listedAs(db, game);
-  if (dup) throw new ApiError(409, `${dup.name} is already on the list`);
+  if (dup) throw alreadyListed(dup, 'list');
   const saved = await detailsFor(deps, game, given);
 
   const id = mintId(deps);
@@ -747,7 +756,7 @@ export async function suggestGame(deps: SuggestionsDeps, input: SuggestInput): P
   // same instant can both get through. Accepted; the owner just sees two
   // emails and approves one. A lock isn't worth it at this traffic.
   const dup = await listedAs(db, typed);
-  if (dup) throw new ApiError(409, `${dup.name} is already on the wishlist`);
+  if (dup) throw alreadyListed(dup, 'wishlist');
   const waiting = await db
     .select()
     .from(suggestions)
@@ -850,7 +859,7 @@ export async function editGame(deps: SuggestionsDeps, input: EditInput): Promise
     const g = validateGame(input.game);
     if (!g.ok) throw new ApiError(400, g.error);
     const dup = await listedAs(db, g.game, game.id);
-    if (dup) throw new ApiError(409, `${dup.name} is already on the list`);
+    if (dup) throw alreadyListed(dup, 'list');
     fields.name = g.game;
   }
   let moved: Awaited<ReturnType<typeof moveTo>> | null = null;

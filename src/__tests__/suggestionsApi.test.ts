@@ -143,6 +143,26 @@ describe('suggestGame', () => {
     expect(sent).toHaveLength(0);
   });
 
+  it('refuses a game in our collection, on the shelf or on its way, and says it is ours', async () => {
+    await seed(db.db, {
+      gameRows: [
+        curated({ id: 'catan', name: 'Catan', status: 'owned', section: null }),
+        curated({ id: 'arkham', name: 'Arkham Horror: Remastered', status: 'arriving', section: null }),
+        curated({ id: 'azul', name: 'Azul', status: 'wanted' }),
+      ],
+      suggestionRows: [pendingRow()],
+    });
+    const owned = await refusal(suggestGame(deps(), { game: 'CATAN', name: 'Sam' }));
+    expect([owned.status, owned.message]).toEqual([409, 'Catan is already in our collection']);
+    const added = await refusal(addGame(deps(), { game: 'arkham horror remastered', name: 'Jess', details: null }));
+    expect(added.message).toBe('Arkham Horror: Remastered is already in our collection');
+    const renamed = await refusal(editGame(deps(), { id: 'azul', game: 'Catan' }));
+    expect(renamed.message).toBe('Catan is already in our collection');
+    const approved = await refusal(decideSuggestion(deps(), { id: 'sug-aaaaaa', decision: 'approve', game: 'Catan' }));
+    expect(approved.message).toBe('Catan is already in our collection');
+    expect(sent).toHaveLength(0);
+  });
+
   it("sends the same person's unsent suggestion of the game again under its id, so the queue holds it once", async () => {
     await seed(db.db, { suggestionRows: [pendingRow({ status: 'unsent', gameName: 'Azul' })] });
     const again = await suggestGame(deps(), { game: 'azul', name: 'alex' });

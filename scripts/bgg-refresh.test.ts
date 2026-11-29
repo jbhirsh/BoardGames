@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { readFileSync } from 'node:fs';
-import { bggInfo, games, ownerAwards } from '../api/_db/schema.ts';
+import { bggInfo, games, ownerAwards, subGames } from '../api/_db/schema.ts';
 import { testDb, type TestDb } from '../src/__tests__/helpers/testDb.ts';
 import { recordEnvironment } from './db.ts';
 import { collectionIds, due, PER_BUILD, refresh, REFRESH_AFTER_MS } from './bgg-refresh.ts';
@@ -95,6 +95,38 @@ describe('refresh', () => {
     const d = deps('');
     expect(await refresh(env(), undefined, d)).toBe('bgg-refresh: refreshed 0 of 1.');
     expect(d.log).toHaveBeenCalledWith("bgg-refresh: BoardGameGeek didn't answer for 404; the next build tries again.");
+  });
+
+  it("asks about the imported collection's ids, the games inside its games included", async () => {
+    await db.db.insert(games).values({
+      id: 'card-deck',
+      name: 'Card Deck',
+      status: 'owned',
+      source: 'curated',
+      minPlayers: 1,
+      maxPlayers: 8,
+      minutes: 45,
+      description: '',
+      keywords: [],
+      bggId: 21,
+    });
+    await db.db.insert(subGames).values({
+      gameId: 'card-deck',
+      slug: 'euchre',
+      position: 0,
+      kind: 'card-game',
+      name: 'Euchre',
+      players: '4',
+      minPlayers: 4,
+      maxPlayers: 4,
+      dur: '30 min',
+      minutes: 30,
+      short: 'Tricks.',
+      video: 'Euchre',
+      bggId: 22,
+    });
+    expect(await refresh(env(), undefined, deps(''))).toBe('bgg-refresh: refreshed 2 of 2.');
+    expect((await db.db.select().from(bggInfo).orderBy(bggInfo.bggId)).map((r) => r.bggId)).toEqual([21, 22]);
   });
 
   it('moves a row BGG no longer answers for to the back, a day from being asked again', async () => {
