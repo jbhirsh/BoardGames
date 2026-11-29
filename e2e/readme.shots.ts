@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect, stubOperation, answerStream } from './fixtures';
-import { settle } from './visual';
+import { collectionIn, settle } from './visual';
 
 /**
  * The README's screenshots (docs/screenshots/), taken by the "readme"
@@ -30,12 +30,14 @@ test('collection grid', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/?v=grid');
   await expect(page.getByRole('heading', { level: 1, name: 'Our Game Room' })).toBeVisible();
+  await collectionIn(page);
   await shot(page, 'collection-grid');
 });
 
 test('list view', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 2, name: 'Our Collection' })).toBeVisible();
+  await collectionIn(page);
   await shot(page, 'home');
 });
 

@@ -105,6 +105,23 @@ export async function stubOperation(
   );
 }
 
+/**
+ * Holds the games query's answer until the returned function is called, as
+ * a first visit's slow network does; then the fixtures' stub answers it.
+ */
+export async function holdGames(page: Page): Promise<() => void> {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(
+    (url) => url.pathname === '/api/graphql',
+    async (route) => {
+      if (operationOf(route.request())?.operationName === 'Games') await held;
+      return route.fallback();
+    },
+  );
+  return release;
+}
+
 /** A request to Better Auth: its method and its JSON body, if any. */
 export interface AuthRequest {
   method: string;
