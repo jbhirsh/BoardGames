@@ -1,10 +1,12 @@
 // Fetch the box art of the collection and of the wishlist from
 // BoardGameGeek: each game's flat front cover, cropped to fill a square, so
 // every tile on either list is the same kind of picture. A game's goes to
-// public/images/<slug>.webp (the `img` games.ts gives it); a written
-// wishlist entry's to public/images/wishlist/<id>.webp, and each entry's
-// `image` in data/seed.json, which the tests render, is rewritten from what
-// is on disk there. Run `npm run format` after it.
+// the `image` data/seed.json's collection gives it (public/images/<slug>.webp);
+// a written wishlist entry's to public/images/wishlist/<id>.webp, and each
+// entry's `image` in data/seed.json, which the tests render, is rewritten
+// from what is on disk there. Run `npm run format` after it. The seed is
+// only the tests' fixture now (the collection is in the database, imported
+// once): it lists the same games, so it is what this reads for them.
 //
 //   npm run box-art                      every game and wishlist entry
 //   npm run box-art -- catan ark-nova    just these (a game's slug or an entry's id)
@@ -56,7 +58,7 @@ interface Cover {
 type Entry = Cover | { keep: string };
 
 /**
- * A game in games.ts or an entry in data/seed.json: its slug (an entry's id),
+ * A game or a wishlist entry in data/seed.json: its slug (an entry's id),
  * its box art's path and, where it has one, its BoardGameGeek id.
  */
 export interface Game {
@@ -151,26 +153,25 @@ const COVERS: Record<string, Entry> = {
   'zombie-burrito': { image: 8321601 },
 };
 
+/** The collection's games in data/seed.json, as far as this script reads them. */
+interface SeedCollection {
+  collection?: Array<{ id: string; name: string; image: string; bggId: number | null }>;
+}
+
 /**
- * The games in games.ts's source.
- *
- * The games are data literals; read them straight off the source rather
- * than importing it (its path-less imports are Vite's, not Node's), each
- * string in either quote (Prettier's double quotes where it holds an
- * apostrophe). A game is a literal with a name and slug and no `kind`,
- * which only a game inside one has; its box art is /images/<slug>.webp
- * unless it names an `img` (as games.ts fills it in), and its own `bgg`
- * comes before any `subgames`, whose ids are theirs.
+ * The collection's games in the seed (data/seed.json's text), each named
+ * by its id (`slug`), with its box art's path and its own BGG id (the games
+ * inside it have their own, and no art of their own).
  */
-export function readGames(source: string): Game[] {
-  const starts = [...source.matchAll(/\{\s*name:\s*(['"])(.+?)\1,\s*slug:\s*(['"])(.+?)\3,(?!\s*kind:)/g)];
-  const games = starts.map((m, i) => {
-    const literal = source.slice(m.index, starts[i + 1]?.index ?? source.length).split('subgames:')[0];
-    const bgg = /\bbgg:\s*(\d+)/.exec(literal)?.[1];
-    const img = /\bimg:\s*(['"])(.+?)\1/.exec(literal)?.[2] ?? `/images/${m[4]}.webp`;
-    return { name: m[2], slug: m[4], img, bgg: bgg ? Number(bgg) : undefined };
-  });
-  if (games.length === 0) throw new Error('no games found in src/data/games.ts');
+export function readGames(seed: string): Game[] {
+  const { collection } = JSON.parse(seed) as SeedCollection;
+  const games = (collection ?? []).map(({ id, name, image, bggId }) => ({
+    name,
+    slug: id,
+    img: image,
+    bgg: bggId ?? undefined,
+  }));
+  if (games.length === 0) throw new Error(`no collection games found in ${SEED_FILE}`);
   return games;
 }
 
@@ -235,9 +236,9 @@ export async function run(
   }: Deps = {},
 ): Promise<number> {
   const seed = await readFile(join(dir, SEED_FILE), 'utf8');
-  const games = [...readGames(await readFile(join(dir, 'src/data/games.ts'), 'utf8')), ...readWishlist(seed)];
+  const games = [...readGames(seed), ...readWishlist(seed)];
   const unknown = only.filter((slug) => !games.some((g) => g.slug === slug));
-  if (unknown.length) throw new Error(`not in src/data/games.ts or ${SEED_FILE}: ${unknown.join(', ')}`);
+  if (unknown.length) throw new Error(`not in ${SEED_FILE}: ${unknown.join(', ')}`);
 
   const magick = findMagick(exec);
 
