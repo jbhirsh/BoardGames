@@ -102,6 +102,9 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
+    // The API's bundle, which the build writes (vite.config.ts): the packages
+    // it holds aren't ours to check.
+    exclude: { path: '^api/_bundle/' },
     tsConfig: { fileName: 'tsconfig.json' },
     tsPreCompilationDeps: true,
   },

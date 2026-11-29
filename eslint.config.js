@@ -68,6 +68,8 @@ export default defineConfig([
   // src/gql is written by `npm run codegen`.
   globalIgnores([
     'dist',
+    // The API's bundle (vite.config.ts).
+    'api/_bundle',
     'coverage',
     'src/gql',
     '.stryker-tmp',

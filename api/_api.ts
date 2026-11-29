@@ -22,6 +22,8 @@ await initSentry();
 // owner's sign-in (Better Auth, _auth.ts) at /api/auth/*, which vercel.json
 // rewrites here. This file only wires in the real services: the database,
 // Resend, BoardGameGeek, Gemini, the rate limiters and the owner check.
+// The function Vercel deploys is api/graphql.ts, which re-exports this
+// bundled with its packages (vite.config.ts's `api` environment).
 // vercel.json gives it the chat's 60 s and the rules text (includeFiles);
 // every other operation keeps its own, tighter limit in its resolver.
 

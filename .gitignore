@@ -56,6 +56,11 @@ blob-report
 /architecture
 /readme-shots
 
+# The API's bundle, which `npm run build` writes (vite.config.ts), but its
+# committed types.
+/api/_bundle/*
+!/api/_bundle/graphql.d.mts
+
 # Local development database (DEV_DB_PATH).
 *.db
 *.db-journal
