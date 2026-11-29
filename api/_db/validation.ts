@@ -20,6 +20,7 @@ import {
   PLAYERS_MAX,
   WISHLIST_SECTION_IDS,
 } from '../_lib/limits.js';
+import { ART_PATH_RE, HASH_RE } from '../_lib/blobFiles.js';
 import { SLUG_RE } from '../_lib/slug.js';
 import { COLLECTION_GROUPS } from './collectionRules.js';
 import { bggInfo, games, ownerAwards, rateLimits, suggestions, votes } from './schema.js';
@@ -73,6 +74,10 @@ export const gameRow = createInsertSchema(games, {
       .min(1, 'Say what the video searches for, or leave it out')
       .max(200, 'A video search can be at most 200 characters'),
   image: () => image.nullish(),
+  // Neither column has a CHECK (schema.ts says why), so they are held here:
+  // a path under art/ naming a game and a hash, and the hash on its own.
+  artPath: () => z.string().regex(ART_PATH_RE, 'Box art is a file under art/ named by its game and hash').nullish(),
+  artHash: () => z.string().regex(HASH_RE, 'A hash is 12 hex digits').nullish(),
   bggId,
   year: (s) => s.int('A year is a whole number'),
   createdAt: when,
@@ -83,10 +88,19 @@ export const gameRow = createInsertSchema(games, {
       .min(1, 'Say when it is due, or leave it out')
       .max(ARRIVING_MAX, `A due label can be at most ${ARRIVING_MAX} characters`),
   position: (s) => s.int('A place in the order is a whole number').min(0, 'A place in the order is 0 or more'),
-}).refine((g) => g.minPlayers <= g.maxPlayers, {
-  message: "The fewest players can't be more than the most",
-  path: ['maxPlayers'],
-});
+})
+  .refine((g) => g.minPlayers <= g.maxPlayers, {
+    message: "The fewest players can't be more than the most",
+    path: ['maxPlayers'],
+  })
+  .refine((g) => (g.artPath == null) === (g.artHash == null), {
+    message: 'Box art has both its path and its hash, or neither',
+    path: ['artHash'],
+  })
+  .refine((g) => g.artPath == null || g.artHash == null || g.artPath.endsWith(`-${g.artHash}.webp`), {
+    message: "Box art's path names its hash",
+    path: ['artPath'],
+  });
 
 /** A friend's suggestion, or the owner's add, kept after it's decided. */
 export const suggestionRow = createInsertSchema(suggestions, {
