@@ -890,6 +890,20 @@ describe('removeGame', () => {
 });
 
 describe('listGames', () => {
+  it("names a wishlist game's art in the store once indexed, and keeps its old image field as it was", async () => {
+    const art = { artPath: 'art/seti-0123456789ab.webp', artHash: '0123456789ab' };
+    await seed(db.db, {
+      gameRows: [curated({ ...art, image: '/images/wishlist/seti.webp' }), curated({ id: 'bare', name: 'Bare' })],
+    });
+    const { wishlist: wanted } = await listGames(deps(), 'https://store1.public.blob.vercel-storage.com');
+    expect(wanted.find((g) => g.id === 'seti')).toMatchObject({
+      image: '/images/wishlist/seti.webp',
+      art: { url: 'https://store1.public.blob.vercel-storage.com/art/seti-0123456789ab.webp', hash: '0123456789ab' },
+    });
+    expect(wanted.find((g) => g.id === 'bare')?.art).toBeNull();
+    expect((await listGames(deps(), null)).wishlist.find((g) => g.id === 'seti')?.art).toBeNull();
+  });
+
   it('answers the wishlist with notes, and every game BGG knows with its honours and the owner’s wins', async () => {
     await seed(db.db, {
       gameRows: [curated(), curated({ id: 'gone', name: 'Gone', status: 'removed' })],
@@ -903,7 +917,7 @@ describe('listGames', () => {
       { bggId: 209418, name: 'Dominion (2nd)', honours: [], honoursFrom: 36218, weight: 2.3, fetchedAt: 1 },
     ]);
     await db.db.insert(ownerAwards).values({ bggId: 209418, name: 'Dice Tower Best Game', year: 2009 });
-    const answer = await listGames(deps());
+    const answer = await listGames(deps(), null);
     expect(answer.wishlist.map((g) => [g.id, g.note])).toEqual([
       ['seti', ''],
       ['sug-aaaaaa', 'Lovely'],
@@ -913,7 +927,7 @@ describe('listGames', () => {
       name: 'Jess',
       details: null,
     });
-    expect((await listGames(deps())).wishlist.map((g) => g.id)).toEqual(['seti', 'sug-newest', 'sug-aaaaaa']);
+    expect((await listGames(deps(), null)).wishlist.map((g) => g.id)).toEqual(['seti', 'sug-newest', 'sug-aaaaaa']);
     expect(answer.bgg).toEqual([
       { bggId: 36218, name: 'Dominion', summary: null, weight: null, honours: [winner] },
       {
@@ -933,7 +947,7 @@ describe('listGames', () => {
       { bggId: seti.bggId!, name: 'Dice Tower Game of the Year', year: 2024 },
       { bggId: 77, name: 'Fixture Prize', year: 2010 },
     ]);
-    expect((await listGames(deps())).bgg).toEqual([
+    expect((await listGames(deps(), null)).bgg).toEqual([
       {
         bggId: 77,
         name: 'BoardGameGeek 77',

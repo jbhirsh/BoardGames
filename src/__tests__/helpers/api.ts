@@ -84,6 +84,7 @@ export function testApi(over: (deps: ApiDeps) => Partial<ApiDeps> = () => ({})):
       apiKey: 'test-key',
       retryDelayMs: 0,
     },
+    blobBase: null,
     limiters: { votes: null, suggest: null },
     ownerSession: vi.fn(fakeOwnerSession),
   };
