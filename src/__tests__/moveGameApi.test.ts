@@ -72,7 +72,7 @@ describe('moveGame to Coming Soon ("We bought it")', () => {
       bggSummary: false,
       video: 'how to play SETI',
     });
-    const answer = await listGames(deps());
+    const answer = await listGames(deps(), null);
     expect(answer.wishlist).toEqual([]);
     expect(answer.collection.at(-1)).toMatchObject({
       id: 'seti',
@@ -204,7 +204,11 @@ describe('moveGame to the collection ("It\'s arrived")', () => {
       collectionGroup: 'strat',
       position: COLLECTION.length,
     });
-    expect((await listGames(deps())).collection.at(-1)).toMatchObject({ id: 'seti', status: 'OWNED', arriving: null });
+    expect((await listGames(deps(), null)).collection.at(-1)).toMatchObject({
+      id: 'seti',
+      status: 'OWNED',
+      arriving: null,
+    });
     const [status, message] = await refusal(moveGame(deps(), { id: 'seti', to: 'owned' }));
     expect([status, message.endsWith('is in our collection now')]).toEqual([409, true]);
   });
@@ -281,7 +285,7 @@ describe('what the owner may do with any collection game', () => {
     await moveGame(deps(), { id: 'seti', to: 'arriving', group: 'strat' });
     await removeGame(deps(), 'seti');
     expect((await rowOf('seti')).status).toBe('removed');
-    expect((await listGames(deps())).collection).toHaveLength(COLLECTION.length);
+    expect((await listGames(deps(), null)).collection).toHaveLength(COLLECTION.length);
     expect(await refusal(removeGame(deps(), 'seti'))).toEqual([
       409,
       'SETI: Search for Extraterrestrial Intelligence is taken off the list',
@@ -302,7 +306,7 @@ describe('what the owner may do with any collection game', () => {
     await removeGame(deps(), a);
     await removeGame(deps(), b);
     expect([(await rowOf(a)).status, (await rowOf(b)).status]).toEqual(['removed', 'removed']);
-    const listed = (await listGames(deps())).collection.map((g) => g.id);
+    const listed = (await listGames(deps(), null)).collection.map((g) => g.id);
     expect([listed.includes(a), listed.includes(b), listed.length]).toEqual([false, false, COLLECTION.length - 2]);
   });
 

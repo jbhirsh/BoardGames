@@ -1,6 +1,7 @@
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { blobBaseUrl } from './_lib/blobFiles.js';
 import { bggSpelling, fetchBggItem, lookupById, lookupGame } from './_lib/bgg.js';
 import { isJsonRequest } from './_lib/json.js';
 import { ownerEmail, baseUrl, resendMailer, type Mailer } from './_lib/mail.js';
@@ -133,6 +134,7 @@ function buildDeps(): ApiDeps {
         return phase('claude', () => streamRulesAnswer(client, options));
       },
     },
+    blobBase: blobBaseUrl(process.env.BLOB_READ_WRITE_TOKEN),
     limiters: { votes: timedLimiter('votes', limiters.votes), suggest: timedLimiter('suggestions', limiters.suggest) },
     ownerSession: lazyOwnerSession(
       async () => {

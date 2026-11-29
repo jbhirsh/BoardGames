@@ -224,8 +224,10 @@ type CollectionGame {
   keywords: [String!]!
   "What its video link searches YouTube for."
   video: String!
-  "Its box art, a path on this site."
+  "Its box art as it was before the files moved to storage: a path this site no longer serves. Kept so a page already deployed still reads the answer; read `art`."
   image: String!
+  "Its box art in storage, once the indexing run has seen it; null before."
+  art: Art
   "Null for a deck of cards, whose games carry their own."
   bggId: Int
   "Its card takes BoardGameGeek's summary in place of `short`, where BGG has one."
@@ -274,9 +276,13 @@ type HouseRule {
 }
 
 """
-A rulebook tab: its PDF is /rules/<key>.pdf. A game's own has `sub` and
-`slug` null; `sub` names the game inside it the rulebook is for, and
-`slug` a further rulebook's name.
+A rulebook tab. A game's own has `sub` and `slug` null; `sub` names the game
+inside it the rulebook is for, and `slug` a further rulebook's name. Its PDF
+is in storage at `url`, with its `size` in bytes and a `hash` of its contents
+(which a saved copy is kept by); all three are null until the indexing run
+(scripts/index-files.ts) has seen the file, and the page then shows the tab
+without a PDF. The extracted text, which the rules assistant reads, is never
+in the answer.
 """
 type Rulebook {
   key: String!
@@ -284,6 +290,19 @@ type Rulebook {
   slug: String
   "The tab's name, where it isn't the default (\"Base game\", or the game inside's name)."
   label: String
+  "Where its PDF is: the storage's public address, which serves byte ranges."
+  url: String
+  size: Int
+  hash: String
+}
+
+"""
+A game's box art in storage: its address, named by the `hash` of its contents,
+so a new picture is a new address; the hash also marks a saved copy.
+"""
+type Art {
+  url: String!
+  hash: String!
 }
 
 enum GameSource {
@@ -320,8 +339,10 @@ type WishlistGame {
   expands: String
   "What its video link searches YouTube for."
   video: String
-  "Box art: a path on this site, or a BoardGameGeek image link."
+  "Box art as it was before the files moved to storage: a path this site no longer serves, or a BoardGameGeek image link (which still shows)."
   image: String
+  "Its box art in storage, once the indexing run has seen it; null before, and in an owner's edit's answer."
+  art: Art
   bggId: Int
   year: Int
 }
