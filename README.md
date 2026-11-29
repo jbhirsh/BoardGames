@@ -64,7 +64,8 @@ A sortable list view is also available:
 
 ## Architecture
 
-- **`src/`, the app:** the collection's data compiled in (`src/data/`), the filter store and
+- **`src/`, the app:** the collection, read from the games query (`src/context/`), with the
+  types and what stays code, the score pads and keywords (`src/data/`), the filter store and
   its URL sync (`src/context/`), pure helpers (`src/utils/`), the pages and components
   (`src/components/`), and the service worker (`src/sw/`).
 - **`api/`, the one function:** a GraphQL API over the rules assistant, wishlist votes,

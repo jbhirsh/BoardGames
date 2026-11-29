@@ -30,12 +30,17 @@ changing the module.
   resolvers in `api/_resolvers/`, each headed by its rules.
 - `src/client/graphql.ts` is the browser's one way to the API; its operations are in
   `src/client/operations/*.graphql`.
-- `src/data/games.ts` is the collection's source of truth, compiled in until #290's part 4; its
-  difficulty, awards and BGG summaries come from the games query (`Query.games`, `bgg_info`),
-  which also carries the wishlist. `data/seed.json` is the tests' wishlist and collection ids.
+- The collection lives in the database (`games`, `sub_games`, `rulebooks`) and reaches the page
+  only through the games query (`Query.games`'s `collection`, with `bgg_info`'s difficulty,
+  awards and summaries, and the wishlist), read by `GamesProvider`; the score pads and the word
+  checker stay code, by slug (`src/data/`).
 
 ## Traps that cross files
 
+- **The collection was imported once, by hand** (a one-off script that was never on `main`):
+  `data/seed.json` is now only the tests' fixture (unit tests, e2e, visual review, the GIFs), and
+  editing it changes no database. A collection change in production needs a one-off script until
+  the site can edit it. A development database has no collection until one is imported into it.
 - **TypeScript 7 runs beside the TypeScript 6 API.** TS 7 (the native compiler) has no
   JavaScript API, which typescript-eslint, type-coverage and dependency-cruiser load through
   `require('typescript')`, so `@typescript/native` aliases `typescript@7` and `typescript`
@@ -78,9 +83,10 @@ changing the module.
   repository: pre-push unsets them, and such a test strips them itself
   (`.github/scripts/eval-should-grade.test.mjs`).
 - **`rules-text/**` reaches `api/graphql.ts` only through `vercel.json`'s `includeFiles`**, by
-  the slug-named paths `games.ts` gives each rulebook. Re-run `npm run rules-text` after
-  changing a PDF (a newly added scan first gets `npm run rules-text-layer`, its OCR text
-  layer); keep the quality test's allowlist short, with a reason for each file.
+  the paths each rulebook's `key` names (`rulebooks.key`, as `/rules/<key>.pdf`). Re-run
+  `npm run rules-text` after changing a PDF (a newly added scan first gets
+  `npm run rules-text-layer`, its OCR text layer); keep the quality test's allowlist short,
+  with a reason for each file.
 - **`api` and `src` can't import each other, and `sw.ts` imports no module the app also
   imports.** Values both sides need are written twice, kept in step by tests; the API's shapes
   reach `src` only through codegen reading `api/_schema.graphql`.
@@ -126,10 +132,12 @@ changing the module.
 - **Unit tests live in `src/__tests__/`** (Vitest + React Testing Library, jsdom), a CI
   helper's or a script's beside it (here instead when it needs the DOM's types, and the eval's,
   with its other tests), all in one suite and gate. They are pure logic or RTL: no real network,
-  no real browser. Shared fakes are in `src/__tests__/helpers/` (`wishlist`, the seed's wishlist
-  and the games query's answer; `rows`; `testDb`, a fresh migrated database per test;
-  `stubMatchMedia`; `api`, the whole GraphQL API in process over fakes; `graphqlFetch`, a fetch
-  answering the client's operations by name).
+  no real browser. Shared fakes are in `src/__tests__/helpers/` (`collection`, the seed's
+  collection through the page's adapter; `wishlist`, the seed's wishlist and the games query's
+  answer; `GamesFixture`, that answer already in, which a component reading the collection
+  needs, as the context's default is empty; `rows`; `testDb`, a fresh migrated database per
+  test; `stubMatchMedia`; `api`, the whole GraphQL API in process over fakes; `graphqlFetch`, a
+  fetch answering the client's operations by name).
 - **End-to-end tests live in `e2e/`** (Playwright, the production build): a real browser,
   still no real network. Import `test` and `expect` from `./fixtures`, which stubs every
   `/api/*` call (`stubOperation`, the rules chat as an event stream) and fails a test making an
