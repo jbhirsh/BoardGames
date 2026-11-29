@@ -1,11 +1,12 @@
 // What the collection (data/seed.json's `collection`, #290's part 4) must
-// hold, and what its files must be:
-// the rules src/__tests__/gamesData.test.ts and gamesAssets.test.ts checked
-// on the collection while it was compiled in, which nothing else notices when they break (a card
-// whose players or time disagree with its filters, a rules page with no
-// PDF, a rules assistant with no text to read). The committed seed is held
-// to them in CI (collectionRules.test.ts), and the one-off import that put
-// it in production (run by hand, not in the repo) held it to them first.
+// hold: the rules src/__tests__/gamesData.test.ts checked on the collection
+// while it was compiled in, which nothing else notices when they break (a
+// card whose players or time disagree with its filters). The committed seed
+// is held to them in CI (collectionRules.test.ts), and the one-off import
+// that put it in production (run by hand, not in the repo) held it to them
+// first. Its files (a rulebook's PDF and text, a game's box art) are in
+// Vercel Blob and the database, and are checked where they are read, by
+// the indexing run (scripts/index-files.ts, #384).
 //
 // The seed is in the games query's answer shape (CollectionGame below),
 // so e2e stubs it as it is, and only the rows it was imported as differ. The
@@ -17,8 +18,6 @@
 // files. So what it needs from the API (the keyword ids, the slug shape) is
 // passed in.
 
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
 import { z } from 'zod';
 
 /** A collection game's group, which the group sort and its headings read. */
@@ -215,59 +214,18 @@ function acrossProblems(collection: CollectionGame[]): string[] {
 }
 
 /**
- * Each rulebook's PDF in public/rules and its text in rules-text, and each
- * game's box art, under `root` (the repo's checkout). The text is what the
- * rules assistant reads, so it must have something in it, with each page
- * marked "[Page N]" in order (the chat links its citations to them). Every
- * file in those two folders names a rulebook, which catches a renamed one
- * that left its old files behind.
- */
-function fileProblems(collection: CollectionGame[], root: string): string[] {
-  const problems: string[] = [];
-  const pdfs = join(root, 'public', 'rules');
-  const texts = join(root, 'rules-text');
-  const keys = new Set<string>();
-  for (const g of collection) {
-    if (!existsSync(join(root, 'public', g.image))) problems.push(`${g.id}: its box art ${g.image} is missing`);
-    for (const { key } of g.rulebooks) {
-      keys.add(key);
-      if (!existsSync(join(pdfs, `${key}.pdf`))) problems.push(`rulebook ${key}: public/rules/${key}.pdf is missing`);
-      const text = join(texts, `${key}.txt`);
-      if (!existsSync(text) || statSync(text).size === 0)
-        problems.push(`rulebook ${key}: rules-text/${key}.txt is empty or missing`);
-    }
-  }
-  const orphans = (dir: string, ext: string) =>
-    readdirSync(dir).filter((f) => f.endsWith(ext) && !keys.has(f.slice(0, -ext.length)));
-  for (const f of orphans(pdfs, '.pdf')) problems.push(`public/rules/${f} is no rulebook's`);
-  for (const f of orphans(texts, '.txt')) problems.push(`rules-text/${f} is no rulebook's`);
-  for (const f of readdirSync(texts).filter((f) => f.endsWith('.txt'))) {
-    const text = readFileSync(join(texts, f), 'utf8');
-    const pages = [...text.matchAll(/^\[Page (\d+)\]$/gm)].map((m) => Number(m[1]));
-    if (!text.startsWith('[Page 1]\n') || pages.some((p, i) => p !== i + 1)) {
-      problems.push(`rules-text/${f}: its pages aren't marked [Page 1], [Page 2], … in order from its start`);
-    }
-  }
-  return problems;
-}
-
-/**
  * The seed's collection (`raw`, as read from data/seed.json), checked
- * against every rule above with its files under `root`, or an error
- * listing each rule it breaks, one per line.
+ * against every rule above, or an error listing each rule it breaks, one
+ * per line.
  */
-export function checkedCollection(raw: unknown, known: Known, root: string): CollectionGame[] {
+export function checkedCollection(raw: unknown, known: Known): CollectionGame[] {
   const parsed = z.array(game).safeParse(raw);
   if (!parsed.success) {
     const lines = parsed.error.issues.map((i) => `  ${i.path.join('.') || '(collection)'}: ${i.message}`);
     throw new Error(`the seed's collection isn't in the answer's shape:\n${lines.join('\n')}`);
   }
   const collection = parsed.data;
-  const problems = [
-    ...collection.flatMap((g) => gameProblems(g, known)),
-    ...acrossProblems(collection),
-    ...fileProblems(collection, root),
-  ];
+  const problems = [...collection.flatMap((g) => gameProblems(g, known)), ...acrossProblems(collection)];
   if (problems.length > 0) {
     throw new Error(`the seed's collection breaks its rules:\n${problems.map((p) => `  ${p}`).join('\n')}`);
   }

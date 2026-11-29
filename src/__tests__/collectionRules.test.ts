@@ -1,7 +1,4 @@
 // @vitest-environment node
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import seed from '../../data/seed.json';
 import {
@@ -18,7 +15,6 @@ import { SCORE_CALCULATORS } from '../data/scoreCalculators';
 import { WORD_CHECKER_GAME } from '../data/wordChecker';
 
 const KNOWN = { keywords: KEYWORD_IDS, slug: SLUG_RE };
-const ROOT = process.cwd();
 
 /** A copy of the seed's collection, as JSON hands it over, with `change` made to it. */
 function changed(change: (games: CollectionGame[]) => void): CollectionGame[] {
@@ -28,10 +24,10 @@ function changed(change: (games: CollectionGame[]) => void): CollectionGame[] {
 }
 const find = (games: CollectionGame[], id: string) => games.find((g) => g.id === id)!;
 
-/** The rules `raw` breaks, one per line, with its files under `root`. */
-function broken(raw: unknown, root = ROOT): string[] {
+/** The rules `raw` breaks, one per line. */
+function broken(raw: unknown): string[] {
   try {
-    checkedCollection(raw, KNOWN, root);
+    checkedCollection(raw, KNOWN);
     return [];
   } catch (e) {
     return (e as Error).message.split('\n').map((l) => l.trim());
@@ -39,8 +35,8 @@ function broken(raw: unknown, root = ROOT): string[] {
 }
 
 describe("the seed's collection", () => {
-  it('keeps every rule, its files included, and comes back as it was', () => {
-    expect(checkedCollection(seed.collection, KNOWN, ROOT)).toEqual(seed.collection);
+  it('keeps every rule and comes back as it was', () => {
+    expect(checkedCollection(seed.collection, KNOWN)).toEqual(seed.collection);
   });
 
   // api can't import src, so the games the code keys by slug are checked here.
@@ -179,48 +175,5 @@ describe('the collection rules', () => {
         'one-night-werewolf: has further rulebooks but none of its own',
       ]),
     );
-  });
-
-  it("find each rulebook's PDF and text, the box art, no file left over, and the pages marked", () => {
-    const root = mkdtempSync(join(tmpdir(), 'collection-'));
-    try {
-      for (const dir of ['public/images', 'public/rules', 'rules-text'])
-        mkdirSync(join(root, dir), { recursive: true });
-      const games = changed((all) => all.splice(4));
-      const [first] = games;
-      for (const g of games) {
-        cpSync(join(ROOT, 'public', g.image), join(root, 'public', g.image));
-        for (const { key } of g.rulebooks) {
-          writeFileSync(join(root, 'public/rules', `${key}.pdf`), 'pdf');
-          writeFileSync(join(root, 'rules-text', `${key}.txt`), '[Page 1]\nRules.\n[Page 2]\nMore.\n');
-        }
-      }
-      expect(broken(games, root)).toEqual([]);
-
-      writeFileSync(join(root, 'public/rules/old-name.pdf'), 'pdf');
-      writeFileSync(join(root, 'rules-text/old-name.txt'), '[Page 1]\nOld.\n');
-      writeFileSync(join(root, 'rules-text', `${games[1].id}.txt`), '');
-      writeFileSync(join(root, 'rules-text', `${games[2].id}.txt`), '[Page 1]\nA.\n[Page 3]\nB.\n');
-      const missing = {
-        ...first,
-        id: 'nowhere',
-        image: '/images/nowhere.webp',
-        rulebooks: [{ ...first.rulebooks[0], key: 'nowhere' }],
-      };
-      expect(broken([...games, missing], root)).toEqual(
-        expect.arrayContaining([
-          'nowhere: its box art /images/nowhere.webp is missing',
-          'rulebook nowhere: public/rules/nowhere.pdf is missing',
-          'rulebook nowhere: rules-text/nowhere.txt is empty or missing',
-          `rulebook ${games[1].id}: rules-text/${games[1].id}.txt is empty or missing`,
-          "public/rules/old-name.pdf is no rulebook's",
-          "rules-text/old-name.txt is no rulebook's",
-          `rules-text/${games[1].id}.txt: its pages aren't marked [Page 1], [Page 2], … in order from its start`,
-          `rules-text/${games[2].id}.txt: its pages aren't marked [Page 1], [Page 2], … in order from its start`,
-        ]),
-      );
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
   });
 });
