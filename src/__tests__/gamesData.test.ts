@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import { ALL_GAMES } from '../data/games';
-import seed from '../../data/seed.json';
 import { KW } from '../data/keywords';
 import { SCORE_CALCULATORS } from '../data/scoreCalculators';
 import { WORD_CHECKER_GAME } from '../data/wordChecker';
@@ -91,13 +90,6 @@ describe('games data', () => {
     expect(ids.length).toBeGreaterThan(0);
     for (const id of ids) expect(Number.isInteger(id) && id > 0, `bgg ${id}`).toBe(true);
     expect(new Set(ids).size).toBe(ids.length);
-  });
-
-  it('lists every BoardGameGeek id of games.ts in the seed collection', () => {
-    const ids = ALL_GAMES.flatMap((g) => [g, ...(g.subgames ?? [])]).flatMap((t) =>
-      t.bgg === undefined ? [] : [t.bgg],
-    );
-    expect([...ids].sort((a, b) => a - b)).toEqual(seed.collection);
   });
 
   it('has games inside games to check', () => {

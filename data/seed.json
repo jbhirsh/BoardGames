@@ -2,7 +2,7 @@
   "//": [
     "The hand-written data the tests and e2e render, and scripts/fetch-box-art.ts reads.",
     "wishlist: the 39 entries src/data/wishlist.ts held, as games rows, their box art included (`npm run box-art` rewrites each `image`).",
-    "collection: the BGG ids of src/data/games.ts and the games inside its games."
+    "collection: the collection (src/data/games.ts's games, on the shelf and on their way), in the games query's answer shape, which `npm run db:seed` imports once."
   ],
   "wishlist": [
     {
@@ -674,8 +674,1993 @@
     }
   ],
   "collection": [
-    13, 181, 592, 891, 1111, 1692, 2223, 6887, 6901, 7682, 9209, 10400, 11017, 14996, 15712, 15878, 17521, 27225, 30549,
-    50381, 68448, 92302, 147949, 172225, 178900, 181304, 199042, 204886, 209418, 230802, 249816, 253664, 274533, 277085,
-    300358, 312786, 318632, 459928, 480156
+    {
+      "id": "one-night-werewolf",
+      "status": "OWNED",
+      "arriving": null,
+      "group": "social",
+      "name": "One Night Werewolf",
+      "players": "3–10",
+      "minPlayers": 3,
+      "maxPlayers": 10,
+      "dur": "10 min",
+      "minutes": 10,
+      "short": "Hidden roles, one frantic vote, ten minutes — then play again.",
+      "description": "Everyone gets a secret role — Werewolf, Villager, Seer, Troublemaker. Close your eyes while the night phase plays out via the free app, then argue about who the werewolves are. One vote, one elimination, ten minutes. Then play again immediately.",
+      "keywords": ["social", "deduction", "bluffing", "party", "quick-play"],
+      "video": "how to play One Night Ultimate Werewolf tutorial",
+      "image": "/images/one-night-werewolf.webp",
+      "bggId": 147949,
+      "bggSummary": false,
+      "detail": [
+        {
+          "heading": "How It Works",
+          "body": "Each player secretly receives a role card — Werewolf, Villager, Seer, Troublemaker, Drunk, and more. The free companion app narrates the night phase, waking up each role in turn to take their action. No one sees what anyone else does. Then it's daytime: five minutes of chaos."
+        },
+        {
+          "heading": "The Debate",
+          "body": "Everyone argues, accuses, and deflects simultaneously. Unlike traditional Werewolf, there's no elimination mid-game — just one final group vote at the end. The catch: your role might have been swapped in the night without you knowing it. The Troublemaker switches two players' cards; the Drunk takes a card blind from the centre. You might be voting for yourself."
+        },
+        {
+          "heading": "Why It Works",
+          "body": "It compresses all the tension of a 90-minute game into ten minutes. No downtime, no sitting out, no memory strain. Because every round is completely fresh and takes almost no time to reset, you'll play five or six rounds in a row without realising it."
+        }
+      ],
+      "houseRules": [],
+      "rulebooks": [
+        {
+          "key": "one-night-werewolf",
+          "sub": null,
+          "slug": null,
+          "label": null
+        },
+        {
+          "key": "one-night-werewolf.daybreak",
+          "sub": "daybreak",
+          "slug": null,
+          "label": null
+        },
+        {
+          "key": "one-night-werewolf.vampire",
+          "sub": "vampire",
+          "slug": null,
+          "label": null
+        }
+      ],
+      "subgames": [
+        {
+          "slug": "daybreak",
+          "kind": "expansion",
+          "name": "Daybreak",
+          "players": "3–7",
+          "minPlayers": 3,
+          "maxPlayers": 7,
+          "dur": "10 min",
+          "minutes": 10,
+          "short": "New roles (Alpha Wolf, Witch, Curator) for One Night — plays standalone or combined.",
+          "description": "Expansion to One Night Werewolf with powerful new roles: Alpha Wolf, Curator, Witch, and more. Plays standalone or mixed via the app. Adds complexity while keeping the lightning-fast 10-minute runtime.",
+          "video": "how to play One Night Ultimate Daybreak tutorial",
+          "bggId": null,
+          "detail": [
+            {
+              "heading": "New Roles",
+              "body": "Daybreak introduces roles that fundamentally change the wolf team's dynamics. The Alpha Wolf can convert a Villager into a Werewolf during the night. The Witch swaps her own card with any other card on the table. The Curator assigns an artifact to another player — a bonus or curse they can't reveal."
+            },
+            {
+              "heading": "Standalone or Mixed",
+              "body": "Daybreak works perfectly as a standalone game, but its real power is in combination. The companion app lets you freely mix roles from Werewolf, Daybreak, and Vampire, building custom game configurations from a roster of 40+ roles. You can tune the balance for your exact group each session."
+            },
+            {
+              "heading": "Learning Curve",
+              "body": "The expanded role set adds a layer of plausible deniability that experienced players will love — \"I'm the Alpha Wolf, so I swapped myself to Villager.\" Bluffing becomes multilayered. Best introduced to groups who already have a few Werewolf games under their belt."
+            }
+          ]
+        },
+        {
+          "slug": "vampire",
+          "kind": "expansion",
+          "name": "Vampire",
+          "players": "3–10",
+          "minPlayers": 3,
+          "maxPlayers": 10,
+          "dur": "10 min",
+          "minutes": 10,
+          "short": "The One Night formula goes gothic — mix with Werewolf via the app for huge games.",
+          "description": "The One Night formula goes gothic — Vampires, Renfield, Priest, and more. Mixes seamlessly with Werewolf and Daybreak via the companion app for massive combined sessions.",
+          "video": "how to play One Night Ultimate Vampire tutorial",
+          "bggId": null,
+          "detail": [
+            {
+              "heading": "The Vampire Team",
+              "body": "Vampire introduces a third faction alongside Villagers and Werewolves. The Vampire team wins if a Villager — not a Werewolf — is voted out. The Renfield is a human who secretly sides with the Vampires. The Priest can mark a player as protected against vampiric conversion."
+            },
+            {
+              "heading": "Three-Way Tension",
+              "body": "With three factions vying for different outcomes, the daytime discussion becomes genuinely unpredictable. Werewolves might actually want to help vote out a Villager alongside Vampires — but they can't reveal why without exposing themselves. Alliances form and collapse in five minutes."
+            },
+            {
+              "heading": "Big Group Potential",
+              "body": "Vampire supports up to 10 players, and the app scales perfectly. Combined with Werewolf and Daybreak roles, you can run sessions with 15+ role cards in the mix for massive groups — making it the ideal party-of-party game when the whole room wants in."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "suspicion",
+      "status": "OWNED",
+      "arriving": null,
+      "group": "social",
+      "name": "Suspicion",
+      "players": "2–6",
+      "minPlayers": 2,
+      "maxPlayers": 6,
+      "dur": "30–60 min",
+      "minutes": 60,
+      "short": "You're a disguised jewel thief — deduce who everyone else is before they deduce you.",
+      "description": "You're a jewel thief disguised as a party guest — and so is everyone else. Everyone controls the same characters, but only you know which disguise is yours. Deduce theirs before they deduce yours.",
+      "keywords": ["deduction", "family"],
+      "video": "how to play Suspicion board game tutorial",
+      "image": "/images/suspicion.webp",
+      "bggId": 204886,
+      "bggSummary": false,
+      "detail": [
+        {
+          "heading": "The Setup",
+          "body": "Every player secretly receives a character card — a disguised jewel thief at a masquerade party. Everyone can control every character on the board on their turn. But each action you take leaves clues: which characters you move, which gems you take, how you use the special abilities all narrow down who you are."
+        },
+        {
+          "heading": "Deduction Engine",
+          "body": "On your turn you move two characters and take gems or use abilities. You get secret informant cards that tell you what another player's character is NOT, helping you build your suspect grid. The game rewards calm, systematic elimination while managing the board state to hide your own identity."
+        },
+        {
+          "heading": "Why It Stands Out",
+          "body": "Unlike most deduction games, Suspicion has no downtime — you're watching every move made by every player, even on their turns. It scales gracefully from 2 players (tight, cerebral) to 6 (chaotic, fast-reading). The 30–60 minute runtime and simple rules make it a strong pick for mixed-experience groups."
+        }
+      ],
+      "houseRules": [],
+      "rulebooks": [
+        {
+          "key": "suspicion",
+          "sub": null,
+          "slug": null,
+          "label": null
+        }
+      ],
+      "subgames": []
+    },
+    {
+      "id": "analyze-me",
+      "status": "OWNED",
+      "arriving": null,
+      "group": "social",
+      "name": "Analyze Me",
+      "players": "3–10",
+      "minPlayers": 3,
+      "maxPlayers": 10,
+      "dur": "30–60 min",
+      "minutes": 60,
+      "short": "Answer revealing questions anonymously; the group guesses who wrote what.",
+      "description": "Players answer revealing questions and the group guesses who wrote what. Sparks genuine conversation and surprising self-revelations. A brilliant icebreaker for people who think they already know each other.",
+      "keywords": ["party", "social", "deduction"],
+      "video": "how to play Analyze Me party game",
+      "image": "/images/analyze-me.webp",
+      "bggId": 92302,
+      "bggSummary": false,
+      "detail": [
+        {
+          "heading": "How to Play",
+          "body": "A question card is drawn — something like \"What's your biggest fear?\" or \"What's one thing you've never told anyone?\" Everyone writes their answer anonymously. The reader collects and shuffles the answers, then reads them aloud. The group votes on who they think wrote each one."
+        },
+        {
+          "heading": "Points and Strategy",
+          "body": "You score points both for correctly identifying who wrote an answer and for fooling other players into misattributing yours. This creates an incentive to either be honest (if you think no one will guess you) or strategically misdirect — writing something believably out of character."
+        },
+        {
+          "heading": "The Social Magic",
+          "body": "The real value isn't in the points — it's the conversations that erupt afterward. \"Wait, that was you? I never would have thought…\" moments happen constantly. It works brilliantly as an icebreaker for new groups and as a revelation engine for people who think they know each other well. Best with 5–8 players who are comfortable being a little vulnerable."
+        }
+      ],
+      "houseRules": [],
+      "rulebooks": [
+        {
+          "key": "analyze-me",
+          "sub": null,
+          "slug": null,
+          "label": null
+        }
+      ],
+      "subgames": []
+    },
+    {
+      "id": "love-letter",
+      "status": "OWNED",
+      "arriving": null,
+      "group": "social",
+      "name": "Love Letter",
+      "players": "2–6",
+      "minPlayers": 2,
+      "maxPlayers": 6,
+      "dur": "20 min",
+      "minutes": 20,
+      "short": "Hold one card, draw one, play one — be the last suitor standing and get your letter to the Princess.",
+      "description": "Twenty-one cards, one card in hand. Draw one, play one: Guards guess a rival's card, Priests peek, Barons compare, and the last suitor standing gets a letter to the Princess. First to enough favor tokens wins. Twenty minutes, two to six players, and it fits in a pocket.",
+      "keywords": ["card-game", "deduction", "bluffing", "quick-play", "portable"],
+      "video": "how to play Love Letter card game tutorial",
+      "image": "/images/love-letter.webp",
+      "bggId": 277085,
+      "bggSummary": false,
+      "detail": [
+        {
+          "heading": "Hold One, Play One",
+          "body": "Each round everyone holds a single card. On your turn you draw a second, play one of the two and carry out its effect: a Guard names a card and knocks out whoever holds it, a Priest looks at a hand, a Baron compares hands and the lower one is out, a Prince makes someone discard and redraw. The round ends when only one suitor is left, or when the deck runs out and the highest card still in hand wins."
+        },
+        {
+          "heading": "The Court",
+          "body": "Twenty-one cards run from the Spy at 0 to the Princess at 9, and each one tells you how many copies are in the deck, so every card played narrows what everyone else can be holding. The Countess must be played if you also hold the King or a Prince, which makes playing her a bluff as often as a tell. Play or discard the Princess and you are out. The Chancellor draws two and puts two back, and a Spy earns a bonus token if you are the only player left in the round who played one."
+        },
+        {
+          "heading": "Winning and This Edition",
+          "body": "Each round won earns a favor token, and the game ends when someone has enough: six with two players, five with three, four with four and three with five or six. This is Z-Man's 2019 edition, which added the Chancellor and the Spy and stretched the game to six players; take out one Guard, both Chancellors and both Spies and it plays as the classic 16-card game for two to four."
+        }
+      ],
+      "houseRules": [],
+      "rulebooks": [
+        {
+          "key": "love-letter",
+          "sub": null,
+          "slug": null,
+          "label": null
+        }
+      ],
+      "subgames": []
+    },
+    {
+      "id": "codenames",
+      "status": "OWNED",
+      "arriving": null,
+      "group": "word",
+      "name": "Codenames",
+      "players": "3–8",
+      "minPlayers": 3,
+      "maxPlayers": 8,
+      "dur": "15–30 min",
+      "minutes": 30,
+      "short": "One-word clues to link multiple agents — without touching the assassin.",
+      "description": "Two spymasters give one-word clues to guide their teams to the right words on a 5×5 grid — without landing on the assassin. Connecting multiple words with one clue while avoiding enemies is deceptively hard. Possibly the best party game ever made.",
+      "keywords": ["word", "party", "team", "deduction"],
+      "video": "how to play Codenames board game tutorial",
+      "image": "/images/codenames.webp",
+      "bggId": 178900,
+      "bggSummary": true,
+      "detail": [
+        {
+          "heading": "The Core Mechanic",
+          "body": "A 5×5 grid of words is dealt out. Each team has a spymaster who can see a secret key card showing which words belong to which team, and which single word is the assassin. The spymaster gives a one-word clue followed by a number — \"Vehicle: 3\" means three of your team's words relate to that clue. Operatives guess, and the turn ends when they miss or choose to stop."
+        },
+        {
+          "heading": "The Tension",
+          "body": "The assassin is instant loss. The bystanders waste your turn. Enemy words advance the other team. Every clue is a calculated risk — the temptation to link four words with one brilliant clue is constantly undermined by the near-miss that ends your game. Watching your team confidently guess wrong is agonising in the best possible way."
+        },
+        {
+          "heading": "Replayability and Variants",
+          "body": "The 200+ included word cards generate thousands of different boards. Codenames Pictures replaces words with surreal images for a different challenge. Duet is a fully cooperative two-player variant. The base game has been translated into over 40 languages and is consistently ranked among the top 50 games of all time on BoardGameGeek."
+        }
+      ],
+      "houseRules": [],
+      "rulebooks": [
+        {
+          "key": "codenames",
+          "sub": null,
+          "slug": null,
+          "label": null
+        }
+      ],
+      "subgames": []
+    },
+    {
+      "id": "bananagrams",
+      "status": "OWNED",
+      "arriving": null,
+      "group": "word",
+      "name": "Bananagrams",
+      "players": "2–8",
+      "minPlayers": 2,
+      "maxPlayers": 8,
+      "dur": "15 min",
+      "minutes": 15,
+      "short": "Real-time race to build your own personal crossword — no board needed.",
+      "description": "Race to build your own crossword grid from letter tiles faster than everyone else. No turns, completely real-time. Fast, frantic, and perfectly portable — just a banana-shaped bag of tiles.",
+      "keywords": ["word", "quick-play", "portable", "family"],
+      "video": "how to play Bananagrams tutorial rules",
+      "image": "/images/bananagrams.webp",
+      "bggId": 27225,
+      "bggSummary": false,
+      "detail": [
+        {
+          "heading": "The Race",
+          "body": "All players start with a set of letter tiles face down. On \"Split!\" everyone flips them over and simultaneously races to arrange all their tiles into a connected crossword grid — no board, no shared space, completely independent. The first to finish shouts \"Peel!\" and everyone takes a new tile from the bunch."
+        },
+        {
+          "heading": "Tile Management",
+          "body": "If you're stuck with an impossible letter (a Q with no U in sight), you can \"dump\" it back into the bunch and take three new tiles as a penalty. Managing when to dump versus when to restructure your entire grid is the hidden skill of Bananagrams. Sometimes tearing apart a working grid to accommodate a new letter is faster than trying to patch around it."
+        },
+        {
+          "heading": "Portability and Variants",
+          "body": "The entire game fits in a banana-shaped pouch that slips into any bag. Setup is zero. The official rules include variants like Banana Smoothie (collaborative) and Banana Cafe (played with a smaller grid target). It runs equally well with two competitive adults or a family with a 10-year-old, making it one of the most versatile small games available."
+        }
+      ],
+      "houseRules": [],
+      "rulebooks": [
+        {
+          "key": "bananagrams",
+          "sub": null,
+          "slug": null,
+          "label": null
+        }
+      ],
+      "subgames": []
+    },
+    {
+      "id": "taboo",
+      "status": "OWNED",
+      "arriving": null,
+      "group": "word",
+      "name": "Taboo",
+      "players": "4–10",
+      "minPlayers": 4,
+      "maxPlayers": 10,
+      "dur": "20–60 min",
+      "minutes": 60,
+      "short": "Describe the word without using the five most obvious clues — get buzzed if you slip.",
+      "description": "Get your team to say the target word without using the five most obvious clue words on the card. The opposing team watches for violations. Fast, frantic, and revealing about how differently people's minds connect ideas.",
+      "keywords": ["word", "party", "team"],
+      "video": "how to play Taboo card game tutorial rules",
+      "image": "/images/taboo.webp",
+      "bggId": 1111,
+      "bggSummary": false,
+      "detail": [
+        {
+          "heading": "The Rules",
+          "body": "On your turn you have 60 seconds to get your teammates to say as many target words as possible. Each card shows the target at the top and five forbidden words below — the obvious routes all blocked. Say any forbidden word and the opposing team buzzes you and you skip that card. Use gestures, sounds, song, anything except the forbidden words or word fragments."
+        },
+        {
+          "heading": "The Challenge",
+          "body": "The forbidden words are specifically chosen to block your most intuitive paths. \"Treasure\" with GOLD, CHEST, BURY, PIRATE, and MAP forbidden. You're forced to reach for lateral connections — metaphors, context clues, sentence fragments — under time pressure while your whole team shouts guesses at you. It reveals a lot about how people think."
+        },
+        {
+          "heading": "Social Energy",
+          "body": "Taboo generates a specific kind of group energy — everyone leaning forward, the buzzer hovering, half the table laughing, the other half straining. The 20–60 minute runtime is flexible; teams can play to any point target. Works best with 6–10 players split evenly, though 4 players is perfectly playable."
+        }
+      ],
+      "houseRules": [],
+      "rulebooks": [
+        {
+          "key": "taboo",
+          "sub": null,
+          "slug": null,
+          "label": null
+        }
+      ],
+      "subgames": []
+    },
+    {
+      "id": "poetry-for-neanderthals",
+      "status": "OWNED",
+      "arriving": null,
+      "group": "word",
+      "name": "Poetry for Neanderthals",
+      "players": "2+",
+      "minPlayers": 2,
+      "maxPlayers": 99,
+      "dur": "15 min",
+      "minutes": 15,
+      "short": "Give clues in one-syllable words only — or face the inflatable club.",
+      "description": "Give clues using only one-syllable words — use a longer word and get bonked with an inflatable club. Like Taboo with a caveman rulebook. Surprisingly hard and consistently hilarious.",
+      "keywords": ["word", "party", "quick-play", "portable", "team"],
+      "video": "how to play Poetry for Neanderthals tutorial",
+      "image": "/images/poetry-for-neanderthals.webp",
+      "bggId": 312786,
+      "bggSummary": false,
+      "detail": [
+        {
+          "heading": "One Syllable Only",
+          "body": "Each card has a word worth 3 points on the front and a simpler word worth 1 point on the back. The clue-giver must describe it using only single-syllable words. \"Rock that you throw in the sea to make it skip\" is legal. \"Pebble\" is not. The moment a multi-syllable word escapes, someone in the opposite team gets to dramatically bonk the clue-giver with the included inflatable club."
+        },
+        {
+          "heading": "Why It's Harder Than It Sounds",
+          "body": "You don't realise how much of everyday language is polysyllabic until you're forbidden from using it under pressure. Words like \"animal,\" \"music,\" \"table\" are all off the table. It forces you into staccato caveman constructions — \"the big, grey beast with the long nose and big ears\" — while your teammates shout increasingly wrong guesses."
+        },
+        {
+          "heading": "The Inflatable Club",
+          "body": "The physical punishment element — mild, foam, and theatrical — transforms a word game into a performance. Players start hamming up the bonks. The clue-giver braces for impact. The whole table gets involved. Setup takes under a minute, plays in 15, and works from age 8 to 80 without modification."
+        }
+      ],
+      "houseRules": [],
+      "rulebooks": [
+        {
+          "key": "poetry-for-neanderthals",
+          "sub": null,
+          "slug": null,
+          "label": null
+        }
+      ],
+      "subgames": []
+    },
+    {
+      "id": "exploding-kittens",
+      "status": "OWNED",
+      "arriving": null,
+      "group": "party",
+      "name": "Exploding Kittens",
+      "players": "2–5",
+      "minPlayers": 2,
+      "maxPlayers": 5,
+      "dur": "15 min",
+      "minutes": 15,
+      "short": "Draw cards until someone explodes — unless they Defuse it. Absurdist, fast, chaotic.",
+      "description": "Draw cards until someone draws an Exploding Kitten — they're out unless they Defuse it. Play Skip, Attack, See the Future, and Shuffle to redirect danger toward rivals. Fast, chaotic, funny.",
+      "keywords": ["card-game", "party", "quick-play", "portable"],
+      "video": "how to play Exploding Kittens card game tutorial",
+      "image": "/images/exploding-kittens.webp",
+      "bggId": 172225,
+      "bggSummary": false,
+      "detail": [
+        {
+          "heading": "The Core Loop",
+          "body": "On your turn you play any number of action cards, then draw from the deck. Hidden somewhere in that deck are Exploding Kittens equal to one fewer than the number of players. Draw one and you're eliminated — unless you have a Defuse card. Defuse cards let you put the Exploding Kitten back anywhere in the deck, so you can bury it at the top to immediately punish the next player."
+        },
+        {
+          "heading": "The Cards",
+          "body": "Skip ends your turn without drawing. Attack forces the next player to take two consecutive turns. See the Future lets you peek at the top three cards. Shuffle randomises the deck when you know a bomb is buried at position two. Nope cancels almost any other card — including another Nope. Combining cards creates combos that let you steal from opponents."
+        },
+        {
+          "heading": "The Vibe",
+          "body": "The Oatmeal's absurdist artwork — laser cats, burritos in birthday hats, cats dressed as sharks — gives the game a distinctive irreverent personality. It plays best with the maximum five players when elimination pressure is highest. The original crowdfunding campaign raised $8.8 million from 219,000 backers, making it the most-backed Kickstarter in history at the time."
+        }
+      ],
+      "houseRules": [],
+      "rulebooks": [
+        {
+          "key": "exploding-kittens",
+          "sub": null,
+          "slug": null,
+          "label": null
+        }
+      ],
+      "subgames": []
+    },
+    {
+      "id": "taco-vs-burrito",
+      "status": "OWNED",
+      "arriving": null,
+      "group": "party",
+      "name": "Taco vs Burrito",
+      "players": "2–4",
+      "minPlayers": 2,
+      "maxPlayers": 4,
+      "dur": "15 min",
+      "minutes": 15,
+      "short": "Stack ingredients to build the wildest food — then sabotage everyone else's. Kid-invented.",
+      "description": "Build the most outrageous taco or burrito by stacking ingredient cards, then sabotage opponents with action cards. Invented by a 7-year-old. Accessible to kids but fast enough for adults.",
+      "keywords": ["card-game", "family", "quick-play", "portable"],
+      "video": "how to play Taco vs Burrito card game tutorial",
+      "image": "/images/taco-vs-burrito.webp",
+      "bggId": 249816,
+      "bggSummary": false,
+      "detail": [
+        {
+          "heading": "The Game",
+          "body": "Players take turns drawing ingredient cards and choosing whether to add them to their own taco or burrito, or play action cards to mess with rivals. Ingredients like Hot Sauce, Sour Cream, and Mysterious Goop have point values — some positive, some negative. The wildest, most disgusting combination that racks up the most points wins."
+        },
+        {
+          "heading": "Action Cards",
+          "body": "Trash Panda lets you steal from an opponent's pile. Food Fight makes everyone pass their entire meal to the left. Order Up forces a player to eat their own creation and start again. The action cards are where most of the chaos lives, and they hit hard in a 15-minute game where a single steal can invert the entire standings."
+        },
+        {
+          "heading": "The Backstory",
+          "body": "Alex Butler invented this game at age 7 after his parents told him an idea he had was impossible to execute. He proved them wrong. The game became a viral sensation, sold over a million copies, and is now stocked at Target nationwide. It plays equally well with adults who appreciate the chaotic strategy as with kids who just want to yell about cheese."
+        }
+      ],
+      "houseRules": [],
+      "rulebooks": [
+        {
+          "key": "taco-vs-burrito",
+          "sub": null,
+          "slug": null,
+          "label": null
+        }
+      ],
+      "subgames": []
+    },
+    {
+      "id": "taco-goat-cheese-pizza",
+      "status": "OWNED",
+      "arriving": null,
+      "group": "party",
+      "name": "Taco Goat Cheese Pizza",
+      "players": "3–8",
+      "minPlayers": 3,
+      "maxPlayers": 8,
+      "dur": "15 min",
+      "minutes": 15,
+      "short": "Recite the sequence — slap when the card matches. Louder and faster than it sounds.",
+      "description": "Flip cards while reciting the sequence — but when a card matches your current word, slap the pile instead. Faster and louder than it sounds. Gets the whole table shouting and second-guessing themselves.",
+      "keywords": ["card-game", "party", "quick-play", "portable", "active"],
+      "video": "how to play Taco Goat Cheese Pizza card game tutorial",
+      "image": "/images/taco-goat-cheese-pizza.webp",
+      "bggId": 253664,
+      "bggSummary": false,
+      "detail": [
+        {
+          "heading": "The Sequence",
+          "body": "Players take turns flipping cards from their hand into the centre while calling out words in a repeating sequence: Taco, Goat, Cheese, Pizza, and then special cards for Narwhal, Chicken, and Waffle. You always say the next word in the sequence regardless of what card is actually played — except when your card matches your word. Then you slap."
+        },
+        {
+          "heading": "The Confusion",
+          "body": "Your brain wants to say what's on the card. But you have to say the next sequence word. When they match, your brain locks up for half a second — and that half second is what everyone is waiting for. The special animal cards require sounds or gestures instead of slapping, adding another layer of override to execute under pressure."
+        },
+        {
+          "heading": "Why It Works at Any Age",
+          "body": "The disconnect between what you see and what you're supposed to do creates a universal cognitive stumble that's just as amusing for adults as for children. There's no strategy — it's pure reflex and pattern suppression. Games last 10–15 minutes, require no setup, and the cards fit in a pocket. An ideal travel game or between-meal filler at a long dinner."
+        }
+      ],
+      "houseRules": [],
+      "rulebooks": [
+        {
+          "key": "taco-goat-cheese-pizza",
+          "sub": null,
+          "slug": null,
+          "label": null
+        }
+      ],
+      "subgames": []
+    },
+    {
+      "id": "throw-throw-burrito",
+      "status": "OWNED",
+      "arriving": null,
+      "group": "party",
+      "name": "Throw Throw Burrito",
+      "players": "2–6",
+      "minPlayers": 2,
+      "maxPlayers": 6,
+      "dur": "30 min",
+      "minutes": 30,
+      "short": "Card-matching game that erupts into real-time foam burrito dodgeball. Stand up first.",
+      "description": "A card-matching game that erupts into real-time dodgeball. Collect matching sets, but when a battle card appears grab a foam burrito and pelt someone. Expect screaming and furniture casualties.",
+      "keywords": ["card-game", "party", "active"],
+      "video": "how to play Throw Throw Burrito tutorial",
+      "image": "/images/throw-throw-burrito.webp",
+      "bggId": 274533,
+      "bggSummary": false,
+      "detail": [
+        {
+          "heading": "The Card Game Part",
+          "body": "Players pass cards around the table, collecting matching sets of three to score points. Standard card matching, simple and quick. But mixed throughout the deck are Battle Cards — and when they come up, everything changes instantly."
+        },
+        {
+          "heading": "The Burrito Part",
+          "body": "Three types of Battle Cards trigger different brawls. Burrito War means everyone grabs a foam burrito and attacks whoever they like until someone calls stop. Burrito Duel means two named players square off back-to-back and draw — first hit wins. Burrito Brawl is a free-for-all where getting hit costs you a card. The foam burritos are included and are deeply satisfying to throw."
+        },
+        {
+          "heading": "Logistics",
+          "body": "The game requires space — players standing or seated with room to throw and dodge. Clear a table, clear a room. Best played with 4–6 people who don't mind mild violence. The 30-minute runtime is approximate; games end when someone gets hit enough to run out of points. Bruises are theoretical. Laughter is guaranteed."
+        }
+      ],
+      "houseRules": [],
+      "rulebooks": [
+        {
+          "key": "throw-throw-burrito",
+          "sub": null,
+          "slug": null,
+          "label": null
+        }
+      ],
+      "subgames": []
+    },
+    {
+      "id": "cards-against-humanity",
+      "status": "OWNED",
+      "arriving": null,
+      "group": "party",
+      "name": "Cards Against Humanity",
+      "players": "4–20+",
+      "minPlayers": 4,
+      "maxPlayers": 99,
+      "dur": "30–90 min",
+      "minutes": 90,
+      "short": "Fill-in-the-blank with the most disturbing answer you can play. Know your crowd.",
+      "description": "A black card poses a question or fill-in-the-blank. Everyone plays their funniest (or most disturbing) white card. The Card Czar picks the winner. Deliberately offensive — know your crowd.",
+      "keywords": ["card-game", "party", "adult"],
+      "video": "how to play Cards Against Humanity tutorial rules",
+      "image": "/images/cards-against-humanity.webp",
+      "bggId": 50381,
+      "bggSummary": false,
+      "detail": [
+        {
+          "heading": "The Format",
+          "body": "A rotating Card Czar draws a black card containing a question or fill-in-the-blank statement. Every other player anonymously submits one or more white cards as their answer. The Card Czar reads them aloud (fully committing to the performance is half the fun) and picks their favourite. The winner keeps the black card as a point."
+        },
+        {
+          "heading": "The Cards",
+          "body": "The 500+ white cards range from the mundane to the genuinely disturbing. The comedy comes from unexpected combinations — a completely innocent prompt paired with a horrifying answer, or a grotesque prompt met with something absurdly banal. The game rewards knowing your audience: what lands with close friends might clear a room of strangers."
+        },
+        {
+          "heading": "Know Your Crowd",
+          "body": "The box literally says \"A party game for horrible people.\" The content is deliberately transgressive — race, death, sex, and bodily functions are all common territory. It works brilliantly as a group bonding exercise among people who know each other well and have compatible senses of humour. Equally important: it works terribly when even one person is uncomfortable. Read the room before dealing."
+        }
+      ],
+      "houseRules": [],
+      "rulebooks": [
+        {
+          "key": "cards-against-humanity",
+          "sub": null,
+          "slug": null,
+          "label": null
+        }
+      ],
+      "subgames": []
+    },
+    {
+      "id": "for-the-girls",
+      "status": "OWNED",
+      "arriving": null,
+      "group": "party",
+      "name": "For the Girls",
+      "players": "3+",
+      "minPlayers": 3,
+      "maxPlayers": 99,
+      "dur": "30–60 min",
+      "minutes": 60,
+      "short": "Rowdy challenges, dares, and questions across seven categories — perfect for girls' nights.",
+      "description": "A rowdy party game designed for women with challenges, dares, and questions across seven categories. Teams work through fast-paced mini-games that escalate in outrageousness. Perfect for hen nights and birthdays.",
+      "keywords": ["party", "adult", "team"],
+      "video": "how to play For the Girls card game tutorial",
+      "image": "/images/for-the-girls.webp",
+      "bggId": 318632,
+      "bggSummary": false,
+      "detail": [
+        {
+          "heading": "The Categories",
+          "body": "Cards fall into seven colour-coded categories: Would You Rather (dilemmas), Most Likely To (voted by the group), Challenges (physical or performance tasks), Trivia, Confessions, Superlatives (rank players), and Dares. The mix keeps gameplay unpredictable and ensures no single personality type dominates — there's something for the competitive, the shy, and the unhinged."
+        },
+        {
+          "heading": "How Scoring Works",
+          "body": "Players move around a board by completing challenges correctly or being voted the winner of a round. Some cards reward the person who completes the dare most dramatically; others eliminate the last-place finisher from a round. The game can be played competitively (first to finish wins) or casually (just play until you're bored)."
+        },
+        {
+          "heading": "The Occasion",
+          "body": "Designed specifically for hen nights, birthdays, and girls' nights in. The content gets progressively more adult as rounds accumulate — early cards are tame enough for mixed groups, later ones trend toward the raucous. Best with 5–10 players and drinks, in a setting where everyone's comfortable being a bit ridiculous. The box doubles as a surprisingly elegant decoration piece."
+        }
+      ],
+      "houseRules": [],
+      "rulebooks": [
+        {
+          "key": "for-the-girls",
+          "sub": null,
+          "slug": null,
+          "label": null
+        }
+      ],
+      "subgames": []
+    },
+    {
+      "id": "cranium",
+      "status": "OWNED",
+      "arriving": null,
+      "group": "party",
+      "name": "Cranium",
+      "players": "4+",
+      "minPlayers": 4,
+      "maxPlayers": 99,
+      "dur": "1 hr",
+      "minutes": 60,
+      "short": "Four skill types (sculpt, trivia, word, perform) — every personality gets a turn to shine.",
+      "description": "A team game spanning Creative Cat (sculpt, draw), Data Head (trivia), Word Worm (spelling), and Star Performer (act, hum, whistle). Everyone gets a moment to shine across its four very different categories.",
+      "keywords": ["party", "team", "word", "creative"],
+      "video": "how to play Cranium board game tutorial rules",
+      "image": "/images/cranium.webp",
+      "bggId": 891,
+      "bggSummary": true,
+      "detail": [
+        {
+          "heading": "The Four Skill Zones",
+          "body": "Creative Cat covers sculpting with clay and drawing (with eyes closed, or with your non-dominant hand). Data Head is trivia — science, history, pop culture. Word Worm includes spelling backwards, unscrambling anagrams, and completing fill-in-the-blanks. Star Performer is humming songs, acting them out, or doing celebrity impersonations. The genius is that every player has at least one category where they're unstoppable."
+        },
+        {
+          "heading": "Team Dynamics",
+          "body": "Teams of 2–4 move around the board by completing challenges in 60–120 seconds. Harder challenges require just the reader, while others are collaborative team efforts. The clay sculpting rounds generate more table laughter than almost any other game mechanic in existence — watching someone desperately sculpt \"the Eiffel Tower\" in 60 seconds is a universal experience."
+        },
+        {
+          "heading": "The Social Experience",
+          "body": "Cranium was specifically designed by former Microsoft employees who felt traditional trivia games were too exclusive. The brief was: a game where every player is brilliant at least once per session. It succeeds. The one-hour runtime feels active throughout, with enough category variety that no team can coast. Best with 6–8 players and four to a team."
+        }
+      ],
+      "houseRules": [],
+      "rulebooks": [
+        {
+          "key": "cranium",
+          "sub": null,
+          "slug": null,
+          "label": null
+        }
+      ],
+      "subgames": []
+    },
+    {
+      "id": "uno",
+      "status": "OWNED",
+      "arriving": null,
+      "group": "party",
+      "name": "Uno",
+      "players": "2–10",
+      "minPlayers": 2,
+      "maxPlayers": 10,
+      "dur": "15–30 min",
+      "minutes": 30,
+      "short": "Match colors and numbers; yell UNO; wreak havoc with Wild Draw Fours. Timeless.",
+      "description": "Match colors or numbers to empty your hand. Play action cards — Skip, Reverse, Draw Two, Wild — to disrupt rivals at key moments. Shout 'UNO!' when down to one card. Timeless, universal, somehow always dramatic.",
+      "keywords": ["card-game", "family", "portable", "classic"],
+      "video": "how to play Uno card game rules tutorial",
+      "image": "/images/uno.webp",
+      "bggId": 2223,
+      "bggSummary": false,
+      "detail": [
+        {
+          "heading": "The Rules",
+          "body": "Each player starts with 7 cards. On your turn, play a card matching the colour or number of the top discard pile card, or play a Wild. Can't play? Draw one and either play it or pass. First to empty their hand wins the round and scores points equal to what's left in everyone else's hands. First to 500 wins."
+        },
+        {
+          "heading": "The Action Cards",
+          "body": "Skip makes the next player lose their turn. Reverse flips the play direction (devastating in two-player). Draw Two forces the next player to take two cards and skip their turn. Wild lets you call any colour. Wild Draw Four does all of that and forces a four-card draw — and can only be legally played if you have no colour match, though policing this is theoretically the entire drama of advanced Uno."
+        },
+        {
+          "heading": "The Cultural Weight",
+          "body": "Uno has been in continuous print since 1971. The \"house rules\" debate — can you stack Draw Twos? Does playing a 7 make you swap hands? — is a genuine social bonding ritual that plays out differently in every family. The game has sold over 150 million copies. Somewhere in the world, approximately 1% of all humans are currently playing or arguing about Uno."
+        }
+      ],
+      "houseRules": [],
+      "rulebooks": [
+        {
+          "key": "uno",
+          "sub": null,
+          "slug": null,
+          "label": null
+        }
+      ],
+      "subgames": []
+    },
+    {
+      "id": "card-deck",
+      "status": "OWNED",
+      "arriving": null,
+      "group": "party",
+      "name": "Card Deck",
+      "players": "1–8",
+      "minPlayers": 1,
+      "maxPlayers": 8,
+      "dur": "5–45 min",
+      "minutes": 45,
+      "short": "One standard deck, twelve games: Euchre, Spades, Hearts, Crazy Eights, Rummy and more.",
+      "description": "A standard 52-card deck and twelve games it plays, each with its own rules sheet. Partnership trick-takers like Euchre and Spades, Hearts, Crazy Eights, Rummy and Golf, chaos like Spoons, Speed and Egyptian Ratscrew, President for a big table, and Klondike when it is just you.",
+      "keywords": ["card-game", "classic", "family", "team", "portable"],
+      "video": "how to play Euchre card game tutorial",
+      "image": "/images/card-deck.webp",
+      "bggId": null,
+      "bggSummary": false,
+      "detail": [
+        {
+          "heading": "Trick-Taking Classics",
+          "body": "Euchre and Spades are partnership games: four players, partners sitting opposite, and every trick counts towards the team. Euchre plays with a short 24-card deck and two jacks that outrank everything; Spades has everyone bid how many tricks they will take. Hearts turns it around: every player for themselves, trying not to take hearts or the queen of spades, unless you can take every one of them and shoot the moon."
+        },
+        {
+          "heading": "Fast and Loud",
+          "body": "Spoons, Speed and Egyptian Ratscrew are about reflexes. In Spoons the cards circle the table until someone makes four of a kind and grabs a spoon; Speed has two players racing to play up or down on the same two piles; in Egyptian Ratscrew everyone slaps the pile on a double or a sandwich. President and Crazy Eights are easy to teach to a bigger group."
+        },
+        {
+          "heading": "Quieter Games",
+          "body": "Rummy and Golf work from two players up (Gin Rummy is the two-player version), Go Fish works for any age, and Klondike solitaire is there for one. Each game has its own rules sheet with the common rules; tables tend to have their own house variations, so agree on those before you deal."
+        }
+      ],
+      "houseRules": [],
+      "rulebooks": [
+        {
+          "key": "card-deck",
+          "sub": null,
+          "slug": null,
+          "label": null
+        },
+        {
+          "key": "card-deck.euchre",
+          "sub": "euchre",
+          "slug": null,
+          "label": null
+        },
+        {
+          "key": "card-deck.spades",
+          "sub": "spades",
+          "slug": null,
+          "label": null
+        },
+        {
+          "key": "card-deck.hearts",
+          "sub": "hearts",
+          "slug": null,
+          "label": null
+        },
+        {
+          "key": "card-deck.crazy-eights",
+          "sub": "crazy-eights",
+          "slug": null,
+          "label": null
+        },
+        {
+          "key": "card-deck.rummy",
+          "sub": "rummy",
+          "slug": null,
+          "label": null
+        },
+        {
+          "key": "card-deck.president",
+          "sub": "president",
+          "slug": null,
+          "label": null
+        },
+        {
+          "key": "card-deck.spoons",
+          "sub": "spoons",
+          "slug": null,
+          "label": null
+        },
+        {
+          "key": "card-deck.egyptian-ratscrew",
+          "sub": "egyptian-ratscrew",
+          "slug": null,
+          "label": null
+        },
+        {
+          "key": "card-deck.speed",
+          "sub": "speed",
+          "slug": null,
+          "label": null
+        },
+        {
+          "key": "card-deck.golf",
+          "sub": "golf",
+          "slug": null,
+          "label": null
+        },
+        {
+          "key": "card-deck.go-fish",
+          "sub": "go-fish",
+          "slug": null,
+          "label": null
+        },
+        {
+          "key": "card-deck.klondike",
+          "sub": "klondike",
+          "slug": null,
+          "label": null
+        }
+      ],
+      "subgames": [
+        {
+          "slug": "euchre",
+          "kind": "card-game",
+          "name": "Euchre",
+          "players": "4",
+          "minPlayers": 4,
+          "maxPlayers": 4,
+          "dur": "30 min",
+          "minutes": 30,
+          "short": "Partnership trick-taking with a 24-card deck and two jacks that outrank everything. First team to 10.",
+          "description": null,
+          "video": "how to play Euchre card game",
+          "bggId": 6901,
+          "detail": []
+        },
+        {
+          "slug": "spades",
+          "kind": "card-game",
+          "name": "Spades",
+          "players": "4",
+          "minPlayers": 4,
+          "maxPlayers": 4,
+          "dur": "45 min",
+          "minutes": 45,
+          "short": "Bid your tricks with your partner. Spades are always trump, and extra tricks come back to bite.",
+          "description": null,
+          "video": "how to play Spades card game",
+          "bggId": 592,
+          "detail": []
+        },
+        {
+          "slug": "hearts",
+          "kind": "card-game",
+          "name": "Hearts",
+          "players": "3–5",
+          "minPlayers": 3,
+          "maxPlayers": 5,
+          "dur": "30 min",
+          "minutes": 30,
+          "short": "Dodge every heart and the queen of spades, or take them all and shoot the moon.",
+          "description": null,
+          "video": "how to play Hearts card game",
+          "bggId": 6887,
+          "detail": []
+        },
+        {
+          "slug": "crazy-eights",
+          "kind": "card-game",
+          "name": "Crazy Eights",
+          "players": "2–7",
+          "minPlayers": 2,
+          "maxPlayers": 7,
+          "dur": "15 min",
+          "minutes": 15,
+          "short": "Match the suit or rank, play an eight to change the suit, and be first to empty your hand.",
+          "description": null,
+          "video": "how to play Crazy Eights card game",
+          "bggId": 11017,
+          "detail": []
+        },
+        {
+          "slug": "rummy",
+          "kind": "card-game",
+          "name": "Rummy",
+          "players": "2–6",
+          "minPlayers": 2,
+          "maxPlayers": 6,
+          "dur": "30 min",
+          "minutes": 30,
+          "short": "Draw, discard, and lay down sets and runs. Gin Rummy, the two-player version, is on the same sheet.",
+          "description": null,
+          "video": "how to play Rummy card game",
+          "bggId": 15878,
+          "detail": []
+        },
+        {
+          "slug": "president",
+          "kind": "card-game",
+          "name": "President",
+          "players": "4–8",
+          "minPlayers": 4,
+          "maxPlayers": 8,
+          "dur": "30 min",
+          "minutes": 30,
+          "short": "Shed your hand first to become President. Finish last and you hand over your best cards next time.",
+          "description": null,
+          "video": "how to play President card game",
+          "bggId": null,
+          "detail": []
+        },
+        {
+          "slug": "spoons",
+          "kind": "card-game",
+          "name": "Spoons",
+          "players": "3–8",
+          "minPlayers": 3,
+          "maxPlayers": 8,
+          "dur": "10 min",
+          "minutes": 10,
+          "short": "Pass cards around the table until someone makes four of a kind, then everyone grabs for a spoon.",
+          "description": null,
+          "video": "how to play Spoons card game",
+          "bggId": 1692,
+          "detail": []
+        },
+        {
+          "slug": "egyptian-ratscrew",
+          "kind": "card-game",
+          "name": "Egyptian Ratscrew",
+          "players": "2–6",
+          "minPlayers": 2,
+          "maxPlayers": 6,
+          "dur": "15 min",
+          "minutes": 15,
+          "short": "Flip cards onto the pile and slap it on a double or a sandwich to win it.",
+          "description": null,
+          "video": "how to play Egyptian Ratscrew card game",
+          "bggId": 15712,
+          "detail": []
+        },
+        {
+          "slug": "speed",
+          "kind": "card-game",
+          "name": "Speed",
+          "players": "2",
+          "minPlayers": 2,
+          "maxPlayers": 2,
+          "dur": "5 min",
+          "minutes": 5,
+          "short": "Two players race to play up or down on the same two piles, no turns.",
+          "description": null,
+          "video": "how to play Speed card game",
+          "bggId": 300358,
+          "detail": []
+        },
+        {
+          "slug": "golf",
+          "kind": "card-game",
+          "name": "Golf",
+          "players": "2–6",
+          "minPlayers": 2,
+          "maxPlayers": 6,
+          "dur": "20 min",
+          "minutes": 20,
+          "short": "Six cards face down; swap in lower ones and have the lowest score after nine holes.",
+          "description": null,
+          "video": "how to play Golf card game",
+          "bggId": 17521,
+          "detail": []
+        },
+        {
+          "slug": "go-fish",
+          "kind": "card-game",
+          "name": "Go Fish",
+          "players": "2–6",
+          "minPlayers": 2,
+          "maxPlayers": 6,
+          "dur": "15 min",
+          "minutes": 15,
+          "short": "Ask for ranks, go fish when they don’t have it, and collect books of four.",
+          "description": null,
+          "video": "how to play Go Fish card game",
+          "bggId": 7682,
+          "detail": []
+        },
+        {
+          "slug": "klondike",
+          "kind": "card-game",
+          "name": "Klondike Solitaire",
+          "players": "1",
+          "minPlayers": 1,
+          "maxPlayers": 1,
+          "dur": "10 min",
+          "minutes": 10,
+          "short": "The classic one-player solitaire: build down in alternating colors and up by suit.",
+          "description": null,
+          "video": "how to play Klondike Solitaire card game",
+          "bggId": 10400,
+          "detail": []
+        }
+      ]
+    },
+    {
+      "id": "far-out-questions",
+      "status": "OWNED",
+      "arriving": null,
+      "group": "party",
+      "name": "Far-Out Questions",
+      "players": "2+",
+      "minPlayers": 2,
+      "maxPlayers": 99,
+      "dur": "15–30 min",
+      "minutes": 30,
+      "short": "55 far-out questions for laughing together instead of talking about anything serious.",
+      "description": "A conversation deck of 55 far-out questions like which cartoon world you would live in for a week or what you would uninvent. Draw one, read it out and answer. No points and no winner, made for two and good with friends.",
+      "keywords": ["social", "party", "portable"],
+      "video": "date night conversation question cards for couples",
+      "image": "/images/far-out-questions.webp",
+      "bggId": null,
+      "bggSummary": false,
+      "detail": [
+        {
+          "heading": "How It Plays",
+          "body": "Shuffle, take turns drawing a card and reading the question out loud, and everyone answers. There are no right answers and nothing to score: the point is the tangents and the laughing. Skip any card you like."
+        },
+        {
+          "heading": "Other Ways to Use It",
+          "body": "Change a question to suit whoever is playing, or use one as a cue to invent your own. Text a question to your partner during the day, or send just your answer and make them guess the question. Keep a deck in the car or on the coffee table."
+        }
+      ],
+      "houseRules": [],
+      "rulebooks": [
+        {
+          "key": "far-out-questions",
+          "sub": null,
+          "slug": null,
+          "label": null
+        }
+      ],
+      "subgames": []
+    },
+    {
+      "id": "truth-or-dare-tower",
+      "status": "OWNED",
+      "arriving": null,
+      "group": "party",
+      "name": "Truth or Dare Tower",
+      "players": "2+",
+      "minPlayers": 2,
+      "maxPlayers": 99,
+      "dur": "15–30 min",
+      "minutes": 30,
+      "short": "The block-stacking tower game, with a truth or a dare printed on every block.",
+      "description": "A date-night take on the classic tower-stacking game: pull a block, then answer the truth or do the dare printed on it before stacking it on top. Play as a couple, or with other couples if you dare. Whoever topples the tower loses.",
+      "keywords": ["party", "active", "social"],
+      "video": "how to play truth or dare block stacking game",
+      "image": "/images/truth-or-dare-tower.webp",
+      "bggId": null,
+      "bggSummary": false,
+      "detail": [
+        {
+          "heading": "How It Plays",
+          "body": "Build the tower in levels of three, each crosswise to the one below. On your turn, use one hand to slide out a block from below the top complete level, answer the truth or do the dare printed on it, then place it on top. Whoever makes the tower fall loses the round, and by house rule the others choose a dare for them."
+        },
+        {
+          "heading": "Who It’s For",
+          "body": "Made for date night, and it scales to a group of couples. The house rules sheet is written from the publisher’s description of the game."
+        }
+      ],
+      "houseRules": [],
+      "rulebooks": [
+        {
+          "key": "truth-or-dare-tower",
+          "sub": null,
+          "slug": null,
+          "label": null
+        }
+      ],
+      "subgames": []
+    },
+    {
+      "id": "these-cards-will-get-you-drunk",
+      "status": "OWNED",
+      "arriving": null,
+      "group": "party",
+      "name": "These Cards Will Get You Drunk",
+      "players": "2+",
+      "minPlayers": 2,
+      "maxPlayers": 99,
+      "dur": "30–60 min",
+      "minutes": 60,
+      "short": "A 100-card drinking game: draw a card, read it out, and do what it says. Ages 21+.",
+      "description": "ASM Games’ drinking game for ages 21 and up: 100 cards that make you compete, vote on each other and screw your friends over. Take turns drawing and reading a card out loud, and follow it to see who drinks. No winners; play until the deck runs out.",
+      "keywords": ["party", "adult", "card-game", "social"],
+      "video": "These Cards Will Get You Drunk drinking game how to play",
+      "image": "/images/these-cards-will-get-you-drunk.webp",
+      "bggId": null,
+      "bggSummary": false,
+      "detail": [
+        {
+          "heading": "How It Plays",
+          "body": "Moving clockwise, take turns drawing from the deck and reading each card out loud, then follow its instructions to decide who drinks. Some cards set up a challenge between players, some call a vote, and some can be kept and played later, as the card says."
+        },
+        {
+          "heading": "House Note",
+          "body": "For ages 21 and up. Any drink works, including water or something without alcohol, and anyone can sit out a drink. Drink responsibly and never drive after playing."
+        }
+      ],
+      "houseRules": [],
+      "rulebooks": [
+        {
+          "key": "these-cards-will-get-you-drunk",
+          "sub": null,
+          "slug": null,
+          "label": null
+        }
+      ],
+      "subgames": []
+    },
+    {
+      "id": "caroling-charades",
+      "status": "OWNED",
+      "arriving": null,
+      "group": "party",
+      "name": "Caroling Charades",
+      "players": "2–8",
+      "minPlayers": 2,
+      "maxPlayers": 8,
+      "dur": "20–30 min",
+      "minutes": 30,
+      "short": "Act out holiday carols against the clock — then play it again as a drawing game.",
+      "description": "A holiday party game: each card names a carol or holiday song for your team to guess from charades. “If Taboo and Name That Tune had a baby,” for 2 to 8 players, and when you are done acting you can play it again as a drawing game.",
+      "keywords": ["party", "team", "active", "creative"],
+      "video": "how to play charades game rules",
+      "image": "/images/caroling-charades.webp",
+      "bggId": null,
+      "bggSummary": false,
+      "detail": [
+        {
+          "heading": "How It Plays",
+          "body": "Split into two teams. On your turn, draw a card, start the timer and act out the song without speaking while your team guesses. A correct guess wins the card; teams alternate and the most cards after an agreed number of rounds wins."
+        },
+        {
+          "heading": "Variations",
+          "body": "Hum it instead, Name That Tune style, describe it without saying any word from the title, Taboo style, or sketch it as a drawing game. The house rules sheet is written from the publisher’s description; the cards are the real authority."
+        }
+      ],
+      "houseRules": [],
+      "rulebooks": [
+        {
+          "key": "caroling-charades",
+          "sub": null,
+          "slug": null,
+          "label": null
+        }
+      ],
+      "subgames": []
+    },
+    {
+      "id": "azul",
+      "status": "OWNED",
+      "arriving": null,
+      "group": "strat",
+      "name": "Azul",
+      "players": "2–4",
+      "minPlayers": 2,
+      "maxPlayers": 4,
+      "dur": "30–45 min",
+      "minutes": 45,
+      "short": "Draft gorgeous tiles to complete your mosaic — incomplete rows incur penalties.",
+      "description": "Draft beautiful glazed tiles from factory displays to complete rows on your board, then score them on a mosaic pattern. Every tile you take deprives opponents. Gorgeous components, deep strategy, clean rules.",
+      "keywords": ["strategy", "abstract", "family"],
+      "video": "how to play Azul board game tutorial",
+      "image": "/images/azul.webp",
+      "bggId": 230802,
+      "bggSummary": false,
+      "detail": [
+        {
+          "heading": "The Drafting Phase",
+          "body": "Five factory displays are seeded with four tiles each at the start of every round. On your turn you take all tiles of one colour from one factory, pushing the rest to the centre. Or you take all tiles of one colour from the centre — but the first player to take from the centre each round claims the first-player token and a one-point penalty. It sounds simple until you realise every single decision you make is simultaneously feeding or starving your opponents."
+        },
+        {
+          "heading": "Building the Mosaic",
+          "body": "Tiles you draft go into your pattern rows — rows of 1, 2, 3, 4, and 5 slots. A row must be completed before the end of the round to transfer tiles to your scoring wall. The wall has a fixed pattern; each colour can appear only once in each row and column. Incomplete rows dump their tiles to the floor line, where they cost penalty points. Managing overflow is as important as building efficiently."
+        },
+        {
+          "heading": "Why It Works",
+          "body": "Azul won the Spiel des Jahres (Game of the Year) in 2018 — the most prestigious award in board gaming. The physical components are exceptional: thick tactile tiles that feel like polished stone. The rulebook fits on two pages. The strategic depth is surprising and unfolds gradually over the first few plays. It teaches in five minutes and rewards mastery over dozens of sessions."
+        }
+      ],
+      "houseRules": [],
+      "rulebooks": [
+        {
+          "key": "azul",
+          "sub": null,
+          "slug": null,
+          "label": null
+        }
+      ],
+      "subgames": []
+    },
+    {
+      "id": "7-wonders",
+      "status": "OWNED",
+      "arriving": null,
+      "group": "strat",
+      "name": "7 Wonders",
+      "players": "2–7",
+      "minPlayers": 2,
+      "maxPlayers": 7,
+      "dur": "60 min",
+      "minutes": 60,
+      "short": "Draft cards across three ages to build a wonder — plays in 60 min no matter the headcount.",
+      "description": "Develop one of the ancient world's seven wonders across three ages by drafting cards. Pick one, pass your hand, repeat. Build military, science, commerce, and guild networks. Plays in 60 minutes regardless of player count.",
+      "keywords": ["strategy", "classic"],
+      "video": "how to play 7 Wonders board game tutorial Watch It Played",
+      "image": "/images/7-wonders.webp",
+      "bggId": 68448,
+      "bggSummary": false,
+      "detail": [
+        {
+          "heading": "Card Drafting",
+          "body": "Each of three ages plays identically: everyone is simultaneously dealt a hand of cards, picks one to play (or discard for coins, or use to build their wonder stage), then passes the remainder to the next player. This simultaneous play is why 7 Wonders scales so beautifully — 2 players and 7 players take exactly the same amount of time, because there's almost no waiting."
+        },
+        {
+          "heading": "Victory Paths",
+          "body": "Military cards win or lose you points based on comparisons with your immediate neighbours each age — pure positional pressure. Science cards score exponentially as you collect sets of three different symbols or multiples of the same. Commerce cards generate coins and resource bonuses from neighbours. Guild cards score based on other players' achievements. A winning strategy usually combines two or three tracks without neglecting the others entirely."
+        },
+        {
+          "heading": "The Wonder Boards",
+          "body": "Each player's wonder board represents a different ancient civilisation — Giza, Babylon, Olympia, Rhodes, Alexandria, Ephesus, Halicarnassus. Each has three stages to build, each granting a powerful permanent ability. The asymmetry of wonder powers combined with the card draft creates a remarkably different game feel each session. Consistently rated in the top 50 games ever made."
+        }
+      ],
+      "houseRules": [],
+      "rulebooks": [
+        {
+          "key": "7-wonders",
+          "sub": null,
+          "slug": null,
+          "label": null
+        }
+      ],
+      "subgames": []
+    },
+    {
+      "id": "catan",
+      "status": "OWNED",
+      "arriving": null,
+      "group": "strat",
+      "name": "Catan",
+      "players": "3–6",
+      "minPlayers": 3,
+      "maxPlayers": 4,
+      "dur": "60 min",
+      "minutes": 60,
+      "short": "Harvest resources, build settlements, trade ruthlessly — the game that started it all.",
+      "description": "Settle the island of Catan by harvesting resources to build roads, settlements, and cities. Trade with others, deploy the robber to block rivals. First to 10 victory points wins. The game that brought modern board gaming to millions.",
+      "keywords": ["strategy", "negotiation", "classic", "family"],
+      "video": "how to play Catan Settlers of Catan tutorial",
+      "image": "/images/catan.webp",
+      "bggId": 13,
+      "bggSummary": true,
+      "detail": [
+        {
+          "heading": "Resource Economy",
+          "body": "Catan's hexagonal board is randomly assembled each game, creating a unique island of Ore, Grain, Lumber, Brick, and Wool territories. Each territory has a number token (2–12, except 7). When that number is rolled, every player with a settlement or city adjacent to that territory collects resources. Building roads, new settlements, cities, and development cards all cost specific resource combinations."
+        },
+        {
+          "heading": "The Robber and Trading",
+          "body": "Rolling a 7 activates the Robber — you move it to any territory, blocking resource collection there and stealing one card from an adjacent player. Players with more than 7 cards must discard half. The Robber creates targeted conflict in an otherwise cooperative-feeling economy. Trading is the social heart of the game: anyone can offer anything to anyone on your turn, creating alliances, side deals, and betrayals."
+        },
+        {
+          "heading": "Cultural Impact",
+          "body": "Catan, first published in 1995, is widely credited with sparking the modern board game renaissance. It was the first European-style strategy game to achieve mainstream success in North America and the UK. Over 40 million copies have been sold. Silicon Valley tech culture adopted it as a networking tool — \"we played Catan\" became shorthand for \"we figured out how to work together under pressure.\""
+        }
+      ],
+      "houseRules": [],
+      "rulebooks": [
+        {
+          "key": "catan",
+          "sub": null,
+          "slug": null,
+          "label": null
+        },
+        {
+          "key": "catan.5-6-player-extension",
+          "sub": "5-6-player-extension",
+          "slug": null,
+          "label": null
+        },
+        {
+          "key": "catan.cities-and-knights",
+          "sub": "cities-and-knights",
+          "slug": null,
+          "label": null
+        }
+      ],
+      "subgames": [
+        {
+          "slug": "5-6-player-extension",
+          "kind": "extension",
+          "name": "5–6 Player Extension",
+          "players": "5–6",
+          "minPlayers": 5,
+          "maxPlayers": 6,
+          "dur": "90–120 min",
+          "minutes": 120,
+          "short": "Two more seats: a bigger island, pieces in two more colors, and paired turns so nobody waits long.",
+          "description": "The extension that brings Catan to five or six players: eleven more terrain hexes and sea frames to enlarge the island, its own set of number tokens, extra resource and development cards, and pieces in two more colors. Paired turns keep the wait down. Requires the Catan base game.",
+          "video": "how to play Catan 5-6 player extension",
+          "bggId": null,
+          "detail": [
+            {
+              "heading": "What’s Added",
+              "body": "Eleven more terrain hexes (a desert and two each of forest, hills, pasture, fields and mountains), a set of 28 number tokens used in place of the base game’s, extra resource and development cards, sea frames and harbors to enlarge the island, and settlements, cities and roads for two more players. You still need nearly everything from the base game."
+            },
+            {
+              "heading": "Paired Turns",
+              "body": "The current rules pair players up: the player rolling the dice and the player three seats to their left both get to build on that turn, one after the other, and the second player may trade only with the bank. That replaces the special building phase from older printings. Everything else plays like Catan."
+            },
+            {
+              "heading": "Packing Up",
+              "body": "The 5–6 hexes have a watermark in the lower left corner and the number tokens have dark brown letters on the back, so it is easy to separate them when you go back to three or four players."
+            }
+          ]
+        },
+        {
+          "slug": "cities-and-knights",
+          "kind": "expansion",
+          "name": "Cities & Knights",
+          "players": "3–4",
+          "minPlayers": 3,
+          "maxPlayers": 4,
+          "dur": "90–150 min",
+          "minutes": 150,
+          "short": "Knights, city improvements, commodities and a barbarian fleet heading for the island. Play to 13 points.",
+          "description": "Catan’s big expansion. Cities produce commodities — paper, cloth and coin — that buy city improvements, knights have to be raised to fight off a barbarian fleet that sails a little closer every turn, and progress cards replace development cards. First to 13 victory points wins. Requires the Catan base game.",
+          "video": "how to play Catan Cities and Knights expansion",
+          "bggId": null,
+          "detail": [
+            {
+              "heading": "Commodities and City Improvements",
+              "body": "A city on forest, pasture or mountains produces paper, cloth or coin as well as resources. Spend commodities on city improvements in trade, politics and science; each level unlocks a benefit, and the first player to reach the fourth level of a track gets a metropolis."
+            },
+            {
+              "heading": "Knights and Barbarians",
+              "body": "An event die moves the barbarian ship toward Catan, and when it lands the barbarians attack. If the island’s active knights are weaker than the barbarians, the player with the weakest knights loses a city (on a tie, every tied player does); if the knights win, the strongest defender earns a Defender of Catan victory point (on a tie, each tied player draws a progress card instead). Knights also chase off the robber and block roads."
+            },
+            {
+              "heading": "Progress Cards",
+              "body": "Development cards are replaced by 54 progress cards in three colors, drawn when the event die and red die line up with your city improvements. City walls let you hold more cards when a 7 is rolled. The first player to 13 victory points wins."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dominion",
+      "status": "OWNED",
+      "arriving": null,
+      "group": "strat",
+      "name": "Dominion",
+      "players": "2–4",
+      "minPlayers": 2,
+      "maxPlayers": 4,
+      "dur": "30 min",
+      "minutes": 30,
+      "short": "The game that invented deck-building — a new set of ten Kingdom cards makes every game different.",
+      "description": "The game that invented deck-building. Everyone starts with the same ten-card deck of Coppers and Estates and spends the game buying from ten Kingdom piles to build a better one. A different ten every game, 26 to choose from, and the most Victory points when the Provinces run out wins. Second Edition.",
+      "keywords": ["deck-building", "strategy", "card-game"],
+      "video": "how to play Dominion second edition board game tutorial",
+      "image": "/images/dominion.webp",
+      "bggId": 209418,
+      "bggSummary": false,
+      "detail": [
+        {
+          "heading": "Building the Deck",
+          "body": "Everyone starts with the same ten cards — seven Coppers and three Estates — shuffled into a personal deck, and draws five. A turn has three phases: play one Action card, then play Treasures and buy one card from the Supply, then discard everything and draw a fresh five. Bought cards go to your discard pile and come back when you reshuffle, so every purchase changes what future hands look like. +Cards and +Actions let one play a turn become a chain, and +Buy lets you spend what it makes."
+        },
+        {
+          "heading": "The Kingdom",
+          "body": "Beside the basic Treasure and Victory piles sit ten Kingdom piles, chosen from the 26 in the box, and those ten are the only Action cards anyone can buy that game. Swap the ten and the game changes: a set with Chapel rewards trashing your starting cards down to a lean engine, Militia and Witch attack everyone else's hands and decks, Gardens rewards buying everything. Estates, Duchies and Provinces score but clog your hand, so the tension is when to stop building and start buying points."
+        },
+        {
+          "heading": "Game End and the Second Edition",
+          "body": "The game ends after the turn in which the Provinces run out or any three Supply piles are empty; most points wins. In a two-player game the Victory piles use 8 cards instead of 12. This is the 2016 Second Edition, which retired six first-edition cards (Adventurer, Chancellor, Feast, Spy, Thief, Woodcutter) for seven new ones — Artisan, Bandit, Harbinger, Merchant, Poacher, Sentry and Vassal. The bundled rules are Rio Grande's official Second Edition rulebook, with notes on every card in the box, followed by four typed pages that give the card costs and coin amounts the book prints only as pictures."
+        }
+      ],
+      "houseRules": [],
+      "rulebooks": [
+        {
+          "key": "dominion",
+          "sub": null,
+          "slug": null,
+          "label": null
+        },
+        {
+          "key": "dominion.intrigue",
+          "sub": "intrigue",
+          "slug": null,
+          "label": null
+        }
+      ],
+      "subgames": [
+        {
+          "slug": "intrigue",
+          "kind": "expansion",
+          "name": "Intrigue",
+          "players": "2–4",
+          "minPlayers": 2,
+          "maxPlayers": 4,
+          "dur": "30 min",
+          "minutes": 30,
+          "short": "Dominion's first expansion: 26 Kingdom cards built on choices, attacks and cards that score. Needs the base game.",
+          "description": "Dominion's first expansion adds 26 Kingdom cards to mix with the base set: cards that offer a choice of benefits, attacks and a Reaction to answer them, and Actions and Treasures that also count as Victory points. Second Edition, which needs the base game for its Treasure and Victory piles.",
+          "video": "how to play Dominion Intrigue second edition tutorial",
+          "bggId": null,
+          "detail": [
+            {
+              "heading": "An Expansion, Not a Standalone",
+              "body": "The Second Edition of Intrigue is 26 new Kingdom cards and no basic cards: it needs the Copper, Silver, Gold, Estate, Duchy, Province and Curse piles from the Dominion base game (or a separate Base Cards set). Mix its cards into the randomiser with the base set's, or play a full ten from Intrigue on its own using the base game's basic cards. Turn structure, setup and the end condition are unchanged."
+            },
+            {
+              "heading": "Choices and Hybrid Cards",
+              "body": "Intrigue's signature is cards that ask you to choose: Pawn, Steward, Minion, Nobles and Courtier each offer a menu of benefits, so the same card plays differently turn to turn. It also blurs card types — Nobles and Mill are Actions that score, Harem (renamed Farm in 2023) is a Treasure that scores, and Duke is worth a point for every Duchy you own — so the moment to green is harder to read. Torturer, Swindler, Minion and Replace are its attacks, and Diplomat is a Reaction you can reveal from a hand of five or more cards when one is played, to draw two and then discard three."
+            },
+            {
+              "heading": "What Changed in 2016",
+              "body": "The Second Edition retired Coppersmith, Great Hall, Saboteur, Scout, Secret Chamber and Tribute and added Courtier, Diplomat, Lurker, Mill, Patrol, Replace and Secret Passage. The first edition carried its own basic cards and could be played on its own; the Second Edition drops them. The bundled rules are Rio Grande's official Second Edition rulebook for Intrigue, with notes on every card in the box, followed by four typed pages that give the card costs and coin amounts the book prints only as pictures."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ticket-to-ride",
+      "status": "OWNED",
+      "arriving": null,
+      "group": "strat",
+      "name": "Ticket to Ride",
+      "players": "2–5",
+      "minPlayers": 2,
+      "maxPlayers": 5,
+      "dur": "30–60 min",
+      "minutes": 60,
+      "short": "Claim train routes across America to complete secret destination tickets — the original classic.",
+      "description": "Claim train routes across North America by collecting and playing matching coloured train cards. Complete secret destination tickets connecting distant cities for bonus points — but fail to connect and they count against you. The game that launched a franchise.",
+      "keywords": ["strategy", "family", "classic"],
+      "video": "how to play Ticket to Ride board game tutorial",
+      "image": "/images/ticket-to-ride.webp",
+      "bggId": 9209,
+      "bggSummary": false,
+      "detail": [
+        {
+          "heading": "The Core Mechanic",
+          "body": "The board shows a map of North America with cities connected by coloured route segments of varying lengths. On your turn you either draw train cards from a face-up display or blind draw, claim a route by spending matching cards (e.g. four green cards for a green four-segment route), or draw new destination tickets. Longer routes score exponentially more points, but shorter routes are safer to complete."
+        },
+        {
+          "heading": "Destination Tickets",
+          "body": "Each destination ticket names two cities — connect them with a continuous path of your claimed routes and score the ticket's point value; fail and lose those points. The tension between drawing more tickets for bigger scores and risking incomplete routes is the game's central decision. Experienced players learn to chain overlapping tickets through shared corridors, maximising efficiency."
+        },
+        {
+          "heading": "Why It's a Classic",
+          "body": "Ticket to Ride won the Spiel des Jahres in 2004 and has sold over 10 million copies. Designer Alan R. Moon created perhaps the perfect gateway game: teach in 10 minutes, play in 45, and discover strategic depth over dozens of sessions. The cross-country route network creates natural chokepoints where players compete for critical connections, generating tension without direct conflict. A staple of every serious board game collection."
+        }
+      ],
+      "houseRules": [],
+      "rulebooks": [
+        {
+          "key": "ticket-to-ride",
+          "sub": null,
+          "slug": null,
+          "label": null
+        },
+        {
+          "key": "ticket-to-ride.europe",
+          "sub": "europe",
+          "slug": null,
+          "label": null
+        }
+      ],
+      "subgames": [
+        {
+          "slug": "europe",
+          "kind": "version",
+          "name": "Europe",
+          "players": "2–5",
+          "minPlayers": 2,
+          "maxPlayers": 5,
+          "dur": "30–60 min",
+          "minutes": 60,
+          "short": "Claim train routes across Europe to complete secret destination tickets.",
+          "description": "Claim train routes across Europe by collecting and spending matching coloured cards. Complete secret destination tickets for big points. Block rivals before they finish. Tunnels, ferries, and stations add depth.",
+          "video": "how to play Ticket to Ride Europe board game tutorial",
+          "bggId": 14996,
+          "detail": [
+            {
+              "heading": "The Route-Building Core",
+              "body": "The board shows a map of Europe with cities connected by coloured route segments. On your turn you either draw train cards, claim a route by spending matching cards (a blue four-segment route costs four blue cards), or draw destination tickets — secret cards showing two cities that score big if you connect them, but cost points if you don't. Managing multiple destination tickets simultaneously is the core strategic challenge."
+            },
+            {
+              "heading": "Europe-Specific Rules",
+              "body": "The Europe version adds three mechanics absent from the original USA map. Tunnels are grey routes in mountain passes — when you attempt them, three additional cards are flipped and you must pay for any matching colours revealed (or abandon the attempt). Ferries require locomotives (wild cards) alongside regular cards. Stations let you use one of an opponent's completed routes to complete your own ticket — each player has only three."
+            },
+            {
+              "heading": "Why It Endures",
+              "body": "Ticket to Ride Europe won the Spiel des Jahres in 2005 and remains one of the most accessible gateway strategy games available. The 30-minute taught-to-playing time and near-zero luck in the final stages make it ideal for introducing non-gamers to strategic play. The blocking and route-racing tension escalates naturally over the first 45 minutes before the final scoring creates a satisfying, often dramatic conclusion."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "risk",
+      "status": "OWNED",
+      "arriving": null,
+      "group": "strat",
+      "name": "Risk",
+      "players": "2–5",
+      "minPlayers": 2,
+      "maxPlayers": 5,
+      "dur": "1–8 hrs",
+      "minutes": 480,
+      "short": "Global domination via dice, armies, and alliances you will absolutely betray.",
+      "description": "The original game of global domination. Deploy armies, invade territories, forge alliances, and shatter them. Games can last all afternoon as empires rise and collapse. Legendary for ending friendships. Clear your calendar.",
+      "keywords": ["strategy", "negotiation", "classic"],
+      "video": "how to play Risk board game tutorial rules",
+      "image": "/images/risk.webp",
+      "bggId": 181,
+      "bggSummary": false,
+      "detail": [
+        {
+          "heading": "The War Machine",
+          "body": "The world map is divided into 42 territories across 6 continents. Players draft and place armies, then take turns attacking adjacent territories by rolling dice — attacker rolls up to 3, defender rolls up to 2, highest dice win (defender wins ties). A successful campaign requires chaining victories to claim entire continents, which provide reinforcement bonuses that compound rapidly."
+        },
+        {
+          "heading": "Diplomacy and Betrayal",
+          "body": "No rules govern alliances — they exist entirely outside the game mechanics, enforced only by social pressure. The combination of a formal rule system and informal diplomacy creates a game environment where trust is a strategic resource with real risk. Classic Risk is particularly famous for the moment when the player who's been quietly building in Australia explodes across the board in the final third."
+        },
+        {
+          "heading": "The Commitment",
+          "body": "Risk is the game that requires \"we're doing this today\" energy. The 1–8 hour range is real: with 5 players and aggressive tactics, a game can last a full afternoon. Modern variants like Risk: Legacy (permanent board modifications that persist across campaigns) and Secret Mission Risk (each player has a hidden win condition) address the runtime and endgame staleness. But the original remains the definitive alliance-betrayal experience in board gaming."
+        }
+      ],
+      "houseRules": [],
+      "rulebooks": [
+        {
+          "key": "risk",
+          "sub": null,
+          "slug": null,
+          "label": null
+        }
+      ],
+      "subgames": []
+    },
+    {
+      "id": "pandemic",
+      "status": "OWNED",
+      "arriving": null,
+      "group": "coop",
+      "name": "Pandemic",
+      "players": "2–4",
+      "minPlayers": 2,
+      "maxPlayers": 4,
+      "dur": "45 min",
+      "minutes": 45,
+      "short": "Work together as disease specialists to cure four global outbreaks before time runs out.",
+      "description": "Work together as specialists to cure four diseases spreading across the globe. Manage outbreaks, build research stations, discover cures before the deck runs out. Brutally difficult, deeply satisfying.",
+      "keywords": ["cooperative", "strategy", "thematic"],
+      "video": "how to play Pandemic board game tutorial Watch It Played",
+      "image": "/images/pandemic.webp",
+      "bggId": 30549,
+      "bggSummary": true,
+      "detail": [
+        {
+          "heading": "The Disease System",
+          "body": "Four coloured diseases spread across a world map of 48 cities. After each player's turn, two infection cards are drawn — the named cities gain a disease cube. When a city reaches three cubes and would receive a fourth, it outbreaks: all adjacent cities gain a cube, potentially triggering chain outbreaks. Eight outbreaks and the game is lost. So is losing all cubes of one colour, or drawing the final player card."
+        },
+        {
+          "heading": "The Roles",
+          "body": "Each player takes a specialist role with a unique power: the Medic removes all cubes of one colour in one action instead of one at a time. The Scientist needs only four cards to discover a cure instead of five. The Dispatcher can move other players' pawns. The Operations Expert builds research stations for free. Coordinating roles — getting the Medic to a hot zone while the Researcher shares critical cards — is the cooperative puzzle at the game's heart."
+        },
+        {
+          "heading": "Difficulty and Legacy",
+          "body": "The base game plays on four difficulty levels; the hardest is genuinely brutal. Pandemic has spawned a legacy series — Pandemic Legacy: Season 1 is consistently rated the #1 game of all time on BoardGameGeek, where decisions in early sessions permanently alter the board and components in later ones. For groups who enjoy Pandemic and want a campaign experience, the legacy versions are essential."
+        }
+      ],
+      "houseRules": [],
+      "rulebooks": [
+        {
+          "key": "pandemic",
+          "sub": null,
+          "slug": null,
+          "label": null
+        }
+      ],
+      "subgames": []
+    },
+    {
+      "id": "mysterium",
+      "status": "OWNED",
+      "arriving": null,
+      "group": "coop",
+      "name": "Mysterium",
+      "players": "2–7",
+      "minPlayers": 2,
+      "maxPlayers": 7,
+      "dur": "45 min",
+      "minutes": 45,
+      "short": "One player is a ghost sending surreal dream-card visions; everyone else solves the murder.",
+      "description": "One player is a ghost communicating only through surreal illustrated vision cards. Everyone else decodes the visions to identify the killer, location, and weapon. Cooperative, creative, unlike anything else.",
+      "keywords": ["cooperative", "deduction", "thematic", "creative"],
+      "video": "how to play Mysterium board game tutorial",
+      "image": "/images/mysterium.webp",
+      "bggId": 181304,
+      "bggSummary": true,
+      "detail": [
+        {
+          "heading": "The Ghost's Perspective",
+          "body": "One player is the Ghost — silent, playing behind a screen, communicating exclusively through illustrated vision cards depicting surreal dreamscapes. The Ghost must guide each investigator to the correct suspect, location, and weapon associated with them — but can only communicate by choosing which vision cards to send. The Ghost can see exactly who's on the right track and who is interpreting everything backwards, but cannot say a word."
+        },
+        {
+          "heading": "The Investigators' Challenge",
+          "body": "Each investigator has a set of suspect portraits, location illustrations, and weapon cards laid out in front of them. When they receive a vision card — a dreamlike image that might show a crumbling staircase, floating fish, or geometric patterns — they must decide which of their options the Ghost is pointing toward. Investigators discuss openly; the Ghost's agony is silent. Wrong guesses cost clock tokens. The game has seven rounds."
+        },
+        {
+          "heading": "The Final Act",
+          "body": "If all investigators identify their suspect, location, and weapon in time, a final vote occurs to determine the true culprit across all boards. The Ghost sends three final vision cards pointing toward the real murderer. Investigators who scored high earlier get additional vote advantages. The table-wide discussion that follows the reveal — \"I said it was the butler the whole time\" — is where Mysterium lives. The artwork alone is worth owning the game."
+        }
+      ],
+      "houseRules": [],
+      "rulebooks": [
+        {
+          "key": "mysterium",
+          "sub": null,
+          "slug": null,
+          "label": null
+        }
+      ],
+      "subgames": []
+    },
+    {
+      "id": "hogwarts-battle",
+      "status": "OWNED",
+      "arriving": null,
+      "group": "coop",
+      "name": "Hogwarts Battle",
+      "players": "2–4",
+      "minPlayers": 2,
+      "maxPlayers": 4,
+      "dur": "30–60 min",
+      "minutes": 60,
+      "short": "Cooperative Harry Potter deck-builder spanning seven chapters that unlock new cards.",
+      "description": "A cooperative deck-builder following Harry Potter across seven progressively harder chapters. Play as Harry, Hermione, Ron, or Neville, acquiring spells while fighting villains. New cards unlock each chapter.",
+      "keywords": ["cooperative", "deck-building", "thematic"],
+      "video": "how to play Harry Potter Hogwarts Battle deck building tutorial",
+      "image": "/images/hogwarts-battle.webp",
+      "bggId": 199042,
+      "bggSummary": true,
+      "detail": [
+        {
+          "heading": "Deck Building Basics",
+          "body": "Each player starts with a ten-card starter deck. On your turn you play cards to generate two resources: influence (used to acquire new spells, items, and allies from the market) and attack (used to deal damage to the active villain). Defeated villains are removed from the game; new ones enter at the start of each turn until all villains for the chapter are defeated. Your deck shuffles and cycles constantly — building it efficiently is the central skill."
+        },
+        {
+          "heading": "The Chapter System",
+          "body": "The game is packaged as seven sealed boxes corresponding to the seven books. Book 1 uses a simple starter set; each subsequent book opens a new sealed envelope of cards with more complex mechanics, stronger villains, and more dangerous effects. Dark Arts events batter the heroes each turn. Locations can be \"controlled\" by villains, gaining persistent negative effects until driven off. The difficulty curve is deliberately calibrated — Book 4 onward gets genuinely hard."
+        },
+        {
+          "heading": "Thematic Integration",
+          "body": "The character asymmetry is thoughtfully designed. Harry's deck focuses on card draw and allies. Hermione generates influence. Ron gains defensive bonuses. Neville's starter is weak but develops the most powerful late-game presence. The villain roster, spell names, and event flavour text pull directly from the books — recognising \"Wingardium Leviosa\" or watching Voldemort enter play for the first time gives the game emotional weight that purely abstract deck-builders can't replicate."
+        }
+      ],
+      "houseRules": [
+        {
+          "name": "Altered villain setup",
+          "text": "At the start of a game, reveal one more villain (or creature) than the game calls for. As a group, choose one of them to shuffle back into the Villain stack, above LORD VOLDEMORT when he waits at the bottom."
+        },
+        {
+          "name": "Split by cost",
+          "text": "Sort the HOGWARTS cards into two decks, one of cards costing 4 or less and one of cards costing 5 or more, and shuffle each. Deal three of the six face-up spaces from each deck, and refill an empty space from the deck it was dealt from."
+        },
+        {
+          "name": "Stack duplicates",
+          "text": "When a card comes up that matches one already face up, stack it on its twin and deal another card into the space. Acquiring the top card of a stack leaves its twin in place, so that space isn't refilled."
+        },
+        {
+          "name": "Clear the market",
+          "text": "Once per game, a player may acquire no cards on their turn to put all six face-up HOGWARTS cards on the bottom of their decks and deal six new ones. The designers have since made this rule official."
+        },
+        {
+          "name": "Dismiss for half",
+          "text": "Whenever you could acquire a HOGWARTS card, you may instead pay half its cost in Influence, rounded up, to put it on the bottom of its deck and refill its space."
+        },
+        {
+          "name": "Detention amnesty",
+          "text": "Monster Box: after the Dark Arts events and villain effects on your turn, you may skip the rest of it, playing and acquiring nothing, to return every Detention! card in your hand to the Detention deck. Returning them is not discarding, so it costs no Health."
+        },
+        {
+          "name": "Epic mode",
+          "text": "For a long game once every box is open: set up Monster Box 4's Locations and Encounters, shuffle all the villains from Games 1 to 7 and all the Monster Box creatures into one Villain stack, and put all four LORD VOLDEMORTs face up underneath it in order, Game 5's on top and Monster Box 4's last. Complete the Encounters and defeat all four to win."
+        }
+      ],
+      "rulebooks": [
+        {
+          "key": "hogwarts-battle",
+          "sub": null,
+          "slug": null,
+          "label": "Game 1"
+        },
+        {
+          "key": "hogwarts-battle.game-2",
+          "sub": null,
+          "slug": "game-2",
+          "label": "Game 2"
+        },
+        {
+          "key": "hogwarts-battle.game-3",
+          "sub": null,
+          "slug": "game-3",
+          "label": "Game 3"
+        },
+        {
+          "key": "hogwarts-battle.game-4",
+          "sub": null,
+          "slug": "game-4",
+          "label": "Game 4"
+        },
+        {
+          "key": "hogwarts-battle.game-5",
+          "sub": null,
+          "slug": "game-5",
+          "label": "Game 5"
+        },
+        {
+          "key": "hogwarts-battle.game-6",
+          "sub": null,
+          "slug": "game-6",
+          "label": "Game 6"
+        },
+        {
+          "key": "hogwarts-battle.game-7",
+          "sub": null,
+          "slug": "game-7",
+          "label": "Game 7"
+        },
+        {
+          "key": "hogwarts-battle.monster-box-of-monsters",
+          "sub": "monster-box-of-monsters",
+          "slug": null,
+          "label": "Monster Box 1"
+        },
+        {
+          "key": "hogwarts-battle.monster-box-2",
+          "sub": "monster-box-of-monsters",
+          "slug": "monster-box-2",
+          "label": "Monster Box 2"
+        },
+        {
+          "key": "hogwarts-battle.monster-box-3",
+          "sub": "monster-box-of-monsters",
+          "slug": "monster-box-3",
+          "label": "Monster Box 3"
+        },
+        {
+          "key": "hogwarts-battle.monster-box-4",
+          "sub": "monster-box-of-monsters",
+          "slug": "monster-box-4",
+          "label": "Monster Box 4"
+        }
+      ],
+      "subgames": [
+        {
+          "slug": "monster-box-of-monsters",
+          "kind": "expansion",
+          "name": "The Monster Box of Monsters",
+          "players": "2–4",
+          "minPlayers": 2,
+          "maxPlayers": 4,
+          "dur": "30–60 min",
+          "minutes": 60,
+          "short": "Adds Luna Lovegood as a fifth hero, creatures and encounters to face, and four more boxes that open in order.",
+          "description": "The first expansion for Hogwarts Battle, played over four boxes that open in order like the base game's seven. It adds Luna Lovegood as a hero you can choose (still two to four players), creatures alongside the villains, and an Encounter to complete in every game. Best played after Game 7.",
+          "video": "Hogwarts Battle Monster Box of Monsters expansion how to play",
+          "bggId": null,
+          "detail": [
+            {
+              "heading": "What It Adds",
+              "body": "Luna Lovegood with her own starting deck, new Hero cards for everyone, creatures that are shuffled in with the villains, three Encounters per box, Detention! cards that cost you 2 Health if you discard them, and new HOGWARTS cards. Box 2 adds the Creature Die, Box 3 adds a Patronus for each hero, and Box 4 brings a final LORD VOLDEMORT."
+            },
+            {
+              "heading": "How It Plays",
+              "body": "Turns keep the usual four steps, with the current Encounter checked after the Dark Arts events. Some creatures are defeated with Influence instead of Attack, and only one Influence can go on each creature per turn. Cards can now be banished, removed from your deck for good, and the Encounter must be completed before LORD VOLDEMORT can be attacked."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dungeon-crawler-carl-unstoppable",
+      "status": "ARRIVING",
+      "arriving": "December 2",
+      "group": "coop",
+      "name": "Dungeon Crawler Carl: Unstoppable",
+      "players": "1–2",
+      "minPlayers": 1,
+      "maxPlayers": 2,
+      "dur": "45–75 min",
+      "minutes": 75,
+      "short": "Crawl one floor of the World Dungeon as Carl or Princess Donut, crafting your cards as you go.",
+      "description": "A solo or two-player co-op deck-builder set in the World Dungeon from the Dungeon Crawler Carl novels. Play as Carl or Princess Donut, fight mobs and bosses, slot upgrades into your cards, and reach the stairs before the danger track runs out or the threats get you.",
+      "keywords": ["cooperative", "deck-building", "thematic"],
+      "video": "how to play Dungeon Crawler Carl Unstoppable",
+      "image": "/images/dungeon-crawler-carl-unstoppable.webp",
+      "bggId": 459928,
+      "bggSummary": false,
+      "detail": [
+        {
+          "heading": "Card Crafting",
+          "body": "Every card is a sleeve with swappable parts. Gold buys upgrades from a market, and each one slides into a card in your hand or in play, up to two per card. Each turn you also draft a new card, a core you choose sleeved with the next threat, and defeating a threat on the battlefield is the main way to draw cards."
+        },
+        {
+          "heading": "A Floor a Game",
+          "body": "Each game is one floor of the World Dungeon, and this box holds the first three. Every floor has its own way down the stairs, from beating a neighbourhood and borough boss to finishing a quest. Each time your deck runs out you level up, and every turn ends with the danger marker moving along the floor's danger track. You win when every crawler goes down the stairs; you lose if anyone's health hits zero or the danger track reaches its end."
+        },
+        {
+          "heading": "Solo or Co-op",
+          "body": "Solo, you run one crawler; with two, each player runs their own deck as in the solo game, but you can damage the threats on each other's battlefield, and the danger marker moves once a turn for you both. In true roguelite fashion, only a few benefits bought with XP carry over to the next floor, so each floor is a fresh climb. Built on John D. Clair's Unstoppable system."
+        }
+      ],
+      "houseRules": [],
+      "rulebooks": [
+        {
+          "key": "dungeon-crawler-carl-unstoppable",
+          "sub": null,
+          "slug": null,
+          "label": null
+        }
+      ],
+      "subgames": []
+    },
+    {
+      "id": "dungeon-crawler-carl-rpg-starter-set",
+      "status": "ARRIVING",
+      "arriving": "December 2",
+      "group": "coop",
+      "name": "Dungeon Crawler Carl RPG: Starter Set",
+      "players": "2+",
+      "minPlayers": 2,
+      "maxPlayers": 99,
+      "dur": "2–4 hrs",
+      "minutes": 240,
+      "short": "The tabletop roleplaying game of the World Dungeon: tutorial floors 1 and 2, a ready-to-play one-shot, and a game master's toolkit.",
+      "description": "Renegade's roleplaying game of Matt Dinniman's Dungeon Crawler Carl novels. One player runs the game while the rest team up as crawlers, as Carl, Donut and the Meadow Lark crew or characters of their own, to fight mobs and bosses on the World Dungeon's tutorial floors 1 and 2.",
+      "keywords": ["cooperative", "thematic", "creative"],
+      "video": "Dungeon Crawler Carl RPG Starter Set",
+      "image": "/images/dungeon-crawler-carl-rpg-starter-set.webp",
+      "bggId": null,
+      "bggSummary": false,
+      "detail": [
+        {
+          "heading": "In the Box",
+          "body": "Rules for Survival, which teaches the rules; Characters & Customization, for building your own crawler; the Game Master's Campaign Toolkit, with locations, mobs, bosses and loot boxes; and Atlas: Tutorial Floors, the books' lore for floors 1 and 2. There are two versions each of six pre-generated characters (Carl, Donut, Brandon, Chris, Imani and Yolanda), 12 blank character sheets, 5 map posters with 10 battle locations, 41 tokens and a set of dice."
+        },
+        {
+          "heading": "Getting Started",
+          "body": "The box has Par for the Course, a ready-to-play scenario; an easy-to-run one-shot; and the full details for running tutorial floors 1 and 2 as a campaign. That campaign carries on into the separate Core Rulebook, which covers floors 3 to 5."
+        }
+      ],
+      "houseRules": [],
+      "rulebooks": [],
+      "subgames": []
+    },
+    {
+      "id": "arkham-horror-remastered",
+      "status": "ARRIVING",
+      "arriving": "December 2027",
+      "group": "coop",
+      "name": "Arkham Horror: Remastered",
+      "players": "1–8",
+      "minPlayers": 1,
+      "maxPlayers": 8,
+      "dur": "120–240 min",
+      "minutes": 240,
+      "short": "Investigators roam 1920s Arkham, closing gates to Other Worlds before an Ancient One wakes.",
+      "description": "Fantasy Flight's remaster of the 2005 Arkham Horror, with new art, components and rules: investigators roam 1920s Arkham, gathering clues, fighting monsters and closing gates to Other Worlds before the doom track fills and an Ancient One awakens.",
+      "keywords": ["cooperative", "thematic", "strategy"],
+      "video": "how to play Arkham Horror Remastered Cardboard Crash Course",
+      "image": "/images/arkham-horror-remastered.webp",
+      "bggId": 480156,
+      "bggSummary": false,
+      "detail": [
+        {
+          "heading": "The Goal",
+          "body": "Gates to Other Worlds open around Arkham, each one advancing doom and loosing monsters into the streets. The investigators win by closing every open gate once they hold enough gate trophies, by sealing six gates with elder signs, or, failing both, by defeating the Ancient One in a final battle when it wakes. It wakes when the doom track fills or too many gates are open at once."
+        },
+        {
+          "heading": "A Round",
+          "body": "Each round runs through upkeep, movement, encounters and the Mythos phase. In upkeep investigators adjust their attributes with focus; they then move around Arkham, fighting or evading monsters; at their location or in an Other World they draw an encounter; and the lead investigator draws a Mythos card that opens a gate, moves monsters and sets rumours and environments in play. Checks roll dice equal to an attribute, with every 5 or 6 a success."
+        },
+        {
+          "heading": "Investigators",
+          "body": "Each investigator has a sheet and dashboard holding their sanity, stamina, attributes, focus and abilities. At zero sanity they are driven insane, and at zero stamina knocked unconscious. Over the game they gather skills, allies, items and spells. The rulebook here is a work-in-progress edition from the campaign; the final one comes with the game."
+        }
+      ],
+      "houseRules": [],
+      "rulebooks": [
+        {
+          "key": "arkham-horror-remastered",
+          "sub": null,
+          "slug": null,
+          "label": null
+        }
+      ],
+      "subgames": [
+        {
+          "slug": "dunwich-horror",
+          "kind": "expansion",
+          "name": "Dunwich Horror",
+          "players": "1–8",
+          "minPlayers": 1,
+          "maxPlayers": 8,
+          "dur": "120–240 min",
+          "minutes": 240,
+          "short": "The big-box expansion that takes the investigators to the village of Dunwich.",
+          "description": "The remastered Dunwich Horror expansion, which takes the investigators beyond Arkham to the village of Dunwich. Its rulebook isn't published yet; this will fill in when it is.",
+          "video": "Arkham Horror Dunwich Horror expansion how to play",
+          "bggId": null,
+          "detail": [
+            {
+              "heading": "What It Adds",
+              "body": "The village of Dunwich, beyond Arkham, to play alongside the base game. Fantasy Flight hasn't published its rulebook yet, so the details follow when the box arrives."
+            }
+          ]
+        }
+      ]
+    }
   ]
 }
