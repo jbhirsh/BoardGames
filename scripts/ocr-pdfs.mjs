@@ -1,18 +1,16 @@
-// OCRs image-only rulebooks to rules-text/*.txt, for the ones
+// OCRs image-only rulebooks to <key>.txt files, for the ones
 // ./extract-rules-text.mjs found no text in: it runs this in a child process
 // (tesseract.js and pdf-to-img's pdf.js apart from its own unpdf), passing
-// the files' names in public/rules/. With none, it writes nothing.
+// the folder the PDFs are in, the folder to write to, and the files' names.
+// With none, it writes nothing.
 //
-//   node scripts/ocr-pdfs.mjs azul.pdf suspicion.pdf
+//   node scripts/ocr-pdfs.mjs <pdf folder> <text folder> azul.pdf suspicion.pdf
 //
 // A file that fails is reported and skipped; the rest still run.
 import { writeFile, mkdir } from 'node:fs/promises';
-import { join, basename } from 'node:path';
+import { join, basename, resolve } from 'node:path';
 import { createWorker } from 'tesseract.js';
 import { pdf } from 'pdf-to-img';
-
-const RULES_DIR = join(import.meta.dirname, '..', 'public', 'rules');
-const OUTPUT_DIR = join(import.meta.dirname, '..', 'rules-text');
 
 /**
  * OCRs one PDF in `rulesDir` to its .txt in `outputDir`, each page headed
@@ -44,7 +42,7 @@ export async function ocrFile(file, worker, { rulesDir, outputDir }) {
 }
 
 /** OCRs `files` (names in `rulesDir`) with one tesseract worker. */
-export async function run(files, dirs = { rulesDir: RULES_DIR, outputDir: OUTPUT_DIR }) {
+export async function run(files, dirs) {
   await mkdir(dirs.outputDir, { recursive: true });
   if (files.length === 0) {
     console.log('No files to OCR.');
@@ -56,4 +54,9 @@ export async function run(files, dirs = { rulesDir: RULES_DIR, outputDir: OUTPUT
   await worker.terminate();
 }
 
-if (import.meta.main) await run(process.argv.slice(2));
+if (import.meta.main) {
+  const [rulesDir, outputDir, ...files] = process.argv.slice(2);
+  if (!rulesDir || !outputDir)
+    throw new Error('usage: node scripts/ocr-pdfs.mjs <pdf folder> <text folder> [file.pdf ...]');
+  await run(files, { rulesDir: resolve(rulesDir), outputDir: resolve(outputDir) });
+}

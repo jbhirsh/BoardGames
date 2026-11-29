@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { connection, open, recordedEnvironment } from '../api/_db/connection.ts';
-import { recordEnvironment, runMigrations } from './db.ts';
+import { databaseFor, openFor, recordEnvironment, runMigrations } from './db.ts';
 import { expectedEnvironment, migrateDatabase, run as runMigrate } from './db-migrate.ts';
 
 let dirs: string[] = [];
@@ -204,5 +204,45 @@ describe('db:migrate', () => {
 
   it('applies a development database its new migrations, with no record needed', async () => {
     expect(await runMigrate({ DEV_DB_PATH: freshPath() }, [])).toBe('db:migrate: migrated.');
+  });
+});
+
+describe('databaseFor', () => {
+  const env = { TURSO_URL: 'libsql://x', TURSO_TOKEN: 't', DEV_DB_PATH: '/tmp/dev.db' };
+
+  it('is the one database the environment gives it, expected to record the environment named, and no other secret is read', () => {
+    for (const name of ['preview', 'production'] as const) {
+      expect(databaseFor(env, name)).toEqual({ expected: name, conn: { url: 'libsql://x', authToken: 't' } });
+    }
+    // A per-environment variable, as an earlier design had, is no database.
+    expect(() => databaseFor({ TURSO_PRODUCTION_URL: 'libsql://p' }, 'production')).toThrow('TURSO_URL is not set');
+  });
+
+  it('is the development database with no name', () => {
+    expect(databaseFor(env, undefined)).toEqual({ expected: undefined, conn: { url: 'file:/tmp/dev.db' } });
+    expect(() => databaseFor({}, undefined)).toThrow('set DEV_DB_PATH');
+  });
+
+  it('refuses a name that is neither, and an environment with no address', () => {
+    expect(() => databaseFor(env, 'staging')).toThrow('no database belongs to "staging": name production or preview');
+    expect(() => databaseFor(env, '')).toThrow('no database belongs to ""');
+    expect(() => databaseFor({ TURSO_TOKEN: 'p' }, 'preview')).toThrow('TURSO_URL is not set');
+  });
+});
+
+describe('openFor', () => {
+  it("opens the environment's database once its record matches, and refuses one that records another", async () => {
+    const path = freshPath();
+    const first = open({ url: `file:${path}` });
+    await runMigrations(first.db);
+    await recordEnvironment(first.db, 'preview');
+    first.client.close();
+    const env = { TURSO_URL: `file:${path}` };
+
+    const opened = await openFor(env, 'preview');
+    expect(await recordedEnvironment(opened.db)).toBe('preview');
+    opened.client.close();
+    await expect(openFor(env, 'production')).rejects.toThrow('a production deploy is pointed at the preview database');
+    await expect(openFor({ DEV_DB_PATH: path }, undefined)).rejects.toThrow('this is the preview database');
   });
 });

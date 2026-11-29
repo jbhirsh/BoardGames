@@ -1,0 +1,163 @@
+// @vitest-environment node
+import { join } from 'node:path';
+import { eq } from 'drizzle-orm';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import seed from '../data/seed.json';
+import type { CollectionGame } from '../api/_db/collectionRules.ts';
+import { recordedEnvironment } from '../api/_db/connection.ts';
+import { games, rulebooks, rulebookText } from '../api/_db/schema.ts';
+import { artPath, contentHash } from '../api/_lib/blobFiles.ts';
+import { fakeStore, type FakeStore } from '../src/__tests__/helpers/blobStore.ts';
+import { importCollection } from '../src/__tests__/helpers/importCollection.ts';
+import { prose } from '../src/__tests__/helpers/rulesProse.ts';
+import { testDb, type TestDb } from '../src/__tests__/helpers/testDb.ts';
+import { recordEnvironment } from './db.ts';
+import { indexFiles, run, type IndexDeps } from './index-files.ts';
+import { loadDictionary } from './rules-text-quality.ts';
+
+// The indexing run over a migrated test database, an in-memory store and a
+// made-up extractor: a few of the seed's games, whose rulebooks and art the
+// store is given.
+
+const dictionary = loadDictionary(join(import.meta.dirname, '..', 'public', 'words'));
+const COLLECTION = (seed.collection as CollectionGame[]).filter((g) => ['azul', 'catan', 'bananagrams'].includes(g.id));
+const KEYS = COLLECTION.flatMap((g) => g.rulebooks.map((r) => r.key));
+const bytes = (s: string) => new TextEncoder().encode(s);
+
+let db: TestDb;
+let store: FakeStore;
+let lines: string[];
+beforeEach(async () => {
+  db = await testDb();
+  await importCollection(db.db, COLLECTION);
+  await recordEnvironment(db.db, 'preview');
+  lines = [];
+  store = fakeStore({
+    ...Object.fromEntries(KEYS.map((key) => [`rules/${key}.pdf`, `pdf of ${key}`])),
+    ...Object.fromEntries(
+      COLLECTION.map((g) => [artPath(g.id, contentHash(bytes(`art of ${g.id}`))), `art of ${g.id}`]),
+    ),
+  });
+});
+afterEach(() => db.close());
+
+/** Each key's own made-up text, from its own seed, so no two share anything. */
+const extract: IndexDeps['extract'] = (_, key) => Promise.resolve(prose(2, 120, KEYS.indexOf(key) + 1));
+const deps = (over: Partial<IndexDeps> = {}): IndexDeps => ({
+  db: db.db,
+  store,
+  expected: 'preview',
+  dictionary,
+  extract,
+  log: (l) => void lines.push(l),
+  ...over,
+});
+const problemsOf = async (over?: Partial<IndexDeps>) =>
+  indexFiles(deps(over)).then(
+    () => [],
+    (e: Error) =>
+      e.message
+        .split('\n')
+        .slice(1)
+        .map((l) => l.trim()),
+  );
+
+describe('indexFiles', () => {
+  it('writes each rulebook’s size, hash and text and each game’s art path and hash', async () => {
+    expect(await indexFiles(deps())).toEqual({ rulebooks: KEYS.length, art: COLLECTION.length });
+
+    const azul = (await db.db.select().from(rulebooks).where(eq(rulebooks.key, 'azul')))[0];
+    expect(azul).toMatchObject({ size: bytes('pdf of azul').length, hash: contentHash(bytes('pdf of azul')) });
+    const text = (await db.db.select().from(rulebookText).where(eq(rulebookText.key, 'azul')))[0];
+    expect(text.text).toBe(prose(2, 120, KEYS.indexOf('azul') + 1));
+    const art = (await db.db.select().from(games).where(eq(games.id, 'azul')))[0];
+    // The old image column is never rewritten.
+    expect(art.image).toMatch(/^\/images\//);
+    expect(art).toMatchObject({
+      artPath: artPath('azul', contentHash(bytes('art of azul'))),
+      artHash: contentHash(bytes('art of azul')),
+    });
+  });
+
+  it('is safe to run again, and picks up a changed file', async () => {
+    await indexFiles(deps());
+    await indexFiles(deps());
+    expect(await db.db.select().from(rulebookText)).toHaveLength(KEYS.length);
+
+    store.files.set('rules/azul.pdf', { bytes: bytes('azul, corrected'), uploadedAt: 99 });
+    await indexFiles(
+      deps({ extract: (b, key) => (key === 'azul' ? Promise.resolve(prose(3, 120, 40)) : extract(b, key)) }),
+    );
+    const azul = (await db.db.select().from(rulebooks).where(eq(rulebooks.key, 'azul')))[0];
+    expect(azul.hash).toBe(contentHash(bytes('azul, corrected')));
+    expect((await db.db.select().from(rulebookText).where(eq(rulebookText.key, 'azul')))[0].text).toBe(
+      prose(3, 120, 40),
+    );
+  });
+
+  it('takes the newest of a game’s pictures', async () => {
+    const newer = artPath('azul', contentHash(bytes('new art')));
+    store.files.set(newer, { bytes: bytes('new art'), uploadedAt: 99 });
+    await indexFiles(deps());
+    expect((await db.db.select().from(games).where(eq(games.id, 'azul')))[0].artPath).toBe(newer);
+  });
+
+  it('writes nothing, and lists every rule broken, when files are missing, left over or misnamed', async () => {
+    store.files.delete('rules/catan.pdf');
+    store.files.set('rules/old-name.pdf', { bytes: bytes('x'), uploadedAt: 1 });
+    store.files.set('rules/notes.txt', { bytes: bytes('x'), uploadedAt: 1 });
+    store.files.delete(artPath('azul', contentHash(bytes('art of azul'))));
+    store.files.set(artPath('ghost', contentHash(bytes('g'))), { bytes: bytes('g'), uploadedAt: 1 });
+    store.files.set('art/azul-wrong.webp', { bytes: bytes('g'), uploadedAt: 1 });
+    store.files.set(artPath('catan', 'ffffffffffff'), { bytes: bytes('not that'), uploadedAt: 99 });
+
+    const lines = await problemsOf();
+
+    expect(lines).toEqual(
+      expect.arrayContaining([
+        "rules/old-name.pdf is no rulebook's",
+        "rules/notes.txt isn't named rules/<key>.pdf",
+        "rulebook catan: rules/catan.pdf isn't in the store",
+        'art/ghost-' + contentHash(bytes('g')) + ".webp is no game's",
+        "art/azul-wrong.webp isn't named <game id>-<hash>.webp",
+        "azul: its box art isn't in the store",
+        "art/catan-ffffffffffff.webp: its contents don't hash to the hash in its name",
+      ]),
+    );
+    expect(await db.db.select().from(rulebookText)).toEqual([]);
+    expect((await db.db.select().from(games).where(eq(games.id, 'catan')))[0].artPath).toBeNull();
+  });
+
+  it('fails on a garbled extraction before any row is written, naming the rulebook', async () => {
+    const garbled = (b: Uint8Array, key: string) =>
+      key === 'azul' ? Promise.resolve('[Page 1]\n' + 'zq xv '.repeat(200)) : extract(b, key);
+
+    const lines = await problemsOf({ extract: garbled });
+
+    expect(lines.join('\n')).toMatch(/rulebook azul: [\d.]+% dictionary words, under 75%/);
+    expect(await db.db.select().from(rulebooks).where(eq(rulebooks.key, 'catan'))).toMatchObject([
+      { size: null, hash: null },
+    ]);
+    expect(await db.db.select().from(rulebookText)).toEqual([]);
+  });
+
+  it('refuses a database that records another environment', async () => {
+    await expect(indexFiles(deps({ expected: 'production' }))).rejects.toThrow(
+      'a production deploy is pointed at the preview database',
+    );
+    expect(await recordedEnvironment(db.db)).toBe('preview');
+    expect(await db.db.select().from(rulebookText)).toEqual([]);
+  });
+});
+
+describe('run', () => {
+  it('refuses a name before it opens anything or reads the store', async () => {
+    await expect(run({ BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_abc_def' }, ['staging'])).rejects.toThrow(
+      'no database belongs to "staging"',
+    );
+  });
+
+  it('indexes the development database named by DEV_DB_PATH, through the store the token belongs to', async () => {
+    await expect(run({ DEV_DB_PATH: db.path }, [], () => {})).rejects.toThrow('BLOB_READ_WRITE_TOKEN is not set');
+  });
+});

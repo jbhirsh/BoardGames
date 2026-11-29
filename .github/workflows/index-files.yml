@@ -1,0 +1,90 @@
+name: Index files
+
+# Records what Vercel Blob holds in a database (#384): each rulebook's size,
+# hash and extracted text, and each game's box art path and hash. The site
+# answers with them (the page and its service worker read the sizes and
+# hashes from the games query) and the rules assistant reads the text, so run
+# it after uploading a rulebook or a picture (`npm run upload-files`), once
+# for each environment it should reach: `preview` first, to see it on a PR's
+# preview, then `production`. Safe to run again: it is how a changed file is
+# picked up, and a run that finds a file wrong (a garbled extraction, a
+# rulebook with no PDF, a picture no game owns) writes nothing and says what.
+# scripts/index-files.ts is the logic, and says more.
+#
+# Started by hand, never by a push or a schedule. It holds a write token for
+# each database (reversing #290's earlier ruling against one in GitHub, by the
+# owner's choice in #384), so it is the only workflow that does. The secrets:
+#
+#   BLOB_READ_WRITE_TOKEN   the Blob store's token (Vercel, the store's settings)
+#   TURSO_PREVIEW_URL, TURSO_PREVIEW_TOKEN
+#   TURSO_PRODUCTION_URL, TURSO_PRODUCTION_TOKEN
+#
+# The preview pair falls back to PREVIEW_TURSO_DATABASE_URL and
+# PREVIEW_TURSO_AUTH_TOKEN, which the repository already holds, so a preview
+# run needs no new secret if that token can write.
+#
+# The step that runs the script is given the Blob token and ONE database's
+# pair, as TURSO_URL and TURSO_TOKEN, chosen by the input in the expression
+# itself: a run for preview never holds production's write token. The script
+# refuses any name but the two, and the database must record that name.
+#
+# A token a fork's workflow can't see is no token, so a fork's run fails at
+# once rather than writing anywhere.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: The environment whose database to index into
+        type: choice
+        options:
+          - preview
+          - production
+        default: preview
+        required: true
+
+# One run at a time for an environment: two writing the same rows would only
+# race. A run already going is let finish, not cancelled halfway.
+concurrency:
+  group: index-files-${{ inputs.environment }}
+  cancel-in-progress: false
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+permissions:
+  contents: read
+
+jobs:
+  index:
+    name: Index files
+    runs-on: ubuntu-latest
+    # Only a hang limit: downloading 182 MB and reading 60 PDFs, with the
+    # OCR of any scan, takes minutes.
+    timeout-minutes: 60
+    steps:
+      # Production's database is written by main's code only, as its deploys
+      # are (scripts/db-migrate.ts): a branch's script could write anything.
+      - name: Production runs from main only
+        if: inputs.environment == 'production' && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Index files for production runs from main, not ${GITHUB_REF_NAME}"
+          exit 1
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      # The input goes in through the environment, not into the script's
+      # text, and the script checks it against the two names.
+      - name: Index the store into the ${{ inputs.environment }} database
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
+          TURSO_URL: ${{ inputs.environment == 'production' && secrets.TURSO_PRODUCTION_URL || secrets.TURSO_PREVIEW_URL || secrets.PREVIEW_TURSO_DATABASE_URL }}
+          TURSO_TOKEN: ${{ inputs.environment == 'production' && secrets.TURSO_PRODUCTION_TOKEN || secrets.TURSO_PREVIEW_TOKEN || secrets.PREVIEW_TURSO_AUTH_TOKEN }}
+        run: node scripts/index-files.ts "$ENVIRONMENT"
