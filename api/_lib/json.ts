@@ -1,4 +1,4 @@
-// The JSON-only rule for POSTs to /api/graphql (api/graphql.ts and
+// The JSON-only rule for POSTs to /api/graphql (api/_api.ts and
 // jsonOnly in _resolvers/index.ts).
 
 /** A request's headers as Node hands them over. */

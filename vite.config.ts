@@ -284,8 +284,9 @@ export default defineConfig({
         '.github/scripts/**/*.mjs',
       ],
       // The tests' own helpers aren't source; src/gql is generated (npm run
-      // codegen), its documents tested through their callers.
-      exclude: ['src/__tests__/**', 'src/gql/**'],
+      // codegen), its documents tested through their callers; api/graphql.ts
+      // only re-exports the API (api/_api.ts), which the tests import.
+      exclude: ['src/__tests__/**', 'src/gql/**', 'api/graphql.ts'],
       thresholds: {
         perFile: true,
         lines: 80,

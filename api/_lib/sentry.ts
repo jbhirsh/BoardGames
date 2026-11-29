@@ -1,4 +1,4 @@
-// The API's Sentry setup and error path (api/graphql.ts, and every
+// The API's Sentry setup and error path (api/_api.ts, and every
 // resolver through guarded() in api/_resolvers/errors.ts), and what it
 // sends (#354):
 //   - Every request is traced but Vercel's own health check, /_vercel/ping,
@@ -165,7 +165,7 @@ async function profilingOptions(): Promise<
 }
 
 /**
- * Starts Sentry for this function. api/graphql.ts awaits it from its module
+ * Starts Sentry for this function. api/_api.ts awaits it from its module
  * body, after its imports, so it runs once per instance before any request
  * reaches the handler. Tests pass a transport of their own.
  */
@@ -211,7 +211,7 @@ export function tagSynthetic(headers: IncomingHttpHeaders): void {
 }
 
 /**
- * Sends what the request left unsent: api/graphql.ts awaits it once the
+ * Sends what the request left unsent: api/_api.ts awaits it once the
  * request's pending work is done, as a serverless instance may be frozen
  * as soon as the handler returns, taking buffered spans and logs with it.
  */

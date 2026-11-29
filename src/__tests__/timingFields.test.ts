@@ -257,7 +257,7 @@ describe("the app's own games query", () => {
       return read();
     });
     expect(said.fields[0]).toMatchObject({ path: 'games', label: 'Query.games', calls: 1 });
-    // As api/graphql.ts writes it on the response.
+    // As api/_api.ts writes it on the response.
     expect(serverTimingHeader(said)).toMatch(/^field\.games;dur=[\d.]+;desc="Query\.games";calls=1;start=[\d.]+(, |$)/);
     expect(said.fields.every((f) => !/\.\d+(\.|$)/.test(f.path))).toBe(true);
   });
