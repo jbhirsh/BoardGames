@@ -1,0 +1,70 @@
+// Where the site's files live in Vercel Blob, and the names they take there
+// (#384): each rulebook's PDF at `rules/<key>.pdf`, kept at that path for
+// good, and each game's box art at `art/<game id>-<hash>.webp`, the hash of
+// its contents in its name so a new picture is a new address and an old one
+// is never overwritten. The page links straight to the store's public
+// address, so the API's one job here is to say what that address is.
+//
+// The store's public address is derived from the read-write token Vercel
+// sets (BLOB_READ_WRITE_TOKEN, `vercel_blob_rw_<storeId>_<secret>`): the
+// store id, lowercased, is the host's first label. Only the id is read; the
+// token itself never leaves this function's caller, and is never put in an
+// answer or in code the browser runs.
+//
+// Imports nothing of the app's own: the indexing and upload scripts load it
+// with Node, which doesn't resolve the API's `./x.js` imports to their `.ts`
+// files.
+
+import { createHash } from 'node:crypto';
+
+/** The public address of a store, no trailing slash: `https://<id>.public.blob.vercel-storage.com`. */
+export type BlobBase = string;
+
+const TOKEN = /^vercel_blob_rw_([A-Za-z0-9]+)_[A-Za-z0-9]+$/;
+
+/**
+ * The public address of the store a read-write token belongs to, or null for
+ * no token or one that isn't shaped as Vercel's are (the answer then names
+ * no files, which the page shows as "no rulebook" and "no art", rather than
+ * the API failing).
+ */
+export function blobBaseUrl(token: string | undefined): BlobBase | null {
+  const id = token === undefined ? undefined : TOKEN.exec(token)?.[1];
+  return id === undefined ? null : `https://${id.toLowerCase()}.public.blob.vercel-storage.com`;
+}
+
+/** The address of a file at `path` in the store, each segment encoded as a URL path takes it. */
+export const blobUrl = (base: BlobBase, path: string): string =>
+  `${base}/${path.split('/').map(encodeURIComponent).join('/')}`;
+
+/** How many hex digits of a file's SHA-256 name it and mark it: enough to tell versions apart, short enough to read. */
+const HASH_LENGTH = 12;
+
+/** A hash as `contentHash` writes one. */
+export const HASH_RE = /^[0-9a-f]{12}$/;
+
+/** The hash of a file's bytes that names its art and marks a saved copy: the first 12 hex digits of its SHA-256. */
+export function contentHash(bytes: Uint8Array): string {
+  return createHash('sha256').update(bytes).digest('hex').slice(0, HASH_LENGTH);
+}
+
+/** A rulebook's path in the store. */
+export const rulebookPath = (key: string): string => `rules/${key}.pdf`;
+
+/** A game's box art's path in the store, for the picture whose contents hash to `hash`. */
+export const artPath = (gameId: string, hash: string): string => `art/${gameId}-${hash}.webp`;
+
+/** What a path under `art/` holds: the game's id and the hash, or null for any other path. */
+export const ART_PATH_RE = /^art\/([a-z0-9][a-z0-9-]{0,63})-([0-9a-f]{12})\.webp$/;
+
+/** A rulebook's key as its path names it, or null for any other path. */
+const RULEBOOK_PATH_RE = /^rules\/([A-Za-z0-9][A-Za-z0-9.-]*)\.pdf$/;
+
+/** The game id and hash an art path names, or null. */
+export function parseArtPath(path: string): { gameId: string; hash: string } | null {
+  const match = ART_PATH_RE.exec(path);
+  return match ? { gameId: match[1], hash: match[2] } : null;
+}
+
+/** The rulebook key a rulebook path names, or null. */
+export const parseRulebookPath = (path: string): string | null => RULEBOOK_PATH_RE.exec(path)?.[1] ?? null;

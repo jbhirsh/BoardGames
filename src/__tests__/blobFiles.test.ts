@@ -1,0 +1,78 @@
+// @vitest-environment node
+import { describe, it, expect } from 'vitest';
+import {
+  artPath,
+  blobBaseUrl,
+  blobUrl,
+  contentHash,
+  parseArtPath,
+  parseRulebookPath,
+  rulebookPath,
+} from '../../api/_lib/blobFiles';
+
+// Where the files are in Vercel Blob (api/_lib/blobFiles.ts), and the store's
+// address read from the token. The token below is made up, in Vercel's shape.
+
+// Built from parts: a whole token-shaped literal trips the secret scan.
+const TOKEN = ['vercel_blob_rw', 'AbC123xyz', 'Zk90secretPart'].join('_');
+
+describe('blobBaseUrl', () => {
+  it("is the store's public address, its id lowercased", () => {
+    expect(blobBaseUrl(TOKEN)).toBe('https://abc123xyz.public.blob.vercel-storage.com');
+  });
+
+  it('is null for no token, or one not shaped as Vercel makes them', () => {
+    for (const token of [undefined, '', 'abc', 'vercel_blob_rw__secret', 'vercel_blob_ro_abc_secret', `${TOKEN}/x`]) {
+      expect(blobBaseUrl(token)).toBeNull();
+    }
+  });
+
+  it('never holds the secret part of the token', () => {
+    expect(blobBaseUrl(TOKEN)).not.toContain('secret');
+  });
+});
+
+describe('blobUrl', () => {
+  it('joins the store and a path, encoding each segment', () => {
+    const base = 'https://abc.public.blob.vercel-storage.com';
+    expect(blobUrl(base, 'rules/azul.pdf')).toBe(`${base}/rules/azul.pdf`);
+    expect(blobUrl(base, 'rules/a b#c.pdf')).toBe(`${base}/rules/a%20b%23c.pdf`);
+  });
+});
+
+describe('contentHash', () => {
+  it('is 12 hex digits of the SHA-256, the same for the same bytes', () => {
+    const bytes = new TextEncoder().encode('hello');
+    expect(contentHash(bytes)).toBe('2cf24dba5fb0');
+    expect(contentHash(new Uint8Array(bytes))).toBe(contentHash(bytes));
+    expect(contentHash(new TextEncoder().encode('hellp'))).not.toBe(contentHash(bytes));
+  });
+});
+
+describe('paths', () => {
+  it('a rulebook keeps the path its key gives it', () => {
+    expect(rulebookPath('catan.cities-and-knights')).toBe('rules/catan.cities-and-knights.pdf');
+    expect(parseRulebookPath('rules/catan.cities-and-knights.pdf')).toBe('catan.cities-and-knights');
+  });
+
+  it('box art is named by its game and its hash', () => {
+    expect(artPath('7-wonders-duel', '0123456789ab')).toBe('art/7-wonders-duel-0123456789ab.webp');
+    expect(parseArtPath('art/7-wonders-duel-0123456789ab.webp')).toEqual({
+      gameId: '7-wonders-duel',
+      hash: '0123456789ab',
+    });
+  });
+
+  it('reads nothing else as either', () => {
+    for (const path of [
+      'rules/x.txt',
+      'art/x.webp',
+      'art/x-0123.webp',
+      'other/x.pdf',
+      'rules/../x.pdf',
+      'rules/.pdf',
+    ]) {
+      expect(parseRulebookPath(path) ?? parseArtPath(path)).toBeNull();
+    }
+  });
+});

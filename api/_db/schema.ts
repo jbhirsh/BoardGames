@@ -104,8 +104,21 @@ export const games = sqliteTable(
     expands: text('expands'),
     /** What the video link searches YouTube for. */
     video: text('video'),
-    /** Box art: a path the app serves, or a BoardGameGeek image link. */
+    /**
+     * Box art as it was before the files moved to Vercel Blob (#384): a path
+     * the app served, or a BoardGameGeek image link. Never rewritten, so the
+     * code deployed before the move keeps working until it is replaced; the
+     * art now served is `artPath`.
+     */
     image: text('image'),
+    /**
+     * Where its box art is in Vercel Blob, `art/<id>-<hash>.webp`, and the
+     * hash that names it (blobFiles.ts's contentHash); none until the indexing
+     * run (scripts/index-files.ts) has seen the file. The art's address is
+     * the store's base (blobUrl.ts) and this path.
+     */
+    artPath: text('art_path'),
+    artHash: text('art_hash'),
     bggId: integer('bgg_id'),
     year: integer('year'),
     /** When it was added on the site, in ms; none for a hand-written entry. */
@@ -171,13 +184,17 @@ export const subGames = sqliteTable(
 );
 
 /**
- * One rulebook tab, one PDF at /rules/<key>.pdf and its text at
- * rules-text/<key>.txt: a game's own (`key` its id), a further one of the
+ * One rulebook tab, one PDF in Vercel Blob at rules/<key>.pdf and its text
+ * in `rulebook_text`: a game's own (`key` its id), a further one of the
  * game's (`slug` set), a game inside it's own (`sub_slug` set) or a further
  * one of that game's (both set). The key of any but the game's own is
  * <game>.<slug or sub_slug>. `label` is the tab's name where it isn't the
  * default ("Base game", or the game inside's name). `position` orders the
  * game's tabs. A game or a game inside with no bundled rulebook has no row.
+ * `size` (bytes) and `hash` describe the PDF as the indexing run
+ * (scripts/index-files.ts) last read it, none before then: the page shows
+ * the size before it opens the file, and the service worker keeps a saved
+ * copy only while its hash is the one the games answer names.
  */
 export const rulebooks = sqliteTable(
   'rulebooks',
@@ -190,9 +207,25 @@ export const rulebooks = sqliteTable(
     slug: text('slug'),
     label: text('label'),
     position: integer('position').notNull(),
+    size: integer('size'),
+    hash: text('hash'),
   },
   (t) => [index('rulebooks_game_id').on(t.gameId), check('rulebooks_position_counted', sql`${t.position} >= 0`)],
 );
+
+/**
+ * A rulebook's text, what the rules assistant reads (api/_lib/rulesAssistant.ts)
+ * and the eval grades against: each page headed `[Page N]`, written by the
+ * indexing run once it has checked the text's quality. Apart from `rulebooks`
+ * so the games answer, which every visit reads, never carries it (the largest
+ * is 114 KB).
+ */
+export const rulebookText = sqliteTable('rulebook_text', {
+  key: text('key')
+    .primaryKey()
+    .references(() => rulebooks.key),
+  text: text('text').notNull(),
+});
 
 /** Where a friend's suggestion is: waiting, decided, its email failed, or taken off the wishlist after approval. */
 export const SUGGESTION_STATUSES = ['pending', 'approved', 'denied', 'unsent', 'removed'] as const;

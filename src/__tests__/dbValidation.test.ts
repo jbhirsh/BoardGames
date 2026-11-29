@@ -81,6 +81,22 @@ describe('the rows the database takes', () => {
     ]);
   });
 
+  it("hold a game's box art in Blob to a path and the hash that names it", () => {
+    const art = { ...game, artPath: 'art/azul-0123456789ab.webp', artHash: '0123456789ab' };
+    expect(checked(gameRow, art, 'it')).toEqual(art);
+    expect(problems(gameRow, { ...game, artPath: 'art/azul-0123456789ab.webp' })).toEqual([
+      '  artHash: Box art has both its path and its hash, or neither',
+    ]);
+    expect(problems(gameRow, { ...art, artHash: 'ffffffffffff' })).toEqual([
+      "  artPath: Box art's path names its hash",
+    ]);
+    expect(problems(gameRow, { ...game, artPath: '/images/azul.webp', artHash: 'xyz' })).toEqual([
+      '  artPath: Box art is a file under art/ named by its game and hash',
+      '  artHash: A hash is 12 hex digits',
+      "  artPath: Box art's path names its hash",
+    ]);
+  });
+
   it("hold BoardGameGeek's data, the owner's awards and the counters to their shapes", () => {
     const info = {
       bggId: 13,
