@@ -46,7 +46,7 @@ assistant, wishlist, suggestions, sign-in and monitoring need the variables belo
 | `npm run format` | Prettier |
 | `npm run depcruise` | the import layering rules (`.dependency-cruiser.cjs`) |
 | `npm run codegen` | typed GraphQL documents into `src/gql/` |
-| `npm run db:generate` / `npm run db:migrate` | a migration in `drizzle/` / apply them to the development database |
+| `npm run db:generate` / `npm run db:migrate` / `npm run db:seed` | a migration in `drizzle/` / apply them to the development database / import the collection (`data/seed.json`) into it, once |
 | `npx vitest run` | unit tests (`--coverage` for the per-file 80% gate) |
 | `npm run test:e2e` | build, serve on port 4174 and run the Playwright suite (`npx playwright test --project=phone` for one project) |
 | `npm run test:mutation` | StrykerJS over the whole scope; `npx stryker run --mutate <file>` while iterating, report in `reports/mutation/` |
@@ -111,4 +111,5 @@ The CI tooling is shared with fog-and-frontier and sift from
 
 Vercel (`vercel.json`): the build served from `dist/`, SPA routes falling back to
 `index.html`, and `/api/graphql` the one function, bundling `rules-text/**` for the rules
-assistant. The build applies the database's migrations once the app has built.
+assistant. The build applies the database's migrations once the app has built, then imports
+the collection (`npm run db:seed`), which it does only once per database.

@@ -17,7 +17,7 @@ import { join } from 'path';
  * The dictionary measure is for text with few real words at all, such as a
  * font whose letters extract as the wrong ones, or OCR of pictures.
  *
- * Paths resolve from process.cwd() (the repo root), as in gamesAssets.test.ts.
+ * Paths resolve from process.cwd() (the repo root), as in goldenSetQuotes.test.ts.
  */
 const ROOT = process.cwd();
 const RULES_TEXT_DIR = join(ROOT, 'rules-text');

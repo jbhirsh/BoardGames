@@ -1,12 +1,12 @@
 import { expect } from 'vitest';
 
 /**
- * The filter fields every table carries, for the data tests. A game, a game
- * inside one and a wishlist entry each state players and time twice, once
- * as text for the card (`players`, `dur`) and once as numbers for the
- * filters (`min`, `max`, `mins`), and nothing else notices when the
- * two drift: the card says one thing while the players or time filter does
- * another.
+ * The filter fields a wishlist entry carries, for its data test (the
+ * collection's are held to the same in api/_db/collectionRules.ts). An entry
+ * states players and time twice, once as text for the card (`players`,
+ * `dur`) and once as numbers for the filters (`min`, `max`, `mins`), and
+ * nothing else notices when the two drift: the card says one thing while
+ * the players or time filter does another.
  */
 interface Table {
   players: string;
@@ -16,7 +16,7 @@ interface Table {
   mins: number;
 }
 
-export const numbers = (s: string) => (s.match(/\d+/g) ?? []).map(Number);
+const numbers = (s: string) => (s.match(/\d+/g) ?? []).map(Number);
 
 /** The checks every table shares. */
 export function expectCoherentTable(t: Table, label: string) {

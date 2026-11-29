@@ -20,6 +20,7 @@ import {
   WISHLIST_SECTION_IDS,
 } from '../_lib/limits.js';
 import { SLUG_RE } from '../_lib/slug.js';
+import { COLLECTION_GROUPS } from './collectionRules.js';
 import { bggInfo, games, ownerAwards, rateLimits, suggestions, votes } from './schema.js';
 
 // Where box art comes from: a file the app serves, or a link (BoardGameGeek's).
@@ -74,6 +75,9 @@ export const gameRow = createInsertSchema(games, {
   bggId,
   year: (s) => s.int('A year is a whole number'),
   createdAt: when,
+  // The column has no CHECK (schema.ts says why), so its values are held here.
+  collectionGroup: () => z.enum(COLLECTION_GROUPS, 'A group has to be one of the collection’s').nullish(),
+  position: (s) => s.int('A place in the order is a whole number').min(0, 'A place in the order is 0 or more'),
 }).refine((g) => g.minPlayers <= g.maxPlayers, {
   message: "The fewest players can't be more than the most",
   path: ['maxPlayers'],

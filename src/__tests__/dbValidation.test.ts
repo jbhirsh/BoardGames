@@ -72,6 +72,15 @@ describe('the rows the database takes', () => {
     ]);
   });
 
+  it("hold a collection game's group and place, which their columns don't", () => {
+    const owned = { ...game, status: 'owned', collectionGroup: 'strat', position: 0 };
+    expect(checked(gameRow, owned, 'it')).toEqual(owned);
+    expect(problems(gameRow, { ...owned, collectionGroup: 'heavy', position: -1 })).toEqual([
+      '  collectionGroup: A group has to be one of the collection’s',
+      '  position: A place in the order is 0 or more',
+    ]);
+  });
+
   it("hold BoardGameGeek's data, the owner's awards and the counters to their shapes", () => {
     const info = {
       bggId: 13,
