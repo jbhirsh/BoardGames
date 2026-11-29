@@ -26,8 +26,9 @@ changing the module.
 
 ## Where names don't tell
 
-- `api/graphql.ts` is the one Vercel Function: GraphQL Yoga over `api/_schema.graphql`, its
-  resolvers in `api/_resolvers/`, each headed by its rules.
+- `api/graphql.ts` is the one Vercel Function, a re-export of the API's bundle
+  (`api/_bundle/`, vite.config.ts's `api` environment); the API is `api/_api.ts`: GraphQL Yoga
+  over `api/_schema.graphql`, its resolvers in `api/_resolvers/`, each headed by its rules.
 - `src/client/graphql.ts` is the browser's one way to the API; its operations are in
   `src/client/operations/*.graphql`.
 - The collection lives in the database (`games`, `sub_games`, `rulebooks`) and reaches the page
@@ -82,8 +83,18 @@ changing the module.
 - **Tests that run git must not inherit the hooks' `GIT_*` variables**, or they act on this
   repository: pre-push unsets them, and such a test strips them itself
   (`.github/scripts/eval-should-grade.test.mjs`).
-- **`rules-text/**` reaches `api/graphql.ts` only through `vercel.json`'s `includeFiles`**, by
-  the paths each rulebook's `key` names (`rulebooks.key`, as `/rules/<key>.pdf`). Re-run
+- **The function is a bundle the build command writes** (`npm run build`, `vite build --app`),
+  which Vercel then compiles `api/graphql.ts` against and traces: it runs the build command
+  before compiling functions, an order from its own code rather than its docs. A package the
+  bundle can't hold (a native addon) goes in `API_EXTERNALS` (vite.config.ts). The build fails
+  on an import left to Node but a built-in or one of those; on a free `__dirname` or
+  `__filename`, or a require of a computed path or of anything else, in the bundle's code; and on
+  the profiler in a chunk every start loads. `apiBundle.test.ts` loads the bundle beside only
+  `API_EXTERNALS` and checks its answers and spans.
+- **`rules-text/**` and the schema reach the function only through `vercel.json`'s
+  `includeFiles`**, read from the working directory (not beside the code, which runs from the
+  bundle), the rulebooks by the paths each rulebook's `key` names (`rulebooks.key`, as
+  `/rules/<key>.pdf`). Re-run
   `npm run rules-text` after changing a PDF (a newly added scan first gets
   `npm run rules-text-layer`, its OCR text layer); keep the quality test's allowlist short,
   with a reason for each file.
