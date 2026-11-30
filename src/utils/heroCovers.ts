@@ -42,8 +42,13 @@ export const STILL_COUNT = FAVOURITES.length;
  */
 export const SECONDS_PER_COVER = 2.4;
 
-/** Box art the site serves itself, which loads with the page and offline (see wantCovers). */
-const bundled = (img: string | undefined): img is string => img?.startsWith('/images/') === true;
+/**
+ * Box art in the site's own storage (#384), which the service worker saves
+ * once the games answer is in, so it shows offline (see wantCovers): a file
+ * under art/, at the store or on this site. Not a link to another server.
+ */
+const bundled = (img: string | undefined): img is string =>
+  img !== undefined && /^(https:\/\/[^/]+)?\/art\/[^/]+\.webp$/.test(img);
 
 /**
  * Every game in the collection with its art served from this site, the

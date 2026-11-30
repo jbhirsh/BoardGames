@@ -109,8 +109,9 @@ vi.mock('pdfjs-dist', () => {
     TextLayer,
     getDocument: (options: unknown) => {
       pdf.options = options;
-      pdf.opened.push((options as { url: string }).url);
-      const { url } = options as { url: string };
+      // The rulebook as it is named, without a warm's mark.
+      const url = (options as { url: string }).url.replace(/\?warm=1$/, '');
+      pdf.opened.push(url);
       const failing = url === pdf.failNext;
       if (failing) pdf.failNext = '';
       return {

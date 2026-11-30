@@ -10,11 +10,11 @@ export type Route =
   | 'games'
   /** A page: the network when there is one, the saved app when not. */
   | 'page'
-  /** A rulebook: the saved copy once it has been opened, ranges and all. */
+  /** A rulebook, on this site or in storage: the saved copy once it has been opened, ranges and all. */
   | 'rulebook'
   /** Part of this build's saved app (at install, or the reader's files with a rulebook): the saved copy first. */
   | 'shell'
-  /** Other files of the app (box art, code split off later, the rest of pdf.js's): saved as fetched. */
+  /** Other files (box art, code split off later, the rest of pdf.js's): saved as fetched. */
   | 'asset';
 
 /** The parts of a Request the route depends on. */
@@ -28,13 +28,24 @@ export interface RouteRequest {
  * Marks the range requests of a rulebook opened ahead of a tap (the reader
  * warming the page an answer cites), which the service worker answers
  * without saving the whole file: only the cited page's parts are fetched,
- * not a rulebook of several megabytes nobody may open.
+ * not a rulebook of several megabytes nobody may open. It is a query
+ * parameter of the address asked for, never a request header: a custom
+ * header on a request to the store would make the browser preflight it, and
+ * the store may refuse. The worker takes it off before it asks the network,
+ * so the store sees the plain address.
  */
-export const WARM_HEADER = 'X-Warm';
+export const WARM_PARAM = 'warm';
 
 /** Whether a rulebook request may have the service worker save the whole file: any but a warm one. */
-export function savesRulebook(headers: Pick<Headers, 'has'>): boolean {
-  return !headers.has(WARM_HEADER);
+export function savesRulebook(request: Pick<Request, 'url'>): boolean {
+  return !new URL(request.url).searchParams.has(WARM_PARAM);
+}
+
+/** A rulebook's address without the warm mark: what is fetched, and what a saved copy is kept under. */
+export function withoutWarm(url: string): string {
+  const parsed = new URL(url);
+  parsed.searchParams.delete(WARM_PARAM);
+  return parsed.href;
 }
 
 /**
@@ -75,7 +86,7 @@ export function rulebookSize({ status, headers }: SizedResponse): number | null 
  * SAVE_ON_OPEN_BELOW, while the browser isn't asked to save data. One of
  * unknown size waits to be asked, as a large one does.
  */
-export function savesOnOpen(request: Pick<Headers, 'has'>, response: SizedResponse, saveData: boolean): boolean {
+export function savesOnOpen(request: Pick<Request, 'url'>, response: SizedResponse, saveData: boolean): boolean {
   if (saveData || !savesRulebook(request)) return false;
   const size = rulebookSize(response);
   return size !== null && size < SAVE_ON_OPEN_BELOW;
@@ -96,13 +107,28 @@ const RULEBOOK = /^\/rules\/[^/]+\.pdf$/;
 const GAMES_PATH = '/api/graphql';
 
 /**
+ * The public address of a Vercel Blob store (api/_lib/blobFiles.ts), where
+ * the rulebooks and box art are (#384): the one host besides this site the
+ * worker answers for, and only for the two folders the site's files are in.
+ * Any store's, deliberately: the worker may share no code with the app and
+ * the store's id is in no build input it could rely on (previews, forks and
+ * local builds have no token, so a build-time constant would need a
+ * fallback to this very pattern). What this widens is small: the worker
+ * only answers requests the page itself makes, saves a file only when the
+ * page asks (a rulebook it opens, or an address the games answer names), and
+ * prunes only against that answer.
+ */
+const STORE = /^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com$/;
+const STORED_ART = /^\/art\/[^/]+\.webp$/;
+
+/**
  * Where the service worker keeps the games query's last answer: one key
  * for every build, so a deploy that changes the query's text still has
  * last night's answer offline. The query takes no variables, so one answer
  * is all there is.
  */
 export const GAMES_KEY = '/api/graphql?operationName=Games';
-const ASSET = /^\/(assets|images|pdfjs)\//;
+const ASSET = /^\/(assets|art|pdfjs)\//;
 
 /**
  * Which of the service worker's strategies a request takes. `shell` lists the
@@ -113,6 +139,11 @@ export function routeFor({ url, method, mode }: RouteRequest, origin: string, sh
   const { origin: from, pathname, searchParams } = new URL(url);
   if (from === origin && pathname === GAMES_PATH && method === 'GET' && searchParams.get('operationName') === 'Games') {
     return 'games';
+  }
+  if (STORE.test(from)) {
+    // The store's own files: its PDFs, read in ranges, and its box art.
+    if (RULEBOOK.test(pathname) && (method === 'GET' || method === 'HEAD')) return 'rulebook';
+    return STORED_ART.test(pathname) && method === 'GET' ? 'asset' : 'skip';
   }
   if (from !== origin || pathname.startsWith('/api/')) return 'skip';
   // A rulebook comes before pages: opened in a tab of its own (a citation

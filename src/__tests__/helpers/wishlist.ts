@@ -19,6 +19,8 @@ const SOURCES = { curated: 'CURATED', friend: 'FRIEND', owner: 'OWNER' } as cons
 /** The seed's wishlist as the games query answers it. */
 const LISTED: ListedGame[] = seed.wishlist.map((g) => ({
   ...g,
+  // Its art as the indexing run records it (#384), on this site's own paths, which are the store's too.
+  art: { url: `/art/${g.id}.webp` },
   source: SOURCES[g.source as keyof typeof SOURCES],
   note: '',
 }));

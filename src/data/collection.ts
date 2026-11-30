@@ -3,12 +3,15 @@ import type { DetailSection, ExtraRulebook, Game, GroupId, KeywordId, SubGame, S
 
 // The collection as the games query answers it (Query.games's `collection`,
 // #290's part 4, in data/seed.json's shape), turned into the `Game`s the
-// page reads (GamesProvider, through utils/collectionAnswer.ts, which also
-// leaves out what this build lacks). Pure, and in src/data so e2e may use it
-// too. A game's box art and rulebooks are named by their keys: each
-// rulebook's PDF is /rules/<key>.pdf. A keyword this build doesn't know (one added since it was
-// built) is left off, as the wishlist's are. The group and kind are the
-// API's, held to the same lists as the app's (api/_db/collectionRules.ts).
+// page reads (GamesProvider, through utils/collectionAnswer.ts). Pure, and in
+// src/data so e2e may use it too. A game's box art and each rulebook's PDF
+// are in storage (#384), at the addresses the answer gives: a game or a
+// rulebook the indexing run hasn't seen yet has none (null, or absent from
+// an answer saved before the files moved), and the page shows it with no art
+// or no PDF, as a game on its way is. A keyword this build doesn't know (one
+// added since it was built) is left off, as the wishlist's are. The group and
+// kind are the API's, held to the same lists as the app's
+// (api/_db/collectionRules.ts).
 
 /** A rulebook tab as the answer lists it: a game's own has `sub` and `slug` null. */
 export interface AnsweredRulebook {
@@ -18,6 +21,16 @@ export interface AnsweredRulebook {
   /** A further rulebook's name. */
   slug: string | null;
   label: string | null;
+  /** Where its PDF is, its size in bytes and its hash; null before the indexing run, absent from an answer saved before the files moved. */
+  url?: string | null;
+  size?: number | null;
+  hash?: string | null;
+}
+
+/** A game's box art in storage. */
+interface AnsweredArt {
+  url: string;
+  hash: string;
 }
 
 /** What a game and a game inside one both carry, as the answer gives it. */
@@ -48,24 +61,34 @@ export interface AnsweredGame extends AnsweredTable {
   group: GroupId;
   description: string;
   keywords: readonly string[];
+  /** The art as it was before the files moved: a path no longer served, which the page ignores. */
   image: string;
+  /** Its box art in storage; null before the indexing run, absent from an answer saved before the files moved. */
+  art?: AnsweredArt | null;
   bggSummary: boolean;
   houseRules: NonNullable<Game['houseRules']>;
   rulebooks: AnsweredRulebook[];
   subgames: AnsweredSubGame[];
 }
 
-const pdf = (key: string) => `/rules/${key}.pdf`;
-
-/** A game's or a game inside one's rulebooks (`sub` null for the game's own), as `Game` holds them. */
-function rulesOf(books: AnsweredRulebook[], sub: string | null): Pick<SubGame, 'rules' | 'rulesLabel' | 'moreRules'> {
-  const own = books.find((r) => r.sub === sub && r.slug === null);
+/**
+ * A game's or a game inside one's rulebooks (`sub` null for the game's own),
+ * as `Game` holds them: only those the answer gives a PDF for, as a tab with
+ * no file would open nothing.
+ */
+function rulesOf(
+  books: AnsweredRulebook[],
+  sub: string | null,
+): Pick<SubGame, 'rules' | 'rulesBytes' | 'rulesLabel' | 'moreRules'> {
+  const own = books.find((r) => r.sub === sub && r.slug === null && r.url);
   const more = books.flatMap((r): ExtraRulebook[] =>
-    r.sub === sub && r.slug !== null ? [{ slug: r.slug, label: r.label ?? r.slug, pdf: pdf(r.key) }] : [],
+    r.sub === sub && r.slug !== null && r.url
+      ? [{ slug: r.slug, label: r.label ?? r.slug, pdf: r.url, ...(r.size == null ? {} : { bytes: r.size }) }]
+      : [],
   );
   return {
-    ...(own ? { rules: pdf(own.key) } : {}),
-    ...(own?.label ? { rulesLabel: own.label } : {}),
+    ...(own?.url ? { rules: own.url, ...(own.size == null ? {} : { rulesBytes: own.size }) } : {}),
+    ...(own?.url && own.label ? { rulesLabel: own.label } : {}),
     ...(more.length > 0 ? { moreRules: more } : {}),
   };
 }
@@ -101,7 +124,7 @@ export function collectionGame(g: AnsweredGame): Game {
     slug: g.id,
     desc: g.description,
     kw: g.keywords.filter((k): k is KeywordId => Object.hasOwn(KW, k)),
-    img: g.image,
+    ...(g.art ? { img: g.art.url } : {}),
     group: g.group,
     detail: g.detail,
     ...(g.bggSummary ? { bggSummary: true } : {}),

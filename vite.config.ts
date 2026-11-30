@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { isBuiltin } from 'node:module';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,7 +8,7 @@ import { configDefaults } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
-import { PDFJS_DECODERS, savedWhen, WISHLIST_ART_DIR } from './src/utils/precache.ts';
+import { PDFJS_DECODERS, savedWhen } from './src/utils/precache.ts';
 
 // pdf.js loads its image decoders (JPEG 2000, JBIG2, colour profiles) and the
 // standard fonts at run time, by URL, so they can't go through the bundle.
@@ -48,14 +48,15 @@ function pdfjsAssets(): Plugin {
   };
 }
 
-// public/ files saved at install, beside the build's own: the collection's
-// box art, the word checker's lists, the headings' font, the favicons and
-// the manifest (the home-screen icons are copied on install). Rulebooks
-// are saved one by one (src/sw/sw.ts), not here: a small one when it is
-// first opened, any from the rules page's Save for offline button.
+// public/ files saved at install, beside the build's own: the word
+// checker's lists, the headings' font, the favicons and the manifest (the
+// home-screen icons are copied on install). Rulebooks and box art are in
+// Vercel Blob (#384), not here, and are saved by the worker from what the
+// games answer names (src/sw/sw.ts): the art once the answer is saved, a
+// small rulebook when it is first opened, any from the rules page's Save for
+// offline button.
 const PRECACHE_PUBLIC: Record<string, (file: string) => boolean> = {
   '': (file) => /^(favicon-|apple-touch-icon).*\.png$|\.webmanifest$/.test(file),
-  images: (file) => file.endsWith('.webp'),
   words: (file) => file.endsWith('.txt'),
   fonts: (file) => file.endsWith('.woff2'),
 };
@@ -92,8 +93,7 @@ function loadedWith(roots: string[], importsOf: (name: string) => string[] | und
 // saves at install, the rulebook reader's files it saves with the first
 // rulebook (src/utils/precache.ts sorts them), a version naming that saved
 // copy (a hash of index.html and every one of them, so a build that changes
-// none keeps it) and a hash of each rulebook and of each wishlist box art,
-// so a saved one is dropped once its file changes.
+// none keeps it).
 function serviceWorker(): Plugin {
   let publicDir = '';
   const hashOf = (...parts: (string | Uint8Array)[]) => {
@@ -183,42 +183,10 @@ function serviceWorker(): Plugin {
       const readerPaths = [...reader.keys()].sort();
       const saved = new Map([...files, ...reader]);
       const version = hashOf(html.source, ...[...saved.keys()].sort().flatMap((path) => [path, saved.get(path)!]));
-      const rulebooks = Object.fromEntries(
-        readdirSync(join(publicDir, 'rules'))
-          .filter((file) => file.endsWith('.pdf'))
-          .map((file) => [`/rules/${file}`, hashOf(readFileSync(join(publicDir, 'rules', file)))]),
-      );
-      // The wishlist's box art, saved as fetched, by the same hash.
-      const art = Object.fromEntries(
-        readdirSync(join(publicDir, WISHLIST_ART_DIR)).map((file) => [
-          `/${WISHLIST_ART_DIR}/${file}`,
-          hashOf(readFileSync(join(publicDir, WISHLIST_ART_DIR, file))),
-        ]),
-      );
-      sw.code = `const __PRECACHE__=${JSON.stringify(paths)},__READER__=${JSON.stringify(readerPaths)},__SW_VERSION__=${JSON.stringify(version)},__RULEBOOKS__=${JSON.stringify(rulebooks)},__ART__=${JSON.stringify(art)};${sw.code}`;
+      sw.code = `const __PRECACHE__=${JSON.stringify(paths)},__READER__=${JSON.stringify(readerPaths)},__SW_VERSION__=${JSON.stringify(version)};${sw.code}`;
     },
   };
 }
-
-// Each rulebook's size in bytes, by its path, for the rules page to tell
-// offline whether opening one would have saved it (src/pdfjs/saved.ts):
-// the HEAD that asks its size online has no answer then. The page also
-// leaves out a rulebook the database names but this build has no file for
-// (src/context/GamesContext.tsx), as its Rules link then searches the web.
-const RULES = fileURLToPath(new URL('./public/rules/', import.meta.url));
-const RULEBOOK_SIZES = Object.fromEntries(
-  readdirSync(RULES)
-    .filter((file) => file.endsWith('.pdf'))
-    .map((file) => [`/rules/${file}`, statSync(join(RULES, file)).size]),
-);
-
-// The collection's box art, by path, for the page to leave out art the
-// database names but this build doesn't have (src/context/GamesContext.tsx):
-// a game added after the build gets its file with the next deploy.
-const IMAGES = fileURLToPath(new URL('./public/images/', import.meta.url));
-const BOX_ART = readdirSync(IMAGES)
-  .filter((file) => file.endsWith('.webp'))
-  .map((file) => `/images/${file}`);
 
 // The API (#379): api/_api.ts and its packages bundled for Node, as ESM,
 // into api/_bundle/, which api/graphql.ts, the function Vercel deploys,
@@ -481,8 +449,6 @@ const config: UserConfig = {
   // The browser's, here for every environment, as Vitest reads only these:
   // the API names none, so none reaches its bundle.
   define: {
-    __RULEBOOK_SIZES__: JSON.stringify(RULEBOOK_SIZES),
-    __BOX_ART__: JSON.stringify(BOX_ART),
     // Vercel's environment (production, preview or development), for
     // Sentry's `environment` (src/instrument.ts); null outside Vercel.
     __VERCEL_ENV__: JSON.stringify(process.env.VERCEL_ENV ?? null),
@@ -498,9 +464,10 @@ const config: UserConfig = {
   worker: {
     format: 'es',
   },
-  // Vercel advertises byte ranges on static files, and the rulebook reader
-  // relies on them to fetch only the pages it shows. The preview server
-  // serves ranges but doesn't say so; say it, so e2e runs match production.
+  // The rulebook reader relies on byte ranges to fetch only the pages it
+  // shows, which Vercel Blob serves (#384). The preview server serves ranges
+  // but doesn't say so; say it, so e2e runs match production. The e2e files
+  // (fixtures/) are served by the plugin below.
   preview: {
     headers: { 'Accept-Ranges': 'bytes' },
   },

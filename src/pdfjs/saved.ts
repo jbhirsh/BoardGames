@@ -18,10 +18,27 @@ export interface Online {
 }
 
 /**
+ * Where a rulebook saved before the files moved to storage (#384) was kept:
+ * the same path on this site, which is the one on the store too. The service
+ * worker reads such a copy for the rulebook's new address (legacyKey in
+ * src/sw/shell.ts, written out here likewise), kept while its hash is the
+ * one the games answer gives. Null for an address already on this site.
+ */
+function legacyKey(src: string): string | null {
+  try {
+    const url = new URL(src, location.href);
+    return url.origin === location.origin || !url.pathname.startsWith('/') ? null : url.pathname;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Whether the service worker has the rulebook saved, so reading it costs no
- * data and works offline. Without a service worker in charge of the page,
- * nothing would answer from the copy, so none counts. Matched as the
- * service worker matches (MATCH in src/sw/shell.ts).
+ * data and works offline, under its address or under the one it had before
+ * the files moved. Without a service worker in charge of the page, nothing
+ * would answer from the copy, so none counts. Matched as the service worker
+ * matches (MATCH in src/sw/shell.ts).
  */
 export async function savedCopy(
   src: string,
@@ -29,8 +46,12 @@ export async function savedCopy(
   store: CacheStorage | undefined = globalThis.caches,
 ): Promise<boolean> {
   if (!store || !nav.serviceWorker?.controller) return false;
+  const legacy = legacyKey(src);
   try {
-    return (await store.match(src, { cacheName: SAVED, ignoreVary: true })) !== undefined;
+    for (const key of legacy === null ? [src] : [src, legacy]) {
+      if ((await store.match(key, { cacheName: SAVED, ignoreVary: true })) !== undefined) return true;
+    }
+    return false;
   } catch {
     return false;
   }
@@ -93,32 +114,15 @@ export async function outOfReach(
  */
 export const SAVE_ON_OPEN_BELOW = 3_000_000;
 
-/** Each rulebook's size in bytes, by its path, written in at build time (vite.config.ts). */
-declare const __RULEBOOK_SIZES__: Readonly<Record<string, number>>;
-const SIZES = __RULEBOOK_SIZES__;
-
-/**
- * A rulebook's size in bytes, from the build, so the rules page shows it
- * from its first paint, online or not; null for a path the build has no
- * file at.
- */
-export function rulebookBytes(src: string, sizes: Readonly<Record<string, number>> = SIZES): number | null {
-  return Object.hasOwn(sizes, src) ? sizes[src] : null;
-}
-
 /**
  * Whether opening a rulebook leaves it unsaved until Save for offline is
- * tapped: it is too large to save itself on opening, or the browser is
- * asked to save data (savingData in utils/offline.ts), when none does.
+ * tapped: it is too large to save itself on opening (`bytes`, its size from
+ * the games answer, null where that has none), or the browser is asked to
+ * save data (savingData in utils/offline.ts), when none does.
  */
-export function waitsForSave(
-  src: string,
-  sizes: Readonly<Record<string, number>> = SIZES,
-  nav: object = navigator,
-): boolean {
+export function waitsForSave(bytes: number | null, nav: object = navigator): boolean {
   return (
-    (sizes[src] ?? 0) >= SAVE_ON_OPEN_BELOW ||
-    (nav as { connection?: { saveData?: unknown } }).connection?.saveData === true
+    (bytes ?? 0) >= SAVE_ON_OPEN_BELOW || (nav as { connection?: { saveData?: unknown } }).connection?.saveData === true
   );
 }
 

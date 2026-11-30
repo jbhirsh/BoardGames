@@ -20,7 +20,8 @@ const pdf = vi.hoisted(() => ({
 vi.mock('pdfjs-dist', () => ({
   PDFWorker: class {},
   getDocument: (options: { url: string }) => {
-    const { url } = options;
+    // The rulebook as it is named, without a warm's mark (asserted on `options` below).
+    const url = options.url.replace(/\?warm=1$/, '');
     pdf.opened.push(url);
     pdf.options.push(options);
     const doc = {
@@ -54,7 +55,7 @@ vi.mock('pdfjs-dist', () => ({
   },
 }));
 
-import { WARM_HEADER } from '../utils/offline';
+import { WARM_PARAM } from '../utils/offline';
 import {
   closeKept,
   heldDocument,
@@ -178,8 +179,10 @@ describe('warmPage', () => {
       iccUrl: '/pdfjs/iccs/',
       disableAutoFetch: true,
       disableStream: true,
-      httpHeaders: { [WARM_HEADER]: '1' },
+      url: `/a.pdf?${WARM_PARAM}=1`,
     });
+    // The mark is in the address, never a request header: a custom header on a request to the store would be preflighted.
+    expect(pdf.options[0]).not.toHaveProperty('httpHeaders');
     // Small: what pdf.js keeps of a page doesn't depend on its size.
     expect(pdf.rendered).toEqual([['/a.pdf', 2, 64]]);
     expect(pdf.texts).toEqual([['/a.pdf', 2]]);
@@ -195,6 +198,7 @@ describe('warmPage', () => {
       delete (navigator as { serviceWorker?: unknown }).serviceWorker;
     }
     expect(pdf.options[0]).not.toHaveProperty('httpHeaders');
+    expect(pdf.options[0]).toMatchObject({ url: '/a.pdf' });
     expect(pdf.rendered).toEqual([['/a.pdf', 2, 64]]);
   });
 

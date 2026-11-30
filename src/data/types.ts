@@ -35,6 +35,8 @@ export interface ExtraRulebook {
   slug: string;
   label: string;
   pdf: string;
+  /** The PDF's size in bytes, where the games answer says. */
+  bytes?: number;
 }
 
 /** One of our table's changes to a game's printed rules. */
@@ -59,15 +61,22 @@ export interface DetailSection {
  */
 interface TableInfo extends Pick<Filterable, 'name' | 'min' | 'max' | 'dur' | 'mins' | 'bgg' | 'weight'> {
   /**
-   * Names its rulebook: a game's is /rules/<slug>.pdf, and a game inside
-   * one, whose slug is unique within the game, /rules/<game>.<slug>.pdf.
+   * Names its rulebook in storage (#384): a game's is rules/<slug>.pdf, and a
+   * game inside one, whose slug is unique within the game,
+   * rules/<game>.<slug>.pdf.
    */
   slug: string;
   players: string;
   short: string;
   yt: string;
-  /** Absent on a game inside another when no rulebook is bundled (the rules came in the box). */
+  /**
+   * The address of its PDF. Absent on a game inside another when no rulebook
+   * is bundled (the rules came in the box), and on one whose file the
+   * indexing run hasn't seen.
+   */
   rules?: string;
+  /** The size of `rules` in bytes, where the games answer says. */
+  rulesBytes?: number;
   /**
    * The rules page's tab for `rules`; when absent, a game's says "Base
    * game" ("Overview" for a deck) and a game inside one's its name.
@@ -132,18 +141,18 @@ export interface Filterable {
 
 export interface Game extends Filterable, TableInfo {
   /**
-   * Box art, a path on this site (/images/<slug>.webp). Absent when this
-   * build has no file there (art added to the collection after it was
-   * built), so the art's place shows empty rather than a broken image.
+   * Box art, the address of its file in storage (#384). Absent until the
+   * indexing run has seen the file, so the art's place shows empty rather
+   * than a broken image.
    */
   img?: string;
   /**
-   * Its own rulebook, /rules/<slug>.pdf. A game the owner moved from the
-   * wishlist on the site has none, on its way or on the shelf, and its
-   * Rules link searches the web instead; so may a game on its way from the
-   * import
-   * (api/_db/collectionRules.ts holds every other imported game on the
-   * shelf to a PDF).
+   * Its own rulebook's PDF. A game the owner moved from the wishlist on the
+   * site has none, on its way or on the shelf, and its Rules link searches
+   * the web instead; so may a game on its way from the import, and one whose
+   * file the indexing run hasn't seen (api/_db/collectionRules.ts holds every
+   * other imported game on the shelf to a rulebook, and scripts/index-files.ts
+   * each rulebook to its file).
    */
   rules?: string;
   /**

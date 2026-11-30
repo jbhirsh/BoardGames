@@ -36,15 +36,19 @@ describe('wantCovers', () => {
   const entry = (id: string, img?: string): WishlistItem => ({ ...WISHLIST[0], id, name: id.toUpperCase(), img });
 
   it("takes the entries with bundled art, in the wishlist's order", () => {
-    const covers = wantCovers([entry('a', '/images/wishlist/a.jpg'), entry('b'), entry('c', '/images/wishlist/c.png')]);
+    const store = 'https://store1.public.blob.vercel-storage.com';
+    const covers = wantCovers([entry('a', `${store}/art/a-0123456789ab.webp`), entry('b'), entry('c', '/art/c.webp')]);
     expect(covers).toEqual([
-      { id: 'a', name: 'A', img: '/images/wishlist/a.jpg', anchor: 'wish-a' },
-      { id: 'c', name: 'C', img: '/images/wishlist/c.png', anchor: 'wish-c' },
+      { id: 'a', name: 'A', img: `${store}/art/a-0123456789ab.webp`, anchor: 'wish-a' },
+      { id: 'c', name: 'C', img: '/art/c.webp', anchor: 'wish-c' },
     ]);
   });
 
-  it('leaves out a suggestion whose art is a BoardGameGeek thumbnail', () => {
+  it('leaves out a suggestion whose art is a BoardGameGeek thumbnail, and art at the path the site served it at before the files moved', () => {
     expect(wantCovers([entry('s', 'https://cf.geekdo-images.com/x/pic1.jpg')])).toEqual([]);
+    expect(
+      wantCovers([entry('o', '/images/wishlist/o.webp'), entry('p', 'https://x.example/other/art/p.webp')]),
+    ).toEqual([]);
   });
 
   it('covers every compiled-in entry that has art', () => {
