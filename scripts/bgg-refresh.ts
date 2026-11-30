@@ -1,5 +1,5 @@
 // Keeps `bgg_info` (api/_db/schema.ts) current: in a production build, after
-// the migrations and the collection's import (vercel.json's buildCommand),
+// the migrations (vercel.json's buildCommand; the build has no import step),
 // it fills the row of any BGG id the site knows but the table lacks (a game
 // new in the collection's rows, the games inside them included; a wishlist
 // game BGG didn't answer for), then refreshes the
