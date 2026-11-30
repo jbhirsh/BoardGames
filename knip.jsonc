@@ -12,8 +12,10 @@
     // the bundle itself, and so does knip).
     "api/_api.ts",
     "api/_bundle/graphql.d.mts",
-    // Run as a child process by extract-rules-text.mjs.
+    // Run as a child process by extract-rules-text.mjs (and so by index-files.ts).
     "scripts/ocr-pdfs.mjs",
+    // The types of extract-rules-text.mjs, which scripts/index-files.ts imports.
+    "scripts/extract-rules-text.d.mts",
     // Scenarios, which PR GIFs (pr-gif.yml) records when a PR changes one and
     // `npm run pr-gif` takes on the command line, and the setup module
     // .github/ci.json names: jbhirsh/ci's GIF tool loads them.

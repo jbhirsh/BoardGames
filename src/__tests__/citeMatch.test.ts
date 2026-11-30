@@ -5,12 +5,13 @@ import { join } from 'path';
 import { citingClause, findCited, lineBreaks, passageStart, stem, words, type StyledRun } from '../utils/citeMatch';
 import { pageText } from '../utils/pdfSearch';
 
-/** A page of a rulebook's extracted text (rules-text/), as the reader's text layer reads it. */
+/**
+ * One page of a rulebook's extracted text, as the reader's text layer reads
+ * it: an excerpt kept in fixtures/rules-text/ (the books' text is in the
+ * database, #384), from the page the cases below name.
+ */
 function page(file: string, n: number): string {
-  const text = readFileSync(join(process.cwd(), 'rules-text', `${file}.txt`), 'utf8');
-  const start = text.indexOf(`[Page ${n}]`);
-  const end = text.indexOf(`[Page ${n + 1}]`);
-  return text.slice(start + `[Page ${n}]`.length, end < 0 ? undefined : end);
+  return readFileSync(join(import.meta.dirname, 'fixtures', 'rules-text', `${file}-page-${n}.txt`), 'utf8');
 }
 
 /** The words a match covers, on one line. */

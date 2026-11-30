@@ -36,7 +36,6 @@ on:
       - "scripts/check-auth-env.ts"
       - "scripts/bgg-refresh.ts"
       - "vite.config.ts"
-      - "rules-text/**"
       - ".github/workflows/bench.yml"
   push:
     branches: [main]

@@ -58,10 +58,11 @@ describe('vercel.json rewrites', () => {
 });
 
 describe('vercel.json functions', () => {
-  it('ships the files the API reads at run time, from the working directory, beside its bundle', () => {
-    // api/_resolvers/index.ts reads the schema, api/_lib/rulesAssistant.ts
-    // the rules text; the bundle in api/_bundle/ names neither file itself.
-    expect(config.functions?.['api/graphql.ts']?.includeFiles).toBe('{rules-text/**,api/_schema.graphql}');
+  it('ships the one file the API reads at run time, from the working directory, beside its bundle', () => {
+    // api/_resolvers/index.ts reads the schema, which the bundle in
+    // api/_bundle/ doesn't name itself; the rules text is in the database
+    // (#384), not on disk.
+    expect(config.functions?.['api/graphql.ts']?.includeFiles).toBe('api/_schema.graphql');
   });
 
   it('gives every API function its own time limit, of at most 60 s', () => {

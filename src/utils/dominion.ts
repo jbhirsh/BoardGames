@@ -1,5 +1,5 @@
 // Dominion's final count, for the score pad (components/DominionPad.tsx),
-// from the second-edition rulebooks in public/rules: the base game
+// from the second-edition rulebooks (the PDFs in Blob, #384): the base game
 // (dominion.pdf) and Intrigue (dominion.intrigue.pdf).
 
 /** The cards every game has that score: the basic Victory cards, and Curses. */
