@@ -8,13 +8,19 @@ import { pickRandom } from '../utils/pickRandom';
 import { pickFresh, resolvePick, type Pick } from '../utils/resolvePick';
 import { tableFiltered } from '../utils/filterGames';
 import { rulebookPath } from '../utils/rulebooks';
+import { rulesURL } from '../utils/urls';
 import { DUR_LABELS, playersLabel } from '../data/keywords';
 import Backdrop from './Backdrop';
+import ExternalLink from './ExternalLink';
 import { FROM_LIST } from '../utils/fromList';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { useScrollLock } from '../hooks/useScrollLock';
 import { DiceIcon } from './Icons';
 import { phoneActionClass, pickButtonClass, pickHeaderClass } from './sharedClasses';
+
+// The pick's filled button, View rules.
+const viewRulesClass =
+  'inline-flex h-9 cursor-pointer items-center rounded-control bg-blue-fill px-4 text-[13px] font-semibold text-on-fill [transition:background_0.15s,border-color_0.15s] hover:bg-blue-fill-hover';
 
 const SPIN_MS = 1400;
 const TICK_MS = 75;
@@ -228,21 +234,30 @@ export default function RandomPicker({
                   >
                     Pick again
                   </button>
-                  <button
-                    type="button"
-                    className="h-9 cursor-pointer rounded-control bg-blue-fill px-4 text-[13px] font-semibold text-on-fill [transition:background_0.15s,border-color_0.15s] hover:bg-blue-fill-hover"
-                    onClick={() => {
-                      const to = rulebookPath(current.slug, sub?.rules ? sub.slug : undefined);
-                      // Closed at once, before leaving: the scroll lock's
-                      // cleanup puts the list back at its offset, and the
-                      // router saves that offset for Back as the navigation
-                      // starts. Still pinned, the page would read as 0.
-                      flushSync(close);
-                      navigate(to, { state: FROM_LIST });
-                    }}
-                  >
-                    View rules
-                  </button>
+                  {current.rules || sub?.rules ? (
+                    <button
+                      type="button"
+                      className={viewRulesClass}
+                      onClick={() => {
+                        const to = rulebookPath(current.slug, sub?.rules ? sub.slug : undefined);
+                        // Closed at once, before leaving: the scroll lock's
+                        // cleanup puts the list back at its offset, and the
+                        // router saves that offset for Back as the navigation
+                        // starts. Still pinned, the page would read as 0.
+                        flushSync(close);
+                        navigate(to, { state: FROM_LIST });
+                      }}
+                    >
+                      View rules
+                    </button>
+                  ) : (
+                    // A game with no rulebook of its own (one the owner moved
+                    // on the site) has no rules page to open: the web search
+                    // its Rules button makes, as RulesLink does.
+                    <ExternalLink className={viewRulesClass} href={rulesURL(current.name)}>
+                      View rules
+                    </ExternalLink>
+                  )}
                 </div>
               )}
               <button

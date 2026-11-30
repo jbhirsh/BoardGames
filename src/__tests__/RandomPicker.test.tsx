@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } fr
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useParams, useLocation, type Location } from 'react-router';
 import { SHELF } from './helpers/collection';
+import { rulesURL } from '../utils/urls';
 import RandomPicker from '../components/RandomPicker';
 import { pickRandom } from '../utils/pickRandom';
 import { cameFromList } from '../utils/fromList';
@@ -311,6 +312,25 @@ describe('RandomPicker', () => {
     } finally {
       scrollTo.mockRestore();
     }
+  });
+
+  it('offers View rules as the web search its Rules button makes for a game with no rulebook, not a page that would end on not-found', () => {
+    const bare = { ...SHELF[0], rules: undefined, moreRules: undefined, subgames: undefined };
+    render(
+      <MemoryRouter>
+        <CollectionFixture collection={[bare]}>
+          <FilterProvider>
+            <RandomPicker />
+          </FilterProvider>
+        </CollectionFixture>
+      </MemoryRouter>,
+    );
+    act(() => fireEvent.click(screen.getByRole('button', { name: /^Pick for us$/ })));
+    act(() => vi.advanceTimersByTime(2000));
+    expect(screen.queryByRole('button', { name: /View rules/ })).toBeNull();
+    const link = screen.getByRole('link', { name: 'View rules' });
+    expect(link).toHaveAttribute('href', rulesURL(bare.name));
+    expect(link).toHaveAttribute('target', '_blank');
   });
 });
 
