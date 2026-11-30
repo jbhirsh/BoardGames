@@ -8,11 +8,13 @@ import {
   savesOnOpen,
   savesRulebook,
   savingData,
-  WARM_HEADER,
+  WARM_PARAM,
+  withoutWarm,
 } from '../utils/offline';
 
 const ORIGIN = 'https://game-room.example';
-const SHELL = new Set(['/assets/index-abc.js', '/words/enable.txt', '/images/catan.webp']);
+const SHELL = new Set(['/assets/index-abc.js', '/words/enable.txt', '/favicon-32.png']);
+const STORE = 'https://store1.public.blob.vercel-storage.com';
 const route = (path: string, method = 'GET', mode = 'no-cors', origin = ORIGIN) =>
   routeFor({ url: `${origin}${path}`, method, mode }, ORIGIN, SHELL);
 
@@ -33,6 +35,36 @@ describe('routeFor', () => {
   it('leaves other sites alone', () => {
     expect(route('/api/rest_v1/page/definition/cat', 'GET', 'cors', 'https://en.wiktionary.org')).toBe('skip');
     expect(route('/rules/catan.pdf', 'GET', 'no-cors', 'https://elsewhere.example')).toBe('skip');
+  });
+
+  it("answers for the store's rulebooks as for this site's, ranges and all, and saves its box art as fetched", () => {
+    const store = (path: string, method = 'GET', mode = 'cors') => route(path, method, mode, STORE);
+    expect(store('/rules/catan.pdf')).toBe('rulebook');
+    expect(store('/rules/catan.cities-and-knights.pdf', 'HEAD')).toBe('rulebook');
+    expect(store('/rules/catan.pdf', 'POST')).toBe('skip');
+    expect(store('/art/catan-0123456789ab.webp')).toBe('asset');
+    expect(store('/art/catan-0123456789ab.webp', 'HEAD')).toBe('skip');
+    // Only those two folders and kinds, and only the store's host, over https.
+    for (const path of [
+      '/notes.txt',
+      '/art/catan.png',
+      '/art/nested/x.webp',
+      '/rules/nested/x.pdf',
+      '/rules/x.txt',
+      '/',
+    ]) {
+      expect(store(path), path).toBe('skip');
+    }
+    for (const host of [
+      'https://store1.public.blob.vercel-storage.com.evil.example',
+      'http://store1.public.blob.vercel-storage.com',
+      'https://evil.example',
+      'https://public.blob.vercel-storage.com',
+      'https://store1.blob.vercel-storage.com',
+    ]) {
+      expect(route('/rules/catan.pdf', 'GET', 'cors', host), host).toBe('skip');
+      expect(route('/art/catan-0123456789ab.webp', 'GET', 'cors', host), host).toBe('skip');
+    }
   });
 
   it('answers pages from the network with the saved app behind it', () => {
@@ -56,12 +88,12 @@ describe('routeFor', () => {
   it('answers precached files from the cache first', () => {
     expect(route('/assets/index-abc.js')).toBe('shell');
     expect(route('/words/enable.txt')).toBe('shell');
-    expect(route('/images/catan.webp')).toBe('shell');
+    expect(route('/favicon-32.png')).toBe('shell');
   });
 
   it("saves the app's other files as they are fetched", () => {
     expect(route('/assets/later-chunk-def.js')).toBe('asset');
-    expect(route('/images/wishlist/ark-nova.jpg')).toBe('asset');
+    expect(route('/art/ark-nova-0123456789ab.webp')).toBe('asset');
     expect(route('/pdfjs/wasm/openjpeg.wasm')).toBe('asset');
     // Only from the top of the site.
     expect(route('/old/assets/index-abc.js')).toBe('skip');
@@ -71,20 +103,29 @@ describe('routeFor', () => {
     expect(route('/_vercel/insights/script.js')).toBe('skip');
     expect(route('/sw.js')).toBe('skip');
     expect(route('/assets/index-abc.js', 'HEAD')).toBe('skip');
-    expect(route('/images/catan.webp', 'POST')).toBe('skip');
+    expect(route('/art/catan.webp', 'POST')).toBe('skip');
+    // The art the site served itself before the files moved to storage is gone, so nothing is saved for it.
+    expect(route('/images/catan.webp')).toBe('skip');
     expect(route('/', 'POST', 'navigate')).toBe('skip');
   });
 });
 
 describe('savesRulebook', () => {
   it("saves the whole rulebook for a reader's request", () => {
-    expect(savesRulebook(new Headers({ Range: 'bytes=0-65535' }))).toBe(true);
-    expect(savesRulebook(new Headers())).toBe(true);
+    expect(savesRulebook({ url: 'https://x.example/rules/a.pdf' })).toBe(true);
+    expect(savesRulebook({ url: 'https://store1.public.blob.vercel-storage.com/rules/a.pdf?x=1' })).toBe(true);
   });
 
-  it('saves nothing for a warm request, which fetches only its ranges', () => {
-    expect(WARM_HEADER).toBe('X-Warm');
-    expect(savesRulebook(new Headers({ Range: 'bytes=0-65535', [WARM_HEADER]: '1' }))).toBe(false);
+  it('saves nothing for a warm request, which fetches only its ranges: marked in its address, not by a header', () => {
+    expect(WARM_PARAM).toBe('warm');
+    expect(savesRulebook({ url: 'https://x.example/rules/a.pdf?warm=1' })).toBe(false);
+    expect(savesRulebook({ url: 'https://store1.public.blob.vercel-storage.com/rules/a.pdf?warm=1' })).toBe(false);
+  });
+
+  it('takes the mark off for the address that is fetched and kept, and nothing else', () => {
+    expect(withoutWarm('https://x.example/rules/a.pdf?warm=1')).toBe('https://x.example/rules/a.pdf');
+    expect(withoutWarm('https://x.example/rules/a.pdf?b=2&warm=1')).toBe('https://x.example/rules/a.pdf?b=2');
+    expect(withoutWarm('https://x.example/rules/a.pdf')).toBe('https://x.example/rules/a.pdf');
   });
 });
 
@@ -119,7 +160,7 @@ describe('rulebookSize', () => {
 });
 
 describe('savesOnOpen', () => {
-  const reader = new Headers({ Range: 'bytes=0-65535' });
+  const reader = { url: 'https://x.example/rules/a.pdf' };
   const whole = (bytes: number) => ({ status: 200, headers: new Headers({ 'Content-Length': String(bytes) }) });
   const range = (bytes: number) => ({
     status: 206,
@@ -129,12 +170,12 @@ describe('savesOnOpen', () => {
   it('saves a rulebook under 3 MB when it is opened, whether the answer is whole or a range', () => {
     expect(SAVE_ON_OPEN_BELOW).toBe(3_000_000);
     expect(savesOnOpen(reader, range(1_470_444), false)).toBe(true);
-    expect(savesOnOpen(new Headers(), whole(SAVE_ON_OPEN_BELOW - 1), false)).toBe(true);
+    expect(savesOnOpen(reader, whole(SAVE_ON_OPEN_BELOW - 1), false)).toBe(true);
   });
 
   it('leaves one of 3 MB or more for Save for offline', () => {
     expect(savesOnOpen(reader, range(SAVE_ON_OPEN_BELOW), false)).toBe(false);
-    expect(savesOnOpen(new Headers(), whole(16_445_120), false)).toBe(false);
+    expect(savesOnOpen(reader, whole(16_445_120), false)).toBe(false);
   });
 
   it("leaves one whose size isn't said, and any when the browser is saving data", () => {
@@ -143,7 +184,7 @@ describe('savesOnOpen', () => {
   });
 
   it('saves nothing for a warm request, however small the rulebook', () => {
-    expect(savesOnOpen(new Headers({ [WARM_HEADER]: '1' }), range(2048), false)).toBe(false);
+    expect(savesOnOpen({ url: `${reader.url}?warm=1` }, range(2048), false)).toBe(false);
   });
 });
 

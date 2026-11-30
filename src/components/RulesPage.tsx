@@ -28,7 +28,7 @@ import { revealInStrip } from '../client/revealInStrip';
 import { useScrollEdges } from '../hooks/useScrollEdges';
 import { formatSize } from '../utils/fileSize';
 import { cameFromList, FROM_LIST } from '../utils/fromList';
-import { head, outOfReach, rulebookBytes, savedCopy, waitsForSave } from '../pdfjs/saved';
+import { head, outOfReach, savedCopy, waitsForSave } from '../pdfjs/saved';
 import { useOnline } from '../hooks/useOnline';
 import { useOfflineSave } from '../hooks/useOfflineSave';
 import { CANT_SHOW } from './cantShow';
@@ -55,10 +55,10 @@ const PdfReader = lazy(() => import('./PdfReader'));
 // isn't saved on this device and has no network to come from, whose links
 // are gone too. Opening one with signal saves it, unless it is a large one
 // (or the browser saves data), which waits for its Save for offline button.
-const notSaved = (pdf: string) => (
+const notSaved = (bytes: number | null) => (
   <div className={`pb-6 ${fewerWordsClass}`}>
     <Notice tone="info">
-      {waitsForSave(pdf) ? (
+      {waitsForSave(bytes) ? (
         // Named as its button reads: "Save offline" on a phone.
         <>
           Not saved on this device yet. Tap Save <span className="rules-wide">for </span>offline next time you have
@@ -214,10 +214,10 @@ export default function RulesPage() {
   const book = books.find((b) => b.part === part);
   if (failure !== null && failure.pdf !== book?.pdf) setFailure(null);
   const reached = usePdfHead(book?.pdf ?? '', attempt, book !== undefined);
-  const size = rulebookBytes(book?.pdf ?? '');
+  const size = book?.bytes ?? null;
   const online = useOnline();
   const saved = useSaved(book?.pdf ?? '', online);
-  const offline = useOfflineSave(book?.pdf ?? '', saved, online);
+  const offline = useOfflineSave(book?.pdf ?? '', size, saved, online);
   const readerFails = useCallback(
     (pdf: string) => {
       // This failure, and not one after it, is what the answer is for.
@@ -310,7 +310,7 @@ export default function RulesPage() {
   const unreachable = failure?.unreachable === true;
   let failNote: ReactNode = CANT_SHOW;
   if (failure && failure.unreachable === undefined) failNote = null;
-  else if (unreachable) failNote = notSaved(book.pdf);
+  else if (unreachable) failNote = notSaved(size);
 
   /**
    * A citation of one of the game's rulebooks opens it in the reader rather
@@ -450,7 +450,7 @@ export default function RulesPage() {
       />
       {wordCheckerOpen && <WordChecker />}
       {/* Above the reader, where a long rulebook would bury it: the file,
-            with its size (from the build, so it is there from the first
+            with its size (from the games answer, so it is there from the first
             paint) so nobody starts a big download unawares, the browser's
             own viewer, for its zoom, thumbnails and printing, and the
             rulebook's place on this device: Save for offline, or how that

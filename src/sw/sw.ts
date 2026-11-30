@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 // The service worker: the site installed and usable offline, for game nights
 // in basements and cabins. Built to /sw.js by the serviceWorker() plugin in
-// vite.config.ts, which writes the five constants below. Routing and the
+// vite.config.ts, which writes the three constants below. Routing and the
 // byte ranges live in utils/offline.ts; what each cache keeps, and when, in
 // ./shell.ts; which build files are saved when, in utils/precache.ts.
 // main.tsx registers it in production builds only. It has its own
@@ -13,12 +13,25 @@
 // app saved at install. The games query over GET is the one API request it
 // handles, the same way: the network's answer, saved, or the last one saved
 // when the network fails or is slow, so the wishlist and the collection's
-// difficulty and awards work offline. The rest of /api/* and other sites
-// are never touched, so a friend's suggestion's BoardGameGeek thumbnail is
-// never saved. Sentry
+// difficulty and awards work offline. That answer is also where the files'
+// hashes are (#384: the rulebooks and box art are in Vercel Blob, not the
+// build): once it is saved, every box art it names is saved too, and a saved
+// rulebook is kept while its hash is the answer's. The rest of /api/* and
+// other sites are never touched (the one other host it answers for is the
+// Blob store's, for those two), so a friend's suggestion's BoardGameGeek
+// thumbnail is never saved. Sentry
 // stamps sw.js on every build, so every deploy installs a new worker. Bulk
 // saving of rulebooks and precaching the rules text are left out.
-import { GAMES_KEY, parseRange, rangeHeaders, routeFor, savesOnOpen, savingData } from '../utils/offline';
+import {
+  GAMES_KEY,
+  parseRange,
+  rangeHeaders,
+  routeFor,
+  savesOnOpen,
+  savingData,
+  WARM_PARAM,
+  withoutWarm,
+} from '../utils/offline';
 import {
   activate,
   ASSETS,
@@ -29,16 +42,18 @@ import {
   MATCH,
   pruneShells,
   READER_MESSAGE,
-  RULEBOOKS,
+  saveArt,
+  savedFiles,
+  savedRulebook,
   saver,
   SHELL_PREFIX,
-  stamped,
   type Build,
+  type Files,
   type SaveReply,
 } from './shell';
 
 declare const self: ServiceWorkerGlobalScope;
-/** Paths saved at install: the app's code (every page's), box art, the font, the word lists. */
+/** Paths saved at install: the app's code (every page's), the font, the word lists. */
 declare const __PRECACHE__: string[];
 /**
  * The rulebook reader's own files, pdf.js's worker and decoders: saved with
@@ -48,27 +63,29 @@ declare const __PRECACHE__: string[];
 declare const __READER__: string[];
 /** A hash of index.html and every file saved in the shell (the precache and the reader's), naming it. */
 declare const __SW_VERSION__: string;
-/** Each rulebook's path and a hash of its contents, to drop stale saved copies. */
-declare const __RULEBOOKS__: Record<string, string>;
-/** Each wishlist box art's path and a hash of its contents, likewise: saved as fetched, never at install. */
-declare const __ART__: Record<string, string>;
 
 const SHELL = `${SHELL_PREFIX}${__SW_VERSION__}`;
 const BUILD: Build = {
   shell: SHELL,
   precache: __PRECACHE__,
   reader: __READER__,
-  rulebooks: __RULEBOOKS__,
-  art: __ART__,
 };
 // The reader's files too: saved or not yet, they are this build's, kept in its shell.
 const SHELL_PATHS = new Set([...__PRECACHE__, ...__READER__]);
+
+// The files the last good games answer names, read from the saved answer and
+// kept until a newer one is saved (games()).
+let named: Promise<Files | null> | null = null;
+const files = () => (named ??= savedFiles(caches, self.location.origin));
+
 // Rulebooks saved whole, once each however many range requests and pages
 // ask for one; a newer build on its way in is told of each (tellNewer).
 const saving = saver(
   BUILD,
   caches,
   (path) => fetch(path),
+  files,
+  self.location.origin,
   () => tellNewer(),
 );
 // Give a slow network this long before a page comes from the saved app.
@@ -82,7 +99,9 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  const activated = activate(BUILD, caches).then(() => self.clients.claim());
+  const activated = files()
+    .then((named) => activate(BUILD, caches, named))
+    .then(() => self.clients.claim());
   event.waitUntil(activated);
   // After, not during: requests wait while a worker activates. If the
   // worker stops first, the next saved rulebook opened finishes it.
@@ -179,7 +198,7 @@ async function games(event: FetchEvent): Promise<Response> {
     const good = response.ok && (await holdsGames(response.clone()));
     if (good) {
       const copy = response.clone();
-      event.waitUntil(caches.open(GAMES).then((cache) => cache.put(GAMES_KEY, copy)));
+      event.waitUntil(saveAnswer(copy));
     }
     return { response, good };
   });
@@ -208,6 +227,19 @@ async function games(event: FetchEvent): Promise<Response> {
 }
 
 /**
+ * Keeps a good games answer, then every box art it names (saveArt: the
+ * files' hashes are in the answer, and the art is all of 1.7 MB), which
+ * also clears what it no longer names. A failure to save the art leaves it
+ * for the next answer and never costs the answer.
+ */
+async function saveAnswer(answer: Response): Promise<void> {
+  await (await caches.open(GAMES)).put(GAMES_KEY, answer);
+  named = null;
+  const now = await files();
+  if (now) await saveArt(now, caches, (url) => fetch(url, { mode: 'cors' })).catch(() => {});
+}
+
+/**
  * The saved copy, or the network's, saved for next time in the background.
  * With no network, a copy in any cache: a newer build's code, in the shell
  * it saved while it waits (a page reloaded online after a deploy runs that
@@ -226,8 +258,7 @@ async function saved(event: FetchEvent, cacheName: string): Promise<Response> {
     if (elsewhere) return elsewhere;
     throw error;
   }
-  const path = new URL(event.request.url).pathname;
-  if (response.ok) event.waitUntil(cache.put(event.request, stamped(BUILD, path, response.clone())).catch(() => {}));
+  if (response.ok) event.waitUntil(cache.put(event.request, response.clone()).catch(() => {}));
   return response;
 }
 
@@ -280,10 +311,13 @@ let open: { path: string; body: Blob; type: string } | null = null;
  * a tap) starts no save: its ranges come from the network alone.
  */
 async function rulebook(event: FetchEvent): Promise<Response> {
-  const { request } = event;
-  const path = new URL(request.url).pathname;
+  // A warm's address carries a mark; the copy, the save and the network all
+  // know the rulebook by its plain one.
+  const warm = new URL(event.request.url).searchParams.has(WARM_PARAM);
+  const path = withoutWarm(event.request.url);
+  const request = warm ? new Request(path, event.request) : event.request;
   if (open?.path !== path) {
-    const copy = await caches.match(path, { ...MATCH, cacheName: RULEBOOKS });
+    const copy = await savedRulebook(path, self.location.origin, caches);
     open = copy ? { path, body: await copy.blob(), type: copy.headers.get('Content-Type') ?? 'application/pdf' } : null;
     // A saved rulebook opened: its reader, if an update left it incomplete.
     if (open) event.waitUntil(heal());
@@ -292,7 +326,7 @@ async function rulebook(event: FetchEvent): Promise<Response> {
   const response = await fetch(request);
   // Decided before the page has the answer, so a page that asks after its
   // HEAD (useOfflineSave) hears of the save.
-  if (savesOnOpen(request.headers, response, savingData(self.navigator))) event.waitUntil(saving.save(path));
+  if (savesOnOpen(event.request, response, savingData(self.navigator))) event.waitUntil(saving.save(path));
   return response;
 }
 

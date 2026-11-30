@@ -1,28 +1,39 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   activate,
-  ART_VERSION,
   ASSETS,
+  filesIn,
+  GAMES,
   healReader,
   install,
   isReaderMessage,
+  legacyKey,
+  pruneFiles,
   pruneShells,
   READER_MESSAGE,
   readerSaved,
   RULEBOOK_VERSION,
   RULEBOOKS,
   SAVE_MESSAGE,
+  saveArt,
+  savedFiles,
+  savedRulebook,
   saveReader,
   saveRulebook,
   saver,
-  stamped,
   type Build,
+  type Files,
   type SaveReply,
 } from '../sw/shell';
+import { GAMES_KEY } from '../utils/offline';
 
 const ORIGIN = 'https://game-room.example';
-const pathOf = (request: RequestInfo | URL) =>
-  new URL(typeof request === 'object' && 'url' in request ? request.url : String(request), ORIGIN).pathname;
+const STORE = 'https://store1.public.blob.vercel-storage.com';
+/** A request's address in full, the cache's key. */
+const urlOf = (request: RequestInfo | URL) =>
+  new URL(typeof request === 'object' && 'url' in request ? request.url : String(request), ORIGIN).href;
+/** An address as a test names it: a path on this site, or the full address of another host's. */
+const shown = (href: string) => (new URL(href).origin === ORIGIN ? href.slice(ORIGIN.length) : href);
 
 /** What the fake network answers, by path; empty when offline. */
 type Network = Map<string, string>;
@@ -35,22 +46,22 @@ class FakeCache {
     this.network = network;
   }
   async match(request: RequestInfo | URL) {
-    return this.entries.get(pathOf(request))?.clone();
+    return this.entries.get(urlOf(request))?.clone();
   }
   async put(request: RequestInfo | URL, response: Response) {
-    this.entries.set(pathOf(request), response);
+    this.entries.set(urlOf(request), response);
   }
   async delete(request: RequestInfo | URL) {
-    return this.entries.delete(pathOf(request));
+    return this.entries.delete(urlOf(request));
   }
   async keys() {
-    return [...this.entries.keys()].map((path) => ({ url: ORIGIN + path }) as Request);
+    return [...this.entries.keys()].map((url) => ({ url }) as Request);
   }
   async addAll(requests: string[]) {
     const network = this.network();
     const missing = requests.filter((path) => !network.has(path));
     if (missing.length) throw new TypeError(`Failed to fetch ${missing.join(', ')}`);
-    for (const path of requests) this.entries.set(path, new Response(network.get(path)));
+    for (const path of requests) this.entries.set(urlOf(path), new Response(network.get(path)));
   }
 }
 
@@ -77,16 +88,14 @@ class FakeCaches {
     }
     return undefined;
   }
-  /** The paths in cache `name`, sorted, or null if there is none. */
+  /** The addresses in cache `name`, sorted (a path for this site's own), or null if there is none. */
   paths(name: string) {
     const cache = this.caches.get(name);
-    return cache ? [...cache.entries.keys()].sort() : null;
+    return cache ? [...cache.entries.keys()].map(shown).sort() : null;
   }
-  /** Saves a rulebook as sw.ts does, with the hash `build` has for it. */
-  async saveRulebook(build: Build, path: string) {
-    await (
-      await this.open(RULEBOOKS)
-    ).put(path, new Response('%PDF-', { headers: { [RULEBOOK_VERSION]: build.rulebooks[path] } }));
+  /** Saves a rulebook as sw.ts does, marked with `hash`, or the hash the games answer gives it. */
+  async saveRulebook(path: string, hash = FILES.rulebooks[ORIGIN + path]) {
+    await (await this.open(RULEBOOKS)).put(path, new Response('%PDF-', { headers: { [RULEBOOK_VERSION]: hash } }));
   }
 }
 
@@ -97,10 +106,33 @@ function build(version: string, worker: string): Build {
     shell: `gameroom-shell-${version}`,
     precache: [`/assets/index-${version}.js`, '/words/enable.txt'],
     reader: [`/assets/${worker}.js`, '/pdfjs/wasm/openjpeg.wasm'],
-    rulebooks: { '/rules/azul.pdf': 'azul1', '/rules/catan.pdf': 'catan1' },
-    art: { '/images/wishlist/ark-nova.jpg': 'ark1', '/images/wishlist/cascadia.jpg': `cascadia-${version}` },
   };
 }
+
+/**
+ * What the saved games answer names (#384): Azul and Catan's PDFs on this
+ * site's own paths and in the store, and a box art on each, a collection
+ * game's and a wishlist game's.
+ */
+const ANSWER = {
+  data: {
+    games: {
+      collection: [
+        {
+          art: { url: `${STORE}/art/azul-aaaaaaaaaaaa.webp`, hash: 'aaaaaaaaaaaa' },
+          rulebooks: [{ url: '/rules/azul.pdf', hash: 'azul1' }],
+        },
+        {
+          art: { url: `${STORE}/art/catan-bbbbbbbbbbbb.webp`, hash: 'bbbbbbbbbbbb' },
+          rulebooks: [{ url: '/rules/catan.pdf', hash: 'catan1' }],
+        },
+      ],
+      wishlist: [{ art: { url: `${STORE}/art/ark-nova-cccccccccccc.webp`, hash: 'cccccccccccc' } }],
+    },
+  },
+};
+const FILES = filesIn(ANSWER, ORIGIN)!;
+const files = async () => FILES;
 
 // Two builds: B ships a new pdf.js worker.
 const A = build('a', 'worker-a');
@@ -125,7 +157,7 @@ describe('install', () => {
   it('saves the reader too once a rulebook is saved', async () => {
     const fake = new FakeCaches();
     online(fake, B);
-    await fake.saveRulebook(A, '/rules/azul.pdf');
+    await fake.saveRulebook('/rules/azul.pdf');
     await install(B, storage(fake));
     expect(fake.paths(B.shell)).toEqual([
       '/',
@@ -155,14 +187,14 @@ describe('an update', () => {
     const fake = new FakeCaches();
     online(fake, A);
     await install(A, storage(fake));
-    await activate(A, storage(fake));
-    await fake.saveRulebook(A, '/rules/azul.pdf');
+    await activate(A, storage(fake), FILES);
+    await fake.saveRulebook('/rules/azul.pdf');
     await saveReader(A, storage(fake));
 
     online(fake, B);
     await install(B, storage(fake));
     offline(fake);
-    await activate(B, storage(fake));
+    await activate(B, storage(fake), FILES);
 
     expect(await readerSaved(B, storage(fake))).toBe(true);
     expect(await fake.keys()).not.toContain(A.shell);
@@ -173,18 +205,18 @@ describe('an update', () => {
     const fake = new FakeCaches();
     online(fake, A);
     await install(A, storage(fake));
-    await activate(A, storage(fake));
+    await activate(A, storage(fake), FILES);
     // B installs with no rulebook saved, so without the reader.
     online(fake, A, B);
     await install(B, storage(fake));
     // A still runs the tab: the first rulebook fills A's reader.
-    await fake.saveRulebook(B, '/rules/azul.pdf');
+    await fake.saveRulebook('/rules/azul.pdf');
     await saveReader(A, storage(fake));
     expect(await fake.keys()).toContain(B.shell);
 
     // The tab closes and B activates, offline.
     offline(fake);
-    await activate(B, storage(fake));
+    await activate(B, storage(fake), FILES);
     await expect(healReader(B, storage(fake))).rejects.toThrow();
     // Nothing the saved rulebook needs is gone: A's reader answers from its shell.
     expect(await readerSaved(B, storage(fake))).toBe(false);
@@ -211,7 +243,7 @@ describe('an update', () => {
     const fake = new FakeCaches();
     online(fake, A);
     await install(A, storage(fake));
-    await activate(A, storage(fake));
+    await activate(A, storage(fake), FILES);
     online(fake, A, B);
     await install(B, storage(fake));
     expect(await readerSaved(B, storage(fake))).toBe(false);
@@ -222,6 +254,8 @@ describe('an update', () => {
       A,
       storage(fake),
       async () => new Response('%PDF'),
+      files,
+      ORIGIN,
       (path) => told.push(path),
     );
     expect(await saving.save('/rules/azul.pdf')).toBe('saved');
@@ -230,7 +264,7 @@ describe('an update', () => {
     expect(await readerSaved(B, storage(fake))).toBe(true);
 
     offline(fake);
-    await activate(B, storage(fake));
+    await activate(B, storage(fake), FILES);
     for (const path of B.reader) expect(await fake.match(path)).toBeDefined();
     expect(await fake.keys()).not.toContain(A.shell);
   });
@@ -240,9 +274,9 @@ describe('an update', () => {
     online(fake, A, B);
     await install(A, storage(fake));
     await install(B, storage(fake));
-    await fake.saveRulebook(A, '/rules/catan.pdf');
+    await fake.saveRulebook('/rules/catan.pdf');
     await saveReader(A, storage(fake));
-    await activate(B, storage(fake));
+    await activate(B, storage(fake), FILES);
     expect(await fake.keys()).toContain(A.shell);
     await healReader(B, storage(fake));
     expect(fake.paths(B.shell)).toContain('/assets/worker-b.js');
@@ -255,7 +289,7 @@ describe('an update', () => {
     online(fake, A, B);
     await install(A, storage(fake));
     await install(B, storage(fake));
-    await activate(B, storage(fake));
+    await activate(B, storage(fake), FILES);
     expect(await fake.keys()).not.toContain(A.shell);
     await healReader(B, storage(fake));
     expect(await readerSaved(B, storage(fake))).toBe(false);
@@ -265,7 +299,7 @@ describe('an update', () => {
     const fake = new FakeCaches();
     online(fake, B);
     await install(B, storage(fake));
-    await fake.saveRulebook(A, '/rules/azul.pdf');
+    await fake.saveRulebook('/rules/azul.pdf');
     await (
       await fake.open(RULEBOOKS)
     ).put('/rules/catan.pdf', new Response('%PDF-', { headers: { [RULEBOOK_VERSION]: 'catan0' } }));
@@ -275,16 +309,46 @@ describe('an update', () => {
       '/pdfjs/wasm/openjpeg_nowasm_fallback.js',
       '/pdfjs/standard_fonts/FoxitSymbol.pfb',
       '/images/assets/shelf.webp',
+      '/images/wishlist/ark-nova.jpg',
     ]) {
       await assets.put(path, new Response(path));
     }
-    await assets.put('/images/wishlist/ark-nova.jpg', new Response('art', { headers: { [ART_VERSION]: 'ark1' } }));
-    await activate(B, storage(fake));
+    await activate(B, storage(fake), FILES);
     expect(fake.paths(RULEBOOKS)).toEqual(['/rules/azul.pdf']);
-    expect(fake.paths(ASSETS)).toEqual(['/images/assets/shelf.webp', '/images/wishlist/ark-nova.jpg']);
+    // The art the site served itself before the files moved goes too: the answer names the store's.
+    expect(fake.paths(ASSETS)).toEqual([]);
   });
 
-  it('keeps nothing for rulebooks the update dropped', async () => {
+  it('prunes nothing for the new worker over an answer saved before this change, which has no hashes', async () => {
+    const fake = new FakeCaches();
+    online(fake, B);
+    await install(B, storage(fake));
+    const before = {
+      data: { games: { collection: [{ id: 'azul', image: '/images/azul.webp', rulebooks: [{ key: 'azul' }] }] } },
+    };
+    await (await fake.open(GAMES)).put(GAMES_KEY, new Response(JSON.stringify(before)));
+    await fake.saveRulebook('/rules/azul.pdf', 'saved-by-the-old-build');
+    await fake.saveRulebook('/rules/catan.pdf', 'saved-by-the-old-build');
+    await (
+      await fake.open(ASSETS)
+    ).put('/images/wishlist/ark-nova.jpg', new Response('art', { headers: { 'X-Art-Version': 'ark1' } }));
+    await activate(B, storage(fake), await savedFiles(storage(fake), ORIGIN));
+    expect(fake.paths(RULEBOOKS)).toEqual(['/rules/azul.pdf', '/rules/catan.pdf']);
+    expect(fake.paths(ASSETS)).toEqual(['/images/wishlist/ark-nova.jpg']);
+  });
+
+  it('keeps every saved rulebook, and all art, while no saved answer names a hash to compare with', async () => {
+    const fake = new FakeCaches();
+    online(fake, B);
+    await install(B, storage(fake));
+    await fake.saveRulebook('/rules/catan.pdf', 'old-hash');
+    await (await fake.open(ASSETS)).put('/images/catan.webp', new Response('art'));
+    await activate(B, storage(fake), null);
+    expect(fake.paths(RULEBOOKS)).toEqual(['/rules/catan.pdf']);
+    expect(fake.paths(ASSETS)).toEqual(['/images/catan.webp']);
+  });
+
+  it('drops a saved rulebook the answer gives a different hash, and the older shell', async () => {
     const fake = new FakeCaches();
     online(fake, A, B);
     await install(A, storage(fake));
@@ -292,49 +356,248 @@ describe('an update', () => {
     await (
       await fake.open(RULEBOOKS)
     ).put('/rules/azul.pdf', new Response('%PDF-', { headers: { [RULEBOOK_VERSION]: 'azul0' } }));
-    await activate(B, storage(fake));
+    await activate(B, storage(fake), FILES);
     expect(fake.paths(RULEBOOKS)).toEqual([]);
     expect(await fake.keys()).not.toContain(A.shell);
   });
+
+  it('keeps a saved rulebook the answer has no hash for, beside one it gives a different hash: a partly indexed answer', async () => {
+    const fake = new FakeCaches();
+    online(fake, B);
+    await install(B, storage(fake));
+    // The answer hashes Azul only; Catan's file isn't indexed yet.
+    const partly = filesIn(
+      {
+        data: {
+          games: {
+            collection: [
+              {
+                rulebooks: [
+                  { url: '/rules/azul.pdf', hash: 'azul1' },
+                  { url: '/rules/catan.pdf', hash: null },
+                ],
+              },
+            ],
+          },
+        },
+      },
+      ORIGIN,
+    )!;
+    await fake.saveRulebook('/rules/azul.pdf', 'azul0');
+    await fake.saveRulebook('/rules/catan.pdf', 'catan-saved');
+    await fake.saveRulebook('/rules/elsewhere.pdf', 'saved');
+    await activate(B, storage(fake), partly);
+    expect(fake.paths(RULEBOOKS)).toEqual(['/rules/catan.pdf', '/rules/elsewhere.pdf']);
+  });
 });
 
-describe('wishlist box art', () => {
-  it("is kept marked with the build's hash of it, and everything else as it came", async () => {
-    const art = stamped(
-      A,
-      '/images/wishlist/cascadia.jpg',
-      new Response('jpeg', { status: 200, statusText: 'OK', headers: { 'Content-Type': 'image/jpeg' } }),
-    );
-    expect(art.headers.get(ART_VERSION)).toBe('cascadia-a');
-    expect(art.headers.get('Content-Type')).toBe('image/jpeg');
-    expect([art.status, art.statusText, await art.text()]).toEqual([200, 'OK', 'jpeg']);
-    const code = new Response('js');
-    expect(stamped(A, '/assets/later-a.js', code)).toBe(code);
-    // Art in another folder isn't the wishlist's, nor are other origins' thumbnails (sw.ts never sees them).
-    const other = new Response('webp');
-    expect(stamped(A, '/images/catan.webp', other)).toBe(other);
+describe('box art in storage', () => {
+  const ARK = `${STORE}/art/ark-nova-cccccccccccc.webp`;
+  const AZUL_ART = `${STORE}/art/azul-aaaaaaaaaaaa.webp`;
+  const CATAN_ART = `${STORE}/art/catan-bbbbbbbbbbbb.webp`;
+
+  /** A fetcher serving each address in `have`, counting what it was asked for. */
+  const serving = (have: string[]) => {
+    const asked: string[] = [];
+    const fetcher = async (url: string) => {
+      asked.push(url);
+      return have.includes(url) ? new Response(`art ${url}`) : new Response('gone', { status: 404 });
+    };
+    return { asked, fetcher };
+  };
+
+  it('saves every picture the answer names, once, fetched as it is asked for', async () => {
+    const fake = new FakeCaches();
+    const { asked, fetcher } = serving([AZUL_ART, CATAN_ART, ARK]);
+    await saveArt(FILES, storage(fake), fetcher);
+    expect(asked.sort()).toEqual([ARK, AZUL_ART, CATAN_ART].sort());
+    expect(fake.paths(ASSETS)).toEqual([ARK, AZUL_ART, CATAN_ART].sort());
+    expect(await (await (await fake.open(ASSETS)).match(AZUL_ART))!.text()).toBe(`art ${AZUL_ART}`);
+    // Saved already, a picture is not fetched again: its address names its contents.
+    asked.length = 0;
+    await saveArt(FILES, storage(fake), fetcher);
+    expect(asked).toEqual([]);
   });
 
-  it('saved as fetched, survives an update that keeps the file, and goes with one that changes or drops it', async () => {
+  it('leaves one it cannot have for the next answer, saving the rest', async () => {
     const fake = new FakeCaches();
-    online(fake, A, B);
-    await install(A, storage(fake));
-    await activate(A, storage(fake));
+    const { fetcher } = serving([AZUL_ART, ARK]);
+    await saveArt(FILES, storage(fake), fetcher);
+    expect(fake.paths(ASSETS)).toEqual([ARK, AZUL_ART].sort());
+    const failing = async () => {
+      throw new TypeError('Failed to fetch');
+    };
+    await expect(saveArt(FILES, storage(fake), failing)).resolves.toBeUndefined();
+  });
+
+  it('clears the art the answer no longer names, and what the site served itself before, and keeps other files', async () => {
+    const fake = new FakeCaches();
     const assets = await fake.open(ASSETS);
-    for (const path of [
-      '/images/wishlist/ark-nova.jpg',
-      '/images/wishlist/cascadia.jpg',
-      '/images/wishlist/gone.jpg',
-    ]) {
-      await assets.put(path, stamped(A, path, new Response(path)));
+    for (const path of [AZUL_ART, `${STORE}/art/azul-oldhash00000.webp`, '/images/azul.webp', '/assets/later.js']) {
+      await assets.put(path, new Response(path));
     }
-    // Saved before copies were marked: its file may have changed since.
-    await assets.put('/images/wishlist/old.jpg', new Response('old'));
-    await install(B, storage(fake));
-    await activate(B, storage(fake));
-    // Ark Nova's file is the same in both builds; Cascadia's changed, and B has no gone.jpg.
-    expect(fake.paths(ASSETS)).toEqual(['/images/wishlist/ark-nova.jpg']);
-    expect(await (await assets.match('/images/wishlist/ark-nova.jpg'))!.text()).toBe('/images/wishlist/ark-nova.jpg');
+    await saveArt(FILES, storage(fake), async () => new Response('art'));
+    expect(fake.paths(ASSETS)).toEqual([ARK, AZUL_ART, CATAN_ART, '/assets/later.js'].sort());
+  });
+});
+
+describe('the files an answer names', () => {
+  it('reads each rulebook and picture the answer gives a hash, by address and by path', () => {
+    expect(FILES.rulebooks).toEqual({ [`${ORIGIN}/rules/azul.pdf`]: 'azul1', [`${ORIGIN}/rules/catan.pdf`]: 'catan1' });
+    expect(Object.keys(FILES.art)).toHaveLength(3);
+    expect(FILES.rulebookPaths).toEqual(
+      new Map([
+        ['/rules/azul.pdf', 'azul1'],
+        ['/rules/catan.pdf', 'catan1'],
+      ]),
+    );
+    expect([...FILES.artPaths].sort()).toEqual([
+      '/art/ark-nova-cccccccccccc.webp',
+      '/art/azul-aaaaaaaaaaaa.webp',
+      '/art/catan-bbbbbbbbbbbb.webp',
+    ]);
+    // An address on the store and the same path on this site are one rulebook.
+    expect(
+      filesIn(
+        { data: { games: { collection: [{ rulebooks: [{ url: `${STORE}/rules/x.pdf`, hash: 'h' }] }] } } },
+        ORIGIN,
+      )!.rulebookPaths.get('/rules/x.pdf'),
+    ).toBe('h');
+  });
+
+  it('is none for an answer that names no hash: one saved before the files moved, or before they were indexed', () => {
+    const before = {
+      data: { games: { collection: [{ image: '/images/a.webp', rulebooks: [{ key: 'a' }] }], wishlist: [] } },
+    };
+    const unindexed = {
+      data: {
+        games: { collection: [{ art: null, rulebooks: [{ url: null, size: null, hash: null }] }], wishlist: [] },
+      },
+    };
+    for (const answer of [
+      before,
+      unindexed,
+      { data: { games: { wishlist: [] } } },
+      { data: null },
+      null,
+      'x',
+      7,
+      [],
+      {},
+    ]) {
+      expect(filesIn(answer, ORIGIN)).toBeNull();
+    }
+  });
+
+  it('takes nothing from a malformed entry, and the rest of the answer', () => {
+    const answer = {
+      data: {
+        games: {
+          collection: [
+            null,
+            7,
+            {
+              art: { url: 1, hash: 'h' },
+              rulebooks: [
+                null,
+                { url: '/rules/ok.pdf', hash: 'ok' },
+                { url: '', hash: 'x' },
+                { url: '/rules/nohash.pdf' },
+              ],
+            },
+            { art: 'x', rulebooks: 'none' },
+          ],
+          wishlist: 'none',
+        },
+      },
+    };
+    const files = filesIn(answer, ORIGIN)!;
+    expect(files.rulebooks).toEqual({ [`${ORIGIN}/rules/ok.pdf`]: 'ok' });
+    expect(files.art).toEqual({});
+  });
+
+  it("is read from the games answer the worker saved, and none where there is none or it can't be read", async () => {
+    const fake = new FakeCaches();
+    expect(await savedFiles(storage(fake), ORIGIN)).toBeNull();
+    const games = await fake.open(GAMES);
+    await games.put(GAMES_KEY, new Response('{broken'));
+    expect(await savedFiles(storage(fake), ORIGIN)).toBeNull();
+    await games.put(GAMES_KEY, new Response(JSON.stringify(ANSWER)));
+    expect(await savedFiles(storage(fake), ORIGIN)).toEqual(FILES);
+  });
+});
+
+describe('a rulebook saved before the files moved to storage', () => {
+  const OLD = '/rules/azul.pdf';
+  const NEW = `${STORE}/rules/azul.pdf`;
+
+  it('is found at the store address by its old path, and an address on this site has no other key', async () => {
+    expect(legacyKey(NEW, ORIGIN)).toBe('/rules/azul.pdf');
+    expect(legacyKey('/rules/azul.pdf', ORIGIN)).toBeNull();
+    expect(legacyKey(`${ORIGIN}/rules/azul.pdf`, ORIGIN)).toBeNull();
+    expect(legacyKey('http://[bad', ORIGIN)).toBeNull();
+    expect(legacyKey('mailto:someone@example.com', ORIGIN)).toBeNull();
+    const fake = new FakeCaches();
+    await fake.saveRulebook(OLD, 'azul1');
+    expect(await (await savedRulebook(NEW, ORIGIN, storage(fake)))!.text()).toBe('%PDF-');
+    expect(await savedRulebook(`${STORE}/rules/catan.pdf`, ORIGIN, storage(fake))).toBeUndefined();
+    // Saved under the store's address, it is found there first.
+    await (await fake.open(RULEBOOKS)).put(NEW, new Response('new copy'));
+    expect(await (await savedRulebook(NEW, ORIGIN, storage(fake)))!.text()).toBe('new copy');
+  });
+
+  it('is kept by the update when the answer gives the hash it was saved with, and dropped when it gives another', async () => {
+    const stored = filesIn(
+      { data: { games: { collection: [{ rulebooks: [{ url: NEW, hash: 'azul1' }] }] } } },
+      ORIGIN,
+    )!;
+    const fake = new FakeCaches();
+    await fake.saveRulebook(OLD, 'azul1');
+    await pruneFiles(stored, storage(fake));
+    expect(fake.paths(RULEBOOKS)).toEqual([OLD]);
+    await fake.saveRulebook(OLD, 'azul-edited');
+    await pruneFiles(stored, storage(fake));
+    expect(fake.paths(RULEBOOKS)).toEqual([]);
+  });
+
+  it('is asked after, and saved again no more, when the answer names the store address', async () => {
+    const stored: Files = filesIn(
+      { data: { games: { collection: [{ rulebooks: [{ url: NEW, hash: 'azul1' }] }] } } },
+      ORIGIN,
+    )!;
+    const fake = new FakeCaches();
+    await fake.saveRulebook(OLD, 'azul1');
+    const replies: SaveReply[] = [];
+    const fetched: string[] = [];
+    const saving = saver(
+      A,
+      storage(fake),
+      async (url) => (fetched.push(url), new Response('%PDF')),
+      async () => stored,
+      ORIGIN,
+    );
+    await saving.answer({ type: SAVE_MESSAGE, path: NEW, save: true }, (r) => replies.push(r));
+    expect(replies).toEqual([{ path: NEW, state: 'saved' }]);
+    expect(fetched).toEqual([]);
+  });
+
+  it('is marked, saved again at the store address, with the hash the answer gives it', async () => {
+    const stored = filesIn(
+      { data: { games: { collection: [{ rulebooks: [{ url: `${STORE}/rules/catan.pdf`, hash: 'catan9' }] }] } } },
+      ORIGIN,
+    )!;
+    const fake = new FakeCaches();
+    online(fake, A);
+    await saveRulebook(
+      `${STORE}/rules/catan.pdf`,
+      A,
+      storage(fake),
+      async () => new Response('%PDF-c'),
+      async () => stored,
+      ORIGIN,
+    );
+    const copy = (await (await fake.open(RULEBOOKS)).match(`${STORE}/rules/catan.pdf`))!;
+    expect(copy.headers.get(RULEBOOK_VERSION)).toBe('catan9');
   });
 });
 
@@ -352,12 +615,12 @@ describe('saveRulebook', () => {
     return { fetched, fetcher };
   }
 
-  it("saves the whole file, marked with the build's hash of it, then the reader", async () => {
+  it("saves the whole file, marked with the answer's hash of it, then the reader", async () => {
     const fake = new FakeCaches();
     const { fetcher } = serving(fake, {
       '/rules/catan.pdf': new Response('%PDF-catan', { headers: { 'Content-Type': 'application/pdf' } }),
     });
-    await saveRulebook('/rules/catan.pdf', A, storage(fake), fetcher);
+    await saveRulebook('/rules/catan.pdf', A, storage(fake), fetcher, files, ORIGIN);
     const copy = (await (await fake.open(RULEBOOKS)).match('/rules/catan.pdf'))!;
     expect(await copy.text()).toBe('%PDF-catan');
     expect(copy.status).toBe(200);
@@ -369,8 +632,8 @@ describe('saveRulebook', () => {
   it('fetches a rulebook already saved no more, only completes its reader', async () => {
     const fake = new FakeCaches();
     const { fetched, fetcher } = serving(fake, {});
-    await fake.saveRulebook(A, '/rules/azul.pdf');
-    await saveRulebook('/rules/azul.pdf', A, storage(fake), fetcher);
+    await fake.saveRulebook('/rules/azul.pdf');
+    await saveRulebook('/rules/azul.pdf', A, storage(fake), fetcher, files, ORIGIN);
     expect(fetched).toEqual([]);
     expect(await readerSaved(A, storage(fake))).toBe(true);
   });
@@ -381,8 +644,12 @@ describe('saveRulebook', () => {
       '/rules/catan.pdf': new Response('gone', { status: 404 }),
       '/rules/azul.pdf': new Response('%PDF', { status: 206 }),
     });
-    await expect(saveRulebook('/rules/catan.pdf', A, storage(fake), fetcher)).rejects.toThrow('/rules/catan.pdf: 404');
-    await expect(saveRulebook('/rules/azul.pdf', A, storage(fake), fetcher)).rejects.toThrow('/rules/azul.pdf: 206');
+    await expect(saveRulebook('/rules/catan.pdf', A, storage(fake), fetcher, files, ORIGIN)).rejects.toThrow(
+      '/rules/catan.pdf: 404',
+    );
+    await expect(saveRulebook('/rules/azul.pdf', A, storage(fake), fetcher, files, ORIGIN)).rejects.toThrow(
+      '/rules/azul.pdf: 206',
+    );
     expect(fake.paths(RULEBOOKS)).toEqual([]);
     expect(await readerSaved(A, storage(fake))).toBe(false);
   });
@@ -391,16 +658,17 @@ describe('saveRulebook', () => {
     const fake = new FakeCaches();
     const { fetcher } = serving(fake, { '/rules/catan.pdf': new Response('%PDF') });
     offline(fake);
-    await expect(saveRulebook('/rules/catan.pdf', A, storage(fake), fetcher)).rejects.toThrow();
+    await expect(saveRulebook('/rules/catan.pdf', A, storage(fake), fetcher, files, ORIGIN)).rejects.toThrow();
   });
 
-  it('marks a rulebook the build has no hash for with an empty one, which the next activation drops', async () => {
+  it('marks a rulebook the answer has no hash for with an empty one', async () => {
     const fake = new FakeCaches();
     const { fetcher } = serving(fake, { '/rules/new.pdf': new Response('%PDF') });
-    await saveRulebook('/rules/new.pdf', A, storage(fake), fetcher);
+    await saveRulebook('/rules/new.pdf', A, storage(fake), fetcher, files, ORIGIN);
     expect((await (await fake.open(RULEBOOKS)).match('/rules/new.pdf'))!.headers.get(RULEBOOK_VERSION)).toBe('');
-    await activate(A, storage(fake));
-    expect(fake.paths(RULEBOOKS)).toEqual([]);
+    // The answer names no hash for it, so the update leaves it.
+    await activate(A, storage(fake), FILES);
+    expect(fake.paths(RULEBOOKS)).toEqual(['/rules/new.pdf']);
   });
 });
 
@@ -423,7 +691,7 @@ describe('saver', () => {
     const reply = (r: SaveReply) => {
       replies.push(r);
     };
-    return { fake, fetched, release, replies, reply, saving: saver(A, storage(fake), fetcher) };
+    return { fake, fetched, release, replies, reply, saving: saver(A, storage(fake), fetcher, files, ORIGIN) };
   }
   const ask = (path: string, save: boolean) => ({ type: SAVE_MESSAGE, path, save });
   const states = (replies: SaveReply[]) => replies.map((r) => `${r.path} ${r.state}`);
@@ -488,7 +756,7 @@ describe('saver', () => {
 
   it('says a saved rulebook is saved', async () => {
     const { fake, fetched, replies, reply, saving } = setUp();
-    await fake.saveRulebook(A, '/rules/azul.pdf');
+    await fake.saveRulebook('/rules/azul.pdf');
     await saving.answer(ask('/rules/azul.pdf', true), reply);
     expect(states(replies)).toEqual(['/rules/azul.pdf saved']);
     expect(fetched).toEqual([]);
@@ -538,6 +806,8 @@ describe('saver', () => {
       A,
       storage(fake),
       async () => new Response('%PDF', { status: ok ? 200 : 500 }),
+      files,
+      ORIGIN,
       (path) => told.push(path),
     );
     const replies: SaveReply[] = [];
@@ -551,7 +821,7 @@ describe('saver', () => {
     expect(told).toEqual(['/rules/azul.pdf']);
   });
 
-  it("answers nothing but its own message, for one of the build's rulebooks", async () => {
+  it('answers nothing but its own message, for a rulebook the games answer names', async () => {
     const { fetched, release, replies, reply, saving } = setUp();
     release();
     for (const message of [

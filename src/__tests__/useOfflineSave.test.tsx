@@ -3,9 +3,10 @@ import { act, renderHook } from '@testing-library/react';
 import { NO_REPLY_MS, RECHECK_MS, useOfflineSave } from '../hooks/useOfflineSave';
 import type { SaveState } from '../pdfjs/saved';
 
-// Pandemic's 16 MB waits for Save for offline; Azul's 1.5 MB saves itself (public/rules).
+// Pandemic's 16 MB waits for Save for offline; Azul's 1.5 MB saves itself (the sizes the games answer gives).
 const LARGE = '/rules/pandemic.pdf';
 const SMALL = '/rules/azul.pdf';
+const BYTES: Record<string, number> = { [LARGE]: 16_445_120, [SMALL]: 1_470_444 };
 
 type Say = (state: SaveState) => void;
 /** How the fake worker answers a message: each state at once, or a function given the port to answer on later; null answers nothing. */
@@ -41,7 +42,8 @@ const answers = () => act(() => new Promise<void>((resolve) => setImmediate(reso
 
 function hook(pdf: string, saved: boolean | 'asking' = false, online = true) {
   return renderHook(
-    (p: { pdf: string; saved: boolean | 'asking'; online: boolean }) => useOfflineSave(p.pdf, p.saved, p.online),
+    (p: { pdf: string; saved: boolean | 'asking'; online: boolean }) =>
+      useOfflineSave(p.pdf, BYTES[p.pdf] ?? null, p.saved, p.online),
     {
       initialProps: { pdf, saved, online },
     },

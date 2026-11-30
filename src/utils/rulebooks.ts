@@ -9,6 +9,8 @@ export interface Rulebook {
   name: string;
   short: string;
   pdf: string;
+  /** The PDF's size in bytes, where the games answer says. */
+  bytes?: number;
   /** Set on the rulebooks of a game inside this one. */
   kind?: SubGameKind;
 }
@@ -31,6 +33,7 @@ export function rulebooks(game: Game): Rulebook[] {
             name: game.name,
             short: game.short,
             pdf: game.rules,
+            ...(game.rulesBytes === undefined ? {} : { bytes: game.rulesBytes }),
           },
         ]
       : []),
@@ -40,17 +43,27 @@ export function rulebooks(game: Game): Rulebook[] {
       name: `${game.name}: ${r.label}`,
       short: game.short,
       pdf: r.pdf,
+      ...(r.bytes === undefined ? {} : { bytes: r.bytes }),
     })),
     ...subs
       .filter((s) => s.rules)
       .flatMap((s) => [
-        { part: s.slug, label: s.rulesLabel ?? s.name, name: s.name, short: s.short, pdf: s.rules!, kind: s.kind },
+        {
+          part: s.slug,
+          label: s.rulesLabel ?? s.name,
+          name: s.name,
+          short: s.short,
+          pdf: s.rules!,
+          ...(s.rulesBytes === undefined ? {} : { bytes: s.rulesBytes }),
+          kind: s.kind,
+        },
         ...(s.moreRules ?? []).map((r) => ({
           part: r.slug,
           label: r.label,
           name: `${s.name}: ${r.label}`,
           short: s.short,
           pdf: r.pdf,
+          ...(r.bytes === undefined ? {} : { bytes: r.bytes }),
           kind: s.kind,
         })),
       ]),

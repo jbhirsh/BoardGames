@@ -38,7 +38,7 @@ function useController(): Controller | null {
  * Where the rulebook on screen stands on this device, for its Save for
  * offline item, and `save`. The item shows from the page's first paint
  * whenever a service worker is in charge and the browser is online (or the
- * rulebook is saved), starting from what the build's size says: Save for
+ * rulebook is saved), starting from what the answer's size says: Save for
  * offline for one that waits for it (waitsForSave), Saving… for a small
  * one, which saves itself on opening. Then the page's own saved check
  * (`saved`, savedCopy) or the service worker's answer puts it right. The
@@ -50,7 +50,12 @@ function useController(): Controller | null {
  * them, browsers cap how long one runs) never says how it ended, but the
  * one started for the question answers saved or unsaved.
  */
-export function useOfflineSave(pdf: string, saved: boolean | 'asking', online: boolean): OfflineSave {
+export function useOfflineSave(
+  pdf: string,
+  bytes: number | null,
+  saved: boolean | 'asking',
+  online: boolean,
+): OfflineSave {
   const worker = useController();
   // What the service worker said of each rulebook: an answer to a tab left
   // meanwhile is its, not the one on screen's.
@@ -58,7 +63,7 @@ export function useOfflineSave(pdf: string, saved: boolean | 'asking', online: b
   // A worker that didn't answer in time.
   const [silent, setSilent] = useState<Controller | null>(null);
   const hear = useCallback((src: string, state: SaveState) => setHeard((h) => ({ ...h, [src]: state })), []);
-  const waits = waitsForSave(pdf);
+  const waits = waitsForSave(bytes);
 
   const ask = worker !== null && saved === false && online;
   useEffect(() => {

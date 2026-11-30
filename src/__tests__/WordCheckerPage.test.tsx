@@ -51,7 +51,7 @@ describe('WordCheckerPage', () => {
     renderPage();
     const img = screen.getByAltText('Bananagrams box art');
     expect(img).toBeInTheDocument();
-    expect(img).toHaveAttribute('src', '/images/bananagrams.webp');
+    expect(img).toHaveAttribute('src', '/art/bananagrams.webp');
   });
 
   it('renders the word checker input', () => {

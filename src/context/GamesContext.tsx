@@ -2,14 +2,9 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { askGames, takeEarlyGames } from '../client/gamesQuery';
 import type { GamesQuery } from '../gql/graphql';
 import { collectionWithBgg, indexBgg, toWishlistItem } from '../utils/bggInfo';
-import { knownStatuses, readCollection, type BuildFiles } from '../utils/collectionAnswer';
+import { knownStatuses, readCollection } from '../utils/collectionAnswer';
 import type { CollectionStatus } from '../data/types';
 import { GamesContext } from './gamesContextValue';
-
-/** Each rulebook's size by its path, and the box art's paths, written in at build time (vite.config.ts). */
-declare const __RULEBOOK_SIZES__: Readonly<Record<string, number>>;
-declare const __BOX_ART__: readonly string[];
-const FILES: BuildFiles = { rulebooks: __RULEBOOK_SIZES__, art: new Set(__BOX_ART__) };
 
 /**
  * The answer as it may come: the network's, or the service worker's saved
@@ -69,7 +64,7 @@ export function GamesProvider({ children }: { children: ReactNode }) {
     // A status this build doesn't know makes the whole answer unreadable, not a shorter list.
     const answered =
       answer.data?.collection && knownStatuses(answer.data.collection) ? answer.data.collection : undefined;
-    const { shelf, comingSoon } = readCollection(answered ?? [], FILES);
+    const { shelf, comingSoon } = readCollection(answered ?? []);
     let collectionStatus: CollectionStatus = 'loading';
     if (answer.loaded) collectionStatus = answered ? 'loaded' : 'failed';
     return {

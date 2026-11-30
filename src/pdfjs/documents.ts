@@ -38,9 +38,19 @@ export const WARM_TURN_MS = 2500;
 // them 100 ms), since a document can't be tidied while one is running.
 export const TIDY_MS = 250;
 // Marks a warm's requests, which the service worker answers without saving
-// the file: WARM_HEADER in utils/offline.ts, written out here since the
-// service worker may share no code with the app (vite.config.ts).
-const WARM_HEADER = 'X-Warm';
+// the file: WARM_PARAM in utils/offline.ts, written out here since the
+// service worker may share no code with the app (vite.config.ts). A query
+// parameter, not a header: a custom header would make a request to the
+// store a preflighted one.
+const WARM_PARAM = 'warm';
+
+/** The address a warm asks for: the rulebook's own, marked. */
+function warmed(src: string): string {
+  const url = new URL(src, location.href);
+  url.searchParams.set(WARM_PARAM, '1');
+  // A path stays a path, as the page spelled it.
+  return /^[a-z][a-z0-9+.-]*:/i.test(src) ? url.href : `${url.pathname}${url.search}${url.hash}`;
+}
 
 // One worker for every rulebook the page opens, started on first use. It is
 // our own entry, which installs the polyfills before pdf.js's worker code.
@@ -64,11 +74,12 @@ export function sharedWorker() {
 
 /**
  * Opens a rulebook on the shared worker. `warm` marks its requests as a warm's
- * (WARM_HEADER), which the service worker answers without saving the file.
+ * (WARM_PARAM, in the address), which the service worker answers without
+ * saving the file.
  */
 export function openDocument(src: string, warm = false): PDFDocumentLoadingTask {
   return getDocument({
-    url: src,
+    url: warm ? warmed(src) : src,
     worker: sharedWorker().worker,
     wasmUrl: `${ASSETS}wasm/`,
     standardFontDataUrl: `${ASSETS}standard_fonts/`,
@@ -90,7 +101,6 @@ export function openDocument(src: string, warm = false): PDFDocumentLoadingTask 
     // swapped or blank about one load in three (Catan's p. 5 drew one card's
     // picture in another's frame, or a frame with none).
     isOffscreenCanvasSupported: false,
-    ...(warm ? { httpHeaders: { [WARM_HEADER]: '1' } } : {}),
   });
 }
 
