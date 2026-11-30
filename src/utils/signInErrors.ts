@@ -56,10 +56,12 @@ export function signInProblem(code: string): string {
   return "Signing in didn't work. Try again.";
 }
 
-/** What to say when adding a passkey failed with `code` (an old session's SESSION_NOT_FRESH is the page's own Notice). */
+/**
+ * What to say when adding a passkey failed with `code`. An old session's
+ * SESSION_NOT_FRESH and a device that already has one are the page's own
+ * Notices, not failures.
+ */
 export function addPasskeyProblem(code: string): string {
-  if (code === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED')
-    return 'This device already has a passkey for this account.';
   if (PASSKEY_CANCELLED.has(code)) return 'Adding the passkey was cancelled or timed out.';
   if (code === 'NETWORK') return OFFLINE;
   return 'No passkey was added. Try again.';

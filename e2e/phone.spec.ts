@@ -484,9 +484,10 @@ test.describe('with a passkey', () => {
 
     let admin = true;
     const credentials: string[] = [];
+    let options: object = REGISTER_OPTIONS;
     await stubOperation(page, 'Session', () => ({ session: { admin } }));
     await stubAuth(page, '/get-session', () => (admin ? { user: { email: 'jess@example.com' }, session: {} } : null));
-    await stubAuth(page, '/passkey/generate-register-options', () => REGISTER_OPTIONS);
+    await stubAuth(page, '/passkey/generate-register-options', () => options);
     await stubAuth(page, '/passkey/verify-registration', ({ body }) => {
       credentials.push((body as { response: { id: string } }).response.id);
       return { id: 'passkey-1' };
@@ -521,5 +522,20 @@ test.describe('with a passkey', () => {
     await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
     await expect(page.getByRole('status')).toHaveText("You're signed in as the owner on this browser.");
     await expect(page.getByRole('link', { name: 'Go to the wishlist' })).toBeVisible();
+    // Remembered: the device has one, so the page offers none to add.
+    await expect(page.getByText('This device has a passkey. Next time, sign in with Face ID.')).toBeVisible();
+    await expect(add).toHaveCount(0);
+
+    // Forgotten (site data cleared), the button is back; the device refuses a
+    // second passkey, as the server excludes the one it holds, and the page
+    // takes that as news, not a failure.
+    await page.evaluate(() => localStorage.clear());
+    options = { ...REGISTER_OPTIONS, excludeCredentials: [{ id: credentials[0]!, type: 'public-key' }] };
+    await page.reload();
+    await add.click();
+    await expect(page.getByText('This device already has a passkey. Next time, sign in with Face ID.')).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(add).toHaveCount(0);
+    expect(credentials).toHaveLength(1);
   });
 });

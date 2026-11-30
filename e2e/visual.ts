@@ -232,10 +232,12 @@ export const REGISTER_OPTIONS = {
  * ID that only these shots need; e2e/phone.spec.ts uses Playwright's virtual
  * authenticator). An engine that offers no WebAuthn to the page (a
  * headless one, or an address it won't trust) gets the PublicKeyCredential
- * and navigator.credentials the passkey client checks for and calls.
+ * and navigator.credentials the passkey client checks for and calls. With
+ * `refuse`, the device says it already holds a passkey for the account, as
+ * WebAuthn does for a credential the options exclude.
  */
-async function addPasskeyAnswered(page: Page): Promise<void> {
-  await page.addInitScript(() => {
+async function addPasskeyAnswered(page: Page, refuse = false): Promise<void> {
+  await page.addInitScript((refuse) => {
     const bytes = () => new Uint8Array([1, 2, 3, 4]).buffer;
     const credential = {
       id: 'AQIDBA',
@@ -255,13 +257,23 @@ async function addPasskeyAnswered(page: Page): Promise<void> {
     Object.defineProperty(navigator, 'credentials', {
       configurable: true,
       value: {
-        create: () => Promise.resolve(credential),
+        create: () =>
+          refuse
+            ? Promise.reject(new DOMException('The authenticator was previously registered', 'InvalidStateError'))
+            : Promise.resolve(credential),
         get: () => Promise.resolve(null),
       },
     });
-  });
+  }, refuse);
   await stubAuth(page, '/passkey/generate-register-options', () => REGISTER_OPTIONS);
   await stubAuth(page, '/passkey/verify-registration', () => ({ id: 'passkey-1' }));
+}
+
+/** What client/passkeyHere.ts stored on an earlier visit: this device has a passkey. */
+async function passkeyRemembered(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    localStorage.setItem('gameroom:passkey', '1');
+  });
 }
 
 /** Better Auth's session for another Google account. */
@@ -310,6 +322,25 @@ export const SIGN_IN: Scenario[] = [
       await page.goto('/sign-in');
       await page.getByRole('button', { name: 'Add a passkey on this device' }).click();
       await expect(page.getByText('Passkey added. Next time, sign in with Face ID.')).toBeVisible();
+    },
+  },
+  {
+    name: 'sign-in-passkey-already-here',
+    open: async (page) => {
+      await answer(page, 'Session', { session: { admin: true } });
+      await addPasskeyAnswered(page, true);
+      await page.goto('/sign-in');
+      await page.getByRole('button', { name: 'Add a passkey on this device' }).click();
+      await expect(page.getByText('This device already has a passkey. Next time, sign in with Face ID.')).toBeVisible();
+    },
+  },
+  {
+    name: 'sign-in-owner-passkey-known',
+    open: async (page) => {
+      await answer(page, 'Session', { session: { admin: true } });
+      await passkeyRemembered(page);
+      await page.goto('/sign-in');
+      await expect(page.getByText('This device has a passkey. Next time, sign in with Face ID.')).toBeVisible();
     },
   },
   {
