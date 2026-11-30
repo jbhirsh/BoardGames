@@ -45,7 +45,8 @@
 //
 // Every game on the wishlist can be edited (editGame) and taken off it
 // (removeGame, status `removed`, the row kept so old ids still resolve),
-// whether it was written into the site, suggested or added. Duplicates are
+// whether it was written into the site, suggested or added; removeGame also
+// takes any game off Coming Soon or the collection (moves.ts). Duplicates are
 // checked against every game not removed, by name with case, spacing and
 // punctuation ignored. Every function takes { db, mailer, baseUrl, lookup,
 // spelling, item } so tests pass fakes, and refuses with an ApiError.
@@ -354,12 +355,32 @@ async function loadSuggestion(db: LibSQLDatabase, id: unknown, missing = 'sugges
   return found;
 }
 
-/** A wishlist game by id, for an owner's edit or removal. */
-async function loadGame(db: LibSQLDatabase, id: unknown): Promise<GameRowType> {
+/** Where a game is, as the owner is told it ("Root is on the wishlist"). */
+export const PLACES = {
+  wanted: 'on the wishlist',
+  arriving: 'on its way',
+  owned: 'in our collection',
+  removed: 'taken off the list',
+} as const;
+
+/**
+ * A game by id, for an owner's edit, removal or move: one of `allowed`
+ * statuses, or a 404 / 409 saying where it is instead.
+ */
+export async function loadGame(
+  db: LibSQLDatabase,
+  id: unknown,
+  allowed: readonly GameRowType['status'][] = ['wanted'],
+): Promise<GameRowType> {
   if (typeof id !== 'string' || !SLUG_RE.test(id)) throw new ApiError(400, 'invalid id');
   const [found] = await db.select().from(games).where(eq(games.id, id));
   if (!found) throw new ApiError(404, 'game not found');
-  if (found.status !== 'wanted') throw new ApiError(409, `${found.name} is not on the wishlist`);
+  if (!allowed.includes(found.status)) {
+    // The wishlist's own calls keep saying so; a call that takes several places says where the
+    // game is now, taken off the list included.
+    const where = allowed.length === 1 && allowed[0] === 'wanted' ? 'not on the wishlist' : PLACES[found.status];
+    throw new ApiError(409, `${found.name} is ${where}`);
+  }
   return found;
 }
 
@@ -927,16 +948,24 @@ export async function editGame(deps: SuggestionsDeps, input: EditInput): Promise
 }
 
 /**
- * The owner taking a game off the wishlist. The row stays, as `removed`, so
- * old ids and links still resolve; a game that came from a suggestion takes
- * the suggestion with it.
+ * The owner taking a game off the wishlist, Coming Soon or the collection,
+ * imported or moved on the site. The row stays, as `removed`, so old ids
+ * and links still resolve; a game that came from a suggestion takes the
+ * suggestion with it. It is one conditional UPDATE from the status it
+ * found, so a game moved meanwhile answers 409 rather than being removed
+ * from where it now is.
  */
 export async function removeGame(deps: SuggestionsDeps, id: unknown): Promise<void> {
   const db = await deps.db();
   const now = deps.now ?? (() => Date.now());
-  const game = await loadGame(db, id);
+  const game = await loadGame(db, id, ['wanted', 'arriving', 'owned']);
   await db.transaction(async (tx) => {
-    await tx.update(games).set({ status: 'removed' }).where(eq(games.id, game.id));
+    const removed = await tx
+      .update(games)
+      .set({ status: 'removed' })
+      .where(and(eq(games.id, game.id), eq(games.status, game.status)))
+      .returning({ id: games.id });
+    if (removed.length === 0) throw new ApiError(409, `${game.name} was moved just now: look again`);
     await tx
       .update(suggestions)
       .set({ status: 'removed', decidedAt: now() })

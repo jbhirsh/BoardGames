@@ -12,10 +12,12 @@ import {
   DecideSuggestionDocument,
   EmailedSuggestionDocument,
   EditGameDocument,
+  MoveGameDocument,
   PendingSuggestionsDocument,
   PreviewGameDocument,
   PreviewBggIdDocument,
   RemoveGameDocument,
+  SetCollectionDetailsDocument,
   type LookupOutcome as ApiOutcome,
   type PreviewFragment,
   type GameShownFragment,
@@ -168,6 +170,27 @@ export const editGame = async ({ id, game, details }: EditGameInput): Promise<Ou
   map(await request(EditGameDocument, { id, game, details }), done);
 
 export const removeGame = async (id: string): Promise<Outcome> => map(await request(RemoveGameDocument, { id }), done);
+
+/** Where the owner can move a game to. */
+export type MoveTarget = 'arriving' | 'owned';
+
+const TARGETS = { arriving: 'ARRIVING', owned: 'OWNED' } as const;
+
+/**
+ * Moves a game one step: "We bought it" (to `arriving`, with the group it
+ * files under and an optional due label) or "It's arrived" (`owned`, with
+ * the group, saved with the move). A refusal comes back as its message.
+ */
+export const moveGame = async (
+  id: string,
+  to: MoveTarget,
+  { group, arriving }: { group?: string; arriving?: string } = {},
+): Promise<Outcome> =>
+  map(await request(MoveGameDocument, { id, to: TARGETS[to], group, arriving: arriving?.trim() || null }), done);
+
+/** Changes the group and due label of a game on Coming Soon or in the collection. */
+export const setCollectionDetails = async (id: string, group: string, arriving?: string): Promise<Outcome> =>
+  map(await request(SetCollectionDetailsDocument, { id, group, arriving: arriving?.trim() || null }), done);
 
 /** An emailed link's suggestion, and what BoardGameGeek has for it (or for `game`). */
 export interface Emailed {

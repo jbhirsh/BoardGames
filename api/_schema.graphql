@@ -63,8 +63,29 @@ type Mutation {
   "Owner: changes how a wishlist game reads, whichever way it got there, and the note of the suggestion it came from."
   editGame(id: String!, game: String, note: String, details: DetailsEdit): WishlistGame
 
-  "Owner: takes a game off the wishlist."
+  """
+  Owner: takes a game off the wishlist, Coming Soon or the collection,
+  imported or moved on the site.
+  """
   removeGame(id: String!): Boolean!
+
+  """
+  Owner (JSON): moves a game one step on: from the wishlist to ARRIVING
+  ("We bought it", with the collection `group` it files under and an
+  optional `arriving` due label), or ARRIVING to OWNED ("It's arrived", with
+  an optional `group` saved in the same update); no move goes back. Each move is one conditional update, so a double tap
+  moves the game once and the second is a 409 saying where it is now.
+  A game missing its players, playing time or box art can't move to
+  ARRIVING (409): edit it on the wishlist first.
+  """
+  moveGame(id: String!, to: MoveTarget!, group: String, arriving: String): MovedGame!
+
+  """
+  Owner (JSON): changes the group and due label of any game on Coming Soon
+  or in the collection, imported or moved on the site (a game in the
+  collection has no due label).
+  """
+  setCollectionDetails(id: String!, group: String!, arriving: String): MovedGame!
 }
 
 type Subscription {
@@ -75,6 +96,19 @@ type Subscription {
   note that it was cut off.
   """
   askRules(slug: String!, message: String!, history: [HistoryEntry!], parts: [String!]): String!
+}
+
+"Where the owner can move a game to, and where a moved game is now."
+enum MoveTarget {
+  ARRIVING
+  OWNED
+}
+
+"A game a move or a change answers: where it is now."
+type MovedGame {
+  id: String!
+  name: String!
+  status: MoveTarget!
 }
 
 type Session {

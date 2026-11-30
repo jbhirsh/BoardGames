@@ -9,6 +9,7 @@ import { createInsertSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { ANON_RE } from '../_lib/ids.js';
 import {
+  ARRIVING_MAX,
   DESC_MAX,
   GAME_MAX,
   GAME_MIN,
@@ -77,6 +78,10 @@ export const gameRow = createInsertSchema(games, {
   createdAt: when,
   // The column has no CHECK (schema.ts says why), so its values are held here.
   collectionGroup: () => z.enum(COLLECTION_GROUPS, 'A group has to be one of the collection’s').nullish(),
+  arriving: (s) =>
+    s
+      .min(1, 'Say when it is due, or leave it out')
+      .max(ARRIVING_MAX, `A due label can be at most ${ARRIVING_MAX} characters`),
   position: (s) => s.int('A place in the order is a whole number').min(0, 'A place in the order is 0 or more'),
 }).refine((g) => g.minPlayers <= g.maxPlayers, {
   message: "The fewest players can't be more than the most",

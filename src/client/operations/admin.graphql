@@ -43,6 +43,19 @@ mutation RemoveGame($id: String!) {
   removeGame(id: $id)
 }
 
+mutation MoveGame($id: String!, $to: MoveTarget!, $group: String, $arriving: String) {
+  moveGame(id: $id, to: $to, group: $group, arriving: $arriving) {
+    id
+    status
+  }
+}
+
+mutation SetCollectionDetails($id: String!, $group: String!, $arriving: String) {
+  setCollectionDetails(id: $id, group: $group, arriving: $arriving) {
+    id
+  }
+}
+
 fragment Preview on Preview {
   outcome
   details {

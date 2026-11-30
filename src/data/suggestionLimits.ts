@@ -10,6 +10,8 @@ export const GAME_MAX = 80;
 export const NAME_MAX = 30;
 /** The note shown on the card in quotes, in characters. */
 export const NOTE_MAX = 200;
+/** A game on its way's due label ("December 2"), in characters. */
+export const ARRIVING_MAX = 40;
 /** A game's description, the owner's or BGG's whole one, in characters. */
 export const DESC_MAX = 5000;
 /** The most players the owner can set. */
