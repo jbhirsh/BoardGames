@@ -220,24 +220,23 @@ const BOX_ART = readdirSync(IMAGES)
   .filter((file) => file.endsWith('.webp'))
   .map((file) => `/images/${file}`);
 
-// The API (#379): api/_api.ts and its packages bundled for Node, as ESM
-// (it awaits Sentry's start-up at the top level), into api/_bundle/, which
-// api/graphql.ts, the function Vercel deploys, re-exports. Node then loads
-// about 20 chunks rather than some 2,300 modules one at a time, the cold start's
-// long pole. Code splitting keeps a dynamic import() its own chunk, loaded
-// only when it runs: the profiler, Gemini's client and Better Auth stay out
-// of a start that doesn't need them (LAZY_PACKAGES).
+// The API (#379): api/_api.ts and its packages bundled for Node, as ESM,
+// into api/_bundle/, which api/graphql.ts, the function Vercel deploys,
+// re-exports. Node then loads about 20 chunks rather than some 2,300 modules
+// one at a time, the cold start's long pole. Code splitting keeps a dynamic import() its own chunk, loaded
+// only when it runs: Gemini's client and Better Auth stay out of a start
+// that doesn't need them (LAZY_PACKAGES).
 const API_ENTRY = fileURLToPath(new URL('./api/_api.ts', import.meta.url));
 const API_OUT = fileURLToPath(new URL('./api/_bundle/', import.meta.url));
 // Committed beside the bundle, so api/graphql.ts type-checks without a build.
 const API_TYPES = 'graphql.d.mts';
 
 // What the bundle leaves to Node, which Vercel's tracing ships beside it:
-// native addons (libsql's, loaded by a computed require; the profiler's,
-// loaded by path) and the optional requires inside `ws`, which stay
-// unresolved when they aren't installed, as they aren't. Anything else left
-// out, but Node's built-ins, fails the build (apiExternals).
-export const API_EXTERNALS = ['libsql', '@sentry/node-cpu-profiler', 'bufferutil', 'utf-8-validate'];
+// native addons (libsql's, loaded by a computed require) and the optional
+// requires inside `ws`, which stay unresolved when they aren't installed, as
+// they aren't. Anything else left out, but Node's built-ins, fails the build
+// (apiExternals).
+export const API_EXTERNALS = ['libsql', 'bufferutil', 'utf-8-validate'];
 
 /** A chunk of the API's bundle, as far as its checks read it. */
 export interface ApiChunk {
@@ -258,14 +257,12 @@ export function unexpectedImports(chunks: ApiChunk[]): string[] {
 }
 
 // The packages a start must not load, each behind an import() of its own:
-// the profiler (api/_lib/sentry.ts), which only Vercel's starts load;
 // Gemini's client (loadGemini, api/_lib/rulesAssistant.ts), which only a
 // chat needs; and Better Auth with what it alone uses (api/_session.ts),
 // which only sign-in and a signed-in request need (#385). Together they
 // were over 40% of the code a cold start compiled. `ws` isn't here, as
 // libsql's client needs it at start too. A name ending `/*` is a scope.
 const LAZY_PACKAGES = [
-  '@sentry/profiling-node',
   '@google/genai',
   'google-auth-library',
   'gaxios',

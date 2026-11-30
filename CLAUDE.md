@@ -89,7 +89,7 @@ changing the module.
   bundle can't hold (a native addon) goes in `API_EXTERNALS` (vite.config.ts). The build fails
   on an import left to Node but a built-in or one of those; on a free `__dirname` or
   `__filename`, or a require of a computed path or of anything else, in the bundle's code; and on
-  a package of `LAZY_PACKAGES` (the profiler, Gemini's client, Better Auth) in a chunk every start
+  a package of `LAZY_PACKAGES` (Gemini's client, Better Auth) in a chunk every start
   loads: each is reached only by an `import()`, so nothing a start loads may import one, or
   `api/_auth.ts`, statically. `apiBundle.test.ts` loads the bundle beside only
   `API_EXTERNALS` and checks its answers and spans.
@@ -120,10 +120,6 @@ changing the module.
   it's a span and a `Server-Timing` entry; the services stay free of Sentry, as **nothing the build's
   scripts or the eval load may import it** (`connection.ts`, `rulesAssistant.ts`, `bggSite.ts`):
   database spans are added in `api/_db/client.ts`, Gemini's through `streamRulesAnswer`'s `instrument`.
-- **The CPU profiler crashes a worker thread's process**: `@sentry/profiling-node`'s native addon,
-  loaded in a worker, puts a timer on the main thread's event loop, and the worker's exit unloads
-  the addon before that timer's close runs (SIGSEGV). Tests that load it (`apiTracing.test.ts`)
-  run in forks, Vitest's default, and so does Stryker (`stryker.config.json`'s `vitest.pool`).
 - **Don't mix a filter `dispatch` with `navigate()`** in one handler: the dispatch wins and the
   navigation's params are dropped.
 

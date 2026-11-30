@@ -67,24 +67,11 @@ vi.mock('../../api/_auth.js', async () => ({
 }));
 
 // Gemini's client: streams an answer, or fails for a question asking it to.
-// Its answer comes after some CPU work, so a traced request runs long
-// enough for the profiler (99 samples a second; a chunk of fewer than two
-// is dropped) to sample it: a counted loop, about 90 ms here, at least a
-// few samples on a far faster machine, with no clock to wait on.
-const profiledWork = vi.hoisted(
-  () =>
-    function profiledWork() {
-      let sum = 0;
-      for (let i = 0; i < 5e7; i++) sum += Math.sqrt(i);
-      return sum;
-    },
-);
 vi.mock('@google/genai', () => ({
   GoogleGenAI: class {
     models = {
       generateContentStream: async ({ contents }: { contents: Array<{ parts: Array<{ text: string }> }> }) => {
         if (JSON.stringify(contents).includes('FAIL')) throw new Error('Gemini is down');
-        if (!(profiledWork() > 0)) throw new Error('the work came to nothing');
         return (async function* () {
           yield { text: gemini.answer, candidates: [{ content: { parts: [{ text: gemini.answer }] } }] };
         })();
@@ -270,16 +257,6 @@ afterAll(async () => {
 });
 
 describe("the API's traces", () => {
-  it("sent a profile of the traced requests, each span linked to it by its profiler's id", () => {
-    expect(sent.raw).toContain('"type":"profile_chunk"');
-    const profilers = new Set(sent.spans.map((s) => attr(s, 'sentry.profiler_id')).filter(Boolean));
-    expect(profilers.size).toBe(1);
-    expect(sent.profileChunks.length).toBeGreaterThan(0);
-    for (const chunk of sent.profileChunks) expect(profilers).toContain(chunk.profiler_id);
-    const ran = sent.profileChunks.flatMap((chunk) => chunk.profile.frames.map((frame) => frame.function));
-    expect(ran).toContain('profiledWork');
-  });
-
   it('sent spans, logs and an error event, all under the deployment environment', () => {
     expect(sent.spans.length).toBeGreaterThan(10);
     // Gemini's failure, the lookup the emailed link's page asked for without

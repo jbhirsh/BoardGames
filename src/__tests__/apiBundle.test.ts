@@ -200,16 +200,12 @@ describe('the API bundle', () => {
     );
   });
 
-  it("keeps the profiler, Gemini and sign-in out of what a start loads, behind their import() (the build's own check)", () => {
+  it("keeps Gemini and sign-in out of what a start loads, behind their import() (the build's own check)", () => {
     const apiChunks = chunks.map((chunk) => ({ ...chunk, moduleIds: Object.keys(chunk.modules) }));
     expect(lazyUpFront(apiChunks)).toEqual([]);
     const held = (pattern: RegExp) =>
       apiChunks.filter((chunk) => chunk.moduleIds.some((id) => pattern.test(id))).map((chunk) => chunk.isEntry);
-    for (const lazy of [
-      /[\\/]@sentry[\\/]profiling-node[\\/]/,
-      /[\\/]@google[\\/]genai[\\/]/,
-      /[\\/]better-auth[\\/]/,
-    ]) {
+    for (const lazy of [/[\\/]@google[\\/]genai[\\/]/, /[\\/]better-auth[\\/]/]) {
       expect(held(lazy), String(lazy)).not.toContain(true);
       expect(held(lazy), String(lazy)).not.toEqual([]);
     }
@@ -269,26 +265,26 @@ describe('unexpectedImports', () => {
 });
 
 describe('lazyUpFront', () => {
-  const PROFILER = '/app/node_modules/@sentry/profiling-node/build/esm/index.js';
+  const JOSE = '/app/node_modules/jose/dist/webapi/index.js';
   const GEMINI = '/app/node_modules/@google/genai/dist/node/index.mjs';
   const PASSKEY = '/app/node_modules/@better-auth/passkey/dist/index.mjs';
 
   it('passes lazy packages that only a dynamic import reaches', () => {
     const entry = chunk('graphql.mjs', ['chunks/a.mjs'], {
       isEntry: true,
-      dynamicImports: ['chunks/p.mjs', 'chunks/g.mjs'],
+      dynamicImports: ['chunks/j.mjs', 'chunks/g.mjs'],
     });
-    const profiler = chunk('chunks/p.mjs', ['chunks/a.mjs'], { moduleIds: [PROFILER] });
+    const auth = chunk('chunks/j.mjs', ['chunks/a.mjs'], { moduleIds: [JOSE] });
     const gemini = chunk('chunks/g.mjs', ['chunks/a.mjs'], { moduleIds: [GEMINI, PASSKEY] });
-    expect(lazyUpFront([entry, chunk('chunks/a.mjs', []), profiler, gemini])).toEqual([]);
+    expect(lazyUpFront([entry, chunk('chunks/a.mjs', []), auth, gemini])).toEqual([]);
   });
 
   it('names the entry, or any chunk it imports statically, with the lazy packages each holds', () => {
-    const entry = chunk('graphql.mjs', ['chunks/a.mjs'], { isEntry: true, moduleIds: [PROFILER] });
+    const entry = chunk('graphql.mjs', ['chunks/a.mjs'], { isEntry: true, moduleIds: [JOSE] });
     const shared = chunk('chunks/a.mjs', ['chunks/b.mjs']);
     const deeper = chunk('chunks/b.mjs', [], { moduleIds: ['/app/src/x.ts', PASSKEY, GEMINI, `${GEMINI}?x`] });
     expect(lazyUpFront([entry, shared, deeper])).toEqual([
-      'graphql.mjs: @sentry/profiling-node',
+      'graphql.mjs: jose',
       'chunks/b.mjs: @better-auth/passkey, @google/genai',
     ]);
   });
