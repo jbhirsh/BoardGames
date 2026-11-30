@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, CHAT_ANSWER, authRefusal, operationOf, refusal, stubAuth, stubOperation } from './fixtures';
+import { artPath } from './fixtures/files';
 import { movedAnswer } from './games';
 
 /**
@@ -142,7 +143,7 @@ export const GRID: Scenario[] = [
 /** Answers every call of one operation with the same data. */
 const answer = (page: Page, operation: string, data: unknown) => stubOperation(page, operation, () => data);
 
-/** What BoardGameGeek has for the links' game, with box art from the preview origin (off-site requests are aborted). */
+/** What BoardGameGeek has for the links' game, with box art from the preview origin (off-site requests are aborted): the e2e art stand-in (fixtures/files.ts). */
 const CASCADIA_PREVIEW = {
   outcome: 'FOUND',
   details: {
@@ -154,7 +155,7 @@ const CASCADIA_PREVIEW = {
     mins: 45,
     desc: 'Draft habitat tiles and wildlife tokens to build the Pacific Northwest.',
     kw: ['family', 'strategy'],
-    img: '/images/wishlist/cascadia.webp',
+    img: artPath('cascadia'),
     weight: 1.8,
     section: 'strategy',
     summary: 'Build the Pacific Northwest, one habitat at a time.',

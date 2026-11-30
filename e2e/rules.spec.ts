@@ -27,7 +27,7 @@ test('a rules page shows the rulebook and the assistant answers a question', asy
   const reader = page.getByRole('region', { name: `${GAME} rules` });
   await expect(reader.getByRole('group', { name: /^Page 1 of \d+$/ })).toBeVisible();
   await expect(reader.getByRole('button', { name: 'Search' })).toBeEnabled();
-  // The file the reader draws is really served by the build.
+  // The file the reader draws is really served, as the store serves it.
   const pdf = await request.get(`/rules/${SLUG}.pdf`);
   expect(pdf.status()).toBe(200);
   expect(pdf.headers()['content-type']).toBe('application/pdf');
@@ -387,7 +387,7 @@ test('the cited mark covers the words it marks on the page image', async ({ page
   const cited = page.getByRole('region', { name: 'Catan rules' }).getByRole('group', { name: /^Page 5 of \d+$/ });
   await expect.poll(() => marked(cited), { timeout: 15_000 }).toContain('return them to the bank.');
   // Where the PDF draws the first and last words, from `pdftotext -bbox` on
-  // public/rules/catan.pdf p. 5 (594pt wide): "If" from 44.44pt, "bank."
+  // e2e/fixtures/rules/catan.pdf p. 5, the real book's own page (594pt wide): "If" from 44.44pt, "bank."
   // to 132.48pt. pdf.js lays its text out in a stand-in font, so a mark
   // starting mid-line could miss its word by pixels; a sentence's marks
   // start and end where the page's text items do.

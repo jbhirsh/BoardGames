@@ -2,6 +2,12 @@ import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { test, expect, operationOf } from './fixtures';
 import { GAMES, GAMES_ANSWER, movedAnswer } from './games';
 
+/** Where each game's box art is served, by the game's id: every one the games answer names. */
+const ART_URLS = Object.fromEntries(
+  [...GAMES_ANSWER.games.collection, ...GAMES_ANSWER.games.wishlist].flatMap((g) => (g.art ? [[g.id, g.art.url]] : [])),
+);
+const COLLECTION_ART = { catan: ART_URLS.catan };
+
 // The service worker (src/sw/sw.ts) is blocked for every other spec.
 test.use({ serviceWorkers: 'allow' });
 
@@ -197,13 +203,13 @@ test('after a first visit, the installed site lists the collection, checks words
   await answerSaved(page);
   // Box art opened in its own tab is a page too, and must not stand in for
   // the app.
-  await page.goto('/images/catan.webp');
+  await page.goto(COLLECTION_ART.catan);
   await goOffline(context);
 
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 2, name: 'Our Collection' })).toBeVisible();
   await expect(page.getByText(`${GAMES.length} games`, { exact: true })).toBeVisible();
-  // Box art, saved at install: the hero's Catan box drew.
+  // Box art, saved with the games answer: the hero's Catan box drew.
   const box = page.getByRole('button', { name: 'Show Catan in the list' });
   await expect.poll(() => box.evaluate((cover) => cover.querySelector('img')?.naturalWidth ?? 0)).toBeGreaterThan(0);
 
@@ -271,17 +277,15 @@ test("the wishlist's box art, seen once online, shows on its cards with no netwo
   await page.goto('/');
   await controlled(page);
   await page.goto('/?c=want&v=grid');
-  // The bundled art the cards near the screen drew (the rest loads lazily,
-  // and a friend's suggestion shows BoardGameGeek's, which the worker
-  // leaves alone), once the worker has saved it, marked with the build's
-  // hash of the file so an update that changes it drops the copy.
+  // The art in storage the cards near the screen drew (the rest loads
+  // lazily, and a friend's suggestion shows BoardGameGeek's, which the
+  // worker leaves alone), once the worker has saved it from the games
+  // answer: every picture the answer names, not just the ones drawn.
   const art = page.getByRole('img', { name: / box art$/ });
   const drawn = () =>
     art.evaluateAll((imgs) =>
       (imgs as HTMLImageElement[])
-        .filter(
-          (img) => img.getAttribute('src')!.startsWith('/images/wishlist/') && img.complete && img.naturalWidth > 0,
-        )
+        .filter((img) => img.getAttribute('src')!.startsWith('/art/') && img.complete && img.naturalWidth > 0)
         .map((img) => ({ name: img.alt, src: img.getAttribute('src')! })),
     );
   await expect.poll(async () => (await drawn()).length).toBeGreaterThanOrEqual(3);
@@ -289,13 +293,10 @@ test("the wishlist's box art, seen once online, shows on its cards with no netwo
   await expect
     .poll(
       () =>
-        page.evaluate(
-          async (paths) => {
-            for (const path of paths) if (!(await caches.match(path))?.headers.get('X-Art-Version')) return false;
-            return true;
-          },
-          seen.map((img) => img.src),
-        ),
+        page.evaluate(async (paths) => {
+          for (const path of paths) if (!(await caches.match(path))) return false;
+          return true;
+        }, Object.values(ART_URLS)),
       { timeout: 15_000 },
     )
     .toBe(true);

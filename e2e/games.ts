@@ -1,6 +1,7 @@
 import seed from '../data/seed.json' with { type: 'json' };
 import { collectionGame, type AnsweredGame } from '../src/data/collection';
 import type { Game } from '../src/data/types';
+import { artFile, artPath, rulebookFile, rulebookPath } from './fixtures/files';
 
 /**
  * The games query's stubbed answer (Query.games): the collection and the
@@ -8,7 +9,10 @@ import type { Game } from '../src/data/types';
  * answers it), one approved friend's suggestion, and made-up BoardGameGeek data for every game the site knows,
  * so the collection and the wishlist show difficulties and awards as they
  * would. None of it is BoardGameGeek's: a weight is worked out from the id,
- * and the honours are a few made up for the specs that open them.
+ * and the honours are a few made up for the specs that open them. Each game
+ * and rulebook names its file as the indexing run records it (#384), at the
+ * stand-ins the preview server serves (fixtures/files.ts), with their real
+ * sizes and hashes.
  */
 
 /** One approved friend suggestion, as the games query answers it. */
@@ -42,8 +46,27 @@ const HONOURS: Record<number, Array<{ name: string; year: number; result: string
 
 const SOURCES = { curated: 'CURATED', friend: 'FRIEND', owner: 'OWNER' } as const;
 
-/** The seed's collection, as the API answers it. Its group and kind are plain strings to TypeScript; the API holds them to the app's lists. */
-const COLLECTION = seed.collection as AnsweredGame[];
+/** Every rulebook's stand-in, by its key. */
+const BOOKS = new Map(
+  await Promise.all(
+    [...new Set(seed.collection.flatMap((g) => g.rulebooks.map((r) => r.key)))].map(
+      async (key) => [key, await rulebookFile(key)] as const,
+    ),
+  ),
+);
+
+/** A game's art as the answer names it. */
+const art = (id: string) => ({ url: artPath(id), hash: artFile().hash });
+
+/** The seed's collection, as the API answers it, with its files. Its group and kind are plain strings to TypeScript; the API holds them to the app's lists. */
+const COLLECTION: AnsweredGame[] = (seed.collection as AnsweredGame[]).map((g) => ({
+  ...g,
+  art: art(g.id),
+  rulebooks: g.rulebooks.map((r) => {
+    const file = BOOKS.get(r.key)!;
+    return { ...r, url: rulebookPath(r.key), size: file.bytes.length, hash: file.hash };
+  }),
+}));
 
 /** Every game, through the page's own adapter (src/data/collection.ts). */
 const ALL_GAMES = COLLECTION.map(collectionGame);
@@ -64,6 +87,7 @@ export const GAMES_ANSWER = {
         ...w,
         source: SOURCES[w.source as keyof typeof SOURCES],
         note: '',
+        art: art(w.id),
       })),
       {
         id: SUGGESTION.id,
@@ -82,6 +106,7 @@ export const GAMES_ANSWER = {
         expands: null,
         video: null,
         image: null,
+        art: null,
         bggId: null,
         year: null,
       },
@@ -93,7 +118,7 @@ export const GAMES_ANSWER = {
       weight: fixtureWeight(bggId),
       honours: HONOURS[bggId] ?? [],
     })),
-    collection: seed.collection,
+    collection: COLLECTION,
   },
 };
 
@@ -102,7 +127,7 @@ export const GAMES_ANSWER = {
  * the entry is gone from the wishlist and in the collection's list, last,
  * as the API files it: no write-up, rulebook or game inside it, its short
  * line the description's first sentence, a group and, on its way, a due label.
- * Its art is the wishlist's, which the page doesn't serve for a collection game.
+ * Its art is the one it had on the wishlist, which its row keeps.
  */
 export function movedAnswer(
   id: string,
@@ -114,7 +139,7 @@ export function movedAnswer(
       ...GAMES_ANSWER.games,
       wishlist: GAMES_ANSWER.games.wishlist.filter((entry) => entry.id !== id),
       collection: [
-        ...seed.collection,
+        ...COLLECTION,
         {
           id: w.id,
           status,
@@ -131,6 +156,7 @@ export function movedAnswer(
           keywords: w.keywords,
           video: w.video,
           image: w.image,
+          art: art(w.id),
           bggId: w.bggId,
           bggSummary: false,
           detail: [],
