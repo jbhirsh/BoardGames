@@ -25,6 +25,7 @@ import { guarded } from './errors.js';
 import { limits } from './limits.js';
 import { timedResolvers } from './timed.js';
 import { listGames } from './games.js';
+import { moveGame, setCollectionDetails, type MoveInput, type DetailsInput } from './moves.js';
 import * as suggestions from './suggestions.js';
 import { castVote, readVotes } from './votes.js';
 
@@ -148,6 +149,18 @@ const Mutation = {
       await suggestions.removeGame(ctx.deps.suggestions, args.id);
       return true;
     }),
+
+  moveGame: (_: unknown, args: MoveInput, ctx: ApiContext) =>
+    guarded(...SUGGESTIONS, async () => {
+      await requireAdmin(ctx);
+      return moveGame(ctx.deps.suggestions, args);
+    }),
+
+  setCollectionDetails: (_: unknown, args: DetailsInput, ctx: ApiContext) =>
+    guarded(...SUGGESTIONS, async () => {
+      await requireAdmin(ctx);
+      return setCollectionDetails(ctx.deps.suggestions, args);
+    }),
 };
 
 const Subscription = {
@@ -169,6 +182,7 @@ const enums = {
   Source: { FRIEND: 'friend', OWNER: 'owner' },
   GameSource: { CURATED: 'curated', FRIEND: 'friend', OWNER: 'owner' },
   Decision: { APPROVE: 'approve', DENY: 'deny' },
+  MoveTarget: { ARRIVING: 'arriving', OWNED: 'owned' },
   LookupOutcome: {
     FOUND: 'found',
     NO_MATCH: 'no-match',

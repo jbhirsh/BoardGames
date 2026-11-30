@@ -876,7 +876,7 @@ describe('removeGame', () => {
     const err = await refusal(removeGame(deps(), 'seti'));
     expect([err.status, err.message]).toEqual([
       409,
-      'SETI: Search for Extraterrestrial Intelligence is not on the wishlist',
+      'SETI: Search for Extraterrestrial Intelligence is taken off the list',
     ]);
   });
 

@@ -64,6 +64,11 @@ export type LookupOutcome =
   | 'REFUSED'
   | 'UNAVAILABLE';
 
+/** Where the owner can move a game to, and where a moved game is now. */
+export type MoveTarget =
+  | 'ARRIVING'
+  | 'OWNED';
+
 export type Role =
   | 'MODEL'
   | 'USER';
@@ -131,6 +136,25 @@ export type RemoveGameMutationVariables = Exact<{
 
 
 export type RemoveGameMutation = { removeGame: boolean };
+
+export type MoveGameMutationVariables = Exact<{
+  id: string;
+  to: MoveTarget;
+  group?: string | null | undefined;
+  arriving?: string | null | undefined;
+}>;
+
+
+export type MoveGameMutation = { moveGame: { id: string, status: MoveTarget } };
+
+export type SetCollectionDetailsMutationVariables = Exact<{
+  id: string;
+  group: string;
+  arriving?: string | null | undefined;
+}>;
+
+
+export type SetCollectionDetailsMutation = { setCollectionDetails: { id: string } };
 
 export type PreviewFragment = { outcome: LookupOutcome, details: { bggId: number, name: string, year: number | null, min: number, max: number, mins: number, desc: string, kw: Array<string>, img: string | null, weight: number | null, section: string, summary: string | null, honours: Array<{ name: string, year: number | null, result: string }> } | null, matches: Array<{ bggId: number, name: string, year: number | null, min: number, max: number, mins: number, desc: string, kw: Array<string>, img: string | null, weight: number | null, section: string, summary: string | null, honours: Array<{ name: string, year: number | null, result: string }> }> | null };
 
@@ -372,6 +396,21 @@ export const RemoveGameDocument = new TypedDocumentString(`
   removeGame(id: $id)
 }
     `) as unknown as TypedDocumentString<RemoveGameMutation, RemoveGameMutationVariables>;
+export const MoveGameDocument = new TypedDocumentString(`
+    mutation MoveGame($id: String!, $to: MoveTarget!, $group: String, $arriving: String) {
+  moveGame(id: $id, to: $to, group: $group, arriving: $arriving) {
+    id
+    status
+  }
+}
+    `) as unknown as TypedDocumentString<MoveGameMutation, MoveGameMutationVariables>;
+export const SetCollectionDetailsDocument = new TypedDocumentString(`
+    mutation SetCollectionDetails($id: String!, $group: String!, $arriving: String) {
+  setCollectionDetails(id: $id, group: $group, arriving: $arriving) {
+    id
+  }
+}
+    `) as unknown as TypedDocumentString<SetCollectionDetailsMutation, SetCollectionDetailsMutationVariables>;
 export const SessionDocument = new TypedDocumentString(`
     query Session {
   session {

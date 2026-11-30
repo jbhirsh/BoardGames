@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  ARRIVING_MAX,
   DESC_MAX,
   GAME_MAX,
   GAME_MIN,
@@ -24,7 +25,7 @@ describe('the API and the client agree', () => {
 
   it("on an entry's bounds", () => {
     const { NAME_MAX, ...bounds } = clientLimits;
-    expect(bounds).toEqual({ GAME_MIN, GAME_MAX, NOTE_MAX, DESC_MAX, PLAYERS_MAX, MINS_MAX });
+    expect(bounds).toEqual({ GAME_MIN, GAME_MAX, NOTE_MAX, ARRIVING_MAX, DESC_MAX, PLAYERS_MAX, MINS_MAX });
     // The name's bound lives in NAME_RE: the longest name it takes is the form's.
     expect(NAME_RE.test('x'.repeat(NAME_MAX))).toBe(true);
     expect(NAME_RE.test('x'.repeat(NAME_MAX + 1))).toBe(false);

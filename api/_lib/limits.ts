@@ -19,6 +19,8 @@ export const GAME_MIN = 2;
 export const GAME_MAX = 80;
 /** A friend's note, in characters. */
 export const NOTE_MAX = 200;
+/** A game on its way's due label ("December 2"), in characters. */
+export const ARRIVING_MAX = 40;
 
 /** Wishlist sections a game is filed under (WISHLIST_SECTIONS on the client). */
 export const WISHLIST_SECTION_IDS = ['party', 'strategy', 'coop', 'two-player', 'heavy'] as const;
