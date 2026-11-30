@@ -1,6 +1,6 @@
 /**
  * Shared slug/id shape: lowercase alphanumeric plus hyphens, 1–64 chars,
- * leading alphanumeric. Used for the chat rules-text filename lookup and for
+ * leading alphanumeric. Used for the chat rules-text lookup (its rows are named by it) and for
  * game ids (the ones votes, edits and removals name) alike, kept in one place
  * so the endpoints can't drift apart (each feeds user input into a path or a
  * query).

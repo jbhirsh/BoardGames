@@ -5,7 +5,7 @@
   "devCommand": "npx vite --port $PORT",
   "functions": {
     "api/graphql.ts": {
-      "includeFiles": "{rules-text/**,api/_schema.graphql}",
+      "includeFiles": "api/_schema.graphql",
       "maxDuration": 60
     }
   },

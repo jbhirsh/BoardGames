@@ -1,5 +1,5 @@
 {
-  "status": "Verified 2026-07-08: all source quotes machine-checked as byte-exact substrings of rules-text/, and every entry independently reviewed for semantic correctness by a second AI reviewer; repo owner waived manual entry-by-entry sign-off",
+  "status": "Verified 2026-07-08: all source quotes machine-checked as byte-exact substrings of the rules text (the eval run checks it again, in the database: eval/quotes.ts), and every entry independently reviewed for semantic correctness by a second AI reviewer; repo owner waived manual entry-by-entry sign-off",
   "entries": [
     {
       "id": "azul-factory-count-2p",
@@ -16,7 +16,7 @@
       "expected": "^\\((Azul,?\\s+)?(rulebook,?\\s+)?p\\.\\s?2\\)$",
       "matchType": "citation",
       "sourceQuote": "In a 2-player game, place 5 Factory displays.",
-      "notes": "Page citation (#141): the rule is under the [Page 2] marker of rules-text/azul.txt, so the answer cites (p. 2)."
+      "notes": "Page citation (#141): the rule is under the [Page 2] marker of the rules text of azul, so the answer cites (p. 2)."
     },
     {
       "id": "azul-vertical-line-bonus",
@@ -77,7 +77,7 @@
       "expected": "^\\((Ticket to Ride:?\\s+)?Europe(\\s+rulebook)?,?\\s+p\\.\\s?4\\)$",
       "matchType": "citation",
       "sourceQuote": "Each player may build a maximum of one Station per turn, and three\nStations throughout the course of the game.",
-      "notes": "Page citation from a second rulebook (#141): the rule is under [Page 4] of rules-text/ticket-to-ride.europe.txt, sent after the base game's, so the answer names it: (Europe p. 4). A bare (p. 4) fails: with two rulebooks sent the chat could not tell which to open."
+      "notes": "Page citation from a second rulebook (#141): the rule is under [Page 4] of the rules text of ticket-to-ride.europe, sent after the base game's, so the answer names it: (Europe p. 4). A bare (p. 4) fails: with two rulebooks sent the chat could not tell which to open."
     },
     {
       "id": "uno-deal-count",
@@ -257,7 +257,7 @@
       "expected": "If you have at least 5 cards in hand, you can reveal Diplomat before the Attack does anything: you draw 2 cards, then discard 3 cards (the Diplomat can be one of them). If you still have at least 5 cards in hand afterwards, you can reveal it and do it again.",
       "matchType": "judge",
       "sourceQuote": "Diplomat can also be used when another player plays an\nAttack card, if you have at least 5 cards in hand. Before the Attack card does\nanything, you can reveal a Diplomat from your hand; if you do, you draw 2 cards,\nthen discard 3 cards (which can include the Diplomat).",
-      "notes": "Asked on the Intrigue tab, which sends the base rulebook and Intrigue's (#188). The rule is on [Page 4] of rules-text/dominion.intrigue.txt, the official Second Edition rulebook. Mentioning that Diplomat also gives +2 Cards, and +2 Actions with 5 or fewer cards in hand, when played is fine; the answer must describe the reaction to an Attack."
+      "notes": "Asked on the Intrigue tab, which sends the base rulebook and Intrigue's (#188). The rule is on [Page 4] of the rules text of dominion.intrigue, the official Second Edition rulebook. Mentioning that Diplomat also gives +2 Cards, and +2 Actions with 5 or fewer cards in hand, when played is fine; the answer must describe the reaction to an Attack."
     },
     {
       "id": "dominion-intrigue-needs-base-cards",
@@ -276,7 +276,7 @@
       "expected": "^(?=[\\s\\S]*creative cat)(?=[\\s\\S]*word worm)(?=[\\s\\S]*star performer)(?=[\\s\\S]*data head)",
       "matchType": "regex",
       "sourceQuote": "3. Set out the four card boxes: Creative Cat, Word Worm, Star Performer, and Data Head.",
-      "notes": "All four card boxes must be named, in any order (#188). They are only in the hand transcription on [Page 5] of rules-text/cranium.txt: the scan's own text layer is unreadable."
+      "notes": "All four card boxes must be named, in any order (#188). They are only in the hand transcription on [Page 5] of the rules text of cranium: the scan's own text layer is unreadable."
     },
     {
       "id": "cranium-all-play-card",
@@ -285,7 +285,7 @@
       "expected": "The game pauses and every team competes at the same time. The first team to shout out the correct answer before time runs out wins an instant bonus roll and moves. Then the team whose turn it was when the all-play card was drawn takes its regular turn.",
       "matchType": "judge",
       "sourceQuote": "An all-play card pauses the game and gives all the teams a chance to compete at the same time. The first team to\nshout out the correct answer before time runs out wins an instant bonus roll.",
-      "notes": "From the hand transcription on [Page 7] of rules-text/cranium.txt (#188). Mentioning the Planet Cranium and fast-track cases is fine but not required; the answer must say the winner gets a bonus roll and the drawing team then takes its regular turn."
+      "notes": "From the hand transcription on [Page 7] of the rules text of cranium (#188). Mentioning the Planet Cranium and fast-track cases is fine but not required; the answer must say the winner gets a bonus roll and the drawing team then takes its regular turn."
     },
     {
       "id": "dominion-festival-coins",
@@ -294,7 +294,7 @@
       "expected": "^(?=[\\s\\S]*\\b(2|two)\\s+actions\\b)(?=[\\s\\S]*\\b(1|one|an extra|a)\\s+buy\\b)(?=[\\s\\S]*(\\$\\s?2\\b|\\b(2|two)\\s+coins?\\b))",
       "matchType": "regex",
       "sourceQuote": "Festival ($5) - Action\n+2 Actions\n+1 Buy\n+$2",
-      "notes": "+2 Actions, +1 Buy and +$2, all three required (#188). The printed book draws the $2 as a coin picture, so its own text reads \"+2 Actions, +1 Buy, and + .\"; the amount is only in the typed card text on [Page 18] of rules-text/dominion.txt and the restated card note on [Page 20]. A wrong coin amount fails."
+      "notes": "+2 Actions, +1 Buy and +$2, all three required (#188). The printed book draws the $2 as a coin picture, so its own text reads \"+2 Actions, +1 Buy, and + .\"; the amount is only in the typed card text on [Page 18] of the rules text of dominion and the restated card note on [Page 20]. A wrong coin amount fails."
     }
   ]
 }

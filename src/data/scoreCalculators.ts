@@ -44,7 +44,7 @@ export interface CardGameRules {
 }
 
 /**
- * The card games, scored as their rules sheets in public/rules have them
+ * The card games, scored as their rules sheets (the PDFs in Blob, #384) have them
  * (Uno's printed rules; the others The Game Room's own sheets for Card
  * Deck). Where a sheet leaves something open, `rule` says what the pad
  * does.
