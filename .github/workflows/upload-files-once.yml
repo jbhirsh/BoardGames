@@ -1,0 +1,73 @@
+name: Upload files once
+
+# ONE-OFF for #384, never on main or on #387's branch: it uploads the rulebook
+# PDFs and box art to Vercel Blob and records them in the PREVIEW database,
+# once, while main still holds the files (#387 deletes them). It runs on a
+# push of its own branch only (`workflow_dispatch` works only once a file is
+# on the default branch). Its result is recorded on #384; the branch and any
+# PR for it are then closed unmerged and the branch deleted.
+#
+# From scripts #387 keeps (scripts/upload-files.ts, then scripts/index-files.ts):
+#   1. Reads public/rules/*.pdf and public/images/** from main, checked out
+#      beside this branch, which no longer has them.
+#   2. Uploads each PDF to rules/<key>.pdf and each picture to
+#      art/<id>-<hash>.webp, refusing to overwrite a different file.
+#   3. Indexes the preview database: each rulebook's size, hash and text (after
+#      the quality check) and each game's art. #387's preview deploy has
+#      migrated that database already.
+# It never touches production's database: that is Index files (index-files.yml),
+# started by hand for `production` once #387 has merged. Safe to run again.
+#
+# Secrets: BLOB_READ_WRITE_TOKEN, and the preview database's write pair
+# (TURSO_PREVIEW_URL and TURSO_PREVIEW_TOKEN, or the repository's existing
+# PREVIEW_TURSO_DATABASE_URL and PREVIEW_TURSO_AUTH_TOKEN).
+on:
+  push:
+    branches:
+      - upload-files-once
+
+concurrency:
+  group: upload-files-once
+  cancel-in-progress: false
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    name: Upload files once
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      # The files, as main has them until #387 merges.
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          path: legacy
+          sparse-checkout: |
+            public/rules
+            public/images
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Upload the PDFs and the box art to Blob
+        env:
+          BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
+        run: node scripts/upload-files.ts --rules legacy/public/rules --art legacy/public/images
+
+      - name: Index them into the preview database
+        env:
+          BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
+          TURSO_URL: ${{ secrets.TURSO_PREVIEW_URL || secrets.PREVIEW_TURSO_DATABASE_URL }}
+          TURSO_TOKEN: ${{ secrets.TURSO_PREVIEW_TOKEN || secrets.PREVIEW_TURSO_AUTH_TOKEN }}
+        run: node scripts/index-files.ts preview
