@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   buildJudgePrompt,
   citations,
+  combineRuns,
   formatScorecard,
   gradeAnswer,
   gradeContains,
@@ -10,6 +11,7 @@ import {
   normalizeText,
   parseGoldenSet,
   parseJudgeVerdict,
+  readJudgeVerdict,
   summarize,
   truncate,
   withoutCitations,
@@ -38,6 +40,9 @@ function makeResult(overrides: Partial<EntryResult> = {}): EntryResult {
     matchType: 'contains',
     answer: 'Each player is dealt 7 cards.',
     passed: true,
+    passes: 3,
+    runs: 3,
+    errors: 0,
     reason: 'answer contains expected text',
     ...overrides,
   };
@@ -104,47 +109,40 @@ describe('gradeRegex', () => {
 });
 
 describe('parseJudgeVerdict', () => {
-  it('parses a PASS verdict with a reason', () => {
-    expect(parseJudgeVerdict('PASS — the response states the 7-card deal.')).toEqual({
+  it('reads the verdict and reason from the structured reply', () => {
+    expect(parseJudgeVerdict('{"verdict":"PASS","reason":"states the 7-card deal."}')).toEqual({
       verdict: 'PASS',
-      reason: 'the response states the 7-card deal.',
+      reason: 'states the 7-card deal.',
     });
-  });
-
-  it('parses a FAIL verdict with a colon-separated reason', () => {
-    expect(parseJudgeVerdict('FAIL: the response says 8 cards.')).toEqual({
+    expect(parseJudgeVerdict('{"verdict":"FAIL","reason":" says 8 cards. "}')).toEqual({
       verdict: 'FAIL',
-      reason: 'the response says 8 cards.',
+      reason: 'says 8 cards.',
     });
   });
 
-  it('is case-insensitive about the verdict token', () => {
-    expect(parseJudgeVerdict('pass - looks correct').verdict).toBe('PASS');
+  it('keeps a verdict whose reason is missing or blank', () => {
+    expect(parseJudgeVerdict('{"verdict":"PASS","reason":""}')).toEqual({
+      verdict: 'PASS',
+      reason: '(no reason given)',
+    });
+    expect(parseJudgeVerdict('{"verdict":"PASS"}')).toEqual({ verdict: 'PASS', reason: '(no reason given)' });
   });
 
-  it('finds a verdict embedded in surrounding prose or markdown', () => {
-    expect(parseJudgeVerdict('**PASS** — correct.').verdict).toBe('PASS');
-    expect(parseJudgeVerdict('Verdict: FAIL. Missing the penalty.').verdict).toBe('FAIL');
+  it('fails closed on a reply that is not the verdict JSON, saying what it was', () => {
+    for (const raw of ['PASS: looks right', '{"verdict":"pass","reason":"x"}', '[]', 'null', '{"reason":"x"}']) {
+      const verdict = parseJudgeVerdict(raw);
+      expect(verdict.verdict).toBe('FAIL');
+      expect(verdict.reason).toContain("could not read the judge's verdict from");
+    }
   });
+});
 
-  it('uses the first verdict token when both appear', () => {
-    expect(parseJudgeVerdict('FAIL. It would only PASS if it named the penalty.').verdict).toBe('FAIL');
-  });
-
-  it('does not match PASS inside a longer word', () => {
-    const verdict = parseJudgeVerdict('The response PASSES no judgment.');
-    expect(verdict.verdict).toBe('FAIL');
-    expect(verdict.reason).toContain('could not parse judge verdict');
-  });
-
-  it('fails closed when no verdict is present', () => {
-    const verdict = parseJudgeVerdict('The response is mostly right, I suppose.');
-    expect(verdict.verdict).toBe('FAIL');
-    expect(verdict.reason).toContain('could not parse judge verdict');
-  });
-
-  it('falls back to the raw reply when nothing follows the token', () => {
-    expect(parseJudgeVerdict('PASS')).toEqual({ verdict: 'PASS', reason: 'PASS' });
+describe('readJudgeVerdict', () => {
+  it('reads the verdict JSON, and answers null for anything else', () => {
+    expect(readJudgeVerdict('{"verdict":"FAIL","reason":"x"}')).toEqual({ verdict: 'FAIL', reason: 'x' });
+    expect(readJudgeVerdict('')).toBeNull();
+    expect(readJudgeVerdict('FAIL: x')).toBeNull();
+    expect(readJudgeVerdict('{"verdict":"MAYBE"}')).toBeNull();
   });
 });
 
@@ -160,10 +158,8 @@ describe('buildJudgePrompt', () => {
     expect(prompt).not.toContain('Expected fact');
   });
 
-  it('keeps the strict verdict contract', () => {
-    const prompt = buildJudgePrompt('q', 'ref', 'ans');
-    expect(prompt).toContain('Answer PASS or FAIL with a one-line reason.');
-    expect(prompt).toContain('Start your reply with exactly PASS or FAIL.');
+  it('asks for a verdict and a one-line reason', () => {
+    expect(buildJudgePrompt('q', 'ref', 'ans')).toContain('Give your verdict, PASS or FAIL, and a one-line reason.');
   });
 
   it('includes notes as accept-but-not-require guidance when present', () => {
@@ -223,10 +219,10 @@ describe('gradeAnswer', () => {
 
   it('grades judge entries from the judge reply', () => {
     const entry = makeEntry({ matchType: 'judge' });
-    const passed = gradeAnswer(entry, 'whatever', 'PASS — states the rule.');
+    const passed = gradeAnswer(entry, 'whatever', '{"verdict":"PASS","reason":"states the rule."}');
     expect(passed.passed).toBe(true);
     expect(passed.reason).toBe('judge: states the rule.');
-    expect(gradeAnswer(entry, 'whatever', 'FAIL: wrong count.').passed).toBe(false);
+    expect(gradeAnswer(entry, 'whatever', '{"verdict":"FAIL","reason":"wrong count."}').passed).toBe(false);
   });
 
   it('fails a judge entry when no judge reply is provided', () => {
@@ -348,8 +344,13 @@ describe('summarize', () => {
 
   it('counts totals, passes, and failures', () => {
     const summary = summarize([passing, passing, failing], 0.9);
-    expect(summary).toMatchObject({ total: 3, passed: 2, failed: 1 });
+    expect(summary).toMatchObject({ total: 3, passed: 2, failed: 1, errored: 0 });
     expect(summary.passRate).toBeCloseTo(2 / 3);
+  });
+
+  it('counts the entries that had an error apart', () => {
+    const errored = makeResult({ id: 'x', passed: false, passes: 1, errors: 2 });
+    expect(summarize([passing, errored], 0.9)).toMatchObject({ failed: 1, errored: 1 });
   });
 
   it('passes when the pass rate meets the threshold exactly', () => {
@@ -404,7 +405,7 @@ describe('formatScorecard', () => {
     });
     const results = [makeResult(), failure];
     const card = formatScorecard(summarize(results, 0.9), results);
-    expect(card).toContain('FAIL uno-uno-penalty (contains, uno)');
+    expect(card).toContain('FAIL uno-uno-penalty (contains, uno, 3/3 runs passed)');
     expect(card).toContain('question: What is the penalty for not saying UNO?');
     expect(card).toContain('expected: draw 4 cards');
     expect(card).toContain('got:      You must draw two cards.');
@@ -416,16 +417,91 @@ describe('formatScorecard', () => {
     const results = [makeResult()];
     const card = formatScorecard(summarize(results, 0.9), results);
     expect(card).not.toContain('Failures:');
+    expect(card).not.toContain('Passed, not on every run:');
     expect(card).toContain('1/1 passed (100.0%)');
+  });
+
+  it('names the entries that passed on most runs but not all, and counts errors in the headline', () => {
+    const results = [
+      makeResult({ id: 'shaky', passes: 2, reason: 'run 1: ok; run 2: ok; run 3: no' }),
+      makeResult({ id: 'broke', passed: false, passes: 0, errors: 3 }),
+    ];
+    const card = formatScorecard(summarize(results, 0.5), results);
+    expect(card.split('\n')[0]).toContain('1 with errors');
+    expect(card).toContain('Passed, not on every run:');
+    expect(card).toContain('  shaky: 2/3 (run 1: ok; run 2: ok; run 3: no)');
   });
 });
 
 describe('citations', () => {
   it('finds each page citation, named or bare, and nothing else in brackets', () => {
     const answer = 'Deal 7 (p. 2) and draw (Europe, p. 14); see the setup (page 3) (pp. 4).';
-    expect(citations(answer)).toEqual(['(p. 2)', '(Europe, p. 14)']);
-    expect(withoutCitations(answer)).toBe('Deal 7  and draw ; see the setup (page 3) (pp. 4).');
+    expect(citations(answer)).toEqual(['(p. 2)', '(Europe, p. 14)', '(pp. 4)']);
+    expect(withoutCitations(answer)).toBe('Deal 7  and draw ; see the setup (page 3) .');
     expect(citations('No pages here.')).toEqual([]);
     expect(citations('Draw two (p.4).')).toEqual(['(p.4)']);
+  });
+
+  it('reads the citations the chat links: page runs, lists and several rulebooks', () => {
+    // The forms src/utils/citations.ts links, so an answer the page shows as
+    // cited is graded as cited, and its page numbers leave the graded text.
+    const forms = [
+      '(pp. 6–9)',
+      '(pp. 6-9)',
+      '(p. 2, 4)',
+      '(p. 2 and 4)',
+      '(p. 2 & 4)',
+      '(p. 2, and 4)',
+      '(p. 2, 4, and 6)',
+      '(see p. 3)',
+      '(Cities And Knights p. 5)',
+      '(Catan p. 5, Catan p. 11)',
+      '(Catan p. 5; Cities And Knights p. 2)',
+    ];
+    for (const form of forms) {
+      expect(citations(`Rule ${form}.`)).toEqual([form]);
+      expect(withoutCitations(`Rule ${form}.`)).toBe('Rule .');
+    }
+    expect(citations('Roll (2 dice) and score (5 points).')).toEqual([]);
+  });
+});
+
+describe('combineRuns', () => {
+  const run = (passed: boolean, reason: string, error = false) => ({
+    answer: `${reason} answer`,
+    passed,
+    reason,
+    error,
+  });
+
+  it('passes an entry on more than half its runs, and shows the first answer', () => {
+    expect(combineRuns([run(true, 'a'), run(false, 'b'), run(true, 'c')])).toEqual({
+      answer: 'a answer',
+      passed: true,
+      passes: 2,
+      runs: 3,
+      errors: 0,
+      reason: 'run 1: a; run 2: b; run 3: c',
+    });
+    expect(combineRuns([run(true, 'a'), run(false, 'b'), run(false, 'c')]).passed).toBe(false);
+    expect(combineRuns([run(true, 'a'), run(false, 'b')]).passed).toBe(false);
+  });
+
+  it('never passes on errors, and counts them', () => {
+    expect(combineRuns([run(true, 'a'), run(false, 'x', true), run(false, 'y', true)])).toMatchObject({
+      passed: false,
+      passes: 1,
+      errors: 2,
+    });
+  });
+
+  it('shows the first answer its runs got, past a run that errored', () => {
+    expect(combineRuns([{ answer: '', passed: false, reason: 'x', error: true }, run(true, 'b')]).answer).toBe(
+      'b answer',
+    );
+  });
+
+  it('fails an entry with no runs', () => {
+    expect(combineRuns([])).toMatchObject({ answer: '', passed: false, passes: 0, runs: 0 });
   });
 });

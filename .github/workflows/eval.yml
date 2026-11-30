@@ -4,7 +4,7 @@ on:
   # No `paths:` filter: the eval is a required status check on main, and a
   # workflow skipped by path filtering never reports, which leaves the PR
   # pending forever. The job runs on every push and decides inside whether
-  # to call Gemini; a skipped step still reports the job as successful.
+  # to call the models; a skipped step still reports the job as successful.
   #
   # It grades only when the AI code changes (the rules assistant, the eval
   # harness, the rules text), and never a draft: when a PR opens ready, is
@@ -14,9 +14,9 @@ on:
   # cancelled grade is graded again. Manual dispatch
   # always grades; use it after changing this workflow, which changes when
   # the eval runs, not what it grades, and so doesn't grade on its own.
-  # .github/scripts/eval-should-grade.mjs makes the call. Grading every push of any PR touching api/ hit the Gemini
+  # .github/scripts/eval-should-grade.mjs makes the call. Grading every push of any PR touching api/ once hit the Gemini
   # project's monthly spend cap, which then blocked every call, production
-  # included.
+  # included; the eval has its own Anthropic key and cap for that reason (#339).
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
@@ -47,8 +47,9 @@ jobs:
           fetch-depth: 0
 
       # Only the rules assistant (api/_lib/rulesAssistant.ts, which the eval
-      # calls directly), the eval harness and the rules text feed the graded
-      # answers; the rest of api/ (auth, votes, mail, rate limits) doesn't.
+      # calls directly, and api/_lib/claude.ts, how its calls retry), the eval
+      # harness and the rules text feed the graded answers; the rest of api/
+      # (auth, votes, mail, rate limits) doesn't.
       # The script decides from the event, the diff and this workflow's last
       # finished run on the PR; see its header.
       - name: Decide whether the eval is relevant
@@ -64,17 +65,23 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
           node .github/scripts/eval-should-grade.mjs
-          api/_lib/rulesAssistant.ts eval rules-text
+          api/_lib/rulesAssistant.ts api/_lib/claude.ts eval rules-text
           >> "$GITHUB_OUTPUT"
 
-      - name: Check GEMINI_API_KEY availability
+      # The answers come from Gemini until #339's second PR moves them to
+      # Claude; the judge is Claude's (ANTHROPIC_API_KEY, the eval's own key).
+      - name: Check the model keys' availability
         id: gate
         if: steps.relevant.outputs.run == 'true'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
-          if [ -z "$GEMINI_API_KEY" ]; then
-            echo "skipping eval: GEMINI_API_KEY not available (secrets are not exposed to fork PRs)"
+          missing=""
+          [ -z "$GEMINI_API_KEY" ] && missing="$missing GEMINI_API_KEY"
+          [ -z "$ANTHROPIC_API_KEY" ] && missing="$missing ANTHROPIC_API_KEY"
+          if [ -n "$missing" ]; then
+            echo "skipping eval: not available:$missing (an Actions secret this repository lacks, or a fork PR, which gets none)"
             echo "available=false" >> "$GITHUB_OUTPUT"
           else
             echo "available=true" >> "$GITHUB_OUTPUT"
@@ -93,4 +100,5 @@ jobs:
         if: steps.gate.outputs.available == 'true'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: npm run eval

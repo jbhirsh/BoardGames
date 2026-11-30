@@ -4,11 +4,12 @@ import type { MockInstance } from 'vitest';
 import { existsSync, readFileSync, writeFileSync } from 'fs';
 import { resolve } from 'path';
 import { fileURLToPath } from 'url';
-import { askRulesAssistant, RULES_ASSISTANT_MODEL } from '../../api/_lib/rulesAssistant.ts';
+import { askRulesAssistant } from '../../api/_lib/rulesAssistant.ts';
 import type { GoldenEntry } from '../../eval/grading.ts';
 import { main, run } from '../../eval/run-eval.ts';
 
-const generateContent = vi.hoisted(() => vi.fn<(request: unknown) => Promise<{ text?: string }>>());
+const judgeAnswer = vi.hoisted(() => vi.fn<(client: unknown, prompt: string) => Promise<string>>());
+const anthropicOptions = vi.hoisted(() => [] as unknown[]);
 
 vi.mock('fs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('fs')>()),
@@ -20,11 +21,16 @@ vi.mock('../../api/_lib/rulesAssistant.ts', () => ({
   RULES_ASSISTANT_MODEL: 'test-model',
   askRulesAssistant: vi.fn(),
 }));
-vi.mock('@google/genai', () => ({
-  GoogleGenAI: class {
-    models = { generateContent };
+vi.mock('../../eval/judge.ts', () => ({ JUDGE_MODEL: 'judge-model', judgeAnswer }));
+vi.mock('@anthropic-ai/sdk', () => ({
+  default: class {
+    constructor(options: unknown) {
+      anthropicOptions.push(options);
+    }
   },
 }));
+
+const PASS = JSON.stringify({ verdict: 'PASS', reason: 'same meaning' });
 
 const RESULTS_PATH = fileURLToPath(new URL('../../eval/results.json', import.meta.url));
 const ENV_PATH = resolve(process.cwd(), '.env.local');
@@ -75,8 +81,28 @@ interface Report {
   generatedAt: string;
   goldenFile: string;
   model: string;
-  summary: { total: number; passed: number; failed: number; passRate: number; threshold: number; ok: boolean };
-  results: { id: string; answer: string; passed: boolean; reason: string; game: string; matchType: string }[];
+  judge: string;
+  runsPerEntry: number;
+  summary: {
+    total: number;
+    passed: number;
+    failed: number;
+    errored: number;
+    passRate: number;
+    threshold: number;
+    ok: boolean;
+  };
+  results: {
+    id: string;
+    answer: string;
+    passed: boolean;
+    passes: number;
+    runs: number;
+    errors: number;
+    reason: string;
+    game: string;
+    matchType: string;
+  }[];
 }
 
 /** The report main wrote to eval/results.json. */
@@ -94,6 +120,7 @@ let error: MockInstance<typeof console.error>;
 
 beforeEach(() => {
   vi.stubEnv('GEMINI_API_KEY', 'key-from-env');
+  vi.stubEnv('ANTHROPIC_API_KEY', 'judge-key-from-env');
   answers = { ...ANSWERS };
   log = vi.spyOn(console, 'log').mockImplementation(() => {});
   error = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -103,7 +130,7 @@ beforeEach(() => {
     const answer = found ? answers[found.id] : new Error('unknown question');
     return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
   });
-  generateContent.mockResolvedValue({ text: 'PASS: same meaning' });
+  judgeAnswer.mockResolvedValue(PASS);
   files({ [DEFAULT_GOLDEN]: goldenJson(ENTRIES) });
 });
 
@@ -111,49 +138,83 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
   vi.mocked(writeFileSync).mockReset();
-  generateContent.mockReset();
+  judgeAnswer.mockReset();
+  anthropicOptions.length = 0;
   process.exitCode = undefined;
 });
 
 describe('main', () => {
-  it('asks every entry at temperature 0, grades it, and writes the report', async () => {
+  it('asks every entry three times as production asks it, grades each, and writes the report', async () => {
     // 3 of 4 pass: 0.75 meets a 0.75 threshold.
     expect(await main(['--threshold', '0.75'])).toBe(0);
 
+    const ask = (slug: string, id: string, parts?: string[]) => ({
+      slug,
+      parts,
+      message: `question for ${id}?`,
+      apiKey: 'key-from-env',
+    });
+    // Back to back, three of each, with no temperature.
     expect(vi.mocked(askRulesAssistant).mock.calls.map(([options]) => options)).toEqual([
-      { slug: 'azul', parts: undefined, message: 'question for exact-one?', apiKey: 'key-from-env', temperature: 0 },
-      {
-        slug: 'ticket-to-ride',
-        parts: ['europe'],
-        message: 'question for contains-one?',
-        apiKey: 'key-from-env',
-        temperature: 0,
-      },
-      { slug: 'azul', parts: undefined, message: 'question for judge-one?', apiKey: 'key-from-env', temperature: 0 },
-      { slug: 'azul', parts: undefined, message: 'question for regex-one?', apiKey: 'key-from-env', temperature: 0 },
+      ...Array(3).fill(ask('azul', 'exact-one')),
+      ...Array(3).fill(ask('ticket-to-ride', 'contains-one', ['europe'])),
+      ...Array(3).fill(ask('azul', 'judge-one')),
+      ...Array(3).fill(ask('azul', 'regex-one')),
     ]);
-    // Only the judge entry gets the second call, at temperature 0, with the answer to judge.
-    expect(generateContent).toHaveBeenCalledTimes(1);
-    const request = generateContent.mock.calls[0][0] as { model: string; contents: string; config: unknown };
-    expect(request.model).toBe(RULES_ASSISTANT_MODEL);
-    expect(request.config).toEqual({ temperature: 0 });
-    expect(request.contents).toContain('Whoever went first.');
-    expect(request.contents).toContain('the first player');
+    // Only the judge entry is judged, once a run, on the answer it got; the
+    // judge's client has the SDK's retries off.
+    expect(judgeAnswer).toHaveBeenCalledTimes(3);
+    const prompt = judgeAnswer.mock.calls[0][1];
+    expect(prompt).toContain('Whoever went first.');
+    expect(prompt).toContain('the first player');
+    expect(anthropicOptions).toEqual([{ apiKey: 'judge-key-from-env', maxRetries: 0 }]);
 
     const report = writtenReport();
     expect(report.goldenFile).toBe('eval/golden-set.json');
     expect(report.model).toBe('test-model');
+    expect(report.judge).toBe('judge-model');
+    expect(report.runsPerEntry).toBe(3);
     expect(Number.isNaN(Date.parse(report.generatedAt))).toBe(false);
-    expect(report.summary).toEqual({ total: 4, passed: 3, failed: 1, passRate: 0.75, threshold: 0.75, ok: true });
-    expect(report.results.map(({ id, answer, passed }) => [id, answer, passed])).toEqual([
-      ['exact-one', 'five (p. 2)', true],
-      ['contains-one', 'You score seven points.', true],
-      ['judge-one', 'Whoever went first.', true],
-      ['regex-one', 'Four.', false],
+    expect(report.summary).toEqual({
+      total: 4,
+      passed: 3,
+      failed: 1,
+      errored: 0,
+      passRate: 0.75,
+      threshold: 0.75,
+      ok: true,
+    });
+    expect(report.results.map(({ id, answer, passed, passes, runs }) => [id, answer, passed, passes, runs])).toEqual([
+      ['exact-one', 'five (p. 2)', true, 3, 3],
+      ['contains-one', 'You score seven points.', true, 3, 3],
+      ['judge-one', 'Whoever went first.', true, 3, 3],
+      ['regex-one', 'Four.', false, 0, 3],
     ]);
-    expect(report.results[2].reason).toBe('judge: same meaning');
+    expect(report.results[2].reason).toBe(
+      'run 1: judge: same meaning; run 2: judge: same meaning; run 3: judge: same meaning',
+    );
     expect(log).toHaveBeenCalledWith(`\nResults written to ${RESULTS_PATH}`);
     expect(log).toHaveBeenCalledWith(expect.stringContaining('3/4 passed (75.0%)'));
+    expect(log).toHaveBeenCalledWith('pass (3/3)');
+    expect(log).toHaveBeenCalledWith('FAIL (0/3)');
+  });
+
+  it('passes an entry on two runs of three, and fails it on one', async () => {
+    judgeAnswer
+      .mockResolvedValueOnce(PASS)
+      .mockResolvedValueOnce(JSON.stringify({ verdict: 'FAIL', reason: 'wrong' }))
+      .mockResolvedValueOnce(PASS);
+
+    await main(['--threshold', '0']);
+    expect(writtenReport().results[2]).toMatchObject({ passed: true, passes: 2, runs: 3 });
+
+    vi.mocked(writeFileSync).mockReset();
+    judgeAnswer
+      .mockResolvedValueOnce(PASS)
+      .mockResolvedValueOnce(JSON.stringify({ verdict: 'FAIL', reason: 'wrong' }))
+      .mockResolvedValueOnce(JSON.stringify({ verdict: 'FAIL', reason: 'wrong' }));
+    await main(['--threshold', '0']);
+    expect(writtenReport().results[2]).toMatchObject({ passed: false, passes: 1, runs: 3 });
   });
 
   it('fails when the pass rate is below the default threshold of 0.9, still writing the report', async () => {
@@ -171,26 +232,29 @@ describe('main', () => {
     expect(writtenReport().summary).toMatchObject({ passed: 4, ok: true });
   });
 
-  it('fails an entry the assistant or the judge errors on, and carries on with the rest', async () => {
+  it('records an entry the assistant or the judge errors on as an error, not a fail, and carries on', async () => {
     answers['exact-one'] = new Error('quota exceeded');
-    generateContent.mockRejectedValue(new Error('judge down'));
+    judgeAnswer.mockRejectedValue(new Error('the judge refused (cyber)'));
 
     expect(await main(['--threshold', '0'])).toBe(0);
 
-    const results = writtenReport().results;
-    expect(results[0]).toMatchObject({ answer: '', passed: false, reason: 'error: quota exceeded' });
+    const report = writtenReport();
+    expect(report.results[0]).toMatchObject({ answer: '', passed: false, errors: 3 });
+    expect(report.results[0].reason).toContain('run 1: error: quota exceeded');
     // The judge failing keeps the answer it was asked about.
-    expect(results[2]).toMatchObject({ answer: 'Whoever went first.', passed: false, reason: 'error: judge down' });
-    expect(results).toHaveLength(4);
+    expect(report.results[2]).toMatchObject({ answer: 'Whoever went first.', passed: false, errors: 3 });
+    expect(report.results[2].reason).toContain('judge error: the judge refused (cyber)');
+    expect(report.results).toHaveLength(4);
+    expect(report.summary).toMatchObject({ errored: 2 });
   });
 
-  it('reads a judge reply with no text as an unparseable verdict', async () => {
-    generateContent.mockResolvedValue({});
+  it('records a judge reply that is not the verdict JSON as an error, not a fail', async () => {
+    judgeAnswer.mockResolvedValue('PASS, probably');
 
     await main(['--threshold', '0']);
 
-    expect(writtenReport().results[2]).toMatchObject({ passed: false });
-    expect(writtenReport().results[2].reason).toContain('could not parse judge verdict');
+    expect(writtenReport().results[2]).toMatchObject({ passed: false, errors: 3 });
+    expect(writtenReport().results[2].reason).toContain('judge error: not a verdict: "PASS, probably"');
   });
 
   it('reads the golden set --file names, from the current directory, and records it', async () => {
@@ -199,7 +263,7 @@ describe('main', () => {
 
     expect(await main(['--file', 'tmp/smoke.json', '--threshold', '1'])).toBe(0);
 
-    expect(askRulesAssistant).toHaveBeenCalledTimes(1);
+    expect(askRulesAssistant).toHaveBeenCalledTimes(3);
     expect(writtenReport()).toMatchObject({ goldenFile: 'tmp/smoke.json', summary: { total: 1, threshold: 1 } });
   });
 
@@ -210,25 +274,36 @@ describe('main', () => {
     expect(writtenReport().summary).toMatchObject({ total: 0, ok: false });
   });
 
-  it('fails before calling anything when GEMINI_API_KEY is not set anywhere', async () => {
-    vi.stubEnv('GEMINI_API_KEY', undefined);
+  it('fails before calling anything when a key is not set anywhere, naming each missing one', async () => {
+    for (const [unset, named] of [
+      [['GEMINI_API_KEY'], 'GEMINI_API_KEY'],
+      [['ANTHROPIC_API_KEY'], 'ANTHROPIC_API_KEY'],
+      [['GEMINI_API_KEY', 'ANTHROPIC_API_KEY'], 'GEMINI_API_KEY and ANTHROPIC_API_KEY'],
+    ] as const) {
+      vi.stubEnv('GEMINI_API_KEY', 'key-from-env');
+      vi.stubEnv('ANTHROPIC_API_KEY', 'judge-key-from-env');
+      for (const name of unset) vi.stubEnv(name, undefined);
 
-    expect(await main([])).toBe(1);
+      expect(await main([])).toBe(1);
 
-    expect(error).toHaveBeenCalledWith(
-      'GEMINI_API_KEY is not set. Export it or add it to .env.local at the repo root.',
-    );
+      expect(error).toHaveBeenLastCalledWith(`${named} not set. Export it or add it to .env.local at the repo root.`);
+    }
     expect(askRulesAssistant).not.toHaveBeenCalled();
     expect(writeFileSync).not.toHaveBeenCalled();
   });
 
   it('takes the key from .env.local when the environment has none', async () => {
     vi.stubEnv('GEMINI_API_KEY', undefined);
-    files({ [DEFAULT_GOLDEN]: goldenJson(ENTRIES) }, 'GEMINI_API_KEY=key-from-file\n');
+    vi.stubEnv('ANTHROPIC_API_KEY', undefined);
+    files(
+      { [DEFAULT_GOLDEN]: goldenJson(ENTRIES) },
+      'GEMINI_API_KEY=key-from-file\nANTHROPIC_API_KEY=judge-key-from-file\n',
+    );
 
     await main([]);
 
     expect(vi.mocked(askRulesAssistant).mock.calls[0][0].apiKey).toBe('key-from-file');
+    expect(anthropicOptions).toEqual([{ apiKey: 'judge-key-from-file', maxRetries: 0 }]);
   });
 
   it("never lets .env.local override the environment's own value", async () => {
