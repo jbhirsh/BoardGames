@@ -40,8 +40,15 @@ changing the module.
 
 - **The collection was imported once, by hand** (a one-off script that was never on `main`):
   `data/seed.json` is now only the tests' fixture (unit tests, e2e, visual review, the GIFs), and
-  editing it changes no database. A collection change in production needs a one-off script until
-  the site can edit it. A development database has no collection until one is imported into it.
+  editing it changes no database. On the site the owner moves games in from the wishlist and
+  changes any collection game's group and due label, or removes it (below); its name, write-up,
+  rulebooks and games inside it still change only by a one-off script. A development database
+  has no collection until one is imported into it.
+- **The owner moves games on the site** (`moveGame`, `api/_resolvers/moves.ts`, #375): wishlist
+  to Coming Soon to the collection, never back. Every collection game, imported or moved, takes
+  the owner's pencil (Change details, `setCollectionDetails`, with It's arrived on Coming Soon) and
+  bin (`removeGame`). A game moved from the wishlist has no rulebook, write-up, score pad or served
+  box art (a later box-art picker's).
 - **TypeScript 7 runs beside the TypeScript 6 API.** TS 7 (the native compiler) has no
   JavaScript API, which typescript-eslint, type-coverage and dependency-cruiser load through
   `require('typescript')`, so `@typescript/native` aliases `typescript@7` and `typescript`

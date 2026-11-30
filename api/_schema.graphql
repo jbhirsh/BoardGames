@@ -205,7 +205,7 @@ type CollectionGame {
   "Its slug, which its pages, box art and rulebooks are named by."
   id: String!
   status: CollectionStatus!
-  "When a game on its way is due (\"December 2\"); null once it's here."
+  "When a game on its way is due (\"December 2\"); null once it's here, or when the owner gave no date."
   arriving: String
   "social, word, party, strat or coop: what the group sort files it under."
   group: String!

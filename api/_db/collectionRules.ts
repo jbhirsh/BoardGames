@@ -142,6 +142,8 @@ function gameProblems(g: CollectionGame, known: Known): string[] {
   const say = checker(problems, label);
   say(known.slug.test(g.id), 'its id is lowercase letters, digits and dashes');
   // A game on its way is listed under Coming Soon, apart, until it comes.
+  // The seed's games say when; a game the owner moves on the site (#375) may
+  // leave the date out, so only the seed is held to this, not the database.
   say((g.status === 'ARRIVING') === (g.arriving !== null), 'is ARRIVING exactly when it says when it arrives');
   // The card shows the box's whole range, so a top count above the most
   // must come from a game inside it (Catan is 3–4, 3–6 with its extension).
@@ -169,7 +171,9 @@ function gameProblems(g: CollectionGame, known: Known): string[] {
     if (r.slug !== null) say(r.label !== null, `rulebook ${r.key} names its tab`);
   }
   // Only a game on its way may come without a rulebook yet, and then with
-  // none at all: further ones need its own first tab to hang off.
+  // none at all: further ones need its own first tab to hang off. (A game the
+  // owner moves on the site, #375, has none on the shelf too: its Rules
+  // button searches the web. Only the seed is held to this.)
   if (!g.rulebooks.some((r) => r.sub === null && r.slug === null)) {
     say(g.status === 'ARRIVING', 'is on the shelf without a rulebook');
     say(g.rulebooks.length === 0, 'has further rulebooks but none of its own');
