@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readCollection, type BuildFiles, type UncheckedGame } from '../utils/collectionAnswer';
+import { knownStatuses, readCollection, type BuildFiles, type UncheckedGame } from '../utils/collectionAnswer';
 import { ANSWERED, COMING_SOON, SHELF } from './helpers/collection';
 
 /** Every file the seed's collection names, as a build with them all has them. */
@@ -62,5 +62,14 @@ describe('readCollection', () => {
 
   it('gives nothing for an empty answer', () => {
     expect(readCollection([], ALL)).toEqual({ shelf: [], comingSoon: [] });
+  });
+});
+
+describe('knownStatuses', () => {
+  it('holds for the seed, and for none, and fails on any status this build does not know', () => {
+    expect(knownStatuses(ANSWERED)).toBe(true);
+    expect(knownStatuses([])).toBe(true);
+    expect(knownStatuses([...ANSWERED, { status: 'SOLD' }])).toBe(false);
+    expect(knownStatuses([{ status: '' }])).toBe(false);
   });
 });

@@ -105,7 +105,8 @@ export function collectionGame(g: AnsweredGame): Game {
     group: g.group,
     detail: g.detail,
     ...(g.bggSummary ? { bggSummary: true } : {}),
-    ...(g.arriving === null ? {} : { arriving: g.arriving }),
+    // A game on its way has the field, empty when it has no due label (the owner may leave it out).
+    ...(g.status === 'ARRIVING' ? { arriving: g.arriving ?? '' } : {}),
     ...(g.houseRules.length > 0 ? { houseRules: g.houseRules } : {}),
     ...rulesOf(g.rulebooks, null),
     ...(g.subgames.length > 0 ? { subgames: g.subgames.map((s) => subGame(s, g.rulebooks)) } : {}),

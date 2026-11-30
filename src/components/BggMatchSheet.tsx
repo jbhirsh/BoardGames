@@ -1,8 +1,6 @@
-import { useCallback, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import type { PreviewDetails } from '../utils/lookupNotice';
-import { useDialogFocus } from '../hooks/useDialogFocus';
-import { useScrollLock } from '../hooks/useScrollLock';
+import { useModalSheet } from '../hooks/useModalSheet';
 import Backdrop from './Backdrop';
 import PreviewCard from './PreviewCard';
 import { adminButtonClass, adminGhostClass, adminMutedClass } from './formClasses';
@@ -28,26 +26,7 @@ interface Props {
  * what opened it when it closes.
  */
 export default function BggMatchSheet({ name, matches, current, onPick, onClose }: Props) {
-  const ref = useRef<HTMLDivElement>(null);
-  // The latest onClose behind one stable function: useDialogFocus moves focus
-  // to the dialog each time its close function changes, which a parent's
-  // re-render (an inline onClose) would do while a card button is focused.
-  const closing = useRef(onClose);
-  useLayoutEffect(() => {
-    closing.current = onClose;
-  });
-  const close = useCallback(() => closing.current(), []);
-  // Before the dialog takes focus (in useDialogFocus's layout effect, below),
-  // so it is what had it that gets it back; a layout effect too, or it would
-  // run after that one and record the dialog.
-  useLayoutEffect(() => {
-    const opener = document.activeElement;
-    return () => {
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
-    };
-  }, []);
-  useScrollLock(true);
-  useDialogFocus(ref, true, close);
+  const ref = useModalSheet(onClose);
   const sorted = [...matches].sort((a, b) => (b.year ?? 0) - (a.year ?? 0) || a.bggId - b.bggId);
   const count = sorted.length === 1 ? 'one game' : `${sorted.length} games`;
   return createPortal(
