@@ -1,20 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { knownStatuses, readCollection, type BuildFiles, type UncheckedGame } from '../utils/collectionAnswer';
-import { ANSWERED, COMING_SOON, SHELF } from './helpers/collection';
-
-/** Every file the seed's collection names, as a build with them all has them. */
-const ALL: BuildFiles = {
-  rulebooks: Object.fromEntries(
-    ANSWERED.flatMap((g) => g.rulebooks.map((r) => [`/rules/${r.key}.pdf`, 1000] as const)),
-  ),
-  art: new Set(ANSWERED.map((g) => g.image)),
-};
+import { knownStatuses, readCollection, type UncheckedGame } from '../utils/collectionAnswer';
+import { answeredWithFiles, ANSWERED, COMING_SOON, SHELF } from './helpers/collection';
+import seed from '../../data/seed.json';
+import type { AnsweredGame } from '../data/collection';
 
 const catan = ANSWERED.find((g) => g.id === 'catan')!;
 
 describe('readCollection', () => {
   it("splits the seed's answer into the shelf and Coming Soon, each in the owner's order", () => {
-    expect(readCollection(ANSWERED, ALL)).toEqual({ shelf: SHELF, comingSoon: COMING_SOON });
+    expect(readCollection(ANSWERED)).toEqual({ shelf: SHELF, comingSoon: COMING_SOON });
   });
 
   it("leaves out a game filed under a group this build doesn't know, and a game inside one of an unknown kind", () => {
@@ -22,46 +16,82 @@ describe('readCollection', () => {
       { ...catan, id: 'newer', group: 'solo' },
       { ...catan, subgames: catan.subgames.map((s, i) => (i === 0 ? { ...s, kind: 'legacy' } : s)) },
     ];
-    const { shelf } = readCollection(answered, ALL);
+    const { shelf } = readCollection(answered);
     expect(shelf.map((g) => g.slug)).toEqual(['catan']);
     expect(shelf[0].subgames!.map((s) => s.slug)).toEqual(catan.subgames.slice(1).map((s) => s.slug));
   });
 
-  it('leaves off a rulebook this build has no file for, so its Rules link searches the web', () => {
-    const own = `/rules/${catan.id}.pdf`;
-    const rulebooks = { ...ALL.rulebooks };
-    delete rulebooks[own];
-    const [game] = readCollection([catan], { ...ALL, rulebooks }).shelf;
+  it('opens each rulebook at the address the answer gives it, with its size', () => {
+    const [game] = readCollection([catan]).shelf;
+    expect(game.rules).toBe('/rules/catan.pdf');
+    expect(game.rulesBytes).toBe(catan.rulebooks.find((r) => r.key === 'catan')!.size);
+    const [extension] = game.subgames!;
+    expect(extension.rules).toBe(`/rules/catan.${extension.slug}.pdf`);
+    expect(extension.rulesBytes).toBeGreaterThan(0);
+  });
+
+  it('leaves off a rulebook the answer has no file for, so its Rules link searches the web', () => {
+    const rulebooks = catan.rulebooks.map((r) =>
+      r.key === catan.id ? { ...r, url: null, size: null, hash: null } : r,
+    );
+    const [game] = readCollection([{ ...catan, rulebooks }]).shelf;
     expect(game.rules).toBeUndefined();
+    expect(game.rulesBytes).toBeUndefined();
     expect(game.rulesLabel).toBeUndefined();
     // Its games inside keep theirs.
     expect(game.subgames!.some((s) => s.rules)).toBe(true);
   });
 
-  it("leaves off a game inside one's rulebook, and a further rulebook, this build lacks", () => {
+  it("leaves off a game inside one's rulebook, and a further rulebook, the answer has no file for", () => {
     const [sub] = catan.subgames;
+    const file = (key: string) => ({ url: `/rules/${key}.pdf`, size: 5, hash: 'h' });
     const books = [
-      ...catan.rulebooks,
-      { key: `${catan.id}.extra`, sub: null, slug: 'extra', label: 'Extra' },
-      { key: `${catan.id}.${sub.slug}.more`, sub: sub.slug, slug: 'more', label: 'More' },
+      ...catan.rulebooks.filter((r) => r.sub !== sub.slug),
+      { key: `${catan.id}.extra`, sub: null, slug: 'extra', label: 'Extra', ...file(`${catan.id}.extra`) },
+      { key: `${catan.id}.${sub.slug}`, sub: sub.slug, slug: null, label: null, url: null, size: null, hash: null },
+      {
+        key: `${catan.id}.${sub.slug}.more`,
+        sub: sub.slug,
+        slug: 'more',
+        label: 'More',
+        url: null,
+        size: null,
+        hash: null,
+      },
     ];
-    const withSome = { ...ALL.rulebooks, [`/rules/${catan.id}.extra.pdf`]: 5 };
-    delete withSome[`/rules/${catan.id}.${sub.slug}.pdf`];
-    const [game] = readCollection([{ ...catan, rulebooks: books }], { ...ALL, rulebooks: withSome }).shelf;
-    expect(game.moreRules).toEqual([{ slug: 'extra', label: 'Extra', pdf: `/rules/${catan.id}.extra.pdf` }]);
+    const [game] = readCollection([{ ...catan, rulebooks: books }]).shelf;
+    expect(game.moreRules!.at(-1)).toEqual({
+      slug: 'extra',
+      label: 'Extra',
+      pdf: `/rules/${catan.id}.extra.pdf`,
+      bytes: 5,
+    });
     const inside = game.subgames!.find((s) => s.slug === sub.slug)!;
     expect(inside.rules).toBeUndefined();
     expect(inside.moreRules).toBeUndefined();
   });
 
-  it('leaves off box art this build has no file for, so its place stays empty', () => {
-    const [game] = readCollection([catan], { ...ALL, art: new Set() }).shelf;
-    expect(game.img).toBeUndefined();
-    expect(game.name).toBe('Catan');
+  it('shows the art in storage, and leaves the place empty for a game with none', () => {
+    const [game] = readCollection([catan]).shelf;
+    expect(game.img).toBe('/art/catan.webp');
+    expect(readCollection([{ ...catan, art: null }]).shelf[0].img).toBeUndefined();
+    expect(readCollection([{ ...catan, art: null }]).shelf[0].name).toBe('Catan');
+  });
+
+  it('reads an answer saved before the files moved to storage as a collection with no files, not a broken one', () => {
+    const before = (seed.collection as AnsweredGame[]).map((g) => ({ ...g }));
+    const { shelf, comingSoon } = readCollection(before);
+    expect(shelf.length + comingSoon.length).toBe(before.length);
+    for (const g of [...shelf, ...comingSoon]) {
+      expect(g.img).toBeUndefined();
+      expect(g.rules).toBeUndefined();
+      expect(g.moreRules).toBeUndefined();
+    }
+    expect(answeredWithFiles(before)[0].art).not.toBeNull();
   });
 
   it('gives nothing for an empty answer', () => {
-    expect(readCollection([], ALL)).toEqual({ shelf: [], comingSoon: [] });
+    expect(readCollection([])).toEqual({ shelf: [], comingSoon: [] });
   });
 });
 

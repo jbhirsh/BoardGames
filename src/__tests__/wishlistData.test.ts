@@ -1,7 +1,5 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
 import seed from '../../data/seed.json';
 import { checked, gameRow } from '../../api/_db/validation';
 import { COLLECTION } from './helpers/collection';
@@ -21,14 +19,16 @@ describe('the seed wishlist', () => {
     for (const row of seed.wishlist) expect(() => checked(gameRow, row, row.id)).not.toThrow();
   });
 
-  it('gives every entry its own BoardGameGeek id and bundled art', () => {
+  it('gives every entry its own BoardGameGeek id and its own art, named by its id', () => {
     const ids = WISHLIST.map((w) => w.bgg);
     for (const id of ids) expect(Number.isInteger(id) && (id as number) > 0).toBe(true);
     expect(new Set(ids).size).toBe(ids.length);
-    for (const w of WISHLIST) {
-      expect(w.img, w.id).toMatch(new RegExp(`^/images/wishlist/${w.id}\\.(jpg|png|webp)$`));
-      expect(existsSync(join('public', w.img!)), w.img).toBe(true);
-    }
+    // The seed's `image` is the path the art was served at before it moved to
+    // storage (#384), kept as the row was written; the art the page shows is
+    // the one the answer gives (helpers/wishlist.ts makes one for each).
+    for (const row of seed.wishlist)
+      expect(row.image, row.id).toMatch(new RegExp(`^/images/wishlist/${row.id}\\.webp$`));
+    for (const w of WISHLIST) expect(w.img, w.id).toBe(`/art/${w.id}.webp`);
   });
 
   it('names, for every expansion, a base game in the collection or on the wishlist', () => {

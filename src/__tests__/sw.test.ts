@@ -1,18 +1,9 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import {
-  ART_VERSION,
-  ASSETS,
-  GAMES,
-  READER_MESSAGE,
-  RULEBOOK_VERSION,
-  RULEBOOKS,
-  SAVE_MESSAGE,
-  SHELL_PREFIX,
-} from '../sw/shell';
+import { ASSETS, GAMES, READER_MESSAGE, RULEBOOK_VERSION, RULEBOOKS, SAVE_MESSAGE, SHELL_PREFIX } from '../sw/shell';
 
 // sw.ts as the browser runs it: loaded into a worker's global scope, with the
-// five constants vite.config.ts writes, its handlers driven by the events the
+// three constants vite.config.ts writes, its handlers driven by the events the
 // browser sends. swShell.test.ts covers what each cache keeps, and when; here
 // is how the events reach it, and how each request is answered. Its scope,
 // caches and network are fakes over Maps, as there. In Node, not jsdom: a
@@ -30,7 +21,28 @@ const OLD_SHELL = `${SHELL_PREFIX}a`;
 const PRECACHE = ['/assets/index-b.js', '/words/enable.txt'];
 const READER = ['/assets/worker-b.js', '/pdfjs/wasm/openjpeg.wasm'];
 const RULEBOOK_HASHES = { '/rules/azul.pdf': 'azul1', '/rules/catan.pdf': 'catan1' };
-const ART = { '/images/wishlist/cascadia.jpg': 'cascadia1' };
+const STORE = 'https://store1.public.blob.vercel-storage.com';
+const ART_PATHS = ['/art/azul-aaaaaaaaaaaa.webp', '/art/ark-nova-cccccccccccc.webp'];
+
+/**
+ * The games answer the worker has saved (#384): the hashes and addresses of
+ * the files come from it. Azul's rulebook and box art are in the store, Catan's
+ * rulebook on this site's own path, and a wishlist game has art too.
+ */
+const ANSWER = {
+  data: {
+    games: {
+      collection: [
+        {
+          art: { url: STORE + ART_PATHS[0], hash: 'aaaaaaaaaaaa' },
+          rulebooks: [{ url: `${STORE}/rules/azul.pdf`, hash: 'azul1' }],
+        },
+        { rulebooks: [{ url: '/rules/catan.pdf', hash: 'catan1' }] },
+      ],
+      wishlist: [{ art: { url: STORE + ART_PATHS[1], hash: 'cccccccccccc' } }],
+    },
+  },
+};
 
 const pathOf = (request: RequestInfo | URL) =>
   new URL(typeof request === 'object' && 'url' in request ? request.url : String(request), ORIGIN).pathname;
@@ -179,8 +191,6 @@ beforeEach(() => {
   vi.stubGlobal('__PRECACHE__', PRECACHE);
   vi.stubGlobal('__READER__', READER);
   vi.stubGlobal('__SW_VERSION__', VERSION);
-  vi.stubGlobal('__RULEBOOKS__', RULEBOOK_HASHES);
-  vi.stubGlobal('__ART__', ART);
 });
 
 afterEach(() => {
@@ -194,9 +204,9 @@ function dispatch<E extends FakeEvent>(type: string, event: E): E {
   return event;
 }
 
-/** A request the page makes; `navigate` for a page's. */
+/** A request the page makes, for a path on this site or a full address; `navigate` for a page's. */
 function request(path: string, init: RequestInit & { navigate?: boolean } = {}): Request {
-  const req = new Request(ORIGIN + path, init);
+  const req = new Request(path.startsWith('https://') ? path : ORIGIN + path, init);
   // The Fetch API won't make a navigation; the browser does.
   return init.navigate ? Object.defineProperty(req, 'mode', { value: 'navigate' }) : req;
 }
@@ -207,7 +217,11 @@ async function get(path: string, init?: RequestInit & { navigate?: boolean }) {
   return { event, response: event.answer && (await event.answer) };
 }
 
-/** A rulebook saved as sw.ts saves one: whole, marked with the build's hash of it. */
+/** The games answer saved, as a good one is. */
+const saveAnswer = async (answer: unknown = ANSWER) =>
+  (await caches.open(GAMES)).put('/api/graphql', new Response(JSON.stringify(answer)));
+
+/** A rulebook saved as sw.ts saves one: whole, marked with the answer's hash of it. */
 async function saveRulebook(path: keyof typeof RULEBOOK_HASHES, body = '%PDF-0123456789') {
   await (
     await caches.open(RULEBOOKS)
@@ -281,6 +295,25 @@ describe('fetch', () => {
     expect(event.answer).toBeNull();
   });
 
+  it("answers for the store only for its rulebooks and box art, and leaves anything else of it, or a lookalike host's, to the browser", async () => {
+    await load();
+    for (const url of [
+      `${STORE}/notes.txt`,
+      `${STORE}/art/azul.png`,
+      `${STORE}/rules/azul.docx`,
+      'https://store1.public.blob.vercel-storage.com.evil.example/art/azul-aaaaaaaaaaaa.webp',
+      'http://store1.public.blob.vercel-storage.com/art/azul-aaaaaaaaaaaa.webp',
+    ]) {
+      expect(dispatch('fetch', new FakeFetchEvent(new Request(url))).answer, url).toBeNull();
+    }
+    serve(ART_PATHS[0], '/rules/azul.pdf');
+    for (const url of [STORE + ART_PATHS[0], `${STORE}/rules/azul.pdf`]) {
+      const event = dispatch('fetch', new FakeFetchEvent(new Request(url)));
+      expect((await event.answer)!.ok, url).toBe(true);
+      await event.done();
+    }
+  });
+
   describe('a page', () => {
     beforeEach(async () => {
       await load();
@@ -332,6 +365,50 @@ describe('fetch', () => {
       expect(await response!.text()).toBe(answer('fresh'));
       await event.done();
       expect(await savedAnswer()).toBe(answer('fresh'));
+    });
+
+    describe('and the files it names (#384)', () => {
+      const FILES_ANSWER = JSON.stringify(ANSWER);
+
+      it('saves every box art a good answer names, once the answer is saved', async () => {
+        for (const path of ART_PATHS) serve(path);
+        network.set('/api/graphql', () => new Response(FILES_ANSWER));
+        const { event } = await get(GAMES_URL);
+        await event.done();
+        expect(caches.paths(ASSETS)).toEqual([...ART_PATHS].sort());
+        expect(fetch).toHaveBeenCalledWith(STORE + ART_PATHS[0], { mode: 'cors' });
+      });
+
+      it('still saves the answer when a picture cannot be had, and saves the others', async () => {
+        serve(ART_PATHS[1]);
+        network.set('/api/graphql', () => new Response(FILES_ANSWER));
+        const { event } = await get(GAMES_URL);
+        await event.done();
+        expect(await savedAnswer()).toBe(FILES_ANSWER);
+        expect(caches.paths(ASSETS)).toEqual([ART_PATHS[1]]);
+      });
+
+      it('saves no art from an answer that names none, as one from before the files moved', async () => {
+        network.set('/api/graphql', () => new Response(answer('old')));
+        const { event } = await get(GAMES_URL);
+        await event.done();
+        expect(caches.paths(ASSETS)).toBeNull();
+      });
+
+      it('clears the art and rulebooks the new answer no longer names, and keeps the rest', async () => {
+        const assets = await caches.open(ASSETS);
+        await assets.put('/art/gone-bbbbbbbbbbbb.webp', new Response('old art'));
+        await assets.put('/assets/later.js', new Response('code'));
+        await saveRulebook('/rules/azul.pdf');
+        await (
+          await caches.open(RULEBOOKS)
+        ).put('/rules/azul.pdf', new Response('%PDF', { headers: { [RULEBOOK_VERSION]: 'azul0' } }));
+        for (const path of ART_PATHS) serve(path);
+        network.set('/api/graphql', () => new Response(FILES_ANSWER));
+        const { event } = await get(GAMES_URL);
+        await event.done();
+        expect(caches.paths(ASSETS)).toEqual([...ART_PATHS, '/assets/later.js'].sort());
+      });
     });
 
     it('is the saved answer offline, or when the network answers an error, which is not saved', async () => {
@@ -451,19 +528,21 @@ describe('fetch', () => {
       expect(caches.paths(ASSETS)).toEqual(['/assets/RulesPage-b.js']);
     });
 
-    it("is wishlist art marked with the build's hash of it", async () => {
+    it('is box art in the store, saved as fetched like any other, and answered from the copy after', async () => {
       await load();
-      serve('/images/wishlist/cascadia.jpg');
-      const { event } = await get('/images/wishlist/cascadia.jpg');
+      serve(ART_PATHS[0]);
+      const { event, response } = await get(STORE + ART_PATHS[0]);
+      expect(response!.ok).toBe(true);
       await event.done();
-      const copy = await caches.match('/images/wishlist/cascadia.jpg', { cacheName: ASSETS });
-      expect(copy!.headers.get(ART_VERSION)).toBe('cascadia1');
+      network.clear();
+      expect(await (await get(STORE + ART_PATHS[0])).response!.text()).toBe(ART_PATHS[0]);
+      expect(caches.paths(ASSETS)).toEqual([ART_PATHS[0]]);
     });
 
     it("isn't saved when the network's answer is an error", async () => {
       await load();
-      network.set('/images/missing.webp', () => new Response('gone', { status: 404 }));
-      const { event, response } = await get('/images/missing.webp');
+      network.set('/art/missing.webp', () => new Response('gone', { status: 404 }));
+      const { event, response } = await get('/art/missing.webp');
       expect(response!.status).toBe(404);
       await event.done();
       expect(caches.paths(ASSETS)).toEqual([]);
@@ -471,11 +550,11 @@ describe('fetch', () => {
 
     it("is answered all the same when it can't be saved", async () => {
       await load();
-      serve('/images/catan.webp');
+      serve('/art/catan.webp');
       vi.spyOn(await caches.open(ASSETS), 'put').mockRejectedValue(
         new DOMException('The quota has been exceeded.', 'QuotaExceededError'),
       );
-      const { event, response } = await get('/images/catan.webp');
+      const { event, response } = await get('/art/catan.webp');
       expect(response!.ok).toBe(true);
       await event.done();
       await Promise.all(event.waits.map((wait) => expect(wait).resolves.toBeUndefined()));
@@ -532,7 +611,7 @@ describe('a rulebook', () => {
     });
 
     it('is read from the cache once for all the range requests of it, and again for another rulebook', async () => {
-      const match = vi.spyOn(caches, 'match');
+      const match = vi.spyOn(await caches.open(RULEBOOKS), 'match');
       await get('/rules/azul.pdf', { headers: { Range: 'bytes=0-4' } });
       await get('/rules/azul.pdf', { headers: { Range: 'bytes=5-9' } });
       expect(match).toHaveBeenCalledOnce();
@@ -562,29 +641,64 @@ describe('a rulebook', () => {
       serve(...READER);
     }
 
-    it("is the network's, and a small one is saved whole on its first open", async () => {
+    it("is the network's, and a small one is saved whole on its first open, marked with the answer's hash", async () => {
       await load();
+      await saveAnswer();
       online('/rules/catan.pdf', PDF.length);
       const { event, response } = await get('/rules/catan.pdf');
       expect(await response!.text()).toBe(PDF);
       await event.done();
       expect(caches.paths(RULEBOOKS)).toEqual(['/rules/catan.pdf']);
+      expect((await caches.match('/rules/catan.pdf', { cacheName: RULEBOOKS }))!.headers.get(RULEBOOK_VERSION)).toBe(
+        'catan1',
+      );
       expect(caches.paths(SHELL)).toEqual([...READER].sort());
     });
 
+    it('asks the network for a warm request as the plain address, with the reader’s range and no header of its own, at the store too', async () => {
+      await load();
+      online('/rules/azul.pdf', 100);
+      const { response } = await get(`${STORE}/rules/azul.pdf?warm=1`, { headers: { Range: 'bytes=0-9' } });
+      expect(response!.ok).toBe(true);
+      const sent = vi
+        .mocked(fetch)
+        .mock.calls.find(([r]) => String((r as Request).url).includes('azul.pdf'))![0] as Request;
+      expect(sent.url).toBe(`${STORE}/rules/azul.pdf`);
+      expect(sent.headers.get('Range')).toBe('bytes=0-9');
+      expect([...sent.headers.keys()].sort()).toEqual(['range']);
+    });
+
+    it('is answered from the saved copy, ranges and all, for a warm request too', async () => {
+      await load();
+      await saveRulebook('/rules/azul.pdf', PDF);
+      const { response } = await get('/rules/azul.pdf?warm=1', { headers: { Range: 'bytes=5-9' } });
+      expect([response!.status, await response!.text()]).toEqual([206, '01234']);
+      expect(fetched.filter((path) => path.endsWith('.pdf'))).toEqual([]);
+    });
+
+    it('is the store’s, a small one saved on its first open at the store’s address', async () => {
+      await load();
+      await saveAnswer();
+      online('/rules/azul.pdf', PDF.length);
+      const { event, response } = await get(`${STORE}/rules/azul.pdf`);
+      expect(await response!.text()).toBe(PDF);
+      await event.done();
+      expect(caches.paths(RULEBOOKS)).toEqual(['/rules/azul.pdf']);
+    });
+
     it.each([
-      ['a large one', 3_000_000, {}, {}],
-      ['one opened ahead of a tap', 100, { 'X-Warm': '1' }, {}],
-      ['one opened while the browser saves data', 100, {}, { connection: { saveData: true } }],
-    ])('is not saved when it is %s', async (_, size, headers, navigator) => {
+      ['a large one', 3_000_000, '', {}],
+      ['one opened ahead of a tap', 100, '?warm=1', {}],
+      ['one opened while the browser saves data', 100, '', { connection: { saveData: true } }],
+    ])('is not saved when it is %s', async (_, size, mark, navigator) => {
       scope.navigator = navigator;
       await load();
       online('/rules/catan.pdf', size);
-      const { event, response } = await get('/rules/catan.pdf', { headers });
+      const { event, response } = await get(`/rules/catan.pdf${mark}`);
       expect(response!.ok).toBe(true);
       await event.done();
       expect(event.waits).toEqual([]);
-      expect(caches.paths(RULEBOOKS)).toBeNull();
+      expect(caches.paths(RULEBOOKS)).toEqual([]);
     });
   });
 });
@@ -598,6 +712,7 @@ describe('messages', () => {
 
   it('answers the rules page on its port, saving the rulebook when asked', async () => {
     await load();
+    await saveAnswer();
     serve('/rules/catan.pdf', ...READER);
     const page = port();
     await dispatch(
@@ -609,6 +724,23 @@ describe('messages', () => {
       { path: '/rules/catan.pdf', state: 'saved' },
     ]);
     expect(caches.paths(RULEBOOKS)).toEqual(['/rules/catan.pdf']);
+  });
+
+  it("answers nothing about a rulebook the saved games answer doesn't name, or with none saved", async () => {
+    await load();
+    serve('/rules/catan.pdf', ...READER);
+    const page = port();
+    await dispatch(
+      'message',
+      new FakeMessageEvent({ type: SAVE_MESSAGE, path: '/rules/catan.pdf', save: true }, [page]),
+    ).done();
+    await saveAnswer();
+    await dispatch(
+      'message',
+      new FakeMessageEvent({ type: SAVE_MESSAGE, path: '/rules/elsewhere.pdf', save: true }, [page]),
+    ).done();
+    expect(page.replies).toEqual([]);
+    expect(fetched).toEqual([]);
   });
 
   it('answers nothing sent without a port', async () => {
@@ -653,6 +785,7 @@ describe('messages', () => {
       }),
     };
     scope.registration = { installing, waiting };
+    await saveAnswer();
     serve('/rules/catan.pdf', ...READER);
     const page = port();
     await dispatch(

@@ -16,7 +16,7 @@ import { CollectionFixture } from './helpers/GamesFixture';
 import { WISHLIST } from './helpers/wishlist';
 
 // A game the owner moved from the wishlist on the site (#375): it has no
-// rulebook, write-up or art this build bundles, and a game of unknown length
+// rulebook, write-up or box art in storage, and a game of unknown length
 // comes with it. What the page does with such a game, which the compiled-in
 // and imported games never needed.
 
@@ -35,14 +35,14 @@ const answered = (over: Partial<UncheckedGame> = {}): UncheckedGame => ({
   minutes: 60,
   short: 'Build a city.',
   image: 'https://cf.geekdo-images.com/sprawl.jpg',
+  art: null,
   detail: [],
   houseRules: [],
   rulebooks: [],
   subgames: [],
   ...over,
 });
-const FILES = { rulebooks: {}, art: new Set<string>() };
-const read = (g: UncheckedGame) => readCollection([g], FILES);
+const read = (g: UncheckedGame) => readCollection([g]);
 const movedOwned = () => read(answered()).shelf[0];
 const movedArriving = (over: Partial<UncheckedGame> = {}) =>
   read(answered({ status: 'ARRIVING', ...over })).comingSoon[0];
@@ -54,7 +54,7 @@ describe('the adapter', () => {
     expect(movedOwned().arriving).toBeUndefined();
   });
 
-  it("drops the art this build doesn't bundle, so its place stays empty", () => {
+  it('gives it no art when storage has none, so its place stays empty', () => {
     expect(movedOwned().img).toBeUndefined();
   });
 });

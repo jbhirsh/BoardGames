@@ -40,11 +40,22 @@ const sub = fc.record({
   more: fc.uniqueArray(slug, { maxLength: 3 }),
 });
 
-/** Rulebooks named the way the import names them: <game>, or <game>.<slug>. */
-function rulebooks(id: string, own: boolean, label: string | null, more: string[], sub: string | null) {
+/** Rulebooks named the way the import names them: <game>, or <game>.<slug>; each with its file, or not yet indexed. */
+function rulebooks(
+  id: string,
+  own: boolean,
+  label: string | null,
+  more: string[],
+  sub: string | null,
+  indexed: (key: string) => boolean,
+) {
   const books: AnsweredRulebook[] = [];
-  if (own) books.push({ key: sub ? `${id}.${sub}` : id, sub, slug: null, label });
-  for (const m of more) books.push({ key: `${id}.${m}`, sub, slug: m, label: `Tab ${m}` });
+  const file = (key: string) =>
+    indexed(key)
+      ? { url: `/rules/${key}.pdf`, size: key.length, hash: '0123456789ab' }
+      : { url: null, size: null, hash: null };
+  if (own) books.push({ key: sub ? `${id}.${sub}` : id, sub, slug: null, label, ...file(sub ? `${id}.${sub}` : id) });
+  for (const m of more) books.push({ key: `${id}.${m}`, sub, slug: m, label: `Tab ${m}`, ...file(`${id}.${m}`) });
   return books;
 }
 
@@ -59,6 +70,8 @@ const game: fc.Arbitrary<AnsweredGame> = fc
       maxLength: 5,
     }),
     image: fc.string(),
+    art: nullable(fc.record({ url: fc.webUrl(), hash: fc.stringMatching(/^[0-9a-f]{12}$/) })),
+    indexed: fc.func(fc.boolean()),
     bggSummary: fc.boolean(),
     houseRules: fc.array(fc.record({ name: fc.string(), text: fc.string() }), { maxLength: 3 }),
     own: fc.boolean(),
@@ -66,12 +79,12 @@ const game: fc.Arbitrary<AnsweredGame> = fc
     more: fc.uniqueArray(slug, { maxLength: 3 }),
     subs: fc.uniqueArray(sub, { maxLength: 4, selector: (s) => s.game.slug }),
   })
-  .map(({ own, label, more, subs, ...g }) => ({
+  .map(({ own, label, more, subs, indexed, ...g }) => ({
     ...g,
     status: g.arriving === null ? ('OWNED' as const) : ('ARRIVING' as const),
     rulebooks: [
-      ...rulebooks(g.id, own, label, more, null),
-      ...subs.flatMap((s) => rulebooks(g.id, s.own, s.label, s.more, s.game.slug)),
+      ...rulebooks(g.id, own, label, more, null, indexed),
+      ...subs.flatMap((s) => rulebooks(g.id, s.own, s.label, s.more, s.game.slug, indexed)),
     ],
     subgames: subs.map((s): AnsweredSubGame => s.game),
   }));
@@ -98,15 +111,24 @@ describe('collectionGame, for any answered game', () => {
     );
   });
 
-  it('opens each rulebook it lists, once, at /rules/<key>.pdf, under the game it is for', () => {
+  it('opens each rulebook the answer has a file for, once, at that address, under the game it is for, and no other', () => {
     fc.assert(
       fc.property(game, (g) => {
         const out = collectionGame(g);
-        expect(pdfsOf(out).sort()).toEqual(g.rulebooks.map((r) => `/rules/${r.key}.pdf`).sort());
+        const given = (books: AnsweredRulebook[]) => books.flatMap((r) => (r.url ? [r.url] : []));
+        expect(pdfsOf(out).sort()).toEqual(given(g.rulebooks).sort());
         for (const s of out.subgames ?? []) {
-          const mine = g.rulebooks.filter((r) => r.sub === s.slug).map((r) => `/rules/${r.key}.pdf`);
+          const mine = given(g.rulebooks.filter((r) => r.sub === s.slug));
           expect([...(s.rules ? [s.rules] : []), ...(s.moreRules ?? []).map((r) => r.pdf)]).toEqual(mine);
         }
+      }),
+    );
+  });
+
+  it('shows the art the answer gives, and none for a game it has none for', () => {
+    fc.assert(
+      fc.property(game, (g) => {
+        expect(collectionGame(g).img).toBe(g.art?.url);
       }),
     );
   });
@@ -133,30 +155,22 @@ const unchecked: fc.Arbitrary<UncheckedGame> = fc
     subgames: g.subgames.map((s, i) => (i === 0 && kind !== undefined ? { ...s, kind } : s)),
   }));
 
-describe('readCollection, for any answered collection and build', () => {
-  it("never throws, keeps the answer's order, and serves only the files the build has", () => {
+describe('readCollection, for any answered collection', () => {
+  it("never throws, keeps the answer's order, and shows only files the answer names", () => {
     fc.assert(
-      fc.property(
-        fc.array(unchecked, { maxLength: 6 }),
-        fc.func(fc.boolean()),
-        fc.func(fc.boolean()),
-        (answered, hasBook, hasArt) => {
-          const books = answered.flatMap((g) => g.rulebooks.map((r) => `/rules/${r.key}.pdf`));
-          const files = {
-            rulebooks: Object.fromEntries(books.filter((p) => hasBook(p)).map((p) => [p, 1])),
-            art: new Set(answered.map((g) => g.image).filter((p) => hasArt(p))),
-          };
-          const { shelf, comingSoon } = readCollection(answered, files);
-          const known = answered.filter((g) => Object.hasOwn(GROUPS, g.group));
-          expect(shelf.map((g) => g.slug)).toEqual(known.filter((g) => g.status === 'OWNED').map((g) => g.id));
-          expect(comingSoon.map((g) => g.slug)).toEqual(known.filter((g) => g.status === 'ARRIVING').map((g) => g.id));
-          for (const g of [...shelf, ...comingSoon]) {
-            for (const pdf of pdfsOf(g)) expect(Object.hasOwn(files.rulebooks, pdf)).toBe(true);
-            if (g.img !== undefined) expect(files.art.has(g.img)).toBe(true);
-            if (g.rulesLabel !== undefined) expect(g.rules).toBeDefined();
-          }
-        },
-      ),
+      fc.property(fc.array(unchecked, { maxLength: 6 }), (answered) => {
+        const { shelf, comingSoon } = readCollection(answered);
+        const known = answered.filter((g) => Object.hasOwn(GROUPS, g.group));
+        expect(shelf.map((g) => g.slug)).toEqual(known.filter((g) => g.status === 'OWNED').map((g) => g.id));
+        expect(comingSoon.map((g) => g.slug)).toEqual(known.filter((g) => g.status === 'ARRIVING').map((g) => g.id));
+        const urls = new Set(answered.flatMap((g) => g.rulebooks.flatMap((r) => (r.url ? [r.url] : []))));
+        const arts = new Set(answered.flatMap((g) => (g.art ? [g.art.url] : [])));
+        for (const g of [...shelf, ...comingSoon]) {
+          for (const pdf of pdfsOf(g)) expect(urls.has(pdf)).toBe(true);
+          if (g.img !== undefined) expect(arts.has(g.img)).toBe(true);
+          if (g.rulesLabel !== undefined) expect(g.rules).toBeDefined();
+        }
+      }),
     );
   });
 });

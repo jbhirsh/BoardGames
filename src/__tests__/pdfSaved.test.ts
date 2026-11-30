@@ -4,7 +4,6 @@ import {
   head,
   outOfReach,
   PROBE_MS,
-  rulebookBytes,
   SAVE_ON_OPEN_BELOW,
   savedCopy,
   waitsForSave,
@@ -45,6 +44,23 @@ describe('savedCopy', () => {
     expect(await savedCopy('/a.pdf', nav(true), saved)).toBe(true);
     expect(saved.match).toHaveBeenCalledWith('/a.pdf', { cacheName: 'gameroom-rulebooks', ignoreVary: true });
     expect(await savedCopy('/a.pdf', nav(true), store('/b.pdf'))).toBe(false);
+  });
+
+  it('finds a copy saved under the address the rulebook had before the files moved to storage', async () => {
+    const store1 = store('/rules/azul.pdf');
+    const url = `https://store1.public.blob.vercel-storage.com/rules/azul.pdf`;
+    expect(await savedCopy(url, nav(true), store1)).toBe(true);
+    expect(store1.match).toHaveBeenNthCalledWith(1, url, { cacheName: 'gameroom-rulebooks', ignoreVary: true });
+    expect(store1.match).toHaveBeenNthCalledWith(2, '/rules/azul.pdf', {
+      cacheName: 'gameroom-rulebooks',
+      ignoreVary: true,
+    });
+    expect(await savedCopy(url, nav(true), store(url))).toBe(true);
+    expect(await savedCopy(url, nav(true), store('/rules/catan.pdf'))).toBe(false);
+    // An address on this site has no older one to look under.
+    const here = store('/rules/b.pdf');
+    expect(await savedCopy('/rules/a.pdf', nav(true), here)).toBe(false);
+    expect(here.match).toHaveBeenCalledTimes(1);
   });
 
   it('counts nothing as saved without a service worker in charge, a store, or one that answers', async () => {
@@ -164,45 +180,39 @@ describe('outOfReach', () => {
 });
 
 describe('waitsForSave', () => {
-  const sizes = { '/small.pdf': SAVE_ON_OPEN_BELOW - 1, '/large.pdf': SAVE_ON_OPEN_BELOW };
-
   it("holds the service worker's limit, so the page says what opening a rulebook did", () => {
     expect(SAVE_ON_OPEN_BELOW).toBe(WORKER_SAVES_BELOW);
     const opened = (bytes: number) =>
-      savesOnOpen(new Headers(), { status: 200, headers: new Headers({ 'Content-Length': String(bytes) }) }, false);
-    expect(opened(sizes['/small.pdf'])).toBe(true);
-    expect(opened(sizes['/large.pdf'])).toBe(false);
+      savesOnOpen(
+        { url: 'https://x.example/rules/a.pdf' },
+        { status: 200, headers: new Headers({ 'Content-Length': String(bytes) }) },
+        false,
+      );
+    expect(opened(SAVE_ON_OPEN_BELOW - 1)).toBe(true);
+    expect(opened(SAVE_ON_OPEN_BELOW)).toBe(false);
   });
 
   it('is true of a rulebook too large to save itself on opening, and only that', () => {
-    expect(waitsForSave('/large.pdf', sizes, {})).toBe(true);
-    expect(waitsForSave('/small.pdf', sizes, {})).toBe(false);
-    expect(waitsForSave('/unknown.pdf', sizes, {})).toBe(false);
+    expect(waitsForSave(SAVE_ON_OPEN_BELOW, {})).toBe(true);
+    expect(waitsForSave(SAVE_ON_OPEN_BELOW - 1, {})).toBe(false);
+    // Pandemic's 16 MB, Azul's 1.5 MB (the answer's sizes).
+    expect(waitsForSave(16_445_120, {})).toBe(true);
+    expect(waitsForSave(1_470_444, {})).toBe(false);
+  });
+
+  it('is false of a rulebook of no known size, which saves itself when its size is known to be small', () => {
+    expect(waitsForSave(null, {})).toBe(false);
   });
 
   it('is true of any while the browser saves data, when none saves itself', () => {
-    expect(waitsForSave('/small.pdf', sizes, { connection: { saveData: true } })).toBe(true);
-    expect(waitsForSave('/small.pdf', sizes, { connection: { saveData: false } })).toBe(false);
+    expect(waitsForSave(SAVE_ON_OPEN_BELOW - 1, { connection: { saveData: true } })).toBe(true);
+    expect(waitsForSave(SAVE_ON_OPEN_BELOW - 1, { connection: { saveData: false } })).toBe(false);
+    expect(waitsForSave(null, { connection: { saveData: true } })).toBe(true);
   });
 
-  it("knows each rulebook's size from the build, and asks the browser", () => {
-    // Pandemic's 16 MB, Azul's 1.5 MB (public/rules).
-    expect(waitsForSave('/rules/pandemic.pdf')).toBe(true);
-    expect(waitsForSave('/rules/azul.pdf')).toBe(false);
-  });
-});
-
-describe('rulebookBytes', () => {
-  it("gives a rulebook's size from the build", () => {
-    // 7 Wonders' 4.6 MB (public/rules).
-    expect(rulebookBytes('/rules/7-wonders.pdf')).toBe(4_616_897);
-  });
-
-  it('gives none for a path the build has no file at', () => {
-    const sizes = { '/rules/a.pdf': 10 };
-    expect(rulebookBytes('/rules/a.pdf', sizes)).toBe(10);
-    expect(rulebookBytes('/rules/b.pdf', sizes)).toBeNull();
-    expect(rulebookBytes('toString', sizes)).toBeNull();
+  it('asks the browser by default', () => {
+    // jsdom has no connection to save data on.
+    expect(waitsForSave(1)).toBe(false);
   });
 });
 

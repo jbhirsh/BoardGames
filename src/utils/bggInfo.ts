@@ -31,7 +31,10 @@ export interface ListedGame {
   section?: string | null;
   expands?: string | null;
   video?: string | null;
+  /** Box art as it was before the files moved to storage (#384): a path no longer served, or a BoardGameGeek link, which still shows. */
   image?: string | null;
+  /** Its box art in storage, once the indexing run has seen the file. */
+  art?: { url: string } | null;
   bggId?: number | null;
   year?: number | null;
 }
@@ -75,6 +78,14 @@ export function collectionWithBgg(games: readonly Game[], info: BggIndex): Game[
 const SOURCES = { CURATED: 'curated', FRIEND: 'friend', OWNER: 'owner' } as const;
 
 /**
+ * The art a game shows: its file in storage, else a link to another server
+ * (a friend's suggestion's BoardGameGeek thumbnail), and not the path the
+ * site served the art at before the files moved, which it no longer does.
+ */
+const imageOf = (g: ListedGame): string | undefined =>
+  g.art?.url ?? (g.image && /^https:\/\//.test(g.image) ? g.image : undefined);
+
+/**
  * A wishlist game as the cards and rows take it. Its line is BGG's summary,
  * else the description's first sentence; a friend's note follows the
  * description, quoted. Unknown details match every filter rather than none:
@@ -82,6 +93,7 @@ const SOURCES = { CURATED: 'curated', FRIEND: 'friend', OWNER: 'owner' } as cons
  * keywords.
  */
 export function toWishlistItem(g: ListedGame, info: BggIndex): WishlistItem {
+  const img = imageOf(g);
   const entry = g.bggId == null ? undefined : info.get(g.bggId);
   const source = SOURCES[g.source];
   const credit = g.note ? `“${g.note}”` : '';
@@ -109,6 +121,6 @@ export function toWishlistItem(g: ListedGame, info: BggIndex): WishlistItem {
     ...(entry?.weight == null ? {} : { weight: entry.weight }),
     ...(g.suggestedBy ? { suggestedBy: g.suggestedBy } : {}),
     ...(g.expands ? { expands: g.expands } : {}),
-    ...(g.image ? { img: g.image } : {}),
+    ...(img ? { img } : {}),
   };
 }
