@@ -179,6 +179,13 @@ export const smallDetailTextClass = 'text-[12px] leading-[1.6] text-text2';
  * the cart, one size and radius, taking 44px taps on a phone.
  */
 export const outlineIconClass = `inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-text2 [transition:background_0.15s,color_0.15s,border-color_0.15s,transform_0.15s] ${tapTargetClass}`;
+/**
+ * The owner's icon buttons (Edit, Remove, We bought it), on the wishlist
+ * and the collection alike: an outlined icon button that answers a mouse.
+ * The bin wears binOpenClass, red, while Remove asks to confirm.
+ */
+export const ownerIconClass = `${outlineIconClass} cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue can-hover:hover:border-border-hover can-hover:hover:bg-bg2 can-hover:hover:text-text`;
+export const binOpenClass = `${outlineIconClass} cursor-pointer border-danger-border bg-danger-bg text-danger-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue`;
 /** The video button's play glyph, in YouTube's red, and its lift under a mouse. */
 export const videoButtonClass = `${outlineIconClass} can-hover:hover:transform-[scale(1.05)] can-hover:hover:border-border-hover can-hover:hover:bg-bg2 [&_svg]:block [&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg]:fill-yt-red`;
 

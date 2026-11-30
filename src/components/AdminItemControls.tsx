@@ -4,16 +4,19 @@ import { KW, WISHLIST_SECTIONS, WISHLIST_TYPES } from '../data/keywords';
 import { DESC_MAX, GAME_MAX, GAME_MIN, MINS_MAX, PLAYERS_MAX } from '../data/suggestionLimits';
 import { useAuth } from '../context/useAuth';
 import { useWishlistItems } from '../context/useWishlistItems';
-import { editGame, previewBggId, previewGame, removeGame, type Preview } from '../client/adminApi';
+import { focusSection } from '../client/focus';
+import { editGame, moveGame, previewBggId, previewGame, removeGame, type Preview } from '../client/adminApi';
 import { lookupNotice, type PreviewDetails } from '../utils/lookupNotice';
+import { groupForSection } from '../utils/moveGroup';
 import BggMatchSheet from './BggMatchSheet';
+import MoveSheet from './MoveSheet';
 import PreviewCard from './PreviewCard';
-import { BinIcon, PencilIcon } from './Icons';
-import { outlineIconClass } from './sharedClasses';
+import { BinIcon, BoxIcon, PencilIcon } from './Icons';
+import ConfirmRemove from './ConfirmRemove';
+import { binOpenClass, ownerIconClass } from './sharedClasses';
 import {
   adminActionsClass,
   adminButtonClass,
-  adminDangerClass,
   adminErrorClass,
   adminGhostClass,
   adminMutedClass,
@@ -24,35 +27,40 @@ import {
 
 interface Props {
   item: WishlistItem;
+  /**
+   * The footer is too narrow for the buttons at their full size (the
+   * desktop's narrowest card): they are drawn 28px and 4px apart from `sm` up.
+   * A phone's are never made smaller, as its taps need the room.
+   */
+  compact?: boolean;
 }
 
-// The owner's buttons match the cart and YouTube buttons they share a line
-// with: 32px drawn, 44px to tap (outlineIconClass). The bin turns red while
-// Remove asks to confirm.
-const ownerIconClass = `${outlineIconClass} cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue can-hover:hover:border-border-hover can-hover:hover:bg-bg2 can-hover:hover:text-text`;
-const binOpenClass = `${outlineIconClass} cursor-pointer border-danger-border bg-danger-bg text-danger-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue`;
-
 /**
- * Edit and Remove for one wishlist game, whichever way it got there, as a
- * pencil and a bin, each named in full ("Edit SETI: Search for
- * Extraterrestrial Intelligence"). Rendered into a footer that wraps: the
- * two buttons sit in its line, and Remove's question or the Edit form takes
- * a full-width line of its own below it. Renders nothing unless the owner
- * is signed in, and holds no state until then.
+ * We bought it, Edit and Remove for one wishlist game, whichever way it got
+ * there, as a box, a pencil and a bin, each named in full ("Edit SETI: Search
+ * for Extraterrestrial Intelligence"), matching the cart and YouTube buttons
+ * they share a line with: 32px drawn, 44px to tap (ownerIconClass). We
+ * bought it opens MoveSheet, which asks for the collection group and the
+ * due label, then moves the game to Coming Soon (#375). Rendered into a footer that wraps: the three buttons
+ * sit in its line, and Remove's question or the Edit form takes a
+ * full-width line of its own below it. Renders nothing unless the owner is
+ * signed in, and holds no state until then.
  */
-export default function AdminItemControls({ item }: Props) {
+export default function AdminItemControls({ item, compact = false }: Props) {
   const { admin } = useAuth();
   if (!admin) return null;
-  return <Controls item={item} />;
+  return <Controls item={item} compact={compact} />;
 }
 
 type Mode = 'idle' | 'editing' | 'confirming';
 
-function Controls({ item }: Props) {
+function Controls({ item, compact }: Required<Props>) {
   const { reload } = useWishlistItems();
   const [mode, setMode] = useState<Mode>('idle');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [buying, setBuying] = useState(false);
+  const removeId = useId();
 
   const remove = async () => {
     if (busy) return;
@@ -74,10 +82,20 @@ function Controls({ item }: Props) {
 
   return (
     <>
-      <span className="flex items-center gap-1.5">
+      <span className={`flex items-center gap-3 ${compact ? 'sm:gap-1' : 'sm:gap-1.5'}`}>
         <button
           type="button"
-          className={ownerIconClass}
+          className={`${ownerIconClass} ${compact ? 'sm:size-7' : ''}`}
+          aria-label={`We bought ${item.name}`}
+          title={`We bought ${item.name}`}
+          aria-haspopup="dialog"
+          onClick={() => setBuying(true)}
+        >
+          <BoxIcon />
+        </button>
+        <button
+          type="button"
+          className={`${ownerIconClass} ${compact ? 'sm:size-7' : ''}`}
           aria-label={`Edit ${item.name}`}
           title={`Edit ${item.name}`}
           aria-expanded={mode === 'editing'}
@@ -87,31 +105,44 @@ function Controls({ item }: Props) {
         </button>
         <button
           type="button"
-          className={mode === 'confirming' ? binOpenClass : ownerIconClass}
+          className={`${mode === 'confirming' ? binOpenClass : ownerIconClass} ${compact ? 'sm:size-7' : ''}`}
           aria-label={`Remove ${item.name}`}
           title={`Remove ${item.name}`}
           aria-expanded={mode === 'confirming'}
+          aria-controls={mode === 'confirming' ? removeId : undefined}
           onClick={() => open('confirming')}
         >
           <BinIcon />
         </button>
       </span>
+      {buying && (
+        <MoveSheet
+          name={item.name}
+          title="We bought it"
+          submitLabel="Move to Coming Soon"
+          group={groupForSection(item.type)}
+          onSubmit={async (group, arriving) => {
+            const result = await moveGame(item.id, 'arriving', { group, arriving });
+            if (!result.ok) return result.error;
+            reload();
+            // The card is about to leave the wishlist, taking focus with it: the list's heading gets it.
+            focusSection();
+            return null;
+          }}
+          onClose={() => setBuying(false)}
+        />
+      )}
       {(mode !== 'idle' || error) && (
         <div className="order-last basis-full">
           {mode === 'confirming' && (
-            <div
-              className={`${adminActionsClass} rounded-lg border border-danger-border bg-danger-bg px-3 py-2`}
-              role="group"
-              aria-label={`Remove ${item.name}?`}
-            >
-              <span className="mr-auto text-[12.5px] text-danger-fg">Remove {item.name} from the wishlist?</span>
-              <button type="button" className={adminDangerClass} disabled={busy} onClick={() => void remove()}>
-                Yes, remove
-              </button>
-              <button type="button" className={adminGhostClass} disabled={busy} onClick={() => setMode('idle')}>
-                Keep it
-              </button>
-            </div>
+            <ConfirmRemove
+              id={removeId}
+              name={item.name}
+              from="the wishlist"
+              busy={busy}
+              onRemove={() => void remove()}
+              onKeep={() => setMode('idle')}
+            />
           )}
           {/* Mounted only while open, so every Edit starts from the entry as it is now. */}
           {mode === 'editing' && <EditForm item={item} onDone={() => setMode('idle')} />}

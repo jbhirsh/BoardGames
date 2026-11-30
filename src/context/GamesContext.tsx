@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { askGames, takeEarlyGames } from '../client/gamesQuery';
 import type { GamesQuery } from '../gql/graphql';
 import { collectionWithBgg, indexBgg, toWishlistItem } from '../utils/bggInfo';
-import { readCollection, type BuildFiles } from '../utils/collectionAnswer';
+import { knownStatuses, readCollection, type BuildFiles } from '../utils/collectionAnswer';
 import type { CollectionStatus } from '../data/types';
 import { GamesContext } from './gamesContextValue';
 
@@ -66,7 +66,9 @@ export function GamesProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(() => {
     const bgg = indexBgg(answer.data?.bgg ?? []);
-    const answered = answer.data?.collection;
+    // A status this build doesn't know makes the whole answer unreadable, not a shorter list.
+    const answered =
+      answer.data?.collection && knownStatuses(answer.data.collection) ? answer.data.collection : undefined;
     const { shelf, comingSoon } = readCollection(answered ?? [], FILES);
     let collectionStatus: CollectionStatus = 'loading';
     if (answer.loaded) collectionStatus = answered ? 'loaded' : 'failed';

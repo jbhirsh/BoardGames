@@ -68,13 +68,19 @@ function WishlistCard({ item, voteCount, voted, onVote, disabled, headingLevel =
   // The head's text keeps clear of the box art in its corner, where there is art.
   const clear = item.img ? 'pr-(--corner-clear)' : '';
   const awarded = (item.awards?.length ?? 0) > 0;
-  // The owner's footer also holds the pencil and bin: with a full Vote
-  // (its reserve for "Voted · 24" is about 109px) and the two links that
-  // takes about 267px, so on a footer of 290px or less (cards up to about
-  // 330px, the 4-column desktop's included) Vote turns small, as on a
-  // phone's line. A visitor's footer fits a full Vote on any card.
+  // The owner's footer also holds the box, pencil and bin. Its one row
+  // needs: three 32px buttons and their two 6px gaps (108px), the footer's 8px
+  // gap, a full Vote (its reserve for "Voted · 24" is about 109px) and the
+  // links with their gaps (about 80px): about 305px. The row before the box
+  // button (two buttons, 70px) needed about 267px and turned Vote small at
+  // 290px, 23px of slack; the same slack on 305px is 328px. So on a footer of
+  // 328px or less (a card up to 364px: its 18px padding each side, the
+  // 4-column desktop's included) Vote turns small, as on a phone's line, and
+  // the owner's buttons are drawn 28px and 4px apart (compact) from `sm` up:
+  // at the narrowest 4-column card the row measured 4px over its 252px, with
+  // Vote small. A visitor's footer fits a full Vote on any card.
   const { admin } = useAuth();
-  const [footNarrow, footRef] = useNarrow(290);
+  const [footNarrow, footRef] = useNarrow(328);
 
   return (
     <div
@@ -150,7 +156,7 @@ function WishlistCard({ item, voteCount, voted, onVote, disabled, headingLevel =
         {item.suggestedBy && <p className={`${creditClass} mt-2`}>Suggested by {item.suggestedBy}</p>}
       </div>
       <div className={cardFootClass} ref={footRef}>
-        <AdminItemControls item={item} />
+        <AdminItemControls item={item} compact={footNarrow} />
         <div className={cardFootEndClass}>
           <VoteButton
             itemName={item.name}

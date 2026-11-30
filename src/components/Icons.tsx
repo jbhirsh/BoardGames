@@ -445,3 +445,18 @@ export function BinIcon() {
     </svg>
   );
 }
+
+/** A box, for the owner's We bought it, in the cart's line style. */
+export function BoxIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path
+        d="M2.5 5l5.5-3 5.5 3v6L8 14l-5.5-3V5zM2.5 5L8 8l5.5-3M8 8v6"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}

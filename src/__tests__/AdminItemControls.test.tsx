@@ -25,17 +25,28 @@ const item: WishlistItem = {
   source: 'friend',
 };
 
-function renderControls(over: Partial<WishlistItem> = {}, admin = true) {
+function renderControls(over: Partial<WishlistItem> = {}, admin = true, compact?: boolean) {
   const reload = vi.fn();
   const auth = { admin, loaded: true, refresh: vi.fn(async () => {}) };
   const { container } = render(
     <AuthContext.Provider value={auth}>
       <WishlistContext.Provider value={{ items: [], loaded: true, failed: false, reload }}>
-        <AdminItemControls item={{ ...item, ...over }} />
+        <AdminItemControls item={{ ...item, ...over }} compact={compact} />
       </WishlistContext.Provider>
     </AuthContext.Provider>,
   );
   return { reload, container };
+}
+
+/** The list's heading, where focus goes when a card leaves it. */
+function renderHeading(name: string) {
+  render(
+    <section id="collection">
+      <h2 tabIndex={-1} data-focus-target="title">
+        {name}
+      </h2>
+    </section>,
+  );
 }
 
 /** The last operation sent: its name and variables. */
@@ -46,6 +57,67 @@ const lastSent = (spy: ReturnType<typeof stubGraphql>) => {
 
 describe('AdminItemControls', () => {
   afterEach(() => vi.restoreAllMocks());
+
+  it('moves the game to Coming Soon with the chosen group and due label (We bought it)', async () => {
+    const spy = stubGraphql({ MoveGame: () => ({ moveGame: { id: 'sug-1', status: 'ARRIVING' } }) });
+    renderHeading('Wishlist');
+    const { reload } = renderControls({ type: 'heavy' });
+    fireEvent.click(screen.getByRole('button', { name: 'We bought Root' }));
+    const sheet = screen.getByRole('dialog', { name: 'We bought it: Root' });
+    // Heavy strategy files under Strategy, which the owner confirms.
+    expect(within(sheet).getByRole('radio', { name: 'Strategy' })).toBeChecked();
+    fireEvent.change(within(sheet).getByLabelText('When is it due? (optional)'), { target: { value: ' December 2 ' } });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Move to Coming Soon' }));
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    // The card is about to go: focus moves to the list's heading, not to the page.
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Wishlist' })).toHaveFocus());
+    expect(lastSent(spy)).toEqual({
+      op: 'MoveGame',
+      variables: { id: 'sug-1', to: 'ARRIVING', group: 'strat', arriving: 'December 2' },
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('makes the owner choose a group for a game no section files, and shows a refusal in the dialog', async () => {
+    const spy = stubGraphql({
+      MoveGame: () =>
+        gqlError('Root needs its box art before it can move: edit it on the wishlist first', 'CONFLICT', 409),
+    });
+    const { reload } = renderControls({ type: 'suggested' });
+    fireEvent.click(screen.getByRole('button', { name: 'We bought Root' }));
+    const sheet = screen.getByRole('dialog', { name: 'We bought it: Root' });
+    expect(
+      within(sheet)
+        .getAllByRole('radio')
+        .some((r) => (r as HTMLInputElement).checked),
+    ).toBe(false);
+    fireEvent.click(within(sheet).getByRole('radio', { name: 'Social Deduction' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Move to Coming Soon' }));
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent('Root needs its box art');
+    expect(lastSent(spy).variables).toMatchObject({ group: 'social' });
+    expect(reload).not.toHaveBeenCalled();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('spaces its buttons 12px apart on a phone, for a 44px tap each, and 6px from `sm` up', () => {
+    renderControls();
+    const row = screen.getByRole('button', { name: `We bought ${item.name}` }).parentElement!;
+    expect(row).toHaveClass('gap-3', 'sm:gap-1.5');
+    for (const name of [`We bought ${item.name}`, `Edit ${item.name}`, `Remove ${item.name}`]) {
+      expect(screen.getByRole('button', { name })).not.toHaveClass('sm:size-7');
+    }
+  });
+
+  it('draws its buttons 28px and 4px apart from `sm` up in a footer too narrow for them, and never on a phone', () => {
+    renderControls({}, true, true);
+    const row = screen.getByRole('button', { name: `We bought ${item.name}` }).parentElement!;
+    expect(row).toHaveClass('gap-3', 'sm:gap-1');
+    expect(row).not.toHaveClass('sm:gap-1.5');
+    for (const name of [`We bought ${item.name}`, `Edit ${item.name}`, `Remove ${item.name}`]) {
+      expect(screen.getByRole('button', { name })).toHaveClass('sm:size-7', 'size-8');
+    }
+  });
 
   it('renders nothing when not signed in, and a pencil and a bin, named in full, for any entry', () => {
     expect(renderControls({}, false).container).toBeEmptyDOMElement();
@@ -284,7 +356,11 @@ describe('AdminItemControls', () => {
     const { reload } = renderControls();
     fireEvent.click(screen.getByRole('button', { name: 'Remove Root' }));
     const confirm = screen.getByRole('group', { name: 'Remove Root?' });
+    // The bin names the question it opened.
+    expect(screen.getByRole('button', { name: 'Remove Root' })).toHaveAttribute('aria-controls', confirm.id);
+    expect(confirm.id).not.toBe('');
     fireEvent.click(within(confirm).getByRole('button', { name: 'Keep it' }));
+    expect(screen.getByRole('button', { name: 'Remove Root' })).not.toHaveAttribute('aria-controls');
     expect(screen.queryByRole('group')).not.toBeInTheDocument();
     expect(spy).not.toHaveBeenCalled();
 

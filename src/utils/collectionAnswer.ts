@@ -64,6 +64,16 @@ function served(game: Game, files: BuildFiles): Game {
   };
 }
 
+/**
+ * Whether every game in the answer has a status this build knows (OWNED or
+ * ARRIVING). An answer with another one (a newer API's) would otherwise
+ * read as a shelf game, a wrong list, so the page treats the whole answer as
+ * one that didn't load (GamesProvider), as it does a saved answer with no
+ * collection.
+ */
+export const knownStatuses = (answered: readonly { status: string }[]): boolean =>
+  answered.every((g) => g.status === 'OWNED' || g.status === 'ARRIVING');
+
 /** The answered collection as the page shows it, split into the shelf and Coming Soon. */
 export function readCollection(
   answered: readonly UncheckedGame[],

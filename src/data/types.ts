@@ -138,9 +138,12 @@ export interface Game extends Filterable, TableInfo {
    */
   img?: string;
   /**
-   * Its own rulebook, /rules/<slug>.pdf. Only a game on its way (`arriving`)
-   * may have none yet, and its Rules link searches the web instead
-   * (api/_db/collectionRules.ts holds every game on the shelf to a PDF).
+   * Its own rulebook, /rules/<slug>.pdf. A game the owner moved from the
+   * wishlist on the site has none, on its way or on the shelf, and its
+   * Rules link searches the web instead; so may a game on its way from the
+   * import
+   * (api/_db/collectionRules.ts holds every other imported game on the
+   * shelf to a PDF).
    */
   rules?: string;
   /**
@@ -158,8 +161,9 @@ export interface Game extends Filterable, TableInfo {
    */
   bggSummary?: true;
   /**
-   * When a game we've bought hasn't come yet, when it's due ("December 2",
-   * "December 2027"). Such a game is listed under Coming Soon, below the
+   * Set exactly when a game we've bought hasn't come yet: when it's due
+   * ("December 2", "December 2027"), or empty when the owner gave no date.
+   * Such a game is listed under Coming Soon, below the
    * collection, and stays out of the collection itself: its count, filters,
    * covers and the random pick (GamesProvider splits them by the game's
    * status). Cleared when it arrives.

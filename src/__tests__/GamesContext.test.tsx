@@ -87,6 +87,18 @@ describe('GamesProvider', () => {
     expect(screen.getByText('collection failed: 0 on the shelf, 0 coming')).toBeInTheDocument();
   });
 
+  it("says the collection failed, never a shorter or wrong list, for an answer with a status this build doesn't know", async () => {
+    // A newer API's status: read as a shelf game it would be a wrong list.
+    const { games } = gamesAnswer();
+    const [first, ...rest] = games.collection;
+    stubGraphql({
+      Games: () => ({ games: { ...games, collection: [{ ...first, status: 'SOLD' }, ...rest] } }),
+    });
+    renderProbe();
+    expect(await screen.findByText(new RegExp(`^loaded ${WISHLIST.length} wishlist`))).toBeInTheDocument();
+    expect(screen.getByText('collection failed: 0 on the shelf, 0 coming')).toBeInTheDocument();
+  });
+
   it("asks a reload for the network's answer, past the service worker's saved copy, and the first ask not", async () => {
     const spy = stubGraphql({ Games: () => gamesAnswer() });
     renderProbe();
