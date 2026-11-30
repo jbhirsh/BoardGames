@@ -22,6 +22,7 @@ import { isJsonRequest, type Headers } from '../_lib/json.js';
 import { askRules, type AskRulesInput } from './chat.js';
 import { buildContext, limit, requireAdmin, type ApiContext, type ApiDeps } from './context.js';
 import { guarded } from './errors.js';
+import { reportError } from '../_lib/sentry.js';
 import { limits } from './limits.js';
 import { timedResolvers } from './timed.js';
 import { listGames } from './games.js';
@@ -55,7 +56,12 @@ const preview = (result: LookupResult) =>
 type Maybe<T> = T | null | undefined;
 
 const Query = {
-  session: (_: unknown, __: unknown, ctx: ApiContext) => guarded(...AUTH, async () => ({ admin: await ctx.admin() })),
+  session: (_: unknown, __: unknown, ctx: ApiContext) =>
+    guarded(...AUTH, async () => {
+      // Throwaway (#379's source-map check): never merged.
+      await reportError('source-map check', new Error('Deliberate test error: does this stack trace read as source?'));
+      return { admin: await ctx.admin() };
+    }),
 
   wishlistVotes: (_: unknown, args: { ids: string[]; anonId?: Maybe<string> }, ctx: ApiContext) =>
     guarded(...VOTES, async () => {
