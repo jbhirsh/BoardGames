@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, fireEvent, renderHook, screen, waitFor } from '@testing-library/react';
+import { cleanup, act, fireEvent, renderHook, screen, waitFor } from '@testing-library/react';
 import SignInPage from '../components/SignInPage';
 import { AuthContext } from '../context/authContextValue';
 import type { Auth } from '../hooks/useAuth';
@@ -24,6 +24,8 @@ const failed = (code: string): AuthOutcome => ({ ok: false, code });
 beforeEach(() => {
   for (const fn of Object.values(client)) fn.mockReset();
   client.signedInEmail.mockResolvedValue(null);
+  // What this browser remembers about its device's passkey (client/passkeyHere.ts).
+  localStorage.clear();
 });
 
 /** The page at `entry`, under an owner session state of the test's own. */
@@ -184,6 +186,41 @@ describe('SignInPage', () => {
     expect(auth.refresh).toHaveBeenCalledTimes(1);
   });
 
+  it("takes the device's refusal of a second passkey as news that it has one, not as a failure", async () => {
+    client.addPasskey.mockResolvedValue(failed('ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED'));
+    renderPage({ admin: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Add a passkey on this device' }));
+    expect(
+      await screen.findByText('This device already has a passkey. Next time, sign in with Face ID.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Add a passkey/ })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['added', OK],
+    ['already there', failed('ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED')],
+  ])('remembers a passkey %s, so the next visit offers none and says why', async (_, outcome) => {
+    client.addPasskey.mockResolvedValue(outcome);
+    renderPage({ admin: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Add a passkey on this device' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Add a passkey/ })).not.toBeInTheDocument());
+    cleanup();
+    renderPage({ admin: true });
+    expect(screen.getByText('This device has a passkey. Next time, sign in with Face ID.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Add a passkey/ })).not.toBeInTheDocument();
+  });
+
+  it('still offers a passkey where a failed attempt taught it nothing', async () => {
+    client.addPasskey.mockResolvedValue(failed('ERROR_CEREMONY_ABORTED'));
+    renderPage({ admin: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Add a passkey on this device' }));
+    await screen.findByRole('alert');
+    cleanup();
+    renderPage({ admin: true });
+    expect(screen.getByRole('button', { name: 'Add a passkey on this device' })).toBeInTheDocument();
+  });
+
   it('asks for Google again first on a session over a day old, which comes back here', async () => {
     client.addPasskey.mockResolvedValue(failed('SESSION_NOT_FRESH'));
     client.signInWithGoogle.mockResolvedValue(OK);
@@ -197,7 +234,6 @@ describe('SignInPage', () => {
   });
 
   it.each([
-    ['ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED', 'This device already has a passkey for this account.'],
     ['ERROR_CEREMONY_ABORTED', 'Adding the passkey was cancelled or timed out.'],
     ['NETWORK', "Couldn't reach The Game Room."],
     ['FAILED_TO_VERIFY_REGISTRATION', 'No passkey was added. Try again.'],

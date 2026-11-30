@@ -9,6 +9,7 @@ import {
   signOut,
   type AuthOutcome,
 } from '../client/auth';
+import { hasPasskeyHere, rememberPasskeyHere } from '../client/passkeyHere';
 import { addPasskeyProblem, signInProblem, signOutProblem } from '../utils/signInErrors';
 import { GoogleIcon, KeyIcon } from './Icons';
 import Notice from './Notice';
@@ -31,8 +32,11 @@ const stackClass = 'flex flex-col gap-3';
 /** Which action is under way, its button saying so and the rest waiting. */
 type Busy = 'google' | 'passkey' | 'add' | 'out' | null;
 
-/** A message at the top of the panel: why something failed, or the passkey added. */
-type Message = { tone: 'error'; text: string } | { tone: 'added' } | { tone: 'stale' } | null;
+/** A message at the top of the panel: why something failed, or the passkey added or already there. */
+type Message = { tone: 'error'; text: string } | { tone: 'added' } | { tone: 'known' } | { tone: 'stale' } | null;
+
+/** The device's refusal of a second passkey for the same account: it has one. */
+const ALREADY_HERE = 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED';
 
 /** What to say when each action fails. */
 const PROBLEMS = { google: signInProblem, passkey: signInProblem, add: addPasskeyProblem, out: signOutProblem };
@@ -44,8 +48,9 @@ const PROBLEMS = { google: signInProblem, passkey: signInProblem, add: addPasske
  * in its own words, and takes out of the address). Signed in with another
  * Google account, it says whose and that the site works as it does for
  * everyone. Signed in as the owner, it offers the wishlist, a passkey on
- * this device (once; on a session over a day old, a Notice asks for Google
- * again first) and signing out. Nothing on the site links here: the owner
+ * this device (until the browser learns the device has one,
+ * client/passkeyHere.ts; on a session over a day old, a Notice asks for
+ * Google again first) and signing out. Nothing on the site links here: the owner
  * keeps it bookmarked.
  */
 export default function SignInPage() {
@@ -56,6 +61,7 @@ export default function SignInPage() {
     return code ? { tone: 'error', text: signInProblem(code) } : null;
   });
   const [busy, setBusy] = useState<Busy>(null);
+  const [passkeyHere, setPasskeyHere] = useState(hasPasskeyHere);
   // Whose account is signed in, read for a session that isn't the owner's;
   // `asked` counts the actions that could have changed it.
   const [asked, setAsked] = useState(0);
@@ -102,13 +108,22 @@ export default function SignInPage() {
     const outcome = await action();
     if (outcome.ok) await after();
     else if (which === 'add' && outcome.code === 'SESSION_NOT_FRESH') setMessage({ tone: 'stale' });
-    else
+    else if (which === 'add' && outcome.code === ALREADY_HERE) {
+      knowPasskeyHere();
+      setMessage({ tone: 'known' });
+    } else
       setMessage({
         tone: 'error',
         text: PROBLEMS[which](outcome.code),
       });
     // A Google sign-in that started has left for Google: its button stays busy.
     if (!(which === 'google' && outcome.ok)) setBusy(null);
+  };
+
+  /** This device holds a passkey: say so from now on, rather than offer to add one. */
+  const knowPasskeyHere = () => {
+    rememberPasskeyHere();
+    setPasskeyHere(true);
   };
 
   /** After a sign-in or out that stays on the page: ask again who this is. */
@@ -126,6 +141,7 @@ export default function SignInPage() {
   const passkey = () => void run('passkey', signInWithPasskey, reread);
   const add = () =>
     void run('add', addPasskey, async () => {
+      knowPasskeyHere();
       setMessage({ tone: 'added' });
       await refresh();
     });
@@ -148,6 +164,9 @@ export default function SignInPage() {
         </p>
         <div className={`mt-3 ${stackClass}`}>
           {message?.tone === 'added' && <Notice tone="info">Passkey added. Next time, sign in with Face ID.</Notice>}
+          {message?.tone === 'known' && (
+            <Notice tone="info">This device already has a passkey. Next time, sign in with Face ID.</Notice>
+          )}
           {message?.tone === 'stale' && (
             <Notice tone="warning" action={{ label: 'Sign in with Google', onClick: google }}>
               Adding a passkey needs a sign-in from today: sign in with Google again first.
@@ -156,7 +175,10 @@ export default function SignInPage() {
           <Link to="/?c=want" className={`${buttonClass} ${signInPrimaryClass}`}>
             Go to the wishlist
           </Link>
-          {message?.tone !== 'added' && (
+          {passkeyHere && message?.tone !== 'added' && message?.tone !== 'known' && (
+            <p className={signInStatusClass}>This device has a passkey. Next time, sign in with Face ID.</p>
+          )}
+          {!passkeyHere && (
             <button type="button" className={ghostClass} disabled={busy !== null} onClick={add}>
               <KeyIcon />
               {busy === 'add' ? 'Adding a passkey…' : 'Add a passkey on this device'}

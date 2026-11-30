@@ -292,7 +292,11 @@ describe('accessibility', () => {
   );
 
   /** The sign-in page at `entry`, as the owner or not. */
-  function renderSignIn(admin: boolean, entry = '/sign-in') {
+  /** The sign-in page; `passkeyHere`, the device known to hold a passkey (client/passkeyHere.ts). */
+  function renderSignIn(admin: boolean, entry = '/sign-in', passkeyHere = false) {
+    // A passkey an earlier case added is remembered.
+    localStorage.clear();
+    if (passkeyHere) localStorage.setItem('gameroom:passkey', '1');
     const router = createMemoryRouter(
       [
         {
@@ -349,6 +353,24 @@ describe('accessibility', () => {
         const page = renderSignIn(true);
         fireEvent.click(screen.getByRole('button', { name: 'Add a passkey on this device' }));
         await screen.findByText('Passkey added. Next time, sign in with Face ID.');
+        return page;
+      },
+    ],
+    [
+      'signed in as the owner, the device refusing a second passkey',
+      async () => {
+        authClient.addPasskey.mockResolvedValue({ ok: false, code: 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED' });
+        const page = renderSignIn(true);
+        fireEvent.click(screen.getByRole('button', { name: 'Add a passkey on this device' }));
+        await screen.findByText('This device already has a passkey. Next time, sign in with Face ID.');
+        return page;
+      },
+    ],
+    [
+      'signed in as the owner on a device that has a passkey',
+      async () => {
+        const page = renderSignIn(true, '/sign-in', true);
+        await screen.findByText('This device has a passkey. Next time, sign in with Face ID.');
         return page;
       },
     ],

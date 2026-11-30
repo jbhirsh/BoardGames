@@ -42,7 +42,6 @@ const SIGN_IN: Array<[string, string]> = [
 ];
 
 const ADD_PASSKEY: Array<[string, string]> = [
-  ['ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED', 'This device already has a passkey for this account.'],
   ...CANCELLED_PASSKEY.map((code): [string, string] => [code, 'Adding the passkey was cancelled or timed out.']),
   ['NETWORK', OFFLINE],
   ['FAILED_TO_VERIFY_REGISTRATION', 'No passkey was added. Try again.'],
