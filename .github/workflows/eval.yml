@@ -14,9 +14,11 @@ on:
   # cancelled grade is graded again. Manual dispatch
   # always grades; use it after changing this workflow, which changes when
   # the eval runs, not what it grades, and so doesn't grade on its own.
-  # .github/scripts/eval-should-grade.mjs makes the call. Grading every push of any PR touching api/ once hit the Gemini
-  # project's monthly spend cap, which then blocked every call, production
-  # included; the eval has its own Anthropic key and cap for that reason (#339).
+  # .github/scripts/eval-should-grade.mjs makes the call. Grading every
+  # push of any PR touching api/ once hit the Gemini project's monthly spend
+  # cap, which then blocked every call, production included; the eval now
+  # signs in to Claude on its own rule and workspace, with a cap of its own,
+  # for that reason (#339).
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
@@ -40,6 +42,13 @@ jobs:
   eval:
     name: Answer-Quality Eval
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      # The job's OIDC token, traded for a short-lived Claude token
+      # (workload identity federation, below), so no Claude key is stored
+      # here. A fork PR's run never gets one, and skips.
+      id-token: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -69,19 +78,18 @@ jobs:
           >> "$GITHUB_OUTPUT"
 
       # The answers come from Gemini until #339's second PR moves them to
-      # Claude; the judge is Claude's (ANTHROPIC_API_KEY, the eval's own key).
-      - name: Check the model keys' availability
+      # Claude; the judge signs in to Claude by the job's identity token.
+      - name: Check the model credentials' availability
         id: gate
         if: steps.relevant.outputs.run == 'true'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           missing=""
           [ -z "$GEMINI_API_KEY" ] && missing="$missing GEMINI_API_KEY"
-          [ -z "$ANTHROPIC_API_KEY" ] && missing="$missing ANTHROPIC_API_KEY"
+          [ -z "$ACTIONS_ID_TOKEN_REQUEST_URL" ] && missing="$missing the-job's-OIDC-token"
           if [ -n "$missing" ]; then
-            echo "skipping eval: not available:$missing (an Actions secret this repository lacks, or a fork PR, which gets none)"
+            echo "skipping eval: not available:$missing (an Actions secret this repository lacks, or a fork PR, which gets neither)"
             echo "available=false" >> "$GITHUB_OUTPUT"
           else
             echo "available=true" >> "$GITHUB_OUTPUT"
@@ -96,9 +104,28 @@ jobs:
       - run: npm ci
         if: steps.gate.outputs.available == 'true'
 
+      # Fetched last, just before the run, and written where only this job
+      # reads it: the SDK trades it once for a Claude token that lasts an
+      # hour, longer than a run. It is never printed.
+      - name: Fetch the job's identity token for Claude
+        if: steps.gate.outputs.available == 'true'
+        run: |
+          umask 077
+          curl -sS --fail -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https%3A%2F%2Fapi.anthropic.com" \
+            | jq -er .value > "$RUNNER_TEMP/anthropic-identity.jwt"
+
       - name: Run eval against golden set
         if: steps.gate.outputs.available == 'true'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Workload identity federation (the Claude Console's Workload
+          # identity): the rule boardgames-eval trusts this repository's
+          # GitHub Actions runs, as the service account it names, billing the
+          # eval's own workspace and cap. These IDs aren't secret.
+          ANTHROPIC_FEDERATION_RULE_ID: fdrl_01Qd7UWpJZ8JALCG74jR758U
+          ANTHROPIC_ORGANIZATION_ID: 22970ab4-b9f2-4f4b-a7d7-d2e0bab4fcac
+          ANTHROPIC_SERVICE_ACCOUNT_ID: svac_01WU7sUmtPabMX6FRkeAhyaS
+          ANTHROPIC_WORKSPACE_ID: wrkspc_01EE5J3kTeDnWXbGmR9TaixU
+          ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/anthropic-identity.jwt
         run: npm run eval

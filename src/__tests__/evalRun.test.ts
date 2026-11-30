@@ -10,6 +10,7 @@ import { main, run } from '../../eval/run-eval.ts';
 
 const judgeAnswer = vi.hoisted(() => vi.fn<(client: unknown, prompt: string) => Promise<string>>());
 const anthropicOptions = vi.hoisted(() => [] as unknown[]);
+const signIn = vi.hoisted(() => vi.fn<(model: string) => Promise<unknown>>());
 
 vi.mock('fs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('fs')>()),
@@ -24,6 +25,7 @@ vi.mock('../../api/_lib/rulesAssistant.ts', () => ({
 vi.mock('../../eval/judge.ts', () => ({ JUDGE_MODEL: 'judge-model', judgeAnswer }));
 vi.mock('@anthropic-ai/sdk', () => ({
   default: class {
+    models = { retrieve: signIn };
     constructor(options: unknown) {
       anthropicOptions.push(options);
     }
@@ -131,6 +133,7 @@ beforeEach(() => {
     return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
   });
   judgeAnswer.mockResolvedValue(PASS);
+  signIn.mockResolvedValue({ id: 'judge-model' });
   files({ [DEFAULT_GOLDEN]: goldenJson(ENTRIES) });
 });
 
@@ -139,6 +142,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.mocked(writeFileSync).mockReset();
   judgeAnswer.mockReset();
+  signIn.mockReset();
   anthropicOptions.length = 0;
   process.exitCode = undefined;
 });
@@ -167,7 +171,8 @@ describe('main', () => {
     const prompt = judgeAnswer.mock.calls[0][1];
     expect(prompt).toContain('Whoever went first.');
     expect(prompt).toContain('the first player');
-    expect(anthropicOptions).toEqual([{ apiKey: 'judge-key-from-env', maxRetries: 0 }]);
+    // One client for the run, signing in from the environment with its retries off.
+    expect(anthropicOptions).toEqual([{ maxRetries: 0 }]);
 
     const report = writtenReport();
     expect(report.goldenFile).toBe('eval/golden-set.json');
@@ -274,11 +279,12 @@ describe('main', () => {
     expect(writtenReport().summary).toMatchObject({ total: 0, ok: false });
   });
 
-  it('fails before calling anything when a key is not set anywhere, naming each missing one', async () => {
+  it('fails before calling anything when a credential is not set anywhere, naming each missing one', async () => {
+    const claude = 'ANTHROPIC_API_KEY (or the workload identity variables)';
     for (const [unset, named] of [
       [['GEMINI_API_KEY'], 'GEMINI_API_KEY'],
-      [['ANTHROPIC_API_KEY'], 'ANTHROPIC_API_KEY'],
-      [['GEMINI_API_KEY', 'ANTHROPIC_API_KEY'], 'GEMINI_API_KEY and ANTHROPIC_API_KEY'],
+      [['ANTHROPIC_API_KEY'], claude],
+      [['GEMINI_API_KEY', 'ANTHROPIC_API_KEY'], `GEMINI_API_KEY and ${claude}`],
     ] as const) {
       vi.stubEnv('GEMINI_API_KEY', 'key-from-env');
       vi.stubEnv('ANTHROPIC_API_KEY', 'judge-key-from-env');
@@ -303,7 +309,36 @@ describe('main', () => {
     await main([]);
 
     expect(vi.mocked(askRulesAssistant).mock.calls[0][0].apiKey).toBe('key-from-file');
-    expect(anthropicOptions).toEqual([{ apiKey: 'judge-key-from-file', maxRetries: 0 }]);
+    // The SDK reads the key from the environment the file filled in.
+    expect(process.env.ANTHROPIC_API_KEY).toBe('judge-key-from-file');
+    expect(anthropicOptions).toEqual([{ maxRetries: 0 }]);
+  });
+
+  it("signs in before the first answer, by reading the judge's model, and stops with the reason when it can't", async () => {
+    await main(['--threshold', '0']);
+    expect(signIn).toHaveBeenCalledExactlyOnceWith('judge-model');
+    expect(signIn.mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(askRulesAssistant).mock.invocationCallOrder[0]);
+
+    vi.mocked(askRulesAssistant).mockClear();
+    vi.mocked(writeFileSync).mockReset();
+    signIn.mockRejectedValueOnce(new Error('jti_reused'));
+    expect(await main([])).toBe(1);
+    expect(error).toHaveBeenCalledWith('Could not sign in to Claude (api key): jti_reused');
+    expect(askRulesAssistant).not.toHaveBeenCalled();
+    expect(writeFileSync).not.toHaveBeenCalled();
+  });
+
+  it('signs in by workload identity when there is no key, as in CI', async () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', undefined);
+    vi.stubEnv('ANTHROPIC_FEDERATION_RULE_ID', 'fdrl_test');
+    vi.stubEnv('ANTHROPIC_ORGANIZATION_ID', 'org-test');
+    vi.stubEnv('ANTHROPIC_IDENTITY_TOKEN_FILE', '/tmp/identity.jwt');
+
+    expect(await main(['--threshold', '0'])).toBe(0);
+
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('(signed in by workload identity)'));
+    expect(anthropicOptions).toEqual([{ maxRetries: 0 }]);
+    expect(judgeAnswer).toHaveBeenCalled();
   });
 
   it("never lets .env.local override the environment's own value", async () => {
