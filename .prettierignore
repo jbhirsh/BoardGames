@@ -7,7 +7,6 @@
 
 # Written by scripts: re-run them, never format by hand.
 package-lock.json
-rules-text/
 eval/results.json
 src/__tests__/fixtures/
 src/gql/

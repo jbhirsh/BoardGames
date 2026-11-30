@@ -23,6 +23,8 @@ changing the module.
   `gh workflow run e2e.yml --ref main -f mockup_patch="$(git diff --binary HEAD | base64 -w0)" -f mockup_issue=<n>`.
   Only `visual-review.mockupPaths` may change, never a lockfile, and the base64 holds at most
   65,535 characters.
+- Rulebooks and box art are in Blob, not the repo: `npm run box-art`, `npm run upload-files`,
+  `npm run index-files -- preview|production` (below, and `CONTRIBUTING.md`'s "Files").
 
 ## Where names don't tell
 
@@ -47,8 +49,8 @@ changing the module.
 - **The owner moves games on the site** (`moveGame`, `api/_resolvers/moves.ts`, #375): wishlist
   to Coming Soon to the collection, never back. Every collection game, imported or moved, takes
   the owner's pencil (Change details, `setCollectionDetails`, with It's arrived on Coming Soon) and
-  bin (`removeGame`). A game moved from the wishlist has no rulebook, write-up, score pad or served
-  box art (a later box-art picker's).
+  bin (`removeGame`). A game moved from the wishlist has no rulebook, write-up or score pad, and
+  keeps the box art its row had in the store on the wishlist, if any.
 - **TypeScript 7 runs beside the TypeScript 6 API.** TS 7 (the native compiler) has no
   JavaScript API, which typescript-eslint, type-coverage and dependency-cruiser load through
   `require('typescript')`, so `@typescript/native` aliases `typescript@7` and `typescript`
@@ -100,13 +102,26 @@ changing the module.
   loads: each is reached only by an `import()`, so nothing a start loads may import one, or
   `api/_auth.ts`, statically. `apiBundle.test.ts` loads the bundle beside only
   `API_EXTERNALS` and checks its answers and spans.
-- **`rules-text/**` and the schema reach the function only through `vercel.json`'s
-  `includeFiles`**, read from the working directory (not beside the code, which runs from the
-  bundle), the rulebooks by the paths each rulebook's `key` names (`rulebooks.key`, as
-  `/rules/<key>.pdf`). Re-run
-  `npm run rules-text` after changing a PDF (a newly added scan first gets
-  `npm run rules-text-layer`, its OCR text layer); keep the quality test's allowlist short,
-  with a reason for each file.
+- **The schema reaches the function only through `vercel.json`'s `includeFiles`**, read from the
+  working directory (not beside the code, which runs from the bundle).
+- **The files are in Vercel Blob, their text in the database** (#384): rulebooks at
+  `rules/<key>.pdf` (a stable path; the upload refuses to overwrite different bytes without
+  `--replace`), box art at `art/<id>-<hash>.webp`. `npm run upload-files`, then Index files
+  (`index-files.yml`, or `npm run index-files -- preview`) records each rulebook's size, hash
+  and text (`rulebook_text`) and each game's art path and hash, after the text-quality check; the
+  games answer carries addresses, sizes and hashes, never the text, and the page and worker read
+  the files from it. A scan first gets `npm run rules-text-layer -- <folder>` (its OCR text
+  layer); the quality check's allowlists, in `scripts/rules-text-quality.ts`, stay short, with a
+  reason for each. The eval reads the **preview** database (a read-only token), so re-run it by
+  hand after indexing there. Never put `BLOB_READ_WRITE_TOKEN` in client code or an answer
+  (`api/_lib/blobFiles.ts` takes only the store's id from it; `scripts/check-blob-env.ts` fails a
+  production or preview build whose token is missing or misshapen). `upload-files --replace`
+  changes what production serves at once: run Index files for production right after.
+- **The service worker prunes only against an answer that carries hashes**, so an answer saved
+  before the files moved, or before they were indexed, deletes nothing; a PDF saved at
+  `/rules/<key>.pdf` before the move still reads under its Blob address while its hash matches.
+  It answers for the store's host only for `rules/*.pdf` and `art/*.webp`. e2e serves stand-ins
+  from `e2e/fixtures/` at the same paths on the preview's own origin (`e2e/fixtures/files.ts`).
 - **`api` and `src` can't import each other, and `sw.ts` imports no module the app also
   imports.** Values both sides need are written twice, kept in step by tests; the API's shapes
   reach `src` only through codegen reading `api/_schema.graphql`.

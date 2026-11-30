@@ -12,7 +12,7 @@ on a phone and works offline.
 
 - **Shareable filtering.** Time budget, player count, keywords, full-text search and several
   sorts, kept in the URL, so any filtered view can be copied and shared.
-- **AI rules assistant.** Each game's rulebook PDF is extracted to text and given to Google
+- **AI rules assistant.** Each game's rulebook PDF is extracted to text, kept in the database, and given to Google
   Gemini, which answers from that game's rules only and streams the reply as it writes.
 - **Score pads.** 7 Wonders with its full scoring model (the quadratic science formula
   included), Ticket to Ride (US and Europe), Dominion with Intrigue's Victory cards, and
@@ -72,9 +72,9 @@ A sortable list view is also available:
   suggestions with email approval and the owner's edits, and the owner's sign-in (Better Auth,
   at `/api/auth/*`), bundled by Vite with its packages into about 20 chunks, so a cold
   start loads them rather than some 2,300 modules.
-- **`scripts/`, the rules pipeline:** turns `public/rules/*.pdf` into the text the assistant
-  reads (`rules-text/`), with OCR for scanned rulebooks, and fetches box art and game weights
-  from BoardGameGeek.
+- **`scripts/`, the files pipeline:** the rulebook PDFs and box art live in Vercel Blob; the
+  scripts upload them, record their sizes, hashes and the PDFs' extracted text (with OCR for
+  scanned rulebooks) in the database, and fetch box art and game weights from BoardGameGeek.
 
 ## Built to be trusted
 

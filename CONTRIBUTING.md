@@ -24,6 +24,8 @@ variables below, in
 | `SENTRY_DSN` | serverless | Sentry Node DSN |
 | `GEMINI_API_KEY` | serverless | Google Gemini key, for the rules assistant |
 | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | build and serverless | the deployment's Turso database and its token, set in Vercel per environment |
+| `BLOB_READ_WRITE_TOKEN` | serverless; the scripts; checked at build | the Blob store's token, set in Vercel for production and preview (`scripts/check-blob-env.ts` fails a build whose token is missing or misshapen): the API reads only the store's id from it, to name the files' public address |
+| `TURSO_URL`, `TURSO_TOKEN` | local scripts (`.env.local`) | the database `index-files` and `box-art` write or read, whichever environment you name |
 | `DEV_DB_PATH` | local (optional) | a SQLite file used in place of Turso for development |
 | `SENTRY_AUTH_TOKEN` | build (optional) | Sentry source-map upload during `vite build` |
 | `BETTER_AUTH_SECRET` | serverless; checked at build | signs the session cookie; production's and preview's each their own |
@@ -51,7 +53,7 @@ variables below, in
 | `npx vitest run` | unit tests (`--coverage` for the per-file 80% gate) |
 | `npm run test:e2e` | build, serve on port 4174 and run the Playwright suite (`npx playwright test --project=phone` for one project) |
 | `npm run test:mutation` | StrykerJS over the whole scope; `npx stryker run --mutate <file>` while iterating, report in `reports/mutation/` |
-| `GEMINI_API_KEY=... ANTHROPIC_API_KEY=... npm run eval` | the rules assistant against `eval/golden-set.json`, each entry three times (real Gemini calls for the answers, Claude Sonnet for the judge) |
+| `GEMINI_API_KEY=... ANTHROPIC_API_KEY=... TURSO_DATABASE_URL=... TURSO_READ_TOKEN=... npm run eval` | the rules assistant against `eval/golden-set.json`, each entry three times (real Gemini calls for the answers, Claude Sonnet for the judge), reading the rules text from the preview database, and first checking the golden set's quotes are in it |
 | `npm run bench:cold` | the API's cold start, run under Node 24 as CI does (`npx -y node@24 scripts/bench-cold.ts` when yours differs): `vercel build` offline, then jbhirsh/ci's `probe/node` from a clone of it beside this one, `../ci` (`CI_TOOLING_DIR` names another; `git clone https://github.com/jbhirsh/ci ../ci` once, `git -C ../ci pull` to follow main): the cold phases' medians and the slowest imports. It refuses a `.vercel/` holding a real project link or an `.env.*` file; `bench.yml` runs it in CI |
 | `npm run pr-gif -- <scenario.ts>` | a scenario's before/after GIFs, into `pr-gif/`, to try one before pushing it: PR GIFs (`pr-gif.yml`) records each scenario a PR changes in Actions, and `pr-gif-attach.yml` attaches them to the PR (by hand, PR GIFs records any scenario) |
 
@@ -77,6 +79,14 @@ The CI tooling is shared with fog-and-frontier and sift from
 
 ## One-time setup
 
+- **Actions secrets for the files:** `BLOB_READ_WRITE_TOKEN` (the store's token, from Vercel's
+  Storage tab), `TURSO_PREVIEW_URL` and `TURSO_PREVIEW_TOKEN`, `TURSO_PRODUCTION_URL` and
+  `TURSO_PRODUCTION_TOKEN` (write tokens, used only by Index files, which hands the script only
+  the chosen environment's pair, as `TURSO_URL` and `TURSO_TOKEN`), and `TURSO_DATABASE_URL` with
+  `TURSO_READ_TOKEN` for the eval (the preview database's address and a read-only token:
+  `turso db tokens create <preview-db> --read-only`). Index files for `production` runs from `main` only.
+  A preview run falls back to `PREVIEW_TURSO_DATABASE_URL` and `PREVIEW_TURSO_AUTH_TOKEN` when the
+  `TURSO_PREVIEW_*` pair is missing, so the preview pair isn't needed if that token can write.
 - **Actions secrets:** `GEMINI_API_KEY` (the eval's answers), `ANTHROPIC_API_KEY` (the eval's judge: its own key, under a spend cap of its own in the Claude Console, so a run of evals can't spend the chat's), `VERCEL_AUTOMATION_BYPASS_SECRET` (lets the
   smoke test through Vercel Authentication on previews) and `BOT_PR_TOKEN`, a fine-grained token
   for this repository with Contents, Pull requests and Issues read and write and Actions read,
@@ -112,7 +122,65 @@ The CI tooling is shared with fog-and-frontier and sift from
 
 Vercel (`vercel.json`): the build served from `dist/`, SPA routes falling back to
 `index.html`, and `/api/graphql` the one function: the API's bundle (`api/_bundle/`, which the
-build writes), the native packages it leaves out, the schema and `rules-text/**` for the rules
-assistant. The build applies the database's migrations once the app has built. `vercel dev`
-serves the function from that bundle, so run `npm run build` before it; `npm run dev` doesn't
-need it.
+build writes), the native packages it leaves out, and the schema. The build applies the
+database's migrations once the app has built. `vercel dev` serves the function from that bundle,
+so run `npm run build` before it; `npm run dev` doesn't need it.
+
+## Files: rulebooks and box art
+
+The rulebook PDFs and the box art are in a public Vercel Blob store (`board-games-files`), not in
+the repository: `rules/<key>.pdf` (the same path for good) and `art/<game id>-<hash>.webp`. The
+page links straight to them, at the address the games query gives (the store's public address
+is derived from the id in `BLOB_READ_WRITE_TOKEN`, `api/_lib/blobFiles.ts`). The database holds
+what the page and the rules assistant need: each rulebook's size and hash, each game's art path
+and hash, and each rulebook's extracted text (`rulebook_text`, never in the games answer).
+
+To add or change a file, see "Adding or replacing a rulebook or box art" below.
+
+`index files` (`index-files.yml`, started by hand for `preview` or `production`) reads the store,
+checks every file (a rulebook with no PDF or a PDF with no rulebook, a picture no game owns, and the text quality: pages
+marked in order, real words, no OCR noise, no two books sharing most of their text), and only then
+writes each rulebook's size, hash and text and each game's art. A run that finds a problem writes
+nothing and says what. It is safe to run again, and is how a changed file is picked up. `npm run
+rules-text -- <pdf folder> <text folder>` shows a PDF's text before it is uploaded, and
+`npm run rules-text-layer -- <folder>` gives a scan an OCR text layer (download the PDF from
+Blob, run it, upload with `--replace`: see the warning below).
+
+The eval grades the text in the **preview** database: run it by hand after indexing new text there.
+
+### Adding or replacing a rulebook or box art
+
+Put a folder of files together: PDFs named `<key>.pdf` (the rulebook's key: its game's id, or
+`<game>.<part>` for a further one; its row must already be in the database), and pictures named
+`<game id>.webp`. Then, from your own computer, with these in `.env.local` (gitignored; the
+scripts read it):
+
+```sh
+BLOB_READ_WRITE_TOKEN=vercel_blob_rw_...   # the store's token (Vercel, Storage)
+TURSO_URL=libsql://...                      # the database to record in, preview or production
+TURSO_TOKEN=...                             # its write token
+```
+
+```sh
+npm run upload-files -- --rules ./rules --art ./art    # to Blob; stops, writing nothing, if a rulebook differs
+npm run index-files -- preview                          # records sizes, hashes, text, art; checks the database records "preview"
+```
+
+or start the **Index files** Action (Actions, Index files, Run workflow, `preview` or
+`production`), which reads the secrets instead of `.env.local`. `npm run box-art -- preview
+<game id>` cuts a cover from BoardGameGeek into `./box-art` to upload. Run `index files` again
+for each environment after any upload; it is safe to run again, and a run that finds a problem
+writes nothing.
+
+- A **new** rulebook or picture changes nothing the site shows until `index files` records it.
+  Do the upload first, then index `preview` and look, then `production`.
+- **`--replace` is live at once.** The store is shared by production, previews and every
+  environment, and a rulebook's path is stable, so a replaced PDF is what production serves as
+  soon as it is uploaded, with its old size and hash in the games answer until `index files` runs
+  for production (and preview). The script prints that warning; run `index files` for production
+  straight away, and only replace a file you mean to change. A new picture is a new path and
+  never has this problem.
+- The first upload, before this PR merges, is these same commands run on a checkout of `main`'s
+  `public/rules` and `public/images` (`--rules public/rules --art public/images`; the art folder's
+  `wishlist/` folder is taken too), indexing `preview` first. Once the PR merges those folders
+  are gone from `main` (they stay in git history).
