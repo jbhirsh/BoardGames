@@ -12,8 +12,8 @@ on a phone and works offline.
 
 - **Shareable filtering.** Time budget, player count, keywords, full-text search and several
   sorts, kept in the URL, so any filtered view can be copied and shared.
-- **AI rules assistant.** Each game's rulebook PDF is extracted to text and given to Google
-  Gemini, which answers from that game's rules only and streams the reply as it writes.
+- **AI rules assistant.** Each game's rulebook PDF is extracted to text and given to Claude
+  (Haiku), which answers from that game's rules only and streams the reply as it writes.
 - **Score pads.** 7 Wonders with its full scoring model (the quadratic science formula
   included), Ticket to Ride (US and Europe), Dominion with Intrigue's Victory cards, and
   round-by-round scores for Uno, Rummy, Hearts, Golf, Spades and Euchre.
@@ -49,7 +49,7 @@ A sortable list view is also available:
 - **GraphQL (GraphQL Yoga) on one Vercel Function:** one typed API for the rules assistant,
   votes, suggestions and the owner's session, with the browser's documents generated from the schema, so
   the two sides can't drift apart.
-- **Google Gemini:** the rules assistant's answers, streamed over server-sent events.
+- **The Claude API (Anthropic's SDK):** the rules assistant's answers, streamed over server-sent events, with the rulebook text cached between a conversation's questions.
 - **Turso, through Drizzle:** the wishlist, suggestions, votes, rate limits, the owner's sessions
   and what BoardGameGeek says about every game, with every schema change a reviewed migration.
 - **Better Auth:** the owner's sign-in, with Google or a passkey.

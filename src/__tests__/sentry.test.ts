@@ -8,7 +8,7 @@ vi.mock('@sentry/node', async (importOriginal) => ({
   flush: vi.fn(async () => true),
   setTag: vi.fn(),
   setAttribute: vi.fn(),
-  instrumentGoogleGenAIClient: vi.fn(<T>(client: T) => client),
+  instrumentAnthropicAiClient: vi.fn(<T>(client: T) => client),
 }));
 
 import * as Sentry from '@sentry/node';
@@ -16,7 +16,7 @@ import {
   DATA_COLLECTION,
   flushSentry,
   initSentry,
-  instrumentGemini,
+  instrumentClaude,
   isPing,
   reportError,
   scrubLog,
@@ -67,7 +67,7 @@ describe('api Sentry helpers', () => {
     expect(vi.mocked(Sentry.init).mock.calls[0][0]?.transport).toBe(transport);
   });
 
-  it('collects no user, cookies, bodies, query strings, GraphQL variables, Gemini text, database values or local variables', () => {
+  it('collects no user, cookies, bodies, query strings, GraphQL variables, model text, database values or local variables', () => {
     expect(DATA_COLLECTION).toEqual({
       userInfo: false,
       cookies: false,
@@ -126,10 +126,10 @@ describe('api Sentry helpers', () => {
     expect(vi.mocked(Sentry.flush)).toHaveBeenCalledExactlyOnceWith(2000);
   });
 
-  it("instrumentGemini traces Gemini's client through Sentry's own wrapper", () => {
-    const client = { models: {} };
-    expect(instrumentGemini(client)).toBe(client);
-    expect(vi.mocked(Sentry.instrumentGoogleGenAIClient)).toHaveBeenCalledExactlyOnceWith(client);
+  it("instrumentClaude traces Claude's client through Sentry's own wrapper", () => {
+    const client = { messages: {} };
+    expect(instrumentClaude(client)).toBe(client);
+    expect(vi.mocked(Sentry.instrumentAnthropicAiClient)).toHaveBeenCalledExactlyOnceWith(client);
   });
 
   it('reportError captures, waits for the flush, then logs under the label', async () => {

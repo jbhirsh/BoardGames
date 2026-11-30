@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('@sentry/node', () => ({
   init: vi.fn(),
@@ -69,7 +69,7 @@ describe('askRules', () => {
     expect(res.chunks).toEqual(['2-4 ', 'players']);
     expect(res.complete).toBe(true);
     expect(streamRulesAnswer).toHaveBeenCalledWith(
-      expect.objectContaining({ rulesText: 'the rules', message: 'How many players?', apiKey: 'test-key' }),
+      expect.objectContaining({ rulesText: 'the rules', message: 'How many players?' }),
     );
   });
 
@@ -199,7 +199,7 @@ describe('askRules', () => {
   });
 
   it('returns 500 and reports to Sentry when the pipeline fails', async () => {
-    const boom = new Error('gemini down');
+    const boom = new Error('claude down');
     const { api, streamRulesAnswer } = chatApi();
     streamRulesAnswer.mockRejectedValue(boom);
     const res = await ask(api, question);
@@ -208,28 +208,16 @@ describe('askRules', () => {
     expect(vi.mocked(Sentry.captureException)).toHaveBeenCalledWith(boom);
   });
 
-  // Gemini's 503 means it is overloaded for a moment: one quiet retry, a
-  // second later, before anything is reported or shown.
-  describe('when Gemini is overloaded', () => {
-    const overloaded = Object.assign(new Error('UNAVAILABLE'), { status: 503 });
+  // Anthropic failing for a moment (a 529 is overloaded, or any other 5xx,
+  // or a dropped connection) gets one retry, at once, with no pause: the
+  // shared rules ban a wait, and the SDK's own retries (which pause) are off.
+  describe('when Anthropic fails for a moment', () => {
+    const overloaded = Object.assign(new Error('Overloaded'), { status: 529, type: 'overloaded_error' });
 
-    beforeEach(() => {
-      vi.useFakeTimers();
-    });
-    afterEach(() => {
-      vi.useRealTimers();
-    });
-
-    const retrying = () => chatApi({ retryDelayMs: undefined });
-
-    it('retries once after a second and streams the answer', async () => {
-      const { api, streamRulesAnswer } = retrying();
+    it('retries once at once and streams the answer', async () => {
+      const { api, streamRulesAnswer } = chatApi();
       streamRulesAnswer.mockRejectedValueOnce(overloaded).mockResolvedValueOnce(fakeStream('Hello'));
-      const pending = ask(api, question);
-      await vi.advanceTimersByTimeAsync(999);
-      expect(streamRulesAnswer).toHaveBeenCalledTimes(1);
-      await vi.advanceTimersByTimeAsync(1);
-      const res = await pending;
+      const res = await ask(api, question);
       expect(streamRulesAnswer).toHaveBeenCalledTimes(2);
       expect(res.chunks).toEqual(['Hello']);
       expect(res.status).toBe(200);
@@ -237,36 +225,35 @@ describe('askRules', () => {
     });
 
     it("gives both attempts one shared time budget, under the function's 60 s limit", async () => {
-      const { api, streamRulesAnswer } = retrying();
+      const { api, streamRulesAnswer } = chatApi();
       streamRulesAnswer.mockRejectedValueOnce(overloaded).mockResolvedValueOnce(fakeStream('Hello'));
-      const pending = ask(api, question);
-      await vi.runAllTimersAsync();
-      await pending;
+      await ask(api, question);
       const [first, second] = streamRulesAnswer.mock.calls.map(([o]) => o.timeoutMs ?? 0);
       expect(first).toBeGreaterThan(0);
       expect(first).toBeLessThanOrEqual(45_000);
-      expect(second).toBe(first - 1000);
+      expect(second).toBeLessThanOrEqual(first);
     });
 
     it('returns 500 and reports once when the retry fails too', async () => {
-      const { api, streamRulesAnswer } = retrying();
+      const { api, streamRulesAnswer } = chatApi();
       streamRulesAnswer.mockRejectedValue(overloaded);
-      const pending = ask(api, question);
-      await vi.runAllTimersAsync();
-      const res = await pending;
+      const res = await ask(api, question);
       expect(streamRulesAnswer).toHaveBeenCalledTimes(2);
       expect(res.status).toBe(500);
       expect(vi.mocked(Sentry.captureException)).toHaveBeenCalledTimes(1);
       expect(vi.mocked(Sentry.captureException)).toHaveBeenCalledWith(overloaded);
     });
 
-    it('does not retry other errors, or a rejection that is not an error object', async () => {
-      for (const rejection of [Object.assign(new Error('bad request'), { status: 400 }), undefined]) {
-        const { api, streamRulesAnswer } = retrying();
+    it('does not retry other errors, a timeout, or a rejection that is not an error object', async () => {
+      for (const rejection of [
+        Object.assign(new Error('bad request'), { status: 400, type: 'invalid_request_error' }),
+        Object.assign(new Error('rate limited'), { status: 429, type: 'rate_limit_error' }),
+        Object.assign(new Error('Request timed out.'), { name: 'APIConnectionTimeoutError' }),
+        undefined,
+      ]) {
+        const { api, streamRulesAnswer } = chatApi();
         streamRulesAnswer.mockRejectedValue(rejection);
-        const pending = ask(api, question);
-        await vi.runAllTimersAsync();
-        const res = await pending;
+        const res = await ask(api, question);
         expect(streamRulesAnswer).toHaveBeenCalledTimes(1);
         expect(res.status).toBe(500);
         expect(vi.mocked(Sentry.captureException)).toHaveBeenLastCalledWith(rejection);
@@ -278,11 +265,9 @@ describe('askRules', () => {
         yield* [];
         throw overloaded;
       }
-      const { api, streamRulesAnswer } = retrying();
+      const { api, streamRulesAnswer } = chatApi();
       streamRulesAnswer.mockResolvedValueOnce(failing()).mockResolvedValueOnce(fakeStream('Hello'));
-      const pending = ask(api, question);
-      await vi.runAllTimersAsync();
-      expect((await pending).chunks).toEqual(['Hello']);
+      expect((await ask(api, question)).chunks).toEqual(['Hello']);
     });
 
     it('does not retry once the answer has started', async () => {
@@ -290,13 +275,98 @@ describe('askRules', () => {
         yield { text: 'Each player ' };
         throw overloaded;
       }
-      const { api, streamRulesAnswer } = retrying();
+      const { api, streamRulesAnswer } = chatApi();
       streamRulesAnswer.mockResolvedValue(failing());
-      const pending = ask(api, question);
-      await vi.runAllTimersAsync();
-      const res = await pending;
+      const res = await ask(api, question);
       expect(streamRulesAnswer).toHaveBeenCalledTimes(1);
       expect(res.chunks).toEqual(['Each player ', '\n\n_(Answer cut off — please try again.)_']);
+    });
+  });
+
+  // A spent cap or credit is money, not a fault: the chat says it's resting,
+  // as at its own daily cap, matched on the error's type and code.
+  it('answers a spent spend cap or credit as the daily cap, reported as a warning, not an error', async () => {
+    for (const spent of [
+      Object.assign(new Error('billing'), { status: 402, type: 'billing_error' }),
+      Object.assign(new Error('tier cap'), {
+        status: 429,
+        type: 'rate_limit_error',
+        errorCode: 'enforced_spend_limit_reached',
+      }),
+      Object.assign(new Error('contract'), { status: 429, errorCode: 'contract_spend_limit_reached' }),
+      Object.assign(new Error('linked'), { status: 402, errorCode: 'linked_organization_spend_limit_reached' }),
+    ]) {
+      vi.clearAllMocks();
+      const { api, streamRulesAnswer } = chatApi();
+      streamRulesAnswer.mockRejectedValue(spent);
+      const res = await ask(api, question);
+      expect(res.status).toBe(429);
+      expect(res.error).toMatchObject({ extensions: { code: 'DAILY_LIMIT' } });
+      expect(streamRulesAnswer).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(Sentry.captureException)).not.toHaveBeenCalled();
+      expect(vi.mocked(Sentry.captureMessage)).toHaveBeenCalledWith(
+        'rules chat: the Claude spend cap or credit is spent',
+        'warning',
+      );
+    }
+  });
+
+  describe('when the answer stops short', () => {
+    const CUT_OFF = '\n\n_(Answer cut off — please try again.)_';
+    const DECLINED = "\n\n_(The assistant can't answer that one — the rulebook below still can.)_";
+
+    it('ends an answer that ran out of tokens with the cut-off note', async () => {
+      const { api, streamRulesAnswer } = chatApi();
+      streamRulesAnswer.mockResolvedValue(
+        (async function* () {
+          yield { text: 'Each player ' };
+          yield { stop: 'max_tokens' };
+        })(),
+      );
+      expect((await ask(api, question)).chunks).toEqual(['Each player ', CUT_OFF]);
+    });
+
+    it('ends a declined answer with its note, reporting the category as a warning', async () => {
+      const { api, streamRulesAnswer } = chatApi();
+      streamRulesAnswer.mockResolvedValue(
+        (async function* () {
+          yield { text: 'Well, ' };
+          yield { stop: 'refusal', refusal: 'cyber' };
+        })(),
+      );
+      expect((await ask(api, question)).chunks).toEqual(['Well, ', DECLINED]);
+      expect(vi.mocked(Sentry.captureMessage)).toHaveBeenCalledWith('rules chat: the model declined to answer', {
+        level: 'warning',
+        tags: { refusal_category: 'cyber' },
+      });
+    });
+
+    it('answers with the note alone when it stopped before any text', async () => {
+      for (const [stop, note] of [
+        ['max_tokens', CUT_OFF],
+        ['refusal', DECLINED],
+      ] as const) {
+        const { api, streamRulesAnswer } = chatApi();
+        streamRulesAnswer.mockResolvedValue(
+          (async function* () {
+            yield { stop };
+          })(),
+        );
+        const res = await ask(api, question);
+        expect(res.status).toBe(200);
+        expect(res.chunks).toEqual([note.trimStart()]);
+      }
+    });
+
+    it('adds nothing after an answer that finished', async () => {
+      const { api, streamRulesAnswer } = chatApi();
+      streamRulesAnswer.mockResolvedValue(
+        (async function* () {
+          yield { text: 'Done.' };
+          yield { stop: 'end_turn' };
+        })(),
+      );
+      expect((await ask(api, question)).chunks).toEqual(['Done.']);
     });
   });
 
@@ -334,7 +404,7 @@ describe('askRules', () => {
     expect(vi.mocked(Sentry.captureException)).toHaveBeenCalledWith(boom);
   });
 
-  it('stops reading Gemini when the reader goes away', async () => {
+  it('stops reading the model when the reader goes away', async () => {
     const closed = vi.fn();
     async function* endless() {
       try {
@@ -422,7 +492,7 @@ describe('the rules assistant daily cap', () => {
     expect(counts.has('chat-global:global')).toBe(false);
   });
 
-  it('refuses chat when the database is down, without asking Gemini', async () => {
+  it('refuses chat when the database is down, without asking the model', async () => {
     const { api, streamRulesAnswer } = capped();
     down.add('chat').add('chat-global');
     const res = await ask(api, question);
@@ -457,5 +527,130 @@ describe('the rules assistant daily cap', () => {
     expect((await api.run('mutation { suggestGame(game: "Azul", name: "Sam") { id } }')).errors[0].message).toBe(
       'Suggestions are not open yet',
     );
+  });
+});
+
+describe('the rules assistant spend budget', () => {
+  /** A meter faked in memory: it allows until `spent` reaches `budget`, and records each charge. */
+  function meter(budget = Infinity, opts: { down?: boolean } = {}) {
+    const added: number[] = [];
+    const spend = {
+      spent: 0,
+      allowed: vi.fn(async () => {
+        if (opts.down) throw new Error('database down');
+        return spend.spent < budget;
+      }),
+      add: vi.fn(async (micros: number) => {
+        added.push(micros);
+        spend.spent += micros;
+      }),
+    };
+    return { spend, added };
+  }
+
+  const usage = (input: number, output: number) => ({ input, cacheWrite: 0, cacheRead: 0, output });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("charges an answer's cost, from its usage, once it ends", async () => {
+    const { spend, added } = meter();
+    const { api, streamRulesAnswer } = chatApi({ spend });
+    streamRulesAnswer.mockResolvedValue(
+      (async function* () {
+        yield { usage: usage(10_000, 1) };
+        yield { text: 'Seven.' };
+        yield { usage: usage(10_000, 200), stop: 'end_turn' };
+      })(),
+    );
+    await ask(api, question);
+    // 10,000 input at $0.10 and 200 output at $0.50 a million tokens, in micro-dollars.
+    await vi.waitFor(() => expect(added).toEqual([1100]));
+    expect(api.deferred.length).toBeGreaterThan(0);
+  });
+
+  it('refuses once the budget is spent, as the daily cap does, without asking the model', async () => {
+    const { spend } = meter(1000);
+    spend.spent = 1000;
+    const { api, streamRulesAnswer } = chatApi({ spend });
+    const res = await ask(api, question);
+    expect(res.status).toBe(429);
+    expect(res.error).toMatchObject({ extensions: { code: 'DAILY_LIMIT' } });
+    expect(streamRulesAnswer).not.toHaveBeenCalled();
+  });
+
+  it('fails closed when the meter cannot answer', async () => {
+    const { spend } = meter(Infinity, { down: true });
+    const { api, streamRulesAnswer } = chatApi({ spend });
+    const res = await ask(api, question);
+    expect(res.status).toBe(503);
+    expect(streamRulesAnswer).not.toHaveBeenCalled();
+    expect(vi.mocked(Sentry.captureException)).toHaveBeenCalled();
+  });
+
+  it('charges the input and the output cap when the reader goes away before the end, failing closed', async () => {
+    const { spend, added } = meter();
+    async function* endless() {
+      yield { usage: usage(20_000, 1) };
+      for (;;) {
+        yield { text: 'more ' };
+        // A turn of the event loop between chunks, not a wait.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+    }
+    const { api, streamRulesAnswer } = chatApi({ spend });
+    streamRulesAnswer.mockResolvedValue(endless());
+    const res = await api.fetch('/api/graphql', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'text/event-stream' },
+      body: JSON.stringify({ query: ASK, variables: question }),
+    });
+    const reader = res.body!.getReader();
+    await reader.read();
+    await reader.cancel();
+    // 20,000 input at $0.10 and the 4096-token cap at $0.50 a million, in micro-dollars.
+    await vi.waitFor(() => expect(added).toEqual([4048]));
+  });
+
+  it('charges each attempt, the failed one at its output cap and the retry as it used', async () => {
+    const { spend, added } = meter();
+    const overloaded = Object.assign(new Error('Overloaded'), { status: 529 });
+    async function* failing() {
+      yield { usage: usage(1000, 0) };
+      throw overloaded;
+    }
+    const { api, streamRulesAnswer } = chatApi({ spend });
+    streamRulesAnswer.mockResolvedValueOnce(failing()).mockResolvedValueOnce(
+      (async function* () {
+        yield { usage: usage(1000, 0) };
+        yield { text: 'Hi' };
+        yield { usage: usage(1000, 10), stop: 'end_turn' };
+      })(),
+    );
+    expect((await ask(api, question)).chunks).toEqual(['Hi']);
+    await vi.waitFor(() => expect(added).toEqual([2148, 105]));
+  });
+
+  it('reports a charge that fails, and still answers', async () => {
+    const { spend } = meter();
+    const failed = new Error('write failed');
+    spend.add.mockRejectedValue(failed);
+    const { api, streamRulesAnswer } = chatApi({ spend });
+    streamRulesAnswer.mockResolvedValue(
+      (async function* () {
+        yield { usage: usage(1000, 0) };
+        yield { text: 'Hello' };
+      })(),
+    );
+    expect((await ask(api, question)).chunks).toEqual(['Hello']);
+    await vi.waitFor(() => expect(vi.mocked(Sentry.captureException)).toHaveBeenCalledWith(failed));
+  });
+
+  it('charges nothing for an answer that used no tokens', async () => {
+    const { spend } = meter();
+    const { api } = chatApi({ spend });
+    await ask(api, question);
+    expect(spend.add).not.toHaveBeenCalled();
   });
 });

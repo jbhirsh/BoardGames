@@ -11,14 +11,14 @@ import { testDb, type TestDb } from './helpers/testDb';
 // What the API sends Sentry (#354), through its real setup (initSentry,
 // with a fake transport: helpers/sentry.ts) and its real handler
 // (api/_api.ts) over HTTP, as Vercel serves it: the database is a fresh
-// one, and only the outside services are fakes (the mailer, Gemini's
-// client, the owner check). A chat question, a suggestion, an emailed
+// one, and only the outside services are fakes (the mailer, Anthropic's
+// API behind the real SDK, the owner check). A chat question, a suggestion, an emailed
 // link's token, a cookie and the owner's address go in, and none of them
 // comes out in any span, log or error event.
 
-// Gemini's answer, held well away from the fake below: an error event
+// Claude's answer, held well away from the fake below: an error event
 // carries the source lines around where it was thrown.
-const gemini = vi.hoisted(() => ({ answer: 'Roll two dice.' }));
+const claude = vi.hoisted(() => ({ answer: 'Roll two dice.' }));
 
 const capture = vi.hoisted(() => ({ current: undefined as ReturnType<typeof sentryCapture> | undefined }));
 vi.mock('../../api/_lib/sentry.js', async (importOriginal) => {
@@ -66,19 +66,49 @@ vi.mock('../../api/_auth.js', async () => ({
   },
 }));
 
-// Gemini's client: streams an answer, or fails for a question asking it to.
-vi.mock('@google/genai', () => ({
-  GoogleGenAI: class {
-    models = {
-      generateContentStream: async ({ contents }: { contents: Array<{ parts: Array<{ text: string }> }> }) => {
-        if (JSON.stringify(contents).includes('FAIL')) throw new Error('Gemini is down');
-        return (async function* () {
-          yield { text: gemini.answer, candidates: [{ content: { parts: [{ text: gemini.answer }] } }] };
-        })();
+// Anthropic's API, behind the real SDK (so Sentry's own wrapper traces a
+// real stream): it streams an answer as server-sent events, or fails with
+// a 500 for a question asking it to, which the chat retries once at once.
+vi.mock('@anthropic-ai/sdk', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@anthropic-ai/sdk')>();
+  const sse = (events: object[]) =>
+    events.map((e) => `event: ${(e as { type: string }).type}\ndata: ${JSON.stringify(e)}\n\n`).join('');
+  const usage = { input_tokens: 100, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 1 };
+  const fakeFetch = async (_url: unknown, init?: { body?: unknown }) => {
+    if (String(init?.body).includes('FAIL')) {
+      return new Response(JSON.stringify({ type: 'error', error: { type: 'api_error', message: 'Claude is down' } }), {
+        status: 500,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    const body = sse([
+      {
+        type: 'message_start',
+        message: {
+          id: 'msg_1',
+          type: 'message',
+          role: 'assistant',
+          model: 'claude-haiku-5-5',
+          content: [],
+          stop_reason: null,
+          usage,
+        },
       },
-    };
-  },
-}));
+      { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+      { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: claude.answer } },
+      { type: 'content_block_stop', index: 0 },
+      { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_details: null }, usage: { output_tokens: 5 } },
+      { type: 'message_stop' },
+    ]);
+    return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+  };
+  class Claude extends actual.default {
+    constructor(options: ConstructorParameters<typeof actual.default>[0]) {
+      super({ ...options, fetch: fakeFetch as never });
+    }
+  }
+  return { ...actual, default: Claude };
+});
 
 // What must never reach Sentry.
 const QUESTION = 'How many sheep for a city, asked Quentin Questioner?';
@@ -101,7 +131,7 @@ const SECRETS = [
   TOKEN,
   'owner-session-secret',
   OWNER,
-  gemini.answer,
+  claude.answer,
 ];
 
 let db: TestDb;
@@ -175,7 +205,7 @@ beforeAll(async () => {
   vi.stubEnv('SENTRY_DSN', 'https://key@o1.ingest.sentry.io/1');
   vi.stubEnv('SUGGESTIONS_TO', OWNER);
   vi.stubEnv('APP_URL', 'https://games.example');
-  vi.stubEnv('GEMINI_API_KEY', 'test-key');
+  vi.stubEnv('ANTHROPIC_API_KEY', 'test-key');
   const { default: handler } = await import('../../api/_api');
   server = createServer((req, res) => void handled.push(handler(req, res)));
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -219,7 +249,7 @@ beforeAll(async () => {
     { query: ASK, variables: { slug: 'catan', message: QUESTION } },
     { accept: 'text/event-stream', 'x-synthetic': 'smoke' },
   );
-  expect(asked.text).toContain(gemini.answer);
+  expect(asked.text).toContain(claude.answer);
   // A failure, so an error event and a logged line go out too.
   const failed = await post(
     { query: ASK, variables: { slug: 'catan', message: `FAIL ${QUESTION}` } },
@@ -259,7 +289,7 @@ afterAll(async () => {
 describe("the API's traces", () => {
   it('sent spans, logs and an error event, all under the deployment environment', () => {
     expect(sent.spans.length).toBeGreaterThan(10);
-    // Gemini's failure, the lookup the emailed link's page asked for without
+    // Claude's failure, the lookup the emailed link's page asked for without
     // BGG_API_TOKEN, the session that couldn't be read and the suggestion
     // that couldn't be stored.
     expect(sent.events).toHaveLength(4);
@@ -340,8 +370,9 @@ describe("the API's traces", () => {
       'limit.chat',
       'limit.chat-global',
       'rules.text',
-      'gemini.load',
-      'gemini',
+      'spend.check',
+      'claude.load',
+      'claude',
       'bgg.spelling',
       'bgg.lookup',
       'auth-init',
@@ -353,10 +384,10 @@ describe("the API's traces", () => {
       expect(span.parent_span_id).toBeDefined();
       expect(op(segmentOf(sent.spans, span)!)).toBe('http.server');
     }
-    // Gemini's own span, with its model and none of what it was asked or answered.
-    const gemini = sent.spans.filter((s) => String(op(s)).startsWith('gen_ai.'));
-    expect(gemini.length).toBeGreaterThan(0);
-    for (const span of gemini) {
+    // Claude's own span, with its model and none of what it was asked or answered.
+    const claudeSpans = sent.spans.filter((s) => String(op(s)).startsWith('gen_ai.'));
+    expect(claudeSpans.length).toBeGreaterThan(0);
+    for (const span of claudeSpans) {
       expect(Object.keys(span.attributes).filter((key) => /messages|instructions|response\.text/.test(key))).toEqual(
         [],
       );
@@ -422,7 +453,7 @@ describe("the API's traces", () => {
     const untagged = sent.spans.filter((s) => op(s) === 'http.server' && attr(s, 'synthetic') === undefined);
     expect(untagged.length).toBe(6);
     const tags = (sent.events as Array<{ tags?: Record<string, string>; exception?: unknown }>).map((event) => [
-      JSON.stringify(event.exception).includes('Gemini is down'),
+      JSON.stringify(event.exception).includes('Claude is down'),
       event.tags?.synthetic,
     ]);
     expect(tags).toEqual(

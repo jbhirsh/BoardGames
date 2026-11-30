@@ -1,0 +1,33 @@
+// The complete ask-a-question pipeline, for the eval: the grounding text and
+// the prompt production sends (api/_lib/rulesAssistant.ts), on the run's one
+// client (run-eval.ts builds it, signed in by the eval's own key or by
+// workload identity, with the SDK's retries off), with the reply collected
+// into one string. A failure on Anthropic's side gets one immediate retry, as
+// in the chat. A refusal throws, so the eval counts it as an error, not a
+// wrong answer.
+
+import type Anthropic from '@anthropic-ai/sdk';
+import { onceMore } from '../api/_lib/claude.ts';
+import { assembleRulesText, streamRulesAnswer, type ChatHistoryEntry } from '../api/_lib/rulesAssistant.ts';
+
+export interface AskRulesAssistantOptions {
+  slug: string;
+  /** Extra rulebooks to read with the game's own, as loadRulesText takes them. */
+  parts?: string[];
+  message: string;
+  history?: ChatHistoryEntry[];
+}
+
+/** The assistant's answer to one question, as the chat would stream it, in one string. */
+export async function askRulesAssistant(client: Anthropic, options: AskRulesAssistantOptions): Promise<string> {
+  const rulesText = assembleRulesText(options.slug, options.parts);
+  return onceMore(async () => {
+    const chunks = await streamRulesAnswer(client, { rulesText, message: options.message, history: options.history });
+    let answer = '';
+    for await (const chunk of chunks) {
+      if (chunk.text) answer += chunk.text;
+      if (chunk.stop === 'refusal') throw new Error(`the assistant refused (${chunk.refusal ?? 'no category'})`);
+    }
+    return answer;
+  });
+}

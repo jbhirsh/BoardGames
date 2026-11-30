@@ -22,7 +22,7 @@ variables below, in
 | --- | --- | --- |
 | `VITE_SENTRY_DSN` | client | Sentry browser DSN (`VITE_`-prefixed to reach the browser) |
 | `SENTRY_DSN` | serverless | Sentry Node DSN |
-| `GEMINI_API_KEY` | serverless | Google Gemini key, for the rules assistant |
+| `ANTHROPIC_API_KEY` | serverless | the Claude API key for the rules assistant, Sensitive, in Production and Preview (its spend: One-time setup) |
 | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | build and serverless | the deployment's Turso database and its token, set in Vercel per environment |
 | `DEV_DB_PATH` | local (optional) | a SQLite file used in place of Turso for development |
 | `SENTRY_AUTH_TOKEN` | build (optional) | Sentry source-map upload during `vite build` |
@@ -51,7 +51,7 @@ variables below, in
 | `npx vitest run` | unit tests (`--coverage` for the per-file 80% gate) |
 | `npm run test:e2e` | build, serve on port 4174 and run the Playwright suite (`npx playwright test --project=phone` for one project) |
 | `npm run test:mutation` | StrykerJS over the whole scope; `npx stryker run --mutate <file>` while iterating, report in `reports/mutation/` |
-| `GEMINI_API_KEY=... ANTHROPIC_API_KEY=... npm run eval` | the rules assistant against `eval/golden-set.json`, each entry three times (real Gemini calls for the answers, Claude Sonnet for the judge); CI signs in to Claude by workload identity instead of a key (`eval.yml`) |
+| `ANTHROPIC_API_KEY=... npm run eval` | the rules assistant against `eval/golden-set.json`, each entry three times (real Claude calls: Haiku answers, Sonnet judges), on the eval's own key; CI signs in by workload identity instead of a key (`eval.yml`) |
 | `npm run bench:cold` | the API's cold start, run under Node 24 as CI does (`npx -y node@24 scripts/bench-cold.ts` when yours differs): `vercel build` offline, then jbhirsh/ci's `probe/node` from a clone of it beside this one, `../ci` (`CI_TOOLING_DIR` names another; `git clone https://github.com/jbhirsh/ci ../ci` once, `git -C ../ci pull` to follow main): the cold phases' medians and the slowest imports. It refuses a `.vercel/` holding a real project link or an `.env.*` file; `bench.yml` runs it in CI |
 | `npm run pr-gif -- <scenario.ts>` | a scenario's before/after GIFs, into `pr-gif/`, to try one before pushing it: PR GIFs (`pr-gif.yml`) records each scenario a PR changes in Actions, and `pr-gif-attach.yml` attaches them to the PR (by hand, PR GIFs records any scenario) |
 
@@ -77,12 +77,18 @@ The CI tooling is shared with fog-and-frontier and sift from
 
 ## One-time setup
 
+- **The rules chat's Claude key and spend:** `ANTHROPIC_API_KEY` in Vercel (Sensitive, Production
+  and Preview) is the chat's key, under the spend cap set for the site in the Claude Console. The
+  app caps its own spend under that, failing closed: $15 a month on production (a constant in
+  `api/_lib/spend.ts`), no more than a quarter of it in one UTC day, and $1 a month on previews. Read
+  the spend in the Claude Console's Usage and Cost pages, filtered by the key; each answer's tokens
+  are also on its `gen_ai` span in Sentry.
 - **The eval's Claude sign-in** needs no secret: `eval.yml` trades the job's GitHub OIDC token for a
   short-lived Claude token through the Claude Console's workload identity rule `boardgames-eval`
   (issuer `github-actions`, this repository, the `pull_request` and `workflow_dispatch` events),
   which bills a workspace with a spend cap of its own, so a run of evals can't spend the chat's.
   The rule's IDs are in `eval.yml`.
-- **Actions secrets:** `GEMINI_API_KEY` (the eval's answers), `VERCEL_AUTOMATION_BYPASS_SECRET` (lets the
+- **Actions secrets:** `VERCEL_AUTOMATION_BYPASS_SECRET` (lets the
   smoke test through Vercel Authentication on previews) and `BOT_PR_TOKEN`, a fine-grained token
   for this repository with Contents, Pull requests and Issues read and write and Actions read,
   and no Workflows permission. Visual review uploads its pictures with it, in a comment on the

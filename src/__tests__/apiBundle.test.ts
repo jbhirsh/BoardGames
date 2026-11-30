@@ -200,12 +200,12 @@ describe('the API bundle', () => {
     );
   });
 
-  it("keeps Gemini and sign-in out of what a start loads, behind their import() (the build's own check)", () => {
+  it("keeps the Anthropic SDK and sign-in out of what a start loads, behind their import() (the build's own check)", () => {
     const apiChunks = chunks.map((chunk) => ({ ...chunk, moduleIds: Object.keys(chunk.modules) }));
     expect(lazyUpFront(apiChunks)).toEqual([]);
     const held = (pattern: RegExp) =>
       apiChunks.filter((chunk) => chunk.moduleIds.some((id) => pattern.test(id))).map((chunk) => chunk.isEntry);
-    for (const lazy of [/[\\/]@google[\\/]genai[\\/]/, /[\\/]better-auth[\\/]/]) {
+    for (const lazy of [/[\\/]@anthropic-ai[\\/]sdk[\\/]/, /[\\/]better-auth[\\/]/]) {
       expect(held(lazy), String(lazy)).not.toContain(true);
       expect(held(lazy), String(lazy)).not.toEqual([]);
     }
@@ -266,7 +266,7 @@ describe('unexpectedImports', () => {
 
 describe('lazyUpFront', () => {
   const JOSE = '/app/node_modules/jose/dist/webapi/index.js';
-  const GEMINI = '/app/node_modules/@google/genai/dist/node/index.mjs';
+  const CLAUDE = '/app/node_modules/@anthropic-ai/sdk/index.mjs';
   const PASSKEY = '/app/node_modules/@better-auth/passkey/dist/index.mjs';
 
   it('passes lazy packages that only a dynamic import reaches', () => {
@@ -275,17 +275,17 @@ describe('lazyUpFront', () => {
       dynamicImports: ['chunks/j.mjs', 'chunks/g.mjs'],
     });
     const auth = chunk('chunks/j.mjs', ['chunks/a.mjs'], { moduleIds: [JOSE] });
-    const gemini = chunk('chunks/g.mjs', ['chunks/a.mjs'], { moduleIds: [GEMINI, PASSKEY] });
-    expect(lazyUpFront([entry, chunk('chunks/a.mjs', []), auth, gemini])).toEqual([]);
+    const claude = chunk('chunks/g.mjs', ['chunks/a.mjs'], { moduleIds: [CLAUDE, PASSKEY] });
+    expect(lazyUpFront([entry, chunk('chunks/a.mjs', []), auth, claude])).toEqual([]);
   });
 
   it('names the entry, or any chunk it imports statically, with the lazy packages each holds', () => {
     const entry = chunk('graphql.mjs', ['chunks/a.mjs'], { isEntry: true, moduleIds: [JOSE] });
     const shared = chunk('chunks/a.mjs', ['chunks/b.mjs']);
-    const deeper = chunk('chunks/b.mjs', [], { moduleIds: ['/app/src/x.ts', PASSKEY, GEMINI, `${GEMINI}?x`] });
+    const deeper = chunk('chunks/b.mjs', [], { moduleIds: ['/app/src/x.ts', PASSKEY, CLAUDE, `${CLAUDE}?x`] });
     expect(lazyUpFront([entry, shared, deeper])).toEqual([
       'graphql.mjs: jose',
-      'chunks/b.mjs: @better-auth/passkey, @google/genai',
+      'chunks/b.mjs: @anthropic-ai/sdk, @better-auth/passkey',
     ]);
   });
 

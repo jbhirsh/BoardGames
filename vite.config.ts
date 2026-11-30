@@ -224,7 +224,7 @@ const BOX_ART = readdirSync(IMAGES)
 // into api/_bundle/, which api/graphql.ts, the function Vercel deploys,
 // re-exports. Node then loads about 20 chunks rather than some 2,300 modules
 // one at a time, the cold start's long pole. Code splitting keeps a dynamic import() its own chunk, loaded
-// only when it runs: Gemini's client and Better Auth stay out of a start
+// only when it runs: the Anthropic SDK and Better Auth stay out of a start
 // that doesn't need them (LAZY_PACKAGES).
 const API_ENTRY = fileURLToPath(new URL('./api/_api.ts', import.meta.url));
 const API_OUT = fileURLToPath(new URL('./api/_bundle/', import.meta.url));
@@ -257,21 +257,16 @@ export function unexpectedImports(chunks: ApiChunk[]): string[] {
 }
 
 // The packages a start must not load, each behind an import() of its own:
-// Gemini's client (loadGemini, api/_lib/rulesAssistant.ts), which only a
-// chat needs; and Better Auth with what it alone uses (api/_session.ts),
+// the Anthropic SDK and what it alone uses (loadClaude,
+// api/_lib/rulesAssistant.ts), which only a chat needs; and Better Auth with what it alone uses (api/_session.ts),
 // which only sign-in and a signed-in request need (#385). Together they
 // were over 40% of the code a cold start compiled. `ws` isn't here, as
 // libsql's client needs it at start too. A name ending `/*` is a scope.
 const LAZY_PACKAGES = [
-  '@google/genai',
-  'google-auth-library',
-  'gaxios',
-  'gcp-metadata',
-  'google-logging-utils',
-  'json-bigint',
-  'bignumber.js',
-  'jws',
-  'jwa',
+  '@anthropic-ai/sdk',
+  'standardwebhooks',
+  '@stablelib/base64',
+  'fast-sha256',
   'better-auth',
   '@better-auth/*',
   'better-call',
@@ -459,7 +454,7 @@ const API_ENVIRONMENT: EnvironmentOptions = {
     emptyOutDir: false,
     copyPublicDir: false,
     target: 'node24',
-    // Off: with sign-in and Gemini split off, minifying (names kept) saved
+    // Off: with sign-in and the chat's AI client split off, minifying (names kept) saved
     // only about 25 ms of a 230 ms load (#385), and it renames `__require`,
     // the helper unshippedCode finds a computed require by, so that check
     // would pass what it exists to catch.

@@ -4,10 +4,12 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { bggSpelling, fetchBggItem, lookupById, lookupGame } from './_lib/bgg.js';
 import { isJsonRequest } from './_lib/json.js';
 import { ownerEmail, baseUrl, resendMailer, type Mailer } from './_lib/mail.js';
-import { getLimiter, type RateLimiter } from './_lib/rateLimit.js';
+import { CLAUDE_MAX_RETRIES } from './_lib/claude.js';
+import { getLimiter, getSpendMeter, type RateLimiter, type SpendMeter } from './_lib/rateLimit.js';
 import { database } from './_db/client.js';
-import { assembleRulesText, loadGemini, streamRulesAnswer } from './_lib/rulesAssistant.js';
-import { flushSentry, initSentry, instrumentGemini, reportError, tagSynthetic } from './_lib/sentry.js';
+import { assembleRulesText, loadClaude, streamRulesAnswer } from './_lib/rulesAssistant.js';
+import { flushSentry, initSentry, instrumentClaude, reportError, tagSynthetic } from './_lib/sentry.js';
+import { spendBudget } from './_lib/spend.js';
 import { markLoaded, phase, phaseSync, serverTimingHeader, timeRequest, type Timing } from './_lib/timing.js';
 import { CHAT_DAILY_LIMIT } from './_resolvers/chat.js';
 import type { ApiDeps } from './_resolvers/context.js';
@@ -20,7 +22,7 @@ initSentry();
 // the schema in _schema.graphql and the resolvers in _resolvers/, and the
 // owner's sign-in (Better Auth, _auth.ts) at /api/auth/*, which vercel.json
 // rewrites here. This file only wires in the real services: the database,
-// Resend, BoardGameGeek, Gemini, the rate limiters and the owner check.
+// Resend, BoardGameGeek, Claude, the rate limiters and the owner check.
 // The function Vercel deploys is api/graphql.ts, which re-exports this
 // bundled with its packages (vite.config.ts's `api` environment).
 // vercel.json gives it the chat's 60 s and the rules text (includeFiles);
@@ -44,11 +46,17 @@ const chatLimiter = getLimiter('chat', 10, 60);
 // day, so the budget frees at midnight UTC.
 const chatDailyLimiter = getLimiter('chat-global', CHAT_DAILY_LIMIT, 86400, { timeoutMs: 2000, failClosed: true });
 
+// A day's questions can still cost more than the chat should spend, so it
+// also has a budget in dollars (#339): the month's, with a daily ceiling of
+// a quarter of it, production's and the previews' apart (_lib/spend.ts).
+// It fails closed like the daily count, within the same 2 s.
+const chatSpend = getSpendMeter('chat-spend', spendBudget(process.env.VERCEL_ENV), { timeoutMs: 2000 });
+
 /**
  * A module loaded on first use, that load timed as the phase `name`; later
  * calls reuse it, untimed. A failed load isn't kept here, so the next call
  * tries again (though Node keeps a module's own error as it ran).
- * Sign-in and Gemini load this way: each is a chunk of the bundle that a
+ * Sign-in and the Anthropic SDK load this way: each is a chunk of the bundle that a
  * cold start doesn't compile (#385).
  */
 function onFirstUse<T>(name: string, load: () => Promise<T>): () => Promise<T> {
@@ -61,7 +69,7 @@ function onFirstUse<T>(name: string, load: () => Promise<T>): () => Promise<T> {
 }
 
 const signInCode = onFirstUse('auth.load', () => import('./_auth.js'));
-const geminiCode = onFirstUse('gemini.load', loadGemini);
+const claudeCode = onFirstUse('claude.load', loadClaude);
 
 let deps: ApiDeps | undefined;
 
@@ -76,13 +84,23 @@ function timedLimiter(name: string, limiter: RateLimiter | null): RateLimiter | 
   return limiter && { limit: (key, defer) => phase(`limit.${name}`, () => limiter.limit(key, defer)) };
 }
 
+/** The spend meter, each read and charge the phase `spend.check` or `spend.add`. */
+function timedSpend(meter: SpendMeter | null): SpendMeter | null {
+  return (
+    meter && {
+      allowed: () => phase('spend.check', () => meter.allowed()),
+      add: (micros) => phase('spend.add', () => meter.add(micros)),
+    }
+  );
+}
+
 /** The mailer, each send the phase `mail.send`. */
 function timedMailer(mailer: Mailer | null): Mailer | null {
   return mailer && { send: (mail) => phase('mail.send', () => mailer.send(mail)) };
 }
 
 // Every call out of the function (BoardGameGeek, Resend, the limiters'
-// counts, Gemini) is a phase here, where it's injected, so each is a span
+// counts, Claude) is a phase here, where it's injected, so each is a span
 // and a Server-Timing entry of its own (#354); the services themselves stay
 // free of Sentry, as the build's scripts and the eval load some of them.
 function buildDeps(): ApiDeps {
@@ -102,14 +120,18 @@ function buildDeps(): ApiDeps {
     chat: {
       limiter: timedLimiter('chat', chatLimiter),
       dailyLimiter: timedLimiter('chat-global', chatDailyLimiter),
+      spend: timedSpend(chatSpend),
       assembleRulesText: (slug, parts) => phaseSync('rules.text', () => assembleRulesText(slug, parts)),
-      // Until Gemini's answer starts; the `gen_ai` span instrumentGemini
-      // adds runs on to the stream's end.
+      // Until Claude's answer starts; the `gen_ai` span instrumentClaude
+      // adds runs on to the stream's end. The SDK's own retries are off,
+      // as they pause between tries: chat.ts retries at once instead.
       streamRulesAnswer: async (options) => {
-        await geminiCode();
-        return phase('gemini', () => streamRulesAnswer({ ...options, instrument: instrumentGemini }));
+        const { default: Claude } = await claudeCode();
+        const client = instrumentClaude(
+          new Claude({ apiKey: process.env.ANTHROPIC_API_KEY ?? '', maxRetries: CLAUDE_MAX_RETRIES }),
+        );
+        return phase('claude', () => streamRulesAnswer(client, options));
       },
-      apiKey: process.env.GEMINI_API_KEY ?? '',
     },
     limiters: { votes: timedLimiter('votes', limiters.votes), suggest: timedLimiter('suggestions', limiters.suggest) },
     ownerSession: lazyOwnerSession(

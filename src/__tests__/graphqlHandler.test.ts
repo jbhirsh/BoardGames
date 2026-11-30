@@ -281,12 +281,12 @@ describe('api/_api.ts', () => {
   });
 
   it('builds the services once, from the environment', () => {
-    vi.stubEnv('GEMINI_API_KEY', 'gemini-key');
     vi.stubEnv('SUGGESTIONS_TO', 'jess@example.com');
     vi.stubEnv('RESEND_API_KEY', '');
     const deps = getDeps();
     expect(getDeps()).toBe(deps);
-    expect(deps.chat.apiKey).toBe('gemini-key');
+    // No database here, so the chat's spend meter, like its limiters, is off.
+    expect(deps.chat.spend).toBeNull();
     expect(deps.suggestions.mailer).toBeNull();
     expect(deps.suggestions.lookup).toEqual(expect.any(Function));
     expect(deps.suggestions.spelling).toEqual(expect.any(Function));
