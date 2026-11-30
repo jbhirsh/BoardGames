@@ -6,8 +6,8 @@ on:
   # pending forever. The job runs on every push and decides inside whether
   # to call the models; a skipped step still reports the job as successful.
   #
-  # It grades only when the AI code changes (the rules assistant, the eval
-  # harness, the rules text), and never a draft: when a PR opens ready, is
+  # It grades only when the AI code changes (the rules assistant, its
+  # database reader, the eval harness), and never a draft: when a PR opens ready, is
   # reopened or is marked ready, if the PR touches that code; and on a later
   # push unless that code is as it was at the head of this workflow's last
   # finished run on the PR and that run passed, so a failed, errored or
@@ -47,9 +47,12 @@ jobs:
           fetch-depth: 0
 
       # Only the rules assistant (api/_lib/rulesAssistant.ts, which the eval
-      # calls directly, and api/_lib/claude.ts, how its calls retry), the eval
-      # harness and the rules text feed the graded answers; the rest of api/
-      # (auth, votes, mail, rate limits) doesn't.
+      # calls directly, and api/_lib/claude.ts, how its calls retry), what
+      # reads its text (api/_db/rulesText.ts) and the eval harness feed the
+      # graded answers; the rest of api/ (auth, votes, mail, rate limits)
+      # doesn't. The rules text itself is in the preview database (#384),
+      # where a change to it is no change to this PR: run the eval by hand
+      # (workflow_dispatch) after indexing new text there.
       # The script decides from the event, the diff and this workflow's last
       # finished run on the PR; see its header.
       - name: Decide whether the eval is relevant
@@ -65,21 +68,29 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
           node .github/scripts/eval-should-grade.mjs
-          api/_lib/rulesAssistant.ts api/_lib/claude.ts eval rules-text
+          api/_lib/rulesAssistant.ts api/_lib/claude.ts api/_db/rulesText.ts eval
           >> "$GITHUB_OUTPUT"
 
       # The answers come from Gemini until #339's second PR moves them to
       # Claude; the judge is Claude's (ANTHROPIC_API_KEY, the eval's own key).
-      - name: Check the model keys' availability
+      # The rules text is read from the preview database with a read-only
+      # token: TURSO_DATABASE_URL is the preview database's address and
+      # TURSO_READ_TOKEN a token made with
+      # `turso db tokens create <preview-db> --read-only`.
+      - name: Check the secrets are available
         id: gate
         if: steps.relevant.outputs.run == 'true'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_READ_TOKEN: ${{ secrets.TURSO_READ_TOKEN }}
         run: |
           missing=""
           [ -z "$GEMINI_API_KEY" ] && missing="$missing GEMINI_API_KEY"
           [ -z "$ANTHROPIC_API_KEY" ] && missing="$missing ANTHROPIC_API_KEY"
+          [ -z "$TURSO_DATABASE_URL" ] && missing="$missing TURSO_DATABASE_URL"
+          [ -z "$TURSO_READ_TOKEN" ] && missing="$missing TURSO_READ_TOKEN"
           if [ -n "$missing" ]; then
             echo "skipping eval: not available:$missing (an Actions secret this repository lacks, or a fork PR, which gets none)"
             echo "available=false" >> "$GITHUB_OUTPUT"
@@ -101,4 +112,6 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_READ_TOKEN: ${{ secrets.TURSO_READ_TOKEN }}
         run: npm run eval

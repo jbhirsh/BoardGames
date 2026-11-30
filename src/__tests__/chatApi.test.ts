@@ -11,6 +11,7 @@ vi.mock('@sentry/node', () => ({
 }));
 
 import * as Sentry from '@sentry/node';
+import { NoRulesText } from '../../api/_lib/rulesAssistant';
 import { MAX_HISTORY, type ChatDeps } from '../../api/_resolvers/chat';
 import type { RateLimiter } from '../../api/_lib/rateLimit';
 import { HISTORY_SENT } from '../components/RulesChat';
@@ -30,7 +31,7 @@ interface Event {
 
 function chatApi(chat: Partial<ChatDeps> = {}) {
   const streamRulesAnswer = vi.fn<ChatDeps['streamRulesAnswer']>(async () => fakeStream('Hello'));
-  const assembleRulesText = vi.fn<ChatDeps['assembleRulesText']>(() => 'the rules');
+  const assembleRulesText = vi.fn<ChatDeps['assembleRulesText']>(async () => 'the rules');
   const api = testApi((d) => ({ chat: { ...d.chat, streamRulesAnswer, assembleRulesText, ...chat } }));
   return { api, streamRulesAnswer, assembleRulesText };
 }
@@ -190,12 +191,22 @@ describe('askRules', () => {
 
   it('returns 404 when no rules text exists for the slug', async () => {
     const { api, assembleRulesText } = chatApi();
-    assembleRulesText.mockImplementation(() => {
-      throw new Error('ENOENT');
-    });
+    assembleRulesText.mockRejectedValue(new NoRulesText('unknown-game'));
     const res = await ask(api, { slug: 'unknown-game', message: 'hi' });
     expect(res.status).toBe(404);
     expect(res.error).toMatchObject({ message: 'Rules not found for this game', extensions: { code: 'NOT_FOUND' } });
+    expect(vi.mocked(Sentry.captureException)).not.toHaveBeenCalled();
+  });
+
+  it('returns 500, and reports it, when the rules text cannot be read: a database error is no missing game', async () => {
+    const boom = new Error('database is down');
+    const { api, assembleRulesText, streamRulesAnswer } = chatApi();
+    assembleRulesText.mockRejectedValue(boom);
+    const res = await ask(api, { slug: 'catan', message: 'hi' });
+    expect(res.status).toBe(500);
+    expect(res.error).toMatchObject({ message: 'Failed to load the rules' });
+    expect(vi.mocked(Sentry.captureException)).toHaveBeenCalledWith(boom);
+    expect(streamRulesAnswer).not.toHaveBeenCalled();
   });
 
   it('returns 500 and reports to Sentry when the pipeline fails', async () => {
@@ -415,9 +426,7 @@ describe('the rules assistant daily cap', () => {
   it('spends none of the budget on a malformed request, or a game with no rules', async () => {
     const { api, assembleRulesText } = capped();
     expect((await ask(api, { slug: 'catan', message: '' })).status).toBe(400);
-    assembleRulesText.mockImplementationOnce(() => {
-      throw new Error('ENOENT');
-    });
+    assembleRulesText.mockRejectedValueOnce(new NoRulesText('catan'));
     expect((await ask(api, question)).status).toBe(404);
     expect(counts.has('chat-global:global')).toBe(false);
   });

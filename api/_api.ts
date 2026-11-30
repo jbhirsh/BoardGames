@@ -7,6 +7,7 @@ import { isJsonRequest } from './_lib/json.js';
 import { ownerEmail, baseUrl, resendMailer, type Mailer } from './_lib/mail.js';
 import { getLimiter, type RateLimiter } from './_lib/rateLimit.js';
 import { database } from './_db/client.js';
+import { rulesTextReader } from './_db/rulesText.js';
 import { assembleRulesText, loadGemini, streamRulesAnswer } from './_lib/rulesAssistant.js';
 import { flushSentry, initSentry, instrumentGemini, reportError, tagSynthetic } from './_lib/sentry.js';
 import { markLoaded, phase, phaseSync, serverTimingHeader, timeRequest, type Timing } from './_lib/timing.js';
@@ -24,7 +25,8 @@ initSentry();
 // Resend, BoardGameGeek, Gemini, the rate limiters and the owner check.
 // The function Vercel deploys is api/graphql.ts, which re-exports this
 // bundled with its packages (vite.config.ts's `api` environment).
-// vercel.json gives it the chat's 60 s and the rules text (includeFiles);
+// vercel.json gives it the chat's 60 s, which the rules chat reads its text
+// from the database for (api/_db/rulesText.ts);
 // every other operation keeps its own, tighter limit in its resolver.
 
 // Per IP, each failing open: votes (reads and writes, so a loop can't
@@ -103,7 +105,8 @@ function buildDeps(): ApiDeps {
     chat: {
       limiter: timedLimiter('chat', chatLimiter),
       dailyLimiter: timedLimiter('chat-global', chatDailyLimiter),
-      assembleRulesText: (slug, parts) => phaseSync('rules.text', () => assembleRulesText(slug, parts)),
+      assembleRulesText: (slug, parts) =>
+        phase('rules.text', async () => assembleRulesText(rulesTextReader(await db()), slug, parts)),
       // Until Gemini's answer starts; the `gen_ai` span instrumentGemini
       // adds runs on to the stream's end.
       streamRulesAnswer: async (options) => {

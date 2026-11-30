@@ -1,15 +1,15 @@
 // The AI rules assistant (Subscription.askRules, streamed over server-sent
-// events). It reads rules-text/<slug>.txt plus the `parts` the rules page
-// names (rules-text/<slug>.<part>.txt: every game in a deck, or just the
-// add-on on screen, since an expansion's rules on top of the base game's
-// crowd out the answer), then the names alone of the game's other
-// rulebooks, so an answer can point to the tab that covers a question
-// (_lib/rulesAssistant.ts, which the eval harness calls too). Sends that and
-// the recent history to Gemini and streams the reply back one text chunk
-// per event. The rules text reaches the function through vercel.json's
-// includeFiles.
+// events). It reads the game's rules text plus the `parts` the rules page
+// names (every game in a deck, or just the add-on on screen, since an
+// expansion's rules on top of the base game's crowd out the answer), then
+// the names alone of the game's other rulebooks, so an answer can point to
+// the tab that covers a question (_lib/rulesAssistant.ts, which the eval
+// harness calls too), from the database's `rulebook_text` (#384). Sends that
+// and the recent history to Gemini and streams the reply back one text
+// chunk per event. A game with no text is a 404; the database failing is
+// not, and is a 500.
 //
-// It validates the slug and each part (SLUG_RE, since they pick a file),
+// It validates the slug and each part (SLUG_RE, since they name rows),
 // the message's length, the history's length and total size, and caps
 // Gemini's output tokens and time. Per-IP rate limited, and capped at
 // CHAT_DAILY_LIMIT questions a day across every caller, checked last so
@@ -25,6 +25,7 @@
 
 import * as Sentry from '@sentry/node';
 import {
+  NoRulesText,
   RULES_ASSISTANT_MAX_OUTPUT_TOKENS,
   type ChatHistoryEntry,
   type StreamRulesAnswerOptions,
@@ -33,9 +34,6 @@ import { rateLimitRefusal, type RateLimiter } from '../_lib/rateLimit.js';
 import { SLUG_RE } from '../_lib/slug.js';
 import { reportError } from '../_lib/sentry.js';
 import { ApiError } from './errors.js';
-
-// SLUG_RE constrains the slug before it reaches a filesystem path in
-// loadRulesText, so it can't traverse out of rules-text/.
 
 // The most earlier messages a question may bring. The rules chat sends
 // fewer (RulesChat's HISTORY_SENT), and a test keeps it within this.
@@ -87,7 +85,7 @@ export interface ChatDeps {
   limiter: RateLimiter | null;
   /** The shared daily budget, failing closed. */
   dailyLimiter: RateLimiter | null;
-  assembleRulesText: (slug: string, parts?: string[]) => string;
+  assembleRulesText: (slug: string, parts?: string[]) => Promise<string>;
   streamRulesAnswer: (options: StreamRulesAnswerOptions) => Promise<AsyncIterable<AnswerChunk>>;
   apiKey: string;
   /** Test seams for the retry's wait and Gemini's share of the time. */
@@ -163,7 +161,7 @@ export async function askRules(
   if (!SLUG_RE.test(slug)) throw new ApiError(400, 'slug is required');
 
   // The rulebooks of games inside this one to read alongside it. Each picks
-  // a file, so it gets the same shape check as slug; a repeat would only
+  // a row, so it gets the same shape check as slug; a repeat would only
   // resend the same rulebook to a paid model, so none are allowed.
   const sentParts = input.parts ?? undefined;
   if (sentParts !== undefined && !isRulebookList(sentParts)) {
@@ -177,9 +175,12 @@ export async function askRules(
 
   let rulesText: string;
   try {
-    rulesText = deps.assembleRulesText(slug, parts);
-  } catch {
-    throw new ApiError(404, 'Rules not found for this game');
+    rulesText = await deps.assembleRulesText(slug, parts);
+  } catch (err) {
+    if (err instanceof NoRulesText) throw new ApiError(404, 'Rules not found for this game');
+    // The database failing is not a game without rules: report it, and answer 500.
+    await reportError('Rules text error:', err);
+    throw new ApiError(500, 'Failed to load the rules');
   }
 
   // The daily budget is checked last, after the per-IP limit and every 400 or

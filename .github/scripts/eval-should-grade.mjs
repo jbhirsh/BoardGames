@@ -55,7 +55,7 @@ function git(cwd, ...args) {
     cwd,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'ignore'],
-    // rules-text/ alone is most of a megabyte, past the 1 MiB default.
+    // A --binary diff of a large edit can run past the 1 MiB default.
     maxBuffer: 512 * 1024 * 1024,
   });
 }

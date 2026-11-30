@@ -3,9 +3,12 @@ import { createServer, type Server } from 'node:http';
 import { connect } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as Sentry from '@sentry/node';
-import { meta } from '../../api/_db/schema';
+import seed from '../../data/seed.json';
+import type { CollectionGame } from '../../api/_db/collectionRules';
+import { meta, rulebookText } from '../../api/_db/schema';
 import { EmailedSuggestionDocument, GamesDocument } from '../gql/graphql';
 import { sentryCapture, type Sent, type SentSpan } from './helpers/sentry';
+import { importCollection } from './helpers/importCollection';
 import { testDb, type TestDb } from './helpers/testDb';
 
 // What the API sends Sentry (#354), through its real setup (initSentry,
@@ -170,6 +173,12 @@ const segmentOf = (spans: SentSpan[], span: SentSpan) =>
 beforeAll(async () => {
   db = await testDb();
   await db.db.insert(meta).values({ key: 'environment', value: 'preview' });
+  // The chat reads Catan's rules from the database.
+  await importCollection(
+    db.db,
+    (seed.collection as CollectionGame[]).filter((g) => g.id === 'catan'),
+  );
+  await db.db.insert(rulebookText).values({ key: 'catan', text: '[Page 1]\nBuild a settlement.' });
   vi.stubEnv('VERCEL_ENV', 'preview');
   vi.stubEnv('DEV_DB_PATH', db.path);
   vi.stubEnv('SENTRY_DSN', 'https://key@o1.ingest.sentry.io/1');
