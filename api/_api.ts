@@ -14,7 +14,7 @@ import type { ApiDeps } from './_resolvers/context.js';
 import { createApi, notJson } from './_resolvers/index.js';
 import { lazyOwnerSession } from './_session.js';
 
-await initSentry();
+initSentry();
 
 // The whole API: one Vercel function serving GraphQL (Yoga) at /api/graphql,
 // the schema in _schema.graphql and the resolvers in _resolvers/, and the

@@ -11,17 +11,6 @@ vi.mock('@sentry/node', async (importOriginal) => ({
   instrumentGoogleGenAIClient: vi.fn(<T>(client: T) => client),
 }));
 
-// The profiler, counted as it's imported: each look mocks it afresh
-// (vi.doMock), so an import since then counts once. Only Vercel's
-// production and previews load it.
-const profiler = vi.hoisted(() => ({ imported: 0 }));
-function mockProfiler(): void {
-  vi.doMock('@sentry/profiling-node', () => {
-    profiler.imported++;
-    return { nodeProfilingIntegration: () => ({ name: 'ProfilingIntegration' }) };
-  });
-}
-
 import * as Sentry from '@sentry/node';
 import {
   DATA_COLLECTION,
@@ -49,17 +38,12 @@ describe('api Sentry helpers', () => {
     consoleError.mockRestore();
   });
 
-  it.each([
-    ['production', ['Http', 'ConsoleLogs', 'ProfilingIntegration']],
-    ['preview', ['Http', 'ConsoleLogs', 'ProfilingIntegration']],
-    ['development', ['Http', 'ConsoleLogs']],
-  ])(
-    "initSentry traces every request under the deployment's environment (%s), but the health check",
-    async (env, integrations) => {
+  it.each(['production', 'preview', 'development'])(
+    "initSentry traces every request under the deployment's environment (%s), but the health check, and profiles none",
+    (env) => {
       vi.stubEnv('SENTRY_DSN', 'https://key@sentry.example/1');
       vi.stubEnv('VERCEL_ENV', env);
-      mockProfiler();
-      await initSentry();
+      initSentry();
       const [options] = vi.mocked(Sentry.init).mock.calls[0];
       expect(options).toMatchObject({
         dsn: 'https://key@sentry.example/1',
@@ -71,65 +55,15 @@ describe('api Sentry helpers', () => {
       // The event and span scrubs aren't exported: there, by kind alone.
       expect(typeof options?.beforeSend).toBe('function');
       expect(typeof options?.beforeSendSpan).toBe('function');
-      expect((options?.integrations as Array<{ name: string }>).map((i) => i.name)).toEqual(integrations);
+      expect((options?.integrations as Array<{ name: string }>).map((i) => i.name)).toEqual(['Http', 'ConsoleLogs']);
+      expect(options?.profileSessionSampleRate).toBeUndefined();
       expect(options?.transport).toBeUndefined();
     },
   );
 
-  it.each(['production', 'preview'])('initSentry profiles while any sampled span is open, on %s', async (env) => {
-    vi.stubEnv('VERCEL_ENV', env);
-    mockProfiler();
-    const imported = profiler.imported;
-    await initSentry();
-    expect(profiler.imported).toBe(imported + 1);
-    const [options] = vi.mocked(Sentry.init).mock.calls[0];
-    expect(options).toMatchObject({ environment: env, profileSessionSampleRate: 1, profileLifecycle: 'trace' });
-  });
-
-  it("initSentry still starts Sentry on a preview whose profiler can't load, and warns why", async () => {
-    vi.stubEnv('VERCEL_ENV', 'preview');
-    const failure = new Error('Cannot find module ./sentry_cpu_profiler-linux-x64-glibc-137.node');
-    vi.doMock('@sentry/profiling-node', () => {
-      throw failure;
-    });
-    const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    try {
-      await initSentry();
-      const [options] = vi.mocked(Sentry.init).mock.calls[0];
-      expect(options).toMatchObject({ environment: 'preview', tracesSampleRate: 1 });
-      expect(options?.profileSessionSampleRate).toBeUndefined();
-      expect(options?.profileLifecycle).toBeUndefined();
-      expect((options?.integrations as Array<{ name: string }>).map((i) => i.name)).toEqual(['Http', 'ConsoleLogs']);
-      expect(consoleWarn).toHaveBeenCalledOnce();
-      const [message, cause] = consoleWarn.mock.calls[0] as [string, Error];
-      expect(message).toMatch(/profiling is off/);
-      // Vitest wraps what a mock's factory throws; the import's own error is its cause.
-      expect(cause.cause).toBe(failure);
-      // Warned once Sentry is up, so it goes out as a log.
-      expect(consoleWarn.mock.invocationCallOrder[0]).toBeGreaterThan(
-        vi.mocked(Sentry.init).mock.invocationCallOrder[0],
-      );
-    } finally {
-      consoleWarn.mockRestore();
-    }
-  });
-
-  // Only a Vercel deployment loads it: a local run, a test or the build's scripts never do.
-  it.each(['development', '', undefined])('initSentry neither profiles nor loads the profiler on %j', async (env) => {
-    vi.stubEnv('VERCEL_ENV', env);
-    mockProfiler();
-    const imported = profiler.imported;
-    await initSentry();
-    const [options] = vi.mocked(Sentry.init).mock.calls[0];
-    expect(options?.profileSessionSampleRate).toBeUndefined();
-    expect(options?.profileLifecycle).toBeUndefined();
-    expect((options?.integrations as Array<{ name: string }>).map((i) => i.name)).not.toContain('ProfilingIntegration');
-    expect(profiler.imported).toBe(imported);
-  });
-
-  it('initSentry takes a transport of its own, for tests', async () => {
+  it('initSentry takes a transport of its own, for tests', () => {
     const transport = vi.fn();
-    await initSentry({ transport });
+    initSentry({ transport });
     expect(vi.mocked(Sentry.init).mock.calls[0][0]?.transport).toBe(transport);
   });
 

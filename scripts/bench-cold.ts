@@ -41,9 +41,7 @@
 // preview's or production's database anyway.
 //
 // The runs get only DEV_DB_PATH (the driver passes on nothing but the names
-// `probe-node.env` lists), so they send nothing to Sentry, and with no
-// VERCEL_ENV they don't load Sentry's profiler (api/_lib/sentry.ts), which
-// production and previews do.
+// `probe-node.env` lists), so they send nothing to Sentry.
 //
 // Locally it runs the driver from a checkout of jbhirsh/ci beside this one,
 // ../ci (CI_TOOLING_DIR names another), as it is, and says so if there's

@@ -18,7 +18,7 @@ let current: TestDb;
 
 beforeAll(async () => {
   vi.stubEnv('SENTRY_DSN', 'https://key@o1.ingest.sentry.io/1');
-  await initSentry({ transport: capture.transport });
+  initSentry({ transport: capture.transport });
   current = await testDb();
 });
 
