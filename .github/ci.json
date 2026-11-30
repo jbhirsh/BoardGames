@@ -74,7 +74,7 @@
       "visual regression",
       "deployment smoke tests",
       "mutation testing",
-      "the answer-quality eval (it needs the Gemini key)"
+      "the answer-quality eval (it needs the model keys)"
     ],
     "exempt": {
       "PR description": "A description is text, not code: a failure is the author's to fix in the PR's description, not a change autofix can make.",

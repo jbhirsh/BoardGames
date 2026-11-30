@@ -1,4 +1,4 @@
-// Decides whether a run of the paid Gemini eval (eval.yml) should grade, so
+// Decides whether a run of the paid answer-quality eval (eval.yml) should grade, so
 // it spends money only when the AI code changed. Prints `run=true|false` for
 // $GITHUB_OUTPUT and a one-line reason to stderr.
 //

@@ -116,13 +116,37 @@ export function gradeRegex(pattern: string, answer: string): boolean {
   return new RegExp(pattern, 'i').test(answer);
 }
 
-// A page citation, "(p. 4)" or "(Europe p. 4)", as the assistant is asked to
-// write them and the chat links them (src/utils/citations.ts).
-const CITATION = /\([^()\n]{0,80}?\bp\.\s?\d{1,4}\)/g;
+// A page citation, "(p. 4)", "(Europe p. 4)", "(pp. 6–9)", "(p. 2, and 4)"
+// or "(Catan p. 5; Cities And Knights p. 2)", as the assistant is asked to
+// write them and the chat links them. The grammar is src/utils/citations.ts's,
+// written again here as the eval reads no app code: a bracket group, then
+// the citations in it read one at a time from where the last ended (a sticky
+// regex), so a long page list costs a pass, not a backtracking search; the
+// grading tests hold the two to the same forms.
+const GROUP = /\(([^()\n]{1,200})\)/g;
+const PAGES = String.raw`\d{1,4}(?:\s*(?:[-–—]|to)\s*\d{1,4})?(?=\s*(?:$|[,;&]|\band\b))`;
+const AND = String.raw`\s*(?:,\s*(?:and\b)?|&|\band\b)\s*`;
+const CITE = new RegExp(
+  String.raw`(?:(?:\s*(?:[,;&]|\band\b))?\s*)(?:(?:(?!\bpp?\.\s?\d)[^])*?)\bpp?\.\s?(?:${PAGES}(?:${AND}${PAGES})*)`,
+  'y',
+);
+
+/** Whether a bracket group's inside is nothing but page citations. */
+function isCitation(inner: string): boolean {
+  let at = 0;
+  let found = false;
+  for (;;) {
+    CITE.lastIndex = at;
+    if (!CITE.exec(inner)) break;
+    found = true;
+    at = CITE.lastIndex;
+  }
+  return found && inner.slice(at).trim() === '';
+}
 
 /** The answer's page citations, brackets and all. */
 export function citations(answer: string): string[] {
-  return answer.match(CITATION) ?? [];
+  return [...answer.matchAll(GROUP)].filter((m) => isCitation(m[1])).map((m) => m[0]);
 }
 
 /**
@@ -130,7 +154,7 @@ export function citations(answer: string): string[] {
  * stations score 2 points (Europe p. 4)" must not pass a check for 4.
  */
 export function withoutCitations(answer: string): string {
-  return answer.replace(CITATION, '');
+  return answer.replace(GROUP, (group, inner: string) => (isCitation(inner) ? '' : group));
 }
 
 export interface JudgeVerdict {
@@ -139,7 +163,7 @@ export interface JudgeVerdict {
 }
 
 /**
- * Strict rubric prompt for the second (judge) Gemini call. The response is
+ * Strict rubric prompt for the judge (eval/judge.ts). The response is
  * graded against `reference` as a reference answer (factual agreement), not
  * as text it must recite. Optional `notes` are included as
  * accept-but-don't-require grading guidance.
@@ -180,26 +204,53 @@ export function buildJudgePrompt(question: string, reference: string, answer: st
     '- FAIL if the response contradicts the reference answer, asserts rules the reference ' +
       'answer does not support, or fails to answer the question.',
     '',
-    'Answer PASS or FAIL with a one-line reason. Start your reply with exactly PASS or FAIL.',
+    'Give your verdict, PASS or FAIL, and a one-line reason.',
   );
   return lines.join('\n');
 }
 
-/** Robustly extracts a PASS/FAIL verdict from a judge reply; unparseable replies fail. */
+/**
+ * The verdict in a judge reply, the JSON its structured output asks for
+ * ({"verdict": "PASS" | "FAIL", "reason": "..."}); a reply that isn't that
+ * fails, saying what it was.
+ */
 export function parseJudgeVerdict(raw: string): JudgeVerdict {
-  const match = /\b(PASS|FAIL)\b/i.exec(raw);
-  if (!match) {
-    return {
+  return (
+    readJudgeVerdict(raw) ?? {
       verdict: 'FAIL',
-      reason: `could not parse judge verdict from: "${truncate(raw.trim(), 120)}"`,
-    };
+      reason: `could not read the judge's verdict from: "${truncate(raw.trim(), 120)}"`,
+    }
+  );
+}
+
+/** The verdict in a judge reply, or null when the reply isn't the verdict JSON (the eval counts that as an error). */
+export function readJudgeVerdict(raw: string): JudgeVerdict | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
   }
-  const verdict = match[1].toUpperCase() === 'PASS' ? 'PASS' : 'FAIL';
-  const rest = raw
-    .slice(match.index + match[0].length)
-    .replace(/^[\s:,.*–—-]+/, '')
-    .trim();
-  return { verdict, reason: rest === '' ? raw.trim() : rest };
+  if (!isRecord(parsed) || (parsed.verdict !== 'PASS' && parsed.verdict !== 'FAIL')) return null;
+  const reason =
+    typeof parsed.reason === 'string' && parsed.reason.trim() !== '' ? parsed.reason.trim() : '(no reason given)';
+  return { verdict: parsed.verdict, reason };
+}
+
+/**
+ * How many times each entry is asked. The models take no temperature
+ * (#339), so one answer can differ from the next; an entry passes on most
+ * of its runs.
+ */
+export const RUNS_PER_ENTRY = 3;
+
+/** One run of one entry: its answer and grade, or the error that stopped it. */
+export interface RunResult {
+  answer: string;
+  passed: boolean;
+  reason: string;
+  /** The run failed to produce a grade (the call or the judge failed), rather than being graded a fail. */
+  error: boolean;
 }
 
 export interface EntryResult {
@@ -208,12 +259,33 @@ export interface EntryResult {
   question: string;
   expected: string;
   matchType: MatchType;
+  /** The first answer its runs got, the one the scorecard shows. */
   answer: string;
   passed: boolean;
+  /** How many of its runs passed, and how many there were. */
+  passes: number;
+  runs: number;
+  /** How many runs ended in an error rather than a grade. */
+  errors: number;
   reason: string;
 }
 
-/** Grades one answer. Judge entries need the raw reply from the second Gemini call. */
+/** An entry's runs as one result: it passes when more than half of them do, and an error never passes. */
+export function combineRuns(
+  runs: RunResult[],
+): Pick<EntryResult, 'answer' | 'passed' | 'passes' | 'runs' | 'errors' | 'reason'> {
+  const passes = runs.filter((run) => run.passed).length;
+  return {
+    answer: runs.find((run) => run.answer !== '')?.answer ?? '',
+    passed: passes * 2 > runs.length,
+    passes,
+    runs: runs.length,
+    errors: runs.filter((run) => run.error).length,
+    reason: runs.map((run, i) => `run ${i + 1}: ${run.reason}`).join('; '),
+  };
+}
+
+/** Grades one answer. Judge entries need the judge's raw reply (eval/judge.ts). */
 export function gradeAnswer(
   entry: GoldenEntry,
   answer: string,
@@ -264,6 +336,8 @@ export interface EvalSummary {
   total: number;
   passed: number;
   failed: number;
+  /** Entries with at least one run that ended in an error. */
+  errored: number;
   passRate: number;
   threshold: number;
   ok: boolean;
@@ -278,6 +352,7 @@ export function summarize(results: EntryResult[], threshold: number): EvalSummar
     total,
     passed,
     failed: total - passed,
+    errored: results.filter((result) => result.errors > 0).length,
     passRate,
     threshold,
     ok: total > 0 && passRate >= threshold,
@@ -293,20 +368,27 @@ export function formatScorecard(summary: EvalSummary, results: EntryResult[]): s
   const pct = (value: number) => `${(value * 100).toFixed(1)}%`;
   const lines = [
     `${summary.passed}/${summary.total} passed (${pct(summary.passRate)}) — ` +
-      `threshold ${pct(summary.threshold)} — ${summary.ok ? 'PASS' : 'FAIL'}`,
+      `threshold ${pct(summary.threshold)} — ${summary.ok ? 'PASS' : 'FAIL'}` +
+      (summary.errored > 0 ? ` — ${summary.errored} with errors` : ''),
   ];
   const failures = results.filter((result) => !result.passed);
   if (failures.length > 0) {
     lines.push('', 'Failures:');
     for (const failure of failures) {
       lines.push(
-        `  FAIL ${failure.id} (${failure.matchType}, ${failure.game})`,
+        `  FAIL ${failure.id} (${failure.matchType}, ${failure.game}, ${failure.passes}/${failure.runs} runs passed)`,
         `    question: ${failure.question}`,
         `    expected: ${failure.expected}`,
         `    got:      ${truncate(normalizeSingleLine(failure.answer), 400)}`,
         `    reason:   ${failure.reason}`,
       );
     }
+  }
+  // Passed, but not on every run: where a change in wording would show first.
+  const shaky = results.filter((result) => result.passed && result.passes < result.runs);
+  if (shaky.length > 0) {
+    lines.push('', 'Passed, not on every run:');
+    for (const result of shaky) lines.push(`  ${result.id}: ${result.passes}/${result.runs} (${result.reason})`);
   }
   return lines.join('\n');
 }

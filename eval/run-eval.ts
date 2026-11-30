@@ -1,15 +1,19 @@
 // RAG evaluation harness for the AI rules assistant (GitHub issue #23).
 //
 // Runs every entry of a golden set through the real ask-a-question pipeline
-// (api/_lib/rulesAssistant.ts) at temperature 0, grades the answers, prints a
-// scorecard, writes eval/results.json, and exits nonzero when the pass rate
-// falls below the threshold.
+// (api/_lib/rulesAssistant.ts) RUNS_PER_ENTRY times, back to back, as
+// production asks it (no temperature), grades each answer (judge entries by
+// Claude, eval/judge.ts), prints a scorecard, writes eval/results.json, and
+// exits nonzero when the pass rate falls below the threshold. An entry
+// passes on most of its runs; a run whose call or judge failed is an error,
+// counted apart from a fail.
 //
 // Usage:
 //   npm run eval                                       # eval/golden-set.json, threshold 0.9
 //   npm run eval -- --file path/to/set.json --threshold 0.8
 //
-// Requires GEMINI_API_KEY in the environment or in .env.local at the repo root.
+// Requires GEMINI_API_KEY (the answers) and ANTHROPIC_API_KEY (the judge) in
+// the environment or in .env.local at the repo root.
 //
 // The run happens only when this file is executed (`node eval/run-eval.ts`);
 // importing it, as its test does, runs nothing.
@@ -17,10 +21,21 @@
 import { existsSync, readFileSync, writeFileSync } from 'fs';
 import { resolve } from 'path';
 import { fileURLToPath } from 'url';
-import { GoogleGenAI } from '@google/genai';
+import Anthropic from '@anthropic-ai/sdk';
+import { CLAUDE_MAX_RETRIES } from '../api/_lib/claude.ts';
 import { askRulesAssistant, RULES_ASSISTANT_MODEL } from '../api/_lib/rulesAssistant.ts';
-import { buildJudgePrompt, formatScorecard, gradeAnswer, parseGoldenSet, summarize } from './grading.ts';
-import type { EntryResult, GoldenEntry, GoldenSet } from './grading.ts';
+import {
+  buildJudgePrompt,
+  combineRuns,
+  formatScorecard,
+  gradeAnswer,
+  parseGoldenSet,
+  readJudgeVerdict,
+  RUNS_PER_ENTRY,
+  summarize,
+} from './grading.ts';
+import type { EntryResult, GoldenEntry, GoldenSet, RunResult } from './grading.ts';
+import { JUDGE_MODEL, judgeAnswer } from './judge.ts';
 import { parseCliArgs, parseEnvFile } from './cli.ts';
 
 const RESULTS_PATH = fileURLToPath(new URL('./results.json', import.meta.url));
@@ -52,14 +67,31 @@ function loadGoldenSet(path: string): GoldenSet | null {
   }
 }
 
-/** Second Gemini call: strict PASS/FAIL rubric at temperature 0. */
-async function judgeAnswer(ai: GoogleGenAI, entry: GoldenEntry, answer: string): Promise<string> {
-  const response = await ai.models.generateContent({
-    model: RULES_ASSISTANT_MODEL,
-    contents: buildJudgePrompt(entry.question, entry.expected, answer, entry.notes),
-    config: { temperature: 0 },
-  });
-  return response.text ?? '';
+/** One run of one entry: the assistant's answer, graded (by the judge for judge entries). */
+async function runOnce(judge: Anthropic, entry: GoldenEntry, apiKey: string): Promise<RunResult> {
+  let answer = '';
+  try {
+    answer = await askRulesAssistant({ slug: entry.game, parts: entry.parts, message: entry.question, apiKey });
+  } catch (err) {
+    return { answer, passed: false, reason: `error: ${errorMessage(err)}`, error: true };
+  }
+  let judgeReply: string | undefined;
+  if (entry.matchType === 'judge') {
+    try {
+      judgeReply = await judgeAnswer(judge, buildJudgePrompt(entry.question, entry.expected, answer, entry.notes));
+    } catch (err) {
+      return { answer, passed: false, reason: `judge error: ${errorMessage(err)}`, error: true };
+    }
+    if (readJudgeVerdict(judgeReply) === null) {
+      return {
+        answer,
+        passed: false,
+        reason: `judge error: not a verdict: "${judgeReply.slice(0, 120)}"`,
+        error: true,
+      };
+    }
+  }
+  return { answer, ...gradeAnswer(entry, answer, judgeReply), error: false };
 }
 
 /** One eval run over the given command-line arguments; resolves to the exit code. */
@@ -68,8 +100,12 @@ export async function main(argv: string[]): Promise<number> {
   loadDotEnvLocal();
 
   const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    console.error('GEMINI_API_KEY is not set. Export it or add it to .env.local at the repo root.');
+  const judgeKey = process.env.ANTHROPIC_API_KEY;
+  const missing = [apiKey ? null : 'GEMINI_API_KEY', judgeKey ? null : 'ANTHROPIC_API_KEY'].filter(
+    (name) => name !== null,
+  );
+  if (!apiKey || !judgeKey) {
+    console.error(`${missing.join(' and ')} not set. Export it or add it to .env.local at the repo root.`);
     return 1;
   }
 
@@ -80,38 +116,27 @@ export async function main(argv: string[]): Promise<number> {
   }
 
   console.log(`Golden set: ${goldenPath} (status: ${golden.status}, ${golden.entries.length} entries)`);
-  console.log(`Model: ${RULES_ASSISTANT_MODEL}, temperature 0, pass threshold ${options.threshold}`);
+  console.log(
+    `Model: ${RULES_ASSISTANT_MODEL}, judge ${JUDGE_MODEL}, ${RUNS_PER_ENTRY} runs an entry, pass threshold ${options.threshold}`,
+  );
 
-  const ai = new GoogleGenAI({ apiKey });
+  const judge = new Anthropic({ apiKey: judgeKey, maxRetries: CLAUDE_MAX_RETRIES });
   const results: EntryResult[] = [];
 
   for (const [index, entry] of golden.entries.entries()) {
     process.stdout.write(`[${index + 1}/${golden.entries.length}] ${entry.id} (${entry.matchType}) ... `);
-    let answer = '';
-    let graded: { passed: boolean; reason: string };
-    try {
-      answer = await askRulesAssistant({
-        slug: entry.game,
-        parts: entry.parts,
-        message: entry.question,
-        apiKey,
-        temperature: 0,
-      });
-      const judgeReply = entry.matchType === 'judge' ? await judgeAnswer(ai, entry, answer) : undefined;
-      graded = gradeAnswer(entry, answer, judgeReply);
-    } catch (err) {
-      graded = { passed: false, reason: `error: ${errorMessage(err)}` };
-    }
-    console.log(graded.passed ? 'pass' : 'FAIL');
+    // Back to back, so the later runs read the first one's cached rules text.
+    const runs: RunResult[] = [];
+    for (let run = 0; run < RUNS_PER_ENTRY; run += 1) runs.push(await runOnce(judge, entry, apiKey));
+    const combined = combineRuns(runs);
+    console.log(`${combined.passed ? 'pass' : 'FAIL'} (${combined.passes}/${combined.runs})`);
     results.push({
       id: entry.id,
       game: entry.game,
       question: entry.question,
       expected: entry.expected,
       matchType: entry.matchType,
-      answer,
-      passed: graded.passed,
-      reason: graded.reason,
+      ...combined,
     });
   }
 
@@ -122,6 +147,8 @@ export async function main(argv: string[]): Promise<number> {
     generatedAt: new Date().toISOString(),
     goldenFile: options.file,
     model: RULES_ASSISTANT_MODEL,
+    judge: JUDGE_MODEL,
+    runsPerEntry: RUNS_PER_ENTRY,
     summary,
     results,
   };
