@@ -5,7 +5,15 @@ import { sql } from 'drizzle-orm';
 vi.mock('@sentry/node', () => ({ captureException: vi.fn() }));
 
 import * as Sentry from '@sentry/node';
-import { clientIp, counterLimiter, getLimiter, rateLimitRefusal, type RateLimiter } from '../../api/_lib/rateLimit';
+import {
+  clientIp,
+  counterLimiter,
+  getLimiter,
+  getSpendMeter,
+  rateLimitRefusal,
+  spendMeter,
+  type RateLimiter,
+} from '../../api/_lib/rateLimit';
 import { testDb, type TestDb } from './helpers/testDb';
 
 const reqWith = (headers: Record<string, string | string[] | undefined>, remote?: string) => ({
@@ -174,5 +182,97 @@ describe('getLimiter', () => {
     expect(getLimiter('test-memo', 10, 60, {}, env)).toBe(a);
     expect(getLimiter('test-memo', 99, 1, {}, env)).not.toBe(a);
     expect(getLimiter('test-memo', 10, 60, { timeoutMs: 2000 }, env)).not.toBe(a);
+  });
+});
+
+describe('spendMeter', () => {
+  let db: TestDb;
+  beforeEach(async () => {
+    db = await testDb();
+  });
+  afterEach(() => db.close());
+
+  const rows = () =>
+    db.db.all<{ key: string; window_start: number; count: number; expires_at: number }>(
+      sql`SELECT * FROM rate_limits ORDER BY key, window_start`,
+    );
+  // 2026-11-30 12:00 UTC, and the next day, the first of a new month.
+  const NOV_30 = Date.UTC(2026, 10, 30, 12);
+  const DEC_1 = Date.UTC(2026, 11, 1, 12);
+
+  it("adds each charge to the month's row and the day's, each expiring with its window", async () => {
+    const meter = spendMeter(async () => db.db, 'chat-spend', { month: 1000, day: 250 }, { now: () => NOV_30 });
+    await meter.add(100);
+    await meter.add(40);
+    expect(await rows()).toEqual([
+      { key: 'chat-spend:day', window_start: Date.UTC(2026, 10, 30), count: 140, expires_at: Date.UTC(2026, 11, 1) },
+      { key: 'chat-spend:month', window_start: Date.UTC(2026, 10, 1), count: 140, expires_at: Date.UTC(2026, 11, 1) },
+    ]);
+  });
+
+  it("refuses once the day's ceiling is reached, and again allows the next day", async () => {
+    let at = NOV_30;
+    const meter = spendMeter(async () => db.db, 'chat-spend', { month: 1000, day: 250 }, { now: () => at });
+    expect(await meter.allowed()).toBe(true);
+    await meter.add(249);
+    expect(await meter.allowed()).toBe(true);
+    await meter.add(1);
+    expect(await meter.allowed()).toBe(false);
+    at = DEC_1;
+    expect(await meter.allowed()).toBe(true);
+  });
+
+  it("refuses once the month's budget is reached, though each day stayed under its ceiling", async () => {
+    let at = Date.UTC(2026, 10, 1, 12);
+    const meter = spendMeter(async () => db.db, 'chat-spend', { month: 500, day: 250 }, { now: () => at });
+    await meter.add(200);
+    at += 86_400_000;
+    await meter.add(200);
+    at += 86_400_000;
+    expect(await meter.allowed()).toBe(true);
+    await meter.add(100);
+    expect(await meter.allowed()).toBe(false);
+    at = DEC_1;
+    expect(await meter.allowed()).toBe(true);
+  });
+
+  it('charges nothing for a cost of nothing', async () => {
+    const meter = spendMeter(async () => db.db, 'chat-spend', { month: 1, day: 1 }, { now: () => NOV_30 });
+    await meter.add(0);
+    expect(await rows()).toEqual([]);
+  });
+
+  it('throws when the database does not answer within its timeout, so the caller fails closed', async () => {
+    vi.useFakeTimers();
+    try {
+      const meter = spendMeter(
+        () => new Promise<never>(() => {}),
+        'chat-spend',
+        { month: 1, day: 1 },
+        { timeoutMs: 2000 },
+      );
+      const checking = expect(meter.allowed()).rejects.toThrow('rate limiter timed out after 2000 ms');
+      await vi.advanceTimersByTimeAsync(2000);
+      await checking;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('getSpendMeter', () => {
+  it('returns null with no database configured outside production, and builds one in production even without one', () => {
+    const budget = { month: 10, day: 2 };
+    expect(getSpendMeter('test-spend-absent', budget, {}, {})).toBeNull();
+    expect(getSpendMeter('test-spend-preview', budget, {}, { VERCEL_ENV: 'preview' })).toBeNull();
+    expect(getSpendMeter('test-spend-present', budget, {}, { DEV_DB_PATH: '/tmp/x.db' })).not.toBeNull();
+    expect(getSpendMeter('test-spend-production', budget, {}, { VERCEL_ENV: 'production' })).not.toBeNull();
+  });
+
+  it('memoizes per (prefix, budget)', () => {
+    const env = { DEV_DB_PATH: '/tmp/x.db' };
+    const a = getSpendMeter('test-spend-memo', { month: 10, day: 2 }, {}, env);
+    expect(getSpendMeter('test-spend-memo', { month: 10, day: 2 }, {}, env)).toBe(a);
+    expect(getSpendMeter('test-spend-memo', { month: 20, day: 5 }, {}, env)).not.toBe(a);
   });
 });

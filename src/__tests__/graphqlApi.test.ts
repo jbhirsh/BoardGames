@@ -146,7 +146,7 @@ describe('limits on a request', () => {
     expect((await api.run('{ __type(name: "Query") { fields { type { name } } } }')).errors).toEqual([]);
   });
 
-  it('runs no subscription over GET, so a link can never ask Gemini', async () => {
+  it('runs no subscription over GET, so a link can never ask the model', async () => {
     const stream = vi.fn(async () => (async function* () {})());
     const api = testApi((d) => ({ chat: { ...d.chat, streamRulesAnswer: stream } }));
     const query = encodeURIComponent('subscription { askRules(slug: "catan", message: "hi") }');

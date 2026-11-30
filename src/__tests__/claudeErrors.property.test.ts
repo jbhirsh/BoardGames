@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { isTransient } from '../../api/_lib/claude';
+import { isSpentLimit, isTransient } from '../../api/_lib/claude';
 
 // What a Claude call throws (api/_lib/claude.ts) comes from the SDK and the
 // network: anything at all.
@@ -10,6 +10,7 @@ describe('isTransient, for anything thrown', () => {
     fc.assert(
       fc.property(fc.anything(), (err) => {
         expect(typeof isTransient(err)).toBe('boolean');
+        expect(typeof isSpentLimit(err)).toBe('boolean');
       }),
     );
   });

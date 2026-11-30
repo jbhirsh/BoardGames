@@ -8,7 +8,7 @@
 //     rather than dropping it.
 //   - Each phase of a request, each field that does work and each database
 //     query is a span of its own (api/_lib/timing.ts, api/_db/client.ts),
-//     and Gemini's client is wrapped explicitly (instrumentGemini): Sentry's
+//     and Claude's client is wrapped explicitly (instrumentClaude): Sentry's
 //     automatic patching can't reach a module imported before init, as
 //     every import is in ESM.
 //   - Nothing is CPU-profiled: Sentry stores profiles only on a
@@ -22,7 +22,7 @@
 //   - DATA_COLLECTION keeps personal data out: no user, cookies, bodies or
 //     query strings (where an emailed link's token travels), only the
 //     headers listed (by exact name: scrubEvent, scrubSpan), GraphQL
-//     documents but not their variables, nothing Gemini was asked or
+//     documents but not their variables, nothing the model was asked or
 //     answered, no database values and no local
 //     variables in stack frames.
 //
@@ -174,8 +174,8 @@ export async function flushSentry(): Promise<void> {
   await Sentry.flush(2000);
 }
 
-/** Gemini's client, traced: each call a `gen_ai` span, with no text (DATA_COLLECTION's genAI). */
-export const instrumentGemini = <T extends object>(client: T): T => Sentry.instrumentGoogleGenAIClient(client);
+/** Claude's client, traced: each call a `gen_ai` span, with no text (DATA_COLLECTION's genAI). */
+export const instrumentClaude = <T extends object>(client: T): T => Sentry.instrumentAnthropicAiClient(client);
 
 /**
  * Reports an error and waits for it to be sent. The flush is awaited because

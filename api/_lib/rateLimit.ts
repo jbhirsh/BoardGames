@@ -17,11 +17,12 @@
 // with no database is built all the same, which throws, so the cap refuses.
 
 import * as Sentry from '@sentry/node';
-import { lt, sql } from 'drizzle-orm';
+import { and, eq, lt, or, sql } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { database } from '../_db/client.js';
 import { connection } from '../_db/connection.js';
 import { rateLimits } from '../_db/schema.js';
+import { spendWindows, type SpendBudget } from './spend.js';
 
 /** What rateLimitRefusal needs: counts one request under a key, answering whether it may go ahead. */
 export interface RateLimiter {
@@ -203,4 +204,89 @@ export function getLimiter(
       : null;
   cache.set(cacheKey, limiter);
   return limiter;
+}
+
+/**
+ * The rules chat's spend (#339), in micro-dollars, counted in `rate_limits`
+ * beside the request counts: one row for the UTC month and one for the UTC
+ * day, under `prefix`. `allowed` reads both before a question goes out;
+ * `add` charges an answer's cost to both once its usage is known. Questions
+ * in flight together can each pass the check, so a window can overshoot by
+ * their cost; that's accepted, as with the counters above. Both throw when
+ * the database can't answer (within `timeoutMs`), so the caller fails closed.
+ */
+export interface SpendMeter {
+  allowed(): Promise<boolean>;
+  add(micros: number): Promise<void>;
+}
+
+export function spendMeter(
+  db: () => Promise<LibSQLDatabase>,
+  prefix: string,
+  budget: SpendBudget,
+  options: { timeoutMs?: number; now?: () => number } = {},
+): SpendMeter {
+  const now = options.now ?? Date.now;
+  const monthKey = `${prefix}:month`;
+  const dayKey = `${prefix}:day`;
+  return {
+    async allowed() {
+      const { month, day } = spendWindows(now());
+      const read = async () => {
+        const d = await db();
+        return d
+          .select({ key: rateLimits.key, count: rateLimits.count })
+          .from(rateLimits)
+          .where(
+            or(
+              and(eq(rateLimits.key, monthKey), eq(rateLimits.windowStart, month.start)),
+              and(eq(rateLimits.key, dayKey), eq(rateLimits.windowStart, day.start)),
+            ),
+          );
+      };
+      const rows = await within(read(), options.timeoutMs);
+      const spent = (key: string) => rows.find((row) => row.key === key)?.count ?? 0;
+      return spent(monthKey) < budget.month && spent(dayKey) < budget.day;
+    },
+    async add(micros) {
+      if (micros <= 0) return;
+      const { month, day } = spendWindows(now());
+      const d = await db();
+      await d
+        .insert(rateLimits)
+        .values([
+          { key: monthKey, windowStart: month.start, count: micros, expiresAt: month.end },
+          { key: dayKey, windowStart: day.start, count: micros, expiresAt: day.end },
+        ])
+        .onConflictDoUpdate({
+          target: [rateLimits.key, rateLimits.windowStart],
+          set: { count: sql`${rateLimits.count} + excluded.count` },
+        });
+    },
+  };
+}
+
+const meters = new Map<string, SpendMeter | null>();
+
+/**
+ * The chat's spend meter on this deployment's database, or null where no
+ * database is configured (local dev, tests), as getLimiter's: in a
+ * production deployment with no database it is built all the same, so its
+ * reads throw and the chat refuses.
+ */
+export function getSpendMeter(
+  prefix: string,
+  budget: SpendBudget,
+  options: { timeoutMs?: number } = {},
+  env: Record<string, string | undefined> = process.env,
+): SpendMeter | null {
+  const cacheKey = `${prefix}:${budget.month}:${budget.day}:${options.timeoutMs}`;
+  const cached = meters.get(cacheKey);
+  if (cached !== undefined) return cached;
+  const meter =
+    connection(env) || env.VERCEL_ENV === 'production'
+      ? spendMeter(() => database(env), prefix, budget, options)
+      : null;
+  meters.set(cacheKey, meter);
+  return meter;
 }

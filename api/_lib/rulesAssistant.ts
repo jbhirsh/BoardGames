@@ -2,19 +2,35 @@
 // api/_resolvers/chat.ts so it can be called from plain Node (e.g. the eval harness in
 // eval/run-eval.ts) without going through HTTP. Files under api/_lib are not
 // exposed as Vercel endpoints (underscore-prefixed paths are ignored).
+//
+// Node runs the eval's TypeScript as it is, which doesn't rewrite a `.js`
+// import to its `.ts` file, so this file imports no module of its own but
+// types. The caller builds the Anthropic client (api/_api.ts traces it, the
+// eval doesn't), with the SDK's retries off (CLAUDE_MAX_RETRIES,
+// api/_lib/claude.ts), and retries itself.
 
-import type { Content, GenerateContentResponse, GoogleGenAI } from '@google/genai';
+import type Anthropic from '@anthropic-ai/sdk';
+import type { MessageParam, MessageStreamEvent } from '@anthropic-ai/sdk/resources/messages';
 import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
+import type { TokenUsage } from './spend.js';
 
-/** Model used for every rules-assistant Gemini call. */
-export const RULES_ASSISTANT_MODEL = 'gemini-2.5-flash';
+/** Model used for every rules-assistant call (#339). */
+export const RULES_ASSISTANT_MODEL = 'claude-haiku-5-5';
 
-// Answers are meant to be concise, and output tokens are the expensive side of
-// the Gemini meter. Cap them so no single request (or abusive prompt) can run
-// up an unbounded reply. ~1024 tokens is roughly 700 words — ample for a rules
-// answer. Applied by default to production and eval alike.
-export const RULES_ASSISTANT_MAX_OUTPUT_TOKENS = 1024;
+/**
+ * How long an answer is meant to be, in tokens: about 700 words, ample for a
+ * rules answer (the prompt asks for concise ones). The chat's history check
+ * is sized from it (MAX_HISTORY_CONTENT in _resolvers/chat.ts).
+ */
+export const RULES_ANSWER_TOKENS = 1024;
+
+// The request's output cap. Haiku 5.5 thinks before it answers (adaptive
+// thinking, its default), and the thinking counts against max_tokens, so the
+// cap leaves it room above the answer's own length; the chat's spend limit,
+// not this, bounds what a day of answers costs. Applied to production and
+// the eval alike.
+export const RULES_ASSISTANT_MAX_TOKENS = 4096;
 
 /** System instruction sent with every rules-assistant request. */
 export const RULES_ASSISTANT_SYSTEM_INSTRUCTION =
@@ -29,6 +45,7 @@ export const RULES_ASSISTANT_SYSTEM_INSTRUCTION =
   'in every citation, as that line names it: (Catan p. N), (Cities And Knights p. N). ' +
   "Cite nothing for something the rules don't say.";
 
+/** An earlier turn as the rules page sends it: `model` is the assistant's (the name the API's schema keeps). */
 export interface ChatHistoryEntry {
   role: 'user' | 'model';
   content: string;
@@ -127,108 +144,142 @@ export function assembleRulesText(slug: string, parts?: string[]): string {
   return loadRulesText(slug, parts) + otherRulebooksNote(otherRulebooks(slug, parts));
 }
 
-/** Builds the Gemini conversation: rules text first, then history, then the new question. */
-export function buildContents(rulesText: string, history: ChatHistoryEntry[] | undefined, message: string): Content[] {
-  const contents: Content[] = [];
-
-  // First message: rules text as context
-  contents.push({
-    role: 'user',
-    parts: [{ text: 'Here are the complete rules for the game:\n\n' + rulesText }],
-  });
-
-  // Map history
-  if (history && Array.isArray(history)) {
-    for (const entry of history) {
-      contents.push({
-        role: entry.role,
-        parts: [{ text: entry.content }],
-      });
-    }
+/**
+ * Builds the conversation: the rules text first, its end a cache breakpoint
+ * (a follow-up within five minutes reads it from cache at a tenth of the
+ * price), then the history, then the new question. A history entry with no
+ * text is left out, as the API refuses an empty text block; the page's
+ * `model` turns are the assistant's.
+ */
+export function buildMessages(
+  rulesText: string,
+  history: ChatHistoryEntry[] | undefined,
+  message: string,
+): MessageParam[] {
+  const messages: MessageParam[] = [
+    {
+      role: 'user',
+      content: [
+        {
+          type: 'text',
+          text: 'Here are the complete rules for the game:\n\n' + rulesText,
+          cache_control: { type: 'ephemeral' },
+        },
+      ],
+    },
+  ];
+  for (const entry of history ?? []) {
+    if (entry.content.trim() === '') continue;
+    messages.push({ role: entry.role === 'model' ? 'assistant' : 'user', content: entry.content });
   }
+  messages.push({ role: 'user', content: message });
+  return messages;
+}
 
-  // Add the new user message
-  contents.push({
-    role: 'user',
-    parts: [{ text: message }],
-  });
-
-  return contents;
+/**
+ * One piece of a streamed answer: some text, or what the stream has said so
+ * far about the tokens it used and why it stopped. The usage arrives at the
+ * start (the input) and again at the end (the output), so a reader that
+ * stops early still has the input to count.
+ */
+export interface AnswerChunk {
+  text?: string;
+  usage?: TokenUsage;
+  /** The API's stop_reason ('end_turn', 'max_tokens', 'refusal', …), on the last chunk. */
+  stop?: string;
+  /** A refusal's category (stop_details.category), when the API gave one. */
+  refusal?: string | null;
 }
 
 export interface StreamRulesAnswerOptions {
   rulesText: string;
   message: string;
   history?: ChatHistoryEntry[];
-  apiKey: string;
-  /** Omitted for production chat traffic (API default); the eval harness passes 0. */
-  temperature?: number;
-  /** Output-token cap; defaults to RULES_ASSISTANT_MAX_OUTPUT_TOKENS. */
-  maxOutputTokens?: number;
   /** Abandons the call, streamed reply included, after this long; omitted, it waits indefinitely. */
   timeoutMs?: number;
-  /** Wraps Gemini's client before the call: the API traces it (api/_api.ts), the eval doesn't. */
-  instrument?: (client: GoogleGenAI) => GoogleGenAI;
 }
 
 /**
- * Loads Gemini's client. It's about a fifth of the API's bundle, which only
- * a chat uses, so it's a chunk of its own that a cold start doesn't compile
- * (#385); Node keeps it once loaded. The API times the first load as
- * `gemini.load` (api/_api.ts), as this file stays free of Sentry.
+ * Loads the Anthropic SDK. Only a chat uses it, so it's a chunk of its own
+ * that a cold start doesn't compile (#385, vite.config.ts's LAZY_PACKAGES);
+ * Node keeps it once loaded. The API times the first load as `claude.load`
+ * (api/_api.ts), as this file stays free of Sentry.
  */
-export function loadGemini(): Promise<typeof import('@google/genai')> {
-  return import('@google/genai');
+export function loadClaude(): Promise<typeof import('@anthropic-ai/sdk')> {
+  return import('@anthropic-ai/sdk');
 }
 
-/** Prompt construction + Gemini call; returns the streaming response. */
-export async function streamRulesAnswer(
-  options: StreamRulesAnswerOptions,
-): Promise<AsyncGenerator<GenerateContentResponse>> {
-  const { GoogleGenAI } = await loadGemini();
-  // v1beta pinned: @google/genai 3 defaults the Developer API to v1, which lacks some models.
-  const client = new GoogleGenAI({ apiKey: options.apiKey, apiVersion: 'v1beta' });
-  const ai = options.instrument ? options.instrument(client) : client;
-  return ai.models.generateContentStream({
-    model: RULES_ASSISTANT_MODEL,
-    contents: buildContents(options.rulesText, options.history, options.message),
-    config: {
-      systemInstruction: RULES_ASSISTANT_SYSTEM_INSTRUCTION,
-      maxOutputTokens: options.maxOutputTokens ?? RULES_ASSISTANT_MAX_OUTPUT_TOKENS,
-      ...(options.temperature !== undefined ? { temperature: options.temperature } : {}),
-      ...(options.timeoutMs !== undefined ? { abortSignal: AbortSignal.timeout(options.timeoutMs) } : {}),
-    },
-  });
-}
-
-export interface AskRulesAssistantOptions {
-  slug: string;
-  /** Extra rulebooks to read with the game's own, as loadRulesText takes them. */
-  parts?: string[];
-  message: string;
-  history?: ChatHistoryEntry[];
-  apiKey: string;
-  temperature?: number;
-}
-
-/**
- * The complete ask-a-question pipeline: load grounding text, build the
- * prompt, call Gemini, and collect the streamed reply into one string.
- */
-export async function askRulesAssistant(options: AskRulesAssistantOptions): Promise<string> {
-  const stream = await streamRulesAnswer({
-    rulesText: assembleRulesText(options.slug, options.parts),
-    message: options.message,
-    history: options.history,
-    apiKey: options.apiKey,
-    temperature: options.temperature,
-  });
-  let answer = '';
-  for await (const chunk of stream) {
-    const text = chunk.text;
-    if (text) {
-      answer += text;
-    }
+/** The usage a stream event reports, over what was known before it. */
+function usageFrom(event: MessageStreamEvent, known: TokenUsage): TokenUsage {
+  if (event.type === 'message_start') {
+    const u = event.message.usage;
+    return {
+      input: u.input_tokens,
+      cacheWrite: u.cache_creation_input_tokens ?? 0,
+      cacheRead: u.cache_read_input_tokens ?? 0,
+      output: u.output_tokens,
+    };
   }
-  return answer;
+  if (event.type === 'message_delta') {
+    const u = event.usage;
+    return {
+      input: u.input_tokens ?? known.input,
+      cacheWrite: u.cache_creation_input_tokens ?? known.cacheWrite,
+      cacheRead: u.cache_read_input_tokens ?? known.cacheRead,
+      output: u.output_tokens,
+    };
+  }
+  return known;
+}
+
+/**
+ * Prompt construction and the Claude call on `client`. Resolves once the
+ * API has answered the request (so a refusal of the request itself throws
+ * here), to the answer's chunks: its text as it is written, and its usage
+ * and stop reason (AnswerChunk). Stopping early aborts the request.
+ */
+export async function streamRulesAnswer(
+  client: Anthropic,
+  options: StreamRulesAnswerOptions,
+): Promise<AsyncGenerator<AnswerChunk>> {
+  const stream = client.messages.stream(
+    {
+      model: RULES_ASSISTANT_MODEL,
+      max_tokens: RULES_ASSISTANT_MAX_TOKENS,
+      system: RULES_ASSISTANT_SYSTEM_INSTRUCTION,
+      // Low effort: a short think before the first word, as the chat is read live.
+      output_config: { effort: 'low' },
+      messages: buildMessages(options.rulesText, options.history, options.message),
+    },
+    options.timeoutMs !== undefined
+      ? { timeout: options.timeoutMs, signal: AbortSignal.timeout(options.timeoutMs) }
+      : {},
+  );
+  // The stream hands its events only to an iterator that exists when they
+  // arrive, so take it before the response does: message_start can come in
+  // the same read as the headers.
+  const events = stream[Symbol.asyncIterator]();
+  await stream.withResponse();
+  return (async function* () {
+    let usage: TokenUsage = { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 };
+    try {
+      for (let next = await events.next(); !next.done; next = await events.next()) {
+        const event = next.value;
+        usage = usageFrom(event, usage);
+        if (event.type === 'message_start') yield { usage };
+        else if (event.type === 'content_block_delta' && event.delta.type === 'text_delta')
+          yield { text: event.delta.text };
+        else if (event.type === 'message_delta') {
+          yield {
+            usage,
+            stop: event.delta.stop_reason ?? undefined,
+            refusal: event.delta.stop_details?.category ?? null,
+          };
+        }
+      }
+    } finally {
+      // The reader went away before the end: stop the request too.
+      stream.abort();
+    }
+  })();
 }

@@ -92,7 +92,7 @@ type Subscription {
   """
   The AI rules assistant's answer to `message` about the game `slug` (and
   the rulebooks named in `parts`), streamed over server-sent events one
-  text chunk at a time. An answer Gemini fails partway through ends with a
+  text chunk at a time. An answer Claude fails partway through ends with a
   note that it was cut off.
   """
   askRules(slug: String!, message: String!, history: [HistoryEntry!], parts: [String!]): String!

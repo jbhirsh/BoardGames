@@ -6,7 +6,7 @@
 // of selection; the client's largest operation (EmailedSuggestion) is
 // about 60 tokens, 0 aliases and 4 levels deep. A GET may carry only a
 // query: Yoga already refuses a mutation there, and this refuses a
-// subscription too, which would otherwise ask Gemini over a link. In
+// subscription too, which would otherwise ask the model over a link. In
 // production the schema can't be introspected; codegen reads the SDL file.
 
 import {

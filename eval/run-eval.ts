@@ -1,7 +1,7 @@
 // RAG evaluation harness for the AI rules assistant (GitHub issue #23).
 //
 // Runs every entry of a golden set through the real ask-a-question pipeline
-// (api/_lib/rulesAssistant.ts) RUNS_PER_ENTRY times, back to back, as
+// (eval/ask.ts, on api/_lib/rulesAssistant.ts) RUNS_PER_ENTRY times, back to back, as
 // production asks it (no temperature), grades each answer (judge entries by
 // Claude, eval/judge.ts), prints a scorecard, writes eval/results.json, and
 // exits nonzero when the pass rate falls below the threshold. An entry
@@ -12,11 +12,12 @@
 //   npm run eval                                       # eval/golden-set.json, threshold 0.9
 //   npm run eval -- --file path/to/set.json --threshold 0.8
 //
-// Requires GEMINI_API_KEY (the answers) and a way to sign in to Claude (the
-// judge) in the environment or in .env.local at the repo root: ANTHROPIC_API_KEY
-// locally, or in CI workload identity federation (eval.yml), with no key.
-// One client serves the whole run, as a federated sign-in trades the job's
-// token once: the Console refuses the same token twice.
+// Requires a way to sign in to Claude, for the answers and the judge alike,
+// in the environment or in .env.local at the repo root: the eval's own
+// ANTHROPIC_API_KEY locally, or in CI workload identity federation
+// (eval.yml), with no key. One client serves the whole run, as a federated
+// sign-in trades the job's token once: the Console refuses the same token
+// twice.
 //
 // The run happens only when this file is executed (`node eval/run-eval.ts`);
 // importing it, as its test does, runs nothing.
@@ -26,7 +27,8 @@ import { resolve } from 'path';
 import { fileURLToPath } from 'url';
 import Anthropic from '@anthropic-ai/sdk';
 import { CLAUDE_MAX_RETRIES } from '../api/_lib/claude.ts';
-import { askRulesAssistant, RULES_ASSISTANT_MODEL } from '../api/_lib/rulesAssistant.ts';
+import { RULES_ASSISTANT_MODEL } from '../api/_lib/rulesAssistant.ts';
+import { askRulesAssistant } from './ask.ts';
 import {
   buildJudgePrompt,
   combineRuns,
@@ -71,17 +73,17 @@ function loadGoldenSet(path: string): GoldenSet | null {
 }
 
 /** One run of one entry: the assistant's answer, graded (by the judge for judge entries). */
-async function runOnce(judge: Anthropic, entry: GoldenEntry, apiKey: string): Promise<RunResult> {
+async function runOnce(claude: Anthropic, entry: GoldenEntry): Promise<RunResult> {
   let answer = '';
   try {
-    answer = await askRulesAssistant({ slug: entry.game, parts: entry.parts, message: entry.question, apiKey });
+    answer = await askRulesAssistant(claude, { slug: entry.game, parts: entry.parts, message: entry.question });
   } catch (err) {
     return { answer, passed: false, reason: `error: ${errorMessage(err)}`, error: true };
   }
   let judgeReply: string | undefined;
   if (entry.matchType === 'judge') {
     try {
-      judgeReply = await judgeAnswer(judge, buildJudgePrompt(entry.question, entry.expected, answer, entry.notes));
+      judgeReply = await judgeAnswer(claude, buildJudgePrompt(entry.question, entry.expected, answer, entry.notes));
     } catch (err) {
       return { answer, passed: false, reason: `judge error: ${errorMessage(err)}`, error: true };
     }
@@ -102,14 +104,11 @@ export async function main(argv: string[]): Promise<number> {
   const options = parseCliArgs(argv);
   loadDotEnvLocal();
 
-  const apiKey = process.env.GEMINI_API_KEY;
   const signIn = claudeSignIn(process.env);
-  const missing = [
-    apiKey ? null : 'GEMINI_API_KEY',
-    signIn ? null : 'ANTHROPIC_API_KEY (or the workload identity variables)',
-  ].filter((name) => name !== null);
-  if (!apiKey || !signIn) {
-    console.error(`${missing.join(' and ')} not set. Export it or add it to .env.local at the repo root.`);
+  if (!signIn) {
+    console.error(
+      'ANTHROPIC_API_KEY (or the workload identity variables) not set. Export it or add it to .env.local at the repo root.',
+    );
     return 1;
   }
 
@@ -125,15 +124,15 @@ export async function main(argv: string[]): Promise<number> {
   );
 
   // No key passed: the SDK signs in from the environment, by the key or by
-  // workload identity, and keeps the token it gets for every call.
-  const judge = new Anthropic({ maxRetries: CLAUDE_MAX_RETRIES });
+  // workload identity, and keeps the token it gets for every call, the
+  // answers' and the judge's.
+  const claude = new Anthropic({ maxRetries: CLAUDE_MAX_RETRIES });
   // Sign in now, before any answer: a federated sign-in trades the job's
-  // identity token, which lasts only minutes, and the first judge entry may
-  // come several answers in. Reading the judge's model (no tokens, no cost)
-  // makes the trade; a failure here stops the run, saying why, rather than
-  // turning every judge entry into an error.
+  // identity token, which lasts only minutes. Reading the judge's model (no
+  // tokens, no cost) makes the trade; a failure here stops the run, saying
+  // why, rather than turning every entry into an error.
   try {
-    await judge.models.retrieve(JUDGE_MODEL);
+    await claude.models.retrieve(JUDGE_MODEL);
   } catch (err) {
     console.error(`Could not sign in to Claude (${signIn}): ${errorMessage(err)}`);
     return 1;
@@ -144,7 +143,7 @@ export async function main(argv: string[]): Promise<number> {
     process.stdout.write(`[${index + 1}/${golden.entries.length}] ${entry.id} (${entry.matchType}) ... `);
     // Back to back, so the later runs read the first one's cached rules text.
     const runs: RunResult[] = [];
-    for (let run = 0; run < RUNS_PER_ENTRY; run += 1) runs.push(await runOnce(judge, entry, apiKey));
+    for (let run = 0; run < RUNS_PER_ENTRY; run += 1) runs.push(await runOnce(claude, entry));
     const combined = combineRuns(runs);
     console.log(`${combined.passed ? 'pass' : 'FAIL'} (${combined.passes}/${combined.runs})`);
     results.push({

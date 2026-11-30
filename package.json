@@ -36,7 +36,6 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
     "@better-auth/passkey": "^1.7.27",
-    "@google/genai": "^3.6.1",
     "@graphql-yoga/plugin-csrf-prevention": "^4.1.0",
     "@libsql/client": "^0.18.0",
     "@sentry/node": "^11.16.0",

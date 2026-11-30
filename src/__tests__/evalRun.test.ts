@@ -4,12 +4,13 @@ import type { MockInstance } from 'vitest';
 import { existsSync, readFileSync, writeFileSync } from 'fs';
 import { resolve } from 'path';
 import { fileURLToPath } from 'url';
-import { askRulesAssistant } from '../../api/_lib/rulesAssistant.ts';
+import { askRulesAssistant } from '../../eval/ask.ts';
 import type { GoldenEntry } from '../../eval/grading.ts';
 import { main, run } from '../../eval/run-eval.ts';
 
 const judgeAnswer = vi.hoisted(() => vi.fn<(client: unknown, prompt: string) => Promise<string>>());
 const anthropicOptions = vi.hoisted(() => [] as unknown[]);
+const anthropicClients = vi.hoisted(() => [] as unknown[]);
 const signIn = vi.hoisted(() => vi.fn<(model: string) => Promise<unknown>>());
 
 vi.mock('fs', async (importOriginal) => ({
@@ -18,16 +19,15 @@ vi.mock('fs', async (importOriginal) => ({
   readFileSync: vi.fn(),
   writeFileSync: vi.fn(),
 }));
-vi.mock('../../api/_lib/rulesAssistant.ts', () => ({
-  RULES_ASSISTANT_MODEL: 'test-model',
-  askRulesAssistant: vi.fn(),
-}));
+vi.mock('../../api/_lib/rulesAssistant.ts', () => ({ RULES_ASSISTANT_MODEL: 'test-model' }));
+vi.mock('../../eval/ask.ts', () => ({ askRulesAssistant: vi.fn() }));
 vi.mock('../../eval/judge.ts', () => ({ JUDGE_MODEL: 'judge-model', judgeAnswer }));
 vi.mock('@anthropic-ai/sdk', () => ({
   default: class {
     models = { retrieve: signIn };
     constructor(options: unknown) {
       anthropicOptions.push(options);
+      anthropicClients.push(this);
     }
   },
 }));
@@ -121,13 +121,12 @@ let log: MockInstance<typeof console.log>;
 let error: MockInstance<typeof console.error>;
 
 beforeEach(() => {
-  vi.stubEnv('GEMINI_API_KEY', 'key-from-env');
-  vi.stubEnv('ANTHROPIC_API_KEY', 'judge-key-from-env');
+  vi.stubEnv('ANTHROPIC_API_KEY', 'key-from-env');
   answers = { ...ANSWERS };
   log = vi.spyOn(console, 'log').mockImplementation(() => {});
   error = vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
-  vi.mocked(askRulesAssistant).mockImplementation(({ message }) => {
+  vi.mocked(askRulesAssistant).mockImplementation((_client, { message }) => {
     const found = ENTRIES.find((e) => e.question === message);
     const answer = found ? answers[found.id] : new Error('unknown question');
     return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
@@ -144,6 +143,7 @@ afterEach(() => {
   judgeAnswer.mockReset();
   signIn.mockReset();
   anthropicOptions.length = 0;
+  anthropicClients.length = 0;
   process.exitCode = undefined;
 });
 
@@ -156,23 +156,25 @@ describe('main', () => {
       slug,
       parts,
       message: `question for ${id}?`,
-      apiKey: 'key-from-env',
     });
     // Back to back, three of each, with no temperature.
-    expect(vi.mocked(askRulesAssistant).mock.calls.map(([options]) => options)).toEqual([
+    expect(vi.mocked(askRulesAssistant).mock.calls.map(([, options]) => options)).toEqual([
       ...Array(3).fill(ask('azul', 'exact-one')),
       ...Array(3).fill(ask('ticket-to-ride', 'contains-one', ['europe'])),
       ...Array(3).fill(ask('azul', 'judge-one')),
       ...Array(3).fill(ask('azul', 'regex-one')),
     ]);
-    // Only the judge entry is judged, once a run, on the answer it got; the
-    // judge's client has the SDK's retries off.
+    // Only the judge entry is judged, once a run, on the answer it got.
     expect(judgeAnswer).toHaveBeenCalledTimes(3);
     const prompt = judgeAnswer.mock.calls[0][1];
     expect(prompt).toContain('Whoever went first.');
     expect(prompt).toContain('the first player');
-    // One client for the run, signing in from the environment with its retries off.
+    // One client for the run, answers and judge alike, signing in from the
+    // environment with its retries off: a federated sign-in can't be repeated.
     expect(anthropicOptions).toEqual([{ maxRetries: 0 }]);
+    const [client] = anthropicClients;
+    expect(vi.mocked(askRulesAssistant).mock.calls.every(([c]) => c === client)).toBe(true);
+    expect(judgeAnswer.mock.calls.every(([c]) => c === client)).toBe(true);
 
     const report = writtenReport();
     expect(report.goldenFile).toBe('eval/golden-set.json');
@@ -279,38 +281,28 @@ describe('main', () => {
     expect(writtenReport().summary).toMatchObject({ total: 0, ok: false });
   });
 
-  it('fails before calling anything when a credential is not set anywhere, naming each missing one', async () => {
-    const claude = 'ANTHROPIC_API_KEY (or the workload identity variables)';
-    for (const [unset, named] of [
-      [['GEMINI_API_KEY'], 'GEMINI_API_KEY'],
-      [['ANTHROPIC_API_KEY'], claude],
-      [['GEMINI_API_KEY', 'ANTHROPIC_API_KEY'], `GEMINI_API_KEY and ${claude}`],
-    ] as const) {
-      vi.stubEnv('GEMINI_API_KEY', 'key-from-env');
-      vi.stubEnv('ANTHROPIC_API_KEY', 'judge-key-from-env');
-      for (const name of unset) vi.stubEnv(name, undefined);
+  it('fails before calling anything when there is no way to sign in to Claude', async () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', undefined);
 
-      expect(await main([])).toBe(1);
+    expect(await main([])).toBe(1);
 
-      expect(error).toHaveBeenLastCalledWith(`${named} not set. Export it or add it to .env.local at the repo root.`);
-    }
+    expect(error).toHaveBeenCalledWith(
+      'ANTHROPIC_API_KEY (or the workload identity variables) not set. Export it or add it to .env.local at the repo root.',
+    );
+    expect(anthropicOptions).toEqual([]);
+    expect(signIn).not.toHaveBeenCalled();
     expect(askRulesAssistant).not.toHaveBeenCalled();
     expect(writeFileSync).not.toHaveBeenCalled();
   });
 
   it('takes the key from .env.local when the environment has none', async () => {
-    vi.stubEnv('GEMINI_API_KEY', undefined);
     vi.stubEnv('ANTHROPIC_API_KEY', undefined);
-    files(
-      { [DEFAULT_GOLDEN]: goldenJson(ENTRIES) },
-      'GEMINI_API_KEY=key-from-file\nANTHROPIC_API_KEY=judge-key-from-file\n',
-    );
+    files({ [DEFAULT_GOLDEN]: goldenJson(ENTRIES) }, 'ANTHROPIC_API_KEY=key-from-file\n');
 
     await main([]);
 
-    expect(vi.mocked(askRulesAssistant).mock.calls[0][0].apiKey).toBe('key-from-file');
     // The SDK reads the key from the environment the file filled in.
-    expect(process.env.ANTHROPIC_API_KEY).toBe('judge-key-from-file');
+    expect(process.env.ANTHROPIC_API_KEY).toBe('key-from-file');
     expect(anthropicOptions).toEqual([{ maxRetries: 0 }]);
   });
 
@@ -342,11 +334,11 @@ describe('main', () => {
   });
 
   it("never lets .env.local override the environment's own value", async () => {
-    files({ [DEFAULT_GOLDEN]: goldenJson(ENTRIES) }, 'GEMINI_API_KEY=key-from-file\n');
+    files({ [DEFAULT_GOLDEN]: goldenJson(ENTRIES) }, 'ANTHROPIC_API_KEY=key-from-file\n');
 
     await main([]);
 
-    expect(vi.mocked(askRulesAssistant).mock.calls[0][0].apiKey).toBe('key-from-env');
+    expect(process.env.ANTHROPIC_API_KEY).toBe('key-from-env');
   });
 
   it('fails, naming the file, when the golden set is missing or invalid', async () => {

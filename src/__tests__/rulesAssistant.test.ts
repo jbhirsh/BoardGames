@@ -1,82 +1,121 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
+import type Anthropic from '@anthropic-ai/sdk';
 import {
-  askRulesAssistant,
   assembleRulesText,
-  buildContents,
+  buildMessages,
+  loadClaude,
   loadRulesText,
   streamRulesAnswer,
   RULES_ASSISTANT_MODEL,
   RULES_ASSISTANT_SYSTEM_INSTRUCTION,
-  RULES_ASSISTANT_MAX_OUTPUT_TOKENS,
   rulebookHeader,
   firstRulebookHeader,
   otherRulebooks,
   otherRulebooksNote,
+  type AnswerChunk,
 } from '../../api/_lib/rulesAssistant';
 
-const mocks = vi.hoisted(() => ({
-  generateContentStream: vi.fn(),
-  constructorCalls: [] as unknown[],
-}));
+/** A stream event as the SDK yields it, by the fields streamRulesAnswer reads. */
+type Event = Record<string, unknown>;
 
-vi.mock('@google/genai', () => ({
-  GoogleGenAI: class {
-    models = { generateContentStream: mocks.generateContentStream };
-    constructor(options: unknown) {
-      mocks.constructorCalls.push(options);
-    }
+const start = (input: number, cacheWrite: number | null = 0, cacheRead: number | null = 0): Event => ({
+  type: 'message_start',
+  message: {
+    usage: {
+      input_tokens: input,
+      cache_creation_input_tokens: cacheWrite,
+      cache_read_input_tokens: cacheRead,
+      output_tokens: 1,
+    },
   },
-}));
-
-async function* fakeStream(...texts: Array<string | undefined>) {
-  for (const text of texts) {
-    yield { text };
-  }
-}
-
-/** The parts of a Gemini request these tests read. */
-interface SentRequest {
-  model: string;
-  config: { abortSignal: AbortSignal; [setting: string]: unknown };
-  contents: { role?: string; parts: { text: string }[] }[];
-}
-
-function lastRequest(): SentRequest {
-  const [request]: unknown[] = mocks.generateContentStream.mock.calls.at(-1) ?? [];
-  return request as SentRequest;
-}
-
-beforeEach(() => {
-  vi.clearAllMocks();
-  mocks.constructorCalls.length = 0;
+});
+const thinking: Event = { type: 'content_block_delta', delta: { type: 'thinking_delta', thinking: '' } };
+const text = (t: string): Event => ({ type: 'content_block_delta', delta: { type: 'text_delta', text: t } });
+const end = (stop: string, output: number, category: string | null = null): Event => ({
+  type: 'message_delta',
+  delta: { stop_reason: stop, stop_details: category === null ? null : { type: 'refusal', category } },
+  usage: {
+    input_tokens: null,
+    cache_creation_input_tokens: null,
+    cache_read_input_tokens: null,
+    output_tokens: output,
+  },
 });
 
-describe('buildContents', () => {
-  it('puts the rules text first, maps history in order with roles, and appends the message last', () => {
-    const contents = buildContents(
-      'RULES TEXT',
-      [
-        { role: 'user', content: 'first question' },
-        { role: 'model', content: 'first answer' },
-      ],
-      'second question',
-    );
-    expect(contents).toEqual([
-      { role: 'user', parts: [{ text: 'Here are the complete rules for the game:\n\nRULES TEXT' }] },
-      { role: 'user', parts: [{ text: 'first question' }] },
-      { role: 'model', parts: [{ text: 'first answer' }] },
-      { role: 'user', parts: [{ text: 'second question' }] },
+/** A client whose messages.stream plays `events`, recording what it was asked and whether it was aborted. */
+function fakeClient(events: Event[], opts: { failOnResponse?: Error } = {}) {
+  const abort = vi.fn();
+  const stream = vi.fn((params: unknown, options: unknown) => {
+    void params;
+    void options;
+    return {
+      withResponse: () => (opts.failOnResponse ? Promise.reject(opts.failOnResponse) : Promise.resolve({})),
+      abort,
+      async *[Symbol.asyncIterator]() {
+        yield* events;
+      },
+    };
+  });
+  return { client: { messages: { stream } } as unknown as Anthropic, stream, abort };
+}
+
+async function collect(chunks: AsyncIterable<AnswerChunk>): Promise<AnswerChunk[]> {
+  const all: AnswerChunk[] = [];
+  for await (const chunk of chunks) all.push(chunk);
+  return all;
+}
+
+describe('buildMessages', () => {
+  it('puts the rules text first as a cache breakpoint, maps history in order with roles, and appends the message last', () => {
+    expect(
+      buildMessages(
+        'RULES TEXT',
+        [
+          { role: 'user', content: 'first question' },
+          { role: 'model', content: 'first answer' },
+        ],
+        'second question',
+      ),
+    ).toEqual([
+      {
+        role: 'user',
+        content: [
+          {
+            type: 'text',
+            text: 'Here are the complete rules for the game:\n\nRULES TEXT',
+            cache_control: { type: 'ephemeral' },
+          },
+        ],
+      },
+      { role: 'user', content: 'first question' },
+      { role: 'assistant', content: 'first answer' },
+      { role: 'user', content: 'second question' },
     ]);
   });
 
   it('builds just rules text plus message when history is undefined', () => {
-    const contents = buildContents('RULES TEXT', undefined, 'the question');
-    expect(contents).toEqual([
-      { role: 'user', parts: [{ text: 'Here are the complete rules for the game:\n\nRULES TEXT' }] },
-      { role: 'user', parts: [{ text: 'the question' }] },
+    expect(buildMessages('RULES TEXT', undefined, 'the question')).toEqual([
+      expect.objectContaining({ role: 'user' }),
+      { role: 'user', content: 'the question' },
+    ]);
+  });
+
+  it('leaves out a history entry with no text, which the API refuses', () => {
+    const messages = buildMessages(
+      'R',
+      [
+        { role: 'user', content: '' },
+        { role: 'model', content: '  \n' },
+        { role: 'user', content: 'kept' },
+      ],
+      'q',
+    );
+    expect(messages.slice(1)).toEqual([
+      { role: 'user', content: 'kept' },
+      { role: 'user', content: 'q' },
     ]);
   });
 });
@@ -220,128 +259,104 @@ describe('assembleRulesText', () => {
 });
 
 describe('streamRulesAnswer', () => {
-  it('sends the production payload: api key, model, system instruction, and contents', async () => {
-    const stream = fakeStream('hi');
-    mocks.generateContentStream.mockResolvedValue(stream);
+  it('sends the production request: the model, the system instruction, low effort and the messages', async () => {
+    const { client, stream } = fakeClient([]);
+    await collect(
+      await streamRulesAnswer(client, {
+        rulesText: 'RULES TEXT',
+        message: 'the question',
+        history: [{ role: 'user', content: 'earlier' }],
+      }),
+    );
 
-    const result = await streamRulesAnswer({
-      rulesText: 'RULES TEXT',
-      message: 'the question',
-      history: [{ role: 'user', content: 'earlier' }],
-      apiKey: 'test-key',
-    });
-
-    expect(mocks.constructorCalls).toEqual([{ apiKey: 'test-key', apiVersion: 'v1beta' }]);
-    expect(result).toBe(stream);
-    const request = lastRequest();
-    expect(request.model).toBe(RULES_ASSISTANT_MODEL);
-    expect(request.config.systemInstruction).toBe(RULES_ASSISTANT_SYSTEM_INSTRUCTION);
-    expect(request.contents).toEqual(
-      buildContents('RULES TEXT', [{ role: 'user', content: 'earlier' }], 'the question'),
+    expect(RULES_ASSISTANT_MODEL).toBe('claude-haiku-5-5');
+    expect(stream).toHaveBeenCalledWith(
+      {
+        model: RULES_ASSISTANT_MODEL,
+        max_tokens: 4096,
+        system: RULES_ASSISTANT_SYSTEM_INSTRUCTION,
+        output_config: { effort: 'low' },
+        messages: buildMessages('RULES TEXT', [{ role: 'user', content: 'earlier' }], 'the question'),
+      },
+      {},
     );
   });
 
-  it('caps output tokens by default and omits temperature when not provided', async () => {
-    mocks.generateContentStream.mockResolvedValue(fakeStream());
-    await streamRulesAnswer({ rulesText: 'RULES TEXT', message: 'q', apiKey: 'test-key' });
-    const request = lastRequest();
-    expect(request.config.maxOutputTokens).toBe(RULES_ASSISTANT_MAX_OUTPUT_TOKENS);
-    expect('temperature' in request.config).toBe(false);
+  it('bounds the call with a timeout and an abort signal only when given a timeout', async () => {
+    const { client, stream } = fakeClient([]);
+    await streamRulesAnswer(client, { rulesText: 'R', message: 'q', timeoutMs: 30_000 });
+    const options = stream.mock.calls[0][1] as { timeout: number; signal: AbortSignal };
+    expect(options.timeout).toBe(30_000);
+    expect(options.signal).toBeInstanceOf(AbortSignal);
+    expect(options.signal.aborted).toBe(false);
   });
 
-  it('bounds the call with an abort signal only when given a timeout', async () => {
-    mocks.generateContentStream.mockResolvedValue(fakeStream());
-    await streamRulesAnswer({ rulesText: 'RULES TEXT', message: 'q', apiKey: 'test-key', timeoutMs: 30_000 });
-    const signal = lastRequest().config.abortSignal;
-    expect(signal).toBeInstanceOf(AbortSignal);
-    expect(signal.aborted).toBe(false);
-    await streamRulesAnswer({ rulesText: 'RULES TEXT', message: 'q', apiKey: 'test-key' });
-    expect('abortSignal' in lastRequest().config).toBe(false);
+  it('yields the text as it is written, with the usage at the start and the end and the stop reason', async () => {
+    const { client } = fakeClient([
+      start(1000, 200, 50),
+      thinking,
+      text('Seven '),
+      text('cards.'),
+      end('end_turn', 30),
+    ]);
+
+    expect(await collect(await streamRulesAnswer(client, { rulesText: 'R', message: 'q' }))).toEqual([
+      { usage: { input: 1000, cacheWrite: 200, cacheRead: 50, output: 1 } },
+      { text: 'Seven ' },
+      { text: 'cards.' },
+      { usage: { input: 1000, cacheWrite: 200, cacheRead: 50, output: 30 }, stop: 'end_turn', refusal: null },
+    ]);
   });
 
-  it('forwards temperature 0 and an explicit maxOutputTokens when provided', async () => {
-    mocks.generateContentStream.mockResolvedValue(fakeStream());
-    await streamRulesAnswer({
-      rulesText: 'RULES TEXT',
-      message: 'q',
-      apiKey: 'test-key',
-      temperature: 0,
-      maxOutputTokens: 256,
-    });
-    expect(lastRequest().config).toEqual({
-      systemInstruction: RULES_ASSISTANT_SYSTEM_INSTRUCTION,
-      maxOutputTokens: 256,
-      temperature: 0,
-    });
+  it("reads a missing cache count as none, and a refusal's category", async () => {
+    const { client } = fakeClient([start(10, null, null), end('refusal', 3, 'cyber')]);
+    expect(await collect(await streamRulesAnswer(client, { rulesText: 'R', message: 'q' }))).toEqual([
+      { usage: { input: 10, cacheWrite: 0, cacheRead: 0, output: 1 } },
+      { usage: { input: 10, cacheWrite: 0, cacheRead: 0, output: 3 }, stop: 'refusal', refusal: 'cyber' },
+    ]);
+  });
+
+  it('throws when the API refuses the request itself, before any chunk', async () => {
+    const overloaded = Object.assign(new Error('overloaded'), { status: 529 });
+    const { client } = fakeClient([], { failOnResponse: overloaded });
+    await expect(streamRulesAnswer(client, { rulesText: 'R', message: 'q' })).rejects.toBe(overloaded);
+  });
+
+  it("takes the stream's events before its response arrives, as it hands events only to an iterator that exists", async () => {
+    const order: string[] = [];
+    const client = {
+      messages: {
+        stream: () => ({
+          withResponse: () => {
+            order.push('response');
+            return Promise.resolve({});
+          },
+          abort: () => {},
+          [Symbol.asyncIterator]() {
+            order.push('iterator');
+            return (async function* () {})();
+          },
+        }),
+      },
+    } as unknown as Anthropic;
+    await streamRulesAnswer(client, { rulesText: 'R', message: 'q' });
+    expect(order).toEqual(['iterator', 'response']);
+  });
+
+  it('aborts the request when the reader stops early', async () => {
+    const { client, abort } = fakeClient([start(10), text('a'), text('b'), end('end_turn', 2)]);
+    const chunks = await streamRulesAnswer(client, { rulesText: 'R', message: 'q' });
+    await chunks.next();
+    await chunks.next();
+    expect(abort).not.toHaveBeenCalled();
+    await chunks.return(undefined);
+    expect(abort).toHaveBeenCalledOnce();
   });
 });
 
-describe('streamRulesAnswer, instrumented', () => {
-  it("calls Gemini through the client `instrument` hands back, given Gemini's own client", async () => {
-    const stream = fakeStream('traced');
-    const traced = { models: { generateContentStream: vi.fn(async () => stream) } };
-    const instrument = vi.fn(() => traced as never);
-    mocks.generateContentStream.mockClear();
-    expect(await streamRulesAnswer({ rulesText: 'R', message: 'q', apiKey: 'k', instrument })).toBe(stream);
-    expect(instrument).toHaveBeenCalledOnce();
-    expect(instrument.mock.calls[0]).toEqual([expect.objectContaining({ models: expect.any(Object) as unknown })]);
-    expect(traced.models.generateContentStream).toHaveBeenCalledOnce();
-    expect(mocks.generateContentStream).not.toHaveBeenCalled();
-  });
-});
-
-describe('askRulesAssistant', () => {
-  it('loads the rules text, streams at the given temperature, and concatenates chunk text', async () => {
-    mocks.generateContentStream.mockResolvedValue(fakeStream('Seven ', undefined, 'cards', '', '.'));
-
-    const answer = await askRulesAssistant({
-      slug: 'uno',
-      message: 'How many cards is each player dealt?',
-      apiKey: 'test-key',
-      temperature: 0,
-    });
-
-    expect(answer).toBe('Seven cards.');
-    const request = lastRequest();
-    expect(request.model).toBe(RULES_ASSISTANT_MODEL);
-    expect(request.config.temperature).toBe(0);
-    const grounding = request.contents[0].parts[0].text;
-    expect(grounding).toBe('Here are the complete rules for the game:\n\n' + loadRulesText('uno'));
-    expect(request.contents.at(-1)).toEqual({
-      role: 'user',
-      parts: [{ text: 'How many cards is each player dealt?' }],
-    });
-  });
-
-  it("reads the named parts with the game's own rules", async () => {
-    mocks.generateContentStream.mockResolvedValue(fakeStream('Three.'));
-    await askRulesAssistant({
-      slug: 'ticket-to-ride',
-      parts: ['europe'],
-      message: 'Stations?',
-      apiKey: 'k',
-      temperature: 0,
-    });
-    expect(lastRequest().contents[0].parts[0].text).toBe(
-      'Here are the complete rules for the game:\n\n' + loadRulesText('ticket-to-ride', ['europe']),
-    );
-    expect(loadRulesText('ticket-to-ride', ['europe'])).toContain(rulebookHeader('europe'));
-  });
-
-  it('names the rulebooks it was not given after the ones it reads', async () => {
-    mocks.generateContentStream.mockResolvedValue(fakeStream('Use the extension.'));
-    await askRulesAssistant({ slug: 'catan', message: 'Five players?', apiKey: 'k', temperature: 0 });
-    expect(lastRequest().contents[0].parts[0].text).toBe(
-      'Here are the complete rules for the game:\n\n' +
-        loadRulesText('catan') +
-        otherRulebooksNote(['5-6-player-extension', 'cities-and-knights']),
-    );
-  });
-
-  it('propagates a missing-rules error before any Gemini call', async () => {
-    await expect(askRulesAssistant({ slug: 'no-such-game', message: 'q', apiKey: 'test-key' })).rejects.toThrow(
-      /ENOENT/,
-    );
-    expect(mocks.generateContentStream).not.toHaveBeenCalled();
+describe('loadClaude', () => {
+  it("loads the Anthropic SDK's client", async () => {
+    const sdk = await loadClaude();
+    expect(typeof sdk.default).toBe('function');
   });
 });

@@ -82,8 +82,11 @@ changing the module.
 - **Report errors through `src/client/sentry.ts`, never `@sentry/react`**: it queues what comes
   before the SDK loads, after the first paint. A static import of Sentry puts it back in every
   visit's bundle, and fails the build.
-- **The chat's daily cap fails closed** (the only paid API); every other rate limiter fails
-  open.
+- **The chat's caps fail closed** (the only paid API): its count of questions a day and its
+  spend in dollars (`api/_lib/spend.ts`, per month with a daily ceiling); every other rate
+  limiter fails open.
+- **`api/_lib/rulesAssistant.ts` imports no module of its own but types**: the eval runs it
+  as TypeScript under Node, which doesn't map a `.js` import to its `.ts` file.
 - **The service worker is blocked in e2e** (`serviceWorkers: 'block'`), as requests it answers
   never reach `page.route`; only `e2e/offline.spec.ts` lets it run, its `goOffline` checking
   that `setOffline` cut the worker's own fetches too.
@@ -96,7 +99,7 @@ changing the module.
   bundle can't hold (a native addon) goes in `API_EXTERNALS` (vite.config.ts). The build fails
   on an import left to Node but a built-in or one of those; on a free `__dirname` or
   `__filename`, or a require of a computed path or of anything else, in the bundle's code; and on
-  a package of `LAZY_PACKAGES` (Gemini's client, Better Auth) in a chunk every start
+  a package of `LAZY_PACKAGES` (the Anthropic SDK, Better Auth) in a chunk every start
   loads: each is reached only by an `import()`, so nothing a start loads may import one, or
   `api/_auth.ts`, statically. `apiBundle.test.ts` loads the bundle beside only
   `API_EXTERNALS` and checks its answers and spans.
@@ -126,7 +129,7 @@ changing the module.
 - **Every outside call goes through `phase()` where `realDeps()` injects it** (`api/_api.ts`), so
   it's a span and a `Server-Timing` entry; the services stay free of Sentry, as **nothing the build's
   scripts or the eval load may import it** (`connection.ts`, `rulesAssistant.ts`, `bggSite.ts`):
-  database spans are added in `api/_db/client.ts`, Gemini's through `streamRulesAnswer`'s `instrument`.
+  database spans are added in `api/_db/client.ts`, Claude's by `instrumentClaude` round the client `api/_api.ts` builds.
 - **Don't mix a filter `dispatch` with `navigate()`** in one handler: the dispatch wins and the
   navigation's params are dropped.
 

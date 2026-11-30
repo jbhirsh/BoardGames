@@ -47,8 +47,8 @@ describe('parseCliArgs', () => {
 
 describe('parseEnvFile', () => {
   it('parses simple KEY=value lines', () => {
-    expect(parseEnvFile('GEMINI_API_KEY=abc123\nOTHER=x')).toEqual({
-      GEMINI_API_KEY: 'abc123',
+    expect(parseEnvFile('ANTHROPIC_API_KEY=abc123\nOTHER=x')).toEqual({
+      ANTHROPIC_API_KEY: 'abc123',
       OTHER: 'x',
     });
   });

@@ -77,19 +77,15 @@ jobs:
           api/_lib/rulesAssistant.ts api/_lib/claude.ts eval rules-text
           >> "$GITHUB_OUTPUT"
 
-      # The answers come from Gemini until #339's second PR moves them to
-      # Claude; the judge signs in to Claude by the job's identity token.
-      - name: Check the model credentials' availability
+      # The answers and the judge are Claude's, signed in by the job's
+      # identity token on the eval's own rule and workspace, never the
+      # chat's key (#339).
+      - name: Check the Claude sign-in's availability
         id: gate
         if: steps.relevant.outputs.run == 'true'
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          missing=""
-          [ -z "$GEMINI_API_KEY" ] && missing="$missing GEMINI_API_KEY"
-          [ -z "$ACTIONS_ID_TOKEN_REQUEST_URL" ] && missing="$missing the-job's-OIDC-token"
-          if [ -n "$missing" ]; then
-            echo "skipping eval: not available:$missing (an Actions secret this repository lacks, or a fork PR, which gets neither)"
+          if [ -z "$ACTIONS_ID_TOKEN_REQUEST_URL" ]; then
+            echo "skipping eval: the job's OIDC token is not available (a fork PR gets none)"
             echo "available=false" >> "$GITHUB_OUTPUT"
           else
             echo "available=true" >> "$GITHUB_OUTPUT"
@@ -118,7 +114,6 @@ jobs:
       - name: Run eval against golden set
         if: steps.gate.outputs.available == 'true'
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           # Workload identity federation (the Claude Console's Workload
           # identity): the rule boardgames-eval trusts this repository's
           # GitHub Actions runs, as the service account it names, billing the

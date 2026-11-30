@@ -1,5 +1,5 @@
 // What every resolver gets: the API's dependencies (the database, Resend, the
-// BoardGameGeek lookup, the rate limiters, Gemini, the owner check), and per
+// BoardGameGeek lookup, the rate limiters, Claude, the owner check), and per
 // request the caller's IP for rate limits, whether the request is a JSON
 // POST, whether its session is the owner's, and a way to set a cookie or
 // leave work running after the answer.

@@ -15,8 +15,9 @@ name: Deployment Smoke Test
 #    drift between deploys: revoked/quota-exhausted API keys, model
 #    retirements, or provider outages. Cost is negligible: the chat probe asks
 #    about the collection's smallest rulebook (cranium, ~1.4 KB of grounding
-#    text), so a month of scheduled runs is well under one cent of Gemini
-#    usage, and Actions minutes are free on public repos.
+#    text), so a month of scheduled runs is well under one cent of Claude
+#    usage (each counted in the chat's own spend budget), and Actions
+#    minutes are free on public repos.
 #
 # The performance probe (perf-probe, jbhirsh/ci's probe/web, #354) runs on
 # deployments only, before the smoke test: it loads the app's pages in
@@ -161,8 +162,8 @@ jobs:
           # Passes when the response is HTTP 200, non-empty, free of '"error"',
           # and (if given) contains the expected substring. One try, with no
           # pause: curl's 90 s limit covers a cold start. Only the chat probe
-          # tries once more at once, when Gemini (a third party) failed: the
-          # API answers every Gemini failure with a 500 "Failed to generate
+          # tries once more at once, when Claude (a third party) failed: the
+          # API answers every Claude failure with a 500 "Failed to generate
           # response" (api/_resolvers/chat.ts). Its 429s and 503s are our own
           # limiters, which a retry mustn't paper over (jbhirsh/ci#58).
           probe() {
