@@ -72,6 +72,10 @@ class Reply {
 const sse = (data: unknown) => `event: next\ndata: ${JSON.stringify(data)}\n\n`;
 const COMPLETE = 'event: complete\ndata:\n\n';
 
+/** A refused operation as the API answers it: its status, and one error carrying its code and message. */
+export const refusal = (status: number, code: string, message: string) =>
+  new Reply(status, JSON.stringify({ errors: [{ message, extensions: { code } }] }));
+
 /** The rules assistant's answer as the API streams it: one server-sent event per chunk, then complete. */
 export const answerStream = (...chunks: string[]) =>
   new Reply(200, chunks.map((text) => sse({ data: { askRules: text } })).join('') + COMPLETE, 'text/event-stream');

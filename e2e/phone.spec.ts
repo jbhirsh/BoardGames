@@ -1,5 +1,5 @@
 import axe from 'axe-core';
-import { GAMES, WISHLIST } from './games';
+import { GAMES, GAMES_ANSWER, WISHLIST, movedAnswer } from './games';
 import type { Locator, Page } from '@playwright/test';
 import { test, expect, authRefusal, stubAuth, stubOperation, type AuthRequest } from './fixtures';
 import { REGISTER_OPTIONS } from './visual';
@@ -522,4 +522,56 @@ test.describe('with a passkey', () => {
     await expect(page.getByRole('status')).toHaveText("You're signed in as the owner on this browser.");
     await expect(page.getByRole('link', { name: 'Go to the wishlist' })).toBeVisible();
   });
+});
+
+test("the owner's We bought it rises as a sheet from the bottom, and the game appears under Coming Soon", async ({
+  page,
+}) => {
+  let bought = false;
+  await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
+  await stubOperation(page, 'PendingSuggestions', () => ({ pendingSuggestions: [] }));
+  await stubOperation(page, 'Games', () =>
+    bought ? movedAnswer('lost-cities', { status: 'ARRIVING', group: 'strat', arriving: 'December 2' }) : GAMES_ANSWER,
+  );
+  await stubOperation(page, 'MoveGame', () => {
+    bought = true;
+    return { moveGame: { id: 'lost-cities', status: 'ARRIVING' } };
+  });
+
+  await page.goto('/?c=want&q=lost%20cities');
+  await page.getByRole('button', { name: 'Show details for Lost Cities' }).click();
+  const buy = page.getByRole('button', { name: 'We bought Lost Cities' });
+  await takesTaps44([buy]);
+  await buy.click();
+
+  // A sheet along the bottom edge, its choices and buttons a thumb's reach from it.
+  const sheet = page.getByRole('dialog', { name: 'We bought it: Lost Cities' });
+  await expect(sheet.getByRole('radio', { name: 'Strategy' })).toBeChecked();
+  const box = (await sheet.boundingBox())!;
+  expect(Math.round(box.y + box.height)).toBe(page.viewportSize()!.height);
+  expect(Math.round(box.width)).toBe(page.viewportSize()!.width);
+  for (const group of ['Social Deduction', 'Word & Clue', 'Party & Active', 'Strategy', 'Cooperative']) {
+    expect((await sheet.getByText(group, { exact: true }).boundingBox())!.height, group).toBeGreaterThanOrEqual(44);
+  }
+  await takesTaps44([
+    sheet.getByRole('button', { name: 'Cancel' }),
+    sheet.getByRole('button', { name: 'Move to Coming Soon' }),
+  ]);
+  await sheet.getByLabel('When is it due? (optional)').fill('December 2');
+  await sheet.getByRole('button', { name: 'Move to Coming Soon' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Lost Cities' })).toHaveCount(0);
+
+  // The game is on the collection's page, under Coming Soon, with the owner's pencil and bin, 44px to tap.
+  await bar(page).getByRole('button', { name: 'We own' }).click();
+  await page.getByPlaceholder('Search games...').fill('lost cities');
+  const soon = page.getByRole('region', { name: 'Coming Soon' });
+  await expect(soon.getByText('Arriving December 2')).toBeVisible();
+  const edit = soon.getByRole('button', { name: 'Edit Lost Cities' });
+  await takesTaps44([edit, soon.getByRole('button', { name: 'Remove Lost Cities' })]);
+  // Its pencil's sheet offers It's arrived as a row 44px tall.
+  await edit.click();
+  const details = page.getByRole('dialog', { name: 'Change details: Lost Cities' });
+  const arrived = details.getByText('It’s arrived: move it to the shelf');
+  expect((await arrived.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });

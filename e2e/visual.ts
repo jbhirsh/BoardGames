@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
-import { expect, CHAT_ANSWER, authRefusal, operationOf, stubAuth, stubOperation } from './fixtures';
+import { expect, CHAT_ANSWER, authRefusal, operationOf, refusal, stubAuth, stubOperation } from './fixtures';
+import { movedAnswer } from './games';
 
 /**
  * Visual regression's pages and states (the visual*.spec.ts files), and how
@@ -491,6 +492,94 @@ export const GAMES_STATES: Scenario[] = [
         .click();
       await expect(page.getByRole('alert')).toBeVisible();
       await page.getByRole('alert').scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    // The dialog the owner's We bought it opens (#375): the group preselected from the wishlist section, the optional due label.
+    name: 'wishlist-owner-buy',
+    open: async (page) => {
+      await answer(page, 'Session', { session: { admin: true } });
+      await answer(page, 'PendingSuggestions', { pendingSuggestions: [] });
+      await page.goto('/?c=want&v=grid');
+      await page
+        .getByRole('button', { name: /^We bought / })
+        .first()
+        .click();
+      await expect(page.getByRole('dialog', { name: /^We bought it: / })).toBeVisible();
+    },
+  },
+  {
+    // A move the API refuses, its reason in a Notice in the dialog.
+    name: 'wishlist-owner-buy-refused',
+    open: async (page) => {
+      await answer(page, 'Session', { session: { admin: true } });
+      await answer(page, 'PendingSuggestions', { pendingSuggestions: [] });
+      await answer(
+        page,
+        'MoveGame',
+        refusal(409, 'CONFLICT', 'Lost Cities needs its box art before it can move: edit it on the wishlist first'),
+      );
+      await page.goto('/?c=want&v=grid');
+      await page
+        .getByRole('button', { name: /^We bought / })
+        .first()
+        .click();
+      const dialog = page.getByRole('dialog', { name: /^We bought it: / });
+      await dialog.getByRole('radio', { name: 'Strategy' }).check();
+      await dialog.getByRole('button', { name: 'Move to Coming Soon' }).click();
+      await expect(page.getByRole('alert')).toBeVisible();
+    },
+  },
+  {
+    // A game the owner moved, on Coming Soon, to a visitor: its pill with the date, no owner buttons.
+    name: 'coming-soon-moved',
+    open: async (page) => {
+      await answer(
+        page,
+        'Games',
+        movedAnswer('lost-cities', { status: 'ARRIVING', group: 'strat', arriving: 'December 2' }),
+      );
+      await page.goto('/?v=grid');
+      await expect(page.getByRole('heading', { level: 3, name: 'Lost Cities' })).toBeVisible();
+      await page.getByRole('heading', { level: 2, name: 'Coming Soon' }).scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    // The same, signed in: the owner's pencil and bin.
+    name: 'coming-soon-moved-owner',
+    open: async (page) => {
+      await answer(page, 'Session', { session: { admin: true } });
+      await answer(page, 'PendingSuggestions', { pendingSuggestions: [] });
+      await answer(page, 'Games', movedAnswer('lost-cities', { status: 'ARRIVING', group: 'strat' }));
+      await page.goto('/?v=grid');
+      await expect(page.getByRole('button', { name: 'Edit Lost Cities' })).toBeVisible();
+      await page.getByRole('heading', { level: 2, name: 'Coming Soon' }).scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    // Its pencil open: Change details, with the due label and It's arrived.
+    name: 'coming-soon-details-owner',
+    open: async (page) => {
+      await answer(page, 'Session', { session: { admin: true } });
+      await answer(page, 'PendingSuggestions', { pendingSuggestions: [] });
+      await answer(page, 'Games', movedAnswer('lost-cities', { status: 'ARRIVING', group: 'strat' }));
+      await page.goto('/?v=grid&q=lost%20cities');
+      await page.getByRole('button', { name: 'Edit Lost Cities' }).click();
+      const sheet = page.getByRole('dialog', { name: 'Change details: Lost Cities' });
+      await expect(sheet.getByRole('checkbox', { name: 'It’s arrived: move it to the shelf' })).toBeVisible();
+    },
+  },
+  {
+    // In the collection, signed in: the game's card has the pencil and bin and a Rules button that searches the web.
+    name: 'collection-moved-owner',
+    open: async (page) => {
+      await answer(page, 'Session', { session: { admin: true } });
+      await answer(page, 'PendingSuggestions', { pendingSuggestions: [] });
+      await answer(page, 'Games', movedAnswer('lost-cities', { status: 'OWNED', group: 'strat' }));
+      await page.goto('/?v=grid&q=lost%20cities');
+      const change = page.getByRole('button', { name: 'Edit Lost Cities' });
+      await expect(change).toBeVisible();
+      await change.scrollIntoViewIfNeeded();
     },
   },
 ];
