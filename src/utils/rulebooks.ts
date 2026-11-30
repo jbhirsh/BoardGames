@@ -15,7 +15,7 @@ export interface Rulebook {
 
 /**
  * Every rulebook a game's rules page can show: its own first (where it has
- * one: a game on its way may not yet), then its
+ * one: a game on its way, or one the owner moved on the site, may not), then its
  * further rulebooks (moreRules), then each game inside it that has a bundled
  * rulebook, followed by that game's own further rulebooks. A deck's own sheet
  * is an overview of its games; anything else's is the base game, unless the
