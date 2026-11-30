@@ -97,6 +97,52 @@ export const GAMES_ANSWER = {
   },
 };
 
+/**
+ * The games query's answer after the owner moved a wishlist entry (#375):
+ * the entry is gone from the wishlist and in the collection's list, last,
+ * as the API files it: no write-up, rulebook or game inside it, its short
+ * line the description's first sentence, a group and, on its way, a due label.
+ * Its art is the wishlist's, which the page doesn't serve for a collection game.
+ */
+export function movedAnswer(
+  id: string,
+  { status, group, arriving = null }: { status: 'ARRIVING' | 'OWNED'; group: string; arriving?: string | null },
+) {
+  const w = seed.wishlist.find((entry) => entry.id === id)!;
+  return {
+    games: {
+      ...GAMES_ANSWER.games,
+      wishlist: GAMES_ANSWER.games.wishlist.filter((entry) => entry.id !== id),
+      collection: [
+        ...seed.collection,
+        {
+          id: w.id,
+          status,
+          arriving: status === 'ARRIVING' ? arriving : null,
+          group,
+          name: w.name,
+          players: w.players,
+          minPlayers: w.minPlayers,
+          maxPlayers: w.maxPlayers,
+          dur: w.dur,
+          minutes: w.minutes,
+          short: w.description.split('. ')[0] + '.',
+          description: w.description,
+          keywords: w.keywords,
+          video: w.video,
+          image: w.image,
+          bggId: w.bggId,
+          bggSummary: false,
+          detail: [],
+          houseRules: [],
+          rulebooks: [],
+          subgames: [],
+        },
+      ],
+    },
+  };
+}
+
 /** The collection as the page shows it with the stub's answer: each game with its fixture weight and honours. */
 function withFixture<T extends { bgg?: number }>(t: T): T {
   if (t.bgg === undefined) return t;

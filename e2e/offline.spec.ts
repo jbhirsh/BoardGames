@@ -1,6 +1,6 @@
 import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { test, expect, operationOf } from './fixtures';
-import { GAMES, GAMES_ANSWER } from './games';
+import { GAMES, GAMES_ANSWER, movedAnswer } from './games';
 
 // The service worker (src/sw/sw.ts) is blocked for every other spec.
 test.use({ serviceWorkers: 'allow' });
@@ -23,14 +23,17 @@ function GAMES_FROM_API(answer: string) {
   };
 }
 
-/** Serves the service worker's script with `preludes` run before its own code, and the games query's stub always first. */
-async function workerWith(context: BrowserContext, ...preludes: string[]) {
+/** Serves the service worker's script with `preludes` run before its own code, and the games query's stub (`answer`) always first. */
+async function workerAnswering(context: BrowserContext, answer: unknown, ...preludes: string[]) {
   await context.route('**/sw.js', async (route) => {
     const response = await route.fetch();
-    const games = `(${GAMES_FROM_API})(${JSON.stringify(JSON.stringify({ data: GAMES_ANSWER }))});`;
+    const games = `(${GAMES_FROM_API})(${JSON.stringify(JSON.stringify({ data: answer }))});`;
     return route.fulfill({ response, body: [games, ...preludes, await response.text()].join('\n') });
   });
 }
+
+const workerWith = (context: BrowserContext, ...preludes: string[]) =>
+  workerAnswering(context, GAMES_ANSWER, ...preludes);
 
 test.beforeEach(({ context }) => workerWith(context));
 
@@ -552,4 +555,35 @@ test('the API goes to the network, never the service worker', async ({ page }) =
   ]);
   expect(votes.fromServiceWorker()).toBe(false);
   expect(code.fromServiceWorker()).toBe(true);
+});
+
+test('games the owner moved, one on its way and one on the shelf, come back from the saved answer with no network', async ({
+  page,
+  context,
+}) => {
+  // Lost Cities bought and on its way, Nemesis bought and here: both in the answer the worker saves.
+  const soon = movedAnswer('lost-cities', { status: 'ARRIVING', group: 'strat', arriving: 'December 2' }).games;
+  const here = movedAnswer('nemesis', { status: 'OWNED', group: 'coop' }).games;
+  await workerAnswering(context, {
+    games: {
+      ...soon,
+      wishlist: soon.wishlist.filter((w) => w.id !== 'nemesis'),
+      collection: [...soon.collection, here.collection.at(-1)],
+    },
+  });
+  await page.goto('/');
+  await controlled(page);
+  await goOffline(context);
+
+  await page.goto('/?v=grid');
+  await expect(page.getByText(`${GAMES.length + 1} games`, { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 3, name: 'Nemesis' })).toBeVisible();
+  const comingSoon = page.getByRole('region', { name: 'Coming Soon' });
+  await expect(comingSoon.getByRole('heading', { level: 3, name: 'Lost Cities' })).toBeVisible();
+  // Filtered to the game: other games on their way carry the same sort of pill.
+  await page.goto('/?v=grid&q=lost%20cities');
+  await expect(comingSoon.getByText('Arriving December 2')).toBeVisible();
+  // Neither is on the wishlist any more.
+  await page.goto('/?c=want&v=grid&q=lost%20cities');
+  await expect(page.getByRole('heading', { name: 'Lost Cities' })).toHaveCount(0);
 });
