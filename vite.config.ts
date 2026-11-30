@@ -8,6 +8,8 @@ import { configDefaults } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
+import { servedAt } from './e2e/fixtures/files.ts';
+import { parseRange, rangeHeaders } from './src/utils/offline.ts';
 import { PDFJS_DECODERS, savedWhen } from './src/utils/precache.ts';
 
 // pdf.js loads its image decoders (JPEG 2000, JBIG2, colour profiles) and the
@@ -44,6 +46,43 @@ function pdfjsAssets(): Plugin {
       for (const path of files()) {
         this.emitFile({ type: 'asset', fileName: `pdfjs/${path}`, source: readFileSync(join(PDFJS, path)) });
       }
+    },
+  };
+}
+
+/**
+ * The e2e suite's stand-ins for the files in Vercel Blob (#384), at the
+ * store's own paths, `vite preview` only: a rulebook with byte ranges, as the
+ * store serves it (the reader fetches the pages it shows), and box art.
+ * e2e/fixtures/files.ts says what they are. Nothing here is in the build.
+ */
+function e2eFiles(): Plugin {
+  return {
+    name: 'e2e-files',
+    configurePreviewServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+        void servedAt(new URL(req.url ?? '/', 'http://localhost').pathname).then(
+          (file) => {
+            if (!file) return next();
+            const size = file.bytes.length;
+            const range = parseRange(req.headers.range ?? null, size);
+            if (range === 'unsatisfiable') {
+              res.writeHead(416, { 'Content-Range': `bytes */${size}` }).end();
+              return;
+            }
+            const body = range ? file.bytes.subarray(range.start, range.end + 1) : file.bytes;
+            res.writeHead(
+              range ? 206 : 200,
+              range
+                ? rangeHeaders(range, size, file.type)
+                : { 'Content-Type': file.type, 'Content-Length': String(size), 'Accept-Ranges': 'bytes' },
+            );
+            res.end(req.method === 'HEAD' ? undefined : body);
+          },
+          (error: unknown) => next(error),
+        );
+      });
     },
   };
 }
@@ -472,6 +511,7 @@ const config: UserConfig = {
       // The styles: utility classes in the components, built from src/index.css.
       tailwindcss(),
       pdfjsAssets(),
+      e2eFiles(),
       serviceWorker(),
       sentryVitePlugin({
         ...SENTRY_BUILD,
