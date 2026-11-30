@@ -12,8 +12,11 @@
 //   npm run eval                                       # eval/golden-set.json, threshold 0.9
 //   npm run eval -- --file path/to/set.json --threshold 0.8
 //
-// Requires GEMINI_API_KEY (the answers) and ANTHROPIC_API_KEY (the judge) in
-// the environment or in .env.local at the repo root.
+// Requires GEMINI_API_KEY (the answers) and a way to sign in to Claude (the
+// judge) in the environment or in .env.local at the repo root: ANTHROPIC_API_KEY
+// locally, or in CI workload identity federation (eval.yml), with no key.
+// One client serves the whole run, as a federated sign-in trades the job's
+// token once: the Console refuses the same token twice.
 //
 // The run happens only when this file is executed (`node eval/run-eval.ts`);
 // importing it, as its test does, runs nothing.
@@ -36,7 +39,7 @@ import {
 } from './grading.ts';
 import type { EntryResult, GoldenEntry, GoldenSet, RunResult } from './grading.ts';
 import { JUDGE_MODEL, judgeAnswer } from './judge.ts';
-import { parseCliArgs, parseEnvFile } from './cli.ts';
+import { claudeSignIn, parseCliArgs, parseEnvFile } from './cli.ts';
 
 const RESULTS_PATH = fileURLToPath(new URL('./results.json', import.meta.url));
 
@@ -100,11 +103,12 @@ export async function main(argv: string[]): Promise<number> {
   loadDotEnvLocal();
 
   const apiKey = process.env.GEMINI_API_KEY;
-  const judgeKey = process.env.ANTHROPIC_API_KEY;
-  const missing = [apiKey ? null : 'GEMINI_API_KEY', judgeKey ? null : 'ANTHROPIC_API_KEY'].filter(
-    (name) => name !== null,
-  );
-  if (!apiKey || !judgeKey) {
+  const signIn = claudeSignIn(process.env);
+  const missing = [
+    apiKey ? null : 'GEMINI_API_KEY',
+    signIn ? null : 'ANTHROPIC_API_KEY (or the workload identity variables)',
+  ].filter((name) => name !== null);
+  if (!apiKey || !signIn) {
     console.error(`${missing.join(' and ')} not set. Export it or add it to .env.local at the repo root.`);
     return 1;
   }
@@ -117,10 +121,23 @@ export async function main(argv: string[]): Promise<number> {
 
   console.log(`Golden set: ${goldenPath} (status: ${golden.status}, ${golden.entries.length} entries)`);
   console.log(
-    `Model: ${RULES_ASSISTANT_MODEL}, judge ${JUDGE_MODEL}, ${RUNS_PER_ENTRY} runs an entry, pass threshold ${options.threshold}`,
+    `Model: ${RULES_ASSISTANT_MODEL}, judge ${JUDGE_MODEL} (signed in by ${signIn}), ${RUNS_PER_ENTRY} runs an entry, pass threshold ${options.threshold}`,
   );
 
-  const judge = new Anthropic({ apiKey: judgeKey, maxRetries: CLAUDE_MAX_RETRIES });
+  // No key passed: the SDK signs in from the environment, by the key or by
+  // workload identity, and keeps the token it gets for every call.
+  const judge = new Anthropic({ maxRetries: CLAUDE_MAX_RETRIES });
+  // Sign in now, before any answer: a federated sign-in trades the job's
+  // identity token, which lasts only minutes, and the first judge entry may
+  // come several answers in. Reading the judge's model (no tokens, no cost)
+  // makes the trade; a failure here stops the run, saying why, rather than
+  // turning every judge entry into an error.
+  try {
+    await judge.models.retrieve(JUDGE_MODEL);
+  } catch (err) {
+    console.error(`Could not sign in to Claude (${signIn}): ${errorMessage(err)}`);
+    return 1;
+  }
   const results: EntryResult[] = [];
 
   for (const [index, entry] of golden.entries.entries()) {

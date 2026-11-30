@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_GOLDEN_FILE, DEFAULT_THRESHOLD, parseCliArgs, parseEnvFile } from '../../eval/cli';
+import { claudeSignIn, DEFAULT_GOLDEN_FILE, DEFAULT_THRESHOLD, parseCliArgs, parseEnvFile } from '../../eval/cli';
 
 describe('parseCliArgs', () => {
   it('returns the documented defaults with no arguments', () => {
@@ -82,5 +82,33 @@ describe('parseEnvFile', () => {
 
   it('later assignments win', () => {
     expect(parseEnvFile('A=1\nA=2')).toEqual({ A: '2' });
+  });
+});
+
+describe('claudeSignIn', () => {
+  const federation = {
+    ANTHROPIC_FEDERATION_RULE_ID: 'fdrl_x',
+    ANTHROPIC_ORGANIZATION_ID: 'org',
+    ANTHROPIC_IDENTITY_TOKEN_FILE: '/tmp/jwt',
+  };
+
+  it('signs in by the key when there is one, whatever else is set', () => {
+    expect(claudeSignIn({ ANTHROPIC_API_KEY: 'k' })).toBe('api key');
+    expect(claudeSignIn({ ANTHROPIC_API_KEY: 'k', ...federation })).toBe('api key');
+  });
+
+  it('signs in by workload identity given a rule, an organization and a token, in a file or inline', () => {
+    expect(claudeSignIn(federation)).toBe('workload identity');
+    expect(
+      claudeSignIn({ ...federation, ANTHROPIC_IDENTITY_TOKEN_FILE: undefined, ANTHROPIC_IDENTITY_TOKEN: 'jwt' }),
+    ).toBe('workload identity');
+  });
+
+  it('has no way in when a part is missing or empty', () => {
+    expect(claudeSignIn({})).toBeNull();
+    expect(claudeSignIn({ ANTHROPIC_API_KEY: '' })).toBeNull();
+    for (const name of Object.keys(federation)) {
+      expect(claudeSignIn({ ...federation, [name]: '' })).toBeNull();
+    }
   });
 });
