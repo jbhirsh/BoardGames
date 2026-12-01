@@ -1,0 +1,121 @@
+name: Fill in
+
+# What the site's Fill in button starts (#391): the work of filling a
+# collection game in, as GitHub Actions jobs, because it outgrows the site's
+# 60 s function and needs write tokens that stay in GitHub. Today it has one
+# job, which drafts the game's write-up from its rulebook and description
+# and saves the draft for the owner to review in the game's Fill in box.
+# scripts/fill-in-write-up.ts is the logic; this only calls it.
+#
+# Started by the site (api/_lib/github.ts, dispatching it on main with the
+# game's id, with a fine-grained token that has Actions read and write and
+# nothing else), or by hand from the Actions tab. The id is an input anyone
+# who can start a workflow chooses, so the script checks it again.
+#
+# How the site learns what the run came to: it reads the run and its jobs
+# with that token, which can't read check runs (fine-grained tokens have no
+# Checks permission). So the job's last step is named for its result,
+# "Result: Drafted: 3 sections, 2 to check": a step's name is worked out as
+# it starts, from the steps before it, and the jobs endpoint lists it. The
+# step runs even when the job failed, which a refusal does on purpose (the
+# run shows failed, with the reason in that name). Its name must start
+# "Result: " (RESULT_PREFIX in api/_lib/github.ts).
+#
+# Claude, by workload identity, as the evals sign in (eval.yml): the job's
+# identity token traded for a short-lived Claude token, with no stored key.
+# The Console rule those IDs name (boardgames-eval) must trust this workflow
+# too, or the draft fails at its first call. The database is production's,
+# with its write token, the repository secrets Index files already holds:
+#
+#   TURSO_PRODUCTION_URL, TURSO_PRODUCTION_TOKEN
+#
+# Nothing here sleeps or polls: the site reads the run when the owner opens
+# the game, and later jobs will follow this one by `needs:`.
+on:
+  workflow_dispatch:
+    inputs:
+      game:
+        description: The id of the game to fill in
+        type: string
+        required: true
+
+# The name the Actions tab shows, and what lets a run be found by its game.
+run-name: Fill in ${{ inputs.game }}
+
+# One run at a time for a game: the site starts one at a time already, and
+# this holds for a run started by hand. Only the run going is let finish: a
+# run still pending is replaced by a newer one for the game.
+concurrency:
+  group: fill-in-${{ inputs.game }}
+  cancel-in-progress: false
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+permissions:
+  contents: read
+
+jobs:
+  write-up:
+    name: draft the write-up
+    runs-on: ubuntu-latest
+    # Only a hang limit: a draft takes under a minute, and installing the
+    # dependencies a few more.
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # The job's OIDC token, traded for a Claude token (see above).
+      id-token: write
+    steps:
+      # Production's database is written by main's code only, as its deploys
+      # are (scripts/db-migrate.ts): a branch's script could write anything.
+      - name: Production runs from main only
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Fill in writes production's database, so it runs from main, not ${GITHUB_REF_NAME}"
+          exit 1
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      # Fetched just before the draft, written where only this job reads it,
+      # and never printed: the Console refuses the same token twice.
+      - name: Fetch an identity token for Claude
+        run: |
+          umask 077
+          curl -sS --fail -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https%3A%2F%2Fapi.anthropic.com" \
+            | jq -er .value > "$RUNNER_TEMP/anthropic-identity.jwt"
+
+      # The input goes in through the environment, not into the script's text.
+      - name: Draft the write-up
+        id: draft
+        env:
+          GAME: ${{ inputs.game }}
+          # Workload identity federation: the rule boardgames-eval trusts
+          # this repository's GitHub Actions runs, as the service account it
+          # names, billing the evals' own workspace and cap. These IDs
+          # aren't secret.
+          ANTHROPIC_FEDERATION_RULE_ID: fdrl_01Qd7UWpJZ8JALCG74jR758U
+          ANTHROPIC_ORGANIZATION_ID: 22970ab4-b9f2-4f4b-a7d7-d2e0bab4fcac
+          ANTHROPIC_SERVICE_ACCOUNT_ID: svac_01WU7sUmtPabMX6FRkeAhyaS
+          ANTHROPIC_WORKSPACE_ID: wrkspc_01EE5J3kTeDnWXbGmR9TaixU
+          ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/anthropic-identity.jwt
+          TURSO_URL: ${{ secrets.TURSO_PRODUCTION_URL }}
+          TURSO_TOKEN: ${{ secrets.TURSO_PRODUCTION_TOKEN }}
+        run: node scripts/fill-in-write-up.ts "$GAME"
+
+      # What the site reads (see above). Empty if the script died before it
+      # wrote a line, which the box reads as no result line. A cancelled run
+      # (the game was removed) has no one to tell.
+      - name: "Result: ${{ steps.draft.outputs.summary }}"
+        if: ${{ !cancelled() }}
+        env:
+          SUMMARY: ${{ steps.draft.outputs.summary }}
+        run: echo "$SUMMARY"
