@@ -33,6 +33,10 @@ export function fakeStore(files: Record<string, string | Uint8Array> = {}): Fake
       store.writes.push({ path, replace, contentType, maxAge });
       return Promise.resolve();
     },
+    remove: (path) => {
+      held.delete(path);
+      return Promise.resolve();
+    },
   };
   return store;
 }
