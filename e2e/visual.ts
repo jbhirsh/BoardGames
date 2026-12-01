@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, CHAT_ANSWER, authRefusal, operationOf, refusal, stubAuth, stubOperation } from './fixtures';
 import { artPath } from './fixtures/files';
-import { GAMES, LOST_CITIES_DRAFT, movedAnswer } from './games';
+import { GAMES, LOST_CITIES_DRAFT, LOST_CITIES_REVIEW, movedAnswer } from './games';
 
 /**
  * Visual regression's pages and states (the visual*.spec.ts files), and how
@@ -823,7 +823,51 @@ export const GAMES_STATES: Scenario[] = [
       await box.scrollIntoViewIfNeeded();
     },
   },
+  {
+    // A rulebook found and previewed, waiting in the box for the owner to approve it (#391).
+    name: 'fill-in-review',
+    open: async (page) => {
+      await answer(page, 'FillInRun', { fillInRun: FILL_IN_PREVIEWED });
+      await answer(page, 'RulebookReview', { rulebookReview: LOST_CITIES_REVIEW });
+      await fillingIn(page);
+      const panel = page.getByRole('group', { name: 'Rulebook found for Lost Cities' });
+      await expect(panel.getByRole('button', { name: 'Approve' })).toBeVisible();
+      await expect(panel.getByRole('img')).toBeVisible();
+      await panel.scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    // A search that found nothing right: its line in the box, with Fill in to search again.
+    name: 'fill-in-not-found',
+    open: async (page) => {
+      await answer(page, 'FillInRun', {
+        fillInRun: {
+          ...FILL_IN_RUN,
+          state: 'SUCCEEDED',
+          jobs: [
+            { name: 'find', state: 'SUCCEEDED', summary: 'Nothing right found: no copy passed its checks.' },
+            { name: 'write-up', state: 'SUCCEEDED', summary: 'Drafted: 3 sections' },
+          ],
+        },
+      });
+      await fillingIn(page);
+      const box = page.getByRole('region', { name: 'Fill in this game' });
+      await expect(box.getByText('Nothing right found: no copy passed its checks.')).toBeVisible();
+      await box.scrollIntoViewIfNeeded();
+    },
+  },
 ];
+
+/** A run whose search found a rulebook and previewed it, as the owner's query answers it. */
+const FILL_IN_PREVIEWED = {
+  available: true,
+  state: 'SUCCEEDED',
+  url: 'https://github.com/jbhirsh/BoardGames/actions/runs/101',
+  jobs: [
+    { name: 'find', state: 'SUCCEEDED', summary: "Found: www.example-publisher.test, the publisher's own site" },
+    { name: 'preview', state: 'SUCCEEDED', summary: 'Ready to review: 8 pages from www.example-publisher.test' },
+  ],
+};
 
 /** A fill-in run going, as the owner's query answers it. */
 const FILL_IN_RUN = {
