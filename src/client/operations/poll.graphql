@@ -1,0 +1,68 @@
+# Game night polls (#291): the poll page (hooks/usePoll.ts), the owner's Start a
+# poll sheet and the friends' search for a game to add. Every one is sent as a
+# JSON POST, the polls' reads included (client/pollApi.ts): a poll's id and a
+# voter's are never in a URL.
+
+fragment PollShown on Poll {
+  id
+  title
+  games
+  addedGames {
+    key
+    name
+    players
+    dur
+    img
+    awards {
+      name
+      year
+      result
+    }
+    addedBy
+  }
+  closesAt
+  ballots {
+    name
+    picks
+  }
+  mine {
+    name
+    picks
+  }
+}
+
+query Poll($id: String!, $voterId: String) {
+  poll(id: $id, voterId: $voterId) {
+    ...PollShown
+  }
+}
+
+query SearchPollGames($query: String!) {
+  searchPollGames(query: $query) {
+    id
+    name
+    year
+    players
+    dur
+    desc
+    img
+  }
+}
+
+mutation CreatePoll($title: String!, $games: [String!]!) {
+  createPoll(title: $title, games: $games) {
+    id
+  }
+}
+
+mutation SetBallot($pollId: String!, $voterId: String!, $name: String!, $picks: [String!]!) {
+  setBallot(pollId: $pollId, voterId: $voterId, name: $name, picks: $picks) {
+    ...PollShown
+  }
+}
+
+mutation AddPollGame($pollId: String!, $voterId: String!, $name: String!, $bggId: Int!) {
+  addPollGame(pollId: $pollId, voterId: $voterId, name: $name, bggId: $bggId) {
+    ...PollShown
+  }
+}

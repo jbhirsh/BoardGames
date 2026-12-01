@@ -327,3 +327,88 @@ export async function lookupById(
   if (!token) return { outcome: 'no-token' };
   return detailsOf(id, token, fetchLike, Date.now() + budgetMs);
 }
+
+/** One game in a poll's search: what BGG has, enough to pick it by. */
+interface PollSearchHit {
+  id: number;
+  name: string;
+  year?: number;
+  min: number;
+  max: number;
+  mins: number;
+  /** BGG's description, cleaned to a short plain-text run. */
+  desc: string;
+  img?: string;
+}
+
+/** Every `<item>` of a search answer, with its BGG id, name and year (boardgames only: the search asks for no other type). */
+export function parseSearchItems(xml: string): SearchMatch[] {
+  return (xml.match(/<item\b[\s\S]*?<\/item>/g) ?? []).flatMap((item) => {
+    const id = Number(attr(item, 'id') ?? NaN);
+    if (!Number.isInteger(id) || id < 1) return [];
+    const name = decodeEntities(/<name[^>]*value="([^"]*)"/.exec(item)?.[1] ?? '');
+    if (!name) return [];
+    const year = Number(/<yearpublished[^>]*value="(\d+)"/.exec(item)?.[1]) || undefined;
+    return [{ id, name, ...(year ? { year } : {}) }];
+  });
+}
+
+/** A `/thing` answer for several ids, read one item at a time. */
+export function parseThings(xml: string): GameDetails[] {
+  return (xml.match(/<item\b[\s\S]*?<\/item>/g) ?? []).flatMap((item) => {
+    const details = parseThing(item);
+    return details ? [details] : [];
+  });
+}
+
+/** The most results one poll search shows. */
+const POLL_HITS_MAX = 10;
+
+export type PollSearchResult =
+  { outcome: 'found'; hits: PollSearchHit[] } | Exclude<LookupResult, { outcome: 'found' | 'ambiguous' }>;
+
+/**
+ * What a friend's search for a game of their own finds: BGG's search for
+ * boardgames by name, then one `thing` call for the first ten, so each hit
+ * has its photo, players, time and description to be picked by. The same
+ * outcomes as a lookup, `no-match` for no hits.
+ */
+export async function searchGames(
+  query: string,
+  token: string | undefined,
+  fetchLike: FetchLike = fetch,
+  budgetMs = 6000,
+): Promise<PollSearchResult> {
+  if (!token) return { outcome: 'no-token' };
+  const deadline = Date.now() + budgetMs;
+  const found = await get(
+    fetchLike,
+    `${BASE}/search?type=boardgame&query=${encodeURIComponent(query)}`,
+    deadline,
+    token,
+  );
+  if (!found.ok) return found.result;
+  const items = parseSearchItems(found.body).slice(0, POLL_HITS_MAX);
+  if (items.length === 0) return { outcome: 'no-match' };
+  const things = await get(fetchLike, `${BASE}/thing?id=${items.map((i) => i.id).join(',')}`, deadline, token);
+  if (!things.ok) return things.result;
+  const byId = new Map(parseThings(things.body).map((d) => [d.bggId, d]));
+  const hits = items.flatMap((i) => {
+    const d = byId.get(i.id);
+    return d?.name
+      ? [
+          {
+            id: i.id,
+            name: d.name,
+            ...(d.year ? { year: d.year } : i.year ? { year: i.year } : {}),
+            min: d.min,
+            max: d.max,
+            mins: d.mins,
+            desc: d.desc,
+            ...(d.img ? { img: d.img } : {}),
+          },
+        ]
+      : [];
+  });
+  return hits.length === 0 ? { outcome: 'no-match' } : { outcome: 'found', hits };
+}

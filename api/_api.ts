@@ -3,7 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { ART_MAX_AGE, blobBaseUrl, type FileStoreDeps } from './_lib/blobFiles.js';
 import { ART_BUDGET_MS, downloadArt, locateArt, storeFailure, toBoxArt, type ArtDeps } from './_lib/boxArt.js';
-import { bggSpelling, fetchBggItem, lookupById, lookupGame } from './_lib/bgg.js';
+import { bggSpelling, fetchBggItem, lookupById, lookupGame, searchGames } from './_lib/bgg.js';
 import { isJsonRequest } from './_lib/json.js';
 import { ownerEmail, baseUrl, resendMailer, type Mailer } from './_lib/mail.js';
 import { CLAUDE_MAX_RETRIES } from './_lib/claude.js';
@@ -251,6 +251,12 @@ function buildDeps(): ApiDeps {
         const client = await claudeClient();
         return phase('claude', () => streamRulesAnswer(client, options));
       },
+    },
+    polls: {
+      db,
+      search: (query) => phase('bgg.poll-search', () => searchGames(query, process.env.BGG_API_TOKEN, fetch, 6000)),
+      lookupById: (bggId) =>
+        phase('bgg.poll-lookup-by-id', () => lookupById(bggId, process.env.BGG_API_TOKEN, fetch, 6000)),
     },
     writeUp: {
       db,

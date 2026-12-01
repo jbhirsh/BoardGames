@@ -83,6 +83,7 @@ export function testApi(over: (deps: ApiDeps) => Partial<ApiDeps> = () => ({})):
       spend: null,
       streamRulesAnswer: async () => (async function* () {})(),
     },
+    polls: { db, search: null, lookupById: null, now: () => 5000, randomId: () => '0123456789abcdef' },
     writeUp: {
       db,
       draft: async () => ({ text: '', stop: 'end_turn', refusal: null }),

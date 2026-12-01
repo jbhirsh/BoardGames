@@ -1,0 +1,363 @@
+// @vitest-environment node
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { pollBallots, pollGames, polls } from '../../api/_db/schema';
+import type { LookupResult, PollSearchResult } from '../../api/_lib/bgg';
+import { OWNER_COOKIE, testApi, type TestApi } from './helpers/api';
+import { curated, seed } from './helpers/rows';
+
+// Game night polls (api/_resolvers/polls.ts) through the API, on a test database.
+
+const OWNER = { cookie: OWNER_COOKIE };
+const POLL = '0123456789abcdef';
+const ANON = 'anon-aaaaaaaa';
+const OTHER = 'anon-bbbbbbbb';
+
+const POLL_FIELDS =
+  'id title games closesAt addedGames { key name players dur img awards { name year result } addedBy } ballots { name picks } mine { name picks }';
+const READ = `query ($id: String!, $voterId: String) { poll(id: $id, voterId: $voterId) { ${POLL_FIELDS} } }`;
+const CREATE = `mutation ($title: String!, $games: [String!]!) { createPoll(title: $title, games: $games) { ${POLL_FIELDS} } }`;
+const BALLOT = `mutation ($pollId: String!, $voterId: String!, $name: String!, $picks: [String!]!) { setBallot(pollId: $pollId, voterId: $voterId, name: $name, picks: $picks) { ${POLL_FIELDS} } }`;
+const ADD = `mutation ($pollId: String!, $voterId: String!, $name: String!, $bggId: Int!) { addPollGame(pollId: $pollId, voterId: $voterId, name: $name, bggId: $bggId) { ${POLL_FIELDS} } }`;
+const SEARCH = 'query ($query: String!) { searchPollGames(query: $query) { id name year players dur desc img } }';
+
+const shelf = (id: string, name: string, over = {}) => curated({ id, name, status: 'owned', source: 'owner', ...over });
+
+const apis: TestApi[] = [];
+async function api(over?: Parameters<typeof testApi>[0]): Promise<TestApi> {
+  const made = testApi(over);
+  apis.push(made);
+  await seed(await made.db(), {
+    gameRows: [
+      shelf('azul', 'Azul', { bggId: 230802, players: '2–4', dur: '30–45 min' }),
+      shelf('catan', 'Catan', { bggId: 13 }),
+      curated({ id: 'wanted', name: 'Wanted', bggId: 999 }),
+    ],
+  });
+  return made;
+}
+afterEach(async () => {
+  await Promise.all(apis.splice(0).map((a) => a.close()));
+});
+
+/** A poll open at the fixed test clock (5000), with the owner's games, written straight in. */
+async function openPoll(a: TestApi, over: Partial<typeof polls.$inferInsert> = {}) {
+  await (
+    await a.db()
+  )
+    .insert(polls)
+    .values({ id: POLL, title: 'Game night', games: ['azul', 'catan'], closesAt: 9_999_999, ...over });
+}
+
+const found = (over = {}): LookupResult => ({
+  outcome: 'found',
+  details: {
+    bggId: 266192,
+    name: 'Wingspan',
+    year: 2019,
+    min: 1,
+    max: 5,
+    mins: 70,
+    desc: 'Birds.',
+    kw: [],
+    img: 'https://cf.geekdo-images.com/wingspan.jpg',
+    categories: [],
+    mechanics: [],
+    section: 'strategy',
+    honours: [{ name: 'Kennerspiel des Jahres', year: 2019, result: 'Winner' }],
+    ...over,
+  } as never,
+});
+
+describe('createPoll', () => {
+  it('is the owner’s, as JSON', async () => {
+    const a = await api();
+    const res = await a.run(CREATE, { title: 'T', games: ['azul'] });
+    expect(res.errors[0].extensions?.code).toBe('FORBIDDEN');
+    const html = await a.run(
+      CREATE,
+      { title: 'T', games: ['azul'] },
+      { ...OWNER, contentType: 'application/x-www-form-urlencoded' },
+    );
+    expect(html.errors.length).toBeGreaterThan(0);
+  });
+
+  it('makes a poll closing in 7 days, with its games in order, deduped, and a cleaned title', async () => {
+    const a = await api();
+    const res = await a.run(CREATE, { title: '  Fri​\nnight  ', games: ['catan', 'azul', 'catan'] }, OWNER);
+    expect(res.errors).toEqual([]);
+    expect(res.data).toMatchObject({
+      createPoll: {
+        id: POLL,
+        title: 'Frinight',
+        games: ['catan', 'azul'],
+        closesAt: 5000 + 7 * 86_400_000,
+        ballots: [],
+        mine: null,
+        addedGames: [],
+      },
+    });
+  });
+
+  it('turns an empty title into "Game night"', async () => {
+    const a = await api();
+    const res = await a.run(CREATE, { title: ' \n ', games: ['azul'] }, OWNER);
+    expect(res.data).toMatchObject({ createPoll: { title: 'Game night' } });
+  });
+
+  it('refuses no games, more than 40, a malformed slug, and a game that is not on the shelf', async () => {
+    const a = await api();
+    for (const games of [
+      [],
+      Array.from({ length: 41 }, (_, i) => `g-${i}`),
+      ['Bad Id'],
+      ['wanted'],
+      ['azul', 'nope'],
+    ]) {
+      const res = await a.run(CREATE, { title: 'T', games }, OWNER);
+      expect(res.errors[0].extensions?.code).toBe('BAD_REQUEST');
+    }
+    expect(await (await a.db()).select().from(polls)).toEqual([]);
+  });
+
+  it('fails on a colliding id rather than sending the owner to someone else’s poll', async () => {
+    const a = await api();
+    await openPoll(a);
+    const res = await a.run(CREATE, { title: 'T', games: ['azul'] }, OWNER);
+    expect(res.errors.length).toBe(1);
+    expect((await (await a.db()).select().from(polls))[0].title).toBe('Game night');
+  });
+});
+
+describe('poll', () => {
+  it('answers one message for a malformed, missing and closed id', async () => {
+    const a = await api();
+    await openPoll(a, { id: 'fedcba9876543210', closesAt: 5000 });
+    for (const id of ['nope', POLL, 'fedcba9876543210']) {
+      const res = await a.run(READ, { id });
+      expect(res.errors[0].message).toBe('This poll has closed, or the link is wrong');
+      expect(res.errors[0].extensions?.code).toBe('NOT_FOUND');
+    }
+  });
+
+  it('is refused as a GET, which would put the ids in a logged URL', async () => {
+    const a = await api();
+    await openPoll(a);
+    const url = `/api/graphql?query=${encodeURIComponent(READ)}&variables=${encodeURIComponent(JSON.stringify({ id: POLL }))}`;
+    const res = await a.fetch(url, { headers: { 'x-graphql-yoga-csrf': '1', accept: 'application/json' } });
+    const body = (await res.json()) as { errors?: { message: string }[] };
+    expect(body.errors?.[0].message).toBe('this must be sent as JSON');
+  });
+
+  it('answers everyone’s ballot but the caller’s, and the caller’s own, and never a voter id', async () => {
+    const a = await api();
+    await openPoll(a);
+    await (await a.db()).insert(pollBallots).values([
+      { pollId: POLL, anonId: ANON, name: 'Sam', picks: ['azul'] },
+      { pollId: POLL, anonId: OTHER, name: 'Dana', picks: ['catan', 'azul'] },
+    ]);
+    const res = await a.run(READ, { id: POLL, voterId: ANON });
+    expect(res.data).toMatchObject({
+      poll: { ballots: [{ name: 'Dana', picks: ['catan', 'azul'] }], mine: { name: 'Sam', picks: ['azul'] } },
+    });
+    const raw = JSON.stringify(res.data) + JSON.stringify((await a.run(READ, { id: POLL })).data);
+    expect(raw).not.toContain(ANON);
+    expect(raw).not.toContain(OTHER);
+    const anon = await a.run(READ, { id: POLL, voterId: 'bad id' });
+    expect(anon.data).toMatchObject({ poll: { mine: null, ballots: [{ name: 'Dana' }, { name: 'Sam' }] } });
+  });
+
+  it('still reads a poll whose game was removed from the shelf, and Remove of that game still works', async () => {
+    const a = await api();
+    await openPoll(a);
+    const removed = await a.run('mutation ($id: String!) { removeGame(id: $id) }', { id: 'azul' }, OWNER);
+    expect(removed.errors).toEqual([]);
+    const res = await a.run(READ, { id: POLL });
+    expect(res.data).toMatchObject({ poll: { games: ['azul', 'catan'] } });
+  });
+});
+
+describe('setBallot', () => {
+  const vote = (a: TestApi, picks: string[], over = {}) =>
+    a.run(BALLOT, { pollId: POLL, voterId: ANON, name: 'Sam', picks, ...over });
+
+  it('sets a ballot, replaces it whole, and withdraws it with no picks', async () => {
+    const a = await api();
+    await openPoll(a);
+    expect((await vote(a, ['azul'])).data).toMatchObject({ setBallot: { mine: { name: 'Sam', picks: ['azul'] } } });
+    expect((await vote(a, ['catan', 'azul', 'catan'], { name: ' Samuel ' })).data).toMatchObject({
+      setBallot: { mine: { name: 'Samuel', picks: ['catan', 'azul'] }, ballots: [] },
+    });
+    expect((await vote(a, [])).data).toMatchObject({ setBallot: { mine: null } });
+    expect(await (await a.db()).select().from(pollBallots)).toEqual([]);
+  });
+
+  it('refuses a game that is not in the poll, a malformed pick, a bad name and a bad voter id', async () => {
+    const a = await api();
+    await openPoll(a);
+    expect((await vote(a, ['seti'])).errors[0].message).toBe("Those games aren't in this poll");
+    expect((await vote(a, ['Bad Id'])).errors[0].message).toBe('invalid picks');
+    expect((await vote(a, ['azul'], { name: '<b>x' })).errors[0].extensions?.code).toBe('BAD_REQUEST');
+    expect((await vote(a, ['azul'], { voterId: 'x' })).errors[0].message).toBe('invalid voterId');
+    expect(await (await a.db()).select().from(pollBallots)).toEqual([]);
+  });
+
+  it('is refused on a closed or unknown poll, for a write and for a withdrawal alike', async () => {
+    const a = await api();
+    await openPoll(a, { closesAt: 5000 });
+    expect((await vote(a, ['azul'])).errors[0].extensions?.code).toBe('NOT_FOUND');
+    expect((await vote(a, [])).errors[0].extensions?.code).toBe('NOT_FOUND');
+    expect((await vote(a, ['azul'], { pollId: 'fedcba9876543210' })).errors[0].extensions?.code).toBe('NOT_FOUND');
+  });
+
+  it('takes a game a friend added as a pick', async () => {
+    const a = await api();
+    await openPoll(a);
+    await (await a.db()).insert(pollGames).values({
+      pollId: POLL,
+      key: 'bgg:266192',
+      name: 'Wingspan',
+      players: '1–5',
+      dur: '1 hr 10 min',
+      img: null,
+      awards: [],
+      addedBy: 'Dana',
+    });
+    expect((await vote(a, ['bgg:266192', 'azul'])).data).toMatchObject({
+      setBallot: { mine: { picks: ['bgg:266192', 'azul'] } },
+    });
+  });
+
+  it('keeps every ballot when many browsers write at once, with no cap', async () => {
+    const a = await api();
+    await openPoll(a);
+    const ids = Array.from({ length: 40 }, (_, i) => `anon-${String(i).padStart(8, '0')}`);
+    const results = await Promise.all(ids.map((voterId, i) => vote(a, ['azul'], { voterId, name: `Voter${i}` })));
+    expect(results.every((r) => r.errors.length === 0)).toBe(true);
+    expect((await (await a.db()).select().from(pollBallots)).length).toBe(40);
+  });
+});
+
+describe('searchPollGames', () => {
+  const hits: PollSearchResult = {
+    outcome: 'found',
+    hits: [
+      {
+        id: 266192,
+        name: 'Wingspan',
+        year: 2019,
+        min: 1,
+        max: 5,
+        mins: 70,
+        desc: 'Birds.',
+        img: 'https://cf.geekdo-images.com/w.jpg',
+      },
+    ],
+  };
+
+  it('answers each hit with its photo, players, time and description', async () => {
+    const search = vi.fn(async () => hits);
+    const a = await api((d) => ({ polls: { ...d.polls, search } }));
+    const res = await a.run(SEARCH, { query: ' wingspan ' });
+    expect(search).toHaveBeenCalledWith('wingspan');
+    expect(res.data).toEqual({
+      searchPollGames: [
+        {
+          id: 266192,
+          name: 'Wingspan',
+          year: 2019,
+          players: '1–5',
+          dur: '1 hr 10 min',
+          desc: 'Birds.',
+          img: 'https://cf.geekdo-images.com/w.jpg',
+        },
+      ],
+    });
+  });
+
+  it('answers none for no match, and says when BoardGameGeek is unavailable', async () => {
+    const none = await api((d) => ({ polls: { ...d.polls, search: async () => ({ outcome: 'no-match' }) } }));
+    expect((await none.run(SEARCH, { query: 'zzzz' })).data).toEqual({ searchPollGames: [] });
+    for (const outcome of ['no-token', 'refused', 'unavailable'] as const) {
+      const down = await api((d) => ({ polls: { ...d.polls, search: async () => ({ outcome }) as never } }));
+      expect((await down.run(SEARCH, { query: 'wing' })).errors[0].extensions?.code).toBe('UNAVAILABLE');
+    }
+    const unset = await api();
+    expect((await unset.run(SEARCH, { query: 'wing' })).errors[0].extensions?.code).toBe('UNAVAILABLE');
+  });
+
+  it('refuses a query under 2 or over 80 characters', async () => {
+    const a = await api((d) => ({ polls: { ...d.polls, search: async () => hits } }));
+    for (const query of ['a', ' ', 'x'.repeat(81)])
+      expect((await a.run(SEARCH, { query })).errors[0].extensions?.code).toBe('BAD_REQUEST');
+  });
+});
+
+describe('addPollGame', () => {
+  const add = (a: TestApi, bggId: number, over = {}) =>
+    a.run(ADD, { pollId: POLL, voterId: ANON, name: 'Dana', bggId, ...over });
+
+  it('adds a game from what the server fetched, with its awards, and a repeat changes nothing', async () => {
+    const lookupById = vi.fn(async () => found());
+    const a = await api((d) => ({ polls: { ...d.polls, lookupById } }));
+    await openPoll(a);
+    const res = await add(a, 266192);
+    expect(res.errors).toEqual([]);
+    expect(res.data).toMatchObject({
+      addPollGame: {
+        addedGames: [
+          {
+            key: 'bgg:266192',
+            name: 'Wingspan',
+            players: '1–5',
+            dur: '1 hr 10 min',
+            img: 'https://cf.geekdo-images.com/wingspan.jpg',
+            addedBy: 'Dana',
+            awards: [{ name: 'Kennerspiel des Jahres', year: 2019, result: 'Winner' }],
+          },
+        ],
+      },
+    });
+    await add(a, 266192, { name: 'Sam' });
+    const rows = await (await a.db()).select().from(pollGames);
+    expect(rows.length).toBe(1);
+    expect(rows[0].addedBy).toBe('Dana');
+  });
+
+  it('adds a game that is on the shelf as its slug, and leaves one already in the poll alone', async () => {
+    const lookupById = vi.fn(async () => found());
+    const a = await api((d) => ({ polls: { ...d.polls, lookupById } }));
+    await openPoll(a, { games: ['azul'] });
+    expect((await add(a, 13)).data).toMatchObject({ addPollGame: { addedGames: [{ key: 'catan', name: 'Catan' }] } });
+    await add(a, 230802);
+    const keys = (await (await a.db()).select().from(pollGames)).map((g) => g.key);
+    expect(keys).toEqual(['catan']);
+    expect(lookupById).not.toHaveBeenCalled();
+  });
+
+  it('treats a game on the wishlist as any other BoardGameGeek game', async () => {
+    const lookupById = vi.fn(async () => found({ bggId: 999, name: 'Wanted' }));
+    const a = await api((d) => ({ polls: { ...d.polls, lookupById } }));
+    await openPoll(a);
+    expect((await add(a, 999)).data).toMatchObject({ addPollGame: { addedGames: [{ key: 'bgg:999' }] } });
+  });
+
+  it('refuses a closed poll, a bad name or id, and says when BoardGameGeek has nothing or is unavailable', async () => {
+    const a = await api((d) => ({ polls: { ...d.polls, lookupById: async () => ({ outcome: 'unavailable' }) } }));
+    await openPoll(a);
+    expect((await add(a, 1)).errors[0].extensions?.code).toBe('UNAVAILABLE');
+    expect((await add(a, 0)).errors[0].message).toBe('invalid bggId');
+    expect((await add(a, 1, { name: '' })).errors[0].extensions?.code).toBe('BAD_REQUEST');
+    await (await a.db()).update(polls).set({ closesAt: 5000 });
+    expect((await add(a, 1)).errors[0].extensions?.code).toBe('NOT_FOUND');
+    const none = await api((d) => ({ polls: { ...d.polls, lookupById: async () => ({ outcome: 'no-match' }) } }));
+    await openPoll(none);
+    expect((await add(none, 1)).errors[0].extensions?.code).toBe('NOT_FOUND');
+    expect(await (await a.db()).select().from(pollGames)).toEqual([]);
+  });
+
+  it('is unavailable where BoardGameGeek is not configured', async () => {
+    const a = await api();
+    await openPoll(a);
+    expect((await add(a, 266192)).errors[0].extensions?.code).toBe('UNAVAILABLE');
+  });
+});

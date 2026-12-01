@@ -273,6 +273,61 @@ export const fillInRuns = sqliteTable('fill_in_runs', {
   startedAt: integer('started_at').notNull(),
 });
 
+/**
+ * A game night poll (#291): a title, the games the owner picked from the
+ * shelf as slugs (a JSON list, with no foreign key and no row keyed by a
+ * `games` id, so Remove (api/_resolvers/removal.ts) has nothing to delete
+ * here: a game removed afterwards is dropped by the page), and when it
+ * closes. `id` is the link, 16 hex characters of randomness, so the link is
+ * the capability. A closed poll is refused on read (polls.ts); nothing
+ * deletes its rows (no sweep: the owner's decision), so they stay, unreachable.
+ */
+export const polls = sqliteTable('polls', {
+  id: text('id').primaryKey(),
+  title: text('title').notNull(),
+  games: text('games', { mode: 'json' }).$type<string[]>().notNull(),
+  /** In ms, 7 days after it was made. */
+  closesAt: integer('closes_at').notNull(),
+});
+
+/** One browser's ballot in a poll: its first name and every game it ticked (a slug, or an added game's key). Replaced whole on each tick. */
+export const pollBallots = sqliteTable(
+  'poll_ballots',
+  {
+    pollId: text('poll_id')
+      .notNull()
+      .references(() => polls.id),
+    /** The anonymous id the browser keeps (the wishlist votes' too); never answered. */
+    anonId: text('anon_id').notNull(),
+    name: text('name').notNull(),
+    picks: text('picks', { mode: 'json' }).$type<string[]>().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.pollId, t.anonId] })],
+);
+
+/**
+ * A game a friend added to a poll from BoardGameGeek's search. `key` is
+ * `bgg:<id>`, or, for a game that is already on the shelf, its slug; the
+ * details are what the server fetched, never what the browser sent.
+ */
+export const pollGames = sqliteTable(
+  'poll_games',
+  {
+    pollId: text('poll_id')
+      .notNull()
+      .references(() => polls.id),
+    key: text('key').notNull(),
+    name: text('name').notNull(),
+    players: text('players').notNull(),
+    dur: text('dur').notNull(),
+    img: text('img'),
+    awards: text('awards', { mode: 'json' }).$type<StoredHonour[]>().notNull(),
+    /** The first name the friend gave, kept as written. */
+    addedBy: text('added_by').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.pollId, t.key] })],
+);
+
 /** Where a friend's suggestion is: waiting, decided, its email failed, or its game removed after approval (the game deleted, `gameId` none). */
 export const SUGGESTION_STATUSES = ['pending', 'approved', 'denied', 'unsent', 'removed'] as const;
 /** Who put a suggestion on the list: a friend, or the owner directly. */

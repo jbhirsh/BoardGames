@@ -5,6 +5,9 @@ import {
   checked,
   gameRow,
   ownerAwardRow,
+  pollBallotRow,
+  pollGameRow,
+  pollRow,
   rateLimitRow,
   suggestionRow,
   voteRow,
@@ -135,5 +138,38 @@ describe('the rows the database takes', () => {
     const [only, ...more] = problems(voteRow, null);
     expect(only).toMatch(/^ {2}\(row\): /);
     expect(more).toEqual([]);
+  });
+});
+
+describe('the poll rows', () => {
+  const poll = { id: '0123456789abcdef', title: 'Game night', games: ['azul'], closesAt: 1_000 };
+  const ballot = { pollId: poll.id, anonId: 'anon-aaaaaaaa', name: 'Sam', picks: ['azul', 'bgg:266192'] };
+  const added = {
+    pollId: poll.id,
+    key: 'bgg:266192',
+    name: 'Wingspan',
+    players: '1–5',
+    dur: '1 hr 10 min',
+    img: null,
+    awards: [],
+    addedBy: 'Dana',
+  };
+
+  it('pass as they are when they keep every rule', () => {
+    expect(checked(pollRow, poll, 'it')).toEqual(poll);
+    expect(checked(pollBallotRow, ballot, 'it')).toEqual(ballot);
+    expect(checked(pollGameRow, added, 'it')).toEqual(added);
+  });
+
+  it('name each rule they break', () => {
+    expect(problems(pollRow, { ...poll, id: 'XYZ', games: [], title: '' })).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('16 hex'),
+        expect.stringContaining('at least one game'),
+        expect.stringContaining('has a title'),
+      ]),
+    );
+    expect(problems(pollBallotRow, { ...ballot, name: '<b>', picks: ['azul', 'azul'] }).length).toBe(2);
+    expect(problems(pollGameRow, { ...added, key: 'Bad Key', img: 'ftp://x' }).length).toBe(2);
   });
 });
