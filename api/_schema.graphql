@@ -46,6 +46,12 @@ type Query {
   this deployment can't reach GitHub (a preview).
   """
   fillInRun(id: String!): FillInRun!
+
+  """
+  Owner, as JSON: the rulebook the game's latest fill-in run found and
+  previewed, for the owner to approve; `waiting` is false when there is none.
+  """
+  rulebookReview(id: String!): RulebookReview!
 }
 
 type Mutation {
@@ -133,6 +139,20 @@ type Mutation {
   when GitHub won't start it (DISPATCH_FAILED); the game is untouched then.
   """
   startFillIn(id: String!): FillInRun!
+
+  """
+  Owner, as JSON: approves the rulebook under review. The run's publish part
+  starts (it goes in the store and is indexed, then the write-up is drafted
+  from it); answers the run now going. REVIEW_GONE (409) when there is no
+  review any more, and Fill in's refusals.
+  """
+  approveRulebook(id: String!, hash: String!): FillInRun!
+
+  """
+  Owner, as JSON: turns the rulebook under review down; the write-up is
+  drafted from the description alone. Refused as approveRulebook is.
+  """
+  turnDownRulebook(id: String!, hash: String!): FillInRun!
 }
 
 type Subscription {
@@ -350,9 +370,34 @@ type FillInRun {
   url: String
 }
 
+"A rulebook a fill-in run found, as the owner reviews it before it goes public. Its words are Claude's, kept plain."
+type RulebookReview {
+  waiting: Boolean!
+  "Where it was found: the PDF's address, to open at its source."
+  url: String
+  host: String
+  publisher: String
+  "Whose site it came from: the publisher's, or not."
+  sourceWords: String
+  pages: Int
+  size: Int
+  "The PDF's hash: Approve and Turn down send it back, naming what the owner saw."
+  hash: String
+  checks: [ReviewCheck!]!
+  "The PDF's first pages, each as a data address."
+  pictures: [String!]!
+}
+
+"One thing Claude checked about a found rulebook."
+type ReviewCheck {
+  label: String!
+  ok: Boolean!
+  note: String!
+}
+
 "One job of a fill-in run."
 type FillInJob {
-  "The part it does: write-up."
+  "The part it does: find, preview, publish or write-up."
   name: String!
   state: FillInState!
   "Its result in one line (\"Drafted: 3 sections, 2 to check\", or why not), when it got that far."

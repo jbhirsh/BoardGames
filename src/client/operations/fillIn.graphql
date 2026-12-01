@@ -13,6 +13,37 @@ mutation StartFillIn($id: String!) {
   }
 }
 
+query RulebookReview($id: String!) {
+  rulebookReview(id: $id) {
+    waiting
+    url
+    host
+    publisher
+    sourceWords
+    pages
+    size
+    hash
+    pictures
+    checks {
+      label
+      ok
+      note
+    }
+  }
+}
+
+mutation ApproveRulebook($id: String!, $hash: String!) {
+  approveRulebook(id: $id, hash: $hash) {
+    ...Run
+  }
+}
+
+mutation TurnDownRulebook($id: String!, $hash: String!) {
+  turnDownRulebook(id: $id, hash: $hash) {
+    ...Run
+  }
+}
+
 fragment Run on FillInRun {
   available
   state

@@ -2,10 +2,20 @@ name: Fill in
 
 # What the site's Fill in button starts (#391): the work of filling a
 # collection game in, as GitHub Actions jobs, because it outgrows the site's
-# 60 s function and needs write tokens that stay in GitHub. Today it has one
-# job, which drafts the game's write-up from its rulebook and description
-# and saves the draft for the owner to review in the game's Fill in box.
-# scripts/fill-in-write-up.ts is the logic; this only calls it.
+# 60 s function and needs write tokens that stay in GitHub. Each script is
+# the logic of its job; this only calls it. By `part`:
+#
+#   find (the Fill in button, Search again): finds and judges the game's
+#     rulebook (Claude, with its web tools), previews the pick (its first page,
+#     in a job with no secret), and ENDS there, waiting for the owner to look
+#     at it in the game's Fill in box. Nothing is public yet. When nothing was
+#     found or previewed, the run goes straight on to the write-up.
+#   publish (the owner's Approve): puts the previewed PDF in Blob, records
+#     and indexes it, then drafts the write-up from it.
+#   draft (Turn down, or nothing to approve): drafts the write-up from the
+#     description alone.
+# The publish and draft parts name the find run whose review they settle
+# (`review_run`); when they end, that run's review artifact is deleted.
 #
 # Started by the site (api/_lib/github.ts, dispatching it on main with the
 # game's id, with a fine-grained token that has Actions read and write and
@@ -38,6 +48,18 @@ on:
         description: The id of the game to fill in
         type: string
         required: true
+      part:
+        description: The part to run
+        type: choice
+        options:
+          - find
+          - publish
+          - draft
+        default: find
+      review_run:
+        description: The find run whose review the publish or draft settles (the site sets it)
+        type: string
+        default: ""
 
 # The name the Actions tab shows, and what lets a run be found by its game.
 run-name: Fill in ${{ inputs.game }}
@@ -56,8 +78,198 @@ permissions:
   contents: read
 
 jobs:
+  # Looks for the rulebook (Claude, by identity; the database only read, through the production token, which can also write).
+  find:
+    name: find the rulebook
+    if: ${{ inputs.part == 'find' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      found: ${{ steps.find.outputs.found }}
+    steps:
+      - name: Production runs from main only
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Fill in reads production's database, so it runs from main, not ${GITHUB_REF_NAME}"
+          exit 1
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Fetch an identity token for Claude
+        run: |
+          umask 077
+          curl -sS --fail -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https%3A%2F%2Fapi.anthropic.com" \
+            | jq -er .value > "$RUNNER_TEMP/anthropic-identity.jwt"
+
+      - name: Find the rulebook
+        id: find
+        env:
+          GAME: ${{ inputs.game }}
+          ANTHROPIC_FEDERATION_RULE_ID: fdrl_01Qd7UWpJZ8JALCG74jR758U
+          ANTHROPIC_ORGANIZATION_ID: 22970ab4-b9f2-4f4b-a7d7-d2e0bab4fcac
+          ANTHROPIC_SERVICE_ACCOUNT_ID: svac_01WU7sUmtPabMX6FRkeAhyaS
+          ANTHROPIC_WORKSPACE_ID: wrkspc_01EE5J3kTeDnWXbGmR9TaixU
+          ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/anthropic-identity.jwt
+          TURSO_URL: ${{ secrets.TURSO_PRODUCTION_URL }}
+          TURSO_TOKEN: ${{ secrets.TURSO_PRODUCTION_TOKEN }}
+        run: node scripts/find-rulebook.ts "$GAME" "$RUNNER_TEMP/candidates"
+
+      # No secret reaches the preview job: what Claude found goes to it as an artifact.
+      - name: Hand on what was found
+        if: ${{ steps.find.outputs.found == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: rulebook-candidates
+          path: ${{ runner.temp }}/candidates/candidates.json
+          retention-days: 1
+
+      - name: "Result: ${{ steps.find.outputs.summary }}"
+        if: ${{ !cancelled() }}
+        env:
+          SUMMARY: ${{ steps.find.outputs.summary }}
+        run: echo "$SUMMARY"
+
+  # Opens the PDF Claude picked: no secret, no identity, no token, and
+  # nothing here can reach a store. What it leaves is the owner's review.
+  # (The publish job opens the PDF again, to read its text, once the owner
+  # has approved it: that approval is what gates it.)
+  preview:
+    name: preview the rulebook
+    needs: find
+    if: ${{ needs.find.outputs.found == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      previewed: ${{ steps.preview.outputs.previewed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: rulebook-candidates
+          path: ${{ runner.temp }}/candidates
+
+      - name: Preview the rulebook
+        id: preview
+        run: node scripts/preview-rulebook.ts "$RUNNER_TEMP/candidates" "$RUNNER_TEMP/review"
+
+      # What the site reads: the review's JSON and its first pages, small.
+      - name: Keep the review for the owner
+        if: ${{ steps.preview.outputs.previewed == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: rulebook-review
+          path: |
+            ${{ runner.temp }}/review/review.json
+            ${{ runner.temp }}/review/page-*.webp
+          retention-days: 3
+
+      # What publish takes: the PDF the owner saw, itself.
+      - name: Keep the PDF for Approve
+        if: ${{ steps.preview.outputs.previewed == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: rulebook-pdf
+          path: ${{ runner.temp }}/review/rulebook.pdf
+          retention-days: 3
+
+      - name: "Result: ${{ steps.preview.outputs.summary }}"
+        if: ${{ !cancelled() }}
+        env:
+          SUMMARY: ${{ steps.preview.outputs.summary }}
+        run: echo "$SUMMARY"
+
+  # Started only by the owner's Approve. The write tokens are the
+  # repository secrets Index files holds, and it shares that workflow's
+  # production group, so two writers never index at once.
+  publish:
+    name: publish the rulebook
+    if: ${{ inputs.part == 'publish' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency:
+      group: index-files-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      # Reads the find run's artifact, of this repository.
+      actions: read
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
+    steps:
+      - name: Production runs from main only
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Fill in writes production, so it runs from main, not ${GITHUB_REF_NAME}"
+          exit 1
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: rulebook-review
+          run-id: ${{ inputs.review_run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/review
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: rulebook-pdf
+          run-id: ${{ inputs.review_run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/review
+
+      - name: Publish the rulebook
+        id: publish
+        env:
+          GAME: ${{ inputs.game }}
+          BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
+          TURSO_URL: ${{ secrets.TURSO_PRODUCTION_URL }}
+          TURSO_TOKEN: ${{ secrets.TURSO_PRODUCTION_TOKEN }}
+        run: node scripts/publish-rulebook.ts "$GAME" "$RUNNER_TEMP/review" production
+
+      - name: "Result: ${{ steps.publish.outputs.summary }}"
+        if: ${{ !cancelled() }}
+        env:
+          SUMMARY: ${{ steps.publish.outputs.summary }}
+        run: echo "$SUMMARY"
+
   write-up:
     name: draft the write-up
+    # After the rulebook's jobs, wherever they were skipped or failed: the
+    # draft needs only what the game has by then. A find that left a preview
+    # for the owner ends the run instead, to wait for Approve or Turn down.
+    needs: [find, preview, publish]
+    if: ${{ !cancelled() && (inputs.part != 'find' || !(needs.preview.result == 'success' && needs.preview.outputs.previewed == 'true')) }}
     runs-on: ubuntu-latest
     # Only a hang limit: a draft takes under a minute, and installing the
     # dependencies a few more.
@@ -119,3 +331,28 @@ jobs:
         env:
           SUMMARY: ${{ steps.draft.outputs.summary }}
         run: echo "$SUMMARY"
+
+  # Once the owner has decided, or the run is over, the review is no use
+  # (and holds a stranger's PDF): the find run's artifacts are deleted.
+  clean-up:
+    name: clean up the review
+    needs: [publish, write-up]
+    # Not after a publish that failed or was cancelled (a busy production
+    # group can drop a pending job): the artifacts then stay until their
+    # 3-day retention ends. The site reads only the latest run's review, so
+    # the owner searches again rather than approving the same one.
+    if: ${{ always() && inputs.review_run != '' && needs.publish.result != 'failure' && needs.publish.result != 'cancelled' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Delete the review's artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEW_RUN: ${{ inputs.review_run }}
+          REPO: ${{ github.repository }}
+        run: |
+          for id in $(gh api "repos/$REPO/actions/runs/$REVIEW_RUN/artifacts" --jq '.artifacts[] | select(.name | startswith("rulebook-")) | .id'); do
+            gh api -X DELETE "repos/$REPO/actions/artifacts/$id"
+          done

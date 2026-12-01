@@ -119,3 +119,34 @@ export const sectionFieldClass = 'bg-surface!';
 export const removeSectionClass = `${buttonBaseClass} -mr-2 h-8 font-medium ${wordLookClass}`;
 /** Add a section: a dashed outline the width of the sections. */
 export const addSectionClass = `${buttonBaseClass} h-11 w-full border-dashed border-border2 bg-transparent text-text2 hover:not-disabled:border-blue-tint/40 hover:not-disabled:text-blue`;
+
+/** The rulebook under review (RulebookReviewPanel): a card on the box's blue, the page to turn through beside what Claude checked. */
+export const reviewPanelClass = 'flex flex-col gap-3 rounded-xl border border-border bg-surface p-3';
+/** The page column: the picture over its arrows, narrower on a narrow box. */
+export const reviewPageColumnClass = 'flex w-28 shrink-0 flex-col items-center gap-1 self-start @max-[400px]:w-24';
+/** The page being looked at, on the matte box art sits on, at its own proportions; the open icon sits in its corner. */
+export const reviewPageFrameClass =
+  'relative w-full overflow-hidden rounded-lg border border-border bg-art-matte filter-(--art-dim)';
+export const reviewPageClass = 'block w-full object-contain';
+/** Open the PDF: a small icon in the page's corner, with a 44px tap area around it. */
+export const reviewOpenClass =
+  "absolute top-1 right-1 inline-flex size-4.5 items-center justify-center rounded-sm bg-art-matte/80 text-[11px] leading-none font-bold text-on-fill no-underline after:absolute after:-inset-3.25 after:content-[''] focus-visible:outline-2 focus-visible:outline-blue";
+/** The arrows and the page's number, under the picture. */
+export const reviewPagerClass = 'flex items-center gap-1 text-[12px] text-text2';
+/** An arrow: a small visible control, with a 44px tap area around it. */
+export const reviewArrowClass =
+  "relative inline-flex size-6 cursor-pointer items-center justify-center rounded-md border border-border bg-surface text-[15px] leading-none font-semibold text-text after:absolute after:-inset-2.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-blue disabled:cursor-default disabled:opacity-40";
+/** The page beside the checks, one row; the checks under it on a narrow box. */
+export const reviewRowClass = 'flex gap-3';
+/** What Claude checked, one line each. */
+export const reviewChecksClass = 'm-0 flex min-w-0 flex-1 list-none flex-col gap-1.5 p-0 text-[12.5px] leading-5';
+/** A check that held. */
+export const reviewOkClass = 'text-text2';
+/** A check that didn't, or that the owner should read. */
+export const reviewBadClass = 'font-medium text-danger-fg';
+/** The panel's Approve, small (the tap area is the tap-target class's). */
+export const reviewApproveClass = `${buttonBaseClass} h-8 px-3.5 @max-[400px]:flex-1 ${primaryLookClass}`;
+/** The panel's Turn down, small. */
+export const reviewTurnDownClass = `${buttonBaseClass} h-8 px-3.5 @max-[400px]:flex-1 ${quietClass}`;
+/** The panel's two buttons. */
+export const reviewActionsClass = 'flex flex-wrap items-center gap-2 @max-[400px]:[&>button]:flex-1';
