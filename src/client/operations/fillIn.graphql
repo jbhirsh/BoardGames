@@ -1,0 +1,25 @@
+# The owner's Fill in button (client/fillInApi.ts, #391): each a JSON POST,
+# the owner's alone, on a game on Coming Soon or in the collection.
+
+query FillInRun($id: String!) {
+  fillInRun(id: $id) {
+    ...Run
+  }
+}
+
+mutation StartFillIn($id: String!) {
+  startFillIn(id: $id) {
+    ...Run
+  }
+}
+
+fragment Run on FillInRun {
+  available
+  state
+  url
+  jobs {
+    name
+    state
+    summary
+  }
+}

@@ -60,6 +60,7 @@ import { parseBggId } from '../_lib/bggId.js';
 import { BGG_IMG_RE, type BggItem, type GameDetails, type LookupOutcome, type LookupResult } from '../_lib/bgg.js';
 import type { ArtDeps } from '../_lib/boxArt.js';
 import type { FileStoreDeps } from '../_lib/blobFiles.js';
+import type { GithubDeps } from '../_lib/github.js';
 import {
   DESC_MAX,
   GAME_MAX,
@@ -127,6 +128,11 @@ export interface SuggestionsDeps {
    * (api/_api.ts), which leaves them.
    */
   files?: FileStoreDeps | null;
+  /**
+   * Cancels a removed game's fill-in run (removal.ts, api/_lib/github.ts);
+   * null where the deployment has no GitHub token (a preview).
+   */
+  runs?: Pick<GithubDeps, 'cancel'> | null;
   /** null when email isn't configured: suggestions are then refused, never lost silently. */
   mailer: Mailer | null;
   /** Absolute origin the emailed links point at; only consulted when sending. */

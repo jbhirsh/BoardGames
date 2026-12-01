@@ -11,6 +11,7 @@ import { getLimiter, getSpendMeter, type RateLimiter, type SpendMeter } from './
 import { database } from './_db/client.js';
 import { rulesTextReader } from './_db/rulesText.js';
 import { assembleRulesText, loadClaude, streamRulesAnswer } from './_lib/rulesAssistant.js';
+import { githubClient, type GithubDeps } from './_lib/github.js';
 import { requestDraft } from './_lib/writeUp.js';
 import { flushSentry, initSentry, instrumentClaude, reportError, tagSynthetic } from './_lib/sentry.js';
 import { spendBudget } from './_lib/spend.js';
@@ -193,20 +194,37 @@ function timedSpend(meter: SpendMeter | null): SpendMeter | null {
   );
 }
 
+/**
+ * GitHub, each call the phase `github.<call>`; null with no token, which is
+ * every deployment but production: the box then says the run is only on the
+ * live site. GITHUB_DISPATCH_TOKEN is read here and nowhere else.
+ */
+function githubDeps(token: string | undefined): GithubDeps | null {
+  if (!token) return null;
+  const github = githubClient(token, fetch);
+  return {
+    dispatch: (game) => phase('github.dispatch', () => github.dispatch(game)),
+    cancel: (runId) => phase('github.cancel', () => github.cancel(runId)),
+    run: (runId) => phase('github.run', () => github.run(runId)),
+    jobs: (runId) => phase('github.jobs', () => github.jobs(runId)),
+  };
+}
+
 /** The mailer, each send the phase `mail.send`. */
 function timedMailer(mailer: Mailer | null): Mailer | null {
   return mailer && { send: (mail) => phase('mail.send', () => mailer.send(mail)) };
 }
 
 // Every call out of the function (BoardGameGeek, Resend, the limiters'
-// counts, Claude for the chat and the write-ups, a moved game's box art, a
-// removed game's files and the store) is a phase here, where it's injected,
+// counts, Claude for the chat and the write-ups, GitHub for the fill-in run, a
+// moved game's box art, a removed game's files and the store) is a phase here, where it's injected,
 // so each is a span and a Server-Timing entry of its own (#354); the
 // services themselves stay free of Sentry, as the build's scripts and the
 // eval load some of them.
 function buildDeps(): ApiDeps {
   const mailer = timedMailer(resendMailer());
   const db = () => database();
+  const github = githubDeps(process.env.GITHUB_DISPATCH_TOKEN);
   return {
     db,
     suggestions: {
@@ -219,6 +237,7 @@ function buildDeps(): ApiDeps {
       item: (bggId) => phase('bgg.item', () => fetchBggItem(bggId, fetch, 4000)),
       art: boxArtDeps(process.env.BLOB_READ_WRITE_TOKEN),
       files: fileDeps(process.env.BLOB_READ_WRITE_TOKEN, process.env.VERCEL_ENV),
+      runs: github,
     },
     chat: {
       limiter: timedLimiter('chat', chatLimiter),
@@ -241,6 +260,7 @@ function buildDeps(): ApiDeps {
         return phase('claude.write-up', () => requestDraft(client, source, { timeoutMs }));
       },
     },
+    fillIn: { db, github },
     blobBase: blobBaseUrl(process.env.BLOB_READ_WRITE_TOKEN),
     limiters: { votes: timedLimiter('votes', limiters.votes), suggest: timedLimiter('suggestions', limiters.suggest) },
     ownerSession: lazyOwnerSession(

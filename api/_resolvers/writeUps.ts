@@ -56,7 +56,7 @@ export interface DraftAnswer {
 type GameRow = typeof games.$inferSelect;
 
 /** The game `id` names, if it is on Coming Soon or the shelf; refused otherwise. */
-async function collectionGame(db: LibSQLDatabase, id: unknown): Promise<GameRow> {
+export async function collectionGame(db: LibSQLDatabase, id: unknown): Promise<GameRow> {
   if (typeof id !== 'string' || !SLUG_RE.test(id)) throw new ApiError(400, 'invalid id');
   const [game] = await db.select().from(games).where(eq(games.id, id));
   if (!game) throw new ApiError(404, 'game not found');

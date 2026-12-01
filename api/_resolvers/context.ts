@@ -12,6 +12,7 @@ import type { ChatDeps } from './chat.js';
 import { ApiError } from './errors.js';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import type { SuggestionsDeps } from './suggestions.js';
+import type { FillInDeps } from './fillIn.js';
 import type { WriteUpDeps } from './writeUps.js';
 
 /** Whether a request's session is the owner's, and the cookies that renew it (api/_auth.ts). */
@@ -28,6 +29,8 @@ export interface ApiDeps {
   chat: ChatDeps;
   /** A collection game's write-up, drafted by Claude: the database and the draft request. */
   writeUp: WriteUpDeps;
+  /** A collection game's fill-in run on GitHub Actions: the database and GitHub, none on a deployment without the token. */
+  fillIn: FillInDeps;
   /** The public address of the Blob store the files are in (blobFiles.ts), or null where none is configured: the answer then names no files. */
   blobBase: BlobBase | null;
   /** Per-IP limits, each failing open: votes (reads and writes), new suggestions. */
