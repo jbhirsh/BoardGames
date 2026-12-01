@@ -1,0 +1,77 @@
+// A write-up draft's rows (#391), read and written the same way by the site
+// (api/_resolvers/writeUps.ts) and the fill-in run's job
+// (scripts/fill-in-write-up.ts): what a game's draft is written from, and the
+// draft saved in `write_up_drafts`. Imports its siblings with their `.ts`
+// names, as the script loads it under plain Node (api/tsconfig.json says why).
+
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import type { LibSQLDatabase } from 'drizzle-orm/libsql';
+import { games, rulebooks, rulebookText, writeUpDrafts } from './schema.ts';
+import { writeUpSource, type Section, type WriteUpSource } from '../_lib/writeUp.ts';
+
+/** The places a game has a write-up: Coming Soon and the shelf. */
+export const COLLECTION = ['owned', 'arriving'] as const;
+
+/**
+ * What a draft of `game` is written from: its row, its description and every
+ * rulebook's text in its tabs' order (`rulebooks.position`), its own first,
+ * put together by writeUpSource() as the eval puts it together.
+ */
+export async function sourceOf(
+  db: LibSQLDatabase,
+  game: Pick<WriteUpSource, 'name' | 'players' | 'dur' | 'description'> & { id: string },
+): Promise<WriteUpSource> {
+  const rows = await db
+    .select({ key: rulebooks.key, text: rulebookText.text })
+    .from(rulebooks)
+    .leftJoin(rulebookText, eq(rulebookText.key, rulebooks.key))
+    .where(eq(rulebooks.gameId, game.id))
+    .orderBy(asc(rulebooks.position));
+  const texts = new Map(rows.flatMap((row) => (row.text === null ? [] : [[row.key, row.text] as const])));
+  return writeUpSource(
+    game,
+    rows.map((row) => row.key),
+    texts,
+  );
+}
+
+/** A draft as it is saved. */
+export interface DraftRow {
+  gameId: string;
+  sections: Section[];
+  unsourced: string[][];
+  /** When it was drafted, in ms. */
+  createdAt: number;
+}
+
+/**
+ * Saves the draft, replacing any earlier one, only if its game is still on
+ * Coming Soon or the shelf as the statement runs (the game may have been
+ * removed or moved while Claude drafted): one INSERT … SELECT. False when it
+ * wasn't.
+ */
+export async function saveDraft(db: LibSQLDatabase, row: DraftRow): Promise<boolean> {
+  const saved = await db
+    .insert(writeUpDrafts)
+    .select(
+      db
+        .select({
+          gameId: games.id,
+          sections: sql`${JSON.stringify(row.sections)}`.as('sections'),
+          unsourced: sql`${JSON.stringify(row.unsourced)}`.as('unsourced'),
+          createdAt: sql`${row.createdAt}`.as('created_at'),
+        })
+        .from(games)
+        .where(and(eq(games.id, row.gameId), inArray(games.status, [...COLLECTION]))),
+    )
+    .onConflictDoUpdate({
+      target: writeUpDrafts.gameId,
+      set: {
+        sections: sql`excluded.sections`,
+        unsourced: sql`excluded.unsourced`,
+        createdAt: sql`excluded.created_at`,
+      },
+    })
+    .returning({ gameId: writeUpDrafts.gameId });
+  return saved.length > 0;
+}

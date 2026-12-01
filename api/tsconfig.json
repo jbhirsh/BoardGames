@@ -15,7 +15,13 @@
     // production down while every check passed) fails tsc -b here instead.
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
-    "types": ["node"]
+    "types": ["node"],
+    // Only for the few modules the fill-in run's script shares with the API
+    // (api/_db/writeUpStore.ts, api/_lib/writeUpRun.ts): Node loads the
+    // script's imports as written, so they name their `.ts` files, which the
+    // API's bundle and the other tsconfigs read as well. The rest of api/
+    // keeps `.js`, as the NodeNext loader needs.
+    "allowImportingTsExtensions": true
   },
   "include": ["."]
 }
