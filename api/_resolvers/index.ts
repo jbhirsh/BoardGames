@@ -25,6 +25,7 @@ import { guarded } from './errors.js';
 import { limits } from './limits.js';
 import { timedResolvers } from './timed.js';
 import { fillInRun, startFillIn } from './fillIn.js';
+import { approveRulebook, rulebookReview, turnDownRulebook } from './rulebookReview.js';
 import { listGames } from './games.js';
 import { moveGame, setCollectionDetails, type MoveInput, type DetailsInput } from './moves.js';
 import { removeGame } from './removal.js';
@@ -141,6 +142,12 @@ const Query = {
       await requireAdmin(ctx);
       return fillInRun(ctx.deps.fillIn, args.id);
     }),
+
+  rulebookReview: (_: unknown, args: { id: string }, ctx: ApiContext) =>
+    guarded(...FILL_IN, async () => {
+      await requireAdmin(ctx);
+      return rulebookReview(ctx.deps.fillIn, args.id);
+    }),
 };
 
 const EmailedSuggestion = {
@@ -255,6 +262,18 @@ const Mutation = {
     guarded(...FILL_IN, async () => {
       await requireAdmin(ctx);
       return startFillIn(ctx.deps.fillIn, args.id, args.toolsOnly === true);
+    }),
+
+  approveRulebook: (_: unknown, args: { id: string; hash: string }, ctx: ApiContext) =>
+    guarded(...FILL_IN, async () => {
+      await requireAdmin(ctx);
+      return approveRulebook(ctx.deps.fillIn, args.id, args.hash);
+    }),
+
+  turnDownRulebook: (_: unknown, args: { id: string; hash: string }, ctx: ApiContext) =>
+    guarded(...FILL_IN, async () => {
+      await requireAdmin(ctx);
+      return turnDownRulebook(ctx.deps.fillIn, args.id, args.hash);
     }),
 };
 

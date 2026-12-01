@@ -1,13 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Game } from '../data/types';
 import { focusTarget } from '../client/focus';
-import { loadRun, startRun, type FillInRun } from '../client/fillInApi';
+import {
+  approveRulebook,
+  loadReview,
+  loadRun,
+  startRun,
+  turnDownRulebook,
+  type FillInRun,
+  type RulebookReview,
+} from '../client/fillInApi';
 import { draftWriteUp, loadDraft, type DraftSection } from '../client/writeUpApi';
 import { useAuth } from '../context/useAuth';
 import { useGames } from '../context/useGames';
 import ToolIdeasSheet from './ToolIdeasSheet';
 import ExternalLink from './ExternalLink';
 import Notice from './Notice';
+import RulebookReviewPanel from './RulebookReviewPanel';
 import WriteUpSheet from './WriteUpSheet';
 import { ListIcon } from './Icons';
 import {
@@ -100,6 +109,9 @@ function Box({ game, open, className }: Required<Props>) {
   // The game's latest run, once read; none until then.
   const [run, setRun] = useState<FillInRun | null>(null);
   const [starting, setStarting] = useState(false);
+  // The rulebook the latest run found and previewed, once read: undefined until then, null when none waits.
+  const [review, setReview] = useState<RulebookReview | null | undefined>(undefined);
+  const [settling, setSettling] = useState(false);
   // Set as the sheet closes, or Fill in starts, until the box has seen where focus went.
   const handBack = useRef(false);
   const afterStart = useRef(false);
@@ -113,6 +125,7 @@ function Box({ game, open, className }: Required<Props>) {
   useEffect(() => {
     if (open && !wasOpen.current) {
       setRun(null);
+      setReview(undefined);
       setError(null);
       setState((now) => (now.kind === 'none' ? { kind: 'checking' } : now));
     }
@@ -147,6 +160,23 @@ function Box({ game, open, className }: Required<Props>) {
     });
     return () => abort.abort();
   }, [game.slug, shown, open, run]);
+
+  // A run that previewed a rulebook left it for review (and the box shows it
+  // under the rulebook row); read once the run is known to have ended so.
+  const previewed = run?.state === 'succeeded' && run.jobs.some((j) => j.name === 'preview' && j.state === 'succeeded');
+  useEffect(() => {
+    if (!shown || !open || !previewed || game.rules !== undefined || review !== undefined) return;
+    const abort = new AbortController();
+    void loadReview(game.slug, abort.signal).then((result) => {
+      if (abort.signal.aborted) return;
+      if (result.ok) setReview(result.data);
+      else {
+        setReview(null);
+        setError(result.error);
+      }
+    });
+    return () => abort.abort();
+  }, [game.slug, game.rules, shown, open, previewed, review]);
 
   // Once Fill in has started the run and its button, which had focus, is
   // gone, the box's name takes focus.
@@ -190,10 +220,30 @@ function Box({ game, open, className }: Required<Props>) {
     setError(null);
     afterStart.current = true;
     const result = await startRun(game.slug);
-    if (result.ok) setRun(result.data);
-    else if (result.code === 'NOT_AVAILABLE') setRun(OFF_SITE);
+    if (result.ok) {
+      setRun(result.data);
+      // A new search replaces what was found: the old review (and its hash) is read again when this run ends.
+      setReview(undefined);
+    } else if (result.code === 'NOT_AVAILABLE') setRun(OFF_SITE);
     else setError(result.error);
     setStarting(false);
+  };
+
+  // Approve or Turn down: the run that settles the review starts, and the review is gone.
+  const settle = async (decide: typeof approveRulebook, hash: string) => {
+    setSettling(true);
+    setError(null);
+    afterStart.current = true;
+    const result = await decide(game.slug, hash);
+    if (result.ok) {
+      setRun(result.data);
+      setReview(null);
+    } else {
+      setError(result.error);
+      // The review it named is gone (a newer search replaced it): read what is there now.
+      if (result.code === 'REVIEW_GONE') setReview(undefined);
+    }
+    setSettling(false);
   };
 
   const closed = (next: State) => {
@@ -217,6 +267,14 @@ function Box({ game, open, className }: Required<Props>) {
   const toolsJob = run?.jobs.find((j) => j.name === 'tools');
   // The first job that failed says why; a run that failed without one of its jobs saying has no words.
   const failedJob = run?.jobs.find((j) => j.state === 'failed');
+  const found = run?.jobs.find((j) => j.name === 'find');
+  const waitingOnRulebook = review != null && !going;
+  // The rulebook row: shown while the game has none, or one is waiting to be approved.
+  const rulebookRow = game.rules === undefined || waitingOnRulebook;
+  let rulebookStatus = 'None yet: the Rules link searches the web';
+  if (waitingOnRulebook) rulebookStatus = 'A rulebook is waiting for your approval';
+  else if (going) rulebookStatus = 'Looking for it…';
+  else if (found?.summary && run?.state !== 'none') rulebookStatus = found.summary;
   const noDraft = state.kind === 'none' || state.kind === 'drafting';
   const canFillIn = noDraft && run !== null && run.available && !going;
   const busy = state.kind === 'drafting' || starting;
@@ -237,6 +295,28 @@ function Box({ game, open, className }: Required<Props>) {
 
   return (
     <div ref={ref} role="region" aria-label="Fill in this game" className={`${fillInBoxClass} ${className}`}>
+      {rulebookRow && (
+        <div className={fillInRowClass}>
+          <span className={fillInIconClass} aria-hidden="true">
+            <ListIcon />
+          </span>
+          <div className={fillInTextClass}>
+            <h4 className={fillInNameClass}>Rulebook</h4>
+            <span className={`${fillInStateClass} ${waitingOnRulebook ? fillInWaitingClass : ''}`} role="status">
+              {rulebookStatus}
+            </span>
+          </div>
+        </div>
+      )}
+      {waitingOnRulebook && review && (
+        <RulebookReviewPanel
+          review={review}
+          name={game.name}
+          busy={settling}
+          onApprove={() => void settle(approveRulebook, review.hash)}
+          onTurnDown={() => void settle(turnDownRulebook, review.hash)}
+        />
+      )}
       <div className={fillInRowClass}>
         <span className={fillInIconClass} aria-hidden="true">
           <ListIcon />

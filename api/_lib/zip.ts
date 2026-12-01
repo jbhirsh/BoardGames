@@ -1,7 +1,7 @@
 // A reader for the small zip a workflow artifact comes as (GitHub zips what
 // upload-artifact sends): the files of its central directory, each stored or
 // deflated, read into memory. Only the rulebook review's artifact is read
-// (api/_lib/github.ts's reviewZip, a JSON and one picture), so it is held to
+// (api/_lib/github.ts's reviewZip, a JSON and a few page pictures), so it is held to
 // a few files and a size cap, and refuses anything else it can't read
 // plainly: a zip64, an encrypted or any other method's entry, a name that
 // isn't a plain file name, or a file that inflates past its cap. Its input is
@@ -15,8 +15,8 @@ const CENTRAL = 0x02014b50;
 const LOCAL = 0x04034b50;
 
 /** The most files read from a zip, and the most bytes any one may inflate to. */
-export const ZIP_FILES_MAX = 8;
-export const ZIP_FILE_MAX = 4 * 1024 * 1024;
+const ZIP_FILES_MAX = 24;
+const ZIP_FILE_MAX = 4 * 1024 * 1024;
 
 const plainName = (name: string) => /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name);
 
