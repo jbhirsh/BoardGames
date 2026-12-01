@@ -60,7 +60,7 @@ export const JOBS = [
 ] as const;
 
 /** The part of the run to do (fill-in.yml's `part` input): the search and preview, the publish after Approve, or the draft alone (after Turn down, or on its own). */
-export type Part = 'find' | 'publish' | 'draft';
+type Part = 'find' | 'publish' | 'draft';
 
 /** What a dispatch asks for beyond the game: the part (find by default) and, for publish and draft, the earlier run whose preview artifact it settles; or only the tools job (Suggest more). */
 export interface DispatchOptions {
@@ -70,7 +70,7 @@ export interface DispatchOptions {
 }
 
 /** The name of the artifact the preview job uploads: the review's JSON and its first page (small, which the site reads). */
-export const REVIEW_ARTIFACT = 'rulebook-review';
+const REVIEW_ARTIFACT = 'rulebook-review';
 
 /** Where a run is on github.com, for the owner to open. */
 export const runUrl = (runId: number) => `https://github.com/${REPO}/actions/runs/${runId}`;
@@ -159,7 +159,7 @@ const artifactsShape = z.object({
   ),
 });
 /** The largest review artifact read: a JSON and one picture, never a PDF. */
-export const REVIEW_ZIP_MAX = 4 * 1024 * 1024;
+const REVIEW_ZIP_MAX = 4 * 1024 * 1024;
 const dispatchShape = z.object({ workflow_run_id: z.number().int().positive() });
 
 /** A run read from GitHub's answer, or null when it isn't one a state can be read from. Never throws. */
