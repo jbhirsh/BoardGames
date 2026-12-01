@@ -13,8 +13,8 @@
 import { z } from 'zod';
 
 /** Where a copy came from, best first; the review marks the last two. */
-export const SOURCES = ['publisher-list', 'named-publisher', 'elsewhere'] as const;
-export type Source = (typeof SOURCES)[number];
+const SOURCES = ['publisher-list', 'named-publisher', 'elsewhere'] as const;
+type Source = (typeof SOURCES)[number];
 
 /** What the owner is told about a copy's source, in the review. */
 export const SOURCE_WORDS: Record<Source, string> = {
@@ -24,14 +24,14 @@ export const SOURCE_WORDS: Record<Source, string> = {
 };
 
 /** The most candidates kept: the pick and two runners-up. */
-export const CANDIDATES_MAX = 3;
+const CANDIDATES_MAX = 3;
 const FIELD_MAX = 240;
 
 /** One yes/no judgement and its reason, in Claude's own words. */
 const judged = z.object({ ok: z.boolean(), note: z.string() });
 
 /** The shape the model reports each candidate in (its tool's input schema holds the same). */
-export const candidateShape = z.object({
+const candidateShape = z.object({
   url: z.string(),
   publisher: z.string(),
   /** Whether the site hosting it is the publisher's. */
@@ -42,10 +42,10 @@ export const candidateShape = z.object({
   complete: judged,
   pages: z.number().int().min(0).max(2000).nullable(),
 });
-export type ReportedCandidate = z.infer<typeof candidateShape>;
+type ReportedCandidate = z.infer<typeof candidateShape>;
 
 /** What the tool is given: the candidates, best first by Claude's reckoning. */
-export const reportShape = z.object({ candidates: z.array(candidateShape).max(10) });
+const reportShape = z.object({ candidates: z.array(candidateShape).max(10) });
 
 /** The JSON Schema of the report tool, as the API takes it. */
 export const REPORT_SCHEMA = {
@@ -142,13 +142,13 @@ export function httpsHost(link: string): string | null {
 }
 
 /** Whether `host` is `domain` or one of its subdomains. */
-export const onDomain = (host: string, domain: string): boolean => host === domain || host.endsWith(`.${domain}`);
+const onDomain = (host: string, domain: string): boolean => host === domain || host.endsWith(`.${domain}`);
 
 /** Whether the host is one the search may never return. */
-export const isBlocked = (host: string, blocked: readonly string[]): boolean => blocked.some((d) => onDomain(host, d));
+const isBlocked = (host: string, blocked: readonly string[]): boolean => blocked.some((d) => onDomain(host, d));
 
 /** Where a copy at `host` ranks, for the publisher Claude named. */
-export function sourceOf(host: string, publisher: string, claimsOwn: boolean, sources: Sources): Source {
+function sourceOf(host: string, publisher: string, claimsOwn: boolean, sources: Sources): Source {
   const listed = sources.publishers[publisher.trim().toLowerCase()] ?? [];
   if (listed.some((d) => onDomain(host, d))) return 'publisher-list';
   return claimsOwn ? 'named-publisher' : 'elsewhere';
