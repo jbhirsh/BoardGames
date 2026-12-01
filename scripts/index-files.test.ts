@@ -102,6 +102,25 @@ describe('indexFiles', () => {
     expect((await db.db.select().from(games).where(eq(games.id, 'azul')))[0].artPath).toBe(newer);
   });
 
+  it('reads a rulebook the site found under site/rules/, and refuses a file left at rules/', async () => {
+    await db.db.update(rulebooks).set({ inSite: true }).where(eq(rulebooks.key, 'azul'));
+    store.files.set('site/rules/azul.pdf', { bytes: bytes('azul, found by the site'), uploadedAt: 2 });
+
+    expect(await problemsOf()).toEqual(["rules/azul.pdf is no rulebook's"]);
+
+    store.files.delete('rules/azul.pdf');
+    await indexFiles(deps());
+    expect((await db.db.select().from(rulebooks).where(eq(rulebooks.key, 'azul')))[0].hash).toBe(
+      contentHash(bytes('azul, found by the site')),
+    );
+
+    await db.db.update(rulebooks).set({ inSite: false }).where(eq(rulebooks.key, 'azul'));
+    expect(await problemsOf()).toEqual([
+      "site/rules/azul.pdf is no rulebook's",
+      "rulebook azul: rules/azul.pdf isn't in the store",
+    ]);
+  });
+
   it('writes nothing, and lists every rule broken, when files are missing, left over or misnamed', async () => {
     store.files.delete('rules/catan.pdf');
     store.files.set('rules/old-name.pdf', { bytes: bytes('x'), uploadedAt: 1 });

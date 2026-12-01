@@ -109,7 +109,7 @@ const GAMES_PATH = '/api/graphql';
 /**
  * The public address of a Vercel Blob store (api/_lib/blobFiles.ts), where
  * the rulebooks and box art are (#384): the one host besides this site the
- * worker answers for, and only for the two folders the site's files are in.
+ * worker answers for, and only for the folders the site's files are in.
  * Any store's, deliberately: the worker may share no code with the app and
  * the store's id is in no build input it could rely on (previews, forks and
  * local builds have no token, so a build-time constant would need a
@@ -120,6 +120,8 @@ const GAMES_PATH = '/api/graphql';
  */
 const STORE = /^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com$/;
 const STORED_ART = /^\/art\/[^/]+\.webp$/;
+/** A rulebook in the store: an imported one, or one the site found itself (`site/rules/`, #391). */
+const STORED_RULEBOOK = /^(\/site)?\/rules\/[^/]+\.pdf$/;
 
 /**
  * Where the service worker keeps the games query's last answer: one key
@@ -142,7 +144,7 @@ export function routeFor({ url, method, mode }: RouteRequest, origin: string, sh
   }
   if (STORE.test(from)) {
     // The store's own files: its PDFs, read in ranges, and its box art.
-    if (RULEBOOK.test(pathname) && (method === 'GET' || method === 'HEAD')) return 'rulebook';
+    if (STORED_RULEBOOK.test(pathname) && (method === 'GET' || method === 'HEAD')) return 'rulebook';
     return STORED_ART.test(pathname) && method === 'GET' ? 'asset' : 'skip';
   }
   if (from !== origin || pathname.startsWith('/api/')) return 'skip';

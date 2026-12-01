@@ -48,10 +48,11 @@ describe('the paths', () => {
     );
   });
 
-  it('read back the key a rulebook path was made from', () => {
+  it('read back the key a rulebook path was made from, in its default place or the site’s own', () => {
     fc.assert(
       fc.property(fc.stringMatching(/^[a-z0-9][a-z0-9.-]{0,40}$/), (key) => {
         expect(parseRulebookPath(rulebookPath(key))).toBe(key);
+        expect(parseRulebookPath(`site/${rulebookPath(key)}`)).toBe(key);
       }),
     );
   });

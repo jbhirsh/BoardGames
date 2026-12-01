@@ -2,7 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import seed from '../../data/seed.json';
 import type { CollectionGame } from '../../api/_db/collectionRules';
-import { ownerAwards } from '../../api/_db/schema';
+import { eq } from 'drizzle-orm';
+import { ownerAwards, rulebooks } from '../../api/_db/schema';
 import { listGames } from '../../api/_resolvers/games';
 import { artPath } from '../../api/_lib/blobFiles';
 import { testApi, type TestApi } from './helpers/api';
@@ -53,6 +54,14 @@ describe("the games query's collection", () => {
   it("names each indexed game's art and rulebook at the store, with the sizes and hashes", async () => {
     await importCollection(db.db, COLLECTION, { indexed: true });
     expect((await answer()).collection).toEqual(indexed);
+  });
+
+  it('names a rulebook the site found under site/rules/, and every other at rules/<key>.pdf', async () => {
+    await importCollection(db.db, COLLECTION, { indexed: true });
+    await db.db.update(rulebooks).set({ inSite: true }).where(eq(rulebooks.key, 'azul'));
+    const shelf = (await answer()).collection;
+    expect(shelf.find((g) => g.id === 'azul')!.rulebooks[0].url).toBe(`${BASE}/site/rules/azul.pdf`);
+    expect(shelf.find((g) => g.id === 'catan')!.rulebooks[0].url).toBe(`${BASE}/rules/catan.pdf`);
   });
 
   it('names no file where no store is configured, or until a file has been indexed', async () => {

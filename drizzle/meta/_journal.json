@@ -50,6 +50,13 @@
       "when": 1795986498833,
       "tag": "0006_elite_slyde",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796088346373,
+      "tag": "0007_secret_cerise",
+      "breakpoints": true
     }
   ]
 }

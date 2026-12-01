@@ -8,6 +8,7 @@ import {
   parseArtPath,
   parseRulebookPath,
   rulebookPath,
+  storedRulebookPath,
 } from '../../api/_lib/blobFiles';
 
 // Where the files are in Vercel Blob (api/_lib/blobFiles.ts), and the store's
@@ -55,6 +56,12 @@ describe('paths', () => {
     expect(parseRulebookPath('rules/catan.cities-and-knights.pdf')).toBe('catan.cities-and-knights');
   });
 
+  it('a rulebook the site found is under site/rules/, by its key, and read back from there', () => {
+    expect(storedRulebookPath({ key: 'sprawl', inSite: false })).toBe('rules/sprawl.pdf');
+    expect(storedRulebookPath({ key: 'sprawl', inSite: true })).toBe('site/rules/sprawl.pdf');
+    expect(parseRulebookPath('site/rules/sprawl.pdf')).toBe('sprawl');
+  });
+
   it('box art is named by its game and its hash', () => {
     expect(artPath('7-wonders-duel', '0123456789ab')).toBe('art/7-wonders-duel-0123456789ab.webp');
     expect(parseArtPath('art/7-wonders-duel-0123456789ab.webp')).toEqual({
@@ -71,6 +78,9 @@ describe('paths', () => {
       'other/x.pdf',
       'rules/../x.pdf',
       'rules/.pdf',
+      'site/x.pdf',
+      'site/art/x-0123456789ab.webp',
+      'other/site/rules/x.pdf',
     ]) {
       expect(parseRulebookPath(path) ?? parseArtPath(path)).toBeNull();
     }

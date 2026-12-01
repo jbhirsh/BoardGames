@@ -41,6 +41,8 @@ describe('routeFor', () => {
     const store = (path: string, method = 'GET', mode = 'cors') => route(path, method, mode, STORE);
     expect(store('/rules/catan.pdf')).toBe('rulebook');
     expect(store('/rules/catan.cities-and-knights.pdf', 'HEAD')).toBe('rulebook');
+    // A rulebook the site found itself (#391), in its own folder.
+    expect(store('/site/rules/sprawl.pdf')).toBe('rulebook');
     expect(store('/rules/catan.pdf', 'POST')).toBe('skip');
     expect(store('/art/catan-0123456789ab.webp')).toBe('asset');
     expect(store('/art/catan-0123456789ab.webp', 'HEAD')).toBe('skip');
@@ -51,6 +53,8 @@ describe('routeFor', () => {
       '/art/nested/x.webp',
       '/rules/nested/x.pdf',
       '/rules/x.txt',
+      '/site/x.pdf',
+      '/site/art/catan-0123456789ab.webp',
       '/',
     ]) {
       expect(store(path), path).toBe('skip');
@@ -75,6 +79,8 @@ describe('routeFor', () => {
 
   it('takes a rulebook as a rulebook, even opened as a page of its own, and its HEAD too', () => {
     expect(route('/rules/catan.pdf')).toBe('rulebook');
+    // The site's own folder is the store's alone.
+    expect(route('/site/rules/catan.pdf')).not.toBe('rulebook');
     expect(route('/rules/catan.seafarers.pdf', 'GET', 'navigate')).toBe('rulebook');
     expect(route('/rules/catan.pdf', 'HEAD', 'cors')).toBe('rulebook');
     expect(route('/rules/catan.pdf', 'POST', 'cors')).toBe('skip');

@@ -27,6 +27,12 @@
 // in both takes its collection picture). Either folder may be left out.
 // Run `npm run index-files` after, which records what is there.
 //
+// It puts each PDF at rules/<key>.pdf, the imported rulebooks' place. A
+// rulebook the site found itself goes up at site/rules/<key>.pdf with its
+// row (`rulebooks.in_site`), by the site's own run (#391), never by this
+// script: one put here for such a row is refused by the next indexing run
+// as no rulebook's.
+//
 // Safe to run again: it is how a half-done upload is finished.
 
 import { readdir, readFile } from 'node:fs/promises';
