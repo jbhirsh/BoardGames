@@ -347,6 +347,8 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.goto(url);
       await page.getByRole('button', { name: `Show details for ${open}` }).click();
       await expect(page.getByRole('button', { name: `Hide details for ${open}` })).toBeVisible();
+      // Measured at rest: the row's expand shifts what sits under each line while it runs.
+      await atRest(page);
       await page.addScriptTag({ content: axe.source });
       const failures = await page.evaluate(async () => {
         const { axe: injected } = window as unknown as { axe: Axe };
@@ -733,4 +735,150 @@ test('a refused Publish shows in sight above the footer, however far the section
   await expect(alert).toHaveText("The write-up can't be published: section 3's body holds a link.");
   await expect(alert).toBeInViewport();
   await expect(sheet.getByRole('button', { name: 'Publish' })).toBeInViewport();
+});
+
+/** A poll of the shelf's first three games, as the API answers it. */
+function pollAnswer(over: Record<string, unknown> = {}) {
+  return {
+    id: '0123456789abcdef',
+    title: 'Game night',
+    games: GAMES.slice(0, 3).map((g) => g.slug),
+    addedGames: [],
+    closesAt: 1_900_000_000_000,
+    ballots: [{ name: 'Sam', picks: [GAMES[1].slug] }],
+    mine: null,
+    ...over,
+  };
+}
+
+test('the owner starts a poll from a sheet, and a friend ticks, adds a game and sees who picked what', async ({
+  page,
+}) => {
+  await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
+  await stubOperation(page, 'PendingSuggestions', () => ({ pendingSuggestions: [] }));
+  let created: unknown = null;
+  await stubOperation(page, 'CreatePoll', (variables) => {
+    created = variables;
+    return { createPoll: { id: '0123456789abcdef' } };
+  });
+  let mine: { name: string; picks: string[] } | null = null;
+  let failNext = false;
+  let added = false;
+  const current = () =>
+    pollAnswer({
+      mine,
+      ballots: [{ name: 'Sam', picks: [GAMES[1].slug] }],
+      addedGames: added
+        ? [
+            {
+              key: 'bgg:266192',
+              name: 'Wingspan',
+              players: '1–5',
+              dur: '1 hr 10 min',
+              img: null,
+              addedBy: 'Dana',
+              awards: [],
+            },
+          ]
+        : [],
+    });
+  await stubOperation(page, 'Poll', () => ({ poll: current() }));
+  await stubOperation(page, 'SetBallot', ({ name, picks }) => {
+    if (failNext) {
+      failNext = false;
+      return refusal(500, 'INTERNAL_SERVER_ERROR', 'Server error');
+    }
+    mine = { name: String(name), picks: picks as string[] };
+    return { setBallot: current() };
+  });
+  await stubOperation(page, 'SearchPollGames', () => ({
+    searchPollGames: [
+      {
+        id: 266192,
+        name: 'Wingspan',
+        year: 2019,
+        players: '1–5',
+        dur: '1 hr 10 min',
+        desc: 'Attract birds.',
+        img: null,
+      },
+    ],
+  }));
+  await stubOperation(page, 'AddPollGame', () => {
+    added = true;
+    return { addPollGame: current() };
+  });
+
+  // The owner: the pill beside the heading opens a sheet whose two buttons are equal halves, 44px each way.
+  await page.goto('/?d=60');
+  const pill = page.getByRole('button', { name: 'Poll', exact: true });
+  await takesTaps44([pill]);
+  await pill.click();
+  const start = page.getByRole('dialog', { name: 'Start a poll' });
+  const [cancel, create] = [
+    start.getByRole('button', { name: 'Cancel' }),
+    start.getByRole('button', { name: 'Create poll' }),
+  ];
+  const [a, b] = [(await cancel.boundingBox())!, (await create.boundingBox())!];
+  expect([Math.round(a.width), Math.round(a.height)]).toEqual([Math.round(b.width), Math.round(b.height)]);
+  expect(Math.round(a.height)).toBe(44);
+  await create.click();
+  await expect(page).toHaveURL(/\/poll\/0123456789abcdef$/);
+  expect(created).toMatchObject({ title: 'Game night' });
+
+  // A friend: the first tick asks a first name, in two equal buttons, and the tick counts.
+  await expect(page.getByRole('heading', { level: 1, name: 'Game night' })).toBeVisible();
+  const first = page.getByRole('button', { name: new RegExp(`^Vote for ${GAMES[0].name} `) });
+  // Mid-window, so the probe's tap area isn't cut off by the window's edge (the card is near it).
+  await first.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await takesTaps44([first]);
+  await first.click();
+  const who = page.getByRole('dialog', { name: "Who's voting?" });
+  const [notNow, vote] = [
+    (await who.getByRole('button', { name: 'Not now' }).boundingBox())!,
+    (await who.getByRole('button', { name: 'Vote' }).boundingBox())!,
+  ];
+  expect([Math.round(notNow.width), Math.round(notNow.height)]).toEqual([
+    Math.round(vote.width),
+    Math.round(vote.height),
+  ]);
+  await who.getByLabel(/first name/).fill('Jordan');
+  await who.getByRole('button', { name: 'Vote' }).click();
+  await expect(first).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('Voting as Jordan')).toBeVisible();
+
+  // A second tick toggles with no question; one that fails goes back and offers Try again.
+  const second = page.getByRole('button', { name: new RegExp(`^Vote for ${GAMES[2].name} `) });
+  await second.click();
+  await expect(second).toHaveAttribute('aria-pressed', 'true');
+  failNext = true;
+  await second.click();
+  await expect(page.getByRole('alert')).toContainText("That tick didn't save");
+  await expect(second).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(second).toHaveAttribute('aria-pressed', 'false');
+
+  // Adding a game: a search, a result in full, and the game on the page with who added it.
+  await page.getByRole('button', { name: '+ Add a game' }).click();
+  const add = page.getByRole('dialog', { name: 'Add a game' });
+  await add.getByLabel('Search').fill('wingspan');
+  await add.getByRole('button', { name: 'Search' }).click();
+  await expect(add.getByText('Attract birds.')).toBeVisible();
+  await add.getByRole('button', { name: 'Add Wingspan' }).click();
+  await expect(add).toBeHidden();
+  await expect(page.getByText('Added by Dana · from BoardGameGeek')).toBeVisible();
+});
+
+test("a poll's link says so when it has closed, and its page tells search engines and other sites nothing", async ({
+  page,
+}) => {
+  await stubOperation(page, 'Poll', () => refusal(404, 'NOT_FOUND', 'This poll has closed, or the link is wrong'));
+  await page.goto('/poll/0123456789abcdef');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'This poll has closed, or the link is wrong' }),
+  ).toBeVisible();
+  const metas = await page.evaluate(() =>
+    ['robots', 'referrer'].map((name) => document.head.querySelector(`meta[name="${name}"]`)?.getAttribute('content')),
+  );
+  expect(metas).toEqual(['noindex', 'no-referrer']);
 });

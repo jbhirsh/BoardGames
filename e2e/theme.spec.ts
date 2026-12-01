@@ -1,7 +1,7 @@
 import axe from 'axe-core';
 import { test, expect, refusal, stubOperation } from './fixtures';
 import type { Page } from '@playwright/test';
-import { LOST_CITIES_DRAFT, movedAnswer } from './games';
+import { GAMES, LOST_CITIES_DRAFT, movedAnswer } from './games';
 
 /** axe-core's API, as its script, added to the page, defines `window.axe`. */
 type Axe = typeof axe;
@@ -159,4 +159,51 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(await contrastResults(page, '[aria-label="Fill in this game"]')).toEqual({ failing: [], unmeasured: [] });
     });
   }
+}
+
+// The game night poll page and the sheets over it, in both themes (#291).
+for (const scheme of ['light', 'dark'] as const) {
+  test(`a poll keeps a readable contrast in the ${scheme} theme, its sheets too`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await stubOperation(page, 'Poll', () => ({
+      poll: {
+        id: '0123456789abcdef',
+        title: 'Game night',
+        games: GAMES.slice(0, 3).map((g) => g.slug),
+        addedGames: [
+          {
+            key: 'bgg:266192',
+            name: 'Wingspan',
+            players: '1–5',
+            dur: '1 hr 10 min',
+            img: null,
+            addedBy: 'Dana',
+            awards: [],
+          },
+        ],
+        closesAt: 1_900_000_000_000,
+        ballots: [{ name: 'Sam', picks: [GAMES[0].slug, 'bgg:266192'] }],
+        mine: { name: 'Jordan', picks: [GAMES[0].slug] },
+      },
+    }));
+    await page.goto('/poll/0123456789abcdef');
+    await expect(page.getByRole('heading', { level: 1, name: 'Game night' })).toBeVisible();
+    await page.addScriptTag({ content: axe.source });
+    const contrast = () =>
+      page.evaluate(async () => {
+        const { axe: injected } = window as unknown as { axe: Axe };
+        await Promise.allSettled(
+          document
+            .getAnimations()
+            .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+            .map((a) => a.finished),
+        );
+        const result = await injected.run(document, { runOnly: ['color-contrast'] });
+        return result.violations.flatMap((v) => v.nodes.map((n) => n.target.join(' ')));
+      });
+    expect(await contrast(), 'the page').toEqual([]);
+    await page.getByRole('button', { name: 'Change' }).click();
+    await expect(page.getByRole('dialog', { name: "Who's voting?" })).toBeVisible();
+    expect(await contrast(), 'the name sheet').toEqual([]);
+  });
 }
