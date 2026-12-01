@@ -140,7 +140,8 @@ so run `npm run build` before it; `npm run dev` doesn't need it.
 ## Files: rulebooks and box art
 
 The rulebook PDFs and the box art are in a public Vercel Blob store (`board-games-files`), not in
-the repository: `rules/<key>.pdf` (the same path for good) and `art/<game id>-<hash>.webp`. The
+the repository: `rules/<key>.pdf` (the same path for good), `site/rules/<key>.pdf` for a rulebook
+the site found itself (its row's `in_site` is set), and `art/<game id>-<hash>.webp`. The
 page links straight to them, at the address the games query gives (the store's public address
 is derived from the id in `BLOB_READ_WRITE_TOKEN`, `api/_lib/blobFiles.ts`). The database holds
 what the page and the rules assistant need: each rulebook's size and hash, each game's art path

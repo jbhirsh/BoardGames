@@ -112,7 +112,8 @@ changing the module.
   working directory (not beside the code, which runs from the bundle).
 - **The files are in Vercel Blob, their text in the database** (#384): rulebooks at
   `rules/<key>.pdf` (a stable path; the upload refuses to overwrite different bytes without
-  `--replace`), box art at `art/<id>-<hash>.webp`. `npm run upload-files`, then Index files
+  `--replace`), or `site/rules/<key>.pdf` where the row's `in_site` is set (one the site found
+  itself, #391), box art at `art/<id>-<hash>.webp`. `npm run upload-files`, then Index files
   (`index-files.yml`, or `npm run index-files -- preview`) records each rulebook's size, hash
   and text (`rulebook_text`) and each game's art path and hash, after the text-quality check; the
   games answer carries addresses, sizes and hashes, never the text, and the page and worker read
@@ -126,7 +127,7 @@ changing the module.
 - **The service worker prunes only against an answer that carries hashes**, so an answer saved
   before the files moved, or before they were indexed, deletes nothing; a PDF saved at
   `/rules/<key>.pdf` before the move still reads under its Blob address while its hash matches.
-  It answers for the store's host only for `rules/*.pdf` and `art/*.webp`. e2e serves stand-ins
+  It answers for the store's host only for `rules/*.pdf`, `site/rules/*.pdf` and `art/*.webp`. e2e serves stand-ins
   from `e2e/fixtures/` at the same paths on the preview's own origin (`e2e/fixtures/files.ts`).
 - **`api` and `src` can't import each other, and `sw.ts` imports no module the app also
   imports.** Values both sides need are written twice, kept in step by tests; the API's shapes

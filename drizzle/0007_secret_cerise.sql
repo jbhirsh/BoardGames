@@ -1,0 +1,1 @@
+ALTER TABLE `rulebooks` ADD `in_site` integer DEFAULT false NOT NULL;

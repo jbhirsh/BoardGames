@@ -1,6 +1,10 @@
 // Where the site's files live in Vercel Blob, and the names they take there
 // (#384): each rulebook's PDF at `rules/<key>.pdf`, kept at that path for
-// good, and each game's box art at `art/<game id>-<hash>.webp`, the hash of
+// good, or at `site/rules/<key>.pdf` for one the site found itself (#391,
+// `rulebooks.in_site`), kept apart because preview and production share the
+// store while such a rulebook's game is in production's database alone. The
+// path follows from the key alone, so no row can name another's file.
+// Each game's box art is at `art/<game id>-<hash>.webp`, the hash of
 // its contents in its name so a new picture is a new address and an old one
 // is never overwritten. The page links straight to the store's public
 // address, so the API says what that address is, and writes one kind of
@@ -50,8 +54,12 @@ export function contentHash(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex').slice(0, HASH_LENGTH);
 }
 
-/** A rulebook's path in the store. */
+/** An imported rulebook's path in the store. */
 export const rulebookPath = (key: string): string => `rules/${key}.pdf`;
+
+/** Where a rulebook's PDF is in the store: under site/rules/ for one the site found itself, else `rulebookPath`. */
+export const storedRulebookPath = (row: { key: string; inSite: boolean }): string =>
+  row.inSite ? `site/${rulebookPath(row.key)}` : rulebookPath(row.key);
 
 /** A game's box art's path in the store, for the picture whose contents hash to `hash`. */
 export const artPath = (gameId: string, hash: string): string => `art/${gameId}-${hash}.webp`;
@@ -62,8 +70,8 @@ export const ART_MAX_AGE = 31_536_000;
 /** What a path under `art/` holds: the game's id and the hash, or null for any other path. */
 export const ART_PATH_RE = /^art\/([a-z0-9][a-z0-9-]{0,63})-([0-9a-f]{12})\.webp$/;
 
-/** A rulebook's key as its path names it, or null for any other path. */
-const RULEBOOK_PATH_RE = /^rules\/([A-Za-z0-9][A-Za-z0-9.-]*)\.pdf$/;
+/** A rulebook's key as its path names it, under rules/ or site/rules/, or null for any other path. */
+const RULEBOOK_PATH_RE = /^(?:site\/)?rules\/([A-Za-z0-9][A-Za-z0-9.-]*)\.pdf$/;
 
 /** The game id and hash an art path names, or null. */
 export function parseArtPath(path: string): { gameId: string; hash: string } | null {
@@ -71,5 +79,5 @@ export function parseArtPath(path: string): { gameId: string; hash: string } | n
   return match ? { gameId: match[1], hash: match[2] } : null;
 }
 
-/** The rulebook key a rulebook path names, or null. */
+/** The rulebook key a rulebook path names (`rules/<key>.pdf` or `site/rules/<key>.pdf`), or null. */
 export const parseRulebookPath = (path: string): string | null => RULEBOOK_PATH_RE.exec(path)?.[1] ?? null;

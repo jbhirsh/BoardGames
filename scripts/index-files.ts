@@ -5,9 +5,10 @@
 // assistant and the eval read the text. Nothing is written until every file
 // has been read and checked:
 //
-//   - a rulebook the database names must be in the store at rules/<key>.pdf,
-//     and a PDF there no rulebook names is refused (a renamed one that left
-//     its old file behind);
+//   - a rulebook the database names must be in the store at its path
+//     (site/rules/<key>.pdf where `rulebooks.in_site`, else rules/<key>.pdf),
+//     and a PDF under rules/ or site/rules/ no rulebook names is refused (a
+//     renamed one that left its old file behind);
 //   - every game on the shelf or on its way must have box art (a move on the
 //     site fetches it, api/_resolvers/moves.ts, so only a game imported or
 //     moved some other way can lack it; the refusal names it and the
@@ -41,7 +42,7 @@ import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { open, recordedEnvironment, type Env } from '../api/_db/connection.ts';
 import { checkEnvironment, type DbEnvironment } from '../api/_db/environment.ts';
 import { games, rulebooks, rulebookText } from '../api/_db/schema.ts';
-import { contentHash, parseArtPath, parseRulebookPath, rulebookPath } from '../api/_lib/blobFiles.ts';
+import { contentHash, parseArtPath, parseRulebookPath, storedRulebookPath } from '../api/_lib/blobFiles.ts';
 import { vercelStore, type BlobFile, type BlobStore } from './blob-store.ts';
 import { databaseFor } from './db.ts';
 import { rulesTextOf } from './extract-rules-text.mjs';
@@ -89,23 +90,28 @@ export async function indexFiles(deps: IndexDeps): Promise<Indexed> {
   const log = deps.log ?? (() => {});
   checkEnvironment(await recordedEnvironment(db), deps.expected);
 
-  const [books, shelf, pdfs, pictures] = await Promise.all([
-    db.select({ key: rulebooks.key }).from(rulebooks),
+  const [books, shelf, pdfs, sitePdfs, pictures] = await Promise.all([
+    db.select({ key: rulebooks.key, inSite: rulebooks.inSite }).from(rulebooks),
     db.select({ id: games.id, name: games.name, status: games.status }).from(games),
     store.list('rules/'),
+    store.list('site/rules/'),
     store.list('art/'),
   ]);
   const problems: string[] = [];
 
-  const keys = new Set(books.map((b) => b.key));
-  const pdfOf = new Map(pdfs.map((f) => [parseRulebookPath(f.path), f]));
-  for (const { path } of pdfs) {
-    const key = parseRulebookPath(path);
-    if (key === null) problems.push(`${path} isn't named rules/<key>.pdf`);
-    else if (!keys.has(key)) problems.push(`${path} is no rulebook's`);
+  // Each rulebook's key, by its path.
+  const keyAt = new Map(books.map((book) => [storedRulebookPath(book), book.key]));
+  const pdfOf = new Map([...pdfs, ...sitePdfs].map((f) => [f.path, f]));
+  for (const [folder, files] of [
+    ['rules/', pdfs],
+    ['site/rules/', sitePdfs],
+  ] as const) {
+    for (const { path } of files) {
+      if (parseRulebookPath(path) === null) problems.push(`${path} isn't named ${folder}<key>.pdf`);
+      else if (!keyAt.has(path)) problems.push(`${path} is no rulebook's`);
+    }
   }
-  for (const key of keys)
-    if (!pdfOf.has(key)) problems.push(`rulebook ${key}: ${rulebookPath(key)} isn't in the store`);
+  for (const [path, key] of keyAt) if (!pdfOf.has(path)) problems.push(`rulebook ${key}: ${path} isn't in the store`);
 
   const { newest, problems: orphans } = artOf(pictures, new Set(shelf.map((g) => g.id)));
   problems.push(...orphans);
@@ -124,8 +130,8 @@ export async function indexFiles(deps: IndexDeps): Promise<Indexed> {
   }
 
   const files: Array<{ key: string; size: number; hash: string; text: string }> = [];
-  for (const key of keys) {
-    const file = pdfOf.get(key);
+  for (const [path, key] of keyAt) {
+    const file = pdfOf.get(path);
     if (!file) continue;
     const bytes = await store.read(file);
     files.push({ key, size: bytes.length, hash: contentHash(bytes), text: await deps.extract(bytes, key) });

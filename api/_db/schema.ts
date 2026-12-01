@@ -184,8 +184,7 @@ export const subGames = sqliteTable(
 );
 
 /**
- * One rulebook tab, one PDF in Vercel Blob at rules/<key>.pdf and its text
- * in `rulebook_text`: a game's own (`key` its id), a further one of the
+ * One rulebook tab, one PDF in Vercel Blob and its text in `rulebook_text`: a game's own (`key` its id), a further one of the
  * game's (`slug` set), a game inside it's own (`sub_slug` set) or a further
  * one of that game's (both set). The key of any but the game's own is
  * <game>.<slug or sub_slug>. `label` is the tab's name where it isn't the
@@ -194,7 +193,10 @@ export const subGames = sqliteTable(
  * `size` (bytes) and `hash` describe the PDF as the indexing run
  * (scripts/index-files.ts) last read it, none before then: the page shows
  * the size before it opens the file, and the service worker keeps a saved
- * copy only while its hash is the one the games answer names.
+ * copy only while its hash is the one the games answer names. The PDF is at
+ * rules/<key>.pdf, the imported rulebooks' place, or, where `in_site`, at
+ * site/rules/<key>.pdf: one the site found itself (#391), whose game may be
+ * in this database alone though the store is shared (api/_lib/blobFiles.ts).
  */
 export const rulebooks = sqliteTable(
   'rulebooks',
@@ -209,6 +211,7 @@ export const rulebooks = sqliteTable(
     position: integer('position').notNull(),
     size: integer('size'),
     hash: text('hash'),
+    inSite: integer('in_site', { mode: 'boolean' }).default(false).notNull(),
   },
   (t) => [index('rulebooks_game_id').on(t.gameId), check('rulebooks_position_counted', sql`${t.position} >= 0`)],
 );

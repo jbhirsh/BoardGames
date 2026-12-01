@@ -18,7 +18,8 @@
 // size and hash and a game its box art's address and hash, each once the
 // indexing run (scripts/index-files.ts) has seen the file, and the page
 // links straight to them. The address is the store's public one
-// (api/_lib/blobFiles.ts) and a path. A rulebook's text is never in the
+// (api/_lib/blobFiles.ts) and a path: `site/rules/<key>.pdf` for a rulebook
+// the site found itself (`rulebooks.in_site`), else `rules/<key>.pdf`. A rulebook's text is never in the
 // answer: the rules assistant reads it from its own table.
 //
 // The answer is the same for every caller, signed in or not, so it can be
@@ -31,7 +32,7 @@ import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { bggInfo, games, ownerAwards, rulebooks, subGames } from '../_db/schema.js';
 import type { CollectionGame } from '../_db/collectionRules.js';
 import type { Honour } from '../_lib/bgg.js';
-import { blobUrl, rulebookPath, type BlobBase } from '../_lib/blobFiles.js';
+import { blobUrl, storedRulebookPath, type BlobBase } from '../_lib/blobFiles.js';
 import { wishlist, type SuggestionsDeps, type WishlistGame } from './suggestions.js';
 
 interface BggView {
@@ -128,7 +129,7 @@ async function collection(db: LibSQLDatabase, base: BlobBase | null): Promise<Co
       slug: r.slug,
       label: r.label,
       // Only a file the indexing run has seen (it gave the hash) is linked.
-      url: base && r.hash ? blobUrl(base, rulebookPath(r.key)) : null,
+      url: base && r.hash ? blobUrl(base, storedRulebookPath(r)) : null,
       size: r.size,
       hash: r.hash,
     })),
