@@ -607,3 +607,74 @@ describe('the round-by-round pad', () => {
     expect(within(group('Who went out?')).getByRole('button', { name: 'B' })).toHaveAttribute('aria-pressed', 'true');
   });
 });
+
+describe('Love Letter', () => {
+  const tokenOf = (name: string) => screen.getByRole('img', { name: new RegExp(`^${name} has `) });
+  const give = (name: string) => click(`Give ${name} a token`);
+
+  it('sets the tokens to win by the players, keeps the count after the first token, and ends there', () => {
+    renderPage('/score/love-letter');
+    expect(screen.getByText('First to 4 tokens wins.')).toBeInTheDocument();
+    click('3', group('Players'));
+    expect(screen.getByText('First to 5 tokens wins.')).toBeInTheDocument();
+    click('4', group('Players'));
+    fireEvent.change(screen.getByLabelText('Player 1 name'), { target: { value: 'Dana' } });
+    fireEvent.change(screen.getByLabelText('Player 2 name'), { target: { value: 'Sam' } });
+
+    give('Dana');
+    give('Dana');
+    give('Sam');
+    expect(tokenOf('Dana')).toHaveAccessibleName('Dana has 2 of 4 tokens');
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    // The count is fixed: a new one would move the target mid-game, so a tap says why and changes nothing.
+    expect(screen.getByRole('button', { name: '5' })).toHaveAttribute('aria-disabled', 'true');
+    click('5', group('Players'));
+    expect(screen.getByText(/Start a new game to change the players/)).toBeInTheDocument();
+    expect(tokenOf('Dana')).toHaveAccessibleName('Dana has 2 of 4 tokens');
+    // Taking the tokens back unlocks the count and drops the message.
+    click('Take a token from Dana');
+    click('Take a token from Dana');
+    click('Take a token from Sam');
+    expect(screen.queryByText(/Start a new game to change the players/)).not.toBeInTheDocument();
+    give('Dana');
+    give('Dana');
+    give('Sam');
+
+    give('Dana');
+    give('Dana');
+    expect(screen.getByRole('status')).toHaveTextContent('Dana wins with 4 tokens.');
+    expect(screen.getByRole('button', { name: 'Give Dana a token' })).toBeDisabled();
+  });
+
+  it('lets a shared round give two players the win, and a token be taken back', () => {
+    renderPage('/score/love-letter');
+    for (let i = 0; i < 3; i++) give('Player 1');
+    for (let i = 0; i < 3; i++) give('Player 2');
+    give('Player 1');
+    give('Player 2');
+    expect(screen.getByRole('status')).toHaveTextContent('Player 1 and Player 2 win with 4 tokens.');
+    click('Take a token from Player 2');
+    expect(screen.getByRole('status')).toHaveTextContent('Player 1 wins with 4 tokens.');
+  });
+
+  it('keeps the game over a reload, and New game clears the tokens but not the players', () => {
+    const { unmount } = renderPage('/score/love-letter');
+    fireEvent.change(screen.getByLabelText('Player 3 name'), { target: { value: 'Priya' } });
+    give('Priya');
+    unmount();
+    renderPage('/score/love-letter');
+    expect(tokenOf('Priya')).toHaveAccessibleName('Priya has 1 of 4 tokens');
+
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    click('New game');
+    expect(tokenOf('Priya')).toHaveAccessibleName('Priya has 0 of 4 tokens');
+    expect(screen.getByRole('button', { name: '5' })).toHaveAttribute('aria-disabled', 'false');
+  });
+
+  it('starts fresh from anything it did not save itself', () => {
+    localStorage.setItem('gameroom:score:love-letter', JSON.stringify({ names: ['A', 'B'], tokens: [9, 0] }));
+    renderPage('/score/love-letter');
+    expect(screen.getByLabelText('Player 1 name')).toHaveValue('Player 1');
+    expect(screen.getAllByRole('img', { name: /tokens$/ })).toHaveLength(4);
+  });
+});

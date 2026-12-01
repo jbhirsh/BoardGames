@@ -921,6 +921,18 @@ export const MORE: Scenario[] = [
     },
   },
   {
+    name: 'score-love-letter',
+    open: async (page) => {
+      await page.goto('/score/love-letter');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      for (const [i, name] of ['Ana', 'Ben', 'Cy', 'Di'].entries())
+        await page.getByLabel(`Player ${i + 1} name`).fill(name);
+      for (const name of ['Ana', 'Ana', 'Ben', 'Cy'])
+        await page.getByRole('button', { name: `Give ${name} a token` }).click();
+      await expect(page.getByRole('img', { name: 'Ana has 2 of 4 tokens' })).toBeVisible();
+    },
+  },
+  {
     name: 'score-dominion',
     open: async (page) => {
       await page.goto('/score/dominion');

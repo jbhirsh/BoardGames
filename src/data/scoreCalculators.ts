@@ -9,6 +9,8 @@
  *   - The card games: a running score, round by round, to a target or for
  *     a set number of rounds (utils/cardGameScores.ts, with CARD_GAMES
  *     below).
+ *   - Love Letter: favor tokens won a round at a time, to a count set by the
+ *     players (utils/loveLetter.ts, with TOKEN_GAMES below).
  * A new pad needs its scoring and a component too
  * (components/ScoreCalculatorPage.tsx picks one by `kind`).
  */
@@ -18,7 +20,39 @@ export type CardGameId = 'uno' | 'rummy' | 'hearts' | 'golf' | 'spades' | 'euchr
 
 /** Which pad a game has. */
 export type ScorePad =
-  { kind: 'seven-wonders' } | { kind: 'ticket-to-ride' } | { kind: 'dominion' } | { kind: 'rounds'; game: CardGameId };
+  | { kind: 'seven-wonders' }
+  | { kind: 'ticket-to-ride' }
+  | { kind: 'dominion' }
+  | { kind: 'rounds'; game: CardGameId }
+  | { kind: 'tokens'; game: TokenGameId };
+
+/** The games a token pad scores. */
+export type TokenGameId = 'love-letter';
+
+/** A token game's pad: who plays, the tokens that win by player count, and what the page says. */
+export interface TokenGameRules {
+  name: string;
+  minPlayers: number;
+  maxPlayers: number;
+  /** The tokens that win the game, by the number of players. */
+  toWin: Readonly<Record<number, number>>;
+  /** The scoring the pad applies, as the page states it under the sheet. */
+  rule: string;
+}
+
+/**
+ * The token games, scored as their rulebooks have them (the PDFs in Blob,
+ * #384; page numbers are the PDF's own).
+ */
+export const TOKEN_GAMES: Record<TokenGameId, TokenGameRules> = {
+  'love-letter': {
+    name: 'Love Letter',
+    minPlayers: 2,
+    maxPlayers: 6,
+    toWin: { 2: 6, 3: 5, 4: 4, 5: 3, 6: 3 },
+    rule: 'Whoever wins a round gains one favor token; if a round is tied, each tied player gains one. The game ends when a player has enough tokens for the number of players: 6 with 2 players, 5 with 3, 4 with 4, 3 with 5 or 6. Several players can win together (rulebook pp. 6\u20137). Changing the number of players is possible until the first token.',
+  },
+};
 
 /**
  * How a card game is won: the first to reach `to` points ends it, or it
@@ -121,6 +155,7 @@ const PADS: ReadonlyMap<string, ScorePad> = new Map<string, ScorePad>([
   ['card-deck/golf', { kind: 'rounds', game: 'golf' }],
   ['card-deck/spades', { kind: 'rounds', game: 'spades' }],
   ['card-deck/euchre', { kind: 'rounds', game: 'euchre' }],
+  ['love-letter', { kind: 'tokens', game: 'love-letter' }],
 ]);
 
 const key = (slug: string, part?: string) => (part ? `${slug}/${part}` : slug);
