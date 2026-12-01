@@ -18,6 +18,7 @@ import {
   subGames,
   suggestions,
   votes,
+  writeUpDrafts,
 } from '../../api/_db/schema';
 import type { FileStoreDeps } from '../../api/_lib/blobFiles';
 import { reportError } from '../../api/_lib/sentry';
@@ -86,6 +87,7 @@ async function left() {
     votes: (await d.select().from(votes)).map((r) => `${r.gameId}/${r.anonId}`),
     bgg: (await d.select({ id: bggInfo.bggId }).from(bggInfo)).map((r) => r.id).sort((a, b) => a - b),
     awards: (await d.select({ id: ownerAwards.bggId }).from(ownerAwards)).map((r) => r.id).sort((a, b) => a - b),
+    drafts: (await d.select({ id: writeUpDrafts.gameId }).from(writeUpDrafts)).map((r) => r.id).sort(),
   };
 }
 
@@ -97,11 +99,19 @@ const info = (bggId: number, honoursFrom: number | null = null) => ({
   fetchedAt: 1,
 });
 
+/** A write-up draft for `gameId` (#391). */
+const draftFor = (gameId: string) => ({
+  gameId,
+  sections: [{ heading: 'Draft', body: `About ${gameId}.` }],
+  unsourced: [[]],
+  createdAt: 1,
+});
+
 /**
  * SETI on the shelf with a game inside it, two rulebooks (one the site
  * found) and their text, two votes, BGG's rows for its id, the game inside
- * it and the edition it borrows honours from, and an award; Azul beside it
- * with its own.
+ * it and the edition it borrows honours from, an award and a write-up
+ * draft; Azul beside it with its own.
  */
 async function shelf(status: 'wanted' | 'arriving' | 'owned' = 'owned') {
   await seed(db.db, {
@@ -145,6 +155,7 @@ async function shelf(status: 'wanted' | 'arriving' | 'owned' = 'owned') {
     { bggId: 418059, name: 'Dice Tower Best Game', year: 2025 },
     { bggId: 230802, name: 'Dice Tower Best Game', year: 2018 },
   ]);
+  await db.db.insert(writeUpDrafts).values([draftFor('seti'), draftFor('azul')]);
 }
 
 describe('removeGame', () => {
@@ -160,6 +171,7 @@ describe('removeGame', () => {
       votes: ['azul/browser-aaaa'],
       bgg: [230802],
       awards: [230802],
+      drafts: ['azul'],
     });
   });
 
@@ -280,6 +292,8 @@ describe('removeGame', () => {
       'SETI: Search for Extraterrestrial Intelligence is in our collection now',
     ]);
     expect(await left()).toEqual(before);
+    // Its write-up draft among them.
+    expect(before.drafts).toEqual(['azul', 'seti']);
     expect(files.del).not.toHaveBeenCalled();
   });
 
@@ -350,16 +364,19 @@ describe('Mutation.removeGame', () => {
     const api = testApi((d) => ({ suggestions: { ...d.suggestions, files } }));
     try {
       await seed(await api.db(), { gameRows: [curated({ artPath: ART, artHash: '0123456789ab' })] });
+      await (await api.db()).insert(writeUpDrafts).values(draftFor('seti'));
       const remove = 'mutation { removeGame(id: "seti") }';
       const stranger = await api.run(remove);
       expect([stranger.status, stranger.errors[0]?.extensions?.code]).toEqual([403, 'FORBIDDEN']);
       const form = await api.run(remove, {}, { cookie: OWNER_COOKIE, contentType: 'text/plain' });
       expect(form.status).toBe(415);
       expect(await (await api.db()).select({ id: games.id }).from(games)).toEqual([{ id: 'seti' }]);
+      expect(await (await api.db()).select({ id: writeUpDrafts.gameId }).from(writeUpDrafts)).toEqual([{ id: 'seti' }]);
       expect(files.del).not.toHaveBeenCalled();
 
       expect((await api.run(remove, {}, { cookie: OWNER_COOKIE })).data).toEqual({ removeGame: true });
       expect(await (await api.db()).select().from(games)).toEqual([]);
+      expect(await (await api.db()).select().from(writeUpDrafts)).toEqual([]);
       expect(files.del).toHaveBeenCalledWith([ART, OLD_ART]);
     } finally {
       await api.close();

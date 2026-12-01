@@ -11,6 +11,7 @@ import { getLimiter, getSpendMeter, type RateLimiter, type SpendMeter } from './
 import { database } from './_db/client.js';
 import { rulesTextReader } from './_db/rulesText.js';
 import { assembleRulesText, loadClaude, streamRulesAnswer } from './_lib/rulesAssistant.js';
+import { requestDraft } from './_lib/writeUp.js';
 import { flushSentry, initSentry, instrumentClaude, reportError, tagSynthetic } from './_lib/sentry.js';
 import { spendBudget } from './_lib/spend.js';
 import { markLoaded, phase, phaseSync, serverTimingHeader, timeRequest, type Timing } from './_lib/timing.js';
@@ -75,6 +76,17 @@ function onFirstUse<T>(name: string, load: () => Promise<T>): () => Promise<T> {
 
 const signInCode = onFirstUse('auth.load', () => import('./_auth.js'));
 const claudeCode = onFirstUse('claude.load', loadClaude);
+
+/**
+ * A Claude client for one call, traced (instrumentClaude), on the chat's key,
+ * with the SDK's own retries off: they pause between tries, so the callers
+ * retry at once instead (api/_lib/claude.ts).
+ */
+async function claudeClient() {
+  const { default: Claude } = await claudeCode();
+  return instrumentClaude(new Claude({ apiKey: process.env.ANTHROPIC_API_KEY ?? '', maxRetries: CLAUDE_MAX_RETRIES }));
+}
+
 // Only a move of a game with no box art in the store needs these, and Blob's client a removal too.
 const sharpCode = onFirstUse('sharp.load', async () => (await import('sharp')).default);
 const blobCode = onFirstUse('blob.load', () => import('@vercel/blob'));
@@ -187,11 +199,11 @@ function timedMailer(mailer: Mailer | null): Mailer | null {
 }
 
 // Every call out of the function (BoardGameGeek, Resend, the limiters'
-// counts, Claude, a moved game's box art, a removed game's files and the
-// store) is a phase here,
-// where it's injected, so each is a span and a Server-Timing entry of its
-// own (#354); the services themselves stay free of Sentry, as the build's
-// scripts and the eval load some of them.
+// counts, Claude for the chat and the write-ups, a moved game's box art, a
+// removed game's files and the store) is a phase here, where it's injected,
+// so each is a span and a Server-Timing entry of its own (#354); the
+// services themselves stay free of Sentry, as the build's scripts and the
+// eval load some of them.
 function buildDeps(): ApiDeps {
   const mailer = timedMailer(resendMailer());
   const db = () => database();
@@ -215,14 +227,18 @@ function buildDeps(): ApiDeps {
       assembleRulesText: (slug, parts) =>
         phase('rules.text', async () => assembleRulesText(rulesTextReader(await db()), slug, parts)),
       // Until Claude's answer starts; the `gen_ai` span instrumentClaude
-      // adds runs on to the stream's end. The SDK's own retries are off,
-      // as they pause between tries: chat.ts retries at once instead.
+      // adds runs on to the stream's end. chat.ts retries at once.
       streamRulesAnswer: async (options) => {
-        const { default: Claude } = await claudeCode();
-        const client = instrumentClaude(
-          new Claude({ apiKey: process.env.ANTHROPIC_API_KEY ?? '', maxRetries: CLAUDE_MAX_RETRIES }),
-        );
+        const client = await claudeClient();
         return phase('claude', () => streamRulesAnswer(client, options));
+      },
+    },
+    writeUp: {
+      db,
+      // writeUps.ts retries at once, within the same budget.
+      draft: async (source, timeoutMs) => {
+        const client = await claudeClient();
+        return phase('claude.write-up', () => requestDraft(client, source, { timeoutMs }));
       },
     },
     blobBase: blobBaseUrl(process.env.BLOB_READ_WRITE_TOKEN),

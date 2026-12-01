@@ -83,6 +83,11 @@ export function testApi(over: (deps: ApiDeps) => Partial<ApiDeps> = () => ({})):
       spend: null,
       streamRulesAnswer: async () => (async function* () {})(),
     },
+    writeUp: {
+      db,
+      draft: async () => ({ text: '', stop: 'end_turn', refusal: null }),
+      now: () => 5000,
+    },
     blobBase: null,
     limiters: { votes: null, suggest: null },
     ownerSession: vi.fn(fakeOwnerSession),

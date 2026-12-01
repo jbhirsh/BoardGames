@@ -235,6 +235,26 @@ export const rulebookText = sqliteTable('rulebook_text', {
   text: text('text').notNull(),
 });
 
+/**
+ * A collection game's write-up as Claude drafted it (api/_lib/writeUp.ts,
+ * #391), waiting for the owner to edit and publish (into `games.detail`) or
+ * discard it: one a game, a new draft replacing the last. `unsourced` holds,
+ * for each section, the numbers and names found in none of the sources,
+ * which the owner is asked to check. Apart from `games` so the games answer,
+ * which the service worker keeps and every visit reads, never carries a
+ * draft; only the owner's query reads it. Removing a game deletes its
+ * draft with its other rows (api/_resolvers/removal.ts).
+ */
+export const writeUpDrafts = sqliteTable('write_up_drafts', {
+  gameId: text('game_id')
+    .primaryKey()
+    .references(() => games.id),
+  sections: text('sections', { mode: 'json' }).$type<StoredSection[]>().notNull(),
+  unsourced: text('unsourced', { mode: 'json' }).$type<string[][]>().notNull(),
+  /** When it was drafted, in ms. */
+  createdAt: integer('created_at').notNull(),
+});
+
 /** Where a friend's suggestion is: waiting, decided, its email failed, or its game removed after approval (the game deleted, `gameId` none). */
 export const SUGGESTION_STATUSES = ['pending', 'approved', 'denied', 'unsent', 'removed'] as const;
 /** Who put a suggestion on the list: a friend, or the owner directly. */

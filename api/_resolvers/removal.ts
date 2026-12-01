@@ -3,10 +3,11 @@
 // with everything that is its own, and nothing of it is left behind.
 //
 // In the database, one batch, which libSQL runs as one transaction: the
-// game's rulebooks and their text, its games inside it, its votes and its
-// `games` row. A suggestion it came from keeps its row, its game cleared and
-// its status `removed`, so an emailed approve or deny link still answers that
-// the game was taken off the list (the page reads only the suggestion). What
+// game's rulebooks and their text, its games inside it, its votes, its
+// write-up draft (`write_up_drafts`, #391) and its `games` row. A
+// suggestion it came from keeps its row, its game cleared and its status
+// `removed`, so an emailed approve or deny link still answers that the game
+// was taken off the list (the page reads only the suggestion). What
 // BoardGameGeek says about it (`bgg_info`) and the owner's awards for it
 // (`owner_awards`) are by BGG id, which other games share: they go only when
 // no game or game inside it still has the id and no other BGG row borrows
@@ -36,7 +37,17 @@
 import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
-import { bggInfo, games, ownerAwards, rulebooks, rulebookText, subGames, suggestions, votes } from '../_db/schema.js';
+import {
+  bggInfo,
+  games,
+  ownerAwards,
+  rulebooks,
+  rulebookText,
+  subGames,
+  suggestions,
+  votes,
+  writeUpDrafts,
+} from '../_db/schema.js';
 import { artPrefix, parseArtPath, storedRulebookPath, type FileStoreDeps } from '../_lib/blobFiles.js';
 import { reportError } from '../_lib/sentry.js';
 import { ApiError } from './errors.js';
@@ -74,7 +85,7 @@ export async function removeGame(deps: Pick<SuggestionsDeps, 'db' | 'files' | 'n
   const { own, lent } = await bggIdsOf(db, game);
   const still = sql`EXISTS (SELECT 1 FROM ${games} WHERE ${games.id} = ${game.id} AND ${games.status} = ${game.status})`;
   const books = db.select({ key: rulebooks.key }).from(rulebooks).where(eq(rulebooks.gameId, game.id));
-  const [, removedBooks, , , , , removed] = await db.batch([
+  const [, removedBooks, , , , , , removed] = await db.batch([
     db.delete(rulebookText).where(and(inArray(rulebookText.key, books), still)),
     db
       .delete(rulebooks)
@@ -82,6 +93,7 @@ export async function removeGame(deps: Pick<SuggestionsDeps, 'db' | 'files' | 'n
       .returning({ key: rulebooks.key, inSite: rulebooks.inSite }),
     db.delete(subGames).where(and(eq(subGames.gameId, game.id), still)),
     db.delete(votes).where(and(eq(votes.gameId, game.id), still)),
+    db.delete(writeUpDrafts).where(and(eq(writeUpDrafts.gameId, game.id), still)),
     db
       .update(suggestions)
       .set({ status: 'removed', decidedAt: now() })
