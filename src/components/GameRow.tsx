@@ -56,6 +56,7 @@ function GameRow({ game, isOpen, onToggle: toggleRow }: Props) {
           awards={game.awards}
           subTag={hasSubgames(game) && <SubGamesTag game={game} />}
           difficulty={game}
+          arriving={game.arriving}
           isOpen={isOpen}
           onToggle={onToggle}
         />

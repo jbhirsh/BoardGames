@@ -84,8 +84,8 @@ export const labelPillClass =
   'inline-block border border-border bg-bg2 px-2 py-px text-[11.5px] leading-normal font-semibold text-text2';
 
 /**
- * A card in the grid (a collection game's, a wishlist entry's). It spans four
- * rows of the grid and shares them with the cards beside it (subgrid), so
+ * A card in the grid (a collection game's, a wishlist entry's). It spans its
+ * four rows of the grid and shares them with the cards beside it (subgrid), so
  * heads, descriptions and footers line up across a row whatever wraps inside
  * them; the last row is the add-ons panel under the footer's button, empty
  * until a card opens it. It lifts under a mouse, and while keyboard focus is

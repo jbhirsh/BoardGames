@@ -5,6 +5,7 @@ import { sortedKw } from '../utils/filterGames';
 import { difficultyWord } from '../utils/difficulty';
 import { fittingSubgames, hasSubgames, subgameTitle } from '../utils/subgames';
 import { gameAnchor } from '../utils/heroCovers';
+import ArrivingPill from './ArrivingPill';
 import PhoneLine from './PhoneLine';
 import LineMeta from './LineMeta';
 import KeywordPill from './KeywordPill';
@@ -46,6 +47,7 @@ function GameLine({ game, isOpen, onToggle }: Props) {
       img={game.img}
       name={game.name}
       headingLevel={3}
+      badge={game.arriving !== undefined && <ArrivingPill arriving={game.arriving} />}
       meta={<LineMeta players={game.players} dur={game.dur} difficulty={difficultyWord(game)} />}
       isOpen={isOpen}
       onToggle={() => onToggle(game.name)}

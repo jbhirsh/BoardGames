@@ -8,6 +8,8 @@ interface Props {
   name: string;
   /** h4 under a group heading, h3 in a flat list, so heading levels never skip. */
   headingLevel: 3 | 4;
+  /** A game on its way: its arrival pill, between the name and the meta line. */
+  badge?: ReactNode;
   /** Players, time and the like, one short line under the name. */
   meta: ReactNode;
   /** A button beside the chevron: a wishlist entry's vote. */
@@ -40,6 +42,7 @@ export default function PhoneLine({
   img,
   name,
   headingLevel,
+  badge,
   meta,
   action,
   isOpen,
@@ -66,6 +69,7 @@ export default function PhoneLine({
           <Heading className="font-display text-[16px] leading-tight font-bold tracking-[-0.2px] wrap-anywhere text-dark">
             {name}
           </Heading>
+          {badge && <div className="mt-0.75">{badge}</div>}
           <p className="line-meta mt-0.75 text-[12.5px] leading-[1.35] text-text2">{meta}</p>
         </div>
         {action}

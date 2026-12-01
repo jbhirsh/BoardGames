@@ -138,6 +138,18 @@ export const GRID: Scenario[] = [
       await expect(page.getByRole('group', { name: /^Ticket to Ride: \d+ awards?$/ })).toBeVisible();
     },
   },
+  {
+    // A game's add-ons open in its card: the card keeps its column with the games
+    // inside it as a plain list, and the cards beside it don't move.
+    name: 'card-addons-open',
+    open: async (page) => {
+      await page.goto('/?v=grid');
+      const soon = page.getByRole('region', { name: 'Coming Soon' });
+      await soon.scrollIntoViewIfNeeded();
+      await soon.getByRole('button', { name: /^Arkham Horror: Remastered: \+1 expansion/ }).click();
+      await expect(soon.getByRole('list', { name: /Arkham Horror: Remastered expansion/ })).toBeVisible();
+    },
+  },
 ];
 
 /** Answers every call of one operation with the same data. */

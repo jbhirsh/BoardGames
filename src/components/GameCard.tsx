@@ -74,14 +74,13 @@ function GameCard({ game }: Props) {
   const filtered = tableFiltered(filter);
 
   return (
-    // An open card (its write-up or its add-ons list) takes a grid row of its
-    // own, so the cards that share its subgrid rows aren't stretched. The
-    // id is where the hero's cover for this game leads, and the name takes
+    // An open card keeps its column and grows down; the add-ons' row is only
+    // its own while they are open, so the cards beside it keep their height.
+    // The id is where the hero's cover for this game leads, and the name takes
     // focus there.
-    // It takes the full row, the cards after it keeping their order.
     <div
       id={gameAnchor(game.slug)}
-      className={`game-card ${cardClass} ${moreOpen || (subsOpen && hasFitting) ? 'card-open col-span-full' : ''}`}
+      className={`game-card ${cardClass} ${moreOpen || (subsOpen && hasFitting) ? 'card-open' : ''}`}
     >
       <div className={`${cardHeadClass} ${stickerHeadClass}`}>
         <h3 className={`${cardNameClass} pr-(--corner-clear)`} tabIndex={-1} data-focus-target="item">
@@ -197,8 +196,8 @@ function GameCard({ game }: Props) {
         <GameActions game={game} variant="card" iconsOnly={footNarrow && hasFitting} />
       </div>
       {hasSubgames(game) && hasFitting && subsOpen && (
-        <div className="row-4 self-start border-t border-border bg-bg2 p-2" id={subsId}>
-          <SubGameList game={game} />
+        <div className="row-4 self-start border-t border-border px-4.5 pt-3 pb-4" id={subsId}>
+          <SubGameList game={game} flat />
         </div>
       )}
     </div>

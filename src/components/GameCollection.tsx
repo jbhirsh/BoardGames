@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useId, useRef } from 'react';
 import { useFilterResults } from '../context/useFilter';
 import { useGames } from '../context/useGames';
 import { useKeepSectionInView } from '../hooks/useKeepSectionInView';
@@ -41,6 +41,7 @@ export default function GameCollection({ hidden = false }: { hidden?: boolean })
   // a quiet rows-or-cards switch at its end (ViewFlip).
   const isPhone = useIsPhone();
   const sectionRef = useRef<HTMLElement>(null);
+  const titleId = useId();
   useKeepSectionInView(sectionRef, !hidden);
 
   return (
@@ -53,10 +54,11 @@ export default function GameCollection({ hidden = false }: { hidden?: boolean })
         className="scroll-mt-(--thead-top,91px)"
         ref={sectionRef}
         hidden={hidden}
+        aria-labelledby={titleId}
       >
         <div className={sectionHeadClass}>
           <div className={sectionNameClass}>
-            <h2 className={sectionTitleClass} tabIndex={-1} data-focus-target="title">
+            <h2 className={sectionTitleClass} id={titleId} tabIndex={-1} data-focus-target="title">
               Our Collection
             </h2>
             {collectionStatus === 'loaded' && (
