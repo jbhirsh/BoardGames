@@ -56,7 +56,7 @@ const BOOKS = new Map(
 );
 
 /** A game's art as the answer names it. */
-const art = (id: string) => ({ url: artPath(id), hash: artFile().hash });
+const art = (id: string) => ({ url: artPath(id), hash: artFile(id).hash });
 
 /** The seed's collection, as the API answers it, with its files. Its group and kind are plain strings to TypeScript; the API holds them to the app's lists. */
 const COLLECTION: AnsweredGame[] = (seed.collection as AnsweredGame[]).map((g) => ({
