@@ -103,9 +103,10 @@ export async function blindSearch(
     // Under the same-text line the game decides: its own rules in another printing are a find, another game's are not.
     const outcome = (await deps.sameGame(stored, foundText)) ? 'different-edition' : 'wrong';
     return { id: game.id, outcome, host: best.host, url: best.url, overlap: found, why: null };
-  } catch {
+  } catch (e) {
     // A pick that couldn't be fetched or read is one the owner could not have approved.
-    return { id: game.id, outcome: 'wrong', host: best.host, url: best.url, overlap: null, why: null };
+    const why = e instanceof Error ? e.message : String(e);
+    return { id: game.id, outcome: 'wrong', host: best.host, url: best.url, overlap: null, why };
   }
 }
 
