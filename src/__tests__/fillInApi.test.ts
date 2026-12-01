@@ -11,6 +11,7 @@ import { OWNER_COOKIE, testApi, type TestApi } from './helpers/api';
 import { importCollection } from './helpers/importCollection';
 import { meanwhile } from './helpers/meanwhile';
 import { curated, seed as seedRows } from './helpers/rows';
+import { zipOf } from './helpers/zip';
 
 // The owner's Fill in button (#391) through the whole API over a fake
 // GitHub: who may start a run, one run per game at a time, a dispatch that
@@ -35,6 +36,7 @@ function fakeGithub(runs: Map<number, RunInfo | null> = new Map(), jobs: JobInfo
     cancel: vi.fn<GithubDeps['cancel']>(async () => {}),
     run: vi.fn<GithubDeps['run']>(async (id) => runs.get(id) ?? null),
     jobs: vi.fn<GithubDeps['jobs']>(async () => jobs),
+    reviewZip: vi.fn<GithubDeps['reviewZip']>(async () => null),
   };
   return github;
 }
@@ -69,7 +71,7 @@ describe('startFillIn', () => {
     expect(res.data).toEqual({
       startFillIn: { available: true, state: 'RUNNING', url: RUN_URL(101), jobs: [] },
     });
-    expect(github.dispatch.mock.calls).toEqual([['azul']]);
+    expect(github.dispatch.mock.calls).toEqual([['azul', {}]]);
     expect(await rows()).toEqual([{ gameId: 'azul', runId: 101, startedAt: 5000 }]);
   });
 
@@ -331,5 +333,159 @@ describe('both operations', () => {
     expect(form.status).toBe(415);
     expect(github.dispatch).not.toHaveBeenCalled();
     expect(github.run).not.toHaveBeenCalled();
+  });
+});
+
+// The rulebook a run found: what the owner reviews, and Approve and Turn down,
+// over a fake GitHub that has the preview job's artifact for the game's run.
+
+const REVIEW = `query($id: String!) { rulebookReview(id: $id) { waiting hash host publisher sourceWords pages size pictures url checks { label ok note } } }`;
+const APPROVE = `mutation($id: String!, $hash: String!) { approveRulebook(id: $id, hash: $hash) { state url } }`;
+const TURN_DOWN = `mutation($id: String!, $hash: String!) { turnDownRulebook(id: $id, hash: $hash) { state url } }`;
+const ok = { ok: true, note: 'Matches the box.' };
+const reviewJson = (over: object = {}) =>
+  JSON.stringify({
+    game: 'azul',
+    pick: {
+      url: 'https://www.example.com/azul.pdf',
+      host: 'www.example.com',
+      publisher: 'Plan B Games',
+      source: 'publisher-list',
+      game: ok,
+      edition: ok,
+      english: ok,
+      complete: { ok: false, note: 'Looks like a summary.' },
+      pages: 12,
+    },
+    sourceWords: "The publisher's own site",
+    size: 2048,
+    hash: 'abcdef012345',
+    pages: 12,
+    ...over,
+  });
+/** The pick of a review file, with `over` changed. */
+const reviewPick = (over: object = {}) => ({ ...(JSON.parse(reviewJson()) as { pick: object }).pick, ...over });
+const WEBP = 'RIFF....WEBPVP8 ';
+const WEBP2 = 'RIFF....WEBPVP8L';
+const reviewZip = (json = reviewJson(), page = WEBP, page2 = WEBP2) =>
+  zipOf({ 'review.json': json, 'page-1.webp': page, 'page-2.webp': page2 });
+
+describe('the rulebook under review', () => {
+  /** A GitHub whose run 101 left `zip`, the game having been started. */
+  async function started(zip: Uint8Array | null) {
+    const runs = new Map<number, RunInfo | null>();
+    const github = (await withCollection(fakeGithub(runs))) as ReturnType<typeof fakeGithub>;
+    github.reviewZip.mockImplementation(async () => zip);
+    await asOwner(START, { id: 'azul' });
+    runs.set(101, { id: 101, state: 'succeeded' });
+    return github;
+  }
+
+  it('shows what the preview left: the source, what was checked, and its first pages as data addresses', async () => {
+    await started(reviewZip());
+    const res = await asOwner(REVIEW, { id: 'azul' });
+    expect(res.errors).toEqual([]);
+    expect(res.data).toEqual({
+      rulebookReview: {
+        waiting: true,
+        hash: 'abcdef012345',
+        host: 'www.example.com',
+        publisher: 'Plan B Games',
+        sourceWords: "The publisher's own site",
+        pages: 12,
+        size: 2048,
+        url: 'https://www.example.com/azul.pdf',
+        pictures: [WEBP, WEBP2].map((p) => `data:image/webp;base64,${Buffer.from(p).toString('base64')}`),
+        checks: [
+          { label: 'Source', ok: true, note: "The publisher's own site" },
+          { label: 'This game', ...ok },
+          { label: 'Its edition', ...ok },
+          { label: 'In English', ...ok },
+          { label: 'The full rules', ok: false, note: 'Looks like a summary.' },
+        ],
+      },
+    });
+  });
+
+  it('shows only plain text, whatever the file says', async () => {
+    const pick = reviewPick({ publisher: 'Plan B <b>Games</b> https://evil.test' });
+    await started(reviewZip(reviewJson({ pick, sourceWords: '[x](http://e.test) @bob' })));
+    const res = await asOwner(REVIEW, { id: 'azul' });
+    expect(res.data).toMatchObject({ rulebookReview: { publisher: 'Plan B Games', sourceWords: 'x' } });
+  });
+
+  it('says so, in one check, when Claude could not open the PDF', async () => {
+    const pick = reviewPick({ unreadable: true });
+    await started(reviewZip(reviewJson({ pick })));
+    const res = await asOwner(REVIEW, { id: 'azul' });
+    expect(res.data).toMatchObject({
+      rulebookReview: {
+        checks: [
+          { label: 'Source', ok: true },
+          { label: 'This game', ...ok },
+          { label: 'Opened by Claude', ok: false },
+        ],
+      },
+    });
+  });
+
+  it.each([
+    ['no artifact', null],
+    ['a zip that is not one', new TextEncoder().encode('nope')],
+    ['a review for another game', reviewZip(reviewJson({ game: 'catan' }))],
+    ['a review that is not the shape', reviewZip('{"game":"azul"}')],
+    ['a link that is not https', reviewZip(reviewJson({ pick: reviewPick({ url: 'javascript:alert(1)' }) }))],
+    ['a host that is not the link’s', reviewZip(reviewJson({ pick: reviewPick({ host: 'evil.example' }) }))],
+    ['a picture that is not a WebP', reviewZip(reviewJson(), 'PNG not webp   ')],
+    ['a later picture that is not a WebP', reviewZip(reviewJson(), WEBP, 'PNG not webp   ')],
+    ['no pictures', zipOf({ 'review.json': reviewJson() })],
+    ['a review that is not JSON', reviewZip('{')],
+  ])('waits for nothing on %s', async (_what, zip) => {
+    await started(zip);
+    const res = await asOwner(REVIEW, { id: 'azul' });
+    expect(res.data).toMatchObject({ rulebookReview: { waiting: false, pictures: [], checks: [] } });
+  });
+
+  it('waits for nothing before any run, and only the owner may ask', async () => {
+    await withCollection();
+    expect((await asOwner(REVIEW, { id: 'azul' })).data).toMatchObject({ rulebookReview: { waiting: false } });
+    expect(codeOf(await api.run(REVIEW, { id: 'azul' }))).toBe('FORBIDDEN');
+  });
+
+  it('Approve starts the publish part, naming the run under review, and the run is now the new one', async () => {
+    const github = await started(reviewZip());
+    const res = await asOwner(APPROVE, { id: 'azul', hash: 'abcdef012345' });
+    expect(res.errors).toEqual([]);
+    expect(res.data).toEqual({ approveRulebook: { state: 'RUNNING', url: RUN_URL(102) } });
+    expect(github.dispatch.mock.calls.at(-1)).toEqual(['azul', { part: 'publish', reviewRun: 101 }]);
+    expect(await rows()).toEqual([{ gameId: 'azul', runId: 102, startedAt: 5000 }]);
+  });
+
+  it('Turn down starts the draft part, naming the same run', async () => {
+    const github = await started(reviewZip());
+    await asOwner(TURN_DOWN, { id: 'azul', hash: 'abcdef012345' });
+    expect(github.dispatch.mock.calls.at(-1)).toEqual(['azul', { part: 'draft', reviewRun: 101 }]);
+  });
+
+  it('refuses Approve and Turn down naming a PDF other than the one under review, starting nothing', async () => {
+    const github = await started(reviewZip());
+    for (const mutation of [APPROVE, TURN_DOWN])
+      expect(codeOf(await asOwner(mutation, { id: 'azul', hash: '000000000000' }))).toBe('REVIEW_GONE');
+    expect(github.dispatch).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses Approve and Turn down when the review is not there, starting nothing', async () => {
+    const github = await started(null);
+    for (const mutation of [APPROVE, TURN_DOWN])
+      expect(codeOf(await asOwner(mutation, { id: 'azul', hash: 'abcdef012345' }))).toBe('REVIEW_GONE');
+    expect(github.dispatch).toHaveBeenCalledTimes(1);
+  });
+
+  it('is refused to anyone but the owner, and where GitHub is out of reach says there is nothing', async () => {
+    const github = await started(reviewZip());
+    expect(codeOf(await api.run(APPROVE, { id: 'azul', hash: 'abcdef012345' }))).toBe('FORBIDDEN');
+    expect(github.dispatch).toHaveBeenCalledTimes(1);
+    await withCollection(null);
+    expect((await asOwner(REVIEW, { id: 'azul' })).data).toMatchObject({ rulebookReview: { waiting: false } });
   });
 });

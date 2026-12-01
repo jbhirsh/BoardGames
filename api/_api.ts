@@ -203,10 +203,11 @@ function githubDeps(token: string | undefined): GithubDeps | null {
   if (!token) return null;
   const github = githubClient(token, fetch);
   return {
-    dispatch: (game) => phase('github.dispatch', () => github.dispatch(game)),
+    dispatch: (game, options) => phase('github.dispatch', () => github.dispatch(game, options)),
     cancel: (runId) => phase('github.cancel', () => github.cancel(runId)),
     run: (runId) => phase('github.run', () => github.run(runId)),
     jobs: (runId) => phase('github.jobs', () => github.jobs(runId)),
+    reviewZip: (runId) => phase('github.reviewZip', () => github.reviewZip(runId)),
   };
 }
 
