@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
-import { ANON_ID_RE, getAnonId, useWishlistVotes, VOTES_BATCH } from '../hooks/useWishlistVotes';
+import { ANON_ID_RE, getAnonId } from '../client/anonId';
+import { useWishlistVotes, VOTES_BATCH } from '../hooks/useWishlistVotes';
 import { ANON_RE } from '../../api/_lib/ids';
 import { gqlError, operations, stubGraphql, type Handlers } from './helpers/graphqlFetch';
 
@@ -77,8 +78,8 @@ describe('getAnonId without storage', () => {
 
   beforeEach(async () => {
     vi.resetModules();
-    ({ getAnonId: freshGetAnonId, useWishlistVotes: freshUseWishlistVotes } =
-      await import('../hooks/useWishlistVotes'));
+    ({ useWishlistVotes: freshUseWishlistVotes } = await import('../hooks/useWishlistVotes'));
+    ({ getAnonId: freshGetAnonId } = await import('../client/anonId'));
   });
 
   afterEach(() => {

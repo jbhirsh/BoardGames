@@ -11,6 +11,7 @@ import { phase } from '../_lib/timing.js';
 import type { ChatDeps } from './chat.js';
 import { ApiError } from './errors.js';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
+import type { PollsDeps } from './polls.js';
 import type { SuggestionsDeps } from './suggestions.js';
 import type { FillInDeps } from './fillIn.js';
 import type { WriteUpDeps } from './writeUps.js';
@@ -26,6 +27,8 @@ export interface ApiDeps {
   db: () => Promise<LibSQLDatabase>;
   /** The wishlist and suggestions: the database, the mailer and BoardGameGeek. */
   suggestions: SuggestionsDeps;
+  /** Game night polls: the database and BoardGameGeek's search and lookup by id. */
+  polls: PollsDeps;
   chat: ChatDeps;
   /** A collection game's write-up, drafted by Claude: the database and the draft request. */
   writeUp: WriteUpDeps;
@@ -86,6 +89,15 @@ export function buildContext(deps: ApiDeps, request: RequestParts): ApiContext {
 export async function requireAdmin(ctx: ApiContext, mutation = true): Promise<void> {
   if (mutation && !ctx.json) throw new ApiError(403, 'owner actions must be sent as JSON');
   if (!(await ctx.admin())) throw new ApiError(403, 'owner sign-in required');
+}
+
+/**
+ * A query that must be sent as a JSON POST, never a GET: the poll's reads,
+ * whose ids would otherwise sit in a cacheable, logged URL. (Every POST is
+ * already held to JSON by api/_api.ts's jsonOnly, and a mutation can't be a GET.)
+ */
+export function requireJson(ctx: ApiContext): void {
+  if (!ctx.json) throw new ApiError(403, 'this must be sent as JSON');
 }
 
 /** Counts the request against a per-IP limiter, refusing with its 429 when spent. */

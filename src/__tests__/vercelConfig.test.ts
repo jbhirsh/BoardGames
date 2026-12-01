@@ -42,8 +42,16 @@ describe('vercel.json referrers', () => {
     const rule = config.headers?.find((r) => r.headers.some((h) => h.key === 'Referrer-Policy'));
     expect(rule?.headers).toEqual([{ key: 'Referrer-Policy', value: 'no-referrer' }]);
     const source = new RegExp(`^${rule?.source ?? '$^'}$`);
-    for (const path of ['/approve', '/deny']) expect(path).toMatch(source);
-    for (const path of ['/', '/sign-in', '/rules/catan', '/approved']) expect(path).not.toMatch(source);
+    for (const path of ['/approve', '/deny', '/poll/0123456789abcdef']) expect(path).toMatch(source);
+    for (const path of ['/', '/sign-in', '/rules/catan', '/approved', '/polls']) expect(path).not.toMatch(source);
+  });
+
+  it('asks search engines not to index a poll, whose address is its capability', () => {
+    const rule = config.headers?.find((r) => r.headers.some((h) => h.key === 'X-Robots-Tag'));
+    expect(rule?.headers).toEqual([{ key: 'X-Robots-Tag', value: 'noindex' }]);
+    const source = new RegExp(`^${rule?.source ?? '$^'}$`);
+    expect('/poll/0123456789abcdef').toMatch(source);
+    for (const path of ['/', '/approve', '/rules/catan']) expect(path).not.toMatch(source);
   });
 });
 
@@ -54,6 +62,15 @@ describe('vercel.json rewrites', () => {
     const source = new RegExp(`^${spa?.source ?? '$^'}$`);
     for (const path of ['/sign-in', '/approve']) expect(path).toMatch(source);
     for (const path of ['/api/auth/callback/google', '/api/graphql']) expect(path).not.toMatch(source);
+  });
+
+  it('sends a poll\'s link to poll.html, whose title and preview say "Game Room Poll", ahead of the catch-all that would send it to the app\'s page', () => {
+    const rules = config.rewrites ?? [];
+    const poll = rules.findIndex((rule) => rule.destination === '/poll.html');
+    const spa = rules.findIndex((rule) => rule.destination === '/index.html');
+    expect(rules[poll]).toEqual({ source: '/poll/:id', destination: '/poll.html' });
+    expect(poll).toBeGreaterThan(-1);
+    expect(poll).toBeLessThan(spa);
   });
 });
 

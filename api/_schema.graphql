@@ -46,9 +46,42 @@ type Query {
   this deployment can't reach GitHub (a preview).
   """
   fillInRun(id: String!): FillInRun!
+
+  """
+  A game night poll (#291), as `voterId` sees it: everyone's ballot but this
+  browser's, and this browser's own. Sent as JSON (a GET would put the poll's
+  id and the voter's in a cacheable, logged URL). NOT_FOUND once it has closed
+  or for an id that was never made, with one message for both.
+  """
+  poll(id: String!, voterId: String): Poll!
+
+  """
+  As JSON: BoardGameGeek's boardgames named like `query` (2 to 80 characters),
+  at most ten, each with its photo, players, time and a short description.
+  UNAVAILABLE when BoardGameGeek isn't configured, refuses or doesn't answer.
+  """
+  searchPollGames(query: String!): [GameMatch!]!
 }
 
 type Mutation {
+  """
+  Owner (JSON): makes a poll of 1 to 40 games from the shelf, closing in 7
+  days, and answers it. BAD_REQUEST for a game that isn't on the shelf.
+  """
+  createPoll(title: String!, games: [String!]!): Poll!
+
+  """
+  Anyone with the link (JSON): sets this browser's whole ballot under a first
+  name; empty picks withdraws it. Each pick is one of the poll's games.
+  """
+  setBallot(pollId: String!, voterId: String!, name: String!, picks: [String!]!): Poll!
+
+  """
+  Anyone with the link (JSON): adds a game found with searchPollGames. The
+  server fetches its details itself; a game already in the poll is left as it is.
+  """
+  addPollGame(pollId: String!, voterId: String!, name: String!, bggId: Int!): Poll!
+
   "Adds (1) or takes back (0) this browser's vote for a game on the wishlist."
   vote(itemId: String!, anonId: String!, vote: Int!): VoteResult!
 
@@ -534,4 +567,51 @@ input DetailsEdit {
 input HistoryEntry {
   role: Role!
   content: String!
+}
+
+"A game night poll."
+type Poll {
+  id: String!
+  title: String!
+  "The shelf games the owner picked, by slug, in their order."
+  games: [String!]!
+  "Games friends added, each from BoardGameGeek."
+  addedGames: [PollGame!]!
+  "Milliseconds since the epoch."
+  closesAt: Float!
+  "Everyone's ballot but the caller's, with no voter ids."
+  ballots: [Ballot!]!
+  "The caller's own ballot; null before their first tick."
+  mine: Ballot
+}
+
+"A game a friend added to a poll."
+type PollGame {
+  "`bgg:<id>`, or a shelf game's slug."
+  key: String!
+  name: String!
+  players: String!
+  dur: String!
+  img: String
+  awards: [Honour!]!
+  "The first name of whoever added it."
+  addedBy: String!
+}
+
+"One browser's ballot: a first name and every game it ticked, by slug or key."
+type Ballot {
+  name: String!
+  picks: [String!]!
+}
+
+"One game in a poll search."
+type GameMatch {
+  "Its BoardGameGeek id."
+  id: Int!
+  name: String!
+  year: Int
+  players: String!
+  dur: String!
+  desc: String!
+  img: String
 }

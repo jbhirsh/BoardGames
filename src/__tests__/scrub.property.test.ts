@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import { DrizzleQueryError } from 'drizzle-orm';
 import { scrubText, scrubValue } from '../../api/_lib/scrub';
-import { filterTokens } from '../utils/emailedLinks';
+import { filterTokens, withoutToken } from '../utils/emailedLinks';
 
 // The scrubs that keep personal data out of what reaches Sentry, over any
 // text a log line, a span's name or an address might hold: the API's logs'
@@ -146,6 +146,29 @@ describe("scrubText and scrubValue, for any failed query's values", () => {
         }
         const scrubbed = JSON.stringify(scrubValue({ message: err.message, query: sql, params: [...params] }));
         for (const v of params) expect(scrubbed).not.toContain(JSON.stringify(v).slice(1, -1));
+      }),
+    );
+  });
+});
+
+describe("a game night poll's address (src/utils/emailedLinks.ts), whose 16 hex characters are the whole link", () => {
+  const pollId = fc.stringMatching(/^[0-9a-f]{16}$/);
+  const lead = fc.constantFrom('/', '%2F', '%252F');
+
+  it('never leaves its id in text, however it sits among other words, plain or encoded', () => {
+    fc.assert(
+      fc.property(pollId, lead, words, (id, slash, around) => {
+        const out = filterTokens(inText(`${slash}poll${slash}${id}`, around));
+        expect(out).not.toContain(id);
+      }),
+    );
+  });
+
+  it('never leaves its id in a URL, and keeps the rest of it', () => {
+    fc.assert(
+      fc.property(fc.webUrl(), pollId, (url, id) => {
+        const origin = new URL(url).origin;
+        expect(withoutToken(`${origin}/poll/${id}`)).toBe(`${origin}/poll/:id`);
       }),
     );
   });

@@ -84,6 +84,7 @@ vi.mock('../lazyPages', () => ({
   WordCheckerPage: stand('WordCheckerPage'),
   SignInPage: stand('SignInPage'),
   EmailedDecisionPage: stand('EmailedDecisionPage'),
+  PollPage: stand('PollPage'),
 }));
 
 /** Loads main.tsx afresh at `path`, rendering into a new #root. */
@@ -125,6 +126,7 @@ describe('the routes', () => {
     ['/word-checker', 'WordCheckerPage'],
     ['/approve', 'EmailedDecisionPage'],
     ['/deny', 'EmailedDecisionPage'],
+    ['/poll/0123456789abcdef', 'PollPage'],
   ])('%s shows %s, inside the layout', async (path, page) => {
     await open(path);
     expect(await heading()).toHaveTextContent(page);
@@ -181,6 +183,7 @@ describe("a page's loading header", () => {
     ['/sign-in', SIGN_IN_TITLE],
     ['/approve', 'Approve'],
     ['/deny', 'Deny'],
+    ['/poll/0123456789abcdef', 'Game night'],
   ])('%s shows the header of %s while its code loads', async (path, title) => {
     await open(path);
     expect(await header()).toHaveTextContent(title);
@@ -195,7 +198,7 @@ describe("a page's loading header", () => {
 describe("a page's frame", () => {
   const back = () => screen.queryByRole('link', { name: /Back to The Game Room/ });
 
-  it.each(['/rules/catan', '/score/7-wonders', '/word-checker', '/sign-in', '/approve'])(
+  it.each(['/rules/catan', '/score/7-wonders', '/word-checker', '/sign-in', '/approve', '/poll/0123456789abcdef'])(
     '%s keeps one Back link from its loading header to the page',
     async (path) => {
       let arrive!: () => void;

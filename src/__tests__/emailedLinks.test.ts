@@ -66,6 +66,13 @@ describe('emailedLinks', () => {
     );
     expect(withoutToken('/deny?token=abc')).toBe('/deny');
     expect(withoutToken('/?c=want')).toBe('/?c=want');
+    expect(withoutToken('https://games.example/poll/0123456789abcdef')).toBe('https://games.example/poll/:id');
+    expect(withoutToken('/poll/0123456789abcdef?x=1')).toBe('/poll/:id?x=1');
+    expect(withoutToken('/sign-in?callbackURL=%2Fpoll%2F0123456789abcdef')).toBe('/sign-in?callbackURL=%2Fpoll%2F:id');
+    expect(withoutToken('/sign-in?callbackURL=%252Fpoll%252F0123456789abcdef')).toBe(
+      '/sign-in?callbackURL=%252Fpoll%252F:id',
+    );
+    expect(withoutToken('/poll/0123456789abcdef0')).toBe('/poll/0123456789abcdef0');
     expect(withoutToken('https://games.example/rules/catan')).toBe('https://games.example/rules/catan');
   });
 });

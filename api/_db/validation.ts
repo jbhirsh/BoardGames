@@ -21,9 +21,20 @@ import {
   WISHLIST_SECTION_IDS,
 } from '../_lib/limits.js';
 import { ART_PATH_RE, HASH_RE } from '../_lib/blobFiles.js';
+import { POLL_ID_RE, POLL_KEY_RE } from '../_lib/polls.js';
 import { SLUG_RE } from '../_lib/slug.js';
 import { COLLECTION_GROUPS } from './collectionRules.js';
-import { bggInfo, games, ownerAwards, rateLimits, suggestions, votes } from './schema.js';
+import {
+  bggInfo,
+  games,
+  ownerAwards,
+  pollBallots,
+  pollGames,
+  polls,
+  rateLimits,
+  suggestions,
+  votes,
+} from './schema.js';
 
 // Where box art comes from: a file the app serves, or a link (BoardGameGeek's).
 const IMAGE_RE = /^(\/images\/wishlist\/[\w.-]+|https:\/\/\S+)$/;
@@ -120,6 +131,36 @@ export const suggestionRow = createInsertSchema(suggestions, {
 export const voteRow = createInsertSchema(votes, {
   gameId: (s) => s.regex(SLUG_RE, "A game's id is lowercase letters, digits and dashes"),
   anonId: (s) => s.regex(ANON_RE, "A browser's id is 8 to 64 letters, digits and dashes"),
+});
+
+/** A game night poll (#291), whose slugs are games of the shelf. */
+export const pollRow = createInsertSchema(polls, {
+  id: (s) => s.regex(POLL_ID_RE, "A poll's id is 16 hex characters"),
+  title: (s) => s.min(1, 'A poll has a title').max(60, "A poll's title can be at most 60 characters"),
+  games: z
+    .array(z.string().regex(SLUG_RE, "A game's id is lowercase letters, digits and dashes"))
+    .min(1, 'A poll has at least one game')
+    .refine((g) => new Set(g).size === g.length, 'A game is listed once'),
+  closesAt: when,
+});
+
+/** One browser's ballot in a poll: its first name and the games it ticked. */
+export const pollBallotRow = createInsertSchema(pollBallots, {
+  pollId: (s) => s.regex(POLL_ID_RE, "A poll's id is 16 hex characters"),
+  anonId: (s) => s.regex(ANON_RE, "A browser's id is 8 to 64 letters, digits and dashes"),
+  name: (s) => s.regex(NAME_RE, "A voter's name is letters, digits, spaces and . ' -, up to 30"),
+  picks: z
+    .array(z.string().regex(POLL_KEY_RE, "A pick is a game's slug or bgg:<id>"))
+    .refine((p) => new Set(p).size === p.length, 'A game is ticked once'),
+});
+
+/** A game a friend added to a poll. */
+export const pollGameRow = createInsertSchema(pollGames, {
+  pollId: (s) => s.regex(POLL_ID_RE, "A poll's id is 16 hex characters"),
+  key: (s) => s.regex(POLL_KEY_RE, "A poll game's key is a slug or bgg:<id>"),
+  name: nameOfGame,
+  addedBy: (s) => s.regex(NAME_RE, "A voter's name is letters, digits, spaces and . ' -, up to 30"),
+  img: (s) => s.regex(IMAGE_RE, 'Box art is a file the site serves or an https link').nullable(),
 });
 
 /** What BoardGameGeek says about a game, by its id. */

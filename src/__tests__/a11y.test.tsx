@@ -8,6 +8,10 @@ import WordCheckerPage from '../components/WordCheckerPage';
 import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
 import SignInPage from '../components/SignInPage';
 import RulesPage from '../components/RulesPage';
+import PollPage from '../components/PollPage';
+import { Route, Routes } from 'react-router';
+import { CollectionFixture } from './helpers/GamesFixture';
+import { SHELF } from './helpers/collection';
 import SaveOffline from '../components/SaveOffline';
 import { WISHLIST, gamesAnswer, suggested } from './helpers/wishlist';
 import { collectionIn } from './helpers/collection';
@@ -535,5 +539,61 @@ describe('accessibility on a phone', () => {
       expect(await axe(container, axeOptions)).toHaveNoViolations();
     },
     OWNER_TIMEOUT_MS,
+  );
+
+  it(
+    'the game night poll page, with the name sheet and the add-game sheet, has no axe violations',
+    async () => {
+      vi.spyOn(globalThis, 'fetch').mockImplementation(
+        graphqlFetch({
+          Poll: () => ({
+            poll: {
+              id: '0123456789abcdef',
+              title: 'Friday night',
+              games: SHELF.slice(0, 3).map((g) => g.slug),
+              addedGames: [
+                {
+                  key: 'bgg:266192',
+                  name: 'Wingspan',
+                  players: '1–5',
+                  dur: '1 hr 10 min',
+                  img: null,
+                  addedBy: 'Dana',
+                  awards: [],
+                },
+              ],
+              closesAt: 1_900_000_000_000,
+              ballots: [{ name: 'Sam', picks: [SHELF[0].slug, 'bgg:266192'] }],
+              mine: null,
+            },
+          }),
+          SearchPollGames: () => ({
+            searchPollGames: [
+              { id: 1, name: 'Wingspan', year: 2019, players: '1–5', dur: '1 hr', desc: 'Birds.', img: null },
+            ],
+          }),
+        }),
+      );
+      const { container } = render(
+        <CollectionFixture>
+          <MemoryRouter initialEntries={['/poll/0123456789abcdef']}>
+            <Routes>
+              <Route path="/poll/:id" element={<PollPage />} />
+            </Routes>
+          </MemoryRouter>
+        </CollectionFixture>,
+      );
+      await screen.findByRole('heading', { level: 1, name: 'Friday night' });
+      expect(await axe(container, axeOptions)).toHaveNoViolations();
+      fireEvent.click(screen.getByRole('button', { name: `Vote for ${SHELF[0].name} (1 vote)` }));
+      expect(await axe(document.body, bodyAxeOptions)).toHaveNoViolations();
+      fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+      fireEvent.click(screen.getByRole('button', { name: '+ Add a game' }));
+      fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'wing' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+      await screen.findByRole('button', { name: 'Add Wingspan' });
+      expect(await axe(document.body, bodyAxeOptions)).toHaveNoViolations();
+    },
+    TIMEOUT_MS,
   );
 });

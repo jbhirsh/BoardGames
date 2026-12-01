@@ -20,7 +20,7 @@ import { useCSRFPrevention as csrfPrevention } from '@graphql-yoga/plugin-csrf-p
 import type { GameDetails, LookupResult } from '../_lib/bgg.js';
 import { isJsonRequest, type Headers } from '../_lib/json.js';
 import { askRules, type AskRulesInput } from './chat.js';
-import { buildContext, limit, requireAdmin, type ApiContext, type ApiDeps } from './context.js';
+import { buildContext, limit, requireAdmin, requireJson, type ApiContext, type ApiDeps } from './context.js';
 import { guarded } from './errors.js';
 import { limits } from './limits.js';
 import { timedResolvers } from './timed.js';
@@ -30,6 +30,7 @@ import { moveGame, setCollectionDetails, type MoveInput, type DetailsInput } fro
 import { removeGame } from './removal.js';
 import * as suggestions from './suggestions.js';
 import { castVote, readVotes } from './votes.js';
+import * as polls from './polls.js';
 import { discardWriteUp, draftWriteUp, publishWriteUp, writeUpDraft } from './writeUps.js';
 
 // From the working directory, as the rules text is (rulesAssistant.ts), not
@@ -43,6 +44,7 @@ const SUGGESTIONS = ['suggestions api error:', 15_000] as const;
 const AUTH = ['auth api error:', 15_000] as const;
 // A draft waits up to WRITE_UP_TIMEOUT_MS (40 s) for Claude, within the
 // function's 60 s (vercel.json); the rest is the database's.
+const POLLS = ['polls api error:', 15_000] as const;
 const WRITE_UP = ['write-up api error:', 50_000] as const;
 // Two or three requests to GitHub, each ending within 8 s.
 const FILL_IN = ['fill-in api error:', 25_000] as const;
@@ -102,6 +104,19 @@ const Query = {
     guarded(...SUGGESTIONS, async (): Promise<EmailedParent> => {
       await requireAdmin(ctx, false);
       return { item: await suggestions.openEmailed(ctx.deps.suggestions, args.id) };
+    }),
+
+  // Anyone's, sent as JSON: a poll's id and a voter's never sit in a cacheable, logged URL.
+  poll: (_: unknown, args: { id: string; voterId?: Maybe<string> }, ctx: ApiContext) =>
+    guarded(...POLLS, async () => {
+      requireJson(ctx);
+      return polls.readPoll(ctx.deps.polls, args.id, args.voterId);
+    }),
+
+  searchPollGames: (_: unknown, args: { query: string }, ctx: ApiContext) =>
+    guarded(...POLLS, async () => {
+      requireJson(ctx);
+      return polls.searchPollGames(ctx.deps.polls, args.query);
     }),
 
   // The owner's alone and, like every write-up operation, sent as JSON:
@@ -184,6 +199,22 @@ const Mutation = {
     guarded(...SUGGESTIONS, async () => {
       await requireAdmin(ctx);
       return setCollectionDetails(ctx.deps.suggestions, args);
+    }),
+
+  createPoll: (_: unknown, args: polls.CreatePollInput, ctx: ApiContext) =>
+    guarded(...POLLS, async () => {
+      await requireAdmin(ctx);
+      return polls.createPoll(ctx.deps.polls, args);
+    }),
+
+  setBallot: (_: unknown, args: polls.SetBallotInput, ctx: ApiContext) =>
+    guarded(...POLLS, async () => {
+      return polls.setBallot(ctx.deps.polls, args);
+    }),
+
+  addPollGame: (_: unknown, args: polls.AddPollGameInput, ctx: ApiContext) =>
+    guarded(...POLLS, async () => {
+      return polls.addPollGame(ctx.deps.polls, args);
     }),
 
   draftWriteUp: (_: unknown, args: { id: string }, ctx: ApiContext) =>

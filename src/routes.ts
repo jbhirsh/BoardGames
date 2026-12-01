@@ -19,6 +19,7 @@ export const ROUTES = {
   signIn: '/sign-in',
   approve: '/approve',
   deny: '/deny',
+  poll: '/poll/:id',
   notFound: '*',
 } as const;
 

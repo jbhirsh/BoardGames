@@ -10,6 +10,9 @@ import {
   authVerification,
   games,
   meta,
+  pollBallots,
+  pollGames,
+  polls,
   rulebooks,
   subGames,
   suggestions,
@@ -213,5 +216,37 @@ describe('the committed migrations', () => {
     for (const table of [authSession, authAccount, authPasskey]) {
       expect(await db.select().from(table), getTableConfig(table).name).toEqual([]);
     }
+  });
+
+  it("key a poll's ballots by browser and its added games by key, each pointing at the poll", () => {
+    expect(getTableConfig(pollBallots).primaryKeys[0].columns.map((c) => c.name)).toEqual(['poll_id', 'anon_id']);
+    expect(getTableConfig(pollGames).primaryKeys[0].columns.map((c) => c.name)).toEqual(['poll_id', 'key']);
+    for (const table of [pollBallots, pollGames]) {
+      const [fk] = getTableConfig(table).foreignKeys;
+      expect(getTableConfig(fk.reference().foreignTable).name).toBe('polls');
+    }
+  });
+
+  it('hold a poll’s ballot and added game to a poll that exists, once per browser and per key', async () => {
+    current = await testDb();
+    const { db } = current;
+    const ballot = { pollId: '0123456789abcdef', anonId: 'anon-aaaaaaaa', name: 'Sam', picks: ['azul'] };
+    await expect(db.insert(pollBallots).values(ballot)).rejects.toThrow();
+    await db.insert(polls).values({ id: ballot.pollId, title: 'Game night', games: ['azul'], closesAt: 1 });
+    await db.insert(pollBallots).values(ballot);
+    await expect(db.insert(pollBallots).values({ ...ballot, name: 'Samuel' })).rejects.toThrow();
+    const added = {
+      pollId: ballot.pollId,
+      key: 'bgg:1',
+      name: 'X',
+      players: '2',
+      dur: '',
+      img: null,
+      awards: [],
+      addedBy: 'Sam',
+    };
+    await db.insert(pollGames).values(added);
+    await expect(db.insert(pollGames).values(added)).rejects.toThrow();
+    await expect(db.insert(pollGames).values({ ...added, pollId: 'fedcba9876543210', key: 'bgg:2' })).rejects.toThrow();
   });
 });

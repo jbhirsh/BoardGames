@@ -60,6 +60,15 @@ changing the module.
   named for one, goes into that removal too, under its conditional guard, or Remove leaves it
   behind (and `index files` refuses a file no row names); a table referencing `games` left out
   makes every Remove of a game with a row there fail on the foreign key.
+- **A game night poll's link is its capability** (#291, `/poll/<16 hex>`): `vercel.json` sends it
+  no referrer, asks search engines to skip it (`X-Robots-Tag`) and rewrites it to `poll.html`, a
+  copy of `index.html`'s head that says "Game Room Poll" in a link preview (the preview reads the
+  raw HTML; `pollHtml.test.ts` keeps the two in step); `routes.ts` names its traces `/poll/:id`,
+  and `utils/emailedLinks.ts` takes the id out of analytics, spans and logs. The poll's tables
+  (`polls`, `poll_ballots`, `poll_games`) name no `games` id, which is why Remove leaves them be:
+  a poll holds its games as slugs and the page drops one the collection no longer has. By the
+  owner's decision nothing deletes a closed poll's rows (no sweep), the owner can remove nothing
+  from a poll, and nothing is rate-limited or capped in one, the BoardGameGeek search included.
 - **TypeScript 7 runs beside the TypeScript 6 API.** TS 7 (the native compiler) has no
   JavaScript API, which typescript-eslint, type-coverage and dependency-cruiser load through
   `require('typescript')`, so `@typescript/native` aliases `typescript@7` and `typescript`

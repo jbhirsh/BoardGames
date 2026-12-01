@@ -50,3 +50,12 @@ export const adminMutedClass = 'text-[12.5px] text-text2';
 export const adminErrorClass = 'mt-2 text-[12.5px] text-error-fg';
 /** A heading inside the owner's tools. */
 export const adminSubtitleClass = 'mt-4 mb-2.5 text-[11px] font-semibold tracking-[2px] text-text3 uppercase';
+
+// The two buttons that end a sheet (a poll's Start, Who's voting and Add a
+// game): one 44px height and, in a row of two, equal halves, so neither
+// looks the lesser. `sheetQuietClass` cancels, `sheetMainClass` does it.
+const sheetButtonClass = `h-11 w-full cursor-pointer rounded-xl border px-4 text-[14px] font-semibold [transition:background_0.15s,border-color_0.15s] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-wait disabled:opacity-60`;
+export const sheetQuietClass = `${sheetButtonClass} border-border2 bg-surface text-text2 can-hover:hover:not-disabled:bg-bg2`;
+export const sheetMainClass = `${sheetButtonClass} border-blue-fill bg-blue-fill text-on-fill can-hover:hover:not-disabled:bg-blue-fill-hover`;
+/** A sheet's field: 44px tall, as the buttons under it. */
+export const sheetFieldClass = `${fieldClass} h-11`;

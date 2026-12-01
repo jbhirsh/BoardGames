@@ -212,6 +212,51 @@ export type DecideByLinkMutationVariables = Exact<{
 
 export type DecideByLinkMutation = { decideSuggestion: { lookup: LookupOutcome | null, item: { game: string } | null } };
 
+export type PollShownFragment = { id: string, title: string, games: Array<string>, closesAt: number, addedGames: Array<{ key: string, name: string, players: string, dur: string, img: string | null, addedBy: string, awards: Array<{ name: string, year: number | null, result: string }> }>, ballots: Array<{ name: string, picks: Array<string> }>, mine: { name: string, picks: Array<string> } | null };
+
+export type PollQueryVariables = Exact<{
+  id: string;
+  voterId?: string | null | undefined;
+}>;
+
+
+export type PollQuery = { poll: { id: string, title: string, games: Array<string>, closesAt: number, addedGames: Array<{ key: string, name: string, players: string, dur: string, img: string | null, addedBy: string, awards: Array<{ name: string, year: number | null, result: string }> }>, ballots: Array<{ name: string, picks: Array<string> }>, mine: { name: string, picks: Array<string> } | null } };
+
+export type SearchPollGamesQueryVariables = Exact<{
+  query: string;
+}>;
+
+
+export type SearchPollGamesQuery = { searchPollGames: Array<{ id: number, name: string, year: number | null, players: string, dur: string, desc: string, img: string | null }> };
+
+export type CreatePollMutationVariables = Exact<{
+  title: string;
+  games: Array<string> | string;
+}>;
+
+
+export type CreatePollMutation = { createPoll: { id: string } };
+
+export type SetBallotMutationVariables = Exact<{
+  pollId: string;
+  voterId: string;
+  name: string;
+  picks: Array<string> | string;
+}>;
+
+
+export type SetBallotMutation = { setBallot: { id: string, title: string, games: Array<string>, closesAt: number, addedGames: Array<{ key: string, name: string, players: string, dur: string, img: string | null, addedBy: string, awards: Array<{ name: string, year: number | null, result: string }> }>, ballots: Array<{ name: string, picks: Array<string> }>, mine: { name: string, picks: Array<string> } | null } };
+
+export type AddPollGameMutationVariables = Exact<{
+  pollId: string;
+  voterId: string;
+  name: string;
+  bggId: number;
+}>;
+
+
+export type AddPollGameMutation = { addPollGame: { id: string, title: string, games: Array<string>, closesAt: number, addedGames: Array<{ key: string, name: string, players: string, dur: string, img: string | null, addedBy: string, awards: Array<{ name: string, year: number | null, result: string }> }>, ballots: Array<{ name: string, picks: Array<string> }>, mine: { name: string, picks: Array<string> } | null } };
+
 export type AskRulesSubscriptionVariables = Exact<{
   slug: string;
   message: string;
@@ -364,6 +409,35 @@ export const RunFragmentDoc = new TypedDocumentString(`
   }
 }
     `, {"fragmentName":"Run"}) as unknown as TypedDocumentString<RunFragment, unknown>;
+export const PollShownFragmentDoc = new TypedDocumentString(`
+    fragment PollShown on Poll {
+  id
+  title
+  games
+  addedGames {
+    key
+    name
+    players
+    dur
+    img
+    awards {
+      name
+      year
+      result
+    }
+    addedBy
+  }
+  closesAt
+  ballots {
+    name
+    picks
+  }
+  mine {
+    name
+    picks
+  }
+}
+    `, {"fragmentName":"PollShown"}) as unknown as TypedDocumentString<PollShownFragment, unknown>;
 export const DraftFragmentDoc = new TypedDocumentString(`
     fragment Draft on WriteUpDraft {
   sections {
@@ -583,6 +657,125 @@ export const DecideByLinkDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<DecideByLinkMutation, DecideByLinkMutationVariables>;
+export const PollDocument = new TypedDocumentString(`
+    query Poll($id: String!, $voterId: String) {
+  poll(id: $id, voterId: $voterId) {
+    ...PollShown
+  }
+}
+    fragment PollShown on Poll {
+  id
+  title
+  games
+  addedGames {
+    key
+    name
+    players
+    dur
+    img
+    awards {
+      name
+      year
+      result
+    }
+    addedBy
+  }
+  closesAt
+  ballots {
+    name
+    picks
+  }
+  mine {
+    name
+    picks
+  }
+}`) as unknown as TypedDocumentString<PollQuery, PollQueryVariables>;
+export const SearchPollGamesDocument = new TypedDocumentString(`
+    query SearchPollGames($query: String!) {
+  searchPollGames(query: $query) {
+    id
+    name
+    year
+    players
+    dur
+    desc
+    img
+  }
+}
+    `) as unknown as TypedDocumentString<SearchPollGamesQuery, SearchPollGamesQueryVariables>;
+export const CreatePollDocument = new TypedDocumentString(`
+    mutation CreatePoll($title: String!, $games: [String!]!) {
+  createPoll(title: $title, games: $games) {
+    id
+  }
+}
+    `) as unknown as TypedDocumentString<CreatePollMutation, CreatePollMutationVariables>;
+export const SetBallotDocument = new TypedDocumentString(`
+    mutation SetBallot($pollId: String!, $voterId: String!, $name: String!, $picks: [String!]!) {
+  setBallot(pollId: $pollId, voterId: $voterId, name: $name, picks: $picks) {
+    ...PollShown
+  }
+}
+    fragment PollShown on Poll {
+  id
+  title
+  games
+  addedGames {
+    key
+    name
+    players
+    dur
+    img
+    awards {
+      name
+      year
+      result
+    }
+    addedBy
+  }
+  closesAt
+  ballots {
+    name
+    picks
+  }
+  mine {
+    name
+    picks
+  }
+}`) as unknown as TypedDocumentString<SetBallotMutation, SetBallotMutationVariables>;
+export const AddPollGameDocument = new TypedDocumentString(`
+    mutation AddPollGame($pollId: String!, $voterId: String!, $name: String!, $bggId: Int!) {
+  addPollGame(pollId: $pollId, voterId: $voterId, name: $name, bggId: $bggId) {
+    ...PollShown
+  }
+}
+    fragment PollShown on Poll {
+  id
+  title
+  games
+  addedGames {
+    key
+    name
+    players
+    dur
+    img
+    awards {
+      name
+      year
+      result
+    }
+    addedBy
+  }
+  closesAt
+  ballots {
+    name
+    picks
+  }
+  mine {
+    name
+    picks
+  }
+}`) as unknown as TypedDocumentString<AddPollGameMutation, AddPollGameMutationVariables>;
 export const AskRulesDocument = new TypedDocumentString(`
     subscription AskRules($slug: String!, $message: String!, $history: [HistoryEntry!], $parts: [String!]) {
   askRules(slug: $slug, message: $message, history: $history, parts: $parts)

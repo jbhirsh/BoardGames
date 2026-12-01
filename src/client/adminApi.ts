@@ -8,6 +8,7 @@
 
 import {
   AddGameDocument,
+  CreatePollDocument,
   DecideByLinkDocument,
   DecideSuggestionDocument,
   EmailedSuggestionDocument,
@@ -246,3 +247,7 @@ export async function decideByLink({
   });
   return result.ok ? { ok: true, data: lookedUp(result.data.decideSuggestion.lookup) } : result;
 }
+
+/** Starts a game night poll of these shelf games under a title, answering its id (the page is at /poll/<id>). */
+export const createPoll = async (title: string, games: string[]): Promise<Outcome<string>> =>
+  map(await request(CreatePollDocument, { title, games }), (data) => data.createPoll.id);

@@ -3,7 +3,14 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import App, { HomePage } from './App';
-import { RulesPage, ScoreCalculatorPage, WordCheckerPage, SignInPage, EmailedDecisionPage } from './lazyPages';
+import {
+  RulesPage,
+  ScoreCalculatorPage,
+  WordCheckerPage,
+  SignInPage,
+  EmailedDecisionPage,
+  PollPage,
+} from './lazyPages';
 import NotFoundPage, { RouteError } from './components/NotFoundPage';
 import PageFrame from './components/PageFrame';
 import RouteFallback, { RulesFallback } from './components/RouteFallback';
@@ -29,6 +36,9 @@ import { opensRulesPage, opensScorePad } from './utils/subPages';
 //                        site links to: the owner keeps it bookmarked
 //   /approve, /deny      where a suggestion email's links lead
 //                        (components/EmailedDecisionPage.tsx)
+//   /poll/:id            a game night poll (components/PollPage.tsx): its id is
+//                        the link, so it is no-referrer, noindex and scrubbed
+//                        from analytics and Sentry (see vercel.json, routes.ts)
 // The emailed links' pages read with a query and act only when their button
 // is pressed, since mail scanners follow every link. They and /sign-in each
 // sit in an AuthProvider (context/AuthContext.tsx).
@@ -83,6 +93,11 @@ const router = createBrowserRouter(
       ),
       approve: decision('approve'),
       deny: decision('deny'),
+      poll: (
+        <PageFrame fallback={<RouteFallback title="Game night" art={false} />}>
+          <PollPage />
+        </PageFrame>
+      ),
       notFound: <NotFoundPage />,
     },
   ),
