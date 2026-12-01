@@ -150,10 +150,16 @@ and hash, and each rulebook's extracted text (`rulebook_text`, never in the game
 To add or change a file, see "Adding or replacing a rulebook or box art" below.
 
 `index files` (`index-files.yml`, started by hand for `preview` or `production`) reads the store,
-checks every file (a rulebook with no PDF or a PDF with no rulebook, a picture no game owns, and the text quality: pages
+checks every file (a rulebook with no PDF or a PDF under `rules/` with no rulebook, a picture no
+game owns, and the text quality: pages
 marked in order, real words, no OCR noise, no two books sharing most of their text), and only then
 writes each rulebook's size, hash and text and each game's art. A run that finds a problem writes
-nothing and says what. It is safe to run again, and is how a changed file is picked up. `npm run
+nothing and says what. A PDF under `site/rules/` that no rulebook in that database names is
+refused in `production`, whose database every site run writes; in `preview` it is production's
+(the store is shared, and a game moved on the site is in production's database alone), so the
+run lists it and leaves it alone. `npm run index-files -- production --game
+<id>` indexes one game's rulebooks only, checking their text against every other rulebook's stored
+text. It is safe to run again, and is how a changed file is picked up. `npm run
 rules-text -- <pdf folder> <text folder>` shows a PDF's text before it is uploaded, and
 `npm run rules-text-layer -- <folder>` gives a scan an OCR text layer (download the PDF from
 Blob, run it, upload with `--replace`: see the warning below).

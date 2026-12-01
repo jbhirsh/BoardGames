@@ -175,16 +175,26 @@ export function textProblems(
   return problems;
 }
 
-/** Every text (by key) held to the checks, and no two sharing most of their text: one problem per line. */
-export function qualityProblems(texts: Iterable<readonly [string, string]>, dictionary: ReadonlySet<string>): string[] {
+/**
+ * Every text (by key) held to the checks, and no two sharing most of their
+ * text: one problem per line. `others` are texts already checked (the
+ * stored text of the rulebooks a one-game run leaves alone): each of
+ * `texts` must share little with them too, and they aren't checked again.
+ */
+export function qualityProblems(
+  texts: Iterable<readonly [string, string]>,
+  dictionary: ReadonlySet<string>,
+  others: Iterable<readonly [string, string]> = [],
+): string[] {
   const entries = [...texts];
   const problems = entries.flatMap(([key, text]) => textProblems(key, text, dictionary));
   const sets = entries.map(([key, text]) => [key, shingles(text)] as const);
+  const known = [...others].map(([key, text]) => [key, shingles(text)] as const);
   for (let i = 0; i < sets.length; i++) {
-    for (let j = i + 1; j < sets.length; j++) {
-      const share = shared(sets[i][1], sets[j][1]);
+    for (const other of [...sets.slice(i + 1), ...known]) {
+      const share = shared(sets[i][1], other[1]);
       if (share > MAX_SHARED) {
-        problems.push(`rulebooks ${sets[i][0]} and ${sets[j][0]} share ${(share * 100).toFixed(0)}% of their text`);
+        problems.push(`rulebooks ${sets[i][0]} and ${other[0]} share ${(share * 100).toFixed(0)}% of their text`);
       }
     }
   }
