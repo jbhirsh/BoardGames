@@ -257,7 +257,7 @@ function Box({ game, open, className }: Required<Props>) {
   const waitingOnRulebook = review != null && !going;
   // The rulebook row: shown while the game has none, or one is waiting to be approved.
   const rulebookRow = game.rules === undefined || waitingOnRulebook;
-  let rulebookStatus = 'None yet: the Rules link searches the web';
+  let rulebookStatus = 'No rulebook yet: Rules searches the web';
   if (waitingOnRulebook) rulebookStatus = 'A rulebook is waiting for your approval';
   else if (going) rulebookStatus = 'Looking for it…';
   else if (found?.summary && run?.state !== 'none') rulebookStatus = found.summary;
@@ -283,7 +283,7 @@ function Box({ game, open, className }: Required<Props>) {
           </span>
           <div className={fillInTextClass}>
             <h4 className={fillInNameClass}>Rulebook</h4>
-            <span className={`${fillInStateClass} ${waitingOnRulebook ? fillInWaitingClass : ''}`} role="status">
+            <span className={`${fillInStateClass} ${waitingOnRulebook ? fillInWaitingClass : ''}`}>
               {rulebookStatus}
             </span>
           </div>
