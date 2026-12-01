@@ -9,84 +9,11 @@
 // Lost Cities, which the two moves change. It needs this change's
 // buttons, so main's recording ("before") fails and PR GIFs leaves it out.
 import { GAMES_ANSWER, movedAnswer } from '../../e2e/games.ts';
-import { operation } from '../gif-setup.ts';
-import type { Gif, Scenario } from '../gif-types.ts';
-import type { Locator, Page } from '@playwright/test';
+import { asOwner, clickInShot } from '../gif-shots.ts';
+import type { Scenario } from '../gif-types.ts';
 
 const GAME = 'Lost Cities';
 const ID = 'lost-cities';
-
-/** A GraphQL answer, as the page's fetch reads it. */
-const answer = (data: unknown) => ({
-  status: 200,
-  contentType: 'application/json',
-  body: JSON.stringify({ data }),
-});
-
-/** Room left above a target, and below it (the phone's bar along the bottom), for the pointer and the page to read. */
-const TOP = 60;
-const BOTTOM = 120;
-
-/**
- * Scrolls like a person, the wheel turned over the middle of the screen, until
- * `target` sits near the middle, when it isn't already well inside the window
- * (the recording is of the window, so a pointer sent below it is out of shot).
- * A target that stays put as the page scrolls (the phone's bar along the
- * bottom, a sticky header) is in the window if it is anywhere in it, so it is
- * left alone. The dialog's own controls are fixed, so they never come here.
- */
-async function scrollIntoShot(page: Page, gif: Gif, target: Locator) {
-  await target.waitFor();
-  const box = await target.boundingBox();
-  const { width, height } = page.viewportSize()!;
-  if (!box) return;
-  if (box.y >= TOP && box.y + box.height <= height - BOTTOM) return;
-  // As a string: this file is type-checked without the browser's types.
-  const fixed = await target.evaluate<boolean, undefined>(`(el) => {
-    for (let at = el; at; at = at.parentElement) {
-      const { position } = getComputedStyle(at);
-      if (position === 'fixed' || position === 'sticky') return true;
-    }
-    return false;
-  }`);
-  if (fixed && box.y >= 0 && box.y + box.height <= height) return;
-  await gif.glide(page, { x: width / 2, y: height / 2 });
-  await gif.scroll(page, Math.round(box.y + box.height / 2 - height / 2));
-  await stopsMoving(page, target);
-}
-
-/**
- * Waits, a frame at a time, until `target` has stopped moving, with all of it
- * in the window. The pointer is aimed at where the target is when a move
- * starts, so a page still settling (a scroll, a footer re-flowing as the votes
- * arrive) would have the click land beside it. (A string, as above.)
- */
-async function stopsMoving(page: Page, target: Locator) {
-  const handle = await target.elementHandle();
-  await page.waitForFunction(
-    `(el) => {
-      const { top, bottom } = el.getBoundingClientRect();
-      const still = top === el.__shotTop;
-      el.__shotTop = top;
-      return still && top >= 0 && bottom <= window.innerHeight;
-    }`,
-    handle,
-    { polling: 'raf' },
-  );
-}
-
-/**
- * Taps `target` once it is in shot. The pointer glides to it at a person's
- * pace, the page is let stop moving again (a glide is half a second, in which
- * the page can still shift), and the tap is then aimed afresh and made at
- * once, with no glide of its own to shift under.
- */
-async function clickInShot(page: Page, gif: Gif, target: Locator) {
-  await scrollIntoShot(page, gif, target);
-  await gif.glide(page, target);
-  await stopsMoving(page, target);
-  await gif.click(page, target, { ms: 0 });
-}
 
 export default {
   name: 'bought-game',
@@ -94,35 +21,22 @@ export default {
   // The owner's session, and the games query, which answers by where the move has taken the game.
   setup: async (page) => {
     let place: 'wanted' | 'arriving' | 'owned' = 'wanted';
-    await page.route(
-      (url) => url.pathname === '/api/graphql',
-      (route) => {
-        const op = operation(route.request());
-        switch (op?.name) {
-          case 'Session':
-            return route.fulfill(answer({ session: { admin: true } }));
-          case 'PendingSuggestions':
-            return route.fulfill(answer({ pendingSuggestions: [] }));
-          case 'Games':
-            return route.fulfill(
-              answer(
-                place === 'wanted'
-                  ? GAMES_ANSWER
-                  : movedAnswer(ID, {
-                      status: place === 'arriving' ? 'ARRIVING' : 'OWNED',
-                      group: 'strat',
-                      arriving: 'December 2',
-                    }),
-              ),
-            );
-          case 'MoveGame':
-            place = op.variables.to === 'OWNED' ? 'owned' : 'arriving';
-            return route.fulfill(answer({ moveGame: { id: ID, status: op.variables.to } }));
-          default:
-            return route.fallback();
-        }
+    await asOwner(page, {
+      Games: () =>
+        place === 'wanted'
+          ? GAMES_ANSWER
+          : movedAnswer(ID, {
+              status: place === 'arriving' ? 'ARRIVING' : 'OWNED',
+              group: 'strat',
+              arriving: 'December 2',
+            }),
+      // The moved game's Fill in box asks for its draft (#391): none.
+      WriteUpDraft: () => ({ writeUpDraft: null }),
+      MoveGame: ({ to }) => {
+        place = to === 'OWNED' ? 'owned' : 'arriving';
+        return { moveGame: { id: ID, status: to } };
       },
-    );
+    });
   },
   ready: async (page) => {
     await page.getByRole('button', { name: `We bought ${GAME}` }).waitFor();

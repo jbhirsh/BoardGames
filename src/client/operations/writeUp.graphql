@@ -1,0 +1,33 @@
+# The owner's write-up drafts (client/writeUpApi.ts, #391): each a JSON POST,
+# the owner's alone, on a game on Coming Soon or in the collection.
+
+query WriteUpDraft($id: String!) {
+  writeUpDraft(id: $id) {
+    ...Draft
+  }
+}
+
+mutation DraftWriteUp($id: String!) {
+  draftWriteUp(id: $id) {
+    ...Draft
+  }
+}
+
+mutation PublishWriteUp($id: String!, $sections: [SectionInput!]!) {
+  publishWriteUp(id: $id, sections: $sections) {
+    heading
+    body
+  }
+}
+
+mutation DiscardWriteUp($id: String!) {
+  discardWriteUp(id: $id)
+}
+
+fragment Draft on WriteUpDraft {
+  sections {
+    heading
+    body
+    unsourced
+  }
+}

@@ -7,6 +7,7 @@ import SubGameList from './SubGameList';
 import SubGamesTag from './SubGamesTag';
 import GameActions from './GameActions';
 import CollectionAdminControls from './CollectionAdminControls';
+import FillInBox from './FillInBox';
 import GameDetail from './GameDetail';
 import { fittingSubgames, hasSubgames, subgameTitle } from '../utils/subgames';
 import { gameAnchor } from '../utils/heroCovers';
@@ -71,6 +72,7 @@ function GameRow({ game, isOpen, onToggle: toggleRow }: Props) {
         {/* The actions close the panel on the right, Rules filled as on a
             card, then the game's own tools and its video. */}
         <CollectionAdminControls game={game} className="mt-2" />
+        <FillInBox game={game} open={isOpen} className="mt-2" />
         <GameActions game={game} variant="row" />
       </TableRowExpand>
     </>
