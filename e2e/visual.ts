@@ -615,11 +615,12 @@ export const GAMES_STATES: Scenario[] = [
     },
   },
   {
-    // Its Fill in box (#391), under the pencil and bin: no write-up yet, Draft now.
+    // Its Fill in box (#391), under the pencil and bin: no write-up yet, Fill in and Draft now.
     name: 'fill-in-owner',
     open: async (page) => {
       await fillingIn(page);
       const box = page.getByRole('region', { name: 'Fill in this game' });
+      await expect(box.getByRole('button', { name: 'Fill in' })).toBeVisible();
       await expect(box.getByRole('button', { name: 'Draft now' })).toBeVisible();
       await box.scrollIntoViewIfNeeded();
     },
@@ -652,7 +653,43 @@ export const GAMES_STATES: Scenario[] = [
       await box.scrollIntoViewIfNeeded();
     },
   },
+  {
+    // The run the Fill in button started, going.
+    name: 'fill-in-running',
+    open: async (page) => {
+      await answer(page, 'FillInRun', { fillInRun: FILL_IN_RUN });
+      await fillingIn(page);
+      const box = page.getByRole('region', { name: 'Fill in this game' });
+      await expect(box.getByText('Filling in…')).toBeVisible();
+      await box.scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    // A run that failed, in the words its job left, with Fill in to try again.
+    name: 'fill-in-failed',
+    open: async (page) => {
+      await answer(page, 'FillInRun', {
+        fillInRun: {
+          ...FILL_IN_RUN,
+          state: 'FAILED',
+          jobs: [{ name: 'write-up', state: 'FAILED', summary: "No draft: Claude's spend cap is reached." }],
+        },
+      });
+      await fillingIn(page);
+      const box = page.getByRole('region', { name: 'Fill in this game' });
+      await expect(box.getByRole('alert')).toBeVisible();
+      await box.scrollIntoViewIfNeeded();
+    },
+  },
 ];
+
+/** A fill-in run going, as the owner's query answers it. */
+const FILL_IN_RUN = {
+  available: true,
+  state: 'RUNNING',
+  url: 'https://github.com/jbhirsh/BoardGames/actions/runs/101',
+  jobs: [],
+};
 
 /** The owner, signed in, on the grid, with Lost Cities moved to the shelf and no write-up yet (#391). */
 async function fillingIn(page: Page): Promise<void> {
