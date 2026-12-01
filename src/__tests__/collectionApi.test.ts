@@ -17,6 +17,8 @@ const BASE = 'https://store1.public.blob.vercel-storage.com';
 /** The seed's collection as the answer gives it before anything is indexed: no art, and its rulebooks with no file. */
 const unindexed = COLLECTION.map((g) => ({
   ...g,
+  weight: null,
+  subgames: g.subgames.map((s) => ({ ...s, weight: null })),
   art: null,
   rulebooks: g.rulebooks.map((r) => ({ ...r, url: null, size: null, hash: null })),
 }));
@@ -24,6 +26,8 @@ const unindexed = COLLECTION.map((g) => ({
 /** As it is once the made-up index (importCollection's `indexed`) has run, with the store at BASE. */
 const indexed = COLLECTION.map((g) => ({
   ...g,
+  weight: null,
+  subgames: g.subgames.map((s) => ({ ...s, weight: null })),
   art: { url: `${BASE}/${artPath(g.id, indexedHash(`art ${g.id}`))}`, hash: indexedHash(`art ${g.id}`) },
   rulebooks: g.rulebooks.map((r) => ({
     ...r,
@@ -102,10 +106,10 @@ describe('the collection over GraphQL', () => {
       games {
         collection {
           id status arriving group name players minPlayers maxPlayers dur minutes short description
-          keywords video image art { url hash } bggId bggSummary
+          keywords video image art { url hash } bggId weight bggSummary
           detail { heading body } houseRules { name text } rulebooks { key sub slug label url size hash }
           subgames {
-            slug kind name players minPlayers maxPlayers dur minutes short description video bggId
+            slug kind name players minPlayers maxPlayers dur minutes short description video bggId weight
             detail { heading body }
           }
         }

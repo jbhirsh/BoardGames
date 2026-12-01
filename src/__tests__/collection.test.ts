@@ -26,4 +26,27 @@ describe('collectionGame', () => {
     // A further rulebook with no file (not indexed yet, or from an older saved answer) has no tab.
     expect(game.moreRules).toEqual([{ slug: 'extra', label: 'extra', pdf: `/rules/${first.id}.extra.pdf`, bytes: 9 }]);
   });
+
+  it("takes the owner's researched weight, for a game and for a game inside one, and none from an answer without it", () => {
+    const [first] = ANSWERED;
+    const sub = {
+      slug: 'president',
+      kind: 'card-game' as const,
+      description: null,
+      name: 'President',
+      players: '3–7',
+      minPlayers: 3,
+      maxPlayers: 7,
+      dur: '20 min',
+      minutes: 20,
+      short: 's',
+      video: 'v',
+      bggId: null,
+      detail: [],
+    };
+    const game = collectionGame({ ...first, weight: 1.1, subgames: [{ ...sub, weight: 1.2 }, sub] });
+    expect(game.weight).toBe(1.1);
+    expect(game.subgames?.map((s) => s.weight)).toEqual([1.2, undefined]);
+    expect(collectionGame({ ...first, weight: null }).weight).toBeUndefined();
+  });
 });

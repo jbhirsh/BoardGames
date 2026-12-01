@@ -44,6 +44,8 @@ interface AnsweredTable {
   short: string;
   video: string;
   bggId: number | null;
+  /** The owner's researched difficulty where BGG has none; absent from an answer saved before it. */
+  weight?: number | null;
   detail: DetailSection[];
 }
 
@@ -104,6 +106,8 @@ const table = (t: AnsweredTable) => ({
   short: t.short,
   yt: t.video,
   ...(t.bggId === null ? {} : { bgg: t.bggId }),
+  // BGG's weight, where it has one, replaces this (utils/bggInfo.ts).
+  ...(t.weight == null ? {} : { weight: t.weight }),
 });
 
 function subGame(s: AnsweredSubGame, books: AnsweredRulebook[]): SubGame {
