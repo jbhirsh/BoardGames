@@ -1,0 +1,193 @@
+// @vitest-environment node
+import { describe, expect, it, vi } from 'vitest';
+import {
+  GithubError,
+  githubClient,
+  oneLine,
+  parseDispatch,
+  parseJobs,
+  parseRun,
+  stateOf,
+  RESULT_PREFIX,
+  SUMMARY_MAX,
+} from '../../api/_lib/github';
+
+// What the site asks of GitHub and how it reads the answers (api/_lib/github.ts),
+// against a fake fetch: the shapes GitHub documents, and answers that aren't them.
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+const fake = (answer: () => Response | Promise<Response>) => vi.fn<typeof fetch>(async () => answer());
+const client = (fetchFn: typeof fetch) => githubClient('token-123', fetchFn);
+
+describe('dispatch', () => {
+  it('starts fill-in.yml on main for the game, asking for the run back, and answers its id', async () => {
+    const fetchFn = fake(() => json({ workflow_run_id: 4242, run_url: 'x', html_url: 'y' }));
+    expect(await client(fetchFn).dispatch('lost-cities')).toBe(4242);
+    const [url, init] = fetchFn.mock.calls[0];
+    expect(url).toBe('https://api.github.com/repos/jbhirsh/BoardGames/actions/workflows/fill-in.yml/dispatches');
+    expect(init?.method).toBe('POST');
+    expect(JSON.parse(init?.body as string)).toEqual({
+      ref: 'main',
+      inputs: { game: 'lost-cities' },
+      return_run_details: true,
+    });
+    expect(init?.headers).toMatchObject({ Authorization: 'Bearer token-123', 'X-GitHub-Api-Version': '2022-11-28' });
+  });
+
+  it.each([
+    ['a 204 with no run', () => new Response(null, { status: 204 })],
+    ['an answer without the run id', () => json({ run_url: 'x' })],
+    ['a run id that is not a number', () => json({ workflow_run_id: 'abc' })],
+    ['an answer that is not JSON', () => new Response('<html>', { status: 200 })],
+  ])('fails on %s, which may have started the run, without a retry', async (_, answer) => {
+    const fetchFn = fake(answer);
+    await expect(client(fetchFn).dispatch('azul')).rejects.toMatchObject({ maybeStarted: true });
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('carries GitHub’s status when it refuses', async () => {
+    const err = await client(fake(() => json({ message: 'Resource not accessible' }, 403)))
+      .dispatch('azul')
+      .catch((e: unknown) => e);
+    expect(err).toMatchObject({ name: 'GithubError', status: 403, maybeStarted: false });
+  });
+
+  it('fails, with no status, when GitHub cannot be reached', async () => {
+    const err = await client(
+      fake(() => {
+        throw new TypeError('fetch failed');
+      }),
+    )
+      .dispatch('azul')
+      .catch((e: unknown) => e);
+    // The request may have been accepted all the same: not a refusal.
+    expect(err).toMatchObject({ name: 'GithubError', status: null, maybeStarted: true });
+  });
+});
+
+describe('cancel', () => {
+  it('posts to the run’s cancel', async () => {
+    const fetchFn = fake(() => new Response(null, { status: 202 }));
+    await client(fetchFn).cancel(77);
+    expect(fetchFn.mock.calls[0][0]).toBe('https://api.github.com/repos/jbhirsh/BoardGames/actions/runs/77/cancel');
+  });
+
+  it.each([404, 409])('takes a %s (gone or over already) as done', async (status) => {
+    await expect(client(fake(() => json({}, status))).cancel(77)).resolves.toBeUndefined();
+  });
+
+  it('fails on any other refusal, and on an id that is not a run', async () => {
+    await expect(client(fake(() => json({}, 500))).cancel(77)).rejects.toMatchObject({ status: 500 });
+    const fetchFn = fake(() => json({}));
+    await expect(client(fetchFn).cancel(-1)).rejects.toBeInstanceOf(GithubError);
+    await expect(client(fetchFn).cancel(1.5)).rejects.toBeInstanceOf(GithubError);
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+});
+
+describe('run', () => {
+  it.each([
+    ['queued', null, 'running'],
+    ['in_progress', null, 'running'],
+    ['waiting', null, 'running'],
+    ['completed', 'success', 'succeeded'],
+    ['completed', 'failure', 'failed'],
+    ['completed', 'cancelled', 'failed'],
+    ['completed', 'timed_out', 'failed'],
+  ])('reads %s / %s as %s', async (status, conclusion, state) => {
+    const run = await client(fake(() => json({ id: 9, status, conclusion }))).run(9);
+    expect(run).toEqual({ id: 9, state });
+  });
+
+  it('is null for a run GitHub no longer has', async () => {
+    expect(await client(fake(() => json({ message: 'Not Found' }, 404))).run(9)).toBeNull();
+  });
+
+  it.each([
+    ['garbage', () => json('nope')],
+    ['a status it does not know', () => json({ id: 9, status: 'dancing', conclusion: null })],
+    ['a completed run with no conclusion', () => json({ id: 9, status: 'completed', conclusion: null })],
+    ['not JSON', () => new Response('oops')],
+  ])('fails on %s', async (_, answer) => {
+    await expect(client(fake(answer)).run(9)).rejects.toBeInstanceOf(GithubError);
+  });
+
+  it('fails on a 401 (an expired token) with its status', async () => {
+    await expect(client(fake(() => json({ message: 'Bad credentials' }, 401))).run(9)).rejects.toMatchObject({
+      status: 401,
+    });
+  });
+});
+
+describe('jobs', () => {
+  it('reads each job’s state and its result step’s line', async () => {
+    const jobs = await client(
+      fake(() =>
+        json({
+          total_count: 2,
+          jobs: [
+            {
+              name: 'draft the write-up',
+              status: 'completed',
+              conclusion: 'success',
+              steps: [{ name: 'Set up job' }, { name: `${RESULT_PREFIX}Drafted: 3 sections, 2 to check` }],
+            },
+            { name: 'skipped one', status: 'completed', conclusion: 'skipped', steps: [] },
+            { name: 'running one', status: 'in_progress', conclusion: null },
+          ],
+        }),
+      ),
+    ).jobs(9);
+    expect(jobs).toEqual([
+      { name: 'draft the write-up', state: 'succeeded', summary: 'Drafted: 3 sections, 2 to check' },
+      { name: 'running one', state: 'running', summary: null },
+    ]);
+  });
+
+  it('has no line when the result step never started or came out blank', () => {
+    const job = (steps: { name: string }[]) =>
+      parseJobs({ jobs: [{ name: 'j', status: 'completed', conclusion: 'failure', steps }] });
+    expect(job([{ name: 'Set up job' }])).toEqual([{ name: 'j', state: 'failed', summary: null }]);
+    expect(job([{ name: RESULT_PREFIX }])).toEqual([{ name: 'j', state: 'failed', summary: null }]);
+  });
+
+  it('takes a result step whose name is an expression GitHub did not evaluate for no result', () => {
+    const jobs = parseJobs({
+      jobs: [
+        {
+          name: 'j',
+          status: 'completed',
+          conclusion: 'failure',
+          steps: [{ name: `${RESULT_PREFIX}\${{ steps.draft.outputs.summary }}` }],
+        },
+      ],
+    });
+    expect(jobs).toEqual([{ name: 'j', state: 'failed', summary: null }]);
+  });
+
+  it('fails on an answer that is not a list of jobs', async () => {
+    await expect(client(fake(() => json({ jobs: 'many' }))).jobs(9)).rejects.toBeInstanceOf(GithubError);
+  });
+});
+
+describe('the parsers', () => {
+  it('reads a state from status and conclusion', () => {
+    expect(stateOf('completed', 'skipped')).toBe('skipped');
+    expect(stateOf('completed', null)).toBeNull();
+    expect(stateOf('unknown', 'success')).toBeNull();
+  });
+
+  it('cuts a result line to its first non-blank line, tidied, at most SUMMARY_MAX long', () => {
+    expect(oneLine('\n  Drafted:   3 sections \nsecond line')).toBe('Drafted: 3 sections');
+    expect(oneLine('x'.repeat(500))).toHaveLength(SUMMARY_MAX);
+    expect(oneLine('  \n ')).toBeNull();
+    expect(oneLine(null)).toBeNull();
+  });
+
+  it('reads a dispatch’s run id only when it is a positive whole number', () => {
+    expect(parseDispatch({ workflow_run_id: 5 })).toBe(5);
+    for (const bad of [{ workflow_run_id: 0 }, { workflow_run_id: 1.5 }, {}, null, 'x'])
+      expect(parseDispatch(bad)).toBeNull();
+    expect(parseRun({ id: 1, status: 'queued', conclusion: null })).toEqual({ id: 1, state: 'running' });
+  });
+});
