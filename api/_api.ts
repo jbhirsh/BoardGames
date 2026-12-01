@@ -8,6 +8,7 @@ import { ownerEmail, baseUrl, resendMailer, type Mailer } from './_lib/mail.js';
 import { CLAUDE_MAX_RETRIES } from './_lib/claude.js';
 import { getLimiter, getSpendMeter, type RateLimiter, type SpendMeter } from './_lib/rateLimit.js';
 import { database } from './_db/client.js';
+import { rulesTextReader } from './_db/rulesText.js';
 import { assembleRulesText, loadClaude, streamRulesAnswer } from './_lib/rulesAssistant.js';
 import { flushSentry, initSentry, instrumentClaude, reportError, tagSynthetic } from './_lib/sentry.js';
 import { spendBudget } from './_lib/spend.js';
@@ -26,7 +27,8 @@ initSentry();
 // Resend, BoardGameGeek, Claude, the rate limiters and the owner check.
 // The function Vercel deploys is api/graphql.ts, which re-exports this
 // bundled with its packages (vite.config.ts's `api` environment).
-// vercel.json gives it the chat's 60 s and the rules text (includeFiles);
+// vercel.json gives it the chat's 60 s, which the rules chat reads its text
+// from the database for (api/_db/rulesText.ts);
 // every other operation keeps its own, tighter limit in its resolver.
 
 // Per IP, each failing open: votes (reads and writes, so a loop can't
@@ -122,7 +124,8 @@ function buildDeps(): ApiDeps {
       limiter: timedLimiter('chat', chatLimiter),
       dailyLimiter: timedLimiter('chat-global', chatDailyLimiter),
       spend: timedSpend(chatSpend),
-      assembleRulesText: (slug, parts) => phaseSync('rules.text', () => assembleRulesText(slug, parts)),
+      assembleRulesText: (slug, parts) =>
+        phase('rules.text', async () => assembleRulesText(rulesTextReader(await db()), slug, parts)),
       // Until Claude's answer starts; the `gen_ai` span instrumentClaude
       // adds runs on to the stream's end. The SDK's own retries are off,
       // as they pause between tries: chat.ts retries at once instead.

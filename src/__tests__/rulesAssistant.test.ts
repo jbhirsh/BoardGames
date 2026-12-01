@@ -1,22 +1,20 @@
 import { describe, it, expect, vi } from 'vitest';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
-import { tmpdir } from 'os';
-import { join } from 'path';
 import type Anthropic from '@anthropic-ai/sdk';
 import {
   assembleRulesText,
   buildMessages,
   loadClaude,
-  loadRulesText,
   streamRulesAnswer,
   RULES_ASSISTANT_MODEL,
   RULES_ASSISTANT_SYSTEM_INSTRUCTION,
   rulebookHeader,
   firstRulebookHeader,
-  otherRulebooks,
+  NoRulesText,
+  type RulesTextReader,
   otherRulebooksNote,
   type AnswerChunk,
 } from '../../api/_lib/rulesAssistant';
+import { readerOf } from './helpers/rulesReader';
 
 /** A stream event as the SDK yields it, by the fields streamRulesAnswer reads. */
 type Event = Record<string, unknown>;
@@ -120,75 +118,15 @@ describe('buildMessages', () => {
   });
 });
 
-describe('loadRulesText', () => {
-  it('reads rules-text/<slug>.txt relative to the working directory', () => {
-    const text = loadRulesText('uno');
-    expect(text).toBe(readFileSync(join(process.cwd(), 'rules-text', 'uno.txt'), 'utf-8'));
-    expect(text.length).toBeGreaterThan(0);
-  });
+const DECK = {
+  deck: 'DECK',
+  'deck.speed': 'SPEED',
+  'deck.euchre': 'EUCHRE',
+  // A different game that shares the prefix.
+  'deck-builder': 'OTHER GAME',
+};
 
-  it('throws when no rules text exists for the slug', () => {
-    expect(() => loadRulesText('no-such-game')).toThrow(/ENOENT/);
-  });
-
-  it("follows a game's own rules with the named games inside it, in the order asked", () => {
-    const root = mkdtempSync(join(tmpdir(), 'rules-'));
-    mkdirSync(join(root, 'rules-text'));
-    const files: Record<string, string> = {
-      'deck.txt': 'DECK',
-      'deck.speed.txt': 'SPEED',
-      'deck.euchre.txt': 'EUCHRE',
-      // A different game that shares the prefix, and a stray non-text file.
-      'deck-builder.txt': 'OTHER GAME',
-      'deck.notes.md': 'NOT RULES',
-    };
-    for (const [name, text] of Object.entries(files)) writeFileSync(join(root, 'rules-text', name), text);
-    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(root);
-    try {
-      expect(loadRulesText('deck')).toBe('DECK');
-      // The game's own rulebook is named only when another follows it.
-      expect(loadRulesText('deck', ['speed', 'euchre'])).toBe(
-        `${firstRulebookHeader('deck')}DECK${rulebookHeader('speed')}SPEED${rulebookHeader('euchre')}EUCHRE`,
-      );
-      // A part with no file (a stale page) is skipped, not an error.
-      expect(loadRulesText('deck', ['euchre', 'mahjong'])).toBe(
-        `${firstRulebookHeader('deck')}DECK${rulebookHeader('euchre')}EUCHRE`,
-      );
-      expect(loadRulesText('deck', ['mahjong'])).toBe('DECK');
-      expect(loadRulesText('deck-builder')).toBe('OTHER GAME');
-      expect(() => loadRulesText('deck', ['../deck-builder'])).not.toThrow();
-      expect(loadRulesText('deck', ['../deck-builder'])).toBe('DECK');
-    } finally {
-      cwd.mockRestore();
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
-
-  it("reads the real Card Deck's game rulebooks when asked", () => {
-    const parts = [
-      'euchre',
-      'spades',
-      'hearts',
-      'crazy-eights',
-      'rummy',
-      'president',
-      'spoons',
-      'egyptian-ratscrew',
-      'speed',
-      'golf',
-      'go-fish',
-      'klondike',
-    ];
-    const text = loadRulesText('card-deck', parts);
-    expect(
-      text.startsWith(
-        firstRulebookHeader('card-deck') + readFileSync(join(process.cwd(), 'rules-text', 'card-deck.txt'), 'utf-8'),
-      ),
-    ).toBe(true);
-    expect(text).toContain(readFileSync(join(process.cwd(), 'rules-text', 'card-deck.euchre.txt'), 'utf-8'));
-    expect(text.split('=== Next rulebook:')).toHaveLength(13);
-  });
-
+describe('rulebook headers', () => {
   it("names each rulebook in its header and says how it relates to the game's own", () => {
     expect(rulebookHeader('cities-and-knights')).toBe(
       '\n\n=== Next rulebook: Cities And Knights. It goes with the game above; where it differs, say which rulebook a rule comes from. ===\n\n',
@@ -196,39 +134,6 @@ describe('loadRulesText', () => {
     expect(rulebookHeader('5-6-player-extension')).toContain('Next rulebook: 5 6 Player Extension.');
     // The game's own, by the name a citation of it uses.
     expect(firstRulebookHeader('ticket-to-ride')).toBe('=== First rulebook: Ticket To Ride. ===\n\n');
-  });
-});
-
-describe('otherRulebooks', () => {
-  it("lists the game's rulebooks the assistant is not reading, from the directory", () => {
-    const root = mkdtempSync(join(tmpdir(), 'rules-'));
-    mkdirSync(join(root, 'rules-text'));
-    for (const name of [
-      'deck.txt',
-      'deck.speed.txt',
-      'deck.euchre.txt',
-      'deck-builder.txt',
-      'deck-builder.x.txt',
-      'deck.notes.md',
-    ]) {
-      writeFileSync(join(root, 'rules-text', name), 'x');
-    }
-    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(root);
-    try {
-      expect(otherRulebooks('deck')).toEqual(['euchre', 'speed']);
-      expect(otherRulebooks('deck', ['speed'])).toEqual(['euchre']);
-      expect(otherRulebooks('deck', ['speed', 'euchre'])).toEqual([]);
-      expect(otherRulebooks('deck-builder')).toEqual(['x']);
-    } finally {
-      cwd.mockRestore();
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
-
-  it("finds Catan's add-ons beside its own rules", () => {
-    expect(otherRulebooks('catan')).toEqual(['5-6-player-extension', 'cities-and-knights']);
-    expect(otherRulebooks('catan', ['cities-and-knights'])).toEqual(['5-6-player-extension']);
-    expect(otherRulebooks('uno')).toEqual([]);
   });
 });
 
@@ -243,18 +148,48 @@ describe('otherRulebooksNote', () => {
 });
 
 describe('assembleRulesText', () => {
-  it('reads the named parts, then names the rulebooks it left out', () => {
-    expect(assembleRulesText('catan', ['cities-and-knights'])).toBe(
-      loadRulesText('catan', ['cities-and-knights']) + otherRulebooksNote(['5-6-player-extension']),
+  it("is the game's own rules, then the names of the rulebooks it did not read", async () => {
+    const { reader } = readerOf(DECK);
+    expect(await assembleRulesText(reader, 'deck-builder')).toBe('OTHER GAME');
+    expect(await assembleRulesText(reader, 'deck')).toBe('DECK' + otherRulebooksNote(['euchre', 'speed']));
+  });
+
+  it("follows the game's own rules with the named parts, in the order asked, each headed", async () => {
+    const { reader } = readerOf(DECK);
+    expect(await assembleRulesText(reader, 'deck', ['speed', 'euchre'])).toBe(
+      `${firstRulebookHeader('deck')}DECK${rulebookHeader('speed')}SPEED${rulebookHeader('euchre')}EUCHRE`,
+    );
+    expect(await assembleRulesText(reader, 'deck', ['speed'])).toBe(
+      `${firstRulebookHeader('deck')}DECK${rulebookHeader('speed')}SPEED` + otherRulebooksNote(['euchre']),
     );
   });
 
-  it("is just the game's own rules when it has no others", () => {
-    expect(assembleRulesText('uno')).toBe(loadRulesText('uno'));
+  it('skips a part with no text, as a stale page may ask for one, and never reads another game', async () => {
+    const { reader } = readerOf(DECK);
+    expect(await assembleRulesText(reader, 'deck', ['euchre', 'mahjong'])).toBe(
+      `${firstRulebookHeader('deck')}DECK${rulebookHeader('euchre')}EUCHRE` + otherRulebooksNote(['speed']),
+    );
+    expect(await assembleRulesText(reader, 'deck', ['../deck-builder'])).toBe(
+      'DECK' + otherRulebooksNote(['euchre', 'speed']),
+    );
   });
 
-  it('throws when the game has no rules text', () => {
-    expect(() => assembleRulesText('no-such-game')).toThrow(/ENOENT/);
+  it('asks the reader once for the rows it needs and once for the parts, together', async () => {
+    const { reader, asked } = readerOf(DECK);
+    await assembleRulesText(reader, 'deck', ['speed']);
+    expect(asked).toEqual({ texts: [['deck', 'deck.speed']], parts: ['deck'] });
+  });
+
+  it('throws NoRulesText when the game has none, and what the reader throws when the database fails', async () => {
+    await expect(assembleRulesText(readerOf(DECK).reader, 'no-such-game')).rejects.toThrow(NoRulesText);
+    // Another game's text is not this game's.
+    await expect(assembleRulesText(readerOf({ 'deck.speed': 'x' }).reader, 'deck')).rejects.toBeInstanceOf(NoRulesText);
+    const failing: RulesTextReader = {
+      texts: () => Promise.reject(new Error('database is down')),
+      partsOf: () => Promise.resolve([]),
+    };
+    await expect(assembleRulesText(failing, 'deck')).rejects.toThrow('database is down');
+    await expect(assembleRulesText(failing, 'deck')).rejects.not.toBeInstanceOf(NoRulesText);
   });
 });
 

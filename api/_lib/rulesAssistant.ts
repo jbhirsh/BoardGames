@@ -8,11 +8,14 @@
 // types. The caller builds the Anthropic client (api/_api.ts traces it, the
 // eval doesn't), with the SDK's retries off (CLAUDE_MAX_RETRIES,
 // api/_lib/claude.ts), and retries itself.
+//
+// The rulebooks' text is in the database (`rulebook_text`, #384), read
+// through a RulesTextReader the caller passes in (api/_db/rulesText.ts): this
+// module, which the eval loads with plain Node, imports neither the database
+// nor Sentry.
 
 import type Anthropic from '@anthropic-ai/sdk';
 import type { MessageParam, MessageStreamEvent } from '@anthropic-ai/sdk/resources/messages';
-import { readdirSync, readFileSync } from 'fs';
-import { join } from 'path';
 import type { TokenUsage } from './spend.js';
 
 /** Model used for every rules-assistant call (#339). */
@@ -75,45 +78,23 @@ export function rulebookHeader(part: string): string {
 }
 
 /**
- * Loads the grounding rules text for a game slug from rules-text/ (bundled
- * into the chat function via vercel.json includeFiles), followed by the
- * rulebooks of any games inside it that the caller names: a game keeps each
- * one's rules beside its own as <slug>.<part>.txt. The caller picks them
- * because more is not better: Catan with both expansions is two and a half
- * times its own rules, and the model spends its answer budget reconciling
- * rules that don't apply. A part with no file is skipped. Throws when no
- * rules text exists for the slug; callers map that to their own error
- * handling.
+ * Where the rulebooks' text is read from: the database's `rulebook_text`
+ * table (api/_db/rulesText.ts), or a fake in a test. A rulebook's key is its
+ * game's id, or `<game>.<part>` for a further one.
  */
-export function loadRulesText(slug: string, parts: string[] = []): string {
-  const dir = join(process.cwd(), 'rules-text');
-  // Only names from the directory's own listing ever reach a path, so the
-  // slug and parts (request input, already shape-checked by SLUG_RE in
-  // _resolvers/chat.ts) are compared against file names and never joined into one.
-  const files = readdirSync(dir);
-  const own = files.find((f) => f === slug + '.txt');
-  if (!own) throw new Error(`ENOENT: no rules text for ${slug}`);
-  const read = (f: string) => readFileSync(join(dir, f), 'utf-8');
-  let more = '';
-  for (const part of parts) {
-    const file = files.find((f) => f === `${slug}.${part}.txt`);
-    if (file) more += rulebookHeader(part) + read(file);
-  }
-  return more === '' ? read(own) : firstRulebookHeader(slug) + read(own) + more;
+export interface RulesTextReader {
+  /** The text of each of `keys` that has some, by key; a key with none is left out. */
+  texts(keys: string[]): Promise<Map<string, string>>;
+  /** The parts of a game's further rulebooks that have text: `cities-and-knights` for the key `catan.cities-and-knights`. */
+  partsOf(slug: string): Promise<string[]>;
 }
 
-/**
- * The game's rulebooks the assistant was not sent: every <slug>.<part>.txt
- * beside the game's own whose part is not among the ones read, in file
- * order. Taken from the directory, not the request, so it adds no input.
- */
-export function otherRulebooks(slug: string, parts: string[] = []): string[] {
-  const prefix = `${slug}.`;
-  return readdirSync(join(process.cwd(), 'rules-text'))
-    .filter((f) => f.startsWith(prefix) && f.endsWith('.txt'))
-    .map((f) => f.slice(prefix.length, -'.txt'.length))
-    .filter((part) => part !== '' && !parts.includes(part))
-    .sort();
+/** The game has no rules text: the one failure the chat answers with a 404, as a database error is not one. */
+export class NoRulesText extends Error {
+  constructor(slug: string) {
+    super(`no rules text for ${slug}`);
+    this.name = 'NoRulesText';
+  }
 }
 
 /**
@@ -135,13 +116,31 @@ export function otherRulebooksNote(parts: string[]): string {
 }
 
 /**
- * Everything the assistant is told about a game's rules: the rulebooks it
- * reads (loadRulesText) and then the names of the ones it doesn't. Chat and
- * the eval harness both send this, so the eval grades the prompt production
- * uses. Throws, as loadRulesText does, when the game has no rules text.
+ * Everything the assistant is told about a game's rules: the game's own text,
+ * followed by the rulebooks of any games inside it that the caller names (a
+ * game keeps each one's rules beside its own as `<slug>.<part>`), then the
+ * names of the ones it doesn't read. The caller picks the parts because more
+ * is not better: Catan with both expansions is two and a half times its own
+ * rules, and the model spends its answer budget reconciling rules that don't
+ * apply. A part with no text is skipped. Chat and the eval harness both send
+ * this, so the eval grades the prompt production uses. Throws NoRulesText
+ * when the game has none of its own, and whatever the reader throws when the
+ * database fails (which is not a missing game).
  */
-export function assembleRulesText(slug: string, parts?: string[]): string {
-  return loadRulesText(slug, parts) + otherRulebooksNote(otherRulebooks(slug, parts));
+export async function assembleRulesText(read: RulesTextReader, slug: string, parts: string[] = []): Promise<string> {
+  const [texts, available] = await Promise.all([
+    read.texts([slug, ...parts.map((part) => `${slug}.${part}`)]),
+    read.partsOf(slug),
+  ]);
+  const own = texts.get(slug);
+  if (own === undefined) throw new NoRulesText(slug);
+  let more = '';
+  for (const part of parts) {
+    const text = texts.get(`${slug}.${part}`);
+    if (text !== undefined) more += rulebookHeader(part) + text;
+  }
+  const rules = more === '' ? own : firstRulebookHeader(slug) + own + more;
+  return rules + otherRulebooksNote(available.filter((part) => !parts.includes(part)).sort());
 }
 
 /**
