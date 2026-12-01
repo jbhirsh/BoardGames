@@ -37,7 +37,7 @@ describe('the score pads', () => {
   });
 
   it("lists only whole games for a card's Score button", () => {
-    expect([...SCORE_CALCULATORS].sort()).toEqual(['7-wonders', 'dominion', 'ticket-to-ride', 'uno']);
+    expect([...SCORE_CALCULATORS].sort()).toEqual(['7-wonders', 'dominion', 'love-letter', 'ticket-to-ride', 'uno']);
   });
 
   // Each card game's pad seats as many as the game in the collection says it plays.

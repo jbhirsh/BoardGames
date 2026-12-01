@@ -312,6 +312,11 @@ test("a score pad's and the rules page's small controls take taps 44px each way"
     page.getByRole('button', { name: 'Add player' }),
     page.getByRole('button', { name: 'Results' }),
   ]);
+  await page.goto('/score/love-letter');
+  await takesTaps44([
+    page.getByRole('button', { name: 'Give Player 1 a token' }),
+    page.getByRole('button', { name: 'New game' }),
+  ]);
   await page.goto('/rules/azul');
   await expect(page.getByPlaceholder('Search the rulebook')).toBeVisible();
   await takesTaps44([

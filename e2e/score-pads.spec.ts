@@ -122,3 +122,22 @@ test('Dominion counts only the Kingdom cards ticked', async ({ page }) => {
   await expect(page.getByRole('checkbox', { name: 'Gardens' })).toBeChecked();
   await expect(page.getByText('36 VP', { exact: true })).toBeVisible();
 });
+
+test('Love Letter counts favor tokens, sets the tokens to win by the players, and ends the game', async ({ page }) => {
+  await page.goto('/score/love-letter');
+  await expect(page.getByText('First to 4 tokens wins.')).toBeVisible();
+  await page.getByRole('group', { name: 'Players' }).getByRole('button', { name: '2' }).click();
+  await expect(page.getByText('First to 6 tokens wins.')).toBeVisible();
+  await page.getByLabel('Player 1 name').fill('Ana');
+  await page.getByLabel('Player 2 name').fill('Ben');
+  await page.getByRole('button', { name: 'Give Ana a token' }).click();
+  await page.getByRole('button', { name: 'Give Ben a token' }).click();
+  // The count is fixed once a token is given: a tap says why.
+  await page.getByRole('group', { name: 'Players' }).getByRole('button', { name: '3' }).click();
+  await expect(page.getByText(/Start a new game to change the players/)).toBeVisible();
+  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Give Ana a token' }).click();
+  await expect(page.getByRole('status')).toHaveText('Ana wins with 6 tokens.');
+  await expect(page.getByRole('button', { name: 'Give Ana a token' })).toBeDisabled();
+  await page.reload();
+  await expect(page.getByRole('status')).toHaveText('Ana wins with 6 tokens.');
+});
