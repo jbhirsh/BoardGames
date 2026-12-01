@@ -1,7 +1,7 @@
 import axe from 'axe-core';
-import { GAMES, GAMES_ANSWER, WISHLIST, movedAnswer } from './games';
+import { GAMES, GAMES_ANSWER, LOST_CITIES_DRAFT, WISHLIST, movedAnswer, withWriteUp } from './games';
 import type { Locator, Page } from '@playwright/test';
-import { test, expect, authRefusal, stubAuth, stubOperation, type AuthRequest } from './fixtures';
+import { test, expect, authRefusal, refusal, stubAuth, stubOperation, type AuthRequest } from './fixtures';
 import { REGISTER_OPTIONS } from './visual';
 
 // The home page on a phone: this file runs on the "phone" project, the
@@ -590,4 +590,99 @@ test("the owner's We bought it rises as a sheet from the bottom, and the game ap
   const details = page.getByRole('dialog', { name: 'Change details: Lost Cities' });
   const arrived = details.getByText('It’s arrived: move it to the shelf');
   expect((await arrived.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+});
+
+/** The owner, Lost Cities on the shelf with no write-up, its line open; `publish` answers a Publish. */
+async function writeUpOwner(page: Page, publish: (sections: Array<{ heading: string; body: string }>) => unknown) {
+  const shelf = movedAnswer('lost-cities', { status: 'OWNED', group: 'strat' });
+  let published: Array<{ heading: string; body: string }> | null = null;
+  await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
+  await stubOperation(page, 'PendingSuggestions', () => ({ pendingSuggestions: [] }));
+  await stubOperation(page, 'Games', () => (published ? withWriteUp(shelf, 'lost-cities', published) : shelf));
+  await stubOperation(page, 'DraftWriteUp', () => ({ draftWriteUp: { sections: LOST_CITIES_DRAFT } }));
+  await stubOperation(page, 'PublishWriteUp', ({ sections }) => {
+    const sent = sections as Array<{ heading: string; body: string }>;
+    const answer = publish(sent);
+    if (!(answer instanceof Object && 'status' in answer)) published = sent;
+    return answer;
+  });
+  await page.goto('/?q=lost%20cities');
+  const line = page.getByRole('listitem').filter({ has: page.getByRole('heading', { level: 3, name: 'Lost Cities' }) });
+  await line.getByRole('button', { name: 'Show details for Lost Cities' }).click();
+  return line;
+}
+
+test("the owner's write-up sheet rises from the bottom, its header and footer still and its buttons in reach of a thumb", async ({
+  page,
+}) => {
+  const line = await writeUpOwner(page, (sections) => ({ publishWriteUp: sections }));
+  // The Fill in box, under the pencil and bin, its button 44px to tap.
+  const box = line.getByRole('region', { name: 'Fill in this game' });
+  const draftNow = box.getByRole('button', { name: 'Draft now' });
+  await takesTaps44([draftNow]);
+  await draftNow.click();
+
+  // A sheet along the bottom edge, the screen's width.
+  const sheet = page.getByRole('dialog', { name: 'Write-up: Lost Cities' });
+  await expect(sheet.getByRole('group', { name: 'Section 1' })).toBeVisible();
+  const { width, height } = page.viewportSize()!;
+  const edge = (await sheet.boundingBox())!;
+  expect(Math.round(edge.y + edge.height)).toBe(height);
+  expect(Math.round(edge.width)).toBe(width);
+
+  // Its footer along that edge, every button and field in it 44px to tap.
+  const publish = sheet.getByRole('button', { name: 'Publish' });
+  const foot = (await publish.boundingBox())!;
+  expect(edge.y + edge.height - (foot.y + foot.height)).toBeLessThanOrEqual(24);
+  await takesTaps44([
+    sheet.getByRole('button', { name: 'Close' }),
+    sheet.getByRole('button', { name: 'Discard' }),
+    sheet.getByRole('button', { name: 'Draft again' }),
+    publish,
+    sheet.getByRole('button', { name: 'Remove section 1' }),
+  ]);
+  expect((await sheet.getByRole('group', { name: 'Section 1' }).getByLabel('Heading').boundingBox())!.height).toBe(44);
+
+  // The sections scroll between the header and the footer, which stay put.
+  await sheet.getByRole('button', { name: 'Add a section' }).click();
+  const title = sheet.getByRole('heading', { name: 'Write-up: Lost Cities' });
+  const overflows = await sheet.evaluate((el: Element) =>
+    [...el.querySelectorAll('*')].some(
+      (child) => getComputedStyle(child).overflowY === 'auto' && child.scrollHeight > child.clientHeight,
+    ),
+  );
+  expect(overflows).toBe(true);
+  const [titleAt, publishAt] = [(await title.boundingBox())!, (await publish.boundingBox())!];
+  await sheet.getByRole('group', { name: 'Section 3' }).getByLabel('Heading').scrollIntoViewIfNeeded();
+  await expect(sheet.getByRole('group', { name: 'Section 3' }).getByLabel('Heading')).toBeInViewport();
+  expect(await title.boundingBox()).toEqual(titleAt);
+  expect(await publish.boundingBox()).toEqual(publishAt);
+
+  // Publishing folds the box to one line.
+  await sheet.getByRole('button', { name: 'Remove section 3' }).click();
+  await publish.click();
+  await expect(sheet).toBeHidden();
+  await expect(box.getByText('Filled in: write-up published.')).toBeVisible();
+});
+
+test('a refused Publish shows in sight above the footer, however far the sections scrolled', async ({ page }) => {
+  const line = await writeUpOwner(page, () =>
+    refusal(400, 'INVALID_WRITE_UP', "The write-up can't be published: section 3's body holds a link."),
+  );
+  await line.getByRole('button', { name: 'Draft now' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Write-up: Lost Cities' });
+  // Four sections, more than the sheet shows at once, the first scrolled back into view.
+  for (const n of [3, 4]) {
+    await sheet.getByRole('button', { name: 'Add a section' }).click();
+    const section = sheet.getByRole('group', { name: `Section ${n}` });
+    await section.getByLabel('Heading').fill(`Part ${n}`);
+    await section.getByLabel('Text').fill('More to say about it.');
+  }
+  await sheet.getByRole('group', { name: 'Section 1' }).getByLabel('Heading').scrollIntoViewIfNeeded();
+  await expect(sheet.getByRole('group', { name: 'Section 4' }).getByLabel('Text')).not.toBeInViewport();
+  await sheet.getByRole('button', { name: 'Publish' }).click();
+  const alert = sheet.getByRole('alert');
+  await expect(alert).toHaveText("The write-up can't be published: section 3's body holds a link.");
+  await expect(alert).toBeInViewport();
+  await expect(sheet.getByRole('button', { name: 'Publish' })).toBeInViewport();
 });
