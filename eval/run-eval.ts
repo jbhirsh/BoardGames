@@ -17,7 +17,11 @@
 // ANTHROPIC_API_KEY locally, or in CI workload identity federation
 // (eval.yml), with no key. One client serves the whole run, as a federated
 // sign-in trades the job's token once: the Console refuses the same token
-// twice.
+// twice. It also needs the rules text's database: the preview database's,
+// read with a read-only token (TURSO_DATABASE_URL and TURSO_READ_TOKEN,
+// eval/rulesDb.ts), or DEV_DB_PATH. It first checks that every entry's
+// `sourceQuote` is in that text word for word (eval/quotes.ts), and fails
+// before any model call if not.
 //
 // The run happens only when this file is executed (`node eval/run-eval.ts`);
 // importing it, as its test does, runs nothing.
@@ -28,6 +32,7 @@ import { fileURLToPath } from 'url';
 import Anthropic from '@anthropic-ai/sdk';
 import { CLAUDE_MAX_RETRIES } from '../api/_lib/claude.ts';
 import { RULES_ASSISTANT_MODEL } from '../api/_lib/rulesAssistant.ts';
+import type { RulesTextReader } from '../api/_lib/rulesAssistant.ts';
 import { askRulesAssistant } from './ask.ts';
 import {
   buildJudgePrompt,
@@ -42,6 +47,8 @@ import {
 import type { EntryResult, GoldenEntry, GoldenSet, RunResult } from './grading.ts';
 import { JUDGE_MODEL, judgeAnswer } from './judge.ts';
 import { claudeSignIn, parseCliArgs, parseEnvFile } from './cli.ts';
+import { quoteProblems } from './quotes.ts';
+import { openRulesText } from './rulesDb.ts';
 
 const RESULTS_PATH = fileURLToPath(new URL('./results.json', import.meta.url));
 
@@ -73,10 +80,15 @@ function loadGoldenSet(path: string): GoldenSet | null {
 }
 
 /** One run of one entry: the assistant's answer, graded (by the judge for judge entries). */
-async function runOnce(claude: Anthropic, entry: GoldenEntry): Promise<RunResult> {
+async function runOnce(claude: Anthropic, entry: GoldenEntry, reader: RulesTextReader): Promise<RunResult> {
   let answer = '';
   try {
-    answer = await askRulesAssistant(claude, { slug: entry.game, parts: entry.parts, message: entry.question });
+    answer = await askRulesAssistant(claude, {
+      slug: entry.game,
+      parts: entry.parts,
+      reader,
+      message: entry.question,
+    });
   } catch (err) {
     return { answer, passed: false, reason: `error: ${errorMessage(err)}`, error: true };
   }
@@ -99,8 +111,13 @@ async function runOnce(claude: Anthropic, entry: GoldenEntry): Promise<RunResult
   return { answer, ...gradeAnswer(entry, answer, judgeReply), error: false };
 }
 
+/** What a run reaches outside itself: where the rules text is read from. */
+export interface EvalDeps {
+  openRulesText?: typeof openRulesText;
+}
+
 /** One eval run over the given command-line arguments; resolves to the exit code. */
-export async function main(argv: string[]): Promise<number> {
+export async function main(argv: string[], deps: EvalDeps = {}): Promise<number> {
   const options = parseCliArgs(argv);
   loadDotEnvLocal();
 
@@ -115,6 +132,28 @@ export async function main(argv: string[]): Promise<number> {
   const goldenPath = resolve(process.cwd(), options.file);
   const golden = loadGoldenSet(goldenPath);
   if (golden === null) {
+    return 1;
+  }
+
+  const rules = await (deps.openRulesText ?? openRulesText)(process.env);
+  try {
+    return await grade(options, golden, goldenPath, signIn, rules.reader);
+  } finally {
+    rules.close();
+  }
+}
+
+/** The eval proper, over a golden set and the rules text it reads: the quote check, then each entry. */
+async function grade(
+  options: ReturnType<typeof parseCliArgs>,
+  golden: GoldenSet,
+  goldenPath: string,
+  signIn: NonNullable<ReturnType<typeof claudeSignIn>>,
+  reader: RulesTextReader,
+): Promise<number> {
+  const quotes = await quoteProblems(golden.entries, reader);
+  if (quotes.length > 0) {
+    console.error(`The golden set's quotes are not in the rules text:\n${quotes.map((q) => `  ${q}`).join('\n')}`);
     return 1;
   }
 
@@ -143,7 +182,7 @@ export async function main(argv: string[]): Promise<number> {
     process.stdout.write(`[${index + 1}/${golden.entries.length}] ${entry.id} (${entry.matchType}) ... `);
     // Back to back, so the later runs read the first one's cached rules text.
     const runs: RunResult[] = [];
-    for (let run = 0; run < RUNS_PER_ENTRY; run += 1) runs.push(await runOnce(claude, entry));
+    for (let run = 0; run < RUNS_PER_ENTRY; run += 1) runs.push(await runOnce(claude, entry, reader));
     const combined = combineRuns(runs);
     console.log(`${combined.passed ? 'pass' : 'FAIL'} (${combined.passes}/${combined.runs})`);
     results.push({
@@ -175,9 +214,9 @@ export async function main(argv: string[]): Promise<number> {
 }
 
 /** Runs the eval and sets the process's exit code: main's, or 1 when it throws. */
-export async function run(argv: string[]): Promise<void> {
+export async function run(argv: string[], deps: EvalDeps = {}): Promise<void> {
   try {
-    process.exitCode = await main(argv);
+    process.exitCode = await main(argv, deps);
   } catch (err) {
     console.error(errorMessage(err));
     process.exitCode = 1;

@@ -7,6 +7,8 @@ import { fileURLToPath } from 'url';
 import { askRulesAssistant } from '../../eval/ask.ts';
 import type { GoldenEntry } from '../../eval/grading.ts';
 import { main, run } from '../../eval/run-eval.ts';
+import { openRulesText } from '../../eval/rulesDb.ts';
+import { quoteProblems } from '../../eval/quotes.ts';
 
 const judgeAnswer = vi.hoisted(() => vi.fn<(client: unknown, prompt: string) => Promise<string>>());
 const anthropicOptions = vi.hoisted(() => [] as unknown[]);
@@ -21,6 +23,8 @@ vi.mock('fs', async (importOriginal) => ({
 }));
 vi.mock('../../api/_lib/rulesAssistant.ts', () => ({ RULES_ASSISTANT_MODEL: 'test-model' }));
 vi.mock('../../eval/ask.ts', () => ({ askRulesAssistant: vi.fn() }));
+vi.mock('../../eval/quotes.ts', () => ({ quoteProblems: vi.fn() }));
+vi.mock('../../eval/rulesDb.ts', () => ({ openRulesText: vi.fn() }));
 vi.mock('../../eval/judge.ts', () => ({ JUDGE_MODEL: 'judge-model', judgeAnswer }));
 vi.mock('@anthropic-ai/sdk', () => ({
   default: class {
@@ -116,6 +120,10 @@ function writtenReport(): Report {
   return JSON.parse(String(text)) as Report;
 }
 
+/** The rules text the eval reads, and what closing it did. */
+const READER = { texts: vi.fn(), partsOf: vi.fn() };
+const close = vi.fn();
+
 let answers: Record<string, string | Error>;
 let log: MockInstance<typeof console.log>;
 let error: MockInstance<typeof console.error>;
@@ -133,6 +141,8 @@ beforeEach(() => {
   });
   judgeAnswer.mockResolvedValue(PASS);
   signIn.mockResolvedValue({ id: 'judge-model' });
+  vi.mocked(openRulesText).mockResolvedValue({ reader: READER, close });
+  vi.mocked(quoteProblems).mockResolvedValue([]);
   files({ [DEFAULT_GOLDEN]: goldenJson(ENTRIES) });
 });
 
@@ -144,6 +154,7 @@ afterEach(() => {
   signIn.mockReset();
   anthropicOptions.length = 0;
   anthropicClients.length = 0;
+  close.mockReset();
   process.exitCode = undefined;
 });
 
@@ -155,6 +166,7 @@ describe('main', () => {
     const ask = (slug: string, id: string, parts?: string[]) => ({
       slug,
       parts,
+      reader: READER,
       message: `question for ${id}?`,
     });
     // Back to back, three of each, with no temperature.
@@ -222,6 +234,42 @@ describe('main', () => {
       .mockResolvedValueOnce(JSON.stringify({ verdict: 'FAIL', reason: 'wrong' }));
     await main(['--threshold', '0']);
     expect(writtenReport().results[2]).toMatchObject({ passed: false, passes: 1, runs: 3 });
+  });
+
+  it('checks the golden set quotes against the rules text first, and lets the connection go after', async () => {
+    await main(['--threshold', '0.75']);
+
+    expect(quoteProblems).toHaveBeenCalledWith(
+      expect.arrayContaining([expect.objectContaining({ id: 'exact-one' })]),
+      READER,
+    );
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('fails before any model call, naming each entry, when a quote is not in the rules text', async () => {
+    vi.mocked(quoteProblems).mockResolvedValue([
+      'exact-one: no rules text for azul',
+      "regex-one: its quote isn't in it",
+    ]);
+
+    expect(await main([])).toBe(1);
+
+    expect(error).toHaveBeenCalledWith(
+      "The golden set's quotes are not in the rules text:\n  exact-one: no rules text for azul\n  regex-one: its quote isn't in it",
+    );
+    expect(askRulesAssistant).not.toHaveBeenCalled();
+    expect(writeFileSync).not.toHaveBeenCalled();
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('fails when the rules text cannot be opened, without a model call', async () => {
+    vi.mocked(openRulesText).mockRejectedValue(new Error('set TURSO_DATABASE_URL'));
+
+    await run(['--threshold', '0']);
+
+    expect(process.exitCode).toBe(1);
+    expect(error).toHaveBeenCalledWith('set TURSO_DATABASE_URL');
+    expect(askRulesAssistant).not.toHaveBeenCalled();
   });
 
   it('fails when the pass rate is below the default threshold of 0.9, still writing the report', async () => {

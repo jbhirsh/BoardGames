@@ -64,8 +64,18 @@ vi.mock('../../api/_lib/bgg.js', async (importActual) => ({
 
 vi.mock('../../api/_lib/rulesAssistant.js', async (importActual) => ({
   ...(await importActual<typeof import('../../api/_lib/rulesAssistant.js')>()),
-  assembleRulesText: vi.fn(() => 'the rules'),
+  assembleRulesText: vi.fn(async () => 'the rules'),
 }));
+
+// The database the rules text is read from, and its reader.
+const rules = vi.hoisted(() => ({ db: { the: 'database' }, reader: { the: 'reader' } }));
+
+vi.mock('../../api/_db/client.js', async (importActual) => ({
+  ...(await importActual<typeof import('../../api/_db/client.js')>()),
+  database: vi.fn(async () => rules.db),
+}));
+
+vi.mock('../../api/_db/rulesText.js', () => ({ rulesTextReader: vi.fn(() => rules.reader) }));
 
 vi.mock('../../api/_lib/rateLimit.js', async (importActual) => ({
   ...(await importActual<typeof import('../../api/_lib/rateLimit.js')>()),
@@ -87,6 +97,7 @@ import handler from '../../api/_api';
 import { getLimiter } from '../../api/_lib/rateLimit.js';
 import { bggSpelling, fetchBggItem, lookupById, lookupGame } from '../../api/_lib/bgg.js';
 import { assembleRulesText } from '../../api/_lib/rulesAssistant.js';
+import { rulesTextReader } from '../../api/_db/rulesText.js';
 import { phase, phaseSync } from '../../api/_lib/timing.js';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createApi } from '../../api/_resolvers/index.js';
@@ -308,15 +319,17 @@ describe('api/_api.ts', () => {
     expect(bggSpelling).toHaveBeenCalledWith('Azull', 'bgg-token', fetch, 3000);
     await deps.suggestions.item!(230802);
     expect(fetchBggItem).toHaveBeenCalledWith(230802, fetch, 4000);
-    expect(deps.chat.assembleRulesText('catan', ['seafarers'])).toBe('the rules');
-    expect(assembleRulesText).toHaveBeenCalledWith('catan', ['seafarers']);
+    expect(await deps.chat.assembleRulesText('catan', ['seafarers'])).toBe('the rules');
+    expect(rulesTextReader).toHaveBeenCalledWith(rules.db);
+    expect(assembleRulesText).toHaveBeenCalledWith(rules.reader, 'catan', ['seafarers']);
     expect(vi.mocked(phase).mock.calls.map(([name]) => name)).toEqual([
       'bgg.lookup',
       'bgg.lookup-by-id',
       'bgg.spelling',
       'bgg.item',
+      'rules.text',
     ]);
-    expect(vi.mocked(phaseSync).mock.calls.map(([name]) => name)).toEqual(['rules.text']);
+    expect(phaseSync).not.toHaveBeenCalled();
   });
 });
 

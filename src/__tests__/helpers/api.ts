@@ -79,7 +79,7 @@ export function testApi(over: (deps: ApiDeps) => Partial<ApiDeps> = () => ({})):
     chat: {
       limiter: null,
       dailyLimiter: null,
-      assembleRulesText: () => 'the rules',
+      assembleRulesText: async () => 'the rules',
       spend: null,
       streamRulesAnswer: async () => (async function* () {})(),
     },
