@@ -34,6 +34,13 @@ type Query {
   "Owner, as JSON: what BoardGameGeek has for the game a pasted id or game link names, or why it has nothing. Stores nothing."
   previewBggId(id: String!): Preview!
 
+  """
+  Owner, as JSON: the covers a game's box art may be picked from, the English
+  editions BoardGameGeek lists for it with a picture (at most 40, its main
+  image first, then the oldest), or why there are none. Stores nothing.
+  """
+  boxArtCovers(bggId: Int!): Covers!
+
   "Owner: the suggestion behind an emailed approve or deny link. Changes nothing."
   emailedSuggestion(id: String!): EmailedSuggestion!
 
@@ -106,11 +113,12 @@ type Mutation {
   queue or an emailed link's page. An approval may bring a corrected name
   and the details previewed for it (null for none); without `details` the
   game is looked up here. Its section follows from BoardGameGeek's data.
+  An approval may also bring `art`, the cover picked and framed for its box art.
   """
-  decideSuggestion(id: String!, decision: Decision!, game: String, details: DetailsInput): Decided!
+  decideSuggestion(id: String!, decision: Decision!, game: String, details: DetailsInput, art: BoxArtPick): Decided!
 
-  "Owner: puts a game straight on the wishlist. `details` previewed, null for none, or absent to look it up here."
-  addGame(game: String!, name: String!, note: String, details: DetailsInput): Decided!
+  "Owner: puts a game straight on the wishlist. `details` previewed, null for none, or absent to look it up here; `art` the cover picked and framed for its box art."
+  addGame(game: String!, name: String!, note: String, details: DetailsInput, art: BoxArtPick): Decided!
 
   "Owner: changes how a wishlist game reads, whichever way it got there, and the note of the suggestion it came from."
   editGame(id: String!, game: String, note: String, details: DetailsEdit): WishlistGame
@@ -635,6 +643,35 @@ input DetailsEdit {
   type: String
   "A BoardGameGeek game link or id to move the game to: its details replace the stored ones, except any changed in this same edit."
   bgg: String
+  "A cover picked and framed for the game's box art, replacing the one it has; without it the art stays as it is."
+  art: BoxArtPick
+}
+
+"A cover chosen from boxArtCovers and how it is framed in the square; every field is required."
+input BoxArtPick {
+  "BoardGameGeek's image id of the cover, one of boxArtCovers' for the game."
+  imageId: Int!
+  "0 shows the whole cover inside the square, 0.5 fills it, 1 is twice that."
+  zoom: Float!
+  "Where the cover sits along an axis it overflows, from 0 (its start shows) to 1 (its end)."
+  x: Float!
+  y: Float!
+}
+
+"One cover boxArtCovers offers."
+type Cover {
+  imageId: Int!
+  thumbnail: String!
+  name: String!
+  year: Int
+  "The game's own main image, which comes first."
+  main: Boolean!
+}
+
+type Covers {
+  "found, none (no English edition with a picture), no-token, refused or unavailable."
+  outcome: String!
+  covers: [Cover!]!
 }
 
 input HistoryEntry {

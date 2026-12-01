@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect, nextOperation, stubOperation } from './fixtures';
+import { coverUrl, serveCovers } from './covers';
 
 // The owner's tools, signed in. These stubs go in after the fixture's, so
 // Playwright tries them first: the session says admin, the queue holds what
@@ -151,4 +152,91 @@ test('the owner corrects a misspelt suggestion, sees what BoardGameGeek has for 
     },
   });
   await expect(queue.getByText('Nothing waiting.')).toBeVisible();
+});
+
+// The owner's box art picker (#408): the English editions BoardGameGeek lists
+// for a game, one picked and framed in a square, sent with the add or the
+// approval. The thumbnails are stand-ins served from the preview's own origin.
+const EDITIONS = [
+  { imageId: 11, thumbnail: coverUrl('wide', 0), name: 'Faraway', year: 2023, main: true },
+  { imageId: 12, thumbnail: coverUrl('tall', 1), name: 'Faraway, second printing', year: 2024, main: false },
+  { imageId: 13, thumbnail: coverUrl('square', 2), name: 'Faraway, deluxe', year: null, main: false },
+];
+
+test('the owner picks a cover for a new game, frames it, and adds the game with it', async ({ page }) => {
+  await signInWithPreview(page, { outcome: 'FOUND', details: FOUND });
+  await stubOperation(page, 'BoxArtCovers', () => ({ boxArtCovers: { outcome: 'found', covers: EDITIONS } }));
+  await serveCovers(page);
+  await page.goto('/?c=want');
+  const form = page.getByRole('form', { name: 'Add a game' });
+  await form.getByLabel('Game').fill('Faraway');
+  await form.getByRole('button', { name: 'Look up' }).click();
+
+  // The main image first, labelled; nothing picked until the owner picks.
+  const covers = form.getByRole('radiogroup', { name: 'Box art for Faraway' }).getByRole('radio');
+  await expect(covers).toHaveCount(3);
+  await expect(covers.first()).toHaveAccessibleName('Faraway (2023), the main image');
+  await expect(form.getByRole('slider')).toHaveCount(0);
+
+  await form.getByRole('radio', { name: 'Faraway, second printing (2024)' }).check();
+  const preview = form.getByRole('slider', { name: 'Frame the box art for Faraway' });
+  // The picture is shown once its size is known, filling the square.
+  await expect(preview.getByRole('presentation')).toBeVisible();
+  await expect(preview).toHaveAttribute('aria-valuetext', /^Zoom 100% of filling the square/);
+  await form.getByRole('button', { name: 'Zoom in' }).click();
+  await expect(preview).toHaveAttribute('aria-valuetext', /^Zoom 120% /);
+  await preview.press('ArrowLeft');
+  await preview.press('ArrowDown');
+
+  const added = nextOperation(page, 'AddGame');
+  await form.getByRole('button', { name: 'Add to wishlist' }).click();
+  const sent = await added;
+  expect(sent).toMatchObject({ game: 'Faraway', art: { imageId: 12, zoom: 0.6 } });
+  const { x, y } = (sent as { art: { x: number; y: number } }).art;
+  expect([x, y].every((v) => v >= 0 && v <= 1)).toBe(true);
+  await expect(form.getByRole('status')).toHaveText('Faraway is on the wishlist.');
+});
+
+test('a game is added with no art at all when no cover was picked, and says when there is nothing to pick', async ({
+  page,
+}) => {
+  await signInWithPreview(page, { outcome: 'FOUND', details: FOUND });
+  await page.goto('/?c=want');
+  const form = page.getByRole('form', { name: 'Add a game' });
+  await form.getByLabel('Game').fill('Faraway');
+  await form.getByRole('button', { name: 'Look up' }).click();
+  await expect(form.getByText(/No English covers on BoardGameGeek, so Faraway keeps its main image/)).toBeVisible();
+
+  const added = nextOperation(page, 'AddGame');
+  await form.getByRole('button', { name: 'Add to wishlist' }).click();
+  expect(await added).not.toHaveProperty('art');
+});
+
+test('the owner picks a cover for a suggestion before approving it, and tries the covers again after a failure', async ({
+  page,
+}) => {
+  let answered = false;
+  await signInWithPreview(page, { outcome: 'FOUND', details: FOUND }, [
+    { id: 'sug-0e2efar00001', game: 'Faraway', name: 'Sam', note: '' },
+  ]);
+  await stubOperation(page, 'BoxArtCovers', () => {
+    const was = answered;
+    answered = true;
+    return { boxArtCovers: was ? { outcome: 'found', covers: EDITIONS } : { outcome: 'unavailable', covers: [] } };
+  });
+  await serveCovers(page);
+  await page.goto('/?c=want');
+  const queue = page.getByRole('region', { name: 'Owner tools' });
+  await expect(queue.getByText(/^BoardGameGeek didn’t answer\.$/)).toBeVisible();
+  await queue.getByRole('button', { name: 'Try again' }).click();
+  await queue.getByRole('radio', { name: 'Faraway, deluxe' }).check();
+  await expect(queue.getByRole('slider').getByRole('presentation')).toBeVisible();
+
+  const approved = nextOperation(page, 'DecideSuggestion');
+  await queue.getByRole('button', { name: 'Approve Faraway' }).click();
+  expect(await approved).toMatchObject({
+    decision: 'APPROVE',
+    id: 'sug-0e2efar00001',
+    art: { imageId: 13, zoom: 0.5 },
+  });
 });
