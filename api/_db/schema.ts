@@ -130,6 +130,12 @@ export const games = sqliteTable(
     createdAt: integer('created_at'),
     /** A collection game's hand-written one line, which its card shows. */
     short: text('short'),
+    /**
+     * The owner's researched difficulty, 1 (light) to 5 (heavy), for a game
+     * BoardGameGeek has no weight for (no entry, or no votes). A weight in
+     * `bgg_info` wins over it; none for every game BGG rates.
+     */
+    weight: real('weight'),
     /** Its card takes BoardGameGeek's summary in place of `short` (the owner's pick). */
     bggSummary: integer('bgg_summary', { mode: 'boolean' }).default(false).notNull(),
     /** A collection game's group (social, word, party, strat, coop), which the group sort reads. */
@@ -183,6 +189,8 @@ export const subGames = sqliteTable(
     video: text('video').notNull(),
     /** A deck's game or a version has one; an add-on, learned on top of its game, doesn't. */
     bggId: integer('bgg_id'),
+    /** The owner's researched difficulty where BGG has none, as `games.weight`. */
+    weight: real('weight'),
     detail: text('detail', { mode: 'json' }).$type<StoredSection[]>().default([]).notNull(),
   },
   (t) => [primaryKey({ columns: [t.gameId, t.slug] }), oneOf('sub_games_kind_known', t.kind, SUB_GAME_KINDS)],

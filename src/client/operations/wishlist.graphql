@@ -81,6 +81,7 @@ query Games {
         hash
       }
       bggId
+      weight
       bggSummary
       detail {
         heading
@@ -112,6 +113,7 @@ query Games {
         description
         video
         bggId
+        weight
         detail {
           heading
           body

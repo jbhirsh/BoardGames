@@ -310,6 +310,8 @@ type CollectionGame {
   art: Art
   "Null for a deck of cards, whose games carry their own."
   bggId: Int
+  "The owner's researched difficulty, 1 (light) to 5 (heavy), for a game BoardGameGeek has no weight for; BGG's own, in `bgg`, wins. Null when BGG's covers it."
+  weight: Float
   "Its card takes BoardGameGeek's summary in place of `short`, where BGG has one."
   bggSummary: Boolean!
   "Its write-up, a section at a time."
@@ -340,6 +342,8 @@ type SubGame {
   video: String!
   "A deck's game or a version has one; an add-on doesn't."
   bggId: Int
+  "The owner's researched difficulty where BoardGameGeek has none, as `CollectionGame.weight`."
+  weight: Float
   detail: [DetailSection!]!
 }
 

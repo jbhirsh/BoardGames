@@ -120,6 +120,7 @@ async function collection(db: LibSQLDatabase, base: BlobBase | null): Promise<Co
     image: g.image,
     art: artOf(base, g),
     bggId: g.bggId,
+    weight: g.weight,
     bggSummary: g.bggSummary,
     detail: g.detail,
     houseRules: g.houseRules,
@@ -146,6 +147,7 @@ async function collection(db: LibSQLDatabase, base: BlobBase | null): Promise<Co
       description: s.description,
       video: s.video,
       bggId: s.bggId,
+      weight: s.weight,
       detail: s.detail,
     })),
   }));
