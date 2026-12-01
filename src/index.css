@@ -64,6 +64,11 @@
   --color-cite-edge: #b3470b;
   --color-blue-bg: rgba(var(--blue-rgb), 0.08);
   --color-blue-bg2: rgba(var(--blue-rgb), 0.15);
+  /* The owner's Fill in box (#405): --color-blue-bg over --color-surface,
+     made opaque, so the box is the same blue on a card, an open row's grey
+     and a line, and axe can measure the text on it (it can't through a
+     tint or a gradient). */
+  --color-blue-panel: #ebf4fd;
   /* The hero's soft glow, falling from its top centre. */
   --color-hero-glow: rgba(var(--blue-rgb), 0.05);
   --color-border: rgba(0, 0, 0, 0.08);
@@ -335,6 +340,7 @@
     --color-info-fg: #7dbdff;
     --color-info-bg: #16263a;
     --color-info-border: #24476e;
+    --color-blue-panel: #1d2630;
     --color-warn-fg: #ffc266;
     --color-warn-bg: #2e2414;
     --color-warn-border: #5c4520;
@@ -386,6 +392,7 @@
   --color-info-fg: #7dbdff;
   --color-info-bg: #16263a;
   --color-info-border: #24476e;
+  --color-blue-panel: #1d2630;
   --color-warn-fg: #ffc266;
   --color-warn-bg: #2e2414;
   --color-warn-border: #5c4520;

@@ -1,38 +1,111 @@
+import { quietClass } from './formClasses';
+import { tapTargetClass } from './sharedClasses';
+
 /**
- * The owner's Fill in box (FillInBox) and write-up sheet (WriteUpSheet):
- * the box under the owner's pencil and bin, and the sheet that rises from
- * the bottom on a phone and is a centred dialog from `sm` up, its header and
- * footer still while the sections scroll between them.
+ * The owner's Fill in box (FillInBox) and write-up sheet (WriteUpSheet),
+ * warm rather than plain (#405): the box a soft blue panel under the owner's
+ * pencil and bin, and the sheet that rises from the bottom on a phone and is
+ * a centred dialog from `sm` up, under a pale blue header, its sections cards
+ * on a darker ground, its header and footer still while they scroll.
+ *
+ * Each row's icon, text and button sit on one centre line; the footer's
+ * buttons are 40px tall on every screen, Close, Remove section and the box's
+ * button beside its text 32px, and on a phone each takes taps out to 44px
+ * each way (tapTargetClass; a word-only button by its own padding). The
+ * sheet's content shares its 20px edges. The blues behind text are opaque
+ * tokens (--color-blue-panel), so every text pair here keeps AA in both
+ * themes and e2e/theme.spec.ts can measure each.
  */
 
-/** The box: a quiet panel under the owner's buttons. */
-export const fillInBoxClass = 'flex flex-col gap-2 rounded-control border border-border bg-bg2 px-3 py-2.5';
-/** Its one line, folded, once there is nothing left to do. */
-export const fillInFoldedClass = 'rounded-control border border-border bg-bg2 px-3 py-2 text-[12.5px] text-text2';
-/** A row of the box: what it is, where it stands, and its button. */
-export const fillInRowClass = 'flex flex-wrap items-center gap-x-3 gap-y-2';
-/** A row's name. */
-export const fillInNameClass = 'text-[13px] font-semibold text-text focus-visible:outline-none';
-/** Where a row stands. */
-export const fillInStateClass = 'min-w-0 flex-1 text-[12.5px] text-text2';
+/** A button of the box or the sheet: centred text, the caller's height, 44px to tap on a phone. */
+const buttonBaseClass = `inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border text-[13px] leading-none font-semibold whitespace-nowrap [transition:background_0.15s,border-color_0.15s,color_0.15s] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-wait disabled:opacity-60 ${tapTargetClass}`;
+const primaryLookClass = 'border-blue-fill bg-blue-fill text-on-fill hover:not-disabled:bg-blue-fill-hover';
+/**
+ * A button that is only its word, the word on the edge it sits at: 8px
+ * either side, which a negative margin on that edge takes back, so it is
+ * 44px wide or more to tap.
+ */
+const wordLookClass = 'border-transparent bg-transparent px-2 text-text2 hover:not-disabled:text-danger-fg';
+/**
+ * The box's soft blue panel, the published line's too: one opaque blue, so it
+ * is the same on a card, an open row's grey and a line.
+ */
+const panelClass = 'rounded-xl border border-blue-tint/20 bg-blue-panel';
+
+/**
+ * The box: the panel, its row over a refusal. A container, so its row can
+ * tell when it is too narrow (a phone, a narrow card) for the longest status,
+ * "Writing a draft…", to fit in two lines beside the button.
+ */
+export const fillInBoxClass = `@container flex flex-col gap-3 p-3 ${panelClass}`;
+/** Its one line, folded, once the write-up is published: the panel, compact, with no button. */
+export const fillInFoldedClass = `flex min-h-11 items-center px-3 py-2 text-[12.5px] leading-5 text-text2 ${panelClass}`;
+/**
+ * The box's row: its icon, what it is and where it stands, and its button, on
+ * one centre line; in a box under 400px wide, the button the row's width
+ * under the rest, so the status is never squeezed past two lines.
+ */
+export const fillInRowClass = 'flex items-center gap-3 @max-[400px]:flex-wrap';
+/** The row's icon: lines of text in a round chip. */
+export const fillInIconClass =
+  'flex size-9 shrink-0 items-center justify-center rounded-full border border-blue-tint/20 bg-surface text-blue [&_svg]:size-4';
+/** What the row is and where it stands, one above the other. */
+export const fillInTextClass = 'flex min-w-0 flex-1 flex-col gap-0.5';
+/** The row's name. */
+export const fillInNameClass = 'font-display text-[15px] leading-5 font-bold text-dark focus-visible:outline-none';
+/** Where it stands. */
+export const fillInStateClass = 'min-w-0 text-[13px] leading-5 text-text2';
+/** Where it stands, when it waits on the owner. */
+export const fillInWaitingClass = 'font-medium text-blue';
+/** The row's button; under the rest, as tall as the sheet's footer buttons. */
+export const fillInButtonClass = `${buttonBaseClass} h-8 px-3.5 @max-[400px]:h-10 @max-[400px]:w-full ${primaryLookClass}`;
 
 /** The sheet itself, the screen's width on a phone; it doesn't scroll, its middle does. */
 export const sheetClass =
   'relative flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-panel border border-border bg-surface shadow-(--shadow-dialog) sm:max-w-140 sm:rounded-panel';
-/** Its header: the title and the one Close. */
-export const sheetHeadClass = 'flex items-center gap-3 border-b border-border px-4 py-3';
-/** Its title. */
-export const sheetTitleClass = 'mr-auto font-display text-[18px] leading-tight font-bold text-dark';
+/** Its header, a pale blue band: the game's art, the title and the one Close. */
+export const sheetHeadClass = 'flex items-center gap-3 border-b border-blue-tint/15 bg-blue-panel px-5 py-4';
+/** The game's box art, on the art's matte. */
+export const sheetArtClass =
+  'size-12 shrink-0 rounded-lg border border-border bg-art-matte object-cover filter-(--art-dim)';
+/** The title: the game's name under a small "Write-up". */
+export const sheetTitleClass = 'mr-auto flex min-w-0 flex-col gap-0.5 font-display text-dark';
+/** The title's "Write-up". */
+export const sheetEyebrowClass = 'font-sans text-[11px] leading-4 font-semibold tracking-[1.5px] text-text2 uppercase';
+/** The game's name, two lines at most. */
+export const sheetNameClass = 'line-clamp-2 text-[18px] leading-6 font-bold';
+/** The one Close. */
+export const sheetCloseClass = `${buttonBaseClass} h-8 px-3.5 ${quietClass}`;
 /** The sections, which scroll between the header and the footer. */
-export const sheetBodyClass = 'flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-4';
+export const sheetBodyClass = 'flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 pt-4 pb-5';
+/** The line over the sections saying what the draft is. */
+export const sheetIntroClass = 'text-[13px] leading-normal text-text2';
 /** What a footer button started (a refusal, a new draft coming), between the sections and the footer. */
-export const sheetNoticeClass = 'border-t border-border px-4 pt-3';
+export const sheetNoticeClass = 'px-5 pt-3';
 /** Its footer along the bottom edge, above the safe area, in reach of a thumb. */
 export const sheetFootClass =
-  'flex flex-wrap items-center justify-end gap-2 border-t border-border bg-surface px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]';
-/** One section, its fields one above the other. */
-export const sectionBoxClass = 'flex min-w-0 flex-col gap-1.5 rounded-control border border-border p-3';
-/** A field's label beside its count of characters. */
+  'flex flex-wrap items-center gap-2 border-t border-border bg-bg2 px-5 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]';
+/** The footer's buttons, one height: Discard the quietest, Draft again outlined, Publish the one filled. */
+export const footDiscardClass = `${buttonBaseClass} mr-auto -ml-2 h-10 ${wordLookClass}`;
+export const footSecondaryClass = `${buttonBaseClass} h-10 px-4 ${quietClass}`;
+export const footPrimaryClass = `${buttonBaseClass} h-10 px-6 shadow-(--shadow-phone-action) ${primaryLookClass}`;
+
+/** One section, a card on a darker ground, its fields one above the other. */
+export const sectionBoxClass = 'flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-bg2 p-3.5';
+/** A section's head: its number and name, and its Remove at the right edge, on one centre line. */
+export const writeUpSectionHeadClass = 'flex min-h-8 items-center justify-between gap-3';
+/** A section's name as it shows (its legend is the one a screen reader reads). */
+export const writeUpSectionNameClass = 'flex items-center gap-2 text-[13px] leading-6 font-semibold text-text';
+/** Its number, in a round badge. */
+export const sectionNumberClass =
+  'flex size-6 items-center justify-center rounded-full bg-blue-fill text-[12px] leading-none font-bold text-on-fill';
+/** A field's label beside its count of characters, the count at the field's right edge. */
 export const labelRowClass = 'flex items-baseline justify-between gap-2';
 /** How many characters a field has of the most it takes. */
 export const countClass = 'text-[11.5px] text-text3 tabular-nums';
+/** A section's field, white on the section's darker ground (over fieldClass's own ground). */
+export const sectionFieldClass = 'bg-surface!';
+/** Remove section: only its word, at the section's right edge. */
+export const removeSectionClass = `${buttonBaseClass} -mr-2 h-8 font-medium ${wordLookClass}`;
+/** Add a section: a dashed outline the width of the sections. */
+export const addSectionClass = `${buttonBaseClass} h-11 w-full border-dashed border-border2 bg-transparent text-text2 hover:not-disabled:border-blue-tint/40 hover:not-disabled:text-blue`;
