@@ -7,7 +7,7 @@
 //
 // Where each file lives and how it is named is api/_lib/blobFiles.ts's.
 
-import { list, put } from '@vercel/blob';
+import { del, list, put } from '@vercel/blob';
 
 /** A file in the store, as a listing gives it. */
 export interface BlobFile {
@@ -36,6 +36,8 @@ export interface BlobStore {
     bytes: Uint8Array,
     options: { contentType: string; maxAge: number; replace: boolean },
   ): Promise<void>;
+  /** Deletes the file at `path`; one already gone is no error. */
+  remove(path: string): Promise<void>;
 }
 
 /** The store `token` (BLOB_READ_WRITE_TOKEN) belongs to. */
@@ -67,6 +69,11 @@ export function vercelStore(token: string | undefined, request: typeof fetch = f
         contentType,
         cacheControlMaxAge: maxAge,
       });
+    },
+    async remove(path) {
+      const found = await list({ prefix: path, token, limit: 10 });
+      const urls = found.blobs.filter((b) => b.pathname === path).map((b) => b.url);
+      if (urls.length > 0) await del(urls, { token });
     },
   };
 }
