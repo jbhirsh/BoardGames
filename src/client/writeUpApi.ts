@@ -25,7 +25,7 @@ export interface DraftSection {
 /** What a call comes to: its data, or the API's message and code for why not. */
 export type WriteUpResult<T> = { ok: true; data: T } | { ok: false; error: string; code?: string };
 
-const failed = (result: Extract<Result<unknown>, { ok: false }>): WriteUpResult<never> => ({
+export const failed = (result: Extract<Result<unknown>, { ok: false }>): WriteUpResult<never> => ({
   ok: false,
   error: result.error,
   code: result.code,

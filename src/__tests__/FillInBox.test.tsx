@@ -27,8 +27,11 @@ const moved = (): Game =>
 
 const DRAFT = { sections: [{ heading: 'The Idea', body: 'A jewel thief.', unsourced: [] }] };
 
+/** A game with no run, which each test's handlers may replace. */
+const NO_RUN = { fillInRun: { available: true, state: 'NONE', url: null, jobs: [] } };
+
 function renderBox(handlers: Handlers, { game = moved(), admin = true, open = true } = {}) {
-  const spy = stubGraphql(handlers);
+  const spy = stubGraphql({ FillInRun: () => NO_RUN, ...handlers });
   const reload = vi.fn();
   const view = render(
     <AuthContext.Provider value={{ admin, loaded: true, refresh: vi.fn(async () => {}) }}>
@@ -65,6 +68,7 @@ describe('FillInBox', () => {
     expect(within(box()).getByRole('button', { name: 'Draft now' })).toBeEnabled();
     expect(operations(spy)).toEqual([
       expect.objectContaining({ operationName: 'WriteUpDraft', variables: { id: 'suspicion' } }),
+      expect.objectContaining({ operationName: 'FillInRun', variables: { id: 'suspicion' } }),
     ]);
   });
 
@@ -90,7 +94,7 @@ describe('FillInBox', () => {
     expect(within(box()).getByText('A draft is waiting for you')).toBeInTheDocument();
   });
 
-  it('shows nothing and asks for nothing until the owner opens the game, then asks once', async () => {
+  it('shows nothing and asks for nothing until the owner opens the game, then asks for the draft once and the run again at each opening', async () => {
     const handlers = { WriteUpDraft: () => ({ writeUpDraft: DRAFT }) };
     const { spy, rerender } = renderBox(handlers, { open: false });
     expect(screen.queryByRole('region', { name: 'Fill in this game' })).toBeNull();
@@ -110,7 +114,8 @@ describe('FillInBox', () => {
     expect(screen.queryByRole('region', { name: 'Fill in this game' })).toBeNull();
     reopen(true);
     expect(within(box()).getByRole('button', { name: 'Review the draft' })).toBeInTheDocument();
-    expect(names(spy)).toEqual(['WriteUpDraft']);
+    // The waiting draft stays; the run is read again, as it may have changed.
+    await waitFor(() => expect(names(spy)).toEqual(['WriteUpDraft', 'FillInRun', 'FillInRun']));
   });
 
   it('offers a waiting draft to review', async () => {
@@ -152,7 +157,7 @@ describe('FillInBox', () => {
     expect(within(box()).queryByRole('button')).toBeNull();
     expect(reload).toHaveBeenCalled();
     await waitFor(() => expect(within(box()).getByText('Filled in: write-up published.')).toHaveFocus());
-    expect(names(spy)).toEqual(['WriteUpDraft', 'PublishWriteUp']);
+    expect(names(spy)).toEqual(['WriteUpDraft', 'FillInRun', 'PublishWriteUp']);
   });
 
   it('goes back to Draft now once the draft is discarded, giving its name focus', async () => {

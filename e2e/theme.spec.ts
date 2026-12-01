@@ -130,3 +130,33 @@ for (const scheme of ['light', 'dark'] as const) {
     expect(await contrastResults(page, '[role="dialog"]'), 'the sheet').toEqual({ failing: [], unmeasured: [] });
   });
 }
+
+// The box's run states (#391): Fill in beside the outlined Draft now, a failed
+// run's Notice with its link, and the line saying the run is only on the live site.
+for (const scheme of ['light', 'dark'] as const) {
+  for (const [name, run] of [
+    ['no run', { available: true, state: 'NONE', url: null, jobs: [] }],
+    [
+      'a failed run',
+      {
+        available: true,
+        state: 'FAILED',
+        url: 'https://github.com/jbhirsh/BoardGames/actions/runs/101',
+        jobs: [{ name: 'write-up', state: 'FAILED', summary: "No draft: Claude's spend cap is reached." }],
+      },
+    ],
+    ['a preview', { available: false, state: 'NONE', url: null, jobs: [] }],
+  ] as const) {
+    test(`the Fill in box keeps a readable contrast with ${name} in the ${scheme} theme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
+      await stubOperation(page, 'PendingSuggestions', () => ({ pendingSuggestions: [] }));
+      await stubOperation(page, 'Games', () => movedAnswer('lost-cities', { status: 'OWNED', group: 'strat' }));
+      await stubOperation(page, 'FillInRun', () => ({ fillInRun: run }));
+      await page.goto('/?q=lost%20cities');
+      await page.getByRole('button', { name: /^Show details for Lost Cities/ }).click();
+      await expect(page.getByRole('button', { name: 'Draft now' })).toBeVisible();
+      expect(await contrastResults(page, '[aria-label="Fill in this game"]')).toEqual({ failing: [], unmeasured: [] });
+    });
+  }
+}

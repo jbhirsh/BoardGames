@@ -685,6 +685,34 @@ test("the owner's write-up sheet rises from the bottom, its header and footer st
   await expect(box.getByText('Filled in: write-up published.')).toBeVisible();
 });
 
+test('the Fill in box’s two buttons share the row a thumb’s height each, and a run going replaces the first', async ({
+  page,
+}) => {
+  const line = await writeUpOwner(page, (sections) => ({ publishWriteUp: sections }));
+  const box = line.getByRole('region', { name: 'Fill in this game' });
+  const fillIn = box.getByRole('button', { name: 'Fill in' });
+  const draftNow = box.getByRole('button', { name: 'Draft now' });
+  // Mid-screen, clear of the bar along the bottom, which a tap's probe would reach instead.
+  await box.evaluate((el: Element) => el.scrollIntoView({ block: 'center' }));
+  await takesTaps44([fillIn, draftNow]);
+  // Fill in first, side by side, over the one centre line, together the box's width.
+  const [a, b, panel] = [(await fillIn.boundingBox())!, (await draftNow.boundingBox())!, (await box.boundingBox())!];
+  expect(Math.round(a.y)).toBe(Math.round(b.y));
+  expect(a.x).toBeLessThan(b.x);
+  expect(a.x + a.width).toBeLessThan(b.x);
+  expect(Math.abs(a.width - b.width)).toBeLessThanOrEqual(1);
+  expect(Math.round(a.x - panel.x)).toBe(Math.round(panel.x + panel.width - (b.x + b.width)));
+
+  await stubOperation(page, 'StartFillIn', () => ({
+    startFillIn: { available: true, state: 'RUNNING', url: null, jobs: [] },
+  }));
+  await fillIn.click();
+  await expect(box.getByRole('status')).toHaveText('Filling in…');
+  await expect(fillIn).toHaveCount(0);
+  await box.evaluate((el: Element) => el.scrollIntoView({ block: 'center' }));
+  await takesTaps44([draftNow]);
+});
+
 test('a refused Publish shows in sight above the footer, however far the sections scrolled', async ({ page }) => {
   const line = await writeUpOwner(page, () =>
     refusal(400, 'INVALID_WRITE_UP', "The write-up can't be published: section 3's body holds a link."),
