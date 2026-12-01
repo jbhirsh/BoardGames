@@ -1,5 +1,6 @@
 import { test, expect, nextOperation, refusal, stubOperation } from './fixtures';
 import { GAMES_ANSWER, movedAnswer } from './games';
+import { coverUrl, serveCovers } from './covers';
 
 // The owner's Edit and Remove, on a game once written into the site's code
 // (SETI), which every wishlist game now has; We bought it, then It's arrived
@@ -231,4 +232,37 @@ test('a visitor sees no We bought it, and no owner buttons on Coming Soon', asyn
   await expect(soon.getByRole('button', { name: /^(Edit|Remove) / })).toHaveCount(0);
   await page.goto('/?c=want&v=grid&q=wingspan');
   await expect(page.getByRole('button', { name: /^We bought / })).toHaveCount(0);
+});
+
+test("the owner replaces a game's box art by picking another English edition's cover, and Save sends it with the edit", async ({
+  page,
+}) => {
+  await stubOperation(page, 'BoxArtCovers', () => ({
+    boxArtCovers: {
+      outcome: 'found',
+      covers: [
+        { imageId: 21, thumbnail: coverUrl('wide', 3), name: SETI, year: 2023, main: true },
+        { imageId: 22, thumbnail: coverUrl('tall', 4), name: `${SETI}, reprint`, year: 2025, main: false },
+      ],
+    },
+  }));
+  await serveCovers(page);
+  await page.goto('/?c=want&v=grid&q=seti');
+  const card = page.getByTestId('wishlist-item').filter({ has: page.getByRole('heading', { name: SETI }) });
+  await card.getByRole('button', { name: `Edit ${SETI}` }).click();
+  const form = card.getByRole('form', { name: `Edit ${SETI}` });
+  // The art it has stays unless a cover is picked.
+  await expect(form.getByRole('radiogroup', { name: /^Box art for / })).toBeVisible();
+  await expect(form.getByRole('slider')).toHaveCount(0);
+  const kept = nextOperation(page, 'EditGame');
+  await form.getByRole('button', { name: 'Save' }).click();
+  expect(await kept).not.toHaveProperty('details.art');
+
+  await card.getByRole('button', { name: `Edit ${SETI}` }).click();
+  await form.getByRole('radio', { name: `${SETI}, reprint (2025)` }).check();
+  await expect(form.getByRole('slider').getByRole('presentation')).toBeVisible();
+  await form.getByRole('button', { name: 'Zoom out' }).click();
+  const edited = nextOperation(page, 'EditGame');
+  await form.getByRole('button', { name: 'Save' }).click();
+  expect(await edited).toMatchObject({ id: 'seti', details: { art: { imageId: 22, zoom: 0.4 } } });
 });

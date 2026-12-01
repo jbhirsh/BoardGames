@@ -92,6 +92,13 @@ const Query = {
       return preview(await suggestions.previewGame(ctx.deps.suggestions, args.game));
     }),
 
+  // The covers BoardGameGeek lists for a game, for the box art picker; JSON only, as it calls BoardGameGeek.
+  boxArtCovers: (_: unknown, args: { bggId: number }, ctx: ApiContext) =>
+    guarded(...SUGGESTIONS, async () => {
+      await requireAdmin(ctx);
+      return suggestions.boxArtCovers(ctx.deps.suggestions, args.bggId);
+    }),
+
   // The same, for the id or link the owner pasted to move a game to.
   previewBggId: (_: unknown, args: { id: string }, ctx: ApiContext) =>
     guarded(...SUGGESTIONS, async () => {
@@ -169,7 +176,7 @@ const Mutation = {
 
   decideSuggestion: (
     _: unknown,
-    args: { id: string; decision: 'approve' | 'deny'; game?: Maybe<string>; details?: unknown },
+    args: { id: string; decision: 'approve' | 'deny'; game?: Maybe<string>; details?: unknown; art?: unknown },
     ctx: ApiContext,
   ) =>
     guarded(...SUGGESTIONS, async () => {
