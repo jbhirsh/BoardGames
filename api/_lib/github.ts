@@ -51,7 +51,24 @@ export type RunState = 'running' | 'succeeded' | 'failed';
  * (`jobs.<id>.name`): the part of the fill-in the box shows a result line
  * for, under `key`. Each PR that adds a job adds a row.
  */
-export const JOBS = [{ job: 'draft the write-up', key: 'write-up' }] as const;
+export const JOBS = [
+  { job: 'find the rulebook', key: 'find' },
+  { job: 'preview the rulebook', key: 'preview' },
+  { job: 'publish the rulebook', key: 'publish' },
+  { job: 'draft the write-up', key: 'write-up' },
+] as const;
+
+/** The part of the run to do (fill-in.yml's `part` input): the search and preview, the publish after Approve, or the draft alone (after Turn down, or on its own). */
+export type Part = 'find' | 'publish' | 'draft';
+
+/** What a dispatch asks for beyond the game: the part (find by default) and, for publish and draft, the earlier run whose preview artifact it settles. */
+export interface DispatchOptions {
+  part?: Part;
+  reviewRun?: number;
+}
+
+/** The name of the artifact the preview job uploads: the review's JSON and its first page (small, which the site reads). */
+export const REVIEW_ARTIFACT = 'rulebook-review';
 
 /** Where a run is on github.com, for the owner to open. */
 export const runUrl = (runId: number) => `https://github.com/${REPO}/actions/runs/${runId}`;
@@ -74,14 +91,16 @@ export interface JobInfo {
 
 /** What the site does with GitHub; githubClient() is the real one, a fake in the tests. */
 export interface GithubDeps {
-  /** Starts the workflow for the game and answers the new run's id. */
-  dispatch: (game: string) => Promise<number>;
+  /** Starts the workflow for the game, for the part and review run asked, and answers the new run's id. */
+  dispatch: (game: string, options?: DispatchOptions) => Promise<number>;
   /** Cancels a run; one already over or gone is fine. */
   cancel: (runId: number) => Promise<void>;
   /** The run's state, or null when GitHub doesn't have it. */
   run: (runId: number) => Promise<RunInfo | null>;
   /** The run's jobs. */
   jobs: (runId: number) => Promise<JobInfo[]>;
+  /** The bytes of the run's rulebook review artifact (a zip), or null when it has none, or it has expired. */
+  reviewZip: (runId: number) => Promise<Uint8Array | null>;
 }
 
 /**
@@ -132,6 +151,13 @@ const jobsShape = z.object({
     }),
   ),
 });
+const artifactsShape = z.object({
+  artifacts: z.array(
+    z.object({ id: z.number().int().positive(), name: z.string(), expired: z.boolean(), size_in_bytes: z.number() }),
+  ),
+});
+/** The largest review artifact read: a JSON and one picture, never a PDF. */
+export const REVIEW_ZIP_MAX = 4 * 1024 * 1024;
 const dispatchShape = z.object({ workflow_run_id: z.number().int().positive() });
 
 /** A run read from GitHub's answer, or null when it isn't one a state can be read from. Never throws. */
@@ -235,9 +261,12 @@ const unexpected = (what: string, status: number, maybeStarted = false) =>
 export function githubClient(token: string, fetchFn: typeof fetch, timeoutMs = GITHUB_TIMEOUT_MS): GithubDeps {
   const repo = `/repos/${REPO}`;
   return {
-    async dispatch(game) {
+    async dispatch(game, { part = 'find', reviewRun }: DispatchOptions = {}) {
+      if (reviewRun !== undefined && !validRun(reviewRun))
+        throw new GithubError(`${reviewRun} is not a run's id`, null);
+      const inputs = { game, part, review_run: reviewRun === undefined ? '' : String(reviewRun) };
       const { status, body } = await call(fetchFn, token, 'POST', `${repo}/actions/workflows/${WORKFLOW}/dispatches`, {
-        body: { ref: REF, inputs: { game }, return_run_details: true },
+        body: { ref: REF, inputs, return_run_details: true },
         timeoutMs,
       });
       const id = parseDispatch(body);
@@ -274,6 +303,37 @@ export function githubClient(token: string, fetchFn: typeof fetch, timeoutMs = G
       const jobs = parseJobs(body);
       if (jobs === null) throw unexpected(`run ${runId}'s jobs`, status);
       return jobs;
+    },
+
+    async reviewZip(runId) {
+      if (!validRun(runId)) throw new GithubError(`${runId} is not a run's id`, null);
+      const { status, body } = await call(
+        fetchFn,
+        token,
+        'GET',
+        `${repo}/actions/runs/${runId}/artifacts?name=${REVIEW_ARTIFACT}&per_page=10`,
+        { timeoutMs },
+      );
+      const listed = artifactsShape.safeParse(body);
+      if (!listed.success) throw unexpected(`run ${runId}'s artifacts`, status);
+      const found = listed.data.artifacts.find((a) => a.name === REVIEW_ARTIFACT && !a.expired);
+      if (found === undefined) return null;
+      if (found.size_in_bytes > REVIEW_ZIP_MAX) throw unexpected(`run ${runId}'s review (too large)`, 200);
+      // The answer is a redirect to a short-lived address; fetch follows it, without the token.
+      let res: Response;
+      try {
+        res = await fetchFn(`${API}${repo}/actions/artifacts/${found.id}/zip`, {
+          headers: headersOf(token),
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+      } catch (cause) {
+        throw new GithubError(`GitHub did not answer the review's download`, null, { cause });
+      }
+      if (res.status === 404 || res.status === 410) return null;
+      if (!res.ok) throw new GithubError(`GitHub answered ${res.status} to the review's download`, res.status);
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (bytes.length > REVIEW_ZIP_MAX) throw unexpected(`run ${runId}'s review (too large)`, 200);
+      return bytes;
     },
   };
 }

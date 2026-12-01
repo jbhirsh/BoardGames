@@ -46,7 +46,7 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { fillInRuns, games } from '../_db/schema.js';
 import { COLLECTION } from '../_db/writeUpStore.js';
-import { GithubError, JOBS, runUrl, type GithubDeps, type RunState } from '../_lib/github.js';
+import { GithubError, JOBS, runUrl, type DispatchOptions, type GithubDeps, type RunState } from '../_lib/github.js';
 import { reportError } from '../_lib/sentry.js';
 import { ApiError } from './errors.js';
 import { collectionGame } from './writeUps.js';
@@ -171,7 +171,16 @@ async function release(db: LibSQLDatabase, id: string, before: Row | undefined, 
 }
 
 /** Starts the game's fill-in run, or answers the one already going (see the header). */
-export async function startFillIn(deps: FillInDeps, id: unknown): Promise<FillInAnswer> {
+export const startFillIn = (deps: FillInDeps, id: unknown): Promise<FillInAnswer> => start(deps, id, {});
+
+/**
+ * Starts the part of the run `options` names for the game (the search by
+ * default; the publish after Approve, or the draft alone after Turn down,
+ * each naming the run whose review it settles), under the same claim as the
+ * Fill in button's: one run per game at a time. The earlier run's id is read
+ * from the game's own row, never taken from the caller.
+ */
+export async function start(deps: FillInDeps, id: unknown, options: DispatchOptions): Promise<FillInAnswer> {
   const { github } = deps;
   if (!github) throw new ApiError(503, ONLY_LIVE, { code: 'NOT_AVAILABLE' });
   const db = await deps.db();
@@ -195,7 +204,7 @@ export async function startFillIn(deps: FillInDeps, id: unknown): Promise<FillIn
 
   let runId: number;
   try {
-    runId = await github.dispatch(game.id);
+    runId = await github.dispatch(game.id, options);
   } catch (err) {
     if (err instanceof GithubError && err.maybeStarted) {
       throw new ApiError(

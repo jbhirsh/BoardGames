@@ -119,3 +119,21 @@ export const sectionFieldClass = 'bg-surface!';
 export const removeSectionClass = `${buttonBaseClass} -mr-2 h-8 font-medium ${wordLookClass}`;
 /** Add a section: a dashed outline the width of the sections. */
 export const addSectionClass = `${buttonBaseClass} h-11 w-full border-dashed border-border2 bg-transparent text-text2 hover:not-disabled:border-blue-tint/40 hover:not-disabled:text-blue`;
+
+/** The rulebook under review (RulebookReviewPanel): a card on the box's blue, the first page beside what Claude checked. */
+export const reviewPanelClass = 'flex flex-col gap-3 rounded-xl border border-border bg-surface p-3';
+/** The first page, on the matte box art sits on, at its own proportions. */
+export const reviewPageClass =
+  'w-28 shrink-0 self-start rounded-lg border border-border bg-art-matte object-contain filter-(--art-dim) @max-[400px]:w-24';
+/** The page beside the checks, one row; the checks under it on a narrow box. */
+export const reviewRowClass = 'flex gap-3';
+/** What Claude checked, one line each. */
+export const reviewChecksClass = 'm-0 flex min-w-0 flex-1 list-none flex-col gap-1.5 p-0 text-[12.5px] leading-5';
+/** A check that held. */
+export const reviewOkClass = 'text-text2';
+/** A check that didn't, or that the owner should read. */
+export const reviewBadClass = 'font-medium text-danger-fg';
+/** Where it came from, over the checks. */
+export const reviewSourceClass = 'text-[13px] leading-5 text-text';
+/** The panel's two buttons. */
+export const reviewActionsClass = 'flex flex-wrap items-center gap-2 @max-[400px]:[&>button]:flex-1';

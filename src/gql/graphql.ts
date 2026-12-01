@@ -192,6 +192,29 @@ export type StartFillInMutationVariables = Exact<{
 
 export type StartFillInMutation = { startFillIn: { available: boolean, state: FillInState, url: string | null, jobs: Array<{ name: string, state: FillInState, summary: string | null }> } };
 
+export type RulebookReviewQueryVariables = Exact<{
+  id: string;
+}>;
+
+
+export type RulebookReviewQuery = { rulebookReview: { waiting: boolean, url: string | null, host: string | null, publisher: string | null, sourceWords: string | null, pages: number | null, size: number | null, hash: string | null, firstPage: string | null, checks: Array<{ label: string, ok: boolean, note: string }> } };
+
+export type ApproveRulebookMutationVariables = Exact<{
+  id: string;
+  hash: string;
+}>;
+
+
+export type ApproveRulebookMutation = { approveRulebook: { available: boolean, state: FillInState, url: string | null, jobs: Array<{ name: string, state: FillInState, summary: string | null }> } };
+
+export type TurnDownRulebookMutationVariables = Exact<{
+  id: string;
+  hash: string;
+}>;
+
+
+export type TurnDownRulebookMutation = { turnDownRulebook: { available: boolean, state: FillInState, url: string | null, jobs: Array<{ name: string, state: FillInState, summary: string | null }> } };
+
 export type RunFragment = { available: boolean, state: FillInState, url: string | null, jobs: Array<{ name: string, state: FillInState, summary: string | null }> };
 
 export type EmailedSuggestionQueryVariables = Exact<{
@@ -531,6 +554,58 @@ export const StartFillInDocument = new TypedDocumentString(`
     summary
   }
 }`) as unknown as TypedDocumentString<StartFillInMutation, StartFillInMutationVariables>;
+export const RulebookReviewDocument = new TypedDocumentString(`
+    query RulebookReview($id: String!) {
+  rulebookReview(id: $id) {
+    waiting
+    url
+    host
+    publisher
+    sourceWords
+    pages
+    size
+    hash
+    firstPage
+    checks {
+      label
+      ok
+      note
+    }
+  }
+}
+    `) as unknown as TypedDocumentString<RulebookReviewQuery, RulebookReviewQueryVariables>;
+export const ApproveRulebookDocument = new TypedDocumentString(`
+    mutation ApproveRulebook($id: String!, $hash: String!) {
+  approveRulebook(id: $id, hash: $hash) {
+    ...Run
+  }
+}
+    fragment Run on FillInRun {
+  available
+  state
+  url
+  jobs {
+    name
+    state
+    summary
+  }
+}`) as unknown as TypedDocumentString<ApproveRulebookMutation, ApproveRulebookMutationVariables>;
+export const TurnDownRulebookDocument = new TypedDocumentString(`
+    mutation TurnDownRulebook($id: String!, $hash: String!) {
+  turnDownRulebook(id: $id, hash: $hash) {
+    ...Run
+  }
+}
+    fragment Run on FillInRun {
+  available
+  state
+  url
+  jobs {
+    name
+    state
+    summary
+  }
+}`) as unknown as TypedDocumentString<TurnDownRulebookMutation, TurnDownRulebookMutationVariables>;
 export const EmailedSuggestionDocument = new TypedDocumentString(`
     query EmailedSuggestion($id: String!, $game: String) {
   emailedSuggestion(id: $id) {
