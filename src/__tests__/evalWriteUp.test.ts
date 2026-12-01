@@ -1,0 +1,232 @@
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import type Anthropic from '@anthropic-ai/sdk';
+import seed from '../../data/seed.json';
+import { HOUSE_STYLE } from '../../api/_lib/writeUp';
+import type { RulesTextReader } from '../../api/_lib/rulesAssistant';
+import {
+  buildJudgePrompt,
+  formatScorecard,
+  readVerdict,
+  summarize,
+  type GameResult,
+  type Verdict,
+} from '../../eval/write-up/grading';
+import { EVAL_GAMES, main, WRITE_UP_JUDGE_MODEL } from '../../eval/write-up/run';
+
+const GOOD: Verdict = { unsupported: [], style: 'good', summary: true, reason: 'fine' };
+const result = (over: Partial<GameResult> = {}): GameResult => ({
+  game: 'azul',
+  ms: 1000,
+  sections: [{ heading: 'H', body: 'B' }],
+  flagged: [],
+  sourceChars: { rulebooks: [5000, 0], description: 300 },
+  verdict: GOOD,
+  error: null,
+  ...over,
+});
+
+describe('the games', () => {
+  it('are ten collection games with a write-up, none of them shown to the drafter as the house style', () => {
+    expect(EVAL_GAMES).toHaveLength(10);
+    const examples = HOUSE_STYLE.map((g) => g.name);
+    for (const id of EVAL_GAMES) {
+      const game = seed.collection.find((g) => g.id === id)!;
+      expect(game.detail.length).toBeGreaterThan(0);
+      expect(examples).not.toContain(game.name);
+    }
+  });
+});
+
+describe('readVerdict', () => {
+  it('reads a verdict, and nothing else', () => {
+    expect(readVerdict(JSON.stringify(GOOD))).toEqual(GOOD);
+    expect(readVerdict('{"unsupported":[],"style":"great","summary":true,"reason":""}')).toBeNull();
+    expect(readVerdict('not json')).toBeNull();
+  });
+});
+
+describe('buildJudgePrompt', () => {
+  it('gives the sources, the reference write-up and the draft, each fenced', () => {
+    const prompt = buildJudgePrompt(
+      'Game: Azul',
+      [{ heading: 'Ref', body: 'Reference.' }],
+      [{ heading: 'Draft', body: 'Drafted.' }],
+    );
+    expect(prompt).toContain('<sources>\nGame: Azul\n</sources>');
+    expect(prompt).toContain('<reference>\n## Ref\nReference.\n</reference>');
+    expect(prompt).toContain('<draft>\n## Draft\nDrafted.\n</draft>');
+  });
+});
+
+describe('summarize', () => {
+  it('passes when every draft was judged grounded, and reports the latency', () => {
+    const summary = summarize([result({ ms: 300 }), result({ ms: 100 }), result({ ms: 200 })]);
+    expect(summary).toMatchObject({ ok: true, errors: 0, ungrounded: 0, styleGood: 3, summaries: 3 });
+    expect(summary.latency).toEqual({ p50: 200, p95: 300, max: 300 });
+  });
+
+  it('counts only the claims the judge calls real problems', () => {
+    const doubted = result({
+      verdict: { ...GOOD, unsupported: [{ claim: 'a pocket-sized box', evidence: '"fits in a pocket"', real: false }] },
+    });
+    expect(summarize([doubted])).toMatchObject({ ok: true, ungrounded: 0 });
+    const card = formatScorecard(summarize([doubted]), [doubted]);
+    expect(card).toContain('azul: grounded, doubted but fine ["a pocket-sized box (\\"fits in a pocket\\")"]');
+  });
+
+  it('passes with 8 of 10 drafts grounded, and fails with 7, on an error, and on no games', () => {
+    const flagged = result({
+      verdict: { ...GOOD, unsupported: [{ claim: 'won an award', evidence: 'not in the sources', real: true }] },
+    });
+    const ten = (ungrounded: number) => [...Array(10 - ungrounded).fill(result()), ...Array(ungrounded).fill(flagged)];
+    expect(summarize(ten(2))).toMatchObject({ ok: true, ungrounded: 2 });
+    expect(summarize(ten(3))).toMatchObject({ ok: false, ungrounded: 3 });
+    expect(summarize([result(), flagged]).ok).toBe(false);
+    expect(summarize([result(), result({ verdict: null, error: 'timed out' })]).ok).toBe(false);
+    expect(summarize([])).toMatchObject({ ok: false, latency: { p50: 0, p95: 0, max: 0 } });
+  });
+});
+
+describe('formatScorecard', () => {
+  it('says how each game went, then the totals', () => {
+    const results = [
+      result({ flagged: ['1995'] }),
+      result({
+        game: 'catan',
+        verdict: { ...GOOD, unsupported: [{ claim: 'x', evidence: 'y', real: true }], style: 'fair', summary: false },
+      }),
+      result({ game: 'risk', verdict: null, error: 'boom' }),
+    ];
+    const card = formatScorecard(summarize(results), results);
+    expect(card).toContain(
+      'azul: grounded, style good, a summary, flagged ["1995"], 1000 ms, from rulebooks of [5000, 0] and a description of 300 characters',
+    );
+    expect(card).toContain('catan: UNGROUNDED ["x (y)"], style fair, restates the rules');
+    expect(card).toContain('risk: ERROR boom');
+    expect(card).toContain('Grounded: 1/2 judged (1 errors)');
+    expect(card.endsWith('FAIL')).toBe(true);
+  });
+});
+
+describe('main', () => {
+  const reader: RulesTextReader = {
+    // Every rulebook has text but Catan's 5–6 player extension's.
+    texts: async (keys) =>
+      new Map(keys.filter((k) => k !== 'catan.5-6-player-extension').map((k) => [k, `rules of ${k}`])),
+    partsOf: async () => [],
+  };
+  const close = vi.fn();
+  const draftText = JSON.stringify({ sections: [{ heading: 'Rules', body: 'A fine game from 1995.' }] });
+
+  let drafts: Mock<(params: { messages: { content: string }[] }) => Promise<unknown>>;
+  let judged: Mock<(params: unknown) => Promise<unknown>>;
+  let retrieve: Mock<(model: string) => Promise<unknown>>;
+  let written: string[];
+  const run = (argv: string[] = []) =>
+    main(argv, {
+      openRulesText: async () => ({ reader, close }),
+      claude: () =>
+        ({
+          models: { retrieve },
+          messages: { create: drafts },
+          beta: { messages: { create: judged } },
+        }) as unknown as Anthropic,
+      writeResults: (json) => written.push(json),
+    });
+
+  beforeEach(() => {
+    vi.stubEnv('ANTHROPIC_API_KEY', 'test-key');
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    drafts = vi.fn(async () => ({
+      content: [{ type: 'text', text: draftText }],
+      stop_reason: 'end_turn',
+      stop_details: null,
+    }));
+    judged = vi.fn(async () => ({ content: [{ type: 'text', text: JSON.stringify(GOOD) }], stop_reason: 'end_turn' }));
+    retrieve = vi.fn(async () => ({}));
+    written = [];
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it('drafts and judges every game, writes the results and passes', async () => {
+    expect(await run()).toBe(0);
+    expect(retrieve).toHaveBeenCalledWith(WRITE_UP_JUDGE_MODEL);
+    expect(drafts).toHaveBeenCalledTimes(10);
+    expect(judged).toHaveBeenCalledTimes(10);
+    expect(close).toHaveBeenCalled();
+    const report = JSON.parse(written[0]) as { summary: { ok: boolean }; results: GameResult[] };
+    expect(report.summary.ok).toBe(true);
+    expect(report.results[0].flagged).toEqual(['1995']);
+  });
+
+  it("gives the drafter each game's rulebooks and description, never its write-up", async () => {
+    await run();
+    const catan = drafts.mock.calls.find(([params]) => JSON.stringify(params).includes('Game: Catan'))!;
+    const prompt = catan[0].messages[0].content;
+    // As the site sends them: in the rulebooks' order, one with no text left out.
+    expect(prompt).toContain(
+      '<rulebook n="1" of="2">\nrules of catan\n</rulebook>\n\n<rulebook n="2" of="2">\nrules of catan.cities-and-knights\n</rulebook>',
+    );
+    // The scorecard says how much of each it had, a rulebook with no text as 0.
+    const report = JSON.parse(written[0]) as { results: GameResult[] };
+    const catanGame = seed.collection.find((g) => g.id === 'catan')!;
+    expect(report.results.find((r) => r.game === 'catan')!.sourceChars).toEqual({
+      rulebooks: ['rules of catan'.length, 0, 'rules of catan.cities-and-knights'.length],
+      description: catanGame.description.length,
+    });
+    const human = catanGame.detail[0].body;
+    expect(JSON.stringify(drafts.mock.calls)).not.toContain(human);
+    expect(JSON.stringify(judged.mock.calls)).toContain(JSON.stringify(human).slice(1, 40));
+  });
+
+  it('fails on three ungrounded drafts, a refusal, an unusable draft or a judge with no verdict', async () => {
+    const ungroundedVerdict = {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify({
+            ...GOOD,
+            unsupported: [{ claim: 'won the Spiel', evidence: 'not in the sources', real: true }],
+          }),
+        },
+      ],
+      stop_reason: 'end_turn',
+    };
+    judged.mockResolvedValueOnce(ungroundedVerdict).mockResolvedValueOnce(ungroundedVerdict);
+    expect(await run()).toBe(0);
+    judged
+      .mockResolvedValueOnce(ungroundedVerdict)
+      .mockResolvedValueOnce(ungroundedVerdict)
+      .mockResolvedValueOnce(ungroundedVerdict);
+    expect(await run()).toBe(1);
+
+    drafts.mockResolvedValueOnce({ content: [], stop_reason: 'refusal', stop_details: null });
+    drafts.mockResolvedValueOnce({ content: [{ type: 'text', text: '{}' }], stop_reason: 'end_turn' });
+    judged.mockResolvedValueOnce({ content: [{ type: 'text', text: 'PASS' }], stop_reason: 'end_turn' });
+    judged.mockResolvedValueOnce({ content: [], stop_reason: 'max_tokens' });
+    expect(await run()).toBe(1);
+    const errors = (JSON.parse(written[2]) as { results: GameResult[] }).results.map((r) => r.error);
+    expect(errors.slice(0, 4)).toEqual([
+      'the drafter stopped (refusal)',
+      "the draft can't be used: the answer is not a list of sections",
+      `the judge's answer isn't a verdict: "PASS"`,
+      'the judge stopped (max_tokens)',
+    ]);
+  });
+
+  it('refuses arguments, a missing sign-in, and a sign-in Claude turns down, before any draft', async () => {
+    expect(await run(['--file', 'x'])).toBe(1);
+    vi.stubEnv('ANTHROPIC_API_KEY', '');
+    expect(await run()).toBe(1);
+    vi.stubEnv('ANTHROPIC_API_KEY', 'test-key');
+    retrieve.mockRejectedValueOnce(new Error('401'));
+    expect(await run()).toBe(1);
+    expect(drafts).not.toHaveBeenCalled();
+  });
+});

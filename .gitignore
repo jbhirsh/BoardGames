@@ -36,6 +36,7 @@ coverage
 
 # Eval harness output
 eval/results.json
+eval/write-up/results.json
 
 # Stryker mutation testing (temp sandboxes + HTML report output)
 .stryker-tmp
