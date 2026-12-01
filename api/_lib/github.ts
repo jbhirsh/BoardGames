@@ -46,6 +46,16 @@ const GITHUB_TIMEOUT_MS = 8000;
 /** Where a run, or one of its jobs, stands. */
 export type RunState = 'running' | 'succeeded' | 'failed';
 
+/**
+ * A job of the workflow that ends with a result step, by the job's name
+ * (`jobs.<id>.name`): the part of the fill-in the box shows a result line
+ * for, under `key`. Each PR that adds a job adds a row.
+ */
+export const JOBS = [{ job: 'draft the write-up', key: 'write-up' }] as const;
+
+/** Where a run is on github.com, for the owner to open. */
+export const runUrl = (runId: number) => `https://github.com/${REPO}/actions/runs/${runId}`;
+
 /** What the name of a job's result step starts with; the rest is the result line. */
 export const RESULT_PREFIX = 'Result: ';
 

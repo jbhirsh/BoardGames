@@ -41,6 +41,13 @@ export type DetailsInput = {
   year?: number | null | undefined;
 };
 
+/** Where a fill-in run, or one of its jobs, stands. NONE: no run, or one GitHub no longer has. */
+export type FillInState =
+  | 'FAILED'
+  | 'NONE'
+  | 'RUNNING'
+  | 'SUCCEEDED';
+
 export type GameSource =
   /** Written into the site's code before it moved to the database. */
   | 'CURATED'
@@ -170,6 +177,22 @@ export type SessionQueryVariables = Exact<{ [key: string]: never; }>;
 
 
 export type SessionQuery = { session: { admin: boolean } };
+
+export type FillInRunQueryVariables = Exact<{
+  id: string;
+}>;
+
+
+export type FillInRunQuery = { fillInRun: { available: boolean, state: FillInState, url: string | null, jobs: Array<{ name: string, state: FillInState, summary: string | null }> } };
+
+export type StartFillInMutationVariables = Exact<{
+  id: string;
+}>;
+
+
+export type StartFillInMutation = { startFillIn: { available: boolean, state: FillInState, url: string | null, jobs: Array<{ name: string, state: FillInState, summary: string | null }> } };
+
+export type RunFragment = { available: boolean, state: FillInState, url: string | null, jobs: Array<{ name: string, state: FillInState, summary: string | null }> };
 
 export type EmailedSuggestionQueryVariables = Exact<{
   id: string;
@@ -329,6 +352,18 @@ export const PreviewFragmentDoc = new TypedDocumentString(`
     result
   }
 }`, {"fragmentName":"Preview"}) as unknown as TypedDocumentString<PreviewFragment, unknown>;
+export const RunFragmentDoc = new TypedDocumentString(`
+    fragment Run on FillInRun {
+  available
+  state
+  url
+  jobs {
+    name
+    state
+    summary
+  }
+}
+    `, {"fragmentName":"Run"}) as unknown as TypedDocumentString<RunFragment, unknown>;
 export const DraftFragmentDoc = new TypedDocumentString(`
     fragment Draft on WriteUpDraft {
   sections {
@@ -464,6 +499,38 @@ export const SessionDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<SessionQuery, SessionQueryVariables>;
+export const FillInRunDocument = new TypedDocumentString(`
+    query FillInRun($id: String!) {
+  fillInRun(id: $id) {
+    ...Run
+  }
+}
+    fragment Run on FillInRun {
+  available
+  state
+  url
+  jobs {
+    name
+    state
+    summary
+  }
+}`) as unknown as TypedDocumentString<FillInRunQuery, FillInRunQueryVariables>;
+export const StartFillInDocument = new TypedDocumentString(`
+    mutation StartFillIn($id: String!) {
+  startFillIn(id: $id) {
+    ...Run
+  }
+}
+    fragment Run on FillInRun {
+  available
+  state
+  url
+  jobs {
+    name
+    state
+    summary
+  }
+}`) as unknown as TypedDocumentString<StartFillInMutation, StartFillInMutationVariables>;
 export const EmailedSuggestionDocument = new TypedDocumentString(`
     query EmailedSuggestion($id: String!, $game: String) {
   emailedSuggestion(id: $id) {

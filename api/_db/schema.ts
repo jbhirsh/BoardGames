@@ -255,6 +255,24 @@ export const writeUpDrafts = sqliteTable('write_up_drafts', {
   createdAt: integer('created_at').notNull(),
 });
 
+/**
+ * A game's fill-in run (.github/workflows/fill-in.yml, #391): the one GitHub
+ * Actions run the owner's Fill in button started for it, the latest, so one
+ * row a game. `runId` is GitHub's id for the run, none while the dispatch is
+ * still in flight (a claim, so a second tap can't start another run) and
+ * `startedAt` when it was claimed or started, in ms. What the run came to is
+ * not stored: the owner's query reads it from GitHub when the game is
+ * opened (api/_resolvers/fillIn.ts). Removing a game deletes its row, and
+ * cancels its run (api/_resolvers/removal.ts).
+ */
+export const fillInRuns = sqliteTable('fill_in_runs', {
+  gameId: text('game_id')
+    .primaryKey()
+    .references(() => games.id),
+  runId: integer('run_id'),
+  startedAt: integer('started_at').notNull(),
+});
+
 /** Where a friend's suggestion is: waiting, decided, its email failed, or its game removed after approval (the game deleted, `gameId` none). */
 export const SUGGESTION_STATUSES = ['pending', 'approved', 'denied', 'unsent', 'removed'] as const;
 /** Who put a suggestion on the list: a friend, or the owner directly. */
