@@ -261,6 +261,11 @@ export async function requestDraft(
     },
     { timeout },
   );
+  return replyOf(response);
+}
+
+/** A message's text, how it stopped, and the category of a refusal. */
+export function replyOf(response: Anthropic.Message): DraftReply {
   return {
     text: response.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join(''),
     stop: response.stop_reason,

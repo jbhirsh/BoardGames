@@ -6,19 +6,20 @@ on:
   # pending forever. The job runs on every push and decides inside whether
   # to call the models; a skipped step still reports the job as successful.
   #
-  # Two evals share this one required job, each grading only when its own
+  # Three evals share this one required job, each grading only when its own
   # code changed, and never a draft: the rules assistant's (eval/, npm run
-  # eval) and the write-up drafts' (eval/write-up/, npm run eval:write-up,
-  # #391). For each, .github/scripts/eval-should-grade.mjs makes the call
+  # eval), the write-up drafts' (eval/write-up/, npm run eval:write-up,
+  # #391) and the tool suggestions' (eval/tools/, npm run eval:tools, #391).
+  # For each, .github/scripts/eval-should-grade.mjs makes the call
   # from its own paths: when a PR opens ready, is reopened or is marked
   # ready, if the PR touches those paths; and on a later push unless they
   # are as they were at the head of this workflow's last finished run on the
   # PR and that run passed, so a failed, errored or cancelled grade is graded
-  # again. That run's result is the job's, both evals', so one eval failing
-  # makes the other grade again on the next push that touches it too.
-  # Manual dispatch always grades both; use it after changing this
+  # again. That run's result is the job's, every eval's, so one eval failing
+  # makes the others grade again on the next push that touches them too.
+  # Manual dispatch always grades all; use it after changing this
   # workflow, which changes when the evals run, not what they grade, and so
-  # doesn't grade on its own. A failed gate in either fails the job. Grading
+  # doesn't grade on its own. A failed gate in any fails the job. Grading
   # every push of any PR touching api/ once hit the Gemini project's monthly
   # spend cap, which then blocked every call, production included; the
   # evals now sign in to Claude on their own rule and workspace, with a cap
@@ -81,7 +82,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
           node .github/scripts/eval-should-grade.mjs
-          api/_lib/rulesAssistant.ts api/_lib/claude.ts api/_db/rulesText.ts eval ':(exclude)eval/write-up'
+          api/_lib/rulesAssistant.ts api/_lib/claude.ts api/_db/rulesText.ts eval ':(exclude)eval/write-up' ':(exclude)eval/tools' ':(exclude)eval/shared.ts'
           >> "$GITHUB_OUTPUT"
 
       # The write-up drafts: the drafting module (api/_lib/writeUp.ts, its
@@ -103,7 +104,32 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
           node .github/scripts/eval-should-grade.mjs
-          eval/write-up api/_lib/writeUp.ts api/_lib/claude.ts api/_db/rulesText.ts
+          eval/write-up eval/shared.ts api/_lib/writeUp.ts api/_lib/claude.ts api/_db/rulesText.ts
+          eval/rulesDb.ts eval/cli.ts data/seed.json
+          >> "$GITHUB_OUTPUT"
+
+      # The tool suggestions: the module that asks (api/_lib/toolIdeas.ts, its
+      # prompt, schema and checks), the write-up module whose source it builds
+      # on (api/_lib/writeUp.ts), how its calls retry (api/_lib/claude.ts), and
+      # the prompt's inputs as the eval reads them: the rulebooks' text
+      # (api/_db/rulesText.ts, eval/rulesDb.ts), the games' rows
+      # (data/seed.json), and its harness (eval/tools/, eval/cli.ts). The site's
+      # own tools it tells Claude about are written again in toolIdeas.ts, so
+      # a change to them goes through that file.
+      - name: Decide whether the tools eval is relevant
+        id: tools
+        env:
+          ACTION: ${{ github.event.action }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          AFTER: ${{ github.event.pull_request.head.sha }}
+          WORKFLOW_FILE: eval.yml
+          GITHUB_TOKEN: ${{ github.token }}
+        run: >-
+          node .github/scripts/eval-should-grade.mjs
+          eval/tools eval/shared.ts api/_lib/toolIdeas.ts api/_lib/writeUp.ts api/_lib/claude.ts api/_db/rulesText.ts
           eval/rulesDb.ts eval/cli.ts data/seed.json
           >> "$GITHUB_OUTPUT"
 
@@ -115,7 +141,7 @@ jobs:
       # `turso db tokens create <preview-db> --read-only`.
       - name: Check the Claude sign-in and the database's availability
         id: gate
-        if: steps.relevant.outputs.run == 'true' || steps.writeup.outputs.run == 'true'
+        if: steps.relevant.outputs.run == 'true' || steps.writeup.outputs.run == 'true' || steps.tools.outputs.run == 'true'
         env:
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_READ_TOKEN: ${{ secrets.TURSO_READ_TOKEN }}
@@ -143,7 +169,7 @@ jobs:
       # Each eval's identity token is fetched just before it runs, and written
       # where only this job reads it: the SDK trades it once for a Claude
       # token that lasts an hour, longer than a run, and the Console refuses
-      # the same token twice, so the two evals each get their own. It is
+      # the same token twice, so the evals each get their own. It is
       # never printed.
       - name: Fetch an identity token for the rules eval
         if: steps.gate.outputs.available == 'true' && steps.relevant.outputs.run == 'true'
@@ -169,7 +195,7 @@ jobs:
           TURSO_READ_TOKEN: ${{ secrets.TURSO_READ_TOKEN }}
         run: npm run eval
 
-      # Runs even when the rules eval failed, so one run grades both; its
+      # Runs even when the rules eval failed, so one run grades all; its
       # gate (at least 8 of 10 drafts grounded, no errors) fails the job too.
       - name: Fetch an identity token for the write-up eval
         if: ${{ !cancelled() && steps.gate.outputs.available == 'true' && steps.writeup.outputs.run == 'true' }}
@@ -194,3 +220,26 @@ jobs:
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_READ_TOKEN: ${{ secrets.TURSO_READ_TOKEN }}
         run: npm run eval:write-up
+
+      # Likewise after the write-up eval, whatever came of it; its gate (at
+      # least 8 of 10 games with sound tools, no errors) fails the job too.
+      - name: Fetch an identity token for the tools eval
+        if: ${{ !cancelled() && steps.gate.outputs.available == 'true' && steps.tools.outputs.run == 'true' }}
+        run: |
+          umask 077
+          curl -sS --fail -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https%3A%2F%2Fapi.anthropic.com" \
+            | jq -er .value > "$RUNNER_TEMP/anthropic-identity.jwt"
+
+      - name: Suggest and judge tools for ten games
+        if: ${{ !cancelled() && steps.gate.outputs.available == 'true' && steps.tools.outputs.run == 'true' }}
+        env:
+          # Workload identity federation, as above. These IDs aren't secret.
+          ANTHROPIC_FEDERATION_RULE_ID: fdrl_01Qd7UWpJZ8JALCG74jR758U
+          ANTHROPIC_ORGANIZATION_ID: 22970ab4-b9f2-4f4b-a7d7-d2e0bab4fcac
+          ANTHROPIC_SERVICE_ACCOUNT_ID: svac_01WU7sUmtPabMX6FRkeAhyaS
+          ANTHROPIC_WORKSPACE_ID: wrkspc_01EE5J3kTeDnWXbGmR9TaixU
+          ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/anthropic-identity.jwt
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_READ_TOKEN: ${{ secrets.TURSO_READ_TOKEN }}
+        run: npm run eval:tools

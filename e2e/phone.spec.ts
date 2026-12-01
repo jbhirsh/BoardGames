@@ -1,5 +1,5 @@
 import axe from 'axe-core';
-import { GAMES, GAMES_ANSWER, LOST_CITIES_DRAFT, WISHLIST, movedAnswer, withWriteUp } from './games';
+import { GAMES, GAMES_ANSWER, LOST_CITIES_DRAFT, LOST_CITIES_IDEAS, WISHLIST, movedAnswer, withWriteUp } from './games';
 import type { Locator, Page } from '@playwright/test';
 import { test, expect, authRefusal, refusal, stubAuth, stubOperation, type AuthRequest } from './fixtures';
 import { REGISTER_OPTIONS } from './visual';
@@ -633,6 +633,8 @@ async function writeUpOwner(page: Page, publish: (sections: Array<{ heading: str
   await stubOperation(page, 'PendingSuggestions', () => ({ pendingSuggestions: [] }));
   await stubOperation(page, 'Games', () => (published ? withWriteUp(shelf, 'lost-cities', published) : shelf));
   await stubOperation(page, 'DraftWriteUp', () => ({ draftWriteUp: { sections: LOST_CITIES_DRAFT } }));
+  await stubOperation(page, 'ToolIdeas', () => ({ toolIdeas: LOST_CITIES_IDEAS }));
+  await stubOperation(page, 'DismissToolIdea', () => ({ dismissToolIdea: true }));
   await stubOperation(page, 'PublishWriteUp', ({ sections }) => {
     const sent = sections as Array<{ heading: string; body: string }>;
     const answer = publish(sent);
@@ -696,6 +698,29 @@ test("the owner's write-up sheet rises from the bottom, its header and footer st
   await publish.click();
   await expect(sheet).toBeHidden();
   await expect(box.getByText('Filled in: write-up published.')).toBeVisible();
+});
+
+test('the sheet’s tool ideas sit under the sections, each Open in GitHub and Dismiss 44px to tap and in the sheet’s width', async ({
+  page,
+}) => {
+  const line = await writeUpOwner(page, (sections) => ({ publishWriteUp: sections }));
+  await line.getByRole('button', { name: 'Draft now' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Write-up: Lost Cities' });
+  const ideas = sheet.getByRole('region', { name: 'Ideas for tools' });
+  await ideas.scrollIntoViewIfNeeded();
+  const first = ideas.getByRole('listitem').first();
+  await first.scrollIntoViewIfNeeded();
+  await takesTaps44([
+    first.getByRole('link', { name: 'Open in GitHub: Expedition tracker' }),
+    first.getByRole('button', { name: 'Dismiss: Expedition tracker' }),
+  ]);
+  // Each card fits the sheet's width, with its text wrapping, and the sheet scrolls between header and footer.
+  const [card, shell] = [(await first.boundingBox())!, (await sheet.boundingBox())!];
+  expect(card.x).toBeGreaterThanOrEqual(shell.x);
+  expect(card.x + card.width).toBeLessThanOrEqual(shell.x + shell.width);
+  expect(await sheet.evaluate((el: Element) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await first.getByRole('button', { name: 'Dismiss: Expedition tracker' }).click();
+  await expect(ideas.getByRole('listitem')).toHaveCount(1);
 });
 
 test('the Fill in box’s two buttons share the row a thumb’s height each, and a run going replaces the first', async ({

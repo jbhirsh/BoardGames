@@ -21,13 +21,14 @@ const DRAFT: DraftSection[] = [
 const ART = '/art/suspicion-0123456789ab.webp';
 
 function renderSheet(img?: string) {
-  stubGraphql({});
+  stubGraphql({ ToolIdeas: () => ({ toolIdeas: [] }) });
   render(
     <WriteUpSheet
       gameId="suspicion"
       name="Suspicion"
       img={img}
       draft={DRAFT}
+      toolsNote={null}
       onPublished={vi.fn()}
       onRedrafted={vi.fn()}
       onDiscarded={vi.fn()}

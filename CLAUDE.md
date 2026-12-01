@@ -110,9 +110,9 @@ changing the module.
   types**: the evals and scripts run them as TypeScript under Node, which doesn't map a `.js`
   import to its `.ts` file. So `writeUp.ts` writes the section rules again, held to `collectionRules.ts`'s by a
   property test.
-- **`eval.yml`'s one required job grades two evals**, the rules chat's and the write-up drafts',
-  each only when its own paths change (its `eval-should-grade.mjs` step lists them): a new input
-  to either prompt goes on its list, or a change to it is never graded.
+- **`eval.yml`'s one required job grades three evals**, the rules chat's, the write-up drafts' and
+  the tool suggestions', each only when its own paths change (its `eval-should-grade.mjs` step
+  lists them): a new input to any prompt goes on its list, or a change to it is never graded.
 - **The service worker is blocked in e2e** (`serviceWorkers: 'block'`), as requests it answers
   never reach `page.route`; only `e2e/offline.spec.ts` lets it run, its `goOffline` checking
   that `setOffline` cut the worker's own fetches too.

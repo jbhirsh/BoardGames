@@ -17,6 +17,7 @@
 // error. Latency is reported, against the function's 60 s.
 
 import { z } from 'zod';
+import { latencyOf, readJson } from '../shared.ts';
 import type { Section } from '../../api/_lib/writeUp.ts';
 
 /** The share of drafts that must be judged grounded for the run to pass: 8 of 10. */
@@ -54,14 +55,7 @@ const verdictShape = z.object({
 export type Verdict = z.infer<typeof verdictShape>;
 
 /** The judge's answer read as a verdict, or null when it isn't one. */
-export function readVerdict(text: string): Verdict | null {
-  try {
-    const parsed = verdictShape.safeParse(JSON.parse(text));
-    return parsed.success ? parsed.data : null;
-  } catch {
-    return null;
-  }
-}
+export const readVerdict = (text: string): Verdict | null => readJson(verdictShape, text);
 
 const asText = (sections: readonly Section[]) => sections.map((s) => `## ${s.heading}\n${s.body}`).join('\n\n');
 
@@ -104,17 +98,10 @@ export interface Summary {
   ok: boolean;
 }
 
-/** The value at fraction `q` of `sorted`, nearest rank; 0 for none. */
-function percentile(sorted: readonly number[], q: number): number {
-  if (sorted.length === 0) return 0;
-  return sorted[Math.min(sorted.length - 1, Math.ceil(q * sorted.length) - 1)];
-}
-
 /** The run's totals. It passes when every game was drafted and judged, and at least GROUNDED_MIN of the drafts are grounded. */
 export function summarize(results: readonly GameResult[]): Summary {
   const judged = results.flatMap((r) => (r.verdict && !r.error ? [r.verdict] : []));
   const times = results.filter((r) => !r.error).map((r) => r.ms);
-  times.sort((a, b) => a - b);
   const errors = results.length - judged.length;
   const ungrounded = judged.filter((v) => v.unsupported.some((u) => u.real)).length;
   return {
@@ -123,7 +110,7 @@ export function summarize(results: readonly GameResult[]): Summary {
     ungrounded,
     styleGood: judged.filter((v) => v.style === 'good').length,
     summaries: judged.filter((v) => v.summary).length,
-    latency: { p50: percentile(times, 0.5), p95: percentile(times, 0.95), max: times.at(-1) ?? 0 },
+    latency: latencyOf(times),
     ok: results.length > 0 && errors === 0 && results.length - ungrounded >= GROUNDED_MIN * results.length,
   };
 }

@@ -104,6 +104,14 @@ describe('the write-up scenario', () => {
     expect(lostCities((await answerOf(handle, 'Games')).data)?.detail).toEqual([]);
     const draft = (await answerOf(handle, 'DraftWriteUp')).data as { draftWriteUp: { sections: unknown[] } };
     expect(draft.draftWriteUp.sections).toHaveLength(2);
+    const ideas = (await answerOf(handle, 'ToolIdeas')).data as { toolIdeas: Array<{ id: number }> };
+    expect(ideas.toolIdeas.map((i) => i.id)).toEqual([1, 2]);
+    expect((await answerOf(handle, 'DismissToolIdea', { id: 'lost-cities', ideaId: 1 })).data).toEqual({
+      dismissToolIdea: true,
+    });
+    expect(
+      ((await answerOf(handle, 'ToolIdeas')).data as { toolIdeas: Array<{ id: number }> }).toolIdeas.map((i) => i.id),
+    ).toEqual([2]);
     const sections = [{ heading: 'Five Expeditions', body: 'Text.' }];
     expect((await answerOf(handle, 'PublishWriteUp', { sections })).data).toEqual({ publishWriteUp: sections });
     expect(lostCities((await answerOf(handle, 'Games')).data)?.detail).toEqual(sections);
@@ -125,6 +133,9 @@ describe('the write-up scenario', () => {
       ['click', `${sheet} > group Section 1 > label Heading`],
       ['press', 'ControlOrMeta+A'],
       ['type', 'Five Expeditions', { delay: 150 }],
+      ['waitFor', `${sheet} > button Dismiss: Expedition tracker`, undefined],
+      ['glide', `${sheet} > button Dismiss: Expedition tracker`],
+      ['click', `${sheet} > button Dismiss: Expedition tracker`],
       ['click', `${sheet} > button Publish`],
       ['waitFor', sheet, { state: 'hidden' }],
       ['waitFor', 'heading Five Expeditions', undefined],

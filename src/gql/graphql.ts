@@ -187,6 +187,7 @@ export type FillInRunQuery = { fillInRun: { available: boolean, state: FillInSta
 
 export type StartFillInMutationVariables = Exact<{
   id: string;
+  toolsOnly?: boolean | null | undefined;
 }>;
 
 
@@ -266,6 +267,23 @@ export type AskRulesSubscriptionVariables = Exact<{
 
 
 export type AskRulesSubscription = { askRules: string };
+
+export type ToolIdeasQueryVariables = Exact<{
+  id: string;
+}>;
+
+
+export type ToolIdeasQuery = { toolIdeas: Array<{ id: number, name: string, does: string, how: string, possible: string, why: string }> };
+
+export type DismissToolIdeaMutationVariables = Exact<{
+  id: string;
+  ideaId: number;
+}>;
+
+
+export type DismissToolIdeaMutation = { dismissToolIdea: boolean };
+
+export type IdeaFragment = { id: number, name: string, does: string, how: string, possible: string, why: string };
 
 export type WishlistVotesQueryVariables = Exact<{
   ids: Array<string> | string;
@@ -438,6 +456,16 @@ export const PollShownFragmentDoc = new TypedDocumentString(`
   }
 }
     `, {"fragmentName":"PollShown"}) as unknown as TypedDocumentString<PollShownFragment, unknown>;
+export const IdeaFragmentDoc = new TypedDocumentString(`
+    fragment Idea on ToolIdea {
+  id
+  name
+  does
+  how
+  possible
+  why
+}
+    `, {"fragmentName":"Idea"}) as unknown as TypedDocumentString<IdeaFragment, unknown>;
 export const DraftFragmentDoc = new TypedDocumentString(`
     fragment Draft on WriteUpDraft {
   sections {
@@ -590,8 +618,8 @@ export const FillInRunDocument = new TypedDocumentString(`
   }
 }`) as unknown as TypedDocumentString<FillInRunQuery, FillInRunQueryVariables>;
 export const StartFillInDocument = new TypedDocumentString(`
-    mutation StartFillIn($id: String!) {
-  startFillIn(id: $id) {
+    mutation StartFillIn($id: String!, $toolsOnly: Boolean) {
+  startFillIn(id: $id, toolsOnly: $toolsOnly) {
     ...Run
   }
 }
@@ -781,6 +809,25 @@ export const AskRulesDocument = new TypedDocumentString(`
   askRules(slug: $slug, message: $message, history: $history, parts: $parts)
 }
     `) as unknown as TypedDocumentString<AskRulesSubscription, AskRulesSubscriptionVariables>;
+export const ToolIdeasDocument = new TypedDocumentString(`
+    query ToolIdeas($id: String!) {
+  toolIdeas(id: $id) {
+    ...Idea
+  }
+}
+    fragment Idea on ToolIdea {
+  id
+  name
+  does
+  how
+  possible
+  why
+}`) as unknown as TypedDocumentString<ToolIdeasQuery, ToolIdeasQueryVariables>;
+export const DismissToolIdeaDocument = new TypedDocumentString(`
+    mutation DismissToolIdea($id: String!, $ideaId: Int!) {
+  dismissToolIdea(id: $id, ideaId: $ideaId)
+}
+    `) as unknown as TypedDocumentString<DismissToolIdeaMutation, DismissToolIdeaMutationVariables>;
 export const WishlistVotesDocument = new TypedDocumentString(`
     query WishlistVotes($ids: [String!]!, $anonId: String) {
   wishlistVotes(ids: $ids, anonId: $anonId) {

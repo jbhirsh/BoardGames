@@ -69,8 +69,17 @@ describe('startFillIn', () => {
     expect(res.data).toEqual({
       startFillIn: { available: true, state: 'RUNNING', url: RUN_URL(101), jobs: [] },
     });
-    expect(github.dispatch.mock.calls).toEqual([['azul']]);
+    expect(github.dispatch.mock.calls).toEqual([['azul', false]]);
     expect(await rows()).toEqual([{ gameId: 'azul', runId: 101, startedAt: 5000 }]);
+  });
+
+  it('dispatches only the tools job when asked for it, as Suggest more does', async () => {
+    const github = (await withCollection()) as ReturnType<typeof fakeGithub>;
+    const res = await asOwner(`mutation($id: String!) { startFillIn(id: $id, toolsOnly: true) { state } }`, {
+      id: 'azul',
+    });
+    expect(res.errors).toEqual([]);
+    expect(github.dispatch.mock.calls).toEqual([['azul', true]]);
   });
 
   it('answers the run already going, and starts no other, on a second tap', async () => {
@@ -256,6 +265,7 @@ describe('fillInRun', () => {
   it('gives an ended run’s state with each known job’s state and result line', async () => {
     const runs = new Map<number, RunInfo | null>();
     const jobs: JobInfo[] = [
+      { name: 'suggest tool ideas', state: 'failed', summary: "No ideas: Claude's spend cap is reached." },
       { name: 'draft the write-up', state: 'succeeded', summary: 'Drafted: 3 sections, 2 to check' },
       { name: 'some other job', state: 'failed', summary: 'ignored' },
     ];
@@ -267,7 +277,10 @@ describe('fillInRun', () => {
         available: true,
         state: 'SUCCEEDED',
         url: RUN_URL(101),
-        jobs: [{ name: 'write-up', state: 'SUCCEEDED', summary: 'Drafted: 3 sections, 2 to check' }],
+        jobs: [
+          { name: 'write-up', state: 'SUCCEEDED', summary: 'Drafted: 3 sections, 2 to check' },
+          { name: 'tools', state: 'FAILED', summary: "No ideas: Claude's spend cap is reached." },
+        ],
       },
     });
     runs.set(101, { id: 101, state: 'failed' });

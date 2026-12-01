@@ -48,8 +48,8 @@ export async function loadRun(id: string, signal?: AbortSignal): Promise<WriteUp
   return result.ok ? { ok: true, data: runOf(result.data.fillInRun) } : failed(result);
 }
 
-/** Starts the game's run, or answers the one already going. */
-export async function startRun(id: string): Promise<WriteUpResult<FillInRun>> {
-  const result = await request(StartFillInDocument, { id });
+/** Starts the game's run (only its tools job when `toolsOnly`), or answers the one already going. */
+export async function startRun(id: string, toolsOnly = false): Promise<WriteUpResult<FillInRun>> {
+  const result = await request(StartFillInDocument, toolsOnly ? { id, toolsOnly } : { id });
   return result.ok ? { ok: true, data: runOf(result.data.startFillIn) } : failed(result);
 }

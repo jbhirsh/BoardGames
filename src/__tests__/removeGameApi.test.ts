@@ -19,6 +19,7 @@ import {
   subGames,
   suggestions,
   votes,
+  toolIdeas,
   writeUpDrafts,
 } from '../../api/_db/schema';
 import type { FileStoreDeps } from '../../api/_lib/blobFiles';
@@ -90,6 +91,7 @@ async function left() {
     bgg: (await d.select({ id: bggInfo.bggId }).from(bggInfo)).map((r) => r.id).sort((a, b) => a - b),
     awards: (await d.select({ id: ownerAwards.bggId }).from(ownerAwards)).map((r) => r.id).sort((a, b) => a - b),
     drafts: (await d.select({ id: writeUpDrafts.gameId }).from(writeUpDrafts)).map((r) => r.id).sort(),
+    ideas: (await d.select({ id: toolIdeas.gameId }).from(toolIdeas)).map((r) => r.id).sort(),
     runs: (await d.select({ id: fillInRuns.gameId }).from(fillInRuns)).map((r) => r.id).sort(),
   };
 }
@@ -107,6 +109,18 @@ const draftFor = (gameId: string) => ({
   gameId,
   sections: [{ heading: 'Draft', body: `About ${gameId}.` }],
   unsourced: [[]],
+  createdAt: 1,
+});
+
+/** A tool idea for `gameId`, dismissed or not (#391). */
+const ideaFor = (gameId: string, dismissed = false) => ({
+  gameId,
+  name: `Tool for ${gameId}`,
+  does: 'Does something.',
+  how: 'Somehow.',
+  possible: 'yes' as const,
+  why: 'It helps.',
+  dismissed,
   createdAt: 1,
 });
 
@@ -159,6 +173,7 @@ async function shelf(status: 'wanted' | 'arriving' | 'owned' = 'owned') {
     { bggId: 230802, name: 'Dice Tower Best Game', year: 2018 },
   ]);
   await db.db.insert(writeUpDrafts).values([draftFor('seti'), draftFor('azul')]);
+  await db.db.insert(toolIdeas).values([ideaFor('seti'), ideaFor('seti', true), ideaFor('azul')]);
   await db.db.insert(fillInRuns).values([
     { gameId: 'seti', runId: SETI_RUN, startedAt: 1 },
     { gameId: 'azul', runId: 888, startedAt: 1 },
@@ -179,6 +194,7 @@ describe('removeGame', () => {
       bgg: [230802],
       awards: [230802],
       drafts: ['azul'],
+      ideas: ['azul'],
       runs: ['azul'],
     });
   });

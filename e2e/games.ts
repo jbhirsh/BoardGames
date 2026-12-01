@@ -187,6 +187,29 @@ export const LOST_CITIES_DRAFT = [
   },
 ];
 
+/**
+ * The tools Claude suggested for Lost Cities, as the API answers toolIdeas
+ * (#391): one all of which the site could build, and one only part of.
+ */
+export const LOST_CITIES_IDEAS = [
+  {
+    id: 1,
+    name: 'Expedition tracker',
+    does: 'Shows each expedition’s running total as cards are played, so the cost of starting one is never a surprise.',
+    how: 'A page with five columns of counters, kept on the device, and a running total under each.',
+    possible: 'yes',
+    why: 'Totals are the hard part of Lost Cities to keep in your head over a long game.',
+  },
+  {
+    id: 2,
+    name: 'Round scorer',
+    does: 'Adds up a finished round for both players and keeps the three-round total.',
+    how: 'A score pad like the round-by-round card game pads, with a bonus for eight or more cards.',
+    possible: 'partly',
+    why: 'A full game is three rounds, and the scoring has a bonus that is easy to forget.',
+  },
+];
+
 /** A games answer with the collection game `id`'s write-up (`detail`) set to `sections`, as publishing one leaves it. */
 export function withWriteUp<T extends { games: { collection: Array<{ id: string; detail: unknown[] }> } }>(
   answer: T,

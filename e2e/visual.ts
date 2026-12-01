@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, CHAT_ANSWER, authRefusal, operationOf, refusal, stubAuth, stubOperation } from './fixtures';
 import { artPath } from './fixtures/files';
-import { GAMES, LOST_CITIES_DRAFT, movedAnswer } from './games';
+import { GAMES, LOST_CITIES_DRAFT, LOST_CITIES_IDEAS, movedAnswer } from './games';
 
 /**
  * Visual regression's pages and states (the visual*.spec.ts files), and how
@@ -789,6 +789,41 @@ export const GAMES_STATES: Scenario[] = [
       const check = page.getByRole('dialog').getByText(/^Check:/);
       await expect(check).toBeVisible();
       await check.scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    // The tools Claude suggested, under the draft's sections in the sheet (#391): each with Open in GitHub and Dismiss.
+    name: 'write-up-ideas',
+    open: async (page) => {
+      await answer(page, 'DraftWriteUp', { draftWriteUp: { sections: LOST_CITIES_DRAFT } });
+      await answer(page, 'ToolIdeas', { toolIdeas: LOST_CITIES_IDEAS });
+      await fillingIn(page);
+      await page.getByRole('button', { name: 'Draft now' }).click();
+      const ideas = page.getByRole('dialog').getByRole('region', { name: 'Ideas for tools' });
+      await expect(ideas.getByRole('listitem')).toHaveCount(2);
+      await ideas.scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    // No ideas, the run's tools job having said why.
+    name: 'write-up-no-ideas',
+    open: async (page) => {
+      await answer(page, 'WriteUpDraft', { writeUpDraft: { sections: LOST_CITIES_DRAFT } });
+      await answer(page, 'FillInRun', {
+        fillInRun: {
+          ...FILL_IN_RUN,
+          state: 'SUCCEEDED',
+          jobs: [
+            { name: 'write-up', state: 'SUCCEEDED', summary: 'Drafted: 2 sections, 1 to check' },
+            { name: 'tools', state: 'SUCCEEDED', summary: 'No tools worth suggesting' },
+          ],
+        },
+      });
+      await fillingIn(page);
+      await page.getByRole('button', { name: 'Review the draft' }).click();
+      const ideas = page.getByRole('dialog').getByRole('region', { name: 'Ideas for tools' });
+      await expect(ideas.getByText('No tools worth suggesting')).toBeVisible();
+      await ideas.scrollIntoViewIfNeeded();
     },
   },
   {

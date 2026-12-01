@@ -4,8 +4,8 @@
 //
 // In the database, one batch, which libSQL runs as one transaction: the
 // game's rulebooks and their text, its games inside it, its votes, its
-// write-up draft (`write_up_drafts`, #391), its fill-in run's row
-// (`fill_in_runs`) and its `games` row. A
+// write-up draft (`write_up_drafts`, #391), its tool ideas (`tool_ideas`),
+// its fill-in run's row (`fill_in_runs`) and its `games` row. A
 // suggestion it came from keeps its row, its game cleared and its status
 // `removed`, so an emailed approve or deny link still answers that the game
 // was taken off the list (the page reads only the suggestion). What
@@ -50,6 +50,7 @@ import {
   rulebookText,
   subGames,
   suggestions,
+  toolIdeas,
   votes,
   writeUpDrafts,
 } from '../_db/schema.js';
@@ -94,7 +95,7 @@ export async function removeGame(
   const { own, lent } = await bggIdsOf(db, game);
   const still = sql`EXISTS (SELECT 1 FROM ${games} WHERE ${games.id} = ${game.id} AND ${games.status} = ${game.status})`;
   const books = db.select({ key: rulebooks.key }).from(rulebooks).where(eq(rulebooks.gameId, game.id));
-  const [, removedBooks, , , , removedRuns, , , removed] = await db.batch([
+  const [, removedBooks, , , , , removedRuns, , , removed] = await db.batch([
     db.delete(rulebookText).where(and(inArray(rulebookText.key, books), still)),
     db
       .delete(rulebooks)
@@ -103,6 +104,7 @@ export async function removeGame(
     db.delete(subGames).where(and(eq(subGames.gameId, game.id), still)),
     db.delete(votes).where(and(eq(votes.gameId, game.id), still)),
     db.delete(writeUpDrafts).where(and(eq(writeUpDrafts.gameId, game.id), still)),
+    db.delete(toolIdeas).where(and(eq(toolIdeas.gameId, game.id), still)),
     db
       .delete(fillInRuns)
       .where(and(eq(fillInRuns.gameId, game.id), still))
