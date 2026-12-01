@@ -1,0 +1,21 @@
+# The owner's tool ideas for a collection game (client/toolIdeasApi.ts, #391):
+# each a JSON POST, the owner's alone.
+
+query ToolIdeas($id: String!) {
+  toolIdeas(id: $id) {
+    ...Idea
+  }
+}
+
+mutation DismissToolIdea($id: String!, $ideaId: Int!) {
+  dismissToolIdea(id: $id, ideaId: $ideaId)
+}
+
+fragment Idea on ToolIdea {
+  id
+  name
+  does
+  how
+  possible
+  why
+}

@@ -51,7 +51,10 @@ export type RunState = 'running' | 'succeeded' | 'failed';
  * (`jobs.<id>.name`): the part of the fill-in the box shows a result line
  * for, under `key`. Each PR that adds a job adds a row.
  */
-export const JOBS = [{ job: 'draft the write-up', key: 'write-up' }] as const;
+export const JOBS = [
+  { job: 'draft the write-up', key: 'write-up' },
+  { job: 'suggest tool ideas', key: 'tools' },
+] as const;
 
 /** Where a run is on github.com, for the owner to open. */
 export const runUrl = (runId: number) => `https://github.com/${REPO}/actions/runs/${runId}`;
@@ -74,8 +77,8 @@ export interface JobInfo {
 
 /** What the site does with GitHub; githubClient() is the real one, a fake in the tests. */
 export interface GithubDeps {
-  /** Starts the workflow for the game and answers the new run's id. */
-  dispatch: (game: string) => Promise<number>;
+  /** Starts the workflow for the game (only its tools job when `toolsOnly`) and answers the new run's id. */
+  dispatch: (game: string, toolsOnly?: boolean) => Promise<number>;
   /** Cancels a run; one already over or gone is fine. */
   cancel: (runId: number) => Promise<void>;
   /** The run's state, or null when GitHub doesn't have it. */
@@ -235,9 +238,9 @@ const unexpected = (what: string, status: number, maybeStarted = false) =>
 export function githubClient(token: string, fetchFn: typeof fetch, timeoutMs = GITHUB_TIMEOUT_MS): GithubDeps {
   const repo = `/repos/${REPO}`;
   return {
-    async dispatch(game) {
+    async dispatch(game, toolsOnly = false) {
       const { status, body } = await call(fetchFn, token, 'POST', `${repo}/actions/workflows/${WORKFLOW}/dispatches`, {
-        body: { ref: REF, inputs: { game }, return_run_details: true },
+        body: { ref: REF, inputs: toolsOnly ? { game, tools_only: 'true' } : { game }, return_run_details: true },
         timeoutMs,
       });
       const id = parseDispatch(body);

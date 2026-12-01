@@ -2,10 +2,20 @@ name: Fill in
 
 # What the site's Fill in button starts (#391): the work of filling a
 # collection game in, as GitHub Actions jobs, because it outgrows the site's
-# 60 s function and needs write tokens that stay in GitHub. Today it has one
-# job, which drafts the game's write-up from its rulebook and description
-# and saves the draft for the owner to review in the game's Fill in box.
-# scripts/fill-in-write-up.ts is the logic; this only calls it.
+# 60 s function and needs write tokens that stay in GitHub. Two jobs today:
+#   - write-up drafts the game's write-up from its rulebook and description
+#     and saves the draft for the owner to review in the game's Fill in box
+#     (scripts/fill-in-write-up.ts);
+#   - tools has Claude suggest the tools that would help at the table (a
+#     score pad, a setup checklist, a round tracker) and saves them as ideas
+#     the owner reads under the draft, opening each as a GitHub issue by their
+#     own hand or dismissing it (scripts/fill-in-tools.ts). It runs after
+#     write-up, whatever came of it, and only reads GitHub: no token here can
+#     write an issue.
+# Suggest more, in the ideas' sheet, starts it with `tools_only`: the write-up
+# job is skipped and tools runs alone (a skipped job isn't listed, so the box
+# reads only the tools line).
+# The scripts are the logic; this only calls them.
 #
 # Started by the site (api/_lib/github.ts, dispatching it on main with the
 # game's id, with a fine-grained token that has Actions read and write and
@@ -30,7 +40,7 @@ name: Fill in
 #   TURSO_PRODUCTION_URL, TURSO_PRODUCTION_TOKEN
 #
 # Nothing here sleeps or polls: the site reads the run when the owner opens
-# the game, and later jobs will follow this one by `needs:`.
+# the game, and a job follows the one before it by `needs:`.
 on:
   workflow_dispatch:
     inputs:
@@ -38,6 +48,10 @@ on:
         description: The id of the game to fill in
         type: string
         required: true
+      tools_only:
+        description: Only suggest tool ideas, without drafting the write-up (the sheet's Suggest more)
+        type: boolean
+        default: false
 
 # The name the Actions tab shows, and what lets a run be found by its game.
 run-name: Fill in ${{ inputs.game }}
@@ -58,6 +72,8 @@ permissions:
 jobs:
   write-up:
     name: draft the write-up
+    # Skipped by Suggest more, which asks for new ideas and nothing else.
+    if: ${{ !inputs.tools_only }}
     runs-on: ubuntu-latest
     # Only a hang limit: a draft takes under a minute, and installing the
     # dependencies a few more.
@@ -118,4 +134,68 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           SUMMARY: ${{ steps.draft.outputs.summary }}
+        run: echo "$SUMMARY"
+
+  tools:
+    name: suggest tool ideas
+    runs-on: ubuntu-latest
+    # After the draft, whatever came of it: a draft that was refused (no
+    # rulebook or description) has no ideas to wait for, and the job says so
+    # itself. Not after a cancelled run (the game was removed).
+    needs: write-up
+    if: ${{ !cancelled() }}
+    # Only a hang limit: one request, and installing the dependencies.
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # The job's OIDC token, traded for a Claude token (see above).
+      id-token: write
+      # Reads this repository's issues, to not suggest a tool already filed.
+      # Nothing here writes one.
+      issues: read
+    steps:
+      - name: Production runs from main only
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Fill in writes production's database, so it runs from main, not ${GITHUB_REF_NAME}"
+          exit 1
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Fetch an identity token for Claude
+        run: |
+          umask 077
+          curl -sS --fail -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https%3A%2F%2Fapi.anthropic.com" \
+            | jq -er .value > "$RUNNER_TEMP/anthropic-identity.jwt"
+
+      - name: Suggest tools
+        id: tools
+        env:
+          GAME: ${{ inputs.game }}
+          # As the write-up job's: the evals' rule, service account and
+          # workspace. These IDs aren't secret.
+          ANTHROPIC_FEDERATION_RULE_ID: fdrl_01Qd7UWpJZ8JALCG74jR758U
+          ANTHROPIC_ORGANIZATION_ID: 22970ab4-b9f2-4f4b-a7d7-d2e0bab4fcac
+          ANTHROPIC_SERVICE_ACCOUNT_ID: svac_01WU7sUmtPabMX6FRkeAhyaS
+          ANTHROPIC_WORKSPACE_ID: wrkspc_01EE5J3kTeDnWXbGmR9TaixU
+          ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/anthropic-identity.jwt
+          TURSO_URL: ${{ secrets.TURSO_PRODUCTION_URL }}
+          TURSO_TOKEN: ${{ secrets.TURSO_PRODUCTION_TOKEN }}
+          # The run's own token, with only the issues: read the job asks for.
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/fill-in-tools.ts "$GAME"
+
+      # What the site reads, as the write-up job's last step does.
+      - name: "Result: ${{ steps.tools.outputs.summary }}"
+        if: ${{ !cancelled() }}
+        env:
+          SUMMARY: ${{ steps.tools.outputs.summary }}
         run: echo "$SUMMARY"

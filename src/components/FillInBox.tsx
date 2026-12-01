@@ -5,6 +5,7 @@ import { loadRun, startRun, type FillInRun } from '../client/fillInApi';
 import { draftWriteUp, loadDraft, type DraftSection } from '../client/writeUpApi';
 import { useAuth } from '../context/useAuth';
 import { useGames } from '../context/useGames';
+import ToolIdeasSheet from './ToolIdeasSheet';
 import ExternalLink from './ExternalLink';
 import Notice from './Notice';
 import WriteUpSheet from './WriteUpSheet';
@@ -17,6 +18,7 @@ import {
   fillInIconClass,
   fillInNameClass,
   fillInQuietButtonClass,
+  fillInIdeasButtonClass,
   fillInResultClass,
   fillInRowClass,
   fillInStateClass,
@@ -49,9 +51,11 @@ type State =
  *     description and opens it in the sheet (WriteUpSheet);
  *   - a run going: "Filling in…", which the owner sees when they open the
  *     game (nothing polls: the run is read once, as the draft is);
- *   - a run that ended: its result line as its job wrote it ("Drafted: 3
- *     sections, 2 to check") above the draft it left, or, if it failed, the
- *     reason in words in a Notice, with Fill in to start another;
+ *   - a run that ended: its result lines as its jobs wrote them ("Drafted: 3
+ *     sections, 2 to check · Suggested: 2 tools") above the draft it left, or,
+ *     if it failed, the reason in words (the first job that failed's) in a
+ *     Notice, with Fill in to start another; the tools line also goes to the
+ *     sheet, for its ideas to say why there are none;
  *   - a deployment that can't reach GitHub (a preview): "Searching and
  *     checking run only on the live site", with Draft now alone;
  *   - drafting: what it is doing, while it does;
@@ -91,6 +95,8 @@ function Box({ game, open, className }: Required<Props>) {
   const [state, setState] = useState<State>({ kind: 'checking' });
   const [error, setError] = useState<string | null>(null);
   const [reviewing, setReviewing] = useState(false);
+  // The tool ideas' own sheet, for a run that left no draft waiting.
+  const [ideasOpen, setIdeasOpen] = useState(false);
   // The game's latest run, once read; none until then.
   const [run, setRun] = useState<FillInRun | null>(null);
   const [starting, setStarting] = useState(false);
@@ -208,12 +214,20 @@ function Box({ game, open, className }: Required<Props>) {
 
   const going = starting || run?.state === 'running';
   const job = run?.jobs.find((j) => j.name === 'write-up');
+  const toolsJob = run?.jobs.find((j) => j.name === 'tools');
+  // The first job that failed says why; a run that failed without one of its jobs saying has no words.
+  const failedJob = run?.jobs.find((j) => j.state === 'failed');
   const noDraft = state.kind === 'none' || state.kind === 'drafting';
   const canFillIn = noDraft && run !== null && run.available && !going;
   const busy = state.kind === 'drafting' || starting;
   const failure = run?.state === 'failed' && !going;
   // What the last run's job wrote, shown above the draft it left; one with no draft left (discarded) says nothing.
-  const result = !going && run?.state === 'succeeded' && state.kind === 'waiting' ? (job?.summary ?? null) : null;
+  const succeeded = !going && run?.state === 'succeeded' && state.kind === 'waiting';
+  const result = succeeded ? [job?.summary, toolsJob?.summary].filter(Boolean).join(' · ') || null : null;
+
+  // With no draft waiting the tools line is a button: the ideas have no sheet of the draft's to sit in.
+  const ideasLine =
+    !going && run?.state === 'succeeded' && state.kind !== 'waiting' ? (toolsJob?.summary ?? null) : null;
 
   let status = 'None yet';
   if (state.kind === 'drafting') status = 'Writing a draft from the rulebook and the description…';
@@ -238,6 +252,16 @@ function Box({ game, open, className }: Required<Props>) {
             {status}
           </span>
           {result && <span className={fillInResultClass}>{result}</span>}
+          {ideasLine && (
+            <button
+              type="button"
+              className={fillInIdeasButtonClass}
+              aria-haspopup="dialog"
+              onClick={() => setIdeasOpen(true)}
+            >
+              {ideasLine}
+            </button>
+          )}
         </div>
         {(noDraft || state.kind === 'waiting') && (
           <span className={fillInActionsClass}>
@@ -272,7 +296,7 @@ function Box({ game, open, className }: Required<Props>) {
       {error && <Notice tone="error">{error}</Notice>}
       {failure && (
         <Notice tone="error">
-          {job?.summary ?? 'The last run failed before it said why.'}
+          {failedJob?.summary ?? 'The last run failed before it said why.'}
           {run.url && (
             <>
               {' '}
@@ -284,12 +308,21 @@ function Box({ game, open, className }: Required<Props>) {
         </Notice>
       )}
       {noDraft && run?.available === false && <Notice tone="info">{ONLY_LIVE}</Notice>}
+      {ideasOpen && (
+        <ToolIdeasSheet
+          gameId={game.slug}
+          name={game.name}
+          note={toolsJob?.summary ?? null}
+          onClose={() => setIdeasOpen(false)}
+        />
+      )}
       {reviewing && state.kind === 'waiting' && (
         <WriteUpSheet
           gameId={game.slug}
           name={game.name}
           img={game.img}
           draft={state.draft}
+          toolsNote={toolsJob?.summary ?? null}
           onPublished={() => {
             closed({ kind: 'published' });
             reload();

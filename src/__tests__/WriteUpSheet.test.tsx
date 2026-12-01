@@ -18,7 +18,8 @@ const DRAFT: DraftSection[] = [
 ];
 
 function renderSheet(handlers: Handlers = {}) {
-  const spy = stubGraphql(handlers);
+  // Its tool ideas are read as it opens: none here, unless a test says.
+  const spy = stubGraphql({ ToolIdeas: () => ({ toolIdeas: [] }), ...handlers });
   const props = {
     onPublished: vi.fn(),
     onRedrafted: vi.fn(),
@@ -28,7 +29,7 @@ function renderSheet(handlers: Handlers = {}) {
   render(
     <>
       <button type="button">Review the draft</button>
-      <WriteUpSheet gameId="suspicion" name="Suspicion" draft={DRAFT} {...props} />
+      <WriteUpSheet gameId="suspicion" name="Suspicion" draft={DRAFT} toolsNote={null} {...props} />
     </>,
   );
   return { spy, ...props };
@@ -36,7 +37,11 @@ function renderSheet(handlers: Handlers = {}) {
 
 const sheet = () => screen.getByRole('dialog', { name: 'Write-up: Suspicion' });
 const button = (name: string) => within(sheet()).getByRole('button', { name });
-const sent = (spy: ReturnType<typeof stubGraphql>) => operations(spy).map((op) => [op.operationName, op.variables]);
+// What the owner's buttons sent: the ideas read as it opened aside.
+const sent = (spy: ReturnType<typeof stubGraphql>) =>
+  operations(spy)
+    .filter((op) => op.operationName !== 'ToolIdeas')
+    .map((op) => [op.operationName, op.variables]);
 
 describe('WriteUpSheet', () => {
   afterEach(() => vi.restoreAllMocks());
@@ -94,7 +99,7 @@ describe('WriteUpSheet', () => {
     expect(within(sheet()).getByRole('alert')).toHaveTextContent(
       'Two sections are headed “The Idea”: give each its own heading.',
     );
-    expect(spy).not.toHaveBeenCalled();
+    expect(sent(spy)).toEqual([]);
   });
 
   it("shows the API's refusal and stays open with the edit", async () => {
@@ -225,6 +230,6 @@ describe('WriteUpSheet', () => {
     fireEvent.click(button('Close'));
     fireEvent.keyDown(sheet(), { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(2);
-    expect(spy).not.toHaveBeenCalled();
+    expect(sent(spy)).toEqual([]);
   });
 });

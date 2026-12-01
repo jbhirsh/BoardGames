@@ -28,6 +28,7 @@ import { fillInRun, startFillIn } from './fillIn.js';
 import { listGames } from './games.js';
 import { moveGame, setCollectionDetails, type MoveInput, type DetailsInput } from './moves.js';
 import { removeGame } from './removal.js';
+import { dismissToolIdea, toolIdeas } from './toolIdeas.js';
 import * as suggestions from './suggestions.js';
 import { castVote, readVotes } from './votes.js';
 import * as polls from './polls.js';
@@ -125,6 +126,13 @@ const Query = {
     guarded(...WRITE_UP, async () => {
       await requireAdmin(ctx);
       return writeUpDraft(ctx.deps.writeUp, args.id);
+    }),
+
+  // As above: the owner's alone, a JSON POST.
+  toolIdeas: (_: unknown, args: { id: string }, ctx: ApiContext) =>
+    guarded(...WRITE_UP, async () => {
+      await requireAdmin(ctx);
+      return toolIdeas(ctx.deps.writeUp, args.id);
     }),
 
   // As above: a JSON POST, the owner's alone.
@@ -236,10 +244,17 @@ const Mutation = {
       return true;
     }),
 
-  startFillIn: (_: unknown, args: { id: string }, ctx: ApiContext) =>
+  dismissToolIdea: (_: unknown, args: { id: string; ideaId: number }, ctx: ApiContext) =>
+    guarded(...WRITE_UP, async () => {
+      await requireAdmin(ctx);
+      await dismissToolIdea(ctx.deps.writeUp, args.id, args.ideaId);
+      return true;
+    }),
+
+  startFillIn: (_: unknown, args: { id: string; toolsOnly?: boolean | null }, ctx: ApiContext) =>
     guarded(...FILL_IN, async () => {
       await requireAdmin(ctx);
-      return startFillIn(ctx.deps.fillIn, args.id);
+      return startFillIn(ctx.deps.fillIn, args.id, args.toolsOnly === true);
     }),
 };
 

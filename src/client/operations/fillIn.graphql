@@ -7,8 +7,8 @@ query FillInRun($id: String!) {
   }
 }
 
-mutation StartFillIn($id: String!) {
-  startFillIn(id: $id) {
+mutation StartFillIn($id: String!, $toolsOnly: Boolean) {
+  startFillIn(id: $id, toolsOnly: $toolsOnly) {
     ...Run
   }
 }

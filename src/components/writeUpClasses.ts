@@ -70,6 +70,9 @@ export const fillInQuietButtonClass = `${buttonBaseClass} h-8 px-3.5 @max-[400px
 /** What the last run came to, under where the row stands. */
 export const fillInResultClass = 'min-w-0 text-[12.5px] leading-5 text-text2';
 
+/** The tools line as a button, when no draft is waiting: the result's look, underlined, a 44px tap. */
+export const fillInIdeasButtonClass = `w-fit cursor-pointer text-left text-[12.5px] leading-5 text-blue underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass}`;
+
 /** The sheet itself, the screen's width on a phone; it doesn't scroll, its middle does. */
 export const sheetClass =
   'relative flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-panel border border-border bg-surface shadow-(--shadow-dialog) sm:max-w-140 sm:rounded-panel';
@@ -119,3 +122,42 @@ export const sectionFieldClass = 'bg-surface!';
 export const removeSectionClass = `${buttonBaseClass} -mr-2 h-8 font-medium ${wordLookClass}`;
 /** Add a section: a dashed outline the width of the sections. */
 export const addSectionClass = `${buttonBaseClass} h-11 w-full border-dashed border-border2 bg-transparent text-text2 hover:not-disabled:border-blue-tint/40 hover:not-disabled:text-blue`;
+
+/**
+ * The sheet's "Ideas for tools" (ToolIdeas), under the sections: a heading
+ * over a card for each idea, on the sections' ground, so the two read as one
+ * list of things to look at; the idea's two buttons side by side at the
+ * card's foot, Open in GitHub first.
+ */
+export const ideasClass = 'flex flex-col gap-3 border-t border-border pt-4';
+/** The ideas' heading, with a line saying what the ideas are for. */
+export const ideasHeadClass = 'font-display text-[15px] leading-5 font-bold text-dark focus-visible:outline-none';
+/** The line under it. */
+export const ideasIntroClass = 'text-[13px] leading-normal text-text2';
+/** The list of cards. */
+export const ideaListClass = 'm-0 flex list-none flex-col gap-3 p-0';
+/** One idea: a card like a section's. */
+export const ideaCardClass = 'min-w-0 rounded-xl border border-border bg-bg2 px-3.5';
+/** A row's always-shown part: the name and pill over one line, as tall as a tap target. */
+export const ideaRowClass = 'flex min-h-11 cursor-pointer flex-col justify-center gap-1 py-2.5 marker:content-none';
+/** The name beside its pill. */
+export const ideaRowHeadClass = 'flex flex-wrap items-center gap-x-2 gap-y-1';
+/** What a row opens to: how, why and the buttons. */
+export const ideaBodyClass = 'flex flex-col gap-2 pb-3.5';
+/** An idea's name over whether the site could build it. */
+export const ideaNameClass = 'font-display text-[15px] leading-5 font-bold text-text';
+/** Whether it could be built, a small pill beside the name's line. */
+export const ideaPossibleClass =
+  'inline-flex w-fit items-center justify-center rounded-full border border-blue-tint/25 bg-blue-panel px-2.5 py-0.5 text-[12px] leading-5 font-semibold text-blue';
+/** Suggest more, under the ideas: outlined, as tall as the other buttons. */
+export const ideaMoreClass = `${buttonBaseClass} h-10 w-fit px-4 ${quietClass}`;
+/** What it does, and the labelled facts under it. */
+export const ideaTextClass = 'text-[13.5px] leading-normal text-text';
+export const ideaFactClass = 'text-[13px] leading-normal text-text2';
+export const ideaFactLabelClass = 'font-semibold text-text';
+/** The card's buttons. */
+export const ideaActionsClass = 'mt-1 flex flex-wrap items-center gap-2';
+/** Open in GitHub: a link, as tall as the sheet's footer buttons, outlined. */
+export const ideaOpenClass = `${buttonBaseClass} h-10 gap-1.5 px-4 ${quietClass}`;
+/** Dismiss: only its word. */
+export const ideaDismissClass = `${buttonBaseClass} -ml-1 h-10 ${wordLookClass}`;

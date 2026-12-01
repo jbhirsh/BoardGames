@@ -170,8 +170,8 @@ async function release(db: LibSQLDatabase, id: string, before: Row | undefined, 
   else await db.delete(fillInRuns).where(mine);
 }
 
-/** Starts the game's fill-in run, or answers the one already going (see the header). */
-export async function startFillIn(deps: FillInDeps, id: unknown): Promise<FillInAnswer> {
+/** Starts the game's fill-in run (only the tools job when `toolsOnly`: Suggest more), or answers the one already going (see the header). */
+export async function startFillIn(deps: FillInDeps, id: unknown, toolsOnly = false): Promise<FillInAnswer> {
   const { github } = deps;
   if (!github) throw new ApiError(503, ONLY_LIVE, { code: 'NOT_AVAILABLE' });
   const db = await deps.db();
@@ -195,7 +195,7 @@ export async function startFillIn(deps: FillInDeps, id: unknown): Promise<FillIn
 
   let runId: number;
   try {
-    runId = await github.dispatch(game.id);
+    runId = await github.dispatch(game.id, toolsOnly);
   } catch (err) {
     if (err instanceof GithubError && err.maybeStarted) {
       throw new ApiError(

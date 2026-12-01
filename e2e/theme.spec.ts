@@ -1,7 +1,7 @@
 import axe from 'axe-core';
 import { test, expect, refusal, stubOperation } from './fixtures';
 import type { Page } from '@playwright/test';
-import { GAMES, LOST_CITIES_DRAFT, movedAnswer } from './games';
+import { GAMES, LOST_CITIES_DRAFT, LOST_CITIES_IDEAS, movedAnswer } from './games';
 
 /** axe-core's API, as its script, added to the page, defines `window.axe`. */
 type Axe = typeof axe;
@@ -110,6 +110,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await stubOperation(page, 'PendingSuggestions', () => ({ pendingSuggestions: [] }));
     await stubOperation(page, 'Games', () => movedAnswer('lost-cities', { status: 'OWNED', group: 'strat' }));
     await stubOperation(page, 'WriteUpDraft', () => ({ writeUpDraft: { sections: LOST_CITIES_DRAFT } }));
+    await stubOperation(page, 'ToolIdeas', () => ({ toolIdeas: LOST_CITIES_IDEAS }));
     await stubOperation(page, 'PublishWriteUp', () =>
       refusal(400, 'INVALID_WRITE_UP', "The write-up can't be published: section 2's body holds a link."),
     );
@@ -127,7 +128,11 @@ for (const scheme of ['light', 'dark'] as const) {
     await sheet.getByRole('button', { name: 'Publish' }).click();
     await expect(sheet.getByRole('alert')).toBeVisible();
     await expect(sheet.getByText(/^Check:/)).toBeVisible();
-    expect(await contrastResults(page, '[role="dialog"]'), 'the sheet').toEqual({ failing: [], unmeasured: [] });
+    await expect(sheet.getByRole('region', { name: 'Ideas for tools' }).getByRole('listitem')).toHaveCount(2);
+    expect(await contrastResults(page, '[role="dialog"]'), 'the sheet and its ideas').toEqual({
+      failing: [],
+      unmeasured: [],
+    });
   });
 }
 

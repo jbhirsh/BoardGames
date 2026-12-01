@@ -26,10 +26,10 @@
 // The run happens only when this file is executed; importing it, as its
 // test does, runs nothing.
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import Anthropic from '@anthropic-ai/sdk';
-import { CLAUDE_MAX_RETRIES, onceMore } from '../../api/_lib/claude.ts';
+import { onceMore } from '../../api/_lib/claude.ts';
 import {
   draftPrompt,
   parseDraft,
@@ -41,8 +41,8 @@ import {
   type Section,
 } from '../../api/_lib/writeUp.ts';
 import type { RulesTextReader } from '../../api/_lib/rulesAssistant.ts';
-import { claudeSignIn } from '../cli.ts';
 import { openRulesText } from '../rulesDb.ts';
+import { askJudge, errorMessage, exitWith, runEach, signedInClient, writeReport } from '../shared.ts';
 import {
   buildJudgePrompt,
   formatScorecard,
@@ -84,26 +84,6 @@ interface SeedGame {
   rulebooks: { key: string }[];
 }
 
-const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
-
-/** The judge's answer for one draft, as JSON text; throws when it gave none. */
-async function judge(client: Anthropic, prompt: string): Promise<string> {
-  const reply = await onceMore(() =>
-    client.beta.messages.create({
-      model: WRITE_UP_JUDGE_MODEL,
-      // Medium effort, with room to think: at low it missed rules that were
-      // there in long rulebooks, so the same draft passed one run and failed the next.
-      max_tokens: 16384,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      output_config: { effort: 'medium', format: { type: 'json_schema', schema: VERDICT_SCHEMA } },
-      messages: [{ role: 'user', content: prompt }],
-    }),
-  );
-  if (reply.stop_reason !== 'end_turn') throw new Error(`the judge stopped (${reply.stop_reason ?? 'no reason'})`);
-  return reply.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('');
-}
-
 /** One game drafted and judged; an error at any step is the result's, never a throw. */
 async function draftAndJudge(client: Anthropic, game: SeedGame, reader: RulesTextReader): Promise<GameResult> {
   const result: GameResult = {
@@ -139,7 +119,12 @@ async function draftAndJudge(client: Anthropic, game: SeedGame, reader: RulesTex
     if ('refused' in parsed) throw new Error(`the draft can't be used: ${parsed.refused}`);
     result.sections = parsed.sections;
     result.flagged = ungrounded(parsed.sections, source).flat();
-    const answer = await judge(client, buildJudgePrompt(draftPrompt(source), game.detail, parsed.sections));
+    const answer = await askJudge(
+      client,
+      WRITE_UP_JUDGE_MODEL,
+      VERDICT_SCHEMA,
+      buildJudgePrompt(draftPrompt(source), game.detail, parsed.sections),
+    );
     result.verdict = readVerdict(answer);
     if (!result.verdict) throw new Error(`the judge's answer isn't a verdict: "${answer.slice(0, 120)}"`);
   } catch (err) {
@@ -157,15 +142,9 @@ export interface WriteUpEvalDeps {
 
 /** One eval run; resolves to the exit code. */
 export async function main(argv: string[], deps: WriteUpEvalDeps = {}): Promise<number> {
-  if (argv.length > 0) {
-    console.error(`npm run eval:write-up takes no arguments (got ${argv.join(' ')})`);
-    return 1;
-  }
-  const signIn = claudeSignIn(process.env);
-  if (!signIn) {
-    console.error('ANTHROPIC_API_KEY (or the workload identity variables) not set: export it or add it to .env.local.');
-    return 1;
-  }
+  const signedIn = await signedInClient('eval:write-up', argv, WRITE_UP_JUDGE_MODEL, deps.claude);
+  if (signedIn === 1) return 1;
+  const { client, signIn } = signedIn;
   const seed = JSON.parse(readFileSync(SEED_PATH, 'utf8')) as { collection: SeedGame[] };
   const games = EVAL_GAMES.map((id) => seed.collection.find((g) => g.id === id));
   const missing = EVAL_GAMES.filter((_, i) => !games[i]?.detail.length);
@@ -174,30 +153,13 @@ export async function main(argv: string[], deps: WriteUpEvalDeps = {}): Promise<
     return 1;
   }
 
-  // No key passed: the SDK signs in from the environment, and keeps the
-  // token for every call. Reading a model (no tokens) signs in first, so a
-  // federated sign-in fails here, saying why, rather than in every game.
-  const client = deps.claude?.() ?? new Anthropic({ maxRetries: CLAUDE_MAX_RETRIES });
-  try {
-    await client.models.retrieve(WRITE_UP_JUDGE_MODEL);
-  } catch (err) {
-    console.error(`Could not sign in to Claude (${signIn}): ${errorMessage(err)}`);
-    return 1;
-  }
-
   const rules = await (deps.openRulesText ?? openRulesText)(process.env);
-  const results: GameResult[] = [];
-  try {
-    console.log(`Drafting with ${WRITE_UP_MODEL}, judged by ${WRITE_UP_JUDGE_MODEL} (signed in by ${signIn})`);
-    for (const game of games as SeedGame[]) {
-      process.stdout.write(`${game.id} ... `);
-      const result = await draftAndJudge(client, game, rules.reader);
-      console.log(result.error ? 'error' : `${result.ms} ms`);
-      results.push(result);
-    }
-  } finally {
-    rules.close();
-  }
+  const results = await runEach(
+    games as SeedGame[],
+    rules,
+    `Drafting with ${WRITE_UP_MODEL}, judged by ${WRITE_UP_JUDGE_MODEL} (signed in by ${signIn})`,
+    (game) => draftAndJudge(client, game, rules.reader),
+  );
 
   const summary = summarize(results);
   console.log(`\n${formatScorecard(summary, results)}`);
@@ -208,16 +170,8 @@ export async function main(argv: string[], deps: WriteUpEvalDeps = {}): Promise<
     summary,
     results,
   };
-  (deps.writeResults ?? ((json) => writeFileSync(RESULTS_PATH, json)))(`${JSON.stringify(report, null, 2)}\n`);
+  writeReport(report, RESULTS_PATH, deps.writeResults);
   return summary.ok ? 0 : 1;
 }
 
-if (import.meta.main) {
-  main(process.argv.slice(2)).then(
-    (code) => (process.exitCode = code),
-    (err: unknown) => {
-      console.error(errorMessage(err));
-      process.exitCode = 1;
-    },
-  );
-}
+if (import.meta.main) exitWith(() => main(process.argv.slice(2)));

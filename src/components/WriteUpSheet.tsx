@@ -15,6 +15,7 @@ import {
 import Backdrop from './Backdrop';
 import Notice from './Notice';
 import { PlusIcon } from './Icons';
+import ToolIdeas from './ToolIdeas';
 import { fieldClass, fieldLabelClass } from './formClasses';
 import {
   addSectionClass,
@@ -51,6 +52,8 @@ interface Props {
   img?: string;
   /** The draft to start from. */
   draft: DraftSection[];
+  /** What the run's tools job said, for the ideas under the sections to say when there are none. */
+  toolsNote: string | null;
   /** Published: the draft is gone, and the game has a write-up. */
   onPublished: () => void;
   /** Drafted again: this is the draft now. */
@@ -77,6 +80,8 @@ type Busy = 'publishing' | 'drafting' | 'discarding' | null;
  *     API makes on their count, lengths and headings.
  *   - Draft again replaces them with a new draft, Discard deletes the draft.
  *   - Close keeps the draft, to come back to.
+ * Under the sections are the tools Claude suggested for the game (ToolIdeas),
+ * each opened as a GitHub issue by the owner's hand or dismissed.
  * A refusal shows in a Notice just above the footer, in sight however far
  * the sections have scrolled, and keeps the sheet open; while a call is in
  * flight nothing closes it. Adding or removing a section moves focus to a
@@ -91,6 +96,7 @@ export default function WriteUpSheet({
   name,
   img,
   draft,
+  toolsNote,
   onPublished,
   onRedrafted,
   onDiscarded,
@@ -251,6 +257,7 @@ export default function WriteUpSheet({
             <PlusIcon />
             Add a section
           </button>
+          <ToolIdeas gameId={gameId} name={name} note={toolsNote} />
         </div>
         {/* Out of the scrolling sections, just above the footer, so what a
             footer button started is in sight however far they scrolled. */}

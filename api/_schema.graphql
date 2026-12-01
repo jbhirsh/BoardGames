@@ -40,6 +40,9 @@ type Query {
   "Owner, as JSON: a collection game's write-up as Claude drafted it, waiting to be published or discarded; null when there is none."
   writeUpDraft(id: String!): WriteUpDraft
 
+  "Owner, as JSON: the tools Claude suggested for a collection game that the owner hasn't dismissed, in the order suggested."
+  toolIdeas(id: String!): [ToolIdea!]!
+
   """
   Owner, as JSON: where a collection game's latest fill-in run stands, read
   from GitHub when it is asked (nothing polls). `available` is false where
@@ -158,6 +161,13 @@ type Mutation {
   discardWriteUp(id: String!): Boolean!
 
   """
+  Owner (JSON): hides one of a game's tool ideas for good (NO_SUCH_IDEA if the
+  game has no such idea). The idea stays, hidden, so no later run suggests it
+  again.
+  """
+  dismissToolIdea(id: String!, ideaId: Int!): Boolean!
+
+  """
   Owner (JSON): starts the fill-in run for a game on Coming Soon or in the
   collection, or answers the one already going: a game has one run at a time.
   Refused, each with its own code, where this deployment can't reach GitHub
@@ -165,7 +175,7 @@ type Mutation {
   (NOT_IN_COLLECTION), one moved or removed as it started (GAME_MOVED), and
   when GitHub won't start it (DISPATCH_FAILED); the game is untouched then.
   """
-  startFillIn(id: String!): FillInRun!
+  startFillIn(id: String!, toolsOnly: Boolean): FillInRun!
 }
 
 type Subscription {
@@ -366,6 +376,20 @@ type DraftSection {
   heading: String!
   body: String!
   unsourced: [String!]!
+}
+
+"A tool Claude suggested for a game, for the owner alone: what it does at the table, how it might be built and whether the site could build it."
+type ToolIdea {
+  id: Int!
+  name: String!
+  "What it does at the table."
+  does: String!
+  "How it might be built."
+  how: String!
+  "yes: all of it could be built; partly: only part of what it does."
+  possible: String!
+  "Why it would help this game."
+  why: String!
 }
 
 "Where a fill-in run, or one of its jobs, stands. NONE: no run, or one GitHub no longer has."

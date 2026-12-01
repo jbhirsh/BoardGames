@@ -56,6 +56,7 @@ variables below, in
 | `npm run test:mutation` | StrykerJS over the whole scope; `npx stryker run --mutate <file>` while iterating, report in `reports/mutation/` |
 | `ANTHROPIC_API_KEY=... TURSO_DATABASE_URL=... TURSO_READ_TOKEN=... npm run eval` | the rules assistant against `eval/golden-set.json`, each entry three times (real Claude calls: Haiku answers, Sonnet judges), on the eval's own key, reading the rules text from the preview database and first checking the golden set's quotes are in it; CI signs in by workload identity instead of a key (`eval.yml`) |
 | `ANTHROPIC_API_KEY=... TURSO_DATABASE_URL=... TURSO_READ_TOKEN=... npm run eval:write-up` | the write-up drafts (`api/_lib/writeUp.ts`) for ten collection games, each judged by Sonnet for grounding, house style and being a summary rather than the rules, against the collection's own write-up; fails when fewer than 8 of the 10 are free of claims their sources don't support, or on any error, and reports the drafts' latency (real Claude calls, about a dollar or two a run). CI runs it in `eval.yml`'s required job when that code changes, by workload identity |
+| `ANTHROPIC_API_KEY=... TURSO_DATABASE_URL=... TURSO_READ_TOKEN=... npm run eval:tools` | the tools Claude suggests (`api/_lib/toolIdeas.ts`) for ten collection games (three with a score pad the site already has), each judged by Sonnet for being useful to that game, buildable by the site and not already there; fails when fewer than 8 of the 10 games pass, or on any error, and reports the latency (real Claude calls, about a dollar or two a run). CI runs it in `eval.yml`'s required job when that code changes, by workload identity |
 | `npm run bench:cold` | the API's cold start, run under Node 24 as CI does (`npx -y node@24 scripts/bench-cold.ts` when yours differs): `vercel build` offline, then jbhirsh/ci's `probe/node` from a clone of it beside this one, `../ci` (`CI_TOOLING_DIR` names another; `git clone https://github.com/jbhirsh/ci ../ci` once, `git -C ../ci pull` to follow main): the cold phases' medians and the slowest imports. It refuses a `.vercel/` holding a real project link or an `.env.*` file; `bench.yml` runs it in CI |
 | `npm run pr-gif -- <scenario.ts>` | a scenario's before/after GIFs, into `pr-gif/`, to try one before pushing it: PR GIFs (`pr-gif.yml`) records each scenario a PR changes in Actions, and `pr-gif-attach.yml` attaches them to the PR (by hand, PR GIFs records any scenario) |
 
@@ -70,7 +71,7 @@ tests a push can affect plus the build on push; both do nothing when `$CI` is se
 | Claude Review (`claude-review.yml`) | jbhirsh/ci's AI review; this repo's guide is `.github/claude-review.md` |
 | StrykerJS (`mutation.yml`) | mutation testing of the lines a PR changed; the monthly full sweep (`mutation-sweep.yml`) isn't a PR check |
 | E2E Tests (Playwright) (`e2e.yml`) | the e2e suite in WebKit, on a desktop and an iPhone, and the screenshots visual review compares |
-| Answer-Quality Eval (`eval.yml`) | the rules assistant against the golden set, and the write-up drafts against ten games' sources (at least 8 of 10 grounded), each when its own code changes |
+| Answer-Quality Eval (`eval.yml`) | the rules assistant against the golden set, the write-up drafts against ten games' sources (at least 8 of 10 grounded) and the tool suggestions for ten games (at least 8 of 10 with sound tools), each when its own code changes |
 | PR description (`pr-description.yml`) | the PR's description held to the shared shape (jbhirsh/ci's `PR description`) |
 | `Visual changes` (`visual-review.yml`) | visual review: this PR's screenshots against main's, with the before/after table in its description; a commit status from GitHub Actions, not a check run |
 | Secret scan, `semgrep-cloud-platform/scan`, Vercel, API smoke test | secrets, static analysis, the deploy, and its live API (`smoke.yml`) |
@@ -95,7 +96,8 @@ The CI tooling is shared with fog-and-frontier and sift from
   own, so a run of evals can't spend the chat's. The rule's IDs are in `eval.yml`. `fill-in.yml`
   (the Fill in button's run, a `workflow_dispatch`) signs in through the same rule, so its drafts
   bill that workspace; if the rule names a workflow or a branch as well as the events, add
-  `fill-in.yml` and `main`.
+  `fill-in.yml` and `main`. Its tools job also reads this repository's issues, with the run's own
+  token (`issues: read`, so it doesn't suggest a tool already filed); nothing in it writes one.
 - **The Fill in button's token:** `GITHUB_DISPATCH_TOKEN` in Vercel, Production only: a
   fine-grained token for this repository alone with Actions read and write, and Metadata read,
   which GitHub adds. It has no Checks permission to give, and needs none: the site reads a run's

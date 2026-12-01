@@ -1,7 +1,8 @@
 // The owner's write-up sheet (#391): on a game moved from the wishlist, with
 // no write-up yet, the owner opens its card's More and taps Draft now in its
 // Fill in box, the draft opens in the sheet, the owner renames its first
-// section and publishes it, and the open card shows it.
+// section, turns a suggested tool away under the sections (Dismiss), and
+// publishes it, and the open card shows it.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/write-up.ts
 //
@@ -9,7 +10,7 @@
 // stubs' (e2e/games.ts): the games query answers with Lost Cities on the
 // shelf, its write-up the published one once it is. It needs this change's
 // box, so main's recording ("before") fails and PR GIFs leaves it out.
-import { LOST_CITIES_DRAFT, movedAnswer, withWriteUp } from '../../e2e/games.ts';
+import { LOST_CITIES_DRAFT, LOST_CITIES_IDEAS, movedAnswer, withWriteUp } from '../../e2e/games.ts';
 import { asOwner, clickInShot } from '../gif-shots.ts';
 import type { Scenario } from '../gif-types.ts';
 
@@ -23,10 +24,16 @@ export default {
   setup: async (page) => {
     const shelf = movedAnswer(ID, { status: 'OWNED', group: 'strat' });
     let published: Array<{ heading: string; body: string }> | null = null;
+    let ideas = LOST_CITIES_IDEAS;
     await asOwner(page, {
       Games: () => (published ? withWriteUp(shelf, ID, published) : shelf),
       WriteUpDraft: () => ({ writeUpDraft: null }),
       DraftWriteUp: () => ({ draftWriteUp: { sections: LOST_CITIES_DRAFT } }),
+      ToolIdeas: () => ({ toolIdeas: ideas }),
+      DismissToolIdea: ({ ideaId }) => {
+        ideas = ideas.filter((idea) => idea.id !== ideaId);
+        return { dismissToolIdea: true };
+      },
       PublishWriteUp: ({ sections }) => {
         published = sections as Array<{ heading: string; body: string }>;
         return { publishWriteUp: published };
@@ -52,6 +59,9 @@ export default {
     await page.keyboard.press('ControlOrMeta+A');
     await page.keyboard.type('Five Expeditions', { delay: 150 });
     await page.waitForTimeout(800);
+    // The tools Claude suggested, under the sections: the first turned away.
+    await clickInShot(page, gif, sheet.getByRole('button', { name: 'Dismiss: Expedition tracker' }));
+    await page.waitForTimeout(1200);
     await gif.click(page, sheet.getByRole('button', { name: 'Publish' }));
     await sheet.waitFor({ state: 'hidden' });
     await page.waitForTimeout(1000);

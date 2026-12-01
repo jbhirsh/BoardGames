@@ -35,7 +35,11 @@ const run = (state: string, summary: string | null = null, available = true) => 
 const DRAFT = { sections: [{ heading: 'The Idea', body: 'A jewel thief.', unsourced: [] }] };
 
 function renderBox(handlers: Handlers) {
-  const spy = stubGraphql({ WriteUpDraft: () => ({ writeUpDraft: null }), ...handlers });
+  const spy = stubGraphql({
+    WriteUpDraft: () => ({ writeUpDraft: null }),
+    ToolIdeas: () => ({ toolIdeas: [] }),
+    ...handlers,
+  });
   render(
     <AuthContext.Provider value={{ admin: true, loaded: true, refresh: vi.fn(async () => {}) }}>
       <CollectionFixture>
@@ -130,6 +134,83 @@ describe('the Fill in box, its run', () => {
     expect(within(box()).getByText('A draft is waiting for you')).toBeInTheDocument();
     expect(within(box()).getByRole('button', { name: 'Review the draft' })).toBeInTheDocument();
     expect(within(box()).queryByRole('button', { name: 'Fill in' })).toBeNull();
+  });
+
+  it('shows both jobs’ lines together, and passes the tools job’s to the sheet for its ideas to say why there are none', async () => {
+    renderBox({
+      FillInRun: () => ({
+        fillInRun: {
+          ...run('SUCCEEDED').fillInRun,
+          jobs: [
+            { name: 'write-up', state: 'SUCCEEDED', summary: 'Drafted: 1 section' },
+            { name: 'tools', state: 'SUCCEEDED', summary: 'No tools worth suggesting' },
+          ],
+        },
+      }),
+      WriteUpDraft: () => ({ writeUpDraft: DRAFT }),
+    });
+    expect(await within(box()).findByText('Drafted: 1 section · No tools worth suggesting')).toBeInTheDocument();
+    fireEvent.click(within(box()).getByRole('button', { name: 'Review the draft' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Write-up: Suspicion' });
+    expect(await within(sheet).findByText('No tools worth suggesting')).toBeInTheDocument();
+  });
+
+  it('opens the tool ideas from the tools line when no draft is waiting, and closes them', async () => {
+    renderBox({
+      FillInRun: () => ({
+        fillInRun: {
+          ...run('SUCCEEDED').fillInRun,
+          jobs: [{ name: 'tools', state: 'SUCCEEDED', summary: 'Suggested: 1 tool' }],
+        },
+      }),
+      ToolIdeas: () => ({
+        toolIdeas: [
+          {
+            id: 1,
+            name: 'Clue tracker',
+            does: 'Tracks clues.',
+            how: 'Counters.',
+            possible: 'yes',
+            why: 'Hard to remember.',
+          },
+        ],
+      }),
+    });
+    fireEvent.click(await within(box()).findByRole('button', { name: 'Suggested: 1 tool' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Tool ideas: Suspicion' });
+    expect(await within(sheet).findByText('Clue tracker')).toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('keeps the tools line plain text when a draft is waiting, its ideas being in the draft’s sheet', async () => {
+    renderBox({
+      FillInRun: () => ({
+        fillInRun: {
+          ...run('SUCCEEDED').fillInRun,
+          jobs: [{ name: 'tools', state: 'SUCCEEDED', summary: 'Suggested: 1 tool' }],
+        },
+      }),
+      WriteUpDraft: () => ({ writeUpDraft: DRAFT }),
+    });
+    expect(await within(box()).findByText('Suggested: 1 tool')).toBeInTheDocument();
+    expect(within(box()).queryByRole('button', { name: 'Suggested: 1 tool' })).toBeNull();
+  });
+
+  it('says why a failed run failed in the words of the first job that failed, the tools job’s included', async () => {
+    renderBox({
+      FillInRun: () => ({
+        fillInRun: {
+          ...run('FAILED').fillInRun,
+          jobs: [
+            { name: 'write-up', state: 'SUCCEEDED', summary: 'Drafted: 1 section' },
+            { name: 'tools', state: 'FAILED', summary: "No ideas: Claude's spend cap is reached." },
+          ],
+        },
+      }),
+    });
+    expect(await within(box()).findByRole('alert')).toHaveTextContent("No ideas: Claude's spend cap is reached.");
+    expect(within(box()).getByRole('link', { name: 'See the run on GitHub' })).toHaveAttribute('href', RUN_URL);
   });
 
   it('says nothing of a finished run whose draft is gone, and offers Fill in again', async () => {

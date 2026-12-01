@@ -31,7 +31,7 @@ const DRAFT = { sections: [{ heading: 'The Idea', body: 'A jewel thief.', unsour
 const NO_RUN = { fillInRun: { available: true, state: 'NONE', url: null, jobs: [] } };
 
 function renderBox(handlers: Handlers, { game = moved(), admin = true, open = true } = {}) {
-  const spy = stubGraphql({ FillInRun: () => NO_RUN, ...handlers });
+  const spy = stubGraphql({ FillInRun: () => NO_RUN, ToolIdeas: () => ({ toolIdeas: [] }), ...handlers });
   const reload = vi.fn();
   const view = render(
     <AuthContext.Provider value={{ admin, loaded: true, refresh: vi.fn(async () => {}) }}>
@@ -157,7 +157,7 @@ describe('FillInBox', () => {
     expect(within(box()).queryByRole('button')).toBeNull();
     expect(reload).toHaveBeenCalled();
     await waitFor(() => expect(within(box()).getByText('Filled in: write-up published.')).toHaveFocus());
-    expect(names(spy)).toEqual(['WriteUpDraft', 'FillInRun', 'PublishWriteUp']);
+    expect(names(spy)).toEqual(['WriteUpDraft', 'FillInRun', 'ToolIdeas', 'PublishWriteUp']);
   });
 
   it('goes back to Draft now once the draft is discarded, giving its name focus', async () => {

@@ -28,7 +28,6 @@
 // Imports only what Node loads as it stands (no Sentry; its siblings by
 // their `.ts` names).
 
-import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import Anthropic from '@anthropic-ai/sdk';
 import { eq } from 'drizzle-orm';
@@ -37,11 +36,11 @@ import type { Env } from '../api/_db/connection.ts';
 import { games } from '../api/_db/schema.ts';
 import { COLLECTION, saveDraft, sourceOf } from '../api/_db/writeUpStore.ts';
 import { CLAUDE_MAX_RETRIES } from '../api/_lib/claude.ts';
-import { oneLine } from '../api/_lib/github.ts';
 import { SLUG_RE } from '../api/_lib/slug.ts';
 import { requestDraft } from '../api/_lib/writeUp.ts';
 import { draftFrom, DraftRefused, type Ask } from '../api/_lib/writeUpRun.ts';
 import { openFor } from './db.ts';
+import { plural, writeResult, type Outcome } from './fill-in-job.ts';
 
 /** What a run reaches outside itself. */
 export interface WriteUpDeps {
@@ -49,14 +48,6 @@ export interface WriteUpDeps {
   ask: Ask;
   now?: () => number;
 }
-
-/** What the job came to: whether a draft was saved, and its one line. */
-export interface Outcome {
-  ok: boolean;
-  line: string;
-}
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** "Drafted: 3 sections, 2 to check": what was drafted, and how many names and numbers no source holds. */
 export function draftedLine(sections: number, toCheck: number): string {
@@ -82,16 +73,6 @@ export async function draftGame(deps: WriteUpDeps, id: string): Promise<Outcome>
     if (err instanceof DraftRefused) return { ok: false, line: err.line };
     throw err;
   }
-}
-
-/** The line a step's output carries: one line, as the site reads it. */
-const outputLine = (line: string) => oneLine(line) ?? 'No result';
-
-/** Where the job's result goes: the step's output file (`GITHUB_OUTPUT`), or the log. */
-function writeResult(env: Env, line: string): void {
-  const text = outputLine(line);
-  if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `summary=${text}\n`);
-  console.log(text);
 }
 
 /** The real thing: Claude signed in from the environment (the SDK trades the identity token), with its own retries off. */

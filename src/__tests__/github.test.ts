@@ -34,6 +34,16 @@ describe('dispatch', () => {
     expect(init?.headers).toMatchObject({ Authorization: 'Bearer token-123', 'X-GitHub-Api-Version': '2022-11-28' });
   });
 
+  it('asks for the tools job alone, as Suggest more does, with the game', async () => {
+    const fetchFn = fake(() => json({ workflow_run_id: 7 }));
+    expect(await client(fetchFn).dispatch('lost-cities', true)).toBe(7);
+    const sent: { inputs: unknown } = JSON.parse(fetchFn.mock.calls[0][1]?.body as string);
+    expect(sent.inputs).toEqual({
+      game: 'lost-cities',
+      tools_only: 'true',
+    });
+  });
+
   it.each([
     ['a 204 with no run', () => new Response(null, { status: 204 })],
     ['an answer without the run id', () => json({ run_url: 'x' })],

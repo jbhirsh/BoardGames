@@ -263,6 +263,41 @@ export const writeUpDrafts = sqliteTable('write_up_drafts', {
   createdAt: integer('created_at').notNull(),
 });
 
+/** How possible a tool idea is for the site to build: all of it, or only part of what it describes. */
+export const TOOL_POSSIBLE = ['yes', 'partly'] as const;
+
+/**
+ * A tool Claude suggests for a collection game (api/_lib/toolIdeas.ts,
+ * #391): what would help at the table (a score pad, a setup checklist, a
+ * round tracker), saved by the fill-in run's tools job for the owner to read
+ * in the write-up sheet, where each is opened as a GitHub issue by the
+ * owner's own hand or dismissed. The site never writes to GitHub. `does` is
+ * what the tool does at the table, `how` how it might be built and
+ * `possible` whether the site could build it; an idea that couldn't is never
+ * saved. A dismissed idea stays, hidden, so a later run doesn't suggest it
+ * again. Apart from `games` for the same reason as `write_up_drafts`: the
+ * games answer never carries it. Removing a game deletes its ideas
+ * (api/_resolvers/removal.ts).
+ */
+export const toolIdeas = sqliteTable(
+  'tool_ideas',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    gameId: text('game_id')
+      .notNull()
+      .references(() => games.id),
+    name: text('name').notNull(),
+    does: text('does').notNull(),
+    how: text('how').notNull(),
+    possible: text('possible', { enum: TOOL_POSSIBLE }).notNull(),
+    why: text('why').notNull(),
+    dismissed: integer('dismissed', { mode: 'boolean' }).notNull().default(false),
+    /** When it was suggested, in ms. */
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('tool_ideas_game_idx').on(t.gameId), oneOf('tool_ideas_possible_ok', t.possible, TOOL_POSSIBLE)],
+);
+
 /**
  * A game's fill-in run (.github/workflows/fill-in.yml, #391): the one GitHub
  * Actions run the owner's Fill in button started for it, the latest, so one
