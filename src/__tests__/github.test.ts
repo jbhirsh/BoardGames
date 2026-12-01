@@ -28,15 +28,29 @@ describe('dispatch', () => {
     expect(init?.method).toBe('POST');
     expect(JSON.parse(init?.body as string)).toEqual({
       ref: 'main',
-      inputs: { game: 'lost-cities' },
+      inputs: { game: 'lost-cities', part: 'find', review_run: '' },
       return_run_details: true,
     });
     expect(init?.headers).toMatchObject({ Authorization: 'Bearer token-123', 'X-GitHub-Api-Version': '2022-11-28' });
   });
 
+  it('asks for the part and the review run it settles, and refuses a review run that is not an id', async () => {
+    const fetchFn = fake(() => json({ workflow_run_id: 7 }));
+    await client(fetchFn).dispatch('azul', { part: 'publish', reviewRun: 55 });
+    expect((JSON.parse(fetchFn.mock.calls[0][1]?.body as string) as { inputs: unknown }).inputs).toEqual({
+      game: 'azul',
+      part: 'publish',
+      review_run: '55',
+    });
+    await expect(client(fetchFn).dispatch('azul', { part: 'draft', reviewRun: -1 })).rejects.toBeInstanceOf(
+      GithubError,
+    );
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
   it('asks for the tools job alone, as Suggest more does, with the game', async () => {
     const fetchFn = fake(() => json({ workflow_run_id: 7 }));
-    expect(await client(fetchFn).dispatch('lost-cities', true)).toBe(7);
+    expect(await client(fetchFn).dispatch('lost-cities', { toolsOnly: true })).toBe(7);
     const sent: { inputs: unknown } = JSON.parse(fetchFn.mock.calls[0][1]?.body as string);
     expect(sent.inputs).toEqual({
       game: 'lost-cities',
@@ -199,5 +213,41 @@ describe('the parsers', () => {
     for (const bad of [{ workflow_run_id: 0 }, { workflow_run_id: 1.5 }, {}, null, 'x'])
       expect(parseDispatch(bad)).toBeNull();
     expect(parseRun({ id: 1, status: 'queued', conclusion: null })).toEqual({ id: 1, state: 'running' });
+  });
+});
+
+describe('reviewZip', () => {
+  const listing = (over: object = {}) => ({
+    artifacts: [{ id: 9, name: 'rulebook-review', expired: false, size_in_bytes: 500, ...over }],
+  });
+
+  it('lists the run’s artifact by name, then downloads the live one', async () => {
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(json(listing()))
+      .mockResolvedValueOnce(new Response(new Uint8Array([1, 2, 3])));
+    expect(await client(fetchFn).reviewZip(31)).toEqual(new Uint8Array([1, 2, 3]));
+    expect(fetchFn.mock.calls[0][0]).toBe(
+      'https://api.github.com/repos/jbhirsh/BoardGames/actions/runs/31/artifacts?name=rulebook-review&per_page=10',
+    );
+    expect(fetchFn.mock.calls[1][0]).toBe('https://api.github.com/repos/jbhirsh/BoardGames/actions/artifacts/9/zip');
+  });
+
+  it('answers none for no artifact, an expired one or a download that is gone', async () => {
+    expect(await client(fake(() => json({ artifacts: [] }))).reviewZip(31)).toBeNull();
+    expect(await client(fake(() => json(listing({ expired: true })))).reviewZip(31)).toBeNull();
+    const gone = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(json(listing()))
+      .mockResolvedValueOnce(new Response('', { status: 410 }));
+    expect(await client(gone).reviewZip(31)).toBeNull();
+  });
+
+  it('refuses an artifact too large to be a review, and an answer that is not a listing', async () => {
+    await expect(client(fake(() => json(listing({ size_in_bytes: 99_000_000 })))).reviewZip(31)).rejects.toBeInstanceOf(
+      GithubError,
+    );
+    await expect(client(fake(() => json({ nope: 1 }))).reviewZip(31)).rejects.toBeInstanceOf(GithubError);
+    await expect(client(fake(() => json({}))).reviewZip(0)).rejects.toBeInstanceOf(GithubError);
   });
 });
