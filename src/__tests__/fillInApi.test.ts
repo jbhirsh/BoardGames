@@ -410,11 +410,11 @@ describe('the rulebook under review', () => {
         url: 'https://www.example.com/azul.pdf',
         pictures: [WEBP, WEBP2].map((p) => `data:image/webp;base64,${Buffer.from(p).toString('base64')}`),
         checks: [
-          { label: 'Source', ok: true, note: "The publisher's own site" },
-          { label: 'This game', ...ok },
-          { label: 'Its edition', ...ok },
-          { label: 'In English', ...ok },
-          { label: 'The full rules', ok: false, note: 'Looks like a summary.' },
+          { label: 'Source', ok: true, note: 'the publisher' },
+          { label: 'Right game', ...ok },
+          { label: 'Right edition', ...ok },
+          { label: 'English', ...ok },
+          { label: 'Full rules', ok: false, note: 'Looks like a summary.' },
         ],
       },
     });
@@ -427,6 +427,19 @@ describe('the rulebook under review', () => {
     expect(res.data).toMatchObject({ rulebookReview: { publisher: 'Plan B Games', sourceWords: 'x' } });
   });
 
+  it("says where a copy from another site came from, with its host, where the publisher's own needs no more", async () => {
+    const pick = reviewPick({ source: 'elsewhere' });
+    await started(reviewZip(reviewJson({ pick, sourceWords: "Not the publisher's: a copy from another site" })));
+    const res = await asOwner(REVIEW, { id: 'azul' });
+    const { checks } = (res.data as { rulebookReview: { checks: { label: string; ok: boolean; note: string }[] } })
+      .rulebookReview;
+    expect(checks[0]).toEqual({
+      label: 'Source',
+      ok: false,
+      note: "Not the publisher's: a copy from another site, www.example.com",
+    });
+  });
+
   it('says so, in one check, when Claude could not open the PDF', async () => {
     const pick = reviewPick({ unreadable: true });
     await started(reviewZip(reviewJson({ pick })));
@@ -435,7 +448,7 @@ describe('the rulebook under review', () => {
       rulebookReview: {
         checks: [
           { label: 'Source', ok: true },
-          { label: 'This game', ...ok },
+          { label: 'Right game', ...ok },
           { label: 'Opened by Claude', ok: false },
         ],
       },
