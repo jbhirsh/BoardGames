@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, CHAT_ANSWER, authRefusal, operationOf, refusal, stubAuth, stubOperation } from './fixtures';
 import { artPath } from './fixtures/files';
-import { movedAnswer } from './games';
+import { LOST_CITIES_DRAFT, movedAnswer } from './games';
 
 /**
  * Visual regression's pages and states (the visual*.spec.ts files), and how
@@ -614,7 +614,55 @@ export const GAMES_STATES: Scenario[] = [
       await change.scrollIntoViewIfNeeded();
     },
   },
+  {
+    // Its Fill in box (#391), under the pencil and bin: no write-up yet, Draft now.
+    name: 'fill-in-owner',
+    open: async (page) => {
+      await fillingIn(page);
+      const box = page.getByRole('region', { name: 'Fill in this game' });
+      await expect(box.getByRole('button', { name: 'Draft now' })).toBeVisible();
+      await box.scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    // The draft in its sheet, the draft's check under the section it is about.
+    name: 'write-up-sheet',
+    open: async (page) => {
+      await answer(page, 'DraftWriteUp', { draftWriteUp: { sections: LOST_CITIES_DRAFT } });
+      await fillingIn(page);
+      await page.getByRole('button', { name: 'Draft now' }).click();
+      const check = page.getByRole('dialog').getByText(/^Check:/);
+      await expect(check).toBeVisible();
+      await check.scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    // A refused draft (the spend cap reached), in the box in the API's words.
+    name: 'write-up-refused',
+    open: async (page) => {
+      await answer(
+        page,
+        'DraftWriteUp',
+        refusal(429, 'SPEND_LIMIT', "Claude's spend cap is reached, so there are no drafts until it resets."),
+      );
+      await fillingIn(page);
+      await page.getByRole('button', { name: 'Draft now' }).click();
+      const box = page.getByRole('region', { name: 'Fill in this game' });
+      await expect(box.getByRole('alert')).toBeVisible();
+      await box.scrollIntoViewIfNeeded();
+    },
+  },
 ];
+
+/** The owner, signed in, on the grid, with Lost Cities moved to the shelf and no write-up yet (#391). */
+async function fillingIn(page: Page): Promise<void> {
+  await answer(page, 'Session', { session: { admin: true } });
+  await answer(page, 'PendingSuggestions', { pendingSuggestions: [] });
+  await answer(page, 'Games', movedAnswer('lost-cities', { status: 'OWNED', group: 'strat' }));
+  await page.goto('/?v=grid&q=lost%20cities');
+  // The box reads the draft once the card is open.
+  await page.getByRole('button', { name: 'More about Lost Cities' }).click();
+}
 
 /** The rest of the app's states, shot on the desktop. */
 export const MORE: Scenario[] = [

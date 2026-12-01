@@ -169,6 +169,35 @@ export function movedAnswer(
   };
 }
 
+/**
+ * A drafted write-up for Lost Cities, as the API answers draftWriteUp and
+ * writeUpDraft (#391): its second section with words the draft's check
+ * found in none of its sources.
+ */
+export const LOST_CITIES_DRAFT = [
+  {
+    heading: 'The Expeditions',
+    body: 'Two players race to fund expeditions to five lost cities, laying cards in rising order. Every card you play is one your rival can no longer use, and every card you hold back may never come again.',
+    unsourced: [],
+  },
+  {
+    heading: 'Commit or Hold Back',
+    body: 'An expedition costs points before it pays them, so starting one late can sink you. Reiner Knizia’s tension builds to the last card: it is quick, tense and endlessly replayable.',
+    unsourced: ['Reiner', 'Knizia'],
+  },
+];
+
+/** A games answer with the collection game `id`'s write-up (`detail`) set to `sections`, as publishing one leaves it. */
+export function withWriteUp<T extends { games: { collection: Array<{ id: string; detail: unknown[] }> } }>(
+  answer: T,
+  id: string,
+  sections: Array<{ heading: string; body: string }>,
+): T {
+  const copy = structuredClone(answer);
+  for (const g of copy.games.collection) if (g.id === id) g.detail = sections;
+  return copy;
+}
+
 /** The collection as the page shows it with the stub's answer: each game with its fixture weight and honours. */
 function withFixture<T extends { bgg?: number }>(t: T): T {
   if (t.bgg === undefined) return t;
