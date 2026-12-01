@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { WISHLIST_TYPES } from '../data/keywords';
 import { GAME_MAX, GAME_MIN, NAME_MAX, NOTE_MAX } from '../data/suggestionLimits';
 import { getDisplayName, setDisplayName } from '../client/displayName';
 import { useWishlistItems } from '../context/useWishlistItems';
@@ -13,8 +12,10 @@ import {
   fetchPending,
   previewGame,
   type ApprovalChoice,
+  type BoxArtPick,
   type PendingSuggestion,
 } from '../client/adminApi';
+import BoxArtPicker from './BoxArtPicker';
 import Notice from './Notice';
 import PreviewCard from './PreviewCard';
 import BggMatchSheet from './BggMatchSheet';
@@ -70,6 +71,8 @@ function QueueRow({
   const [lookingFor, setLookingFor] = useState<string | null>(item.game);
   const [error, setError] = useState<string | null>(null);
   const [choosing, setChoosing] = useState(false);
+  // The cover the owner picked and framed for this game's box art, if any.
+  const [art, setArt] = useState<BoxArtPick | null>(null);
   const inFlight = useRef<AbortController | null>(null);
 
   // Sends a lookup (`queued`: once the rows before it have had theirs),
@@ -132,8 +135,14 @@ function QueueRow({
     // After an outage the server tries the lookup again; any other miss is
     // approved without details, as the row showed it.
     if (current?.outcome === 'unavailable') onDecide(item, 'approve', rename);
-    else if (current) onDecide(item, 'approve', { ...rename, details: current.details ?? null });
-    else if (renamed && !lookingUp) lookUp(typed);
+    else if (current) {
+      const bggId = current.details?.bggId;
+      onDecide(item, 'approve', {
+        ...rename,
+        details: current.details ?? null,
+        ...(art && bggId !== undefined ? { art } : {}),
+      });
+    } else if (renamed && !lookingUp) lookUp(typed);
     else onDecide(item, 'approve', rename);
   };
 
@@ -199,6 +208,9 @@ function QueueRow({
       <div className="empty:hidden">
         {lookingUp && <p className={adminMutedClass}>Looking up “{typed}” on BoardGameGeek…</p>}
         {!lookingUp && current?.details && <PreviewCard details={current.details} queued />}
+        {!lookingUp && current?.details && (
+          <BoxArtPicker bggId={current.details.bggId} name={current.details.name || typed} onChange={setArt} />
+        )}
         {!lookingUp && notice && (
           <Notice tone="warning" live={false} className="mt-0.5">
             {notice}
@@ -369,6 +381,8 @@ function AddGameForm() {
   const [looked, setLooked] = useState<Looked | null>(null);
   const [lookingUp, setLookingUp] = useState(false);
   const [choosing, setChoosing] = useState(false);
+  // The cover the owner picked and framed for the game's box art, if any.
+  const [art, setArt] = useState<BoxArtPick | null>(null);
   const uid = useId();
 
   const typed = game.trim();
@@ -423,6 +437,7 @@ function AddGameForm() {
       name: trimmedName,
       note: note.trim(),
       details: current.details ?? null,
+      ...(art && current.details?.bggId !== undefined ? { art } : {}),
     });
     if (!result.ok) {
       setStatus({ kind: 'error', message: result.error });
@@ -487,12 +502,7 @@ function AddGameForm() {
       {/* One live region for the lookup's answer, so the notice in it doesn't announce itself twice. */}
       <div aria-live="polite">
         {found && <PreviewCard details={found} />}
-        {found && (
-          <p className={`${adminMutedClass} mt-2`}>
-            Goes under {sectionName(found.section)}, from BoardGameGeek’s players, weight and categories. Edit changes
-            it.
-          </p>
-        )}
+        {found && <BoxArtPicker bggId={found.bggId} name={found.name || typed} onChange={setArt} />}
         {notice && (
           <Notice tone="warning" live={false} className="mt-2.5">
             {notice}
@@ -519,10 +529,6 @@ function AddGameForm() {
     </form>
   );
 }
-
-/** A section's name as the wishlist heads it ("Heavy Strategy"), for the add form's word on where a game goes. */
-const sectionName = (section: string) =>
-  section in WISHLIST_TYPES ? WISHLIST_TYPES[section as keyof typeof WISHLIST_TYPES] : WISHLIST_TYPES.suggested;
 
 /** Everything the signed-in owner can do that isn't tied to one card. */
 export default function AdminPanel() {

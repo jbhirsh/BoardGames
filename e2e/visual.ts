@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, CHAT_ANSWER, authRefusal, operationOf, refusal, stubAuth, stubOperation } from './fixtures';
 import { artPath } from './fixtures/files';
+import { coverUrl, serveCovers } from './covers';
 import { GAMES, LOST_CITIES_DRAFT, LOST_CITIES_IDEAS, LOST_CITIES_REVIEW, movedAnswer } from './games';
 
 /**
@@ -183,6 +184,119 @@ const MATCH = (year: number) => ({
   weight: null,
   summary: `The ${year} edition: draft habitat tiles and wildlife tokens.`,
 });
+
+/** The owner's box art picker (#408): English editions of one game, drawn covers from the preview origin (covers.ts). */
+const EDITIONS = {
+  outcome: 'found',
+  covers: [
+    { imageId: 11, thumbnail: coverUrl('wide', 0), name: 'Faraway', year: 2021, main: true },
+    { imageId: 12, thumbnail: coverUrl('tall', 1), name: 'Faraway, second printing', year: 2022, main: false },
+    { imageId: 13, thumbnail: coverUrl('square', 2), name: 'Faraway, deluxe', year: 2023, main: false },
+    { imageId: 14, thumbnail: coverUrl('tall', 3), name: 'Faraway, retail', year: 2024, main: false },
+  ],
+};
+
+/** The add form, looked up, with the picker's answer to `covers` (stubbed, or never answered when null). */
+async function openAddPicker(page: Page, covers: unknown): Promise<void> {
+  await answer(page, 'Session', { session: { admin: true } });
+  await answer(page, 'PendingSuggestions', { pendingSuggestions: [] });
+  await answer(page, 'PreviewGame', {
+    previewGame: { ...CASCADIA_PREVIEW, details: { ...CASCADIA_PREVIEW.details, name: 'Faraway', bggId: 385761 } },
+  });
+  if (covers === null) {
+    await page.route(
+      (url) => url.pathname === '/api/graphql',
+      (route) =>
+        operationOf(route.request())?.operationName === 'BoxArtCovers'
+          ? new Promise(() => undefined)
+          : route.fallback(),
+    );
+  } else await answer(page, 'BoxArtCovers', { boxArtCovers: covers });
+  await serveCovers(page);
+  await page.goto('/?c=want&v=grid');
+  const form = page.getByRole('form', { name: 'Add a game' });
+  await form.getByLabel('Game').fill('Faraway');
+  await form.getByRole('button', { name: 'Look up' }).click();
+}
+
+/** The owner's box art picker in every state. */
+export const BOX_ART_PICKER_STATES: Scenario[] = [
+  {
+    name: 'box-art-picker-loading',
+    open: async (page) => {
+      await openAddPicker(page, null);
+      await expect(page.getByText('Looking up the covers…')).toBeVisible();
+    },
+  },
+  {
+    name: 'box-art-picker-covers',
+    open: async (page) => {
+      await openAddPicker(page, EDITIONS);
+      const strip = page.getByRole('radiogroup', { name: 'Box art for Faraway' });
+      await expect(strip.getByRole('radio')).toHaveCount(4);
+      await strip.scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    name: 'box-art-picker-framing',
+    open: async (page) => {
+      await openAddPicker(page, EDITIONS);
+      await page.getByRole('radio', { name: 'Faraway, second printing (2022)' }).check();
+      const preview = page.getByRole('slider', { name: 'Frame the box art for Faraway' });
+      await expect(preview.getByRole('presentation')).toBeVisible();
+      await page.getByRole('button', { name: 'Zoom in' }).click();
+      await preview.press('ArrowDown');
+      await preview.scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    // Zoomed out past filling: the whole cover inside the square, its border showing.
+    name: 'box-art-picker-whole-cover',
+    open: async (page) => {
+      await openAddPicker(page, EDITIONS);
+      await page.getByRole('radio', { name: 'Faraway, second printing (2022)' }).check();
+      const preview = page.getByRole('slider', { name: 'Frame the box art for Faraway' });
+      await expect(preview.getByRole('presentation')).toBeVisible();
+      const out = page.getByRole('button', { name: 'Zoom out' });
+      while (await out.isEnabled()) await out.click();
+      await preview.scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    name: 'box-art-picker-none',
+    open: async (page) => {
+      await openAddPicker(page, { outcome: 'none', covers: [] });
+      await expect(page.getByRole('radiogroup', { name: 'Box art for Faraway' })).toHaveCount(0);
+      await expect(page.getByText(/keeps its main image/)).toBeVisible();
+    },
+  },
+  {
+    name: 'box-art-picker-failed',
+    open: async (page) => {
+      await openAddPicker(page, { outcome: 'unavailable', covers: [] });
+      const retry = page.getByRole('button', { name: 'Try again' });
+      await expect(retry).toBeVisible();
+      await retry.scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    name: 'box-art-picker-edit',
+    open: async (page) => {
+      await answer(page, 'Session', { session: { admin: true } });
+      await answer(page, 'PendingSuggestions', { pendingSuggestions: [] });
+      await answer(page, 'BoxArtCovers', { boxArtCovers: EDITIONS });
+      await serveCovers(page);
+      await page.goto('/?c=want&v=grid');
+      await page
+        .getByRole('button', { name: /^Edit / })
+        .first()
+        .click();
+      const strip = page.getByRole('radiogroup', { name: /^Box art for / });
+      await expect(strip.getByRole('radio')).toHaveCount(4);
+      await strip.scrollIntoViewIfNeeded();
+    },
+  },
+];
 
 /** A poll of the shelf's first three games, closing on a fixed day so its date never moves. */
 const pollOf = (over: Record<string, unknown> = {}) => ({
@@ -1270,5 +1384,6 @@ export const MORE: Scenario[] = [
   },
   ...LINKS,
   ...GAMES_STATES,
+  ...BOX_ART_PICKER_STATES,
   ...POLL,
 ];

@@ -8,6 +8,7 @@
 
 import {
   AddGameDocument,
+  BoxArtCoversDocument,
   CreatePollDocument,
   DecideByLinkDocument,
   DecideSuggestionDocument,
@@ -91,12 +92,22 @@ const lookedUp = (lookup: ApiOutcome | null): LookedUp => (lookup ? { lookup: OU
 export interface ApprovalChoice {
   game?: string;
   details?: PreviewDetails | null;
+  /** The cover picked and framed for the game's box art, if the owner picked one. */
+  art?: BoxArtPick;
+}
+
+/** A cover picked from a game's editions and how it is framed in the square (see utils/boxArtPlacement.ts). */
+export interface BoxArtPick {
+  imageId: number;
+  zoom: number;
+  x: number;
+  y: number;
 }
 
 export const decideSuggestion = async (
   id: string,
   decision: 'approve' | 'deny',
-  { game, details }: ApprovalChoice = {},
+  { game, details, art }: ApprovalChoice = {},
 ): Promise<Outcome<LookedUp>> =>
   map(
     await request(DecideSuggestionDocument, {
@@ -104,6 +115,7 @@ export const decideSuggestion = async (
       decision: decision === 'approve' ? 'APPROVE' : 'DENY',
       game,
       ...(details !== undefined ? { details: details && storedDetails(details) } : {}),
+      ...(art ? { art } : {}),
     }),
     (data) => lookedUp(data.decideSuggestion.lookup),
   );
@@ -147,10 +159,44 @@ export interface AddGameInput {
   note: string;
   /** What the preview found, or null to add it without details. */
   details: PreviewDetails | null;
+  /** The cover picked and framed for its box art, if the owner picked one. */
+  art?: BoxArtPick;
 }
 
-export const addGame = async ({ game, name, note, details }: AddGameInput): Promise<Outcome> =>
-  map(await request(AddGameDocument, { game, name, note, details: details && storedDetails(details) }), done);
+export const addGame = async ({ game, name, note, details, art }: AddGameInput): Promise<Outcome> =>
+  map(
+    await request(AddGameDocument, {
+      game,
+      name,
+      note,
+      details: details && storedDetails(details),
+      ...(art ? { art } : {}),
+    }),
+    done,
+  );
+
+/** One cover the picker offers: an English edition's picture on BoardGameGeek. */
+export interface BoxArtCover {
+  imageId: number;
+  thumbnail: string;
+  name: string;
+  year?: number;
+  /** The game's own main image, which comes first. */
+  main: boolean;
+}
+
+/** Why there are no covers to pick from, or the covers. */
+export type CoversOutcome = 'found' | 'none' | 'no-token' | 'refused' | 'unavailable';
+
+/** The covers BoardGameGeek lists for a game's English editions, for the picker. */
+export const fetchCovers = async (
+  bggId: number,
+  signal?: AbortSignal,
+): Promise<Outcome<{ outcome: CoversOutcome; covers: BoxArtCover[] }>> =>
+  map(await request(BoxArtCoversDocument, { bggId }, signal), ({ boxArtCovers }) => ({
+    outcome: boxArtCovers.outcome as CoversOutcome,
+    covers: boxArtCovers.covers.map((c) => ({ ...c, year: c.year ?? undefined })),
+  }));
 
 export interface EditGameInput {
   id: string;
@@ -164,6 +210,8 @@ export interface EditGameInput {
     type: string | null;
     /** A BoardGameGeek id to move the game to; its details replace the stored ones except any changed here. */
     bgg?: string;
+    /** The cover picked and framed for its box art; the art it has stays without one. */
+    art?: BoxArtPick;
   };
 }
 
