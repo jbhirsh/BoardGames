@@ -26,6 +26,7 @@
     "preview": "vite preview",
     "eval": "node eval/run-eval.ts",
     "eval:write-up": "node --env-file-if-exists=.env.local eval/write-up/run.ts",
+    "eval:rulebook": "node --env-file-if-exists=.env.local eval/rulebook/run.ts",
     "box-art": "node --env-file-if-exists=.env.local scripts/fetch-box-art.ts",
     "upload-files": "node --env-file-if-exists=.env.local scripts/upload-files.ts",
     "index-files": "node --env-file-if-exists=.env.local scripts/index-files.ts",

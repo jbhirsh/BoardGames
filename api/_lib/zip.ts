@@ -15,8 +15,8 @@ const CENTRAL = 0x02014b50;
 const LOCAL = 0x04034b50;
 
 /** The most files read from a zip, and the most bytes any one may inflate to. */
-export const ZIP_FILES_MAX = 8;
-export const ZIP_FILE_MAX = 4 * 1024 * 1024;
+const ZIP_FILES_MAX = 8;
+const ZIP_FILE_MAX = 4 * 1024 * 1024;
 
 const plainName = (name: string) => /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name);
 
