@@ -14,7 +14,8 @@
 // the environment named, as scripts/index-files.ts takes them, or the
 // development database (DEV_DB_PATH) with none named. It is only read.
 //
-// Needs ImageMagick (`magick`, or `convert` from version 6) on the PATH.
+// Each cover is cut by api/_lib/coverArt.ts with sharp, as a game moved off
+// the wishlist is at its move, so every picture comes out the same.
 // It goes by id through the site's own endpoints, which need no token: an
 // image's sizes come from its id, and a game's main image from the game's
 // id (`bgg`). The main image is usually the front cover scan, but not
@@ -25,40 +26,28 @@
 // COVERS falls back to its main image; a game marked `keep` is left as it is
 // (its picture is already in the store). COVERS is keyed by game id, so a
 // wished-for game that joins the collection under the same id keeps its pick.
-import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import type { Env } from '../api/_db/connection.ts';
 import { games as gamesTable } from '../api/_db/schema.ts';
+import sharp from 'sharp';
+import { cutCover, type CoverCut, type CutCover } from '../api/_lib/coverArt.ts';
 import { openFor } from './db.ts';
 
-const SIZE = 400;
-const QUALITY = '82';
 const UA = 'TheGameRoom-art-script (personal collection site)';
 const ITEM_URL = (bgg: number) => `https://api.geekdo.com/api/geekitems?objectid=${bgg}&objecttype=thing&nosession=1`;
 const IMAGE_URL = (id: number) => `https://api.geekdo.com/api/images/${id}`;
 
-interface Cover {
-  /** The BoardGameGeek image id (the number in its pic<id> file name). */
+/**
+ * A pinned cover: the BoardGameGeek image id (the number in its pic<id> file
+ * name), and how to cut it (coverArt.ts's CoverCut: a box first, where the
+ * square sits, or the whole cover fitted, on bands of its edges' colour or
+ * of `pad`, where the edge is striped or shaded).
+ */
+interface Cover extends CoverCut {
   image: number;
-  /** Cut to this box first: left, top, width, height as fractions of the image. */
-  box?: [number, number, number, number];
-  /**
-   * Where the square sits along the longer side, from 0 (top or left) to 1
-   * (bottom or right). Defaults to the centre, or 0.2 on a tall cover so a
-   * title along the top survives.
-   */
-  focus?: number;
-  /**
-   * Show the whole cover instead, trimmed of white margins and centred in the
-   * square, the bands either side filled with the colour along that edge
-   * (or `pad`, where the edge is striped or shaded).
-   */
-  fit?: boolean;
-  pad?: string;
 }
 type Entry = Cover | { keep: string };
 
@@ -69,15 +58,15 @@ export interface Game {
   bgg: number | undefined;
 }
 
-/** Runs a command and returns what it printed: ImageMagick, here. */
-export type Exec = (cmd: string, args: string[], options?: { stdio: 'ignore' }) => string;
+/** Cuts a downloaded cover as the site's box art: cutCover, with sharp. */
+export type Convert = (bytes: Uint8Array, cut: CoverCut) => Promise<CutCover>;
 
-/** What a run reaches outside itself: the folder it writes under, the network and ImageMagick. */
+/** What a run reaches outside itself: the folder it writes under, the network and the image library. */
 export interface Deps {
   /** The folder the covers are written to. */
   out?: string;
   fetch?: typeof fetch;
-  exec?: Exec;
+  convert?: Convert;
 }
 
 const COVERS: Record<string, Entry> = {
@@ -163,19 +152,6 @@ export async function readGames(db: LibSQLDatabase): Promise<Game[]> {
     .sort((a, b) => a.slug.localeCompare(b.slug));
 }
 
-/** The ImageMagick command on the PATH: `magick`, or version 6's `convert`. */
-export function findMagick(exec: Exec): string {
-  for (const cmd of ['magick', 'convert']) {
-    try {
-      exec(cmd, ['-version'], { stdio: 'ignore' });
-      return cmd;
-    } catch {
-      // Try the next name.
-    }
-  }
-  throw new Error('ImageMagick is needed: neither `magick` nor `convert` is on the PATH');
-}
-
 class Stop extends Error {}
 
 /**
@@ -185,16 +161,10 @@ class Stop extends Error {}
 export async function run(
   games: Game[],
   only: string[],
-  {
-    out = 'box-art',
-    fetch: request = fetch,
-    exec = (cmd, args, options) => execFileSync(cmd, args, { encoding: 'utf8', ...options }),
-  }: Deps = {},
+  { out = 'box-art', fetch: request = fetch, convert = (bytes, cut) => cutCover(bytes, cut, sharp) }: Deps = {},
 ): Promise<number> {
   const unknown = only.filter((slug) => !games.some((g) => g.slug === slug));
   if (unknown.length) throw new Error(`not in the database: ${unknown.join(', ')}`);
-
-  const magick = findMagick(exec);
 
   const get = async (url: string) => {
     // A rate limit, a challenge page or a stall, before the answer or in its
@@ -220,7 +190,6 @@ export async function run(
   };
 
   await mkdir(out, { recursive: true });
-  const work = await mkdtemp(join(tmpdir(), 'box-art-'));
   let written = 0;
   try {
     for (const game of games) {
@@ -264,93 +233,16 @@ export async function run(
         console.warn(`${game.name}: download of image ${cover.image} answered ${file.status}; keeping its picture`);
         continue;
       }
-      const raw = join(work, `${game.slug}.src`);
-      await writeFile(raw, file.body);
-
-      // Cut the box, then the largest square inside it at the focus, or fit
-      // the whole box in the square.
-      const [w, h] = exec(magick, [`${raw}[0]`, '-auto-orient', '-format', '%w %h', 'info:'])
-        .split(' ')
-        .map(Number);
-      const [bl, bt, bw, bh] = cover.box ?? [0, 0, 1, 1];
-      const box = { x: Math.round(bl * w), y: Math.round(bt * h), w: Math.round(bw * w), h: Math.round(bh * h) };
+      const { image, ...cut } = cover;
+      const { webp, width, height } = await convert(file.body, cut);
       const target = join(out, `${game.slug}.webp`);
-      const load = [
-        `${raw}[0]`,
-        '-auto-orient',
-        '-colorspace',
-        'sRGB',
-        '-crop',
-        `${box.w}x${box.h}+${box.x}+${box.y}`,
-        '+repage',
-      ];
-      const save = ['-strip', '-quality', QUALITY, '-define', 'webp:method=6', target];
-      if (cover.fit) {
-        const trimmed = join(work, `${game.slug}.png`);
-        // A white border first makes the trim take off white margins only.
-        exec(magick, [...load, '-bordercolor', 'white', '-border', '1', '-fuzz', '4%', '-trim', '+repage', trimmed]);
-        const [tw, th] = exec(magick, [trimmed, '-format', '%w %h', 'info:']).split(' ').map(Number);
-        const wide = tw >= th;
-        // Each band takes the mean colour of a 3 px strip just inside its
-        // edge, clear of a scan's outline or shadow.
-        const inset = Math.round((wide ? th : tw) * 0.02);
-        const edge = (gravity: string) =>
-          cover.pad ??
-          exec(magick, [
-            trimmed,
-            '-gravity',
-            gravity,
-            '-crop',
-            wide ? `${tw}x3+0+${inset}` : `3x${th}+${inset}+0`,
-            '+repage',
-            '-scale',
-            '1x1!',
-            '-format',
-            '%[pixel:p{0,0}]',
-            'info:',
-          ]);
-        const half = wide ? `${SIZE}x${SIZE / 2}` : `${SIZE / 2}x${SIZE}`;
-        exec(magick, [
-          '-size',
-          half,
-          `xc:${edge(wide ? 'north' : 'west')}`,
-          '-size',
-          half,
-          `xc:${edge(wide ? 'south' : 'east')}`,
-          wide ? '-append' : '+append',
-          '(',
-          trimmed,
-          '-resize',
-          `${SIZE}x${SIZE}`,
-          ')',
-          '-gravity',
-          'center',
-          '-composite',
-          ...save,
-        ]);
-      } else {
-        const side = Math.min(box.w, box.h);
-        const focus = cover.focus ?? (box.h > box.w * 1.15 ? 0.2 : 0.5);
-        const x = Math.round((box.w - side) * focus);
-        const y = Math.round((box.h - side) * focus);
-        exec(magick, [
-          ...load,
-          '-crop',
-          `${side}x${side}+${x}+${y}`,
-          '+repage',
-          '-resize',
-          `${SIZE}x${SIZE}!`,
-          ...save,
-        ]);
-      }
+      await writeFile(target, webp);
       written++;
-      console.log(`${game.name}: image ${cover.image} (${w}x${h}) -> ${target}`);
+      console.log(`${game.name}: image ${image} (${width}x${height}) -> ${target}`);
     }
   } catch (e) {
     if (!(e instanceof Stop)) throw e;
     console.error(e.message);
-  } finally {
-    await rm(work, { recursive: true, force: true });
   }
   console.log(`${written} cover${written === 1 ? '' : 's'} written.`);
   return written;

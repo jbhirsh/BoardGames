@@ -3,7 +3,9 @@
 // good, and each game's box art at `art/<game id>-<hash>.webp`, the hash of
 // its contents in its name so a new picture is a new address and an old one
 // is never overwritten. The page links straight to the store's public
-// address, so the API's one job here is to say what that address is.
+// address, so the API says what that address is, and writes one kind of
+// file: a moved game's box art (api/_lib/boxArt.ts), at the path its
+// contents name.
 //
 // The store's public address is derived from the read-write token Vercel
 // sets (BLOB_READ_WRITE_TOKEN, `vercel_blob_rw_<storeId>_<secret>`): the
@@ -53,6 +55,9 @@ export const rulebookPath = (key: string): string => `rules/${key}.pdf`;
 
 /** A game's box art's path in the store, for the picture whose contents hash to `hash`. */
 export const artPath = (gameId: string, hash: string): string => `art/${gameId}-${hash}.webp`;
+
+/** A picture's path names its contents, so it never changes: browsers and the edge keep it a year. */
+export const ART_MAX_AGE = 31_536_000;
 
 /** What a path under `art/` holds: the game's id and the hash, or null for any other path. */
 export const ART_PATH_RE = /^art\/([a-z0-9][a-z0-9-]{0,63})-([0-9a-f]{12})\.webp$/;

@@ -1,7 +1,8 @@
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { blobBaseUrl } from './_lib/blobFiles.js';
+import { ART_MAX_AGE, blobBaseUrl } from './_lib/blobFiles.js';
+import { ART_BUDGET_MS, downloadArt, locateArt, storeFailure, toBoxArt, type ArtDeps } from './_lib/boxArt.js';
 import { bggSpelling, fetchBggItem, lookupById, lookupGame } from './_lib/bgg.js';
 import { isJsonRequest } from './_lib/json.js';
 import { ownerEmail, baseUrl, resendMailer, type Mailer } from './_lib/mail.js';
@@ -24,7 +25,8 @@ initSentry();
 // the schema in _schema.graphql and the resolvers in _resolvers/, and the
 // owner's sign-in (Better Auth, _auth.ts) at /api/auth/*, which vercel.json
 // rewrites here. This file only wires in the real services: the database,
-// Resend, BoardGameGeek, Claude, the rate limiters and the owner check.
+// Resend, BoardGameGeek, Claude, the Blob store, the rate limiters and the
+// owner check.
 // The function Vercel deploys is api/graphql.ts, which re-exports this
 // bundled with its packages (vite.config.ts's `api` environment).
 // vercel.json gives it the chat's 60 s, which the rules chat reads its text
@@ -73,6 +75,51 @@ function onFirstUse<T>(name: string, load: () => Promise<T>): () => Promise<T> {
 
 const signInCode = onFirstUse('auth.load', () => import('./_auth.js'));
 const claudeCode = onFirstUse('claude.load', loadClaude);
+// Only a move of a game with no box art in the store needs these.
+const sharpCode = onFirstUse('sharp.load', async () => (await import('sharp')).default);
+const blobCode = onFirstUse('blob.load', () => import('@vercel/blob'));
+
+/** How long the store has to take a picture, at most, within the art step's deadline (ART_BUDGET_MS). */
+const BLOB_PUT_MS = 4000;
+
+/**
+ * Fetching a moved game's box art into the store (api/_lib/boxArt.ts), each
+ * outside call a phase; null with no store token, which refuses such a move.
+ * The store's client retries a failed write ten times, pausing longer each
+ * time, unless VERCEL_BLOB_RETRIES says otherwise: it is set to none here, so
+ * a failure answers the owner at once (they try again) rather than after a
+ * wait. The write may overwrite: the path names its contents' hash, so what
+ * is there already is the same picture (an earlier try's, or a double tap's).
+ */
+function boxArtDeps(token: string | undefined): ArtDeps | null {
+  if (!token) return null;
+  process.env.VERCEL_BLOB_RETRIES = '0';
+  return {
+    deadline: () => AbortSignal.timeout(ART_BUDGET_MS),
+    locate: (source, deadline) => phase('bgg.image', () => locateArt(source, fetch, deadline)),
+    download: (url, deadline) => phase('art.download', () => downloadArt(url, fetch, deadline)),
+    convert: async (bytes) => {
+      const sharp = await sharpCode();
+      return phase('art.convert', () => toBoxArt(bytes, sharp));
+    },
+    put: async (path, bytes, deadline) => {
+      const blob = await blobCode();
+      await phase('blob.put', () =>
+        blob.put(path, Buffer.from(bytes), {
+          access: 'public',
+          token,
+          addRandomSuffix: false,
+          allowOverwrite: true,
+          contentType: 'image/webp',
+          cacheControlMaxAge: ART_MAX_AGE,
+          abortSignal: AbortSignal.any([deadline, AbortSignal.timeout(BLOB_PUT_MS)]),
+        }),
+      ).catch((err: unknown) => {
+        throw storeFailure(err, blob);
+      });
+    },
+  };
+}
 
 let deps: ApiDeps | undefined;
 
@@ -103,9 +150,10 @@ function timedMailer(mailer: Mailer | null): Mailer | null {
 }
 
 // Every call out of the function (BoardGameGeek, Resend, the limiters'
-// counts, Claude) is a phase here, where it's injected, so each is a span
-// and a Server-Timing entry of its own (#354); the services themselves stay
-// free of Sentry, as the build's scripts and the eval load some of them.
+// counts, Claude, a moved game's box art and the store) is a phase here,
+// where it's injected, so each is a span and a Server-Timing entry of its
+// own (#354); the services themselves stay free of Sentry, as the build's
+// scripts and the eval load some of them.
 function buildDeps(): ApiDeps {
   const mailer = timedMailer(resendMailer());
   const db = () => database();
@@ -119,6 +167,7 @@ function buildDeps(): ApiDeps {
       lookupById: (bggId) => phase('bgg.lookup-by-id', () => lookupById(bggId, process.env.BGG_API_TOKEN, fetch, 6000)),
       spelling: (name) => phase('bgg.spelling', () => bggSpelling(name, process.env.BGG_API_TOKEN, fetch, 3000)),
       item: (bggId) => phase('bgg.item', () => fetchBggItem(bggId, fetch, 4000)),
+      art: boxArtDeps(process.env.BLOB_READ_WRITE_TOKEN),
     },
     chat: {
       limiter: timedLimiter('chat', chatLimiter),

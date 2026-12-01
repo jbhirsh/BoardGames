@@ -239,11 +239,12 @@ const API_OUT = fileURLToPath(new URL('./api/_bundle/', import.meta.url));
 const API_TYPES = 'graphql.d.mts';
 
 // What the bundle leaves to Node, which Vercel's tracing ships beside it:
-// native addons (libsql's, loaded by a computed require) and the optional
+// native addons (libsql's, loaded by a computed require, and sharp's, the
+// image library a moved game's box art is cut with) and the optional
 // requires inside `ws`, which stay unresolved when they aren't installed, as
 // they aren't. Anything else left out, but Node's built-ins, fails the build
 // (apiExternals).
-export const API_EXTERNALS = ['libsql', 'bufferutil', 'utf-8-validate'];
+export const API_EXTERNALS = ['libsql', 'sharp', 'bufferutil', 'utf-8-validate'];
 
 /** A chunk of the API's bundle, as far as its checks read it. */
 export interface ApiChunk {
@@ -267,8 +268,11 @@ export function unexpectedImports(chunks: ApiChunk[]): string[] {
 // the Anthropic SDK and what it alone uses (loadClaude,
 // api/_lib/rulesAssistant.ts), which only a chat needs; and Better Auth with what it alone uses (api/_session.ts),
 // which only sign-in and a signed-in request need (#385). Together they
-// were over 40% of the code a cold start compiled. `ws` isn't here, as
-// libsql's client needs it at start too. A name ending `/*` is a scope.
+// were over 40% of the code a cold start compiled. Then Blob's client and
+// the undici it brings, and sharp, a native library left to Node
+// (`boxArtDeps` in api/_api.ts), which only a move of a game with no box art
+// needs. `ws` isn't here, as libsql's client needs it
+// at start too. A name ending `/*` is a scope.
 const LAZY_PACKAGES = [
   '@anthropic-ai/sdk',
   'standardwebhooks',
@@ -287,6 +291,10 @@ const LAZY_PACKAGES = [
   '@noble/*',
   '@hexagon/base64',
   '@levischuck/tiny-cbor',
+  '@vercel/blob',
+  'undici',
+  'async-retry',
+  'sharp',
 ];
 
 /** The package a module's path is in (its last node_modules/), or undefined for the app's own. */
@@ -302,7 +310,8 @@ const isLazy = (name: string) =>
 
 /**
  * The chunks every start loads (each entry and what it imports statically)
- * that hold a package of LAZY_PACKAGES, each as `chunk: packages`: those
+ * that hold a package of LAZY_PACKAGES, or import one left to Node
+ * (API_EXTERNALS' sharp), each as `chunk: packages`: those
  * must stay behind their import(), or every start compiles them,
  * development's and the tests' too. A static import of one, or a
  * single-file bundle, would hoist it.
@@ -316,6 +325,7 @@ export function lazyUpFront(chunks: ApiChunk[]): string[] {
       byName
         .get(name)!
         .moduleIds.map(packageOf)
+        .concat(byName.get(name)!.imports)
         .filter((p) => p !== undefined && isLazy(p)),
     );
     return held.size ? [`${name}: ${[...held].sort().join(', ')}`] : [];

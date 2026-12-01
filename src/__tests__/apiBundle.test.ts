@@ -200,12 +200,15 @@ describe('the API bundle', () => {
     );
   });
 
-  it("keeps the Anthropic SDK and sign-in out of what a start loads, behind their import() (the build's own check)", () => {
+  it("keeps the Anthropic SDK, sign-in, Blob's client and sharp out of what a start loads, behind their import() (the build's own check)", () => {
     const apiChunks = chunks.map((chunk) => ({ ...chunk, moduleIds: Object.keys(chunk.modules) }));
     expect(lazyUpFront(apiChunks)).toEqual([]);
     const held = (pattern: RegExp) =>
       apiChunks.filter((chunk) => chunk.moduleIds.some((id) => pattern.test(id))).map((chunk) => chunk.isEntry);
-    for (const lazy of [/[\\/]@anthropic-ai[\\/]sdk[\\/]/, /[\\/]better-auth[\\/]/]) {
+    // sharp is left to Node: only an import() names it.
+    expect(chunks.filter((chunk) => chunk.dynamicImports.includes('sharp'))).not.toEqual([]);
+    expect(chunks.filter((chunk) => chunk.imports.includes('sharp'))).toEqual([]);
+    for (const lazy of [/[\\/]@anthropic-ai[\\/]sdk[\\/]/, /[\\/]better-auth[\\/]/, /[\\/]@vercel[\\/]blob[\\/]/]) {
       expect(held(lazy), String(lazy)).not.toContain(true);
       expect(held(lazy), String(lazy)).not.toEqual([]);
     }
@@ -259,8 +262,9 @@ describe('unexpectedImports', () => {
   });
 
   it('names each other import once, statically imported or not, so the build can fail on it', () => {
-    const entry = chunk('graphql.mjs', ['sharp', 'chunks/a.mjs'], { dynamicImports: ['canvas'] });
-    expect(unexpectedImports([entry, chunk('chunks/a.mjs', ['sharp'])])).toEqual(['canvas', 'sharp']);
+    // Packages that aren't API_EXTERNALS (sharp is: a moved game's box art is cut with it).
+    const entry = chunk('graphql.mjs', ['jimp', 'chunks/a.mjs'], { dynamicImports: ['canvas'] });
+    expect(unexpectedImports([entry, chunk('chunks/a.mjs', ['jimp'])])).toEqual(['canvas', 'jimp']);
   });
 });
 
@@ -287,6 +291,12 @@ describe('lazyUpFront', () => {
       'graphql.mjs: jose',
       'chunks/b.mjs: @anthropic-ai/sdk, @better-auth/passkey',
     ]);
+  });
+
+  it('names a start chunk importing a lazy package left to Node, which a dynamic import may', () => {
+    const entry = chunk('graphql.mjs', ['chunks/a.mjs', 'libsql'], { isEntry: true, dynamicImports: ['sharp'] });
+    expect(lazyUpFront([entry, chunk('chunks/a.mjs', [])])).toEqual([]);
+    expect(lazyUpFront([entry, chunk('chunks/a.mjs', ['sharp'])])).toEqual(['chunks/a.mjs: sharp']);
   });
 
   it('passes packages a start needs, such as Sentry itself', () => {
@@ -330,7 +340,8 @@ describe('unshippedCode', () => {
   });
 
   it('names a free __filename, and a required package the bundle leaves to a node_modules that ships without it', () => {
-    const code = `export const where = __filename; export const sharp = __require("sharp");`;
-    expect(unshippedCode(code)).toEqual(['__filename', 'require("sharp")']);
+    // A package that isn't API_EXTERNALS (sharp is: a moved game's box art is cut with it).
+    const code = `export const where = __filename; export const jimp = __require("jimp");`;
+    expect(unshippedCode(code)).toEqual(['__filename', 'require("jimp")']);
   });
 });

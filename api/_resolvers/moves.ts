@@ -18,6 +18,28 @@
 //   - refuses, with a plain 409, a game that has no players, no known
 //     playing time or no box art: the owner edits it on the wishlist first.
 //
+// A game on Coming Soon or the shelf should have its box art in the Blob
+// store (`art_path`, `art_hash`): the indexing run (scripts/index-files.ts)
+// refuses a store where one hasn't. So a move of a game whose row names no
+// art there, either way, first fetches BoardGameGeek's full-size picture
+// (by the image id its `image` link names, else its entry's main image) and
+// puts it in the store (api/_lib/boxArt.ts), and the move's UPDATE records
+// its path and hash with the rest. A wishlist game with nothing on
+// BoardGameGeek to fetch from is refused with a 409 (the owner gives it its
+// entry on the wishlist first). A game already on Coming Soon can't be
+// edited there, so It's arrived moves one with nothing to fetch from without
+// art: it lacked it on Coming Soon too, and index-files' refusal names it and
+// the commands that give it art. BoardGameGeek having no picture after all
+// (a 404, none for the entry, not a picture) counts as nothing to fetch from,
+// once the entry's main image has been tried in place of a picture that's
+// gone. BoardGameGeek or the store failing for the moment, or the art step
+// running past its deadline (boxArt.ts's ART_BUDGET_MS, checked before the
+// UPDATE), is a 502 and a deployment with no store a 503, each naming the
+// game and the step; any other failure of the store's (a refused token) is
+// reported as a fault. A refused move leaves the row as it was; the picture,
+// if it was saved, stays in the store under the game's id, and the next try
+// writes the same path.
+//
 // Each move is one conditional UPDATE from the status it expects, with
 // RETURNING: a double tap moves the game once, and the second answers 409
 // with where the game is now. Votes stay (the row keeps its id and its
@@ -27,14 +49,16 @@
 // collection, imported or moved on the site, can have its group and due
 // label changed (setCollectionDetails); its write-up, rulebooks and games
 // inside it stay as they are, which only a script changes. A game owned
-// from the site has no rulebook, write-up or score pad, and a due label is
-// optional.
+// from the site has no rulebook, write-up or score pad, its box art is
+// BoardGameGeek's picture cut square, and a due label is optional.
 
 import { and, eq, gt, isNotNull, sql } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { COLLECTION_GROUPS } from '../_db/collectionRules.js';
 import { bggInfo, games } from '../_db/schema.js';
 import { checked as row, gameRow } from '../_db/validation.js';
+import { artPath, contentHash } from '../_lib/blobFiles.js';
+import { ArtFailure, artSources, type ArtDeps, type ArtSource } from '../_lib/boxArt.js';
 import { shortDesc } from '../_lib/shortDesc.js';
 import { ARRIVING_MAX } from '../_lib/limits.js';
 import { ApiError } from './errors.js';
@@ -132,13 +156,74 @@ async function arrivingFields(db: LibSQLDatabase, game: GameRowType, group: stri
   };
 }
 
+/** The picture's bytes, or the lasting failure of the last place it was looked for. */
+async function fetchArt(art: ArtDeps, sources: ArtSource[], deadline: AbortSignal): Promise<Uint8Array | ArtFailure> {
+  let gone: ArtFailure | undefined;
+  for (const source of sources) {
+    try {
+      return await art.convert(await art.download(await art.locate(source, deadline), deadline));
+    } catch (err) {
+      // A picture that's gone: the entry's main image may still be there.
+      if (!(err instanceof ArtFailure && err.lasting)) throw err;
+      gone = err;
+    }
+  }
+  return gone!;
+}
+
+/**
+ * The art columns a move writes: none for a game whose row already names
+ * its art in the store; otherwise BoardGameGeek's full-size picture, found,
+ * fetched, cut and put in the store, its path and hash, all within one
+ * deadline. Refuses (see the header) when it can't be, but for a game
+ * BoardGameGeek has no picture for on It's arrived (`orNone`): that one
+ * moves without art, as it lacked it on Coming Soon too.
+ */
+async function artFields(
+  art: ArtDeps | null | undefined,
+  game: GameRowType,
+  orNone = false,
+): Promise<Pick<GameRowType, 'artPath' | 'artHash'> | Record<string, never>> {
+  if (game.artPath !== null && game.artHash !== null) return {};
+  const none = (why: string) => {
+    if (orNone) return {};
+    throw new ApiError(
+      409,
+      `${game.name} has no box art in the store and none on BoardGameGeek to take (${why}): give it its BoardGameGeek entry on the wishlist first`,
+    );
+  };
+  const sources = artSources(game);
+  if (sources.length === 0) return none('no BoardGameGeek link or entry');
+  if (!art) throw new ApiError(503, `${game.name} didn't move: this deployment has no file store for its box art`);
+  // A failure of the moment is a 502 to try again; a fault of ours (or a
+  // refused store token) passes on, for guarded() to report.
+  const failed = (what: string) => (err: unknown) => {
+    if (!(err instanceof ArtFailure)) throw err;
+    const message = `${game.name} didn't move: its box art couldn't be ${what} (${err.message}). Try again in a minute.`;
+    throw new ApiError(502, message, {}, err);
+  };
+  const deadline = art.deadline();
+  // Past the deadline, nothing more is written: guarded() may have answered already.
+  const late = (what: string) => {
+    if (deadline.aborted) failed(what)(new ArtFailure('it took too long'));
+  };
+  const fetched = await fetchArt(art, sources, deadline).catch(failed('fetched'));
+  if (fetched instanceof ArtFailure) return none(fetched.message);
+  late('fetched');
+  const hash = contentHash(fetched);
+  const path = artPath(game.id, hash);
+  await art.put(path, fetched, deadline).catch(failed('saved'));
+  late('saved');
+  return { artPath: path, artHash: hash };
+}
+
 /**
  * Moves a game one step (see the header). `group` is required, and `arriving`
  * optional, for a move to Coming Soon; a move into the collection takes
  * `group` optionally (Change details' It's arrived sends it, saved with the
  * move) and ignores `arriving`, as a game on the shelf has none.
  */
-export async function moveGame(deps: Pick<SuggestionsDeps, 'db'>, input: MoveInput): Promise<Moved> {
+export async function moveGame(deps: Pick<SuggestionsDeps, 'db' | 'art'>, input: MoveInput): Promise<Moved> {
   const db = await deps.db();
   if (!isTarget(input.to)) throw new ApiError(400, 'a game moves to Coming Soon or the collection');
   const to = input.to;
@@ -151,8 +236,11 @@ export async function moveGame(deps: Pick<SuggestionsDeps, 'db'>, input: MoveInp
     const label = parseLabel(input.arriving);
     const missing = missingDetails(game);
     if (missing.length > 0) throw new ApiError(409, missingMessage(game, missing));
-    const fields = await arrivingFields(db, game, group, label);
-    row(gameRow, { ...game, ...fields, position: 0 }, `${game.name}'s row`);
+    const arriving = await arrivingFields(db, game, group, label);
+    // Checked before the art is fetched, so a row that fails it leaves no unused file; the art
+    // columns are artPath() and contentHash()'s own.
+    row(gameRow, { ...game, ...arriving, position: 0 }, `${game.name}'s row`);
+    const fields = { ...arriving, ...(await artFields(deps.art, game)) };
     updated = await db
       .update(games)
       .set({
@@ -171,12 +259,13 @@ export async function moveGame(deps: Pick<SuggestionsDeps, 'db'>, input: MoveInp
       )
       .returning({ id: games.id, name: games.name, status: games.status });
   } else {
-    // It's arrived saves the group the owner chose with the move, in the same UPDATE: a refused
-    // move changes nothing, its due label and group included.
+    // It's arrived saves the group the owner chose with the move, and any art it fetched, in the
+    // same UPDATE: a refused move changes nothing, its due label and group included.
     const group = input.group === undefined || input.group === null ? undefined : parseGroup(input.group);
+    const art = await artFields(deps.art, game, true);
     updated = await db
       .update(games)
-      .set({ status: 'owned', arriving: null, ...(group ? { collectionGroup: group } : {}) })
+      .set({ status: 'owned', arriving: null, ...(group ? { collectionGroup: group } : {}), ...art })
       .where(and(eq(games.id, game.id), eq(games.status, 'arriving')))
       .returning({ id: games.id, name: games.name, status: games.status });
   }

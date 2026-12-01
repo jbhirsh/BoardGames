@@ -183,6 +183,12 @@ or start the **Index files** Action (Actions, Index files, Run workflow, `previe
 for each environment after any upload; it is safe to run again, and a run that finds a problem
 writes nothing.
 
+- A game the owner **moves off the wishlist** needs none of this: the move fetches
+  BoardGameGeek's full-size picture, cuts it as `npm run box-art` does, stores it and records it.
+  A move whose picture can't be fetched or stored is refused, and the game stays where it was.
+  The store is shared, so a move on a preview writes a picture production's database doesn't
+  know (and the other way round): that environment's `index files` then refuses it as no
+  game's, or takes it as the game's newer art. Move games on production only.
 - A **new** rulebook or picture changes nothing the site shows until `index files` records it.
   Do the upload first, then index `preview` and look, then `production`.
 - **`--replace` is live at once.** The store is shared by production, previews and every

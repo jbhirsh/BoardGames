@@ -8,7 +8,10 @@
 //   - a rulebook the database names must be in the store at rules/<key>.pdf,
 //     and a PDF there no rulebook names is refused (a renamed one that left
 //     its old file behind);
-//   - every game on the shelf or on its way must have box art, and a picture
+//   - every game on the shelf or on its way must have box art (a move on the
+//     site fetches it, api/_resolvers/moves.ts, so only a game imported or
+//     moved some other way can lack it; the refusal names it and the
+//     commands that put its art there), and a picture
 //     under art/ no game owns is refused; where a game has several (a
 //     replaced picture), the newest is the one, and its contents must hash
 //     to the hash in its name;
@@ -88,7 +91,7 @@ export async function indexFiles(deps: IndexDeps): Promise<Indexed> {
 
   const [books, shelf, pdfs, pictures] = await Promise.all([
     db.select({ key: rulebooks.key }).from(rulebooks),
-    db.select({ id: games.id, status: games.status }).from(games),
+    db.select({ id: games.id, name: games.name, status: games.status }).from(games),
     store.list('rules/'),
     store.list('art/'),
   ]);
@@ -106,9 +109,12 @@ export async function indexFiles(deps: IndexDeps): Promise<Indexed> {
 
   const { newest, problems: orphans } = artOf(pictures, new Set(shelf.map((g) => g.id)));
   problems.push(...orphans);
+  const boxArt = ['npm run box-art --', deps.expected, '<game id>'].filter(Boolean).join(' ');
   for (const g of shelf) {
     if (!newest.has(g.id) && (g.status === 'owned' || g.status === 'arriving')) {
-      problems.push(`${g.id}: its box art isn't in the store`);
+      problems.push(
+        `${g.id}: ${g.name} is ${g.status === 'owned' ? 'in the collection' : 'on Coming Soon'} but its box art isn't in the store; cut it (${boxArt.replace('<game id>', g.id)}), upload it (npm run upload-files -- --art box-art), then index again`,
+      );
     }
   }
   const art: Array<{ id: string; path: string; hash: string }> = [];
