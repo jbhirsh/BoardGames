@@ -221,9 +221,29 @@ const tapArea = (control: Locator) =>
     return { width: reach(-1, 0) + reach(1, 0) + 1, height: reach(0, -1) + reach(0, 1) + 1 };
   });
 
+/**
+ * Waits until nothing on the page is still moving: a row's expand (a
+ * grid-template-rows and padding transition) or a sheet's `animate-sheet-up`
+ * that the click just started shifts the control under the probe, so it
+ * would measure a tap area cut short. Looping animations (a loading pulse,
+ * the hero's reel) never finish, so they aren't waited for.
+ */
+const atRest = (page: Page) =>
+  expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity && a.playState !== 'finished').length,
+      ),
+    )
+    .toBe(0);
+
 const takesTaps44 = async (controls: Locator[]) => {
   for (const control of controls) {
     await control.scrollIntoViewIfNeeded();
+    await atRest(control.page());
     const area = await tapArea(control);
     const name = await control.evaluate((el: Element) => el.getAttribute('aria-label') ?? el.textContent ?? '');
     expect(area.height, name).toBeGreaterThanOrEqual(44);
