@@ -1,18 +1,18 @@
 // @vitest-environment node
 import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import seed from '../data/seed.json';
 import type { CollectionGame } from '../api/_db/collectionRules.ts';
-import { recordedEnvironment } from '../api/_db/connection.ts';
-import { games, rulebooks, rulebookText } from '../api/_db/schema.ts';
+import { ENVIRONMENT_KEY, recordedEnvironment } from '../api/_db/connection.ts';
+import { games, meta, rulebooks, rulebookText } from '../api/_db/schema.ts';
 import { artPath, contentHash } from '../api/_lib/blobFiles.ts';
 import { fakeStore, type FakeStore } from '../src/__tests__/helpers/blobStore.ts';
 import { importCollection } from '../src/__tests__/helpers/importCollection.ts';
 import { prose } from '../src/__tests__/helpers/rulesProse.ts';
 import { testDb, type TestDb } from '../src/__tests__/helpers/testDb.ts';
 import { recordEnvironment } from './db.ts';
-import { indexFiles, run, type IndexDeps } from './index-files.ts';
+import { indexFiles, parseArgs, run, type IndexDeps } from './index-files.ts';
 import { loadDictionary } from './rules-text-quality.ts';
 
 // The indexing run over a migrated test database, an in-memory store and a
@@ -52,8 +52,8 @@ const deps = (over: Partial<IndexDeps> = {}): IndexDeps => ({
   log: (l) => void lines.push(l),
   ...over,
 });
-const problemsOf = async (over?: Partial<IndexDeps>) =>
-  indexFiles(deps(over)).then(
+const problemsOf = async (over?: Partial<IndexDeps>, game?: string) =>
+  indexFiles(deps(over), { game }).then(
     () => [],
     (e: Error) =>
       e.message
@@ -115,10 +115,34 @@ describe('indexFiles', () => {
     );
 
     await db.db.update(rulebooks).set({ inSite: false }).where(eq(rulebooks.key, 'azul'));
+    expect(await problemsOf()).toEqual(["rulebook azul: rules/azul.pdf isn't in the store"]);
+  });
+
+  it('leaves a site rulebook no row here names to the environment whose it is, and lists it', async () => {
+    // A game moved on the site is in production's database alone, but its
+    // rulebook is in the store both environments share: a preview run passes.
+    store.files.set('site/rules/sprawl.pdf', { bytes: bytes('pdf of sprawl'), uploadedAt: 5 });
+
+    expect(await indexFiles(deps())).toEqual({ rulebooks: KEYS.length, art: COLLECTION.length });
+    expect(lines).toContain(
+      "site/rules/sprawl.pdf: no rulebook here names it, so it is another environment's; left alone",
+    );
+
+    // The imported rulebooks' folder keeps its rule, and a misnamed file is refused in either.
+    store.files.set('rules/sprawl.pdf', { bytes: bytes('pdf of sprawl'), uploadedAt: 5 });
+    store.files.set('site/rules/notes.txt', { bytes: bytes('x'), uploadedAt: 5 });
     expect(await problemsOf()).toEqual([
-      "site/rules/azul.pdf is no rulebook's",
-      "rulebook azul: rules/azul.pdf isn't in the store",
+      "rules/sprawl.pdf is no rulebook's",
+      "site/rules/notes.txt isn't named site/rules/<key>.pdf",
     ]);
+  });
+
+  it('refuses a site rulebook no row names in production, whose database every site run writes', async () => {
+    await db.db.update(meta).set({ value: 'production' }).where(eq(meta.key, ENVIRONMENT_KEY));
+    store.files.set('site/rules/sprawl.pdf', { bytes: bytes('pdf of sprawl'), uploadedAt: 5 });
+
+    expect(await problemsOf({ expected: 'production' })).toEqual(["site/rules/sprawl.pdf is no rulebook's"]);
+    expect(await db.db.select().from(rulebookText)).toEqual([]);
   });
 
   it('writes nothing, and lists every rule broken, when files are missing, left over or misnamed', async () => {
@@ -169,11 +193,87 @@ describe('indexFiles', () => {
   });
 });
 
+describe('indexFiles for one game', () => {
+  const textOf = async (key: string) =>
+    (await db.db.select().from(rulebookText).where(eq(rulebookText.key, key)))[0]?.text;
+
+  beforeEach(async () => {
+    await indexFiles(deps());
+  });
+
+  it("reads and writes only that game's rulebooks, not their PDFs nor the art of any other", async () => {
+    store.files.set('rules/azul.pdf', { bytes: bytes('azul, corrected'), uploadedAt: 99 });
+    store.files.set('rules/catan.pdf', { bytes: bytes('catan, corrected'), uploadedAt: 99 });
+    // Problems elsewhere in the store are another run's to find.
+    store.files.set('rules/old-name.pdf', { bytes: bytes('x'), uploadedAt: 1 });
+    store.files.delete(artPath('bananagrams', contentHash(bytes('art of bananagrams'))));
+    const read = vi.spyOn(store, 'read');
+    const fresh = prose(3, 120, 40);
+
+    expect(
+      await indexFiles(deps({ extract: (b, key) => (key === 'azul' ? Promise.resolve(fresh) : extract(b, key)) }), {
+        game: 'azul',
+      }),
+    ).toEqual({ rulebooks: 1, art: 0 });
+    expect(read.mock.calls.map(([file]) => file.path)).toEqual(['rules/azul.pdf']);
+    expect(await textOf('azul')).toBe(fresh);
+    const catan = (await db.db.select().from(rulebooks).where(eq(rulebooks.key, 'catan')))[0];
+    expect(catan.hash).toBe(contentHash(bytes('pdf of catan')));
+  });
+
+  it("holds its text to the quality check, and to sharing little with every other rulebook's stored text", async () => {
+    const copied = (await textOf('catan'))!;
+    expect(await problemsOf({ extract: () => Promise.resolve(copied) }, 'azul')).toEqual([
+      expect.stringMatching(/^rulebooks azul and catan share \d+% of their text$/),
+    ]);
+    const garbled = () => Promise.resolve('[Page 1]\n' + 'zq xv '.repeat(200));
+    expect((await problemsOf({ extract: garbled }, 'azul')).join('\n')).toMatch(
+      /rulebook azul: [\d.]+% dictionary words/,
+    );
+    expect(await textOf('azul')).toBe(prose(2, 120, KEYS.indexOf('azul') + 1));
+  });
+
+  it('reads a rulebook the site found under site/rules/, refuses one missing, and refuses a game not in this database', async () => {
+    await db.db.update(rulebooks).set({ inSite: true }).where(eq(rulebooks.key, 'azul'));
+    expect(await problemsOf({}, 'azul')).toEqual(["rulebook azul: site/rules/azul.pdf isn't in the store"]);
+
+    store.files.set('site/rules/azul.pdf', { bytes: bytes('azul from the site'), uploadedAt: 9 });
+    await indexFiles(deps(), { game: 'azul' });
+    const azul = (await db.db.select().from(rulebooks).where(eq(rulebooks.key, 'azul')))[0];
+    expect(azul.hash).toBe(contentHash(bytes('azul from the site')));
+
+    await expect(indexFiles(deps(), { game: 'sprawl' })).rejects.toThrow('no game sprawl in this database');
+  });
+
+  it('refuses a game with no rulebook, rather than report nothing indexed as done', async () => {
+    await db.db.delete(rulebookText).where(eq(rulebookText.key, 'bananagrams'));
+    await db.db.delete(rulebooks).where(eq(rulebooks.gameId, 'bananagrams'));
+
+    await expect(indexFiles(deps(), { game: 'bananagrams' })).rejects.toThrow(
+      'game bananagrams has no rulebook in this database, so there is nothing to index',
+    );
+  });
+});
+
 describe('run', () => {
   it('refuses a name before it opens anything or reads the store', async () => {
     await expect(run({ BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_abc_def' }, ['staging'])).rejects.toThrow(
       'no database belongs to "staging"',
     );
+  });
+
+  it('takes a game id only in a game id’s shape, and nothing else', async () => {
+    for (const args of [
+      ['preview', '--game'],
+      ['preview', '--game', '../x'],
+      ['preview', '--game', 'Azul; drop'],
+    ]) {
+      await expect(run({}, args)).rejects.toThrow('--game needs a game id: lowercase letters, digits and dashes');
+    }
+    await expect(run({}, ['preview', '--all'])).rejects.toThrow('unknown argument "--all"');
+    await expect(run({}, ['preview', 'production'])).rejects.toThrow('unknown argument "production"');
+    expect(parseArgs(['production', '--game', 'sprawl'])).toEqual({ name: 'production', game: 'sprawl' });
+    expect(parseArgs(['--game', 'sprawl'])).toEqual({ game: 'sprawl' });
   });
 
   it('indexes the development database named by DEV_DB_PATH, through the store the token belongs to', async () => {

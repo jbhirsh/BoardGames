@@ -114,6 +114,18 @@ describe('qualityProblems', () => {
       ),
     ).toEqual(['rulebooks a and b share 100% of their text']);
   });
+
+  it('compares each text with the stored ones too, and holds only the texts themselves to the other checks', () => {
+    const a = prose(3);
+    const garbled = '[Page 1]\n' + 'zq xv '.repeat(200);
+    expect(qualityProblems([['a', a]], dictionary, [['old', prose(3, 120, 2)]])).toEqual([]);
+    expect(
+      qualityProblems([['a', a]], dictionary, [
+        ['old', a],
+        ['noise', garbled],
+      ]),
+    ).toEqual(['rulebooks a and old share 100% of their text']);
+  });
 });
 
 describe('shared', () => {
