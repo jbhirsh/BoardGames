@@ -48,7 +48,7 @@ describe('the rulebook stand-ins', () => {
 
   it('are served at the store’s paths, and only there', async () => {
     expect(await servedAt(rulebookPath('azul'))).toEqual(await rulebookFile('azul'));
-    expect(await servedAt(artPath('azul'))).toEqual(artFile());
+    expect(await servedAt(artPath('azul'))).toEqual(artFile('azul'));
     for (const path of [
       '/rules/azul.txt',
       '/rules/a/b.pdf',
@@ -61,8 +61,13 @@ describe('the rulebook stand-ins', () => {
     }
   });
 
-  it('name every game’s art by a path made of its id and the hash of the one picture', () => {
-    expect(artPath('catan')).toBe(`/art/catan-${contentHash(artFile().bytes)}.webp`);
-    expect(artFile().type).toBe('image/webp');
+  it('name every game’s art by a path made of its id and the hash of its picture', () => {
+    expect(artPath('catan')).toBe(`/art/catan-${contentHash(artFile('catan').bytes)}.webp`);
+    expect(artFile('catan').type).toBe('image/webp');
+  });
+
+  it('give the collection’s games covers that differ, so a screenshot of the shelf is not one flat colour', () => {
+    const ids = ['catan', 'azul', 'splendor', 'cascadia', 'wingspan', 'ticket-to-ride', 'cranium', 'scrabble'];
+    expect(new Set(ids.map((id) => artFile(id).hash)).size).toBeGreaterThan(3);
   });
 });

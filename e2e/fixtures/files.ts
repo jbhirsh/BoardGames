@@ -19,6 +19,9 @@
 //   - the Catan and Ticket to Ride books' further rulebooks and the Europe
 //     book: text pages at their sizes.
 //   - generic.pdf: three Letter pages, for every other rulebook.
+// Box art is one of eight little pictures in art/ (0.webp to 7.webp), each its own
+// colour and shape and chosen by the game's id, so a screenshot of the shelf shows
+// covers that differ.
 // Every text page says the words the specs search for ("factory display",
 // "barbarian", "largest army", "destination tickets", "seer"). Catan and
 // Ticket to Ride are padded when served to the size of the real books (over
@@ -34,7 +37,10 @@ import { fileURLToPath } from 'node:url';
 import { PDFDocument } from 'pdf-lib';
 
 const RULES = fileURLToPath(new URL('./rules/', import.meta.url));
-const ART = fileURLToPath(new URL('./art/generic.webp', import.meta.url));
+const ART = fileURLToPath(new URL('./art/', import.meta.url));
+
+/** How many stand-in pictures `art/` holds (`0.webp` to `7.webp`), each its own colour and shape. */
+const ART_KINDS = 8;
 
 /** The rulebooks served over 3 MB, each at the size of the real book (bytes), as the specs name it ("3.6 MB"). */
 const LARGE: Record<string, number> = { catan: 3_661_594, 'ticket-to-ride': 3_560_487 };
@@ -75,14 +81,21 @@ export function rulebookFile(key: string): Promise<Served> {
   return file;
 }
 
-/** The box art stand-in, one little picture for every game. */
-export function artFile(): Served {
-  const bytes = readFileSync(ART);
+/**
+ * A game's box art stand-in: one of a few little pictures, chosen by the game's
+ * id, so a screenshot of the shelf shows covers that differ (one flat picture
+ * for every game made every card a brown box, and a change to the art itself
+ * couldn't show in a screenshot).
+ */
+export function artFile(id: string): Served {
+  let kind = 0;
+  for (const c of id) kind = (kind * 31 + c.charCodeAt(0)) % ART_KINDS;
+  const bytes = readFileSync(`${ART}${kind}.webp`);
   return { bytes, type: 'image/webp', hash: hashOf(bytes) };
 }
 
-/** Where a game's box art is served: its id and the hash of the picture, as the store names it. */
-export const artPath = (id: string): string => `/art/${id}-${artFile().hash}.webp`;
+/** Where a game's box art is served: its id and the hash of its picture, as the store names it. */
+export const artPath = (id: string): string => `/art/${id}-${artFile(id).hash}.webp`;
 
 /** Where a rulebook is served. */
 export const rulebookPath = (key: string): string => `/rules/${key}.pdf`;
@@ -91,5 +104,6 @@ export const rulebookPath = (key: string): string => `/rules/${key}.pdf`;
 export async function servedAt(pathname: string): Promise<Served | null> {
   const book = /^\/rules\/([\w.-]+)\.pdf$/.exec(pathname);
   if (book) return rulebookFile(book[1]);
-  return /^\/art\/[a-z0-9-]+-[0-9a-f]{12}\.webp$/.test(pathname) ? artFile() : null;
+  const art = /^\/art\/([a-z0-9-]+)-[0-9a-f]{12}\.webp$/.exec(pathname);
+  return art ? artFile(art[1]) : null;
 }
