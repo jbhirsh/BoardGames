@@ -15,10 +15,10 @@ import { openRowFrom, withOpenRow } from '../utils/openRow';
  * changes (each one moves the URL), so the rows it is handed to can skip a
  * redraw.
  */
-export function useOpenRow(): [string | null, (row: string) => void] {
+export function useOpenRow(key = 'openRow'): [string | null, (row: string) => void] {
   const location: Location<unknown> = useLocation();
   const navigate = useNavigate();
-  const [openRow, setOpenRow] = useState(() => openRowFrom(location.state));
+  const [openRow, setOpenRow] = useState(() => openRowFrom(location.state, key));
   // Kept up to date after each render, before anything can be clicked, so
   // the toggle reads the current row and URL.
   const latest = useRef({ openRow, location });
@@ -34,10 +34,10 @@ export function useOpenRow(): [string | null, (row: string) => void] {
       const { pathname, search, hash } = location;
       navigate(
         { pathname, search, hash },
-        { replace: true, preventScrollReset: true, state: withOpenRow(location.state, next) },
+        { replace: true, preventScrollReset: true, state: withOpenRow(location.state, next, key) },
       );
     },
-    [navigate],
+    [navigate, key],
   );
 
   return [openRow, toggle];

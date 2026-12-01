@@ -36,3 +36,13 @@ describe('withOpenRow', () => {
     expect(state).toEqual({ openRow: 'Catan' });
   });
 });
+
+describe("a list's own key", () => {
+  it('reads and writes under the key it is given, leaving the other lists', () => {
+    const state = withOpenRow(withOpenRow(undefined, 'Catan'), 'Arkham', 'openComingSoon');
+    expect(state).toEqual({ openRow: 'Catan', openComingSoon: 'Arkham' });
+    expect(openRowFrom(state)).toBe('Catan');
+    expect(openRowFrom(state, 'openComingSoon')).toBe('Arkham');
+    expect(withOpenRow(state, null, 'openComingSoon')).toEqual({ openRow: 'Catan' });
+  });
+});

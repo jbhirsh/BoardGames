@@ -173,8 +173,11 @@ describe('GameCollection view switch', () => {
     // `state.view === 'grid' ? <GridView /> : <ListView />` was never asserted:
     // ListView renders a <table>, GridView renders a `.games-grid` and no table.
     // Pins the conditional so it can't invert or collapse to a single branch.
+    // The games on their way under it (ComingSoon) follow the same switch, so
+    // the collection's own table is the one in its section.
     renderWithFilter();
-    expect(screen.getByRole('table')).toBeInTheDocument();
+    const collection = () => within(document.getElementById('collection')!);
+    expect(collection().getByRole('table')).toBeInTheDocument();
     expect(document.querySelector('.games-grid')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: /Grid view/i }));

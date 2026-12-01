@@ -21,6 +21,8 @@ interface Props {
    * page's colour, its lines in the write-up's text around it.
    */
   inRow?: boolean;
+  /** In an open card: a plain list, each game set off by a rule, not a box of its own. */
+  flat?: boolean;
 }
 
 const linkClass = `sub-link grid size-8 place-items-center rounded-lg border border-border bg-surface text-text2 [transition:color_0.15s,border-color_0.15s,background_0.15s] [&_svg]:block [&_svg]:size-3.5 ${tapTargetClass}`;
@@ -34,7 +36,7 @@ const videoLinkClass = `${linkClass} sub-yt shrink-0 justify-center can-hover:ho
  * (a deck's Hearts). Only the ones that fit the players and time filters
  * are listed.
  */
-export default function SubGameList({ game, inRow = false }: Props) {
+export default function SubGameList({ game, inRow = false, flat = false }: Props) {
   const filter = useItemFilter();
   return (
     <ul
@@ -42,7 +44,7 @@ export default function SubGameList({ game, inRow = false }: Props) {
       aria-label={`${game.name} ${subgameNoun(game.subgames, 2)}`}
     >
       {fittingSubgames(game.subgames, filter).map((sub) => (
-        <SubGameRow key={sub.slug} parent={game.slug} sub={sub} inRow={inRow} />
+        <SubGameRow key={sub.slug} parent={game.slug} sub={sub} inRow={inRow} flat={flat} />
       ))}
     </ul>
   );
@@ -52,7 +54,7 @@ export default function SubGameList({ game, inRow = false }: Props) {
  * One game in the list. One that has more to say than its line (an
  * expansion's full description and what it adds) opens in place to show it.
  */
-function SubGameRow({ parent, sub, inRow }: { parent: string; sub: SubGame; inRow: boolean }) {
+function SubGameRow({ parent, sub, inRow, flat }: { parent: string; sub: SubGame; inRow: boolean; flat: boolean }) {
   const [open, setOpen] = useState(false);
   const moreId = useId();
   const kind = shownKind(sub.name, sub.kind);
@@ -61,7 +63,7 @@ function SubGameRow({ parent, sub, inRow }: { parent: string; sub: SubGame; inRo
   return (
     // The name and the links share the first line; the rest runs the row's width.
     <li
-      className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2.5 gap-y-0.75 rounded-control border border-border px-2.5 py-2.25 ${inRow ? 'bg-bg' : 'bg-surface'}`}
+      className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2.5 gap-y-0.75 ${flat ? 'not-first:border-t not-first:border-border not-first:pt-3' : `rounded-control border border-border px-2.5 py-2.25 ${inRow ? 'bg-bg' : 'bg-surface'}`}`}
     >
       <div className="contents">
         <span className="sub-name col-1 row-1 flex flex-wrap items-center gap-1.75 self-center text-[13.5px] font-semibold text-dark">

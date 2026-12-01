@@ -17,7 +17,9 @@ test('the list is a line a game, which opens in place; Rules inside opens the ru
   page,
 }) => {
   await page.goto('/');
-  await expect(page.getByRole('button', { name: /^Show details for / })).toHaveCount(GAMES.length);
+  await expect(
+    page.getByRole('region', { name: 'Our Collection' }).getByRole('button', { name: /^Show details for / }),
+  ).toHaveCount(GAMES.length);
   // Ten lines where three cards fitted: the first few are on screen together.
   for (const name of ['7 Wonders', 'Analyze Me', 'Azul', 'Bananagrams']) {
     await expect(page.getByRole('heading', { level: 3, name })).toBeInViewport();
@@ -40,7 +42,9 @@ test('a line opening never scrolls inside itself, so a tap on what it shows stay
 }) => {
   await page.goto('/');
   await page.getByPlaceholder('Search games...').fill('Uno');
-  await expect(page.getByRole('button', { name: /^Show details for / })).toHaveCount(1);
+  await expect(
+    page.getByRole('region', { name: 'Our Collection' }).getByRole('button', { name: /^Show details for / }),
+  ).toHaveCount(1);
   await page.getByRole('button', { name: 'Show details for Uno' }).click();
   // While it grows, its last link is still clipped. Bringing it into view
   // (as a tap's scroll does) must move the page, not scroll the growing box,
@@ -605,6 +609,8 @@ test("the owner's We bought it rises as a sheet from the bottom, and the game ap
   await page.getByPlaceholder('Search games...').fill('lost cities');
   const soon = page.getByRole('region', { name: 'Coming Soon' });
   await expect(soon.getByText('Arriving December 2')).toBeVisible();
+  // Coming Soon is lines like the collection; the owner's buttons are in the opened line.
+  await soon.getByRole('button', { name: 'Show details for Lost Cities' }).click();
   const edit = soon.getByRole('button', { name: 'Edit Lost Cities' });
   await takesTaps44([edit, soon.getByRole('button', { name: 'Remove Lost Cities' })]);
   // Its pencil's sheet offers It's arrived as a row 44px tall.

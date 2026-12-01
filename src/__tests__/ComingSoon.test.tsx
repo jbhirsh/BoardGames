@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import ComingSoon from '../components/ComingSoon';
@@ -6,6 +6,7 @@ import { FilterProvider } from '../context/FilterContext';
 import { useFilter } from '../context/useFilter';
 import { COLLECTION, COMING_SOON, SHELF } from './helpers/collection';
 import { CollectionFixture } from './helpers/GamesFixture';
+import { stubMatchMedia } from './helpers/stubMatchMedia';
 
 function renderComingSoon() {
   function WithControls() {
@@ -14,6 +15,7 @@ function renderComingSoon() {
       <>
         <button onClick={() => dispatch({ type: 'SET_SEARCH', payload: 'unstoppable' })}>Search</button>
         <button onClick={() => dispatch({ type: 'SET_SEARCH', payload: 'catan' })}>Miss</button>
+        <button onClick={() => dispatch({ type: 'SET_VIEW', payload: 'grid' })}>Cards</button>
         <ComingSoon />
       </>
     );
@@ -39,20 +41,59 @@ describe('the games on their way', () => {
 });
 
 describe('ComingSoon', () => {
-  it('lists each game on its way as a card, tagged with when it is due', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
+
+  it('lists each game on its way as a table row, tagged with when it is due, as the collection does', () => {
     renderComingSoon();
     expect(screen.getByRole('heading', { level: 2, name: 'Coming Soon' })).toBeInTheDocument();
+    expect(document.querySelector('.game-card')).toBeNull();
+    for (const game of COMING_SOON) {
+      const row = screen.getByText(game.name, { selector: 'span.col-name.col-name' }).closest('tr') as HTMLElement;
+      expect(within(row).getByText(`Arriving ${game.arriving}`)).toBeInTheDocument();
+    }
+  });
+
+  it('lists them as cards when the collection is cards', () => {
+    renderComingSoon();
+    fireEvent.click(screen.getByText('Cards'));
+    expect(document.querySelector('table')).toBeNull();
     for (const game of COMING_SOON) {
       const card = screen.getByRole('heading', { level: 3, name: game.name }).closest('.game-card') as HTMLElement;
       expect(within(card).getByText(`Arriving ${game.arriving}`)).toBeInTheDocument();
     }
   });
 
+  it('lists them as a line each on a phone, tagged with when it is due', () => {
+    stubMatchMedia(true);
+    renderComingSoon();
+    expect(document.querySelector('table')).toBeNull();
+    for (const game of COMING_SOON) {
+      const line = screen.getByRole('heading', { level: 3, name: game.name }).closest('.line') as HTMLElement;
+      expect(within(line).getByText(`Arriving ${game.arriving}`)).toBeInTheDocument();
+    }
+  });
+
+  it('opens a row on a click, as the collection does', () => {
+    renderComingSoon();
+    const first = COMING_SOON[0]!.name;
+    const toggle = screen.getByRole('button', { name: `Show details for ${first}` });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(toggle);
+    expect(screen.getByRole('button', { name: `Hide details for ${first}` })).toHaveAttribute('aria-expanded', 'true');
+  });
+
   it('follows the search, and goes away when nothing on its way fits', () => {
     renderComingSoon();
     fireEvent.click(screen.getByText('Search'));
-    expect(screen.getByRole('heading', { name: 'Dungeon Crawler Carl: Unstoppable' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Arkham Horror: Remastered' })).not.toBeInTheDocument();
+    expect(
+      screen.getByText('Dungeon Crawler Carl: Unstoppable', { selector: 'span.col-name.col-name' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('Arkham Horror: Remastered', { selector: 'span.col-name.col-name' }),
+    ).not.toBeInTheDocument();
     fireEvent.click(screen.getByText('Miss'));
     expect(screen.queryByRole('heading', { name: 'Coming Soon' })).not.toBeInTheDocument();
   });

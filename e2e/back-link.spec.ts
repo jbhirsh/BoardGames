@@ -32,7 +32,10 @@ test('Back from a rules page returns to the filtered list where it was left', as
   await page.getByRole('button', { name: 'Players', exact: true }).click();
   await page.getByRole('radio', { name: '2 players' }).click();
   await expect(page).toHaveURL(/\/\?p=2$/);
-  const count = await page.getByRole('button', { name: rowToggles }).count();
+  const count = await page
+    .getByRole('region', { name: 'Our Collection' })
+    .getByRole('button', { name: rowToggles })
+    .count();
   await expect(page.getByText(`${count} games`, { exact: true })).toBeVisible();
 
   // Dominion sits well down the list, so coming back at the top would hide it.
@@ -58,7 +61,9 @@ test('Back from a rules page returns to the filtered list where it was left', as
   await expect(page).toHaveURL(/\/\?p=2$/);
   await expect(page.getByRole('button', { name: '2 players', exact: true })).toBeVisible();
   await expect(page.getByText(`${count} games`, { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: rowToggles })).toHaveCount(count);
+  await expect(
+    page.getByRole('region', { name: 'Our Collection' }).getByRole('button', { name: rowToggles }),
+  ).toHaveCount(count);
   await expect(dominion).toBeInViewport();
   await expect(dominion).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByRole('heading', { level: 1, name: 'Our Game Room' })).not.toBeInViewport();
@@ -70,7 +75,9 @@ test('Back from a rules page returns to the filtered list where it was left', as
 
 test("Back from the picked game's rules returns to the list where it was", async ({ page }) => {
   await page.goto('/?p=2');
-  await expect(page.getByRole('button', { name: rowToggles }).first()).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: 'Our Collection' }).getByRole('button', { name: rowToggles }).first(),
+  ).toBeVisible();
   // Scrolled down the list, then back up just far enough to reach the button.
   await page.evaluate(() => window.scrollTo({ top: 1500, behavior: 'instant' }));
   // Instant, not Playwright's own scrolling, which html{scroll-behavior:smooth}

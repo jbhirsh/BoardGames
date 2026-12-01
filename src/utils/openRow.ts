@@ -8,15 +8,15 @@
 type HistoryState = Record<string, unknown>;
 
 /** The open row recorded in a location's state, or null. */
-export function openRowFrom(state: unknown): string | null {
-  const row = (state as HistoryState | null)?.openRow;
+export function openRowFrom(state: unknown, key = 'openRow'): string | null {
+  const row = (state as HistoryState | null)?.[key];
   return typeof row === 'string' ? row : null;
 }
 
 /** A location's state with its open row set to `row` (dropped for null), the rest kept. */
-export function withOpenRow(state: unknown, row: string | null): HistoryState {
+export function withOpenRow(state: unknown, row: string | null, key = 'openRow'): HistoryState {
   const next: HistoryState = { ...(state as HistoryState | null) };
-  if (row === null) delete next.openRow;
-  else next.openRow = row;
+  if (row === null) delete next[key];
+  else next[key] = row;
   return next;
 }

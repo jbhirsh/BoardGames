@@ -188,3 +188,19 @@ describe('SubGameList', () => {
     });
   });
 });
+
+describe('flat', () => {
+  it('lists the games without a box each, a rule between them', () => {
+    render(
+      <MemoryRouter>
+        <FilterProvider>
+          <SubGameList game={deckGame as WithSubs} flat />
+        </FilterProvider>
+      </MemoryRouter>,
+    );
+    const items = screen.getAllByRole('listitem');
+    expect(items.length).toBeGreaterThan(1);
+    for (const li of items) expect(li).not.toHaveClass('border');
+    expect(items[1]).toHaveClass('not-first:border-t');
+  });
+});

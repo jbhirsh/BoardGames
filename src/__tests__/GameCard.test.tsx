@@ -340,14 +340,17 @@ describe('GameCard', () => {
 });
 
 describe('GameCard add-ons layout', () => {
-  it('takes a grid row of its own while its games are listed, so neighbours keep their height', () => {
+  it('keeps its column and always spans the same four rows, so the add-ons row opens under its neighbours as well', () => {
     const { container } = renderWithContext(<GameCard game={deckGame} />);
     const card = container.querySelector('.game-card')!;
     expect(card).not.toHaveClass('card-open');
+    expect(card).toHaveClass('row-span-4');
     fireEvent.click(screen.getByRole('button', { name: 'Deck: +2 games' }));
-    expect(card).toHaveClass('card-open');
+    expect(card).toHaveClass('card-open', 'row-span-4');
+    expect(card).not.toHaveClass('col-span-full');
     fireEvent.click(screen.getByRole('button', { name: 'Deck: +2 games' }));
     expect(card).not.toHaveClass('card-open');
+    expect(card).toHaveClass('row-span-4');
   });
 });
 
@@ -370,8 +373,9 @@ describe('GameCard More', () => {
     const panel = document.getElementById(less.getAttribute('aria-controls')!)!;
     expect(panel).toHaveTextContent('Full rules story.');
     expect(panel.querySelector('.awards-list')).toHaveTextContent('Mensa Select');
-    // The open card takes a grid row of its own.
+    // The open card grows in its own column.
     expect(container.querySelector('.game-card')).toHaveClass('card-open');
+    expect(container.querySelector('.game-card')).not.toHaveClass('col-span-full');
 
     fireEvent.click(less);
     expect(screen.queryByText('Full rules story.')).not.toBeInTheDocument();

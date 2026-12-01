@@ -7,6 +7,7 @@ import { durationCategory } from '../utils/duration';
 import DurationPill from './DurationPill';
 import KeywordPill from './KeywordPill';
 import AwardsBadge from './AwardsBadge';
+import ArrivingPill from './ArrivingPill';
 import { ChevronIcon } from './Icons';
 import { cellClass, nameClass } from './tableClasses';
 import { pillTapClass } from './sharedClasses';
@@ -31,6 +32,8 @@ interface CellsProps {
   difficulty?: Pick<Filterable, 'weight' | 'subgames'>;
   /** Any list-specific cell, slotted in before the actions cell to match `GamesTableHead`. */
   extra?: ReactNode;
+  /** A game on its way: the owner's arrival text, shown as a pill under the name. */
+  arriving?: string;
   isOpen: boolean;
   onToggle: () => void;
 }
@@ -51,6 +54,7 @@ export default function TableRowCells({
   subTag,
   difficulty,
   extra,
+  arriving,
   isOpen,
   onToggle,
 }: CellsProps) {
@@ -75,6 +79,7 @@ export default function TableRowCells({
       <td className={`col-name ${cellClass(isOpen)} ${nameClass}`}>
         <div className="col-name-wrap flex flex-col gap-0.75">
           <span className={`col-name ${nameClass}`}>{name}</span>
+          {arriving !== undefined && <ArrivingPill arriving={arriving} />}
           {/* Folded under the name where the description column is gone. */}
           <span className="mobile-short block font-sans text-[11.5px] leading-[1.35] font-normal whitespace-normal text-text2 sm:text-[12.5px] xl:hidden">
             {short} {badges}
