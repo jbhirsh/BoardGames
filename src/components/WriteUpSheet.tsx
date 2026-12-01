@@ -14,15 +14,30 @@ import {
 } from '../utils/writeUpEdit';
 import Backdrop from './Backdrop';
 import Notice from './Notice';
-import { adminButtonClass, adminGhostClass, adminMutedClass, fieldClass, fieldLabelClass } from './formClasses';
+import { PlusIcon } from './Icons';
+import { fieldClass, fieldLabelClass } from './formClasses';
 import {
+  addSectionClass,
   countClass,
+  footDiscardClass,
+  footPrimaryClass,
+  footSecondaryClass,
   labelRowClass,
+  removeSectionClass,
   sectionBoxClass,
+  sectionFieldClass,
+  writeUpSectionHeadClass,
+  writeUpSectionNameClass,
+  sectionNumberClass,
+  sheetArtClass,
   sheetBodyClass,
   sheetClass,
+  sheetCloseClass,
+  sheetEyebrowClass,
   sheetFootClass,
   sheetHeadClass,
+  sheetIntroClass,
+  sheetNameClass,
   sheetNoticeClass,
   sheetTitleClass,
 } from './writeUpClasses';
@@ -32,6 +47,8 @@ interface Props {
   gameId: string;
   /** Its name, as the title says it. */
   name: string;
+  /** Its box art, beside the title; none, or art that fails to load, and the title stands alone. */
+  img?: string;
   /** The draft to start from. */
   draft: DraftSection[];
   /** Published: the draft is gone, and the game has a write-up. */
@@ -51,7 +68,11 @@ type Busy = 'publishing' | 'drafting' | 'discarding' | null;
  * The owner's check of a drafted write-up (#391): each section's heading and
  * text to edit, within the API's limits (data/writeUpLimits.ts, counted as
  * typed), and under a section the words the draft's check found in none of
- * the sources, as a Notice. Sections can be added and removed, 1 to 5.
+ * the sources, as a Notice. Sections can be added and removed, 1 to 5,
+ * each section's Remove first in it, beside its name. The header shows the
+ * game's box art when it has some that loads, beside the title, which is
+ * named in one line ("Write-up: <game>") though it shows in two; a section's
+ * name is read from its legend, the copy it shows hidden from screen readers.
  *   - Publish writes them as the game's write-up, after the same checks the
  *     API makes on their count, lengths and headings.
  *   - Draft again replaces them with a new draft, Discard deletes the draft.
@@ -65,8 +86,18 @@ type Busy = 'publishing' | 'drafting' | 'discarding' | null;
  * (useModalSheet); its header and footer stay put while the sections scroll
  * between them, the footer's buttons along the bottom edge.
  */
-export default function WriteUpSheet({ gameId, name, draft, onPublished, onRedrafted, onDiscarded, onClose }: Props) {
+export default function WriteUpSheet({
+  gameId,
+  name,
+  img,
+  draft,
+  onPublished,
+  onRedrafted,
+  onDiscarded,
+  onClose,
+}: Props) {
   const [busy, setBusy] = useState<Busy>(null);
+  const [artFailed, setArtFailed] = useState(false);
   // Every way out (Close, Escape, the backdrop) waits while a call is in
   // flight: closed, the sheet could be opened again on a draft the call is
   // about to change, and a second Publish or Discard sent beside the first.
@@ -138,19 +169,41 @@ export default function WriteUpSheet({ gameId, name, draft, onPublished, onRedra
         className={sheetClass}
       >
         <div className={sheetHeadClass}>
-          <h3 className={sheetTitleClass}>Write-up: {name}</h3>
-          <button type="button" className={adminGhostClass} disabled={busy !== null} onClick={close}>
+          {img && !artFailed && <img src={img} alt="" className={sheetArtClass} onError={() => setArtFailed(true)} />}
+          {/* Named in one line, "Write-up: <name>", however its two parts are laid out. */}
+          <h3 className={sheetTitleClass} aria-label={`Write-up: ${name}`}>
+            <span className={sheetEyebrowClass}>Write-up</span> <span className={sheetNameClass}>{name}</span>
+          </h3>
+          <button type="button" className={sheetCloseClass} disabled={busy !== null} onClick={close}>
             Close
           </button>
         </div>
         <div className={sheetBodyClass} role="region" aria-label="Sections">
-          <p className={adminMutedClass}>
+          <p className={sheetIntroClass}>
             Drafted from the rulebook and the description. Only you see it: check every line, then publish it to show it
             on the card.
           </p>
           {sections.map((section, i) => (
             <fieldset key={i} className={sectionBoxClass} disabled={busy !== null}>
-              <legend className={`${fieldLabelClass} px-1`}>Section {i + 1}</legend>
+              {/* The legend names the group for a screen reader; the row under
+                  it shows the name, and holds Remove, which the fieldset
+                  disables with the rest while a call is in flight. */}
+              <legend className="sr-only">Section {i + 1}</legend>
+              <span className={writeUpSectionHeadClass}>
+                <span className={writeUpSectionNameClass} aria-hidden="true">
+                  <span className={sectionNumberClass}>{i + 1}</span>
+                  Section {i + 1}
+                </span>
+                <button
+                  type="button"
+                  className={removeSectionClass}
+                  aria-label={`Remove section ${i + 1}`}
+                  disabled={sections.length <= SECTIONS_MIN}
+                  onClick={() => remove(i)}
+                >
+                  Remove section
+                </button>
+              </span>
               <span className={labelRowClass}>
                 <label className={fieldLabelClass} htmlFor={`${uid}-h${i}`}>
                   Heading
@@ -161,7 +214,7 @@ export default function WriteUpSheet({ gameId, name, draft, onPublished, onRedra
               </span>
               <input
                 id={`${uid}-h${i}`}
-                className={`${fieldClass} h-11`}
+                className={`${fieldClass} h-11 ${sectionFieldClass}`}
                 maxLength={HEADING_MAX}
                 value={section.heading}
                 onChange={(e) => setSections((s) => withSection(s, i, { heading: e.target.value }))}
@@ -176,7 +229,7 @@ export default function WriteUpSheet({ gameId, name, draft, onPublished, onRedra
               </span>
               <textarea
                 id={`${uid}-b${i}`}
-                className={`${fieldClass} min-h-28 py-2 leading-normal`}
+                className={`${fieldClass} min-h-28 py-2 leading-normal ${sectionFieldClass}`}
                 maxLength={BODY_MAX}
                 value={section.body}
                 onChange={(e) => setSections((s) => withSection(s, i, { body: e.target.value }))}
@@ -186,30 +239,18 @@ export default function WriteUpSheet({ gameId, name, draft, onPublished, onRedra
                   {checkMessage(flagsStillThere(section))}
                 </Notice>
               )}
-              <span className="flex justify-end">
-                <button
-                  type="button"
-                  className={adminGhostClass}
-                  aria-label={`Remove section ${i + 1}`}
-                  disabled={sections.length <= SECTIONS_MIN}
-                  onClick={() => remove(i)}
-                >
-                  Remove section
-                </button>
-              </span>
             </fieldset>
           ))}
-          <span>
-            <button
-              ref={addRef}
-              type="button"
-              className={adminGhostClass}
-              disabled={busy !== null || sections.length >= SECTIONS_MAX}
-              onClick={add}
-            >
-              Add a section
-            </button>
-          </span>
+          <button
+            ref={addRef}
+            type="button"
+            className={addSectionClass}
+            disabled={busy !== null || sections.length >= SECTIONS_MAX}
+            onClick={add}
+          >
+            <PlusIcon />
+            Add a section
+          </button>
         </div>
         {/* Out of the scrolling sections, just above the footer, so what a
             footer button started is in sight however far they scrolled. */}
@@ -221,7 +262,7 @@ export default function WriteUpSheet({ gameId, name, draft, onPublished, onRedra
         <div className={sheetFootClass}>
           <button
             type="button"
-            className={`${adminGhostClass} mr-auto`}
+            className={footDiscardClass}
             disabled={busy !== null}
             onClick={() => void run('discarding', () => discardWriteUp(gameId), onDiscarded)}
           >
@@ -229,7 +270,7 @@ export default function WriteUpSheet({ gameId, name, draft, onPublished, onRedra
           </button>
           <button
             type="button"
-            className={adminGhostClass}
+            className={footSecondaryClass}
             disabled={busy !== null}
             onClick={() =>
               void run(
@@ -244,7 +285,7 @@ export default function WriteUpSheet({ gameId, name, draft, onPublished, onRedra
           >
             {busy === 'drafting' ? 'Drafting…' : 'Draft again'}
           </button>
-          <button type="button" className={adminButtonClass} disabled={busy !== null} onClick={publish}>
+          <button type="button" className={footPrimaryClass} disabled={busy !== null} onClick={publish}>
             {busy === 'publishing' ? 'Publishing…' : 'Publish'}
           </button>
         </div>

@@ -1,6 +1,7 @@
 import axe from 'axe-core';
-import { test, expect } from './fixtures';
+import { test, expect, refusal, stubOperation } from './fixtures';
 import type { Page } from '@playwright/test';
+import { LOST_CITIES_DRAFT, movedAnswer } from './games';
 
 /** axe-core's API, as its script, added to the page, defines `window.axe`. */
 type Axe = typeof axe;
@@ -75,5 +76,57 @@ for (const scheme of ['light', 'dark'] as const) {
       });
       expect(failures, url).toEqual([]);
     }
+  });
+}
+
+/**
+ * axe's colour-contrast results inside `selector`, measured at rest as above:
+ * the text that fails, and the text it couldn't measure (on a gradient or an
+ * image, say), which would otherwise pass unchecked.
+ */
+async function contrastResults(page: Page, selector: string): Promise<{ failing: string[]; unmeasured: string[] }> {
+  await page.addScriptTag({ content: axe.source });
+  return page.evaluate(async (include) => {
+    const { axe: injected } = window as unknown as { axe: Axe };
+    await Promise.allSettled(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+        .map((a) => a.finished),
+    );
+    const result = await injected.run({ include: [include] }, { runOnly: ['color-contrast'] });
+    const targets = (found: typeof result.violations) => found.flatMap((v) => v.nodes.map((n) => n.target.join(' ')));
+    return { failing: targets(result.violations), unmeasured: targets(result.incomplete) };
+  }, selector);
+}
+
+// The owner's Fill in box and write-up sheet (#405), on tints of their own:
+// the box in an open row, on the row's grey, waiting on a draft; the sheet
+// with the draft's check and a refused Publish.
+for (const scheme of ['light', 'dark'] as const) {
+  test(`the Fill in box and the write-up sheet keep a readable contrast in the ${scheme} theme`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
+    await stubOperation(page, 'PendingSuggestions', () => ({ pendingSuggestions: [] }));
+    await stubOperation(page, 'Games', () => movedAnswer('lost-cities', { status: 'OWNED', group: 'strat' }));
+    await stubOperation(page, 'WriteUpDraft', () => ({ writeUpDraft: { sections: LOST_CITIES_DRAFT } }));
+    await stubOperation(page, 'PublishWriteUp', () =>
+      refusal(400, 'INVALID_WRITE_UP', "The write-up can't be published: section 2's body holds a link."),
+    );
+    await page.goto('/?q=lost%20cities');
+    await page.getByRole('button', { name: /^Show details for Lost Cities/ }).click();
+    const review = page.getByRole('button', { name: 'Review the draft' });
+    await expect(review).toBeVisible();
+    expect(await contrastResults(page, '[aria-label="Fill in this game"]'), 'the box').toEqual({
+      failing: [],
+      unmeasured: [],
+    });
+
+    await review.click();
+    const sheet = page.getByRole('dialog', { name: 'Write-up: Lost Cities' });
+    await sheet.getByRole('button', { name: 'Publish' }).click();
+    await expect(sheet.getByRole('alert')).toBeVisible();
+    await expect(sheet.getByText(/^Check:/)).toBeVisible();
+    expect(await contrastResults(page, '[role="dialog"]'), 'the sheet').toEqual({ failing: [], unmeasured: [] });
   });
 }

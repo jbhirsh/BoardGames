@@ -70,7 +70,7 @@ function GameLine({ game, isOpen, onToggle }: Props) {
       )}
       <AwardsSection awards={game.awards} />
       <CollectionAdminControls game={game} className="mt-2" />
-      <FillInBox game={game} open={isOpen} className="mt-2" />
+      <FillInBox game={game} open={isOpen} className="my-3" />
       <GameActions game={game} variant="row" />
     </PhoneLine>
   );

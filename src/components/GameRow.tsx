@@ -72,7 +72,7 @@ function GameRow({ game, isOpen, onToggle: toggleRow }: Props) {
         {/* The actions close the panel on the right, Rules filled as on a
             card, then the game's own tools and its video. */}
         <CollectionAdminControls game={game} className="mt-2" />
-        <FillInBox game={game} open={isOpen} className="mt-2" />
+        <FillInBox game={game} open={isOpen} className="my-3" />
         <GameActions game={game} variant="row" />
       </TableRowExpand>
     </>

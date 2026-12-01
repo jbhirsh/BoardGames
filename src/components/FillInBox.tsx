@@ -6,8 +6,18 @@ import { useAuth } from '../context/useAuth';
 import { useGames } from '../context/useGames';
 import Notice from './Notice';
 import WriteUpSheet from './WriteUpSheet';
-import { adminButtonClass } from './formClasses';
-import { fillInBoxClass, fillInFoldedClass, fillInNameClass, fillInRowClass, fillInStateClass } from './writeUpClasses';
+import { ListIcon } from './Icons';
+import {
+  fillInBoxClass,
+  fillInButtonClass,
+  fillInFoldedClass,
+  fillInIconClass,
+  fillInNameClass,
+  fillInRowClass,
+  fillInStateClass,
+  fillInTextClass,
+  fillInWaitingClass,
+} from './writeUpClasses';
 
 /** Where the game's write-up stands, as the box shows it. */
 type State =
@@ -126,19 +136,24 @@ function Box({ game, open, className }: Required<Props>) {
   return (
     <div ref={ref} role="region" aria-label="Fill in this game" className={`${fillInBoxClass} ${className}`}>
       <div className={fillInRowClass}>
-        <h4 className={fillInNameClass} tabIndex={-1} data-focus-target="fill-in">
-          Write-up
-        </h4>
-        <span className={fillInStateClass} role="status">
-          {state.kind === 'checking' && 'Checking for a draft…'}
-          {state.kind === 'none' && 'None yet'}
-          {state.kind === 'drafting' && 'Writing a draft from the rulebook and the description…'}
-          {state.kind === 'waiting' && 'A draft is waiting for you'}
+        <span className={fillInIconClass} aria-hidden="true">
+          <ListIcon />
         </span>
+        <div className={fillInTextClass}>
+          <h4 className={fillInNameClass} tabIndex={-1} data-focus-target="fill-in">
+            Write-up
+          </h4>
+          <span className={`${fillInStateClass} ${state.kind === 'waiting' ? fillInWaitingClass : ''}`} role="status">
+            {state.kind === 'checking' && 'Checking for a draft…'}
+            {state.kind === 'none' && 'None yet'}
+            {state.kind === 'drafting' && 'Writing a draft from the rulebook and the description…'}
+            {state.kind === 'waiting' && 'A draft is waiting for you'}
+          </span>
+        </div>
         {(state.kind === 'none' || state.kind === 'drafting') && (
           <button
             type="button"
-            className={adminButtonClass}
+            className={fillInButtonClass}
             disabled={state.kind === 'drafting'}
             onClick={() => void draftNow()}
           >
@@ -146,7 +161,7 @@ function Box({ game, open, className }: Required<Props>) {
           </button>
         )}
         {state.kind === 'waiting' && (
-          <button type="button" className={adminButtonClass} aria-haspopup="dialog" onClick={() => setReviewing(true)}>
+          <button type="button" className={fillInButtonClass} aria-haspopup="dialog" onClick={() => setReviewing(true)}>
             Review the draft
           </button>
         )}
@@ -156,6 +171,7 @@ function Box({ game, open, className }: Required<Props>) {
         <WriteUpSheet
           gameId={game.slug}
           name={game.name}
+          img={game.img}
           draft={state.draft}
           onPublished={() => {
             closed({ kind: 'published' });
