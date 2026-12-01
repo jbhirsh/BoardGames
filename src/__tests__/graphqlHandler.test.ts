@@ -82,6 +82,19 @@ vi.mock('../../api/_lib/rateLimit.js', async (importActual) => ({
   getLimiter: vi.fn(() => null),
 }));
 
+// Blob's client, as a removal's file deletes reach it: a listing in two pages, and each delete.
+const blob = vi.hoisted(() => ({
+  pages: [
+    { blobs: [{ pathname: 'art/seti-0123456789ab.webp' }], hasMore: true, cursor: 'next' },
+    { blobs: [{ pathname: 'art/seti-2-0123456789ab.webp' }], hasMore: false },
+  ],
+}));
+
+vi.mock('@vercel/blob', () => ({
+  list: vi.fn(async ({ cursor }: { cursor?: string }) => blob.pages[cursor ? 1 : 0]),
+  del: vi.fn(async () => {}),
+}));
+
 vi.mock('../../api/_resolvers/index.js', async (importActual) => ({
   ...(await importActual<typeof import('../../api/_resolvers/index.js')>()),
   createApi: vi.fn(() =>
@@ -493,5 +506,58 @@ describe('api/_api.ts at /api/auth/*', () => {
     );
     expect(res.statusCode).toBe(415);
     expect(signIn.requests).toEqual([]);
+  });
+});
+
+describe("a removed game's files", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  /** The services as the function builds them, from a fresh load under the environment as stubbed. */
+  async function freshDeps(): Promise<ApiDeps> {
+    vi.resetModules();
+    await import('../../api/_api');
+    const resolvers = await import('../../api/_resolvers/index.js');
+    return (vi.mocked(resolvers.createApi).mock.calls.at(-1)![0] as () => ApiDeps)();
+  }
+
+  it('are deleted on production alone, where the store has a token', async () => {
+    vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_rw_store1_secret');
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    expect((await freshDeps()).suggestions.files).toBeNull();
+    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv('BLOB_READ_WRITE_TOKEN', '');
+    expect((await freshDeps()).suggestions.files).toBeNull();
+  });
+
+  it("go through Blob's client with the token, each call a phase", async () => {
+    // Stubbed so the afterEach puts back what the function sets.
+    vi.stubEnv('VERCEL_BLOB_RETRIES', undefined);
+    vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_rw_store1_secret');
+    vi.stubEnv('VERCEL_ENV', 'production');
+    const files = (await freshDeps()).suggestions.files!;
+    const { list, del } = await import('@vercel/blob');
+    const timing = await import('../../api/_lib/timing.js');
+    vi.mocked(timing.phase).mockClear();
+    expect(await files.list('art/seti-')).toEqual(['art/seti-0123456789ab.webp', 'art/seti-2-0123456789ab.webp']);
+    expect(vi.mocked(list).mock.calls.map(([options]) => options?.cursor)).toEqual([undefined, 'next']);
+    expect(list).toHaveBeenCalledWith(
+      expect.objectContaining({
+        prefix: 'art/seti-',
+        token: 'vercel_blob_rw_store1_secret',
+        abortSignal: expect.any(AbortSignal) as unknown,
+      }),
+    );
+    await files.del(['art/seti-0123456789ab.webp', 'rules/seti.pdf']);
+    expect(del).toHaveBeenCalledWith(
+      ['art/seti-0123456789ab.webp', 'rules/seti.pdf'],
+      expect.objectContaining({
+        token: 'vercel_blob_rw_store1_secret',
+        abortSignal: expect.any(AbortSignal) as unknown,
+      }),
+    );
+    expect(vi.mocked(timing.phase).mock.calls.map(([name]) => name)).toEqual(['blob.load', 'blob.list', 'blob.del']);
+    expect(process.env.VERCEL_BLOB_RETRIES).toBe('0');
   });
 });

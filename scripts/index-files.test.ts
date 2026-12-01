@@ -12,7 +12,7 @@ import { importCollection } from '../src/__tests__/helpers/importCollection.ts';
 import { prose } from '../src/__tests__/helpers/rulesProse.ts';
 import { testDb, type TestDb } from '../src/__tests__/helpers/testDb.ts';
 import { recordEnvironment } from './db.ts';
-import { indexFiles, parseArgs, run, type IndexDeps } from './index-files.ts';
+import { indexFiles, LEFT_OVER, parseArgs, run, type IndexDeps } from './index-files.ts';
 import { loadDictionary } from './rules-text-quality.ts';
 
 // The indexing run over a migrated test database, an in-memory store and a
@@ -106,7 +106,7 @@ describe('indexFiles', () => {
     await db.db.update(rulebooks).set({ inSite: true }).where(eq(rulebooks.key, 'azul'));
     store.files.set('site/rules/azul.pdf', { bytes: bytes('azul, found by the site'), uploadedAt: 2 });
 
-    expect(await problemsOf()).toEqual(["rules/azul.pdf is no rulebook's"]);
+    expect(await problemsOf()).toEqual(["rules/azul.pdf is no rulebook's: " + LEFT_OVER]);
 
     store.files.delete('rules/azul.pdf');
     await indexFiles(deps());
@@ -132,7 +132,7 @@ describe('indexFiles', () => {
     store.files.set('rules/sprawl.pdf', { bytes: bytes('pdf of sprawl'), uploadedAt: 5 });
     store.files.set('site/rules/notes.txt', { bytes: bytes('x'), uploadedAt: 5 });
     expect(await problemsOf()).toEqual([
-      "rules/sprawl.pdf is no rulebook's",
+      "rules/sprawl.pdf is no rulebook's: " + LEFT_OVER,
       "site/rules/notes.txt isn't named site/rules/<key>.pdf",
     ]);
   });
@@ -141,7 +141,9 @@ describe('indexFiles', () => {
     await db.db.update(meta).set({ value: 'production' }).where(eq(meta.key, ENVIRONMENT_KEY));
     store.files.set('site/rules/sprawl.pdf', { bytes: bytes('pdf of sprawl'), uploadedAt: 5 });
 
-    expect(await problemsOf({ expected: 'production' })).toEqual(["site/rules/sprawl.pdf is no rulebook's"]);
+    expect(await problemsOf({ expected: 'production' })).toEqual([
+      "site/rules/sprawl.pdf is no rulebook's: " + LEFT_OVER,
+    ]);
     expect(await db.db.select().from(rulebookText)).toEqual([]);
   });
 
@@ -158,10 +160,10 @@ describe('indexFiles', () => {
 
     expect(lines).toEqual(
       expect.arrayContaining([
-        "rules/old-name.pdf is no rulebook's",
+        "rules/old-name.pdf is no rulebook's: " + LEFT_OVER,
         "rules/notes.txt isn't named rules/<key>.pdf",
         "rulebook catan: rules/catan.pdf isn't in the store",
-        'art/ghost-' + contentHash(bytes('g')) + ".webp is no game's",
+        'art/ghost-' + contentHash(bytes('g')) + ".webp is no game's: " + LEFT_OVER,
         "art/azul-wrong.webp isn't named <game id>-<hash>.webp",
         "azul: Azul is in the collection but its box art isn't in the store; cut it (npm run box-art -- preview azul), upload it (npm run upload-files -- --art box-art), then index again",
         "art/catan-ffffffffffff.webp: its contents don't hash to the hash in its name",

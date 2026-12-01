@@ -278,8 +278,8 @@ describe("the owner's operations", () => {
     expect(edited.data).toEqual({ editGame: { name: 'Wingspan (2nd)', minPlayers: 2 } });
     expect((await api.run('mutation { removeGame(id: "sug-aaaaaa") }', {}, OWNER)).data).toEqual({ removeGame: true });
     const after = await tables(api);
-    expect(after.games[0].status).toBe('removed');
-    expect(after.suggestions[0].status).toBe('removed');
+    expect(after.games).toEqual([]);
+    expect(after.suggestions[0]).toMatchObject({ status: 'removed', gameId: null });
   });
 
   it('adds a game, telling apart details left out (look it up) and null (none)', async () => {

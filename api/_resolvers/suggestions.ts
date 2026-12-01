@@ -1,6 +1,6 @@
 // Friends' game suggestions and the owner's wishlist, in the API's database
 // (#290's part 2b): Query.pendingSuggestions, previewGame, previewBggId, emailedSuggestion;
-// Mutation.suggestGame, decideSuggestion, addGame, editGame, removeGame. The
+// Mutation.suggestGame, decideSuggestion, addGame, editGame. The
 // resolvers (index.ts) check the owner's session and JSON where an
 // operation is the owner's, and call these.
 //
@@ -43,12 +43,12 @@
 // The owner hears it too: the previews, the add and the approval answer
 // with the lookup's outcome, which the pages put into words.
 //
-// Every game on the wishlist can be edited (editGame) and taken off it
-// (removeGame, status `removed`, the row kept so old ids still resolve),
-// whether it was written into the site, suggested or added; removeGame also
-// takes any game off Coming Soon or the collection (moves.ts). Duplicates are
-// checked against every game not removed, by name with case, spacing and
-// punctuation ignored. Every function takes { db, mailer, baseUrl, lookup,
+// Every game on the wishlist can be edited (editGame), whether it was
+// written into the site, suggested or added; removing one, from here, Coming
+// Soon or the collection, deletes it (removal.ts), and its suggestion becomes
+// `removed`. Duplicates are checked against every game but those an earlier
+// Remove left as `removed` rows, by name with case, spacing and punctuation
+// ignored. Every function takes { db, mailer, baseUrl, lookup,
 // spelling, item } so tests pass fakes, and refuses with an ApiError.
 
 import * as Sentry from '@sentry/node';
@@ -59,6 +59,7 @@ import { reportError } from '../_lib/sentry.js';
 import { parseBggId } from '../_lib/bggId.js';
 import { BGG_IMG_RE, type BggItem, type GameDetails, type LookupOutcome, type LookupResult } from '../_lib/bgg.js';
 import type { ArtDeps } from '../_lib/boxArt.js';
+import type { FileStoreDeps } from '../_lib/blobFiles.js';
 import {
   DESC_MAX,
   GAME_MAX,
@@ -120,6 +121,12 @@ export interface SuggestionsDeps {
    * refuses such a move.
    */
   art?: ArtDeps | null;
+  /**
+   * Deletes a removed game's files from the Blob store (removal.ts); null
+   * where no store is configured, or on a deployment other than production
+   * (api/_api.ts), which leaves them.
+   */
+  files?: FileStoreDeps | null;
   /** null when email isn't configured: suggestions are then refused, never lost silently. */
   mailer: Mailer | null;
   /** Absolute origin the emailed links point at; only consulted when sending. */
@@ -952,30 +959,4 @@ export async function editGame(deps: SuggestionsDeps, input: EditInput): Promise
   });
   const [listed] = (await wishlist(deps)).filter((g) => g.id === game.id);
   return listed;
-}
-
-/**
- * The owner taking a game off the wishlist, Coming Soon or the collection,
- * imported or moved on the site. The row stays, as `removed`, so old ids
- * and links still resolve; a game that came from a suggestion takes the
- * suggestion with it. It is one conditional UPDATE from the status it
- * found, so a game moved meanwhile answers 409 rather than being removed
- * from where it now is.
- */
-export async function removeGame(deps: SuggestionsDeps, id: unknown): Promise<void> {
-  const db = await deps.db();
-  const now = deps.now ?? (() => Date.now());
-  const game = await loadGame(db, id, ['wanted', 'arriving', 'owned']);
-  await db.transaction(async (tx) => {
-    const removed = await tx
-      .update(games)
-      .set({ status: 'removed' })
-      .where(and(eq(games.id, game.id), eq(games.status, game.status)))
-      .returning({ id: games.id });
-    if (removed.length === 0) throw new ApiError(409, `${game.name} was moved just now: look again`);
-    await tx
-      .update(suggestions)
-      .set({ status: 'removed', decidedAt: now() })
-      .where(and(eq(suggestions.gameId, game.id), eq(suggestions.status, 'approved')));
-  });
 }

@@ -64,8 +64,14 @@ type Mutation {
   editGame(id: String!, game: String, note: String, details: DetailsEdit): WishlistGame
 
   """
-  Owner: takes a game off the wishlist, Coming Soon or the collection,
-  imported or moved on the site.
+  Owner (JSON): removes a game from the wishlist, Coming Soon or the
+  collection, imported or moved on the site, by deleting it with everything
+  that is its own: its votes, games inside it, rulebooks and their text, and
+  what BoardGameGeek says about it where no other game uses that. A
+  suggestion it came from stays, REMOVED, with no game. On production its
+  box art, other pictures and rulebook PDFs are then deleted from the file
+  store; a delete that fails still answers true, and is reported. A game
+  moved or removed meanwhile is a CONFLICT, and one already gone NOT_FOUND.
   """
   removeGame(id: String!): Boolean!
 
@@ -138,7 +144,7 @@ enum SuggestionStatus {
   DENIED
   "Stored, but the email to the owner failed: off the active list, still in the owner's queue."
   UNSENT
-  "The owner took it off the wishlist."
+  "The owner removed its game, which is deleted: the suggestion stays so its emailed links can say so."
   REMOVED
 }
 

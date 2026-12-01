@@ -77,7 +77,7 @@ export type SuggestionStatus =
   | 'APPROVED'
   | 'DENIED'
   | 'PENDING'
-  /** The owner took it off the wishlist. */
+  /** The owner removed its game, which is deleted: the suggestion stays so its emailed links can say so. */
   | 'REMOVED'
   /** Stored, but the email to the owner failed: off the active list, still in the owner's queue. */
   | 'UNSENT';

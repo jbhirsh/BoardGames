@@ -1,18 +1,29 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// A file delete that fails is reported through reportError: spied here,
+// still the real one, so a test can see what it was given.
+vi.mock('../../api/_lib/sentry.js', async (importActual) => {
+  const actual = await importActual<typeof import('../../api/_lib/sentry')>();
+  return { ...actual, reportError: vi.fn(actual.reportError) };
+});
 import { eq } from 'drizzle-orm';
 import seed from '../../data/seed.json';
 import type { CollectionGame } from '../../api/_db/collectionRules';
 import { bggInfo, games, votes } from '../../api/_db/schema';
-import { artPath, contentHash } from '../../api/_lib/blobFiles';
+import type { LibSQLDatabase } from 'drizzle-orm/libsql';
+import { artPath, contentHash, type FileStoreDeps } from '../../api/_lib/blobFiles';
+import { reportError } from '../../api/_lib/sentry';
 import { ArtFailure, type ArtDeps, type ArtSource } from '../../api/_lib/boxArt';
 import { ApiError } from '../../api/_resolvers/errors';
 import { listGames } from '../../api/_resolvers/games';
 import { moveGame, setCollectionDetails } from '../../api/_resolvers/moves';
-import { editGame, removeGame } from '../../api/_resolvers/suggestions';
+import { removeGame } from '../../api/_resolvers/removal';
+import { editGame } from '../../api/_resolvers/suggestions';
 import { castVote } from '../../api/_resolvers/votes';
 import { OWNER_COOKIE, testApi, type TestApi } from './helpers/api';
 import { importCollection } from './helpers/importCollection';
+import { meanwhile } from './helpers/meanwhile';
 import { curated, seed as seedRows } from './helpers/rows';
 import { testDb, type TestDb } from './helpers/testDb';
 
@@ -28,14 +39,19 @@ const IMPORTED_OWNED = COLLECTION.find((g) => g.status === 'OWNED')!;
 let db: TestDb;
 beforeEach(async () => {
   db = await testDb();
+  vi.mocked(reportError).mockClear();
 });
 afterEach(() => db.close());
-const deps = (art: ArtDeps | null = null) => ({
+const deps = (art: ArtDeps | null = null, files: FileStoreDeps | null = null) => ({
   db: async () => db.db,
   mailer: null,
   baseUrl: () => 'https://games.example',
   art,
+  files,
 });
+
+/** The test's database, running `before` just ahead of each UPDATE: another tab, between a move's read and its write. */
+const between = (before: () => Promise<unknown>): LibSQLDatabase => meanwhile(db.db, 'update', before);
 
 /** Box art already in the store, as the indexing run records it, for a game with this id. */
 const STORED = '0123456789ab';
@@ -241,15 +257,32 @@ describe('moveGame to the collection ("It\'s arrived")', () => {
       'choose a group: social, word, party, strat, coop',
     ]);
     expect(await rowOf('seti')).toEqual(before);
-    // Taken off the list from another tab meanwhile: the move is a 409 and the row stays as that left it.
+    // Removed from another tab before the move starts: the move finds no game, and writes none.
     await removeGame(deps(), 'seti');
-    const removed = await rowOf('seti');
     expect(await refusal(moveGame(deps(), { id: 'seti', to: 'owned', group: 'coop' }))).toEqual([
+      404,
+      'game not found',
+    ]);
+    expect(await rowOf('seti')).toBeUndefined();
+  });
+
+  it("answers a game removed between the move's read and its UPDATE as not found, writing nothing", async () => {
+    await moveTwice();
+    const removing = between(() => removeGame(deps(), 'seti'));
+    expect(await refusal(moveGame({ ...deps(), db: async () => removing }, { id: 'seti', to: 'owned' }))).toEqual([
+      404,
+      'game not found',
+    ]);
+    expect(await rowOf('seti')).toBeUndefined();
+  });
+
+  it('says where a game is when an old Remove left its row, between the read and the UPDATE', async () => {
+    await moveTwice();
+    const leaving = between(() => db.db.update(games).set({ status: 'removed' }).where(eq(games.id, 'seti')));
+    expect(await refusal(moveGame({ ...deps(), db: async () => leaving }, { id: 'seti', to: 'owned' }))).toEqual([
       409,
       'SETI: Search for Extraterrestrial Intelligence is taken off the list now',
     ]);
-    expect(await rowOf('seti')).toEqual(removed);
-    expect(removed).toMatchObject({ arriving: 'Soon', collectionGroup: 'strat' });
   });
 
   it('never sends a game back to the wishlist, from Coming Soon or the collection', async () => {
@@ -294,16 +327,13 @@ describe('votes', () => {
 });
 
 describe('what the owner may do with any collection game', () => {
-  it('is removed from Coming Soon or the collection, the row kept', async () => {
+  it('is removed from Coming Soon or the collection, its row deleted', async () => {
     await withCollection(wish());
     await moveGame(deps(), { id: 'seti', to: 'arriving', group: 'strat' });
     await removeGame(deps(), 'seti');
-    expect((await rowOf('seti')).status).toBe('removed');
+    expect(await rowOf('seti')).toBeUndefined();
     expect((await listGames(deps(), null)).collection).toHaveLength(COLLECTION.length);
-    expect(await refusal(removeGame(deps(), 'seti'))).toEqual([
-      409,
-      'SETI: Search for Extraterrestrial Intelligence is taken off the list',
-    ]);
+    expect(await refusal(removeGame(deps(), 'seti'))).toEqual([404, 'game not found']);
   });
 
   it('removes and changes a game that came with the collection, on its way or on the shelf', async () => {
@@ -319,7 +349,7 @@ describe('what the owner may do with any collection game', () => {
     expect((await rowOf(b)).collectionGroup).toBe('party');
     await removeGame(deps(), a);
     await removeGame(deps(), b);
-    expect([(await rowOf(a)).status, (await rowOf(b)).status]).toEqual(['removed', 'removed']);
+    expect([await rowOf(a), await rowOf(b)]).toEqual([undefined, undefined]);
     const listed = (await listGames(deps(), null)).collection.map((g) => g.id);
     expect([listed.includes(a), listed.includes(b), listed.length]).toEqual([false, false, COLLECTION.length - 2]);
   });
@@ -593,6 +623,44 @@ describe("a moved game's box art", () => {
     const { art } = fakeArt({ [step]: () => Promise.reject(error) });
     await expect(moveGame(deps(art), { id: 'seti', to: 'arriving', group: 'strat' })).rejects.toBe(error);
     expect((await rowOf('seti')).status).toBe('wanted');
+  });
+
+  it('is deleted again when the game is removed before the move writes it, a failed delete reported', async () => {
+    await withCollection(bare());
+    const files = {
+      list: vi.fn(async () => [] as string[]),
+      del: vi.fn(async (paths: string[]) => {
+        void paths;
+      }),
+    } satisfies FileStoreDeps;
+    // Removed from another tab once the art is in the store, before the move's UPDATE.
+    const removedOnPut = () => fakeArt({ put: async () => void (await removeGame(deps(), 'seti')) }).art;
+    expect(
+      await refusal(moveGame(deps(removedOnPut(), files), { id: 'seti', to: 'arriving', group: 'strat' })),
+    ).toEqual([404, 'game not found']);
+    expect(files.del).toHaveBeenCalledWith([CUT_PATH]);
+    expect(reportError).not.toHaveBeenCalled();
+
+    await seedRows(db.db, { gameRows: [bare()] });
+    files.del.mockRejectedValueOnce(new Error('store down'));
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(
+      (await refusal(moveGame(deps(removedOnPut(), files), { id: 'seti', to: 'arriving', group: 'strat' })))[0],
+    ).toBe(404);
+    const [label, err] = vi.mocked(reportError).mock.calls[0] as [string, Error];
+    expect([label, err.message]).toEqual([
+      'moveGame: deleting the box art of a game removed during its move failed',
+      `${NAME} (seti) was removed during its move, but the box art the move saved is left in the store: ${CUT_PATH}`,
+    ]);
+    logged.mockRestore();
+
+    // Where removals delete no files (not production), neither does the move.
+    await seedRows(db.db, { gameRows: [bare()] });
+    files.del.mockClear();
+    expect(
+      (await refusal(moveGame(deps(removedOnPut(), null), { id: 'seti', to: 'arriving', group: 'strat' })))[0],
+    ).toBe(404);
+    expect(files.del).not.toHaveBeenCalled();
   });
 
   it('moves once on a double tap, both taps writing the same picture to the same path', async () => {

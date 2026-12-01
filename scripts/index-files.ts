@@ -17,8 +17,11 @@
 //     site fetches it, api/_resolvers/moves.ts, so only a game imported or
 //     moved some other way can lack it; the refusal names it and the
 //     commands that put its art there), and a picture under art/ no game
-//     owns is refused; where a game has several (a replaced picture), the
-//     newest is the one, and its contents must hash to the hash in its name;
+//     owns is refused (a game's Remove deletes its files, so one is left by
+//     a delete that failed, which Sentry names; the refusal, as a stray
+//     PDF's, says how to delete it); where a game has several (a replaced
+//     picture), the newest is the one, and its contents must hash to the
+//     hash in its name;
 //   - each text must pass the quality check (scripts/rules-text-quality.mjs):
 //     pages marked in order, real words, no stray OCR letters, and no two
 //     rulebooks sharing most of their text. A garbled extraction fails the
@@ -76,6 +79,14 @@ export interface Indexed {
   art: number;
 }
 
+/**
+ * What to do about a file no row names, said after each: a game's Remove
+ * deletes its files (api/_resolvers/removal.ts), so one is a delete that
+ * failed (Sentry names its files), or something put there by hand.
+ */
+export const LEFT_OVER =
+  "if no environment's database names it (preview and production share the store), delete it in Vercel's dashboard (Storage, the board-games-files store), then index again";
+
 /** The newest file of each game's pictures, by the game's id, and the pictures no game owns. */
 function artOf(files: BlobFile[], gameIds: ReadonlySet<string>) {
   const newest = new Map<string, { file: BlobFile; hash: string }>();
@@ -83,7 +94,7 @@ function artOf(files: BlobFile[], gameIds: ReadonlySet<string>) {
   for (const file of files) {
     const parsed = parseArtPath(file.path);
     if (parsed === null) problems.push(`${file.path} isn't named <game id>-<hash>.webp`);
-    else if (!gameIds.has(parsed.gameId)) problems.push(`${file.path} is no game's`);
+    else if (!gameIds.has(parsed.gameId)) problems.push(`${file.path} is no game's: ${LEFT_OVER}`);
     else if ((newest.get(parsed.gameId)?.file.uploadedAt ?? -1) < file.uploadedAt) {
       newest.set(parsed.gameId, { file, hash: parsed.hash });
     }
@@ -131,12 +142,12 @@ function strayPdfs(
 ) {
   for (const { path } of pdfs) {
     if (parseRulebookPath(path) === null) problems.push(`${path} isn't named rules/<key>.pdf`);
-    else if (!keyAt.has(path)) problems.push(`${path} is no rulebook's`);
+    else if (!keyAt.has(path)) problems.push(`${path} is no rulebook's: ${LEFT_OVER}`);
   }
   for (const { path } of sitePdfs) {
     if (parseRulebookPath(path) === null) problems.push(`${path} isn't named site/rules/<key>.pdf`);
     else if (keyAt.has(path)) continue;
-    else if (production) problems.push(`${path} is no rulebook's`);
+    else if (production) problems.push(`${path} is no rulebook's: ${LEFT_OVER}`);
     else log(`${path}: no rulebook here names it, so it is another environment's; left alone`);
   }
 }
