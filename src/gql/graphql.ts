@@ -4,6 +4,17 @@ type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
 /** Internal type. DO NOT USE DIRECTLY. */
 export type Incremental<T> = T | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never };
 import type { DocumentTypeDecoration } from '@graphql-typed-document-node/core';
+/** A cover chosen from boxArtCovers and how it is framed in the square; every field is required. */
+export type BoxArtPick = {
+  /** BoardGameGeek's image id of the cover, one of boxArtCovers' for the game. */
+  imageId: number;
+  /** Where the cover sits along an axis it overflows, from 0 (its start shows) to 1 (its end). */
+  x: number;
+  y: number;
+  /** 0 shows the whole cover inside the square, 0.5 fills it, 1 is twice that. */
+  zoom: number;
+};
+
 /** Where a collection game is: on the shelf, or bought and on its way. */
 export type CollectionStatus =
   | 'ARRIVING'
@@ -15,6 +26,8 @@ export type Decision =
 
 /** The owner's edits; a field left out keeps what is stored, and `type: null` files it under "Suggested by friends". */
 export type DetailsEdit = {
+  /** A cover picked and framed for the game's box art, replacing the one it has; without it the art stays as it is. */
+  art?: BoxArtPick | null | undefined;
   /** A BoardGameGeek game link or id to move the game to: its details replace the stored ones, except any changed in this same edit. */
   bgg?: string | null | undefined;
   desc?: string | null | undefined;
@@ -114,11 +127,19 @@ export type PreviewBggIdQueryVariables = Exact<{
 
 export type PreviewBggIdQuery = { previewBggId: { outcome: LookupOutcome, details: { bggId: number, name: string, year: number | null, min: number, max: number, mins: number, desc: string, kw: Array<string>, img: string | null, weight: number | null, section: string, summary: string | null, honours: Array<{ name: string, year: number | null, result: string }> } | null, matches: Array<{ bggId: number, name: string, year: number | null, min: number, max: number, mins: number, desc: string, kw: Array<string>, img: string | null, weight: number | null, section: string, summary: string | null, honours: Array<{ name: string, year: number | null, result: string }> }> | null } };
 
+export type BoxArtCoversQueryVariables = Exact<{
+  bggId: number;
+}>;
+
+
+export type BoxArtCoversQuery = { boxArtCovers: { outcome: string, covers: Array<{ imageId: number, thumbnail: string, name: string, year: number | null, main: boolean }> } };
+
 export type DecideSuggestionMutationVariables = Exact<{
   id: string;
   decision: Decision;
   game?: string | null | undefined;
   details?: DetailsInput | null | undefined;
+  art?: BoxArtPick | null | undefined;
 }>;
 
 
@@ -129,6 +150,7 @@ export type AddGameMutationVariables = Exact<{
   name: string;
   note?: string | null | undefined;
   details?: DetailsInput | null | undefined;
+  art?: BoxArtPick | null | undefined;
 }>;
 
 
@@ -576,16 +598,36 @@ fragment GameShown on GameDetails {
     result
   }
 }`) as unknown as TypedDocumentString<PreviewBggIdQuery, PreviewBggIdQueryVariables>;
+export const BoxArtCoversDocument = new TypedDocumentString(`
+    query BoxArtCovers($bggId: Int!) {
+  boxArtCovers(bggId: $bggId) {
+    outcome
+    covers {
+      imageId
+      thumbnail
+      name
+      year
+      main
+    }
+  }
+}
+    `) as unknown as TypedDocumentString<BoxArtCoversQuery, BoxArtCoversQueryVariables>;
 export const DecideSuggestionDocument = new TypedDocumentString(`
-    mutation DecideSuggestion($id: String!, $decision: Decision!, $game: String, $details: DetailsInput) {
-  decideSuggestion(id: $id, decision: $decision, game: $game, details: $details) {
+    mutation DecideSuggestion($id: String!, $decision: Decision!, $game: String, $details: DetailsInput, $art: BoxArtPick) {
+  decideSuggestion(
+    id: $id
+    decision: $decision
+    game: $game
+    details: $details
+    art: $art
+  ) {
     lookup
   }
 }
     `) as unknown as TypedDocumentString<DecideSuggestionMutation, DecideSuggestionMutationVariables>;
 export const AddGameDocument = new TypedDocumentString(`
-    mutation AddGame($game: String!, $name: String!, $note: String, $details: DetailsInput) {
-  addGame(game: $game, name: $name, note: $note, details: $details) {
+    mutation AddGame($game: String!, $name: String!, $note: String, $details: DetailsInput, $art: BoxArtPick) {
+  addGame(game: $game, name: $name, note: $note, details: $details, art: $art) {
     lookup
   }
 }

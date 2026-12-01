@@ -219,6 +219,36 @@ describe('AdminItemControls', () => {
       return { ...view, form: screen.getByRole('form', { name: 'Edit Root' }) };
     };
 
+    it('saves the cover picked and framed for its box art with the rest of the edit, and keeps the art without one', async () => {
+      const covers = [
+        { imageId: 5, thumbnail: 'https://cf.geekdo-images.com/t/pic5.jpg', name: 'Root', year: 2018, main: true },
+        {
+          imageId: 6,
+          thumbnail: 'https://cf.geekdo-images.com/t/pic6.jpg',
+          name: 'Root, reprint',
+          year: 2020,
+          main: false,
+        },
+      ];
+      const spy = stubGraphql({
+        BoxArtCovers: () => ({ boxArtCovers: { outcome: 'found', covers } }),
+        EditGame: () => ({ editGame: { id: 'sug-1' } }),
+      });
+      const { form } = open();
+      expect(await within(form).findByRole('radiogroup', { name: 'Box art for Root' })).toBeInTheDocument();
+      expect(within(form).queryByRole('slider')).not.toBeInTheDocument();
+      fireEvent.click(await within(form).findByRole('radio', { name: 'Root, reprint (2020)' }));
+      const preview = (await within(form).findByRole('slider')).querySelector('img')!;
+      Object.defineProperty(preview, 'naturalWidth', { value: 900 });
+      Object.defineProperty(preview, 'naturalHeight', { value: 600 });
+      fireEvent.load(preview);
+      fireEvent.click(within(form).getByRole('button', { name: 'Zoom out' }));
+      fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(lastSent(spy).op).toBe('EditGame'));
+      expect(operations(spy).find((o) => o.operationName === 'BoxArtCovers')?.variables).toEqual({ bggId: 1 });
+      expect(lastSent(spy).variables).toMatchObject({ details: { art: { imageId: 6, zoom: 0.4, x: 0.5, y: 0.5 } } });
+    });
+
     it("shows the game's current match as a card, and says so when it has none", () => {
       const { form } = open();
       expect(within(form).getByText('Root')).toBeInTheDocument();
@@ -272,8 +302,13 @@ describe('AdminItemControls', () => {
     });
 
     it('hands focus back to Change match when the sheet closes, and keeps it on a card button through a re-render', async () => {
-      stubGraphql({ PreviewGame: () => ({ previewGame: two }) });
+      stubGraphql({
+        PreviewGame: () => ({ previewGame: two }),
+        BoxArtCovers: () => ({ boxArtCovers: { outcome: 'none', covers: [] } }),
+      });
       const { form } = open();
+      // The box art picker's lookup finishes before the focus moves, not in the middle of it.
+      await waitFor(() => expect(within(form).queryByText('Looking up the covers…')).not.toBeInTheDocument());
       const change = within(form).getByRole('button', { name: 'Change match' });
       change.focus();
       fireEvent.click(change);
@@ -332,6 +367,8 @@ describe('AdminItemControls', () => {
           String(id).trim() === '2'
             ? { previewBggId: { outcome: 'FOUND', details: entry(2, 2026), matches: null } }
             : gqlError('paste a BoardGameGeek game link (boardgamegeek.com/boardgame/…) or its id'),
+        // The box art picker's lookup, for the entry the form shows: nothing to pick from here.
+        BoxArtCovers: () => ({ boxArtCovers: { outcome: 'none', covers: [] } }),
         EditGame: () => ({ editGame: { id: 'sug-1' } }),
       });
       const { form } = open();
@@ -347,7 +384,11 @@ describe('AdminItemControls', () => {
       expect(await within(form).findByText('(2026)')).toBeInTheDocument();
       expect(within(form).queryByRole('alert')).not.toBeInTheDocument();
       expect(within(form).getByLabelText('Description')).toHaveValue('From 2026.');
-      expect(operations(spy).map((o) => o.variables)).toEqual([{ id: 'nonsense' }, { id: ' 2 ' }]);
+      expect(
+        operations(spy)
+          .filter((o) => o.operationName === 'PreviewBggId')
+          .map((o) => o.variables),
+      ).toEqual([{ id: 'nonsense' }, { id: ' 2 ' }]);
     });
   });
 
