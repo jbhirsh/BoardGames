@@ -5,10 +5,19 @@ import { DESC_MAX, GAME_MAX, GAME_MIN, MINS_MAX, PLAYERS_MAX } from '../data/sug
 import { useAuth } from '../context/useAuth';
 import { useWishlistItems } from '../context/useWishlistItems';
 import { focusSection } from '../client/focus';
-import { editGame, moveGame, previewBggId, previewGame, removeGame, type Preview } from '../client/adminApi';
+import {
+  editGame,
+  moveGame,
+  previewBggId,
+  previewGame,
+  removeGame,
+  type BoxArtPick,
+  type Preview,
+} from '../client/adminApi';
 import { lookupNotice, type PreviewDetails } from '../utils/lookupNotice';
 import { groupForSection } from '../utils/moveGroup';
 import BggMatchSheet from './BggMatchSheet';
+import BoxArtPicker from './BoxArtPicker';
 import MoveSheet from './MoveSheet';
 import PreviewCard from './PreviewCard';
 import { BinIcon, BoxIcon, PencilIcon } from './Icons';
@@ -176,6 +185,8 @@ function EditForm({ item, onDone }: Props & { onDone: () => void }) {
   const [linkOpen, setLinkOpen] = useState(false);
   const [link, setLink] = useState('');
   const [bggError, setBggError] = useState<string | null>(null);
+  // The cover the owner picked and framed for the box art; without one the art stays as it is.
+  const [art, setArt] = useState<BoxArtPick | null>(null);
 
   // The picked game's players, time and description fill the form, as saving
   // will store them; whatever the owner then types over them is kept.
@@ -255,6 +266,7 @@ function EditForm({ item, onDone }: Props & { onDone: () => void }) {
         kw: [...kw],
         type: type || null,
         ...(picked && picked.bggId !== item.bgg ? { bgg: String(picked.bggId) } : {}),
+        ...(art ? { art } : {}),
       },
     });
     setBusy(false);
@@ -420,6 +432,7 @@ function EditForm({ item, onDone }: Props & { onDone: () => void }) {
           rows={3}
         />
       </div>
+      <BoxArtPicker bggId={picked?.bggId ?? item.bgg} name={game.trim() || item.name} onChange={setArt} />
       <fieldset className="mt-3 flex flex-wrap gap-x-3.5 gap-y-1.5">
         <legend className={`${fieldLabelClass} mb-1.5 p-0`}>Keywords</legend>
         {(Object.entries(KW) as [KeywordId, string][]).map(([id, label]) => (

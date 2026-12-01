@@ -78,6 +78,11 @@ vi.mock('../../api/_lib/github.js', async (importActual) => ({
   githubClient: vi.fn(() => githubCalls.client),
 }));
 
+vi.mock('../../api/_lib/editions.js', async (importActual) => ({
+  ...(await importActual<typeof import('../../api/_lib/editions.js')>()),
+  fetchCovers: vi.fn(async () => ({ outcome: 'none' as const })),
+}));
+
 vi.mock('../../api/_lib/rulesAssistant.js', async (importActual) => ({
   ...(await importActual<typeof import('../../api/_lib/rulesAssistant.js')>()),
   assembleRulesText: vi.fn(async () => 'the rules'),
@@ -125,6 +130,7 @@ vi.mock('../../api/_resolvers/index.js', async (importActual) => ({
 import handler from '../../api/_api';
 import { getLimiter } from '../../api/_lib/rateLimit.js';
 import { bggSpelling, fetchBggItem, lookupById, lookupGame, searchGames } from '../../api/_lib/bgg.js';
+import { fetchCovers } from '../../api/_lib/editions.js';
 import { assembleRulesText } from '../../api/_lib/rulesAssistant.js';
 import { rulesTextReader } from '../../api/_db/rulesText.js';
 import { phase, phaseSync } from '../../api/_lib/timing.js';
@@ -376,6 +382,9 @@ describe('api/_api.ts', () => {
     expect(bggSpelling).toHaveBeenCalledWith('Azull', 'bgg-token', fetch, 3000);
     await deps.suggestions.item!(230802);
     expect(fetchBggItem).toHaveBeenCalledWith(230802, fetch, 4000);
+    const deadline = new AbortController().signal;
+    await deps.suggestions.covers!(230802, deadline);
+    expect(fetchCovers).toHaveBeenCalledWith(230802, 'bgg-token', fetch, deadline);
     expect(await deps.chat.assembleRulesText('catan', ['seafarers'])).toBe('the rules');
     expect(rulesTextReader).toHaveBeenCalledWith(rules.db);
     expect(assembleRulesText).toHaveBeenCalledWith(rules.reader, 'catan', ['seafarers']);
@@ -384,6 +393,7 @@ describe('api/_api.ts', () => {
       'bgg.lookup-by-id',
       'bgg.spelling',
       'bgg.item',
+      'bgg.covers',
       'rules.text',
     ]);
     expect(phaseSync).not.toHaveBeenCalled();

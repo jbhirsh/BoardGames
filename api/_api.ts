@@ -2,6 +2,7 @@ import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { ART_MAX_AGE, blobBaseUrl, type FileStoreDeps } from './_lib/blobFiles.js';
+import { fetchCovers } from './_lib/editions.js';
 import { ART_BUDGET_MS, downloadArt, locateArt, storeFailure, toBoxArt, type ArtDeps } from './_lib/boxArt.js';
 import { bggSpelling, fetchBggItem, lookupById, lookupGame, searchGames } from './_lib/bgg.js';
 import { isJsonRequest } from './_lib/json.js';
@@ -111,9 +112,9 @@ function boxArtDeps(token: string | undefined): ArtDeps | null {
     deadline: () => AbortSignal.timeout(ART_BUDGET_MS),
     locate: (source, deadline) => phase('bgg.image', () => locateArt(source, fetch, deadline)),
     download: (url, deadline) => phase('art.download', () => downloadArt(url, fetch, deadline)),
-    convert: async (bytes) => {
+    convert: async (bytes, place) => {
       const sharp = await sharpCode();
-      return phase('art.convert', () => toBoxArt(bytes, sharp));
+      return phase('art.convert', () => toBoxArt(bytes, sharp, place));
     },
     put: async (path, bytes, deadline) => {
       const blob = await blobCode();
@@ -237,6 +238,8 @@ function buildDeps(): ApiDeps {
       spelling: (name) => phase('bgg.spelling', () => bggSpelling(name, process.env.BGG_API_TOKEN, fetch, 3000)),
       item: (bggId) => phase('bgg.item', () => fetchBggItem(bggId, fetch, 4000)),
       art: boxArtDeps(process.env.BLOB_READ_WRITE_TOKEN),
+      covers: (bggId, signal) =>
+        phase('bgg.covers', () => fetchCovers(bggId, process.env.BGG_API_TOKEN, fetch, signal)),
       files: fileDeps(process.env.BLOB_READ_WRITE_TOKEN, process.env.VERCEL_ENV),
       runs: github,
     },

@@ -1,4 +1,5 @@
 import axe from 'axe-core';
+import { coverUrl, serveCovers } from './covers';
 import {
   GAMES,
   GAMES_ANSWER,
@@ -1095,4 +1096,72 @@ test('a game’s page opens Who goes first, which offers the timer after a pick'
   await page.getByRole('link', { name: 'Start the timer' }).click();
   await expect(page).toHaveURL(/\/timer\/poetry-for-neanderthals$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Table Timer' })).toBeVisible();
+});
+
+test("the owner's box art picker fits a phone: covers in a strip to swipe, a square preview, − and + that take a 44px tap", async ({
+  page,
+}) => {
+  await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
+  await stubOperation(page, 'PendingSuggestions', () => ({ pendingSuggestions: [] }));
+  await stubOperation(page, 'PreviewGame', () => ({
+    previewGame: {
+      outcome: 'FOUND',
+      details: {
+        bggId: 385761,
+        name: 'Faraway',
+        year: 2023,
+        min: 2,
+        max: 6,
+        mins: 30,
+        desc: 'Explore Alula backwards.',
+        kw: [],
+        img: null,
+        weight: null,
+        section: 'strategy',
+        summary: null,
+        honours: [],
+      },
+    },
+  }));
+  await stubOperation(page, 'BoxArtCovers', () => ({
+    boxArtCovers: {
+      outcome: 'found',
+      covers: Array.from({ length: 12 }, (_, i) => ({
+        imageId: 100 + i,
+        thumbnail: coverUrl(['tall', 'wide', 'square'][i % 3] as 'tall' | 'wide' | 'square', i),
+        name: `Edition ${i}`,
+        year: 2000 + i,
+        main: i === 0,
+      })),
+    },
+  }));
+  await stubOperation(page, 'AddGame', () => ({ addGame: { lookup: null } }));
+  await serveCovers(page);
+  await page.goto('/?c=want');
+  const form = page.getByRole('form', { name: 'Add a game' });
+  await form.getByLabel('Game').fill('Faraway');
+  await form.getByRole('button', { name: 'Look up' }).click();
+
+  const strip = form.getByRole('radiogroup', { name: 'Box art for Faraway' });
+  await strip.scrollIntoViewIfNeeded();
+  // More covers than the screen holds: the strip scrolls sideways, the page doesn't.
+  expect(await strip.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect((await strip.getByRole('radio').first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+  await strip.getByRole('radio', { name: 'Edition 3 (2003)' }).check();
+  const frame = form.getByRole('slider', { name: 'Frame the box art for Faraway' });
+  await expect(frame.getByRole('presentation')).toBeVisible();
+  // A square, the width of a thumb's reach, with room beside it for its words.
+  const box = (await frame.boundingBox())!;
+  expect(Math.round(box.width)).toBe(Math.round(box.height));
+  expect(box.width).toBeLessThan(page.viewportSize()!.width / 2);
+  // Mid-screen, as a probe past the viewport's edge finds nothing to hit.
+  await frame.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await takesTaps44([form.getByRole('button', { name: 'Zoom out' }), form.getByRole('button', { name: 'Zoom in' })]);
+
+  // One finger zooms, as a drag would fight the page's scroll.
+  await form.getByRole('button', { name: 'Zoom in' }).tap();
+  await expect(frame).toHaveAttribute('aria-valuetext', /^Zoom 120% /);
+  expect(await frame.evaluate((el) => getComputedStyle(el).touchAction)).toBe('none');
 });
