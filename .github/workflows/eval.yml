@@ -6,19 +6,23 @@ on:
   # pending forever. The job runs on every push and decides inside whether
   # to call the models; a skipped step still reports the job as successful.
   #
-  # It grades only when the AI code changes (the rules assistant, its
-  # database reader, the eval harness), and never a draft: when a PR opens ready, is
-  # reopened or is marked ready, if the PR touches that code; and on a later
-  # push unless that code is as it was at the head of this workflow's last
-  # finished run on the PR and that run passed, so a failed, errored or
-  # cancelled grade is graded again. Manual dispatch
-  # always grades; use it after changing this workflow, which changes when
-  # the eval runs, not what it grades, and so doesn't grade on its own.
-  # .github/scripts/eval-should-grade.mjs makes the call. Grading every
-  # push of any PR touching api/ once hit the Gemini project's monthly spend
-  # cap, which then blocked every call, production included; the eval now
-  # signs in to Claude on its own rule and workspace, with a cap of its own,
-  # for that reason (#339).
+  # Two evals share this one required job, each grading only when its own
+  # code changed, and never a draft: the rules assistant's (eval/, npm run
+  # eval) and the write-up drafts' (eval/write-up/, npm run eval:write-up,
+  # #391). For each, .github/scripts/eval-should-grade.mjs makes the call
+  # from its own paths: when a PR opens ready, is reopened or is marked
+  # ready, if the PR touches those paths; and on a later push unless they
+  # are as they were at the head of this workflow's last finished run on the
+  # PR and that run passed, so a failed, errored or cancelled grade is graded
+  # again. That run's result is the job's, both evals', so one eval failing
+  # makes the other grade again on the next push that touches it too.
+  # Manual dispatch always grades both; use it after changing this
+  # workflow, which changes when the evals run, not what they grade, and so
+  # doesn't grade on its own. A failed gate in either fails the job. Grading
+  # every push of any PR touching api/ once hit the Gemini project's monthly
+  # spend cap, which then blocked every call, production included; the
+  # evals now sign in to Claude on their own rule and workspace, with a cap
+  # of their own, for that reason (#339).
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
@@ -59,12 +63,13 @@ jobs:
       # calls directly, and api/_lib/claude.ts, how its calls retry), what
       # reads its text (api/_db/rulesText.ts) and the eval harness feed the
       # graded answers; the rest of api/ (auth, votes, mail, rate limits)
-      # doesn't. The rules text itself is in the preview database (#384),
-      # where a change to it is no change to this PR: run the eval by hand
-      # (workflow_dispatch) after indexing new text there.
+      # doesn't, nor does the write-up eval (eval/write-up/). The rules text
+      # itself is in the preview database (#384), where a change to it is no
+      # change to this PR: run the eval by hand (workflow_dispatch) after
+      # indexing new text there.
       # The script decides from the event, the diff and this workflow's last
       # finished run on the PR; see its header.
-      - name: Decide whether the eval is relevant
+      - name: Decide whether the rules eval is relevant
         id: relevant
         env:
           ACTION: ${{ github.event.action }}
@@ -77,18 +82,41 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
           node .github/scripts/eval-should-grade.mjs
-          api/_lib/rulesAssistant.ts api/_lib/claude.ts api/_db/rulesText.ts eval
+          api/_lib/rulesAssistant.ts api/_lib/claude.ts api/_db/rulesText.ts eval ':(exclude)eval/write-up'
           >> "$GITHUB_OUTPUT"
 
-      # The answers and the judge are Claude's, signed in by the job's
-      # identity token on the eval's own rule and workspace, never the
-      # chat's key (#339). The rules text is read from the preview database
-      # with a read-only token: TURSO_DATABASE_URL is the preview database's
-      # address and TURSO_READ_TOKEN a token made with
+      # The write-up drafts: the drafting module (api/_lib/writeUp.ts, its
+      # prompt, schema and checks), how its calls retry (api/_lib/claude.ts),
+      # and the prompt's inputs as the eval reads them: the rulebooks' text
+      # (api/_db/rulesText.ts, eval/rulesDb.ts), the games' rows and the
+      # collection's own write-ups (data/seed.json), and its harness
+      # (eval/write-up/, eval/cli.ts).
+      - name: Decide whether the write-up eval is relevant
+        id: writeup
+        env:
+          ACTION: ${{ github.event.action }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          AFTER: ${{ github.event.pull_request.head.sha }}
+          WORKFLOW_FILE: eval.yml
+          GITHUB_TOKEN: ${{ github.token }}
+        run: >-
+          node .github/scripts/eval-should-grade.mjs
+          eval/write-up api/_lib/writeUp.ts api/_lib/claude.ts api/_db/rulesText.ts
+          eval/rulesDb.ts eval/cli.ts data/seed.json
+          >> "$GITHUB_OUTPUT"
+
+      # The answers, the drafts and the judges are Claude's, signed in by the
+      # job's identity token on the evals' own rule and workspace, never the
+      # chat's key (#339). The rulebooks' text is read from the preview
+      # database with a read-only token: TURSO_DATABASE_URL is the preview
+      # database's address and TURSO_READ_TOKEN a token made with
       # `turso db tokens create <preview-db> --read-only`.
       - name: Check the Claude sign-in and the database's availability
         id: gate
-        if: steps.relevant.outputs.run == 'true'
+        if: steps.relevant.outputs.run == 'true' || steps.writeup.outputs.run == 'true'
         env:
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_READ_TOKEN: ${{ secrets.TURSO_READ_TOKEN }}
@@ -98,7 +126,7 @@ jobs:
           [ -z "$TURSO_DATABASE_URL" ] && missing="$missing TURSO_DATABASE_URL"
           [ -z "$TURSO_READ_TOKEN" ] && missing="$missing TURSO_READ_TOKEN"
           if [ -n "$missing" ]; then
-            echo "skipping eval: not available:$missing (an Actions secret this repository lacks, or a fork PR, which gets neither)"
+            echo "skipping the evals: not available:$missing (an Actions secret this repository lacks, or a fork PR, which gets neither)"
             echo "available=false" >> "$GITHUB_OUTPUT"
           else
             echo "available=true" >> "$GITHUB_OUTPUT"
@@ -113,11 +141,13 @@ jobs:
       - run: npm ci
         if: steps.gate.outputs.available == 'true'
 
-      # Fetched last, just before the run, and written where only this job
-      # reads it: the SDK trades it once for a Claude token that lasts an
-      # hour, longer than a run. It is never printed.
-      - name: Fetch the job's identity token for Claude
-        if: steps.gate.outputs.available == 'true'
+      # Each eval's identity token is fetched just before it runs, and written
+      # where only this job reads it: the SDK trades it once for a Claude
+      # token that lasts an hour, longer than a run, and the Console refuses
+      # the same token twice, so the two evals each get their own. It is
+      # never printed.
+      - name: Fetch an identity token for the rules eval
+        if: steps.gate.outputs.available == 'true' && steps.relevant.outputs.run == 'true'
         run: |
           umask 077
           curl -sS --fail -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
@@ -125,12 +155,12 @@ jobs:
             | jq -er .value > "$RUNNER_TEMP/anthropic-identity.jwt"
 
       - name: Run eval against golden set
-        if: steps.gate.outputs.available == 'true'
+        if: steps.gate.outputs.available == 'true' && steps.relevant.outputs.run == 'true'
         env:
           # Workload identity federation (the Claude Console's Workload
           # identity): the rule boardgames-eval trusts this repository's
           # GitHub Actions runs, as the service account it names, billing the
-          # eval's own workspace and cap. These IDs aren't secret.
+          # evals' own workspace and cap. These IDs aren't secret.
           ANTHROPIC_FEDERATION_RULE_ID: fdrl_01Qd7UWpJZ8JALCG74jR758U
           ANTHROPIC_ORGANIZATION_ID: 22970ab4-b9f2-4f4b-a7d7-d2e0bab4fcac
           ANTHROPIC_SERVICE_ACCOUNT_ID: svac_01WU7sUmtPabMX6FRkeAhyaS
@@ -139,3 +169,29 @@ jobs:
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_READ_TOKEN: ${{ secrets.TURSO_READ_TOKEN }}
         run: npm run eval
+
+      # Runs even when the rules eval failed, so one run grades both; its
+      # gate (at least 8 of 10 drafts grounded, no errors) fails the job too.
+      - name: Fetch an identity token for the write-up eval
+        if: ${{ !cancelled() && steps.gate.outputs.available == 'true' && steps.writeup.outputs.run == 'true' }}
+        run: |
+          umask 077
+          curl -sS --fail -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https%3A%2F%2Fapi.anthropic.com" \
+            | jq -er .value > "$RUNNER_TEMP/anthropic-identity.jwt"
+
+      - name: Draft and judge ten write-ups
+        if: ${{ !cancelled() && steps.gate.outputs.available == 'true' && steps.writeup.outputs.run == 'true' }}
+        env:
+          # Workload identity federation (the Claude Console's Workload
+          # identity): the rule boardgames-eval trusts this repository's
+          # GitHub Actions runs, as the service account it names, billing the
+          # evals' own workspace and cap. These IDs aren't secret.
+          ANTHROPIC_FEDERATION_RULE_ID: fdrl_01Qd7UWpJZ8JALCG74jR758U
+          ANTHROPIC_ORGANIZATION_ID: 22970ab4-b9f2-4f4b-a7d7-d2e0bab4fcac
+          ANTHROPIC_SERVICE_ACCOUNT_ID: svac_01WU7sUmtPabMX6FRkeAhyaS
+          ANTHROPIC_WORKSPACE_ID: wrkspc_01EE5J3kTeDnWXbGmR9TaixU
+          ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/anthropic-identity.jwt
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_READ_TOKEN: ${{ secrets.TURSO_READ_TOKEN }}
+        run: npm run eval:write-up
