@@ -84,7 +84,8 @@ The CI tooling is shared with fog-and-frontier and sift from
   app caps its own spend under that, failing closed: $15 a month on production (a constant in
   `api/_lib/spend.ts`), no more than a quarter of it in one UTC day, and $1 a month on previews. Read
   the spend in the Claude Console's Usage and Cost pages, filtered by the key; each answer's tokens
-  are also on its `gen_ai` span in Sentry.
+  are also on its `gen_ai` span in Sentry. The owner's write-up drafts (Draft now) use the same key,
+  with no cap of the app's (the owner's decision): only the Console's spend cap limits them.
 - **The eval's Claude sign-in** needs no secret: `eval.yml` trades the job's GitHub OIDC token for a
   short-lived Claude token through the Claude Console's workload identity rule `boardgames-eval`
   (issuer `github-actions`, this repository, the `pull_request` and `workflow_dispatch` events),

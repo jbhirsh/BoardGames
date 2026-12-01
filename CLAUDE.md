@@ -56,8 +56,10 @@ changing the module.
   `scripts/index-files.ts` refuses a shelf game without art.
 - **Remove deletes a game** (`removeGame`, `api/_resolvers/removal.ts`): every row that is its own
   in one batch, then its files in Blob, on production only (the store is shared with the
-  previews). A new table keyed by a game's id, or a new kind of file named for one, goes into
-  that removal too, or Remove leaves it behind (and `index files` refuses a file no row names).
+  previews). A new table keyed by a game's id (as `write_up_drafts` is), or a new kind of file
+  named for one, goes into that removal too, under its conditional guard, or Remove leaves it
+  behind (and `index files` refuses a file no row names); a table referencing `games` left out
+  makes every Remove of a game with a row there fail on the foreign key.
 - **TypeScript 7 runs beside the TypeScript 6 API.** TS 7 (the native compiler) has no
   JavaScript API, which typescript-eslint, type-coverage and dependency-cruiser load through
   `require('typescript')`, so `@typescript/native` aliases `typescript@7` and `typescript`
@@ -91,9 +93,10 @@ changing the module.
 - **Report errors through `src/client/sentry.ts`, never `@sentry/react`**: it queues what comes
   before the SDK loads, after the first paint. A static import of Sentry puts it back in every
   visit's bundle, and fails the build.
-- **The chat's caps fail closed** (the only paid API): its count of questions a day and its
-  spend in dollars (`api/_lib/spend.ts`, per month with a daily ceiling); every other rate
-  limiter fails open.
+- **The chat's caps fail closed** (the only paid API anyone can call): its count of questions a
+  day and its spend in dollars (`api/_lib/spend.ts`, per month with a daily ceiling); every other
+  rate limiter fails open. The owner's write-up drafts (`api/_resolvers/writeUps.ts`) have no cap
+  in the app, by the owner's decision: the Console's spend cap is theirs.
 - **`api/_lib/rulesAssistant.ts` and `api/_lib/writeUp.ts` import no module of their own but
   types**: the evals and scripts run them as TypeScript under Node, which doesn't map a `.js`
   import to its `.ts` file. So `writeUp.ts` writes the section rules again, held to `collectionRules.ts`'s by a

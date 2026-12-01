@@ -1,8 +1,8 @@
 // What every resolver gets: the API's dependencies (the database, Resend, the
-// BoardGameGeek lookup, the rate limiters, Claude, the owner check), and per
-// request the caller's IP for rate limits, whether the request is a JSON
-// POST, whether its session is the owner's, and a way to set a cookie or
-// leave work running after the answer.
+// BoardGameGeek lookup, the rate limiters, Claude for the chat and the
+// write-ups, the owner check), and per request the caller's IP for rate
+// limits, whether the request is a JSON POST, whether its session is the
+// owner's, and a way to set a cookie or leave work running after the answer.
 
 import type { BlobBase } from '../_lib/blobFiles.js';
 import { isJsonRequest, type Headers } from '../_lib/json.js';
@@ -12,6 +12,7 @@ import type { ChatDeps } from './chat.js';
 import { ApiError } from './errors.js';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import type { SuggestionsDeps } from './suggestions.js';
+import type { WriteUpDeps } from './writeUps.js';
 
 /** Whether a request's session is the owner's, and the cookies that renew it (api/_auth.ts). */
 export interface OwnerSession {
@@ -25,6 +26,8 @@ export interface ApiDeps {
   /** The wishlist and suggestions: the database, the mailer and BoardGameGeek. */
   suggestions: SuggestionsDeps;
   chat: ChatDeps;
+  /** A collection game's write-up, drafted by Claude: the database and the draft request. */
+  writeUp: WriteUpDeps;
   /** The public address of the Blob store the files are in (blobFiles.ts), or null where none is configured: the answer then names no files. */
   blobBase: BlobBase | null;
   /** Per-IP limits, each failing open: votes (reads and writes), new suggestions. */

@@ -29,6 +29,7 @@ import { moveGame, setCollectionDetails, type MoveInput, type DetailsInput } fro
 import { removeGame } from './removal.js';
 import * as suggestions from './suggestions.js';
 import { castVote, readVotes } from './votes.js';
+import { discardWriteUp, draftWriteUp, publishWriteUp, writeUpDraft } from './writeUps.js';
 
 // From the working directory, as the rules text is (rulesAssistant.ts), not
 // beside this module: the deployed function runs this from a bundle in
@@ -39,6 +40,9 @@ const typeDefs = readFileSync(join(process.cwd(), 'api/_schema.graphql'), 'utf8'
 const VOTES = ['votes api error:', 10_000] as const;
 const SUGGESTIONS = ['suggestions api error:', 15_000] as const;
 const AUTH = ['auth api error:', 15_000] as const;
+// A draft waits up to WRITE_UP_TIMEOUT_MS (40 s) for Claude, within the
+// function's 60 s (vercel.json); the rest is the database's.
+const WRITE_UP = ['write-up api error:', 50_000] as const;
 
 interface EmailedParent {
   item: suggestions.Suggestion;
@@ -95,6 +99,14 @@ const Query = {
     guarded(...SUGGESTIONS, async (): Promise<EmailedParent> => {
       await requireAdmin(ctx, false);
       return { item: await suggestions.openEmailed(ctx.deps.suggestions, args.id) };
+    }),
+
+  // The owner's alone and, like every write-up operation, sent as JSON:
+  // a draft is never served over GET, where a cache could keep it.
+  writeUpDraft: (_: unknown, args: { id: string }, ctx: ApiContext) =>
+    guarded(...WRITE_UP, async () => {
+      await requireAdmin(ctx);
+      return writeUpDraft(ctx.deps.writeUp, args.id);
     }),
 };
 
@@ -162,6 +174,25 @@ const Mutation = {
     guarded(...SUGGESTIONS, async () => {
       await requireAdmin(ctx);
       return setCollectionDetails(ctx.deps.suggestions, args);
+    }),
+
+  draftWriteUp: (_: unknown, args: { id: string }, ctx: ApiContext) =>
+    guarded(...WRITE_UP, async () => {
+      await requireAdmin(ctx);
+      return draftWriteUp(ctx.deps.writeUp, args.id);
+    }),
+
+  publishWriteUp: (_: unknown, args: { id: string; sections: { heading: string; body: string }[] }, ctx: ApiContext) =>
+    guarded(...WRITE_UP, async () => {
+      await requireAdmin(ctx);
+      return publishWriteUp(ctx.deps.writeUp, args.id, args.sections);
+    }),
+
+  discardWriteUp: (_: unknown, args: { id: string }, ctx: ApiContext) =>
+    guarded(...WRITE_UP, async () => {
+      await requireAdmin(ctx);
+      await discardWriteUp(ctx.deps.writeUp, args.id);
+      return true;
     }),
 };
 

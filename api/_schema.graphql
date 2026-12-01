@@ -36,6 +36,9 @@ type Query {
 
   "Owner: the suggestion behind an emailed approve or deny link. Changes nothing."
   emailedSuggestion(id: String!): EmailedSuggestion!
+
+  "Owner, as JSON: a collection game's write-up as Claude drafted it, waiting to be published or discarded; null when there is none."
+  writeUpDraft(id: String!): WriteUpDraft
 }
 
 type Mutation {
@@ -66,12 +69,13 @@ type Mutation {
   """
   Owner (JSON): removes a game from the wishlist, Coming Soon or the
   collection, imported or moved on the site, by deleting it with everything
-  that is its own: its votes, games inside it, rulebooks and their text, and
-  what BoardGameGeek says about it where no other game uses that. A
-  suggestion it came from stays, REMOVED, with no game. On production its
-  box art, other pictures and rulebook PDFs are then deleted from the file
-  store; a delete that fails still answers true, and is reported. A game
-  moved or removed meanwhile is a CONFLICT, and one already gone NOT_FOUND.
+  that is its own: its votes, games inside it, rulebooks and their text, its
+  write-up draft, and what BoardGameGeek says about it where no other game
+  uses that. A suggestion it came from stays, REMOVED, with no game. On
+  production its box art, other pictures and rulebook PDFs are then deleted
+  from the file store; a delete that fails still answers true, and is
+  reported. A game moved or removed meanwhile is a CONFLICT, and one already
+  gone NOT_FOUND.
   """
   removeGame(id: String!): Boolean!
 
@@ -92,6 +96,26 @@ type Mutation {
   collection has no due label).
   """
   setCollectionDetails(id: String!, group: String!, arriving: String): MovedGame!
+
+  """
+  Owner (JSON): has Claude draft a write-up for a game on Coming Soon or in
+  the collection, from its rulebooks' text and its description, and saves it
+  in place of any earlier draft. Refused, each with its own code, for a game
+  with neither (NO_SOURCES), a spent Claude spend cap (SPEND_LIMIT), a draft
+  Claude declined (MODEL_REFUSED) or one that can't be used (DRAFT_UNUSABLE),
+  or one that took too long (MODEL_TIMEOUT).
+  """
+  draftWriteUp(id: String!): WriteUpDraft!
+
+  """
+  Owner (JSON): makes `sections` the game's write-up and deletes its draft.
+  Each heading and body is non-blank plain text, each heading once, 1 to 5
+  sections (INVALID_WRITE_UP otherwise).
+  """
+  publishWriteUp(id: String!, sections: [SectionInput!]!): [DetailSection!]!
+
+  "Owner (JSON): deletes a collection game's write-up draft, if it has one."
+  discardWriteUp(id: String!): Boolean!
 }
 
 type Subscription {
@@ -271,6 +295,27 @@ type SubGame {
 
 "One section of a write-up: a heading over a paragraph of plain text."
 type DetailSection {
+  heading: String!
+  body: String!
+}
+
+"A write-up Claude drafted, for the owner alone: never part of the games answer."
+type WriteUpDraft {
+  gameId: String!
+  sections: [DraftSection!]!
+  "When it was drafted, in ms."
+  createdAt: Float!
+}
+
+"A drafted section, with the numbers and names in it that are in none of its sources, for the owner to check."
+type DraftSection {
+  heading: String!
+  body: String!
+  unsourced: [String!]!
+}
+
+"One section of a write-up the owner publishes."
+input SectionInput {
   heading: String!
   body: String!
 }
