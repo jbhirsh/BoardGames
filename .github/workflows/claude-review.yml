@@ -15,7 +15,6 @@ name: Claude Review
 
 on:
   pull_request:
-    branches: [main]
 
 # A new push supersedes the review of the previous head.
 concurrency:

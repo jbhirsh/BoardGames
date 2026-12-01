@@ -34,9 +34,9 @@ name: E2E
 on:
   # No `paths:` filter: E2E Tests (Playwright) is a required status check on
   # main, and a workflow skipped by path filtering never reports, which
-  # leaves the PR pending forever.
+  # leaves the PR pending forever. Nor a `branches:` filter on pull_request: a
+  # stacked PR's base is another branch, and the same rule applies.
   pull_request:
-    branches: [main]
   push:
     branches: [main]
   workflow_dispatch:

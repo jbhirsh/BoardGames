@@ -24,7 +24,6 @@ on:
   # evals now sign in to Claude on their own rule and workspace, with a cap
   # of their own, for that reason (#339).
   pull_request:
-    branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 

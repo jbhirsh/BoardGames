@@ -21,7 +21,6 @@ on:
   # which leaves the required check pending forever. A PR with nothing to
   # mutate skips Stryker's steps instead, and the job still reports.
   pull_request:
-    branches: [main]
   push:
     branches: [main]
 
