@@ -73,6 +73,12 @@ export type Role =
   | 'MODEL'
   | 'USER';
 
+/** One section of a write-up the owner publishes. */
+export type SectionInput = {
+  body: string;
+  heading: string;
+};
+
 export type SuggestionStatus =
   | 'APPROVED'
   | 'DENIED'
@@ -224,6 +230,37 @@ export type SuggestGameMutationVariables = Exact<{
 
 export type SuggestGameMutation = { suggestGame: { id: string } };
 
+export type WriteUpDraftQueryVariables = Exact<{
+  id: string;
+}>;
+
+
+export type WriteUpDraftQuery = { writeUpDraft: { sections: Array<{ heading: string, body: string, unsourced: Array<string> }> } | null };
+
+export type DraftWriteUpMutationVariables = Exact<{
+  id: string;
+}>;
+
+
+export type DraftWriteUpMutation = { draftWriteUp: { sections: Array<{ heading: string, body: string, unsourced: Array<string> }> } };
+
+export type PublishWriteUpMutationVariables = Exact<{
+  id: string;
+  sections: Array<SectionInput> | SectionInput;
+}>;
+
+
+export type PublishWriteUpMutation = { publishWriteUp: Array<{ heading: string, body: string }> };
+
+export type DiscardWriteUpMutationVariables = Exact<{
+  id: string;
+}>;
+
+
+export type DiscardWriteUpMutation = { discardWriteUp: boolean };
+
+export type DraftFragment = { sections: Array<{ heading: string, body: string, unsourced: Array<string> }> };
+
 export class TypedDocumentString<TResult, TVariables>
   extends String
   implements DocumentTypeDecoration<TResult, TVariables>
@@ -292,6 +329,15 @@ export const PreviewFragmentDoc = new TypedDocumentString(`
     result
   }
 }`, {"fragmentName":"Preview"}) as unknown as TypedDocumentString<PreviewFragment, unknown>;
+export const DraftFragmentDoc = new TypedDocumentString(`
+    fragment Draft on WriteUpDraft {
+  sections {
+    heading
+    body
+    unsourced
+  }
+}
+    `, {"fragmentName":"Draft"}) as unknown as TypedDocumentString<DraftFragment, unknown>;
 export const PendingSuggestionsDocument = new TypedDocumentString(`
     query PendingSuggestions {
   pendingSuggestions {
@@ -599,3 +645,42 @@ export const SuggestGameDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<SuggestGameMutation, SuggestGameMutationVariables>;
+export const WriteUpDraftDocument = new TypedDocumentString(`
+    query WriteUpDraft($id: String!) {
+  writeUpDraft(id: $id) {
+    ...Draft
+  }
+}
+    fragment Draft on WriteUpDraft {
+  sections {
+    heading
+    body
+    unsourced
+  }
+}`) as unknown as TypedDocumentString<WriteUpDraftQuery, WriteUpDraftQueryVariables>;
+export const DraftWriteUpDocument = new TypedDocumentString(`
+    mutation DraftWriteUp($id: String!) {
+  draftWriteUp(id: $id) {
+    ...Draft
+  }
+}
+    fragment Draft on WriteUpDraft {
+  sections {
+    heading
+    body
+    unsourced
+  }
+}`) as unknown as TypedDocumentString<DraftWriteUpMutation, DraftWriteUpMutationVariables>;
+export const PublishWriteUpDocument = new TypedDocumentString(`
+    mutation PublishWriteUp($id: String!, $sections: [SectionInput!]!) {
+  publishWriteUp(id: $id, sections: $sections) {
+    heading
+    body
+  }
+}
+    `) as unknown as TypedDocumentString<PublishWriteUpMutation, PublishWriteUpMutationVariables>;
+export const DiscardWriteUpDocument = new TypedDocumentString(`
+    mutation DiscardWriteUp($id: String!) {
+  discardWriteUp(id: $id)
+}
+    `) as unknown as TypedDocumentString<DiscardWriteUpMutation, DiscardWriteUpMutationVariables>;
