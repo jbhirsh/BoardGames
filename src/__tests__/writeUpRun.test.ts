@@ -1,0 +1,108 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest';
+import { draftFrom, DraftRefused } from '../../api/_lib/writeUpRun';
+import type { DraftReply, WriteUpSource } from '../../api/_lib/writeUp';
+
+// A draft's request and its refusals (api/_lib/writeUpRun.ts), which Draft
+// now and the fill-in run share; the site's answers to each are
+// writeUpApi.test.ts's.
+
+const SOURCE: WriteUpSource = {
+  name: 'Azul',
+  players: '2–4',
+  dur: '30–45 min',
+  description: 'Tile drafting in a palace.',
+  rulebooks: [],
+};
+const ANSWER = JSON.stringify({
+  sections: [{ heading: 'The Palace', body: 'Draft tiles and build the palace wall.' }],
+});
+const reply = (over: Partial<DraftReply> = {}): DraftReply => ({
+  text: ANSWER,
+  stop: 'end_turn',
+  refusal: null,
+  ...over,
+});
+
+async function refusal(run: Promise<unknown>): Promise<DraftRefused> {
+  const err = await run.then(
+    () => null,
+    (e: unknown) => e,
+  );
+  if (!(err instanceof DraftRefused)) throw new Error('expected a refusal');
+  return err;
+}
+
+describe('draftFrom', () => {
+  it('answers the sections and what in them no source holds', async () => {
+    const drafted = await draftFrom(async () => reply(), SOURCE);
+    expect(drafted.sections).toEqual([{ heading: 'The Palace', body: 'Draft tiles and build the palace wall.' }]);
+    expect(drafted.unsourced).toEqual([[]]);
+  });
+
+  it('gives Claude what is left of one budget, the retry included', async () => {
+    const asked: number[] = [];
+    let clock = 1000;
+    let tries = 0;
+    await draftFrom(
+      async (_, timeoutMs) => {
+        asked.push(timeoutMs);
+        clock += 300;
+        if (++tries === 1) throw Object.assign(new Error('overloaded'), { status: 529 });
+        return reply();
+      },
+      SOURCE,
+      { now: () => clock, budgetMs: 1000 },
+    );
+    expect(asked).toEqual([1000, 700]);
+  });
+
+  it.each([['NO_SOURCES', 409, 'No draft: the game has neither a rulebook nor a description.']] as const)(
+    'refuses a game with nothing to draft from as %s',
+    async (code, status, line) => {
+      const err = await refusal(draftFrom(async () => reply(), { ...SOURCE, description: ' ' }));
+      expect([err.code, err.status, err.line]).toEqual([code, status, line]);
+    },
+  );
+
+  it('refuses a spent cap, a timeout, a declined and a cut-off or unusable answer, each in a line', async () => {
+    const spent = await refusal(
+      draftFrom(async () => {
+        throw Object.assign(new Error('cap'), { type: 'billing_error' });
+      }, SOURCE),
+    );
+    expect([spent.code, spent.status, spent.line]).toEqual([
+      'SPEND_LIMIT',
+      429,
+      "No draft: Claude's spend cap is reached.",
+    ]);
+    expect(spent.notice?.message).toMatch(/spend cap/);
+
+    const slow = await refusal(
+      draftFrom(async () => {
+        throw Object.assign(new Error('slow'), { name: 'APIConnectionTimeoutError' });
+      }, SOURCE),
+    );
+    expect([slow.code, slow.status, slow.line]).toEqual(['MODEL_TIMEOUT', 504, 'No draft: Claude took too long.']);
+
+    const declined = await refusal(draftFrom(async () => reply({ stop: 'refusal', refusal: 'cyber' }), SOURCE));
+    expect([declined.code, declined.line]).toEqual(['MODEL_REFUSED', 'No draft: Claude declined to write one.']);
+    expect(declined.notice?.tags).toEqual({ refusal_category: 'cyber' });
+
+    const cut = await refusal(draftFrom(async () => reply({ stop: 'max_tokens' }), SOURCE));
+    expect([cut.code, cut.line]).toEqual([
+      'DRAFT_UNUSABLE',
+      "No draft: Claude's answer couldn't be used (it stopped early (max_tokens)).",
+    ]);
+    const junk = await refusal(draftFrom(async () => reply({ text: 'not json' }), SOURCE));
+    expect(junk.code).toBe('DRAFT_UNUSABLE');
+  });
+
+  it('passes any other failure through', async () => {
+    await expect(
+      draftFrom(async () => {
+        throw new Error('boom');
+      }, SOURCE),
+    ).rejects.toThrow('boom');
+  });
+});
