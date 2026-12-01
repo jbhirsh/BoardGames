@@ -58,6 +58,7 @@ import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { reportError } from '../_lib/sentry.js';
 import { parseBggId } from '../_lib/bggId.js';
 import { BGG_IMG_RE, type BggItem, type GameDetails, type LookupOutcome, type LookupResult } from '../_lib/bgg.js';
+import type { ArtDeps } from '../_lib/boxArt.js';
 import {
   DESC_MAX,
   GAME_MAX,
@@ -113,6 +114,12 @@ export interface SuggestionsDeps {
    * null for any failure (fetchBggItem, which never throws); null skips it.
    */
   item?: ((bggId: number) => Promise<BggItem | null>) | null;
+  /**
+   * Fetches a game's box art into the Blob store when a move needs it
+   * (moves.ts, api/_lib/boxArt.ts); null where no store is configured, which
+   * refuses such a move.
+   */
+  art?: ArtDeps | null;
   /** null when email isn't configured: suggestions are then refused, never lost silently. */
   mailer: Mailer | null;
   /** Absolute origin the emailed links point at; only consulted when sending. */

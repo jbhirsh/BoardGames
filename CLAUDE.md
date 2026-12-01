@@ -50,7 +50,10 @@ changing the module.
   to Coming Soon to the collection, never back. Every collection game, imported or moved, takes
   the owner's pencil (Change details, `setCollectionDetails`, with It's arrived on Coming Soon) and
   bin (`removeGame`). A game moved from the wishlist has no rulebook, write-up or score pad, and
-  keeps the box art its row had in the store on the wishlist, if any.
+  always has served box art: the one its row had in the store, or BoardGameGeek's full-size
+  picture (never the `image` thumbnail), fetched, cut as `npm run box-art` cuts an unpinned cover
+  (`api/_lib/coverArt.ts`, sharp) and stored when it moves, in the move's own UPDATE.
+  `scripts/index-files.ts` refuses a shelf game without art.
 - **TypeScript 7 runs beside the TypeScript 6 API.** TS 7 (the native compiler) has no
   JavaScript API, which typescript-eslint, type-coverage and dependency-cruiser load through
   `require('typescript')`, so `@typescript/native` aliases `typescript@7` and `typescript`

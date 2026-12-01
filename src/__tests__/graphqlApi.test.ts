@@ -414,6 +414,19 @@ describe('guarded', () => {
     errSpy.mockRestore();
   });
 
+  it("reports a 502's cause, keeping it out of what the caller is sent", async () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const cause = new Error('socket hang up');
+    const err = await guarded('x', 1000, async () =>
+      Promise.reject(new ApiError(502, 'the shop is shut', {}, cause)),
+    ).catch((e: unknown) => e as ApiError);
+    expect([err.status, err.extensions.code, err.cause]).toEqual([502, 'BAD_GATEWAY', cause]);
+    expect(err.originalError).toBeUndefined();
+    expect(JSON.stringify(err.toJSON())).not.toContain('socket hang up');
+    expect(errSpy).toHaveBeenCalledWith('x the shop is shut', cause);
+    errSpy.mockRestore();
+  });
+
   it('names an unknown status a server error', () => {
     expect(new ApiError(418, 'teapot').extensions.code).toBe('INTERNAL_SERVER_ERROR');
   });

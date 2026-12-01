@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,7 +7,9 @@ import { importCollection } from '../src/__tests__/helpers/importCollection.ts';
 import { testDb } from '../src/__tests__/helpers/testDb.ts';
 import seed from '../data/seed.json';
 import type { CollectionGame } from '../api/_db/collectionRules.ts';
-import { findMagick, main, parseArgs, readGames, run, type Exec, type Game } from './fetch-box-art.ts';
+import sharp from 'sharp';
+import type { CoverCut } from '../api/_lib/coverArt.ts';
+import { main, parseArgs, readGames, run, type Convert, type Game } from './fetch-box-art.ts';
 
 type Fetch = typeof fetch;
 
@@ -44,24 +46,17 @@ function fakeFetch(answers: Record<string, () => Response | Promise<Response>>) 
 }
 
 /**
- * ImageMagick as `magick`, answering the size of a download and of a trimmed
- * cover, and the colour along an edge; every other call (a write) prints
- * nothing, and a cover's write leaves a file. The downloads it is asked
- * about are kept, to check them.
+ * The cutter (api/_lib/coverArt.ts's cutCover, tested there), faked: it
+ * records each download's bytes and the cut asked for, and answers `webp`
+ * as the picture cut from a `size` one.
  */
-function fakeMagick(raw: string, trimmed = '0 0') {
-  const downloads: { path: string; bytes: string }[] = [];
-  const exec = vi.fn<Exec>((cmd, args) => {
-    if (cmd !== 'magick') throw new Error(`${cmd}: not found`);
-    if (args.includes('%[pixel:p{0,0}]')) return `srgb(${args.includes('north') ? '1,1,1' : '2,2,2'})`;
-    if (args.at(-1)?.endsWith('.webp')) writeFileSync(args.at(-1)!, 'webp');
-    if (args.at(-1) !== 'info:') return '';
-    if (args[0].endsWith('.png')) return trimmed;
-    const path = args[0].replace(/\[0\]$/, '');
-    downloads.push({ path, bytes: readFileSync(path, 'utf8') });
-    return raw;
+function fakeConvert(size: [number, number] = [1000, 800]) {
+  const cuts: { bytes: string; cut: CoverCut }[] = [];
+  const convert = vi.fn<Convert>((bytes, cut) => {
+    cuts.push({ bytes: new TextDecoder().decode(bytes), cut });
+    return Promise.resolve({ webp: new TextEncoder().encode('webp'), width: size[0], height: size[1] });
   });
-  return { exec, downloads, writes: () => exec.mock.calls.filter(([, args]) => args.at(-1)?.endsWith('.webp')) };
+  return { convert, cuts };
 }
 
 beforeEach(() => {
@@ -117,26 +112,6 @@ describe('parseArgs and main', () => {
   });
 });
 
-describe('findMagick', () => {
-  it('prefers `magick`, then falls back to `convert`', () => {
-    expect(findMagick(() => '')).toBe('magick');
-    const exec = vi.fn<Exec>((cmd) => {
-      if (cmd === 'magick') throw new Error('not found');
-      return '';
-    });
-    expect(findMagick(exec)).toBe('convert');
-    expect(exec).toHaveBeenCalledWith('convert', ['-version'], { stdio: 'ignore' });
-  });
-
-  it('fails when neither is on the PATH', () => {
-    expect(() =>
-      findMagick(() => {
-        throw new Error('not found');
-      }),
-    ).toThrow('ImageMagick is needed: neither `magick` nor `convert` is on the PATH');
-  });
-});
-
 describe('run', () => {
   let out: string;
   beforeEach(() => {
@@ -148,127 +123,73 @@ describe('run', () => {
 
   it('refuses a name no game has, before fetching anything', async () => {
     const fetch = fakeFetch({});
-    await expect(go(['catan', 'lost-cities', 'nope', 'seafarers'], { fetch, exec: () => '' })).rejects.toThrow(
-      'not in the database: nope, seafarers',
-    );
+    await expect(
+      go(['catan', 'lost-cities', 'nope', 'seafarers'], { fetch, convert: fakeConvert().convert }),
+    ).rejects.toThrow('not in the database: nope, seafarers');
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("cuts a pinned cover's centred square, downloading it once", async () => {
+  it('cuts a pinned cover, downloading it once, and writes it as <id>.webp', async () => {
     const fetch = fakeFetch({
       [IMAGE(9156909)]: () => sizes('https://cf.geekdo.com/catan.jpg'),
       'https://cf.geekdo.com/catan.jpg': () => new Response('catan bytes'),
     });
-    const magick = fakeMagick('1000 800');
-    expect(await go(['catan'], { fetch, exec: magick.exec })).toBe(1);
-    expect(magick.downloads.map((d) => d.bytes)).toEqual(['catan bytes']);
+    const { convert, cuts } = fakeConvert();
+    expect(await go(['catan'], { fetch, convert })).toBe(1);
+    expect(cuts).toEqual([{ bytes: 'catan bytes', cut: {} }]);
     const file = join(out, 'catan.webp');
-    expect(magick.writes()).toEqual([
-      [
-        'magick',
-        [
-          `${magick.downloads[0].path}[0]`,
-          '-auto-orient',
-          '-colorspace',
-          'sRGB',
-          '-crop',
-          '1000x800+0+0',
-          '+repage',
-          '-crop',
-          '800x800+100+0',
-          '+repage',
-          '-resize',
-          '400x400!',
-          '-strip',
-          '-quality',
-          '82',
-          '-define',
-          'webp:method=6',
-          file,
-        ],
-      ],
-    ]);
+    expect(readFileSync(file, 'utf8')).toBe('webp');
     expect(fetch.mock.calls[0][1]?.headers).toEqual({
       'User-Agent': 'TheGameRoom-art-script (personal collection site)',
     });
     expect(console.log).toHaveBeenCalledWith(`Catan: image 9156909 (1000x800) -> ${file}`);
     expect(console.log).toHaveBeenLastCalledWith('1 cover written.');
-    // The downloads' folder is gone.
-    expect(existsSync(magick.downloads[0].path)).toBe(false);
   });
 
-  it("keeps a tall cover's top, and cuts a pinned box first, falling back to the original size", async () => {
+  it('hands each pinned cut to the cutter, falling back to the original size', async () => {
     const fetch = fakeFetch({
       [IMAGE(6973671)]: () => sizes('https://cf.geekdo.com/azul.jpg'),
       'https://cf.geekdo.com/azul.jpg': () => new Response('azul'),
       [IMAGE(7416519)]: () => json({ images: { original: { url: 'https://cf.geekdo.com/7w.png' } } }),
       'https://cf.geekdo.com/7w.png': () => new Response('7w'),
-    });
-    const magick = fakeMagick('600 1000');
-    expect(await go(['azul', '7-wonders'], { fetch, exec: magick.exec })).toBe(2);
-    const [azul, wonders] = magick.writes().map(([, args]) => args);
-    // 0.2 of the way down a 400 px overhang.
-    expect(azul.slice(5, 9)).toEqual(['600x1000+0+0', '+repage', '-crop', '600x600+0+80']);
-    // box [0.036, 0.032, 0.928, 0.936] of 600x1000.
-    expect(wonders.slice(5, 9)).toEqual(['557x936+22+32', '+repage', '-crop', '557x557+0+76']);
-    expect(wonders.at(-1)).toBe(join(out, '7-wonders.webp'));
-    expect(console.log).toHaveBeenLastCalledWith('2 covers written.');
-  });
-
-  it("fits a wide cover on bands of its edges' colours", async () => {
-    const fetch = fakeFetch({
       [IMAGE(2691976)]: () => sizes('https://cf.geekdo.com/ek.jpg'),
       'https://cf.geekdo.com/ek.jpg': () => new Response('ek'),
-    });
-    const magick = fakeMagick('1200 700', '800 400');
-    await go(['exploding-kittens'], { fetch, exec: magick.exec });
-    const edges = magick.exec.mock.calls.filter(([, args]) => args.includes('%[pixel:p{0,0}]'));
-    // A 3 px strip 2% of the height in from each edge.
-    expect(edges.map(([, args]) => args.slice(1, 5))).toEqual([
-      ['-gravity', 'north', '-crop', '800x3+0+8'],
-      ['-gravity', 'south', '-crop', '800x3+0+8'],
-    ]);
-    const [[, compose]] = magick.writes();
-    expect(compose.slice(0, 7)).toEqual([
-      '-size',
-      '400x200',
-      'xc:srgb(1,1,1)',
-      '-size',
-      '400x200',
-      'xc:srgb(2,2,2)',
-      '-append',
-    ]);
-  });
-
-  it('fits a tall cover beside bands of its pinned colour', async () => {
-    const fetch = fakeFetch({
       [IMAGE(9629120)]: () => sizes('https://cf.geekdo.com/dcc.jpg'),
       'https://cf.geekdo.com/dcc.jpg': () => new Response('dcc'),
     });
-    const magick = fakeMagick('1000 1000', '300 600');
-    await go(['dungeon-crawler-carl-rpg-starter-set'], { fetch, exec: magick.exec });
-    expect(magick.exec.mock.calls.some(([, args]) => args.includes('%[pixel:p{0,0}]'))).toBe(false);
-    // The box [0, 0, 0.775, 1] is cut before the trim.
-    const trim = magick.exec.mock.calls.find(([, args]) => args.includes('-trim'));
-    expect(trim?.[1].slice(5, 7)).toEqual(['775x1000+0+0', '+repage']);
-    const [[, compose]] = magick.writes();
-    expect(compose.slice(0, 7)).toEqual([
-      '-size',
-      '200x400',
-      'xc:#ffffff',
-      '-size',
-      '200x400',
-      'xc:#ffffff',
-      '+append',
+    const { convert, cuts } = fakeConvert();
+    const games = ['azul', '7-wonders', 'exploding-kittens', 'dungeon-crawler-carl-rpg-starter-set'];
+    expect(await go(games, { fetch, convert })).toBe(4);
+    // In GAMES' order.
+    expect(cuts).toEqual([
+      { bytes: 'azul', cut: {} },
+      { bytes: '7w', cut: { box: [0.036, 0.032, 0.928, 0.936] } },
+      { bytes: 'ek', cut: { fit: true } },
+      { bytes: 'dcc', cut: { box: [0, 0, 0.775, 1], fit: true, pad: '#ffffff' } },
     ]);
+    expect(console.log).toHaveBeenLastCalledWith('4 covers written.');
+  });
+
+  it('cuts with sharp when given no cutter: a 400 px square webp', async () => {
+    const png = await sharp({ create: { width: 60, height: 90, channels: 3, background: '#336699' } })
+      .png()
+      .toBuffer();
+    const fetch = fakeFetch({
+      [IMAGE(4597095)]: () => sizes('https://cf.geekdo.com/lc.png'),
+      'https://cf.geekdo.com/lc.png': () => new Response(new Uint8Array(png)),
+    });
+    expect(await go(['lost-cities'], { fetch })).toBe(1);
+    const meta = await sharp(readFileSync(join(out, 'lost-cities.webp'))).metadata();
+    expect([meta.format, meta.width, meta.height]).toEqual(['webp', 400, 400]);
+    expect(console.log).toHaveBeenCalledWith(`Lost Cities: image 4597095 (60x90) -> ${join(out, 'lost-cities.webp')}`);
   });
 
   it('leaves a kept cover, and one with neither a pin nor an id, as they are', async () => {
     const fetch = fakeFetch({});
-    const magick = fakeMagick('0 0');
-    expect(await go(['analyze-me', 'homemade'], { fetch, exec: magick.exec })).toBe(0);
+    const { convert, cuts } = fakeConvert();
+    expect(await go(['analyze-me', 'homemade'], { fetch, convert })).toBe(0);
     expect(fetch).not.toHaveBeenCalled();
-    expect(magick.writes()).toEqual([]);
+    expect(cuts).toEqual([]);
     expect(console.log).toHaveBeenCalledWith(
       "Analyze Me: keeping its picture (BGG only has the 2011 tin; this edition's box front, flattened from a product photo)",
     );
@@ -282,15 +203,16 @@ describe('run', () => {
       [IMAGE(4242)]: () => sizes('https://cf.geekdo.com/m.jpg'),
       'https://cf.geekdo.com/m.jpg': () => new Response('m'),
     });
-    const magick = fakeMagick('500 500');
-    expect(await go(['mystery'], { fetch, exec: magick.exec })).toBe(1);
+    const { convert, cuts } = fakeConvert();
+    expect(await go(['mystery'], { fetch, convert })).toBe(1);
+    expect(cuts).toEqual([{ bytes: 'm', cut: {} }]);
     expect(console.warn).toHaveBeenCalledWith(
       'Mystery: not in COVERS, using its main image 4242; check it is a flat front cover and pin it',
     );
   });
 
   it('keeps the art on disk where BGG has no image for it', async () => {
-    const magick = fakeMagick('500 500');
+    const { convert, cuts } = fakeConvert();
     const cases: [Record<string, () => Response>, string][] = [
       [{ [ITEM(999)]: () => json({ item: {} }) }, 'Mystery: item 999 has no main image (200); keeping its picture'],
       [
@@ -316,10 +238,10 @@ describe('run', () => {
       ],
     ];
     for (const [answers, warning] of cases) {
-      expect(await go(['mystery'], { fetch: fakeFetch(answers), exec: magick.exec })).toBe(0);
+      expect(await go(['mystery'], { fetch: fakeFetch(answers), convert })).toBe(0);
       expect(console.warn).toHaveBeenLastCalledWith(warning);
     }
-    expect(magick.writes()).toEqual([]);
+    expect(cuts).toEqual([]);
   });
 
   it('stops at a rate limit or a challenge page, keeping what it wrote', async () => {
@@ -329,7 +251,7 @@ describe('run', () => {
         'https://cf.geekdo.com/catan.jpg': () => new Response('catan'),
         [IMAGE(6973671)]: () => status(code),
       });
-      expect(await go(['catan', 'azul', '7-wonders'], { fetch, exec: fakeMagick('10 10').exec })).toBe(1);
+      expect(await go(['catan', 'azul', '7-wonders'], { fetch, convert: fakeConvert().convert })).toBe(1);
       expect(fetch).toHaveBeenCalledTimes(3);
       expect(console.error).toHaveBeenLastCalledWith(
         `BoardGameGeek answered ${code} for ${IMAGE(6973671)}; stopping, re-run later for the rest.`,
@@ -340,7 +262,7 @@ describe('run', () => {
 
   it('stops when BGG stalls, before answering or partway through its answer', async () => {
     const fetch = vi.fn<Fetch>(() => Promise.reject(new DOMException('timed out', 'TimeoutError')));
-    expect(await go(['catan'], { fetch, exec: fakeMagick('10 10').exec })).toBe(0);
+    expect(await go(['catan'], { fetch, convert: fakeConvert().convert })).toBe(0);
     expect(console.error).toHaveBeenCalledWith(
       `BoardGameGeek stopped answering for ${IMAGE(9156909)}; stopping, re-run later for the rest.`,
     );
@@ -351,21 +273,20 @@ describe('run', () => {
       [IMAGE(9156909)]: () => sizes('https://cf.geekdo.com/catan.jpg'),
       'https://cf.geekdo.com/catan.jpg': () => stalled,
     });
-    expect(await go(['catan'], { fetch: partway, exec: fakeMagick('10 10').exec })).toBe(0);
+    expect(await go(['catan'], { fetch: partway, convert: fakeConvert().convert })).toBe(0);
     expect(console.error).toHaveBeenLastCalledWith(
       'BoardGameGeek stopped answering for https://cf.geekdo.com/catan.jpg; stopping, re-run later for the rest.',
     );
   });
 
-  it('fails on any other error, still clearing its downloads and keeping what it wrote', async () => {
+  it('fails on any other error, keeping what it wrote', async () => {
     const fetch = fakeFetch({
       [IMAGE(9156909)]: () => sizes('https://cf.geekdo.com/catan.jpg'),
       'https://cf.geekdo.com/catan.jpg': () => new Response('catan'),
       [IMAGE(6973671)]: () => Promise.reject(new TypeError('fetch failed')),
     });
-    const magick = fakeMagick('10 10');
-    await expect(go(['catan', 'azul'], { fetch, exec: magick.exec })).rejects.toThrow('fetch failed');
-    expect(existsSync(magick.downloads[0].path)).toBe(false);
+    const { convert } = fakeConvert();
+    await expect(go(['catan', 'azul'], { fetch, convert })).rejects.toThrow('fetch failed');
     expect(readdirSync(out)).toEqual(['catan.webp']);
   });
 
@@ -375,21 +296,20 @@ describe('run', () => {
       [IMAGE(4597095)]: () => sizes('https://cf.geekdo.com/lc.jpg'),
       'https://cf.geekdo.com/lc.jpg': () => new Response('lc'),
     });
-    const magick = fakeMagick('1000 1000');
-    expect(await run(GAMES, ['lost-cities'], { out: into, fetch, exec: magick.exec })).toBe(1);
-    expect(magick.writes()[0][1].at(-1)).toBe(join(into, 'lost-cities.webp'));
+    const { convert } = fakeConvert();
+    expect(await run(GAMES, ['lost-cities'], { out: into, fetch, convert })).toBe(1);
     expect(readdirSync(into)).toEqual(['lost-cities.webp']);
   });
 
   it('writes nothing when a run is stopped at its first game, but still makes the folder', async () => {
     const fetch = vi.fn<Fetch>(() => Promise.resolve(status(429)));
-    expect(await go(['lost-cities'], { fetch, exec: fakeMagick('10 10').exec })).toBe(0);
+    expect(await go(['lost-cities'], { fetch, convert: fakeConvert().convert })).toBe(0);
     expect(readdirSync(out)).toEqual([]);
   });
 
   it('goes through every game when given none', async () => {
     const fetch = vi.fn<Fetch>(() => Promise.resolve(status(429)));
-    await go([], { fetch, exec: fakeMagick('10 10').exec });
+    await go([], { fetch, convert: fakeConvert().convert });
     // Catan is first, and stops the run.
     expect(fetch).toHaveBeenCalledWith(IMAGE(9156909), expect.anything());
   });

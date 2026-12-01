@@ -120,7 +120,7 @@ describe('indexFiles', () => {
         "rulebook catan: rules/catan.pdf isn't in the store",
         'art/ghost-' + contentHash(bytes('g')) + ".webp is no game's",
         "art/azul-wrong.webp isn't named <game id>-<hash>.webp",
-        "azul: its box art isn't in the store",
+        "azul: Azul is in the collection but its box art isn't in the store; cut it (npm run box-art -- preview azul), upload it (npm run upload-files -- --art box-art), then index again",
         "art/catan-ffffffffffff.webp: its contents don't hash to the hash in its name",
       ]),
     );

@@ -43,6 +43,7 @@
     "@sentry/node": "^11.16.0",
     "@sentry/react": "^11.16.0",
     "@vercel/analytics": "^2.0.1",
+    "@vercel/blob": "^2.9.0",
     "better-auth": "^1.7.18",
     "drizzle-orm": "^0.45.4",
     "drizzle-zod": "^0.8.3",
@@ -53,6 +54,7 @@
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",
     "react-router": "^8.5.2",
+    "sharp": "^0.35.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -74,7 +76,6 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@typescript/native": "npm:typescript@^7.0.2",
-    "@vercel/blob": "^2.9.0",
     "@vitejs/plugin-react": "^6.3.0",
     "@vitest/coverage-v8": "^5.1.1",
     "axe-core": "^4.14.1",

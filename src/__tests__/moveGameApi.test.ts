@@ -1,9 +1,11 @@
 // @vitest-environment node
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import seed from '../../data/seed.json';
 import type { CollectionGame } from '../../api/_db/collectionRules';
 import { bggInfo, games, votes } from '../../api/_db/schema';
+import { artPath, contentHash } from '../../api/_lib/blobFiles';
+import { ArtFailure, type ArtDeps, type ArtSource } from '../../api/_lib/boxArt';
 import { ApiError } from '../../api/_resolvers/errors';
 import { listGames } from '../../api/_resolvers/games';
 import { moveGame, setCollectionDetails } from '../../api/_resolvers/moves';
@@ -28,7 +30,19 @@ beforeEach(async () => {
   db = await testDb();
 });
 afterEach(() => db.close());
-const deps = () => ({ db: async () => db.db, mailer: null, baseUrl: () => 'https://games.example' });
+const deps = (art: ArtDeps | null = null) => ({
+  db: async () => db.db,
+  mailer: null,
+  baseUrl: () => 'https://games.example',
+  art,
+});
+
+/** Box art already in the store, as the indexing run records it, for a game with this id. */
+const STORED = '0123456789ab';
+const storedArt = (id: string) => ({ artPath: artPath(id, STORED), artHash: STORED });
+
+/** A wishlist game whose box art is in the store already: the moves below fetch nothing. */
+const wish = (over: Parameters<typeof curated>[0] = {}) => curated({ ...storedArt(over.id ?? 'seti'), ...over });
 
 async function refusal(p: Promise<unknown>): Promise<[number, string]> {
   try {
@@ -51,13 +65,13 @@ const rowOf = async (id: string) => (await db.db.select().from(games).where(eq(g
 
 /** The moved game, with the collection imported first, as production has it. */
 async function withCollection(...gameRows: ReturnType<typeof curated>[]) {
-  await importCollection(db.db, COLLECTION);
+  await importCollection(db.db, COLLECTION, { indexed: true });
   await seedRows(db.db, { gameRows });
 }
 
 describe('moveGame to Coming Soon ("We bought it")', () => {
   it('files the game under the chosen group, last in the collection, with what the games query needs', async () => {
-    await withCollection(curated());
+    await withCollection(wish());
     expect(await moveGame(deps(), { id: 'seti', to: 'arriving', group: 'strat', arriving: '  December  2 ' })).toEqual({
       id: 'seti',
       name: 'SETI: Search for Extraterrestrial Intelligence',
@@ -89,9 +103,9 @@ describe('moveGame to Coming Soon ("We bought it")', () => {
   it("takes BoardGameGeek's summary, and the wishlist card's words when there is nothing to say", async () => {
     await seedRows(db.db, {
       gameRows: [
-        curated({ id: 'a', name: 'Alpha', description: '', bggId: 1, source: 'owner', video: null }),
-        curated({ id: 'b', name: 'Beta', description: '  Hello there. More.', bggId: null }),
-        curated({ id: 'c', name: 'Gamma', description: '', bggId: null, source: 'friend' }),
+        wish({ id: 'a', name: 'Alpha', description: '', bggId: 1, source: 'owner', video: null }),
+        wish({ id: 'b', name: 'Beta', description: '  Hello there. More.', bggId: null }),
+        wish({ id: 'c', name: 'Gamma', description: '', bggId: null, source: 'friend' }),
       ],
     });
     await db.db.insert(bggInfo).values({ bggId: 1, name: 'Alpha', summary: 'A fine game.', honours: [], fetchedAt: 1 });
@@ -110,7 +124,7 @@ describe('moveGame to Coming Soon ("We bought it")', () => {
   });
 
   it('says why when no group, an unknown one or a long due label is given', async () => {
-    await withCollection(curated());
+    await withCollection(wish());
     const move = (extra: object) => moveGame(deps(), { id: 'seti', to: 'arriving', ...extra });
     const groups = 'choose a group: social, word, party, strat, coop';
     expect(await refusal(move({}))).toEqual([400, groups]);
@@ -143,7 +157,7 @@ describe('moveGame to Coming Soon ("We bought it")', () => {
     ['a game of unknown length', { minutes: 0 }, 'its playing time'],
     ['box art', { image: null }, 'its box art'],
   ])('refuses a game with no %s, so the games query never breaks', async (_n, over, what) => {
-    await withCollection(curated(over));
+    await withCollection(wish(over));
     expect(await refusal(moveGame(deps(), { id: 'seti', to: 'arriving', group: 'coop' }))).toEqual([
       409,
       `SETI: Search for Extraterrestrial Intelligence needs ${what} before it can move: edit it on the wishlist first`,
@@ -152,14 +166,14 @@ describe('moveGame to Coming Soon ("We bought it")', () => {
   });
 
   it('names everything it lacks at once', async () => {
-    await seedRows(db.db, { gameRows: [curated({ players: null, image: null, dur: null })] });
+    await seedRows(db.db, { gameRows: [wish({ players: null, image: null, dur: null })] });
     expect((await refusal(moveGame(deps(), { id: 'seti', to: 'arriving', group: 'coop' })))[1]).toContain(
       'needs its players and its playing time and its box art',
     );
   });
 
   it('moves once on a double tap, the second saying where the game is now', async () => {
-    await withCollection(curated(), curated({ id: 'other', name: 'Other Game', bggId: null }));
+    await withCollection(wish(), wish({ id: 'other', name: 'Other Game', bggId: null }));
     const taps = await Promise.all([
       settled(moveGame(deps(), { id: 'seti', to: 'arriving', group: 'strat' })),
       settled(moveGame(deps(), { id: 'seti', to: 'arriving', group: 'coop' })),
@@ -177,7 +191,7 @@ describe('moveGame to Coming Soon ("We bought it")', () => {
   });
 
   it('refuses a game that is not on the wishlist, saying where it is', async () => {
-    await withCollection(curated({ id: 'gone', status: 'removed' }));
+    await withCollection(wish({ id: 'gone', status: 'removed' }));
     for (const [id, where] of [
       [IMPORTED_OWNED.id, 'in our collection'],
       [IMPORTED_ARRIVING.id, 'on its way'],
@@ -191,7 +205,7 @@ describe('moveGame to Coming Soon ("We bought it")', () => {
 
 describe('moveGame to the collection ("It\'s arrived")', () => {
   const moveTwice = async () => {
-    await withCollection(curated());
+    await withCollection(wish());
     await moveGame(deps(), { id: 'seti', to: 'arriving', group: 'strat', arriving: 'Soon' });
   };
 
@@ -267,7 +281,7 @@ describe('moveGame to the collection ("It\'s arrived")', () => {
 
 describe('votes', () => {
   it('stay with the game, which takes no new ones on Coming Soon', async () => {
-    await withCollection(curated());
+    await withCollection(wish());
     const ANON = 'browser-aaaa';
     await castVote(db.db, { itemId: 'seti', anonId: ANON, vote: 1 });
     await moveGame(deps(), { id: 'seti', to: 'arriving', group: 'strat' });
@@ -281,7 +295,7 @@ describe('votes', () => {
 
 describe('what the owner may do with any collection game', () => {
   it('is removed from Coming Soon or the collection, the row kept', async () => {
-    await withCollection(curated());
+    await withCollection(wish());
     await moveGame(deps(), { id: 'seti', to: 'arriving', group: 'strat' });
     await removeGame(deps(), 'seti');
     expect((await rowOf('seti')).status).toBe('removed');
@@ -317,7 +331,7 @@ describe('what the owner may do with any collection game', () => {
   });
 
   it('has its group and due label changed, on Coming Soon and in the collection', async () => {
-    await withCollection(curated());
+    await withCollection(wish());
     await moveGame(deps(), { id: 'seti', to: 'arriving', group: 'strat', arriving: 'Soon' });
     expect(await setCollectionDetails(deps(), { id: 'seti', group: 'coop', arriving: ' Friday ' })).toMatchObject({
       status: 'arriving',
@@ -336,13 +350,261 @@ describe('what the owner may do with any collection game', () => {
   });
 
   it('is refused a bad group, or a game still on the wishlist', async () => {
-    await withCollection(curated(), curated({ id: 'wish', name: 'Wish', bggId: null }));
+    await withCollection(wish(), wish({ id: 'wish', name: 'Wish', bggId: null }));
     await moveGame(deps(), { id: 'seti', to: 'arriving', group: 'strat' });
     expect(await refusal(setCollectionDetails(deps(), { id: 'seti', group: 'heavy' }))).toEqual([
       400,
       'choose a group: social, word, party, strat, coop',
     ]);
     expect((await refusal(setCollectionDetails(deps(), { id: 'wish', group: 'coop' })))[0]).toBe(409);
+  });
+});
+
+describe("a moved game's box art", () => {
+  // A wishlist game's `image` is the lookup's thumbnail, about 200 px; the
+  // art is cut from the full-size picture the image id it names leads to.
+  const THUMB = 'https://cf.geekdo-images.com/abc__thumb/img/sig=/fit-in/200x150/filters:strip_icc()/pic8160466.jpg';
+  const LARGE = 'https://cf.geekdo-images.com/abc__large/img/sig=/fit-in/1024x1024/filters:no_upscale()/pic8160466.jpg';
+  const ENTRY_LARGE = 'https://cf.geekdo-images.com/def__large/img/sig=/fit-in/1024x1024/pic999.jpg';
+  const picture = (b: Uint8Array) => new TextDecoder().decode(b);
+  const webp = (text: string) => new TextEncoder().encode(text);
+  const gone = () => Promise.reject(new ArtFailure('BoardGameGeek has no such picture (404)', { lasting: true }));
+  const down = () => Promise.reject(new ArtFailure("BoardGameGeek's image server answered 503"));
+
+  /** The lookup, fetch and store, faked: BoardGameGeek's full-size picture, its cut, and what the store was given. */
+  function fakeArt(over: Partial<ArtDeps> = {}) {
+    const stored = new Map<string, string>();
+    const art = {
+      deadline: vi.fn<ArtDeps['deadline']>(() => new AbortController().signal),
+      locate: vi.fn<ArtDeps['locate']>(async (source) => new URL('picture' in source ? LARGE : ENTRY_LARGE)),
+      download: vi.fn<ArtDeps['download']>(async (url) => webp(`picture at ${url.href}`)),
+      convert: vi.fn<ArtDeps['convert']>(async (bytes) => webp(`webp of ${picture(bytes)}`)),
+      put: vi.fn<ArtDeps['put']>(async (path, bytes) => {
+        stored.set(path, picture(bytes));
+      }),
+    };
+    if (over.deadline) art.deadline.mockImplementation(over.deadline);
+    if (over.locate) art.locate.mockImplementation(over.locate);
+    if (over.download) art.download.mockImplementation(over.download);
+    if (over.convert) art.convert.mockImplementation(over.convert);
+    if (over.put) art.put.mockImplementation(over.put);
+    return { art, stored };
+  }
+  const cutOf = (url: string) => webp(`webp of picture at ${url}`);
+  const CUT = cutOf(LARGE);
+  const CUT_PATH = artPath('seti', contentHash(CUT));
+  const NAME = 'SETI: Search for Extraterrestrial Intelligence';
+
+  /** A wishlist game with no art in the store, BoardGameGeek's thumbnail as its image, and its entry. */
+  const bare = (over: Parameters<typeof curated>[0] = {}) => curated({ image: THUMB, ...over });
+  /** The same game on Coming Soon. */
+  const onItsWay = (over: Parameters<typeof curated>[0] = {}) =>
+    bare({ status: 'arriving', collectionGroup: 'strat', short: 'Search the stars.', position: 99, ...over });
+
+  it("is cut from BoardGameGeek's full-size picture, not the thumbnail, and stored with the move", async () => {
+    await withCollection(bare());
+    const deadline = new AbortController().signal;
+    const { art, stored } = fakeArt({ deadline: () => deadline });
+    await moveGame(deps(art), { id: 'seti', to: 'arriving', group: 'strat' });
+    expect(art.locate).toHaveBeenCalledWith({ picture: 8160466 }, deadline);
+    expect(art.download).toHaveBeenCalledWith(new URL(LARGE), deadline);
+    expect(art.download).not.toHaveBeenCalledWith(new URL(THUMB), deadline);
+    expect(art.put).toHaveBeenCalledWith(CUT_PATH, CUT, deadline);
+    expect([...stored]).toEqual([[CUT_PATH, picture(CUT)]]);
+    expect(await rowOf('seti')).toMatchObject({
+      status: 'arriving',
+      artPath: CUT_PATH,
+      artHash: contentHash(CUT),
+      image: THUMB,
+    });
+    const base = 'https://store1.public.blob.vercel-storage.com';
+    expect((await listGames(deps(), base)).collection.at(-1)).toMatchObject({
+      id: 'seti',
+      art: { url: `${base}/${CUT_PATH}`, hash: contentHash(CUT) },
+    });
+  });
+
+  it("takes the entry's main picture for a game whose image isn't BoardGameGeek's", async () => {
+    await withCollection(bare({ image: '/images/wishlist/seti.jpg', bggId: 418059 }));
+    const { art } = fakeArt();
+    await moveGame(deps(art), { id: 'seti', to: 'arriving', group: 'strat' });
+    expect(art.locate.mock.calls.map(([source]) => source)).toEqual([{ item: 418059 }]);
+    expect((await rowOf('seti')).artHash).toBe(contentHash(cutOf(ENTRY_LARGE)));
+  });
+
+  it.each([
+    [
+      'deleted',
+      { locate: (source: ArtSource) => ('picture' in source ? gone() : Promise.resolve(new URL(ENTRY_LARGE))) },
+    ],
+    [
+      'no picture after all',
+      {
+        convert: vi.fn((b: Uint8Array) =>
+          picture(b).includes(LARGE)
+            ? Promise.reject(new ArtFailure("BoardGameGeek's answer isn't a picture", { lasting: true }))
+            : Promise.resolve(webp(`webp of ${picture(b)}`)),
+        ),
+      },
+    ],
+  ])("falls back to the entry's main picture when its image's is %s", async (_what, over) => {
+    await withCollection(bare({ bggId: 418059 }));
+    const { art } = fakeArt(over);
+    await moveGame(deps(art), { id: 'seti', to: 'arriving', group: 'strat' });
+    expect((await rowOf('seti')).artHash).toBe(contentHash(cutOf(ENTRY_LARGE)));
+  });
+
+  it('is fetched when a game on its way without it arrives', async () => {
+    await withCollection(onItsWay());
+    const { art } = fakeArt();
+    await moveGame(deps(art), { id: 'seti', to: 'owned' });
+    expect(await rowOf('seti')).toMatchObject({ status: 'owned', artPath: CUT_PATH, artHash: contentHash(CUT) });
+  });
+
+  it.each([
+    ['nothing to fetch from', { image: '/images/wishlist/seti.jpg', bggId: null }, {}],
+    ['a picture BoardGameGeek no longer has', {}, { locate: gone }],
+  ])('lets a game on its way with %s arrive without art, as it was', async (_what, row, over) => {
+    await withCollection(onItsWay(row));
+    const { art, stored } = fakeArt(over);
+    await moveGame(deps(art), { id: 'seti', to: 'owned' });
+    expect(await rowOf('seti')).toMatchObject({ status: 'owned', artPath: null, artHash: null });
+    expect(stored.size).toBe(0);
+  });
+
+  it('is left alone, and nothing fetched, when the game has it already', async () => {
+    await withCollection(wish({ image: THUMB }));
+    const { art } = fakeArt();
+    await moveGame(deps(art), { id: 'seti', to: 'arriving', group: 'strat' });
+    await moveGame(deps(art), { id: 'seti', to: 'owned' });
+    expect(art.locate).not.toHaveBeenCalled();
+    expect(art.download).not.toHaveBeenCalled();
+    expect(art.put).not.toHaveBeenCalled();
+    expect(await rowOf('seti')).toMatchObject({ status: 'owned', ...storedArt('seti') });
+  });
+
+  it('is fetched for neither move when the input is refused first', async () => {
+    await withCollection(bare());
+    const { art } = fakeArt();
+    expect((await refusal(moveGame(deps(art), { id: 'seti', to: 'arriving', group: 'heavy' })))[0]).toBe(400);
+    expect(
+      (await refusal(moveGame(deps(art), { id: 'seti', to: 'arriving', group: 'coop', arriving: 'x'.repeat(41) })))[0],
+    ).toBe(400);
+    expect(art.locate).not.toHaveBeenCalled();
+  });
+
+  /** Moves the bare game with `art`, expecting a refusal, and checks the row is as it was. */
+  async function refusedWith(art: ArtDeps | null, over: Parameters<typeof curated>[0] = {}) {
+    await withCollection(bare(over));
+    const before = await rowOf('seti');
+    const answer = await refusal(moveGame(deps(art), { id: 'seti', to: 'arriving', group: 'strat' }));
+    expect(await rowOf('seti')).toEqual(before);
+    return answer;
+  }
+
+  it.each([
+    ['a path the app used to serve', '/images/wishlist/seti.jpg'],
+    ['another host', 'https://example.com/pic1.jpg'],
+    // Plain http can't be stored (validation.ts's IMAGE_RE): artSources' own tests cover it.
+  ])('refuses a wishlist game whose image is %s and that has no entry, fetching nothing', async (_what, image) => {
+    const { art } = fakeArt();
+    expect(await refusedWith(art, { image, bggId: null })).toEqual([
+      409,
+      `${NAME} has no box art in the store and none on BoardGameGeek to take (no BoardGameGeek link or entry): give it its BoardGameGeek entry on the wishlist first`,
+    ]);
+    expect(art.locate).not.toHaveBeenCalled();
+  });
+
+  it('refuses a wishlist game BoardGameGeek has no picture for, by its image or its entry, saying so', async () => {
+    const { art } = fakeArt({ locate: gone });
+    expect(await refusedWith(art)).toEqual([
+      409,
+      `${NAME} has no box art in the store and none on BoardGameGeek to take (BoardGameGeek has no such picture (404)): give it its BoardGameGeek entry on the wishlist first`,
+    ]);
+    expect(art.locate.mock.calls.map(([source]) => source)).toEqual([{ picture: 8160466 }, { item: 418059 }]);
+  });
+
+  it('refuses, leaving the row, where there is no store to put it in', async () => {
+    expect(await refusedWith(null)).toEqual([
+      503,
+      `${NAME} didn't move: this deployment has no file store for its box art`,
+    ]);
+  });
+
+  it.each([
+    ['its lookup', { locate: down }],
+    ['its download', { download: () => Promise.reject(new ArtFailure("BoardGameGeek's image server didn't answer")) }],
+  ])(
+    'refuses with a 502 to try again, storing nothing, when BoardGameGeek fails for the moment in %s',
+    async (_what, over) => {
+      const { art, stored } = fakeArt(over);
+      const [status, message] = await refusedWith(art);
+      expect(status).toBe(502);
+      expect(message.startsWith(`${NAME} didn't move: its box art couldn't be fetched (BoardGameGeek`)).toBe(true);
+      expect(message.endsWith('). Try again in a minute.')).toBe(true);
+      expect(stored.size).toBe(0);
+    },
+  );
+
+  it('refuses, leaving the row, when the store fails for the moment, keeping why', async () => {
+    const cause = new ArtFailure("the file store didn't take it");
+    const { art } = fakeArt({ put: () => Promise.reject(cause) });
+    await withCollection(bare());
+    const err = await moveGame(deps(art), { id: 'seti', to: 'arriving', group: 'strat' }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect([(err as ApiError).status, (err as ApiError).message, (err as ApiError).cause]).toEqual([
+      502,
+      `${NAME} didn't move: its box art couldn't be saved (the file store didn't take it). Try again in a minute.`,
+      cause,
+    ]);
+    expect((await rowOf('seti')).status).toBe('wanted');
+  });
+
+  it.each([
+    ['before the store is written', 'fetched', 0],
+    ['while the store is written', 'saved', 1],
+  ])('refuses, leaving the row, when its time runs out %s', async (_what, step, writes) => {
+    await withCollection(bare());
+    const clock = new AbortController();
+    const { art, stored } = fakeArt({
+      deadline: () => clock.signal,
+      convert: async (bytes) => {
+        if (step === 'fetched') clock.abort(new DOMException('late', 'TimeoutError'));
+        return webp(`webp of ${picture(bytes)}`);
+      },
+      put: async (path, bytes) => {
+        stored.set(path, picture(bytes));
+        clock.abort(new DOMException('late', 'TimeoutError'));
+      },
+    });
+    expect(await refusal(moveGame(deps(art), { id: 'seti', to: 'arriving', group: 'strat' }))).toEqual([
+      502,
+      `${NAME} didn't move: its box art couldn't be ${step} (it took too long). Try again in a minute.`,
+    ]);
+    expect(stored.size).toBe(writes);
+    expect((await rowOf('seti')).status).toBe('wanted');
+  });
+
+  it.each([
+    ['the store refusing its token', 'put', new Error('Vercel Blob: Access denied')],
+    ['a fault of its own', 'convert', new RangeError('a bug')],
+  ])('passes %s on, for the operation to report, leaving the row', async (_what, step, error) => {
+    await withCollection(bare());
+    const { art } = fakeArt({ [step]: () => Promise.reject(error) });
+    await expect(moveGame(deps(art), { id: 'seti', to: 'arriving', group: 'strat' })).rejects.toBe(error);
+    expect((await rowOf('seti')).status).toBe('wanted');
+  });
+
+  it('moves once on a double tap, both taps writing the same picture to the same path', async () => {
+    await withCollection(bare());
+    const { art, stored } = fakeArt();
+    const taps = await Promise.all([
+      settled(moveGame(deps(art), { id: 'seti', to: 'arriving', group: 'strat' })),
+      settled(moveGame(deps(art), { id: 'seti', to: 'arriving', group: 'coop' })),
+    ]);
+    expect(taps.filter((t) => t === 'moved')).toHaveLength(1);
+    expect([...stored.keys()]).toEqual([CUT_PATH]);
+    expect(await rowOf('seti')).toMatchObject({ status: 'arriving', artPath: CUT_PATH });
   });
 });
 
@@ -357,8 +619,36 @@ describe('through the API', () => {
   const COLLECTION_Q =
     '{ games { wishlist { id } collection { id status arriving group short video image players dur } } }';
 
+  it("tells the owner why the art couldn't be saved, with its code, and never the cause", async () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const cause = new ArtFailure("the file store didn't take it", { cause: new Error('secret socket detail') });
+    const art: ArtDeps = {
+      deadline: () => new AbortController().signal,
+      locate: async () => new URL('https://cf.geekdo-images.com/x__large/img/y=/pic1.jpg'),
+      download: async () => new Uint8Array([1]),
+      convert: async () => new Uint8Array([2]),
+      put: () => Promise.reject(cause),
+    };
+    api.close();
+    api = testApi((base) => ({ suggestions: { ...base.suggestions, art } }));
+    await seedRows(await api.db(), {
+      gameRows: [curated({ image: 'https://cf.geekdo-images.com/x__thumb/img/y=/pic1.jpg' })],
+    });
+    const res = await api.run(MOVE, { to: 'ARRIVING' }, OWNER);
+    expect(res.status).toBe(502);
+    expect(res.errors[0]).toMatchObject({
+      message:
+        "SETI: Search for Extraterrestrial Intelligence didn't move: its box art couldn't be saved (the file store didn't take it). Try again in a minute.",
+      extensions: { code: 'BAD_GATEWAY' },
+    });
+    expect(JSON.stringify(res.errors)).not.toContain('secret socket detail');
+    expect((await (await api.db()).select().from(games))[0].status).toBe('wanted');
+    expect(errSpy).toHaveBeenCalledWith(expect.stringContaining("couldn't be saved"), cause);
+    errSpy.mockRestore();
+  });
+
   it('is the owner’s alone, changing nothing', async () => {
-    await seedRows(await api.db(), { gameRows: [curated()] });
+    await seedRows(await api.db(), { gameRows: [wish()] });
     for (const query of [MOVE, 'mutation { setCollectionDetails(id: "seti", group: "coop") { id } }']) {
       for (const init of [{}, { cookie: 'better-auth.session_token=someone-else' }]) {
         const res = await api.run(query, { to: 'ARRIVING' }, init);
@@ -370,7 +660,7 @@ describe('through the API', () => {
   });
 
   it('answers the games query after each move, the game in its place', async () => {
-    await seedRows(await api.db(), { gameRows: [curated()] });
+    await seedRows(await api.db(), { gameRows: [wish()] });
     const seen = async () =>
       (await api.run(COLLECTION_Q)).data as { games: { wishlist: unknown[]; collection: unknown[] } };
     expect((await api.run(MOVE, { to: 'ARRIVING' }, OWNER)).data).toEqual({

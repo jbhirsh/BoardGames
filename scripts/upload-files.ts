@@ -32,13 +32,18 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { artPath, contentHash, parseArtPath, parseRulebookPath, rulebookPath } from '../api/_lib/blobFiles.ts';
+import {
+  ART_MAX_AGE,
+  artPath,
+  contentHash,
+  parseArtPath,
+  parseRulebookPath,
+  rulebookPath,
+} from '../api/_lib/blobFiles.ts';
 import { vercelStore, type BlobStore } from './blob-store.ts';
 
 /** How long a rulebook may be kept by browsers and the edge: short, as it can be replaced at its path. */
 const RULEBOOK_MAX_AGE = 300;
-/** A picture's path names its contents, so it never changes: a year. */
-const ART_MAX_AGE = 31_536_000;
 
 /** Said whenever a run overwrites a rulebook: what it does to the live site, and what to do next. */
 export const REPLACE_WARNING =
