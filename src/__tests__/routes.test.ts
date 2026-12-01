@@ -28,6 +28,7 @@ describe('the route list', () => {
     ['/sign-in', '/sign-in'],
     ['/approve', '/approve'],
     ['/deny', '/deny'],
+    ['/poll/0123456789abcdef', '/poll/:id'],
     ['/rules', '*'],
     ['/rules/catan/seafarers/more', '*'],
     ['/nowhere', '*'],

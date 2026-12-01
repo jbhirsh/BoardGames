@@ -11,6 +11,7 @@ vi.mock('../components/WordCheckerPage', () => ({ default: () => <h1>WordChecker
 vi.mock('../components/SignInPage', () => ({ default: () => <h1>SignInPage</h1> }));
 const emailedDecisionPage = vi.hoisted(() => () => ({ default: () => <h1>EmailedDecisionPage</h1> }));
 vi.mock('../components/EmailedDecisionPage', emailedDecisionPage);
+vi.mock('../components/PollPage', () => ({ default: () => <h1>PollPage</h1> }));
 
 /** A fresh lazyPages.ts, so each test's pages load anew. */
 async function pages() {
@@ -49,16 +50,20 @@ afterEach(() => {
 });
 
 describe('lazyPages', () => {
-  it.each(['RulesPage', 'ScoreCalculatorPage', 'WordCheckerPage', 'SignInPage', 'EmailedDecisionPage'] as const)(
-    "loads %s's code when first shown, then clears the reload flag",
-    async (name) => {
-      const Page = (await pages())[name];
-      show(Page);
-      expect(screen.getByText('Loading')).toBeInTheDocument();
-      expect(await screen.findByRole('heading', { name })).toBeInTheDocument();
-      expect(window.sessionStorage.getItem(RELOAD_KEY)).toBeNull();
-    },
-  );
+  it.each([
+    'RulesPage',
+    'ScoreCalculatorPage',
+    'WordCheckerPage',
+    'SignInPage',
+    'EmailedDecisionPage',
+    'PollPage',
+  ] as const)("loads %s's code when first shown, then clears the reload flag", async (name) => {
+    const Page = (await pages())[name];
+    show(Page);
+    expect(screen.getByText('Loading')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name })).toBeInTheDocument();
+    expect(window.sessionStorage.getItem(RELOAD_KEY)).toBeNull();
+  });
 
   it('keeps the flag when the code fails to load, so the error page reloads no more', async () => {
     vi.doMock('../components/EmailedDecisionPage', () => {

@@ -22,3 +22,4 @@ export const ScoreCalculatorPage = page(() => import('./components/ScoreCalculat
 export const WordCheckerPage = page(() => import('./components/WordCheckerPage'));
 export const SignInPage = page(() => import('./components/SignInPage'));
 export const EmailedDecisionPage = page(() => import('./components/EmailedDecisionPage'));
+export const PollPage = page(() => import('./components/PollPage'));

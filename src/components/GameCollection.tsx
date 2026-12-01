@@ -12,6 +12,7 @@ import PhoneListView from './PhoneListView';
 import RandomPicker from './RandomPicker';
 import ComingSoon from './ComingSoon';
 import Notice from './Notice';
+import PollPill from './PollPill';
 import { LoadingCards, LoadingRows } from './LoadingList';
 import {
   sectionCountClass,
@@ -65,6 +66,7 @@ export default function GameCollection({ hidden = false }: { hidden?: boolean })
             )}
           </div>
           {/* On the heading's line, beside the count it picks from. */}
+          <PollPill />
           {!isPhone && <RandomPicker />}
           <div className={sectionSwitchClass}>
             {!isPhone && <CollectionToggle />}

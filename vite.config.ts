@@ -199,7 +199,8 @@ function serviceWorker(): Plugin {
       const files = new Map<string, string | Uint8Array>();
       const reader = new Map<string, string | Uint8Array>();
       for (const [name, file] of Object.entries(bundle)) {
-        if (name === 'sw.js' || name === 'index.html' || name.endsWith('.map')) continue;
+        // poll.html is only what a link preview reads: the worker needs no copy of it (a poll opens on the app's own shell offline).
+        if (name === 'sw.js' || name === 'index.html' || name === 'poll.html' || name.endsWith('.map')) continue;
         if (file.type === 'chunk' && file.facadeModuleId && NOT_PRECACHED.includes(file.facadeModuleId)) continue;
         const body = file.type === 'chunk' ? file.code : file.source;
         const when = savedWhen(name, file.type);
@@ -583,5 +584,29 @@ const config: UserConfig = {
 };
 
 export default defineConfig(({ command }) =>
-  command === 'build' ? { ...config, environments: { api: API_ENVIRONMENT } } : config,
+  command === 'build'
+    ? {
+        ...config,
+        environments: {
+          // Two pages for the app's build alone (the API's has its own entry): the app's, and
+          // poll.html, the same app under the title a poll's link preview shows ("Game Room
+          // Poll", vercel.json's rewrite of /poll/:id). Both load one entry, which two pages
+          // name after its module (main-<hash>.js) rather than index.html's, so the entry is
+          // named index-<hash>.js again: the name the e2e specs (not-found, offline) find the
+          // app's code by.
+          client: {
+            build: {
+              rollupOptions: {
+                input: { main: 'index.html', poll: 'poll.html' },
+                output: {
+                  chunkFileNames: (chunk) =>
+                    chunk.name === 'main' ? 'assets/index-[hash].js' : 'assets/[name]-[hash].js',
+                },
+              },
+            },
+          },
+          api: API_ENVIRONMENT,
+        },
+      }
+    : config,
 );

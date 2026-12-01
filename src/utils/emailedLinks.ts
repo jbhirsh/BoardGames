@@ -87,8 +87,15 @@ export function approvedText(
   return `${game} is now on the wishlist, credited to ${name}.${note}`;
 }
 
-/** A link's token taken out of a URL, so page views and error reports never carry one. */
-export function withoutToken(url: string): string {
+// A game night poll's address (#291): `/poll/` and its 16 hex characters, which
+// are the whole capability, plain or as a path inside another URL's parameter
+// (`%2Fpoll%2F…`, once or twice encoded). Page views and error reports name the page, never the poll.
+const POLL_ADDRESS = /(\/|%2F|%252F)poll(\/|%2F|%252F)[0-9a-f]{16}(?![0-9a-f])/gi;
+const POLL_ROUTE = '$1poll$2:id';
+
+/** A link's token and a poll's id taken out of a URL, so page views and error reports never carry one. */
+export function withoutToken(address: string): string {
+  const url = address.replace(POLL_ADDRESS, POLL_ROUTE);
   const parsed = new URL(url, 'https://x.invalid');
   if (!parsed.searchParams.has('token')) return url;
   parsed.searchParams.delete('token');
@@ -110,5 +117,5 @@ const TOKEN_VALUE = /(^|[?&#;\s]|%26|%3F|%23|%2526|%253F)(token(?:=|%3D|%253D))(
  * same way.
  */
 export function filterTokens(text: string): string {
-  return text.replace(TOKEN_VALUE, '$1$2[Filtered]');
+  return text.replace(TOKEN_VALUE, '$1$2[Filtered]').replace(POLL_ADDRESS, POLL_ROUTE);
 }
