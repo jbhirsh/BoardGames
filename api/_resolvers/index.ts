@@ -24,6 +24,7 @@ import { buildContext, limit, requireAdmin, type ApiContext, type ApiDeps } from
 import { guarded } from './errors.js';
 import { limits } from './limits.js';
 import { timedResolvers } from './timed.js';
+import { fillInRun, startFillIn } from './fillIn.js';
 import { listGames } from './games.js';
 import { moveGame, setCollectionDetails, type MoveInput, type DetailsInput } from './moves.js';
 import { removeGame } from './removal.js';
@@ -43,6 +44,8 @@ const AUTH = ['auth api error:', 15_000] as const;
 // A draft waits up to WRITE_UP_TIMEOUT_MS (40 s) for Claude, within the
 // function's 60 s (vercel.json); the rest is the database's.
 const WRITE_UP = ['write-up api error:', 50_000] as const;
+// Two or three requests to GitHub, each ending within 8 s.
+const FILL_IN = ['fill-in api error:', 25_000] as const;
 
 interface EmailedParent {
   item: suggestions.Suggestion;
@@ -107,6 +110,13 @@ const Query = {
     guarded(...WRITE_UP, async () => {
       await requireAdmin(ctx);
       return writeUpDraft(ctx.deps.writeUp, args.id);
+    }),
+
+  // As above: a JSON POST, the owner's alone.
+  fillInRun: (_: unknown, args: { id: string }, ctx: ApiContext) =>
+    guarded(...FILL_IN, async () => {
+      await requireAdmin(ctx);
+      return fillInRun(ctx.deps.fillIn, args.id);
     }),
 };
 
@@ -194,6 +204,12 @@ const Mutation = {
       await discardWriteUp(ctx.deps.writeUp, args.id);
       return true;
     }),
+
+  startFillIn: (_: unknown, args: { id: string }, ctx: ApiContext) =>
+    guarded(...FILL_IN, async () => {
+      await requireAdmin(ctx);
+      return startFillIn(ctx.deps.fillIn, args.id);
+    }),
 };
 
 const Subscription = {
@@ -225,6 +241,7 @@ const enums = {
     UNAVAILABLE: 'unavailable',
   },
   Role: { USER: 'user', MODEL: 'model' },
+  FillInState: { NONE: 'none', RUNNING: 'running', SUCCEEDED: 'succeeded', FAILED: 'failed' },
 };
 
 /**

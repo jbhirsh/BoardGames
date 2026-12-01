@@ -11,6 +11,7 @@ import { eq } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import {
   bggInfo,
+  fillInRuns,
   games,
   ownerAwards,
   rulebooks,
@@ -39,6 +40,7 @@ const ART = 'art/seti-0123456789ab.webp';
 const OLD_ART = 'art/seti-ba9876543210.webp';
 const ANOTHER_GAMES = 'art/seti-2-0123456789ab.webp';
 const AZUL_ART = 'art/azul-0123456789ab.webp';
+const SETI_RUN = 777;
 
 let db: TestDb;
 beforeEach(async () => {
@@ -88,6 +90,7 @@ async function left() {
     bgg: (await d.select({ id: bggInfo.bggId }).from(bggInfo)).map((r) => r.id).sort((a, b) => a - b),
     awards: (await d.select({ id: ownerAwards.bggId }).from(ownerAwards)).map((r) => r.id).sort((a, b) => a - b),
     drafts: (await d.select({ id: writeUpDrafts.gameId }).from(writeUpDrafts)).map((r) => r.id).sort(),
+    runs: (await d.select({ id: fillInRuns.gameId }).from(fillInRuns)).map((r) => r.id).sort(),
   };
 }
 
@@ -111,7 +114,7 @@ const draftFor = (gameId: string) => ({
  * SETI on the shelf with a game inside it, two rulebooks (one the site
  * found) and their text, two votes, BGG's rows for its id, the game inside
  * it and the edition it borrows honours from, an award and a write-up
- * draft; Azul beside it with its own.
+ * draft and a fill-in run (#391); Azul beside it with its own.
  */
 async function shelf(status: 'wanted' | 'arriving' | 'owned' = 'owned') {
   await seed(db.db, {
@@ -156,6 +159,10 @@ async function shelf(status: 'wanted' | 'arriving' | 'owned' = 'owned') {
     { bggId: 230802, name: 'Dice Tower Best Game', year: 2018 },
   ]);
   await db.db.insert(writeUpDrafts).values([draftFor('seti'), draftFor('azul')]);
+  await db.db.insert(fillInRuns).values([
+    { gameId: 'seti', runId: SETI_RUN, startedAt: 1 },
+    { gameId: 'azul', runId: 888, startedAt: 1 },
+  ]);
 }
 
 describe('removeGame', () => {
@@ -172,6 +179,7 @@ describe('removeGame', () => {
       bgg: [230802],
       awards: [230802],
       drafts: ['azul'],
+      runs: ['azul'],
     });
   });
 
@@ -294,6 +302,7 @@ describe('removeGame', () => {
     expect(await left()).toEqual(before);
     // Its write-up draft among them.
     expect(before.drafts).toEqual(['azul', 'seti']);
+    expect(before.runs).toEqual(['azul', 'seti']);
     expect(files.del).not.toHaveBeenCalled();
   });
 
@@ -355,6 +364,70 @@ describe('a vote cast while its game is removed', () => {
       count: 3,
       myVote: 1,
     });
+  });
+});
+
+describe('removing a game with a fill-in run (#391)', () => {
+  const runs = () => ({ cancel: vi.fn(async (id: number) => void id) });
+
+  it('cancels the game’s run, once its rows are gone, and no other game’s', async () => {
+    await shelf();
+    const github = runs();
+    github.cancel.mockImplementation(async () => {
+      expect((await left()).runs).toEqual(['azul']);
+    });
+    await removeGame(deps({ runs: github }), 'seti');
+    expect(github.cancel.mock.calls).toEqual([[SETI_RUN]]);
+    expect((await left()).runs).toEqual(['azul']);
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it('removes the game, and reports the run to cancel by hand, when GitHub fails', async () => {
+    await shelf();
+    const github = runs();
+    github.cancel.mockRejectedValue(new Error('GitHub down'));
+    await removeGame(deps({ runs: github }), 'seti');
+    expect((await left()).games).toEqual(['azul']);
+    expect(reportError).toHaveBeenCalledTimes(1);
+    const [label, err] = vi.mocked(reportError).mock.calls[0] as [string, Error];
+    expect(label).toBe('removeGame: cancelling a removed game’s fill-in run failed');
+    expect(err.message).toBe(
+      `SETI: Search for Extraterrestrial Intelligence (seti) was removed, but its fill-in run https://github.com/jbhirsh/BoardGames/actions/runs/${SETI_RUN} may still be going: cancel it in GitHub`,
+    );
+    expect((err.cause as Error).message).toBe('GitHub down');
+  });
+
+  it('deletes the run’s row even where GitHub is out of reach (a preview)', async () => {
+    await shelf();
+    await removeGame(deps({ runs: null }), 'seti');
+    expect((await left()).runs).toEqual(['azul']);
+  });
+
+  it('cancels nothing for a start still in flight (no run id yet) or a game with no run', async () => {
+    await shelf();
+    await db.db.update(fillInRuns).set({ runId: null }).where(eq(fillInRuns.gameId, 'seti'));
+    const github = runs();
+    await removeGame(deps({ runs: github }), 'seti');
+    await db.db.delete(fillInRuns).where(eq(fillInRuns.gameId, 'azul'));
+    await removeGame(deps({ runs: github }), 'azul');
+    expect(github.cancel).not.toHaveBeenCalled();
+  });
+
+  it('cancels nothing when another tap moved the game first, and keeps its row', async () => {
+    await shelf();
+    const github = runs();
+    const moving = new Proxy(db.db, {
+      get(target, key) {
+        if (key !== 'batch') return Reflect.get(target, key) as unknown;
+        return async (...args: Parameters<typeof target.batch>) => {
+          await target.update(games).set({ status: 'arriving' }).where(eq(games.id, 'seti'));
+          return target.batch(...args);
+        };
+      },
+    });
+    await refusal(removeGame(deps({ db: async () => moving, runs: github }), 'seti'));
+    expect(github.cancel).not.toHaveBeenCalled();
+    expect((await left()).runs).toEqual(['azul', 'seti']);
   });
 });
 

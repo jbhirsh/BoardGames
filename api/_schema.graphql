@@ -39,6 +39,13 @@ type Query {
 
   "Owner, as JSON: a collection game's write-up as Claude drafted it, waiting to be published or discarded; null when there is none."
   writeUpDraft(id: String!): WriteUpDraft
+
+  """
+  Owner, as JSON: where a collection game's latest fill-in run stands, read
+  from GitHub when it is asked (nothing polls). `available` is false where
+  this deployment can't reach GitHub (a preview).
+  """
+  fillInRun(id: String!): FillInRun!
 }
 
 type Mutation {
@@ -116,6 +123,16 @@ type Mutation {
 
   "Owner (JSON): deletes a collection game's write-up draft, if it has one."
   discardWriteUp(id: String!): Boolean!
+
+  """
+  Owner (JSON): starts the fill-in run for a game on Coming Soon or in the
+  collection, or answers the one already going: a game has one run at a time.
+  Refused, each with its own code, where this deployment can't reach GitHub
+  (NOT_AVAILABLE), for a game that is not in the collection
+  (NOT_IN_COLLECTION), one moved or removed as it started (GAME_MOVED), and
+  when GitHub won't start it (DISPATCH_FAILED); the game is untouched then.
+  """
+  startFillIn(id: String!): FillInRun!
 }
 
 type Subscription {
@@ -312,6 +329,34 @@ type DraftSection {
   heading: String!
   body: String!
   unsourced: [String!]!
+}
+
+"Where a fill-in run, or one of its jobs, stands. NONE: no run, or one GitHub no longer has."
+enum FillInState {
+  NONE
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+"A game's latest fill-in run, for the owner alone."
+type FillInRun {
+  "False where this deployment can't reach GitHub: the run only runs on the live site."
+  available: Boolean!
+  state: FillInState!
+  "Each job the box knows, once the run has ended."
+  jobs: [FillInJob!]!
+  "The run on github.com, when there is one."
+  url: String
+}
+
+"One job of a fill-in run."
+type FillInJob {
+  "The part it does: write-up."
+  name: String!
+  state: FillInState!
+  "Its result in one line (\"Drafted: 3 sections, 2 to check\", or why not), when it got that far."
+  summary: String
 }
 
 "One section of a write-up the owner publishes."
