@@ -1,5 +1,14 @@
 import axe from 'axe-core';
-import { GAMES, GAMES_ANSWER, LOST_CITIES_DRAFT, LOST_CITIES_IDEAS, WISHLIST, movedAnswer, withWriteUp } from './games';
+import {
+  GAMES,
+  GAMES_ANSWER,
+  LOST_CITIES_DRAFT,
+  LOST_CITIES_IDEAS,
+  LOST_CITIES_REVIEW,
+  WISHLIST,
+  movedAnswer,
+  withWriteUp,
+} from './games';
 import type { Locator, Page } from '@playwright/test';
 import { test, expect, authRefusal, refusal, stubAuth, stubOperation, type AuthRequest } from './fixtures';
 import { REGISTER_OPTIONS } from './visual';
@@ -767,6 +776,39 @@ test('the Fill in box’s two buttons share the row a thumb’s height each, and
   await expect(fillIn).toHaveCount(0);
   await box.evaluate((el: Element) => el.scrollIntoView({ block: 'center' }));
   await takesTaps44([draftNow]);
+});
+
+test('a found rulebook in the box has Approve and Turn down a thumb’s height each, side by side', async ({ page }) => {
+  const line = await writeUpOwner(page, (sections) => ({ publishWriteUp: sections }));
+  await stubOperation(page, 'FillInRun', () => ({
+    fillInRun: {
+      available: true,
+      state: 'SUCCEEDED',
+      url: null,
+      jobs: [{ name: 'preview', state: 'SUCCEEDED', summary: 'Ready to review: 8 pages from example.test' }],
+    },
+  }));
+  await stubOperation(page, 'RulebookReview', () => ({ rulebookReview: LOST_CITIES_REVIEW }));
+  // Closed and opened again, the box reads the run and its review afresh.
+  await line.getByRole('button', { name: 'Hide details for Lost Cities' }).click();
+  await line.getByRole('button', { name: 'Show details for Lost Cities' }).click();
+  const panel = line.getByRole('group', { name: 'Rulebook found for Lost Cities' });
+  const approve = panel.getByRole('button', { name: 'Approve' });
+  const turnDown = panel.getByRole('button', { name: 'Turn down' });
+  await approve.evaluate((el: Element) => el.scrollIntoView({ block: 'center' }));
+  await takesTaps44([
+    approve,
+    turnDown,
+    panel.getByRole('button', { name: 'Next page' }),
+    panel.getByRole('link', { name: /^Open the PDF at / }),
+  ]);
+  const [a, b] = [(await approve.boundingBox())!, (await turnDown.boundingBox())!];
+  expect(Math.round(a.y)).toBe(Math.round(b.y));
+  expect(a.x).toBeLessThan(b.x);
+  // The panel fits the screen: nothing scrolls sideways.
+  const { width } = page.viewportSize()!;
+  const edge = (await panel.boundingBox())!;
+  expect(edge.x + edge.width).toBeLessThanOrEqual(width);
 });
 
 test('a refused Publish shows in sight above the footer, however far the sections scrolled', async ({ page }) => {

@@ -115,7 +115,7 @@ describe('the Fill in box’s look', () => {
       </AuthContext.Provider>,
     );
     const box = screen.getByRole('region', { name: 'Fill in this game' });
-    expect(within(box).getByRole('heading', { level: 4 })).toHaveAccessibleName('Write-up');
+    expect(within(box).getByRole('heading', { level: 4, name: 'Write-up' })).toHaveAccessibleName('Write-up');
     expect(box.querySelector('svg')!.closest('[aria-hidden="true"]')).not.toBeNull();
     fireEvent.click(await within(box).findByRole('button', { name: 'Review the draft' }));
     const sheet = screen.getByRole('dialog', { name: 'Write-up: Suspicion' });
