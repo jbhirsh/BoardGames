@@ -217,7 +217,12 @@ async function stubBackend(page: Page, baseURL: string, unexpected: string[]): P
   // The owner's Fill in box asks whether a game with no write-up has a
   // draft waiting (#391): none, unless a spec says otherwise.
   await stubOperation(page, 'WriteUpDraft', () => ({ writeUpDraft: null }));
+  // And where its Fill in run stands: none, unless a spec says otherwise.
+  await stubOperation(page, 'FillInRun', () => ({ fillInRun: NO_RUN }));
 }
+
+/** A game with no fill-in run, as the owner's query answers it. */
+const NO_RUN = { available: true, state: 'NONE', url: null, jobs: [] };
 
 /**
  * WebKit's console lines for a load that failed (an aborted stub, a file

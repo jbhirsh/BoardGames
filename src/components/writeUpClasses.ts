@@ -57,8 +57,18 @@ export const fillInNameClass = 'font-display text-[15px] leading-5 font-bold tex
 export const fillInStateClass = 'min-w-0 text-[13px] leading-5 text-text2';
 /** Where it stands, when it waits on the owner. */
 export const fillInWaitingClass = 'font-medium text-blue';
-/** The row's button; under the rest, as tall as the sheet's footer buttons. */
-export const fillInButtonClass = `${buttonBaseClass} h-8 px-3.5 @max-[400px]:h-10 @max-[400px]:w-full ${primaryLookClass}`;
+/**
+ * The row's buttons, one or two: at the row's end beside the rest, or in a
+ * narrow box (a phone, a narrow card) the row's width under it, each taking
+ * its share.
+ */
+export const fillInActionsClass = 'flex shrink-0 items-center gap-2 @max-[400px]:w-full';
+/** A row's button, the one the owner most likely wants (Fill in, or Draft now when it is the only one); as tall as the sheet's footer buttons. */
+export const fillInButtonClass = `${buttonBaseClass} h-8 px-3.5 @max-[400px]:h-10 @max-[400px]:flex-1 ${primaryLookClass}`;
+/** The row's other button, outlined (Draft now beside Fill in). */
+export const fillInQuietButtonClass = `${buttonBaseClass} h-8 px-3.5 @max-[400px]:h-10 @max-[400px]:flex-1 ${quietClass}`;
+/** What the last run came to, under where the row stands. */
+export const fillInResultClass = 'min-w-0 text-[12.5px] leading-5 text-text2';
 
 /** The sheet itself, the screen's width on a phone; it doesn't scroll, its middle does. */
 export const sheetClass =

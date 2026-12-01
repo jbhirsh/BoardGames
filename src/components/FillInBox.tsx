@@ -1,23 +1,34 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Game } from '../data/types';
 import { focusTarget } from '../client/focus';
+import { loadRun, startRun, type FillInRun } from '../client/fillInApi';
 import { draftWriteUp, loadDraft, type DraftSection } from '../client/writeUpApi';
 import { useAuth } from '../context/useAuth';
 import { useGames } from '../context/useGames';
+import ExternalLink from './ExternalLink';
 import Notice from './Notice';
 import WriteUpSheet from './WriteUpSheet';
 import { ListIcon } from './Icons';
 import {
+  fillInActionsClass,
   fillInBoxClass,
   fillInButtonClass,
   fillInFoldedClass,
   fillInIconClass,
   fillInNameClass,
+  fillInQuietButtonClass,
+  fillInResultClass,
   fillInRowClass,
   fillInStateClass,
   fillInTextClass,
   fillInWaitingClass,
 } from './writeUpClasses';
+
+/** What the box knows of a run it couldn't read: none, so Fill in is offered. */
+const NO_RUN: FillInRun = { available: true, state: 'none', jobs: [], url: null };
+/** A deployment that can't reach GitHub: no run, and none can start. */
+const OFF_SITE: FillInRun = { available: false, state: 'none', jobs: [], url: null };
+const ONLY_LIVE = 'Searching and checking run only on the live site';
 
 /** Where the game's write-up stands, as the box shows it. */
 type State =
@@ -30,26 +41,35 @@ type State =
 /**
  * The owner's Fill in box (#391) on a collection game, under the pencil and
  * bin (CollectionAdminControls) on the card, the open list row and the
- * phone's line alike; nothing for anyone else. This PR's box has one row,
- * the write-up's:
- *   - no write-up: Draft now, which has Claude draft one from the game's
- *     rulebook and description and opens it in the sheet (WriteUpSheet);
+ * phone's line alike; nothing for anyone else. It has one row, the
+ * write-up's, which shows where the game stands and what to do:
+ *   - no write-up and no run: Fill in, which starts the run that drafts one
+ *     on GitHub (api/_resolvers/fillIn.ts) and, beside it, Draft now, which
+ *     has Claude draft one on the spot from the game's rulebook and
+ *     description and opens it in the sheet (WriteUpSheet);
+ *   - a run going: "Filling in…", which the owner sees when they open the
+ *     game (nothing polls: the run is read once, as the draft is);
+ *   - a run that ended: its result line as its job wrote it ("Drafted: 3
+ *     sections, 2 to check") above the draft it left, or, if it failed, the
+ *     reason in words in a Notice, with Fill in to start another;
+ *   - a deployment that can't reach GitHub (a preview): "Searching and
+ *     checking run only on the live site", with Draft now alone;
  *   - drafting: what it is doing, while it does;
  *   - a draft waiting: Review the draft, which opens it;
  *   - a refusal (no rulebook or description, the spend cap reached, the
- *     model refusing or taking too long): the API's own words, in a Notice,
- *     with Draft now to try again.
+ *     model refusing or taking too long, GitHub not starting the run): the
+ *     API's own words, in a Notice, with the buttons to try again.
  * A game with a write-up has nothing here to do, so the box isn't shown;
- * once the owner publishes one it folds to one line. Its draft is read when
- * the owner first opens the game (`open`: the card's More, the row's or the
- * line's details), not as the page loads, which would ask once for every
- * game with no write-up; while the game is closed the box shows nothing, so
- * a closed card, row or line looks as it does without it. Only a game with
- * no write-up can have a draft: a draft is made
- * from here, and publishing deletes it. When the sheet closes and
- * the button that opened it is gone (Draft now becomes Review the draft; a
- * Publish or a Discard changes the row), focus goes to the box's name
- * (data-focus-target "fill-in").
+ * once the owner publishes one it folds to one line. Its draft and its run
+ * are read when the owner first opens the game (`open`: the card's More, the
+ * row's or the line's details), not as the page loads, which would ask once
+ * for every game with no write-up; while the game is closed the box shows
+ * nothing, so a closed card, row or line looks as it does without it. Only a
+ * game with no write-up can have a draft: a draft is made from here, and
+ * publishing deletes it. When the sheet closes, or Fill in starts, and the
+ * button that was pressed is gone (Draft now becomes Review the draft; a
+ * Publish or a Discard changes the row; Fill in becomes "Filling in…"), focus
+ * goes to the box's name (data-focus-target "fill-in").
  */
 interface Props {
   game: Game;
@@ -71,9 +91,27 @@ function Box({ game, open, className }: Required<Props>) {
   const [state, setState] = useState<State>({ kind: 'checking' });
   const [error, setError] = useState<string | null>(null);
   const [reviewing, setReviewing] = useState(false);
-  // Set as the sheet closes, until the box has seen where focus went.
+  // The game's latest run, once read; none until then.
+  const [run, setRun] = useState<FillInRun | null>(null);
+  const [starting, setStarting] = useState(false);
+  // Set as the sheet closes, or Fill in starts, until the box has seen where focus went.
   const handBack = useRef(false);
+  const afterStart = useRef(false);
   const shown = game.detail.length === 0 || state.kind === 'published';
+
+  // Each time the game is opened the run and the draft are read again: a run
+  // started or ended since is shown as it is, not as it was on the last open.
+  // A draft already waiting stays (it only goes by this box's own Publish or
+  // Discard), as does one being written.
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    if (open && !wasOpen.current) {
+      setRun(null);
+      setError(null);
+      setState((now) => (now.kind === 'none' ? { kind: 'checking' } : now));
+    }
+    wasOpen.current = open;
+  }, [open]);
 
   useEffect(() => {
     if (!shown || !open || state.kind !== 'checking') return;
@@ -88,6 +126,30 @@ function Box({ game, open, className }: Required<Props>) {
     });
     return () => abort.abort();
   }, [game.slug, shown, open, state.kind]);
+
+  useEffect(() => {
+    if (!shown || !open || run !== null) return;
+    const abort = new AbortController();
+    void loadRun(game.slug, abort.signal).then((result) => {
+      if (abort.signal.aborted) return;
+      if (result.ok) setRun(result.data);
+      else {
+        // Unknown is not unavailable: Fill in stays offered, and its own answer says more.
+        setRun(NO_RUN);
+        setError(result.error);
+      }
+    });
+    return () => abort.abort();
+  }, [game.slug, shown, open, run]);
+
+  // Once Fill in has started the run and its button, which had focus, is
+  // gone, the box's name takes focus.
+  useEffect(() => {
+    if (!afterStart.current || starting) return;
+    afterStart.current = false;
+    const lost = document.activeElement === null || document.activeElement === document.body;
+    if (lost && ref.current) focusTarget(ref.current, 'fill-in');
+  }, [starting, run]);
 
   // Once the sheet has closed and given focus back to what opened it: when
   // that is gone (Draft now became Review the draft; a Publish or a Discard
@@ -117,6 +179,17 @@ function Box({ game, open, className }: Required<Props>) {
     }
   };
 
+  const fillIn = async () => {
+    setStarting(true);
+    setError(null);
+    afterStart.current = true;
+    const result = await startRun(game.slug);
+    if (result.ok) setRun(result.data);
+    else if (result.code === 'NOT_AVAILABLE') setRun(OFF_SITE);
+    else setError(result.error);
+    setStarting(false);
+  };
+
   const closed = (next: State) => {
     handBack.current = true;
     setReviewing(false);
@@ -133,6 +206,21 @@ function Box({ game, open, className }: Required<Props>) {
     );
   }
 
+  const going = starting || run?.state === 'running';
+  const job = run?.jobs.find((j) => j.name === 'write-up');
+  const noDraft = state.kind === 'none' || state.kind === 'drafting';
+  const canFillIn = noDraft && run !== null && run.available && !going;
+  const busy = state.kind === 'drafting' || starting;
+  const failure = run?.state === 'failed' && !going;
+  // What the last run's job wrote, shown above the draft it left; one with no draft left (discarded) says nothing.
+  const result = !going && run?.state === 'succeeded' && state.kind === 'waiting' ? (job?.summary ?? null) : null;
+
+  let status = 'None yet';
+  if (state.kind === 'drafting') status = 'Writing a draft from the rulebook and the description…';
+  else if (going) status = 'Filling in…';
+  else if (state.kind === 'checking' || run === null) status = 'Checking for a draft…';
+  else if (state.kind === 'waiting') status = 'A draft is waiting for you';
+
   return (
     <div ref={ref} role="region" aria-label="Fill in this game" className={`${fillInBoxClass} ${className}`}>
       <div className={fillInRowClass}>
@@ -143,30 +231,59 @@ function Box({ game, open, className }: Required<Props>) {
           <h4 className={fillInNameClass} tabIndex={-1} data-focus-target="fill-in">
             Write-up
           </h4>
-          <span className={`${fillInStateClass} ${state.kind === 'waiting' ? fillInWaitingClass : ''}`} role="status">
-            {state.kind === 'checking' && 'Checking for a draft…'}
-            {state.kind === 'none' && 'None yet'}
-            {state.kind === 'drafting' && 'Writing a draft from the rulebook and the description…'}
-            {state.kind === 'waiting' && 'A draft is waiting for you'}
-          </span>
-        </div>
-        {(state.kind === 'none' || state.kind === 'drafting') && (
-          <button
-            type="button"
-            className={fillInButtonClass}
-            disabled={state.kind === 'drafting'}
-            onClick={() => void draftNow()}
+          <span
+            className={`${fillInStateClass} ${state.kind === 'waiting' && !going ? fillInWaitingClass : ''}`}
+            role="status"
           >
-            Draft now
-          </button>
-        )}
-        {state.kind === 'waiting' && (
-          <button type="button" className={fillInButtonClass} aria-haspopup="dialog" onClick={() => setReviewing(true)}>
-            Review the draft
-          </button>
+            {status}
+          </span>
+          {result && <span className={fillInResultClass}>{result}</span>}
+        </div>
+        {(noDraft || state.kind === 'waiting') && (
+          <span className={fillInActionsClass}>
+            {canFillIn || starting ? (
+              <button type="button" className={fillInButtonClass} disabled={busy} onClick={() => void fillIn()}>
+                Fill in
+              </button>
+            ) : null}
+            {noDraft && (
+              <button
+                type="button"
+                className={canFillIn || starting ? fillInQuietButtonClass : fillInButtonClass}
+                disabled={busy}
+                onClick={() => void draftNow()}
+              >
+                Draft now
+              </button>
+            )}
+            {state.kind === 'waiting' && (
+              <button
+                type="button"
+                className={fillInButtonClass}
+                aria-haspopup="dialog"
+                onClick={() => setReviewing(true)}
+              >
+                Review the draft
+              </button>
+            )}
+          </span>
         )}
       </div>
       {error && <Notice tone="error">{error}</Notice>}
+      {failure && (
+        <Notice tone="error">
+          {job?.summary ?? 'The last run failed before it said why.'}
+          {run.url && (
+            <>
+              {' '}
+              <ExternalLink href={run.url} className="font-semibold underline">
+                See the run on GitHub
+              </ExternalLink>
+            </>
+          )}
+        </Notice>
+      )}
+      {noDraft && run?.available === false && <Notice tone="info">{ONLY_LIVE}</Notice>}
       {reviewing && state.kind === 'waiting' && (
         <WriteUpSheet
           gameId={game.slug}
