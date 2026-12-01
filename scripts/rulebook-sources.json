@@ -1,0 +1,26 @@
+{
+  "//": "Where a game's rulebook is looked for (#391, find-rulebook.ts). `publishers` maps a publisher's name, lower case, to the domains it publishes rulebooks on: a copy from one of them is ranked first, as the publisher's own. `blocked` is every host the search may never return: this site, and the Blob store's host, so it can't 'find' the site's own copies. Add a publisher when a search names one that isn't listed.",
+  "publishers": {
+    "asmodee": ["asmodee.com", "asmodee.us", "asmodee.net", "fantasyflightgames.com", "ravensburger.com"],
+    "fantasy flight games": ["fantasyflightgames.com", "asmodee.com"],
+    "z-man games": ["zmangames.com", "asmodee.com"],
+    "days of wonder": ["daysofwonder.com"],
+    "repos production": ["rprod.com", "asmodee.com"],
+    "stonemaier games": ["stonemaiergames.com"],
+    "wizkids": ["wizkids.com"],
+    "wizards of the coast": ["wizards.com", "media.wizards.com"],
+    "ravensburger": ["ravensburger.com", "ravensburger.us"],
+    "cmon": ["cmon.com"],
+    "renegade game studios": ["renegadegamestudios.com"],
+    "gamewright": ["gamewright.com"],
+    "mattel": ["mattel.com", "service.mattel.com"],
+    "hasbro": ["hasbro.com", "instructions.hasbro.com"],
+    "rio grande games": ["riograndegames.com"],
+    "plaid hat games": ["plaidhatgames.com", "asmodee.com"],
+    "pandasaurus games": ["pandasaurusgames.com"],
+    "kosmos": ["kosmos.de", "kosmos.com"],
+    "iello": ["iello.com", "iello.info"],
+    "bezier games": ["beziergames.com"]
+  },
+  "blocked": ["board-games-silk.vercel.app", "public.blob.vercel-storage.com"]
+}
