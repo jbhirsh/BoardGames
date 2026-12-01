@@ -25,25 +25,14 @@
 // time budget (api/_lib/claude.ts).
 
 import * as Sentry from '@sentry/node';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { writeUpRuleProblems } from '../_db/collectionRules.js';
-import { games, rulebooks, rulebookText, writeUpDrafts } from '../_db/schema.js';
-import { isSpentLimit, onceMore } from '../_lib/claude.js';
+import { games, writeUpDrafts } from '../_db/schema.js';
+import { COLLECTION, saveDraft, sourceOf } from '../_db/writeUpStore.js';
 import { SLUG_RE } from '../_lib/slug.js';
-import {
-  hasSources,
-  isTimedOut,
-  parseDraft,
-  sectionsProblem,
-  trimmed,
-  ungrounded,
-  writeUpSource,
-  WRITE_UP_TIMEOUT_MS,
-  type DraftReply,
-  type Section,
-  type WriteUpSource,
-} from '../_lib/writeUp.js';
+import { sectionsProblem, trimmed, type DraftReply, type Section, type WriteUpSource } from '../_lib/writeUp.js';
+import { draftFrom, DraftRefused } from '../_lib/writeUpRun.js';
 import { ApiError } from './errors.js';
 import { PLACES } from './suggestions.js';
 
@@ -65,7 +54,6 @@ export interface DraftAnswer {
 }
 
 type GameRow = typeof games.$inferSelect;
-const COLLECTION = ['owned', 'arriving'] as const;
 
 /** The game `id` names, if it is on Coming Soon or the shelf; refused otherwise. */
 async function collectionGame(db: LibSQLDatabase, id: unknown): Promise<GameRow> {
@@ -80,116 +68,36 @@ async function collectionGame(db: LibSQLDatabase, id: unknown): Promise<GameRow>
   return game;
 }
 
-/**
- * What a draft of `game` is written from: its row, its description and every
- * rulebook's text in its tabs' order (`rulebooks.position`), its own first,
- * put together by writeUpSource() as the eval puts it together.
- */
-async function sourceOf(db: LibSQLDatabase, game: GameRow): Promise<WriteUpSource> {
-  const rows = await db
-    .select({ key: rulebooks.key, text: rulebookText.text })
-    .from(rulebooks)
-    .leftJoin(rulebookText, eq(rulebookText.key, rulebooks.key))
-    .where(eq(rulebooks.gameId, game.id))
-    .orderBy(asc(rulebooks.position));
-  const texts = new Map(rows.flatMap((row) => (row.text === null ? [] : [[row.key, row.text] as const])));
-  return writeUpSource(
-    game,
-    rows.map((row) => row.key),
-    texts,
-  );
-}
-
 const answerOf = (row: typeof writeUpDrafts.$inferSelect): DraftAnswer => ({
   gameId: row.gameId,
   sections: row.sections.map((s, i) => ({ ...s, unsourced: row.unsourced[i] ?? [] })),
   createdAt: row.createdAt,
 });
 
-/** Claude's answer for `source`, retried once at once if it failed for a moment; each failure refused as the header says. */
-async function askClaude(deps: WriteUpDeps, source: WriteUpSource): Promise<DraftReply> {
-  const now = deps.now ?? Date.now;
-  const deadline = now() + (deps.budgetMs ?? WRITE_UP_TIMEOUT_MS);
+/** Claude's draft for `source`, each refusal an ApiError with its code (and the two worth a look reported). */
+async function draftOf(deps: WriteUpDeps, source: WriteUpSource) {
   try {
-    return await onceMore(() => deps.draft(source, Math.max(0, deadline - now())));
+    return await draftFrom(deps.draft, source, deps);
   } catch (err) {
-    if (isSpentLimit(err)) {
-      Sentry.captureMessage('write-up: the Claude spend cap or credit is spent', 'warning');
-      throw new ApiError(429, "Claude's spend cap is reached, so there are no drafts until it resets.", {
-        code: 'SPEND_LIMIT',
-      });
+    if (!(err instanceof DraftRefused)) throw err;
+    if (err.notice) {
+      const { message, tags } = err.notice;
+      if (tags) Sentry.captureMessage(message, { level: 'warning', tags });
+      else Sentry.captureMessage(message, 'warning');
     }
-    if (isTimedOut(err)) {
-      throw new ApiError(504, 'Claude took too long to draft the write-up. Try again.', { code: 'MODEL_TIMEOUT' });
-    }
-    throw err;
+    throw new ApiError(err.status, err.message, { code: err.code }, err.cause);
   }
-}
-
-/** The sections of Claude's answer, or the refusal it gets. */
-function sectionsOf(reply: DraftReply, name: string): Section[] {
-  if (reply.stop === 'refusal') {
-    Sentry.captureMessage('write-up: the model declined to draft', {
-      level: 'warning',
-      tags: { refusal_category: reply.refusal ?? 'none' },
-    });
-    throw new ApiError(502, `Claude declined to draft a write-up for ${name}. Write one yourself, or try again.`, {
-      code: 'MODEL_REFUSED',
-    });
-  }
-  const parsed = reply.stop === 'end_turn' ? parseDraft(reply.text) : { refused: `it stopped early (${reply.stop})` };
-  if ('refused' in parsed) {
-    const message = `Claude's draft for ${name} couldn't be used (${parsed.refused}). Draft again.`;
-    throw new ApiError(502, message, { code: 'DRAFT_UNUSABLE' }, new Error(parsed.refused));
-  }
-  return parsed.sections;
 }
 
 /** Drafts the game's write-up and saves it, replacing any earlier draft; answers the draft. */
 export async function draftWriteUp(deps: WriteUpDeps, id: unknown): Promise<DraftAnswer> {
   const db = await deps.db();
   const game = await collectionGame(db, id);
-  const source = await sourceOf(db, game);
-  if (!hasSources(source)) {
-    throw new ApiError(
-      409,
-      `${game.name} has neither a rulebook nor a description to draft from: add a description with Change details, or find its rulebook first.`,
-      { code: 'NO_SOURCES' },
-    );
-  }
-  const sections = sectionsOf(await askClaude(deps, source), game.name);
-  const row = {
-    gameId: game.id,
-    sections,
-    unsourced: ungrounded(sections, source),
-    createdAt: (deps.now ?? Date.now)(),
-  };
-  // The game may have been removed or moved while Claude drafted: one
-  // INSERT … SELECT writes the draft only if the game is still on Coming
-  // Soon or the shelf as it runs.
-  const saved = await db
-    .insert(writeUpDrafts)
-    .select(
-      db
-        .select({
-          gameId: games.id,
-          sections: sql`${JSON.stringify(row.sections)}`.as('sections'),
-          unsourced: sql`${JSON.stringify(row.unsourced)}`.as('unsourced'),
-          createdAt: sql`${row.createdAt}`.as('created_at'),
-        })
-        .from(games)
-        .where(and(eq(games.id, game.id), inArray(games.status, [...COLLECTION]))),
-    )
-    .onConflictDoUpdate({
-      target: writeUpDrafts.gameId,
-      set: {
-        sections: sql`excluded.sections`,
-        unsourced: sql`excluded.unsourced`,
-        createdAt: sql`excluded.created_at`,
-      },
-    })
-    .returning({ gameId: writeUpDrafts.gameId });
-  if (saved.length === 0) throw new ApiError(409, `${game.name} was moved just now: look again`);
+  const { sections, unsourced } = await draftOf(deps, await sourceOf(db, game));
+  const row = { gameId: game.id, sections, unsourced, createdAt: (deps.now ?? Date.now)() };
+  // The game may have been removed or moved while Claude drafted: the save
+  // writes the draft only if the game is still on Coming Soon or the shelf.
+  if (!(await saveDraft(db, row))) throw new ApiError(409, `${game.name} was moved just now: look again`);
   return answerOf(row);
 }
 
