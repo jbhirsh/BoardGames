@@ -129,6 +129,18 @@ function tableProblems(t: Table, label: string): string[] {
 const writeUpProblems = (sections: { heading: string }[], label: string) =>
   new Set(sections.map((s) => s.heading)).size === sections.length ? [] : [`${label}: names a section twice`];
 
+/**
+ * What breaks the section rules in a write-up the owner publishes
+ * (api/_resolvers/writeUps.ts): each heading and body non-blank plain text,
+ * each heading once, as every game's `detail` is held to. Empty when it
+ * keeps them.
+ */
+export function writeUpRuleProblems(raw: unknown): string[] {
+  const parsed = z.array(section).safeParse(raw);
+  if (!parsed.success) return parsed.error.issues.map((i) => `section ${i.path.join('.')}: ${i.message}`);
+  return writeUpProblems(parsed.data, 'the write-up');
+}
+
 /** The key a rulebook's PDF and text take: the game's id, or <game>.<its slug or its game inside's>. */
 const keyFor = (id: string, r: { sub: string | null; slug: string | null }) => {
   const own = r.slug ?? r.sub;

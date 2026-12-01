@@ -94,8 +94,10 @@ changing the module.
 - **The chat's caps fail closed** (the only paid API): its count of questions a day and its
   spend in dollars (`api/_lib/spend.ts`, per month with a daily ceiling); every other rate
   limiter fails open.
-- **`api/_lib/rulesAssistant.ts` imports no module of its own but types**: the eval runs it
-  as TypeScript under Node, which doesn't map a `.js` import to its `.ts` file.
+- **`api/_lib/rulesAssistant.ts` and `api/_lib/writeUp.ts` import no module of their own but
+  types**: the evals and scripts run them as TypeScript under Node, which doesn't map a `.js`
+  import to its `.ts` file. So `writeUp.ts` writes the section rules again, held to `collectionRules.ts`'s by a
+  property test.
 - **The service worker is blocked in e2e** (`serviceWorkers: 'block'`), as requests it answers
   never reach `page.route`; only `e2e/offline.spec.ts` lets it run, its `goOffline` checking
   that `setOffline` cut the worker's own fetches too.
