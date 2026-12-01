@@ -58,7 +58,12 @@ interface StoredHouseRule {
   text: string;
 }
 
-/** A game's place: on the wishlist, bought and on its way, on the shelf, or taken off the wishlist. */
+/**
+ * A game's place: on the wishlist, bought and on its way, or on the shelf.
+ * `removed` is no longer written, as Remove deletes a game
+ * (api/_resolvers/removal.ts); it stays for the rows an earlier Remove left,
+ * which nothing shows, until the owner asks for them to be cleaned up.
+ */
 export const GAME_STATUSES = ['wanted', 'arriving', 'owned', 'removed'] as const;
 /** Where a game came from: the hand-written list (data/seed.json, once src/data/wishlist.ts), a friend, or the owner on the site. */
 export const GAME_SOURCES = ['curated', 'friend', 'owner'] as const;
@@ -230,7 +235,7 @@ export const rulebookText = sqliteTable('rulebook_text', {
   text: text('text').notNull(),
 });
 
-/** Where a friend's suggestion is: waiting, decided, its email failed, or taken off the wishlist after approval. */
+/** Where a friend's suggestion is: waiting, decided, its email failed, or its game removed after approval (the game deleted, `gameId` none). */
 export const SUGGESTION_STATUSES = ['pending', 'approved', 'denied', 'unsent', 'removed'] as const;
 /** Who put a suggestion on the list: a friend, or the owner directly. */
 export const SUGGESTION_SOURCES = ['friend', 'owner'] as const;
@@ -238,7 +243,8 @@ export const SUGGESTION_SOURCES = ['friend', 'owner'] as const;
 /**
  * Every suggestion, kept after it's decided so an old emailed link can
  * still say what became of it. `gameId` is the game an approval put on the
- * wishlist: its own `sug-…` row, or the game it duplicates. What the game
+ * wishlist: its own `sug-…` row, or the game it duplicates; none before an
+ * approval, and none again once Remove has deleted that game. What the game
  * is like (players, time, description, art) lives on that row alone. The
  * emailed links' token isn't kept: from #290's part 2b, the owner's session
  * is what decides a suggestion, from the site or an emailed link.

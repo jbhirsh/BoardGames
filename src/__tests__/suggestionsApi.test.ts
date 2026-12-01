@@ -17,7 +17,6 @@ import {
   previewBggId,
   previewEmailed,
   previewGame,
-  removeGame,
   suggestGame,
   type SuggestionsDeps,
 } from '../../api/_resolvers/suggestions';
@@ -865,27 +864,6 @@ describe('a name several BoardGameGeek games share', () => {
       details: { bggId: 2, year: 2026, min: 1, max: 5, mins: 70, desc: 'Birds.', kw: [], section: 'strategy' },
     });
     expect((await rows()).games).toMatchObject([{ id: 'sug-aaaaaa', bggId: 2, year: 2026 }]);
-  });
-});
-
-describe('removeGame', () => {
-  it('takes a written game off the wishlist, keeping its row', async () => {
-    await seed(db.db, { gameRows: [curated()] });
-    await removeGame(deps(), 'seti');
-    expect((await rows()).games[0].status).toBe('removed');
-    const err = await refusal(removeGame(deps(), 'seti'));
-    expect([err.status, err.message]).toEqual([
-      409,
-      'SETI: Search for Extraterrestrial Intelligence is taken off the list',
-    ]);
-  });
-
-  it('takes the suggestion a game came from with it', async () => {
-    await seed(db.db, { suggestionRows: [pendingRow()] });
-    await decideSuggestion(deps(), { id: 'sug-aaaaaa', decision: 'approve', details: null });
-    await removeGame(deps({ now: () => 9000 }), 'sug-aaaaaa');
-    const [s] = await db.db.select().from(suggestions).where(eq(suggestions.id, 'sug-aaaaaa'));
-    expect(s).toMatchObject({ status: 'removed', decidedAt: 9000 });
   });
 });
 

@@ -38,7 +38,9 @@
 // game and the step; any other failure of the store's (a refused token) is
 // reported as a fault. A refused move leaves the row as it was; the picture,
 // if it was saved, stays in the store under the game's id, and the next try
-// writes the same path.
+// writes the same path. A game removed between the move's read and its
+// UPDATE has no row to name the picture, so the move deletes it again
+// (production only, as Remove does, removal.ts), reporting it if it can't.
 //
 // Each move is one conditional UPDATE from the status it expects, with
 // RETURNING: a double tap moves the game once, and the second answers 409
@@ -57,8 +59,9 @@ import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { COLLECTION_GROUPS } from '../_db/collectionRules.js';
 import { bggInfo, games } from '../_db/schema.js';
 import { checked as row, gameRow } from '../_db/validation.js';
-import { artPath, contentHash } from '../_lib/blobFiles.js';
+import { artPath, contentHash, type FileStoreDeps } from '../_lib/blobFiles.js';
 import { ArtFailure, artSources, type ArtDeps, type ArtSource } from '../_lib/boxArt.js';
+import { reportError } from '../_lib/sentry.js';
 import { shortDesc } from '../_lib/shortDesc.js';
 import { ARRIVING_MAX } from '../_lib/limits.js';
 import { ApiError } from './errors.js';
@@ -223,7 +226,7 @@ async function artFields(
  * `group` optionally (Change details' It's arrived sends it, saved with the
  * move) and ignores `arriving`, as a game on the shelf has none.
  */
-export async function moveGame(deps: Pick<SuggestionsDeps, 'db' | 'art'>, input: MoveInput): Promise<Moved> {
+export async function moveGame(deps: Pick<SuggestionsDeps, 'db' | 'art' | 'files'>, input: MoveInput): Promise<Moved> {
   const db = await deps.db();
   if (!isTarget(input.to)) throw new ApiError(400, 'a game moves to Coming Soon or the collection');
   const to = input.to;
@@ -231,6 +234,8 @@ export async function moveGame(deps: Pick<SuggestionsDeps, 'db' | 'art'>, input:
   if (game.status !== FROM[to]) throw new ApiError(409, `${game.name} is ${PLACES[game.status]} now`);
 
   let updated: Pick<GameRowType, 'id' | 'name' | 'status'>[];
+  // The art this move put in the store, if it put any.
+  let art: Awaited<ReturnType<typeof artFields>>;
   if (to === 'arriving') {
     const group = parseGroup(input.group);
     const label = parseLabel(input.arriving);
@@ -240,7 +245,8 @@ export async function moveGame(deps: Pick<SuggestionsDeps, 'db' | 'art'>, input:
     // Checked before the art is fetched, so a row that fails it leaves no unused file; the art
     // columns are artPath() and contentHash()'s own.
     row(gameRow, { ...game, ...arriving, position: 0 }, `${game.name}'s row`);
-    const fields = { ...arriving, ...(await artFields(deps.art, game)) };
+    art = await artFields(deps.art, game);
+    const fields = { ...arriving, ...art };
     updated = await db
       .update(games)
       .set({
@@ -262,15 +268,40 @@ export async function moveGame(deps: Pick<SuggestionsDeps, 'db' | 'art'>, input:
     // It's arrived saves the group the owner chose with the move, and any art it fetched, in the
     // same UPDATE: a refused move changes nothing, its due label and group included.
     const group = input.group === undefined || input.group === null ? undefined : parseGroup(input.group);
-    const art = await artFields(deps.art, game, true);
+    art = await artFields(deps.art, game, true);
     updated = await db
       .update(games)
       .set({ status: 'owned', arriving: null, ...(group ? { collectionGroup: group } : {}), ...art })
       .where(and(eq(games.id, game.id), eq(games.status, 'arriving')))
       .returning({ id: games.id, name: games.name, status: games.status });
   }
-  if (updated.length === 0) throw await refusedMove(db, game.id, to);
+  if (updated.length === 0) {
+    const refused = await refusedMove(db, game.id, to);
+    if (refused.status === 404 && art.artPath) await dropArt(deps.files, game, art.artPath);
+    throw refused;
+  }
   return moved(updated[0]);
+}
+
+/**
+ * Deletes the box art a move put in the store for a game removed before the
+ * move's UPDATE: no row names it now, so the indexing run would refuse it.
+ * Only where a removal deletes files too (production, `files`); a failed
+ * delete is reported with the path, as the move's own refusal stands.
+ */
+async function dropArt(files: FileStoreDeps | null | undefined, game: GameRowType, path: string): Promise<void> {
+  if (!files) return;
+  await files.del([path]).catch((err: unknown) =>
+    reportError(
+      'moveGame: deleting the box art of a game removed during its move failed',
+      new Error(
+        `${game.name} (${game.id}) was removed during its move, but the box art the move saved is left in the store: ${path}`,
+        {
+          cause: err,
+        },
+      ),
+    ),
+  );
 }
 
 /**

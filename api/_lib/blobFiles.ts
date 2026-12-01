@@ -7,9 +7,10 @@
 // Each game's box art is at `art/<game id>-<hash>.webp`, the hash of
 // its contents in its name so a new picture is a new address and an old one
 // is never overwritten. The page links straight to the store's public
-// address, so the API says what that address is, and writes one kind of
-// file: a moved game's box art (api/_lib/boxArt.ts), at the path its
-// contents name.
+// address, so the API says what that address is, writes one kind of
+// file, a moved game's box art (api/_lib/boxArt.ts), at the path its
+// contents name, and deletes a removed game's files: its pictures and its
+// rulebooks' PDFs (api/_resolvers/removal.ts's removeGame).
 //
 // The store's public address is derived from the read-write token Vercel
 // sets (BLOB_READ_WRITE_TOKEN, `vercel_blob_rw_<storeId>_<secret>`): the
@@ -22,6 +23,14 @@
 // files.
 
 import { createHash } from 'node:crypto';
+
+/** What a removal needs of the store (api/_resolvers/removal.ts), each call a phase where api/_api.ts builds it. */
+export interface FileStoreDeps {
+  /** The path of every file whose path starts with `prefix`. */
+  list(prefix: string): Promise<string[]>;
+  /** Deletes the files at `paths`; one already gone is no error. */
+  del(paths: string[]): Promise<void>;
+}
 
 /** The public address of a store, no trailing slash: `https://<id>.public.blob.vercel-storage.com`. */
 export type BlobBase = string;
@@ -63,6 +72,14 @@ export const storedRulebookPath = (row: { key: string; inSite: boolean }): strin
 
 /** A game's box art's path in the store, for the picture whose contents hash to `hash`. */
 export const artPath = (gameId: string, hash: string): string => `art/${gameId}-${hash}.webp`;
+
+/**
+ * What every picture of a game's path starts with, `art/<game id>-`: a
+ * game's wishlist art, its box art and any it replaced alike. A longer id
+ * that starts the same (`seti-2` after `seti`) starts so too, so a listing
+ * by it is sorted with parseArtPath.
+ */
+export const artPrefix = (gameId: string): string => `art/${gameId}-`;
 
 /** A picture's path names its contents, so it never changes: browsers and the edge keep it a year. */
 export const ART_MAX_AGE = 31_536_000;

@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { ART_MAX_AGE, blobBaseUrl } from './_lib/blobFiles.js';
+import { ART_MAX_AGE, blobBaseUrl, type FileStoreDeps } from './_lib/blobFiles.js';
 import { ART_BUDGET_MS, downloadArt, locateArt, storeFailure, toBoxArt, type ArtDeps } from './_lib/boxArt.js';
 import { bggSpelling, fetchBggItem, lookupById, lookupGame } from './_lib/bgg.js';
 import { isJsonRequest } from './_lib/json.js';
@@ -75,7 +75,7 @@ function onFirstUse<T>(name: string, load: () => Promise<T>): () => Promise<T> {
 
 const signInCode = onFirstUse('auth.load', () => import('./_auth.js'));
 const claudeCode = onFirstUse('claude.load', loadClaude);
-// Only a move of a game with no box art in the store needs these.
+// Only a move of a game with no box art in the store needs these, and Blob's client a removal too.
 const sharpCode = onFirstUse('sharp.load', async () => (await import('sharp')).default);
 const blobCode = onFirstUse('blob.load', () => import('@vercel/blob'));
 
@@ -121,6 +121,43 @@ function boxArtDeps(token: string | undefined): ArtDeps | null {
   };
 }
 
+/** How long the store has to answer a removal's listing or its delete, at most, each. */
+const BLOB_REMOVE_MS = 4000;
+
+/**
+ * Deleting a removed game's files from the store (api/_resolvers/removal.ts),
+ * each call a phase; null with no store token, and on any deployment but
+ * production. The store is shared by production and every preview, whose
+ * databases name the same imported rulebooks and pictures, so a removal on a
+ * preview deletes nothing: production's database still names the files. As
+ * for a move's art, the client's retries, which pause between tries, are
+ * off.
+ */
+function fileDeps(token: string | undefined, environment: string | undefined): FileStoreDeps | null {
+  if (!token || environment !== 'production') return null;
+  process.env.VERCEL_BLOB_RETRIES = '0';
+  const abortSignal = () => AbortSignal.timeout(BLOB_REMOVE_MS);
+  return {
+    list: async (prefix) => {
+      const blob = await blobCode();
+      return phase('blob.list', async () => {
+        const paths: string[] = [];
+        let cursor: string | undefined;
+        do {
+          const page = await blob.list({ prefix, token, cursor, abortSignal: abortSignal() });
+          paths.push(...page.blobs.map((b) => b.pathname));
+          cursor = page.hasMore ? page.cursor : undefined;
+        } while (cursor);
+        return paths;
+      });
+    },
+    del: async (paths) => {
+      const blob = await blobCode();
+      await phase('blob.del', () => blob.del(paths, { token, abortSignal: abortSignal() }));
+    },
+  };
+}
+
 let deps: ApiDeps | undefined;
 
 // Built on the first request, not at load, so a missing setting fails a
@@ -150,7 +187,8 @@ function timedMailer(mailer: Mailer | null): Mailer | null {
 }
 
 // Every call out of the function (BoardGameGeek, Resend, the limiters'
-// counts, Claude, a moved game's box art and the store) is a phase here,
+// counts, Claude, a moved game's box art, a removed game's files and the
+// store) is a phase here,
 // where it's injected, so each is a span and a Server-Timing entry of its
 // own (#354); the services themselves stay free of Sentry, as the build's
 // scripts and the eval load some of them.
@@ -168,6 +206,7 @@ function buildDeps(): ApiDeps {
       spelling: (name) => phase('bgg.spelling', () => bggSpelling(name, process.env.BGG_API_TOKEN, fetch, 3000)),
       item: (bggId) => phase('bgg.item', () => fetchBggItem(bggId, fetch, 4000)),
       art: boxArtDeps(process.env.BLOB_READ_WRITE_TOKEN),
+      files: fileDeps(process.env.BLOB_READ_WRITE_TOKEN, process.env.VERCEL_ENV),
     },
     chat: {
       limiter: timedLimiter('chat', chatLimiter),

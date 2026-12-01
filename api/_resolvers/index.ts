@@ -26,6 +26,7 @@ import { limits } from './limits.js';
 import { timedResolvers } from './timed.js';
 import { listGames } from './games.js';
 import { moveGame, setCollectionDetails, type MoveInput, type DetailsInput } from './moves.js';
+import { removeGame } from './removal.js';
 import * as suggestions from './suggestions.js';
 import { castVote, readVotes } from './votes.js';
 
@@ -147,7 +148,7 @@ const Mutation = {
   removeGame: (_: unknown, args: { id: string }, ctx: ApiContext) =>
     guarded(...SUGGESTIONS, async () => {
       await requireAdmin(ctx);
-      await suggestions.removeGame(ctx.deps.suggestions, args.id);
+      await removeGame(ctx.deps.suggestions, args.id);
       return true;
     }),
 

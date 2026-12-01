@@ -54,6 +54,10 @@ changing the module.
   picture (never the `image` thumbnail), fetched, cut as `npm run box-art` cuts an unpinned cover
   (`api/_lib/coverArt.ts`, sharp) and stored when it moves, in the move's own UPDATE.
   `scripts/index-files.ts` refuses a shelf game without art.
+- **Remove deletes a game** (`removeGame`, `api/_resolvers/removal.ts`): every row that is its own
+  in one batch, then its files in Blob, on production only (the store is shared with the
+  previews). A new table keyed by a game's id, or a new kind of file named for one, goes into
+  that removal too, or Remove leaves it behind (and `index files` refuses a file no row names).
 - **TypeScript 7 runs beside the TypeScript 6 API.** TS 7 (the native compiler) has no
   JavaScript API, which typescript-eslint, type-coverage and dependency-cruiser load through
   `require('typescript')`, so `@typescript/native` aliases `typescript@7` and `typescript`

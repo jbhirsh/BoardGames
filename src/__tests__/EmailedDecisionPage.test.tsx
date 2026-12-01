@@ -233,6 +233,16 @@ describe('EmailedDecisionPage', () => {
     expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
   });
 
+  it('tells a link whose game the owner removed since, the game deleted, that it was removed', async () => {
+    // The suggestion keeps its row, its status `removed`, when Remove deletes its game; the page reads it alone.
+    const spy = api({ suggestion: { ...MISSPELT, status: 'REMOVED' } });
+    deny();
+    expect(await screen.findByRole('heading', { name: 'Already removed' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Arkham Horry was removed earlier. Nothing changed.');
+    expect(screen.queryByRole('button', { name: 'Deny' })).not.toBeInTheDocument();
+    expect(sent(spy, 'DecideByLink')).toEqual([]);
+  });
+
   it('answers a bad, unknown or mismatched link with what is wrong', async () => {
     for (const [code, status, title] of [
       ['BAD_REQUEST', 400, 'Link not recognised'],

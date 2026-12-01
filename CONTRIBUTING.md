@@ -196,6 +196,15 @@ writes nothing.
   The store is shared, so a move on a preview writes a picture production's database doesn't
   know (and the other way round): that environment's `index files` then refuses it as no
   game's, or takes it as the game's newer art. Move games on production only.
+- A game the owner **removes** is deleted with its files: its pictures and its rulebooks' PDFs go
+  from the store once its rows are gone, on production only, as the previews' databases name the
+  same imported files. A removal on a preview leaves them, and that preview's `index files` then
+  refuses them as no game's or no rulebook's (production's database still names them): remove
+  games on production only. The other way round, a preview's database still names a game removed
+  on production, whose files are gone, so its `index files` refuses that game until it is removed
+  there too. A delete that fails on production is reported to Sentry, naming the
+  files; delete those by hand in Vercel's dashboard (Storage, the `board-games-files` store), as
+  `index files`' refusal says.
 - A **new** rulebook or picture changes nothing the site shows until `index files` records it.
   Do the upload first, then index `preview` and look, then `production`.
 - **`--replace` is live at once.** The store is shared by production, previews and every
