@@ -106,6 +106,7 @@ export const PAD_GAMES: Readonly<Record<string, string>> = {
   'ticket-to-ride': 'a score pad, for the US and Europe maps',
   dominion: 'a score pad, with Intrigue',
   uno: 'a round-by-round score pad',
+  'love-letter': 'a favor-token pad, with the tokens to win set by the number of players',
   'card-deck': 'round-by-round score pads for rummy, hearts, golf, spades and euchre',
   bananagrams: 'a word checker',
 };
