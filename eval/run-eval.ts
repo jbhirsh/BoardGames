@@ -27,7 +27,7 @@
 // importing it, as its test does, runs nothing.
 
 import { existsSync, readFileSync, writeFileSync } from 'fs';
-import { resolve } from 'path';
+import { isAbsolute, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import Anthropic from '@anthropic-ai/sdk';
 import { CLAUDE_MAX_RETRIES } from '../api/_lib/claude.ts';
@@ -143,7 +143,7 @@ export async function main(argv: string[], deps: EvalDeps = {}): Promise<number>
     return 1;
   }
 
-  const goldenPath = resolve(process.cwd(), options.file);
+  const goldenPath = isAbsolute(options.file) ? options.file : `${process.cwd()}/${options.file}`;
   const golden = loadGoldenSet(goldenPath);
   if (golden === null) {
     return 1;

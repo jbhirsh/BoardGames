@@ -111,8 +111,15 @@ function decodeOnce(s: string): string {
 }
 
 // Anchored on whitespace so `name=` never matches inside `friendlyname=`.
-export const attr = (tag: string, name: string): string | undefined =>
-  new RegExp(`(?:^|\\s)${name}="([^"]*)"`).exec(tag)?.[1];
+export function attr(tag: string, name: string): string | undefined {
+  const start = `${name}="`;
+  for (let at = tag.indexOf(start); at !== -1; at = tag.indexOf(start, at + 1)) {
+    if (at > 0 && !/\s/.test(tag[at - 1])) continue;
+    const end = tag.indexOf('"', at + start.length);
+    return end === -1 ? undefined : tag.slice(at + start.length, end);
+  }
+  return undefined;
+}
 
 // Repeated until nothing changes, so removing one tag can't leave another
 // (`<scr<b>ipt>`) behind.

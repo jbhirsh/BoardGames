@@ -91,7 +91,17 @@ const PAGES = 5;
 /** Only ends a hang. */
 const GITHUB_TIMEOUT_MS = 15_000;
 
-const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const isWordChar = (char: string | undefined) => char !== undefined && /[\p{L}\p{N}]/u.test(char);
+
+/** Whether the text names the game: its name in any case, not inside a longer word. */
+function mentions(text: string, name: string): boolean {
+  const haystack = text.toLowerCase();
+  const needle = name.toLowerCase();
+  for (let at = haystack.indexOf(needle); at !== -1; at = haystack.indexOf(needle, at + 1)) {
+    if (!isWordChar(haystack[at - 1]) && !isWordChar(haystack[at + needle.length])) return true;
+  }
+  return false;
+}
 
 /**
  * The repository's issues (never its pull requests) whose title or body names
@@ -101,7 +111,6 @@ const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export async function gameIssues(env: Env, name: string, fetchFn: typeof fetch = fetch): Promise<IssueRef[]> {
   const { GITHUB_REPOSITORY: repo, GITHUB_TOKEN: token, GITHUB_API_URL: api = 'https://api.github.com' } = env;
   if (!repo || !token) throw new Error('GITHUB_REPOSITORY and GITHUB_TOKEN are needed to read the repository’s issues');
-  const named = new RegExp(`(?<![\\p{L}\\p{N}])${escape(name)}(?![\\p{L}\\p{N}])`, 'iu');
   const found: IssueRef[] = [];
   for (let page = 1; page <= PAGES; page++) {
     const response = await fetchFn(`${api}/repos/${repo}/issues?state=all&per_page=100&page=${page}`, {
@@ -115,7 +124,7 @@ export async function gameIssues(env: Env, name: string, fetchFn: typeof fetch =
       const { number, title, state, pull_request: pull } = item;
       if (pull !== undefined || typeof number !== 'number' || typeof title !== 'string') continue;
       const text = `${title}\n${typeof item.body === 'string' ? item.body : ''}`;
-      if (named.test(text)) found.push({ number, open: state === 'open', title });
+      if (mentions(text, name)) found.push({ number, open: state === 'open', title });
     }
     if (body.length < 100) break;
   }

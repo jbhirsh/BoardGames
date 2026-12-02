@@ -94,7 +94,7 @@ describe('SaveOffline', () => {
       const words = within(button).getByText(dropped);
       expect(words).toHaveAttribute('class', how);
       words.remove();
-      expect(button).toHaveTextContent(new RegExp(`^${shown}$`));
+      expect(button.textContent?.replace(/\s+/g, ' ').trim()).toBe(shown);
     },
   );
 

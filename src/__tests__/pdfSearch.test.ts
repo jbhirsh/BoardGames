@@ -29,6 +29,14 @@ describe('findMatches', () => {
     expect(findMatches('a.b axb (c)', '(c)')).toEqual([[8, 11]]);
   });
 
+  it('still ignores case on a page with a letter whose lower case is longer', () => {
+    // İ lower-cases to two code units, which would shift every offset.
+    expect(findMatches('İ Setup SETUP', 'setup')).toEqual([
+      [2, 7],
+      [8, 13],
+    ]);
+  });
+
   it('finds nothing for a blank query', () => {
     expect(findMatches('anything', '   ')).toEqual([]);
   });

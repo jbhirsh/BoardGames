@@ -104,9 +104,14 @@ export function parseThing(xml: string): GameDetails | null {
   if (!idMatch) return null;
   const primaryTag = xml.match(/<name\b[^>]*>/g)?.find((t) => attr(t, 'type') === 'primary');
   const primary = primaryTag ? attr(primaryTag, 'value') : undefined;
-  const num = (tag: string) => {
-    const m = new RegExp(`<${tag}[^>]*value="(\\d+)"`).exec(xml);
-    return m ? Number(m[1]) : undefined;
+  const tags = xml.match(/<[A-Za-z][^>]*>/g) ?? [];
+  const num = (name: string) => {
+    for (const tag of tags) {
+      if (!tag.startsWith(`<${name}`) || /[\w-]/.test(tag.charAt(name.length + 1))) continue;
+      const value = attr(tag, 'value');
+      if (value !== undefined && /^\d+$/.test(value)) return Number(value);
+    }
+    return undefined;
   };
   // BGG writes value="0" for fields it doesn't know, so 0 means unset.
   // It also lists some party games for 999 players and some campaigns at

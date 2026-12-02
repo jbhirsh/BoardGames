@@ -242,7 +242,9 @@ function renderListRoutes(entries: string[] = ['/']) {
 }
 
 const toggleFor = (name: string) =>
-  screen.getByRole('button', { name: new RegExp(`^(Show|Hide) details for ${name}$`) });
+  screen.getByRole('button', {
+    name: (label) => label === `Show details for ${name}` || label === `Hide details for ${name}`,
+  });
 const back = () => screen.getByRole('link', { name: /Back to The Game Room/ });
 
 describe('ListView open row through a round trip', () => {

@@ -38,19 +38,49 @@ export function pageText(runs: readonly TextRun[]): PageText {
 }
 
 /**
+ * The string in lower case, a letter at a time, keeping any letter whose
+ * lower case is longer (`İ` becomes two code units): offsets in the result
+ * are offsets in the original, and the query and the text fold the same way.
+ */
+function fold(text: string): string {
+  return [...text]
+    .map((c) => {
+      const lower = c.toLowerCase();
+      return lower.length === c.length ? lower : c;
+    })
+    .join('');
+}
+
+/**
  * Every place the query occurs, ignoring case. Spaces in the query match any
  * run of whitespace, or none, since PDFs often drop or split the space
  * between words across items.
  */
 export function findMatches(text: string, query: string): Match[] {
-  const words = query.trim().split(/\s+/).filter(Boolean);
+  const words = query.trim().split(/\s+/).filter(Boolean).map(fold);
   if (words.length === 0) return [];
-  const pattern = words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*');
+  const haystack = fold(text);
   const found: Match[] = [];
-  for (const m of text.matchAll(new RegExp(pattern, 'giu'))) {
-    found.push([m.index, m.index + m[0].length]);
+  for (let from = 0; from < haystack.length;) {
+    const end = matchEnd(haystack, from, words);
+    if (end === -1) from++;
+    else {
+      found.push([from, end]);
+      from = end;
+    }
   }
   return found;
+}
+
+/** Where a match of the words starting at `from` ends, or -1: each word in turn, with any whitespace, or none, between. */
+function matchEnd(text: string, from: number, words: string[]): number {
+  let at = from;
+  for (const [i, word] of words.entries()) {
+    if (i > 0) while (at < text.length && /\s/.test(text[at])) at++;
+    if (!text.startsWith(word, at)) return -1;
+    at += word.length;
+  }
+  return at;
 }
 
 /** The pieces of each item a match covers, in item order. */

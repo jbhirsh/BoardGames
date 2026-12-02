@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { readFileSync } from 'fs';
-import { join } from 'path';
 import { normalizeWord, parseWordList } from '../utils/wordList';
 
 describe('normalizeWord', () => {
@@ -97,10 +96,7 @@ describe('loadWordList', () => {
 });
 
 describe('the bundled word lists', () => {
-  const read = (file: string) =>
-    readFileSync(join(process.cwd(), 'public/words', file), 'utf8')
-      .trim()
-      .split('\n');
+  const read = (file: string) => readFileSync(`public/words/${file}`, 'utf8').trim().split('\n');
   const enable = new Set(read('enable.txt'));
   const additions = read('additions.txt');
 

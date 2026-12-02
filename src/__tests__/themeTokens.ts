@@ -13,11 +13,22 @@ export const BLOCKS = {
   'toggled dark': css.slice(css.indexOf(':root[data-theme="dark"]'), css.indexOf('/* jscpd:ignore-end */')),
 };
 
+/** What follows the first of these properties' declarations in the block that `value` reads, or null. */
+function declared(block: string, properties: string[], value: RegExp): RegExpExecArray | null {
+  for (const property of properties) {
+    for (let at = block.indexOf(`${property}:`); at !== -1; at = block.indexOf(`${property}:`, at + 1)) {
+      const found = value.exec(block.slice(at + property.length + 1).trimStart());
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
 /** The six-digit hex a block gives `--color-name` (or `--name`). */
 export function token(block: string, name: string): string {
-  const m = new RegExp(`--(?:color-)?${name}:\\s*(#[0-9A-Fa-f]{6})`).exec(block);
-  if (!m) throw new Error(`--${name} not set`);
-  return m[1];
+  const hex = declared(block, [`--color-${name}`, `--${name}`], /^(#[0-9A-Fa-f]{6})/);
+  if (!hex) throw new Error(`--${name} not set`);
+  return hex[1];
 }
 
 function luminance(hex: string): number {
@@ -35,7 +46,7 @@ export function contrast(a: string, b: string): number {
 
 /** The `r,g,b` triple a block gives `--name` (e.g. --blue-rgb). */
 export function rgbToken(block: string, name: string): [number, number, number] {
-  const m = new RegExp(`--${name}:\\s*(\\d+),\\s*(\\d+),\\s*(\\d+)`).exec(block);
+  const m = declared(block, [`--${name}`], /^(\d+),\s*(\d+),\s*(\d+)/);
   if (!m) throw new Error(`--${name} not set`);
   return [Number(m[1]), Number(m[2]), Number(m[3])];
 }

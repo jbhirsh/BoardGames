@@ -128,8 +128,8 @@ describe('fieldsShown and the header, for any fields', () => {
 
 /** A parameter's value in an entry, as the probe reads it, or undefined. */
 const param = (entry: string, key: string) => {
-  const found = new RegExp(`;${key}=([^;]*)`).exec(entry);
-  return found ? Number(found[1]) : undefined;
+  const found = entry.split(';').find((part) => part.startsWith(`${key}=`));
+  return found === undefined ? undefined : Number(found.slice(key.length + 1));
 };
 
 describe('the header, for any starts and spans', () => {

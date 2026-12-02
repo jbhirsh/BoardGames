@@ -1,17 +1,18 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
-import { join } from 'path';
 
 // poll.html is the page a poll's link preview reads (group chats fetch the raw
 // HTML, not what the app draws): index.html with a poll's title and no address
 // of its own. It is a copy, so this keeps the two in step.
 
-const read = (file: string) => readFileSync(join(process.cwd(), file), 'utf-8');
+const read = (file: string) => readFileSync(file, 'utf-8');
 const index = read('index.html');
 const poll = read('poll.html');
 const body = (html: string) => html.slice(html.indexOf('<body'));
 const meta = (html: string, attribute: string, value: string) =>
-  new RegExp(`<meta\\s+${attribute}="${value}"\\s+content="([^"]*)"`).exec(html)?.[1];
+  (html.match(/<meta\s[^>]*>/g) ?? [])
+    .find((tag) => tag.includes(`${attribute}="${value}"`))
+    ?.match(/\scontent="([^"]*)"/)?.[1];
 
 describe('poll.html', () => {
   it('says "Game Room Poll" for every poll, in its title and its preview', () => {

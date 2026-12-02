@@ -548,8 +548,8 @@ describe('errors inside Better Auth', () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
     authLog('warn', 'Invalid id token', { provider: 'google' });
     authLog('info', 'note');
-    expect(warn).toHaveBeenCalledWith('auth: Invalid id token', { provider: 'google' });
-    expect(log).toHaveBeenCalledWith('auth: note');
+    expect(warn).toHaveBeenCalledWith('auth:', 'Invalid id token', { provider: 'google' });
+    expect(log).toHaveBeenCalledWith('auth:', 'note');
     sentry.captureException.mockClear();
     authLog('error', 'Failed to validate authorization code', thrown);
     authLog('error', 'OAuth proxy payload expired');
