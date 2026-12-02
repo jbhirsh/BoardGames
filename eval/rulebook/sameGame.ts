@@ -7,7 +7,6 @@
 // correct pick as a miss.
 
 import Anthropic from '@anthropic-ai/sdk';
-import { CLAUDE_MAX_RETRIES } from '../../api/_lib/claude.ts';
 
 const EXCERPT = 3000;
 
@@ -21,7 +20,7 @@ export const sameGamePrompt = (stored: string, found: string) =>
 export const isSameGame = (answer: string) => /^\s*SAME\b/i.test(answer);
 
 /** The real judge: whether the found text is the stored one's game, by a short Claude call. */
-export function realJudge(client = new Anthropic({ maxRetries: CLAUDE_MAX_RETRIES })) {
+export function realJudge(client: Anthropic) {
   return async (stored: string, found: string): Promise<boolean> => {
     const response = await client.messages.create({
       model: 'claude-haiku-5-5',

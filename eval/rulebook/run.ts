@@ -20,8 +20,10 @@
 
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import Anthropic from '@anthropic-ai/sdk';
 import { eq } from 'drizzle-orm';
 import { connection, open, recordedEnvironment, type Env } from '../../api/_db/connection.ts';
+import { CLAUDE_MAX_RETRIES } from '../../api/_lib/claude.ts';
 import { checkEnvironment } from '../../api/_db/environment.ts';
 import { games, rulebooks, rulebookText } from '../../api/_db/schema.ts';
 import { pick, rank, type Candidate } from '../../api/_lib/rulebookFind.ts';
@@ -110,15 +112,20 @@ export async function blindSearch(
   }
 }
 
+/**
+ * The real search, fetch, extractor and judge. Search and judge share one
+ * client: it trades the job's identity token for a Claude token once, and the
+ * Console refuses the same token twice, so a second client's calls all fail
+ * with a 401.
+ */
+export function realDeps(client = new Anthropic({ maxRetries: CLAUDE_MAX_RETRIES })): BlindDeps {
+  return { search: realSearch(undefined, client), fetchPdf, textOf: rulesTextOf, sameGame: realJudge(client) };
+}
+
 const RESULTS_FILE = fileURLToPath(new URL('./results.json', import.meta.url));
 
 /** The eval: every indexed game searched blind, its outcome logged, the tally written to `out`. */
-export async function main(
-  env: Env,
-  argv: string[],
-  deps: BlindDeps = { search: realSearch(), fetchPdf, textOf: rulesTextOf, sameGame: realJudge() },
-  out = RESULTS_FILE,
-): Promise<void> {
+export async function main(env: Env, argv: string[], deps: BlindDeps = realDeps(), out = RESULTS_FILE): Promise<void> {
   const { limit, games: only } = parseSelection(argv);
   const conn = connection({
     TURSO_DATABASE_URL: env.TURSO_DATABASE_URL,
