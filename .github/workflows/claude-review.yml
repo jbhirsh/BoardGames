@@ -11,14 +11,25 @@
 # pull_request only: the review needs PR context for inline comments, which
 # dispatched runs don't have, and robot-dispatched CI shouldn't spawn further
 # robot activity.
+#
+# A draft isn't reviewed until the `claude-review` label is added to it, and
+# a ready PR is reviewed when marked ready and on every push after (the
+# action decides, review/draft.ts in jbhirsh/ci; jbhirsh/ci#228). Every
+# event this trigger lists still starts the workflow, with the review
+# skipped: the job's name is a required check, and a skipped run reports it
+# as passed where a workflow that never started leaves it pending. So no
+# `paths:` or `branches:` filter here.
 name: Claude Review
 
 on:
   pull_request:
+    types: [opened, reopened, ready_for_review, synchronize, labeled]
 
-# A new push supersedes the review of the previous head.
+# A new push supersedes the review of the previous head. A run that will skip
+# (a push to a draft, another label) has a group of its own, so it can't
+# cancel a review the label just started. This repeats review/draft.ts's test.
 concurrency:
-  group: claude-review-${{ github.event.pull_request.number }}
+  group: claude-review-${{ github.event.pull_request.number }}-${{ ((github.event.action == 'labeled' && github.event.label.name == 'claude-review') || (github.event.action != 'labeled' && !github.event.pull_request.draft)) && 'review' || github.run_id }}
   cancel-in-progress: true
 
 env:
