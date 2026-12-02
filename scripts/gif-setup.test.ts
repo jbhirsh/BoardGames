@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Page, Route } from '@playwright/test';
 import setup, { LIVE, LIVE_READS, operation, stubApi } from './gif-setup.ts';
-import seed from '../data/seed.json' with { type: 'json' };
+import seed from '../test-fixtures/game-room.fixture.json' with { type: 'json' };
 
 const ORIGIN = 'http://127.0.0.1:4192';
 

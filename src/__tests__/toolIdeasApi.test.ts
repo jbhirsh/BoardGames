@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it } from 'vitest';
-import seed from '../../data/seed.json';
+import seed from '../../test-fixtures/game-room.fixture.json';
 import type { CollectionGame } from '../../api/_db/collectionRules';
 import { toolIdeas } from '../../api/_db/schema';
 import { dismissIdea, liveIdeas, saveIdeas, seenNames } from '../../api/_db/toolIdeasStore';

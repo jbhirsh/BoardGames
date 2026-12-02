@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { PDFDocument } from 'pdf-lib';
-import seed from '../../data/seed.json';
+import seed from '../../test-fixtures/game-room.fixture.json';
 import { contentHash } from '../../api/_lib/blobFiles';
 import { artFile, artPath, rulebookFile, rulebookPath, servedAt } from '../../e2e/fixtures/files';
 import { SAVE_ON_OPEN_BELOW } from '../utils/offline';

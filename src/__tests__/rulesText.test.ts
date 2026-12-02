@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import seed from '../../data/seed.json';
+import seed from '../../test-fixtures/game-room.fixture.json';
 import type { CollectionGame } from '../../api/_db/collectionRules';
 import { rulesTextReader } from '../../api/_db/rulesText';
 import { rulebooks, rulebookText } from '../../api/_db/schema';

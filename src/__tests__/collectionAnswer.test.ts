@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { knownStatuses, readCollection, type UncheckedGame } from '../utils/collectionAnswer';
 import { answeredWithFiles, ANSWERED, COMING_SOON, SHELF } from './helpers/collection';
-import seed from '../../data/seed.json';
+import seed from '../../test-fixtures/game-room.fixture.json';
 import type { AnsweredGame } from '../data/collection';
 
 const catan = ANSWERED.find((g) => g.id === 'catan')!;

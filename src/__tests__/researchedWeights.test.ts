@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import seed from '../../data/seed.json';
+import seed from '../../test-fixtures/game-room.fixture.json';
 
 // drizzle/0011 sets the owner's researched difficulties with UPDATEs by slug:
 // a slug that names no game would silently change nothing, so each one is

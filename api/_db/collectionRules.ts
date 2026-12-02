@@ -1,4 +1,4 @@
-// What the collection (data/seed.json's `collection`, #290's part 4) must
+// What the collection (test-fixtures/game-room.fixture.json's `collection`, #290's part 4) must
 // hold: the rules src/__tests__/gamesData.test.ts checked on the collection
 // while it was compiled in, which nothing else notices when they break (a
 // card whose players or time disagree with its filters). The committed seed
@@ -226,7 +226,7 @@ function acrossProblems(collection: CollectionGame[]): string[] {
 }
 
 /**
- * The seed's collection (`raw`, as read from data/seed.json), checked
+ * The seed's collection (`raw`, as read from test-fixtures/game-room.fixture.json), checked
  * against every rule above, or an error listing each rule it breaks, one
  * per line.
  */

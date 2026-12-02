@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type Anthropic from '@anthropic-ai/sdk';
-import seed from '../../data/seed.json';
+import seed from '../../test-fixtures/game-room.fixture.json';
 import { HOUSE_STYLE } from '../../api/_lib/writeUp';
 import type { RulesTextReader } from '../../api/_lib/rulesAssistant';
 import {

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { importCollection } from '../src/__tests__/helpers/importCollection.ts';
 import { testDb } from '../src/__tests__/helpers/testDb.ts';
-import seed from '../data/seed.json';
+import seed from '../test-fixtures/game-room.fixture.json';
 import type { CollectionGame } from '../api/_db/collectionRules.ts';
 import sharp from 'sharp';
 import type { CoverCut } from '../api/_lib/coverArt.ts';

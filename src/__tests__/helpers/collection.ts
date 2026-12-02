@@ -1,12 +1,12 @@
 import { screen, waitFor } from '@testing-library/react';
 import { expect } from 'vitest';
-import seed from '../../../data/seed.json';
+import seed from '../../../test-fixtures/game-room.fixture.json';
 import { contentHash } from '../../../api/_lib/blobFiles';
 import { collectionGame, type AnsweredGame } from '../../data/collection';
 import type { GamesData } from '../../context/gamesContextValue';
 import type { Game } from '../../data/types';
 
-// The collection the tests render: data/seed.json's, the games query's
+// The collection the tests render: test-fixtures/game-room.fixture.json's, the games query's
 // answer as e2e stubs it too, through the client's own adapter
 // (src/data/collection.ts), split by status as GamesProvider splits it.
 

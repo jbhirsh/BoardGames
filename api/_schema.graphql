@@ -287,7 +287,7 @@ enum CollectionStatus {
 }
 
 """
-A game in the collection (#290's part 4), as data/seed.json holds it and
+A game in the collection (#290's part 4), as test-fixtures/game-room.fixture.json holds it and
 it was imported once into the database. Its weight, awards and BoardGameGeek's
 summary are in `bgg`, by `bggId`.
 """
