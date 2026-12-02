@@ -45,7 +45,7 @@ function renderPage(over: Partial<React.ComponentProps<typeof CollectionFixture>
 }
 
 const card = (name: string) => screen.getByRole('heading', { name }).closest('li')!;
-const tickOf = (name: string) => screen.getByRole('button', { name: new RegExp(`^Vote for ${name}`) });
+const tickOf = (name: string) => screen.getByRole('button', { name: (label) => label.startsWith(`Vote for ${name}`) });
 
 beforeEach(() => {
   localStorage.clear();

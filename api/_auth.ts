@@ -133,8 +133,8 @@ export function authLog(level: LogLevel, message: string, ...args: unknown[]): v
     void reportError(`auth: ${message}`, cause);
     return;
   }
-  if (level === 'warn') console.warn(`auth: ${message}`, ...args);
-  else console.log(`auth: ${message}`, ...args);
+  if (level === 'warn') console.warn('auth:', message, ...args);
+  else console.log('auth:', message, ...args);
 }
 
 /**

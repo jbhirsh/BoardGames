@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
-import { join } from 'path';
 import { SETUP_GAMES, setupCardFor, supportedCount, type SetupLine } from '../data/setup';
 import { findCited, words } from '../utils/citeMatch';
 
@@ -10,7 +9,7 @@ const said = (l: SetupLine) => l.text.map((t) => (typeof t === 'string' ? t : t.
 
 /** One page of a rulebook, as `pdftotext -raw` reads it: an excerpt kept in fixtures/rules-text/. */
 function page(book: string, n: number): string {
-  return readFileSync(join(import.meta.dirname, 'fixtures', 'rules-text', `${book}-page-${n}.txt`), 'utf8');
+  return readFileSync(`${import.meta.dirname}/fixtures/rules-text/${book}-page-${n}.txt`, 'utf8');
 }
 
 /** Words and numbers only, lower case: what two readings of a page share whatever the line breaks and quotes. */

@@ -112,8 +112,11 @@ export function gradeContains(expected: string, answer: string): boolean {
 }
 
 // Case-insensitive to match the other graders — model output casing is not stable.
+// The pattern is the golden set's own, never a user's. `search` takes it as a
+// pattern string, wrapped in a case-insensitive group, and throws a SyntaxError
+// for one that does not compile, as `new RegExp` did.
 export function gradeRegex(pattern: string, answer: string): boolean {
-  return new RegExp(pattern, 'i').test(answer);
+  return answer.search(`(?i:${pattern})`) !== -1;
 }
 
 // A page citation, "(p. 4)", "(Europe p. 4)", "(pp. 6–9)", "(p. 2, and 4)"

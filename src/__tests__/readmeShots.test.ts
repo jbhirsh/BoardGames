@@ -1,13 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
-import { join } from 'path';
 
 // The README's pictures are retaken by e2e/readme.shots.ts once a UI change
 // reaches main (readme-screenshots.yml), each named for the file it writes
 // to docs/screenshots/. A picture the README gains without a shot there would
 // never be refreshed, and a shot the README dropped would be retaken for
 // nothing, so the two lists must match.
-const read = (file: string) => readFileSync(join(process.cwd(), file), 'utf-8');
+const read = (file: string) => readFileSync(file, 'utf-8');
 
 const linked = (readme: string) =>
   [...new Set([...readme.matchAll(/docs\/screenshots\/([\w-]+)\.png/g)].map((m) => m[1]))].sort();

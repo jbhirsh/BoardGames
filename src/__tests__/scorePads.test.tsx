@@ -609,7 +609,7 @@ describe('the round-by-round pad', () => {
 });
 
 describe('Love Letter', () => {
-  const tokenOf = (name: string) => screen.getByRole('img', { name: new RegExp(`^${name} has `) });
+  const tokenOf = (name: string) => screen.getByRole('img', { name: (label) => label.startsWith(`${name} has `) });
   const give = (name: string) => click(`Give ${name} a token`);
 
   it('sets the tokens to win by the players, keeps the count after the first token, and ends there', () => {

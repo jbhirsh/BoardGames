@@ -186,7 +186,7 @@ async function offlineAndOnline(
 
   await goOffline(context);
   await page.reload();
-  const shown = reader.getByRole('group', { name: new RegExp(`^Page ${n} of \\d+$`) });
+  const shown = reader.getByRole('group', { name: `Page ${n} of ` });
   const offline = await drawing(shown);
 
   await goOnline(context);

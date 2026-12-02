@@ -23,7 +23,7 @@ function renderFilterBar(url = '/') {
 }
 
 function getDDButton(label: string) {
-  return screen.getByRole('button', { name: new RegExp(label) });
+  return screen.getByRole('button', { name: (name) => name.includes(label) });
 }
 
 describe('FilterBar', () => {

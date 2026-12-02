@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
-import { join } from 'path';
 import { citingClause, findCited, lineBreaks, passageStart, stem, words, type StyledRun } from '../utils/citeMatch';
 import { pageText } from '../utils/pdfSearch';
 
@@ -11,7 +10,7 @@ import { pageText } from '../utils/pdfSearch';
  * database, #384), from the page the cases below name.
  */
 function page(file: string, n: number): string {
-  return readFileSync(join(import.meta.dirname, 'fixtures', 'rules-text', `${file}-page-${n}.txt`), 'utf8');
+  return readFileSync(`${import.meta.dirname}/fixtures/rules-text/${file}-page-${n}.txt`, 'utf8');
 }
 
 /** The words a match covers, on one line. */

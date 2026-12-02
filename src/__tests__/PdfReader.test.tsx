@@ -667,7 +667,7 @@ describe('PdfReader', () => {
 
   describe('jumping to a cited page', () => {
     const scrolled: { page: string | undefined; options: unknown; above?: string }[] = [];
-    const page = (n: number) => screen.getByRole('group', { name: new RegExp(`^Page ${n} of`) });
+    const page = (n: number) => screen.getByRole('group', { name: (label) => label.startsWith(`Page ${n} of`) });
     const ringed = () =>
       [...document.querySelectorAll('.pdf-page--cited')].map((el) => (el as HTMLElement).dataset.page);
     // Jumps a reader has made are remembered for the session, so each test's keys are its own.
