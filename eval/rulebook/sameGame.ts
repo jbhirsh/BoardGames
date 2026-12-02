@@ -29,6 +29,7 @@ export function realJudge(client: Anthropic) {
       messages: [{ role: 'user', content: sameGamePrompt(name, stored, found) }],
     });
     const block = response.content[0];
+    console.log(`JUDGE ${name}: ${JSON.stringify(block)} | A=${JSON.stringify(stored.slice(0, 150))} | B=${JSON.stringify(found.slice(0, 150))}`);
     return block?.type === 'text' && isSameGame(block.text);
   };
 }
