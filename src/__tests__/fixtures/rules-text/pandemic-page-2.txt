@@ -1,0 +1,157 @@
+2
+San FranciSco
+chicago MontrÉal
+new York
+waShington
+atlanta
+loS angeleS
+Mexico citY
+liMa
+Santiago
+BuenoS aireS
+São Paulo
+lagoS
+kinShaSa
+J
+algierS
+Madrid
+london eS
+PariS
+MiaMi
+Bogotá
+tokYo
+SYdneY
+Manila
+final size marks
+SETUP
+Set out the board and pieces
+Place outbreaks
+and cure markers
+Give each player cards and a pawn
+1
+2
+4
+Disease cubes
+Give each player a reference card. Shuffle the Role cards and
+deal 1 face up in front of each player. Place the matching
+colored pawns for these roles in Atlanta. Remove from the
+game the remaining Role cards and pawns.
+Take the Epidemic cards out the Player Deck and set them
+aside until Step 5. Shuffle the other Player cards (City and
+Event cards). Deal cards to the players to form their initial
+hands. Give cards according to the number of players:
+Place the outbreaks marker on the “0” space of the
+Outbreaks Track. Place the 4 cure markers, “vial” side up,
+near the Discovered Cure Indicators.
+Place the board within easy reach of all players. Put the 6 research
+stations and disease cubes nearby. Separate the cubes by color into
+4 supply piles. Place 1 research station in Atlanta.
+Atlanta is home to the CDC, the Center for Disease Control and
+Prevention.
+# of players Cards
+2-player game 4
+3-player game 3
+4-player game 2
+Outbreak marker
+Outbreak track
+Cure markers Discovered Cure
+Indicators
+Research stations
+SCIENTIST
+• You need only 4 cards of the same
+color to do the Discover a Cure
+action.
+Drive / Ferry
+Move to a city connected by a white line.
+Shuttle Flight
+Move from a city with a research station to any other city that has
+a research station.
+Charter Flight
+Discard the City card that matches the city you are in to move
+to any city.
+DireCt Flight
+Discard a City card to move to the city named on the card.
+CITY
+CITY
+CITY
+CITY
+actions
+M
+O
+N
+T
+R
+E
+A
+L
+C
+A
+N
+A
+D
+A
+8
+,7
+0
+2
+,0
+0
+0
+2
+1,0
+0
+0
+/
+K
+M
+2
+COLOMBIA
+BOGOTÁ
+C
+O
+L
+O
+M
+B
+IA B
+O
+G
+O
+T
+Á
+UNITED STATES
+ATLANTA
+4
+,
+7
+1
+5
+,
+0
+0
+0
+7
+0
+0
+/
+K
+M
+2
+U
+N
+IT
+E
+D
+S
+T
+A
+T
+E
+S
+A
+T
+L
+A
+N
+T
+A

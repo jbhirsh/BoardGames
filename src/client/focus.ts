@@ -11,10 +11,12 @@
 //   field            the first field of a form
 //   own-toggle,      the Own/Want toggle's buttons
 //   want-toggle
+//   setup            the rules page's Setup button, which takes focus when the
+//                    setup card closes or swaps its list for the count picker
 //   fill-in          the owner's Fill in box's name, when what opened its
 //                    write-up sheet is gone as the sheet closes
 
-export type FocusTarget = 'title' | 'item' | 'field' | 'own-toggle' | 'want-toggle' | 'fill-in';
+export type FocusTarget = 'title' | 'item' | 'field' | 'own-toggle' | 'want-toggle' | 'fill-in' | 'setup';
 
 /** Focuses the element marked `target` inside `container`, if it has one. */
 export function focusTarget(container: ParentNode, target: FocusTarget, options?: FocusOptions): void {

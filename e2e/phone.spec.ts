@@ -329,6 +329,18 @@ test("a score pad's and the rules page's small controls take taps 44px each way"
   ]);
 });
 
+test("the rules page's setup card takes taps 44px each way", async ({ page }) => {
+  await page.goto('/rules/catan?p=5');
+  await expect(page.getByPlaceholder('Search the rulebook')).toBeVisible();
+  const setup = page.getByRole('button', { name: 'Setup', exact: true });
+  await takesTaps44([setup, page.getByRole('button', { name: 'Players: 5. Change' })]);
+  await setup.click();
+  const card = page.getByRole('region', { name: 'Setup for Catan' });
+  await takesTaps44([card.getByRole('checkbox').first(), card.getByRole('link').first()]);
+  await page.getByRole('button', { name: 'Players: 5. Change' }).click();
+  await takesTaps44(await page.getByRole('group', { name: 'Players' }).getByRole('button').all());
+});
+
 test('a wishlist line votes from where it sits, without opening', async ({ page }) => {
   await page.goto('/?c=want');
   const name = WISHLIST[0].name;

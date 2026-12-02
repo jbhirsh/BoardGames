@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { GAMES_STATES, GRID, LINKS, POLL, SIGN_IN, collectionIn, prepare, shoot } from './visual';
+import { GAMES_STATES, GRID, LINKS, POLL, SETUP, SIGN_IN, collectionIn, prepare, shoot } from './visual';
 
 // What only a phone shows, on the iPhone (see visual.ts).
 test('the filter sheet', async ({ page }) => {
@@ -14,7 +14,7 @@ test('the filter sheet', async ({ page }) => {
 // The emailed links' pages, opened on a phone more often than not, the
 // sign-in page, designed for one, the collection's cards, and the games
 // query's states, which a phone's lines and cards show their own way.
-for (const scenario of [...LINKS, ...SIGN_IN, ...GRID, ...GAMES_STATES, ...POLL]) {
+for (const scenario of [...LINKS, ...SIGN_IN, ...GRID, ...GAMES_STATES, ...POLL, ...SETUP]) {
   test(scenario.name, async ({ page }) => {
     await prepare(page, 'light');
     await scenario.open(page);
@@ -22,9 +22,9 @@ for (const scenario of [...LINKS, ...SIGN_IN, ...GRID, ...GAMES_STATES, ...POLL]
   });
 }
 
-// The game night poll's states on a phone in the dark theme too (#291); the
-// loop above has them light.
-for (const scenario of POLL) {
+// The game night poll's states (#291) and the setup card's (#424) on a phone
+// in the dark theme too; the loop above has them light.
+for (const scenario of [...POLL, ...SETUP]) {
   test(`${scenario.name} in the dark theme`, async ({ page }) => {
     await prepare(page, 'dark');
     await scenario.open(page);

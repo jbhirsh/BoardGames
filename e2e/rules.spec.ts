@@ -403,3 +403,43 @@ test('the cited mark covers the words it marks on the page image', async ({ page
   expect(Math.abs(edges.start)).toBeLessThanOrEqual(0.5);
   expect(Math.abs(edges.end)).toBeLessThanOrEqual(0.5);
 });
+
+test("a game's setup card follows the player filter, ticks off, closes when done and resets, and a chip opens its page", async ({
+  page,
+}) => {
+  await page.goto('/rules/catan?p=5');
+  await page.getByRole('button', { name: 'Setup', exact: true }).click();
+  const card = page.getByRole('region', { name: 'Setup for Catan' });
+  // Five players: the extension's lines come with the count.
+  await expect(card.getByRole('checkbox')).toHaveCount(10);
+  await expect(card.getByRole('checkbox', { name: /sea frames/ })).toBeVisible();
+
+  // Another count, for the card only: the filter in the address keeps its own.
+  await page.getByRole('button', { name: 'Players: 5. Change' }).click();
+  await page.getByRole('group', { name: 'Players' }).getByRole('button', { name: '4', exact: true }).click();
+  await expect(card.getByRole('checkbox')).toHaveCount(5);
+  await expect(card.getByRole('checkbox', { name: /sea frames/ })).toHaveCount(0);
+  await expect(page).toHaveURL(/\?p=5$/);
+
+  // Experienced players: the board laid out at random, in place of the beginners' map.
+  await card.getByRole('button', { name: 'Experienced' }).click();
+  await expect(card.getByRole('checkbox')).toHaveCount(6);
+  await expect(card.getByRole('checkbox', { name: /out at random/ })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Experienced' })).toHaveAttribute('aria-pressed', 'true');
+
+  // A chip opens the line's rulebook at its page.
+  await card.getByRole('link', { name: 'Base game, page 3' }).first().click();
+  await expect(page).toHaveURL(/\/rules\/catan\?p=5&page=3$|\/rules\/catan\?page=3$/);
+
+  // Every line ticked: the card closes and the button says so; a tap resets.
+  for (const box of await card.getByRole('checkbox').all()) await box.click();
+  await expect(card).toHaveCount(0);
+  const done = page.getByRole('button', { name: /^Set up, done/ });
+  await expect(done).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: /^Set up, done/ })).toBeVisible();
+  await page.getByRole('button', { name: /^Set up, done/ }).click();
+  await expect(
+    page.getByRole('region', { name: 'Setup for Catan' }).getByRole('checkbox', { checked: true }),
+  ).toHaveCount(0);
+});

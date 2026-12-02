@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, within, act } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, type Location } from 'react-router';
 import RulesPage from '../components/RulesPage';
+import { FilterProvider } from '../context/FilterContext';
 import PageFrame from '../components/PageFrame';
 import { FROM_LIST } from '../utils/fromList';
 import { renderRouted } from './routed';
@@ -59,7 +60,14 @@ function renderAt(path: string) {
     <CollectionFixture>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
-          <Route path="/rules/:slug/:part?" element={<RulesPage />} />
+          <Route
+            path="/rules/:slug/:part?"
+            element={
+              <FilterProvider>
+                <RulesPage />
+              </FilterProvider>
+            }
+          />
         </Routes>
       </MemoryRouter>
     </CollectionFixture>,
@@ -258,7 +266,9 @@ describe('RulesPage', () => {
       const router = renderRouted(
         // In its frame, as main.tsx routes it: the frame draws Back.
         <PageFrame fallback={null}>
-          <RulesPage />
+          <FilterProvider>
+            <RulesPage />
+          </FilterProvider>
         </PageFrame>,
         ['/?p=5', { pathname: '/rules/catan', state: FROM_LIST }],
         '/rules/:slug/:part?',
@@ -446,7 +456,9 @@ describe('RulesPage', () => {
       );
       try {
         const router = renderRouted(
-          <RulesPage />,
+          <FilterProvider>
+            <RulesPage />
+          </FilterProvider>,
           ['/?p=3', { pathname: '/rules/catan', state: FROM_LIST }],
           '/rules/:slug/:part?',
         );
@@ -878,7 +890,9 @@ describe("RulesPage's reader", () => {
   it('opens a citation of another tab at its page in the reader, in place, under the answer', async () => {
     answering('A 7 moves the robber (Catan p. 5), knights (Cities And Knights p. 4), as before (p. 3).');
     const router = renderRouted(
-      <RulesPage />,
+      <FilterProvider>
+        <RulesPage />
+      </FilterProvider>,
       ['/?p=3', { pathname: '/rules/catan/cities-and-knights', state: FROM_LIST }],
       '/rules/:slug/:part?',
     );
@@ -921,7 +935,13 @@ describe("RulesPage's reader", () => {
 
   it('has the reader get the first page an answer cites in another tab ready as the answer lands', async () => {
     answering('Knights first (Cities And Knights p. 4). A 7 moves the robber (Catan p. 5, 6).');
-    renderRouted(<RulesPage />, ['/rules/catan/cities-and-knights'], '/rules/:slug/:part?');
+    renderRouted(
+      <FilterProvider>
+        <RulesPage />
+      </FilterProvider>,
+      ['/rules/catan/cities-and-knights'],
+      '/rules/:slug/:part?',
+    );
     const reader = await screen.findByRole('region', { name: 'Cities & Knights rules' });
     expect(reader).toHaveAttribute('data-warm', '');
     ask();
@@ -932,7 +952,13 @@ describe("RulesPage's reader", () => {
 
   it('gets nothing ready for an answer that cites only the rulebook on screen', async () => {
     answering('Knights first (Cities And Knights p. 4).');
-    renderRouted(<RulesPage />, ['/rules/catan/cities-and-knights'], '/rules/:slug/:part?');
+    renderRouted(
+      <FilterProvider>
+        <RulesPage />
+      </FilterProvider>,
+      ['/rules/catan/cities-and-knights'],
+      '/rules/:slug/:part?',
+    );
     ask();
     await screen.findByRole('link', { name: 'Cities & Knights p. 4' });
     expect(screen.getByRole('region', { name: 'Cities & Knights rules' })).toHaveAttribute('data-warm', '');
@@ -942,7 +968,13 @@ describe("RulesPage's reader", () => {
     reader.fails = true;
     try {
       answering('A 7 moves the robber (Catan p. 5).');
-      renderRouted(<RulesPage />, ['/rules/catan/cities-and-knights'], '/rules/:slug/:part?');
+      renderRouted(
+        <FilterProvider>
+          <RulesPage />
+        </FilterProvider>,
+        ['/rules/catan/cities-and-knights'],
+        '/rules/:slug/:part?',
+      );
       ask();
       await screen.findByRole('link', { name: 'Base game p. 5' });
       expect(screen.getByRole('region', { name: 'Cities & Knights rules' })).toHaveAttribute('data-warm', '');
@@ -953,7 +985,13 @@ describe("RulesPage's reader", () => {
 
   it('marks nothing for a citation with no words of its own before it', async () => {
     answering('Robber (p. 3), (p. 4).');
-    renderRouted(<RulesPage />, ['/rules/azul'], '/rules/:slug/:part?');
+    renderRouted(
+      <FilterProvider>
+        <RulesPage />
+      </FilterProvider>,
+      ['/rules/azul'],
+      '/rules/:slug/:part?',
+    );
     ask();
     fireEvent.click(await screen.findByRole('link', { name: 'p. 4, Azul rulebook' }));
     const reader = await screen.findByRole('region', { name: 'Azul rules' });
@@ -963,7 +1001,13 @@ describe("RulesPage's reader", () => {
 
   it('jumps the reader on screen to a page of its own rulebook, again on each tap', async () => {
     answering('Roll two dice (p. 3).');
-    const router = renderRouted(<RulesPage />, ['/rules/catan'], '/rules/:slug/:part?');
+    const router = renderRouted(
+      <FilterProvider>
+        <RulesPage />
+      </FilterProvider>,
+      ['/rules/catan'],
+      '/rules/:slug/:part?',
+    );
     const reader = await screen.findByRole('region', { name: 'Catan rules' });
     expect(reader).not.toHaveAttribute('data-jump');
     ask();
@@ -981,7 +1025,13 @@ describe("RulesPage's reader", () => {
 
   it('leaves a link that is not a citation to the browser', async () => {
     answering('See [the FAQ](https://example.com/faq).');
-    const router = renderRouted(<RulesPage />, ['/rules/catan'], '/rules/:slug/:part?');
+    const router = renderRouted(
+      <FilterProvider>
+        <RulesPage />
+      </FilterProvider>,
+      ['/rules/catan'],
+      '/rules/:slug/:part?',
+    );
     ask();
     const link = await screen.findByRole('link', { name: 'the FAQ' });
     expect(fireEvent.click(link)).toBe(true);
@@ -1005,7 +1055,13 @@ describe("RulesPage's reader", () => {
 
   it('names no rulebook for a game with only its own', async () => {
     answering('Draw two (p. 4).');
-    renderRouted(<RulesPage />, ['/rules/azul'], '/rules/:slug/:part?');
+    renderRouted(
+      <FilterProvider>
+        <RulesPage />
+      </FilterProvider>,
+      ['/rules/azul'],
+      '/rules/:slug/:part?',
+    );
     ask();
     await screen.findByRole('link', { name: 'p. 4, Azul rulebook' });
     fireEvent.click(screen.getByRole('link', { name: 'p. 4, Azul rulebook' }));
@@ -1016,7 +1072,13 @@ describe("RulesPage's reader", () => {
     reader.fails = true;
     try {
       answering('A 7 moves the robber (Catan p. 5).');
-      const router = renderRouted(<RulesPage />, ['/rules/catan/cities-and-knights'], '/rules/:slug/:part?');
+      const router = renderRouted(
+        <FilterProvider>
+          <RulesPage />
+        </FilterProvider>,
+        ['/rules/catan/cities-and-knights'],
+        '/rules/:slug/:part?',
+      );
       ask();
       expect(fireEvent.click(await screen.findByRole('link', { name: 'Base game p. 5' }))).toBe(true);
       expect(router.state.location.pathname).toBe('/rules/catan/cities-and-knights');
@@ -1028,7 +1090,13 @@ describe("RulesPage's reader", () => {
   it("leaves citations to open the PDF when the reader itself won't load", async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     answering('A vampire wakes (Vampire p. 2).');
-    const router = renderRouted(<RulesPage />, ['/rules/one-night-werewolf/vampire'], '/rules/:slug/:part?');
+    const router = renderRouted(
+      <FilterProvider>
+        <RulesPage />
+      </FilterProvider>,
+      ['/rules/one-night-werewolf/vampire'],
+      '/rules/:slug/:part?',
+    );
     await screen.findByText(/couldn’t be shown here/);
     ask();
     const link = await screen.findByRole('link', { name: 'Vampire p. 2' });
@@ -1041,7 +1109,13 @@ describe("RulesPage's reader", () => {
     const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     answering('A vampire wakes (Vampire p. 2).');
     try {
-      const router = renderRouted(<RulesPage />, ['/rules/one-night-werewolf/vampire'], '/rules/:slug/:part?');
+      const router = renderRouted(
+        <FilterProvider>
+          <RulesPage />
+        </FilterProvider>,
+        ['/rules/one-night-werewolf/vampire'],
+        '/rules/:slug/:part?',
+      );
       expect(await screen.findByText('Not saved on this device yet. Open it once with signal.')).toBeInTheDocument();
 
       reader.broken = null;
@@ -1064,7 +1138,13 @@ describe("RulesPage's reader", () => {
   it('takes citations in the reader again on another tab once one has failed', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     answering('Everyone wakes in order (p. 3).');
-    const router = renderRouted(<RulesPage />, ['/rules/one-night-werewolf/vampire'], '/rules/:slug/:part?');
+    const router = renderRouted(
+      <FilterProvider>
+        <RulesPage />
+      </FilterProvider>,
+      ['/rules/one-night-werewolf/vampire'],
+      '/rules/:slug/:part?',
+    );
     await screen.findByText(/couldn’t be shown here/);
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Rulebooks' })).getAllByRole('link')[0]);
     await screen.findByRole('region', { name: /rules$/ });
@@ -1077,7 +1157,13 @@ describe("RulesPage's reader", () => {
   it('opens a citation in place on a desktop too, leaving a new tab to a modified click', async () => {
     desktop();
     answering('A 7 moves the robber (Catan p. 5).');
-    const router = renderRouted(<RulesPage />, ['/rules/catan/cities-and-knights'], '/rules/:slug/:part?');
+    const router = renderRouted(
+      <FilterProvider>
+        <RulesPage />
+      </FilterProvider>,
+      ['/rules/catan/cities-and-knights'],
+      '/rules/:slug/:part?',
+    );
     ask();
     const link = await screen.findByRole('link', { name: 'Base game p. 5' });
     expect(link).toHaveAttribute('target', '_blank');

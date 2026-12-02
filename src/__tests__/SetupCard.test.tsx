@@ -1,0 +1,335 @@
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { cleanup, render, screen, fireEvent, within } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import RulesPage from '../components/RulesPage';
+import { FilterProvider } from '../context/FilterContext';
+import { CollectionFixture } from './helpers/GamesFixture';
+
+// pdf.js needs a real browser (PdfReader.test.tsx covers the reader): a
+// stand-in that says what it was asked to show, and fails when told to.
+const reader = vi.hoisted(() => ({ fails: false }));
+vi.mock('../components/PdfReader', async () => {
+  const { useEffect } = await import('react');
+  return {
+    default: function PdfReader({
+      src,
+      jump,
+      onFail,
+    }: {
+      src: string;
+      jump?: { page: number; quote?: string };
+      onFail?: (src: string) => void;
+    }) {
+      useEffect(() => {
+        if (reader.fails) onFail?.(src);
+      }, [onFail, src]);
+      return <section aria-label="reader" data-src={src} data-page={jump?.page} data-quote={jump?.quote} />;
+    },
+  };
+});
+
+afterEach(() => {
+  reader.fails = false;
+  window.localStorage.clear();
+});
+
+/** The rules page at `path` in a memory router, as the app routes it with the filter's store around. */
+function renderRules(path: string) {
+  // FilterProvider needs the router's context, so it sits inside the route.
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/rules/:slug/:part?',
+        element: (
+          <FilterProvider>
+            <RulesPage />
+          </FilterProvider>
+        ),
+      },
+      { path: '*', element: null },
+    ],
+    { initialEntries: [path] },
+  );
+  render(
+    <CollectionFixture>
+      <RouterProvider router={router} />
+    </CollectionFixture>,
+  );
+  return router;
+}
+
+const setupButton = () => screen.getByRole('button', { name: 'Setup' });
+const card = () => screen.getByRole('region', { name: /^Setup for / });
+const boxes = () => within(card()).getAllByRole('checkbox');
+
+describe('the setup card on the rules page', () => {
+  it('is on a game that has one and not on one that has none', () => {
+    renderRules('/rules/azul');
+    expect(screen.queryByRole('button', { name: 'Setup' })).toBeNull();
+  });
+
+  it('shows the Setup button with the filter’s count, and the card only once it is opened', () => {
+    renderRules('/rules/exploding-kittens?p=4');
+    expect(screen.getByRole('button', { name: 'Players: 4. Change' })).toHaveTextContent('4');
+    expect(screen.queryByRole('region', { name: /^Setup for / })).toBeNull();
+    expect(setupButton()).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(setupButton());
+    expect(setupButton()).toHaveAttribute('aria-expanded', 'true');
+    expect(boxes().map((b) => b.textContent)).toEqual([
+      'Take out the 4 Exploding Kittens and set them aside.',
+      'Take out the 6 Defuse cards and deal 1 to each player.',
+      'Shuffle the deck and deal 7 cards each, so everyone holds 8.',
+      'Put 2 of the extra Defuse cards back in the deck.',
+      'Put 3 Exploding Kittens back in the deck; the rest leave the game.',
+      'Shuffle the deck facedown as the Draw Pile, with room for a discard pile.',
+      'Pick the first player.',
+    ]);
+    fireEvent.click(setupButton());
+    expect(screen.queryByRole('region', { name: /^Setup for / })).toBeNull();
+  });
+
+  it('offers New players or Experienced where the rulebook sets up two ways, and keeps the choice for the game', () => {
+    renderRules('/rules/pandemic?p=3');
+    fireEvent.click(setupButton());
+    const switchTo = (name: string) => within(card()).getByRole('button', { name });
+    expect(switchTo('New players')).toHaveAttribute('aria-pressed', 'true');
+    expect(boxes().some((b) => /4 Epidemic cards/.test(b.textContent ?? ''))).toBe(true);
+    fireEvent.click(switchTo('Experienced'));
+    expect(switchTo('Experienced')).toHaveAttribute('aria-pressed', 'true');
+    expect(boxes().some((b) => /5 Epidemic cards/.test(b.textContent ?? ''))).toBe(true);
+    cleanup();
+    renderRules('/rules/pandemic?p=3');
+    fireEvent.click(setupButton());
+    expect(switchTo('Experienced')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('has no such choice on a game whose rulebook sets up one way', () => {
+    renderRules('/rules/love-letter?p=3');
+    fireEvent.click(setupButton());
+    expect(within(card()).queryByRole('button', { name: 'Experienced' })).toBeNull();
+  });
+
+  it('asks how many are playing when the filter has no count the card covers', () => {
+    renderRules('/rules/catan?p=2');
+    // Two can't play Catan, so the filter's count is no help.
+    expect(screen.queryByRole('button', { name: /^Players:/ })).toBeNull();
+    fireEvent.click(setupButton());
+    expect(screen.getByText('How many are playing?')).toBeInTheDocument();
+    const picker = screen.getByRole('group', { name: 'Players' });
+    expect(
+      within(picker)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['3', '4', '5', '6']);
+
+    fireEvent.click(within(picker).getByRole('button', { name: '3' }));
+    expect(screen.queryByText('How many are playing?')).toBeNull();
+    expect(boxes().map((b) => b.textContent)).toContain(
+      "Three players on the beginners' map: nobody uses the red start position.",
+    );
+    expect(screen.getByRole('button', { name: 'Players: 3. Change' })).toBeInTheDocument();
+  });
+
+  it('remembers the count it was last used for, where a visit has lost the filter', () => {
+    renderRules('/rules/catan?p=5');
+    fireEvent.click(setupButton());
+    fireEvent.click(boxes()[0]);
+    expect(JSON.parse(window.localStorage.getItem('gameroom:setup:catan:players')!)).toBe(5);
+
+    // A reload that kept no filter: the same count, with the tick where it was.
+    cleanupAndRender('/rules/catan');
+    expect(screen.getByRole('button', { name: 'Players: 5. Change' })).toBeInTheDocument();
+    fireEvent.click(setupButton());
+    expect(boxes()[0]).toHaveAttribute('aria-checked', 'true');
+
+    // The filter, when it has a count the card covers, wins over what was left.
+    cleanupAndRender('/rules/catan?p=4');
+    expect(screen.getByRole('button', { name: 'Players: 4. Change' })).toBeInTheDocument();
+  });
+
+  it('asks again when what it remembered is no count the card covers', () => {
+    window.localStorage.setItem('gameroom:setup:catan:players', '9');
+    renderRules('/rules/catan');
+    expect(screen.queryByRole('button', { name: /^Players:/ })).toBeNull();
+  });
+
+  it('changes the count from the button, for the card only: the filter keeps its own', () => {
+    const router = renderRules('/rules/catan?p=4');
+    fireEvent.click(setupButton());
+    expect(
+      boxes()
+        .map((b) => b.textContent)
+        .join(' '),
+    ).not.toContain('sea frames');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Players: 4. Change' }));
+    const picker = screen.getByRole('group', { name: 'Players' });
+    expect(within(picker).getByRole('button', { name: '4' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(picker).getByRole('button', { name: '5' })).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(within(picker).getByRole('button', { name: '5' }));
+    expect(
+      boxes()
+        .map((b) => b.textContent)
+        .join(' '),
+    ).toContain('Add the 4 small sea frames to the frame.');
+    expect(screen.getByRole('button', { name: 'Players: 5. Change' })).toBeInTheDocument();
+    expect(router.state.location.search).toBe('?p=4');
+  });
+
+  it('draws a number that changes with the count apart from the rest of the line', () => {
+    renderRules('/rules/love-letter?p=3');
+    fireEvent.click(setupButton());
+    const last = boxes().at(-1)!;
+    expect(last).toHaveTextContent('Play until someone has 5 favor tokens.');
+    expect(within(last).getByText('5').tagName).toBe('B');
+  });
+
+  it('ticks a line and unticks it, and keeps the ticks for the next visit to the game', () => {
+    renderRules('/rules/pandemic?p=2');
+    fireEvent.click(setupButton());
+    fireEvent.click(boxes()[0]);
+    expect(boxes()[0]).toHaveAttribute('aria-checked', 'true');
+    expect(boxes()[1]).toHaveAttribute('aria-checked', 'false');
+    expect(JSON.parse(window.localStorage.getItem('gameroom:setup:pandemic')!)).toEqual(['board']);
+    fireEvent.click(boxes()[0]);
+    expect(boxes()[0]).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(boxes()[1]);
+
+    // Another visit: the tick is where it was left.
+    cleanup();
+    renderRules('/rules/pandemic?p=3');
+    fireEvent.click(setupButton());
+    expect(boxes()[1]).toHaveAttribute('aria-checked', 'true');
+    expect(boxes()[0]).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('forgets a tick that names no line of the card, and reads nothing else it is given', () => {
+    window.localStorage.setItem('gameroom:setup:pandemic', JSON.stringify(['gone', 7, 'board']));
+    renderRules('/rules/pandemic?p=2');
+    fireEvent.click(setupButton());
+    expect(boxes()[0]).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(boxes()[1]);
+    expect(JSON.parse(window.localStorage.getItem('gameroom:setup:pandemic')!)).toEqual(['board', 'markers']);
+  });
+
+  it('starts empty from storage that is not a list of ticks', () => {
+    window.localStorage.setItem('gameroom:setup:pandemic', '{"board":true}');
+    renderRules('/rules/pandemic?p=2');
+    fireEvent.click(setupButton());
+    expect(boxes().filter((b) => b.getAttribute('aria-checked') === 'true')).toHaveLength(0);
+  });
+
+  it('closes the card on the last tick and turns the button into a green Set up, which a tap resets', () => {
+    renderRules('/rules/bananagrams?p=4');
+    fireEvent.click(setupButton());
+    for (const box of boxes()) fireEvent.click(box);
+    expect(screen.queryByRole('region', { name: /^Setup for / })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Setup' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Players:/ })).toBeNull();
+    const done = screen.getByRole('button', { name: /^Set up, done/ });
+    expect(done).toHaveTextContent('Set up');
+
+    fireEvent.click(done);
+    expect(screen.getByRole('button', { name: 'Setup' })).toBeInTheDocument();
+    expect(boxes().filter((b) => b.getAttribute('aria-checked') === 'true')).toHaveLength(0);
+    expect(JSON.parse(window.localStorage.getItem('gameroom:setup:bananagrams')!)).toEqual([]);
+  });
+
+  it('hands focus to the Setup button when a picked count or the last tick unmounts what had it', () => {
+    renderRules('/rules/bananagrams?p=4');
+    fireEvent.click(setupButton());
+    fireEvent.click(screen.getByRole('button', { name: 'Players: 4. Change' }));
+    const five = within(screen.getByRole('group', { name: 'Players' })).getByRole('button', { name: '5' });
+    five.focus();
+    fireEvent.click(five);
+    expect(setupButton()).toHaveFocus();
+
+    const all = boxes();
+    all.slice(0, -1).forEach((b) => fireEvent.click(b));
+    const last = boxes().at(-1)!;
+    last.focus();
+    fireEvent.click(last);
+    expect(screen.getByRole('button', { name: /^Set up, done/ })).toHaveFocus();
+  });
+
+  it('is done again on a visit when every line was ticked, without opening', () => {
+    window.localStorage.setItem('gameroom:setup:bananagrams', JSON.stringify(['bunch', 'tiles@4', 'split']));
+    renderRules('/rules/bananagrams?p=4');
+    expect(screen.getByRole('button', { name: /^Set up, done/ })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: /^Setup for / })).toBeNull();
+  });
+
+  it('is not done for a count whose lines are not all ticked: a change of count keeps only what still applies', () => {
+    window.localStorage.setItem(
+      'gameroom:setup:love-letter',
+      JSON.stringify(['reference', 'deck', 'aside', 'deal', 'first-player', 'tokens-to-win@3']),
+    );
+    renderRules('/rules/love-letter?p=3');
+    expect(screen.getByRole('button', { name: /^Set up, done/ })).toBeInTheDocument();
+    // Two players has one more line and its own token count, so it isn't done: only the lines that don't change stay ticked.
+    cleanupAndRender('/rules/love-letter?p=2');
+    fireEvent.click(setupButton());
+    expect(boxes().filter((b) => b.getAttribute('aria-checked') === 'true')).toHaveLength(5);
+    expect(boxes().find((b) => /3 more cards/.test(b.textContent ?? ''))).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('opens a line’s rulebook at its page with the rulebook’s words to mark, as a citation does', () => {
+    const router = renderRules('/rules/catan?p=5');
+    fireEvent.click(setupButton());
+    const chip = within(card()).getByRole('link', { name: '5–6 Player Extension, page 3' });
+    expect(chip).toHaveTextContent('5–6 p.3');
+    expect(chip).toHaveAttribute('href', expect.stringMatching(/5-6-player-extension\.pdf#page=3$/));
+    fireEvent.click(chip);
+    expect(router.state.location.pathname).toBe('/rules/catan/5-6-player-extension');
+    expect(router.state.location.search).toBe('?page=3');
+    expect(router.state.location).toMatchObject({
+      state: {
+        quote: 'Assemble the frame as specified in CATAN and add the 4 small sea frame pieces from CATAN 5-6',
+      },
+    });
+    expect(router.state.historyAction).toBe('REPLACE');
+  });
+
+  it('names a line of the game’s own rulebook by its page alone', () => {
+    renderRules('/rules/catan?p=4');
+    fireEvent.click(setupButton());
+    const chip = within(card()).getAllByRole('link', { name: 'Base game, page 3' })[0];
+    expect(chip).toHaveTextContent(/^p\.3$/);
+  });
+
+  it('leaves a click meant for a new tab to the browser', () => {
+    const router = renderRules('/rules/catan?p=4');
+    fireEvent.click(setupButton());
+    fireEvent.click(within(card()).getAllByRole('link', { name: 'Base game, page 3' })[0], { ctrlKey: true });
+    expect(router.state.location.pathname).toBe('/rules/catan');
+  });
+
+  it('opens the PDF itself, in a new tab, when the reader failed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    reader.fails = true;
+    const router = renderRules('/rules/catan?p=4');
+    fireEvent.click(setupButton());
+    const chip = (await within(card()).findAllByRole('link', { name: 'Base game, page 3' }))[0];
+    await vi.waitFor(() => expect(chip).toHaveTextContent('PDF ↗'));
+    expect(chip).toHaveAttribute('target', '_blank');
+    expect(chip).toHaveAttribute('href', expect.stringMatching(/catan\.pdf#page=3$/));
+    fireEvent.click(chip);
+    expect(router.state.location.search).toBe('?p=4');
+  });
+
+  it('puts a game’s rulebook tabs above its title and the buttons', () => {
+    renderRules('/rules/catan?p=4');
+    const tabs = screen.getByRole('navigation', { name: 'Rulebooks' });
+    expect(
+      tabs.compareDocumentPosition(screen.getByRole('heading', { name: 'Catan' })) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(tabs.compareDocumentPosition(setupButton()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+/** Another visit: the page gone, then rendered again. */
+function cleanupAndRender(path: string) {
+  cleanup();
+  return renderRules(path);
+}
