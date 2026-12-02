@@ -176,6 +176,12 @@ test('what takes focus scrolls clear of the bar', async ({ page }) => {
 test('the heading keeps one line from 360px, and the bar its one-line labels at 320px', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto('/');
+  // The heading's line is final once the count has joined it and the display
+  // font has swapped in; measured before, a slow font or load wrapped the
+  // switch onto a second line and failed this on main (the README screenshots'
+  // commit, whose run then uploaded no pictures for visual review).
+  await expect(page.getByText(/^\d+ games?$/).first()).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
   const title = (await page.getByRole('heading', { level: 2, name: 'Our Collection' }).boundingBox())!;
   const toggle = (await page.getByRole('button', { name: 'Show as cards' }).boundingBox())!;
   expect(toggle.y).toBeLessThan(title.y + title.height);
