@@ -6,7 +6,7 @@ import { resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { askRulesAssistant } from '../../eval/ask.ts';
 import type { GoldenEntry } from '../../eval/grading.ts';
-import { main, run } from '../../eval/run-eval.ts';
+import { formatUsage, main, run } from '../../eval/run-eval.ts';
 import { openRulesText } from '../../eval/rulesDb.ts';
 import { quoteProblems } from '../../eval/quotes.ts';
 
@@ -89,6 +89,7 @@ interface Report {
   model: string;
   judge: string;
   runsPerEntry: number;
+  usage: { input: number; cacheWrite: number; cacheRead: number; output: number };
   summary: {
     total: number;
     passed: number;
@@ -158,6 +159,15 @@ afterEach(() => {
   process.exitCode = undefined;
 });
 
+describe('formatUsage', () => {
+  it('says what the answers used and how much of the prompt came from the cache', () => {
+    expect(formatUsage({ input: 100, cacheWrite: 300, cacheRead: 600, output: 50 })).toBe(
+      "Answers' tokens: 100 input, 300 cache write, 600 cache read (60% of the prompt), 50 output",
+    );
+    expect(formatUsage({ input: 0, cacheWrite: 0, cacheRead: 0, output: 0 })).toContain('(0% of the prompt)');
+  });
+});
+
 describe('main', () => {
   it('asks every entry three times as production asks it, grades each, and writes the report', async () => {
     // 3 of 4 pass: 0.75 meets a 0.75 threshold.
@@ -168,6 +178,7 @@ describe('main', () => {
       parts,
       reader: READER,
       message: `question for ${id}?`,
+      onUsage: expect.any(Function) as unknown,
     });
     // Back to back, three of each, with no temperature.
     expect(vi.mocked(askRulesAssistant).mock.calls.map(([, options]) => options)).toEqual([
@@ -213,6 +224,7 @@ describe('main', () => {
       'run 1: judge: same meaning; run 2: judge: same meaning; run 3: judge: same meaning',
     );
     expect(log).toHaveBeenCalledWith(`\nResults written to ${RESULTS_PATH}`);
+    expect(report.usage).toEqual({ input: 0, cacheWrite: 0, cacheRead: 0, output: 0 });
     expect(log).toHaveBeenCalledWith(expect.stringContaining('3/4 passed (75.0%)'));
     expect(log).toHaveBeenCalledWith('pass (3/3)');
     expect(log).toHaveBeenCalledWith('FAIL (0/3)');

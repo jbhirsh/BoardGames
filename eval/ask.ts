@@ -9,6 +9,7 @@
 
 import type Anthropic from '@anthropic-ai/sdk';
 import { onceMore } from '../api/_lib/claude.ts';
+import type { TokenUsage } from '../api/_lib/spend.ts';
 import {
   assembleRulesText,
   streamRulesAnswer,
@@ -24,6 +25,8 @@ export interface AskRulesAssistantOptions {
   reader: RulesTextReader;
   message: string;
   history?: ChatHistoryEntry[];
+  /** Told the tokens the answer used (as the API counted them), once it is in: how the eval learns what a run cost and whether the cache was read. */
+  onUsage?: (usage: TokenUsage) => void;
 }
 
 /** The assistant's answer to one question, as the chat would stream it, in one string. */
@@ -32,10 +35,13 @@ export async function askRulesAssistant(client: Anthropic, options: AskRulesAssi
   return onceMore(async () => {
     const chunks = await streamRulesAnswer(client, { rulesText, message: options.message, history: options.history });
     let answer = '';
+    let usage: TokenUsage | undefined;
     for await (const chunk of chunks) {
+      if (chunk.usage) usage = chunk.usage;
       if (chunk.text) answer += chunk.text;
       if (chunk.stop === 'refusal') throw new Error(`the assistant refused (${chunk.refusal ?? 'no category'})`);
     }
+    if (usage) options.onUsage?.(usage);
     return answer;
   });
 }

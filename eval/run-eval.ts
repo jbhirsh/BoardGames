@@ -47,10 +47,18 @@ import {
 import type { EntryResult, GoldenEntry, GoldenSet, RunResult } from './grading.ts';
 import { JUDGE_MODEL, judgeAnswer } from './judge.ts';
 import { claudeSignIn, parseCliArgs, parseEnvFile } from './cli.ts';
+import type { TokenUsage } from '../api/_lib/spend.ts';
 import { quoteProblems } from './quotes.ts';
 import { openRulesText } from './rulesDb.ts';
 
 const RESULTS_PATH = fileURLToPath(new URL('./results.json', import.meta.url));
+
+/** The answers' tokens in one line, so a run says what it cost and whether the cache was read. */
+export function formatUsage(u: TokenUsage): string {
+  const prompt = u.input + u.cacheWrite + u.cacheRead;
+  const cached = prompt === 0 ? 0 : Math.round((u.cacheRead / prompt) * 100);
+  return `Answers' tokens: ${u.input} input, ${u.cacheWrite} cache write, ${u.cacheRead} cache read (${cached}% of the prompt), ${u.output} output`;
+}
 
 function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -80,7 +88,12 @@ function loadGoldenSet(path: string): GoldenSet | null {
 }
 
 /** One run of one entry: the assistant's answer, graded (by the judge for judge entries). */
-async function runOnce(claude: Anthropic, entry: GoldenEntry, reader: RulesTextReader): Promise<RunResult> {
+async function runOnce(
+  claude: Anthropic,
+  entry: GoldenEntry,
+  reader: RulesTextReader,
+  onUsage: (usage: TokenUsage) => void,
+): Promise<RunResult> {
   let answer = '';
   try {
     answer = await askRulesAssistant(claude, {
@@ -88,6 +101,7 @@ async function runOnce(claude: Anthropic, entry: GoldenEntry, reader: RulesTextR
       parts: entry.parts,
       reader,
       message: entry.question,
+      onUsage,
     });
   } catch (err) {
     return { answer, passed: false, reason: `error: ${errorMessage(err)}`, error: true };
@@ -177,12 +191,19 @@ async function grade(
     return 1;
   }
   const results: EntryResult[] = [];
+  const used: TokenUsage = { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 };
+  const addUsage = (u: TokenUsage) => {
+    used.input += u.input;
+    used.cacheWrite += u.cacheWrite;
+    used.cacheRead += u.cacheRead;
+    used.output += u.output;
+  };
 
   for (const [index, entry] of golden.entries.entries()) {
     process.stdout.write(`[${index + 1}/${golden.entries.length}] ${entry.id} (${entry.matchType}) ... `);
     // Back to back, so the later runs read the first one's cached rules text.
     const runs: RunResult[] = [];
-    for (let run = 0; run < RUNS_PER_ENTRY; run += 1) runs.push(await runOnce(claude, entry, reader));
+    for (let run = 0; run < RUNS_PER_ENTRY; run += 1) runs.push(await runOnce(claude, entry, reader, addUsage));
     const combined = combineRuns(runs);
     console.log(`${combined.passed ? 'pass' : 'FAIL'} (${combined.passes}/${combined.runs})`);
     results.push({
@@ -197,6 +218,7 @@ async function grade(
 
   const summary = summarize(results, options.threshold);
   console.log(`\n${formatScorecard(summary, results)}`);
+  console.log(`\n${formatUsage(used)}`);
 
   const report = {
     generatedAt: new Date().toISOString(),
@@ -204,6 +226,7 @@ async function grade(
     model: RULES_ASSISTANT_MODEL,
     judge: JUDGE_MODEL,
     runsPerEntry: RUNS_PER_ENTRY,
+    usage: used,
     summary,
     results,
   };
