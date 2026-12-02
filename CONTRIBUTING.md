@@ -58,7 +58,7 @@ variables below, in
 | `ANTHROPIC_API_KEY=... TURSO_DATABASE_URL=... TURSO_READ_TOKEN=... npm run eval:write-up` | the write-up drafts (`api/_lib/writeUp.ts`) for ten collection games, each judged by Sonnet for grounding, house style and being a summary rather than the rules, against the collection's own write-up; fails when fewer than 8 of the 10 are free of claims their sources don't support, or on any error, and reports the drafts' latency (real Claude calls, about a dollar or two a run). CI runs it in `eval.yml`'s required job when that code changes, by workload identity |
 | `ANTHROPIC_API_KEY=... TURSO_DATABASE_URL=... TURSO_READ_TOKEN=... npm run eval:tools` | the tools Claude suggests (`api/_lib/toolIdeas.ts`) for ten collection games (three with a score pad the site already has), each judged by Sonnet for being useful to that game, buildable by the site and not already there; fails when fewer than 8 of the 10 games pass, or on any error, and reports the latency (real Claude calls, about a dollar or two a run). CI runs it in `eval.yml`'s required job when that code changes, by workload identity |
 | `npm run bench:cold` | the API's cold start, run under Node 24 as CI does (`npx -y node@24 scripts/bench-cold.ts` when yours differs): `vercel build` offline, then jbhirsh/ci's `probe/node` from a clone of it beside this one, `../ci` (`CI_TOOLING_DIR` names another; `git clone https://github.com/jbhirsh/ci ../ci` once, `git -C ../ci pull` to follow main): the cold phases' medians and the slowest imports. It refuses a `.vercel/` holding a real project link or an `.env.*` file; `bench.yml` runs it in CI |
-| `npm run pr-gif -- <scenario.ts>` | a scenario's before/after GIFs, into `pr-gif/`, to try one before pushing it: PR GIFs (`pr-gif.yml`) records each scenario a PR changes in Actions, and `pr-gif-attach.yml` attaches them to the PR (by hand, PR GIFs records any scenario) |
+| `npm run pr-gif -- <scenario.ts>` | a scenario's before/after GIFs, into `pr-gif/`, to try one before pushing it: `pr-gif.yml` (`PR / Record and Attach GIFs`) records each scenario a PR changes in Actions, and `pr-gif-attach.yml` attaches them to the PR (by hand, `pr-gif-manual.yml` records any scenario) |
 
 The git hooks run lint, Prettier, the layering rules and the type-check on commit, and the
 tests a push can affect plus the build on push; both do nothing when `$CI` is set.
@@ -67,14 +67,14 @@ tests a push can affect plus the build on push; both do nothing when `$CI` is se
 
 | Check (workflow) | What it runs |
 | --- | --- |
-| `ci` (`ci.yml`) | commit messages, pins, lint, Prettier, layering, type-check, GraphQL codegen and database migrations drift, type coverage, unit tests with coverage (the axe suite included), unmeasured source files, build, `npm audit --omit=dev` (critical only) |
+| Lint, Test, Build and Audit (`ci.yml`, job `ci`) | commit messages, pins, lint, Prettier, layering, type-check, GraphQL codegen and database migrations drift, type coverage, unit tests with coverage (the axe suite included), unmeasured source files, build, `npm audit --omit=dev` (critical only) |
 | Claude Review (`claude-review.yml`) | jbhirsh/ci's AI review, skipped (and passing) on a draft until the `claude-review` label is added, then on every push of a ready PR; this repo's guide is `.github/claude-review.md` |
 | StrykerJS (`mutation.yml`) | mutation testing of the lines a PR changed; the monthly full sweep (`mutation-sweep.yml`) isn't a PR check |
 | E2E Tests (Playwright) (`e2e.yml`) | the e2e suite in WebKit, on a desktop and an iPhone, and the screenshots visual review compares |
 | Answer-Quality Eval (`eval.yml`) | the rules assistant against the golden set, the write-up drafts against ten games' sources (at least 8 of 10 grounded) and the tool suggestions for ten games (at least 8 of 10 with sound tools), each when its own code changes |
-| PR description (`pr-description.yml`) | the PR's description held to the shared shape (jbhirsh/ci's `PR description`) |
-| `Visual changes` (`visual-review.yml`) | visual review: this PR's screenshots against main's, with the before/after table in its description; a commit status from GitHub Actions, not a check run |
-| Secret scan, `semgrep-cloud-platform/scan`, Vercel, API smoke test | secrets, static analysis, the deploy, and its live API (`smoke.yml`) |
+| `Description Check` (`pr-description.yml`, the row `PR / Description Check`) | the PR's description held to the shared shape (jbhirsh/ci's `pr-template`) |
+| `Visual changes` (`pr-screens.yml`'s `PR / Screens Check` and `visual-review.yml`) | visual review: this PR's screenshots against main's, with the before/after table in its description; a commit status from GitHub Actions, not a check run |
+| `Gitleaks` and `Semgrep` (`code-security.yml`, the rows `Code Security / Gitleaks` and `Code Security / Semgrep`), Vercel, API smoke test | secrets, static analysis (Semgrep's free CLI, no account), the deploy, and its live API (`smoke.yml`) |
 
 The CI tooling is shared with fog-and-frontier and sift from
 [jbhirsh/ci](https://github.com/jbhirsh/ci); this repo's settings for each tool are its key in
@@ -145,7 +145,8 @@ The CI tooling is shared with fog-and-frontier and sift from
   commit status, not a check run: add it by that name, with its integration on any source (or
   GitHub Actions).
 - **Pages:** Settings, Pages: Deploy from a branch, `job-reports`, `/ (root)`, for each job's
-  report.
+  report. `job-reports.yml` publishes them when CI, E2E or the smoke test finishes, so a PR's
+  checks list shows no row for it.
 - **The shared Claude rules:** sessions read them from jbhirsh/ci; on your own computer, link
   them once as its `CONTRIBUTING.md` says ("The shared Claude rules").
 - **Blame:** `git config blame.ignoreRevsFile .git-blame-ignore-revs`, so local blame skips the
