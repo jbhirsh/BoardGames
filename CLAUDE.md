@@ -45,8 +45,23 @@ changing the module.
   fixture (unit tests, e2e, visual review, the GIFs, the evals' inputs): it is not production data,
   and editing it changes nothing on the site or in any database. On the site the owner moves games in from the wishlist and
   changes any collection game's group and due label, or removes it (below); its name, write-up,
-  rulebooks and games inside it still change only by a one-off script. A development database
-  has no collection until one is imported into it.
+  rulebooks and games inside it change by an edit to the live data (next bullet), never a
+  migration. A development database has no collection until one is imported into it.
+- **Read and edit the live data directly; a migration is only for the database's shape** (#443).
+  The project's cloud environment holds a Turso token as a network secret, so a thread sends
+  `POST https://<host>/v2/pipeline` with `{"requests":[{"type":"execute","stmt":{"sql":"..."}},{"type":"close"}]}`
+  and **no `Authorization` header**: the proxy adds it, never ask for or look for the token. The
+  exact hosts (a wildcard doesn't match): production
+  `boardgames-production-vercel-icfg-fwnp4f4ps1mnl8jpl96tb57b.aws-us-east-1.turso.io`, preview
+  `boardgames-preview-vercel-icfg-fwnp4f4ps1mnl8jpl96tb57b.aws-us-east-1.turso.io`. The token
+  reads, adds and updates every table, no deletes or schema changes, and expires in 30 days
+  (when reads fail, tell Jess). Rules:
+  - Try an edit on preview first. Ask Jess before changing anything visitors see, and give her
+    the old values in your reply so it can be reversed.
+  - Read the row first and keep related columns in step (`players` text with its min and max,
+    a sub-game's own).
+  - Never read `auth_*` rows (sessions, login tokens) or print them, though the token allows it.
+  - Never delete a game this way (Remove, below, also removes its files).
 - **The owner moves games on the site** (`moveGame`, `api/_resolvers/moves.ts`, #375): wishlist
   to Coming Soon to the collection, never back. Every collection game, imported or moved, takes
   the owner's pencil (Change details, `setCollectionDetails`, with It's arrived on Coming Soon) and
@@ -91,7 +106,7 @@ changing the module.
   are missing or misplaced.
 - **Emailed links never change state on a GET**: mail scanners follow every URL, so approve and
   deny links open app pages that only read until their button sends the mutation.
-- **The database changes only through migrations**: edit `api/_db/schema.ts`, then
+- **The database's shape changes only through migrations** (its data changes by direct edit, above): edit `api/_db/schema.ts`, then
   `npm run db:generate` and commit `drizzle/`. Vercel's build applies them once the app has
   built (`vercel.json`'s `buildCommand`): production's only from main's code, and preview's
   from every PR's preview, which all share it (`scripts/db-migrate.ts` says what that risks).
