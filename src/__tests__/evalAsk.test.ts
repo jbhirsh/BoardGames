@@ -57,6 +57,22 @@ beforeEach(() => {
 });
 
 describe('askRulesAssistant', () => {
+  it('tells onUsage the tokens the answer used, once, as the API counted them', async () => {
+    const seen: unknown[] = [];
+    sdk.plays = [
+      [
+        {
+          type: 'message_start',
+          message: { usage: { input_tokens: 3, cache_creation_input_tokens: 100, cache_read_input_tokens: 0 } },
+        },
+        text('Seven.'),
+        stop('end_turn'),
+      ],
+    ];
+    await askRulesAssistant(client, { slug: 'uno', reader, message: 'q', onUsage: (u) => seen.push(u) });
+    expect(seen).toEqual([{ input: 3, cacheWrite: 100, cacheRead: 0, output: 1 }]);
+  });
+
   it("loads the rules text, streams the answer on the run's client, and joins its text", async () => {
     sdk.plays = [[text('Seven '), text('cards.'), stop('end_turn')]];
 
