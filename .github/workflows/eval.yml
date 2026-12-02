@@ -167,7 +167,7 @@ jobs:
           ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/anthropic-identity.jwt
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_READ_TOKEN: ${{ secrets.TURSO_READ_TOKEN }}
-        run: npm run eval:rulebook
+        run: npm run eval:rulebook -- --games codenames,mysterium,one-night-werewolf,poetry-for-neanderthals,taco-goat-cheese-pizza,taboo,uno,ticket-to-ride,risk,cranium,love-letter
 
       # Runs even when the rules eval failed, so one run grades both; its
       # gate (at least 8 of 10 drafts grounded, no errors) fails the job too.

@@ -82,7 +82,7 @@ export interface BlindDeps {
   fetchPdf: (url: string) => Promise<Uint8Array>;
   textOf: (bytes: Uint8Array, key: string) => Promise<string>;
   /** Whether a found text is the stored one's game, which text overlap can't tell for another printing. */
-  sameGame: (stored: string, found: string) => Promise<boolean>;
+  sameGame: (name: string, stored: string, found: string) => Promise<boolean>;
 }
 
 /** One game's blind search against its stored text. */
@@ -103,7 +103,7 @@ export async function blindSearch(
     if (classify(found) === 'same')
       return { id: game.id, outcome: 'same', host: best.host, url: best.url, overlap: found, why: null };
     // Under the same-text line the game decides: its own rules in another printing are a find, another game's are not.
-    const outcome = (await deps.sameGame(stored, foundText)) ? 'different-edition' : 'wrong';
+    const outcome = (await deps.sameGame(game.name, stored, foundText)) ? 'different-edition' : 'wrong';
     return { id: game.id, outcome, host: best.host, url: best.url, overlap: found, why: null };
   } catch (e) {
     // A pick that couldn't be fetched or read is one the owner could not have approved.
