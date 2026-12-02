@@ -10,6 +10,8 @@ on:
   # code changed, and never a draft: the rules assistant's (eval/, npm run
   # eval), the write-up drafts' (eval/write-up/, npm run eval:write-up,
   # #391) and the tool suggestions' (eval/tools/, npm run eval:tools, #391).
+  # The rulebook finder's own eval (eval/find-rulebook/) grades nothing here: it
+  # is not the assistant's code and runs by hand (#391).
   # For each, .github/scripts/eval-should-grade.mjs makes the call
   # from its own paths: when a PR opens ready, is reopened or is marked
   # ready, if the PR touches those paths; and on a later push only if they
@@ -90,7 +92,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
           node .github/scripts/eval-should-grade.mjs
-          api/_lib/rulesAssistant.ts api/_lib/claude.ts api/_db/rulesText.ts eval ':(exclude)eval/write-up' ':(exclude)eval/tools' ':(exclude)eval/shared.ts'
+          api/_lib/rulesAssistant.ts api/_lib/claude.ts api/_db/rulesText.ts eval ':(exclude)eval/write-up' ':(exclude)eval/tools' ':(exclude)eval/find-rulebook' ':(exclude)eval/shared.ts'
           >> "$GITHUB_OUTPUT"
 
       # The write-up drafts: the drafting module (api/_lib/writeUp.ts, its
