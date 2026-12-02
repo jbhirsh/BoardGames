@@ -112,6 +112,11 @@ The CI tooling is shared with fog-and-frontier and sift from
   `turso db tokens create <preview-db> --read-only`). Index files for `production` runs from `main` only.
   A preview run falls back to `PREVIEW_TURSO_DATABASE_URL` and `PREVIEW_TURSO_AUTH_TOKEN` when the
   `TURSO_PREVIEW_*` pair is missing, so the preview pair isn't needed if that token can write.
+- **Previews skip pushes that can't change the site** (Vercel's free plan allows 100
+  deployments a day, production's included): `vercel.json`'s `ignoreCommand`
+  (`scripts/vercel-ignore.ts`) skips a preview when only tests, CI files, docs or evals changed
+  since the branch's last deployment, and builds whenever it can't tell. Nothing to set up; a
+  skipped push has no preview, so no smoke test or performance probe.
 - **Actions secrets:** `VERCEL_AUTOMATION_BYPASS_SECRET` (lets the
   smoke test through Vercel Authentication on previews) and `BOT_PR_TOKEN`, a fine-grained token
   for this repository with Contents, Pull requests and Issues read and write and Actions read,

@@ -2,6 +2,7 @@
   "outputDirectory": "dist",
   "framework": "vite",
   "buildCommand": "npm run build && node scripts/check-auth-env.ts && node scripts/check-blob-env.ts && npm run db:migrate && npm run bgg-refresh",
+  "ignoreCommand": "node scripts/vercel-ignore.ts",
   "devCommand": "npx vite --port $PORT",
   "functions": {
     "api/graphql.ts": {
