@@ -6,12 +6,13 @@ import { useCopyLink } from '../hooks/useCopyLink';
 import { usePoll } from '../hooks/usePoll';
 import { allBallots, leaders, orderKeys, pollEntries, votersByKey } from '../utils/poll';
 import AddGameSheet from './AddGameSheet';
+import { ShareIcon } from './Icons';
 import { LoadingRows } from './LoadingList';
 import Notice from './Notice';
 import PollGameCard from './PollGameCard';
 import VoterNameSheet from './VoterNameSheet';
-import { sheetMainClass, sheetQuietClass } from './formClasses';
-import { pageDescClass, pageHeaderClass, pageTitleClass } from './sharedClasses';
+import { sheetQuietClass } from './formClasses';
+import { pageDescClass, pageHeaderClass, pageTitleClass, tapTargetClass } from './sharedClasses';
 
 const chipClass = 'inline-flex h-7 items-center rounded-full bg-surface2 px-3 text-[12px] font-medium text-text2';
 
@@ -70,7 +71,18 @@ export default function PollPage() {
       <meta name="referrer" content="no-referrer" />
       <main className="flex flex-col gap-5 pb-8">
         <header className="flex flex-col gap-3">
-          <h1 className={`${pageTitleClass} mb-0!`}>{poll?.title ?? 'Game night'}</h1>
+          <div className="flex items-start justify-between gap-3">
+            <h1 className={`${pageTitleClass} mb-0!`}>{poll?.title ?? 'Game night'}</h1>
+            {poll && collectionStatus === 'loaded' && (
+              <button
+                type="button"
+                className={`${sheetQuietClass} flex h-8! w-auto! flex-none items-center gap-1.5 px-3 ${tapTargetClass}`}
+                onClick={() => void copy(link)}
+              >
+                <ShareIcon /> {copied ? 'Link copied' : 'Copy link'}
+              </button>
+            )}
+          </div>
           {poll && (
             <div className="flex flex-wrap items-center gap-2">
               <span className={chipClass}>{ballots.length} voted</span>
@@ -84,6 +96,15 @@ export default function PollPage() {
                     Change
                   </button>
                 </span>
+              )}
+              {collectionStatus === 'loaded' && (
+                <button
+                  type="button"
+                  className={`${sheetQuietClass} ml-auto h-8! w-auto! flex-none px-3 ${tapTargetClass}`}
+                  onClick={() => setAdding(true)}
+                >
+                  + Add a game
+                </button>
               )}
             </div>
           )}
@@ -142,7 +163,7 @@ export default function PollPage() {
               </div>
             )}
             <p className="-mb-2 text-[13px] text-text2">Tick every game you'd play.</p>
-            <ul className="flex flex-col gap-3.5">
+            <ul className="divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface shadow-(--shadow-sm)">
               {shown.map((entry) => (
                 <PollGameCard
                   key={entry.key}
@@ -153,25 +174,9 @@ export default function PollPage() {
                 />
               ))}
             </ul>
-            <button
-              type="button"
-              className={`${sheetQuietClass} w-auto! self-center px-6`}
-              onClick={() => setAdding(true)}
-            >
-              + Add a game
-            </button>
-            <div className="flex items-center gap-2 rounded-panel border border-border bg-surface p-2.5 shadow-(--shadow-sm)">
-              <div className="flex min-h-11 min-w-0 flex-1 items-center rounded-xl bg-surface2 px-3 py-1.5 text-[12.5px] text-text2 select-all">
-                <span className="wrap-anywhere">{link.replace(/^https?:\/\//, '')}</span>
-              </div>
-              <button
-                type="button"
-                className={`${sheetMainClass} w-auto! min-w-28 flex-none`}
-                onClick={() => void copy(link)}
-              >
-                {copied ? 'Link copied' : 'Copy link'}
-              </button>
-            </div>
+            <p className="text-center text-[12.5px] text-text3 select-all">
+              <span className="wrap-anywhere">{link.replace(/^https?:\/\//, '')}</span>
+            </p>
           </>
         )}
       </main>

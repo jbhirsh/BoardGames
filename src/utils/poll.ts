@@ -27,8 +27,8 @@ export interface PollEntry {
   dur: string;
   /** The shelf's one line for it; an added game has none. */
   short: string | null;
-  /** The fuller description a card's More opens, for a shelf game. */
-  desc: string | null;
+  /** The shelf's own game, whose write-up a card's More opens and whose difficulty it shows, as the collection's card does; null for an added game. */
+  game: Game | null;
   img: string | undefined;
   awards: Award[];
   /** Who added it, for a game that came from BoardGameGeek. */
@@ -41,7 +41,7 @@ const fromShelf = (g: Game): PollEntry => ({
   players: g.players,
   dur: g.dur,
   short: g.short || null,
-  desc: g.desc || null,
+  game: g,
   img: g.img,
   awards: g.awards ?? [],
   addedBy: null,
@@ -78,7 +78,7 @@ export function pollEntries(poll: PollLike, collection: readonly Game[]): PollEn
               players: added.players,
               dur: added.dur,
               short: null,
-              desc: null,
+              game: null,
               img: added.img ?? undefined,
               awards: added.awards.map((a) => ({
                 name: a.name,
