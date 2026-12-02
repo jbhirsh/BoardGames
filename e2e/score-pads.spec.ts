@@ -133,7 +133,9 @@ test('Love Letter counts favor tokens, sets the tokens to win by the players, an
   await page.getByRole('button', { name: 'Give Ana a token' }).click();
   await page.getByRole('button', { name: 'Give Ben a token' }).click();
   // The count is fixed once a token is given: a tap says why.
-  await page.getByRole('group', { name: 'Players' }).getByRole('button', { name: '3' }).click();
+  // The button is aria-disabled but still takes the tap (it answers with the message), which
+  // Playwright's click would wait on forever as not enabled, so the click is dispatched.
+  await page.getByRole('group', { name: 'Players' }).getByRole('button', { name: '3' }).dispatchEvent('click');
   await expect(page.getByText(/Start a new game to change the players/)).toBeVisible();
   for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Give Ana a token' }).click();
   await expect(page.getByRole('status')).toHaveText('Ana wins with 6 tokens.');
