@@ -13,7 +13,8 @@
 // a score pad of their own (7 Wonders, Ticket to Ride, Dominion), which the
 // model must not suggest again; games that suit a tool (Azul's factories,
 // Pandemic's outbreaks, Catan's trades and robber); and short or party games
-// that may need none (Love Letter, Exploding Kittens).
+// that may need none (One Night Werewolf, Exploding Kittens). Love Letter left this list
+// when it got a token pad of its own.
 //
 // Usage: `npm run eval:tools`. Signs in as eval/write-up/run.ts does: the
 // eval's own ANTHROPIC_API_KEY locally (in the environment or .env.local),
@@ -61,7 +62,7 @@ export const EVAL_GAMES = [
   'pandemic',
   'catan',
   'mysterium',
-  'love-letter',
+  'one-night-werewolf',
   'exploding-kittens',
   'suspicion',
 ];
