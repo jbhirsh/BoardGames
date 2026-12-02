@@ -649,3 +649,10 @@ describe('isColumnSort', () => {
     for (const s of ['az', 'group', 'quick', 'long', 'votes'] as const) expect(isColumnSort(s)).toBe(false);
   });
 });
+
+describe('player count filter with expansions that add seats', () => {
+  it.each([5, 6])('keeps Dominion at %i players, through Intrigue', (players) => {
+    const names = filterGames(SHELF, makeState({ players })).map((g) => g.name);
+    expect(names).toContain('Dominion');
+  });
+});
