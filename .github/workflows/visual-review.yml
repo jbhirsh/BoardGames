@@ -1,45 +1,44 @@
-# Visual review (jbhirsh/ci#64): each PR's screenshots, from E2E's
-# `E2E Tests (Playwright)` job, against main's of the commit it's built on,
-# as a before/after table in the PR's description and the `Visual changes`
-# status; a mockup's table goes to its issue. jbhirsh/ci's reusable
-# workflow does it all, from main's copy of this file: it checks out no PR
-# code and reads the shots as bytes from the runs' artifacts. Its settings
-# are the `visual-review` key of .github/ci.json.
-#
-# Triggers:
-#   - E2E finishing, on a PR, a push to main (which settles the PRs and
-#     mockups waiting on that commit) or a mockup run;
-#   - a description edit, and auto-merge turned on or off (which accepts or
-#     blocks a change).
-# A workflow_run workflow runs only from main, so the PR adding it couldn't
-# get a status from it. No `paths:` filter: `Visual changes` is a required
-# status, which never reports if a filter skips the workflow.
-#
-# pull_request_target runs main's code with a write token, so it's in
-# autofix.exempt (.github/ci.json): autofix never acts on its runs.
-# BOT_PR_TOKEN only uploads the pictures in a comment, as GitHub attaches
-# files only for a person's token; the Actions token writes the status and
-# the description, which starts no workflow.
 name: Visual review
 
+# Visual review (ci#64) after a screenshot run: when E2E or the GIF bot
+# finishes, each PR's screenshots are compared with main's, the `Visual
+# changes` status is set and the before/after table goes into the PR's
+# description. Runs from the default branch's copy of this file, on events
+# GitHub starts there, so a PR can't change it, and never checks out or runs
+# a PR's code. Several workflows are named PR (the description, revision and
+# screens checks, the GIFs), so the job runs only for the GIF bot's runs
+# (pr-gif.yml) of those, and never for its own kind: a run of this workflow
+# is named Visual review, so it can't wake itself.
+#
+# A run here belongs to main, so it shows no row on a PR; the row a PR shows
+# is pr-screens.yml's "PR / Screens Check". Both run the same action, and
+# take turns on a PR's description.
+#
+# This is the canonical copy every app holds (sync/manifest.json); change it
+# in jbhirsh/ci, never in an app.
 on:
   workflow_run:
-    workflows: [E2E]
+    workflows: [E2E, PR]
     types: [completed]
-  pull_request_target:
-    types: [edited, auto_merge_enabled, auto_merge_disabled]
 
 permissions: {}
 
 jobs:
-  review:
+  screens:
+    name: Screens Check
+    if: github.event.workflow_run.name != 'PR' || contains(github.event.workflow_run.path, '/pr-gif.yml')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
     permissions:
       actions: read
-      # enable.mjs turns Dependabot's auto-merge on once nothing changed.
-      contents: write
+      contents: read
       statuses: write
       pull-requests: write
       issues: write
-    uses: jbhirsh/ci/.github/workflows/visual-review.yml@main
-    secrets:
-      bot-pr-token: ${{ secrets.BOT_PR_TOKEN }}
+    concurrency:
+      group: visual-review-${{ github.repository }}-${{ github.event.workflow_run.pull_requests[0].number || github.event.workflow_run.id }}
+      cancel-in-progress: false
+    steps:
+      - uses: jbhirsh/ci/visual-review/all@main
+        with:
+          upload-token: ${{ secrets.BOT_PR_TOKEN }}
