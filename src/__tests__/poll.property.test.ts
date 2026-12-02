@@ -11,7 +11,7 @@ const entry = (key: string): PollEntry => ({
   players: '2',
   dur: '',
   short: null,
-  desc: null,
+  game: null,
   img: undefined,
   awards: [],
   addedBy: null,

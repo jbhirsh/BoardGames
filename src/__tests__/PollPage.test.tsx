@@ -3,6 +3,7 @@ import { render, screen, waitFor, within, fireEvent } from '@testing-library/rea
 import { MemoryRouter, Route, Routes } from 'react-router';
 import PollPage from '../components/PollPage';
 import type { PollData } from '../client/pollApi';
+import { FilterProvider } from '../context/FilterContext';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { LOADING, SHELF } from './helpers/collection';
 import { gqlError, operations, stubGraphql, type Handlers } from './helpers/graphqlFetch';
@@ -31,9 +32,11 @@ function renderPage(over: Partial<React.ComponentProps<typeof CollectionFixture>
   return render(
     <CollectionFixture {...over}>
       <MemoryRouter initialEntries={[`/poll/${ID}`]}>
-        <Routes>
-          <Route path="/poll/:id" element={<PollPage />} />
-        </Routes>
+        <FilterProvider>
+          <Routes>
+            <Route path="/poll/:id" element={<PollPage />} />
+          </Routes>
+        </FilterProvider>
       </MemoryRouter>
     </CollectionFixture>,
   );
@@ -64,6 +67,26 @@ describe('the poll page', () => {
     expect(screen.getByRole('status')).toHaveTextContent(`Leading${second.name}2 votes`);
     expect(screen.getByText('2 voted')).toBeInTheDocument();
     expect(screen.getByText(/^Closes Jan 8/)).toBeInTheDocument();
+  });
+
+  it("opens the collection's full entry on More, and shows the game's difficulty", async () => {
+    answers();
+    renderPage();
+    await screen.findByRole('heading', { level: 1, name: 'Friday night' });
+    const more = within(card(first.name)).getByRole('button', { name: `More about ${first.name}` });
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(more);
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+    for (const section of first.detail) {
+      expect(within(card(first.name)).getByRole('heading', { name: section.heading })).toBeInTheDocument();
+    }
+  });
+
+  it("puts Add a game on the pills' line", async () => {
+    answers();
+    renderPage();
+    const pills = (await screen.findByText('2 voted')).parentElement!;
+    expect(pills).toContainElement(screen.getByRole('button', { name: '+ Add a game' }));
   });
 
   it('says so when nobody has voted yet', async () => {
