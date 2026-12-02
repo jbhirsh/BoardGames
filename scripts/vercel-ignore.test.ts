@@ -4,12 +4,15 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { changedFiles, isIgnorable, shouldBuild } from './vercel-ignore.ts';
+import { changedFiles, fetchCommit, firstPushBase, isIgnorable, shouldBuild, type Deps } from './vercel-ignore.ts';
 
 const A = 'a'.repeat(40);
 const B = 'b'.repeat(40);
 const PREVIEW = { VERCEL_ENV: 'preview', VERCEL_GIT_PREVIOUS_SHA: A, VERCEL_GIT_COMMIT_SHA: B };
-const diffing = (files: string[] | null) => () => files;
+const diffing = (files: string[] | null, base: string | null = A): Deps => ({
+  diff: () => files,
+  base: async () => base,
+});
 
 describe('isIgnorable', () => {
   it.each([
@@ -51,27 +54,76 @@ describe('isIgnorable', () => {
 });
 
 describe('shouldBuild', () => {
-  it('skips a push of only ignorable files, or of none', () => {
-    expect(shouldBuild(PREVIEW, diffing(['README.md', 'e2e/home.spec.ts']))).toBe(false);
-    expect(shouldBuild(PREVIEW, diffing([]))).toBe(false);
+  it('skips a push of only ignorable files, or of none', async () => {
+    expect(await shouldBuild(PREVIEW, diffing(['README.md', 'e2e/home.spec.ts']))).toBe(false);
+    expect(await shouldBuild(PREVIEW, diffing([]))).toBe(false);
   });
 
-  it('builds when any file may reach the site', () => {
-    expect(shouldBuild(PREVIEW, diffing(['README.md', 'src/App.tsx']))).toBe(true);
+  it('builds when any file may reach the site', async () => {
+    expect(await shouldBuild(PREVIEW, diffing(['README.md', 'src/App.tsx']))).toBe(true);
   });
 
-  it('always builds production and anything that is not a preview', () => {
+  it('always builds production and anything that is not a preview', async () => {
     for (const VERCEL_ENV of ['production', 'development', undefined]) {
-      expect(shouldBuild({ ...PREVIEW, VERCEL_ENV }, diffing([]))).toBe(true);
+      expect(await shouldBuild({ ...PREVIEW, VERCEL_ENV }, diffing([]))).toBe(true);
     }
   });
 
-  it('builds when it cannot tell: no previous deployment, a bad sha, a git error', () => {
-    expect(shouldBuild({ ...PREVIEW, VERCEL_GIT_PREVIOUS_SHA: '' }, diffing([]))).toBe(true);
-    expect(shouldBuild({ ...PREVIEW, VERCEL_GIT_PREVIOUS_SHA: undefined }, diffing([]))).toBe(true);
-    expect(shouldBuild({ ...PREVIEW, VERCEL_GIT_COMMIT_SHA: undefined }, diffing([]))).toBe(true);
-    expect(shouldBuild({ ...PREVIEW, VERCEL_GIT_PREVIOUS_SHA: '--output=x' }, diffing([]))).toBe(true);
-    expect(shouldBuild(PREVIEW, diffing(null))).toBe(true);
+  it('builds when it cannot tell: a bad sha, a git error', async () => {
+    expect(await shouldBuild({ ...PREVIEW, VERCEL_GIT_COMMIT_SHA: undefined }, diffing([]))).toBe(true);
+    expect(await shouldBuild({ ...PREVIEW, VERCEL_GIT_PREVIOUS_SHA: '--output=x' }, diffing([]))).toBe(true);
+    expect(await shouldBuild(PREVIEW, diffing(null))).toBe(true);
+  });
+
+  it("compares a branch's first push with its base, and builds when there is none", async () => {
+    const first = { ...PREVIEW, VERCEL_GIT_PREVIOUS_SHA: undefined };
+    expect(await shouldBuild(first, diffing(['README.md']))).toBe(false);
+    expect(await shouldBuild(first, diffing(['src/App.tsx']))).toBe(true);
+    expect(await shouldBuild({ ...first, VERCEL_GIT_PREVIOUS_SHA: '' }, diffing(['README.md']))).toBe(false);
+    expect(await shouldBuild(first, diffing([], null))).toBe(true);
+  });
+
+  it('does not look for a base when the branch has a previous deployment', async () => {
+    const deps = { diff: () => [], base: async () => Promise.reject(new Error('asked')) } satisfies Deps;
+    expect(await shouldBuild(PREVIEW, deps)).toBe(false);
+  });
+});
+
+describe('firstPushBase', () => {
+  const OWNER = { VERCEL_GIT_REPO_OWNER: 'jbhirsh', VERCEL_GIT_REPO_SLUG: 'BoardGames' };
+  const answering = (body: unknown, ok = true) => {
+    const urls: string[] = [];
+    const fake = (async (url: string) => {
+      urls.push(url);
+      return { ok, json: async () => body };
+    }) as unknown as typeof fetch;
+    return { fake, urls };
+  };
+
+  it("reads the pull request's base commit from GitHub", async () => {
+    const { fake, urls } = answering({ base: { sha: A } });
+    // The fetch of that commit then fails offline, which is a null: it builds.
+    expect(await firstPushBase({ ...OWNER, VERCEL_GIT_PULL_REQUEST_ID: '431' }, fake)).toBeNull();
+    expect(urls).toEqual(['https://api.github.com/repos/jbhirsh/BoardGames/pulls/431']);
+  });
+
+  it.each([
+    ['an answer that is not ok', { base: { sha: A } }, false],
+    ['no base', {}, true],
+    ['a base with no commit', { base: { sha: 'main' } }, true],
+    ['a body that is not an object', null, true],
+  ])('has no base for %s', async (_name, body, ok) => {
+    expect(await firstPushBase({ ...OWNER, VERCEL_GIT_PULL_REQUEST_ID: '1' }, answering(body, ok).fake)).toBeNull();
+  });
+
+  it('has no base when GitHub is unreachable or the names are not safe', async () => {
+    const down = (async () => {
+      throw new Error('offline');
+    }) as unknown as typeof fetch;
+    expect(await firstPushBase({ ...OWNER, VERCEL_GIT_PULL_REQUEST_ID: '1' }, down)).toBeNull();
+    expect(await firstPushBase({ VERCEL_GIT_PULL_REQUEST_ID: '1' })).toBeNull();
+    expect(await firstPushBase({ ...OWNER, VERCEL_GIT_REPO_SLUG: 'a b;c' })).toBeNull();
+    expect(await firstPushBase({ ...OWNER, VERCEL_GIT_PULL_REQUEST_ID: '1/../x' })).toBeNull();
   });
 });
 
@@ -105,6 +157,24 @@ describe('changedFiles', () => {
       expect(changedFiles(first, second)).toEqual(['src/b c.ts']);
       expect(changedFiles(second, third)).toEqual([]);
       expect(changedFiles('c'.repeat(40), third)).toBeNull();
+    } finally {
+      process.chdir(cwd);
+    }
+  });
+
+  it('fetches a ref of another repository into the clone, and says null for one it cannot reach', () => {
+    const source = repo();
+    writeFileSync(join(source.dir, 'a.txt'), '1');
+    source.git('add', 'a.txt');
+    source.git('commit', '-qm', 'one');
+    const sha = source.git('rev-parse', 'HEAD');
+    const branch = source.git('rev-parse', '--abbrev-ref', 'HEAD');
+    const clone = repo();
+    const cwd = process.cwd();
+    process.chdir(clone.dir);
+    try {
+      expect(fetchCommit(source.dir, branch)).toBe(sha);
+      expect(fetchCommit(source.dir, 'nothing-here')).toBeNull();
     } finally {
       process.chdir(cwd);
     }
