@@ -77,10 +77,9 @@
       "the answer-quality eval (it needs the model keys)"
     ],
     "exempt": {
-      "PR description": "A description is text, not code: a failure is the author's to fix in the PR's description, not a change autofix can make.",
-      "Visual review": "Runs on pull_request_target and workflow_run from main's code; a picture changing is the owner's to look at, not a fix to make.",
-      "PR GIFs": "Records the PR's GIF scenarios; a failed recording is a scenario or the app to look at, not code autofix can fix.",
-      "PR changes": "PR changes: reads the PR as data, runs none of its code."
+      "Visual review": "Runs on workflow_run from main's code; a picture changing is the owner's to look at, not a fix to make.",
+      "PR": "The PR workflows (description, revision and screens checks, the GIFs) share the name PR: a description is text, a picture is the owner's to look at, a recording is a scenario or the app to look at, and PR changes reads the PR as data. None is a change autofix can make.",
+      "Code Security": "A leaked secret needs rotating, not a code change, and a Semgrep finding is fixed or allowlisted in jbhirsh/ci's semgrep/scan.ts: neither is a change autofix can make."
     }
   },
   "unmeasured": {
