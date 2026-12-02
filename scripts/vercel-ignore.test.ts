@@ -20,6 +20,7 @@ describe('isIgnorable', () => {
     'CLAUDE.md',
     '.github/workflows/ci.yml',
     '.github/ci.json',
+    '.github/workflows/e2e.yml',
     'docs/screenshots/home.png',
     'eval/golden-set.json',
     'e2e/admin.spec.ts',
@@ -33,6 +34,8 @@ describe('isIgnorable', () => {
 
   it.each([
     'src/App.tsx',
+    '.github/workflows/smoke.yml',
+    '.github/workflows/smoke-skipped.yml',
     'api/_schema.graphql',
     'api/_db/schema.ts',
     'drizzle/0011_x.sql',
