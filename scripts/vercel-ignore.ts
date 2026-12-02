@@ -25,7 +25,8 @@
 //   VERCEL_GIT_PULL_REQUEST_ID, VERCEL_GIT_REPO_OWNER, VERCEL_GIT_REPO_SLUG
 //                              where a first push's base comes from
 //
-// What the site never reads is IGNORABLE below. Nothing under scripts/ is
+// What the site never reads is IGNORABLE below. The smoke workflows are left
+// out of it (a change to them must be smoke-tested). Nothing under scripts/ is
 // listed (the build command runs several of them), nor e2e/fixtures/
 // (vite.config.ts imports files.ts), nor a config file.
 
@@ -37,7 +38,7 @@ export type Env = Record<string, string | undefined>;
 const IGNORABLE: RegExp[] = [
   /\.md$/, // docs, CLAUDE.md, the PR template
   /^docs\//, // the README's screenshots
-  /^\.github\//, // workflows and CI settings
+  /^\.github\/(?!workflows\/smoke)/, // workflows and CI settings, but not the smoke workflows: a change to them is smoke-tested
   /^eval\//, // the answer-quality evals
   /^e2e\/[^/]+\.(spec|shots)\.ts$/, // Playwright specs; not e2e/fixtures/
   /(^|\/)__tests__\//, // unit tests and their helpers

@@ -116,8 +116,10 @@ The CI tooling is shared with fog-and-frontier and sift from
   deployments a day, production's included): `vercel.json`'s `ignoreCommand`
   (`scripts/vercel-ignore.ts`) skips a preview when only tests, CI files, docs or evals changed
   since the branch's last deployment (a first push: since its PR's base, or main), and builds
-  whenever it can't tell. Nothing to set up; a
-  skipped push has no preview, so no smoke test or performance probe.
+  whenever it can't tell. Nothing to set up. A skipped push has no preview, so no performance
+  probe; `smoke-skipped.yml` reports the required `API smoke test` as passed on it, reading
+  Vercel's "Canceled by Ignored Build Step" status (it runs from `main`, so a change to it takes
+  effect once merged). A change to a smoke workflow is never skipped.
 - **Actions secrets:** `VERCEL_AUTOMATION_BYPASS_SECRET` (lets the
   smoke test through Vercel Authentication on previews) and `BOT_PR_TOKEN`, a fine-grained token
   for this repository with Contents, Pull requests and Issues read and write and Actions read,
