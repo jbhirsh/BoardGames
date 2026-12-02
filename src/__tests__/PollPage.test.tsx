@@ -6,6 +6,8 @@ import type { PollData } from '../client/pollApi';
 import { FilterProvider } from '../context/FilterContext';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { LOADING, SHELF } from './helpers/collection';
+import { WEIGHED_GAMES } from './helpers/wishlist';
+import { difficultyOf } from '../utils/difficulty';
 import { gqlError, operations, stubGraphql, type Handlers } from './helpers/graphqlFetch';
 
 // The poll page (#291): the games a poll holds, who ticked what, the first
@@ -80,6 +82,51 @@ describe('the poll page', () => {
     for (const section of first.detail) {
       expect(within(card(first.name)).getByRole('heading', { name: section.heading })).toBeInTheDocument();
     }
+  });
+
+  it("shows each game's difficulty, and its tools and rules under More", async () => {
+    answers();
+    renderPage({ collection: WEIGHED_GAMES });
+    await screen.findByRole('heading', { level: 1, name: 'Friday night' });
+    const label = difficultyOf(WEIGHED_GAMES.find((g) => g.slug === first.slug)!)!;
+    expect(within(card(first.name)).getByText(label)).toBeInTheDocument();
+    expect(within(card(first.name)).queryByRole('link', { name: `Rules for ${first.name}` })).toBeNull();
+    fireEvent.click(within(card(first.name)).getByRole('button', { name: `More about ${first.name}` }));
+    expect(within(card(first.name)).getByRole('link', { name: `Rules for ${first.name}` })).toBeInTheDocument();
+  });
+
+  it('names each vote button for its count, draws the count only once there is one, and lists voters only when there are some', async () => {
+    answers();
+    renderPage();
+    await screen.findByRole('heading', { level: 1, name: 'Friday night' });
+    expect(tickOf(second.name)).toHaveAttribute('aria-label', `Vote for ${second.name} (2 votes)`);
+    expect(tickOf(second.name)).toHaveAttribute('data-count', '2');
+    expect(tickOf(third.name)).toHaveAttribute('aria-label', `Vote for ${third.name} (1 vote)`);
+    expect(tickOf(first.name)).toHaveAttribute('aria-label', `Vote for ${first.name} (0 votes)`);
+    expect(tickOf(first.name)).not.toHaveAttribute('data-count');
+    expect(within(card(first.name)).queryByRole('list')).toBeNull();
+    expect(within(card(second.name)).getByRole('list', { name: `Who voted for ${second.name}` })).toBeInTheDocument();
+  });
+
+  it('shows the poll link as text under the list, without its scheme, and holds Copy link and Add a game back until the games are in', async () => {
+    answers();
+    const { unmount } = renderPage();
+    // Before the poll has come, there is nothing to share or add to.
+    expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '+ Add a game' })).toBeNull();
+    await screen.findByRole('heading', { level: 1, name: 'Friday night' });
+    expect(await screen.findByRole('button', { name: 'Copy link' })).toBeInTheDocument();
+    expect(screen.getByText(`${window.location.host}/poll/${ID}`)).toBeInTheDocument();
+    unmount();
+    const loading = renderPage(LOADING);
+    await screen.findByLabelText('Loading the poll');
+    expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '+ Add a game' })).toBeNull();
+    loading.unmount();
+    renderPage({ ...LOADING, collectionStatus: 'failed' });
+    await screen.findByText(/The games didn't load/);
+    expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '+ Add a game' })).toBeNull();
   });
 
   it("puts Add a game on the pills' line", async () => {

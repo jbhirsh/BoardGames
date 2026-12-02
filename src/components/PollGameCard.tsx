@@ -86,14 +86,14 @@ export default function PollGameCard({
         </div>
         <PollTick count={voters.length} ticked={ticked} name={entry.name} onTick={onTick} />
       </div>
-      {more && (
+      {more && entry.game && (
         <div
           id={moreId}
           className="border-t border-border px-3.5 pt-3 pb-4 *:break-inside-avoid [&>.detail-section]:mb-3 [&>.detail-section:last-child]:mb-0"
         >
-          <GameDetail sections={entry.game?.detail ?? []} />
+          <GameDetail sections={entry.game.detail} />
           <AwardsSection awards={entry.awards} />
-          {entry.game && <GameActions game={entry.game} variant="row" />}
+          <GameActions game={entry.game} variant="row" />
         </div>
       )}
     </li>
