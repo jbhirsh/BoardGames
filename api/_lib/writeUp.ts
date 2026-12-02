@@ -78,7 +78,7 @@ export interface WriteUpSource {
 }
 
 /**
- * Two of the collection's own write-ups (data/seed.json's Bananagrams and
+ * Two of the collection's own write-ups (test-fixtures/game-room.fixture.json's Bananagrams and
  * Codenames), short and good, shown to the model as the house style. Kept
  * here rather than read from the database, so every draft sees the same two.
  * Bananagrams' last section is cut to what a rulebook says: its pouch and

@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:http';
 import { connect } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as Sentry from '@sentry/node';
-import seed from '../../data/seed.json';
+import seed from '../../test-fixtures/game-room.fixture.json';
 import type { CollectionGame } from '../../api/_db/collectionRules';
 import { meta, rulebookText } from '../../api/_db/schema';
 import { EmailedSuggestionDocument, GamesDocument } from '../gql/graphql';

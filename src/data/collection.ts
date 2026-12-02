@@ -2,7 +2,7 @@ import { KW } from './keywords';
 import type { DetailSection, ExtraRulebook, Game, GroupId, KeywordId, SubGame, SubGameKind } from './types';
 
 // The collection as the games query answers it (Query.games's `collection`,
-// #290's part 4, in data/seed.json's shape), turned into the `Game`s the
+// #290's part 4, in test-fixtures/game-room.fixture.json's shape), turned into the `Game`s the
 // page reads (GamesProvider, through utils/collectionAnswer.ts). Pure, and in
 // src/data so e2e may use it too. A game's box art and each rulebook's PDF
 // are in storage (#384), at the addresses the answer gives: a game or a

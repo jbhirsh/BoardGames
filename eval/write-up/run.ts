@@ -69,10 +69,10 @@ export const EVAL_GAMES = [
 /** The judge's model: stronger than the drafter's, and another one. */
 export const WRITE_UP_JUDGE_MODEL = 'claude-sonnet-5-5';
 
-const SEED_PATH = fileURLToPath(new URL('../../data/seed.json', import.meta.url));
+const SEED_PATH = fileURLToPath(new URL('../../test-fixtures/game-room.fixture.json', import.meta.url));
 const RESULTS_PATH = fileURLToPath(new URL('./results.json', import.meta.url));
 
-/** A collection game as data/seed.json holds it, as far as the eval reads it. */
+/** A collection game as test-fixtures/game-room.fixture.json holds it, as far as the eval reads it. */
 interface SeedGame {
   id: string;
   name: string;
@@ -149,7 +149,9 @@ export async function main(argv: string[], deps: WriteUpEvalDeps = {}): Promise<
   const games = EVAL_GAMES.map((id) => seed.collection.find((g) => g.id === id));
   const missing = EVAL_GAMES.filter((_, i) => !games[i]?.detail.length);
   if (missing.length > 0) {
-    console.error(`Not collection games with a write-up in data/seed.json: ${missing.join(', ')}`);
+    console.error(
+      `Not collection games with a write-up in test-fixtures/game-room.fixture.json: ${missing.join(', ')}`,
+    );
     return 1;
   }
 

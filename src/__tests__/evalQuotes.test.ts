@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import seed from '../../data/seed.json';
+import seed from '../../test-fixtures/game-room.fixture.json';
 import { parseGoldenSet, type GoldenEntry } from '../../eval/grading';
 import { quoteProblems } from '../../eval/quotes';
 import type { RulesTextReader } from '../../api/_lib/rulesAssistant';

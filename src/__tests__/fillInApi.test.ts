@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
-import seed from '../../data/seed.json';
+import seed from '../../test-fixtures/game-room.fixture.json';
 import type { CollectionGame } from '../../api/_db/collectionRules';
 import { fillInRuns } from '../../api/_db/schema';
 import { GithubError, githubClient, type GithubDeps, type JobInfo, type RunInfo } from '../../api/_lib/github';

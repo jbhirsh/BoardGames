@@ -2,7 +2,7 @@
 import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import seed from '../data/seed.json';
+import seed from '../test-fixtures/game-room.fixture.json';
 import type { CollectionGame } from '../api/_db/collectionRules.ts';
 import { ENVIRONMENT_KEY, recordedEnvironment } from '../api/_db/connection.ts';
 import { games, meta, rulebooks, rulebookText } from '../api/_db/schema.ts';

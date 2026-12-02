@@ -8,7 +8,7 @@ vi.mock('../../api/_lib/sentry.js', async (importActual) => {
   return { ...actual, reportError: vi.fn(actual.reportError) };
 });
 import { eq } from 'drizzle-orm';
-import seed from '../../data/seed.json';
+import seed from '../../test-fixtures/game-room.fixture.json';
 import type { CollectionGame } from '../../api/_db/collectionRules';
 import { bggInfo, games, votes } from '../../api/_db/schema';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';

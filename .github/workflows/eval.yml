@@ -89,7 +89,7 @@ jobs:
       # prompt, schema and checks), how its calls retry (api/_lib/claude.ts),
       # and the prompt's inputs as the eval reads them: the rulebooks' text
       # (api/_db/rulesText.ts, eval/rulesDb.ts), the games' rows and the
-      # collection's own write-ups (data/seed.json), and its harness
+      # collection's own write-ups (test-fixtures/game-room.fixture.json), and its harness
       # (eval/write-up/, eval/cli.ts).
       - name: Decide whether the write-up eval is relevant
         id: writeup
@@ -105,7 +105,7 @@ jobs:
         run: >-
           node .github/scripts/eval-should-grade.mjs
           eval/write-up eval/shared.ts api/_lib/writeUp.ts api/_lib/claude.ts api/_db/rulesText.ts
-          eval/rulesDb.ts eval/cli.ts data/seed.json
+          eval/rulesDb.ts eval/cli.ts test-fixtures/game-room.fixture.json
           >> "$GITHUB_OUTPUT"
 
       # The tool suggestions: the module that asks (api/_lib/toolIdeas.ts, its
@@ -113,7 +113,7 @@ jobs:
       # on (api/_lib/writeUp.ts), how its calls retry (api/_lib/claude.ts), and
       # the prompt's inputs as the eval reads them: the rulebooks' text
       # (api/_db/rulesText.ts, eval/rulesDb.ts), the games' rows
-      # (data/seed.json), and its harness (eval/tools/, eval/cli.ts). The site's
+      # (test-fixtures/game-room.fixture.json), and its harness (eval/tools/, eval/cli.ts). The site's
       # own tools it tells Claude about are written again in toolIdeas.ts, so
       # a change to them goes through that file.
       - name: Decide whether the tools eval is relevant
@@ -130,7 +130,7 @@ jobs:
         run: >-
           node .github/scripts/eval-should-grade.mjs
           eval/tools eval/shared.ts api/_lib/toolIdeas.ts api/_lib/writeUp.ts api/_lib/claude.ts api/_db/rulesText.ts
-          eval/rulesDb.ts eval/cli.ts data/seed.json
+          eval/rulesDb.ts eval/cli.ts test-fixtures/game-room.fixture.json
           >> "$GITHUB_OUTPUT"
 
       # The answers, the drafts and the judges are Claude's, signed in by the

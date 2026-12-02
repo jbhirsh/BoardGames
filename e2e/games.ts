@@ -1,11 +1,11 @@
-import seed from '../data/seed.json' with { type: 'json' };
+import seed from '../test-fixtures/game-room.fixture.json' with { type: 'json' };
 import { collectionGame, type AnsweredGame } from '../src/data/collection';
 import type { Game } from '../src/data/types';
 import { artFile, artPath, rulebookFile, rulebookPath } from './fixtures/files';
 
 /**
  * The games query's stubbed answer (Query.games): the collection and the
- * written wishlist (data/seed.json; the collection verbatim, as the API
+ * written wishlist (test-fixtures/game-room.fixture.json; the collection verbatim, as the API
  * answers it), one approved friend's suggestion, and made-up BoardGameGeek data for every game the site knows,
  * so the collection and the wishlist show difficulties and awards as they
  * would. None of it is BoardGameGeek's: a weight is worked out from the id,

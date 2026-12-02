@@ -4,12 +4,12 @@
 // site's (LIVE, read with GETs only), the BoardGameGeek art is loaded, and
 // nothing is sent to it: any other API call is stubbed (not signed in; a
 // POST is refused unless the scenario's setup routes it). --fixtures stubs
-// the reads too, with the seed's collection (data/seed.json, as the API
+// the reads too, with the seed's collection (test-fixtures/game-room.fixture.json, as the API
 // answers it) and nothing on the wishlist, for a recording that can't change
 // with the live data; the same stub stands in when the live site doesn't
 // answer.
 import type { Page, Request, Route } from '@playwright/test';
-import seed from '../data/seed.json' with { type: 'json' };
+import seed from '../test-fixtures/game-room.fixture.json' with { type: 'json' };
 import type { Setup } from './gif-types.ts';
 
 /** The live site, whose wishlist and votes the recordings show (smoke.yml's TARGET_URL). */

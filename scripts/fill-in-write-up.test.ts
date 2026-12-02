@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import seed from '../data/seed.json';
+import seed from '../test-fixtures/game-room.fixture.json';
 import type { CollectionGame } from '../api/_db/collectionRules.ts';
 import { games, rulebooks, rulebookText, writeUpDrafts } from '../api/_db/schema.ts';
 import { parseJobs, RESULT_PREFIX } from '../api/_lib/github.ts';

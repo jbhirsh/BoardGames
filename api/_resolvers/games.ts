@@ -5,7 +5,7 @@
 //
 // The collection is every game on the shelf or on its way, in the owner's
 // order, with its games inside it and its rulebooks: the three tables
-// imported once from data/seed.json, answered in the seed's
+// imported once from test-fixtures/game-room.fixture.json, answered in the seed's
 // own shape (CollectionGame), so e2e can stub the seed as it is. The page
 // reads the collection from here alone (src/context/GamesContext.tsx).
 //

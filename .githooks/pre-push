@@ -14,7 +14,7 @@
 # text, PDFs and word lists, index.css's theme tokens, vercel.json, the
 # Stryker config, the eval's golden set, the PR template, test fixtures, and
 # the README's screenshot links and e2e/readme.shots.ts, which
-# src/__tests__/readmeShots.test.ts holds equal, and data/seed.json, the
+# src/__tests__/readmeShots.test.ts holds equal, and test-fixtures/game-room.fixture.json, the
 # wishlist and collection the tests render).
 #
 # No-op in CI (see pre-commit).

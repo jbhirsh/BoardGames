@@ -1,4 +1,4 @@
-import seed from '../../../data/seed.json';
+import seed from '../../../test-fixtures/game-room.fixture.json';
 import { ANSWERED, COLLECTION, COMING_SOON, SHELF } from './collection';
 import type { WishlistItem } from '../../data/types';
 import {
@@ -10,7 +10,7 @@ import {
   type ListedGame,
 } from '../../utils/bggInfo';
 
-// The wishlist the tests render: the 39 written entries (data/seed.json), as the
+// The wishlist the tests render: the 39 written entries (test-fixtures/game-room.fixture.json), as the
 // games query answers them and GamesProvider shapes them, and the games
 // query's whole answer, the seed's collection with them (./collection.ts).
 

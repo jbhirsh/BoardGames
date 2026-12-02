@@ -41,8 +41,9 @@ changing the module.
 ## Traps that cross files
 
 - **The collection was imported once, by hand** (a one-off script that was never on `main`):
-  `data/seed.json` is now only the tests' fixture (unit tests, e2e, visual review, the GIFs), and
-  editing it changes no database. On the site the owner moves games in from the wishlist and
+  the old `data/seed.json` is now `test-fixtures/game-room.fixture.json`, only the tests'
+  fixture (unit tests, e2e, visual review, the GIFs, the evals' inputs): it is not production data,
+  and editing it changes nothing on the site or in any database. On the site the owner moves games in from the wishlist and
   changes any collection game's group and due label, or removes it (below); its name, write-up,
   rulebooks and games inside it still change only by a one-off script. A development database
   has no collection until one is imported into it.

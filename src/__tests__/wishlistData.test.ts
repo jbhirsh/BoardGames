@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
-import seed from '../../data/seed.json';
+import seed from '../../test-fixtures/game-room.fixture.json';
 import { checked, gameRow } from '../../api/_db/validation';
 import { COLLECTION } from './helpers/collection';
 import { KW } from '../data/keywords';
@@ -9,7 +9,7 @@ import { expectCoherentTable } from './coherentTable';
 import { WISHLIST } from './helpers/wishlist';
 
 /**
- * The 39 written wishlist entries (data/seed.json), which the tests and e2e
+ * The 39 written wishlist entries (test-fixtures/game-room.fixture.json), which the tests and e2e
  * render too. The wishlist shares the collection's filter fields; keep them
  * coherent.
  */

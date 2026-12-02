@@ -65,7 +65,7 @@ interface StoredHouseRule {
  * which nothing shows, until the owner asks for them to be cleaned up.
  */
 export const GAME_STATUSES = ['wanted', 'arriving', 'owned', 'removed'] as const;
-/** Where a game came from: the hand-written list (data/seed.json, once src/data/wishlist.ts), a friend, or the owner on the site. */
+/** Where a game came from: the hand-written list (test-fixtures/game-room.fixture.json, once src/data/wishlist.ts), a friend, or the owner on the site. */
 export const GAME_SOURCES = ['curated', 'friend', 'owner'] as const;
 
 /**
@@ -80,7 +80,7 @@ export const GAME_SOURCES = ['curated', 'friend', 'owner'] as const;
  *
  * A collection game (`owned` or `arriving`, #290's part 4) also fills
  * `short`, `bggSummary`, `collectionGroup`, `position`, `detail` and
- * `houseRules`, imported once from data/seed.json, by a script run by hand; its
+ * `houseRules`, imported once from test-fixtures/game-room.fixture.json, by a script run by hand; its
  * games inside it are `sub_games` and its rulebooks `rulebooks`. None of
  * these columns has a CHECK: with one on a new column drizzle-kit rebuilds
  * the whole table, and that migration fails. collectionRules.ts holds them
