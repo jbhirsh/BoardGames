@@ -9,16 +9,24 @@
 // (the PR head), WORKFLOW_FILE (this workflow's file name), GITHUB_RUN_ID,
 // and GITHUB_API_URL / GITHUB_REPOSITORY / GITHUB_TOKEN to read this
 // workflow's earlier runs. The rules, in `decide`:
-//   - manual dispatch always grades;
+//   - manual dispatch grades, all three evals unless its `evals` input names
+//     some (EVALS, a comma list of this eval's EVAL_NAME), so trying one
+//     eval again doesn't pay for the others;
 //   - a draft never does;
 //   - opening ready, reopening, or marking a draft ready grades if the PR
 //     changes the AI code at all;
-//   - a push to a ready PR skips only when the PR's AI changes are the same
-//     as at the head of this workflow's last finished run on the PR, and
-//     that run passed. Anything else grades: changed AI code, or a last run
-//     that failed, errored or was cancelled. A head that never got a run (a
-//     merge conflict or a skip-ci marker stops one) is passed over, so the
-//     comparison is always with a head that was actually checked.
+//   - a push to a ready PR whose AI changes are the same as at the head of
+//     this workflow's last finished run on the PR is not graded again (each
+//     graded run is paid for, and the same entries can fail from one run to
+//     the next). If that run passed, the push is skipped (green). If it
+//     failed, errored or was cancelled, the push is skipped too but prints
+//     `stale=true`, which the workflow turns into a failed check: a push
+//     that leaves the AI code alone must not turn a failed eval green, and
+//     must not pay for another one; run it by hand (a manual dispatch
+//     always grades) to try again. Changed AI code grades. A head that never
+//     got a run (a merge conflict or a skip-ci marker stops one) is passed
+//     over, so the comparison is always with a head that was actually
+//     checked.
 //
 // "The PR's AI changes" is its diff of the AI paths from where it branched
 // off the base, without line numbers or context, so rebasing on (or merging
@@ -33,7 +41,7 @@ import { pathToFileURL } from 'node:url';
  *   last: this workflow's last finished run on the PR (null if none):
  *   whether it passed, and the PR's AI changes at its head (null when that
  *   commit can't be found).
- * @returns {{ grade: boolean, reason: string }}
+ * @returns {{ grade: boolean, reason: string, stale?: boolean }}
  */
 export function decide({ event, action, draft, prChanges, last }) {
   if (event !== 'pull_request') return { grade: true, reason: `${event}: always grades` };
@@ -41,13 +49,18 @@ export function decide({ event, action, draft, prChanges, last }) {
   if (prChanges === '') return { grade: false, reason: 'the PR changes no AI code' };
   if (action !== 'synchronize') return { grade: true, reason: `${action}: the PR changes AI code` };
   if (!last) return { grade: true, reason: 'push: no earlier finished run to compare with' };
-  if (!last.passed) return { grade: true, reason: 'push: the last finished run did not pass' };
   if (last.prChanges == null) {
     return { grade: true, reason: 'push: the last run’s head is gone, so the PR is graded as a whole' };
   }
-  return prChanges === last.prChanges
+  if (prChanges !== last.prChanges) return { grade: true, reason: 'push: changed the AI code since the last run' };
+  return last.passed
     ? { grade: false, reason: 'push: the AI code is unchanged since the last run, which passed' }
-    : { grade: true, reason: 'push: changed the AI code since the last run' };
+    : {
+        grade: false,
+        stale: true,
+        reason:
+          'push: the AI code is unchanged since the last run, which did not pass. It is not graded again (it costs money): run Rules Assistant Eval by hand to try again',
+      };
 }
 
 function git(cwd, ...args) {
@@ -84,14 +97,16 @@ export function prChangesAt(cwd, sha, baseRef, paths) {
 }
 
 /**
- * This workflow's last finished run on the PR, other than this one:
- * `{ sha, passed }`, or null if there is none. Throws if GitHub can't be
+ * This workflow's last finished run on the PR's branch, other than this one
+ * (a manual run of the branch counts: it is how a failed eval is tried
+ * again without a paid re-run on every push): `{ sha, passed }`, or null if
+ * there is none. Throws if GitHub can't be
  * read; the caller grades then.
  */
 export async function lastRun({ api, repo, token, workflow, branch, pr, runId }, fetchImpl = fetch) {
   const url =
     `${api}/repos/${repo}/actions/workflows/${encodeURIComponent(workflow)}/runs` +
-    `?branch=${encodeURIComponent(branch)}&event=pull_request&per_page=50`;
+    `?branch=${encodeURIComponent(branch)}&per_page=50`;
   const r = await fetchImpl(url, {
     headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json' },
   });
@@ -108,6 +123,15 @@ export async function lastRun({ api, repo, token, workflow, branch, pr, runId },
   return run ? { sha: run.head_sha, passed: run.conclusion === 'success' } : null;
 }
 
+/** Whether a manual run's `evals` input (blank or "all" for every one) names this eval. */
+function asked(evals, name) {
+  const wanted = (evals ?? '')
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean);
+  return wanted.length === 0 || wanted.includes('all') || wanted.includes(name);
+}
+
 /**
  * Reads the run's context from `env`, the repository at `cwd` and (for a
  * push) this workflow's last finished run, and returns the decision. If
@@ -115,6 +139,9 @@ export async function lastRun({ api, repo, token, workflow, branch, pr, runId },
  */
 export async function evaluate(env, paths, cwd, findLastRun = lastRun) {
   const { GITHUB_EVENT_NAME: event, ACTION: action, DRAFT, BASE_REF, AFTER } = env;
+  if (event === 'workflow_dispatch' && !asked(env.EVALS, env.EVAL_NAME)) {
+    return { grade: false, reason: `a manual run that did not ask for the ${env.EVAL_NAME} eval` };
+  }
   if (event !== 'pull_request' || DRAFT === 'true') {
     return decide({ event, action, draft: DRAFT === 'true', prChanges: '' });
   }
@@ -154,9 +181,10 @@ export async function evaluate(env, paths, cwd, findLastRun = lastRun) {
 }
 
 async function main() {
-  const { grade, reason } = await evaluate(process.env, process.argv.slice(2), process.cwd());
+  const { grade, reason, stale = false } = await evaluate(process.env, process.argv.slice(2), process.cwd());
   console.error(`${grade ? 'Grading' : 'Skipping the eval'}: ${reason}`);
   console.log(`run=${grade}`);
+  console.log(`stale=${stale}`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await main();

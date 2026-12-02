@@ -12,13 +12,15 @@ on:
   # #391) and the tool suggestions' (eval/tools/, npm run eval:tools, #391).
   # For each, .github/scripts/eval-should-grade.mjs makes the call
   # from its own paths: when a PR opens ready, is reopened or is marked
-  # ready, if the PR touches those paths; and on a later push unless they
-  # are as they were at the head of this workflow's last finished run on the
-  # PR and that run passed, so a failed, errored or cancelled grade is graded
-  # again. That run's result is the job's, every eval's, so one eval failing
-  # makes the others grade again on the next push that touches them too.
-  # Manual dispatch always grades all; use it after changing this
-  # workflow, which changes when the evals run, not what they grade, and so
+  # ready, if the PR touches those paths; and on a later push only if they
+  # are not as they were at the head of this workflow's last finished run on
+  # the PR. If that run failed, errored or was cancelled and they are as they
+  # were, the push is not graded again (each graded run costs money) but the
+  # job fails, saying to run the workflow by hand; it can't turn green
+  # without a pass. That run's result is the job's, every eval's.
+  # Manual dispatch grades all three, or the ones its `evals` input names;
+  # use it after changing this workflow, which changes when the evals run,
+  # not what they grade, and so
   # doesn't grade on its own. A failed gate in any fails the job. Grading
   # every push of any PR touching api/ once hit the Gemini project's monthly
   # spend cap, which then blocked every call, production included; the
@@ -27,6 +29,10 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
+    inputs:
+      evals:
+        description: "Which evals to grade: all, or a comma list of rules, write-up, tools. Each graded eval costs money."
+        default: all
 
 concurrency:
   # A new push cancels a run still grading the old head; a cancelled run
@@ -72,6 +78,8 @@ jobs:
       - name: Decide whether the rules eval is relevant
         id: relevant
         env:
+          EVALS: ${{ inputs.evals }}
+          EVAL_NAME: rules
           ACTION: ${{ github.event.action }}
           DRAFT: ${{ github.event.pull_request.draft }}
           BASE_REF: ${{ github.base_ref }}
@@ -94,6 +102,8 @@ jobs:
       - name: Decide whether the write-up eval is relevant
         id: writeup
         env:
+          EVALS: ${{ inputs.evals }}
+          EVAL_NAME: write-up
           ACTION: ${{ github.event.action }}
           DRAFT: ${{ github.event.pull_request.draft }}
           BASE_REF: ${{ github.base_ref }}
@@ -119,6 +129,8 @@ jobs:
       - name: Decide whether the tools eval is relevant
         id: tools
         env:
+          EVALS: ${{ inputs.evals }}
+          EVAL_NAME: tools
           ACTION: ${{ github.event.action }}
           DRAFT: ${{ github.event.pull_request.draft }}
           BASE_REF: ${{ github.base_ref }}
@@ -243,3 +255,15 @@ jobs:
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_READ_TOKEN: ${{ secrets.TURSO_READ_TOKEN }}
         run: npm run eval:tools
+
+      # A push that leaves an eval's AI code as it was at that eval's last
+      # run, which failed, isn't graded again (each graded run costs money)
+      # and must not turn the check green either: fail it, saying what to do.
+      # The next grade comes from changing the AI code, or a manual run of
+      # this workflow (Actions, Rules Assistant Eval, Run workflow). It runs last,
+      # and always, so an eval whose AI code did change is still graded first.
+      - name: Keep the check red after an eval that failed and was not re-run
+        if: always() && (steps.relevant.outputs.stale == 'true' || steps.writeup.outputs.stale == 'true' || steps.tools.outputs.stale == 'true')
+        run: |
+          echo "::error::An eval failed on this PR's earlier run, and this push left its AI code as it was, so it was not graded again (a graded run costs money). Run 'Rules Assistant Eval' by hand from the Actions tab to try again."
+          exit 1

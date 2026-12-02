@@ -43,9 +43,20 @@ describe('decide', () => {
     });
   });
 
-  it('grades an unchanged push when the last run did not pass, or there was none', () => {
+  it('does not grade an unchanged push after a failed run again, and marks it stale so the check stays red', () => {
     const failed = { passed: false, prChanges: 'diff' };
-    expect(decide(pr({ prChanges: 'diff', last: failed })).grade).toBe(true);
+    const result = decide(pr({ prChanges: 'diff', last: failed }));
+    expect(result).toMatchObject({ grade: false, stale: true });
+    expect(result.reason).toContain('run Rules Assistant Eval by hand');
+    // A passing run is skipped, and is not stale.
+    expect(decide(pr({ prChanges: 'diff', last: passedAt('diff') })).stale).toBeUndefined();
+  });
+
+  it('grades a push that changed the AI code since a failed run', () => {
+    expect(decide(pr({ prChanges: 'diff b', last: { passed: false, prChanges: 'diff a' } })).grade).toBe(true);
+  });
+
+  it('grades a push with no earlier run to compare with', () => {
     expect(decide(pr({ prChanges: 'diff', last: null })).grade).toBe(true);
     expect(decide(pr({ prChanges: 'diff' })).grade).toBe(true);
   });
@@ -83,11 +94,11 @@ describe('lastRun', () => {
     ...over,
   });
 
-  it('asks for the workflow’s pull_request runs on the branch', async () => {
+  it('asks for the workflow’s runs on the branch, a manual one included', async () => {
     const fetchImpl = respond([run()]);
     expect(await lastRun(args, fetchImpl)).toEqual({ sha: 'abc', passed: true });
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://api.test/repos/o/r/actions/workflows/eval.yml/runs?branch=feature%2Fx&event=pull_request&per_page=50',
+      'https://api.test/repos/o/r/actions/workflows/eval.yml/runs?branch=feature%2Fx&per_page=50',
       { headers: { authorization: 'Bearer t', accept: 'application/vnd.github+json' } },
     );
   });
@@ -108,6 +119,14 @@ describe('lastRun', () => {
       const runs = [run({ pull_requests: [], conclusion })];
       expect(await lastRun(args, respond(runs))).toEqual({ sha: 'abc', passed: false });
     }
+  });
+
+  it('counts a manual run of the branch, which is how a failed eval is tried again', async () => {
+    const runs = [
+      run({ id: 99, event: 'workflow_dispatch', pull_requests: [], head_sha: 'manual' }),
+      run({ id: 98, conclusion: 'failure' }),
+    ];
+    expect(await lastRun(args, respond(runs))).toEqual({ sha: 'manual', passed: true });
   });
 
   it('is null with no earlier run, and throws when GitHub can’t be read', async () => {
@@ -220,8 +239,12 @@ describe('evaluate', () => {
     expect(await pushed(cwd, docs, firstAi)).toBe(true);
     expect(await pushed(cwd, firstAi, moreDocs)).toBe(false);
     // The grade on firstAi failed, errored or was cancelled: a docs push
-    // mustn't turn the check green.
-    expect(await pushed(cwd, firstAi, moreDocs, false)).toBe(true);
+    // isn't graded again (it costs money), and the workflow keeps the check
+    // red (`stale`), so it doesn't turn green.
+    expect(await pushed(cwd, firstAi, moreDocs, false)).toBe(false);
+    expect((await run(cwd, { ACTION: 'synchronize', AFTER: moreDocs }, { sha: firstAi, passed: false })).stale).toBe(
+      true,
+    );
     expect(await pushed(cwd, moreDocs, moreAi)).toBe(true);
     // No run to compare with at all.
     expect((await run(cwd, { ACTION: 'synchronize', AFTER: moreDocs }, null)).grade).toBe(true);
@@ -374,6 +397,25 @@ describe('evaluate', () => {
   });
 });
 
+describe('a manual run’s evals input', () => {
+  const ctx = (EVALS) => ({ GITHUB_EVENT_NAME: 'workflow_dispatch', EVAL_NAME: 'rules', EVALS });
+
+  it('grades every eval unless the input names some', async () => {
+    for (const evals of [undefined, '', 'all', 'tools, all', 'rules', 'write-up, rules']) {
+      expect((await evaluate(ctx(evals), ['api'], '/nonexistent')).grade).toBe(true);
+    }
+  });
+
+  it('skips an eval the input leaves out, without reading the repo', async () => {
+    for (const evals of ['tools', 'write-up,tools']) {
+      expect(await evaluate(ctx(evals), ['api'], '/nonexistent')).toEqual({
+        grade: false,
+        reason: 'a manual run that did not ask for the rules eval',
+      });
+    }
+  });
+});
+
 describe('the command line', () => {
   it('prints run=… for $GITHUB_OUTPUT and the reason to stderr', () => {
     // Vitest runs from the repository root.
@@ -383,6 +425,6 @@ describe('the command line', () => {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     });
-    expect(out).toBe('run=true\n');
+    expect(out).toBe('run=true\nstale=false\n');
   });
 });
