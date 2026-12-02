@@ -11,14 +11,24 @@
 # pull_request only: the review needs PR context for inline comments, which
 # dispatched runs don't have, and robot-dispatched CI shouldn't spawn further
 # robot activity.
+#
+# The review is paid for per run, so it runs once per PR rather than on every
+# push: when a PR opens ready for review, is reopened, or is marked ready
+# (a draft is never reviewed), and again on demand when someone adds the
+# `claude-review` label (remove and re-add it to ask again). A push, and any
+# other label, still starts this workflow, with the job skipped: the job's
+# name is a required check, and a skipped job reports success, where a
+# workflow that never started would leave the new head's check pending.
 name: Claude Review
 
 on:
   pull_request:
+    types: [opened, reopened, ready_for_review, synchronize, labeled]
 
-# A new push supersedes the review of the previous head.
+# A new review supersedes one still running on the PR. A run that skips the
+# job has a group of its own, so a push or a label can't cancel a review.
 concurrency:
-  group: claude-review-${{ github.event.pull_request.number }}
+  group: claude-review-${{ github.event.pull_request.number }}-${{ ((github.event.action == 'labeled' && github.event.label.name == 'claude-review') || (github.event.action != 'synchronize' && github.event.action != 'labeled' && !github.event.pull_request.draft)) && 'review' || github.run_id }}
   cancel-in-progress: true
 
 env:
@@ -30,6 +40,9 @@ permissions:
 jobs:
   review:
     name: Claude Review
+    if: >-
+      (github.event.action == 'labeled' && github.event.label.name == 'claude-review') ||
+      (github.event.action != 'synchronize' && github.event.action != 'labeled' && !github.event.pull_request.draft)
     runs-on: ubuntu-latest
     # Two passes over a big PR take minutes, not hours; the default cap is 6 h.
     timeout-minutes: 45

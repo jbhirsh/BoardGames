@@ -68,7 +68,7 @@ tests a push can affect plus the build on push; both do nothing when `$CI` is se
 | Check (workflow) | What it runs |
 | --- | --- |
 | `ci` (`ci.yml`) | commit messages, pins, lint, Prettier, layering, type-check, GraphQL codegen and database migrations drift, type coverage, unit tests with coverage (the axe suite included), unmeasured source files, build, `npm audit --omit=dev` (critical only) |
-| Claude Review (`claude-review.yml`) | jbhirsh/ci's AI review; this repo's guide is `.github/claude-review.md` |
+| Claude Review (`claude-review.yml`) | jbhirsh/ci's AI review, once per PR when it opens ready or is marked ready, and again when the `claude-review` label is added (a push skips the job, which still reports); this repo's guide is `.github/claude-review.md` |
 | StrykerJS (`mutation.yml`) | mutation testing of the lines a PR changed; the monthly full sweep (`mutation-sweep.yml`) isn't a PR check |
 | E2E Tests (Playwright) (`e2e.yml`) | the e2e suite in WebKit, on a desktop and an iPhone, and the screenshots visual review compares |
 | Answer-Quality Eval (`eval.yml`) | the rules assistant against the golden set, the write-up drafts against ten games' sources (at least 8 of 10 grounded) and the tool suggestions for ten games (at least 8 of 10 with sound tools), each when its own code changes |
