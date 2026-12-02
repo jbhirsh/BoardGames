@@ -890,6 +890,54 @@ async function fillingIn(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'More about Lost Cities' }).click();
 }
 
+/**
+ * A game's setup card (#424), on a phone in both themes: open for the
+ * filter's count (Catan at five, the longest, with the extension's lines
+ * and the tabs above the title), asking for the count, and every line
+ * ticked, when the card has closed and the button says so.
+ */
+export const SETUP: Scenario[] = [
+  {
+    name: 'rules-setup',
+    open: async (page) => {
+      await page.goto('/rules/catan?p=5');
+      await page.getByRole('button', { name: 'Setup', exact: true }).click();
+      await expect(page.getByRole('region', { name: 'Setup for Catan' })).toBeVisible();
+      await firstPageDrawn(page);
+    },
+  },
+  {
+    name: 'rules-setup-experienced',
+    open: async (page) => {
+      await page.goto('/rules/catan?p=5');
+      await page.getByRole('button', { name: 'Setup', exact: true }).click();
+      await page.getByRole('region', { name: 'Setup for Catan' }).getByRole('button', { name: 'Experienced' }).click();
+      await expect(page.getByRole('button', { name: 'Experienced' })).toHaveAttribute('aria-pressed', 'true');
+      await firstPageDrawn(page);
+    },
+  },
+  {
+    name: 'rules-setup-count',
+    open: async (page) => {
+      await page.goto('/rules/catan?p=4');
+      await page.getByRole('button', { name: 'Players: 4. Change' }).click();
+      await expect(page.getByRole('group', { name: 'Players' })).toBeVisible();
+      await firstPageDrawn(page);
+    },
+  },
+  {
+    name: 'rules-setup-done',
+    open: async (page) => {
+      await page.goto('/rules/catan?p=4');
+      await page.getByRole('button', { name: 'Setup', exact: true }).click();
+      const card = page.getByRole('region', { name: 'Setup for Catan' });
+      for (const box of await card.getByRole('checkbox').all()) await box.click();
+      await expect(page.getByRole('button', { name: /^Set up, done/ })).toBeVisible();
+      await firstPageDrawn(page);
+    },
+  },
+];
+
 /** The rest of the app's states, shot on the desktop. */
 export const MORE: Scenario[] = [
   {

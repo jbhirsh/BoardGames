@@ -127,6 +127,21 @@ export function ListIcon() {
   );
 }
 
+/** The setup card's button: a checklist, two lines ticked. */
+export function SetupIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M9 6h11M9 12h11M9 18h11M3.5 6l1.5 1.5L7 5M3.5 12l1.5 1.5L7 11M3.5 18l1.5 1.5L7 17"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 /** A prize rosette: a game's honours that aren't wins, on a card's award pill. */
 export function RosetteIcon() {
   return (

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import RulesPage from '../components/RulesPage';
+import { FilterProvider } from '../context/FilterContext';
 import WordCheckerPage from '../components/WordCheckerPage';
 import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
 import NotFoundPage from '../components/NotFoundPage';
@@ -14,7 +15,14 @@ function renderAt(path: string) {
     <CollectionFixture>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
-          <Route path="/rules/:slug/:part?" element={<RulesPage />} />
+          <Route
+            path="/rules/:slug/:part?"
+            element={
+              <FilterProvider>
+                <RulesPage />
+              </FilterProvider>
+            }
+          />
           <Route path="/score/:slug" element={<ScoreCalculatorPage />} />
           <Route path="/word-checker" element={<WordCheckerPage />} />
           <Route path="*" element={<NotFoundPage />} />

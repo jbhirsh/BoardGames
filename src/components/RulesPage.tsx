@@ -11,6 +11,10 @@ import {
 } from 'react';
 import { useParams, useLocation, useNavigate, Link, Navigate, type Location } from 'react-router';
 import { useGames } from '../context/useGames';
+import { useItemFilter } from '../context/useFilter';
+import { focusTarget } from '../client/focus';
+import { useSetupCard } from '../hooks/useSetupCard';
+import type { SetupLine } from '../data/setup';
 import { findGame } from '../utils/subPages';
 import { rulebooks, rulebookPath, chatParts, chatScope, citedPageParam, starterQuestions } from '../utils/rulebooks';
 import { citationsIn, citedPage, linkCitations, mentionedRulebooks } from '../utils/citations';
@@ -20,6 +24,8 @@ import { CalculatorIcon } from './Icons';
 import { shownKind } from '../utils/subgames';
 import RulesChatProvider, { RulesChatToggle, RulesChatPanel } from './RulesChat';
 import WordChecker from './WordChecker';
+import SetupButton from './SetupButton';
+import SetupCard from './SetupCard';
 import Notice from './Notice';
 import NotFoundPage from './NotFoundPage';
 import { RulesFallback } from './RouteFallback';
@@ -157,6 +163,12 @@ function scrollToChosenTab(strip: HTMLElement) {
   if (tab) strip.scrollLeft = Math.max(0, tab.offsetLeft - strip.offsetLeft - STRIP_FADE);
 }
 
+/** The page, kept per game: the setup card's saved state is read once, so another game's page starts it afresh. */
+export default function RulesPage() {
+  const { slug } = useParams<{ slug: string }>();
+  return <RulesPageFor key={slug} />;
+}
+
 /**
  * /rules/:slug/:part?: a game's rulebooks and the AI rules assistant. A
  * game with more than one rulebook (rulebooks(): its own, its further
@@ -183,7 +195,7 @@ function scrollToChosenTab(strip: HTMLElement) {
  * this tab's alone, and a failed reader is remounted when the browser comes
  * back online, so one that failed offline loads by itself.
  */
-export default function RulesPage() {
+function RulesPageFor() {
   const { slug, part } = useParams<{ slug: string; part?: string }>();
   // Passed on by the tabs and the chat's links to them, which replace rather
   // than push: a game's rules page is one step in history however many tabs
@@ -200,6 +212,17 @@ export default function RulesPage() {
   const games = useGames();
   const game = findGame(games, slug);
   const [wordCheckerOpen, setWordCheckerOpen] = useState(false);
+  // The game's setup card, for the player filter's count (null for a game with none).
+  const setup = useSetupCard(slug ?? '', useItemFilter().players);
+  // The count picker swapping for the list, or the card closing, unmounts the
+  // control that had focus: the Setup button takes it then, if nothing else has.
+  const setupShape = setup ? `${setup.picking}${setup.done}` : null;
+  const lastShape = useRef(setupShape);
+  useEffect(() => {
+    if (lastShape.current === setupShape) return;
+    lastShape.current = setupShape;
+    if (document.activeElement === document.body) focusTarget(document, 'setup');
+  }, [setupShape]);
   // The rulebook that couldn't be shown, and whether that was for want of a
   // network (outOfReach): undefined until that is known. Forgotten when the
   // reader opens another (a tab back to it gets a fresh reader, which may
@@ -351,22 +374,6 @@ export default function RulesPage() {
   return (
     <RulesChatProvider>
       <title>{`${book.name} rules · The Game Room`}</title>
-      <PageHeader title={game.name} desc={book.short} art={game}>
-        <RulesChatToggle />
-        {scorePath && (
-          <Link className={`${headerButtonClass} ${headerButtonLiveClass}`} to={scorePath}>
-            <CalculatorIcon /> Score calculator
-          </Link>
-        )}
-        {game.slug === WORD_CHECKER_GAME && (
-          <button
-            className={`${headerButtonClass} ${headerButtonLiveClass}`}
-            onClick={() => setWordCheckerOpen((o) => !o)}
-          >
-            {wordCheckerOpen ? 'Close Word Checker' : 'Word Checker'}
-          </button>
-        )}
-      </PageHeader>
       {books.length > 1 && (
         <nav
           ref={stripRef}
@@ -405,6 +412,23 @@ export default function RulesPage() {
           ))}
         </nav>
       )}
+      <PageHeader title={game.name} desc={book.short} art={game}>
+        <RulesChatToggle />
+        {setup && <SetupButton setup={setup} />}
+        {scorePath && (
+          <Link className={`${headerButtonClass} ${headerButtonLiveClass}`} to={scorePath}>
+            <CalculatorIcon /> Score calculator
+          </Link>
+        )}
+        {game.slug === WORD_CHECKER_GAME && (
+          <button
+            className={`${headerButtonClass} ${headerButtonLiveClass}`}
+            onClick={() => setWordCheckerOpen((o) => !o)}
+          >
+            {wordCheckerOpen ? 'Close Word Checker' : 'Word Checker'}
+          </button>
+        )}
+      </PageHeader>
       {game.houseRules && (
         // Folded so the rulebook stays in view; the count says it's there.
         <details className="group/rules mb-4 rounded-control border border-border bg-surface">
@@ -426,6 +450,22 @@ export default function RulesPage() {
             ))}
           </dl>
         </details>
+      )}
+      {setup && (
+        <SetupCard
+          game={game}
+          setup={setup}
+          readerFailed={failed}
+          onOpen={(l: SetupLine) =>
+            // The same jump as a rules chat citation: the line's rulebook at
+            // its page, with the rulebook's own words marked (showCited).
+            navigate(rulebookPath(game.slug, l.part, l.page), {
+              replace: true,
+              state: { ...arrival, quote: l.quote },
+              preventScrollReset: true,
+            })
+          }
+        />
       )}
       <RulesChatPanel
         slug={game.slug}

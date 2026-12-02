@@ -44,7 +44,9 @@ function page(games: Partial<GamesData>, path: string) {
             path="/rules/:slug/:part?"
             element={
               <PageFrame fallback={<RulesFallback />} opens={({ slug }, g) => opensRulesPage(slug, g)}>
-                <RulesPage />
+                <FilterProvider>
+                  <RulesPage />
+                </FilterProvider>
               </PageFrame>
             }
           />
