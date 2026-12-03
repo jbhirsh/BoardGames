@@ -17,7 +17,7 @@ describe("Love Letter's tokens", () => {
   it('has a count for every number of players the pad seats, and states each in its rule', () => {
     const rules = TOKEN_GAMES['love-letter'];
     for (let n = rules.minPlayers; n <= rules.maxPlayers; n++) expect(rules.toWin[n]).toBeGreaterThan(0);
-    expect(rules.rule).toContain('6 with 2 players, 5 with 3, 4 with 4, 3 with 5 or 6');
+    expect(rules.rules.map((r) => r.text).join(' ')).toContain('6 with 2 players, 5 with 3, 4 with 4, 3 with 5 or 6');
   });
 
   it('names the leader before anyone has won, and nobody before the first token', () => {
