@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { CARD_GAMES, type CardGameId, type CardGameRules } from '../data/scoreCalculators';
+import { CARD_GAMES, ruleLines, type CardGameId, type CardGameRules } from '../data/scoreCalculators';
 import {
   EUCHRE_TRICKS,
   HEARTS_HAND,
@@ -12,9 +12,13 @@ import {
 } from '../utils/cardGameScores';
 import { cleanInput, num, showScore } from '../utils/scoreInput';
 import { safeStorage } from '../client/safeStorage';
+import { unlockSound } from '../client/tableSound';
 import ScoreInput, { SignButton } from './ScoreInput';
 import { ScoreIcon } from './ScoreIcons';
 import Notice from './Notice';
+import ScoringRules from './ScoringRules';
+import WinBanner from './WinBanner';
+import { useJustWon } from '../hooks/useWin';
 import {
   actionsClass,
   addRowClass,
@@ -31,7 +35,6 @@ import {
   quietButtonClass,
   removeClass,
   rowClass,
-  ruleClass,
   segButtonClass,
   segClass,
   setupClass,
@@ -298,6 +301,7 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
 
   function save() {
     if (typeof made === 'string') return;
+    unlockSound();
     const index = editing ?? rounds.length;
     setRounds((prev) => (editing === null ? [...prev, made] : prev.map((r, i) => (i === editing ? made : r))));
     setDraft(emptyDraft(players));
@@ -335,6 +339,7 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
   }
 
   const winners = result.leaders.map((i) => columnNames[i]);
+  const celebrate = useJustWon(result.over && editing === null);
   const goal =
     'to' in rules.goal
       ? `First to ${rules.goal.to}${rules.goal.low ? '; then the lowest score wins' : ' wins'}.`
@@ -413,9 +418,19 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
             );
           })}
         </ul>
-        <p className="mt-3 text-[14px] text-text" role="status">
-          {status}
-        </p>
+        {result.over && editing === null ? (
+          <div className="mt-3">
+            <WinBanner
+              celebrate={celebrate}
+              headline={`${winners.join(' and ')} ${winners.length > 1 ? 'tie for the win' : 'wins'}.`}
+              detail={showScore(totals[result.leaders[0]])}
+            />
+          </div>
+        ) : (
+          <p className="mt-3 text-[15px] text-text" role="status">
+            {status}
+          </p>
+        )}
         {result.over && editing === null && (
           <button type="button" className={`${nextClass} mt-3`} onClick={newGame}>
             New game
@@ -676,7 +691,7 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
         </div>
       )}
 
-      <p className={`mt-3 leading-normal ${ruleClass}`}>{rules.rule}</p>
+      {!(result.over && editing === null) && <ScoringRules lines={ruleLines(rules.rule)} />}
       <div className={actionsClass}>
         <button type="button" className={newGameClass} onClick={newGame}>
           New game
