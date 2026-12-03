@@ -1,5 +1,6 @@
 import type { CollectionAnswer, Game } from '../data/types';
 import { scorePadFor } from '../data/scoreCalculators';
+import { timerPreset } from '../data/timers';
 import { rulebooks } from './rulebooks';
 
 /**
@@ -35,4 +36,21 @@ export function opensRulesPage(slug: string | undefined, games: CollectionAnswer
  */
 export function opensScorePad(slug: string | undefined, part: string | undefined): boolean {
   return slug !== undefined && scorePadFor(slug, part) !== undefined;
+}
+
+/**
+ * /first/:slug?: who goes first, for any game of the collection, or for none
+ * (no slug). A slug waits for the collection like /rules does.
+ */
+export function opensFirstPlayer(slug: string | undefined, games: CollectionAnswer): boolean {
+  if (slug === undefined || games.collectionStatus !== 'loaded') return true;
+  return findGame(games, slug) !== undefined;
+}
+
+/**
+ * /timer/:slug: a game whose rulebook states a turn length (data/timers.ts).
+ * Decided from that data alone, so a timer opens with no games query answer.
+ */
+export function opensTimer(slug: string | undefined): boolean {
+  return slug !== undefined && timerPreset(slug) !== undefined;
 }

@@ -40,7 +40,7 @@ test('the list is a line a game, which opens in place; Rules inside opens the ru
   await expect(open).toHaveAttribute('aria-expanded', 'true');
   await expect(azul.getByRole('heading', { name: 'Awards' })).toBeVisible();
 
-  await azul.getByRole('link', { name: 'Rules for Azul' }).click();
+  await azul.getByRole('link', { name: 'Play Azul' }).click();
   await expect(page).toHaveURL(/\/rules\/azul$/);
   await page.getByRole('link', { name: /Back to The Game Room/ }).click();
   await expect(open).toHaveAttribute('aria-expanded', 'true');
@@ -308,7 +308,7 @@ test('the controls on the page take taps 44px each way, a small one beyond its l
     filters,
     page.getByRole('button', { name: 'Show as cards' }),
     page.getByRole('button', { name: 'Hide details for Azul' }),
-    page.getByRole('link', { name: 'Rules for Azul' }),
+    page.getByRole('link', { name: 'Play Azul' }),
     page.getByRole('link', { name: /Watch Azul tutorial/ }),
     ...(await bar(page).getByRole('button').filter({ visible: true }).all()),
   ]);
@@ -337,7 +337,7 @@ test("a score pad's and the rules page's small controls take taps 44px each way"
     page.getByRole('button', { name: 'New game' }),
   ]);
   await page.goto('/rules/azul');
-  await expect(page.getByPlaceholder('Search the rulebook')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Search the rulebook' })).toBeVisible();
   await takesTaps44([
     page.getByRole('link', { name: /Back to The Game Room/ }),
     page.getByRole('button', { name: /AI Rules Assistant/ }),
@@ -346,7 +346,7 @@ test("a score pad's and the rules page's small controls take taps 44px each way"
 
 test("the rules page's setup card takes taps 44px each way", async ({ page }) => {
   await page.goto('/rules/catan?p=5');
-  await expect(page.getByPlaceholder('Search the rulebook')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Search the rulebook' })).toBeVisible();
   const setup = page.getByRole('button', { name: 'Setup', exact: true });
   await takesTaps44([setup, page.getByRole('button', { name: 'Players: 5. Change' })]);
   await setup.click();
@@ -977,4 +977,110 @@ test("a poll's link says so when it has closed, and its page tells search engine
     ['robots', 'referrer'].map((name) => document.head.querySelector(`meta[name="${name}"]`)?.getAttribute('content')),
   );
   expect(metas).toEqual(['noindex', 'no-referrer']);
+});
+
+// The table timer and who goes first (#422), on a phone: the page's clock is
+// Playwright's (page.clock), so a 90-second turn runs in no time at all.
+const POETRY = '/timer/poetry-for-neanderthals';
+const CLOCK_START = new Date('2026-12-01T12:00:00Z');
+
+test('the table timer counts down, flashes Time’s up with Next team on it, and the next team starts fresh', async ({
+  page,
+}) => {
+  // The clock stands still between the test's steps, so how long a tap takes
+  // can't move the time shown: it moves only by runFor.
+  await page.clock.install({ time: CLOCK_START });
+  await page.goto(POETRY);
+  await page.clock.pauseAt(new Date(CLOCK_START.getTime() + 60_000));
+  await expect(page.getByRole('heading', { level: 1, name: 'Table Timer' })).toBeVisible();
+  await expect(page.getByRole('timer')).toHaveAccessibleName('1:30');
+  await expect(page.getByRole('button', { name: /Team 1's turn/ })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Start' }).click();
+  await page.clock.runFor(30_000);
+  await expect(page.getByRole('timer')).toHaveAccessibleName('1:00');
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.clock.runFor(20_000);
+  await expect(page.getByRole('timer')).toHaveAccessibleName('1:00');
+  await page.getByRole('button', { name: 'Resume' }).click();
+  await page.clock.runFor(60_000);
+
+  // The whole screen turns red, with its own buttons, and the page behind it can't be pressed.
+  const up = page.getByRole('alertdialog', { name: "Time's up" });
+  await expect(up).toBeVisible();
+  await expect(up.getByText('Team 1 is done')).toBeVisible();
+  // Modal: the page behind is out of reach of a screen reader and the keyboard.
+  expect(await page.evaluate(() => document.getElementById('root')!.inert)).toBe(true);
+  await up.getByRole('button', { name: 'Next team' }).click();
+  await expect(up).toBeHidden();
+  await expect(page.getByRole('button', { name: /Team 2's turn/ })).toBeVisible();
+  await expect(page.getByRole('timer')).toHaveAccessibleName('1:30');
+});
+
+test('the timer’s buttons and chips are a thumb’s size, and its turn length and teams change in the settings', async ({
+  page,
+}) => {
+  await page.goto(POETRY);
+  for (const name of ['Reset', 'Start', 'Next team']) {
+    expect((await page.getByRole('button', { name, exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  await page.getByRole('button', { name: /Turn length 1:30/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Timer settings' });
+  await sheet.getByRole('button', { name: 'More turn length' }).click();
+  await sheet.getByRole('button', { name: 'More teams' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: /3 teams\. Change settings/ })).toBeVisible();
+  await expect(page.getByRole('timer')).toHaveAccessibleName('1:35');
+  await page.reload();
+  await expect(page.getByRole('timer')).toHaveAccessibleName('1:35');
+});
+
+test('who goes first: the rulebook’s rule, the wheel, the cards and the fingers', async ({ page }) => {
+  await page.addInitScript(() => {
+    Math.random = () => 0;
+  });
+  await page.goto('/first/poetry-for-neanderthals');
+  await expect(page.getByText('The rulebook says · p. 1')).toBeVisible();
+
+  // The wheel: the first slice with Math.random pinned to 0.
+  await page.getByRole('button', { name: 'Spin' }).click();
+  await expect(page.getByRole('status')).toHaveText('Player 1 goes first', { timeout: 10_000 });
+
+  // The cards: the first card is the 1st.
+  await page.getByRole('button', { name: /Way to pick/ }).click();
+  await page.getByRole('button', { name: 'Cards' }).click();
+  await page.getByRole('button', { name: 'Card 1, face down' }).click();
+  await expect(page.getByRole('status')).toHaveText('Player 1 goes first');
+
+  // Fingers: all four players' touches held still pick one.
+  await page.clock.install({ time: CLOCK_START });
+  await page.clock.pauseAt(new Date(CLOCK_START.getTime() + 60_000));
+  await page.getByRole('button', { name: /Way to pick/ }).click();
+  await page.getByRole('button', { name: 'Fingers' }).click();
+  const pad = page.getByRole('group', { name: 'Touch area' });
+  await pad.dispatchEvent('pointerdown', { pointerId: 1, clientX: 100, clientY: 400 });
+  await pad.dispatchEvent('pointerdown', { pointerId: 2, clientX: 250, clientY: 450 });
+  await expect(page.getByRole('status')).toHaveText('Waiting for 2 more');
+  await pad.dispatchEvent('pointerdown', { pointerId: 3, clientX: 120, clientY: 550 });
+  await pad.dispatchEvent('pointerdown', { pointerId: 4, clientX: 260, clientY: 600 });
+  await expect(page.getByRole('status')).toHaveText('Hold still…');
+  // The hold, then the highlight's round of the fingers and its slowing steps.
+  await page.clock.runFor(8_000);
+  await expect(page.getByRole('status')).toHaveText('Finger 1 goes first');
+});
+
+test('a game’s page opens Who goes first, which offers the timer after a pick', async ({ page }) => {
+  await page.addInitScript(() => {
+    Math.random = () => 0;
+  });
+  await page.goto('/rules/poetry-for-neanderthals');
+  await page.getByRole('link', { name: 'Who starts?' }).click();
+  await expect(page).toHaveURL(/\/first\/poetry-for-neanderthals$/);
+  await expect(page.getByText('The rulebook says · p. 1')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Start the timer' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Spin' }).click();
+  await expect(page.getByRole('status')).toHaveText('Player 1 goes first', { timeout: 10_000 });
+  await page.getByRole('link', { name: 'Start the timer' }).click();
+  await expect(page).toHaveURL(/\/timer\/poetry-for-neanderthals$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Table Timer' })).toBeVisible();
 });

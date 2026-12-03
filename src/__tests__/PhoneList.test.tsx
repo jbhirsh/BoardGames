@@ -48,9 +48,7 @@ describe('PhoneListView', () => {
     expect(azul.weight).toBe(2.4);
     expect(line.querySelector('.line-meta')).toHaveTextContent('2–4 players · 30–45 min · Medium');
     expect(line.querySelector('.line-detail')).toHaveAttribute('inert');
-    expect(line.querySelector('.line-detail')).toContainElement(
-      within(line).getByRole('link', { name: 'Rules for Azul' }),
-    );
+    expect(line.querySelector('.line-detail')).toContainElement(within(line).getByRole('link', { name: 'Play Azul' }));
   });
 
   it('opens one line at a time, showing the pitch, tags, write-up, add-ons and actions', () => {
@@ -61,7 +59,7 @@ describe('PhoneListView', () => {
     expect(catan.querySelector('.line-detail')).not.toHaveAttribute('inert');
     expect(within(catan).getByRole('list', { name: /Catan/ })).toBeInTheDocument();
     expect(within(catan).getByRole('link', { name: /Watch Catan tutorial/ })).toBeInTheDocument();
-    expect(within(catan).getAllByRole('link', { name: 'Rules for Catan' })).toHaveLength(1);
+    expect(within(catan).getAllByRole('link', { name: 'Play Catan' })).toHaveLength(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Show details for Azul' }));
     expect(catan).not.toHaveClass('open');

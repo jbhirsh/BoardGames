@@ -2,12 +2,14 @@ import { Link } from 'react-router';
 import type { MouseEvent } from 'react';
 import type { Game } from '../data/types';
 import { SCORE_CALCULATORS } from '../data/scoreCalculators';
+import { timerPreset } from '../data/timers';
 import { WORD_CHECKER_GAME } from '../data/wordChecker';
 import { ytURL } from '../utils/urls';
 import { FROM_LIST } from '../utils/fromList';
 import RulesLink from './RulesLink';
 import ExternalLink from './ExternalLink';
 import { YouTubeIcon, CalculatorIcon, SearchIcon } from './Icons';
+import { ClockIcon } from './TimerIcons';
 import { actionButtonClass, cardFootEndClass, rowFootClass, videoButtonClass } from './sharedClasses';
 
 interface Props {
@@ -59,6 +61,17 @@ export default function GameActions({ game, variant, iconsOnly = false }: Props)
           onClick={stop}
         >
           <CalculatorIcon /> <span className={iconsOnly ? 'sr-only' : undefined}>Score</span>
+        </Link>
+      )}
+      {timerPreset(game.slug) && (
+        <Link
+          className={`${rulesButtonClass} ${secondaryClass}`}
+          to={`/timer/${game.slug}`}
+          state={FROM_LIST}
+          title={card ? 'Table Timer' : undefined}
+          onClick={stop}
+        >
+          <ClockIcon /> <span className={iconsOnly ? 'sr-only' : undefined}>Timer</span>
         </Link>
       )}
       {game.slug === WORD_CHECKER_GAME && (

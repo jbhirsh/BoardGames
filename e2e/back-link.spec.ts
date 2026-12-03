@@ -152,7 +152,7 @@ test("the open row's Rules, at the end of its write-up on the right, opens the r
   const panel = page
     .getByRole('cell')
     .filter({ has: page.getByRole('link', { name: 'Watch Pandemic tutorial on YouTube' }) });
-  const rules = panel.getByRole('link', { name: 'Rules for Pandemic' });
+  const rules = panel.getByRole('link', { name: 'Play Pandemic' });
   await opened(rules);
   await rules.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await expect(rules).toBeInViewport();
@@ -183,7 +183,7 @@ test("the open row comes back open, its Rules in view, by the browser's Back and
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   // Down to the end of the open row, where its Rules sits.
-  const rules = page.getByRole('link', { name: 'Rules for Catan' });
+  const rules = page.getByRole('link', { name: 'Play Catan' });
   await opened(rules);
   await rules.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await expect(rules).toBeInViewport();

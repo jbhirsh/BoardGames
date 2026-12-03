@@ -1,0 +1,137 @@
+/**
+ * The table timer's and the first-player picker's sounds (#422), made with
+ * Web Audio so nothing is downloaded. A phone only lets a page make sound
+ * after a tap, so `unlockSound()` is called from the tap that starts
+ * something (Start, Spin, Shuffle); a sound asked for before that, or where
+ * Web Audio is missing, is skipped, and the screen's flash and words say the
+ * same thing.
+ */
+
+type AudioContextCtor = typeof AudioContext;
+
+let context: AudioContext | null = null;
+
+function make(): AudioContext | null {
+  if (context) return context;
+  const Ctor: AudioContextCtor | undefined =
+    window.AudioContext ?? (window as { webkitAudioContext?: AudioContextCtor }).webkitAudioContext;
+  if (!Ctor) return null;
+  try {
+    context = new Ctor();
+  } catch {
+    context = null;
+  }
+  return context;
+}
+
+/** Call from a tap: starts (or resumes) the audio engine. Returns whether sound can play. */
+export function unlockSound(): boolean {
+  const ctx = make();
+  if (!ctx) return false;
+  if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
+  return ctx.state !== 'closed';
+}
+
+/** One short tone at `hz` for `ms`, starting `at` ms from now. */
+function tone(hz: number, ms: number, at: number, volume: number, type: OscillatorType): void {
+  const ctx = context;
+  if (!ctx || ctx.state !== 'running') return;
+  const start = ctx.currentTime + at / 1000;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.value = hz;
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(volume, start + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + ms / 1000);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(start);
+  osc.stop(start + ms / 1000 + 0.02);
+}
+
+/** Time's up: a chime, three rising notes (G, B, E) played twice, each with a softer octave above. */
+export function playEnd(): void {
+  for (let pass = 0; pass < 2; pass++) {
+    [784, 988, 1319].forEach((hz, i) => {
+      const at = pass * 1300 + i * 220;
+      tone(hz, 900, at, 0.22, 'sine');
+      tone(hz * 2, 500, at, 0.07, 'sine');
+    });
+  }
+}
+
+/** A tick: the wheel passing a segment, or hot potato counting: a soft wooden tap. */
+export function playTick(): void {
+  tone(330, 55, 0, 0.35, 'sine');
+}
+
+/** A brassy note: two slightly detuned saw waves through a low-pass, held then released. */
+function brass(hz: number, ms: number, at: number, volume: number): void {
+  const ctx = context;
+  if (!ctx || ctx.state !== 'running') return;
+  const start = ctx.currentTime + at / 1000;
+  const end = start + ms / 1000;
+  const gain = ctx.createGain();
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(900, start);
+  filter.frequency.exponentialRampToValueAtTime(3200, start + 0.06);
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(volume, start + 0.03);
+  gain.gain.setValueAtTime(volume * 0.8, end - 0.12);
+  gain.gain.exponentialRampToValueAtTime(0.0001, end);
+  filter.connect(gain).connect(ctx.destination);
+  for (const cents of [-7, 7]) {
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.value = hz;
+    osc.detune.value = cents;
+    osc.connect(filter);
+    osc.start(start);
+    osc.stop(end + 0.02);
+  }
+}
+
+/** A fanfare, "ta-ta-ta TAAA" on a major chord with a sparkle: a pick has landed. */
+export function playFanfare(): void {
+  brass(523, 140, 0, 0.03);
+  brass(659, 140, 160, 0.03);
+  brass(784, 140, 320, 0.03);
+  for (const hz of [523, 659, 784, 1047]) brass(hz, 900, 500, 0.014);
+  [2093, 2637, 3136, 4186].forEach((hz, i) => tone(hz, 260, 560 + i * 70, 0.015, 'sine'));
+}
+
+/** A soft pop that rises: a finger touching down. */
+export function playPop(): void {
+  const ctx = context;
+  if (!ctx || ctx.state !== 'running') return;
+  const start = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(380, start);
+  osc.frequency.exponentialRampToValueAtTime(760, start + 0.09);
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(0.3, start + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.11);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(start);
+  osc.stop(start + 0.13);
+}
+
+const SPY_BASS = [110, 110, 131, 110, 147, 110, 131, 98];
+
+/** One beat of hot potato's music: a walking bass note, a high tick halfway to the next, and an accent every fourth. */
+export function playPotatoBeat(n: number, gapMs: number): void {
+  tone(SPY_BASS[n % SPY_BASS.length]!, gapMs * 0.7, 0, 0.3, 'triangle');
+  tone(2200, 25, gapMs / 2, 0.04, 'square');
+  if (n % 4 === 0) tone(220, gapMs * 0.4, 0, 0.08, 'square');
+}
+
+/** Hot potato's end: two low buzzes, then a high ping. */
+export function playPotatoEnd(): void {
+  tone(110, 500, 0, 0.12, 'sawtooth');
+  tone(110, 500, 650, 0.12, 'sawtooth');
+  tone(1320, 900, 1300, 0.2, 'sine');
+  tone(2640, 500, 1300, 0.06, 'sine');
+}

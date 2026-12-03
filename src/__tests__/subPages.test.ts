@@ -3,7 +3,8 @@ import { COLLECTION, COMING_SOON, SHELF } from './helpers/collection';
 import type { CollectionAnswer } from '../data/types';
 import { SCORE_PAD_KEYS } from '../data/scoreCalculators';
 import { rulebooks } from '../utils/rulebooks';
-import { findGame, opensRulesPage, opensScorePad } from '../utils/subPages';
+import { TIMER_PRESETS } from '../data/timers';
+import { findGame, opensRulesPage, opensScorePad, opensTimer } from '../utils/subPages';
 
 const LOADED: CollectionAnswer = { collection: SHELF, comingSoon: COMING_SOON, collectionStatus: 'loaded' };
 
@@ -53,4 +54,17 @@ describe('opensScorePad', () => {
   ])('opens no pad for %j / %j', (slug, part) => {
     expect(opensScorePad(slug, part)).toBe(false);
   });
+});
+
+describe('opensTimer', () => {
+  it('opens every game with a rulebook turn length', () => {
+    for (const slug of Object.keys(TIMER_PRESETS)) expect(opensTimer(slug), slug).toBe(true);
+  });
+
+  it.each([undefined, 'no-such-game', 'catan', 'codenames', '__proto__', 'constructor'])(
+    'opens no timer for %j',
+    (slug) => {
+      expect(opensTimer(slug)).toBe(false);
+    },
+  );
 });

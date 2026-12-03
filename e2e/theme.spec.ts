@@ -56,7 +56,16 @@ for (const width of [390, 700, 1280]) {
 for (const scheme of ['light', 'dark'] as const) {
   test(`text keeps a readable contrast in the ${scheme} theme`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
-    for (const url of ['/', '/?v=grid', '/?c=want', '/rules/hogwarts-battle', '/score/7-wonders', '/word-checker']) {
+    for (const url of [
+      '/',
+      '/?v=grid',
+      '/?c=want',
+      '/rules/hogwarts-battle',
+      '/score/7-wonders',
+      '/timer/poetry-for-neanderthals',
+      '/first',
+      '/word-checker',
+    ]) {
       await page.goto(url);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await page.addScriptTag({ content: axe.source });
@@ -98,6 +107,41 @@ async function contrastResults(page: Page, selector: string): Promise<{ failing:
     const targets = (found: typeof result.violations) => found.flatMap((v) => v.nodes.map((n) => n.target.join(' ')));
     return { failing: targets(result.violations), unmeasured: targets(result.incomplete) };
   }, selector);
+}
+
+// The table timer (#422): the time's-up screen, white on red, and the picker's
+// four ways, in both themes (the pages above are measured at rest).
+for (const scheme of ['light', 'dark'] as const) {
+  test(`the table timer's Time's up and the picker's panels keep a readable contrast in the ${scheme} theme`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    const start = new Date('2026-12-01T12:00:00Z');
+    await page.clock.install({ time: start });
+    await page.goto('/timer/poetry-for-neanderthals');
+    await page.clock.pauseAt(new Date(start.getTime() + 60_000));
+    await page.getByRole('button', { name: 'Start' }).click();
+    await page.clock.runFor(91_000);
+    await expect(page.getByRole('alertdialog', { name: "Time's up" })).toBeVisible();
+    // axe runs on timers of its own, which a stopped clock would hold for ever.
+    await page.clock.resume();
+    // The pulse never ends; axe reads the screen at its resting colour (reduced motion holds it).
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    const up = await contrastResults(page, '[role="alertdialog"]');
+    expect(up.failing, 'Time’s up').toEqual([]);
+    // axe can't read the big digits and the "Time's up" line, which sit over
+    // the dial's ring: they are --color-on-fill on --color-danger-fill (5.6:1,
+    // and more as the pulse darkens).
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Reset' }).click();
+
+    await page.goto('/first/poetry-for-neanderthals');
+    for (const way of ['Wheel', 'Hot potato', 'Cards']) {
+      await page.getByRole('button', { name: /Way to pick/ }).click();
+      await page.getByRole('button', { name: way, exact: true }).click();
+      const result = await contrastResults(page, 'main, #root');
+      expect(result.failing, way).toEqual([]);
+    }
+  });
 }
 
 // The owner's Fill in box and write-up sheet (#405), on tints of their own:

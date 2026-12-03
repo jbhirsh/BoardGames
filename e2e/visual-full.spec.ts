@@ -1,11 +1,11 @@
 import { test, expect } from './fixtures';
-import { CORE, GRID, MORE, collectionIn, prepare, shoot } from './visual';
+import { CORE, GRID, MORE, TOOLS, collectionIn, prepare, shoot } from './visual';
 
 // Every state in both themes, in desktop Safari (see visual.ts), which
 // covers every style the app has.
 for (const theme of ['light', 'dark'] as const) {
   test.describe(`${theme} theme`, () => {
-    for (const scenario of MORE) {
+    for (const scenario of [...MORE, ...TOOLS]) {
       test(scenario.name, async ({ page }) => {
         await prepare(page, theme);
         await scenario.open(page);

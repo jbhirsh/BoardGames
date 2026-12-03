@@ -1,0 +1,255 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { render, screen, fireEvent, act, within } from '@testing-library/react';
+import FirstPlayerPicker from '../components/FirstPlayerPicker';
+import { stubMatchMedia } from './helpers/stubMatchMedia';
+
+// The first-player picker (components/FirstPlayerPicker.tsx and its four
+// panels). Chance comes from a `random` the test passes, time from fake
+// timers, and the wheel jumps to its result as for someone who asked for
+// less motion, so nothing here waits.
+
+const sounds = vi.hoisted(() => ({
+  playFanfare: vi.fn(),
+  playTick: vi.fn(),
+  playPotatoBeat: vi.fn(),
+  playPotatoEnd: vi.fn(),
+  playPop: vi.fn(),
+  playEnd: vi.fn(),
+  unlockSound: vi.fn(() => true),
+}));
+vi.mock('../client/tableSound', () => sounds);
+
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+/** A random that returns these in turn, then the last one for ever. */
+const rolls = (...values: number[]) => {
+  let i = 0;
+  return () => values[Math.min(i++, values.length - 1)]!;
+};
+const choose = (menu: string | RegExp, row: string) => {
+  press(menu);
+  press(row);
+};
+
+beforeEach(() => {
+  localStorage.clear();
+  stubMatchMedia((q) => q.includes('reduced-motion'));
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  vi.clearAllMocks();
+});
+
+describe('the three dropdown buttons', () => {
+  it('opens the way menu, offers Fingers up to 5 players, and picks a way', () => {
+    render(<FirstPlayerPicker />);
+    press(/Way to pick/);
+    expect(screen.getAllByRole('button', { pressed: false }).map((b) => b.textContent)).toEqual([
+      'Hot potato',
+      'Cards',
+      'Fingers',
+    ]);
+    press('Cards');
+    expect(screen.queryByRole('button', { name: 'Cards', pressed: false })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Shuffle' })).toBeInTheDocument();
+  });
+
+  it('drops Fingers, and falls back to the wheel, when there are more than 5 players', () => {
+    render(<FirstPlayerPicker random={rolls(0)} />);
+    choose(/Way to pick/, 'Fingers');
+    expect(screen.getByText(/Everyone puts a finger down/)).toBeInTheDocument();
+    press(/players\. Change/);
+    press('More players');
+    press('More players');
+    expect(screen.queryByText(/Everyone puts a finger down/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Spin' })).toBeInTheDocument();
+    press(/Way to pick/);
+    expect(screen.queryByRole('button', { name: 'Fingers' })).not.toBeInTheDocument();
+  });
+
+  it('shows one person for Individual and two for Team, and the teams count only for Team', () => {
+    render(<FirstPlayerPicker />);
+    expect(screen.getByRole('button', { name: /4 players\. Change/ })).toBeInTheDocument();
+    choose(/Who: Individual/, 'Team');
+    expect(screen.getByRole('button', { name: /4 players, 2 teams/ })).toBeInTheDocument();
+  });
+
+  it('closes a menu on Escape and keeps the choices after a reload', () => {
+    const first = render(<FirstPlayerPicker />);
+    press(/Way to pick/);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('button', { name: 'Hot potato' })).not.toBeInTheDocument();
+    choose(/Way to pick/, 'Cards');
+    first.unmount();
+    render(<FirstPlayerPicker />);
+    expect(screen.getByRole('button', { name: 'Shuffle' })).toBeInTheDocument();
+  });
+
+  it('ignores a saved choice that is not one', () => {
+    localStorage.setItem('first-player', JSON.stringify({ way: 'dice', team: 'yes', players: 99 }));
+    render(<FirstPlayerPicker />);
+    expect(screen.getByRole('button', { name: 'Spin' })).toBeInTheDocument();
+  });
+
+  it("shows the game's own rule with its page above the panel", () => {
+    render(<FirstPlayerPicker rule={{ rule: 'The youngest goes first.', page: 3 }} />);
+    expect(screen.getByText(/The rulebook says · p\. 3/)).toBeInTheDocument();
+    expect(screen.getByText('The youngest goes first.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Who: Individual/ })).toBeInTheDocument();
+  });
+
+  it('picks only a player of the team the rule names, with no Individual or Team choice', () => {
+    render(<FirstPlayerPicker rule={{ rule: 'Team Glad goes first.', page: 1, within: 'Team Glad' }} />);
+    expect(screen.queryByRole('button', { name: /Who:/ })).not.toBeInTheDocument();
+    press(/4 players on the team\. Change/);
+    expect(screen.getByText('Players on team')).toBeInTheDocument();
+    expect(screen.queryByText('Teams')).not.toBeInTheDocument();
+  });
+});
+
+describe('the wheel', () => {
+  it('stops on a player, says so in words, and chimes', () => {
+    // 0.6 of 4 players: player 3.
+    render(<FirstPlayerPicker random={rolls(0.6, 0)} />);
+    press('Spin');
+    expect(screen.getByRole('status')).toHaveTextContent('Player 3 goes first');
+    expect(sounds.playFanfare).toHaveBeenCalledTimes(1);
+    expect(sounds.unlockSound).toHaveBeenCalled();
+  });
+
+  it('names the winner’s team in a team game', () => {
+    render(<FirstPlayerPicker random={rolls(0, 0)} />);
+    choose(/Who: Individual/, 'Team');
+    press('Spin');
+    expect(screen.getByRole('status')).toHaveTextContent(/Player 1 \(Team [AB]\) goes first/);
+  });
+
+  it('has no sound control, and chimes when it picks', () => {
+    render(<FirstPlayerPicker random={rolls(0.1, 0)} />);
+    expect(screen.queryByRole('button', { name: 'Sound' })).not.toBeInTheDocument();
+    press('Spin');
+    expect(sounds.unlockSound).toHaveBeenCalled();
+  });
+});
+
+describe('cards', () => {
+  it('turns each tapped card to Pass it on until the first one, which ends the round', () => {
+    // 4 players, the 3rd card (index 2) is the 1st.
+    render(<FirstPlayerPicker random={rolls(0.55)} />);
+    choose(/Way to pick/, 'Cards');
+    expect(screen.getByRole('status')).toHaveTextContent('Player 1, pick a card');
+    fireEvent.click(screen.getByRole('button', { name: 'Card 4, face down' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Player 2, pick a card');
+    fireEvent.click(screen.getByRole('button', { name: 'Card 3, face down' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Player 2 goes first');
+    expect(screen.getByRole('button', { name: 'Card: 1st' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Card: Pass it on' })).toBeInTheDocument();
+    // The cards left face down can't be turned any more.
+    expect(screen.getByRole('button', { name: 'Card 1, face down' })).toBeDisabled();
+    expect(sounds.playFanfare).toHaveBeenCalledTimes(1);
+  });
+
+  it('deals again on Pick again', () => {
+    render(<FirstPlayerPicker random={rolls(0, 0.9)} />);
+    choose(/Way to pick/, 'Cards');
+    fireEvent.click(screen.getByRole('button', { name: 'Card 1, face down' }));
+    press('Pick again');
+    expect(screen.getAllByRole('button', { name: /face down/ })).toHaveLength(4);
+    fireEvent.click(screen.getByRole('button', { name: 'Card 1, face down' }));
+    expect(screen.getByRole('button', { name: 'Card: Pass it on' })).toBeInTheDocument();
+  });
+});
+
+describe('hot potato', () => {
+  it('beats, then ends on a buzz and a ping after a time nobody is told', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    render(<FirstPlayerPicker random={rolls(0)} />);
+    choose(/Way to pick/, 'Hot potato');
+    press('Start');
+    expect(screen.getByRole('status')).toHaveTextContent('Timer is running…');
+    expect(sounds.playPotatoBeat).toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(9_000));
+    expect(sounds.playPotatoEnd).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(2_000));
+    // random 0 is the shortest: 10 seconds.
+    expect(sounds.playPotatoEnd).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('status')).toHaveTextContent('Time’s up');
+    expect(screen.getByRole('button', { name: 'Play again' })).toBeEnabled();
+  });
+});
+
+describe('fingers', () => {
+  /** A pointer event with the id jsdom's MouseEvent lacks. */
+  function pointer(target: Element, type: string, id: number, x = 10, y = 10) {
+    const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y });
+    Object.defineProperty(event, 'pointerId', { value: id });
+    fireEvent(target, event);
+  }
+
+  beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+
+  function area() {
+    return screen.getByRole('group', { name: 'Touch area' });
+  }
+  function openFingers(players = 2) {
+    localStorage.setItem('first-player', JSON.stringify({ way: 'fingers', team: false, players, teams: 2 }));
+    render(<FirstPlayerPicker random={rolls(0.7)} />);
+  }
+
+  it('waits for the second finger, then picks one after they hold still', () => {
+    openFingers();
+    pointer(area(), 'pointerdown', 1);
+    expect(screen.getByRole('status')).toHaveTextContent('Waiting for 1 more');
+    act(() => vi.advanceTimersByTime(5_000));
+    expect(sounds.playFanfare).not.toHaveBeenCalled();
+    pointer(area(), 'pointerdown', 2, 100, 100);
+    expect(screen.getByRole('status')).toHaveTextContent('Hold still…');
+    act(() => vi.advanceTimersByTime(2_900));
+    expect(sounds.playFanfare).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(200));
+    // random 0.7 of 2 fingers: the second.
+    expect(screen.getByRole('status')).toHaveTextContent('Finger 2 goes first');
+    expect(sounds.playFanfare).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts the hold over when another finger lands, and takes no sixth', () => {
+    openFingers(5);
+    for (let id = 1; id <= 6; id++) pointer(area(), 'pointerdown', id, id * 20, 10);
+    expect(area().children).toHaveLength(5);
+    pointer(area(), 'pointerup', 5);
+    act(() => vi.advanceTimersByTime(2_900));
+    pointer(area(), 'pointerdown', 7, 200, 200);
+    act(() => vi.advanceTimersByTime(2_900));
+    expect(sounds.playFanfare).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(200));
+    expect(sounds.playFanfare).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the result as it is when someone touches down after it, until Pick again', () => {
+    openFingers();
+    pointer(area(), 'pointerdown', 1);
+    pointer(area(), 'pointerdown', 2, 90, 90);
+    act(() => vi.advanceTimersByTime(3_100));
+    pointer(area(), 'pointerup', 1);
+    pointer(area(), 'pointerup', 2);
+    pointer(area(), 'pointerdown', 3, 50, 50);
+    act(() => vi.advanceTimersByTime(5_000));
+    expect(screen.getByRole('status')).toHaveTextContent('Finger 2 goes first');
+    expect(sounds.playFanfare).toHaveBeenCalledTimes(1);
+    press('Pick again');
+    pointer(area(), 'pointerdown', 4, 50, 50);
+    expect(area().children).toHaveLength(1);
+  });
+
+  it('keeps the result when fingers lift, and clears it on Pick again', () => {
+    openFingers();
+    pointer(area(), 'pointerdown', 1);
+    pointer(area(), 'pointerdown', 2, 90, 90);
+    act(() => vi.advanceTimersByTime(3_100));
+    pointer(area(), 'pointerup', 1);
+    pointer(area(), 'pointerup', 2);
+    expect(within(screen.getByRole('status')).queryByText(/goes first/)).toBeInTheDocument();
+    press('Pick again');
+    expect(screen.getByRole('status')).toHaveTextContent('Put a finger down');
+  });
+});

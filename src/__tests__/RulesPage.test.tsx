@@ -30,12 +30,14 @@ vi.mock('../components/PdfReader', async () => {
       jump,
       warm,
       onFail,
+      actions,
     }: {
       src: string;
       title: string;
       jump?: { page: number; key: string; place?: string; quote?: string };
       warm?: readonly { src: string; page: number }[];
       onFail?: (src: string) => void;
+      actions?: import('react').ReactNode;
     }) {
       if (reader.broken !== null && src.includes(reader.broken)) throw new Error('reader broke');
       useEffect(() => {
@@ -49,7 +51,9 @@ vi.mock('../components/PdfReader', async () => {
           data-place={jump?.place}
           data-quote={jump?.quote}
           data-warm={warm?.map((w) => `${w.src}:${w.page}`).join(' ')}
-        />
+        >
+          {actions}
+        </section>
       );
     },
   };
@@ -541,18 +545,24 @@ describe("RulesPage's reader", () => {
     renderAt('/rules/7-wonders');
 
     // Named with its size, there from the first paint, whatever the HEAD later says.
-    const download = screen.getByRole('link', { name: 'Download PDF 4.6 MB' });
+    const download = screen.getByRole('link', { name: /^Download PDF 4\.6 MB$/ });
     expect(download).toHaveAttribute('href', '/rules/7-wonders.pdf');
     expect(download).toHaveAttribute('download');
     const reader = await screen.findByRole('region', { name: '7 Wonders rules' });
     expect(reader).toHaveAttribute('data-src', '/rules/7-wonders.pdf');
-    // Above the reader, where a long rulebook won't bury it.
-    expect(download.compareDocumentPosition(reader) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // In the reader's toolbar, where a long rulebook won't bury it.
+    expect(reader).toContainElement(download);
     expect(screen.queryByTitle('7 Wonders rules')).not.toBeInTheDocument();
     // The HEAD is still sent, for whether the network answers (outOfReach).
     expect(fetchSpy).toHaveBeenCalledWith('/rules/7-wonders.pdf', expect.objectContaining({ method: 'HEAD' }));
     await act(async () => {});
     expect(download).toHaveAccessibleName('Download PDF 4.6 MB');
+  });
+
+  it('has Who starts? in its header, which opens the game’s own picker', () => {
+    headWith({});
+    renderAt('/rules/7-wonders');
+    expect(screen.getByRole('link', { name: 'Who starts?' })).toHaveAttribute('href', '/first/7-wonders');
   });
 
   it('cancels the size request when the page goes away', async () => {
@@ -740,7 +750,7 @@ describe("RulesPage's reader", () => {
       goOnline(true);
       expect(await screen.findByRole('region', { name: /Vampire rules/ })).toHaveAttribute('data-src', VAMPIRE);
       expect(screen.queryByText(NOT_SAVED)).not.toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'Download PDF 2.1 MB' })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /^Download PDF 2\.1 MB$/ })).toBeInTheDocument();
     });
 
     it("judges a failure on the network's return by that attempt's own HEAD, not the last one's", async () => {
@@ -1182,17 +1192,15 @@ describe("RulesPage's reader", () => {
       '/rules/7-wonders.pdf',
     );
     expect(screen.queryByTitle('7 Wonders rules')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Download PDF 4.6 MB' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Download PDF 4\.6 MB$/ })).toBeInTheDocument();
     // The browser's own viewer a click away, for its zoom, thumbnails and printing.
     const open = screen.getByRole('link', { name: 'Open PDF' });
     expect(open).toHaveAttribute('href', '/rules/7-wonders.pdf');
     expect(open).toHaveAttribute('target', '_blank');
     expect(open).not.toHaveAttribute('download');
     expect(screen.getByText(/To print this rulebook, use Open PDF/)).toBeInTheDocument();
-    // On a phone (fewerWordsClass) just Download and Open, "PDF" still read out.
-    for (const link of [screen.getByRole('link', { name: 'Download PDF 4.6 MB' }), open]) {
-      expect(within(link).getByText('PDF')).toHaveClass('rules-more');
-    }
+    // Icons in the reader's toolbar, named by their words.
+    expect(within(open).getByText('Open PDF')).toHaveClass('sr-only');
   });
   describe('Save for offline', () => {
     const SEVEN = '/rules/7-wonders.pdf';
@@ -1231,7 +1239,7 @@ describe("RulesPage's reader", () => {
       await act(async () => {});
       return button;
     };
-    const links = () => screen.getByRole('link', { name: 'Open PDF' }).parentElement!;
+    const links = () => screen.getByRole('region', { name: '7 Wonders rules' });
 
     afterEach(() => {
       delete (navigator as { serviceWorker?: unknown }).serviceWorker;
@@ -1248,7 +1256,7 @@ describe("RulesPage's reader", () => {
       expect(screen.queryByText(/Sav(ed|ing)/)).not.toBeInTheDocument();
     });
 
-    it('offers to save a large rulebook in the links row, described by its size, without waiting for the HEAD', async () => {
+    it('offers to save a large rulebook in the toolbar, described by its size, without waiting for the HEAD', async () => {
       vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}));
       savedHere();
       const post = worker();
@@ -1256,13 +1264,10 @@ describe("RulesPage's reader", () => {
       const button = await saveButton();
       expect(button).toHaveAccessibleDescription('4.6 MB');
       expect(asks(post)).toEqual([`${SEVEN} ask`]);
-      // The third in the row above the reader, after Download PDF and Open
-      // PDF; nothing in the header.
-      expect(links()).toHaveClass('rules-pdf-links');
-      expect(links()).toContainElement(button);
+      // In the reader's toolbar, beside Download PDF and Open PDF; nothing
+      // in the header.
       expect(screen.getByRole('banner')).not.toContainElement(button);
-      const items = [...links().children];
-      expect(items.map((el) => el.textContent)).toEqual(['Download PDF · 4.6 MB', 'Open PDF', 'Save for offline']);
+      expect(links()).toContainElement(button);
     });
 
     it('saves it on a tap, saying it is saving and then that it is saved', async () => {

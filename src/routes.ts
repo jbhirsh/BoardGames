@@ -15,6 +15,8 @@ export const ROUTES = {
   home: '/',
   rules: '/rules/:slug/:part?',
   score: '/score/:slug/:part?',
+  timer: '/timer/:slug',
+  first: '/first/:slug?',
   wordChecker: '/word-checker',
   signIn: '/sign-in',
   approve: '/approve',

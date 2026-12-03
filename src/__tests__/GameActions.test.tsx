@@ -34,7 +34,7 @@ describe('GameActions', () => {
     "on a %s, puts Rules first, then the game's own tools, then its video",
     (variant) => {
       expect(renderActions(sevenWondersGame, variant).names()).toEqual([
-        'Rules for 7 Wonders',
+        'Play 7 Wonders',
         'Score',
         'Watch 7 Wonders tutorial on YouTube',
       ]);
@@ -43,7 +43,7 @@ describe('GameActions', () => {
 
   it('offers the word checker on its game only', () => {
     expect(renderActions(bananagramsGame, 'card').names()).toEqual([
-      'Rules for Bananagrams',
+      'Play Bananagrams',
       'Word Checker',
       'Watch Bananagrams tutorial on YouTube',
     ]);
@@ -51,7 +51,7 @@ describe('GameActions', () => {
 
   it('offers only Rules and the video to a game with no tools', () => {
     expect(renderActions(quickGame, 'row').names()).toEqual([
-      'Rules for Quick Game',
+      'Play Quick Game',
       'Watch Quick Game tutorial on YouTube',
     ]);
   });

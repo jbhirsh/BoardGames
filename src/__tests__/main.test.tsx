@@ -81,6 +81,8 @@ vi.mock('../App', async () => {
 vi.mock('../lazyPages', () => ({
   RulesPage: stand('RulesPage'),
   ScoreCalculatorPage: stand('ScoreCalculatorPage'),
+  TimerPage: stand('TimerPage'),
+  FirstPlayerPage: stand('FirstPlayerPage'),
   WordCheckerPage: stand('WordCheckerPage'),
   SignInPage: stand('SignInPage'),
   EmailedDecisionPage: stand('EmailedDecisionPage'),
@@ -123,6 +125,8 @@ describe('the routes', () => {
     ['/rules/catan/5-6-player-extension', 'RulesPage catan 5-6-player-extension'],
     ['/score/7-wonders', 'ScoreCalculatorPage 7-wonders'],
     ['/score/card-deck/hearts', 'ScoreCalculatorPage card-deck hearts'],
+    ['/timer/poetry-for-neanderthals', 'TimerPage poetry-for-neanderthals'],
+    ['/first', 'FirstPlayerPage'],
     ['/word-checker', 'WordCheckerPage'],
     ['/approve', 'EmailedDecisionPage'],
     ['/deny', 'EmailedDecisionPage'],
@@ -179,6 +183,8 @@ describe("a page's loading header", () => {
   it.each([
     ['/rules/catan', 'Catan'],
     ['/score/7-wonders', 'Score Calculator'],
+    ['/timer/poetry-for-neanderthals', 'Table Timer'],
+    ['/first', 'Who goes first'],
     ['/word-checker', 'Word Checker'],
     ['/sign-in', SIGN_IN_TITLE],
     ['/approve', 'Approve'],
@@ -198,27 +204,34 @@ describe("a page's loading header", () => {
 describe("a page's frame", () => {
   const back = () => screen.queryByRole('link', { name: /Back to The Game Room/ });
 
-  it.each(['/rules/catan', '/score/7-wonders', '/word-checker', '/sign-in', '/approve', '/poll/0123456789abcdef'])(
-    '%s keeps one Back link from its loading header to the page',
-    async (path) => {
-      let arrive!: () => void;
-      state.loading = new Promise<void>((resolve) => (arrive = resolve));
-      await open(path);
-      expect(await screen.findByRole('status')).toHaveTextContent('Loading…');
-      const before = back();
-      expect(before).toHaveAttribute('href', '/');
-      await act(async () => arrive());
-      expect(await heading()).toBeInTheDocument();
-      // The same element: a press begun on the loading page's Back and ended
-      // on the page's would otherwise reach neither link.
-      expect(back()).toBe(before);
-    },
-  );
+  it.each([
+    '/rules/catan',
+    '/score/7-wonders',
+    '/timer/poetry-for-neanderthals',
+    '/first',
+    '/word-checker',
+    '/sign-in',
+    '/approve',
+    '/poll/0123456789abcdef',
+  ])('%s keeps one Back link from its loading header to the page', async (path) => {
+    let arrive!: () => void;
+    state.loading = new Promise<void>((resolve) => (arrive = resolve));
+    await open(path);
+    expect(await screen.findByRole('status')).toHaveTextContent('Loading…');
+    const before = back();
+    expect(before).toHaveAttribute('href', '/');
+    await act(async () => arrive());
+    expect(await heading()).toBeInTheDocument();
+    // The same element: a press begun on the loading page's Back and ended
+    // on the page's would otherwise reach neither link.
+    expect(back()).toBe(before);
+  });
 
   it.each([
     ['/rules/no-such-game', 'RulesPage no-such-game'],
     ['/score/no-such-game', 'ScoreCalculatorPage no-such-game'],
     ['/score/7-wonders/no-such-part', 'ScoreCalculatorPage 7-wonders no-such-part'],
+    ['/timer/catan', 'TimerPage catan'],
   ])('%s, which opens no page, gets no frame: its page draws the not-found page', async (path, page) => {
     await open(path);
     expect(await heading()).toHaveTextContent(page);

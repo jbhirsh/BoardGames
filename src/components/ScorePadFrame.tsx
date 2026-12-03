@@ -27,6 +27,8 @@ interface Props {
   art?: Pick<Game, 'img' | 'name'>;
   /** The header in grey, while the games query, which brings the game, is out; the pad works meanwhile. */
   loading?: boolean;
+  /** The heading, "Score Calculator" unless the page (the table timer) says otherwise. */
+  title?: string;
   children: ReactNode;
 }
 
@@ -38,13 +40,13 @@ interface Props {
  * wake lock (useWakeLock), so a phone on the table doesn't lock between
  * turns.
  */
-export default function ScorePadFrame({ name, art, loading = false, children }: Props) {
+export default function ScorePadFrame({ name, art, loading = false, title = 'Score Calculator', children }: Props) {
   const [nudge] = useState(measureDigitNudge);
   useWakeLock(true);
   return (
     <>
-      <title>{`${name} score · The Game Room`}</title>
-      <PageHeader title="Score Calculator" desc={name} art={art ?? true} loading={loading} />
+      <title>{`${name} ${title === 'Score Calculator' ? 'score' : title.toLowerCase()} · The Game Room`}</title>
+      <PageHeader title={title} desc={name} art={art ?? true} loading={loading} />
       {/* 720px at most: across the page's whole 960px a row's label sat
           some 870px from its box. A phone's pads are narrower anyway. */}
       <div className="max-w-180" style={{ '--digit-nudge': `${nudge}px` } as CSSProperties}>
