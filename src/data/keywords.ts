@@ -32,6 +32,26 @@ export const KW: Record<KeywordId, string> = {
   'quick-play': 'Quick Play',
 };
 
+/**
+ * The keywords in the labelled groups every picker and filter shows them in:
+ * each keyword is in exactly one (a test holds that). The order is the order
+ * on screen.
+ */
+export const KEYWORD_GROUPS: readonly { id: 'how' | 'kind' | 'who'; title: string; keywords: readonly KeywordId[] }[] =
+  [
+    {
+      id: 'how',
+      title: 'How it plays',
+      keywords: ['strategy', 'deduction', 'bluffing', 'negotiation', 'cooperative', 'social', 'creative', 'active'],
+    },
+    {
+      id: 'kind',
+      title: 'Kind of game',
+      keywords: ['card-game', 'deck-building', 'word', 'abstract', 'thematic', 'classic'],
+    },
+    { id: 'who', title: 'Good for', keywords: ['party', 'family', 'team', 'adult', 'quick-play', 'portable'] },
+  ];
+
 export const GROUPS: Record<GroupId, string> = {
   social: 'Social Deduction',
   word: 'Word & Clue',
