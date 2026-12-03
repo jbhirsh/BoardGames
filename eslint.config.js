@@ -53,7 +53,7 @@ const HOOK_CLASSES = `
   row-yt rules-book rules-books rules-box-art rules-btn rules-btn--primary
   rules-chat-bubble rules-chat-panel rules-chat-panel-fresh rules-chat-scope
   rules-chat-toggle rules-download rules-game-desc rules-game-name
-  rules-header rules-more rules-page rules-pdf-links rules-save
+  rules-header rules-more rules-page rules-save
   rules-save-status rules-short rules-title-info rules-title-row rules-wide
   sc-field sc-label sc-row sc-science-section sc-unit sc-win sec-hd show
   skeleton-text sortable sticky-header sub-desc sub-link sub-links sub-name

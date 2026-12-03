@@ -18,7 +18,7 @@ test('a rules page shows the rulebook and the assistant answers a question', asy
   await page.goto('/');
   await page.getByPlaceholder('Search games...').fill(GAME);
   await page.getByRole('button', { name: `Show details for ${GAME}` }).click();
-  await page.getByRole('link', { name: `Rules for ${GAME}` }).click();
+  await page.getByRole('link', { name: `Play ${GAME}` }).click();
 
   await expect(page).toHaveURL(new RegExp(`/rules/${SLUG}$`));
   await expect(page.getByRole('heading', { level: 1, name: GAME })).toBeVisible();
@@ -26,7 +26,7 @@ test('a rules page shows the rulebook and the assistant answers a question', asy
   // A desktop gets the page's own reader too, not the browser's PDF viewer.
   const reader = page.getByRole('region', { name: `${GAME} rules` });
   await expect(reader.getByRole('group', { name: /^Page 1 of \d+$/ })).toBeVisible();
-  await expect(reader.getByRole('button', { name: 'Search' })).toBeEnabled();
+  await expect(reader.getByRole('button', { name: 'Search the rulebook' })).toBeEnabled();
   // The file the reader draws is really served, as the store serves it.
   const pdf = await request.get(`/rules/${SLUG}.pdf`);
   expect(pdf.status()).toBe(200);
@@ -60,7 +60,9 @@ test('a rules page opened before the games query answers waits behind its grey h
   await expect(page.getByRole('heading', { name: 'Game not found' })).toHaveCount(0);
   release();
   await expect(page.getByRole('heading', { level: 1, name: 'Catan' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Catan rules' }).getByRole('button', { name: 'Search' })).toBeEnabled();
+  await expect(
+    page.getByRole('region', { name: 'Catan rules' }).getByRole('button', { name: 'Search the rulebook' }),
+  ).toBeEnabled();
 });
 
 test("a game's house rules open above its rulebook, on every tab", async ({ page }) => {
@@ -124,7 +126,7 @@ test('the daily cap says the assistant is resting for today, by the box, not to 
 test('under a players filter, Rules opens the add-on the game fits through', async ({ page }) => {
   // Catan seats 3–4; at five it is listed for its 5–6 Player Extension.
   await page.goto('/?q=catan&p=5&v=grid');
-  await page.getByRole('link', { name: 'Rules for Catan' }).click();
+  await page.getByRole('link', { name: 'Play Catan' }).click();
   await expect(page).toHaveURL(/\/rules\/catan\/5-6-player-extension$/);
 });
 
@@ -167,8 +169,9 @@ test('on a phone the page draws the rulebook, searchable, under a download link'
   const reader = page.getByRole('region', { name: 'Azul rules' });
   // WebKit takes a few seconds to draw a page and lay its text.
   await expect(reader.getByText('Factory').first()).toBeAttached({ timeout: 15_000 });
+  await reader.getByRole('button', { name: 'Search the rulebook' }).click();
   await reader.getByRole('searchbox', { name: 'Search the rulebook' }).fill('factory display');
-  await reader.getByRole('button', { name: 'Search' }).click();
+  await reader.getByRole('button', { name: 'Search', exact: true }).click();
   await expect(reader.getByRole('status')).toHaveText(/^1 of \d+ · page \d+$/);
   await reader.getByRole('button', { name: 'Next match' }).click();
   await expect(reader.getByRole('status')).toHaveText(/^2 of \d+ · page \d+$/);
@@ -179,15 +182,18 @@ test('a scanned rulebook can be searched on a phone too', async ({ page }) => {
   // One Night's rulebook is a scan; its words are an OCR text layer.
   await page.goto('/rules/one-night-werewolf');
   const reader = page.getByRole('region', { name: 'One Night Werewolf rules' });
+  await reader.getByRole('button', { name: 'Search the rulebook' }).click();
   await reader.getByRole('searchbox', { name: 'Search the rulebook' }).fill('seer');
-  await reader.getByRole('button', { name: 'Search' }).click();
+  await reader.getByRole('button', { name: 'Search', exact: true }).click();
   await expect(reader.getByRole('status')).toHaveText(/^1 of \d+ · page 1$/);
 });
 
 test('on a phone a rulebook tab opens its own book in the reader', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/rules/catan');
-  await expect(page.getByRole('region', { name: 'Catan rules' }).getByRole('button', { name: 'Search' })).toBeEnabled();
+  await expect(
+    page.getByRole('region', { name: 'Catan rules' }).getByRole('button', { name: 'Search the rulebook' }),
+  ).toBeEnabled();
 
   // The reader for the next tab opens on the worker the last one used, and
   // reads its own book: the barbarians are only in Cities & Knights.
@@ -196,8 +202,9 @@ test('on a phone a rulebook tab opens its own book in the reader', async ({ page
     .getByRole('link', { name: /Cities & Knights/ })
     .click();
   const next = page.getByRole('region', { name: /Cities & Knights rules/ });
+  await next.getByRole('button', { name: 'Search the rulebook' }).click();
   await next.getByRole('searchbox', { name: 'Search the rulebook' }).fill('barbarian');
-  await next.getByRole('button', { name: 'Search' }).click();
+  await next.getByRole('button', { name: 'Search', exact: true }).click();
   // A search reads every page, each its own byte-range download.
   await expect(next.getByRole('status')).toHaveText(/^1 of \d+ · page \d+$/, { timeout: 15_000 });
   await expect(page.getByRole('heading', { level: 1, name: 'Catan' })).toBeVisible();
@@ -296,7 +303,7 @@ test('on a phone a jump lands on its page in a rulebook of mixed page sizes', as
   await stubOperation(page, 'AskRules', () => answerStream('Roll the die to move (p. 7).'));
   await page.goto('/rules/cranium');
   await expect(
-    page.getByRole('region', { name: 'Cranium rules' }).getByRole('button', { name: 'Search' }),
+    page.getByRole('region', { name: 'Cranium rules' }).getByRole('button', { name: 'Search the rulebook' }),
   ).toBeEnabled();
   await page.getByRole('button', { name: 'AI Rules Assistant' }).click();
   await page.getByPlaceholder('Ask a rules question...').fill('How do we move?');
@@ -352,9 +359,12 @@ test('on a desktop a citation opens its page in place and marks the passage it p
     );
   await expect.poll(() => markOnScreen(cited)).toBe(true);
 
-  // A search of the reader's own takes the mark's place.
+  // A search of the reader's own takes the mark's place. The cited page was
+  // scrolled to, which hid the toolbar; a step back up brings it back.
+  await page.mouse.wheel(0, -40);
+  await reader.getByRole('button', { name: 'Search the rulebook' }).click();
   await reader.getByRole('searchbox', { name: 'Search the rulebook' }).fill('largest army');
-  await reader.getByRole('button', { name: 'Search' }).click();
+  await reader.getByRole('button', { name: 'Search', exact: true }).click();
   await expect(reader.getByRole('status')).toHaveText(/^1 of \d+ · page \d+$/);
   await expect.poll(() => marked(cited)).not.toContain('resource cards');
 });

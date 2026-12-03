@@ -49,10 +49,10 @@ const STATUS: Partial<Record<SaveState, ReactNode>> = {
 };
 
 /**
- * The rulebook's Save for offline item, the third in the links row above
- * the reader, after Download PDF (whose size, `sized`, is what saving
- * costs, so the button is described by it) and Open PDF, styled as they
- * are. A button to save it, or to try again after a failure; otherwise a
+ * The rulebook's Save for offline item, the first in the reader's toolbar,
+ * before Download PDF (whose size, `sized`, is what saving costs, so the
+ * button is described by it) and Open PDF, styled as they are. A button to
+ * save it, or to try again after a failure; otherwise a
  * status: Saving…, Saved on this device, or that there is no room (on a
  * phone, in fewer words: Save offline, Saved, No space, Try again). `hidden`
  * holds its place unseen (useOfflineSave). Focus on the button moves to the
