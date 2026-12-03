@@ -120,7 +120,9 @@ test('a press on Back that the page arrives during still goes back', async ({ pa
   await page.mouse.move(back.x + back.width / 2, back.y + back.height / 2);
   await page.mouse.down();
   arrive();
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  // The wait is for the page's code to land and draw: a slow runner takes
+  // longer than the default 5 seconds, so the limit is wider (it only ends a hang).
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15_000 });
   await page.mouse.up();
 
   await expect(page).toHaveURL(/\/\?p=2$/);

@@ -184,13 +184,13 @@ export default function RulesPage() {
  * come the house rules, folded,
  * on every tab; the chat (RulesChat), which says what it reads for the tab
  * on screen (chatScope) and offers three starters shaped by it
- * (starterQuestions); then one row of links, Download PDF with its size
- * (from the build), Open PDF in the browser's own viewer, and the tab's
- * Save for offline item (SaveOffline, useOfflineSave); then the reader
- * (PdfReader). A printout gets a note in the reader's place.
+ * (starterQuestions); then the reader (PdfReader), whose toolbar holds the
+ * search and, at its right, the tab's Save for offline item (SaveOffline,
+ * useOfflineSave), Download PDF with its size (from the build) and Open PDF
+ * in the browser's own viewer. A printout gets a note in the reader's place.
  *
  * A rulebook that fails to load is checked (outOfReach): not saved, and no
- * network, it says so (notSaved) and the links row goes, being dead too;
+ * network, it says so (notSaved) and the toolbar's links go, being dead too;
  * otherwise it says to download the PDF instead (CANT_SHOW). The failure is
  * this tab's alone, and a failed reader is remounted when the browser comes
  * back online, so one that failed offline loads by itself.

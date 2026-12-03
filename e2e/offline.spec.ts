@@ -179,7 +179,7 @@ async function offlineAndOnline(
   await controlled(page);
   await page.goto(`/rules/${slug}`);
   const reader = page.getByRole('region', { name: `${name} rules` });
-  await expect(reader.getByRole('button', { name: 'Search' })).toBeEnabled();
+  await expect(reader.getByRole('button', { name: 'Search the rulebook' })).toBeEnabled();
   if (tap) await saveForOffline(page);
   await saved(page, `/rules/${slug}.pdf`);
   await readerSaved(page);
@@ -233,6 +233,17 @@ test('after a first visit, the installed site lists the collection, checks words
   await page.getByRole('spinbutton', { name: /Military/ }).fill('5');
   await page.getByRole('spinbutton', { name: /Civilian/ }).fill('10');
   await expect(page.getByText('15 VP', { exact: true })).toBeVisible();
+
+  // The table timer and who goes first (#422), their code saved at install
+  // too, and their sounds and clock needing no network.
+  await page.goto('/timer/poetry-for-neanderthals');
+  await expect(page.getByRole('heading', { level: 1, name: 'Table Timer', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+  await page.goto('/first');
+  await expect(page.getByRole('heading', { level: 1, name: 'Who goes first', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Spin' }).click();
+  await expect(page.getByRole('status')).toContainText('goes first', { timeout: 10_000 });
 });
 
 test('a first visit has the collection saved once the service worker takes control, and lists it offline', async ({
@@ -338,7 +349,7 @@ test('a small rulebook saves itself on its first open, says so, and reads offlin
   // Azul's rulebook is 1.5 MB, under the 3 MB a first open saves.
   await page.goto('/rules/azul');
   const reader = page.getByRole('region', { name: 'Azul rules' });
-  await expect(reader.getByRole('button', { name: 'Search' })).toBeEnabled();
+  await expect(reader.getByRole('button', { name: 'Search the rulebook' })).toBeEnabled();
   const savedHere = savedStatus(page);
   await expect(savedHere).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save for offline' })).toHaveCount(0);
@@ -346,7 +357,7 @@ test('a small rulebook saves itself on its first open, says so, and reads offlin
 
   await goOffline(context);
   await page.reload();
-  await expect(reader.getByRole('button', { name: 'Search' })).toBeEnabled();
+  await expect(reader.getByRole('button', { name: 'Search the rulebook' })).toBeEnabled();
   await expect(savedHere).toBeVisible();
   await expect(page.getByText(/Not saved on this device/)).toHaveCount(0);
 });
@@ -360,7 +371,7 @@ test("a large rulebook isn't saved by opening it, and offline says to tap Save f
   // Ticket to Ride's rulebook is 3.6 MB.
   await page.goto('/rules/ticket-to-ride');
   await expect(
-    page.getByRole('region', { name: 'Ticket to Ride rules' }).getByRole('button', { name: 'Search' }),
+    page.getByRole('region', { name: 'Ticket to Ride rules' }).getByRole('button', { name: 'Search the rulebook' }),
   ).toBeEnabled();
   // Described by the Download link's size, the third item in its row.
   const save = page.getByRole('button', { name: 'Save for offline' });
@@ -368,9 +379,9 @@ test("a large rulebook isn't saved by opening it, and offline says to tap Save f
   expect(await inCache(page, '/rules/ticket-to-ride.pdf')).toBe(false);
   const download = page.getByRole('link', { name: 'Download PDF' });
   const open = page.getByRole('link', { name: 'Open PDF' });
-  // Level with them on a desktop, and on a phone too, where the three keep
-  // one line in fewer words: Download and Open, "PDF" still read out, and
-  // Save offline, named so (a name holds the words it shows).
+  // The save control sits in the reader's toolbar, left of Download and
+  // Open (icons); on a phone it is named for its fewer words ("Save
+  // offline": a name holds the words it shows).
   const widths = [
     [1280, 'Save for offline'],
     [414, 'Save offline'],
@@ -381,12 +392,13 @@ test("a large rulebook isn't saved by opening it, and offline says to tap Save f
     await page.setViewportSize({ width, height: 812 });
     const item = page.getByRole('button', { name, exact: true });
     await expect(item).toBeVisible();
+    await expect(download).toBeVisible();
+    await expect(open).toBeVisible();
     const [d, o, s] = await Promise.all([download.boundingBox(), open.boundingBox(), item.boundingBox()]);
-    expect([o!.y, s!.y], `at ${width}px`).toEqual([d!.y, d!.y]);
-    expect([o!.height, s!.height], `at ${width}px`).toEqual([d!.height, d!.height]);
-    expect(o!.x, `at ${width}px`).toBeGreaterThan(d!.x + d!.width);
-    expect(s!.x, `at ${width}px`).toBeGreaterThan(o!.x + o!.width);
-    expect(s!.x + s!.width, `at ${width}px`).toBeLessThanOrEqual(width - 16);
+    expect(o!.y, `at ${width}px`).toEqual(d!.y);
+    expect(o!.x, `at ${width}px`).toBeGreaterThan(d!.x);
+    expect(s!.x, `at ${width}px`).toBeLessThan(d!.x);
+    expect(o!.x + o!.width, `at ${width}px`).toBeLessThanOrEqual(width);
   }
 
   await goOffline(context);
@@ -410,15 +422,16 @@ test('a large rulebook saved with Save for offline reads offline, and says it is
   await controlled(page);
   await page.goto('/rules/ticket-to-ride');
   const reader = page.getByRole('region', { name: 'Ticket to Ride rules' });
-  await expect(reader.getByRole('button', { name: 'Search' })).toBeEnabled();
+  await expect(reader.getByRole('button', { name: 'Search the rulebook' })).toBeEnabled();
   await saveForOffline(page);
   await readerSaved(page);
 
   await goOffline(context);
   await page.reload();
   await expect(savedStatus(page)).toBeVisible();
+  await reader.getByRole('button', { name: 'Search the rulebook' }).click();
   await reader.getByRole('searchbox', { name: 'Search the rulebook' }).fill('destination tickets');
-  await reader.getByRole('button', { name: 'Search' }).click();
+  await reader.getByRole('button', { name: 'Search', exact: true }).click();
   await expect(reader.getByRole('status')).toHaveText(/^1 of \d+ · page \d+$/);
 });
 
@@ -430,7 +443,7 @@ test('a rulebook the device has no room for says so, with nothing to try again',
   await controlled(page);
   await page.goto('/rules/ticket-to-ride');
   await expect(
-    page.getByRole('region', { name: 'Ticket to Ride rules' }).getByRole('button', { name: 'Search' }),
+    page.getByRole('region', { name: 'Ticket to Ride rules' }).getByRole('button', { name: 'Search the rulebook' }),
   ).toBeEnabled();
   await page.getByRole('button', { name: 'Save for offline' }).click();
   await expect(page.getByText('Not enough space on this device', { exact: true })).toBeVisible({ timeout: 15_000 });
@@ -446,13 +459,14 @@ test('a rulebook opened once reads on a phone with no network', async ({ page, c
   // the worker sees it and saves the whole file.
   await page.reload();
   const reader = page.getByRole('region', { name: 'Azul rules' });
-  await expect(reader.getByRole('button', { name: 'Search' })).toBeEnabled();
+  await expect(reader.getByRole('button', { name: 'Search the rulebook' })).toBeEnabled();
   await saved(page, '/rules/azul.pdf');
 
   await goOffline(context);
   await page.reload();
+  await reader.getByRole('button', { name: 'Search the rulebook' }).click();
   await reader.getByRole('searchbox', { name: 'Search the rulebook' }).fill('factory display');
-  await reader.getByRole('button', { name: 'Search' }).click();
+  await reader.getByRole('button', { name: 'Search', exact: true }).click();
   await expect(reader.getByRole('status')).toHaveText(/^1 of \d+ · page \d+$/);
 });
 
@@ -465,7 +479,9 @@ test('offline on a rules page, the chat says the assistant needs a connection an
   await page.goto('/rules/catan');
   // The rulebook drawn and saved first, so it still works offline, as the
   // chat says (one not saved couldn't draw the pages it hasn't fetched).
-  await expect(page.getByRole('region', { name: 'Catan rules' }).getByRole('button', { name: 'Search' })).toBeEnabled();
+  await expect(
+    page.getByRole('region', { name: 'Catan rules' }).getByRole('button', { name: 'Search the rulebook' }),
+  ).toBeEnabled();
   await saveForOffline(page);
   await saved(page, '/rules/catan.pdf');
   await page.getByRole('button', { name: 'AI Rules Assistant' }).click();
@@ -514,7 +530,9 @@ test('a rulebook that failed offline loads by itself when the network comes back
   await expect(notSaved).toBeVisible();
 
   await goOnline(context);
-  await expect(page.getByRole('region', { name: 'Azul rules' }).getByRole('button', { name: 'Search' })).toBeEnabled();
+  await expect(
+    page.getByRole('region', { name: 'Azul rules' }).getByRole('button', { name: 'Search the rulebook' }),
+  ).toBeEnabled();
   await expect(notSaved).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Download PDF' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Open PDF' })).toBeVisible();

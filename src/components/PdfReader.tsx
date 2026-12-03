@@ -10,6 +10,7 @@ import {
   useState,
   type FormEvent,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { TextLayer, type PDFDocumentProxy, type RenderTask } from 'pdfjs-dist';
 import { findMatches, type Match } from '../utils/pdfSearch';
@@ -28,7 +29,9 @@ import {
   warmPage,
   type PageTextData,
 } from '../pdfjs/documents';
-import { pdfNoteClass, tapTargetClass } from './sharedClasses';
+import { pdfNoteClass, tapTargetClass, toolButtonClass } from './sharedClasses';
+import { SearchIcon } from './Icons';
+import { CloseIcon } from './RulebookIcons';
 
 // The rules page draws the rulebook itself with pdf.js rather than leaving
 // it to the browser's viewer (which a phone hasn't got: Android draws
@@ -507,7 +510,7 @@ function PdfPage({
   return (
     <div
       ref={boxRef}
-      className="pdf-page relative w-full scroll-mt-32.5 overflow-hidden rounded-sm bg-paper shadow-[0_0_0_1px_var(--color-border),var(--shadow-sm)] outline-3 outline-offset-2 outline-transparent [--scale-round-x:1px] [--scale-round-y:1px] [transition:outline-color_0.8s_ease] focus-visible:outline-cite-ring focus-visible:[transition:none] [&_canvas]:block [&_canvas]:size-full [&.pdf-page--cited]:outline-cite-ring [&.pdf-page--cited]:[transition:none]"
+      className="pdf-page relative w-full scroll-mt-32.5 overflow-hidden bg-paper outline-3 outline-offset-2 outline-transparent [--scale-round-x:1px] [--scale-round-y:1px] [transition:outline-color_0.8s_ease] focus-visible:outline-cite-ring focus-visible:[transition:none] [&_canvas]:block [&_canvas]:size-full [&.pdf-page--cited]:outline-cite-ring [&.pdf-page--cited]:[transition:none]"
       data-page={n}
       role="group"
       aria-label={`Page ${n} of ${total}`}
@@ -520,12 +523,30 @@ function PdfPage({
   );
 }
 
-const NO_MATCHES: readonly Match[] = [];
+/**
+ * True while the page has been scrolled down and not yet back up, once the
+ * reader's top edge has gone off the screen (until then the bar is in view
+ * anyway): the bar hides on a scroll down and returns on any scroll up.
+ * `on` false keeps it showing.
+ */
+function useScrollHidden(on: boolean, reader: RefObject<HTMLElement | null>) {
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      const stuck = (reader.current?.getBoundingClientRect().top ?? 0) < -8;
+      if (y > last + 6 && stuck) setHidden(true);
+      else if (y < last - 3 || !stuck) setHidden(false);
+      last = y;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [reader]);
+  return on && hidden;
+}
 
-// The search's buttons: Search, and the steps between matches.
-const searchButtonClass =
-  'h-10.5 cursor-pointer rounded-control border border-blue-tint/25 bg-blue-bg font-semibold text-blue';
-const stepClass = `${searchButtonClass} w-11 p-0 text-[18px]`;
+const NO_MATCHES: readonly Match[] = [];
 
 // The matches marked in a page's text layer (pdfMarks.ts names them): the
 // search's in yellow, the one it's on in orange, and the passage a citation
@@ -588,6 +609,7 @@ export default function PdfReader({
   warm,
   onFail,
   failNote = CANT_SHOW,
+  actions,
 }: {
   src: string;
   title: string;
@@ -595,6 +617,8 @@ export default function PdfReader({
   warm?: readonly Warm[];
   onFail?: (src: string) => void;
   failNote?: ReactNode;
+  /** The rulebook's own controls (download, open), drawn at the toolbar's right. */
+  actions?: ReactNode;
 }) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [failed, setFailed] = useState(false);
@@ -609,6 +633,15 @@ export default function PdfReader({
   const [queue] = useState(() => renderQueue(RENDERS));
 
   const [query, setQuery] = useState('');
+  // The toolbar's search is a magnifier until it is tapped, then the field.
+  const [searchOpen, setSearchOpen] = useState(false);
+  const readerRef = useRef<HTMLElement>(null);
+  const barHidden = useScrollHidden(!searchOpen, readerRef);
+  const fieldRef = useRef<HTMLInputElement>(null);
+  // Opened by a tap on the magnifier, so the keyboard is wanted.
+  useEffect(() => {
+    if (searchOpen) fieldRef.current?.focus();
+  }, [searchOpen]);
   const [searched, setSearched] = useState('');
   const [hits, setHits] = useState<Hit[] | null>(null);
   const [current, setCurrent] = useState(0);
@@ -880,58 +913,77 @@ export default function PdfReader({
   else if (missing !== null) status = noted;
 
   return (
-    <section className="pdf-reader mb-4 print:hidden" aria-label={title}>
+    <section
+      ref={readerRef}
+      className="pdf-reader mb-4 overflow-clip rounded-control border border-border bg-surface print:hidden"
+      aria-label={title}
+    >
       {/* Not once the rulebook has failed, with nothing to search. */}
       {!failed && (
-        // It stays in reach while the pages scroll under it.
-        <div className="pdf-search sticky top-[env(safe-area-inset-top,0px)] z-2 mb-2 bg-bg py-2">
-          <form role="search" className="flex gap-2" onSubmit={search}>
-            <input
-              className="h-10.5 min-w-0 flex-1 rounded-control border border-border bg-surface px-3 text-[16px] text-text focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue"
-              type="search"
-              aria-label="Search the rulebook"
-              placeholder="Search the rulebook"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              enterKeyHint="search"
-            />
-            <button
-              type="submit"
-              className={`${searchButtonClass} px-3.5 text-[14px] disabled:cursor-default disabled:opacity-50 ${tapTargetClass}`}
-              disabled={!doc}
-            >
-              Search
-            </button>
-          </form>
-          {/* Always in the page, so a screen reader hears its first message. */}
-          {/* Kept in the page while empty (a live region that arrives with its
-              first message often isn't read out), but taking no room. */}
-          <div
-            className={`pdf-search-results flex items-center justify-between gap-2 ${status ? 'mt-1.5 min-h-10.5' : 'pdf-search-results--idle'}`}
-          >
-            <p className="text-[13px] text-text2" role="status">
-              {status}
-            </p>
-            {!searching && hits && hits.length > 1 && (
-              <span className="flex flex-none gap-1.5">
-                <button type="button" className={stepClass} aria-label="Previous match" onClick={() => step(-1)}>
-                  &uarr;
-                </button>
-                <button type="button" className={stepClass} aria-label="Next match" onClick={() => step(1)}>
-                  &darr;
-                </button>
-              </span>
-            )}
-          </div>
+        // A slim bar on the card's top edge: it slides away as the pages
+        // scroll down and returns on the first scroll up, and stays while
+        // the search is open. Hidden, it is inert, so a tab doesn't land on
+        // a bar nobody can see. What a search finds is told on a second,
+        // smaller bar along the bottom (below), so this one stays one line.
+        <div
+          className={`pdf-search sticky top-[env(safe-area-inset-top,0px)] z-2 border-b border-border bg-surface [transition:transform_0.2s] motion-reduce:transition-none ${barHidden ? '-translate-y-full' : ''}`}
+          inert={barHidden}
+        >
+          {searchOpen ? (
+            <form role="search" className="flex h-11 items-center gap-1.5 px-1.5" onSubmit={search}>
+              <input
+                className="h-8 min-w-0 flex-1 rounded-control border border-border bg-bg px-3 text-[16px] text-text focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue"
+                type="search"
+                aria-label="Search the rulebook"
+                placeholder="Search the rulebook"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                enterKeyHint="search"
+                ref={fieldRef}
+              />
+              <button
+                type="submit"
+                className={`${toolButtonClass} ${tapTargetClass} disabled:cursor-default disabled:opacity-50`}
+                aria-label="Search"
+                disabled={!doc}
+              >
+                <SearchIcon />
+              </button>
+              <button
+                type="button"
+                className={`${toolButtonClass} ${tapTargetClass}`}
+                aria-label="Close search"
+                onClick={() => setSearchOpen(false)}
+              >
+                <CloseIcon />
+              </button>
+            </form>
+          ) : (
+            <div className="flex h-11 items-center justify-between gap-2 px-1.5">
+              <button
+                type="button"
+                className={`${toolButtonClass} ${tapTargetClass}`}
+                aria-label="Search the rulebook"
+                disabled={!doc}
+                onClick={() => setSearchOpen(true)}
+              >
+                <SearchIcon />
+              </button>
+              <span className="flex items-center gap-1">{actions}</span>
+            </div>
+          )}
         </div>
       )}
+      {/* A rulebook that can't be shown keeps its download and open: they are
+          then the only way to read it. */}
+      {failed && actions && <div className="flex justify-end gap-1 px-1.5 py-0.5">{actions}</div>}
       {/* Not the status line, whose growing would move the pages mid-jump. */}
       <div className="sr-only" aria-live="polite">
         {said}
       </div>
       {failed && failNote}
       {!failed && !doc && <p className={pdfNoteClass}>Loading the rulebook…</p>}
-      <div className="flex flex-col gap-2.5" ref={pagesRef}>
+      <div className="flex flex-col gap-px bg-border" ref={pagesRef}>
         {doc &&
           Array.from({ length: doc.numPages }, (_, i) => (
             <PdfPage
@@ -957,6 +1009,37 @@ export default function PdfReader({
             />
           ))}
       </div>
+      {/* Kept in the page while empty (a live region that arrives with its
+          first message often isn't read out), but taking no room. */}
+      {!failed && (
+        <div
+          className={`pdf-search-results flex items-center justify-between gap-2 ${status ? 'sticky bottom-[env(safe-area-inset-bottom,0px)] z-2 min-h-10 border-t border-border bg-surface px-3 py-1' : 'pdf-search-results--idle'}`}
+        >
+          <p className="text-[13px] text-text2" role="status">
+            {status}
+          </p>
+          {!searching && hits && hits.length > 1 && (
+            <span className="flex flex-none gap-1">
+              <button
+                type="button"
+                className={`${toolButtonClass} ${tapTargetClass} text-[18px]`}
+                aria-label="Previous match"
+                onClick={() => step(-1)}
+              >
+                &uarr;
+              </button>
+              <button
+                type="button"
+                className={`${toolButtonClass} ${tapTargetClass} text-[18px]`}
+                aria-label="Next match"
+                onClick={() => step(1)}
+              >
+                &darr;
+              </button>
+            </span>
+          )}
+        </div>
+      )}
     </section>
   );
 }

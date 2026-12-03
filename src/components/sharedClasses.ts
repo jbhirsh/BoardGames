@@ -245,5 +245,9 @@ export const pdfNoteClass = 'py-6 text-center text-[14px] text-text2';
  */
 export const fewerWordsClass =
   'max-md:[&_.rules-more]:sr-only [&_.rules-short]:hidden max-md:[&_.rules-short]:inline max-md:[&_.rules-wide]:hidden';
-/** The rules page's links above the reader (Download, Open, Save for offline). */
+/** The rules page's Save for offline item, in the reader's toolbar. */
 export const rulesLinkClass = `rules-download inline-flex items-center gap-1.5 text-[13px] font-medium text-blue [transition:opacity_0.15s] hover:opacity-70 max-xs:gap-1.25 ${tapTargetClass}`;
+
+/** A rulebook toolbar icon: 32px to see, with the shared invisible tap area round it. */
+export const toolButtonClass =
+  'inline-flex size-8 cursor-pointer items-center justify-center rounded-control text-blue [transition:opacity_0.15s] hover:opacity-70 [&_svg]:size-4';

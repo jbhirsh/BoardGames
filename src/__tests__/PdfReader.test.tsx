@@ -223,6 +223,7 @@ async function open(pages: string[][]) {
 }
 
 async function search(text: string) {
+  if (!screen.queryByRole('search')) fireEvent.click(screen.getByRole('button', { name: 'Search the rulebook' }));
   fireEvent.change(screen.getByRole('searchbox', { name: 'Search the rulebook' }), { target: { value: text } });
   fireEvent.submit(screen.getByRole('search'));
   await act(async () => {});
@@ -259,8 +260,9 @@ describe('PdfReader', () => {
   it("says so when the PDF cannot be shown, with no search for a rulebook that isn't there", async () => {
     pdf.fail = true;
     render(<PdfReader src="/rules/x.pdf" title="X rules" />);
-    expect(screen.getByRole('search')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Search the rulebook' })).toBeInTheDocument();
     expect(await screen.findByText(/couldn’t be shown here/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Search the rulebook' })).not.toBeInTheDocument();
     expect(screen.queryByRole('search')).not.toBeInTheDocument();
     expect(screen.queryByRole('searchbox', { name: 'Search the rulebook' })).not.toBeInTheDocument();
   });

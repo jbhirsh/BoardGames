@@ -63,7 +63,7 @@ export async function settle(page: Page): Promise<void> {
 async function firstPageDrawn(page: Page): Promise<void> {
   const first = page.getByRole('group', { name: /^Page 1 of \d+$/ });
   await expect(first).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Search the rulebook' })).toBeEnabled();
   // Its text is laid over the drawing once that is done (the canvas is
   // hidden from the accessibility tree, so the text is all the page holds).
   // WebKit draws Catan's first page in about 3 s, but past 15 s on a busy
