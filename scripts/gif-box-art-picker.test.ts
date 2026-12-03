@@ -96,7 +96,7 @@ describe('the box art picker scenario', () => {
     expect(log).toEqual([['waitFor', 'form Add a game']]);
   });
 
-  it('looks a game up, picks the tall cover, zooms twice, drags it and adds the game', async () => {
+  it('looks a game up, picks the tall cover, zooms twice, drags it and closes the sheet', async () => {
     const { page, gif, log } = fakes();
     await picker.play(page, gif);
     const form = 'form Add a game';
@@ -108,18 +108,19 @@ describe('the box art picker scenario', () => {
       'type Faraway',
       'waitFor button Look up',
       'click button Look up',
-      'waitFor radiogroup Box art for Faraway',
-      'waitFor radiogroup Box art for Faraway > radio Faraway, second printing (2024)',
-      'click radiogroup Box art for Faraway > radio Faraway, second printing (2024)',
-      'waitFor slider Frame the box art for Faraway > presentation ',
-      'waitFor button Zoom in',
-      'click button Zoom in',
-      'waitFor button Zoom in',
-      'click button Zoom in',
+      'waitFor button Change box art for Faraway',
+      'click button Change box art for Faraway',
+      'waitFor dialog Box art > radiogroup Box art for Faraway',
+      'waitFor dialog Box art > radiogroup Box art for Faraway > radio Faraway, second printing (2024)',
+      'click dialog Box art > radiogroup Box art for Faraway > radio Faraway, second printing (2024)',
+      'waitFor dialog Box art > slider Frame the box art for Faraway > presentation ',
+      'waitFor dialog Box art > button Zoom in',
+      'click dialog Box art > button Zoom in',
+      'waitFor dialog Box art > button Zoom in',
+      'click dialog Box art > button Zoom in',
       'drag',
-      'waitFor button Add to wishlist',
-      'click button Add to wishlist',
-      'waitFor status ',
+      'waitFor dialog Box art > button Done',
+      'click dialog Box art > button Done',
     ]);
     const [, from, to] = log.find(([what]) => what === 'drag')!;
     expect(to).toEqual({ x: (from as Point).x - 18, y: (from as Point).y + 24 });

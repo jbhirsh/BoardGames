@@ -117,7 +117,8 @@ const COVERS = [
 
 /** Picks a cover in `scope` and says its picture has loaded, a tall one, as the browser does. */
 async function pickCover(container: HTMLElement, name: string) {
-  const scope = within(container);
+  fireEvent.click(await within(container).findByRole('button', { name: /^Change box art for/ }));
+  const scope = screen;
   fireEvent.click(await scope.findByRole('radio', { name }));
   const preview = (await scope.findByRole('slider')).querySelector('img')!;
   Object.defineProperty(preview, 'naturalWidth', { value: 600 });
@@ -190,7 +191,8 @@ describe('AdminPanel', () => {
     fireEvent.change(within(form).getByLabelText('Game'), { target: { value: 'Faraway' } });
     fireEvent.click(within(form).getByRole('button', { name: 'Look up' }));
     await pickCover(form, 'Faraway, second printing (2024)');
-    fireEvent.click(within(form).getByRole('button', { name: 'Zoom in' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     fireEvent.click(within(form).getByRole('button', { name: 'Add to wishlist' }));
     await waitFor(() => expect(within(form).getByRole('status')).toHaveTextContent('Faraway is on the wishlist.'));
     const add = sent(spy).find((b) => b.op === 'AddGame');
@@ -204,7 +206,7 @@ describe('AdminPanel', () => {
     const form = await screen.findByRole('form', { name: 'Add a game' });
     fireEvent.change(within(form).getByLabelText('Game'), { target: { value: 'Faraway' } });
     fireEvent.click(within(form).getByRole('button', { name: 'Look up' }));
-    await within(form).findByRole('radiogroup', { name: 'Box art for Faraway' });
+    await within(form).findByRole('button', { name: 'Change box art for Faraway' });
     fireEvent.click(within(form).getByRole('button', { name: 'Add to wishlist' }));
     await waitFor(() => expect(within(form).getByRole('status')).toHaveTextContent('Faraway is on the wishlist.'));
     expect(sent(spy).find((b) => b.op === 'AddGame')).not.toHaveProperty('art');
@@ -581,6 +583,7 @@ describe('AdminPanel', () => {
       renderPanel();
       const row = (await screen.findByText(/from Alex/)).closest('li')!;
       await pickCover(row, 'Faraway (2023), the main image');
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
       fireEvent.click(screen.getByRole('button', { name: 'Approve Root' }));
       expect(await screen.findByText('Nothing waiting.')).toBeInTheDocument();
       const decide = sent(spy).find((b) => b.op === 'DecideSuggestion');

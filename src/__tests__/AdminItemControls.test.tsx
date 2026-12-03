@@ -141,14 +141,17 @@ describe('AdminItemControls', () => {
     expect(within(form).getByLabelText('Maximum players')).toHaveValue(4);
     expect(within(form).getByLabelText('Minutes')).toHaveValue(90);
     expect(within(form).getByLabelText('Description')).toHaveValue('Woodland war.');
-    expect(within(form).getByLabelText('Strategy')).toBeChecked();
+    expect(within(form).getByRole('button', { name: /Keywords/ })).toHaveTextContent('Strategy');
 
     fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Root: Riverfolk' } });
     fireEvent.change(within(form).getByLabelText('Section'), { target: { value: 'heavy' } });
     fireEvent.change(within(form).getByLabelText('Minutes'), { target: { value: '60' } });
     fireEvent.change(within(form).getByLabelText('Description'), { target: { value: ' Asymmetric. ' } });
-    fireEvent.click(within(form).getByLabelText('Thematic'));
-    fireEvent.click(within(form).getByLabelText('Strategy'));
+    fireEvent.click(within(form).getByRole('button', { name: /Keywords/ }));
+    const sheet = screen.getByRole('dialog', { name: 'Keywords' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Thematic' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Strategy' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
     fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
@@ -235,14 +238,17 @@ describe('AdminItemControls', () => {
         EditGame: () => ({ editGame: { id: 'sug-1' } }),
       });
       const { form } = open();
-      expect(await within(form).findByRole('radiogroup', { name: 'Box art for Root' })).toBeInTheDocument();
-      expect(within(form).queryByRole('slider')).not.toBeInTheDocument();
-      fireEvent.click(await within(form).findByRole('radio', { name: 'Root, reprint (2020)' }));
-      const preview = (await within(form).findByRole('slider')).querySelector('img')!;
+      expect(screen.queryByRole('dialog', { name: 'Box art' })).not.toBeInTheDocument();
+      fireEvent.click(within(form).getByRole('button', { name: 'Change box art for Root' }));
+      expect(await screen.findByRole('radiogroup', { name: 'Box art for Root' })).toBeInTheDocument();
+      expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+      fireEvent.click(await screen.findByRole('radio', { name: 'Root, reprint (2020)' }));
+      const preview = (await screen.findByRole('slider')).querySelector('img')!;
       Object.defineProperty(preview, 'naturalWidth', { value: 900 });
       Object.defineProperty(preview, 'naturalHeight', { value: 600 });
       fireEvent.load(preview);
-      fireEvent.click(within(form).getByRole('button', { name: 'Zoom out' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
       fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
       await waitFor(() => expect(lastSent(spy).op).toBe('EditGame'));
       expect(operations(spy).find((o) => o.operationName === 'BoxArtCovers')?.variables).toEqual({ bggId: 1 });
@@ -252,7 +258,7 @@ describe('AdminItemControls', () => {
     it("shows the game's current match as a card, and says so when it has none", () => {
       const { form } = open();
       expect(within(form).getByText('Root')).toBeInTheDocument();
-      expect(within(form).getByText('(2007)')).toBeInTheDocument();
+      expect(within(form).getByText(/· 2007$/)).toBeInTheDocument();
       expect(within(form).getByRole('button', { name: 'Change match' })).toBeInTheDocument();
       renderControls({ bgg: undefined });
       fireEvent.click(screen.getAllByRole('button', { name: 'Edit Root' })[1]);
@@ -280,7 +286,7 @@ describe('AdminItemControls', () => {
       expect(within(form).getByLabelText('Maximum players')).toHaveValue(5);
       expect(within(form).getByLabelText('Minutes')).toHaveValue(75);
       expect(within(form).getByLabelText('Description')).toHaveValue('From 2026.');
-      expect(within(form).getByText('(2026)')).toBeInTheDocument();
+      expect(within(form).getByText(/· 2026$/)).toBeInTheDocument();
       fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
       await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
       expect(lastSent(spy).variables).toMatchObject({ details: { mins: 75, bgg: '2' } });
@@ -400,7 +406,7 @@ describe('AdminItemControls', () => {
       expect(await within(form).findByRole('alert')).toHaveTextContent('paste a BoardGameGeek game link');
       fireEvent.change(field, { target: { value: ' 2 ' } });
       fireEvent.click(within(form).getByRole('button', { name: 'Look up' }));
-      expect(await within(form).findByText('(2026)')).toBeInTheDocument();
+      expect(await within(form).findByText(/· 2026$/)).toBeInTheDocument();
       expect(within(form).queryByRole('alert')).not.toBeInTheDocument();
       expect(within(form).getByLabelText('Description')).toHaveValue('From 2026.');
       expect(
