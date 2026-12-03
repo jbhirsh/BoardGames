@@ -1,18 +1,13 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
-import FillInBox from '../components/FillInBox';
 import WriteUpSheet from '../components/WriteUpSheet';
-import { AuthContext } from '../context/authContextValue';
-import { collectionGame } from '../data/collection';
 import type { DraftSection } from '../client/writeUpApi';
-import { CollectionFixture } from './helpers/GamesFixture';
-import { ANSWERED } from './helpers/collection';
 import { stubGraphql } from './helpers/graphqlFetch';
 
-// The Fill in box's and the write-up sheet's look (#405), where it touches
+// The write-up sheet's look (#405), where it touches
 // what is read: the game's art in the sheet's header, only when it shows; the
 // title named in one line; each section's name read once, from its legend,
-// though a header row shows it; the box's icon hidden.
+// though a header row shows it.
 
 const DRAFT: DraftSection[] = [
   { heading: 'The Idea', body: 'You are a jewel thief at a masquerade.', unsourced: [] },
@@ -35,7 +30,10 @@ function renderSheet(img?: string) {
       onClose={vi.fn()}
     />,
   );
-  return screen.getByRole('dialog', { name: 'Write-up: Suspicion' });
+  const dialog = screen.getByRole('dialog', { name: 'Write-up: Suspicion' });
+  // The header with the art and the one Close is the editor's; the sheet opens as the text.
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Edit' }));
+  return dialog;
 }
 
 describe('the write-up sheet’s look', () => {
@@ -86,39 +84,5 @@ describe('the write-up sheet’s look', () => {
     const read = shown.filter((node) => node.closest('[aria-hidden="true"]') === null);
     expect(read).toEqual([group.querySelector('legend')]);
     expect(within(group).getByRole('button', { name: 'Remove section 2' })).toBeInTheDocument();
-  });
-});
-
-describe('the Fill in box’s look', () => {
-  afterEach(() => vi.restoreAllMocks());
-
-  it('hides its icon, names its heading "Write-up" alone, and hands the game’s art to the sheet', async () => {
-    stubGraphql({ WriteUpDraft: () => ({ writeUpDraft: { sections: DRAFT } }) });
-    const game = {
-      ...collectionGame({
-        ...ANSWERED[0],
-        id: 'suspicion',
-        name: 'Suspicion',
-        status: 'OWNED',
-        arriving: null,
-        detail: [],
-        rulebooks: [],
-        subgames: [],
-      }),
-      img: ART,
-    };
-    render(
-      <AuthContext.Provider value={{ admin: true, loaded: true, refresh: vi.fn(async () => {}) }}>
-        <CollectionFixture reload={vi.fn()}>
-          <FillInBox game={game} open />
-        </CollectionFixture>
-      </AuthContext.Provider>,
-    );
-    const box = screen.getByRole('region', { name: 'Fill in this game' });
-    expect(within(box).getByRole('heading', { level: 4, name: 'Write-up' })).toHaveAccessibleName('Write-up');
-    expect(box.querySelector('svg')!.closest('[aria-hidden="true"]')).not.toBeNull();
-    fireEvent.click(await within(box).findByRole('button', { name: 'Review the draft' }));
-    const sheet = screen.getByRole('dialog', { name: 'Write-up: Suspicion' });
-    expect(sheet.querySelector('img')).toHaveAttribute('src', ART);
   });
 });

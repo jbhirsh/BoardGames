@@ -120,8 +120,14 @@ type Mutation {
   "Owner: puts a game straight on the wishlist. `details` previewed, null for none, or absent to look it up here; `art` the cover picked and framed for its box art."
   addGame(game: String!, name: String!, note: String, details: DetailsInput, art: BoxArtPick): Decided!
 
-  "Owner: changes how a wishlist game reads, whichever way it got there, and the note of the suggestion it came from."
-  editGame(id: String!, game: String, note: String, details: DetailsEdit): WishlistGame
+  """
+  Owner: changes how a game reads, on the wishlist, on Coming Soon or in the
+  collection, whichever way it got there, and the note of the suggestion it
+  came from. `arriving` is the date a game on Coming Soon is due (blank
+  clears it). The heading a game files under follows from its players,
+  playing time and keywords; the owner chooses none.
+  """
+  editGame(id: String!, game: String, note: String, details: DetailsEdit, arriving: String): EditedGame
 
   """
   Owner (JSON): removes a game from the wishlist, Coming Soon or the
@@ -137,26 +143,19 @@ type Mutation {
   removeGame(id: String!): Boolean!
 
   """
-  Owner (JSON): moves a game one step on: from the wishlist to ARRIVING
-  ("We bought it", with the collection `group` it files under and an
-  optional `arriving` due label), or ARRIVING to OWNED ("It's arrived", with
-  an optional `group` saved in the same update); no move goes back. Each move is one conditional update, so a double tap
+  Owner (JSON): moves a game on: from the wishlist to ARRIVING (with an
+  optional `arriving` date) or straight to OWNED when everything is ready,
+  or ARRIVING to OWNED; no move goes back. The collection group it files
+  under is inferred from its keywords unless `group` is sent. Each move is one conditional update, so a double tap
   moves the game once and the second is a 409 saying where it is now.
-  A game missing its players, playing time or box art can't move to
-  ARRIVING (409): edit it on the wishlist first.
+  A game missing its players, playing time or box art can't leave the
+  wishlist (409): edit it first.
   """
   moveGame(id: String!, to: MoveTarget!, group: String, arriving: String): MovedGame!
 
   """
-  Owner (JSON): changes the group and due label of any game on Coming Soon
-  or in the collection, imported or moved on the site (a game in the
-  collection has no due label).
-  """
-  setCollectionDetails(id: String!, group: String!, arriving: String): MovedGame!
-
-  """
-  Owner (JSON): has Claude draft a write-up for a game on Coming Soon or in
-  the collection, from its rulebooks' text and its description, and saves it
+  Owner (JSON): has Claude draft a write-up for a game on the wishlist, on
+  Coming Soon or in the collection, from its rulebooks' text and its description, and saves it
   in place of any earlier draft. Refused, each with its own code, for a game
   with neither (NO_SOURCES), a spent Claude spend cap (SPEND_LIMIT), a draft
   Claude declined (MODEL_REFUSED) or one that can't be used (DRAFT_UNUSABLE),
@@ -171,7 +170,7 @@ type Mutation {
   """
   publishWriteUp(id: String!, sections: [SectionInput!]!): [DetailSection!]!
 
-  "Owner (JSON): deletes a collection game's write-up draft, if it has one."
+  "Owner (JSON): deletes a game's write-up draft, if it has one."
   discardWriteUp(id: String!): Boolean!
 
   """
@@ -182,26 +181,26 @@ type Mutation {
   dismissToolIdea(id: String!, ideaId: Int!): Boolean!
 
   """
-  Owner (JSON): starts the fill-in run for a game on Coming Soon or in the
-  collection, or answers the one already going: a game has one run at a time.
-  Refused, each with its own code, where this deployment can't reach GitHub
-  (NOT_AVAILABLE), for a game that is not in the collection
-  (NOT_IN_COLLECTION), one moved or removed as it started (GAME_MOVED), and
+  Owner (JSON): starts the fill-in run (the rulebook search) for a game on the
+  wishlist, on Coming Soon or in the collection, or answers the one already
+  going: a game has one run at a time. Refused, each with its own code, where
+  this deployment can't reach GitHub (NOT_AVAILABLE), for a removed game
+  (NOT_LISTED), one moved or removed as it started (GAME_MOVED), and
   when GitHub won't start it (DISPATCH_FAILED); the game is untouched then.
   """
   startFillIn(id: String!, toolsOnly: Boolean): FillInRun!
 
   """
   Owner, as JSON: approves the rulebook under review. The run's publish part
-  starts (it goes in the store and is indexed, then the write-up is drafted
-  from it); answers the run now going. REVIEW_GONE (409) when there is no
+  starts (it goes in the store and is indexed, and nothing more); answers the
+  run now going. REVIEW_GONE (409) when there is no
   review any more, and Fill in's refusals.
   """
   approveRulebook(id: String!, hash: String!): FillInRun!
 
   """
-  Owner, as JSON: turns the rulebook under review down; the write-up is
-  drafted from the description alone. Refused as approveRulebook is.
+  Owner, as JSON: turns the rulebook under review down: the review is closed
+  and nothing starts, so the answer is no run. Refused as approveRulebook is.
   """
   turnDownRulebook(id: String!, hash: String!): FillInRun!
 }
@@ -220,6 +219,12 @@ type Subscription {
 enum MoveTarget {
   ARRIVING
   OWNED
+}
+
+"A game an edit answers."
+type EditedGame {
+  id: String!
+  name: String!
 }
 
 "A game a move or a change answers: where it is now."
@@ -551,10 +556,16 @@ type WishlistGame {
   video: String
   "Box art as it was before the files moved to storage: a path this site no longer serves, or a BoardGameGeek image link (which still shows)."
   image: String
-  "Its box art in storage, once the indexing run has seen it; null before, and in an owner's edit's answer."
+  "Its box art in storage, once the indexing run has seen it; null before."
   art: Art
   bggId: Int
   year: Int
+  "The one line its card shows; null until the owner or a move sets it, when the card reads BoardGameGeek's summary or the description's first sentence."
+  short: String
+  "Its write-up, a section at a time; empty until one is published (#456: any game can have one)."
+  detail: [DetailSection!]!
+  "Its rulebooks, once the owner approves one found for it (#456)."
+  rulebooks: [Rulebook!]!
 }
 
 "What BoardGameGeek says about a game, by its id."
@@ -638,7 +649,11 @@ input DetailsEdit {
   min: Int
   max: Int
   mins: Int
+  "The shortest playing time of a range (\"30\" in \"30–45 min\"); left out, it follows `mins`."
+  from: Int
   desc: String
+  "The one line its card shows; saved as written, and then no longer replaced by BoardGameGeek's summary."
+  short: String
   kw: [String!]
   type: String
   "A BoardGameGeek game link or id to move the game to: its details replace the stored ones, except any changed in this same edit."

@@ -63,7 +63,7 @@ describe('adminApi', () => {
     await editGame({
       id: 'sug-1',
       game: 'Root',
-      details: { min: 2, max: 4, mins: 60, desc: 'War.', kw: ['strategy'], type: null },
+      details: { min: 2, max: 4, mins: 60, desc: 'War.', kw: ['strategy'] },
     });
     await removeGame('sug-1');
     expect(operations(spy).map((o) => [o.operationName, o.variables])).toEqual([
@@ -76,7 +76,7 @@ describe('adminApi', () => {
         {
           id: 'sug-1',
           game: 'Root',
-          details: { min: 2, max: 4, mins: 60, desc: 'War.', kw: ['strategy'], type: null },
+          details: { min: 2, max: 4, mins: 60, desc: 'War.', kw: ['strategy'] },
         },
       ],
       ['RemoveGame', { id: 'sug-1' }],
@@ -137,7 +137,7 @@ describe('adminApi', () => {
 
   it('sends the BoardGameGeek id an edit moves a game to', async () => {
     const spy = stubGraphql({ EditGame: () => ({ editGame: { id: 'sug-1' } }) });
-    const details = { min: 3, max: 5, mins: 90, desc: 'Ports.', kw: [], type: null, bgg: '453740' };
+    const details = { min: 3, max: 5, mins: 90, desc: 'Ports.', kw: [], bgg: '453740' };
     await editGame({ id: 'sug-1', game: 'Container', details });
     expect(operations(spy).map((o) => o.variables)).toEqual([{ id: 'sug-1', game: 'Container', details }]);
   });

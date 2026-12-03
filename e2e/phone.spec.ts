@@ -599,15 +599,16 @@ test.describe('with a passkey', () => {
   });
 });
 
-test("the owner's We bought it rises as a sheet from the bottom, and the game appears under Coming Soon", async ({
+test("the owner's edit sheet rises from the bottom, and moving a wishlist game puts it under Coming Soon", async ({
   page,
 }) => {
   let bought = false;
   await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
   await stubOperation(page, 'PendingSuggestions', () => ({ pendingSuggestions: [] }));
   await stubOperation(page, 'Games', () =>
-    bought ? movedAnswer('lost-cities', { status: 'ARRIVING', group: 'strat', arriving: 'December 2' }) : GAMES_ANSWER,
+    bought ? movedAnswer('lost-cities', { status: 'ARRIVING', group: 'strat', arriving: '2026-12-02' }) : GAMES_ANSWER,
   );
+  await stubOperation(page, 'EditGame', ({ id, game }) => ({ editGame: { id, name: game } }));
   await stubOperation(page, 'MoveGame', () => {
     bought = true;
     return { moveGame: { id: 'lost-cities', status: 'ARRIVING' } };
@@ -615,25 +616,27 @@ test("the owner's We bought it rises as a sheet from the bottom, and the game ap
 
   await page.goto('/?c=want&q=lost%20cities');
   await page.getByRole('button', { name: 'Show details for Lost Cities' }).click();
-  const buy = page.getByRole('button', { name: 'We bought Lost Cities' });
-  await takesTaps44([buy]);
-  await buy.click();
+  const edit = page.getByRole('button', { name: 'Edit Lost Cities' });
+  await takesTaps44([edit]);
+  await edit.click();
 
-  // A sheet along the bottom edge, its choices and buttons a thumb's reach from it.
-  const sheet = page.getByRole('dialog', { name: 'We bought it: Lost Cities' });
-  await expect(sheet.getByRole('radio', { name: 'Strategy' })).toBeChecked();
+  // A sheet along the bottom edge, every control in it a thumb's reach from it.
+  const sheet = page.getByRole('dialog', { name: 'Edit Lost Cities' });
   const box = (await sheet.boundingBox())!;
   expect(Math.round(box.y + box.height)).toBe(page.viewportSize()!.height);
   expect(Math.round(box.width)).toBe(page.viewportSize()!.width);
-  for (const group of ['Social Deduction', 'Word & Clue', 'Party & Active', 'Strategy', 'Cooperative']) {
-    expect((await sheet.getByText(group, { exact: true }).boundingBox())!.height, group).toBeGreaterThanOrEqual(44);
-  }
   await takesTaps44([
     sheet.getByRole('button', { name: 'Cancel' }),
-    sheet.getByRole('button', { name: 'Move to Coming Soon' }),
+    sheet.getByRole('button', { name: 'Save' }),
+    sheet.getByRole('button', { name: 'Close' }),
+    sheet.getByRole('radio', { name: 'Coming soon' }),
+    sheet.getByRole('button', { name: 'Draft' }),
+    sheet.getByRole('button', { name: 'Find' }),
+    sheet.getByRole('button', { name: /^BoardGameGeek/ }),
   ]);
-  await sheet.getByLabel('When is it due? (optional)').fill('December 2');
-  await sheet.getByRole('button', { name: 'Move to Coming Soon' }).click();
+  await sheet.getByRole('radio', { name: 'Coming soon' }).click();
+  await sheet.getByLabel('Arrives').fill('2026-12-02');
+  await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(sheet).toBeHidden();
   await expect(page.getByRole('heading', { name: 'Lost Cities' })).toHaveCount(0);
 
@@ -641,19 +644,16 @@ test("the owner's We bought it rises as a sheet from the bottom, and the game ap
   await bar(page).getByRole('button', { name: 'We own' }).click();
   await page.getByPlaceholder('Search games...').fill('lost cities');
   const soon = page.getByRole('region', { name: 'Coming Soon' });
-  await expect(soon.getByText('Arriving December 2')).toBeVisible();
+  await expect(soon.getByText('Arriving Dec 2')).toBeVisible();
   // Coming Soon is lines like the collection; the owner's buttons are in the opened line.
   await soon.getByRole('button', { name: 'Show details for Lost Cities' }).click();
-  const edit = soon.getByRole('button', { name: 'Edit Lost Cities' });
-  await takesTaps44([edit, soon.getByRole('button', { name: 'Remove Lost Cities' })]);
-  // Its pencil's sheet offers It's arrived as a row 44px tall.
-  await edit.click();
-  const details = page.getByRole('dialog', { name: 'Change details: Lost Cities' });
-  const arrived = details.getByText('It’s arrived: move it to the shelf');
-  expect((await arrived.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await takesTaps44([
+    soon.getByRole('button', { name: 'Edit Lost Cities' }),
+    soon.getByRole('button', { name: 'Remove Lost Cities' }),
+  ]);
 });
 
-/** The owner, Lost Cities on the shelf with no write-up, its line open; `publish` answers a Publish. */
+/** The owner, Lost Cities on the shelf with no write-up, its edit sheet open; `publish` answers a Publish. */
 async function writeUpOwner(page: Page, publish: (sections: Array<{ heading: string; body: string }>) => unknown) {
   const shelf = movedAnswer('lost-cities', { status: 'OWNED', group: 'strat' });
   let published: Array<{ heading: string; body: string }> | null = null;
@@ -672,21 +672,25 @@ async function writeUpOwner(page: Page, publish: (sections: Array<{ heading: str
   await page.goto('/?q=lost%20cities');
   const line = page.getByRole('listitem').filter({ has: page.getByRole('heading', { level: 3, name: 'Lost Cities' }) });
   await line.getByRole('button', { name: 'Show details for Lost Cities' }).click();
-  return line;
+  await line.getByRole('button', { name: 'Edit Lost Cities' }).click();
+  return page.getByRole('dialog', { name: 'Edit Lost Cities' });
 }
 
 test("the owner's write-up sheet rises from the bottom, its header and footer still and its buttons in reach of a thumb", async ({
   page,
 }) => {
-  const line = await writeUpOwner(page, (sections) => ({ publishWriteUp: sections }));
-  // The Fill in box, under the pencil and bin, its button 44px to tap.
-  const box = line.getByRole('region', { name: 'Fill in this game' });
-  const draftNow = box.getByRole('button', { name: 'Draft now' });
-  await takesTaps44([draftNow]);
-  await draftNow.click();
+  const edit = await writeUpOwner(page, (sections) => ({ publishWriteUp: sections }));
+  await edit.getByRole('button', { name: 'Draft' }).click();
 
   // A sheet along the bottom edge, the screen's width.
   const sheet = page.getByRole('dialog', { name: 'Write-up: Lost Cities' });
+  // It opens as the text, along the edge with Publish and Discard draft a thumb's height each; Edit opens the fields.
+  await takesTaps44([
+    sheet.getByRole('button', { name: 'Edit' }),
+    sheet.getByRole('button', { name: 'Publish' }),
+    sheet.getByRole('button', { name: 'Discard draft' }),
+  ]);
+  await sheet.getByRole('button', { name: 'Edit' }).click();
   await expect(sheet.getByRole('group', { name: 'Section 1' })).toBeVisible();
   const { width, height } = page.viewportSize()!;
   const edge = (await sheet.boundingBox())!;
@@ -721,19 +725,20 @@ test("the owner's write-up sheet rises from the bottom, its header and footer st
   expect(await title.boundingBox()).toEqual(titleAt);
   expect(await publish.boundingBox()).toEqual(publishAt);
 
-  // Publishing folds the box to one line.
+  // Publishing closes the sheet, and the Long description row says it is written.
   await sheet.getByRole('button', { name: 'Remove section 3' }).click();
   await publish.click();
   await expect(sheet).toBeHidden();
-  await expect(box.getByText('Filled in: write-up published.')).toBeVisible();
+  await expect(edit.getByText('Written')).toBeVisible();
 });
 
 test('the sheet’s tool ideas sit under the sections, each Open in GitHub and Dismiss 44px to tap and in the sheet’s width', async ({
   page,
 }) => {
-  const line = await writeUpOwner(page, (sections) => ({ publishWriteUp: sections }));
-  await line.getByRole('button', { name: 'Draft now' }).click();
+  const edit = await writeUpOwner(page, (sections) => ({ publishWriteUp: sections }));
+  await edit.getByRole('button', { name: 'Draft' }).click();
   const sheet = page.getByRole('dialog', { name: 'Write-up: Lost Cities' });
+  await sheet.getByRole('button', { name: 'Edit' }).click();
   const ideas = sheet.getByRole('region', { name: 'Ideas for tools' });
   await ideas.scrollIntoViewIfNeeded();
   const first = ideas.getByRole('listitem').first();
@@ -751,36 +756,17 @@ test('the sheet’s tool ideas sit under the sections, each Open in GitHub and D
   await expect(ideas.getByRole('listitem')).toHaveCount(1);
 });
 
-test('the Fill in box’s two buttons share the row a thumb’s height each, and a run going replaces the first', async ({
-  page,
-}) => {
-  const line = await writeUpOwner(page, (sections) => ({ publishWriteUp: sections }));
-  const box = line.getByRole('region', { name: 'Fill in this game' });
-  const fillIn = box.getByRole('button', { name: 'Fill in' });
-  const draftNow = box.getByRole('button', { name: 'Draft now' });
-  // Mid-screen, clear of the bar along the bottom, which a tap's probe would reach instead.
-  await box.evaluate((el: Element) => el.scrollIntoView({ block: 'center' }));
-  await takesTaps44([fillIn, draftNow]);
-  // Fill in first, side by side, over the one centre line, together the box's width.
-  const [a, b, panel] = [(await fillIn.boundingBox())!, (await draftNow.boundingBox())!, (await box.boundingBox())!];
-  expect(Math.round(a.y)).toBe(Math.round(b.y));
-  expect(a.x).toBeLessThan(b.x);
-  expect(a.x + a.width).toBeLessThan(b.x);
-  expect(Math.abs(a.width - b.width)).toBeLessThanOrEqual(1);
-  expect(Math.round(a.x - panel.x)).toBe(Math.round(panel.x + panel.width - (b.x + b.width)));
-
-  await stubOperation(page, 'StartFillIn', () => ({
-    startFillIn: { available: true, state: 'RUNNING', url: null, jobs: [] },
-  }));
-  await fillIn.click();
-  await expect(box.getByRole('status')).toHaveText('Filling in…');
-  await expect(fillIn).toHaveCount(0);
-  await box.evaluate((el: Element) => el.scrollIntoView({ block: 'center' }));
-  await takesTaps44([draftNow]);
+test('the sheet’s Draft and Find pills are a thumb’s height each, in one column at the row’s end', async ({ page }) => {
+  const edit = await writeUpOwner(page, (sections) => ({ publishWriteUp: sections }));
+  const draft = edit.getByRole('button', { name: 'Draft' });
+  const find = edit.getByRole('button', { name: 'Find' });
+  await takesTaps44([draft, find]);
+  const [a, b] = [(await draft.boundingBox())!, (await find.boundingBox())!];
+  expect(Math.round(a.x + a.width)).toBe(Math.round(b.x + b.width));
+  expect(a.y).toBeLessThan(b.y);
 });
 
-test('a found rulebook in the box has Approve and Turn down a thumb’s height each, side by side', async ({ page }) => {
-  const line = await writeUpOwner(page, (sections) => ({ publishWriteUp: sections }));
+test('a found rulebook has Approve and Turn down a thumb’s height each, side by side', async ({ page }) => {
   await stubOperation(page, 'FillInRun', () => ({
     fillInRun: {
       available: true,
@@ -790,10 +776,9 @@ test('a found rulebook in the box has Approve and Turn down a thumb’s height e
     },
   }));
   await stubOperation(page, 'RulebookReview', () => ({ rulebookReview: LOST_CITIES_REVIEW }));
-  // Closed and opened again, the box reads the run and its review afresh.
-  await line.getByRole('button', { name: 'Hide details for Lost Cities' }).click();
-  await line.getByRole('button', { name: 'Show details for Lost Cities' }).click();
-  const panel = line.getByRole('group', { name: 'Rulebook found for Lost Cities' });
+  const edit = await writeUpOwner(page, (sections) => ({ publishWriteUp: sections }));
+  await edit.getByRole('button', { name: 'Review' }).click();
+  const panel = page.getByRole('group', { name: 'Rulebook found for Lost Cities' });
   const approve = panel.getByRole('button', { name: 'Approve' });
   const turnDown = panel.getByRole('button', { name: 'Turn down' });
   await approve.evaluate((el: Element) => el.scrollIntoView({ block: 'center' }));
@@ -805,7 +790,7 @@ test('a found rulebook in the box has Approve and Turn down a thumb’s height e
   ]);
   const [a, b] = [(await approve.boundingBox())!, (await turnDown.boundingBox())!];
   expect(Math.round(a.y)).toBe(Math.round(b.y));
-  expect(a.x).toBeLessThan(b.x);
+  expect(b.x).toBeLessThan(a.x);
   // The panel fits the screen: nothing scrolls sideways.
   const { width } = page.viewportSize()!;
   const edge = (await panel.boundingBox())!;
@@ -813,11 +798,12 @@ test('a found rulebook in the box has Approve and Turn down a thumb’s height e
 });
 
 test('a refused Publish shows in sight above the footer, however far the sections scrolled', async ({ page }) => {
-  const line = await writeUpOwner(page, () =>
+  const edit = await writeUpOwner(page, () =>
     refusal(400, 'INVALID_WRITE_UP', "The write-up can't be published: section 3's body holds a link."),
   );
-  await line.getByRole('button', { name: 'Draft now' }).click();
+  await edit.getByRole('button', { name: 'Draft' }).click();
   const sheet = page.getByRole('dialog', { name: 'Write-up: Lost Cities' });
+  await sheet.getByRole('button', { name: 'Edit' }).click();
   // Four sections, more than the sheet shows at once, the first scrolled back into view.
   for (const n of [3, 4]) {
     await sheet.getByRole('button', { name: 'Add a section' }).click();

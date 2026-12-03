@@ -235,14 +235,20 @@ describe('every write-up operation', () => {
     expect(JSON.stringify(body)).not.toContain('2018 style');
   });
 
-  it.each(each)('%s takes only a game on Coming Soon or the shelf', async (_, query, more) => {
-    await withCollection();
-    const wanted = await asOwner(query, { id: 'seti', ...more });
-    expect([wanted.status, codeOf(wanted)]).toEqual([409, 'NOT_IN_COLLECTION']);
-    expect(wanted.errors[0].message).toContain('is on the wishlist');
-    expect(codeOf(await asOwner(query, { id: 'no-such-game', ...more }))).toBe('NOT_FOUND');
-    expect(codeOf(await asOwner(query, { id: 'Not A Slug', ...more }))).toBe('BAD_REQUEST');
-  });
+  it.each(each)(
+    '%s takes a game on the wishlist, Coming Soon or the shelf, never a removed one',
+    async (_, query, more) => {
+      await withCollection();
+      // The wishlist's SETI has a write-up and a rulebook to find like any game (#456).
+      expect(codeOf(await asOwner(query, { id: 'seti', ...more }))).not.toBe('NOT_LISTED');
+      await (await api.db()).update(games).set({ status: 'removed' }).where(eq(games.id, 'seti'));
+      const removed = await asOwner(query, { id: 'seti', ...more });
+      expect([removed.status, codeOf(removed)]).toEqual([409, 'NOT_LISTED']);
+      expect(removed.errors[0].message).toContain('is taken off the list');
+      expect(codeOf(await asOwner(query, { id: 'no-such-game', ...more }))).toBe('NOT_FOUND');
+      expect(codeOf(await asOwner(query, { id: 'Not A Slug', ...more }))).toBe('BAD_REQUEST');
+    },
+  );
 });
 
 describe('a draft', () => {

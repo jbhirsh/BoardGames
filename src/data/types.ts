@@ -239,6 +239,13 @@ export interface WishlistItem extends Filterable {
   blurb: string;
   /** The year its BoardGameGeek entry says it came out, when it has one. */
   year?: number;
+  /** Its write-up, a section at a time (#456); empty until one is published. */
+  detail?: DetailSection[];
+  /** Its own rulebook's PDF, once the owner approved one found for it (#456), with its size, tab label and further rulebooks. */
+  rules?: string;
+  rulesBytes?: number;
+  rulesLabel?: string;
+  moreRules?: ExtraRulebook[];
 }
 
 /** The most minutes a game may take to show under the duration filter. */

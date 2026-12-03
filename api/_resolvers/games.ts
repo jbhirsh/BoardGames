@@ -77,7 +77,7 @@ function artOf(base: BlobBase | null, g: Pick<GameRow, 'artPath' | 'artHash'>): 
 }
 
 export interface GamesAnswer {
-  wishlist: Array<WishlistGame & { art: Art | null }>;
+  wishlist: Array<WishlistGame & { art: Art | null; rulebooks: Array<ReturnType<typeof rulebookView>> }>;
   bgg: BggView[];
   collection: CollectionView[];
 }
@@ -89,19 +89,33 @@ function byGame<T extends { gameId: string }>(rows: T[]): Map<string, T[]> {
   return grouped;
 }
 
-/** The collection's three tables, read at once, as the answer's list. */
-async function collection(db: LibSQLDatabase, base: BlobBase | null): Promise<CollectionView[]> {
-  const [owned, subs, books] = await Promise.all([
+/** A rulebook as the answer gives it: only a file the indexing run has seen (it gave the hash) is linked. */
+const rulebookView = (base: BlobBase | null, r: typeof rulebooks.$inferSelect) => ({
+  key: r.key,
+  sub: r.subSlug,
+  slug: r.slug,
+  label: r.label,
+  url: base && r.hash ? blobUrl(base, storedRulebookPath(r)) : null,
+  size: r.size,
+  hash: r.hash,
+});
+
+/** The collection's tables, read at once, as the answer's list; `books` are every game's rulebooks. */
+async function collection(
+  db: LibSQLDatabase,
+  base: BlobBase | null,
+  books: Map<string, Array<typeof rulebooks.$inferSelect>>,
+): Promise<CollectionView[]> {
+  const [owned, subs] = await Promise.all([
     db
       .select()
       .from(games)
       .where(inArray(games.status, ['owned', 'arriving']))
       .orderBy(asc(games.position)),
     db.select().from(subGames).orderBy(asc(subGames.position)),
-    db.select().from(rulebooks).orderBy(asc(rulebooks.position)),
   ]);
   const subsOf = byGame(subs);
-  const booksOf = byGame(books);
+  const booksOf = books;
   return owned.map((g) => ({
     id: g.id,
     status: g.status === 'arriving' ? 'ARRIVING' : 'OWNED',
@@ -124,16 +138,7 @@ async function collection(db: LibSQLDatabase, base: BlobBase | null): Promise<Co
     bggSummary: g.bggSummary,
     detail: g.detail,
     houseRules: g.houseRules,
-    rulebooks: (booksOf.get(g.id) ?? []).map((r) => ({
-      key: r.key,
-      sub: r.subSlug,
-      slug: r.slug,
-      label: r.label,
-      // Only a file the indexing run has seen (it gave the hash) is linked.
-      url: base && r.hash ? blobUrl(base, storedRulebookPath(r)) : null,
-      size: r.size,
-      hash: r.hash,
-    })),
+    rulebooks: (booksOf.get(g.id) ?? []).map((r) => rulebookView(base, r)),
     subgames: (subsOf.get(g.id) ?? []).map((s) => ({
       slug: s.slug,
       kind: s.kind,
@@ -155,12 +160,14 @@ async function collection(db: LibSQLDatabase, base: BlobBase | null): Promise<Co
 
 export async function listGames(deps: Pick<SuggestionsDeps, 'db'>, base: BlobBase | null): Promise<GamesAnswer> {
   const db = await deps.db();
-  const [wanted, shelf, infos, awards] = await Promise.all([
+  const [wanted, books, infos, awards] = await Promise.all([
     wishlist(deps),
-    collection(db, base),
+    db.select().from(rulebooks).orderBy(asc(rulebooks.position)),
     db.select().from(bggInfo),
     db.select().from(ownerAwards),
   ]);
+  const booksOf = byGame(books);
+  const shelf = await collection(db, base, booksOf);
   const honoursOf = new Map(infos.map((i) => [i.bggId, i.honours]));
   const owned = new Map<number, Honour[]>();
   for (const a of awards) {
@@ -185,5 +192,13 @@ export async function listGames(deps: Pick<SuggestionsDeps, 'db'>, base: BlobBas
     bgg.push({ bggId, name: named?.name ?? `BoardGameGeek ${bggId}`, summary: null, weight: null, honours });
   }
   bgg.sort((a, b) => a.bggId - b.bggId);
-  return { wishlist: wanted.map((g) => ({ ...g, art: artOf(base, g) })), bgg, collection: shelf };
+  return {
+    wishlist: wanted.map((g) => ({
+      ...g,
+      art: artOf(base, g),
+      rulebooks: (booksOf.get(g.id) ?? []).map((r) => rulebookView(base, r)),
+    })),
+    bgg,
+    collection: shelf,
+  };
 }

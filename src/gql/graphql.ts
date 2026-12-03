@@ -31,10 +31,14 @@ export type DetailsEdit = {
   /** A BoardGameGeek game link or id to move the game to: its details replace the stored ones, except any changed in this same edit. */
   bgg?: string | null | undefined;
   desc?: string | null | undefined;
+  /** The shortest playing time of a range ("30" in "30–45 min"); left out, it follows `mins`. */
+  from?: number | null | undefined;
   kw?: Array<string> | null | undefined;
   max?: number | null | undefined;
   min?: number | null | undefined;
   mins?: number | null | undefined;
+  /** The one line its card shows; saved as written, and then no longer replaced by BoardGameGeek's summary. */
+  short?: string | null | undefined;
   type?: string | null | undefined;
 };
 
@@ -160,6 +164,7 @@ export type EditGameMutationVariables = Exact<{
   id: string;
   game: string;
   details: DetailsEdit;
+  arriving?: string | null | undefined;
 }>;
 
 
@@ -181,15 +186,6 @@ export type MoveGameMutationVariables = Exact<{
 
 
 export type MoveGameMutation = { moveGame: { id: string, status: MoveTarget } };
-
-export type SetCollectionDetailsMutationVariables = Exact<{
-  id: string;
-  group: string;
-  arriving?: string | null | undefined;
-}>;
-
-
-export type SetCollectionDetailsMutation = { setCollectionDetails: { id: string } };
 
 export type PreviewFragment = { outcome: LookupOutcome, details: { bggId: number, name: string, year: number | null, min: number, max: number, mins: number, desc: string, kw: Array<string>, img: string | null, weight: number | null, section: string, summary: string | null, honours: Array<{ name: string, year: number | null, result: string }> } | null, matches: Array<{ bggId: number, name: string, year: number | null, min: number, max: number, mins: number, desc: string, kw: Array<string>, img: string | null, weight: number | null, section: string, summary: string | null, honours: Array<{ name: string, year: number | null, result: string }> }> | null };
 
@@ -350,7 +346,7 @@ export type VoteMutation = { vote: { count: number } };
 export type GamesQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type GamesQuery = { games: { wishlist: Array<{ id: string, name: string, source: GameSource, suggestedBy: string | null, note: string, players: string | null, minPlayers: number, maxPlayers: number, dur: string | null, minutes: number, description: string, keywords: Array<string>, section: string | null, expands: string | null, video: string | null, image: string | null, bggId: number | null, year: number | null, art: { url: string, hash: string } | null }>, bgg: Array<{ bggId: number, name: string, summary: string | null, weight: number | null, honours: Array<{ name: string, year: number | null, result: string }> }>, collection: Array<{ id: string, status: CollectionStatus, arriving: string | null, group: string, name: string, players: string, minPlayers: number, maxPlayers: number, dur: string, minutes: number, short: string, description: string, keywords: Array<string>, video: string, image: string, bggId: number | null, weight: number | null, bggSummary: boolean, art: { url: string, hash: string } | null, detail: Array<{ heading: string, body: string }>, houseRules: Array<{ name: string, text: string }>, rulebooks: Array<{ key: string, sub: string | null, slug: string | null, label: string | null, url: string | null, size: number | null, hash: string | null }>, subgames: Array<{ slug: string, kind: string, name: string, players: string, minPlayers: number, maxPlayers: number, dur: string, minutes: number, short: string, description: string | null, video: string, bggId: number | null, weight: number | null, detail: Array<{ heading: string, body: string }> }> }> } };
+export type GamesQuery = { games: { wishlist: Array<{ id: string, name: string, source: GameSource, suggestedBy: string | null, note: string, players: string | null, minPlayers: number, maxPlayers: number, dur: string | null, minutes: number, description: string, keywords: Array<string>, section: string | null, expands: string | null, video: string | null, image: string | null, bggId: number | null, year: number | null, short: string | null, art: { url: string, hash: string } | null, detail: Array<{ heading: string, body: string }>, rulebooks: Array<{ key: string, sub: string | null, slug: string | null, label: string | null, url: string | null, size: number | null, hash: string | null }> }>, bgg: Array<{ bggId: number, name: string, summary: string | null, weight: number | null, honours: Array<{ name: string, year: number | null, result: string }> }>, collection: Array<{ id: string, status: CollectionStatus, arriving: string | null, group: string, name: string, players: string, minPlayers: number, maxPlayers: number, dur: string, minutes: number, short: string, description: string, keywords: Array<string>, video: string, image: string, bggId: number | null, weight: number | null, bggSummary: boolean, art: { url: string, hash: string } | null, detail: Array<{ heading: string, body: string }>, houseRules: Array<{ name: string, text: string }>, rulebooks: Array<{ key: string, sub: string | null, slug: string | null, label: string | null, url: string | null, size: number | null, hash: string | null }>, subgames: Array<{ slug: string, kind: string, name: string, players: string, minPlayers: number, maxPlayers: number, dur: string, minutes: number, short: string, description: string | null, video: string, bggId: number | null, weight: number | null, detail: Array<{ heading: string, body: string }> }> }> } };
 
 export type SuggestGameMutationVariables = Exact<{
   game: string;
@@ -633,8 +629,8 @@ export const AddGameDocument = new TypedDocumentString(`
 }
     `) as unknown as TypedDocumentString<AddGameMutation, AddGameMutationVariables>;
 export const EditGameDocument = new TypedDocumentString(`
-    mutation EditGame($id: String!, $game: String!, $details: DetailsEdit!) {
-  editGame(id: $id, game: $game, details: $details) {
+    mutation EditGame($id: String!, $game: String!, $details: DetailsEdit!, $arriving: String) {
+  editGame(id: $id, game: $game, details: $details, arriving: $arriving) {
     id
   }
 }
@@ -652,13 +648,6 @@ export const MoveGameDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<MoveGameMutation, MoveGameMutationVariables>;
-export const SetCollectionDetailsDocument = new TypedDocumentString(`
-    mutation SetCollectionDetails($id: String!, $group: String!, $arriving: String) {
-  setCollectionDetails(id: $id, group: $group, arriving: $arriving) {
-    id
-  }
-}
-    `) as unknown as TypedDocumentString<SetCollectionDetailsMutation, SetCollectionDetailsMutationVariables>;
 export const SessionDocument = new TypedDocumentString(`
     query Session {
   session {
@@ -989,6 +978,20 @@ export const GamesDocument = new TypedDocumentString(`
       }
       bggId
       year
+      short
+      detail {
+        heading
+        body
+      }
+      rulebooks {
+        key
+        sub
+        slug
+        label
+        url
+        size
+        hash
+      }
     }
     bgg {
       bggId

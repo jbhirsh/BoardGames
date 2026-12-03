@@ -48,6 +48,20 @@ query Games {
       }
       bggId
       year
+      short
+      detail {
+        heading
+        body
+      }
+      rulebooks {
+        key
+        sub
+        slug
+        label
+        url
+        size
+        hash
+      }
     }
     bgg {
       bggId
