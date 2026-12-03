@@ -196,7 +196,12 @@ export default function TeamPad({ game }: { game: TeamGameId }) {
             >
               <span className="flex min-w-0 items-center gap-1.5 text-[17px] font-semibold text-text">
                 {crown ? <ScoreIcon kind="winner" className="size-4.5 flex-none text-award-fg" /> : <Dot side={i} />}
-                <span className="truncate">{shown[i]}</span>
+                <span
+                  className="truncate"
+                  data-lint-ok="matches-mock: the name is its own element so it can truncate; the mock draws it inside the label, the pixels are the same"
+                >
+                  {shown[i]}
+                </span>
               </span>
               <span
                 className="text-[28px] leading-none font-bold text-blue tabular-nums"
@@ -251,7 +256,13 @@ export default function TeamPad({ game }: { game: TeamGameId }) {
                 {running ? 'Pause' : done ? "Time's up" : idle ? 'Start' : 'Resume'}{' '}
                 <span className="font-normal opacity-80">{time}</span>
               </button>
-              <button type="button" className={resetClass} aria-label="Reset the timer" onClick={timer.reset}>
+              <button
+                type="button"
+                className={resetClass}
+                aria-label="Reset the timer"
+                data-lint-ok="same-size: Reset is a small round icon button beside the 32px Start pill, as in the approved mock"
+                onClick={timer.reset}
+              >
                 <ResetIcon />
               </button>
             </span>

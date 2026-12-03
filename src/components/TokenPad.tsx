@@ -231,7 +231,7 @@ export default function TokenPad({ game }: { game: TokenGameId }) {
       {!saved && (
         <button
           type="button"
-          className="mt-3 min-h-11 w-full cursor-pointer rounded-control bg-blue-fill text-[15px] font-semibold text-on-fill hover:brightness-108 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+          className="mt-3 min-h-11 w-full cursor-pointer rounded-control bg-blue-fill pb-px text-[15px] font-semibold text-on-fill hover:brightness-108 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
           onClick={() => setSaved(true)}
         >
           Save
