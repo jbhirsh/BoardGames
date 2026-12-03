@@ -13,7 +13,7 @@ import {
   type Place,
 } from '../utils/boxArtPlacement';
 import Notice from './Notice';
-import { fieldLabelClass } from './formClasses';
+import PickerSheet from './PickerSheet';
 import { tapTargetClass } from './sharedClasses';
 
 /**
@@ -48,13 +48,6 @@ const roundButtonClass = `flex size-6 cursor-pointer items-center justify-center
 /** Small marks that stand in for words on the picker: the owner reads them at a glance. */
 const markProps = { viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': true, className: 'size-3.5' } as const;
 const stroke = { stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
-const ImageMark = () => (
-  <svg {...markProps}>
-    <rect x="2" y="2.5" width="12" height="11" rx="2" {...stroke} />
-    <circle cx="6" cy="6.5" r="1" fill="currentColor" />
-    <path d="M3 12l3.5-3.5L9 11l2-2 3 3" {...stroke} />
-  </svg>
-);
 const MoveMark = () => (
   <svg {...markProps}>
     <path
@@ -80,6 +73,11 @@ interface Props {
   name: string;
   /** The pick as it stands: null until a cover is picked, and again if it is cleared. */
   onChange: (pick: BoxArtPick | null) => void;
+  /** Whether the sheet is showing; the pick outlives it, so closing the sheet keeps the choice. */
+  open: boolean;
+  onClose: () => void;
+  /** The picked cover's picture, for the form's match card to show; null without a pick. */
+  onCover?: (thumbnail: string | null) => void;
 }
 
 /** One game's picker, started over (its covers, its pick) whenever the game's entry changes. */
@@ -87,13 +85,20 @@ export default function BoxArtPicker(props: Props) {
   return props.bggId === undefined ? null : <Picker key={props.bggId} {...props} bggId={props.bggId} />;
 }
 
-function Picker({ bggId, name, onChange }: Props & { bggId: number }) {
+function Picker({ bggId, name, onChange, open, onClose, onCover }: Props & { bggId: number }) {
   const [covers, setCovers] = useState<Covers>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [selected, setSelected] = useState<BoxArtCover | null>(null);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const [place, setPlace] = useState<Place>({ zoom: FILL_ZOOM, x: 0.5, y: 0.5 });
   const uid = useId();
+  // Which cover the placement was last set for: reopening the sheet remounts the preview, whose
+  // load must not put a framed cover back to its start.
+  const placedFor = useRef<number | null>(null);
+  const onCoverRef = useRef(onCover);
+  useEffect(() => {
+    onCoverRef.current = onCover;
+  });
   const drag = useRef<{ x: number; y: number; place: Place } | null>(null);
   const onChangeRef = useRef(onChange);
   useEffect(() => {
@@ -118,7 +123,12 @@ function Picker({ bggId, name, onChange }: Props & { bggId: number }) {
     onChangeRef.current(selected && size ? { imageId: selected.imageId, ...tidy(place) } : null);
   }, [selected, size, place]);
 
+  useEffect(() => {
+    onCoverRef.current?.(selected ? selected.thumbnail : null);
+  }, [selected]);
+
   const choose = useCallback((cover: BoxArtCover) => {
+    placedFor.current = null;
     setSelected(cover);
     setSize(null);
   }, []);
@@ -171,12 +181,9 @@ function Picker({ bggId, name, onChange }: Props & { bggId: number }) {
       : 100;
   const movable = size ? canMove(size.width, size.height, place) : false;
 
+  if (!open) return null;
   return (
-    <div className="mt-4 mb-7 border-t border-border pt-3.5" role="group" aria-labelledby={`${uid}-title`}>
-      <span id={`${uid}-title`} className={`${fieldLabelClass} mb-3 flex items-center gap-1.5`}>
-        <ImageMark />
-        Box art
-      </span>
+    <PickerSheet title="Box art" onClose={onClose}>
       {covers.kind === 'loading' && (
         <div role="status">
           <div className="-mx-2 flex gap-2 overflow-hidden p-2" aria-hidden="true">
@@ -273,6 +280,8 @@ function Picker({ bggId, name, onChange }: Props & { bggId: number }) {
                       const { naturalWidth: width, naturalHeight: height } = e.currentTarget;
                       if (width === 0 || height === 0) return;
                       setSize({ width, height });
+                      if (placedFor.current === selected.imageId) return;
+                      placedFor.current = selected.imageId;
                       setPlace(start(width, height));
                     }}
                   />
@@ -285,7 +294,10 @@ function Picker({ bggId, name, onChange }: Props & { bggId: number }) {
                     type="button"
                     className={roundButtonClass}
                     aria-label="Clear pick"
-                    onClick={() => setSelected(null)}
+                    onClick={() => {
+                      placedFor.current = null;
+                      setSelected(null);
+                    }}
                   >
                     <CloseMark />
                   </button>
@@ -315,6 +327,6 @@ function Picker({ bggId, name, onChange }: Props & { bggId: number }) {
           )}
         </>
       )}
-    </div>
+    </PickerSheet>
   );
 }

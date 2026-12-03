@@ -219,12 +219,19 @@ async function openAddPicker(page: Page, covers: unknown): Promise<void> {
   await form.getByRole('button', { name: 'Look up' }).click();
 }
 
+/** Opens the Box art sheet from the match card's cover. */
+const openArtSheet = async (page: Page, game = 'Faraway') => {
+  await page.getByRole('button', { name: `Change box art for ${game}` }).click();
+  await expect(page.getByRole('dialog', { name: 'Box art' })).toBeVisible();
+};
+
 /** The owner's box art picker in every state. */
 export const BOX_ART_PICKER_STATES: Scenario[] = [
   {
     name: 'box-art-picker-loading',
     open: async (page) => {
       await openAddPicker(page, null);
+      await openArtSheet(page);
       await expect(page.getByText('Looking up the covers…')).toBeVisible();
     },
   },
@@ -232,6 +239,7 @@ export const BOX_ART_PICKER_STATES: Scenario[] = [
     name: 'box-art-picker-covers',
     open: async (page) => {
       await openAddPicker(page, EDITIONS);
+      await openArtSheet(page);
       const strip = page.getByRole('radiogroup', { name: 'Box art for Faraway' });
       await expect(strip.getByRole('radio')).toHaveCount(4);
       await strip.scrollIntoViewIfNeeded();
@@ -241,6 +249,7 @@ export const BOX_ART_PICKER_STATES: Scenario[] = [
     name: 'box-art-picker-framing',
     open: async (page) => {
       await openAddPicker(page, EDITIONS);
+      await openArtSheet(page);
       await page.getByRole('radio', { name: 'Faraway, second printing (2022)' }).check();
       const preview = page.getByRole('slider', { name: 'Frame the box art for Faraway' });
       await expect(preview.getByRole('presentation')).toBeVisible();
@@ -254,6 +263,7 @@ export const BOX_ART_PICKER_STATES: Scenario[] = [
     name: 'box-art-picker-whole-cover',
     open: async (page) => {
       await openAddPicker(page, EDITIONS);
+      await openArtSheet(page);
       await page.getByRole('radio', { name: 'Faraway, second printing (2022)' }).check();
       const preview = page.getByRole('slider', { name: 'Frame the box art for Faraway' });
       await expect(preview.getByRole('presentation')).toBeVisible();
@@ -266,6 +276,7 @@ export const BOX_ART_PICKER_STATES: Scenario[] = [
     name: 'box-art-picker-none',
     open: async (page) => {
       await openAddPicker(page, { outcome: 'none', covers: [] });
+      await openArtSheet(page);
       await expect(page.getByRole('radiogroup', { name: 'Box art for Faraway' })).toHaveCount(0);
       await expect(page.getByText(/keeps its main image/)).toBeVisible();
     },
@@ -274,6 +285,7 @@ export const BOX_ART_PICKER_STATES: Scenario[] = [
     name: 'box-art-picker-failed',
     open: async (page) => {
       await openAddPicker(page, { outcome: 'unavailable', covers: [] });
+      await openArtSheet(page);
       const retry = page.getByRole('button', { name: 'Try again' });
       await expect(retry).toBeVisible();
       await retry.scrollIntoViewIfNeeded();
@@ -291,9 +303,9 @@ export const BOX_ART_PICKER_STATES: Scenario[] = [
         .getByRole('button', { name: /^Edit / })
         .first()
         .click();
+      await page.getByRole('button', { name: /^Change box art for / }).click();
       const strip = page.getByRole('radiogroup', { name: /^Box art for / });
       await expect(strip.getByRole('radio')).toHaveCount(4);
-      await strip.scrollIntoViewIfNeeded();
     },
   },
 ];

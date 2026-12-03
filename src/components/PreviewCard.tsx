@@ -17,10 +17,16 @@ export default function PreviewCard({
   details,
   queued = false,
   className,
+  onEditArt,
+  artSrc,
 }: {
   details: PreviewDetails;
   queued?: boolean;
   className?: string;
+  /** Makes the cover a button that opens the box art sheet (the owner's forms). */
+  onEditArt?: () => void;
+  /** The cover the owner picked, shown in place of BoardGameGeek's picture. */
+  artSrc?: string | null;
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const descId = useId();
@@ -30,14 +36,41 @@ export default function PreviewCard({
     <div
       className={`flex items-start gap-3 rounded-lg border border-border p-3 ${queued ? 'bg-bg2' : 'bg-surface'} ${className ?? (queued ? 'mt-0.5' : 'mt-3.5')}`}
     >
-      {details.img && (
-        <img
-          className="size-16 flex-none rounded-control border border-border bg-art-matte object-contain filter-(--art-dim)"
-          src={details.img}
-          alt=""
-          width={64}
-          height={64}
-        />
+      {(details.img || onEditArt) && (
+        <div className="relative size-16 flex-none rounded-control border border-border bg-art-matte">
+          {(artSrc ?? details.img) && (
+            <img
+              className="size-full rounded-control object-contain filter-(--art-dim)"
+              src={(artSrc ?? details.img) as string}
+              alt=""
+              width={64}
+              height={64}
+            />
+          )}
+          {onEditArt && (
+            <button
+              type="button"
+              className="absolute inset-0 cursor-pointer rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+              aria-label={`Change box art for ${details.name}`}
+              onClick={onEditArt}
+            >
+              <span
+                className="absolute right-0.5 bottom-0.5 flex size-5 items-center justify-center rounded-full bg-dark/70 text-on-fill"
+                aria-hidden="true"
+              >
+                <svg viewBox="0 0 16 16" fill="none" className="size-3">
+                  <path
+                    d="M11 2.5l2.5 2.5L6 12.5 2.5 13.5 3.5 10z"
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </span>
+            </button>
+          )}
+        </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="text-[13.5px] font-semibold text-dark">

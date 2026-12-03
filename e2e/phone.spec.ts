@@ -1130,7 +1130,9 @@ test("the owner's box art picker fits a phone: covers in a strip to swipe, a squ
   await form.getByLabel('Game').fill('Faraway');
   await form.getByRole('button', { name: 'Look up' }).click();
 
-  const strip = form.getByRole('radiogroup', { name: 'Box art for Faraway' });
+  await form.getByRole('button', { name: 'Change box art for Faraway' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Box art' });
+  const strip = sheet.getByRole('radiogroup', { name: 'Box art for Faraway' });
   await strip.scrollIntoViewIfNeeded();
   // More covers than the screen holds: the strip scrolls sideways, the page doesn't.
   expect(await strip.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
@@ -1138,7 +1140,7 @@ test("the owner's box art picker fits a phone: covers in a strip to swipe, a squ
   expect((await strip.getByRole('radio').first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
   await strip.getByRole('radio', { name: 'Edition 3 (2003)' }).check();
-  const frame = form.getByRole('slider', { name: 'Frame the box art for Faraway' });
+  const frame = sheet.getByRole('slider', { name: 'Frame the box art for Faraway' });
   await expect(frame.getByRole('presentation')).toBeVisible();
   // A square, the width of a thumb's reach, with room beside it for its words.
   const box = (await frame.boundingBox())!;
@@ -1146,10 +1148,10 @@ test("the owner's box art picker fits a phone: covers in a strip to swipe, a squ
   expect(box.width).toBeLessThan(page.viewportSize()!.width / 2);
   // Mid-screen, as a probe past the viewport's edge finds nothing to hit.
   await frame.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-  await takesTaps44([form.getByRole('button', { name: 'Zoom out' }), form.getByRole('button', { name: 'Zoom in' })]);
+  await takesTaps44([sheet.getByRole('button', { name: 'Zoom out' }), sheet.getByRole('button', { name: 'Zoom in' })]);
 
   // One finger zooms, as a drag would fight the page's scroll.
-  await form.getByRole('button', { name: 'Zoom in' }).tap();
+  await sheet.getByRole('button', { name: 'Zoom in' }).tap();
   await expect(frame).toHaveAttribute('aria-valuetext', /^Zoom 120% /);
   expect(await frame.evaluate((el) => getComputedStyle(el).touchAction)).toBe('none');
 });
