@@ -6,7 +6,9 @@
 #
 # Its own workflow rather than a job in ci.yml, so it doesn't wait for CI: a
 # red PR is reviewed too. The job's `name:` is a required status check on
-# main; keep it.
+# main, and claude-autofix.yml reacts to this workflow by its `name:`; keep
+# both. Fork PRs get no OIDC token and a read-only token, so the review only
+# posts on same-repo PRs.
 #
 # pull_request only: the review needs PR context for inline comments, which
 # dispatched runs don't have, and robot-dispatched CI shouldn't spawn further
@@ -19,6 +21,9 @@
 # skipped: the job's name is a required check, and a skipped run reports it
 # as passed where a workflow that never started leaves it pending. So no
 # `paths:` or `branches:` filter here.
+#
+# This is the canonical copy every app holds (sync/manifest.json); change it in
+# jbhirsh/ci, never in an app.
 name: Claude Review
 
 on:
