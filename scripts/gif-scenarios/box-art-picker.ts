@@ -1,6 +1,5 @@
 // The box art picker (#408): the owner looks up a new game, picks a cover from
-// its English editions, zooms in, drags the cover to frame it, and adds the
-// game.
+// its English editions, zooms in, drags the cover to frame it, and closes the sheet.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/box-art-picker.ts
 //
@@ -62,25 +61,28 @@ export default {
     await clickInShot(page, gif, form.getByLabel('Game'));
     await page.keyboard.type(GAME, { delay: 150 });
     await clickInShot(page, gif, form.getByRole('button', { name: 'Look up' }));
-    const strip = form.getByRole('radiogroup', { name: `Box art for ${GAME}` });
+    await clickInShot(page, gif, form.getByRole('button', { name: `Change box art for ${GAME}` }));
+    const sheet = page.getByRole('dialog', { name: 'Box art' });
+    const strip = sheet.getByRole('radiogroup', { name: `Box art for ${GAME}` });
     await strip.waitFor();
     await page.waitForTimeout(1200);
     // Pick the tall cover: it fills the square's width and slides up and down.
     await clickInShot(page, gif, strip.getByRole('radio', { name: `${GAME}, second printing (2024)` }));
-    const frame = form.getByRole('slider', { name: `Frame the box art for ${GAME}` });
+    const frame = sheet.getByRole('slider', { name: `Frame the box art for ${GAME}` });
     await frame.getByRole('presentation').waitFor();
     await page.waitForTimeout(1200);
-    await clickInShot(page, gif, form.getByRole('button', { name: 'Zoom in' }));
+    await clickInShot(page, gif, sheet.getByRole('button', { name: 'Zoom in' }));
     await page.waitForTimeout(500);
-    await clickInShot(page, gif, form.getByRole('button', { name: 'Zoom in' }));
+    await clickInShot(page, gif, sheet.getByRole('button', { name: 'Zoom in' }));
     await page.waitForTimeout(900);
     // Drag the cover to put its top band and picture where they should be.
     const box = (await frame.boundingBox())!;
     const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     await gif.drag(page, middle, { x: middle.x - 18, y: middle.y + 24 });
     await page.waitForTimeout(1200);
-    await clickInShot(page, gif, form.getByRole('button', { name: 'Add to wishlist' }));
-    await form.getByRole('status').waitFor();
+    await clickInShot(page, gif, sheet.getByRole('button', { name: 'Done' }));
+    // Stop with the sheet closed on the framed cover: the add that followed
+    // scrolled the page behind the picker, which read as the picker scrolling.
     await page.waitForTimeout(1500);
   },
 } satisfies Scenario;
