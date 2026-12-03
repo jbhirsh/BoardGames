@@ -708,7 +708,8 @@ describe('Love Letter', () => {
 describe('the team pad', () => {
   const more = (label: string) => click(`More ${label}`);
   const endTurn = () => fireEvent.click(screen.getByRole('button', { name: /^End (turn|the game)/ }));
-  const score = (name: string) => screen.getByLabelText(new RegExp(`^${name}: \\d+$`));
+  const score = (name: string) =>
+    screen.getByLabelText((label) => label.startsWith(`${name}: `) && /^\d+$/.test(label.slice(name.length + 2)));
 
   it('asks for the teams and the turns each, then plays Taboo to its winner, and a tie one more turn', () => {
     renderPage('/score/taboo');
