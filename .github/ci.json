@@ -89,6 +89,7 @@
       "api/graphql.ts: the function's one re-export, of the API's bundle; the tests import the API itself (api/_api.ts), and apiBundle.test.ts loads the bundle in a process of its own",
       "src/setupTests.ts: Vitest's setup file, which Vitest never measures",
       "e2e/fixtures.ts: Playwright support for the e2e suite, which unit coverage doesn't run",
+      "e2e/covers.ts: Playwright support for the e2e suite (the drawn edition covers for the box art picker), which unit coverage doesn't run",
       "e2e/games.ts: Playwright support for the e2e suite (the games query's stubbed answer), which unit coverage doesn't run",
       "e2e/fixtures/files.ts: Playwright support for the e2e suite (the stand-ins for the files in Blob), tested from src/__tests__/e2eFixtures.test.ts, which unit coverage doesn't measure",
       "e2e/readme.shots.ts: Playwright support for the e2e suite, which unit coverage doesn't run",
