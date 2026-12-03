@@ -888,6 +888,18 @@ async function fillingIn(page: Page): Promise<void> {
   await page.goto('/?v=grid&q=lost%20cities');
   // The box reads the draft once the card is open.
   await page.getByRole('button', { name: 'More about Lost Cities' }).click();
+  // The shot's page rests where the box's buttons are in reach. Left to
+  // Playwright, the click on one scrolls it into view only when it is
+  // off-screen, and retries from another edge when something (the sticky
+  // filters, a layout that moved with the fonts and box art) is in the way,
+  // so the page behind the sheet came to rest a pixel apart from run to
+  // run, and write-up-sheet-light flipped between two shots. Settle, then
+  // put the window at the foot of the page, as score-hearts does, before
+  // any button is pressed.
+  await expect(page.getByRole('region', { name: 'Fill in this game' }).getByRole('button').first()).toBeVisible();
+  await settle(page);
+  await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+  await page.waitForFunction(() => innerHeight + scrollY >= document.documentElement.scrollHeight - 1);
 }
 
 /**
