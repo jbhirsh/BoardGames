@@ -90,9 +90,9 @@ describe('the poll page', () => {
     await screen.findByRole('heading', { level: 1, name: 'Friday night' });
     const label = difficultyOf(WEIGHED_GAMES.find((g) => g.slug === first.slug)!)!;
     expect(within(card(first.name)).getByText(label)).toBeInTheDocument();
-    expect(within(card(first.name)).queryByRole('link', { name: `Rules for ${first.name}` })).toBeNull();
+    expect(within(card(first.name)).queryByRole('link', { name: `Play ${first.name}` })).toBeNull();
     fireEvent.click(within(card(first.name)).getByRole('button', { name: `More about ${first.name}` }));
-    expect(within(card(first.name)).getByRole('link', { name: `Rules for ${first.name}` })).toBeInTheDocument();
+    expect(within(card(first.name)).getByRole('link', { name: `Play ${first.name}` })).toBeInTheDocument();
   });
 
   it('names each vote button for its count, draws the count only once there is one, and lists voters only when there are some', async () => {

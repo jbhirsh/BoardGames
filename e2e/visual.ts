@@ -246,6 +246,146 @@ const wingspanSearch = (page: Page) =>
     ],
   });
 
+/** The table timer's start, which each of its states is shot a known time after (page.clock). */
+const TIMER_START = new Date('2026-12-01T12:00:00Z');
+
+/**
+ * Opens the Poetry for Neanderthals timer with its clock stopped, and, for a
+ * number of seconds, starts a turn and lets exactly that many pass. Stopped
+ * before the tap, so how long the tap takes can't move the time shown.
+ */
+async function timerAt(page: Page, secondsIn: number | null): Promise<void> {
+  await page.clock.install({ time: TIMER_START });
+  await page.goto('/timer/poetry-for-neanderthals');
+  await expect(page.getByRole('heading', { level: 1, name: 'Table Timer' })).toBeVisible();
+  if (secondsIn !== null) {
+    await page.clock.pauseAt(new Date(TIMER_START.getTime() + 60_000));
+    await page.getByRole('button', { name: 'Start' }).click();
+    await page.clock.runFor(secondsIn * 1000);
+  }
+}
+
+/** Opens Who goes first (Poetry's page, with its rule and the timer link), and chooses a way from its first dropdown. */
+async function pickerWay(page: Page, way?: string, path = '/first/poetry-for-neanderthals'): Promise<void> {
+  await page.goto(path);
+  await expect(page.getByRole('button', { name: /Way to pick/ })).toBeVisible();
+  if (way) {
+    await page.getByRole('button', { name: /Way to pick/ }).click();
+    await page.getByRole('button', { name: way, exact: true }).click();
+  }
+}
+
+/** The table timer's and the first-player picker's states (#422): in MORE, and on phones. */
+export const TOOLS: Scenario[] = [
+  { name: 'timer-idle', open: (page) => timerAt(page, null) },
+  {
+    name: 'timer-running',
+    open: async (page) => {
+      await timerAt(page, 48);
+      await expect(page.getByRole('timer')).toHaveAccessibleName('0:42');
+    },
+  },
+  {
+    name: 'timer-time-up',
+    open: async (page) => {
+      await timerAt(page, 91);
+      await expect(page.getByRole('alertdialog', { name: "Time's up" })).toBeVisible();
+    },
+  },
+  {
+    name: 'timer-settings',
+    open: async (page) => {
+      await timerAt(page, null);
+      await page.getByRole('button', { name: /Turn length/ }).click();
+      await expect(page.getByRole('dialog', { name: 'Timer settings' })).toBeVisible();
+    },
+  },
+  {
+    name: 'timer-turn-order',
+    open: async (page) => {
+      await timerAt(page, null);
+      await page.getByRole('button', { name: 'Next team' }).click();
+      await page.getByRole('button', { name: /Team 2's turn/ }).click();
+      await expect(page.getByRole('dialog', { name: 'Turn order' })).toBeVisible();
+    },
+  },
+  {
+    name: 'picker-wheel',
+    open: async (page) => {
+      await pickerWay(page);
+      await expect(page.getByRole('button', { name: 'Spin', exact: true })).toBeVisible();
+    },
+  },
+  {
+    name: 'picker-wheel-result',
+    open: async (page) => {
+      await pickerWay(page);
+      await page.getByRole('button', { name: 'Spin' }).click();
+      await expect(page.getByRole('status')).toHaveText('Player 1 goes first');
+    },
+  },
+  {
+    name: 'picker-wheel-teams',
+    open: async (page) => {
+      await pickerWay(page, undefined, '/first');
+      await page.getByRole('button', { name: /Who: Individual/ }).click();
+      await page.getByRole('button', { name: 'Team', exact: true }).click();
+      await expect(page.getByRole('button', { name: /2 teams/ })).toBeVisible();
+    },
+  },
+  {
+    name: 'picker-way-menu',
+    open: async (page) => {
+      await pickerWay(page);
+      await page.getByRole('button', { name: /Way to pick/ }).click();
+      await expect(page.getByRole('button', { name: 'Hot potato' })).toBeVisible();
+    },
+  },
+  {
+    name: 'picker-players-menu',
+    open: async (page) => {
+      await pickerWay(page);
+      await page.getByRole('button', { name: /players.*Change/ }).click();
+      await expect(page.getByRole('button', { name: 'More players' })).toBeVisible();
+    },
+  },
+  { name: 'picker-potato', open: (page) => pickerWay(page, 'Hot potato') },
+  { name: 'picker-cards', open: (page) => pickerWay(page, 'Cards') },
+  {
+    name: 'picker-cards-flipped',
+    open: async (page) => {
+      await pickerWay(page, 'Cards');
+      // Math.random is pinned to 0, so the first card is the 1st: the second turns to Pass it on first.
+      await page.getByRole('button', { name: 'Card 2, face down' }).click();
+      await page.getByRole('button', { name: 'Card 1, face down' }).click();
+      await expect(page.getByRole('status')).toHaveText('Player 2 goes first');
+    },
+  },
+  {
+    name: 'picker-fingers',
+    open: async (page) => {
+      await pickerWay(page, 'Fingers');
+      const pad = page.getByRole('group', { name: 'Touch area' });
+      // Spread over the pad by its own size, so no two circles (80px) touch whatever the screen.
+      const box = (await pad.boundingBox())!;
+      const spots = [
+        [0.25, 0.2],
+        [0.75, 0.38],
+        [0.28, 0.62],
+        [0.72, 0.84],
+      ] as const;
+      for (const [i, [fx, fy]] of spots.entries()) {
+        await pad.dispatchEvent('pointerdown', {
+          pointerId: i + 1,
+          clientX: box.x + box.width * fx,
+          clientY: box.y + box.height * fy,
+        });
+      }
+      await expect(page.getByRole('status')).toHaveText('Hold still…');
+    },
+  },
+];
+
 /** The owner's Poll pill and Start a poll sheet, and the game night poll page's states (#291). */
 export const POLL: Scenario[] = [
   {
@@ -1024,7 +1164,7 @@ export const MORE: Scenario[] = [
     open: async (page) => {
       await page.goto('/');
       await page.getByRole('button', { name: 'Show details for Catan' }).click();
-      const rules = page.getByRole('link', { name: 'Rules for Catan' });
+      const rules = page.getByRole('link', { name: 'Play Catan' });
       await expect(rules).toBeVisible();
       await rules.scrollIntoViewIfNeeded();
     },

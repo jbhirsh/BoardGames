@@ -285,7 +285,7 @@ describe('ListView open row through a round trip', () => {
       fireEvent.click(toggleFor('Catan'));
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole('link', { name: 'Rules for Catan' }));
+      fireEvent.click(screen.getByRole('link', { name: 'Play Catan' }));
     });
     expect(router.state.location.pathname).toBe('/rules/catan');
 
@@ -294,7 +294,7 @@ describe('ListView open row through a round trip', () => {
     });
     expect(router.state.historyAction).toBe('POP');
     expect(toggleFor('Catan')).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('link', { name: 'Rules for Catan' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Play Catan' })).toBeInTheDocument();
   });
 
   it("brings the row back open after its Score and the browser's Back", async () => {
@@ -329,7 +329,7 @@ describe('ListView open row through a round trip', () => {
     expect(entryState(router)).toEqual({ openRow: 'Catan' });
 
     await act(async () => {
-      fireEvent.click(screen.getByRole('link', { name: 'Rules for Catan' }));
+      fireEvent.click(screen.getByRole('link', { name: 'Play Catan' }));
     });
     await act(async () => {
       fireEvent.click(back());
@@ -362,7 +362,7 @@ describe('ListView open row through a round trip', () => {
     expect(toggleFor('Pandemic')).toHaveAttribute('aria-expanded', 'true');
     expect(toggleFor('Dominion')).toHaveAttribute('aria-expanded', 'false');
     await act(async () => {
-      fireEvent.click(screen.getByRole('link', { name: 'Rules for Pandemic' }));
+      fireEvent.click(screen.getByRole('link', { name: 'Play Pandemic' }));
     });
     await act(async () => {
       await router.navigate(-1);
@@ -391,7 +391,7 @@ describe('ListView open row through a round trip', () => {
       fireEvent.click(toggleFor('Catan'));
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole('link', { name: 'Rules for Catan' }));
+      fireEvent.click(screen.getByRole('link', { name: 'Play Catan' }));
     });
     // A fresh push to the home page, as from a deep link's Back.
     await act(async () => {

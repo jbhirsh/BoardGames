@@ -1,0 +1,332 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { playEnd, unlockSound } from '../client/tableSound';
+import { useTableTimer } from '../hooks/useTableTimer';
+import { LENGTH_STEP, MAX_LENGTH, MIN_LENGTH, announces, clock, fractionLeft, secondsLeft } from '../utils/tableTimer';
+import { MAX_TEAMS, MIN_TEAMS, turnOrder } from '../utils/turns';
+import SheetFrame from './SheetFrame';
+import { ClockIcon, ListIcon, NextIcon, PauseIcon, PeopleIcon, PlayIcon, ResetIcon } from './TimerIcons';
+import { TEAM_COLOURS, iconChipClass, panelClass, timerMainClass, timerQuietClass } from './timerClasses';
+import Stepper from './Stepper';
+
+export interface TableTimerProps {
+  /** The turn's length, in seconds, when none is saved. */
+  seconds: number;
+  /** Where the timer's state and settings are kept in localStorage. */
+  storageKey: string;
+  /** The team whose turn it is (from 1), with how many there are; none for a timer with no teams. */
+  team?: number;
+  teams?: number;
+  /** Called with the new count when the settings change the teams; the settings show no Teams row without it. */
+  onTeams?: (teams: number) => void;
+  /** Called by Next team, from the timer or from the time's-up screen. */
+  onNextTeam?: () => void;
+  /** Called once when a turn runs out. */
+  onEnd?: () => void;
+}
+
+const lengthWords = (seconds: number) => clock(seconds);
+
+/** The time in a cell for each digit, so a narrow 1 doesn't pull the ink off the ring's middle. */
+function Digits({ time }: { time: string }) {
+  return (
+    <>
+      {[...time].map((ch, i) =>
+        ch === ':' ? (
+          <span key={i} className="inline-block w-[0.3em] text-center">
+            :
+          </span>
+        ) : (
+          <span key={i} className="inline-block w-[0.62em] text-center">
+            {ch}
+          </span>
+        ),
+      )}
+    </>
+  );
+}
+
+/** The dial: a ring that empties with the time, and the time in its middle. */
+function Dial({
+  fraction,
+  time,
+  sub,
+  light = false,
+  idle = false,
+}: {
+  fraction: number;
+  time: string;
+  sub?: string;
+  /** White on the red time's-up screen. */
+  light?: boolean;
+  idle?: boolean;
+}) {
+  const r = 150;
+  const c = 2 * Math.PI * r;
+  let digits = 'text-text';
+  if (light) digits = 'text-on-fill';
+  else if (idle) digits = 'text-text2';
+  return (
+    <div className="relative mx-auto aspect-square w-full max-w-85">
+      <svg viewBox="0 0 340 340" className="absolute inset-0 size-full" aria-hidden>
+        <circle
+          cx="170"
+          cy="170"
+          r={r}
+          fill="none"
+          strokeWidth="16"
+          className={light ? 'stroke-on-fill/30' : 'stroke-bg2'}
+        />
+        {fraction > 0 && (
+          <circle
+            cx="170"
+            cy="170"
+            r={r}
+            fill="none"
+            strokeWidth="16"
+            strokeLinecap="round"
+            strokeDasharray={`${c * fraction} ${c}`}
+            transform="rotate(-90 170 170)"
+            className={light ? 'stroke-on-fill' : 'stroke-blue'}
+          />
+        )}
+      </svg>
+      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+        <div
+          role="timer"
+          aria-label={time}
+          className={`text-[96px] leading-none font-bold tracking-[-0.02em] whitespace-nowrap ${digits}`}
+        >
+          <Digits time={time} />
+        </div>
+        {sub && <div className="mt-2 text-[17px] font-bold">{sub}</div>}
+      </div>
+    </div>
+  );
+}
+
+function TeamDot({ team }: { team: number }) {
+  return <span className={`size-2 rounded-full ${TEAM_COLOURS[(team - 1) % TEAM_COLOURS.length]}`} />;
+}
+
+function Row({ label, note, children }: { label: string; note?: string; children: ReactNode }) {
+  return (
+    <div className="flex min-h-11 items-center justify-between gap-3">
+      <span>
+        {label}
+        {note && <div className="text-[12px] text-text2">{note}</div>}
+      </span>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * The table timer (#422): a dial, Start and Pause, and an end that can't be
+ * missed across a table. Built to be dropped into other pages (a team score
+ * pad, the Werewolf narrator): the page gives it the length, where to keep
+ * its state and, with teams, whose turn it is; the timer owns the clock.
+ *   - The state keeps the moment the turn ends, so a locked or hidden page
+ *     shows "Time's up" the moment it is back (hooks/useTableTimer).
+ *   - Time's up is always a full-screen red flash, a slow pulse that holds
+ *     steady with reduced motion, and a beep (the audio is unlocked by
+ *     the Start tap, client/tableSound).
+ *   - A screen reader hears the time at 15-second steps and every second
+ *     from 5, and "Time's up" at the end.
+ */
+export default function TableTimer({ seconds, storageKey, team, teams, onTeams, onNextTeam, onEnd }: TableTimerProps) {
+  const [sheet, setSheet] = useState<'settings' | 'order' | null>(null);
+  const timer = useTableTimer(storageKey, seconds, () => {
+    playEnd();
+    onEnd?.();
+  });
+  const { start, pause, reset, setLength } = timer;
+  const state = timer.timer;
+  const left = secondsLeft(state, timer.now);
+  const running = state.status === 'running';
+  const done = state.status === 'done';
+  const isIdle = state.status === 'idle';
+  const time = clock(done ? 0 : left);
+  const hasTeams = team !== undefined && teams !== undefined;
+
+  // The red screen is modal: the page behind it can't be reached by keyboard or screen reader.
+  useEffect(() => {
+    const root = document.getElementById('root');
+    if (!done || !root) return;
+    root.inert = true;
+    return () => {
+      root.inert = false;
+    };
+  }, [done]);
+
+  // The screen reader hears the time at the announced steps only.
+  let heard = '';
+  if (done) heard = "Time's up";
+  else if (running && announces(left)) heard = `${left} seconds left`;
+
+  function toggle() {
+    if (running) {
+      pause();
+      return;
+    }
+    unlockSound();
+    start();
+  }
+  function nextTeam() {
+    reset();
+    onNextTeam?.();
+  }
+
+  return (
+    <>
+      <div className={`${panelClass} items-center justify-center`}>
+        <div className="absolute inset-x-4 top-4 z-10 flex items-center justify-between gap-2">
+          {hasTeams ? (
+            <button
+              type="button"
+              onClick={() => setSheet('order')}
+              aria-label={`Team ${team}'s turn. Show the turn order`}
+              className="relative inline-flex h-8 cursor-pointer items-center gap-2 rounded-full bg-bg2 pr-2.5 pl-3 text-[13px] font-semibold text-text after:absolute after:-inset-1.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+            >
+              <TeamDot team={team} />
+              Team {team}
+              <span className="text-text2">
+                <ListIcon />
+              </span>
+            </button>
+          ) : (
+            <span />
+          )}
+          <span className="flex items-center gap-2">
+            <button
+              type="button"
+              className={iconChipClass}
+              onClick={() => setSheet('settings')}
+              aria-label={`Turn length ${lengthWords(state.length)}. Change settings`}
+            >
+              <ClockIcon />
+              {lengthWords(state.length)}
+            </button>
+            {hasTeams && (
+              <button
+                type="button"
+                className={iconChipClass}
+                onClick={() => setSheet('settings')}
+                aria-label={`${teams} teams. Change settings`}
+              >
+                <PeopleIcon />
+                {teams}
+              </button>
+            )}
+          </span>
+        </div>
+        <Dial fraction={isIdle ? 1 : fractionLeft(state, timer.now)} time={time} idle={isIdle} />
+        <div className="sr-only" aria-live="polite">
+          {heard}
+        </div>
+      </div>
+      <div className={`grid gap-3 ${hasTeams ? 'grid-cols-3' : 'grid-cols-2'}`}>
+        <button type="button" className={timerQuietClass} onClick={reset} disabled={isIdle}>
+          <ResetIcon />
+          Reset
+        </button>
+        <button type="button" className={timerMainClass} onClick={toggle}>
+          {running ? <PauseIcon /> : <PlayIcon />}
+          {running ? 'Pause' : state.status === 'paused' ? 'Resume' : 'Start'}
+        </button>
+        {hasTeams && (
+          <button type="button" className={timerQuietClass} onClick={nextTeam}>
+            <NextIcon />
+            Next team
+          </button>
+        )}
+      </div>
+      {done &&
+        createPortal(
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-label="Time's up"
+            className="fixed inset-0 z-1000 flex animate-time-up flex-col gap-4 bg-danger-fill px-5 pt-14 pb-10 text-on-fill"
+          >
+            {hasTeams && (
+              <span className="inline-flex h-8 items-center gap-2 self-start rounded-full bg-black/25 px-3 text-[13px] font-semibold">
+                <TeamDot team={team} />
+                Team {team} is done
+              </span>
+            )}
+            <div className="flex flex-1 items-center justify-center rounded-panel border border-on-fill/30 p-4">
+              <Dial fraction={0} time="0:00" sub="Time's up" light />
+            </div>
+            <div className={`grid gap-3 ${hasTeams ? 'grid-cols-2' : 'grid-cols-1'}`}>
+              <button
+                type="button"
+                data-focus-target
+                onClick={reset}
+                className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-on-fill text-[14px] font-semibold text-danger-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-fill"
+              >
+                <ResetIcon />
+                Reset
+              </button>
+              {hasTeams && (
+                <button
+                  type="button"
+                  onClick={nextTeam}
+                  className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-on-fill text-[14px] font-semibold text-danger-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-fill"
+                >
+                  <NextIcon />
+                  Next team
+                </button>
+              )}
+            </div>
+          </div>,
+          document.body,
+        )}
+      {sheet === 'settings' && (
+        <SheetFrame label="Timer settings" onClose={() => setSheet(null)}>
+          <b className="text-[17px]">Timer settings</b>
+          <Row label="Turn length" note={isIdle ? undefined : 'Reset to change it'}>
+            <Stepper
+              value={lengthWords(state.length)}
+              label="turn length"
+              onLess={isIdle && state.length > MIN_LENGTH ? () => setLength(state.length - LENGTH_STEP) : undefined}
+              onMore={isIdle && state.length < MAX_LENGTH ? () => setLength(state.length + LENGTH_STEP) : undefined}
+            />
+          </Row>
+          {hasTeams && onTeams && (
+            <Row label="Teams">
+              <Stepper
+                value={String(teams)}
+                label="teams"
+                onLess={teams > MIN_TEAMS ? () => onTeams(teams - 1) : undefined}
+                onMore={teams < MAX_TEAMS ? () => onTeams(teams + 1) : undefined}
+              />
+            </Row>
+          )}
+        </SheetFrame>
+      )}
+      {sheet === 'order' && hasTeams && (
+        <SheetFrame label="Turn order" onClose={() => setSheet(null)}>
+          <b className="text-[17px]">Turn order</b>
+          {turnOrder(team, teams).map((turn, i) => (
+            <div
+              key={i}
+              className={`flex min-h-14 items-center justify-between rounded-xl border px-4 ${turn === 'now' ? 'border-blue bg-blue/12' : 'border-border bg-bg2'}`}
+            >
+              <span className="flex items-center gap-3">
+                <TeamDot team={i + 1} />
+                <b>Team {i + 1}</b>
+              </span>
+              <span className="text-[13px] text-text2">
+                {turn === 'now' ? 'Playing now' : turn === 'next' ? 'Up next' : 'Played'}
+              </span>
+            </div>
+          ))}
+          <button type="button" className={timerQuietClass} onClick={() => setSheet(null)}>
+            Done
+          </button>
+        </SheetFrame>
+      )}
+    </>
+  );
+}

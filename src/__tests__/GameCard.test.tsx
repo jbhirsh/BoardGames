@@ -78,29 +78,26 @@ describe('GameCard', () => {
     expect(screen.getByText('A quick card game.')).toBeInTheDocument();
   });
 
-  it('renders Rules link pointing to /rules/slug when game has rules', () => {
+  it('renders Play link pointing to /rules/slug when game has rules', () => {
     renderWithContext(<GameCard game={quickGame} />);
-    const rulesLink = screen.getByTitle('Rules for Quick Game');
+    const rulesLink = screen.getByTitle('Play Quick Game');
     expect(rulesLink).toBeInTheDocument();
     expect(rulesLink.closest('a')).toHaveAttribute('href', '/rules/quick-game');
     // Rules is the card's primary action.
     expect(rulesLink.closest('a')).toHaveClass('rules-btn--primary');
   });
 
-  it('names Rules for its game, as a list row does, starting with the word it shows', () => {
+  it('names Play for its game, as a list row does, starting with the word it shows', () => {
     renderWithContext(<GameCard game={quickGame} />);
-    const link = screen.getByRole('link', { name: 'Rules for Quick Game' });
-    expect(link).toHaveTextContent(/^Rules$/);
+    const link = screen.getByRole('link', { name: 'Play Quick Game' });
+    expect(link).toHaveTextContent(/^Play$/);
     expect(screen.queryByRole('link', { name: 'Rules' })).not.toBeInTheDocument();
   });
 
   it('points Rules at the add-on the players filter admits the game through', () => {
     const catan = SHELF.find((g) => g.slug === 'catan')!;
     renderWithContext(<GameCard game={catan} />, '/?p=5');
-    expect(screen.getByTitle('Rules for Catan').closest('a')).toHaveAttribute(
-      'href',
-      '/rules/catan/5-6-player-extension',
-    );
+    expect(screen.getByTitle('Play Catan').closest('a')).toHaveAttribute('href', '/rules/catan/5-6-player-extension');
   });
 
   it('renders fallback rules link when game has no rules field', () => {
@@ -143,7 +140,7 @@ describe('GameCard', () => {
   });
 
   it.each([
-    ['Rules for 7 Wonders', sevenWondersGame, '/rules/7-wonders'],
+    ['Play 7 Wonders', sevenWondersGame, '/rules/7-wonders'],
     ['Score Calculator', sevenWondersGame, '/score/7-wonders'],
     ['Word Checker', bananagramsGame, '/word-checker'],
   ])("marks its %s link as leaving the list, so the page's Back returns to it", (title, game, pathname) => {
@@ -207,7 +204,7 @@ describe('GameCard', () => {
       // The actions' size and shape (actionButtonClass), not a tag's.
       expect(pill).toHaveClass('h-8', 'rounded-lg');
       expect(document.querySelector('.card-foot .awards')).toBeNull();
-      expect(document.querySelector('.card-foot-end')).toContainElement(screen.getByRole('link', { name: /Rules/ }));
+      expect(document.querySelector('.card-foot-end')).toContainElement(screen.getByRole('link', { name: /Play/ }));
       // The full label for a wide card, and only that.
       expect(document.querySelector('.sub-pill-full')).toHaveTextContent('+2 games');
       expect(document.querySelector('.sub-pill-short')).toBeNull();

@@ -142,7 +142,7 @@ describe('GameRow', () => {
       </MemoryRouter>,
     );
     // Only the open panel carries Rules; the row itself has none.
-    expect(screen.getByRole('link', { name: 'Rules for Catan' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Play Catan' })).toHaveAttribute(
       'href',
       '/rules/catan/5-6-player-extension',
     );
@@ -156,7 +156,7 @@ describe('GameRow', () => {
     expect(Array.from(cell.children).map((el) => el.tagName)).toEqual(['BUTTON']);
     expect(within(cell as HTMLElement).getByRole('button')).toHaveAccessibleName('Show details for 7 Wonders');
     // The shut panel's link is the only one, and it is inert until the row opens.
-    expect(screen.getAllByRole('link', { name: 'Rules for 7 Wonders', hidden: true })).toHaveLength(1);
+    expect(screen.getAllByRole('link', { name: 'Play 7 Wonders', hidden: true })).toHaveLength(1);
   });
 
   it('searches for the rules from the open panel of a game without a rulebook, without toggling it', () => {
@@ -181,7 +181,7 @@ describe('GameRow', () => {
     expect(content.querySelector('.row-expand-actions')).toBeNull();
     const links = within(foot).getAllByRole('link');
     expect(links.map((a) => a.getAttribute('aria-label') ?? a.textContent!.trim())).toEqual([
-      'Rules for 7 Wonders',
+      'Play 7 Wonders',
       'Score',
       'Watch 7 Wonders tutorial on YouTube',
     ]);
@@ -204,20 +204,20 @@ describe('GameRow', () => {
       within(bananaFoot)
         .getAllByRole('link')
         .map((a) => a.getAttribute('aria-label') ?? a.textContent!.trim()),
-    ).toEqual(['Rules for Bananagrams', 'Word Checker', 'Watch Bananagrams tutorial on YouTube']);
+    ).toEqual(['Play Bananagrams', 'Word Checker', 'Watch Bananagrams tutorial on YouTube']);
   });
 
-  it('renders Rules link to /rules/slug when game has rules', () => {
+  it('renders Play link to /rules/slug when game has rules', () => {
     renderRow(quickGame, true);
-    const rulesLinks = screen.getAllByText(/Rules/);
+    const rulesLinks = screen.getAllByText('Play');
     const link = rulesLinks.find((el) => el.closest('a[href*="rules"]'));
     expect(link?.closest('a')).toHaveAttribute('href', '/rules/quick-game');
   });
 
-  it('clicking Rules link does not trigger row toggle', () => {
+  it('clicking Play link does not trigger row toggle', () => {
     const onToggle = vi.fn();
     renderRow(quickGame, true, onToggle);
-    const rulesLinks = screen.getAllByText(/Rules/);
+    const rulesLinks = screen.getAllByText('Play');
     const link = rulesLinks.find((el) => el.closest('a[href*="rules"]'));
     fireEvent.click(link!);
     expect(onToggle).not.toHaveBeenCalled();
@@ -234,7 +234,7 @@ describe('GameRow', () => {
   });
 
   it.each([
-    ['Rules for 7 Wonders', sevenWondersGame, '/rules/7-wonders'],
+    ['Play 7 Wonders', sevenWondersGame, '/rules/7-wonders'],
     ['Score', sevenWondersGame, '/score/7-wonders'],
     ['Word Checker', bananagramsGame, '/word-checker'],
   ])("marks the open row's %s link as leaving the list, so the page's Back returns to it", (name, game, pathname) => {
@@ -256,7 +256,7 @@ describe('GameRow', () => {
     const noRulesGame: Game = { ...quickGame, rules: '' };
     renderRow(noRulesGame, true);
 
-    const rulesLinks = screen.getAllByText(/Rules/);
+    const rulesLinks = screen.getAllByText('Rules');
     const link = rulesLinks.find((el) => el.closest('a[href*="google"]'));
 
     expect(link!.closest('a')).toHaveAttribute('href', expect.stringContaining('google.com/search'));

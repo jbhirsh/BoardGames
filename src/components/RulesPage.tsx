@@ -21,6 +21,8 @@ import { citationsIn, citedPage, linkCitations, mentionedRulebooks } from '../ut
 import { scorePadLink } from '../data/scoreCalculators';
 import { WORD_CHECKER_GAME } from '../data/wordChecker';
 import { CalculatorIcon } from './Icons';
+import { ClockIcon, DiceIcon } from './TimerIcons';
+import { timerPreset } from '../data/timers';
 import { shownKind } from '../utils/subgames';
 import RulesChatProvider, { RulesChatToggle, RulesChatPanel } from './RulesChat';
 import WordChecker from './WordChecker';
@@ -39,13 +41,15 @@ import { useOnline } from '../hooks/useOnline';
 import { useOfflineSave } from '../hooks/useOfflineSave';
 import { CANT_SHOW } from './cantShow';
 import SaveOffline from './SaveOffline';
+import { DownloadIcon, OpenIcon } from './RulebookIcons';
 import {
   headerButtonClass,
   headerButtonLiveClass,
   kindChipClass,
   kindClasses,
   pdfNoteClass,
-  rulesLinkClass,
+  tapTargetClass,
+  toolButtonClass,
   fewerWordsClass,
 } from './sharedClasses';
 
@@ -335,6 +339,40 @@ function RulesPageFor() {
   if (failure && failure.unreachable === undefined) failNote = null;
   else if (unreachable) failNote = notSaved(size);
 
+  // The file's own controls: in the reader's toolbar once it is up, and in
+  // a row of their own while it loads or if it can't be shown, when they
+  // are all there is.
+  const fileLinks = unreachable ? undefined : (
+    <span className={`flex items-center gap-1 ${fewerWordsClass}`}>
+      {offline.state !== null && (
+        <SaveOffline
+          pdf={book.pdf}
+          state={offline.state}
+          hidden={offline.hidden}
+          sized={size !== null}
+          onSave={offline.save}
+        />
+      )}
+      <a href={book.pdf} download className={`${toolButtonClass} ${tapTargetClass}`}>
+        <DownloadIcon />
+        <span className="sr-only">
+          Download PDF
+          {size !== null && (
+            <>
+              {' '}
+              <span id="rules-download-size">{formatSize(size)}</span>
+            </>
+          )}
+        </span>
+      </a>
+      <a href={book.pdf} target="_blank" rel="noopener noreferrer" className={`${toolButtonClass} ${tapTargetClass}`}>
+        <OpenIcon />
+        <span className="sr-only">Open PDF</span>
+      </a>
+    </span>
+  );
+  const linksRow = fileLinks && <div className="mb-2 flex justify-end gap-1">{fileLinks}</div>;
+
   /**
    * A citation of one of the game's rulebooks opens it in the reader rather
    * than as a raw PDF in a new tab (which a phone downloads, on Android, or
@@ -415,6 +453,14 @@ function RulesPageFor() {
       <PageHeader title={game.name} desc={book.short} art={game}>
         <RulesChatToggle />
         {setup && <SetupButton setup={setup} />}
+        <Link className={`${headerButtonClass} ${headerButtonLiveClass}`} to={`/first/${game.slug}`}>
+          <DiceIcon /> Who starts?
+        </Link>
+        {timerPreset(game.slug) && (
+          <Link className={`${headerButtonClass} ${headerButtonLiveClass}`} to={`/timer/${game.slug}`}>
+            <ClockIcon /> Start the timer
+          </Link>
+        )}
         {scorePath && (
           <Link className={`${headerButtonClass} ${headerButtonLiveClass}`} to={scorePath}>
             <CalculatorIcon /> Score calculator
@@ -489,65 +535,42 @@ function RulesPageFor() {
         rulebookSaved={saved}
       />
       {wordCheckerOpen && <WordChecker />}
-      {/* Above the reader, where a long rulebook would bury it: the file,
-            with its size (from the games answer, so it is there from the first
-            paint) so nobody starts a big download unawares, the browser's
-            own viewer, for its zoom, thumbnails and printing, and the
-            rulebook's place on this device: Save for offline, or how that
-            stands. Not for a rulebook out of reach, where all three would
-            be dead. On a phone the three keep one line by dropping words
-            from sight (rules-more), not from their names: Download, Open. */}
+      {/* The file's own controls ride in the reader's toolbar (download and
+            open as icons, named by what they do, with the size for the
+            download, from the games answer, so nobody starts a big download
+            unawares; and the rulebook's place on this device: Save for
+            offline, or how that stands). Not for a rulebook out of reach,
+            where all of them would be dead. */}
       {!unreachable && (
-        <>
-          <div
-            className={`rules-pdf-links mb-6 flex flex-wrap items-center gap-x-5 gap-y-2 max-xs:gap-x-3.5 ${fewerWordsClass}`}
-          >
-            {/* Named by what it shows, size and all ("Download PDF 2.3
-                  MB": the dot isn't read out). The spaces keep the words
-                  apart in the name; a flex row draws none of them. */}
-            <a href={book.pdf} download className={rulesLinkClass}>
-              <span>
-                Download <span className="rules-more">PDF</span>
-              </span>
-              {size !== null && (
-                <>
-                  {' '}
-                  <span className="font-normal text-text2" aria-hidden="true">
-                    ·
-                  </span>{' '}
-                  <span className="font-normal text-text2" id="rules-download-size">
-                    {formatSize(size)}
-                  </span>
-                </>
-              )}
-            </a>
-            <a href={book.pdf} target="_blank" rel="noopener noreferrer" className={rulesLinkClass}>
-              <span>
-                Open <span className="rules-more">PDF</span>
-              </span>
-            </a>
-            {offline.state !== null && (
-              <SaveOffline
-                pdf={book.pdf}
-                state={offline.state}
-                hidden={offline.hidden}
-                sized={size !== null}
-                onSave={offline.save}
-              />
-            )}
-          </div>
-          {/* The reader's pages draw only near the screen, so a printout of
-                this page would be empty boxes: it prints this instead. */}
-          <p className="hidden text-[13px] text-text2 print:block">
-            To print this rulebook, use Open PDF and print it from the browser’s PDF viewer.
-          </p>
-        </>
+        // The reader's pages draw only near the screen, so a printout of
+        // this page would be empty boxes: it prints this instead.
+        <p className="hidden text-[13px] text-text2 print:block">
+          To print this rulebook, use Open PDF and print it from the browser’s PDF viewer.
+        </p>
       )}
-      <ReaderBoundary key={`${book.pdf}#${attempt}`} pdf={book.pdf} note={failNote} onFail={readerFails}>
-        <Suspense fallback={<p className={pdfNoteClass}>Loading the rulebook…</p>}>
+      <ReaderBoundary
+        key={`${book.pdf}#${attempt}`}
+        pdf={book.pdf}
+        note={
+          <>
+            {linksRow}
+            {failNote}
+          </>
+        }
+        onFail={readerFails}
+      >
+        <Suspense
+          fallback={
+            <>
+              {linksRow}
+              <p className={pdfNoteClass}>Loading the rulebook…</p>
+            </>
+          }
+        >
           <PdfReader
             src={book.pdf}
             title={`${book.name} rules`}
+            actions={fileLinks}
             jump={
               citedAt === null
                 ? undefined

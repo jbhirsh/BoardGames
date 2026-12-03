@@ -61,7 +61,7 @@ test('rules assistant', async ({ page }) => {
   await page.getByRole('button', { name: 'Send' }).click();
   await expect(page.getByText('The robber stays put until the next 7 is rolled')).toBeVisible();
   // The reader below, loaded rather than "Loading the rulebook...".
-  await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Search the rulebook' })).toBeEnabled();
   await shot(page, 'rules-assistant');
 });
 

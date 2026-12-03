@@ -121,6 +121,20 @@
   --color-danger-border: #f4c1bd;
   /* The owner's Remove confirmation, filled under --color-on-fill text. */
   --color-danger-fill: #c62828;
+  /* The table timer's and the first-player picker's six team and finger
+     colours: the owner's chosen pastels in both themes (a different set in
+     each; they do not reach 3:1 against the light surface, so they are
+     only ever fills, with a number or name beside or inside, never alone). */
+  --color-team-1: #6e44ff;
+  --color-team-2: #ff90b3;
+  --color-team-3: #b892ff;
+  --color-team-4: #ef7a85;
+  --color-team-5: #ffc2e2;
+  --color-team-6: #ffd08a;
+  /* The number drawn on the first team colour: white on the light violet
+     (black is about 3:1 there), black on the dark theme's pale blue. The
+     other five take black in both themes. */
+  --color-team-1-ink: #ffffff;
   /* The play glyph on the outlined video buttons: YouTube's red, lifted in
      the dark theme to keep it as legible on --color-surface and --color-bg2. */
   --color-yt-red: #cc0000;
@@ -202,7 +216,47 @@
   --animate-fallback-pulse: fallback-pulse 1.6s ease-in-out infinite;
   /* The phone's filter sheet rising from the bottom. */
   --animate-sheet-up: sheet-up 0.22s ease-out;
+  /* The table timer's time's-up screen: a slow pulse, one every 2 seconds
+     (under the 3 flashes a second that can trigger seizures); with reduced
+     motion it holds steady, as the rule below ends every animation. */
+  --animate-time-up: time-up 2s ease-in-out infinite;
+  /* Hot potato's ring while the phone is passed round: it swells and
+     settles slowly, so it is plain that something is going on. */
+  --animate-potato-ring: potato-ring 1.6s ease-in-out infinite;
+  /* The first-player picker's confetti: a burst from one point, thrown up
+     and out, then falling and fading, with a ring spreading from the point. */
+  --animate-confetti: confetti 2.2s linear forwards;
+  --animate-confetti-ring: confetti-ring 0.7s ease-out forwards;
 
+  @keyframes confetti {
+    0% {
+      opacity: 1;
+      transform: translate(0, 0) rotate(0);
+      animation-timing-function: cubic-bezier(0.1, 0.7, 0.3, 1);
+    }
+    32% {
+      opacity: 1;
+      transform: translate(calc(var(--dx) * 0.75), var(--up)) rotate(calc(var(--turn) * 0.4));
+      animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+    }
+    85% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translate(var(--dx), var(--fall)) rotate(var(--turn));
+    }
+  }
+  @keyframes confetti-ring {
+    from {
+      opacity: 0.8;
+      transform: scale(0.3);
+    }
+    to {
+      opacity: 0;
+      transform: scale(4);
+    }
+  }
   @keyframes hero-reel {
     to {
       transform: translateX(-50%);
@@ -240,6 +294,20 @@
   @keyframes fallback-pulse {
     50% {
       opacity: 0.6;
+    }
+  }
+  @keyframes potato-ring {
+    0%,
+    100% {
+      box-shadow: 0 0 0 10px color-mix(in srgb, var(--color-blue-fill) 32%, transparent);
+    }
+    50% {
+      box-shadow: 0 0 0 32px color-mix(in srgb, var(--color-blue-fill) 8%, transparent);
+    }
+  }
+  @keyframes time-up {
+    50% {
+      background-color: color-mix(in srgb, var(--color-danger-fill) 68%, black);
     }
   }
   @keyframes sheet-up {
@@ -308,6 +376,13 @@
    src/__tests__/themeLayers.test.ts. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
+    --color-team-1: #a2d2ff;
+    --color-team-2: #ffafcc;
+    --color-team-3: #cdb4db;
+    --color-team-4: #bde0fe;
+    --color-team-5: #ffc8dd;
+    --color-team-6: #caffbf;
+    --color-team-1-ink: #000000;
     --color-bg: #111113;
     --color-bg2: #242428;
     --color-bg3: #2c2c2e;
@@ -360,6 +435,13 @@
    audit skips this copy. */
 /* jscpd:ignore-start */
 :root[data-theme="dark"] {
+  --color-team-1: #a2d2ff;
+  --color-team-2: #ffafcc;
+  --color-team-3: #cdb4db;
+  --color-team-4: #bde0fe;
+  --color-team-5: #ffc8dd;
+  --color-team-6: #caffbf;
+  --color-team-1-ink: #000000;
   --color-bg: #111113;
   --color-bg2: #242428;
   --color-bg3: #2c2c2e;

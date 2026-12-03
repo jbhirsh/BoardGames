@@ -19,6 +19,8 @@ function page<T extends ComponentType<object>>(load: () => Promise<{ default: T 
 
 export const RulesPage = page(() => import('./components/RulesPage'));
 export const ScoreCalculatorPage = page(() => import('./components/ScoreCalculatorPage'));
+export const TimerPage = page(() => import('./components/TimerPage'));
+export const FirstPlayerPage = page(() => import('./components/FirstPlayerPage'));
 export const WordCheckerPage = page(() => import('./components/WordCheckerPage'));
 export const SignInPage = page(() => import('./components/SignInPage'));
 export const EmailedDecisionPage = page(() => import('./components/EmailedDecisionPage'));

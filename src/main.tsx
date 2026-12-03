@@ -6,6 +6,8 @@ import App, { HomePage } from './App';
 import {
   RulesPage,
   ScoreCalculatorPage,
+  TimerPage,
+  FirstPlayerPage,
   WordCheckerPage,
   SignInPage,
   EmailedDecisionPage,
@@ -18,7 +20,7 @@ import { AuthProvider } from './context/AuthContext';
 import { SIGN_IN_INTRO, SIGN_IN_TITLE } from './data/signIn';
 import { appRoutes } from './routes';
 import { askGamesEarly } from './client/gamesQuery';
-import { opensRulesPage, opensScorePad } from './utils/subPages';
+import { opensFirstPlayer, opensRulesPage, opensScorePad, opensTimer } from './utils/subPages';
 
 // The app's entry: error reporting first (./startSentry; client/sentry.ts
 // fetches Sentry's SDK once the page is up), then the router, built from the
@@ -27,6 +29,9 @@ import { opensRulesPage, opensScorePad } from './utils/subPages';
 //                        collection or the wishlist
 //   /rules/:slug/:part?  a game's rulebooks and the AI rules assistant
 //                        (components/RulesPage.tsx)
+//   /timer/:slug         a game's table timer, data/timers.ts
+//                        (components/TimerPage.tsx)
+//   /first/:slug?        who goes first, a game's own or for any (components/FirstPlayerPage.tsx)
 //   /score/:slug/:part?  the score pad for a game, or a game inside one (a
 //                        deck's Hearts), in data/scoreCalculators.ts
 //                        (components/ScoreCalculatorPage.tsx)
@@ -77,6 +82,19 @@ const router = createBrowserRouter(
           opens={({ slug, part }) => opensScorePad(slug, part)}
         >
           <ScoreCalculatorPage />
+        </PageFrame>
+      ),
+      timer: (
+        <PageFrame fallback={<RouteFallback title="Table Timer" />} opens={({ slug }) => opensTimer(slug)}>
+          <TimerPage />
+        </PageFrame>
+      ),
+      first: (
+        <PageFrame
+          fallback={<RouteFallback title="Who goes first" art={false} />}
+          opens={({ slug }, games) => opensFirstPlayer(slug, games)}
+        >
+          <FirstPlayerPage />
         </PageFrame>
       ),
       wordChecker: (
