@@ -29,8 +29,7 @@ const opened = (inPanel: Locator) =>
 
 test('Back from a rules page returns to the filtered list where it was left', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Players', exact: true }).click();
-  await page.getByRole('radio', { name: '2 players' }).click();
+  await page.getByRole('textbox', { name: 'Number of players' }).fill('2');
   await expect(page).toHaveURL(/\/\?p=2$/);
   const count = await page
     .getByRole('region', { name: 'Our Collection' })
@@ -59,7 +58,7 @@ test('Back from a rules page returns to the filtered list where it was left', as
   await page.getByRole('link', { name: /Back to The Game Room/ }).click();
 
   await expect(page).toHaveURL(/\/\?p=2$/);
-  await expect(page.getByRole('button', { name: '2 players', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^2 players/ })).toBeVisible();
   await expect(page.getByText(`${count} games`, { exact: true })).toBeVisible();
   await expect(
     page.getByRole('region', { name: 'Our Collection' }).getByRole('button', { name: rowToggles }),
@@ -235,5 +234,5 @@ test('Back from a rules page opened directly goes to the whole collection', asyn
 
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Our Game Room' })).toBeInViewport();
-  await expect(page.getByRole('button', { name: '2 players', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^2 players/ })).toHaveCount(0);
 });

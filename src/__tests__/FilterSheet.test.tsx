@@ -48,7 +48,7 @@ describe('the filter bar on a phone', () => {
     expect(filtersButton()).toHaveTextContent(/^Filters$/);
     expect(filtersButton()).not.toHaveClass('active');
     expect(filtersButton()).toHaveAttribute('aria-haspopup', 'dialog');
-    expect(screen.queryByRole('button', { name: 'Duration' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Time/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -69,19 +69,38 @@ describe('the filter bar on a phone', () => {
       within(sheet())
         .getAllByRole('heading', { level: 3 })
         .map((h) => h.textContent),
-    ).toEqual(['Time', 'Players', 'Keywords', 'Sort']);
+    ).toEqual(['Keywords']);
+    // Sort and length are two pills, the player count a box, the keywords three open groups.
+    expect(within(sheet()).getByRole('button', { name: /^Sort/ })).toBeInTheDocument();
+    expect(within(sheet()).getByRole('button', { name: /^Time/ })).toBeInTheDocument();
+    expect(within(sheet()).getByRole('textbox', { name: 'Number of players' })).toBeInTheDocument();
+    expect(within(sheet()).getAllByRole('button', { expanded: true })).toHaveLength(3);
     expect(within(sheet()).getByRole('button', { name: `Show ${SHELF.length} games` })).toBeInTheDocument();
     // Nothing to clear yet.
     expect(within(sheet()).queryByRole('button', { name: 'Clear all' })).not.toBeInTheDocument();
 
+    fireEvent.click(within(sheet()).getByRole('button', { name: /^Time/ }));
     fireEvent.click(within(sheet()).getByRole('radio', { name: 'Up to 15 min' }));
-    fireEvent.click(within(sheet()).getByRole('radio', { name: '1 player' }));
-    fireEvent.click(within(sheet()).getByRole('button', { name: /Card Game/ }));
+    fireEvent.change(within(sheet()).getByRole('textbox', { name: 'Number of players' }), { target: { value: '1' } });
+    fireEvent.click(within(sheet()).getByRole('button', { name: 'Card Game' }));
+    fireEvent.click(within(sheet()).getByRole('button', { name: /^Sort/ }));
     fireEvent.click(within(sheet()).getByRole('radio', { name: 'Quickest First' }));
     expect(screen.getByRole('status')).toHaveTextContent('15|1|card-game|quick|or|');
     // Klondike, in the Card Deck, is the one solo card game in 15 minutes.
     expect(within(sheet()).getByRole('button', { name: 'Show 1 game' })).toBeInTheDocument();
     expect(filtersButton()).toHaveTextContent('Filters · 3');
+  });
+
+  it('folds a group shut with a count of its chosen keywords, and opens it again', () => {
+    renderBar('/?k=party,word');
+    fireEvent.click(filtersButton());
+    const who = within(sheet()).getByRole('button', { name: /^Good for/ });
+    expect(who).toHaveTextContent('1');
+    fireEvent.click(who);
+    expect(who).toHaveAttribute('aria-expanded', 'false');
+    expect(within(sheet()).queryByRole('button', { name: 'Party' })).not.toBeInTheDocument();
+    fireEvent.click(who);
+    expect(within(sheet()).getByRole('button', { name: 'Party' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('closes on Done, the close button, Escape or the backdrop, handing focus back', () => {
@@ -102,6 +121,21 @@ describe('the filter bar on a phone', () => {
 
     fireEvent.click(filtersButton());
     fireEvent.click(document.querySelector('.pick-backdrop')!);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('closes only an open Sort menu on Escape, leaving the sheet', () => {
+    renderBar();
+    fireEvent.click(filtersButton());
+    const sort = within(sheet()).getByRole('button', { name: /^Sort/ });
+    fireEvent.click(sort);
+    expect(sort).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.keyDown(sort, { key: 'Escape' });
+    expect(sort).toHaveAttribute('aria-expanded', 'false');
+    expect(sort).toHaveFocus();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    // With no menu open, the same key closes the sheet.
+    fireEvent.keyDown(sort, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -141,17 +175,13 @@ describe('the filter bar on a phone', () => {
     expect(filtersButton()).toHaveTextContent(/^Filters$/);
   });
 
-  it('marks which keyword mode is on', () => {
+  it('switches between matching any and all keywords', () => {
     renderBar('/?m=and');
     fireEvent.click(filtersButton());
-    const any = within(sheet()).getByRole('button', { name: 'Any' });
-    const all = within(sheet()).getByRole('button', { name: 'All' });
-    expect(all).toHaveAttribute('aria-pressed', 'true');
-    expect(all).toHaveClass('active');
-    expect(any).toHaveAttribute('aria-pressed', 'false');
-    expect(any).not.toHaveClass('active');
-    fireEvent.click(any);
-    expect(any).toHaveAttribute('aria-pressed', 'true');
+    const sw = within(sheet()).getByRole('switch', { name: 'Match all filters' });
+    expect(sw).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(sw);
+    expect(sw).toHaveAttribute('aria-checked', 'false');
     expect(screen.getByRole('status')).toHaveTextContent(/\|or\|$/);
   });
 
@@ -173,6 +203,7 @@ describe('the filter bar on a phone', () => {
       top = -2500;
       renderBar();
       fireEvent.click(filtersButton());
+      fireEvent.click(within(sheet()).getByRole('button', { name: /^Time/ }));
       fireEvent.click(within(sheet()).getByRole('radio', { name: 'Up to 15 min' }));
       fireEvent.click(within(sheet()).getByRole('button', { name: /^Show / }));
       // First the lock puts the old offset back, then the section comes up.
@@ -192,7 +223,7 @@ describe('the filter bar on a phone', () => {
       vi.mocked(window.scrollTo).mockClear();
       top = 40;
       fireEvent.click(filtersButton());
-      fireEvent.click(within(sheet()).getByRole('radio', { name: '2 players' }));
+      fireEvent.change(within(sheet()).getByRole('textbox', { name: 'Number of players' }), { target: { value: '1' } });
       fireEvent.keyDown(window, { key: 'Escape' });
       expect(vi.mocked(window.scrollTo).mock.calls).toEqual([[{ top: 3000, behavior: 'instant' }]]);
     });

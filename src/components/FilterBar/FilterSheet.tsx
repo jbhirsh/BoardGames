@@ -11,10 +11,14 @@ import { keepSectionInView } from '../../hooks/useKeepSectionInView';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { useScrollLock } from '../../hooks/useScrollLock';
 import Backdrop from '../Backdrop';
-import { DurationOptions, KeywordOptions, PlayersOptions, SortOptions } from './FilterOptions';
+import { KeywordGroups, MatchAllSwitch, PlayersBox } from './FilterOptions';
+import DurationDropdown from './DurationDropdown';
+import SortDropdown from './SortDropdown';
 
 // Search has its own box in the bar; the sheet holds, and clears, the rest.
 const SHEET_FILTERS: readonly FilterField[] = ['duration', 'players', 'keywords'];
+
+type OpenMenu = 'sort' | 'duration' | null;
 
 /**
  * The phone's filters: one "Filters" button beside the search, so the sticky
@@ -34,9 +38,12 @@ export default function FilterSheet() {
   // The filters as they stood when the sheet opened, while it is open.
   const openedWith = useRef<string | null>(null);
   const titleId = useId();
+  const [menu, setMenu] = useState<OpenMenu>(null);
+  const toggleMenu = (m: OpenMenu) => setMenu((c) => (c === m ? null : m));
 
   const close = useCallback(() => {
     setOpen(false);
+    setMenu(null);
     triggerRef.current?.focus();
   }, []);
   useScrollLock(open);
@@ -66,13 +73,6 @@ export default function FilterSheet() {
     // The button goes once nothing is on; keep focus in the sheet.
     doneRef.current?.focus();
   }
-
-  const section = (title: string, body: React.ReactNode) => (
-    <section>
-      <h3 className="mt-4 mb-2 text-[12px] font-semibold tracking-[1.5px] text-text3 uppercase">{title}</h3>
-      {body}
-    </section>
-  );
 
   return (
     <>
@@ -105,6 +105,11 @@ export default function FilterSheet() {
             aria-modal="true"
             aria-labelledby={titleId}
             tabIndex={-1}
+            onPointerDown={(e) => {
+              // iOS's number pad has no Done key: a touch anywhere else in the sheet puts it away.
+              const typing = document.activeElement;
+              if (typing instanceof HTMLInputElement && e.target !== typing) typing.blur();
+            }}
           >
             <div className="flex items-center justify-between border-b border-border px-gutter pt-3.5 pb-2.5">
               <h2 id={titleId} className="font-display text-[22px] font-bold text-dark">
@@ -112,7 +117,7 @@ export default function FilterSheet() {
               </h2>
               <button
                 type="button"
-                className="size-9 cursor-pointer rounded-[50%] bg-bg2 text-[14px] text-text2"
+                className={`size-9 cursor-pointer rounded-[50%] bg-bg2 text-[14px] text-text2 ${tapTargetClass}`}
                 aria-label="Close filters"
                 onClick={close}
               >
@@ -120,16 +125,37 @@ export default function FilterSheet() {
               </button>
             </div>
             <div className="overflow-y-auto overscroll-contain px-gutter pb-3">
-              {section('Time', <DurationOptions chips />)}
-              {section('Players', <PlayersOptions chips />)}
-              {section('Keywords', <KeywordOptions chips />)}
-              {section('Sort', <SortOptions chips />)}
+              <div className="mt-4 flex gap-2">
+                <SortDropdown
+                  isOpen={menu === 'sort'}
+                  onToggle={() => toggleMenu('sort')}
+                  fill
+                  className="min-w-0 flex-1"
+                  panelClass="right-0 left-0"
+                />
+                <DurationDropdown
+                  isOpen={menu === 'duration'}
+                  onToggle={() => toggleMenu('duration')}
+                  fill
+                  className="min-w-0 flex-1"
+                  panelClass="right-0 left-0"
+                />
+              </div>
+              <div className="mt-3 flex min-h-11 items-center justify-between rounded-xl border border-border px-3">
+                <span className="text-[14px] text-dark">Players</span>
+                <PlayersBox />
+              </div>
+              <div className="mt-4 mb-2 flex items-center justify-between">
+                <h3 className="text-[12px] font-semibold tracking-[1.5px] text-text3 uppercase">Keywords</h3>
+                <MatchAllSwitch />
+              </div>
+              <KeywordGroups fold />
             </div>
             <div className="flex gap-2.5 border-t border-border px-gutter pt-3 pb-[calc(12px+env(safe-area-inset-bottom,0px))]">
               {on > 0 && (
                 <button
                   type="button"
-                  className="h-11 cursor-pointer rounded-xl border border-border bg-bg2 px-4 text-[14px] font-semibold text-text"
+                  className="h-11 flex-1 cursor-pointer rounded-xl border border-border bg-bg2 px-4 text-[14px] font-semibold text-text"
                   onClick={clearFilters}
                 >
                   Clear all

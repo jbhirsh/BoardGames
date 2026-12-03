@@ -411,13 +411,14 @@ test('filters live in a sheet behind one button and survive a reload', async ({ 
   await page.goto('/');
   const filters = page.getByRole('button', { name: /^Filters/ });
   await expect(filters).toHaveText('Filters');
-  await expect(page.getByRole('button', { name: 'Duration', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Time/ })).toHaveCount(0);
 
   await filters.click();
   const sheet = page.getByRole('dialog', { name: 'Filters' });
   await expect(sheet).toBeFocused();
+  await sheet.getByRole('button', { name: /^Time/ }).click();
   await sheet.getByRole('radio', { name: 'Up to 15 min' }).click();
-  await sheet.getByRole('radio', { name: '2 players' }).click();
+  await sheet.getByRole('textbox', { name: 'Number of players' }).fill('2');
   // Picks apply as they are made; the sheet stays open and says how many fit.
   await expect(page).toHaveURL(/\/\?d=15&p=2$/);
   await expect(sheet.getByRole('button', { name: /^Show \d+ games?$/ })).toBeVisible();
