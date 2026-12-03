@@ -1319,6 +1319,7 @@ export const MORE: Scenario[] = [
       await page.getByRole('button', { name: 'Fewer turns' }).click();
       await page.getByRole('button', { name: 'Save' }).click();
       for (let i = 0; i < 7; i++) await page.getByRole('button', { name: 'More 3-point phrases' }).click();
+      await page.getByRole('button', { name: /^End turn/ }).click();
       await page.getByRole('button', { name: 'End the game' }).click();
       await expect(page.getByRole('status')).toContainText('Team Is So-So At Make Words');
     },

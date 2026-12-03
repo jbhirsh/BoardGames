@@ -121,8 +121,34 @@ describe('a saved game', () => {
     ['no turns each', { ...freshSave(taboo), turns: 0 }],
     ['two players at a game with one team', { ...freshSave(taboo), two: true }],
     ['a name that is not text', { ...freshSave(taboo), names: [1, 2] }],
+    ['only one name', { ...freshSave(taboo), names: ['A'] }],
+    ['a second name that is not text', { ...freshSave(taboo), names: ['A', 2] }],
+    ['a first name that is not text', { ...freshSave(taboo), names: [1, 'B'] }],
+    ['a two-players flag that is not a boolean', { ...freshSave(taboo), two: 0 }],
+    ['turns that are not a number', { ...freshSave(taboo), turns: '3' }],
+    ['a fractional number of turns', { ...freshSave(taboo), turns: 1.5 }],
+    ['more turns than the pad allows', { ...freshSave(taboo), turns: 10 }],
+    ['a count over the cap', { ...freshSave(taboo), draft: [100, 0] }],
+    ['a fractional count', { ...freshSave(taboo), draft: [0.5, 0] }],
+    ['a count that is not a number', { ...freshSave(taboo), draft: ['1', 0] }],
+    ['a log that is not a list', { ...freshSave(taboo), log: 'x' }],
+    ['a draft of the wrong size', { ...freshSave(taboo), draft: [0] }],
   ])('refuses %s', (_, v) => {
     expect(readTeamSave('taboo', v)).toBeNull();
+  });
+
+  it('keeps the largest count and the most turns the pad allows', () => {
+    const save = { ...freshSave(taboo), turns: 9, draft: [99, 0], log: [[99, 99]] };
+    expect(readTeamSave('taboo', save)).toEqual(save);
+  });
+
+  it('ends a game for the team that is ahead, whichever it is', () => {
+    expect(
+      teamStanding(taboo, false, 1, [
+        [1, 0],
+        [3, 0],
+      ]),
+    ).toMatchObject({ over: true, winner: 1 });
   });
 
   it("reads Poetry's two-player turns, three kinds like the teams'", () => {
