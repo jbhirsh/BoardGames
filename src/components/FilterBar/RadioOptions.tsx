@@ -1,10 +1,13 @@
 import { dotClass, markClass, markOffClass, markOnClass, optionClass } from './optionClasses';
-import { useRef, type KeyboardEvent } from 'react';
+import { useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { CheckIcon } from '../Icons';
 import { radioMove } from '../../utils/radioMove';
 
 interface Option<T> {
   value: T;
   label: string;
+  /** An icon before the label (menu rows). */
+  icon?: ReactNode;
 }
 
 interface Props<T> {
@@ -13,8 +16,8 @@ interface Props<T> {
   options: readonly Option<T>[];
   selected: T;
   onSelect: (value: T) => void;
-  /** Laid out as wrapping chips (the phone's filter sheet) rather than a list. */
-  chips?: boolean;
+  /** Menu rows: the chosen one is blue with a tick at the right, no round mark. */
+  menu?: boolean;
 }
 
 /**
@@ -30,7 +33,7 @@ export default function RadioOptions<T extends string | number>({
   options,
   selected,
   onSelect,
-  chips = false,
+  menu = false,
 }: Props<T>) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const chosen = options.findIndex((opt) => opt.value === selected);
@@ -44,7 +47,7 @@ export default function RadioOptions<T extends string | number>({
   };
 
   return (
-    <div role="radiogroup" aria-label={label} className={chips ? 'flex flex-wrap gap-1.5' : undefined}>
+    <div role="radiogroup" aria-label={label}>
       {options.map((opt, i) => {
         const isSel = opt.value === selected;
         return (
@@ -57,12 +60,30 @@ export default function RadioOptions<T extends string | number>({
             role="radio"
             aria-checked={isSel}
             tabIndex={i === tabStop ? 0 : -1}
-            className={optionClass(isSel, chips)}
+            className={
+              menu
+                ? `${optionClass(isSel)} min-h-11 px-3.5 font-medium sm:min-h-0 ${isSel ? '' : 'text-text!'}`
+                : optionClass(isSel)
+            }
             onClick={() => onSelect(opt.value)}
             onKeyDown={(e) => onKeyDown(e, i)}
           >
-            <span className={`${markClass} rounded-[50%] ${isSel ? `${markOnClass} ${dotClass}` : markOffClass}`} />
-            {opt.label}
+            {menu ? (
+              <>
+                {opt.icon}
+                <span className="flex-1">{opt.label}</span>
+                {isSel && (
+                  <span className="size-3.5 [&_svg]:size-3.5 [&_svg]:fill-none [&_svg]:stroke-current">
+                    <CheckIcon />
+                  </span>
+                )}
+              </>
+            ) : (
+              <>
+                <span className={`${markClass} rounded-[50%] ${isSel ? `${markOnClass} ${dotClass}` : markOffClass}`} />
+                {opt.label}
+              </>
+            )}
           </button>
         );
       })}
