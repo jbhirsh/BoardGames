@@ -1,7 +1,7 @@
 // The fill-in run's rulebook preview (.github/workflows/fill-in.yml, #391):
 // fetches the PDF Claude picked (scripts/find-rulebook.ts's first candidate),
 // checks it is a PDF within a size cap, and draws its first pages as pictures,
-// for the owner to page through in the game's Fill in box before approving it.
+// for the owner to page through in the game's edit sheet before approving it.
 //
 //   node scripts/preview-rulebook.ts <candidates folder> <review folder>
 //

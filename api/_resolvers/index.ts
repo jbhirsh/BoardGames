@@ -27,7 +27,7 @@ import { timedResolvers } from './timed.js';
 import { fillInRun, startFillIn } from './fillIn.js';
 import { approveRulebook, rulebookReview, turnDownRulebook } from './rulebookReview.js';
 import { listGames } from './games.js';
-import { moveGame, setCollectionDetails, type MoveInput, type DetailsInput } from './moves.js';
+import { moveGame, type MoveInput } from './moves.js';
 import { removeGame } from './removal.js';
 import { dismissToolIdea, toolIdeas } from './toolIdeas.js';
 import * as suggestions from './suggestions.js';
@@ -215,12 +215,6 @@ const Mutation = {
     guarded(...SUGGESTIONS, async () => {
       await requireAdmin(ctx);
       return moveGame(ctx.deps.suggestions, args);
-    }),
-
-  setCollectionDetails: (_: unknown, args: DetailsInput, ctx: ApiContext) =>
-    guarded(...SUGGESTIONS, async () => {
-      await requireAdmin(ctx);
-      return setCollectionDetails(ctx.deps.suggestions, args);
     }),
 
   createPoll: (_: unknown, args: polls.CreatePollInput, ctx: ApiContext) =>

@@ -10,6 +10,8 @@ interface Props {
   children: ReactNode;
   /** Closes the sheet: Done, the ✕, Escape and a tap on the dimmed page all call it. */
   onClose: () => void;
+  /** Whether the sheet ends in a Done button; a sheet whose own buttons settle it (Approve, Turn down) has none. */
+  done?: boolean;
 }
 
 /**
@@ -17,10 +19,10 @@ interface Props {
  * ✕, what the row edits, and one Done button. Nothing here saves; the sheet
  * only edits what the form around it holds, which Save then sends, so Done
  * and the ✕ do the same thing. A sheet rising from the bottom on a phone and
- * a centred dialog from `sm` up, as MoveSheet is, with the same keyboard
- * handling (useModalSheet); focus goes back to the row that opened it.
+ * a centred dialog from `sm` up, with the keyboard handling every sheet
+ * shares (useModalSheet); focus goes back to the row that opened it.
  */
-export default function PickerSheet({ title, children, onClose }: Props) {
+export default function PickerSheet({ title, children, onClose, done = true }: Props) {
   const ref = useModalSheet(onClose);
   const titleId = useId();
   return createPortal(
@@ -51,13 +53,15 @@ export default function PickerSheet({ title, children, onClose }: Props) {
           </button>
         </div>
         {children}
-        <button
-          type="button"
-          className="mt-4 h-11 w-full flex-none cursor-pointer rounded-lg bg-blue-fill text-[16px] font-semibold text-on-fill hover:bg-blue-fill-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
-          onClick={onClose}
-        >
-          Done
-        </button>
+        {done && (
+          <button
+            type="button"
+            className="mt-4 h-11 w-full flex-none cursor-pointer rounded-lg bg-blue-fill text-[16px] font-semibold text-on-fill hover:bg-blue-fill-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+            onClick={onClose}
+          >
+            Done
+          </button>
+        )}
       </div>
     </div>,
     document.body,

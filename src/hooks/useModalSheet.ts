@@ -3,7 +3,7 @@ import { useDialogFocus } from './useDialogFocus';
 import { useScrollLock } from './useScrollLock';
 
 /**
- * What a modal sheet (BggMatchSheet, MoveSheet) needs while it is open:
+ * What a modal sheet (BggMatchSheet, EditGameSheet) needs while it is open:
  * the page behind it locked from scrolling, Escape and Tab handled
  * (useDialogFocus), and focus given back to what had it when it closes.
  * Pass the returned ref to the dialog element, which takes tabIndex={-1}.

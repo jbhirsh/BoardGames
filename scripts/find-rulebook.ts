@@ -18,7 +18,7 @@
 // write). Nothing is written to any store here.
 //
 // The game's id is the workflow's input, held to an id's shape and to a game
-// on Coming Soon or the shelf before anything is read. Imports only what Node
+// on the wishlist, Coming Soon or the shelf before anything is read. Imports only what Node
 // loads as it stands.
 
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -29,7 +29,7 @@ import { eq } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import type { Env } from '../api/_db/connection.ts';
 import { games, rulebooks } from '../api/_db/schema.ts';
-import { COLLECTION } from '../api/_db/writeUpStore.ts';
+import { WRITE_UP_PLACES } from '../api/_db/writeUpStore.ts';
 import { CLAUDE_MAX_RETRIES } from '../api/_lib/claude.ts';
 import { oneLine } from '../api/_lib/github.ts';
 import { pick, rank, REPORT_SCHEMA, SOURCE_WORDS, type Candidate, type Sources } from '../api/_lib/rulebookFind.ts';
@@ -81,8 +81,8 @@ export async function findRulebook(deps: FindDeps, id: string): Promise<Found> {
   const { db } = deps;
   const [game] = await db.select().from(games).where(eq(games.id, id));
   if (!game) return { found: false, line: 'No search: the game is no longer on the site.', candidates: [] };
-  if (!(COLLECTION as readonly string[]).includes(game.status))
-    return { found: false, line: "No search: the game isn't on Coming Soon or the shelf.", candidates: [] };
+  if (!(WRITE_UP_PLACES as readonly string[]).includes(game.status))
+    return { found: false, line: 'No search: the game was taken off the list.', candidates: [] };
   const has = await db.select({ key: rulebooks.key }).from(rulebooks).where(eq(rulebooks.gameId, id));
   if (has.length > 0) return { found: false, line: 'No search: the game already has a rulebook.', candidates: [] };
 

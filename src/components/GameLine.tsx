@@ -14,7 +14,6 @@ import SubGameList from './SubGameList';
 import { AwardsSection } from './AwardsBadge';
 import GameActions from './GameActions';
 import CollectionAdminControls from './CollectionAdminControls';
-import FillInBox from './FillInBox';
 import { detailHeadingClass, detailSectionClass, tagsClass } from './sharedClasses';
 
 interface Props {
@@ -71,8 +70,7 @@ function GameLine({ game, isOpen, onToggle }: Props) {
         </div>
       )}
       <AwardsSection awards={game.awards} />
-      <CollectionAdminControls game={game} className="mt-2" />
-      <FillInBox game={game} open={isOpen} className="my-3" />
+      <CollectionAdminControls game={game} className="my-2" />
       <GameActions game={game} variant="row" />
     </PhoneLine>
   );

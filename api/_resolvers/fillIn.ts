@@ -1,6 +1,6 @@
-// The owner's Fill in button (#391): Mutation.startFillIn starts the
-// fill-in workflow (.github/workflows/fill-in.yml) for a game on Coming Soon
-// or the shelf, and Query.fillInRun says where the game's latest run stands.
+// The owner's Find in the edit sheet (#391, #456): Mutation.startFillIn starts the
+// fill-in workflow (.github/workflows/fill-in.yml) for a game on the wishlist,
+// Coming Soon or the shelf, and Query.fillInRun says where the game's latest run stands.
 // Both are the owner's alone, sent as JSON, like every write-up operation.
 //
 // The run is GitHub's: the site dispatches it (api/_lib/github.ts, with
@@ -34,7 +34,7 @@
 // the query answers `available: false` and the start NOT_AVAILABLE (503),
 // both worded for the box. Refusals, each with its own `extensions.code`:
 //   - NOT_AVAILABLE (503): no token on this deployment;
-//   - NOT_IN_COLLECTION (409): the game isn't on Coming Soon or the shelf;
+//   - NOT_LISTED (409): the game was taken off the list;
 //   - GAME_MOVED (409): it moved, or was removed, as the run started;
 //   - DISPATCH_FAILED (502): GitHub wouldn't start the run;
 //   - DISPATCH_UNCERTAIN (502): the run may have started: check GitHub;
@@ -45,11 +45,11 @@
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { fillInRuns, games } from '../_db/schema.js';
-import { COLLECTION } from '../_db/writeUpStore.js';
+import { WRITE_UP_PLACES } from '../_db/writeUpStore.js';
 import { GithubError, JOBS, runUrl, type DispatchOptions, type GithubDeps, type RunState } from '../_lib/github.js';
 import { reportError } from '../_lib/sentry.js';
 import { ApiError } from './errors.js';
-import { collectionGame } from './writeUps.js';
+import { writeUpGame } from './writeUps.js';
 
 export interface FillInDeps {
   db: () => Promise<LibSQLDatabase>;
@@ -120,14 +120,14 @@ const rowOf = async (db: LibSQLDatabase, id: string) =>
 export async function fillInRun(deps: FillInDeps, id: unknown): Promise<FillInAnswer> {
   if (!deps.github) return UNAVAILABLE;
   const db = await deps.db();
-  const game = await collectionGame(db, id);
+  const game = await writeUpGame(db, id);
   const row = await rowOf(db, game.id);
   return row ? readRun(deps.github, row, (deps.now ?? Date.now)()) : NONE;
 }
 
-/** Whether the game is still on Coming Soon or the shelf, as a statement's own condition. */
+/** Whether the game is still listed (not removed), as a statement's own condition. */
 const inCollection = (id: string) =>
-  sql`EXISTS (SELECT 1 FROM ${games} WHERE ${games.id} = ${id} AND ${games.status} IN ('owned', 'arriving'))`;
+  sql`EXISTS (SELECT 1 FROM ${games} WHERE ${games.id} = ${id} AND ${games.status} IN ('wanted', 'owned', 'arriving'))`;
 
 /** Claims the game's row, as it was read (`row`, none for no row): true if this call won it. */
 async function claim(db: LibSQLDatabase, id: string, row: Row | undefined, now: number): Promise<boolean> {
@@ -142,7 +142,7 @@ async function claim(db: LibSQLDatabase, id: string, row: Row | undefined, now: 
             startedAt: sql<number>`${now}`.as('started_at'),
           })
           .from(games)
-          .where(and(eq(games.id, id), inArray(games.status, [...COLLECTION]))),
+          .where(and(eq(games.id, id), inArray(games.status, [...WRITE_UP_PLACES]))),
       )
       .onConflictDoNothing()
       .returning({ gameId: fillInRuns.gameId });
@@ -175,9 +175,27 @@ export const startFillIn = (deps: FillInDeps, id: unknown, toolsOnly = false): P
   start(deps, id, toolsOnly ? { toolsOnly } : {});
 
 /**
+ * Closes the game's review: forgets its latest run, if none is going, so
+ * the review it left isn't read again. Answers that no run is left.
+ */
+export async function forget(deps: FillInDeps, id: string): Promise<FillInAnswer> {
+  const { github } = deps;
+  if (!github) throw new ApiError(503, ONLY_LIVE, { code: 'NOT_AVAILABLE' });
+  const db = await deps.db();
+  const row = await rowOf(db, id);
+  if (row) {
+    if ((await readRun(github, row, (deps.now ?? Date.now)())).state === 'running') {
+      throw new ApiError(409, 'A run for this game is still going: look again', { code: 'GAME_MOVED' });
+    }
+    await db.delete(fillInRuns).where(and(eq(fillInRuns.gameId, id), eq(fillInRuns.startedAt, row.startedAt)));
+  }
+  return NONE;
+}
+
+/**
  * Starts the part of the run `options` names for the game (the search by
- * default; the publish after Approve, or the draft alone after Turn down,
- * each naming the run whose review it settles; or only the tools job),
+ * default; the publish after Approve, naming the run whose review it
+ * settles; or only the tools job),
  * under the same claim as the Fill in button's: one run per game at a time.
  * The earlier run's id is read from the game's own row, never taken from the
  * caller.
@@ -187,7 +205,7 @@ export async function start(deps: FillInDeps, id: unknown, options: DispatchOpti
   if (!github) throw new ApiError(503, ONLY_LIVE, { code: 'NOT_AVAILABLE' });
   const db = await deps.db();
   const now = deps.now ?? Date.now;
-  const game = await collectionGame(db, id);
+  const game = await writeUpGame(db, id);
 
   const before = await rowOf(db, game.id);
   if (before) {
@@ -197,7 +215,7 @@ export async function start(deps: FillInDeps, id: unknown, options: DispatchOpti
   const claimedAt = now();
   if (!(await claim(db, game.id, before, claimedAt))) {
     // Another tap won the claim, or the game moved: say which.
-    const current = await collectionGame(db, game.id);
+    const current = await writeUpGame(db, game.id);
     const winner = await rowOf(db, current.id);
     const answer = winner ? await readRun(github, winner, now()) : NONE;
     if (answer.state === 'running') return answer;

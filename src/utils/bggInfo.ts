@@ -1,5 +1,6 @@
 import type { Award, Game, KeywordId, SubGame, WishlistItem, WishlistSection } from '../data/types';
 import { KW, WISHLIST_TYPES } from '../data/keywords';
+import { rulesOf, type AnsweredRulebook } from '../data/collection';
 import { shortDesc } from './shortDesc';
 
 /**
@@ -37,6 +38,12 @@ export interface ListedGame {
   art?: { url: string } | null;
   bggId?: number | null;
   year?: number | null;
+  /** The line the owner wrote for its card, if any. */
+  short?: string | null;
+  /** Its write-up (#456: a wishlist game can have one). */
+  detail?: ReadonlyArray<{ heading: string; body: string }>;
+  /** Its rulebooks (#456). */
+  rulebooks?: readonly AnsweredRulebook[];
 }
 
 export type BggIndex = ReadonlyMap<number, BggEntry>;
@@ -105,7 +112,7 @@ export function toWishlistItem(g: ListedGame, info: BggIndex): WishlistItem {
     name: g.name,
     desc,
     blurb,
-    short: entry?.summary || shortDesc(desc),
+    short: g.short || entry?.summary || shortDesc(desc),
     yt: g.video ?? `how to play ${g.name} board game`,
     players: g.players ?? '',
     min: g.minPlayers,
@@ -115,6 +122,8 @@ export function toWishlistItem(g: ListedGame, info: BggIndex): WishlistItem {
     kw: g.keywords.filter((k): k is KeywordId => k in KW),
     type: isSection(g.section) ? g.section : 'suggested',
     awards: awardsOf(entry),
+    detail: g.detail?.map((d) => ({ ...d })) ?? [],
+    ...rulesOf([...(g.rulebooks ?? [])], null),
     source,
     ...(g.bggId == null ? {} : { bgg: g.bggId }),
     ...(g.year == null ? {} : { year: g.year }),

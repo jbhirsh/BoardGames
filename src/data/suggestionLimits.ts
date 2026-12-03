@@ -18,3 +18,5 @@ export const DESC_MAX = 5000;
 export const PLAYERS_MAX = 99;
 /** The longest playing time the owner can set, in minutes. */
 export const MINS_MAX = 600;
+/** The one line a card shows (a game's short description), in characters. */
+export const SHORT_MAX = 160;
