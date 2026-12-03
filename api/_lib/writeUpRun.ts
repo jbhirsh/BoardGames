@@ -1,6 +1,6 @@
 // A write-up draft's request and what it comes to, shared by the two places
 // that draft (#391): Draft now in the site (api/_resolvers/writeUps.ts) and
-// the fill-in run's job (scripts/fill-in-write-up.ts). Each gets the same
+// the tools job's script (scripts/fill-in-tools.ts). Each gets the same
 // sections and checks, or the same refusal with its own words: the long
 // message the owner reads in the box, and `line`, the one line a run's
 // result step carries.
@@ -139,7 +139,7 @@ export async function draftFrom(ask: Ask, source: WriteUpSource, options: RunOpt
     throw new DraftRefused(
       'NO_SOURCES',
       409,
-      `${source.name} has neither a rulebook nor a description to draft from: add a description with Change details, or find its rulebook first.`,
+      `${source.name} has neither a rulebook nor a description to draft from: add a description with Edit, or find its rulebook first.`,
       'No draft: the game has neither a rulebook nor a description.',
     );
   }

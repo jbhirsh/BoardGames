@@ -214,7 +214,7 @@ async function stubBackend(page: Page, baseURL: string, unexpected: string[]): P
   }));
 
   await stubOperation(page, 'AskRules', () => answerStream(CHAT_ANSWER));
-  // The owner's Fill in box asks whether a game with no write-up has a
+  // The owner's edit sheet asks whether a game with no write-up has a
   // draft waiting (#391): none, unless a spec says otherwise.
   await stubOperation(page, 'WriteUpDraft', () => ({ writeUpDraft: null }));
   // And the tools suggested for a game, which its write-up sheet lists: none.

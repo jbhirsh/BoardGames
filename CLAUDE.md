@@ -62,10 +62,15 @@ changing the module.
     a sub-game's own).
   - Never read `auth_*` rows (sessions, login tokens) or print them, though the token allows it.
   - Never delete a game this way (Remove, below, also removes its files).
-- **The owner moves games on the site** (`moveGame`, `api/_resolvers/moves.ts`, #375): wishlist
-  to Coming Soon to the collection, never back. Every collection game, imported or moved, takes
-  the owner's pencil (Change details, `setCollectionDetails`, with It's arrived on Coming Soon) and
-  bin (`removeGame`). A game moved from the wishlist has no rulebook, write-up or score pad, and
+- **The owner edits and moves games in one sheet** (`EditGameSheet`, #456; `editGame` and `moveGame`,
+  `api/_resolvers/`): any game, on the wishlist, Coming Soon or in the collection, takes the pencil
+  and bin (`removeGame`), and its Where switch moves it on (wishlist to Coming Soon to the
+  collection, or the wishlist straight to the collection), never back. Nobody picks a heading: the
+  wishlist section and the collection group follow from players, minutes and keywords
+  (`api/_lib/section.ts`). Arrives is an ISO date in the `arriving` column (an older label still
+  shows as written). Any game can have a long description (Draft, `draftWriteUp`) and a rulebook
+  (Find, the fill-in run, then Approve); neither runs unless the owner taps it. A game moved from the
+  wishlist has no score pad (its tool ideas are the collection's), and
   always has served box art: the one its row had in the store, or BoardGameGeek's full-size
   picture (never the `image` thumbnail), fetched, cut as `npm run box-art` cuts an unpinned cover
   (`api/_lib/coverArt.ts`, sharp) and stored when it moves, in the move's own UPDATE.

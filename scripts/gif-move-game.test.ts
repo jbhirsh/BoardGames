@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Page } from '@playwright/test';
 import type { Gif, Point, Target } from './gif-types.ts';
-import bought from './gif-scenarios/bought-game.ts';
+import bought from './gif-scenarios/move-game.ts';
 
 interface Box {
   x: number;
@@ -24,6 +24,10 @@ function locator(log: unknown[][], name: string, layout: Layout): Record<string,
     elementHandle: () => Promise.resolve({ handle: name }),
     waitFor: (options?: unknown) => {
       log.push(['waitFor', name, options]);
+      return Promise.resolve();
+    },
+    fill: (value: string) => {
+      log.push(['fill', name, value]);
       return Promise.resolve();
     },
     getByLabel: (label: string) => locator(log, `${name} > label ${label}`, layout),
@@ -52,12 +56,6 @@ function fakes(layout: Layout = {}) {
     waitForTimeout: (ms: number) => {
       log.push(['wait', ms]);
       return Promise.resolve();
-    },
-    keyboard: {
-      type: (text: string, options: unknown) => {
-        log.push(['type', text, options]);
-        return Promise.resolve();
-      },
     },
   };
   const gif = {
@@ -94,7 +92,7 @@ async function answerOf(handle: () => (route: unknown) => unknown, name: string,
   return { data: sent ? (JSON.parse(sent.body) as { data: Record<string, unknown> }).data : null, fallback };
 }
 
-describe('the bought-game scenario', () => {
+describe('the move-game scenario', () => {
   it('opens on the wishlist, narrowed to the game', () => {
     expect(bought.path).toBe('/?c=want&v=grid&q=lost%20cities');
   });
@@ -122,36 +120,35 @@ describe('the bought-game scenario', () => {
     expect((await answerOf(handle, 'WishlistVotes')).fallback).toHaveBeenCalledOnce();
   });
 
-  it('is ready once the game has its We bought it button', async () => {
+  it('is ready once the game has its pencil', async () => {
     const { page, log } = fakes();
     await bought.ready(page);
-    expect(log).toEqual([['waitFor', 'button We bought Lost Cities', undefined]]);
+    expect(log).toEqual([['waitFor', 'button Edit Lost Cities', undefined]]);
   });
 
-  it('buys the game from its dialog, looks at Coming Soon, then ticks It’s arrived from its pencil, scrolling nowhere when all is in view', async () => {
+  it('moves the game to Coming soon with its date, looks at Coming Soon, then moves it to the collection, scrolling nowhere when all is in view', async () => {
     const { page, gif, log } = fakes();
     await bought.play(page, gif);
-    const dialog = 'dialog We bought it: Lost Cities';
-    const details = 'dialog Change details: Lost Cities';
+    const sheet = 'dialog Edit Lost Cities';
     expect(log.filter(([what]) => what !== 'wait' && what !== 'settled')).toEqual([
-      ['waitFor', 'button We bought Lost Cities', undefined],
-      ['glide', 'button We bought Lost Cities'],
-      ['click', 'button We bought Lost Cities'],
-      ['waitFor', dialog, undefined],
-      ['click', `${dialog} > label When is it due? (optional)`],
-      ['type', 'December 2', { delay: 200 }],
-      ['click', `${dialog} > button Move to Coming Soon`],
-      ['waitFor', dialog, { state: 'hidden' }],
-      ['waitFor', 'button We own', undefined],
-      ['glide', 'button We own'],
-      ['click', 'button We own'],
-      ['waitFor', 'css #game-lost-cities > text Arriving December 2', undefined],
       ['waitFor', 'button Edit Lost Cities', undefined],
       ['glide', 'button Edit Lost Cities'],
       ['click', 'button Edit Lost Cities'],
-      ['waitFor', details, undefined],
-      ['click', `${details} > checkbox It’s arrived: move it to the shelf`],
-      ['click', `${details} > button Save`],
+      ['waitFor', sheet, undefined],
+      ['click', `${sheet} > radio Coming soon`],
+      ['fill', `${sheet} > label Arrives`, '2026-12-24'],
+      ['click', `${sheet} > button Save`],
+      ['waitFor', sheet, { state: 'hidden' }],
+      ['waitFor', 'button We own', undefined],
+      ['glide', 'button We own'],
+      ['click', 'button We own'],
+      ['waitFor', 'css #game-lost-cities > text Arriving Dec 24', undefined],
+      ['waitFor', 'button Edit Lost Cities', undefined],
+      ['glide', 'button Edit Lost Cities'],
+      ['click', 'button Edit Lost Cities'],
+      ['waitFor', sheet, undefined],
+      ['click', `${sheet} > radio Collection`],
+      ['click', `${sheet} > button Save`],
       ['waitFor', 'region Coming Soon', { state: 'hidden' }],
     ]);
     expect(log.filter(([what]) => what === 'wait').length).toBeGreaterThan(0);
@@ -162,9 +159,9 @@ describe('the bought-game scenario', () => {
   });
 
   describe('keeps every pointer target in the window', () => {
-    const BUY = 'button We bought Lost Cities';
+    const BUY = 'button Edit Lost Cities';
     const own = 'button We own';
-    const edit = 'button Edit Lost Cities';
+    const edit = BUY;
     /** The scrolls and clicks, in order, with the glides that aim a scroll. */
     const moves = (log: unknown[][]) => log.filter(([what]) => ['scroll', 'click', 'glide'].includes(String(what)));
 
@@ -178,7 +175,8 @@ describe('the bought-game scenario', () => {
         ['glide', BUY],
         ['click', BUY],
       ]);
-      expect(vi.mocked(gif.scroll)).toHaveBeenCalledTimes(1);
+      // The same pencil is tapped again under Coming Soon, and is as far down there.
+      expect(vi.mocked(gif.scroll)).toHaveBeenCalledTimes(2);
     });
 
     it('waits, frame by frame, for the page to stop moving after a scroll and again after the glide, before it taps', async () => {
@@ -213,11 +211,11 @@ describe('the bought-game scenario', () => {
         [edit]: { box: { x: 20, y: 800, width: 90, height: 30 } },
       });
       await bought.play(page, gif);
-      expect(vi.mocked(gif.scroll).mock.calls.map(([, dy]) => dy)).toEqual([-617, 378]);
+      expect(vi.mocked(gif.scroll).mock.calls.map(([, dy]) => dy)).toEqual([378, -617, 378]);
       const order = moves(log).map(([what, on]) =>
         what === 'click' ? on : what === 'glide' && typeof on === 'string' ? `glide ${on}` : what,
       );
-      const details = 'dialog Change details: Lost Cities';
+      const sheet = 'dialog Edit Lost Cities';
       expect(order.slice(-10)).toEqual([
         'glide',
         'scroll',
@@ -227,8 +225,8 @@ describe('the bought-game scenario', () => {
         'scroll',
         `glide ${edit}`,
         edit,
-        `${details} > checkbox It’s arrived: move it to the shelf`,
-        `${details} > button Save`,
+        `${sheet} > radio Collection`,
+        `${sheet} > button Save`,
       ]);
     });
 

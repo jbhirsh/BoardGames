@@ -98,7 +98,7 @@ describe('ToolIdeas', () => {
   });
 
   it.each([
-    ['none was asked for', null, 'None yet: Fill in suggests them.'],
+    ['none was asked for', null, 'None yet.'],
     ['the job found nothing', 'No tools worth suggesting', 'No tools worth suggesting'],
     ['the job could not', 'No ideas: Claude took too long.', 'No ideas: Claude took too long.'],
     ['every idea was dismissed', 'Suggested: 2 tools', 'You have dismissed every idea.'],

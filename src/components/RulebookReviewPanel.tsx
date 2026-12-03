@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { RulebookReview } from '../client/fillInApi';
 import ExternalLink from './ExternalLink';
+import { tapTargetClass } from './sharedClasses';
 import {
   reviewActionsClass,
   reviewApproveClass,
@@ -100,32 +101,39 @@ export default function RulebookReviewPanel({ review, name, busy, onApprove, onT
         <ul className={reviewChecksClass} aria-label="What Claude checked">
           {review.checks.map((check) => (
             <li key={check.label} className={check.ok ? reviewOkClass : reviewBadClass}>
-              <span aria-hidden="true">{check.ok ? '✓ ' : check.label === SOURCE ? '⚠ ' : '✗ '}</span>
-              {check.label === SOURCE ? (
-                <ExternalLink
-                  href={`https://${review.host}`}
-                  className="font-semibold underline"
-                  aria-label={`${SOURCE}: ${review.host}`}
-                >
-                  {check.label}
-                </ExternalLink>
-              ) : (
-                <span className="font-semibold">{check.label}</span>
-              )}
-              <span className="sr-only">{check.ok ? ': yes. ' : ': no. '}</span>{' '}
-              {/* A pass needs no reason (the page is there to judge); a fail says why. The Source's note is its short line either way. */}
-              {(check.ok ? check.label === SOURCE : true) && check.note}
-              {check.label === FULL_RULES && ` ${review.pages} ${pagesWord} · ${sizeOf(review.size)}`}
+              <span
+                aria-hidden="true"
+                className="mt-px flex size-5 flex-none items-center justify-center rounded-full border border-border2 text-[11px] text-ok-fg"
+              >
+                {check.ok ? '✓' : check.label === SOURCE ? '!' : '✗'}
+              </span>
+              <span className="min-w-0">
+                {check.label === SOURCE ? (
+                  <ExternalLink
+                    href={`https://${review.host}`}
+                    className={`font-semibold underline ${tapTargetClass}`}
+                    aria-label={`${SOURCE}: ${review.host}`}
+                  >
+                    {check.label}
+                  </ExternalLink>
+                ) : (
+                  <span className="font-semibold">{check.label}</span>
+                )}
+                <span className="sr-only">{check.ok ? ': yes. ' : ': no. '}</span>{' '}
+                {/* A pass needs no reason (the page is there to judge); a fail says why. The Source's note is its short line either way. */}
+                {(check.ok ? check.label === SOURCE : true) && check.note}
+                {check.label === FULL_RULES && ` ${review.pages} ${pagesWord} · ${sizeOf(review.size)}`}
+              </span>
             </li>
           ))}
         </ul>
       </div>
       <div className={reviewActionsClass}>
-        <button type="button" className={reviewApproveClass} disabled={busy} onClick={onApprove}>
-          Approve
-        </button>
         <button type="button" className={reviewTurnDownClass} disabled={busy} onClick={onTurnDown}>
           Turn down
+        </button>
+        <button type="button" className={reviewApproveClass} disabled={busy} onClick={onApprove}>
+          Approve
         </button>
       </div>
     </div>

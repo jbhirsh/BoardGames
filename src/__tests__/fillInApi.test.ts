@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import seed from '../../test-fixtures/game-room.fixture.json';
 import type { CollectionGame } from '../../api/_db/collectionRules';
-import { fillInRuns } from '../../api/_db/schema';
+import { fillInRuns, games } from '../../api/_db/schema';
 import { GithubError, githubClient, type GithubDeps, type JobInfo, type RunInfo } from '../../api/_lib/github';
 import { CLAIM_MS, startFillIn, type FillInDeps } from '../../api/_resolvers/fillIn';
 import { removeGame } from '../../api/_resolvers/removal';
@@ -226,10 +226,15 @@ describe('startFillIn', () => {
     expect(await rows()).toEqual([]);
   });
 
-  it('is refused for a game not in the collection, and one that is gone, dispatching nothing', async () => {
+  it('starts a run for a wishlist game (#456), and refuses a removed one and one that is gone, dispatching nothing', async () => {
     const github = (await withCollection()) as ReturnType<typeof fakeGithub>;
     const wishlist = await asOwner(START, { id: 'seti' });
-    expect([wishlist.status, codeOf(wishlist)]).toEqual([409, 'NOT_IN_COLLECTION']);
+    expect(wishlist.data).toMatchObject({ startFillIn: { state: 'RUNNING' } });
+    expect(github.dispatch).toHaveBeenCalledTimes(1);
+    github.dispatch.mockClear();
+    await (await api.db()).update(games).set({ status: 'removed' }).where(eq(games.id, 'seti'));
+    const removed = await asOwner(START, { id: 'seti' });
+    expect([removed.status, codeOf(removed)]).toEqual([409, 'NOT_LISTED']);
     expect(codeOf(await asOwner(START, { id: 'no-such-game' }))).toBe('NOT_FOUND');
     expect(codeOf(await asOwner(START, { id: 'Not A Slug' }))).toBe('BAD_REQUEST');
     expect(github.dispatch).not.toHaveBeenCalled();
@@ -268,7 +273,7 @@ describe('fillInRun', () => {
     const runs = new Map<number, RunInfo | null>();
     const jobs: JobInfo[] = [
       { name: 'suggest tool ideas', state: 'failed', summary: "No ideas: Claude's spend cap is reached." },
-      { name: 'draft the write-up', state: 'succeeded', summary: 'Drafted: 3 sections, 2 to check' },
+      { name: 'publish the rulebook', state: 'succeeded', summary: 'Published: 12 pages' },
       { name: 'some other job', state: 'failed', summary: 'ignored' },
     ];
     await withCollection(fakeGithub(runs, jobs));
@@ -280,7 +285,7 @@ describe('fillInRun', () => {
         state: 'SUCCEEDED',
         url: RUN_URL(101),
         jobs: [
-          { name: 'write-up', state: 'SUCCEEDED', summary: 'Drafted: 3 sections, 2 to check' },
+          { name: 'publish', state: 'SUCCEEDED', summary: 'Published: 12 pages' },
           { name: 'tools', state: 'FAILED', summary: "No ideas: Claude's spend cap is reached." },
         ],
       },
@@ -321,9 +326,11 @@ describe('fillInRun', () => {
     );
   });
 
-  it('is refused for a game not in the collection', async () => {
+  it('is refused for a removed game, and read for a wishlist one (#456)', async () => {
     await withCollection();
-    expect(codeOf(await asOwner(READ, { id: 'seti' }))).toBe('NOT_IN_COLLECTION');
+    expect((await asOwner(READ, { id: 'seti' })).data).toMatchObject({ fillInRun: { state: 'NONE' } });
+    await (await api.db()).update(games).set({ status: 'removed' }).where(eq(games.id, 'seti'));
+    expect(codeOf(await asOwner(READ, { id: 'seti' }))).toBe('NOT_LISTED');
   });
 
   it('keeps a row’s game: a run for another game is not read for this one', async () => {
@@ -410,7 +417,7 @@ describe('the rulebook under review', () => {
         url: 'https://www.example.com/azul.pdf',
         pictures: [WEBP, WEBP2].map((p) => `data:image/webp;base64,${Buffer.from(p).toString('base64')}`),
         checks: [
-          { label: 'Source', ok: true, note: 'the publisher' },
+          { label: 'Source', ok: true, note: 'Publisher' },
           { label: 'Right game', ...ok },
           { label: 'Right edition', ...ok },
           { label: 'English', ...ok },
@@ -487,10 +494,12 @@ describe('the rulebook under review', () => {
     expect(await rows()).toEqual([{ gameId: 'azul', runId: 102, startedAt: 5000 }]);
   });
 
-  it('Turn down starts the draft part, naming the same run', async () => {
+  it('Turn down starts nothing: it only closes the review, forgetting the run (#456)', async () => {
     const github = await started(reviewZip());
-    await asOwner(TURN_DOWN, { id: 'azul', hash: 'abcdef012345' });
-    expect(github.dispatch.mock.calls.at(-1)).toEqual(['azul', { part: 'draft', reviewRun: 101 }]);
+    const res = await asOwner(TURN_DOWN, { id: 'azul', hash: 'abcdef012345' });
+    expect(res.data).toMatchObject({ turnDownRulebook: { state: 'NONE' } });
+    expect(github.dispatch).toHaveBeenCalledTimes(1);
+    expect(await rows()).toEqual([]);
   });
 
   it('refuses Approve and Turn down naming a PDF other than the one under review, starting nothing', async () => {

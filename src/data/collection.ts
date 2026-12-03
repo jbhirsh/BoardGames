@@ -78,7 +78,7 @@ export interface AnsweredGame extends AnsweredTable {
  * as `Game` holds them: only those the answer gives a PDF for, as a tab with
  * no file would open nothing.
  */
-function rulesOf(
+export function rulesOf(
   books: AnsweredRulebook[],
   sub: string | null,
 ): Pick<SubGame, 'rules' | 'rulesBytes' | 'rulesLabel' | 'moreRules'> {

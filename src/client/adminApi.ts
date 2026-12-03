@@ -19,7 +19,6 @@ import {
   PreviewGameDocument,
   PreviewBggIdDocument,
   RemoveGameDocument,
-  SetCollectionDetailsDocument,
   type LookupOutcome as ApiOutcome,
   type PreviewFragment,
   type GameShownFragment,
@@ -205,18 +204,23 @@ export interface EditGameInput {
     min: number;
     max: number;
     mins: number;
+    /** The shortest playing time of a range; left out, it follows `mins`. */
+    from?: number;
     desc: string;
+    /** The line its card shows, when the owner changed it. */
+    short?: string;
     kw: string[];
-    type: string | null;
     /** A BoardGameGeek id to move the game to; its details replace the stored ones except any changed here. */
     bgg?: string;
     /** The cover picked and framed for its box art; the art it has stays without one. */
     art?: BoxArtPick;
   };
+  /** The day a game on Coming Soon is due ("2026-12-24"); blank clears it. Left out, it stays. */
+  arriving?: string;
 }
 
-export const editGame = async ({ id, game, details }: EditGameInput): Promise<Outcome> =>
-  map(await request(EditGameDocument, { id, game, details }), done);
+export const editGame = async ({ id, game, details, arriving }: EditGameInput): Promise<Outcome> =>
+  map(await request(EditGameDocument, { id, game, details, arriving }), done);
 
 export const removeGame = async (id: string): Promise<Outcome> => map(await request(RemoveGameDocument, { id }), done);
 
@@ -226,7 +230,7 @@ export type MoveTarget = 'arriving' | 'owned';
 const TARGETS = { arriving: 'ARRIVING', owned: 'OWNED' } as const;
 
 /**
- * Moves a game one step: "We bought it" (to `arriving`, with the group it
+ * Moves a game one step: "Coming soon" (to `arriving`, with the group it
  * files under and an optional due label) or "It's arrived" (`owned`, with
  * the group, saved with the move). A refusal comes back as its message.
  */
@@ -236,10 +240,6 @@ export const moveGame = async (
   { group, arriving }: { group?: string; arriving?: string } = {},
 ): Promise<Outcome> =>
   map(await request(MoveGameDocument, { id, to: TARGETS[to], group, arriving: arriving?.trim() || null }), done);
-
-/** Changes the group and due label of a game on Coming Soon or in the collection. */
-export const setCollectionDetails = async (id: string, group: string, arriving?: string): Promise<Outcome> =>
-  map(await request(SetCollectionDetailsDocument, { id, group, arriving: arriving?.trim() || null }), done);
 
 /** An emailed link's suggestion, and what BoardGameGeek has for it (or for `game`). */
 export interface Emailed {

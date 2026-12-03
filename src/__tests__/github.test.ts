@@ -42,7 +42,7 @@ describe('dispatch', () => {
       part: 'publish',
       review_run: '55',
     });
-    await expect(client(fetchFn).dispatch('azul', { part: 'draft', reviewRun: -1 })).rejects.toBeInstanceOf(
+    await expect(client(fetchFn).dispatch('azul', { part: 'publish', reviewRun: -1 })).rejects.toBeInstanceOf(
       GithubError,
     );
     expect(fetchFn).toHaveBeenCalledTimes(1);

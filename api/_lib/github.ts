@@ -55,14 +55,13 @@ export const JOBS = [
   { job: 'find the rulebook', key: 'find' },
   { job: 'preview the rulebook', key: 'preview' },
   { job: 'publish the rulebook', key: 'publish' },
-  { job: 'draft the write-up', key: 'write-up' },
   { job: 'suggest tool ideas', key: 'tools' },
 ] as const;
 
-/** The part of the run to do (fill-in.yml's `part` input): the search and preview, the publish after Approve, or the draft alone (after Turn down, or on its own). */
-type Part = 'find' | 'publish' | 'draft';
+/** The part of the run to do (fill-in.yml's `part` input): the search and preview, or the publish after Approve. */
+type Part = 'find' | 'publish';
 
-/** What a dispatch asks for beyond the game: the part (find by default) and, for publish and draft, the earlier run whose preview artifact it settles; or only the tools job (Suggest more). */
+/** What a dispatch asks for beyond the game: the part (find by default) and, for publish, the earlier run whose preview artifact it settles; or only the tools job (Suggest more). */
 export interface DispatchOptions {
   part?: Part;
   reviewRun?: number;
