@@ -2,7 +2,7 @@ import { test, expect } from './fixtures';
 import { CORE, GRID, MORE, TOOLS, collectionIn, prepare, shoot } from './visual';
 
 // Every state in both themes, in desktop Safari (see visual.ts), which
-// covers every style the app has.
+// covers every style the app has. Every shot is one screen.
 for (const theme of ['light', 'dark'] as const) {
   test.describe(`${theme} theme`, () => {
     for (const scenario of [...MORE, ...TOOLS]) {
@@ -25,18 +25,21 @@ for (const theme of ['light', 'dark'] as const) {
       }
     }
 
-    // Every row and card, top to bottom.
+    // The foot of each long page, one screen like every other shot (the top
+    // of each is in CORE and GRID): a whole-page capture runs 3800px tall
+    // (ci#247).
     for (const [name, url] of [
-      ['home-list-whole', '/'],
-      ['home-grid-whole', '/?v=grid'],
-      ['wishlist-whole', '/?c=want'],
+      ['home-list-foot', '/'],
+      ['home-grid-foot', '/?v=grid'],
+      ['wishlist-foot', '/?c=want'],
     ] as const) {
       test(name, async ({ page }) => {
         await prepare(page, theme);
         await page.goto(url);
         await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();
         await collectionIn(page);
-        await shoot(page, `${name}-${theme}`, true);
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        await shoot(page, `${name}-${theme}`);
       });
     }
   });
