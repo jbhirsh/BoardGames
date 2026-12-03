@@ -88,7 +88,7 @@ export const totalClass =
  * end of its row, and on a phone the form's whole width, in reach of
  * either thumb.
  */
-export const nextClass = `cursor-pointer self-end rounded-control bg-blue-fill px-4.5 py-2.5 text-[14px] font-semibold text-on-fill hover:not-disabled:brightness-108 max-sm:w-full ${focusOutlineClass} ${tapTargetClass}`;
+export const nextClass = `cursor-pointer self-end rounded-control bg-blue-fill px-4.5 py-2.5 text-[15px] font-semibold text-on-fill hover:not-disabled:brightness-108 max-sm:w-full ${focusOutlineClass} ${tapTargetClass}`;
 /**
  * The row under a pad holding New game. On a phone it ends the page apart
  * from the pad (24px clear of it), as wide as the panels, and clear of
@@ -97,7 +97,7 @@ export const nextClass = `cursor-pointer self-end rounded-control bg-blue-fill p
 export const actionsClass = 'mt-3 flex justify-end max-sm:mt-6 max-sm:pb-[env(safe-area-inset-bottom,0px)]';
 /** New game, and a round's Delete and Cancel: quiet. */
 export const quietButtonClass =
-  'min-h-11 cursor-pointer rounded-control border border-border bg-bg2 px-4 py-2 text-[13px] font-semibold text-text2 hover:bg-bg3 hover:text-text';
+  'min-h-11 cursor-pointer rounded-control border border-border bg-bg2 px-4 py-2 text-[15px] font-semibold text-text2 hover:bg-bg3 hover:text-text';
 /** New game, in actionsClass' row. */
 export const newGameClass = `${quietButtonClass} max-sm:w-full`;
 
@@ -167,5 +167,3 @@ export const winClass = 'sc-win bg-win/10';
 export const sheetSubClass = 'block text-[11px] text-text3';
 /** How a tie was broken, under the sheet. */
 export const tieNoteClass = 'mt-3 text-[13px] text-text';
-/** The pad's rule, muted, at the foot. */
-export const ruleClass = 'text-[12px] text-text3';
