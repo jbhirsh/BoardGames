@@ -6,7 +6,7 @@ import Backdrop from './Backdrop';
 /**
  * The frame the poll's sheets share (Start a poll, Who's voting, Add a game):
  * a sheet rising from the bottom of a phone and a centred dialog from `sm`
- * up, over a backdrop, as MoveSheet and BggMatchSheet are, with the same
+ * up, over a backdrop, as BggMatchSheet is, with the same
  * keyboard handling (Escape and focus, useModalSheet); focus goes back to what
  * opened it when it closes.
  */

@@ -1,5 +1,5 @@
 // The fill-in run's publish step (.github/workflows/fill-in.yml, #391),
-// started only by the owner's Approve in the game's Fill in box: puts the
+// started only by the owner's Approve in the game's edit sheet: puts the
 // previewed PDF in Blob, records it as the game's rulebook, and indexes it
 // (its text, size and hash, after the text-quality check), so the game's
 // Rules link opens it, it saves for offline and the rules chat answers from it.
@@ -33,7 +33,7 @@ import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { z } from 'zod';
 import type { Env } from '../api/_db/connection.ts';
 import { games, rulebooks } from '../api/_db/schema.ts';
-import { COLLECTION } from '../api/_db/writeUpStore.ts';
+import { WRITE_UP_PLACES } from '../api/_db/writeUpStore.ts';
 import { contentHash, rulebookPath } from '../api/_lib/blobFiles.ts';
 import { oneLine } from '../api/_lib/github.ts';
 import { SLUG_RE } from '../api/_lib/slug.ts';
@@ -69,8 +69,8 @@ export async function publishRulebook(deps: PublishDeps, id: string, folder: str
   const { db, store } = deps;
   const [game] = await db.select().from(games).where(eq(games.id, id));
   if (!game) return { ok: false, line: 'Not published: the game is no longer on the site.' };
-  if (!(COLLECTION as readonly string[]).includes(game.status))
-    return { ok: false, line: "Not published: the game isn't on Coming Soon or the shelf." };
+  if (!(WRITE_UP_PLACES as readonly string[]).includes(game.status))
+    return { ok: false, line: 'Not published: the game was taken off the list.' };
   if ((await db.select({ key: rulebooks.key }).from(rulebooks).where(eq(rulebooks.gameId, id))).length > 0)
     return { ok: false, line: 'Not published: the game already has a rulebook.' };
 

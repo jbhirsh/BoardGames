@@ -46,8 +46,8 @@ mutation AddGame($game: String!, $name: String!, $note: String, $details: Detail
   }
 }
 
-mutation EditGame($id: String!, $game: String!, $details: DetailsEdit!) {
-  editGame(id: $id, game: $game, details: $details) {
+mutation EditGame($id: String!, $game: String!, $details: DetailsEdit!, $arriving: String) {
+  editGame(id: $id, game: $game, details: $details, arriving: $arriving) {
     id
   }
 }
@@ -60,12 +60,6 @@ mutation MoveGame($id: String!, $to: MoveTarget!, $group: String, $arriving: Str
   moveGame(id: $id, to: $to, group: $group, arriving: $arriving) {
     id
     status
-  }
-}
-
-mutation SetCollectionDetails($id: String!, $group: String!, $arriving: String) {
-  setCollectionDetails(id: $id, group: $group, arriving: $arriving) {
-    id
   }
 }
 

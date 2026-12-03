@@ -286,11 +286,11 @@ describe("the owner's operations", () => {
     );
     expect(approved.data).toEqual({ decideSuggestion: { item: { status: 'APPROVED' }, lookup: 'FOUND' } });
     const edited = await api.run(
-      'mutation { editGame(id: "sug-aaaaaa", game: "Wingspan (2nd)", details: { min: 2 }) { name minPlayers } }',
+      'mutation { editGame(id: "sug-aaaaaa", game: "Wingspan (2nd)", details: { min: 2 }) { id name } }',
       {},
       OWNER,
     );
-    expect(edited.data).toEqual({ editGame: { name: 'Wingspan (2nd)', minPlayers: 2 } });
+    expect(edited.data).toEqual({ editGame: { id: 'sug-aaaaaa', name: 'Wingspan (2nd)' } });
     expect((await api.run('mutation { removeGame(id: "sug-aaaaaa") }', {}, OWNER)).data).toEqual({ removeGame: true });
     const after = await tables(api);
     expect(after.games).toEqual([]);

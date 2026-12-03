@@ -43,8 +43,8 @@ changing the module.
 - **The collection was imported once, by hand** (a one-off script that was never on `main`):
   the old `data/seed.json` is now `test-fixtures/game-room.fixture.json`, only the tests'
   fixture (unit tests, e2e, visual review, the GIFs, the evals' inputs): it is not production data,
-  and editing it changes nothing on the site or in any database. On the site the owner moves games in from the wishlist and
-  changes any collection game's group and due label, or removes it (below); its name, write-up,
+  and editing it changes nothing on the site or in any database. On the site the owner edits, moves and removes games
+  (below); its name, write-up,
   rulebooks and games inside it change by an edit to the live data (next bullet), never a
   migration. A development database has no collection until one is imported into it.
 - **Read and edit the live data directly; a migration is only for the database's shape** (#443).
@@ -55,10 +55,15 @@ changing the module.
   `boardgames-preview-vercel-icfg-fwnp4f4ps1mnl8jpl96tb57b.aws-us-east-1.turso.io`. This app's own
   traps: keep related columns in step (`players` text with its min and max, a sub-game's own),
   and never delete a game this way (Remove, below, also removes its files).
-- **The owner moves games on the site** (`moveGame`, `api/_resolvers/moves.ts`, #375): wishlist
-  to Coming Soon to the collection, never back. Every collection game, imported or moved, takes
-  the owner's pencil (Change details, `setCollectionDetails`, with It's arrived on Coming Soon) and
-  bin (`removeGame`). A game moved from the wishlist has no rulebook, write-up or score pad, and
+- **The owner edits and moves games in one sheet** (`EditGameSheet`, #456; `editGame` and `moveGame`,
+  `api/_resolvers/`): any game, on the wishlist, Coming Soon or in the collection, takes the pencil
+  and bin (`removeGame`), and its Where switch moves it on (wishlist to Coming Soon to the
+  collection, or the wishlist straight to the collection), never back. Nobody picks a heading: the
+  wishlist section and the collection group follow from players, minutes and keywords
+  (`api/_lib/section.ts`). Arrives is an ISO date in the `arriving` column (an older label still
+  shows as written). Any game can have a long description (Draft, `draftWriteUp`) and a rulebook
+  (Find, the fill-in run, then Approve); neither runs unless the owner taps it. A game moved from the
+  wishlist has no score pad (its tool ideas are the collection's), and
   always has served box art: the one its row had in the store, or BoardGameGeek's full-size
   picture (never the `image` thumbnail), fetched, cut as `npm run box-art` cuts an unpinned cover
   (`api/_lib/coverArt.ts`, sharp) and stored when it moves, in the move's own UPDATE.

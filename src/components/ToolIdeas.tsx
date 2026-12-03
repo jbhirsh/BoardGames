@@ -37,7 +37,7 @@ interface Props {
 /** What shows where there are no ideas: what the job said, or that none were asked for yet. */
 function nothing(note: string | null): string {
   // "Suggested: 2 tools" with none left means the owner dismissed them all.
-  if (note === null) return 'None yet: Fill in suggests them.';
+  if (note === null) return 'None yet.';
   return note.startsWith('Suggested') ? 'You have dismissed every idea.' : note;
 }
 

@@ -144,11 +144,11 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
-// The owner's Fill in box and write-up sheet (#405), on tints of their own:
-// the box in an open row, on the row's grey, waiting on a draft; the sheet
-// with the draft's check and a refused Publish.
+// The owner's edit sheet (#456), whose rows hold the write-up sheet (#405) and
+// the rulebook review: the sheet with a draft waiting, the draft's check and a
+// refused Publish, then the sheet with a found rulebook and its review.
 for (const scheme of ['light', 'dark'] as const) {
-  test(`the Fill in box and the write-up sheet keep a readable contrast in the ${scheme} theme`, async ({ page }) => {
+  test(`the edit sheet and the write-up sheet keep a readable contrast in the ${scheme} theme`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
     await stubOperation(page, 'PendingSuggestions', () => ({ pendingSuggestions: [] }));
@@ -158,30 +158,42 @@ for (const scheme of ['light', 'dark'] as const) {
     await stubOperation(page, 'PublishWriteUp', () =>
       refusal(400, 'INVALID_WRITE_UP', "The write-up can't be published: section 2's body holds a link."),
     );
+    // Tall, so the whole text is in view: axe can't measure what a scrolling sheet clips.
+    await page.setViewportSize({ width: 1280, height: 1400 });
     await page.goto('/?q=lost%20cities');
     await page.getByRole('button', { name: /^Show details for Lost Cities/ }).click();
-    const review = page.getByRole('button', { name: 'Review the draft' });
+    await page.getByRole('button', { name: 'Edit Lost Cities' }).click();
+    const edit = page.getByRole('dialog', { name: 'Edit Lost Cities' });
+    const review = edit.getByRole('button', { name: 'Review' });
     await expect(review).toBeVisible();
-    expect(await contrastResults(page, '[aria-label="Fill in this game"]'), 'the box').toEqual({
+    expect(await contrastResults(page, '[role="dialog"]'), 'the edit sheet').toEqual({
       failing: [],
       unmeasured: [],
     });
 
     await review.click();
     const sheet = page.getByRole('dialog', { name: 'Write-up: Lost Cities' });
+    // A paragraph (or the banner's line) holding a marked word has two backgrounds, which axe leaves unmeasured; the mark itself is measured.
+    const text = await contrastResults(page, '[aria-label="Write-up: Lost Cities"]');
+    expect(text.failing, 'the text view').toEqual([]);
+    expect(
+      text.unmeasured.every((target) => target.includes('.leading-normal') || target === '.p-3 > span'),
+      'only paragraphs and the banner line',
+    ).toBe(true);
+    await sheet.getByRole('button', { name: 'Edit' }).click();
     await sheet.getByRole('button', { name: 'Publish' }).click();
     await expect(sheet.getByRole('alert')).toBeVisible();
     await expect(sheet.getByText(/^Check:/)).toBeVisible();
     await expect(sheet.getByRole('region', { name: 'Ideas for tools' }).getByRole('listitem')).toHaveCount(2);
-    expect(await contrastResults(page, '[role="dialog"]'), 'the sheet and its ideas').toEqual({
+    expect(await contrastResults(page, '[aria-label="Write-up: Lost Cities"]'), 'the sheet and its ideas').toEqual({
       failing: [],
       unmeasured: [],
     });
   });
 }
 
-// The box's run states (#391): Fill in beside the outlined Draft now, a failed
-// run's Notice with its link, and the line saying the run is only on the live site.
+// The rows' run states (#391): the outlined Find, a failed search's Notice, and
+// the line saying searching is only on the live site.
 for (const scheme of ['light', 'dark'] as const) {
   for (const [name, run] of [
     ['no run', { available: true, state: 'NONE', url: null, jobs: [] }],
@@ -191,12 +203,12 @@ for (const scheme of ['light', 'dark'] as const) {
         available: true,
         state: 'FAILED',
         url: 'https://github.com/jbhirsh/BoardGames/actions/runs/101',
-        jobs: [{ name: 'write-up', state: 'FAILED', summary: "No draft: Claude's spend cap is reached." }],
+        jobs: [{ name: 'find', state: 'FAILED', summary: 'The search failed.' }],
       },
     ],
     ['a preview', { available: false, state: 'NONE', url: null, jobs: [] }],
   ] as const) {
-    test(`the Fill in box keeps a readable contrast with ${name} in the ${scheme} theme`, async ({ page }) => {
+    test(`the edit sheet keeps a readable contrast with ${name} in the ${scheme} theme`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
       await stubOperation(page, 'PendingSuggestions', () => ({ pendingSuggestions: [] }));
@@ -204,8 +216,18 @@ for (const scheme of ['light', 'dark'] as const) {
       await stubOperation(page, 'FillInRun', () => ({ fillInRun: run }));
       await page.goto('/?q=lost%20cities');
       await page.getByRole('button', { name: /^Show details for Lost Cities/ }).click();
-      await expect(page.getByRole('button', { name: 'Draft now' })).toBeVisible();
-      expect(await contrastResults(page, '[aria-label="Fill in this game"]')).toEqual({ failing: [], unmeasured: [] });
+      await page.getByRole('button', { name: 'Edit Lost Cities' }).click();
+      await expect(page.getByRole('button', { name: 'Find' })).toBeVisible();
+      // axe compares the whole stack of elements under each part of a word, the page behind the
+      // sheet's opaque panel included, so a card or the hero reel that ends under a word leaves it
+      // "partially obscured" (axe's `elmPartiallyObscuring`). Nothing shows through: the panel is
+      // opaque (opacity 1, a solid background in both themes), and a screenshot of the sheet with the
+      // page behind visible and hidden is pixel-identical inside it (only the transparent rounded
+      // corners differ). So the page is hidden here, and the sheet's own colours are measured.
+      await page.evaluate(() => {
+        document.getElementById('root')!.style.visibility = 'hidden';
+      });
+      expect(await contrastResults(page, '[role="dialog"]')).toEqual({ failing: [], unmeasured: [] });
     });
   }
 }

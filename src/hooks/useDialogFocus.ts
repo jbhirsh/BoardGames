@@ -7,7 +7,8 @@ const FOCUSABLE =
   '[tabindex]:not([tabindex="-1"])';
 
 /**
- * Keyboard handling for a modal dialog while it is open: focus moves to the
+ * Keyboard handling for a modal dialog while it is open (the topmost one, when
+ * several are): focus moves to the
  * dialog, Escape closes it, and Tab and Shift+Tab cycle through what is
  * inside rather than leaving it. The dialog itself takes tabIndex={-1} so it
  * can hold focus before anything inside does.
@@ -24,7 +25,13 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, open: boolean
     if (!open) return;
     const dialog = ref.current;
     dialog?.focus({ preventScroll: true });
+    // A sheet opened over another one (the edit sheet's rows) is the only one the keys act on.
+    const topmost = () => {
+      const open = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+      return open[open.length - 1] === dialog;
+    };
     function onKey(e: KeyboardEvent) {
+      if (dialog && !topmost()) return;
       if (e.key === 'Escape') {
         onClose();
         return;

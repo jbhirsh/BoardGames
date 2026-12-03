@@ -1,9 +1,9 @@
-// A collection game's write-up, drafted by Claude for the owner to check
+// A game's write-up, drafted by Claude for the owner to check
 // (#391): Mutation.draftWriteUp drafts one and saves it, Query.writeUpDraft
 // reads it back, Mutation.publishWriteUp writes the owner's edit of it into
 // `games.detail` and Mutation.discardWriteUp throws it away. Every one is the
-// owner's alone, sent as JSON, and only for a game on Coming Soon or in the
-// collection. Removing a game deletes its draft with its other rows
+// owner's alone, sent as JSON, for a game on the wishlist, Coming Soon or in
+// the collection (#456). Removing a game deletes its draft with its other rows
 // (removal.ts).
 //
 // A draft is written from the game's row, the text of every rulebook it has
@@ -18,7 +18,7 @@
 //   - MODEL_REFUSED (502): Claude declined to write it;
 //   - DRAFT_UNUSABLE (502): its answer was cut off, or isn't a write-up;
 //   - MODEL_TIMEOUT (504): it took longer than WRITE_UP_TIMEOUT_MS;
-//   - NOT_IN_COLLECTION (409): the game isn't on Coming Soon or the shelf;
+//   - NOT_LISTED (409): the game was taken off the list;
 //   - INVALID_WRITE_UP (400): a published write-up breaks the section rules;
 //   - FORBIDDEN (403, context.ts's requireAdmin): not the owner, or not JSON.
 // A failure on Anthropic's side gets one immediate retry, within the same
@@ -29,7 +29,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { writeUpRuleProblems } from '../_db/collectionRules.js';
 import { games, writeUpDrafts } from '../_db/schema.js';
-import { COLLECTION, saveDraft, sourceOf } from '../_db/writeUpStore.js';
+import { WRITE_UP_PLACES, saveDraft, sourceOf } from '../_db/writeUpStore.js';
 import { SLUG_RE } from '../_lib/slug.js';
 import { sectionsProblem, trimmed, type DraftReply, type Section, type WriteUpSource } from '../_lib/writeUp.js';
 import { draftFrom, DraftRefused } from '../_lib/writeUpRun.js';
@@ -55,7 +55,23 @@ export interface DraftAnswer {
 
 type GameRow = typeof games.$inferSelect;
 
-/** The game `id` names, if it is on Coming Soon or the shelf; refused otherwise. */
+/**
+ * The game `id` names, if it is on the wishlist, Coming Soon or the shelf
+ * (#456: any game can have a write-up and a rulebook); a removed one is refused.
+ */
+export async function writeUpGame(db: LibSQLDatabase, id: unknown): Promise<GameRow> {
+  if (typeof id !== 'string' || !SLUG_RE.test(id)) throw new ApiError(400, 'invalid id');
+  const [game] = await db.select().from(games).where(eq(games.id, id));
+  if (!game) throw new ApiError(404, 'game not found');
+  if (game.status === 'removed') {
+    throw new ApiError(409, `${game.name} is ${PLACES[game.status]}, so it has no write-up here`, {
+      code: 'NOT_LISTED',
+    });
+  }
+  return game;
+}
+
+/** The game `id` names, if it is on Coming Soon or the shelf (its tool ideas' places); refused otherwise. */
 export async function collectionGame(db: LibSQLDatabase, id: unknown): Promise<GameRow> {
   if (typeof id !== 'string' || !SLUG_RE.test(id)) throw new ApiError(400, 'invalid id');
   const [game] = await db.select().from(games).where(eq(games.id, id));
@@ -92,11 +108,11 @@ async function draftOf(deps: WriteUpDeps, source: WriteUpSource) {
 /** Drafts the game's write-up and saves it, replacing any earlier draft; answers the draft. */
 export async function draftWriteUp(deps: WriteUpDeps, id: unknown): Promise<DraftAnswer> {
   const db = await deps.db();
-  const game = await collectionGame(db, id);
+  const game = await writeUpGame(db, id);
   const { sections, unsourced } = await draftOf(deps, await sourceOf(db, game));
   const row = { gameId: game.id, sections, unsourced, createdAt: (deps.now ?? Date.now)() };
   // The game may have been removed or moved while Claude drafted: the save
-  // writes the draft only if the game is still on Coming Soon or the shelf.
+  // writes the draft only if the game is still listed.
   if (!(await saveDraft(db, row))) throw new ApiError(409, `${game.name} was moved just now: look again`);
   return answerOf(row);
 }
@@ -104,7 +120,7 @@ export async function draftWriteUp(deps: WriteUpDeps, id: unknown): Promise<Draf
 /** The game's saved draft, or null. */
 export async function writeUpDraft(deps: Pick<WriteUpDeps, 'db'>, id: unknown): Promise<DraftAnswer | null> {
   const db = await deps.db();
-  const game = await collectionGame(db, id);
+  const game = await writeUpGame(db, id);
   const [row] = await db.select().from(writeUpDrafts).where(eq(writeUpDrafts.gameId, game.id));
   return row ? answerOf(row) : null;
 }
@@ -120,7 +136,7 @@ export async function publishWriteUp(
   sent: readonly Section[],
 ): Promise<Section[]> {
   const db = await deps.db();
-  const game = await collectionGame(db, id);
+  const game = await writeUpGame(db, id);
   const sections = trimmed(sent);
   const problem = writeUpRuleProblems(sections)[0] ?? sectionsProblem(sections);
   if (problem) throw new ApiError(400, `The write-up can't be published: ${problem}.`, { code: 'INVALID_WRITE_UP' });
@@ -128,7 +144,7 @@ export async function publishWriteUp(
     const written = await tx
       .update(games)
       .set({ detail: sections })
-      .where(and(eq(games.id, game.id), inArray(games.status, [...COLLECTION])))
+      .where(and(eq(games.id, game.id), inArray(games.status, [...WRITE_UP_PLACES])))
       .returning({ id: games.id });
     if (written.length === 0) throw new ApiError(409, `${game.name} was moved just now: look again`);
     await tx.delete(writeUpDrafts).where(eq(writeUpDrafts.gameId, game.id));
@@ -139,6 +155,6 @@ export async function publishWriteUp(
 /** Deletes the game's draft, if it has one. */
 export async function discardWriteUp(deps: Pick<WriteUpDeps, 'db'>, id: unknown): Promise<void> {
   const db = await deps.db();
-  const game = await collectionGame(db, id);
+  const game = await writeUpGame(db, id);
   await db.delete(writeUpDrafts).where(eq(writeUpDrafts.gameId, game.id));
 }

@@ -43,7 +43,7 @@ const start = (width: number, height: number): Place => ({
 
 const label = (c: BoxArtCover) => (c.year === undefined ? c.name : `${c.name} (${c.year})`);
 
-const roundButtonClass = `flex size-6 cursor-pointer items-center justify-center rounded-[50%] bg-dark/70 pb-0.5 text-[15px] leading-none text-on-fill hover:not-disabled:bg-dark/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-default disabled:opacity-40 ${tapTargetClass}`;
+const roundButtonClass = `flex size-6 cursor-pointer items-center justify-center rounded-[50%] bg-dark/70 pb-0.5 text-[14px] leading-none text-on-fill hover:not-disabled:bg-dark/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-default disabled:opacity-40 ${tapTargetClass}`;
 
 /** Small marks that stand in for words on the picker: the owner reads them at a glance. */
 const markProps = { viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': true, className: 'size-3.5' } as const;

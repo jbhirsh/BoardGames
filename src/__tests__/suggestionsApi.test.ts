@@ -18,11 +18,13 @@ import {
   previewEmailed,
   previewGame,
   suggestGame,
+  wishlist,
+  type EditInput,
   type SuggestionsDeps,
 } from '../../api/_resolvers/suggestions';
 import { listGames } from '../../api/_resolvers/games';
 import { ApiError } from '../../api/_resolvers/errors';
-import { bggInfo, games, ownerAwards, suggestions } from '../../api/_db/schema';
+import { bggInfo, games, ownerAwards, rulebooks, suggestions } from '../../api/_db/schema';
 import { resendMailer, type Mail } from '../../api/_lib/mail';
 import { reportError } from '../../api/_lib/sentry';
 import { parseThing, type GameDetails, type LookupResult } from '../../api/_lib/bgg';
@@ -91,6 +93,15 @@ const rows = async () => ({
   suggestions: await db.db.select().from(suggestions),
   info: await db.db.select().from(bggInfo),
 });
+
+/**
+ * editGame answers only the game's id and name: what the tests check is the
+ * row it left, with the note, as the wishlist answers it.
+ */
+async function editedRow(d: SuggestionsDeps, input: EditInput) {
+  const answer = await editGame(d, input);
+  return (await wishlist(d)).find((g) => g.id === answer.id)!;
+}
 
 describe('suggestGame', () => {
   it('stores a pending suggestion and emails the owner links that carry only its id', async () => {
@@ -590,8 +601,44 @@ describe('addGame', () => {
 describe('editGame', () => {
   beforeEach(() => seed(db.db, { gameRows: [curated(), curated({ id: 'azul', name: 'Azul', bggId: 230802 })] }));
 
+  it('reads an hours label as its long end, not as minutes (#456)', async () => {
+    await seed(db.db, { gameRows: [curated({ id: 'long', name: 'Long', bggId: 1, dur: '1–8 hrs', minutes: 480 })] });
+    expect(await editedRow(deps(), { id: 'long', details: { mins: 300 } })).toMatchObject({
+      minutes: 300,
+      dur: '300 min',
+    });
+  });
+
+  it('keeps a playing time range with its label, and the short end under the long one (#456)', async () => {
+    expect(await editedRow(deps(), { id: 'seti', details: { from: 30, mins: 45 } })).toMatchObject({
+      minutes: 45,
+      dur: '30–45 min',
+    });
+    // Left out, the short end stays; a single time follows the long end.
+    expect(await editedRow(deps(), { id: 'seti', details: { mins: 60 } })).toMatchObject({ dur: '30–60 min' });
+    expect(await editedRow(deps(), { id: 'azul', details: { mins: 20 } })).toMatchObject({ minutes: 20 });
+    expect(await editedRow(deps(), { id: 'seti', details: { from: 60, mins: 60 } })).toMatchObject({ dur: '60 min' });
+    const err = await refusal(editGame(deps(), { id: 'seti', details: { from: 90, mins: 60 } }));
+    expect([err.status, err.message]).toEqual([400, 'the shortest time can be at most the longest']);
+  });
+
+  it('files the game by what the owner sees, not by a section she picks, and saves the line as written (#456)', async () => {
+    expect(await editedRow(deps(), { id: 'seti', details: { kw: ['cooperative'] } })).toMatchObject({
+      section: 'coop',
+    });
+    // Naming a type still holds, as before.
+    expect(await editedRow(deps(), { id: 'seti', details: { type: 'heavy', kw: ['party'] } })).toMatchObject({
+      section: 'heavy',
+    });
+    expect(await editedRow(deps(), { id: 'seti', details: { short: ' Listen   up. ' } })).toMatchObject({
+      short: 'Listen up.',
+      bggSummary: false,
+    });
+    expect((await refusal(editGame(deps(), { id: 'seti', details: { short: 'x'.repeat(161) } }))).status).toBe(400);
+  });
+
   it('edits a game that was written into the site, keeping what the edit leaves out', async () => {
-    const edited = await editGame(deps(), {
+    const edited = await editedRow(deps(), {
       id: 'seti',
       game: 'SETI',
       details: { min: 2, desc: 'Search\n the   stars.', kw: ['strategy', 'thematic'], type: 'strategy' },
@@ -613,8 +660,8 @@ describe('editGame', () => {
   it('edits the note of the suggestion a game came from, and refuses one for a written entry', async () => {
     await seed(db.db, { suggestionRows: [pendingRow({ note: 'Old' })] });
     await decideSuggestion(deps(), { id: 'sug-aaaaaa', decision: 'approve', details: null });
-    expect(await editGame(deps(), { id: 'sug-aaaaaa', note: '  Calm   one ' })).toMatchObject({ note: 'Calm one' });
-    expect((await editGame(deps(), { id: 'sug-aaaaaa', note: '' })).note).toBe('');
+    expect(await editedRow(deps(), { id: 'sug-aaaaaa', note: '  Calm   one ' })).toMatchObject({ note: 'Calm one' });
+    expect((await editedRow(deps(), { id: 'sug-aaaaaa', note: '' })).note).toBe('');
     for (const [input, message] of [
       [{ id: 'seti', note: 'Hers' }, 'only a game suggested on the site has a note'],
       [{ id: 'sug-aaaaaa', note: null }, `note must be at most ${NOTE_MAX} characters`],
@@ -626,7 +673,7 @@ describe('editGame', () => {
   });
 
   it('files a game under "Suggested by friends" with type null', async () => {
-    expect((await editGame(deps(), { id: 'seti', details: { type: null } })).section).toBeNull();
+    expect((await editedRow(deps(), { id: 'seti', details: { type: null } })).section).toBeNull();
   });
 
   it.each([
@@ -667,7 +714,7 @@ describe('editGame, moving a game to another BoardGameGeek entry', () => {
 
   it("replaces the players, time, description, art and year with the entry's, keeping the keywords and section", async () => {
     const lookup = lookupById();
-    const edited = await editGame(deps({ lookupById: lookup }), { id: 'seti', details: { bgg: '453740' } });
+    const edited = await editedRow(deps({ lookupById: lookup }), { id: 'seti', details: { bgg: '453740' } });
     expect(lookup).toHaveBeenCalledWith(453740);
     expect(edited).toMatchObject({
       bggId: 453740,
@@ -685,7 +732,7 @@ describe('editGame, moving a game to another BoardGameGeek entry', () => {
   });
 
   it("stores the entry's weight and honours at once, so the card shows them", async () => {
-    await editGame(deps({ lookupById: lookupById() }), { id: 'seti', details: { bgg: '453740' } });
+    await editedRow(deps({ lookupById: lookupById() }), { id: 'seti', details: { bgg: '453740' } });
     expect((await rows()).info).toMatchObject([
       {
         bggId: 453740,
@@ -702,13 +749,13 @@ describe('editGame, moving a game to another BoardGameGeek entry', () => {
     const bare = Object.fromEntries(
       Object.entries(CONTAINER).filter(([key]) => key !== 'honours' && key !== 'summary'),
     ) as Found;
-    await editGame(deps({ lookupById: lookupById(found(bare)) }), { id: 'seti', details: { bgg: '453740' } });
+    await editedRow(deps({ lookupById: lookupById(found(bare)) }), { id: 'seti', details: { bgg: '453740' } });
     expect((await rows()).info).toMatchObject([{ bggId: 453740, honours: [], weight: 3.1, fetchedAt: 0 }]);
   });
 
   it('reads a boardgamegeek.com game link as its id', async () => {
     const lookup = lookupById();
-    await editGame(deps({ lookupById: lookup }), {
+    await editedRow(deps({ lookupById: lookup }), {
       id: 'seti',
       details: { bgg: 'https://boardgamegeek.com/boardgame/453740/container' },
     });
@@ -716,13 +763,13 @@ describe('editGame, moving a game to another BoardGameGeek entry', () => {
   });
 
   it("takes BGG's players, time and description when the edit leaves them as stored, and keeps what the owner changed", async () => {
-    const edited = await editGame(deps({ lookupById: lookupById() }), {
+    const edited = await editedRow(deps({ lookupById: lookupById() }), {
       id: 'seti',
       details: { bgg: '453740', min: 1, max: 4, mins: 160, desc: 'Search the stars.', kw: ['party'] },
     });
     // Sent as the form prefills them, equal to what is stored: BGG's replace them.
     expect(edited).toMatchObject({ minPlayers: 3, maxPlayers: 5, minutes: 90, description: 'Ports and ships.' });
-    const mine = await editGame(deps({ lookupById: lookupById() }), {
+    const mine = await editedRow(deps({ lookupById: lookupById() }), {
       id: 'seti',
       details: { bgg: '453740', min: 2, max: 4, mins: 45, desc: 'My words.' },
     });
@@ -740,7 +787,7 @@ describe('editGame, moving a game to another BoardGameGeek entry', () => {
     const bare = Object.fromEntries(
       Object.entries(CONTAINER).filter(([key]) => key !== 'img' && key !== 'year'),
     ) as Found;
-    const edited = await editGame(deps({ lookupById: lookupById(found(bare)) }), {
+    const edited = await editedRow(deps({ lookupById: lookupById(found(bare)) }), {
       id: 'seti',
       details: { bgg: '453740' },
     });
@@ -749,7 +796,7 @@ describe('editGame, moving a game to another BoardGameGeek entry', () => {
 
   it('counts a stored description with stray whitespace as unchanged when the form sends it back', async () => {
     await db.db.update(games).set({ description: '  Search   the stars. ' }).where(eq(games.id, 'seti'));
-    const edited = await editGame(deps({ lookupById: lookupById() }), {
+    const edited = await editedRow(deps({ lookupById: lookupById() }), {
       id: 'seti',
       details: { bgg: '453740', desc: 'Search the stars.' },
     });
@@ -758,7 +805,7 @@ describe('editGame, moving a game to another BoardGameGeek entry', () => {
 
   it('does not ask BGG when the id is the one the game already has', async () => {
     const lookup = lookupById();
-    const edited = await editGame(deps({ lookupById: lookup }), { id: 'seti', details: { bgg: '418059', mins: 30 } });
+    const edited = await editedRow(deps({ lookupById: lookup }), { id: 'seti', details: { bgg: '418059', mins: 30 } });
     expect(lookup).not.toHaveBeenCalled();
     expect(edited).toMatchObject({ bggId: 418059, minutes: 30, image: '/images/wishlist/seti.jpg' });
     expect((await rows()).info).toEqual([]);
@@ -868,6 +915,26 @@ describe('a name several BoardGameGeek games share', () => {
 });
 
 describe('listGames', () => {
+  it("carries a wishlist game's write-up and its indexed rulebooks, which any game can have (#456)", async () => {
+    await seed(db.db, {
+      gameRows: [
+        curated({ detail: [{ heading: 'The Idea', body: 'Listen.' }] }),
+        curated({ id: 'bare', name: 'Bare' }),
+      ],
+    });
+    await db.db.insert(rulebooks).values([
+      { key: 'seti-rules', gameId: 'seti', position: 0, inSite: true, size: 1024, hash: 'abcdef012345' },
+      { key: 'bare-rules', gameId: 'bare', position: 0 },
+    ]);
+    const { wishlist: wanted } = await listGames(deps(), 'https://store1.public.blob.vercel-storage.com');
+    const seti = wanted.find((g) => g.id === 'seti')!;
+    expect(seti.detail).toEqual([{ heading: 'The Idea', body: 'Listen.' }]);
+    expect(seti.rulebooks).toEqual([expect.objectContaining({ key: 'seti-rules', size: 1024 })]);
+    expect(seti.rulebooks[0]?.url).toContain('site/rules/seti-rules.pdf');
+    // Not indexed yet: listed with no address, as the collection's are.
+    expect(wanted.find((g) => g.id === 'bare')!.rulebooks).toEqual([expect.objectContaining({ url: null })]);
+  });
+
   it("names a wishlist game's art in the store once indexed, and keeps its old image field as it was", async () => {
     const art = { artPath: 'art/seti-0123456789ab.webp', artHash: '0123456789ab' };
     await seed(db.db, {

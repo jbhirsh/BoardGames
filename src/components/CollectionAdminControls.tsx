@@ -1,11 +1,12 @@
 import { useId, useState } from 'react';
-import type { Game, GroupId } from '../data/types';
+import type { Game } from '../data/types';
 import { focusSection } from '../client/focus';
 import { useAuth } from '../context/useAuth';
 import { useGames } from '../context/useGames';
-import { moveGame, removeGame, setCollectionDetails } from '../client/adminApi';
+import { removeGame } from '../client/adminApi';
+import { fromGame } from '../utils/editTarget';
 import ConfirmRemove from './ConfirmRemove';
-import MoveSheet from './MoveSheet';
+import EditGameSheet from './EditGameSheet';
 import Notice from './Notice';
 import { BinIcon, PencilIcon } from './Icons';
 import { binOpenClass, ownerIconClass } from './sharedClasses';
@@ -14,9 +15,8 @@ import { binOpenClass, ownerIconClass } from './sharedClasses';
  * The owner's Edit and Remove on every collection game, on the shelf or on
  * Coming Soon, imported or moved from the wishlist (#375): a pencil and a
  * bin, as on the wishlist (AdminItemControls), each named in full ("Edit
- * Root"). Edit opens MoveSheet's Change details: the group, and on Coming
- * Soon the due label and "It's arrived", which moves the game to the shelf
- * as it saves. Remove asks first, then takes the game off the list. Each
+ * Root"). Edit opens the one edit sheet (EditGameSheet, #456), which also
+ * moves a game on Coming Soon to the collection. Remove asks first, then takes the game off the list. Each
  * change reloads the games query, so the game appears where it now
  * belongs; a refusal (moved already, say, from another tab) shows in a
  * Notice under the buttons. Renders nothing unless the owner is signed in.
@@ -50,21 +50,6 @@ function Controls({ game, className }: { game: Game; className: string }) {
     setBusy(false);
     if (result.ok) left();
     else setError(result.error);
-  };
-
-  /**
-   * Saves the group and due label, or, with It's arrived ticked, moves the
-   * game to the shelf with the group in one request, so a refused move
-   * changes nothing (its due label stays).
-   */
-  const save = async (group: GroupId, arriving: string, arrived: boolean) => {
-    const result = arrived
-      ? await moveGame(game.slug, 'owned', { group })
-      : await setCollectionDetails(game.slug, group, arriving);
-    if (!result.ok) return result.error;
-    if (arrived) left();
-    else reload();
-    return null;
   };
 
   return (
@@ -108,19 +93,7 @@ function Controls({ game, className }: { game: Game; className: string }) {
         />
       )}
       {error && <Notice tone="error">{error}</Notice>}
-      {changing && (
-        <MoveSheet
-          name={game.name}
-          title="Change details"
-          submitLabel="Save"
-          group={game.group}
-          arriving={game.arriving ?? ''}
-          dueLabel={onItsWay}
-          arrivedChoice={onItsWay}
-          onSubmit={save}
-          onClose={() => setChanging(false)}
-        />
-      )}
+      {changing && <EditGameSheet target={fromGame(game)} onClose={() => setChanging(false)} />}
     </div>
   );
 }

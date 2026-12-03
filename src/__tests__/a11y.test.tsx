@@ -284,9 +284,9 @@ describe('accessibility', () => {
         await screen.findByRole('button', { name: 'Approve Ark Nova' }, slow);
         await screen.findByText('Plan and build a modern zoo.', undefined, slow);
         await screen.findByText(/had no match for “Arkham Horry”/, undefined, slow);
-        // The per-entry edit form is the densest admin control; scan it open.
+        // The edit sheet is the densest admin control; scan it open.
         fireEvent.click(await screen.findByRole('button', { name: 'Edit Root' }, slow));
-        await screen.findByRole('form', { name: 'Edit Root' }, slow);
+        await screen.findByRole('dialog', { name: 'Edit Root' }, slow);
         const results = await axe(container, axeOptions);
         expect(results).toHaveNoViolations();
       } finally {

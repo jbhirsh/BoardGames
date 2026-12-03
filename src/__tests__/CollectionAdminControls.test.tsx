@@ -9,8 +9,8 @@ import { collectionGame } from '../data/collection';
 import type { Game } from '../data/types';
 
 // What the owner can do with any collection game, imported or moved from the
-// wishlist on the site (#375): Edit (Change details, and It's arrived on
-// Coming Soon) and Remove.
+// wishlist on the site (#375): the one edit sheet, with Where to move it
+// on, and Remove.
 
 const base = ANSWERED[0];
 const moved = (over: Partial<typeof base> = {}): Game =>
@@ -80,81 +80,19 @@ describe('CollectionAdminControls', () => {
     expect(screen.getByRole('button', { name: 'Edit Root' })).toHaveClass('size-8');
   });
 
-  it('changes the group and due label from the dialog, starting from what it has', async () => {
-    const spy = stubGraphql({ SetCollectionDetails: () => ({ setCollectionDetails: { id: 'root' } }) });
-    const { reload } = renderControls(moved());
+  it('opens the one edit sheet, on Coming Soon and on the shelf alike, with its Where switch at the game’s place', () => {
+    renderControls(moved());
     fireEvent.click(screen.getByRole('button', { name: 'Edit Root' }));
-    const sheet = screen.getByRole('dialog', { name: 'Change details: Root' });
-    expect(within(sheet).getByRole('radio', { name: 'Strategy' })).toBeChecked();
-    expect(within(sheet).getByLabelText('When is it due? (optional)')).toHaveValue('December 2');
-    expect(within(sheet).getByRole('checkbox', { name: 'It’s arrived: move it to the shelf' })).not.toBeChecked();
-    fireEvent.click(within(sheet).getByRole('radio', { name: 'Cooperative' }));
-    fireEvent.change(within(sheet).getByLabelText('When is it due? (optional)'), { target: { value: '' } });
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
-    expect(operations(spy).map((o) => o.operationName)).toEqual(['SetCollectionDetails']);
-    expect(lastSent(spy)).toEqual({
-      op: 'SetCollectionDetails',
-      variables: { id: 'root', group: 'coop', arriving: null },
-    });
-  });
-
-  it('on the shelf, asks for the group alone, with no due label or It’s arrived', () => {
+    const sheet = screen.getByRole('dialog', { name: 'Edit Root' });
+    expect(within(sheet).getByRole('radio', { name: 'Coming soon' })).toBeChecked();
+    // Forward only: the wishlist is behind it.
+    expect(within(sheet).getByRole('radio', { name: 'Wishlist' })).toBeDisabled();
+    cleanup();
     renderControls(moved({ status: 'OWNED', arriving: null }));
     fireEvent.click(screen.getByRole('button', { name: 'Edit Root' }));
-    const sheet = screen.getByRole('dialog', { name: 'Change details: Root' });
-    expect(within(sheet).queryByLabelText('When is it due? (optional)')).not.toBeInTheDocument();
-    expect(within(sheet).queryByRole('checkbox')).not.toBeInTheDocument();
-  });
-
-  /** Opens Edit, ticks It's arrived and saves: the sheet it saved from. */
-  const saveArrived = () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Root' }));
-    const sheet = screen.getByRole('dialog', { name: 'Change details: Root' });
-    fireEvent.click(within(sheet).getByRole('radio', { name: 'Cooperative' }));
-    fireEvent.click(within(sheet).getByRole('checkbox', { name: 'It’s arrived: move it to the shelf' }));
-    // A game on the shelf has no due label: the field goes while it's ticked.
-    expect(within(sheet).queryByLabelText('When is it due? (optional)')).not.toBeInTheDocument();
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
-    return sheet;
-  };
-
-  it('It’s arrived moves the game to the shelf with its group in one request, and hands focus to the list', async () => {
-    const spy = stubGraphql({ MoveGame: () => ({ moveGame: { id: 'root', status: 'OWNED' } }) });
-    renderHeading('Our Collection');
-    const { reload } = renderControls(moved());
-    saveArrived();
-    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
-    // The game is about to leave Coming Soon: focus moves to the list's heading, not to the page.
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Our Collection' })).toHaveFocus());
-    expect(operations(spy).map((o) => [o.operationName, o.variables])).toEqual([
-      ['MoveGame', { id: 'root', to: 'OWNED', group: 'coop', arriving: null }],
-    ]);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-
-  it('shows a refused move in the dialog, keeping it open, having changed nothing else', async () => {
-    const spy = stubGraphql({ MoveGame: () => gqlError('Root is in our collection now', 'CONFLICT', 409) });
-    const { reload } = renderControls(moved());
-    const sheet = saveArrived();
-    expect(await within(sheet).findByRole('alert')).toHaveTextContent('Root is in our collection now');
-    // No SetCollectionDetails went first, so the due label and group are as they were.
-    expect(operations(spy).map((o) => o.operationName)).toEqual(['MoveGame']);
-    expect(reload).not.toHaveBeenCalled();
-    expect(screen.getByRole('dialog', { name: 'Change details: Root' })).toBe(sheet);
-  });
-
-  it('shows a refused change in the dialog and does not reload', async () => {
-    const spy = stubGraphql({
-      SetCollectionDetails: () => gqlError('Root is taken off the list now', 'CONFLICT', 409),
-    });
-    const { reload } = renderControls(moved());
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Root' }));
-    const sheet = screen.getByRole('dialog', { name: 'Change details: Root' });
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
-    expect(await within(sheet).findByRole('alert')).toHaveTextContent('Root is taken off the list now');
-    expect(reload).not.toHaveBeenCalled();
-    expect(operations(spy).map((o) => o.operationName)).toEqual(['SetCollectionDetails']);
+    expect(
+      within(screen.getByRole('dialog', { name: 'Edit Root' })).getByRole('radio', { name: 'Collection' }),
+    ).toBeChecked();
   });
 
   it.each([

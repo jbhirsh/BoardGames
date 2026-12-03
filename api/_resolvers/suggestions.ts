@@ -51,6 +51,8 @@
 // ignored. Every function takes { db, mailer, baseUrl, lookup,
 // spelling, item } so tests pass fakes, and refuses with an ApiError.
 
+import { parseArrives } from '../_lib/arrives.js';
+import { inferGroup, inferSectionFromEdit } from '../_lib/section.js';
 import * as Sentry from '@sentry/node';
 import { randomBytes } from 'node:crypto';
 import { and, desc, eq, inArray, ne } from 'drizzle-orm';
@@ -72,6 +74,7 @@ import {
   NAME_RE,
   NOTE_MAX,
   PLAYERS_MAX,
+  SHORT_MAX,
   WISHLIST_SECTION_IDS,
   type WishlistSection,
 } from '../_lib/limits.js';
@@ -173,6 +176,8 @@ interface Details {
   min: number;
   max: number;
   mins: number;
+  /** The short end of a playing time range; the same as `mins` for one number. */
+  from: number;
   desc: string;
   kw: string[];
   img?: string;
@@ -205,6 +210,9 @@ function mergeDetails(base: Details, raw: unknown): { ok: true; details: Details
   if (min === null || max === null || min > max)
     return { ok: false, error: `players must be whole numbers from 1 to ${PLAYERS_MAX}, min at most max` };
   if (mins === null) return { ok: false, error: `minutes must be a whole number from 0 to ${MINS_MAX}` };
+  // Left out, the short end stays (kept at or under the long one), and a single time follows the long end.
+  const from = int(d.from, 0, MINS_MAX, base.from === base.mins ? mins : Math.min(base.from, mins));
+  if (from === null || from > mins) return { ok: false, error: 'the shortest time can be at most the longest' };
   let desc = base.desc;
   if (d.desc !== undefined) {
     // Normalise first: the edit form's textarea sends newlines, which are
@@ -229,11 +237,11 @@ function mergeDetails(base: Details, raw: unknown): { ok: true; details: Details
     if (d.type !== null && !isSection(d.type)) return { ok: false, error: 'unknown wishlist type' };
     section = d.type === null ? undefined : d.type;
   }
-  return { ok: true, details: { ...base, min, max, mins, desc, kw, section } };
+  return { ok: true, details: { ...base, min, max, mins, from, desc, kw, section } };
 }
 
 const IMG_MAX = 500;
-const EMPTY: Details = { min: 1, max: PLAYERS_MAX, mins: 0, desc: '', kw: [] };
+const EMPTY: Details = { min: 1, max: PLAYERS_MAX, mins: 0, from: 0, desc: '', kw: [] };
 
 /**
  * Details the owner previewed, sent back with an add or an approval so the
@@ -282,11 +290,25 @@ const fromLookup = (d: GameDetails): Details => ({
   min: d.min,
   max: d.max,
   mins: d.mins,
+  from: d.mins,
   desc: d.desc,
   kw: d.kw,
   ...(d.img === undefined ? {} : { img: d.img }),
   section: d.section,
 });
+
+/** The short end of a playing time label ("30–45 min" is 30), or the long end when it names one number. */
+function minutesFrom(dur: string | null, mins: number): number {
+  // A label in hours ("1–8 hrs") isn't a count of minutes.
+  const m = /^(\d+)\s*[–-]\s*\d+\s*min/.exec(dur ?? '');
+  return m ? Number(m[1]) : mins;
+}
+
+/** A playing time as a card says it: "45 min", "30–45 min", none when unknown. */
+function durLabel(from: number, mins: number): string | null {
+  if (mins <= 0) return null;
+  return from > 0 && from < mins ? `${from}–${mins} min` : `${mins} min`;
+}
 
 /** What a card shows for players: "2–4", "3+" for 99, none when unknown. */
 function playersLabel(min: number, max: number): string {
@@ -1061,7 +1083,18 @@ export interface EditInput {
   /** The note of the suggestion the game came from; a written entry has none. */
   note?: unknown;
   details?: unknown;
+  /** The date a game on Coming Soon is due, as the date picker sends it; blank clears it. */
+  arriving?: unknown;
 }
+
+/** The game an edit answers. */
+export interface Edited {
+  id: string;
+  name: string;
+}
+
+/** The statuses the owner can edit a game in: all but a removed one (#456). */
+const EDITABLE = ['wanted', 'arriving', 'owned'] as const;
 
 /**
  * The BGG entry an edit moves a game to, or null when it is the one the
@@ -1087,14 +1120,20 @@ async function moveTo(deps: SuggestionsDeps, game: GameRowType, raw: unknown) {
   };
 }
 
-/** The owner editing how a wishlist game reads, whichever way it got there, and the note it came with. */
-export async function editGame(deps: SuggestionsDeps, input: EditInput): Promise<WishlistGame> {
+/**
+ * The owner editing how a game reads, whether it is on the wishlist, on
+ * Coming Soon or in the collection (#456), and the note it came with. Players
+ * and playing time are kept in step with their labels ("2–4", "30–45 min"),
+ * and the heading a game files under follows from them and its keywords
+ * (api/_lib/section.ts) whenever one of those changes: the owner picks none.
+ */
+export async function editGame(deps: SuggestionsDeps, input: EditInput): Promise<Edited> {
   const db = await deps.db();
   const now = deps.now ?? (() => Date.now());
   const pick = pickOf(
     input.details && typeof input.details === 'object' ? (input.details as { art?: unknown }).art : undefined,
   );
-  const game = await loadGame(db, input.id);
+  const game = await loadGame(db, input.id, EDITABLE);
   const deadline = artDeadline(deps, pick, game.name);
   const fields: Partial<typeof games.$inferInsert> = {};
   if (input.game !== undefined) {
@@ -1110,6 +1149,7 @@ export async function editGame(deps: SuggestionsDeps, input: EditInput): Promise
       min: game.minPlayers,
       max: game.maxPlayers,
       mins: game.minutes,
+      from: minutesFrom(game.dur, game.minutes),
       desc: game.description,
       kw: game.keywords,
       ...(isSection(game.section) ? { section: game.section } : {}),
@@ -1122,7 +1162,7 @@ export async function editGame(deps: SuggestionsDeps, input: EditInput): Promise
     const kept = (differs: boolean, mine: Details, theirs: Details | undefined) =>
       moved && theirs && !differs ? theirs : mine;
     const players = kept(d.min !== game.minPlayers || d.max !== game.maxPlayers, d, moved?.details);
-    const time = kept(d.mins !== game.minutes, d, moved?.details);
+    const time = kept(d.mins !== game.minutes || d.from !== base.from, d, moved?.details);
     const text = kept(d.desc !== tidy(game.description), d, moved?.details);
     Object.assign(fields, {
       minPlayers: players.min,
@@ -1142,7 +1182,34 @@ export async function editGame(deps: SuggestionsDeps, input: EditInput): Promise
     if (players.min !== game.minPlayers || players.max !== game.maxPlayers) {
       fields.players = playersLabel(players.min, players.max);
     }
-    if (time.mins !== game.minutes) fields.dur = time.mins > 0 ? `${time.mins} min` : null;
+    const rawShort = (input.details as { short?: unknown }).short;
+    if (rawShort !== undefined) {
+      const line = typeof rawShort === 'string' ? tidy(rawShort) : null;
+      if (line === null || line.length > SHORT_MAX || /[\p{C}]/u.test(line))
+        throw new ApiError(400, `the short description must be at most ${SHORT_MAX} characters`);
+      // Saved as written: BoardGameGeek's summary no longer stands in for it.
+      // A game on Coming Soon or the shelf keeps a line: its card can't be blank.
+      const blank = line === '' && game.status !== 'wanted';
+      if (!blank && line !== (game.short ?? ''))
+        Object.assign(fields, { short: line === '' ? null : line, bggSummary: false });
+    }
+    if (time.mins !== game.minutes || time.from !== base.from) fields.dur = durLabel(time.from, time.mins);
+    // The heading follows the facts the owner sees, unless she names one (a wishlist edit's `type`).
+    const facts = { max: players.max, mins: time.mins, kw: d.kw };
+    const changed =
+      players.max !== game.maxPlayers ||
+      time.mins !== game.minutes ||
+      [...d.kw].sort().join() !== [...game.keywords].sort().join();
+    if (game.status === 'wanted') {
+      const named = (input.details as { type?: unknown }).type !== undefined;
+      if (!named && changed) fields.section = inferSectionFromEdit(facts);
+    } else if (changed) {
+      fields.collectionGroup = inferGroup(facts);
+    }
+  }
+  if (input.arriving !== undefined) {
+    if (game.status !== 'arriving') throw new ApiError(400, `${game.name} isn't on its way, so it has no arrival date`);
+    fields.arriving = parseArrives(input.arriving);
   }
   let note: string | undefined;
   if (input.note !== undefined) {
@@ -1167,7 +1234,9 @@ export async function editGame(deps: SuggestionsDeps, input: EditInput): Promise
   if (picked) Object.assign(fields, { artPath: picked.artPath, artHash: picked.artHash });
   if (Object.keys(fields).length === 0 && note === undefined) throw new ApiError(400, 'nothing to change');
   await writing(deps, db, picked, game.name, async () => {
-    row(gameRow, { ...game, ...fields }, `${game.name}'s row`);
+    // An imported game's `image` is the collection's own file, which the wishlist's rule refuses: not checked unless it changed.
+    const image = game.status !== 'wanted' && fields.image === undefined ? { image: null } : {};
+    row(gameRow, { ...game, ...fields, ...image }, `${game.name}'s row`);
     await db.transaction(async (tx) => {
       if (Object.keys(fields).length > 0) {
         const updated = await tx.update(games).set(fields).where(eq(games.id, game.id)).returning({ id: games.id });
@@ -1183,6 +1252,5 @@ export async function editGame(deps: SuggestionsDeps, input: EditInput): Promise
   });
   // The art it replaced is no one's now (production only, as Remove deletes files).
   if (picked && game.artPath && game.artPath !== picked.artPath) await dropUnusedArt(deps, db, game.artPath);
-  const [listed] = (await wishlist(deps)).filter((g) => g.id === game.id);
-  return listed;
+  return { id: game.id, name: fields.name ?? game.name };
 }

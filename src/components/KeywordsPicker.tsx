@@ -28,7 +28,7 @@ export default function KeywordsPicker({ value, onToggle }: Props) {
       <PickerRow
         label="Keywords"
         trailing={chosenIds(value).map((id) => (
-          <span key={id} className="rounded-full bg-blue-bg2 px-2 py-0.5 text-[12px] text-blue">
+          <span key={id} className="rounded-full bg-blue-bg2 px-2.5 py-1 text-[12px] leading-4 text-blue">
             {KW[id]}
           </span>
         ))}
