@@ -95,8 +95,6 @@ export const DUR_PILL_LABELS: Record<DurationCategory, string> = {
   long: 'Long',
 };
 
-export const PLAYER_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
-
 /** "1 player", "4 players". */
 export function playersLabel(n: number): string {
   return n === 1 ? '1 player' : `${n} players`;

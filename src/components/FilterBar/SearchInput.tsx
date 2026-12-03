@@ -5,7 +5,7 @@ export default function SearchInput() {
   const { state, dispatch } = useFilter();
 
   return (
-    <div className="relative min-w-0 flex-1 sm:flex-[1_1_100%] [&>svg]:pointer-events-none [&>svg]:absolute [&>svg]:top-1/2 [&>svg]:left-3.5 [&>svg]:-translate-y-1/2 [&>svg]:text-text3">
+    <div className="relative min-w-0 flex-1 sm:max-w-115 sm:flex-[1_1_16rem] [&>svg]:pointer-events-none [&>svg]:absolute [&>svg]:top-1/2 [&>svg]:left-3.5 [&>svg]:-translate-y-1/2 [&>svg]:text-text3">
       <SearchIcon />
       {/* autocorrect off so iOS does not rewrite game names mid-search */}
       <input

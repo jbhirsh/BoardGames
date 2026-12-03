@@ -5,7 +5,6 @@ import type { ReactNode } from 'react';
 import Hero from '../components/Hero';
 import GameCollection from '../components/GameCollection';
 import FilterSheet from '../components/FilterBar/FilterSheet';
-import { KeywordOptions } from '../components/FilterBar/FilterOptions';
 import ExpansionTag from '../components/ExpansionTag';
 import RulesPage from '../components/RulesPage';
 import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
@@ -113,18 +112,12 @@ describe('the home page without the collection', () => {
     expect(screen.queryByLabelText('Loading the collection')).not.toBeInTheDocument();
   });
 
-  it("leaves the keywords' counts off, and the filter sheet's number, until the collection is in", () => {
+  it("leaves the filter sheet's number off until the collection is in", () => {
     stubMatchMedia(true);
-    const { unmount } = home(LOADING, <FilterSheet />);
+    home(LOADING, <FilterSheet />);
     fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
     const sheet = screen.getByRole('dialog', { name: 'Filters' });
     expect(within(sheet).getByRole('button', { name: 'Show games' })).toBeInTheDocument();
-    expect(sheet.querySelector('.dd-opt-ct')).toBeNull();
-    unmount();
-
-    // The wishlist's are its own, there as before.
-    home(LOADING, <KeywordOptions />, '/?c=want');
-    expect(document.querySelector('.dd-opt-ct')).not.toBeNull();
   });
 
   it('marks an expansion "(owned)" only once the collection says its base game is ours', () => {

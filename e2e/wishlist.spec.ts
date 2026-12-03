@@ -32,7 +32,7 @@ test('the wishlist sorts by most votes, marks expansions and jumps to the sugges
   await page.goto('/?c=want');
   // The stubbed counts: Splendor 3, the friend's suggestion 1, the rest 0.
   await expect(page.getByRole('button', { name: 'Vote for Splendor (3 votes)' })).toBeEnabled();
-  await page.getByRole('button', { name: 'A→Z', exact: true }).click();
+  await page.getByRole('button', { name: /^Sort/ }).click();
   await page.getByRole('radio', { name: 'Most votes' }).click();
   await expect(page).toHaveURL(/[?&]s=votes/);
   const rows = page.getByRole('button', { name: /^Show details for / });
@@ -41,7 +41,7 @@ test('the wishlist sorts by most votes, marks expansions and jumps to the sugges
 
   // Back to the collection, which has no votes to sort by.
   await page.getByRole('button', { name: 'We own' }).click();
-  await expect(page.getByRole('button', { name: 'A→Z', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Sort/ })).toBeVisible();
   await page.getByRole('button', { name: 'We want' }).click();
 
   // A list row carries its tags twice, one copy for narrow widths; CSS shows one.
