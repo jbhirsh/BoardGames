@@ -44,6 +44,28 @@ function renderCells(overrides: Partial<Props> = {}, onRowClick = vi.fn()) {
 }
 
 describe('TableRowCells', () => {
+  it('shows at most four keyword tiles: three and a "+N" that opens the rest and moves focus onto them', () => {
+    renderCells({ kw: ['strategy', 'abstract', 'family', 'party', 'word'] });
+    const tags = () => screen.getAllByRole('button', { pressed: false });
+    expect(tags()).toHaveLength(3);
+    const more = screen.getByRole('button', { name: 'Show 2 more keywords' });
+    expect(more).toHaveTextContent('+2');
+    expect(more).not.toHaveAttribute('aria-pressed');
+
+    fireEvent.click(more);
+
+    expect(screen.queryByRole('button', { name: /more keywords/ })).not.toBeInTheDocument();
+    expect(tags()).toHaveLength(5);
+    expect(tags()[2]).not.toHaveFocus();
+    expect(tags()[3]).toHaveFocus();
+  });
+
+  it('shows every keyword when there are four or fewer, with no "+N"', () => {
+    renderCells({ kw: ['strategy', 'abstract', 'family', 'party'] });
+    expect(screen.getAllByRole('button', { pressed: false })).toHaveLength(4);
+    expect(screen.queryByRole('button', { name: /more keywords/ })).not.toBeInTheDocument();
+  });
+
   it("shows the game's own time on the duration pill and names the budget it filters to", () => {
     renderCells({ dur: '20 min', mins: 20 });
     const pill = screen.getByRole('button', { name: '20 min: show games up to 30 min' });
