@@ -1,0 +1,132 @@
+import { describe, expect, it } from 'vitest';
+import { TEAM_GAMES } from '../data/scoreCalculators';
+import { bandFor, emptyTurn, freshSave, readTeamSave, teamStanding, turnPoints } from '../utils/teamPad';
+
+const taboo = TEAM_GAMES.taboo;
+const poetry = TEAM_GAMES['poetry-for-neanderthals'];
+const carols = TEAM_GAMES['caroling-charades'];
+
+describe('what a turn is worth', () => {
+  it("scores Taboo's guessed cards to the team and a squeak to the other team (p. 2)", () => {
+    expect(turnPoints(taboo, false, [5, 2])).toEqual({ own: 5, other: 2 });
+  });
+
+  it("scores Poetry's words 1 and phrases 3, a caught or skipped card to the other team (pp. 1–2)", () => {
+    expect(turnPoints(poetry, false, [4, 2, 1])).toEqual({ own: 10, other: 1 });
+  });
+
+  it("takes a point off a two-player Poet's turn for each skip, never to the other player", () => {
+    expect(turnPoints(poetry, true, [4, 2, 3])).toEqual({ own: 7, other: 0 });
+  });
+
+  it('counts Caroling Charades by the card', () => {
+    expect(turnPoints(carols, false, [6])).toEqual({ own: 6, other: 0 });
+  });
+});
+
+describe('where a game stands', () => {
+  it('starts on team 1 in round 1, with nothing over', () => {
+    expect(teamStanding(taboo, false, 3, [])).toMatchObject({
+      scores: [0, 0],
+      turn: 0,
+      round: 1,
+      rounds: 3,
+      over: false,
+      winner: -1,
+    });
+  });
+
+  it('hands the turn on, a squeak scoring for the other team', () => {
+    const s = teamStanding(taboo, false, 3, [
+      [5, 2],
+      [4, 0],
+    ]);
+    expect(s.scores).toEqual([5 + 0, 2 + 4]);
+    expect(s).toMatchObject({ turn: 0, round: 2, over: false });
+  });
+
+  it('ends after equal turns with the most points winning', () => {
+    const log = [
+      [5, 0],
+      [4, 0],
+      [6, 1],
+      [3, 0],
+      [5, 0],
+      [2, 0],
+    ];
+    const s = teamStanding(taboo, false, 3, log);
+    expect(s.scores).toEqual([16 + 0, 9 + 1]);
+    expect(s).toMatchObject({ over: true, winner: 0, total: 16 });
+  });
+
+  it('does not end between teams on the last round', () => {
+    expect(teamStanding(taboo, false, 1, [[5, 0]]).over).toBe(false);
+  });
+
+  it('plays a tie on with one more turn each', () => {
+    const tied = [
+      [3, 0],
+      [3, 0],
+    ];
+    const s = teamStanding(taboo, false, 1, tied);
+    expect(s).toMatchObject({ over: false, round: 2, rounds: 2, winner: -1 });
+    expect(teamStanding(taboo, false, 1, [...tied, [4, 0], [2, 0]])).toMatchObject({ over: true, winner: 0 });
+  });
+
+  it('adds both two-player turns onto one slate and ends after each has been Poet', () => {
+    const log = [
+      [5, 2, 0],
+      [4, 1, 1],
+      [3, 0, 0],
+      [2, 1, 2],
+    ];
+    const s = teamStanding(poetry, true, 2, log);
+    expect(s.scores).toEqual([5 + 6 + 3, 4 + 3 - 1 + 2 + 3 - 2]);
+    expect(s).toMatchObject({ over: true, winner: -1, total: 14 + 9 });
+    expect(teamStanding(poetry, true, 2, log.slice(0, 3)).over).toBe(false);
+  });
+});
+
+describe("Poetry's ratings (p. 2)", () => {
+  const bands = poetry.bands!;
+  it.each([
+    [0, 'This Team Bad'],
+    [10, 'This Team Bad'],
+    [11, 'Team Is So-So At Make Words'],
+    [20, 'Team Is So-So At Make Words'],
+    [30, 'Team Is So-So At Make Words'],
+    [31, 'Team Have Much Big Brain'],
+    [49, 'Team Have Much Big Brain'],
+    [50, 'A Stunning Evolutionary Exemplar'],
+    [120, 'A Stunning Evolutionary Exemplar'],
+  ])('rates %i as %s', (total, name) => {
+    expect(bandFor(bands, total)).toBe(name);
+  });
+
+  it('rates a negative total as the lowest', () => {
+    expect(bandFor(bands, -4)).toBe('This Team Bad');
+  });
+});
+
+describe('a saved game', () => {
+  it('reads back what a fresh game writes', () => {
+    const save = freshSave(taboo);
+    expect(readTeamSave('taboo', JSON.parse(JSON.stringify(save)))).toEqual(save);
+  });
+
+  it.each([
+    ['not an object', 'x'],
+    ['a turn of the wrong size', { ...freshSave(taboo), log: [[1]] }],
+    ['a negative count', { ...freshSave(taboo), draft: [-1, 0] }],
+    ['no turns each', { ...freshSave(taboo), turns: 0 }],
+    ['two players at a game with one team', { ...freshSave(taboo), two: true }],
+    ['a name that is not text', { ...freshSave(taboo), names: [1, 2] }],
+  ])('refuses %s', (_, v) => {
+    expect(readTeamSave('taboo', v)).toBeNull();
+  });
+
+  it("reads Poetry's two-player turns, three kinds like the teams'", () => {
+    const save = { ...freshSave(poetry), two: true, draft: emptyTurn(poetry, true) };
+    expect(readTeamSave('poetry-for-neanderthals', save)).toEqual(save);
+  });
+});
