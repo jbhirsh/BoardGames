@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from 'react';
 import type { KeywordId, WishlistItem } from '../data/types';
-import { KW, WISHLIST_SECTIONS, WISHLIST_TYPES } from '../data/keywords';
+import { WISHLIST_SECTIONS, WISHLIST_TYPES } from '../data/keywords';
 import { DESC_MAX, GAME_MAX, GAME_MIN, MINS_MAX, PLAYERS_MAX } from '../data/suggestionLimits';
 import { useAuth } from '../context/useAuth';
 import { useWishlistItems } from '../context/useWishlistItems';
@@ -18,8 +18,8 @@ import { lookupNotice, type PreviewDetails } from '../utils/lookupNotice';
 import { groupForSection } from '../utils/moveGroup';
 import BggMatchSheet from './BggMatchSheet';
 import BoxArtPicker from './BoxArtPicker';
+import KeywordsPicker from './KeywordsPicker';
 import MoveSheet from './MoveSheet';
-import PreviewCard from './PreviewCard';
 import { BinIcon, BoxIcon, PencilIcon } from './Icons';
 import ConfirmRemove from './ConfirmRemove';
 import { binOpenClass, ownerIconClass } from './sharedClasses';
@@ -31,7 +31,8 @@ import {
   adminMutedClass,
   fieldClass,
   fieldLabelClass,
-  fieldsClass,
+  sheetMainClass,
+  sheetQuietClass,
 } from './formClasses';
 
 interface Props {
@@ -187,6 +188,8 @@ function EditForm({ item, onDone }: Props & { onDone: () => void }) {
   const [bggError, setBggError] = useState<string | null>(null);
   // The cover the owner picked and framed for the box art; without one the art stays as it is.
   const [art, setArt] = useState<BoxArtPick | null>(null);
+  const [artOpen, setArtOpen] = useState(false);
+  const [artSrc, setArtSrc] = useState<string | null>(null);
 
   // The picked game's players, time and description fill the form, as saving
   // will store them; whatever the owner then types over them is kept.
@@ -278,108 +281,166 @@ function EditForm({ item, onDone }: Props & { onDone: () => void }) {
     reload();
   };
 
+  const facts = shownMatch
+    ? [
+        `${shownMatch.min === shownMatch.max ? shownMatch.min : `${shownMatch.min}–${shownMatch.max}`} players`,
+        ...(shownMatch.mins > 0 ? [`${shownMatch.mins} min`] : []),
+        ...(shownMatch.year === undefined ? [] : [`${shownMatch.year}`]),
+      ].join(' · ')
+    : '';
+  const numberClass = `${fieldClass} h-9 w-16 text-center`;
+  const rowClass = 'flex min-h-14 items-center gap-3 px-3 py-2';
   return (
     <form
-      className="mt-2 rounded-lg border border-border bg-bg2 p-3.5"
+      className="mt-2 rounded-xl border border-border bg-bg2 p-3.5"
       onSubmit={save}
       aria-label={`Edit ${item.name}`}
     >
-      <div className={fieldsClass}>
-        <span className={fieldLabelClass}>BoardGameGeek</span>
-        <div className="flex flex-col gap-2">
-          {shownMatch ? (
-            <PreviewCard details={shownMatch} className="mt-0" />
-          ) : (
-            <p className={adminMutedClass}>Not matched to a BoardGameGeek game yet.</p>
-          )}
-          <div className={adminActionsClass}>
-            <button type="button" className={adminGhostClass} disabled={searching} onClick={() => void findMatches()}>
-              {searching ? 'Looking up…' : 'Change match'}
-            </button>
-            <button
-              type="button"
-              className="cursor-pointer text-[12px] text-blue underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
-              aria-expanded={linkOpen}
-              onClick={() => setLinkOpen((o) => !o)}
-            >
-              Paste a BGG link or id
-            </button>
-          </div>
-          {linkOpen && (
-            <div className={adminActionsClass}>
-              <input
-                className={`${fieldClass} h-8.5 min-w-0 flex-1`}
-                aria-label="BoardGameGeek link or id"
-                placeholder="boardgamegeek.com/boardgame/… or 453740"
-                value={link}
-                onChange={(e) => setLink(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    void lookUpLink();
-                  }
-                }}
-              />
+      <div className="flex min-h-18 items-center gap-3 rounded-xl border border-border bg-surface p-3">
+        {shownMatch ? (
+          <>
+            <div className="relative size-12 flex-none rounded-control border border-border bg-art-matte">
+              {(artSrc ?? shownMatch.img) && (
+                <img
+                  className="size-full rounded-control object-contain filter-(--art-dim)"
+                  src={(artSrc ?? shownMatch.img) as string}
+                  alt=""
+                />
+              )}
               <button
                 type="button"
-                className={adminButtonClass}
-                disabled={searching || !link.trim()}
-                onClick={() => void lookUpLink()}
+                className="absolute inset-0 cursor-pointer rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+                aria-label={`Change box art for ${shownMatch.name}`}
+                onClick={() => setArtOpen(true)}
               >
-                Look up
+                <span
+                  className="absolute right-0.5 bottom-0.5 flex size-4.5 items-center justify-center rounded-full bg-blue-fill text-on-fill"
+                  aria-hidden="true"
+                >
+                  <PencilIcon />
+                </span>
               </button>
             </div>
-          )}
-          {bggError && (
-            <p className={adminErrorClass} role="alert">
-              {bggError}
-            </p>
-          )}
-        </div>
-        {matches && (
-          <BggMatchSheet
-            name={item.name}
-            matches={matches}
-            current={item.bgg}
-            onPick={choose}
-            onClose={() => setMatches(null)}
-          />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[16px] leading-[1.3] font-semibold text-dark">{shownMatch.name}</p>
+              <p className={adminMutedClass}>{facts}</p>
+            </div>
+          </>
+        ) : (
+          <p className={`min-w-0 flex-1 ${adminMutedClass}`}>Not matched to a BoardGameGeek game yet.</p>
         )}
-        <label className={fieldLabelClass} htmlFor={`${uid}-game`}>
-          Name
-        </label>
-        <input
-          id={`${uid}-game`}
-          className={`${fieldClass} h-8.5`}
-          value={game}
-          onChange={(e) => setGame(e.target.value)}
-          required
-          minLength={GAME_MIN}
-          maxLength={GAME_MAX}
-        />
-        <label className={fieldLabelClass} htmlFor={`${uid}-type`}>
-          Section
-        </label>
-        <select
-          id={`${uid}-type`}
-          className={`${fieldClass} h-8.5 appearance-auto`}
-          value={type}
-          onChange={(e) => setType(e.target.value)}
+        <button
+          type="button"
+          className={`${adminGhostClass} h-8 flex-none rounded-full px-3 text-[14px] font-normal text-text`}
+          disabled={searching}
+          aria-label="Change match"
+          onClick={() => void findMatches()}
         >
-          <option value="">{WISHLIST_TYPES.suggested}</option>
-          {WISHLIST_SECTIONS.map((t) => (
-            <option key={t} value={t}>
-              {WISHLIST_TYPES[t]}
-            </option>
-          ))}
-        </select>
-        <label className={fieldLabelClass} htmlFor={`${uid}-min`}>
-          Players
-        </label>
-        <div className="flex items-center gap-2">
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="mr-1 inline size-3.5">
+            <path
+              d="M5 2.5 2.5 5 5 7.5M2.5 5h8.5M11 8.5 13.5 11 11 13.5M13.5 11H5"
+              stroke="currentColor"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+          {searching ? 'Looking up…' : 'Change'}
+        </button>
+      </div>
+      <button
+        type="button"
+        className="mt-1.5 cursor-pointer text-[12px] text-text2 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+        aria-expanded={linkOpen}
+        onClick={() => setLinkOpen((o) => !o)}
+      >
+        Paste a BGG link or id
+      </button>
+      {linkOpen && (
+        <div className={`${adminActionsClass} mt-1.5`}>
           <input
-            id={`${uid}-min`}
-            className={`${fieldClass} h-8.5 w-20`}
+            className={`${fieldClass} h-8.5 min-w-0 flex-1`}
+            aria-label="BoardGameGeek link or id"
+            placeholder="boardgamegeek.com/boardgame/… or 453740"
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                void lookUpLink();
+              }
+            }}
+          />
+          <button
+            type="button"
+            className={adminButtonClass}
+            disabled={searching || !link.trim()}
+            onClick={() => void lookUpLink()}
+          >
+            Look up
+          </button>
+        </div>
+      )}
+      {bggError && (
+        <p className={adminErrorClass} role="alert">
+          {bggError}
+        </p>
+      )}
+      {matches && (
+        <BggMatchSheet
+          name={item.name}
+          matches={matches}
+          current={item.bgg}
+          onPick={choose}
+          onClose={() => setMatches(null)}
+        />
+      )}
+      <label className={`${fieldLabelClass} mt-4 mb-1 block`} htmlFor={`${uid}-game`}>
+        Name
+      </label>
+      <input
+        id={`${uid}-game`}
+        className={`${fieldClass} h-11 w-full rounded-xl`}
+        value={game}
+        onChange={(e) => setGame(e.target.value)}
+        required
+        minLength={GAME_MIN}
+        maxLength={GAME_MAX}
+      />
+      <label className={`${fieldLabelClass} mt-3 mb-1 block`} htmlFor={`${uid}-desc`}>
+        Description
+      </label>
+      <textarea
+        id={`${uid}-desc`}
+        className={`${fieldClass} h-auto w-full resize-y rounded-xl py-2.5 leading-[1.4]`}
+        value={desc}
+        onChange={(e) => setDesc(e.target.value)}
+        maxLength={DESC_MAX}
+        rows={4}
+      />
+      <div className="mt-4 divide-y divide-border rounded-xl border border-border bg-surface">
+        <div className={rowClass}>
+          <label className="flex-1 text-[14px] text-text" htmlFor={`${uid}-type`}>
+            Section
+          </label>
+          <select
+            id={`${uid}-type`}
+            className="max-w-[60%] cursor-pointer bg-transparent text-right text-[16px] text-text2 focus:outline-none"
+            value={type}
+            onChange={(e) => setType(e.target.value)}
+          >
+            <option value="">{WISHLIST_TYPES.suggested}</option>
+            {WISHLIST_SECTIONS.map((t) => (
+              <option key={t} value={t}>
+                {WISHLIST_TYPES[t]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className={rowClass}>
+          <span className="flex-1 text-[14px] text-text">Players</span>
+          <input
+            className={numberClass}
             type="number"
             min={1}
             max={PLAYERS_MAX}
@@ -390,7 +451,7 @@ function EditForm({ item, onDone }: Props & { onDone: () => void }) {
           />
           <span className={adminMutedClass}>to</span>
           <input
-            className={`${fieldClass} h-8.5 w-20`}
+            className={numberClass}
             type="number"
             min={1}
             max={PLAYERS_MAX}
@@ -400,46 +461,39 @@ function EditForm({ item, onDone }: Props & { onDone: () => void }) {
             required
           />
         </div>
-        <label className={fieldLabelClass} htmlFor={`${uid}-mins`}>
-          Minutes
-        </label>
-        <input
-          id={`${uid}-mins`}
-          className={`${fieldClass} h-8.5 w-20`}
-          type="number"
-          min={0}
-          max={MINS_MAX}
-          value={mins}
-          onChange={(e) => setMins(e.target.value)}
-          required
-        />
-        <label className={fieldLabelClass} htmlFor={`${uid}-desc`}>
-          Description
-        </label>
-        <textarea
-          id={`${uid}-desc`}
-          className={`${fieldClass} h-auto resize-y py-2`}
-          value={desc}
-          onChange={(e) => setDesc(e.target.value)}
-          maxLength={DESC_MAX}
-          rows={3}
-        />
-      </div>
-      <BoxArtPicker bggId={picked?.bggId ?? item.bgg} name={game.trim() || item.name} onChange={setArt} />
-      <fieldset className="mt-3 flex flex-wrap gap-x-3.5 gap-y-1.5">
-        <legend className={`${fieldLabelClass} mb-1.5 p-0`}>Keywords</legend>
-        {(Object.entries(KW) as [KeywordId, string][]).map(([id, label]) => (
-          <label key={id} className="inline-flex items-center gap-1 text-[12px] text-text2">
-            <input type="checkbox" checked={kw.has(id)} onChange={() => toggleKw(id)} /> {label}
+        <div className={rowClass}>
+          <label className="flex-1 text-[14px] text-text" htmlFor={`${uid}-mins`}>
+            Minutes
           </label>
-        ))}
-      </fieldset>
-      <div className={adminActionsClass}>
-        <button type="submit" className={adminButtonClass} disabled={busy}>
-          {busy ? 'Saving…' : 'Save'}
-        </button>
-        <button type="button" className={adminGhostClass} disabled={busy} onClick={onDone}>
+          <input
+            id={`${uid}-mins`}
+            className={numberClass}
+            type="number"
+            min={0}
+            max={MINS_MAX}
+            value={mins}
+            onChange={(e) => setMins(e.target.value)}
+            required
+          />
+        </div>
+      </div>
+      <BoxArtPicker
+        bggId={picked?.bggId ?? item.bgg}
+        name={game.trim() || item.name}
+        onChange={setArt}
+        open={artOpen}
+        onClose={() => setArtOpen(false)}
+        onCover={setArtSrc}
+      />
+      <div className="mt-4 rounded-xl border border-border bg-surface">
+        <KeywordsPicker value={kw} onToggle={toggleKw} />
+      </div>
+      <div className="mt-6 grid grid-cols-2 gap-3">
+        <button type="button" className={sheetQuietClass} disabled={busy} onClick={onDone}>
           Cancel
+        </button>
+        <button type="submit" className={sheetMainClass} disabled={busy}>
+          {busy ? 'Saving…' : 'Save'}
         </button>
       </div>
       {error && (

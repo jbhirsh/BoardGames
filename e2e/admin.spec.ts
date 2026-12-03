@@ -173,20 +173,23 @@ test('the owner picks a cover for a new game, frames it, and adds the game with 
   await form.getByRole('button', { name: 'Look up' }).click();
 
   // The main image first, labelled; nothing picked until the owner picks.
-  const covers = form.getByRole('radiogroup', { name: 'Box art for Faraway' }).getByRole('radio');
+  await form.getByRole('button', { name: 'Change box art for Faraway' }).click();
+  const art = page.getByRole('dialog', { name: 'Box art' });
+  const covers = art.getByRole('radiogroup', { name: 'Box art for Faraway' }).getByRole('radio');
   await expect(covers).toHaveCount(3);
   await expect(covers.first()).toHaveAccessibleName('Faraway (2023), the main image');
-  await expect(form.getByRole('slider')).toHaveCount(0);
+  await expect(art.getByRole('slider')).toHaveCount(0);
 
-  await form.getByRole('radio', { name: 'Faraway, second printing (2024)' }).check();
-  const preview = form.getByRole('slider', { name: 'Frame the box art for Faraway' });
+  await art.getByRole('radio', { name: 'Faraway, second printing (2024)' }).check();
+  const preview = art.getByRole('slider', { name: 'Frame the box art for Faraway' });
   // The picture is shown once its size is known, filling the square.
   await expect(preview.getByRole('presentation')).toBeVisible();
   await expect(preview).toHaveAttribute('aria-valuetext', /^Zoom 100% of filling the square/);
-  await form.getByRole('button', { name: 'Zoom in' }).click();
+  await art.getByRole('button', { name: 'Zoom in' }).click();
   await expect(preview).toHaveAttribute('aria-valuetext', /^Zoom 120% /);
   await preview.press('ArrowLeft');
   await preview.press('ArrowDown');
+  await art.getByRole('button', { name: 'Done' }).click();
 
   const added = nextOperation(page, 'AddGame');
   await form.getByRole('button', { name: 'Add to wishlist' }).click();
@@ -205,7 +208,10 @@ test('a game is added with no art at all when no cover was picked, and says when
   const form = page.getByRole('form', { name: 'Add a game' });
   await form.getByLabel('Game').fill('Faraway');
   await form.getByRole('button', { name: 'Look up' }).click();
-  await expect(form.getByText(/No English covers on BoardGameGeek, so Faraway keeps its main image/)).toBeVisible();
+  await form.getByRole('button', { name: 'Change box art for Faraway' }).click();
+  const art = page.getByRole('dialog', { name: 'Box art' });
+  await expect(art.getByText(/No English covers on BoardGameGeek, so Faraway keeps its main image/)).toBeVisible();
+  await art.getByRole('button', { name: 'Done' }).click();
 
   const added = nextOperation(page, 'AddGame');
   await form.getByRole('button', { name: 'Add to wishlist' }).click();
@@ -227,10 +233,13 @@ test('the owner picks a cover for a suggestion before approving it, and tries th
   await serveCovers(page);
   await page.goto('/?c=want');
   const queue = page.getByRole('region', { name: 'Owner tools' });
-  await expect(queue.getByText(/^BoardGameGeek didn’t answer\.$/)).toBeVisible();
-  await queue.getByRole('button', { name: 'Try again' }).click();
-  await queue.getByRole('radio', { name: 'Faraway, deluxe' }).check();
-  await expect(queue.getByRole('slider').getByRole('presentation')).toBeVisible();
+  await queue.getByRole('button', { name: 'Change box art for Faraway' }).click();
+  const art = page.getByRole('dialog', { name: 'Box art' });
+  await expect(art.getByText(/^BoardGameGeek didn’t answer\.$/)).toBeVisible();
+  await art.getByRole('button', { name: 'Try again' }).click();
+  await art.getByRole('radio', { name: 'Faraway, deluxe' }).check();
+  await expect(art.getByRole('slider').getByRole('presentation')).toBeVisible();
+  await art.getByRole('button', { name: 'Done' }).click();
 
   const approved = nextOperation(page, 'DecideSuggestion');
   await queue.getByRole('button', { name: 'Approve Faraway' }).click();

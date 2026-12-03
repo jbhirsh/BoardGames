@@ -26,7 +26,9 @@ const found =
 function show(handler: Parameters<typeof stubGraphql>[0], bggId: number | null = 92415) {
   const spy = stubGraphql(handler);
   const onChange = vi.fn();
-  const view = render(<BoxArtPicker bggId={bggId ?? undefined} name="Skull" onChange={onChange} />);
+  const view = render(
+    <BoxArtPicker bggId={bggId ?? undefined} name="Skull" onChange={onChange} open onClose={vi.fn()} />,
+  );
   return { spy, onChange, view };
 }
 
@@ -190,7 +192,7 @@ describe('BoxArtPicker', () => {
     ['a refused request', { BoxArtCovers: () => gqlError('owner sign-in required', 'FORBIDDEN', 403) }],
   ])('says so and tries again on request after %s', async (_what, failing) => {
     const spy = stubGraphql(failing);
-    render(<BoxArtPicker bggId={92415} name="Skull" onChange={vi.fn()} />);
+    render(<BoxArtPicker bggId={92415} name="Skull" onChange={vi.fn()} open onClose={vi.fn()} />);
     expect(await screen.findByText(/^BoardGameGeek didn’t answer\.$/)).toBeInTheDocument();
     stubGraphql({ BoxArtCovers: found() });
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -203,10 +205,10 @@ describe('BoxArtPicker', () => {
       BoxArtCovers: ({ bggId }) => found(bggId === 1 ? COVERS : [cover(9, { name: 'Other' })])(),
     });
     const onChange = vi.fn();
-    const { rerender } = render(<BoxArtPicker bggId={1} name="Skull" onChange={onChange} />);
+    const { rerender } = render(<BoxArtPicker bggId={1} name="Skull" onChange={onChange} open onClose={vi.fn()} />);
     await pick('Edition 2 (2002)');
     expect(lastPick(onChange)).not.toBeNull();
-    rerender(<BoxArtPicker bggId={2} name="Other" onChange={onChange} />);
+    rerender(<BoxArtPicker bggId={2} name="Other" onChange={onChange} open onClose={vi.fn()} />);
     expect(await screen.findByRole('radio', { name: 'Other (2009)' })).not.toBeChecked();
     expect(lastPick(onChange)).toBeNull();
     expect(operations(spy).map((o) => o.variables)).toEqual([{ bggId: 1 }, { bggId: 2 }]);

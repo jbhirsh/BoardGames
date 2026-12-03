@@ -73,6 +73,8 @@ function QueueRow({
   const [choosing, setChoosing] = useState(false);
   // The cover the owner picked and framed for this game's box art, if any.
   const [art, setArt] = useState<BoxArtPick | null>(null);
+  const [artOpen, setArtOpen] = useState(false);
+  const [artSrc, setArtSrc] = useState<string | null>(null);
   const inFlight = useRef<AbortController | null>(null);
 
   // Sends a lookup (`queued`: once the rows before it have had theirs),
@@ -207,9 +209,18 @@ function QueueRow({
       </p>
       <div className="empty:hidden">
         {lookingUp && <p className={adminMutedClass}>Looking up “{typed}” on BoardGameGeek…</p>}
-        {!lookingUp && current?.details && <PreviewCard details={current.details} queued />}
         {!lookingUp && current?.details && (
-          <BoxArtPicker bggId={current.details.bggId} name={current.details.name || typed} onChange={setArt} />
+          <PreviewCard details={current.details} queued artSrc={artSrc} onEditArt={() => setArtOpen(true)} />
+        )}
+        {!lookingUp && current?.details && (
+          <BoxArtPicker
+            bggId={current.details.bggId}
+            name={current.details.name || typed}
+            onChange={setArt}
+            open={artOpen}
+            onClose={() => setArtOpen(false)}
+            onCover={setArtSrc}
+          />
         )}
         {!lookingUp && notice && (
           <Notice tone="warning" live={false} className="mt-0.5">
@@ -383,6 +394,8 @@ function AddGameForm() {
   const [choosing, setChoosing] = useState(false);
   // The cover the owner picked and framed for the game's box art, if any.
   const [art, setArt] = useState<BoxArtPick | null>(null);
+  const [artOpen, setArtOpen] = useState(false);
+  const [artSrc, setArtSrc] = useState<string | null>(null);
   const uid = useId();
 
   const typed = game.trim();
@@ -501,8 +514,17 @@ function AddGameForm() {
       </div>
       {/* One live region for the lookup's answer, so the notice in it doesn't announce itself twice. */}
       <div aria-live="polite">
-        {found && <PreviewCard details={found} />}
-        {found && <BoxArtPicker bggId={found.bggId} name={found.name || typed} onChange={setArt} />}
+        {found && <PreviewCard details={found} artSrc={artSrc} onEditArt={() => setArtOpen(true)} />}
+        {found && (
+          <BoxArtPicker
+            bggId={found.bggId}
+            name={found.name || typed}
+            onChange={setArt}
+            open={artOpen}
+            onClose={() => setArtOpen(false)}
+            onCover={setArtSrc}
+          />
+        )}
         {notice && (
           <Notice tone="warning" live={false} className="mt-2.5">
             {notice}

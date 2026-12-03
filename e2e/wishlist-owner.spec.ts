@@ -252,16 +252,21 @@ test("the owner replaces a game's box art by picking another English edition's c
   await card.getByRole('button', { name: `Edit ${SETI}` }).click();
   const form = card.getByRole('form', { name: `Edit ${SETI}` });
   // The art it has stays unless a cover is picked.
-  await expect(form.getByRole('radiogroup', { name: /^Box art for / })).toBeVisible();
-  await expect(form.getByRole('slider')).toHaveCount(0);
+  await form.getByRole('button', { name: `Change box art for ${SETI}` }).click();
+  const art = page.getByRole('dialog', { name: 'Box art' });
+  await expect(art.getByRole('radiogroup', { name: /^Box art for / })).toBeVisible();
+  await expect(art.getByRole('slider')).toHaveCount(0);
+  await art.getByRole('button', { name: 'Done' }).click();
   const kept = nextOperation(page, 'EditGame');
   await form.getByRole('button', { name: 'Save' }).click();
   expect(await kept).not.toHaveProperty('details.art');
 
   await card.getByRole('button', { name: `Edit ${SETI}` }).click();
-  await form.getByRole('radio', { name: `${SETI}, reprint (2025)` }).check();
-  await expect(form.getByRole('slider').getByRole('presentation')).toBeVisible();
-  await form.getByRole('button', { name: 'Zoom out' }).click();
+  await form.getByRole('button', { name: `Change box art for ${SETI}` }).click();
+  await art.getByRole('radio', { name: `${SETI}, reprint (2025)` }).check();
+  await expect(art.getByRole('slider').getByRole('presentation')).toBeVisible();
+  await art.getByRole('button', { name: 'Zoom out' }).click();
+  await art.getByRole('button', { name: 'Done' }).click();
   const edited = nextOperation(page, 'EditGame');
   await form.getByRole('button', { name: 'Save' }).click();
   expect(await edited).toMatchObject({ id: 'seti', details: { art: { imageId: 22, zoom: 0.4 } } });
