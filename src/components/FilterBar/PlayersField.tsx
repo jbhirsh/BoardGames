@@ -1,26 +1,23 @@
-import { useFilter } from '../../context/useFilter';
-import { playersLabel } from '../../data/keywords';
-import Dropdown from './Dropdown';
-import { PlayersOptions } from './FilterOptions';
+import { useId } from 'react';
+import { pillClass, pillNudgeClass } from './pillClasses';
+import { PlayersInput } from './FilterOptions';
 
-interface Props {
-  isOpen: boolean;
-  onToggle: () => void;
-}
-
-export default function PlayersDropdown({ isOpen, onToggle }: Props) {
-  const { state } = useFilter();
-  const isActive = state.players > 0;
-
+/**
+ * The desktop's Players pill: not a dropdown, a field. A blue "Any" sits beside the word until you type a
+ * number over it (it opens no menu), and clearing the number brings Any back.
+ */
+export default function PlayersField({ className }: { className?: string }) {
+  const id = useId();
   return (
-    <Dropdown
-      id="players"
-      label={isActive ? playersLabel(state.players) : 'Players'}
-      isActive={isActive}
-      isOpen={isOpen}
-      onToggle={onToggle}
+    <label
+      htmlFor={id}
+      className={`${pillClass(false, false)} ${pillNudgeClass} relative justify-center focus-within:border-blue focus-within:shadow-[0_0_0_3px_var(--color-blue-bg2)] ${className ?? ''}`}
     >
-      <PlayersOptions onPicked={onToggle} />
-    </Dropdown>
+      <span className="font-semibold text-text">Players</span>
+      <PlayersInput
+        id={id}
+        className="ml-1 h-full w-8 bg-transparent p-0 text-center font-semibold text-blue outline-none placeholder:font-semibold placeholder:text-blue"
+      />
+    </label>
   );
 }

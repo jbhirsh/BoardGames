@@ -1165,8 +1165,10 @@ export const MORE: Scenario[] = [
     open: async (page) => {
       await page.goto('/?d=60&k=strategy');
       await collectionIn(page);
-      await page.getByRole('button', { name: 'Players', exact: true }).click();
-      await expect(page.getByRole('radio', { name: '2 players' })).toBeVisible();
+      await page.getByRole('button', { name: /^Keywords/ }).click();
+      await expect(
+        page.getByRole('group', { name: 'How it plays' }).getByRole('button', { name: 'Strategy', pressed: true }),
+      ).toBeVisible();
     },
   },
   {

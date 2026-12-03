@@ -33,7 +33,7 @@ describe('ActiveTags', () => {
     renderActiveTags();
 
     // Open the duration dropdown
-    const durationBtn = screen.getByRole('button', { name: /Duration/ });
+    const durationBtn = screen.getByRole('button', { name: /^Time/ });
     fireEvent.click(durationBtn);
     fireEvent.click(screen.getByRole('radio', { name: 'Up to 15 min' }));
 
@@ -47,10 +47,7 @@ describe('ActiveTags', () => {
 
   it('shows a players tag when a player filter is set and clears on click', () => {
     renderActiveTags();
-
-    const playersBtn = screen.getByRole('button', { name: /Players/ });
-    fireEvent.click(playersBtn);
-    fireEvent.click(screen.getByText('4 players'));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Number of players' }), { target: { value: '4' } });
 
     const tag = screen.getByRole('button', { name: /4 players.*\u2715/ });
     expect(tag).toHaveClass('atag');
@@ -64,8 +61,7 @@ describe('ActiveTags', () => {
     fireEvent.click(kwBtn);
 
     // Click a keyword in the dropdown
-    const ddOpt = screen.getByText('Bluffing').closest('.dd-opt');
-    fireEvent.click(ddOpt!);
+    fireEvent.click(screen.getByRole('button', { name: 'Bluffing' }));
 
     // An atag for the keyword should exist
     const activeTag = screen.getByRole('button', { name: /Bluffing.*\u2715/ });
@@ -89,7 +85,7 @@ describe('ActiveTags', () => {
   it('shows Clear all button and clears everything', () => {
     renderActiveTags();
 
-    const durationBtn = screen.getByRole('button', { name: /Duration/ });
+    const durationBtn = screen.getByRole('button', { name: /^Time/ });
     fireEvent.click(durationBtn);
     fireEvent.click(screen.getByRole('radio', { name: 'Up to 15 min' }));
 
@@ -126,10 +122,7 @@ describe('ActiveTags', () => {
 
     it('copies a URL containing the active filters', async () => {
       renderActiveTags();
-
-      const playersBtn = screen.getByRole('button', { name: /Players/ });
-      fireEvent.click(playersBtn);
-      fireEvent.click(screen.getByText('5 players'));
+      fireEvent.change(screen.getByRole('textbox', { name: 'Number of players' }), { target: { value: '5' } });
 
       const share = screen.getByRole('button', { name: /Share link/ });
       await act(async () => {
@@ -149,9 +142,7 @@ describe('ActiveTags', () => {
       writeText.mockRejectedValueOnce(new Error('denied'));
 
       renderActiveTags();
-      const playersBtn = screen.getByRole('button', { name: /Players/ });
-      fireEvent.click(playersBtn);
-      fireEvent.click(screen.getByText('4 players'));
+      fireEvent.change(screen.getByRole('textbox', { name: 'Number of players' }), { target: { value: '4' } });
 
       await act(async () => {
         fireEvent.click(screen.getByRole('button', { name: /Share link/ }));
