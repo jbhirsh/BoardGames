@@ -682,6 +682,52 @@ describe('Love Letter', () => {
     expect(tokenOf('Priya')).toHaveAccessibleName('Priya has 0 of 6 tokens');
   });
 
+  it('takes away the player asked for, with their name, before Save', () => {
+    renderPage('/score/love-letter');
+    click('Add a player');
+    typeNames(['Ana', 'Ben', 'Cy']);
+    click('Remove Ben');
+    expect(screen.getByLabelText('Player 1 name')).toHaveValue('Ana');
+    expect(screen.getByLabelText('Player 2 name')).toHaveValue('Cy');
+    expect(screen.queryByLabelText('Player 3 name')).not.toBeInTheDocument();
+    // Two are left: no player can be removed.
+    expect(screen.queryByRole('button', { name: /^Remove/ })).not.toBeInTheDocument();
+  });
+
+  it('asks before New game while a game is under way, not before one is over or not begun', () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    renderPage('/score/love-letter');
+    typeNames(['Ana', 'Ben']);
+    save();
+    click('New game');
+    expect(confirm).not.toHaveBeenCalled();
+    save();
+    give('Ana');
+    click('New game');
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(tokenOf('Ana')).toHaveAccessibleName('Ana has 1 of 6 tokens');
+    for (let i = 0; i < 5; i++) give('Ana');
+    expect(screen.getByRole('status')).toHaveTextContent('Ana wins.6 tokens');
+    click('New game');
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText('Player 1 name')).toHaveValue('Ana');
+  });
+
+  it("reads a saved game's setup flag, whichever way it was saved", () => {
+    localStorage.setItem(
+      'gameroom:score:love-letter',
+      JSON.stringify({ names: ['A', 'B'], tokens: [0, 0], saved: true }),
+    );
+    renderPage('/score/love-letter');
+    expect(tokenOf('A')).toHaveAccessibleName('A has 0 of 6 tokens');
+  });
+
+  it('keeps a game with no tokens yet in its setup when it was saved before the setup step', () => {
+    localStorage.setItem('gameroom:score:love-letter', JSON.stringify({ names: ['A', 'B'], tokens: [0, 0] }));
+    renderPage('/score/love-letter');
+    expect(screen.getByLabelText('Player 1 name')).toBeInTheDocument();
+  });
+
   it('opens its Scoring Rules with the rulebook pages', () => {
     renderPage('/score/love-letter');
     const rules = screen.getByRole('region', { name: 'Scoring rules' });
@@ -795,6 +841,83 @@ describe('the team pad', () => {
     expect(screen.getByRole('button', { name: 'Scoring Rules' })).toHaveAttribute('aria-expanded', 'false');
     click('Scoring Rules');
     expect(screen.getAllByRole('link', { name: 'Rulebook, page 2' })).toHaveLength(2);
+  });
+
+  it('keeps the turns between 1 and 9 and a count between 0 and 99', () => {
+    renderPage('/score/taboo');
+    const turns = () => screen.getByRole('button', { name: 'Fewer turns' }).nextElementSibling;
+    while (!screen.getByRole('button', { name: 'Fewer turns' }).hasAttribute('disabled')) click('Fewer turns');
+    expect(turns()).toHaveTextContent('1');
+    while (!screen.getByRole('button', { name: 'More turns' }).hasAttribute('disabled')) click('More turns');
+    expect(turns()).toHaveTextContent('9');
+    expect(screen.getByRole('button', { name: 'More turns' })).toBeDisabled();
+    click('Save');
+    expect(screen.getByRole('button', { name: 'Fewer Cards guessed' })).toBeDisabled();
+    more('Cards guessed');
+    expect(screen.getByRole('button', { name: 'Fewer Cards guessed' })).toBeEnabled();
+    click('Fewer Cards guessed');
+    expect(screen.getByRole('button', { name: 'Fewer Cards guessed' })).toBeDisabled();
+    for (let i = 0; i < 99; i++) more('Cards guessed');
+    expect(screen.getByRole('button', { name: 'More Cards guessed' })).toBeDisabled();
+    expect(screen.getByText('+99')).toBeInTheDocument();
+  });
+
+  it("names the team that plays next, and the other team in a squeak's note and line", () => {
+    renderPage('/score/taboo');
+    fireEvent.change(screen.getByLabelText('Team 1 name'), { target: { value: 'Owls' } });
+    fireEvent.change(screen.getByLabelText('Team 2 name'), { target: { value: 'Cats' } });
+    click('Save');
+    expect(screen.getByRole('button', { name: 'End turn · Cats is next' })).toBeInTheDocument();
+    expect(screen.getByText('1 point to Cats each')).toBeInTheDocument();
+    more('Squeaked or skipped');
+    expect(screen.getByText('Cats gets')).toBeInTheDocument();
+    endTurn();
+    expect(screen.getByRole('button', { name: 'End turn · Owls is next' })).toBeInTheDocument();
+    expect(screen.getByText('1 point to Owls each')).toBeInTheDocument();
+  });
+
+  it('asks before New game only while a game is under way', () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    renderPage('/score/taboo');
+    click('Save');
+    click('New game');
+    expect(confirm).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Team 1 name')).toBeInTheDocument();
+    click('Save');
+    more('Cards guessed');
+    endTurn();
+    click('New game');
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(score('Team 2')).toHaveTextContent('0');
+    expect(score('Team 1')).toHaveTextContent('1');
+    // A finished game starts over without asking.
+    endTurn();
+    for (let i = 0; i < 4; i++) endTurn();
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    click('New game');
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText('Team 1 name')).toBeInTheDocument();
+  });
+
+  it("shows a two-player turn's skips as a minus, and a team's single point in the singular", () => {
+    renderPage('/score/poetry-for-neanderthals');
+    fireEvent.click(screen.getByRole('switch', { name: 'Two players' }));
+    click('Save');
+    expect(screen.getByText('+0')).toBeInTheDocument();
+    more('Skipped');
+    expect(screen.getByText('\u22121')).toBeInTheDocument();
+    expect(screen.queryByText(/gets$/)).not.toBeInTheDocument();
+  });
+
+  it("asks Poetry's teams for turns each, and its two players for turns each as Poet", () => {
+    renderPage('/score/poetry-for-neanderthals');
+    expect(screen.queryByText('Turns each as Poet')).not.toBeInTheDocument();
+    const toggle = screen.getByRole('switch', { name: 'Two players' });
+    fireEvent.click(toggle);
+    expect(screen.getByText('Turns each as Poet')).toBeInTheDocument();
+    fireEvent.click(toggle);
+    expect(screen.queryByText('Turns each as Poet')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Team 1 name')).toBeInTheDocument();
   });
 
   it('starts fresh from anything it did not save itself', () => {
