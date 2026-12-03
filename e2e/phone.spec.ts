@@ -997,7 +997,7 @@ test('the table timer counts down, flashes Time’s up with Next team on it, and
   await expect(up).toBeVisible();
   await expect(up.getByText('Team 1 is done')).toBeVisible();
   // Modal: the page behind is out of reach of a screen reader and the keyboard.
-  expect(await page.evaluate(() => document.getElementById('root')!.inert)).toBe(true);
+  await expect.poll(() => page.evaluate(() => document.getElementById('root')!.inert)).toBe(true);
   await up.getByRole('button', { name: 'Next team' }).click();
   await expect(up).toBeHidden();
   await expect(page.getByRole('button', { name: /Team 2's turn/ })).toBeVisible();
