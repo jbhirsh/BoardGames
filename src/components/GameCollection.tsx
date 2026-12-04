@@ -51,7 +51,7 @@ export default function GameCollection({ hidden = false }: { hidden?: boolean })
           height, as landing a little low is better than under the bar. */}
       <section
         id={hidden ? undefined : 'collection'}
-        className="scroll-mt-(--thead-top,91px)"
+        className="min-h-svh scroll-mt-(--thead-top,91px)"
         ref={sectionRef}
         hidden={hidden}
         aria-labelledby={titleId}

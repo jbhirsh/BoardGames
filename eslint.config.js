@@ -41,7 +41,7 @@ const HOOK_CLASSES = `
   card-credit card-desc card-foot card-foot-end card-foot-start card-head
   card-kw card-name card-open clip-wrap cmeta col-actions col-diff col-hide
   col-kw col-name col-name-wrap col-players col-players-h col-short col-tags
-  col-vote coming-soon dd-opt dd-opt-ct detail-section diff-none fade-end
+  col-vote coming-soon dd-opt detail-section diff-none fade-end
   fade-start filterbar game-card game-row games-grid games-list group-hd
   hero-reel-cover hero-reel-list hero-reel-track hero-reel-view kind-chip
   kw-pill line line-art line-art--none line-detail line-meta line-toggle lines
