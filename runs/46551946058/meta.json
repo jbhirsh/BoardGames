@@ -1,0 +1,12 @@
+{
+  "id": 46551946058,
+  "number": 767,
+  "workflow": "CI",
+  "branch": "claude/art-at-move",
+  "sha": "b5029ca09ebe3ba7508c158111bc825f55534231",
+  "created": "2026-12-01T01:15:56Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46551946058",
+  "jobs": [
+    "ci"
+  ]
+}

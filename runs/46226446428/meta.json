@@ -1,0 +1,12 @@
+{
+  "id": 46226446428,
+  "number": 1,
+  "workflow": "Cold-start bench",
+  "branch": "claude/gracious-gates-d1ccwf-bench",
+  "sha": "6b38ea85327df3a3c04067843b384619e918951d",
+  "created": "2026-11-29T04:49:10Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46226446428",
+  "jobs": [
+    "cold-start-bench"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 46316505614,
+  "number": 6,
+  "workflow": "Cold-start bench",
+  "branch": "claude/container-awards-labels-y6p18l",
+  "sha": "31c228aad5a17699ea77445a1ed13b6febb7ab83",
+  "created": "2026-11-29T22:12:47Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46316505614",
+  "jobs": [
+    "cold-start-bench"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 46795007585,
+  "number": 916,
+  "workflow": "CI",
+  "branch": "claude/project-thread-gjkamv",
+  "sha": "132e260c2ccc2f4fd446b3e620c68cf94b0b0898",
+  "created": "2026-12-02T02:26:07Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46795007585",
+  "jobs": [
+    "ci"
+  ]
+}

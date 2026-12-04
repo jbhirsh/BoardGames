@@ -1,0 +1,12 @@
+{
+  "id": 46319486834,
+  "number": 735,
+  "workflow": "CI",
+  "branch": "claude/gracious-gates-d1ccwf-bundle",
+  "sha": "e3eb06e515d0e4ad38f63b21421b996e9b8066ba",
+  "created": "2026-11-29T22:44:51Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46319486834",
+  "jobs": [
+    "ci"
+  ]
+}

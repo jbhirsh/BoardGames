@@ -1,0 +1,12 @@
+{
+  "id": 46739540147,
+  "number": 581,
+  "workflow": "E2E",
+  "branch": "claude/polish-405",
+  "sha": "9ad3da0d161bd90acd570b5dd9be5406dcdb4c5c",
+  "created": "2026-12-01T20:36:09Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46739540147",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

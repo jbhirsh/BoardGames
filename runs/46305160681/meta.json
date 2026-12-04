@@ -1,0 +1,12 @@
+{
+  "id": 46305160681,
+  "number": 466,
+  "workflow": "E2E",
+  "branch": "claude/gracious-gates-d1ccwf-bundle",
+  "sha": "c1ebb774ac5f0be0803d6054d4b2cc9f0b5b93a3",
+  "created": "2026-11-29T20:12:15Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46305160681",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

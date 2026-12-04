@@ -1,0 +1,12 @@
+{
+  "id": 46764164966,
+  "number": 1301,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/rulebook-eval-run",
+  "sha": "bf5a9a64d917140ceb572436616c261445d7013d",
+  "created": "2026-12-01T22:51:59Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46764164966",
+  "jobs": [
+    "performance-probe"
+  ]
+}

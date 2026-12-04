@@ -1,0 +1,12 @@
+{
+  "id": 46731337654,
+  "number": 72,
+  "workflow": "Cold-start bench",
+  "branch": "claude/poll-291",
+  "sha": "4bf60a7bbad403b40f8c21052348a2a6be74f617",
+  "created": "2026-12-01T19:52:50Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46731337654",
+  "jobs": [
+    "cold-start-bench"
+  ]
+}

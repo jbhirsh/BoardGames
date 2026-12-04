@@ -1,0 +1,12 @@
+{
+  "id": 46224510662,
+  "number": 1135,
+  "workflow": "Deployment Smoke Test",
+  "branch": "dependabot/npm_and_yarn/all-updates-e64f7c94e7",
+  "sha": "463f8e2b3ad8ee594b14d21ebd846a47fb5c1139",
+  "created": "2026-11-29T04:22:24Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46224510662",
+  "jobs": [
+    "performance-probe"
+  ]
+}
