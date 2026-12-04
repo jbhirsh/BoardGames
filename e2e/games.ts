@@ -252,7 +252,7 @@ export const LOST_CITIES_REVIEW = {
   hash: 'abcdef012345',
   pictures: [RULEBOOK_PAGE, RULEBOOK_PAGE, RULEBOOK_PAGE],
   checks: [
-    { label: 'Source', ok: true, note: 'the publisher' },
+    { label: 'Source', ok: true, note: 'Publisher' },
     { label: 'Right game', ok: true, note: 'The cover says Lost Cities.' },
     { label: 'Right edition', ok: true, note: 'The two-player card game, current edition.' },
     { label: 'English', ok: true, note: 'English throughout.' },

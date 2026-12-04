@@ -1,32 +1,27 @@
 name: Fill in
 
-# What the site's Fill in button starts (#391): the work of filling a
-# collection game in, as GitHub Actions jobs, because it outgrows the site's
-# 60 s function and needs write tokens that stay in GitHub. Each script is
-# the logic of its job; this only calls it. By `part`:
+# What the sheet's Find button starts (#391, #456): the rulebook work for a
+# game on the wishlist, Coming Soon or the shelf, as GitHub Actions jobs,
+# because it outgrows the site's 60 s function and needs write tokens that
+# stay in GitHub. Each script is the logic of its job; this only calls it.
+# By `part`:
 #
-#   find (the Fill in button, Search again): finds and judges the game's
-#     rulebook (Claude, with its web tools), previews the pick (its first page,
-#     in a job with no secret), and ENDS there, waiting for the owner to look
-#     at it in the game's Fill in box. Nothing is public yet. When nothing was
-#     found or previewed, the run goes straight on to the write-up.
+#   find (Find, Search again): finds and judges the game's rulebook (Claude,
+#     with its web tools), previews the pick (its first page, in a job with
+#     no secret), and ENDS there, waiting for the owner to look at it in the
+#     sheet. Nothing is public yet, and nothing is drafted.
 #   publish (the owner's Approve): puts the previewed PDF in Blob, records
-#     and indexes it, then drafts the write-up from it.
-#   draft (Turn down, or nothing to approve): drafts the write-up from the
-#     description alone.
-# The publish and draft parts name the find run whose review they settle
-# (`review_run`); when they end, that run's review artifact is deleted.
+#     and indexes it, and stops. The write-up is the owner's own tap on
+#     Draft, answered by the site itself. Turn down is the site's alone: it
+#     starts nothing.
+# The publish part names the find run whose review it settles
+# (`review_run`); when it ends, that run's review artifact is deleted.
 #
-# After the write-up, tools has Claude suggest the tools that would help at
-# the table (a score pad, a setup checklist, a round tracker) and saves them
-# as ideas the owner reads under the draft, opening each as a GitHub issue by
-# their own hand or dismissing it (scripts/fill-in-tools.ts). It runs whatever
-# came of the write-up, but not while the run waits for the owner to approve a
-# rulebook (publish and draft's runs come later and suggest then), and it only
+# Claude never runs on its own here: the search is the owner's tap, and the
+# tools job runs only for Suggest more, in the ideas' sheet, which starts the
+# workflow with `tools_only`: every other job is skipped and tools runs alone
+# (a skipped job isn't listed, so the box reads only the tools line). It only
 # reads GitHub: no token here can write an issue.
-# Suggest more, in the ideas' sheet, starts it with `tools_only`: every other
-# job is skipped and tools runs alone (a skipped job isn't listed, so the box
-# reads only the tools line).
 #
 # Started by the site (api/_lib/github.ts, dispatching it on main with the
 # game's id, with a fine-grained token that has Actions read and write and
@@ -45,7 +40,7 @@ name: Fill in
 # Claude, by workload identity, as the evals sign in (eval.yml): the job's
 # identity token traded for a short-lived Claude token, with no stored key.
 # The Console rule those IDs name (boardgames-eval) must trust this workflow
-# too, or the draft fails at its first call. The database is production's,
+# too, or the find fails at its first call. The database is production's,
 # with its write token, the repository secrets Index files already holds:
 #
 #   TURSO_PRODUCTION_URL, TURSO_PRODUCTION_TOKEN
@@ -65,10 +60,9 @@ on:
         options:
           - find
           - publish
-          - draft
         default: find
       review_run:
-        description: The find run whose review the publish or draft settles (the site sets it)
+        description: The find run whose review the publish settles (the site sets it)
         type: string
         default: ""
       tools_only:
@@ -278,81 +272,11 @@ jobs:
           SUMMARY: ${{ steps.publish.outputs.summary }}
         run: echo "$SUMMARY"
 
-  write-up:
-    name: draft the write-up
-    # After the rulebook's jobs, wherever they were skipped or failed: the
-    # draft needs only what the game has by then. A find that left a preview
-    # for the owner ends the run instead, to wait for Approve or Turn down.
-    # Suggest more (`tools_only`) asks for new ideas and nothing else.
-    needs: [find, preview, publish]
-    if: ${{ !cancelled() && !inputs.tools_only && (inputs.part != 'find' || !(needs.preview.result == 'success' && needs.preview.outputs.previewed == 'true')) }}
-    runs-on: ubuntu-latest
-    # Only a hang limit: a draft takes under a minute, and installing the
-    # dependencies a few more.
-    timeout-minutes: 15
-    permissions:
-      contents: read
-      # The job's OIDC token, traded for a Claude token (see above).
-      id-token: write
-    steps:
-      # Production's database is written by main's code only, as its deploys
-      # are (scripts/db-migrate.ts): a branch's script could write anything.
-      - name: Production runs from main only
-        if: github.ref != 'refs/heads/main'
-        run: |
-          echo "::error::Fill in writes production's database, so it runs from main, not ${GITHUB_REF_NAME}"
-          exit 1
-
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-
-      - run: npm ci
-
-      # Fetched just before the draft, written where only this job reads it,
-      # and never printed: the Console refuses the same token twice.
-      - name: Fetch an identity token for Claude
-        run: |
-          umask 077
-          curl -sS --fail -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https%3A%2F%2Fapi.anthropic.com" \
-            | jq -er .value > "$RUNNER_TEMP/anthropic-identity.jwt"
-
-      # The input goes in through the environment, not into the script's text.
-      - name: Draft the write-up
-        id: draft
-        env:
-          GAME: ${{ inputs.game }}
-          # Workload identity federation: the rule boardgames-eval trusts
-          # this repository's GitHub Actions runs, as the service account it
-          # names, billing the evals' own workspace and cap. These IDs
-          # aren't secret.
-          ANTHROPIC_FEDERATION_RULE_ID: fdrl_01Qd7UWpJZ8JALCG74jR758U
-          ANTHROPIC_ORGANIZATION_ID: 22970ab4-b9f2-4f4b-a7d7-d2e0bab4fcac
-          ANTHROPIC_SERVICE_ACCOUNT_ID: svac_01WU7sUmtPabMX6FRkeAhyaS
-          ANTHROPIC_WORKSPACE_ID: wrkspc_01EE5J3kTeDnWXbGmR9TaixU
-          ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/anthropic-identity.jwt
-          TURSO_URL: ${{ secrets.TURSO_PRODUCTION_URL }}
-          TURSO_TOKEN: ${{ secrets.TURSO_PRODUCTION_TOKEN }}
-        run: node scripts/fill-in-write-up.ts "$GAME"
-
-      # What the site reads (see above). Empty if the script died before it
-      # wrote a line, which the box reads as no result line. A cancelled run
-      # (the game was removed) has no one to tell.
-      - name: "Result: ${{ steps.draft.outputs.summary }}"
-        if: ${{ !cancelled() }}
-        env:
-          SUMMARY: ${{ steps.draft.outputs.summary }}
-        run: echo "$SUMMARY"
-
   # Once the owner has decided, or the run is over, the review is no use
   # (and holds a stranger's PDF): the find run's artifacts are deleted.
   clean-up:
     name: clean up the review
-    needs: [publish, write-up]
+    needs: [publish]
     # Not after a publish that failed or was cancelled (a busy production
     # group can drop a pending job): the artifacts then stay until their
     # 3-day retention ends. The site reads only the latest run's review, so
@@ -376,13 +300,8 @@ jobs:
   tools:
     name: suggest tool ideas
     runs-on: ubuntu-latest
-    # After the draft, whatever came of it: a draft that was refused (no
-    # rulebook or description) has no ideas to wait for, and the job says so
-    # itself. Not after a cancelled run (the game was removed), and not in a
-    # find run that left a preview for the owner (the run after Approve or
-    # Turn down suggests then). Suggest more starts it alone.
-    needs: [preview, write-up]
-    if: ${{ !cancelled() && (inputs.tools_only || inputs.part != 'find' || !(needs.preview.result == 'success' && needs.preview.outputs.previewed == 'true')) }}
+    # Only Suggest more starts it, alone: a game's tool ideas are the owner's tap.
+    if: ${{ inputs.tools_only }}
     # Only a hang limit: one request, and installing the dependencies.
     timeout-minutes: 15
     permissions:
@@ -419,7 +338,7 @@ jobs:
         id: tools
         env:
           GAME: ${{ inputs.game }}
-          # As the write-up job's: the evals' rule, service account and
+          # The evals' rule, service account and
           # workspace. These IDs aren't secret.
           ANTHROPIC_FEDERATION_RULE_ID: fdrl_01Qd7UWpJZ8JALCG74jR758U
           ANTHROPIC_ORGANIZATION_ID: 22970ab4-b9f2-4f4b-a7d7-d2e0bab4fcac
@@ -432,7 +351,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/fill-in-tools.ts "$GAME"
 
-      # What the site reads, as the write-up job's last step does.
+      # What the site reads (see above).
       - name: "Result: ${{ steps.tools.outputs.summary }}"
         if: ${{ !cancelled() }}
         env:

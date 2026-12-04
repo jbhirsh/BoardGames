@@ -8,6 +8,7 @@
 
 import {
   AddGameDocument,
+  BoxArtCoversDocument,
   CreatePollDocument,
   DecideByLinkDocument,
   DecideSuggestionDocument,
@@ -18,7 +19,6 @@ import {
   PreviewGameDocument,
   PreviewBggIdDocument,
   RemoveGameDocument,
-  SetCollectionDetailsDocument,
   type LookupOutcome as ApiOutcome,
   type PreviewFragment,
   type GameShownFragment,
@@ -91,12 +91,22 @@ const lookedUp = (lookup: ApiOutcome | null): LookedUp => (lookup ? { lookup: OU
 export interface ApprovalChoice {
   game?: string;
   details?: PreviewDetails | null;
+  /** The cover picked and framed for the game's box art, if the owner picked one. */
+  art?: BoxArtPick;
+}
+
+/** A cover picked from a game's editions and how it is framed in the square (see utils/boxArtPlacement.ts). */
+export interface BoxArtPick {
+  imageId: number;
+  zoom: number;
+  x: number;
+  y: number;
 }
 
 export const decideSuggestion = async (
   id: string,
   decision: 'approve' | 'deny',
-  { game, details }: ApprovalChoice = {},
+  { game, details, art }: ApprovalChoice = {},
 ): Promise<Outcome<LookedUp>> =>
   map(
     await request(DecideSuggestionDocument, {
@@ -104,6 +114,7 @@ export const decideSuggestion = async (
       decision: decision === 'approve' ? 'APPROVE' : 'DENY',
       game,
       ...(details !== undefined ? { details: details && storedDetails(details) } : {}),
+      ...(art ? { art } : {}),
     }),
     (data) => lookedUp(data.decideSuggestion.lookup),
   );
@@ -147,10 +158,44 @@ export interface AddGameInput {
   note: string;
   /** What the preview found, or null to add it without details. */
   details: PreviewDetails | null;
+  /** The cover picked and framed for its box art, if the owner picked one. */
+  art?: BoxArtPick;
 }
 
-export const addGame = async ({ game, name, note, details }: AddGameInput): Promise<Outcome> =>
-  map(await request(AddGameDocument, { game, name, note, details: details && storedDetails(details) }), done);
+export const addGame = async ({ game, name, note, details, art }: AddGameInput): Promise<Outcome> =>
+  map(
+    await request(AddGameDocument, {
+      game,
+      name,
+      note,
+      details: details && storedDetails(details),
+      ...(art ? { art } : {}),
+    }),
+    done,
+  );
+
+/** One cover the picker offers: an English edition's picture on BoardGameGeek. */
+export interface BoxArtCover {
+  imageId: number;
+  thumbnail: string;
+  name: string;
+  year?: number;
+  /** The game's own main image, which comes first. */
+  main: boolean;
+}
+
+/** Why there are no covers to pick from, or the covers. */
+export type CoversOutcome = 'found' | 'none' | 'no-token' | 'refused' | 'unavailable';
+
+/** The covers BoardGameGeek lists for a game's English editions, for the picker. */
+export const fetchCovers = async (
+  bggId: number,
+  signal?: AbortSignal,
+): Promise<Outcome<{ outcome: CoversOutcome; covers: BoxArtCover[] }>> =>
+  map(await request(BoxArtCoversDocument, { bggId }, signal), ({ boxArtCovers }) => ({
+    outcome: boxArtCovers.outcome as CoversOutcome,
+    covers: boxArtCovers.covers.map((c) => ({ ...c, year: c.year ?? undefined })),
+  }));
 
 export interface EditGameInput {
   id: string;
@@ -159,16 +204,23 @@ export interface EditGameInput {
     min: number;
     max: number;
     mins: number;
+    /** The shortest playing time of a range; left out, it follows `mins`. */
+    from?: number;
     desc: string;
+    /** The line its card shows, when the owner changed it. */
+    short?: string;
     kw: string[];
-    type: string | null;
     /** A BoardGameGeek id to move the game to; its details replace the stored ones except any changed here. */
     bgg?: string;
+    /** The cover picked and framed for its box art; the art it has stays without one. */
+    art?: BoxArtPick;
   };
+  /** The day a game on Coming Soon is due ("2026-12-24"); blank clears it. Left out, it stays. */
+  arriving?: string;
 }
 
-export const editGame = async ({ id, game, details }: EditGameInput): Promise<Outcome> =>
-  map(await request(EditGameDocument, { id, game, details }), done);
+export const editGame = async ({ id, game, details, arriving }: EditGameInput): Promise<Outcome> =>
+  map(await request(EditGameDocument, { id, game, details, arriving }), done);
 
 export const removeGame = async (id: string): Promise<Outcome> => map(await request(RemoveGameDocument, { id }), done);
 
@@ -178,7 +230,7 @@ export type MoveTarget = 'arriving' | 'owned';
 const TARGETS = { arriving: 'ARRIVING', owned: 'OWNED' } as const;
 
 /**
- * Moves a game one step: "We bought it" (to `arriving`, with the group it
+ * Moves a game one step: "Coming soon" (to `arriving`, with the group it
  * files under and an optional due label) or "It's arrived" (`owned`, with
  * the group, saved with the move). A refusal comes back as its message.
  */
@@ -188,10 +240,6 @@ export const moveGame = async (
   { group, arriving }: { group?: string; arriving?: string } = {},
 ): Promise<Outcome> =>
   map(await request(MoveGameDocument, { id, to: TARGETS[to], group, arriving: arriving?.trim() || null }), done);
-
-/** Changes the group and due label of a game on Coming Soon or in the collection. */
-export const setCollectionDetails = async (id: string, group: string, arriving?: string): Promise<Outcome> =>
-  map(await request(SetCollectionDetailsDocument, { id, group, arriving: arriving?.trim() || null }), done);
 
 /** An emailed link's suggestion, and what BoardGameGeek has for it (or for `game`). */
 export interface Emailed {

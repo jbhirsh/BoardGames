@@ -19,6 +19,8 @@ export const GAME_MIN = 2;
 export const GAME_MAX = 80;
 /** A friend's note, in characters. */
 export const NOTE_MAX = 200;
+/** The one line a card shows (a game's short description), in characters. */
+export const SHORT_MAX = 160;
 /** A game on its way's due label ("December 2"), in characters. */
 export const ARRIVING_MAX = 40;
 

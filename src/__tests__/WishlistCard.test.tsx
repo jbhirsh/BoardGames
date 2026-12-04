@@ -162,12 +162,11 @@ describe('WishlistCard', () => {
     expect(screen.getByRole('button', { name: /Vote for/ })).not.toHaveClass('vote-btn--compact');
   });
 
-  it("puts the owner's box, pencil and bin first in the footer, then Vote and the links", () => {
+  it("puts the owner's pencil and bin first in the footer, then Vote and the links", () => {
     renderCard({}, { admin: true });
     const foot = document.querySelector('.card-foot')!;
     const order = Array.from(foot.querySelectorAll('button, a')).map((el) => el.getAttribute('aria-label'));
-    expect(order.slice(0, 4)).toEqual([
-      'We bought Test Wishlist Game',
+    expect(order.slice(0, 3)).toEqual([
       'Edit Test Wishlist Game',
       'Remove Test Wishlist Game',
       'Vote for Test Wishlist Game (0 votes)',

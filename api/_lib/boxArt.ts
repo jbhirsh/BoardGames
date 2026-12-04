@@ -31,7 +31,7 @@
 import type * as Blob from '@vercel/blob';
 import type Sharp from 'sharp';
 import { BGG_IMG_RE } from './bgg.js';
-import { cutCover } from './coverArt.js';
+import { cutCover, type BoxArtPlace } from './coverArt.js';
 
 /** Where a game's full-size picture is found: its BoardGameGeek image id, or its entry's main image. */
 export type ArtSource = { picture: number } | { item: number };
@@ -44,8 +44,8 @@ export interface ArtDeps {
   locate(source: ArtSource, deadline: AbortSignal): Promise<URL>;
   /** The picture at that address, as downloadArt fetches it. */
   download(url: URL, deadline: AbortSignal): Promise<Uint8Array>;
-  /** That picture as the site's box art (toBoxArt). */
-  convert(bytes: Uint8Array): Promise<Uint8Array>;
+  /** That picture as the site's box art (toBoxArt), framed as the owner placed it when `place` is given. */
+  convert(bytes: Uint8Array, place?: BoxArtPlace): Promise<Uint8Array>;
   /** Writes the art at `path` in the store; a failure of the moment (storeFailure) is an ArtFailure. */
   put(path: string, bytes: Uint8Array, deadline: AbortSignal): Promise<void>;
 }
@@ -91,6 +91,13 @@ const PICTURE_RE = /\/pic(\d{1,12})\.[A-Za-z]{3,4}$/;
 
 const isId = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n > 0;
 
+/** The `pic<id>` a link to BoardGameGeek's image host names, or null for any other link. */
+export function pictureId(link: string): number | null {
+  if (!BGG_IMG_RE.test(link) || !URL.canParse(link)) return null;
+  const id = Number(PICTURE_RE.exec(new URL(link).pathname)?.[1]);
+  return isId(id) ? id : null;
+}
+
 /**
  * Where to look for a game's full-size picture, in order: the image id its
  * `image` link names, when that is a link to BoardGameGeek's image host,
@@ -100,11 +107,8 @@ const isId = (n: unknown): n is number => typeof n === 'number' && Number.isSafe
  */
 export function artSources(game: { image: string | null; bggId: number | null }): ArtSource[] {
   const { image, bggId } = game;
-  const picture =
-    image !== null && BGG_IMG_RE.test(image) && URL.canParse(image)
-      ? Number(PICTURE_RE.exec(new URL(image).pathname)?.[1])
-      : NaN;
-  return [...(isId(picture) ? [{ picture }] : []), ...(isId(bggId) ? [{ item: bggId }] : [])];
+  const picture = image === null ? null : pictureId(image);
+  return [...(picture === null ? [] : [{ picture }]), ...(isId(bggId) ? [{ item: bggId }] : [])];
 }
 
 /** A download address BoardGameGeek answered with, if it is one: https on its image host (BGG_IMG_RE). */
@@ -256,11 +260,11 @@ export function storeFailure(err: unknown, blob: BlobErrors): unknown {
 
 /**
  * A downloaded picture as the site's box art (cutCover, with no pinned
- * crop). Throws a lasting ArtFailure for bytes that aren't a picture sharp
+ * crop, or as the owner framed it when `place` is given). Throws a lasting ArtFailure for bytes that aren't a picture sharp
  * reads.
  */
-export async function toBoxArt(bytes: Uint8Array, sharp: typeof Sharp): Promise<Uint8Array> {
-  const cut = await cutCover(bytes, {}, sharp).catch((err: unknown) => {
+export async function toBoxArt(bytes: Uint8Array, sharp: typeof Sharp, place?: BoxArtPlace): Promise<Uint8Array> {
+  const cut = await cutCover(bytes, place ? { place } : {}, sharp).catch((err: unknown) => {
     throw new ArtFailure("BoardGameGeek's answer isn't a picture", { lasting: true, cause: err });
   });
   return cut.webp;

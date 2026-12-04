@@ -1,5 +1,5 @@
-// The owner's Fill in button (#391), through client/graphql.ts: a game's
-// fill-in run read as the game is opened, and one started. Each is a JSON POST
+// The owner's Find rulebook tap (#391, #456), through client/graphql.ts: a game's
+// fill-in run read as the sheet is opened, and one started. Each is a JSON POST
 // the API keeps to the owner. Like writeUpApi.ts, every failure resolves to
 // the API's own message and code, never a throw into React.
 
@@ -100,13 +100,13 @@ export async function loadReview(id: string, signal?: AbortSignal): Promise<Writ
   };
 }
 
-/** Approves the rulebook under review: it is published, and the write-up drafted from it. */
+/** Approves the rulebook under review: it is published, and nothing else starts. */
 export async function approveRulebook(id: string, hash: string): Promise<WriteUpResult<FillInRun>> {
   const result = await request(ApproveRulebookDocument, { id, hash });
   return result.ok ? { ok: true, data: runOf(result.data.approveRulebook) } : failed(result);
 }
 
-/** Turns the rulebook under review down: the write-up is drafted from the description alone. */
+/** Turns the rulebook under review down: the review is closed, and nothing starts. */
 export async function turnDownRulebook(id: string, hash: string): Promise<WriteUpResult<FillInRun>> {
   const result = await request(TurnDownRulebookDocument, { id, hash });
   return result.ok ? { ok: true, data: runOf(result.data.turnDownRulebook) } : failed(result);

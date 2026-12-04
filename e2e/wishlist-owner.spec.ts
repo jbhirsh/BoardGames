@@ -1,10 +1,11 @@
 import { test, expect, nextOperation, refusal, stubOperation } from './fixtures';
 import { GAMES_ANSWER, movedAnswer } from './games';
+import { coverUrl, serveCovers } from './covers';
 
-// The owner's Edit and Remove, on a game once written into the site's code
-// (SETI), which every wishlist game now has; We bought it, then It's arrived
-// (#375), on Lost Cities; and the same Edit and Remove on every collection
-// game, imported or moved.
+// The owner's one edit sheet (#456): Edit and Remove on a game once written
+// into the site's code (SETI), which every wishlist game now has; moving Lost
+// Cities from the wishlist to Coming soon and on to the collection by its
+// Where switch; and the same sheet on every collection game, imported or moved.
 
 const SETI = 'SETI: Search for Extraterrestrial Intelligence';
 const LOST = 'Lost Cities';
@@ -12,7 +13,7 @@ const LOST = 'Lost Cities';
 test.beforeEach(async ({ page }) => {
   await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
   await stubOperation(page, 'PendingSuggestions', () => ({ pendingSuggestions: [] }));
-  await stubOperation(page, 'EditGame', () => ({ editGame: { id: 'seti' } }));
+  await stubOperation(page, 'EditGame', ({ id, game }) => ({ editGame: { id, name: game } }));
   await stubOperation(page, 'RemoveGame', () => ({ removeGame: true }));
 });
 
@@ -22,11 +23,12 @@ test('the owner edits a written entry from its pencil, and removes it from its b
   await page.goto('/?c=want&v=grid&q=seti');
   const card = page.getByTestId('wishlist-item').filter({ has: page.getByRole('heading', { name: SETI }) });
   await card.getByRole('button', { name: `Edit ${SETI}` }).click();
-  const form = card.getByRole('form', { name: `Edit ${SETI}` });
-  await form.getByLabel('Name').fill('SETI');
+  const sheet = page.getByRole('dialog', { name: `Edit ${SETI}` });
+  await sheet.getByLabel('Name').fill('SETI');
   const edited = nextOperation(page, 'EditGame');
-  await form.getByRole('button', { name: 'Save' }).click();
-  expect(await edited).toMatchObject({ id: 'seti', game: 'SETI', details: { type: 'heavy' } });
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  expect(await edited).toMatchObject({ id: 'seti', game: 'SETI' });
+  await expect(sheet).toBeHidden();
 
   await card.getByRole('button', { name: `Remove ${SETI}` }).click();
   const confirm = card.getByRole('group', { name: `Remove ${SETI}?` });
@@ -60,13 +62,13 @@ test("the owner changes a game's BoardGameGeek match: a sheet of every game with
   await page.goto('/?c=want&v=grid&q=seti');
   const card = page.getByTestId('wishlist-item').filter({ has: page.getByRole('heading', { name: SETI }) });
   await card.getByRole('button', { name: `Edit ${SETI}` }).click();
-  await card.getByRole('button', { name: 'Change match' }).click();
-  const sheet = page.getByRole('dialog', { name: `Which ${SETI}?` });
+  const form = page.getByRole('dialog', { name: `Edit ${SETI}` });
+  await form.getByRole('button', { name: /^BoardGameGeek/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'BoardGameGeek' });
+  await sheet.getByRole('searchbox').press('Enter');
   await expect(sheet.getByRole('button', { name: /^Use / })).toHaveCount(2);
   await sheet.getByRole('button', { name: `Use ${SETI} (2026), BGG 2` }).click();
   await expect(sheet).toBeHidden();
-  const form = card.getByRole('form', { name: `Edit ${SETI}` });
-  await expect(form.getByLabel('Description')).toHaveValue('The 2026 edition.');
   const edited = nextOperation(page, 'EditGame');
   await form.getByRole('button', { name: 'Save' }).click();
   expect(await edited).toMatchObject({ id: 'seti', details: { bgg: '2', mins: 120 } });
@@ -111,66 +113,82 @@ function holdLostCities(page: Parameters<typeof stubOperation>[0]) {
         : movedAnswer('lost-cities', {
             status: place.now === 'arriving' ? 'ARRIVING' : 'OWNED',
             group: 'strat',
-            arriving: 'December 2',
+            arriving: '2026-12-24',
           }),
     ),
     stubOperation(page, 'MoveGame', ({ to }) => {
       place.now = targets[to as keyof typeof targets];
       return { moveGame: { id: 'lost-cities', status: to } };
     }),
-    stubOperation(page, 'SetCollectionDetails', () => ({ setCollectionDetails: { id: 'lost-cities' } })),
   ]);
   return { place, ready };
 }
 
-test('the owner moves a bought game to Coming Soon from its dialog, then into the collection', async ({ page }) => {
+test('the owner moves a game from the wishlist to Coming soon with its date, then into the collection, in the one sheet', async ({
+  page,
+}) => {
   await holdLostCities(page).ready;
   await page.goto('/?c=want&v=grid&q=lost%20cities');
   const card = page.getByTestId('wishlist-item').filter({ has: page.getByRole('heading', { name: LOST }) });
-  await card.getByRole('button', { name: `We bought ${LOST}` }).click();
-  const sheet = page.getByRole('dialog', { name: `We bought it: ${LOST}` });
-  // A two-player game files under Strategy, which the owner confirms or changes.
-  await expect(sheet.getByRole('radio', { name: 'Strategy' })).toBeChecked();
-  await sheet.getByLabel('When is it due? (optional)').fill('December 2');
+  await card.getByRole('button', { name: `Edit ${LOST}` }).click();
+  const sheet = page.getByRole('dialog', { name: `Edit ${LOST}` });
+  // Nobody picks a heading: the page files the game from its players, time and keywords.
+  await sheet.getByRole('radio', { name: 'Coming soon' }).click();
+  await sheet.getByLabel('Arrives').fill('2026-12-24');
+  const saved = nextOperation(page, 'EditGame');
   const bought = nextOperation(page, 'MoveGame');
-  await sheet.getByRole('button', { name: 'Move to Coming Soon' }).click();
-  expect(await bought).toEqual({ id: 'lost-cities', to: 'ARRIVING', group: 'strat', arriving: 'December 2' });
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  expect(await saved).toMatchObject({ id: 'lost-cities' });
+  expect(await bought).toEqual({ id: 'lost-cities', to: 'ARRIVING', arriving: '2026-12-24' });
   await expect(sheet).toBeHidden();
   // It left the wishlist at once...
   await expect(page.getByRole('heading', { name: LOST })).toHaveCount(0);
 
-  // ...and is under Coming Soon, tagged with its due date, with the owner's pencil and bin.
+  // ...and is under Coming Soon, tagged with its date, with the owner's pencil and bin.
   await page.goto('/?v=grid&q=lost%20cities');
   const soon = page.getByRole('region', { name: 'Coming Soon' });
-  await expect(soon.getByText('Arriving December 2')).toBeVisible();
+  await expect(soon.getByText('Arriving Dec 24')).toBeVisible();
   for (const name of [`Edit ${LOST}`, `Remove ${LOST}`]) await expect(soon.getByRole('button', { name })).toBeVisible();
   await soon.getByRole('button', { name: `Edit ${LOST}` }).click();
-  const details = page.getByRole('dialog', { name: `Change details: ${LOST}` });
-  await details.getByRole('checkbox', { name: 'It’s arrived: move it to the shelf' }).check();
-  // One request: the move carries the group, so a refused one changes nothing.
-  const here = nextOperation(page, 'MoveGame');
-  await details.getByRole('button', { name: 'Save' }).click();
-  expect(await here).toEqual({ id: 'lost-cities', to: 'OWNED', group: 'strat', arriving: null });
-  await expect(details).toBeHidden();
+  const here = page.getByRole('dialog', { name: `Edit ${LOST}` });
+  // Forward only: it can't go back to the wishlist.
+  await expect(here.getByRole('radio', { name: 'Wishlist' })).toBeDisabled();
+  await here.getByRole('radio', { name: 'Collection' }).click();
+  const arrived = nextOperation(page, 'MoveGame');
+  await here.getByRole('button', { name: 'Save' }).click();
+  expect(await arrived).toEqual({ id: 'lost-cities', to: 'OWNED', arriving: null });
+  await expect(here).toBeHidden();
   await expect(page.getByRole('region', { name: 'Coming Soon' })).toHaveCount(0);
   // On the shelf now, with the same pencil and bin and a Rules button that searches the web.
   for (const name of [`Edit ${LOST}`, `Remove ${LOST}`]) await expect(page.getByRole('button', { name })).toBeVisible();
   await expect(page.getByRole('link', { name: `Rules for ${LOST}` })).toHaveAttribute('href', /google\.com\/search/);
 });
 
-test('a move the API refuses shows its reason in the dialog, which stays open', async ({ page }) => {
-  await stubOperation(page, 'MoveGame', () => refusal(409, 'CONFLICT', `${LOST} is on its way now`));
+test('a wishlist game goes straight to the collection', async ({ page }) => {
+  await holdLostCities(page).ready;
   await page.goto('/?c=want&v=grid&q=lost%20cities');
-  await page.getByRole('button', { name: `We bought ${LOST}` }).click();
-  const sheet = page.getByRole('dialog', { name: `We bought it: ${LOST}` });
-  await sheet.getByRole('button', { name: 'Move to Coming Soon' }).click();
-  await expect(sheet.getByRole('alert')).toHaveText(`${LOST} is on its way now`);
-  await sheet.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: `Edit ${LOST}` }).click();
+  const sheet = page.getByRole('dialog', { name: `Edit ${LOST}` });
+  await sheet.getByRole('radio', { name: 'Collection' }).click();
+  const moved = nextOperation(page, 'MoveGame');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  expect(await moved).toEqual({ id: 'lost-cities', to: 'OWNED', arriving: null });
   await expect(sheet).toBeHidden();
-  await expect(page.getByRole('button', { name: `We bought ${LOST}` })).toBeFocused();
 });
 
-test('a game on its way changes its details, or is removed, asking first', async ({ page }) => {
+test('a move the API refuses shows its reason in the sheet, which stays open with the edit saved', async ({ page }) => {
+  await stubOperation(page, 'MoveGame', () => refusal(409, 'CONFLICT', `${LOST} is on its way now`));
+  await page.goto('/?c=want&v=grid&q=lost%20cities');
+  await page.getByRole('button', { name: `Edit ${LOST}` }).click();
+  const sheet = page.getByRole('dialog', { name: `Edit ${LOST}` });
+  await sheet.getByRole('radio', { name: 'Coming soon' }).click();
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet.getByRole('alert')).toHaveText(`Saved, but it didn't move: ${LOST} is on its way now`);
+  await sheet.getByRole('button', { name: 'Cancel' }).click();
+  await expect(sheet).toBeHidden();
+});
+
+test('a game on its way changes its date in the sheet, or is removed, asking first', async ({ page }) => {
   const held = holdLostCities(page);
   held.place.now = 'arriving';
   await held.ready;
@@ -178,14 +196,12 @@ test('a game on its way changes its details, or is removed, asking first', async
   const soon = page.getByRole('region', { name: 'Coming Soon' });
 
   await soon.getByRole('button', { name: `Edit ${LOST}` }).click();
-  const sheet = page.getByRole('dialog', { name: `Change details: ${LOST}` });
-  await expect(sheet.getByRole('radio', { name: 'Strategy' })).toBeChecked();
-  await sheet.getByRole('radio', { name: 'Cooperative' }).check();
-  await sheet.getByLabel('When is it due? (optional)').fill('');
-  const changed = nextOperation(page, 'SetCollectionDetails');
+  const sheet = page.getByRole('dialog', { name: `Edit ${LOST}` });
+  await expect(sheet.getByLabel('Arrives')).toHaveValue('2026-12-24');
+  await sheet.getByLabel('Arrives').fill('2026-12-31');
+  const changed = nextOperation(page, 'EditGame');
   await sheet.getByRole('button', { name: 'Save' }).click();
-  expect(await changed).toEqual({ id: 'lost-cities', group: 'coop', arriving: null });
-
+  expect(await changed).toMatchObject({ id: 'lost-cities', arriving: '2026-12-31' });
   await expect(sheet).toBeHidden();
 
   await soon.getByRole('button', { name: `Remove ${LOST}` }).click();
@@ -199,18 +215,20 @@ test('a game on its way changes its details, or is removed, asking first', async
 });
 
 test('a game that came with the collection has the same pencil and bin', async ({ page }) => {
-  await stubOperation(page, 'SetCollectionDetails', () => ({ setCollectionDetails: { id: 'codenames' } }));
   await page.goto('/?v=grid&q=codenames');
   // The search leaves Codenames alone on the page.
   const card = page.getByRole('main');
   await card.getByRole('button', { name: 'Edit Codenames' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Change details: Codenames' });
-  // On the shelf: the group alone, no due label and no It's arrived.
-  await expect(sheet.getByRole('checkbox')).toHaveCount(0);
-  await sheet.getByRole('radio', { name: 'Party' }).check();
-  const changed = nextOperation(page, 'SetCollectionDetails');
+  const sheet = page.getByRole('dialog', { name: 'Edit Codenames' });
+  // On the shelf: nowhere further to move it.
+  await expect(sheet.getByRole('radio', { name: 'Wishlist' })).toBeDisabled();
+  await expect(sheet.getByRole('radio', { name: 'Coming soon' })).toBeDisabled();
+  await expect(sheet.getByLabel('Arrives')).toHaveCount(0);
+  await sheet.getByLabel('Short description').fill('A word game for teams.');
+  const changed = nextOperation(page, 'EditGame');
   await sheet.getByRole('button', { name: 'Save' }).click();
-  expect(await changed).toEqual({ id: 'codenames', group: 'party', arriving: null });
+  expect(await changed).toMatchObject({ id: 'codenames', details: { short: 'A word game for teams.' } });
+  await expect(sheet).toBeHidden();
 
   await card.getByRole('button', { name: 'Remove Codenames' }).click();
   const ask = card.getByRole('group', { name: 'Remove Codenames?' });
@@ -220,15 +238,53 @@ test('a game that came with the collection has the same pencil and bin', async (
   expect(await removed).toEqual({ id: 'codenames' });
 });
 
-test('a visitor sees no We bought it, and no owner buttons on Coming Soon', async ({ page }) => {
+test('a visitor sees no owner buttons on Coming Soon or the wishlist', async ({ page }) => {
   await stubOperation(page, 'Session', () => ({ session: { admin: false } }));
   await stubOperation(page, 'Games', () =>
-    movedAnswer('lost-cities', { status: 'ARRIVING', group: 'strat', arriving: 'December 2' }),
+    movedAnswer('lost-cities', { status: 'ARRIVING', group: 'strat', arriving: '2026-12-24' }),
   );
   await page.goto('/?v=grid&q=lost%20cities');
   const soon = page.getByRole('region', { name: 'Coming Soon' });
-  await expect(soon.getByText('Arriving December 2')).toBeVisible();
+  await expect(soon.getByText('Arriving Dec 24')).toBeVisible();
   await expect(soon.getByRole('button', { name: /^(Edit|Remove) / })).toHaveCount(0);
   await page.goto('/?c=want&v=grid&q=wingspan');
-  await expect(page.getByRole('button', { name: /^We bought / })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^(Edit|Remove) / })).toHaveCount(0);
+});
+
+test("the owner replaces a game's box art by picking another English edition's cover, and Save sends it with the edit", async ({
+  page,
+}) => {
+  await stubOperation(page, 'BoxArtCovers', () => ({
+    boxArtCovers: {
+      outcome: 'found',
+      covers: [
+        { imageId: 21, thumbnail: coverUrl('wide', 3), name: SETI, year: 2023, main: true },
+        { imageId: 22, thumbnail: coverUrl('tall', 4), name: `${SETI}, reprint`, year: 2025, main: false },
+      ],
+    },
+  }));
+  await serveCovers(page);
+  await page.goto('/?c=want&v=grid&q=seti');
+  const card = page.getByTestId('wishlist-item').filter({ has: page.getByRole('heading', { name: SETI }) });
+  await card.getByRole('button', { name: `Edit ${SETI}` }).click();
+  const form = page.getByRole('dialog', { name: `Edit ${SETI}` });
+  // The art it has stays unless a cover is picked.
+  await form.getByRole('button', { name: `Change box art for ${SETI}` }).click();
+  const art = page.getByRole('dialog', { name: 'Box art' });
+  await expect(art.getByRole('radiogroup', { name: /^Box art for / })).toBeVisible();
+  await expect(art.getByRole('slider')).toHaveCount(0);
+  await art.getByRole('button', { name: 'Done' }).click();
+  const kept = nextOperation(page, 'EditGame');
+  await form.getByRole('button', { name: 'Save' }).click();
+  expect(await kept).not.toHaveProperty('details.art');
+
+  await card.getByRole('button', { name: `Edit ${SETI}` }).click();
+  await form.getByRole('button', { name: `Change box art for ${SETI}` }).click();
+  await art.getByRole('radio', { name: `${SETI}, reprint (2025)` }).check();
+  await expect(art.getByRole('slider').getByRole('presentation')).toBeVisible();
+  await art.getByRole('button', { name: 'Zoom out' }).click();
+  await art.getByRole('button', { name: 'Done' }).click();
+  const edited = nextOperation(page, 'EditGame');
+  await form.getByRole('button', { name: 'Save' }).click();
+  expect(await edited).toMatchObject({ id: 'seti', details: { art: { imageId: 22, zoom: 0.4 } } });
 });

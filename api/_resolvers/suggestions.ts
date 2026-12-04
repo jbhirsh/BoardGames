@@ -51,6 +51,8 @@
 // ignored. Every function takes { db, mailer, baseUrl, lookup,
 // spelling, item } so tests pass fakes, and refuses with an ApiError.
 
+import { parseArrives } from '../_lib/arrives.js';
+import { inferGroup, inferSectionFromEdit } from '../_lib/section.js';
 import * as Sentry from '@sentry/node';
 import { randomBytes } from 'node:crypto';
 import { and, desc, eq, inArray, ne } from 'drizzle-orm';
@@ -58,8 +60,10 @@ import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { reportError } from '../_lib/sentry.js';
 import { parseBggId } from '../_lib/bggId.js';
 import { BGG_IMG_RE, type BggItem, type GameDetails, type LookupOutcome, type LookupResult } from '../_lib/bgg.js';
-import type { ArtDeps } from '../_lib/boxArt.js';
-import type { FileStoreDeps } from '../_lib/blobFiles.js';
+import { ArtFailure, type ArtDeps } from '../_lib/boxArt.js';
+import { artPath, contentHash, type FileStoreDeps } from '../_lib/blobFiles.js';
+import { parsePick, type BoxArtPick } from '../_lib/boxArtPick.js';
+import type { Cover, CoversResult } from '../_lib/editions.js';
 import type { GithubDeps } from '../_lib/github.js';
 import {
   DESC_MAX,
@@ -70,6 +74,7 @@ import {
   NAME_RE,
   NOTE_MAX,
   PLAYERS_MAX,
+  SHORT_MAX,
   WISHLIST_SECTION_IDS,
   type WishlistSection,
 } from '../_lib/limits.js';
@@ -123,6 +128,12 @@ export interface SuggestionsDeps {
    */
   art?: ArtDeps | null;
   /**
+   * The covers BoardGameGeek lists for a game's editions (editions.ts), within
+   * `signal`, for the box art picker and for checking a pick against them;
+   * null skips it, and a pick is then refused.
+   */
+  covers?: ((bggId: number, signal: AbortSignal) => Promise<CoversResult>) | null;
+  /**
    * Deletes a removed game's files from the Blob store (removal.ts); null
    * where no store is configured, or on a deployment other than production
    * (api/_api.ts), which leaves them.
@@ -165,6 +176,8 @@ interface Details {
   min: number;
   max: number;
   mins: number;
+  /** The short end of a playing time range; the same as `mins` for one number. */
+  from: number;
   desc: string;
   kw: string[];
   img?: string;
@@ -197,6 +210,9 @@ function mergeDetails(base: Details, raw: unknown): { ok: true; details: Details
   if (min === null || max === null || min > max)
     return { ok: false, error: `players must be whole numbers from 1 to ${PLAYERS_MAX}, min at most max` };
   if (mins === null) return { ok: false, error: `minutes must be a whole number from 0 to ${MINS_MAX}` };
+  // Left out, the short end stays (kept at or under the long one), and a single time follows the long end.
+  const from = int(d.from, 0, MINS_MAX, base.from === base.mins ? mins : Math.min(base.from, mins));
+  if (from === null || from > mins) return { ok: false, error: 'the shortest time can be at most the longest' };
   let desc = base.desc;
   if (d.desc !== undefined) {
     // Normalise first: the edit form's textarea sends newlines, which are
@@ -221,11 +237,11 @@ function mergeDetails(base: Details, raw: unknown): { ok: true; details: Details
     if (d.type !== null && !isSection(d.type)) return { ok: false, error: 'unknown wishlist type' };
     section = d.type === null ? undefined : d.type;
   }
-  return { ok: true, details: { ...base, min, max, mins, desc, kw, section } };
+  return { ok: true, details: { ...base, min, max, mins, from, desc, kw, section } };
 }
 
 const IMG_MAX = 500;
-const EMPTY: Details = { min: 1, max: PLAYERS_MAX, mins: 0, desc: '', kw: [] };
+const EMPTY: Details = { min: 1, max: PLAYERS_MAX, mins: 0, from: 0, desc: '', kw: [] };
 
 /**
  * Details the owner previewed, sent back with an add or an approval so the
@@ -274,11 +290,25 @@ const fromLookup = (d: GameDetails): Details => ({
   min: d.min,
   max: d.max,
   mins: d.mins,
+  from: d.mins,
   desc: d.desc,
   kw: d.kw,
   ...(d.img === undefined ? {} : { img: d.img }),
   section: d.section,
 });
+
+/** The short end of a playing time label ("30–45 min" is 30), or the long end when it names one number. */
+function minutesFrom(dur: string | null, mins: number): number {
+  // A label in hours ("1–8 hrs") isn't a count of minutes.
+  const m = /^(\d+)\s*[–-]\s*\d+\s*min/.exec(dur ?? '');
+  return m ? Number(m[1]) : mins;
+}
+
+/** A playing time as a card says it: "45 min", "30–45 min", none when unknown. */
+function durLabel(from: number, mins: number): string | null {
+  if (mins <= 0) return null;
+  return from > 0 && from < mins ? `${from}–${mins} min` : `${mins} min`;
+}
 
 /** What a card shows for players: "2–4", "3+" for 99, none when unknown. */
 function playersLabel(min: number, max: number): string {
@@ -294,6 +324,7 @@ function gameFrom(
   suggestedBy: string | null,
   details: Details | null,
   at: number,
+  art?: Pick<PickedArt, 'artPath' | 'artHash'> | null,
 ): typeof games.$inferInsert {
   const d = details ?? EMPTY;
   const known = !!details;
@@ -316,6 +347,7 @@ function gameFrom(
       image: d.img ?? null,
       bggId: d.bggId ?? null,
       year: d.year ?? null,
+      ...(art ? { artPath: art.artPath, artHash: art.artHash } : {}),
       createdAt: at,
     },
     `${name}'s row`,
@@ -529,6 +561,165 @@ function saveInfo(
     : insert.onConflictDoUpdate({ target: bggInfo.bggId, set: update });
 }
 
+/** How long BoardGameGeek has to list a game's covers for the picker, at most. */
+const COVERS_MS = 6000;
+
+/** What boxArtCovers answers: why there are no covers, or the covers. */
+export interface CoversAnswer {
+  outcome: CoversResult['outcome'];
+  covers: Cover[];
+}
+
+/**
+ * The covers the owner may pick `bggId`'s box art from (editions.ts); never
+ * throws for BoardGameGeek's side: a missing or refused token goes to Sentry
+ * as the lookups do, and any failure answers `unavailable`.
+ */
+export async function boxArtCovers(deps: SuggestionsDeps, bggId: number): Promise<CoversAnswer> {
+  if (!Number.isSafeInteger(bggId) || bggId <= 0) throw new ApiError(400, 'bggId must be a positive whole number');
+  const result = await coversOf(deps, bggId, AbortSignal.timeout(COVERS_MS));
+  return { outcome: result.outcome, covers: result.outcome === 'found' ? result.covers : [] };
+}
+
+/** deps.covers' answer, a throw turned into `unavailable`, the owner-fixable ones reported. */
+async function coversOf(deps: SuggestionsDeps, bggId: number, signal: AbortSignal): Promise<CoversResult> {
+  if (!deps.covers) return { outcome: 'unavailable' };
+  let result: CoversResult;
+  try {
+    result = await deps.covers(bggId, signal);
+  } catch (cause) {
+    result = { outcome: 'unavailable', cause };
+  }
+  if (result.outcome === 'no-token') {
+    await reportError(
+      'suggestions: BoardGameGeek covers skipped',
+      new Error('BGG_API_TOKEN is not set, so the box art picker has no covers'),
+    );
+  } else if (result.outcome === 'refused') {
+    await reportError(
+      'suggestions: BoardGameGeek covers refused',
+      new Error(`BoardGameGeek refused BGG_API_TOKEN (HTTP ${result.status}), so the box art picker has no covers`),
+    );
+  } else if (result.outcome === 'unavailable' && result.cause !== undefined) {
+    Sentry.captureException(result.cause);
+    console.error('suggestions: BoardGameGeek covers failed', result.cause);
+  }
+  return result;
+}
+
+/** The pick the owner sent, cleaned: none for an absent or null one, a 400 for one out of range. */
+function pickOf(raw: unknown): BoxArtPick | null {
+  if (raw === undefined || raw === null) return null;
+  const pick = parsePick(raw);
+  if (pick === null) throw new ApiError(400, 'art must be a cover id with zoom, x and y each from 0 to 1');
+  return pick;
+}
+
+/**
+ * A pick being made: the owner's cover found among the game's editions,
+ * downloaded, cut as framed and put in the store, all within one deadline
+ * (boxArt.ts's ART_BUDGET_MS) that began when the operation did. Its path and
+ * hash are the art columns the row is written with; a failed pick never
+ * falls back to BoardGameGeek's main image.
+ */
+interface PickedArt {
+  artPath: string;
+  artHash: string;
+  deadline: AbortSignal;
+}
+
+/** The deadline a pick's art step runs within, started at the operation's top; a 503 where no store is configured. */
+function artDeadline(deps: SuggestionsDeps, pick: BoxArtPick | null, name: string): AbortSignal | null {
+  if (pick === null) return null;
+  if (!deps.art || !deps.covers) {
+    throw new ApiError(503, `${name} wasn't saved: this deployment has no file store for box art`);
+  }
+  return deps.art.deadline();
+}
+
+/**
+ * Makes `pick`'s art for game `gameId` of BoardGameGeek entry `bggId` (see
+ * PickedArt), or refuses: a 400 for a cover that isn't one of the entry's,
+ * a 502 for a failure of BoardGameGeek's or the store's side or for running
+ * past the deadline. Nothing is written to the store until the cover is
+ * known to be the game's own.
+ */
+async function pickArt(
+  deps: SuggestionsDeps,
+  { gameId, bggId, name }: { gameId: string; bggId: number | undefined; name: string },
+  pick: BoxArtPick,
+  deadline: AbortSignal,
+): Promise<PickedArt> {
+  const art = deps.art!;
+  if (bggId === undefined) throw new ApiError(400, `${name} has no BoardGameGeek entry to pick a cover from`);
+  const failed = (what: string) => (err: unknown) => {
+    if (!(err instanceof ArtFailure)) throw err;
+    throw new ApiError(
+      502,
+      `${name} wasn't saved: its box art couldn't be ${what} (${err.message}). Try again in a minute.`,
+      {},
+      err,
+    );
+  };
+  const covers = await coversOf(deps, bggId, deadline);
+  if (covers.outcome !== 'found' && covers.outcome !== 'none') {
+    throw new ApiError(502, `${name} wasn't saved: BoardGameGeek's covers couldn't be checked. Try again in a minute.`);
+  }
+  if (covers.outcome === 'none' || !covers.covers.some((c) => c.imageId === pick.imageId)) {
+    throw new ApiError(400, `that cover is not one of ${name}'s English editions on BoardGameGeek`);
+  }
+  const url = await art.locate({ picture: pick.imageId }, deadline).catch(failed('found'));
+  const bytes = await art.download(url, deadline).catch(failed('fetched'));
+  const webp = await art.convert(bytes, { zoom: pick.zoom, x: pick.x, y: pick.y }).catch(failed('cut'));
+  const hash = contentHash(webp);
+  const path = artPath(gameId, hash);
+  await art.put(path, webp, deadline).catch(failed('saved'));
+  return { artPath: path, artHash: hash, deadline };
+}
+
+/**
+ * Deletes a pick's file when the write it was for didn't happen (a failed or
+ * lost transaction), only where files are deleted at all (production, `files`)
+ * and only if no game's row names the path: a double tap's other write, or a
+ * game that already had this very cut, owns it. A failed delete is reported.
+ */
+async function dropUnusedArt(deps: SuggestionsDeps, db: LibSQLDatabase, path: string): Promise<void> {
+  if (!deps.files) return;
+  try {
+    const [named] = await db.select({ id: games.id }).from(games).where(eq(games.artPath, path));
+    if (!named) await deps.files.del([path]);
+  } catch (err) {
+    await reportError(
+      'suggestions: deleting a box art that was not saved failed',
+      new Error(`the box art ${path} is left in the store`, { cause: err }),
+    );
+  }
+}
+
+/**
+ * Runs the write a pick's art is for: refused before it if the deadline has
+ * passed, and the stored file dropped (dropUnusedArt) if it throws, as a
+ * lost race does. Without a pick it is just `run`.
+ */
+async function writing<T>(
+  deps: SuggestionsDeps,
+  db: LibSQLDatabase,
+  picked: PickedArt | null,
+  name: string,
+  run: () => Promise<T>,
+): Promise<T> {
+  if (picked === null) return run();
+  try {
+    if (picked.deadline.aborted) {
+      throw new ApiError(502, `${name} wasn't saved: its box art took too long. Try again in a minute.`);
+    }
+    return await run();
+  } catch (err) {
+    await dropUnusedArt(deps, db, picked.artPath);
+    throw err;
+  }
+}
+
 const NAME_ERROR = 'name must be 1–30 letters, digits, spaces or basic punctuation';
 const NOTE_ERROR = `note must be at most ${NOTE_MAX} characters`;
 
@@ -579,6 +770,8 @@ function entryOf(input: { game: unknown; name: unknown; note?: unknown }): {
 export interface ApprovalInput {
   game?: unknown;
   details?: unknown;
+  /** The cover picked and framed for the game's box art (BoxArtPick); an approval only. */
+  art?: unknown;
 }
 
 /** The owner's queue: everything still waiting on a decision, the ones whose email never went out included. */
@@ -658,6 +851,9 @@ export async function decideSuggestion(
 ): Promise<Decided> {
   const db = await deps.db();
   const now = deps.now ?? (() => Date.now());
+  const pick = input.decision === 'approve' ? pickOf(input.art) : null;
+  if (input.decision !== 'approve' && input.art != null) throw new ApiError(400, 'a denial has no box art');
+  const deadline = artDeadline(deps, pick, 'the game');
   const item = await loadSuggestion(db, input.id);
   const already = (status: string) =>
     new ApiError(409, `${item.gameName} was already ${status}`, { code: 'ALREADY_DECIDED', status });
@@ -677,38 +873,50 @@ export async function decideSuggestion(
       input.details === undefined ? undefined : input.details === null ? null : ok(previewedDetails(input.details));
     saved = await detailsFor(deps, game, given);
   }
+  // The suggestion's id is the game's, so the file is named for it.
+  const picked =
+    pick && deadline
+      ? await pickArt(deps, { gameId: item.id, bggId: saved?.details?.bggId, name: game }, pick, deadline)
+      : null;
 
   const at = now();
   const status = input.decision === 'approve' ? 'approved' : 'denied';
-  const decided = await db.transaction(async (tx) => {
-    const [updated] = await tx
-      .update(suggestions)
-      .set({ status, decidedAt: at })
-      .where(and(eq(suggestions.id, item.id), inArray(suggestions.status, [...DECIDABLE])))
-      .returning();
-    if (!updated) return null;
-    if (!saved) return updated;
-    // The game's row takes the suggestion's id, so the votes and links
-    // that name it keep working.
-    await tx
-      .insert(games)
-      .values(gameFrom(item.id, game, item.source, item.source === 'friend' ? item.name : null, saved.details, at));
-    const info = saveInfo(tx, game, saved, at);
-    if (info) await info;
-    const [linked] = await tx
-      .update(suggestions)
-      .set({ gameId: item.id })
-      .where(eq(suggestions.id, item.id))
-      .returning();
-    return linked;
+  const decideInTransaction = () =>
+    db.transaction(async (tx) => {
+      const [updated] = await tx
+        .update(suggestions)
+        .set({ status, decidedAt: at })
+        .where(and(eq(suggestions.id, item.id), inArray(suggestions.status, [...DECIDABLE])))
+        .returning();
+      if (!updated) return null;
+      if (!saved) return updated;
+      // The game's row takes the suggestion's id, so the votes and links
+      // that name it keep working.
+      await tx
+        .insert(games)
+        .values(
+          gameFrom(item.id, game, item.source, item.source === 'friend' ? item.name : null, saved.details, at, picked),
+        );
+      const info = saveInfo(tx, game, saved, at);
+      if (info) await info;
+      const [linked] = await tx
+        .update(suggestions)
+        .set({ gameId: item.id })
+        .where(eq(suggestions.id, item.id))
+        .returning();
+      return linked;
+    });
+  const decided = await writing(deps, db, picked, game, async () => {
+    const result = await decideInTransaction();
+    if (!result) {
+      const [current] = await db
+        .select({ status: suggestions.status })
+        .from(suggestions)
+        .where(eq(suggestions.id, item.id));
+      throw already(current && !decidable(current.status) ? current.status : 'decided');
+    }
+    return result;
   });
-  if (!decided) {
-    const [current] = await db
-      .select({ status: suggestions.status })
-      .from(suggestions)
-      .where(eq(suggestions.id, item.id));
-    throw already(current && !decidable(current.status) ? current.status : 'decided');
-  }
   return { item: view(decided), ...(saved?.lookup ? { lookup: saved.lookup } : {}) };
 }
 
@@ -738,6 +946,8 @@ export interface AddInput {
   name: unknown;
   note?: unknown;
   details?: unknown;
+  /** The cover picked and framed for the game's box art (BoxArtPick). */
+  art?: unknown;
 }
 
 /**
@@ -749,6 +959,8 @@ export async function addGame(deps: SuggestionsDeps, input: AddInput): Promise<D
   const db = await deps.db();
   const now = deps.now ?? (() => Date.now());
   const { game, name, note } = entryOf(input);
+  const pick = pickOf(input.art);
+  const deadline = artDeadline(deps, pick, game);
   const given =
     input.details === undefined ? undefined : input.details === null ? null : ok(previewedDetails(input.details));
   const dup = await listedAs(db, game);
@@ -757,17 +969,24 @@ export async function addGame(deps: SuggestionsDeps, input: AddInput): Promise<D
 
   const id = mintId(deps);
   const at = now();
+  // Checked before any art is stored: nothing after the store's write may refuse without dropping it.
   const suggestion = row(
     suggestionRow,
     { id, gameName: game, name, note, status: 'approved', source: 'owner', gameId: id, createdAt: at, decidedAt: at },
     `${game}'s suggestion`,
   );
-  await db.transaction(async (tx) => {
-    await tx.insert(games).values(gameFrom(id, game, 'owner', null, saved.details, at));
-    await tx.insert(suggestions).values(suggestion);
-    const info = saveInfo(tx, game, saved, at);
-    if (info) await info;
-  });
+  const picked =
+    pick && deadline
+      ? await pickArt(deps, { gameId: id, bggId: saved.details?.bggId, name: game }, pick, deadline)
+      : null;
+  await writing(deps, db, picked, game, () =>
+    db.transaction(async (tx) => {
+      await tx.insert(games).values(gameFrom(id, game, 'owner', null, saved.details, at, picked));
+      await tx.insert(suggestions).values(suggestion);
+      const info = saveInfo(tx, game, saved, at);
+      if (info) await info;
+    }),
+  );
   const [stored] = await db.select().from(suggestions).where(eq(suggestions.id, id));
   return { item: view(stored), ...(saved.lookup ? { lookup: saved.lookup } : {}) };
 }
@@ -864,7 +1083,18 @@ export interface EditInput {
   /** The note of the suggestion the game came from; a written entry has none. */
   note?: unknown;
   details?: unknown;
+  /** The date a game on Coming Soon is due, as the date picker sends it; blank clears it. */
+  arriving?: unknown;
 }
+
+/** The game an edit answers. */
+export interface Edited {
+  id: string;
+  name: string;
+}
+
+/** The statuses the owner can edit a game in: all but a removed one (#456). */
+const EDITABLE = ['wanted', 'arriving', 'owned'] as const;
 
 /**
  * The BGG entry an edit moves a game to, or null when it is the one the
@@ -890,11 +1120,21 @@ async function moveTo(deps: SuggestionsDeps, game: GameRowType, raw: unknown) {
   };
 }
 
-/** The owner editing how a wishlist game reads, whichever way it got there, and the note it came with. */
-export async function editGame(deps: SuggestionsDeps, input: EditInput): Promise<WishlistGame> {
+/**
+ * The owner editing how a game reads, whether it is on the wishlist, on
+ * Coming Soon or in the collection (#456), and the note it came with. Players
+ * and playing time are kept in step with their labels ("2–4", "30–45 min"),
+ * and the heading a game files under follows from them and its keywords
+ * (api/_lib/section.ts) whenever one of those changes: the owner picks none.
+ */
+export async function editGame(deps: SuggestionsDeps, input: EditInput): Promise<Edited> {
   const db = await deps.db();
   const now = deps.now ?? (() => Date.now());
-  const game = await loadGame(db, input.id);
+  const pick = pickOf(
+    input.details && typeof input.details === 'object' ? (input.details as { art?: unknown }).art : undefined,
+  );
+  const game = await loadGame(db, input.id, EDITABLE);
+  const deadline = artDeadline(deps, pick, game.name);
   const fields: Partial<typeof games.$inferInsert> = {};
   if (input.game !== undefined) {
     const g = validateGame(input.game);
@@ -909,6 +1149,7 @@ export async function editGame(deps: SuggestionsDeps, input: EditInput): Promise
       min: game.minPlayers,
       max: game.maxPlayers,
       mins: game.minutes,
+      from: minutesFrom(game.dur, game.minutes),
       desc: game.description,
       kw: game.keywords,
       ...(isSection(game.section) ? { section: game.section } : {}),
@@ -921,7 +1162,7 @@ export async function editGame(deps: SuggestionsDeps, input: EditInput): Promise
     const kept = (differs: boolean, mine: Details, theirs: Details | undefined) =>
       moved && theirs && !differs ? theirs : mine;
     const players = kept(d.min !== game.minPlayers || d.max !== game.maxPlayers, d, moved?.details);
-    const time = kept(d.mins !== game.minutes, d, moved?.details);
+    const time = kept(d.mins !== game.minutes || d.from !== base.from, d, moved?.details);
     const text = kept(d.desc !== tidy(game.description), d, moved?.details);
     Object.assign(fields, {
       minPlayers: players.min,
@@ -941,7 +1182,34 @@ export async function editGame(deps: SuggestionsDeps, input: EditInput): Promise
     if (players.min !== game.minPlayers || players.max !== game.maxPlayers) {
       fields.players = playersLabel(players.min, players.max);
     }
-    if (time.mins !== game.minutes) fields.dur = time.mins > 0 ? `${time.mins} min` : null;
+    const rawShort = (input.details as { short?: unknown }).short;
+    if (rawShort !== undefined) {
+      const line = typeof rawShort === 'string' ? tidy(rawShort) : null;
+      if (line === null || line.length > SHORT_MAX || /[\p{C}]/u.test(line))
+        throw new ApiError(400, `the short description must be at most ${SHORT_MAX} characters`);
+      // Saved as written: BoardGameGeek's summary no longer stands in for it.
+      // A game on Coming Soon or the shelf keeps a line: its card can't be blank.
+      const blank = line === '' && game.status !== 'wanted';
+      if (!blank && line !== (game.short ?? ''))
+        Object.assign(fields, { short: line === '' ? null : line, bggSummary: false });
+    }
+    if (time.mins !== game.minutes || time.from !== base.from) fields.dur = durLabel(time.from, time.mins);
+    // The heading follows the facts the owner sees, unless she names one (a wishlist edit's `type`).
+    const facts = { max: players.max, mins: time.mins, kw: d.kw };
+    const changed =
+      players.max !== game.maxPlayers ||
+      time.mins !== game.minutes ||
+      [...d.kw].sort().join() !== [...game.keywords].sort().join();
+    if (game.status === 'wanted') {
+      const named = (input.details as { type?: unknown }).type !== undefined;
+      if (!named && changed) fields.section = inferSectionFromEdit(facts);
+    } else if (changed) {
+      fields.collectionGroup = inferGroup(facts);
+    }
+  }
+  if (input.arriving !== undefined) {
+    if (game.status !== 'arriving') throw new ApiError(400, `${game.name} isn't on its way, so it has no arrival date`);
+    fields.arriving = parseArrives(input.arriving);
   }
   let note: string | undefined;
   if (input.note !== undefined) {
@@ -953,16 +1221,36 @@ export async function editGame(deps: SuggestionsDeps, input: EditInput): Promise
     if (!from) throw new ApiError(400, 'only a game suggested on the site has a note');
     note = cleaned;
   }
+  // The art changes only when a cover is picked and saved: a changed BGG number alone leaves it.
+  const picked =
+    pick && deadline
+      ? await pickArt(
+          deps,
+          { gameId: game.id, bggId: moved?.details.bggId ?? game.bggId ?? undefined, name: fields.name ?? game.name },
+          pick,
+          deadline,
+        )
+      : null;
+  if (picked) Object.assign(fields, { artPath: picked.artPath, artHash: picked.artHash });
   if (Object.keys(fields).length === 0 && note === undefined) throw new ApiError(400, 'nothing to change');
-  row(gameRow, { ...game, ...fields }, `${game.name}'s row`);
-  await db.transaction(async (tx) => {
-    if (Object.keys(fields).length > 0) await tx.update(games).set(fields).where(eq(games.id, game.id));
-    if (moved) {
-      const info = saveInfo(tx, moved.name, moved.saved, now());
-      if (info) await info;
-    }
-    if (note !== undefined) await tx.update(suggestions).set({ note }).where(eq(suggestions.gameId, game.id));
+  await writing(deps, db, picked, game.name, async () => {
+    // An imported game's `image` is the collection's own file, which the wishlist's rule refuses: not checked unless it changed.
+    const image = game.status !== 'wanted' && fields.image === undefined ? { image: null } : {};
+    row(gameRow, { ...game, ...fields, ...image }, `${game.name}'s row`);
+    await db.transaction(async (tx) => {
+      if (Object.keys(fields).length > 0) {
+        const updated = await tx.update(games).set(fields).where(eq(games.id, game.id)).returning({ id: games.id });
+        // A game removed since it was read has no row to name the new art.
+        if (picked && updated.length === 0) throw new ApiError(409, `${game.name} was removed meanwhile`);
+      }
+      if (moved) {
+        const info = saveInfo(tx, moved.name, moved.saved, now());
+        if (info) await info;
+      }
+      if (note !== undefined) await tx.update(suggestions).set({ note }).where(eq(suggestions.gameId, game.id));
+    });
   });
-  const [listed] = (await wishlist(deps)).filter((g) => g.id === game.id);
-  return listed;
+  // The art it replaced is no one's now (production only, as Remove deletes files).
+  if (picked && game.artPath && game.artPath !== picked.artPath) await dropUnusedArt(deps, db, game.artPath);
+  return { id: game.id, name: fields.name ?? game.name };
 }

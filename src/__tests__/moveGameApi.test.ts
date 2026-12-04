@@ -10,14 +10,14 @@ vi.mock('../../api/_lib/sentry.js', async (importActual) => {
 import { eq } from 'drizzle-orm';
 import seed from '../../test-fixtures/game-room.fixture.json';
 import type { CollectionGame } from '../../api/_db/collectionRules';
-import { bggInfo, games, votes } from '../../api/_db/schema';
+import { bggInfo, games, rulebooks, rulebookText, votes, writeUpDrafts } from '../../api/_db/schema';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { artPath, contentHash, type FileStoreDeps } from '../../api/_lib/blobFiles';
 import { reportError } from '../../api/_lib/sentry';
 import { ArtFailure, type ArtDeps, type ArtSource } from '../../api/_lib/boxArt';
 import { ApiError } from '../../api/_resolvers/errors';
 import { listGames } from '../../api/_resolvers/games';
-import { moveGame, setCollectionDetails } from '../../api/_resolvers/moves';
+import { moveGame } from '../../api/_resolvers/moves';
 import { removeGame } from '../../api/_resolvers/removal';
 import { editGame } from '../../api/_resolvers/suggestions';
 import { castVote } from '../../api/_resolvers/votes';
@@ -88,7 +88,7 @@ async function withCollection(...gameRows: ReturnType<typeof curated>[]) {
 describe('moveGame to Coming Soon ("We bought it")', () => {
   it('files the game under the chosen group, last in the collection, with what the games query needs', async () => {
     await withCollection(wish());
-    expect(await moveGame(deps(), { id: 'seti', to: 'arriving', group: 'strat', arriving: '  December  2 ' })).toEqual({
+    expect(await moveGame(deps(), { id: 'seti', to: 'arriving', group: 'strat', arriving: ' 2026-12-24 ' })).toEqual({
       id: 'seti',
       name: 'SETI: Search for Extraterrestrial Intelligence',
       status: 'arriving',
@@ -96,7 +96,7 @@ describe('moveGame to Coming Soon ("We bought it")', () => {
     expect(await rowOf('seti')).toMatchObject({
       status: 'arriving',
       collectionGroup: 'strat',
-      arriving: 'December 2',
+      arriving: '2026-12-24',
       position: COLLECTION.length,
       short: 'Search the stars.',
       bggSummary: false,
@@ -107,7 +107,7 @@ describe('moveGame to Coming Soon ("We bought it")', () => {
     expect(answer.collection.at(-1)).toMatchObject({
       id: 'seti',
       status: 'ARRIVING',
-      arriving: 'December 2',
+      arriving: '2026-12-24',
       group: 'strat',
       image: '/images/wishlist/seti.jpg',
       rulebooks: [],
@@ -139,17 +139,16 @@ describe('moveGame to Coming Soon ("We bought it")', () => {
     expect(owner.description).toBe('');
   });
 
-  it('says why when no group, an unknown one or a long due label is given', async () => {
+  it('infers the group from the keywords when none is sent, and says why for an unknown one or a bad date', async () => {
     await withCollection(wish());
     const move = (extra: object) => moveGame(deps(), { id: 'seti', to: 'arriving', ...extra });
     const groups = 'choose a group: social, word, party, strat, coop';
-    expect(await refusal(move({}))).toEqual([400, groups]);
-    expect(await refusal(move({ group: null }))).toEqual([400, groups]);
     expect(await refusal(move({ group: 'two-player' }))).toEqual([400, groups]);
-    expect(await refusal(move({ group: 'coop', arriving: 'x'.repeat(41) }))).toEqual([
-      400,
-      'the due label can be at most 40 characters',
-    ]);
+    for (const bad of ['x'.repeat(41), 'December 2', '2026-02-30'])
+      expect(await refusal(move({ group: 'coop', arriving: bad }))).toEqual([
+        400,
+        'the arrival date is a day, as 2026-12-24',
+      ]);
     for (const to of ['elsewhere', 'wanted', 'WANTED']) {
       expect(await refusal(moveGame(deps(), { id: 'seti', to, group: 'coop' }))).toEqual([
         400,
@@ -222,7 +221,7 @@ describe('moveGame to Coming Soon ("We bought it")', () => {
 describe('moveGame to the collection ("It\'s arrived")', () => {
   const moveTwice = async () => {
     await withCollection(wish());
-    await moveGame(deps(), { id: 'seti', to: 'arriving', group: 'strat', arriving: 'Soon' });
+    await moveGame(deps(), { id: 'seti', to: 'arriving', group: 'strat', arriving: '2026-12-24' });
   };
 
   it('puts the game on the shelf and clears its due label, keeping its place and group', async () => {
@@ -336,17 +335,17 @@ describe('what the owner may do with any collection game', () => {
     expect(await refusal(removeGame(deps(), 'seti'))).toEqual([404, 'game not found']);
   });
 
-  it('removes and changes a game that came with the collection, on its way or on the shelf', async () => {
+  it('removes a game that came with the collection, on its way or on the shelf, and edits it like any other (#456)', async () => {
     await withCollection();
     const [a, b] = [IMPORTED_ARRIVING.id, IMPORTED_OWNED.id];
     const before = await rowOf(a);
-    expect(await setCollectionDetails(deps(), { id: a, group: 'coop', arriving: 'Friday' })).toMatchObject({
-      status: 'arriving',
-    });
-    // Only the group and due label change: its write-up, rulebooks and games inside it stay.
-    expect(await rowOf(a)).toEqual({ ...before, collectionGroup: 'coop', arriving: 'Friday' });
-    expect(await setCollectionDetails(deps(), { id: b, group: 'party' })).toMatchObject({ status: 'owned' });
-    expect((await rowOf(b)).collectionGroup).toBe('party');
+    expect(await editGame(deps(), { id: a, arriving: '2026-12-24' })).toMatchObject({ id: a });
+    // Only the date changes: its write-up, rulebooks and games inside it stay.
+    expect(await rowOf(a)).toEqual({ ...before, arriving: '2026-12-24' });
+    expect(await editGame(deps(), { id: a, arriving: '' })).toMatchObject({ id: a });
+    expect((await rowOf(a)).arriving).toBeNull();
+    await editGame(deps(), { id: b, game: 'Renamed' });
+    expect((await rowOf(b)).name).toBe('Renamed');
     await removeGame(deps(), a);
     await removeGame(deps(), b);
     expect([await rowOf(a), await rowOf(b)]).toEqual([undefined, undefined]);
@@ -354,39 +353,60 @@ describe('what the owner may do with any collection game', () => {
     expect([listed.includes(a), listed.includes(b), listed.length]).toEqual([false, false, COLLECTION.length - 2]);
   });
 
-  it('is never edited as a wishlist game', async () => {
-    await withCollection();
-    expect((await refusal(editGame(deps(), { id: IMPORTED_ARRIVING.id, game: 'Renamed' })))[0]).toBe(409);
-    expect((await refusal(editGame(deps(), { id: IMPORTED_OWNED.id, game: 'Renamed' })))[0]).toBe(409);
-  });
-
-  it('has its group and due label changed, on Coming Soon and in the collection', async () => {
+  it('removes a wishlist game with a rulebook and a draft, leaving nothing of them behind (#456)', async () => {
     await withCollection(wish());
-    await moveGame(deps(), { id: 'seti', to: 'arriving', group: 'strat', arriving: 'Soon' });
-    expect(await setCollectionDetails(deps(), { id: 'seti', group: 'coop', arriving: ' Friday ' })).toMatchObject({
-      status: 'arriving',
-    });
-    expect(await rowOf('seti')).toMatchObject({ collectionGroup: 'coop', arriving: 'Friday' });
-    await setCollectionDetails(deps(), { id: 'seti', group: 'coop' });
-    expect((await rowOf('seti')).arriving).toBeNull();
-
-    await moveGame(deps(), { id: 'seti', to: 'owned' });
-    expect(await setCollectionDetails(deps(), { id: 'seti', group: 'party' })).toMatchObject({ status: 'owned' });
-    expect((await rowOf('seti')).collectionGroup).toBe('party');
-    expect(await refusal(setCollectionDetails(deps(), { id: 'seti', group: 'party', arriving: 'Friday' }))).toEqual([
-      400,
-      'SETI: Search for Extraterrestrial Intelligence is here, so it has no due label',
-    ]);
+    const d = db.db;
+    await d.insert(rulebooks).values({ key: 'seti-rules', gameId: 'seti', position: 0, inSite: true });
+    await d.insert(rulebookText).values({ key: 'seti-rules', text: '[Page 1] Listen.' });
+    await d.insert(writeUpDrafts).values({ gameId: 'seti', sections: [], unsourced: [], createdAt: 1 });
+    await removeGame(deps(), 'seti');
+    expect([
+      await rowOf('seti'),
+      await d.select().from(rulebooks).where(eq(rulebooks.gameId, 'seti')),
+      await d.select().from(rulebookText).where(eq(rulebookText.key, 'seti-rules')),
+      await d.select().from(writeUpDrafts).where(eq(writeUpDrafts.gameId, 'seti')),
+    ]).toEqual([undefined, [], [], []]);
   });
 
-  it('is refused a bad group, or a game still on the wishlist', async () => {
-    await withCollection(wish(), wish({ id: 'wish', name: 'Wish', bggId: null }));
+  it('refuses an arrival date for a game that is not on its way, and a bad one', async () => {
+    await withCollection(wish());
+    expect((await refusal(editGame(deps(), { id: 'seti', arriving: '2026-12-24' })))[0]).toBe(400);
     await moveGame(deps(), { id: 'seti', to: 'arriving', group: 'strat' });
-    expect(await refusal(setCollectionDetails(deps(), { id: 'seti', group: 'heavy' }))).toEqual([
+    expect(await refusal(editGame(deps(), { id: 'seti', arriving: 'Friday' }))).toEqual([
       400,
-      'choose a group: social, word, party, strat, coop',
+      'the arrival date is a day, as 2026-12-24',
     ]);
-    expect((await refusal(setCollectionDetails(deps(), { id: 'wish', group: 'coop' })))[0]).toBe(409);
+    await moveGame(deps(), { id: 'seti', to: 'owned' });
+    expect((await refusal(editGame(deps(), { id: 'seti', arriving: '2026-12-24' })))[0]).toBe(400);
+  });
+
+  it('files an edited game under the heading its facts give, never one the owner picks', async () => {
+    await withCollection(wish());
+    await editGame(deps(), { id: 'seti', details: { kw: ['cooperative'], max: 4 } });
+    expect((await rowOf('seti')).section).toBe('coop');
+    await moveGame(deps(), { id: 'seti', to: 'arriving' });
+    expect((await rowOf('seti')).collectionGroup).toBe('coop');
+    await editGame(deps(), { id: 'seti', details: { kw: ['word'] } });
+    expect((await rowOf('seti')).collectionGroup).toBe('word');
+  });
+
+  it('moves a wishlist game straight to the collection, with what the games query needs (#456)', async () => {
+    await withCollection(wish());
+    expect(await moveGame(deps(), { id: 'seti', to: 'owned' })).toMatchObject({ status: 'owned' });
+    expect(await rowOf('seti')).toMatchObject({
+      status: 'owned',
+      arriving: null,
+      position: COLLECTION.length,
+      short: 'Search the stars.',
+    });
+    expect((await listGames(deps(), null)).collection.at(-1)).toMatchObject({ id: 'seti', status: 'OWNED' });
+  });
+
+  it('keeps the line the owner wrote when a game moves, with BoardGameGeek no longer standing in for it', async () => {
+    await withCollection(wish());
+    await editGame(deps(), { id: 'seti', details: { short: 'Listen for aliens.' } });
+    await moveGame(deps(), { id: 'seti', to: 'arriving', group: 'strat' });
+    expect(await rowOf('seti')).toMatchObject({ short: 'Listen for aliens.', bggSummary: false });
   });
 });
 
@@ -717,7 +737,7 @@ describe('through the API', () => {
 
   it('is the owner’s alone, changing nothing', async () => {
     await seedRows(await api.db(), { gameRows: [wish()] });
-    for (const query of [MOVE, 'mutation { setCollectionDetails(id: "seti", group: "coop") { id } }']) {
+    for (const query of [MOVE, 'mutation { editGame(id: "seti", arriving: "") { id } }']) {
       for (const init of [{}, { cookie: 'better-auth.session_token=someone-else' }]) {
         const res = await api.run(query, { to: 'ARRIVING' }, init);
         expect(res.status).toBe(403);

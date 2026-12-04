@@ -4,7 +4,6 @@ import AdminItemControls from '../components/AdminItemControls';
 import { AuthContext } from '../context/authContextValue';
 import { WishlistContext } from '../context/wishlistContextValue';
 import type { WishlistItem } from '../data/types';
-import { DESC_MAX, GAME_MAX, GAME_MIN, MINS_MAX, PLAYERS_MAX } from '../data/suggestionLimits';
 import { gqlError, operations, stubGraphql } from './helpers/graphqlFetch';
 
 const item: WishlistItem = {
@@ -38,17 +37,6 @@ function renderControls(over: Partial<WishlistItem> = {}, admin = true, compact?
   return { reload, container };
 }
 
-/** The list's heading, where focus goes when a card leaves it. */
-function renderHeading(name: string) {
-  render(
-    <section id="collection">
-      <h2 tabIndex={-1} data-focus-target="title">
-        {name}
-      </h2>
-    </section>,
-  );
-}
-
 /** The last operation sent: its name and variables. */
 const lastSent = (spy: ReturnType<typeof stubGraphql>) => {
   const op = operations(spy).at(-1);
@@ -58,63 +46,21 @@ const lastSent = (spy: ReturnType<typeof stubGraphql>) => {
 describe('AdminItemControls', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('moves the game to Coming Soon with the chosen group and due label (We bought it)', async () => {
-    const spy = stubGraphql({ MoveGame: () => ({ moveGame: { id: 'sug-1', status: 'ARRIVING' } }) });
-    renderHeading('Wishlist');
-    const { reload } = renderControls({ type: 'heavy' });
-    fireEvent.click(screen.getByRole('button', { name: 'We bought Root' }));
-    const sheet = screen.getByRole('dialog', { name: 'We bought it: Root' });
-    // Heavy strategy files under Strategy, which the owner confirms.
-    expect(within(sheet).getByRole('radio', { name: 'Strategy' })).toBeChecked();
-    fireEvent.change(within(sheet).getByLabelText('When is it due? (optional)'), { target: { value: ' December 2 ' } });
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Move to Coming Soon' }));
-    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
-    // The card is about to go: focus moves to the list's heading, not to the page.
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Wishlist' })).toHaveFocus());
-    expect(lastSent(spy)).toEqual({
-      op: 'MoveGame',
-      variables: { id: 'sug-1', to: 'ARRIVING', group: 'strat', arriving: 'December 2' },
-    });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-
-  it('makes the owner choose a group for a game no section files, and shows a refusal in the dialog', async () => {
-    const spy = stubGraphql({
-      MoveGame: () =>
-        gqlError('Root needs its box art before it can move: edit it on the wishlist first', 'CONFLICT', 409),
-    });
-    const { reload } = renderControls({ type: 'suggested' });
-    fireEvent.click(screen.getByRole('button', { name: 'We bought Root' }));
-    const sheet = screen.getByRole('dialog', { name: 'We bought it: Root' });
-    expect(
-      within(sheet)
-        .getAllByRole('radio')
-        .some((r) => (r as HTMLInputElement).checked),
-    ).toBe(false);
-    fireEvent.click(within(sheet).getByRole('radio', { name: 'Social Deduction' }));
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Move to Coming Soon' }));
-    expect(await within(sheet).findByRole('alert')).toHaveTextContent('Root needs its box art');
-    expect(lastSent(spy).variables).toMatchObject({ group: 'social' });
-    expect(reload).not.toHaveBeenCalled();
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-
   it('spaces its buttons 12px apart on a phone, for a 44px tap each, and 6px from `sm` up', () => {
     renderControls();
-    const row = screen.getByRole('button', { name: `We bought ${item.name}` }).parentElement!;
+    const row = screen.getByRole('button', { name: `Edit ${item.name}` }).parentElement!;
     expect(row).toHaveClass('gap-3', 'sm:gap-1.5');
-    for (const name of [`We bought ${item.name}`, `Edit ${item.name}`, `Remove ${item.name}`]) {
+    for (const name of [`Edit ${item.name}`, `Remove ${item.name}`]) {
       expect(screen.getByRole('button', { name })).not.toHaveClass('sm:size-7');
     }
   });
 
   it('draws its buttons 28px and 4px apart from `sm` up in a footer too narrow for them, and never on a phone', () => {
     renderControls({}, true, true);
-    const row = screen.getByRole('button', { name: `We bought ${item.name}` }).parentElement!;
+    const row = screen.getByRole('button', { name: `Edit ${item.name}` }).parentElement!;
     expect(row).toHaveClass('gap-3', 'sm:gap-1');
     expect(row).not.toHaveClass('sm:gap-1.5');
-    for (const name of [`We bought ${item.name}`, `Edit ${item.name}`, `Remove ${item.name}`]) {
+    for (const name of [`Edit ${item.name}`, `Remove ${item.name}`]) {
       expect(screen.getByRole('button', { name })).toHaveClass('sm:size-7', 'size-8');
     }
   });
@@ -128,227 +74,17 @@ describe('AdminItemControls', () => {
     ]) {
       expect(screen.getByRole('button', { name })).toHaveAttribute('title', name);
     }
+    // One sheet edits and moves the game now: there is no separate We bought it.
+    expect(screen.queryByRole('button', { name: /We bought/ })).not.toBeInTheDocument();
   });
 
-  it('opens an edit form prefilled from the entry and saves the changes', async () => {
-    const spy = stubGraphql({ EditGame: () => ({ editGame: { id: 'sug-1' } }) });
-    const { reload } = renderControls();
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Root' }));
-    const form = screen.getByRole('form', { name: 'Edit Root' });
-    expect(within(form).getByLabelText('Name')).toHaveValue('Root');
-    expect(within(form).getByLabelText('Section')).toHaveValue('');
-    expect(within(form).getByLabelText('Minimum players')).toHaveValue(2);
-    expect(within(form).getByLabelText('Maximum players')).toHaveValue(4);
-    expect(within(form).getByLabelText('Minutes')).toHaveValue(90);
-    expect(within(form).getByLabelText('Description')).toHaveValue('Woodland war.');
-    expect(within(form).getByLabelText('Strategy')).toBeChecked();
-
-    fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Root: Riverfolk' } });
-    fireEvent.change(within(form).getByLabelText('Section'), { target: { value: 'heavy' } });
-    fireEvent.change(within(form).getByLabelText('Minutes'), { target: { value: '60' } });
-    fireEvent.change(within(form).getByLabelText('Description'), { target: { value: ' Asymmetric. ' } });
-    fireEvent.click(within(form).getByLabelText('Thematic'));
-    fireEvent.click(within(form).getByLabelText('Strategy'));
-    fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
-
-    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
-    expect(lastSent(spy)).toEqual({
-      op: 'EditGame',
-      variables: {
-        id: 'sug-1',
-        game: 'Root: Riverfolk',
-        details: { min: 2, max: 4, mins: 60, desc: 'Asymmetric.', kw: ['thematic'], type: 'heavy' },
-      },
-    });
-    expect(screen.queryByRole('form')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Edit Root' })).toBeInTheDocument();
-  });
-
-  it('bounds each field of the edit form as the API does', () => {
+  it('opens the one edit sheet, from the entry as it is now, and closes it', () => {
     renderControls();
     fireEvent.click(screen.getByRole('button', { name: 'Edit Root' }));
-    const form = screen.getByRole('form', { name: 'Edit Root' });
-    expect(within(form).getByLabelText('Name')).toHaveAttribute('minlength', String(GAME_MIN));
-    expect(within(form).getByLabelText('Name')).toHaveAttribute('maxlength', String(GAME_MAX));
-    expect(within(form).getByLabelText('Minimum players')).toHaveAttribute('max', String(PLAYERS_MAX));
-    expect(within(form).getByLabelText('Maximum players')).toHaveAttribute('max', String(PLAYERS_MAX));
-    expect(within(form).getByLabelText('Minutes')).toHaveAttribute('max', String(MINS_MAX));
-    expect(within(form).getByLabelText('Description')).toHaveAttribute('maxlength', String(DESC_MAX));
-  });
-
-  it('keeps the form open and shows the reason when saving fails, and cancels cleanly', async () => {
-    stubGraphql({ EditGame: () => gqlError('unknown wishlist type') });
-    const { reload } = renderControls({ type: 'party', source: 'owner', suggestedBy: undefined });
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Root' }));
-    const form = screen.getByRole('form', { name: 'Edit Root' });
-    expect(within(form).getByLabelText('Section')).toHaveValue('party');
-    fireEvent.submit(form);
-    expect(await screen.findByRole('alert')).toHaveTextContent('unknown wishlist type');
-    expect(screen.getByRole('form', { name: 'Edit Root' })).toBeInTheDocument();
-    expect(reload).not.toHaveBeenCalled();
-    fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Discarded' } });
-    fireEvent.click(within(form).getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('form')).not.toBeInTheDocument();
-    // Cancel discards: reopening starts from the entry again.
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Root' }));
-    expect(screen.getByLabelText('Name')).toHaveValue('Root');
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  });
-
-  describe("changing the game's BoardGameGeek match", () => {
-    const entry = (bggId: number, year: number, over: object = {}) => ({
-      bggId,
-      name: 'Root',
-      year,
-      min: 3,
-      max: 5,
-      mins: 75,
-      desc: `From ${year}.`,
-      kw: [],
-      img: null,
-      weight: null,
-      section: 'strategy',
-      summary: `Root, ${year}.`,
-      honours: [],
-      ...over,
-    });
-    const two = { outcome: 'AMBIGUOUS', details: null, matches: [entry(1, 2007), entry(2, 2026)] };
-    const open = () => {
-      const view = renderControls({ bgg: 1, year: 2007 });
-      fireEvent.click(screen.getByRole('button', { name: 'Edit Root' }));
-      return { ...view, form: screen.getByRole('form', { name: 'Edit Root' }) };
-    };
-
-    it("shows the game's current match as a card, and says so when it has none", () => {
-      const { form } = open();
-      expect(within(form).getByText('Root')).toBeInTheDocument();
-      expect(within(form).getByText('(2007)')).toBeInTheDocument();
-      expect(within(form).getByRole('button', { name: 'Change match' })).toBeInTheDocument();
-      renderControls({ bgg: undefined });
-      fireEvent.click(screen.getAllByRole('button', { name: 'Edit Root' })[1]);
-      expect(screen.getByText('Not matched to a BoardGameGeek game yet.')).toBeInTheDocument();
-    });
-
-    it('lists every game with the name, newest first, and fills the form from the one picked', async () => {
-      const spy = stubGraphql({
-        PreviewGame: () => ({ previewGame: two }),
-        EditGame: () => ({ editGame: { id: 'sug-1' } }),
-      });
-      const { reload, form } = open();
-      fireEvent.click(within(form).getByRole('button', { name: 'Change match' }));
-      const sheet = await screen.findByRole('dialog', { name: 'Which Root?' });
-      expect(within(sheet).getByText('BoardGameGeek has 2 games called Root.')).toBeInTheDocument();
-      const uses = within(sheet).getAllByRole('button', { name: /^Use / });
-      expect(uses.map((b) => b.getAttribute('aria-label'))).toEqual([
-        'Use Root (2026), BGG 2',
-        'Use Root (2007), BGG 1',
-      ]);
-      expect(within(sheet).getByText('BGG 1 · current')).toBeInTheDocument();
-      fireEvent.click(uses[0]);
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(within(form).getByLabelText('Minimum players')).toHaveValue(3);
-      expect(within(form).getByLabelText('Maximum players')).toHaveValue(5);
-      expect(within(form).getByLabelText('Minutes')).toHaveValue(75);
-      expect(within(form).getByLabelText('Description')).toHaveValue('From 2026.');
-      expect(within(form).getByText('(2026)')).toBeInTheDocument();
-      fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
-      await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
-      expect(lastSent(spy).variables).toMatchObject({ details: { mins: 75, bgg: '2' } });
-    });
-
-    it('leaves the id out of a save that keeps the current match, and closes the sheet with Escape', async () => {
-      const spy = stubGraphql({
-        PreviewGame: () => ({ previewGame: two }),
-        EditGame: () => ({ editGame: { id: 'sug-1' } }),
-      });
-      const { form } = open();
-      fireEvent.click(within(form).getByRole('button', { name: 'Change match' }));
-      await screen.findByRole('dialog');
-      fireEvent.keyDown(window, { key: 'Escape' });
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      fireEvent.submit(form);
-      await waitFor(() => expect(lastSent(spy).op).toBe('EditGame'));
-      expect((lastSent(spy).variables?.details as { bgg?: string }).bgg).toBeUndefined();
-    });
-
-    it('hands focus back to Change match when the sheet closes, and keeps it on a card button through a re-render', async () => {
-      stubGraphql({ PreviewGame: () => ({ previewGame: two }) });
-      const { form } = open();
-      const change = within(form).getByRole('button', { name: 'Change match' });
-      change.focus();
-      fireEvent.click(change);
-      const sheet = await screen.findByRole('dialog');
-      expect(sheet).toHaveFocus();
-      const use = within(sheet).getAllByRole('button', { name: /^Use / })[0];
-      use.focus();
-      // Typing in the form re-renders the parent, and its inline onClose with it.
-      fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Root 2' } });
-      expect(use).toHaveFocus();
-      fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
-      expect(change).toHaveFocus();
-    });
-
-    it('has the sheet hold focus the moment it appears, so a card focused straight away keeps it', async () => {
-      stubGraphql({ PreviewGame: () => ({ previewGame: two }) });
-      const { form } = open();
-      const change = within(form).getByRole('button', { name: 'Change match' });
-      change.focus();
-      // A MutationObserver runs as soon as the sheet is in the DOM, before
-      // anything React leaves for a later task: as early as a person can act.
-      let focusedOnArrival: Element | null = null;
-      let use: HTMLElement | undefined;
-      const seen = new MutationObserver(() => {
-        const dialog = document.querySelector('[role="dialog"]');
-        if (!dialog || use) return;
-        focusedOnArrival = document.activeElement;
-        use = within(dialog as HTMLElement).getAllByRole('button', { name: /^Use / })[0];
-        use.focus();
-      });
-      seen.observe(document.body, { childList: true, subtree: true });
-      let sheet: HTMLElement;
-      try {
-        fireEvent.click(change);
-        sheet = await screen.findByRole('dialog');
-      } finally {
-        seen.disconnect();
-      }
-      expect(focusedOnArrival).toBe(sheet);
-      fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Root 2' } });
-      expect(use).toHaveFocus();
-      fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
-      expect(change).toHaveFocus();
-    });
-
-    it('says why when BoardGameGeek has no game with the name', async () => {
-      stubGraphql({ PreviewGame: () => ({ previewGame: { outcome: 'NO_MATCH', details: null, matches: null } }) });
-      const { form } = open();
-      fireEvent.click(within(form).getByRole('button', { name: 'Change match' }));
-      expect(await within(form).findByRole('alert')).toHaveTextContent('BoardGameGeek had no match for “Root”.');
-    });
-
-    it('takes a pasted link or id, shows its game, and says why when it cannot', async () => {
-      const spy = stubGraphql({
-        PreviewBggId: ({ id }) =>
-          String(id).trim() === '2'
-            ? { previewBggId: { outcome: 'FOUND', details: entry(2, 2026), matches: null } }
-            : gqlError('paste a BoardGameGeek game link (boardgamegeek.com/boardgame/…) or its id'),
-        EditGame: () => ({ editGame: { id: 'sug-1' } }),
-      });
-      const { form } = open();
-      expect(within(form).queryByLabelText('BoardGameGeek link or id')).not.toBeInTheDocument();
-      fireEvent.click(within(form).getByRole('button', { name: 'Paste a BGG link or id' }));
-      const field = within(form).getByLabelText('BoardGameGeek link or id');
-      expect(within(form).getByRole('button', { name: 'Look up' })).toBeDisabled();
-      fireEvent.change(field, { target: { value: 'nonsense' } });
-      fireEvent.click(within(form).getByRole('button', { name: 'Look up' }));
-      expect(await within(form).findByRole('alert')).toHaveTextContent('paste a BoardGameGeek game link');
-      fireEvent.change(field, { target: { value: ' 2 ' } });
-      fireEvent.click(within(form).getByRole('button', { name: 'Look up' }));
-      expect(await within(form).findByText('(2026)')).toBeInTheDocument();
-      expect(within(form).queryByRole('alert')).not.toBeInTheDocument();
-      expect(within(form).getByLabelText('Description')).toHaveValue('From 2026.');
-      expect(operations(spy).map((o) => o.variables)).toEqual([{ id: 'nonsense' }, { id: ' 2 ' }]);
-    });
+    const sheet = screen.getByRole('dialog', { name: 'Edit Root' });
+    expect(within(sheet).getByRole('textbox', { name: 'Name' })).toHaveValue('Root');
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('asks before removing, then removes it and reloads', async () => {

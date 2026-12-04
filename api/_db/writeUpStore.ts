@@ -1,6 +1,6 @@
 // A write-up draft's rows (#391), read and written the same way by the site
-// (api/_resolvers/writeUps.ts) and the fill-in run's job
-// (scripts/fill-in-write-up.ts): what a game's draft is written from, and the
+// (api/_resolvers/writeUps.ts) and the fill-in run's tools job
+// (scripts/fill-in-tools.ts): what a game's draft is written from, and the
 // draft saved in `write_up_drafts`. Imports its siblings with their `.ts`
 // names, as the script loads it under plain Node (api/tsconfig.json says why).
 
@@ -9,8 +9,11 @@ import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { games, rulebooks, rulebookText, writeUpDrafts } from './schema.ts';
 import { writeUpSource, type Section, type WriteUpSource } from '../_lib/writeUp.ts';
 
-/** The places a game has a write-up: Coming Soon and the shelf. */
+/** The places a game has tool ideas: Coming Soon and the shelf. */
 export const COLLECTION = ['owned', 'arriving'] as const;
+
+/** The places a game has a write-up and a rulebook to find: the wishlist, Coming Soon and the shelf (#456). */
+export const WRITE_UP_PLACES = ['wanted', 'arriving', 'owned'] as const;
 
 /**
  * What a draft of `game` is written from: its row, its description and every
@@ -46,7 +49,7 @@ export interface DraftRow {
 
 /**
  * Saves the draft, replacing any earlier one, only if its game is still on
- * Coming Soon or the shelf as the statement runs (the game may have been
+ * the wishlist, Coming Soon or the shelf as the statement runs (the game may have been
  * removed or moved while Claude drafted): one INSERT … SELECT. False when it
  * wasn't.
  */
@@ -62,7 +65,7 @@ export async function saveDraft(db: LibSQLDatabase, row: DraftRow): Promise<bool
           createdAt: sql`${row.createdAt}`.as('created_at'),
         })
         .from(games)
-        .where(and(eq(games.id, row.gameId), inArray(games.status, [...COLLECTION]))),
+        .where(and(eq(games.id, row.gameId), inArray(games.status, [...WRITE_UP_PLACES]))),
     )
     .onConflictDoUpdate({
       target: writeUpDrafts.gameId,

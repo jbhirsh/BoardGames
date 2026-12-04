@@ -180,7 +180,7 @@ export const smallDetailTextClass = 'text-[12px] leading-[1.6] text-text2';
  */
 export const outlineIconClass = `inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-text2 [transition:background_0.15s,color_0.15s,border-color_0.15s,transform_0.15s] ${tapTargetClass}`;
 /**
- * The owner's icon buttons (Edit, Remove, We bought it), on the wishlist
+ * The owner's icon buttons (Edit, Remove), on the wishlist
  * and the collection alike: an outlined icon button that answers a mouse.
  * The bin wears binOpenClass, red, while Remove asks to confirm.
  */

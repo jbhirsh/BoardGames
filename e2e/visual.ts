@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, CHAT_ANSWER, authRefusal, operationOf, refusal, stubAuth, stubOperation } from './fixtures';
 import { artPath } from './fixtures/files';
+import { coverUrl, serveCovers } from './covers';
 import { GAMES, LOST_CITIES_DRAFT, LOST_CITIES_IDEAS, LOST_CITIES_REVIEW, movedAnswer } from './games';
 
 /**
@@ -183,6 +184,131 @@ const MATCH = (year: number) => ({
   weight: null,
   summary: `The ${year} edition: draft habitat tiles and wildlife tokens.`,
 });
+
+/** The owner's box art picker (#408): English editions of one game, drawn covers from the preview origin (covers.ts). */
+const EDITIONS = {
+  outcome: 'found',
+  covers: [
+    { imageId: 11, thumbnail: coverUrl('wide', 0), name: 'Faraway', year: 2021, main: true },
+    { imageId: 12, thumbnail: coverUrl('tall', 1), name: 'Faraway, second printing', year: 2022, main: false },
+    { imageId: 13, thumbnail: coverUrl('square', 2), name: 'Faraway, deluxe', year: 2023, main: false },
+    { imageId: 14, thumbnail: coverUrl('tall', 3), name: 'Faraway, retail', year: 2024, main: false },
+  ],
+};
+
+/** The add form, looked up, with the picker's answer to `covers` (stubbed, or never answered when null). */
+async function openAddPicker(page: Page, covers: unknown): Promise<void> {
+  await answer(page, 'Session', { session: { admin: true } });
+  await answer(page, 'PendingSuggestions', { pendingSuggestions: [] });
+  await answer(page, 'PreviewGame', {
+    previewGame: { ...CASCADIA_PREVIEW, details: { ...CASCADIA_PREVIEW.details, name: 'Faraway', bggId: 385761 } },
+  });
+  if (covers === null) {
+    await page.route(
+      (url) => url.pathname === '/api/graphql',
+      (route) =>
+        operationOf(route.request())?.operationName === 'BoxArtCovers'
+          ? new Promise(() => undefined)
+          : route.fallback(),
+    );
+  } else await answer(page, 'BoxArtCovers', { boxArtCovers: covers });
+  await serveCovers(page);
+  await page.goto('/?c=want&v=grid');
+  const form = page.getByRole('form', { name: 'Add a game' });
+  await form.getByLabel('Game').fill('Faraway');
+  await form.getByRole('button', { name: 'Look up' }).click();
+}
+
+/** Opens the Box art sheet from the match card's cover. */
+const openArtSheet = async (page: Page, game = 'Faraway') => {
+  await page.getByRole('button', { name: `Change box art for ${game}` }).click();
+  await expect(page.getByRole('dialog', { name: 'Box art' })).toBeVisible();
+};
+
+/** The owner's box art picker in every state. */
+export const BOX_ART_PICKER_STATES: Scenario[] = [
+  {
+    name: 'box-art-picker-loading',
+    open: async (page) => {
+      await openAddPicker(page, null);
+      await openArtSheet(page);
+      await expect(page.getByText('Looking up the covers…')).toBeVisible();
+    },
+  },
+  {
+    name: 'box-art-picker-covers',
+    open: async (page) => {
+      await openAddPicker(page, EDITIONS);
+      await openArtSheet(page);
+      const strip = page.getByRole('radiogroup', { name: 'Box art for Faraway' });
+      await expect(strip.getByRole('radio')).toHaveCount(4);
+      await strip.scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    name: 'box-art-picker-framing',
+    open: async (page) => {
+      await openAddPicker(page, EDITIONS);
+      await openArtSheet(page);
+      await page.getByRole('radio', { name: 'Faraway, second printing (2022)' }).check();
+      const preview = page.getByRole('slider', { name: 'Frame the box art for Faraway' });
+      await expect(preview.getByRole('presentation')).toBeVisible();
+      await page.getByRole('button', { name: 'Zoom in' }).click();
+      await preview.press('ArrowDown');
+      await preview.scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    // Zoomed out past filling: the whole cover inside the square, its border showing.
+    name: 'box-art-picker-whole-cover',
+    open: async (page) => {
+      await openAddPicker(page, EDITIONS);
+      await openArtSheet(page);
+      await page.getByRole('radio', { name: 'Faraway, second printing (2022)' }).check();
+      const preview = page.getByRole('slider', { name: 'Frame the box art for Faraway' });
+      await expect(preview.getByRole('presentation')).toBeVisible();
+      const out = page.getByRole('button', { name: 'Zoom out' });
+      while (await out.isEnabled()) await out.click();
+      await preview.scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    name: 'box-art-picker-none',
+    open: async (page) => {
+      await openAddPicker(page, { outcome: 'none', covers: [] });
+      await openArtSheet(page);
+      await expect(page.getByRole('radiogroup', { name: 'Box art for Faraway' })).toHaveCount(0);
+      await expect(page.getByText(/keeps its main image/)).toBeVisible();
+    },
+  },
+  {
+    name: 'box-art-picker-failed',
+    open: async (page) => {
+      await openAddPicker(page, { outcome: 'unavailable', covers: [] });
+      await openArtSheet(page);
+      const retry = page.getByRole('button', { name: 'Try again' });
+      await expect(retry).toBeVisible();
+      await retry.scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    name: 'box-art-picker-edit',
+    open: async (page) => {
+      await answer(page, 'Session', { session: { admin: true } });
+      await answer(page, 'PendingSuggestions', { pendingSuggestions: [] });
+      await answer(page, 'BoxArtCovers', { boxArtCovers: EDITIONS });
+      await serveCovers(page);
+      await page.goto('/?c=want&v=grid');
+      await page
+        .getByRole('button', { name: /^Edit / })
+        .first()
+        .click();
+      await page.getByRole('button', { name: /^Change box art for / }).click();
+      const strip = page.getByRole('radiogroup', { name: /^Box art for / });
+      await expect(strip.getByRole('radio')).toHaveCount(4);
+    },
+  },
+];
 
 /** A poll of the shelf's first three games, closing on a fixed day so its date never moves. */
 const pollOf = (over: Record<string, unknown> = {}) => ({
@@ -766,93 +892,81 @@ export const GAMES_STATES: Scenario[] = [
     },
   },
   {
+    // The one edit sheet (#456) on a wishlist game: the cover, name, players and minutes, Where, a short line, the rows.
     name: 'wishlist-owner-edit',
     open: async (page) => {
-      await answer(page, 'Session', { session: { admin: true } });
-      await answer(page, 'PendingSuggestions', { pendingSuggestions: [] });
-      await page.goto('/?c=want&v=grid');
-      await page
-        .getByRole('button', { name: /^Edit / })
-        .first()
-        .click();
-      const change = page.getByRole('button', { name: 'Change match' });
-      await expect(change).toBeVisible();
-      await change.scrollIntoViewIfNeeded();
+      await ownerEdit(page);
     },
   },
   {
+    // The players stepper, its two columns.
+    name: 'edit-players',
+    open: async (page) => {
+      const sheet = await ownerEdit(page);
+      await sheet.getByRole('button', { name: /players$/ }).click();
+      await expect(page.getByRole('dialog', { name: 'Players' })).toBeVisible();
+    },
+  },
+  {
+    // The minutes stepper, in steps of five.
+    name: 'edit-minutes',
+    open: async (page) => {
+      const sheet = await ownerEdit(page);
+      await sheet.getByRole('button', { name: /min$/ }).click();
+      await expect(page.getByRole('dialog', { name: 'Minutes' })).toBeVisible();
+    },
+  },
+  {
+    // The BoardGameGeek sheet with every game the name matches.
     name: 'wishlist-owner-edit-picker',
     open: async (page) => {
-      await answer(page, 'Session', { session: { admin: true } });
-      await answer(page, 'PendingSuggestions', { pendingSuggestions: [] });
       await answer(page, 'PreviewGame', {
         previewGame: { outcome: 'AMBIGUOUS', details: null, matches: [MATCH(2007), MATCH(2026)] },
       });
-      await page.goto('/?c=want&v=grid');
-      await page
-        .getByRole('button', { name: /^Edit / })
-        .first()
-        .click();
-      await page.getByRole('button', { name: 'Change match' }).click();
-      await expect(page.getByRole('dialog')).toBeVisible();
+      const sheet = await ownerEdit(page);
+      await sheet.getByRole('button', { name: /^BoardGameGeek/ }).click();
+      const link = page.getByRole('dialog', { name: 'BoardGameGeek' });
+      await link.getByRole('searchbox').press('Enter');
+      await expect(link.getByRole('button', { name: /^Use / })).toHaveCount(2);
     },
   },
   {
+    // A link or id BoardGameGeek has no game for, in a Notice.
     name: 'wishlist-owner-edit-link-error',
     open: async (page) => {
-      await answer(page, 'Session', { session: { admin: true } });
-      await answer(page, 'PendingSuggestions', { pendingSuggestions: [] });
       await answer(page, 'PreviewBggId', {
         previewBggId: { outcome: 'NO_MATCH', details: null, matches: null },
       });
-      await page.goto('/?c=want&v=grid');
-      await page
-        .getByRole('button', { name: /^Edit / })
-        .first()
-        .click();
-      await page.getByRole('button', { name: 'Paste a BGG link or id' }).click();
-      await page.getByLabel('BoardGameGeek link or id').fill('999999999');
-      await page
-        .getByRole('form', { name: /^Edit / })
-        .getByRole('button', { name: 'Look up' })
-        .click();
+      const sheet = await ownerEdit(page);
+      await sheet.getByRole('button', { name: /^BoardGameGeek/ }).click();
+      const link = page.getByRole('dialog', { name: 'BoardGameGeek' });
+      await link.getByRole('searchbox').or(link.getByRole('textbox')).first().fill('999999999');
+      await link.getByRole('searchbox').press('Enter');
       await expect(page.getByRole('alert')).toBeVisible();
-      await page.getByRole('alert').scrollIntoViewIfNeeded();
     },
   },
   {
-    // The dialog the owner's We bought it opens (#375): the group preselected from the wishlist section, the optional due label.
+    // Where moved to Coming soon: the Arrives date appears.
     name: 'wishlist-owner-buy',
     open: async (page) => {
-      await answer(page, 'Session', { session: { admin: true } });
-      await answer(page, 'PendingSuggestions', { pendingSuggestions: [] });
-      await page.goto('/?c=want&v=grid');
-      await page
-        .getByRole('button', { name: /^We bought / })
-        .first()
-        .click();
-      await expect(page.getByRole('dialog', { name: /^We bought it: / })).toBeVisible();
+      const sheet = await ownerEdit(page);
+      await sheet.getByRole('radio', { name: 'Coming soon' }).click();
+      await sheet.getByLabel('Arrives').fill('2030-01-08');
     },
   },
   {
-    // A move the API refuses, its reason in a Notice in the dialog.
+    // A move the API refuses: the edit is saved, the reason in a Notice in the sheet.
     name: 'wishlist-owner-buy-refused',
     open: async (page) => {
-      await answer(page, 'Session', { session: { admin: true } });
-      await answer(page, 'PendingSuggestions', { pendingSuggestions: [] });
+      await answer(page, 'EditGame', { editGame: { id: 'seti', name: 'SETI' } });
       await answer(
         page,
         'MoveGame',
         refusal(409, 'CONFLICT', 'Lost Cities needs its box art before it can move: edit it on the wishlist first'),
       );
-      await page.goto('/?c=want&v=grid');
-      await page
-        .getByRole('button', { name: /^We bought / })
-        .first()
-        .click();
-      const dialog = page.getByRole('dialog', { name: /^We bought it: / });
-      await dialog.getByRole('radio', { name: 'Strategy' }).check();
-      await dialog.getByRole('button', { name: 'Move to Coming Soon' }).click();
+      const sheet = await ownerEdit(page);
+      await sheet.getByRole('radio', { name: 'Coming soon' }).click();
+      await sheet.getByRole('button', { name: 'Save' }).click();
       await expect(page.getByRole('alert')).toBeVisible();
     },
   },
@@ -883,7 +997,7 @@ export const GAMES_STATES: Scenario[] = [
     },
   },
   {
-    // Its pencil open: Change details, with the due label and It's arrived.
+    // Its pencil open: the same sheet, Where on Coming soon with the date, the wishlist no longer there to go back to.
     name: 'coming-soon-details-owner',
     open: async (page) => {
       await answer(page, 'Session', { session: { admin: true } });
@@ -891,8 +1005,7 @@ export const GAMES_STATES: Scenario[] = [
       await answer(page, 'Games', movedAnswer('lost-cities', { status: 'ARRIVING', group: 'strat' }));
       await page.goto('/?v=grid&q=lost%20cities');
       await page.getByRole('button', { name: 'Edit Lost Cities' }).click();
-      const sheet = page.getByRole('dialog', { name: 'Change details: Lost Cities' });
-      await expect(sheet.getByRole('checkbox', { name: 'It’s arrived: move it to the shelf' })).toBeVisible();
+      await expect(page.getByRole('dialog', { name: 'Edit Lost Cities' }).getByLabel('Arrives')).toBeVisible();
     },
   },
   {
@@ -909,14 +1022,12 @@ export const GAMES_STATES: Scenario[] = [
     },
   },
   {
-    // Its Fill in box (#391), under the pencil and bin: no write-up yet, Fill in and Draft now.
+    // The sheet's Long description and Rulebook rows on a game with neither: a Draft and a Find pill.
     name: 'fill-in-owner',
     open: async (page) => {
-      await fillingIn(page);
-      const box = page.getByRole('region', { name: 'Fill in this game' });
-      await expect(box.getByRole('button', { name: 'Fill in' })).toBeVisible();
-      await expect(box.getByRole('button', { name: 'Draft now' })).toBeVisible();
-      await box.scrollIntoViewIfNeeded();
+      const sheet = await fillingIn(page);
+      await expect(sheet.getByRole('button', { name: 'Draft' })).toBeVisible();
+      await expect(sheet.getByRole('button', { name: 'Find' })).toBeVisible();
     },
   },
   {
@@ -924,9 +1035,10 @@ export const GAMES_STATES: Scenario[] = [
     name: 'write-up-sheet',
     open: async (page) => {
       await answer(page, 'DraftWriteUp', { draftWriteUp: { sections: LOST_CITIES_DRAFT } });
-      await fillingIn(page);
-      await page.getByRole('button', { name: 'Draft now' }).click();
-      const check = page.getByRole('dialog').getByText(/^Check:/);
+      const sheet = await fillingIn(page);
+      await sheet.getByRole('button', { name: 'Draft' }).click();
+      const check = page.getByRole('dialog', { name: 'Write-up: Lost Cities' }).getByText(/^Check:/);
+      await page.getByRole('dialog', { name: 'Write-up: Lost Cities' }).getByRole('button', { name: 'Edit' }).click();
       await expect(check).toBeVisible();
       await check.scrollIntoViewIfNeeded();
     },
@@ -937,37 +1049,18 @@ export const GAMES_STATES: Scenario[] = [
     open: async (page) => {
       await answer(page, 'DraftWriteUp', { draftWriteUp: { sections: LOST_CITIES_DRAFT } });
       await answer(page, 'ToolIdeas', { toolIdeas: LOST_CITIES_IDEAS });
-      await fillingIn(page);
-      await page.getByRole('button', { name: 'Draft now' }).click();
-      const ideas = page.getByRole('dialog').getByRole('region', { name: 'Ideas for tools' });
+      const sheet = await fillingIn(page);
+      await sheet.getByRole('button', { name: 'Draft' }).click();
+      await page.getByRole('dialog', { name: 'Write-up: Lost Cities' }).getByRole('button', { name: 'Edit' }).click();
+      const ideas = page.getByRole('dialog', { name: 'Write-up: Lost Cities' }).getByRole('region', {
+        name: 'Ideas for tools',
+      });
       await expect(ideas.getByRole('listitem')).toHaveCount(2);
       await ideas.scrollIntoViewIfNeeded();
     },
   },
   {
-    // No ideas, the run's tools job having said why.
-    name: 'write-up-no-ideas',
-    open: async (page) => {
-      await answer(page, 'WriteUpDraft', { writeUpDraft: { sections: LOST_CITIES_DRAFT } });
-      await answer(page, 'FillInRun', {
-        fillInRun: {
-          ...FILL_IN_RUN,
-          state: 'SUCCEEDED',
-          jobs: [
-            { name: 'write-up', state: 'SUCCEEDED', summary: 'Drafted: 2 sections, 1 to check' },
-            { name: 'tools', state: 'SUCCEEDED', summary: 'No tools worth suggesting' },
-          ],
-        },
-      });
-      await fillingIn(page);
-      await page.getByRole('button', { name: 'Review the draft' }).click();
-      const ideas = page.getByRole('dialog').getByRole('region', { name: 'Ideas for tools' });
-      await expect(ideas.getByText('No tools worth suggesting')).toBeVisible();
-      await ideas.scrollIntoViewIfNeeded();
-    },
-  },
-  {
-    // A refused draft (the spend cap reached), in the box in the API's words.
+    // A refused draft (the spend cap reached), in the sheet in the API's words.
     name: 'write-up-refused',
     open: async (page) => {
       await answer(
@@ -975,48 +1068,38 @@ export const GAMES_STATES: Scenario[] = [
         'DraftWriteUp',
         refusal(429, 'SPEND_LIMIT', "Claude's spend cap is reached, so there are no drafts until it resets."),
       );
-      await fillingIn(page);
-      await page.getByRole('button', { name: 'Draft now' }).click();
-      const box = page.getByRole('region', { name: 'Fill in this game' });
-      await expect(box.getByRole('alert')).toBeVisible();
-      await box.scrollIntoViewIfNeeded();
+      const sheet = await fillingIn(page);
+      await sheet.getByRole('button', { name: 'Draft' }).click();
+      await expect(sheet.getByRole('alert')).toBeVisible();
     },
   },
   {
-    // The run the Fill in button started, going.
+    // The draft as the card will show it: rendered text, a flagged word marked, Publish and a small Discard draft.
+    name: 'write-up-read',
+    open: async (page) => {
+      await answer(page, 'DraftWriteUp', { draftWriteUp: { sections: LOST_CITIES_DRAFT } });
+      const sheet = await fillingIn(page);
+      await sheet.getByRole('button', { name: 'Draft' }).click();
+      await expect(page.getByRole('button', { name: 'Discard draft' })).toBeVisible();
+    },
+  },
+  {
+    // The search the Find pill started, going.
     name: 'fill-in-running',
     open: async (page) => {
       await answer(page, 'FillInRun', { fillInRun: FILL_IN_RUN });
-      await fillingIn(page);
-      const box = page.getByRole('region', { name: 'Fill in this game' });
-      await expect(box.getByText('Filling in…')).toBeVisible();
-      await box.scrollIntoViewIfNeeded();
+      const sheet = await fillingIn(page);
+      await expect(sheet.getByText('Searching…')).toBeVisible();
     },
   },
   {
-    // A run that failed, in the words its job left, with Fill in to try again.
-    name: 'fill-in-failed',
-    open: async (page) => {
-      await answer(page, 'FillInRun', {
-        fillInRun: {
-          ...FILL_IN_RUN,
-          state: 'FAILED',
-          jobs: [{ name: 'write-up', state: 'FAILED', summary: "No draft: Claude's spend cap is reached." }],
-        },
-      });
-      await fillingIn(page);
-      const box = page.getByRole('region', { name: 'Fill in this game' });
-      await expect(box.getByRole('alert')).toBeVisible();
-      await box.scrollIntoViewIfNeeded();
-    },
-  },
-  {
-    // A rulebook found and previewed, waiting in the box for the owner to approve it (#391).
+    // A rulebook found and previewed, waiting for the owner to approve it (#391).
     name: 'fill-in-review',
     open: async (page) => {
       await answer(page, 'FillInRun', { fillInRun: FILL_IN_PREVIEWED });
       await answer(page, 'RulebookReview', { rulebookReview: LOST_CITIES_REVIEW });
-      await fillingIn(page);
+      const sheet = await fillingIn(page);
+      await sheet.getByRole('button', { name: 'Review' }).click();
       const panel = page.getByRole('group', { name: 'Rulebook found for Lost Cities' });
       await expect(panel.getByRole('button', { name: 'Approve' })).toBeVisible();
       await expect(panel.getByRole('img')).toBeVisible();
@@ -1024,23 +1107,18 @@ export const GAMES_STATES: Scenario[] = [
     },
   },
   {
-    // A search that found nothing right: its line in the box, with Fill in to search again.
+    // A search that found nothing right: the row says so, with Find to search again.
     name: 'fill-in-not-found',
     open: async (page) => {
       await answer(page, 'FillInRun', {
         fillInRun: {
           ...FILL_IN_RUN,
           state: 'SUCCEEDED',
-          jobs: [
-            { name: 'find', state: 'SUCCEEDED', summary: 'Nothing right found: no copy passed its checks.' },
-            { name: 'write-up', state: 'SUCCEEDED', summary: 'Drafted: 3 sections' },
-          ],
+          jobs: [{ name: 'find', state: 'SUCCEEDED', summary: 'Nothing right found: no copy passed its checks.' }],
         },
       });
-      await fillingIn(page);
-      const box = page.getByRole('region', { name: 'Fill in this game' });
-      await expect(box.getByText('Nothing right found: no copy passed its checks.')).toBeVisible();
-      await box.scrollIntoViewIfNeeded();
+      const sheet = await fillingIn(page);
+      await expect(sheet.getByText('Nothing found')).toBeVisible();
     },
   },
 ];
@@ -1064,26 +1142,31 @@ const FILL_IN_RUN = {
   jobs: [],
 };
 
-/** The owner, signed in, on the grid, with Lost Cities moved to the shelf and no write-up yet (#391). */
-async function fillingIn(page: Page): Promise<void> {
+/** The owner, signed in, with the edit sheet open on the first wishlist game (#456). */
+async function ownerEdit(page: Page) {
+  await answer(page, 'Session', { session: { admin: true } });
+  await answer(page, 'PendingSuggestions', { pendingSuggestions: [] });
+  await page.goto('/?c=want&v=grid');
+  await page
+    .getByRole('button', { name: /^Edit / })
+    .first()
+    .click();
+  const sheet = page.getByRole('dialog', { name: /^Edit / });
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
+/** The owner, signed in, with the edit sheet open on Lost Cities on the shelf, with no write-up yet (#391, #456). */
+async function fillingIn(page: Page) {
   await answer(page, 'Session', { session: { admin: true } });
   await answer(page, 'PendingSuggestions', { pendingSuggestions: [] });
   await answer(page, 'Games', movedAnswer('lost-cities', { status: 'OWNED', group: 'strat' }));
   await page.goto('/?v=grid&q=lost%20cities');
-  // The box reads the draft once the card is open.
-  await page.getByRole('button', { name: 'More about Lost Cities' }).click();
-  // The shot's page rests where the box's buttons are in reach. Left to
-  // Playwright, the click on one scrolls it into view only when it is
-  // off-screen, and retries from another edge when something (the sticky
-  // filters, a layout that moved with the fonts and box art) is in the way,
-  // so the page behind the sheet came to rest a pixel apart from run to
-  // run, and write-up-sheet-light flipped between two shots. Settle, then
-  // put the window at the foot of the page, as score-hearts does, before
-  // any button is pressed.
-  await expect(page.getByRole('region', { name: 'Fill in this game' }).getByRole('button').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Edit Lost Cities' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Edit Lost Cities' });
+  await expect(sheet).toBeVisible();
   await settle(page);
-  await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
-  await page.waitForFunction(() => innerHeight + scrollY >= document.documentElement.scrollHeight - 1);
+  return sheet;
 }
 
 /**
@@ -1270,5 +1353,6 @@ export const MORE: Scenario[] = [
   },
   ...LINKS,
   ...GAMES_STATES,
+  ...BOX_ART_PICKER_STATES,
   ...POLL,
 ];

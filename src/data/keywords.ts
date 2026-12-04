@@ -32,6 +32,20 @@ export const KW: Record<KeywordId, string> = {
   'quick-play': 'Quick Play',
 };
 
+/**
+ * The keywords as the owner's Keywords sheet groups them: by what each says
+ * about the game, each keyword in exactly one group (keywords.test.ts holds
+ * that), the groups and the keywords in them in the order the sheet shows.
+ */
+export const KEYWORD_GROUPS: readonly { title: string; ids: readonly KeywordId[] }[] = [
+  {
+    title: 'How it plays',
+    ids: ['strategy', 'deduction', 'bluffing', 'negotiation', 'cooperative', 'social', 'creative', 'active'],
+  },
+  { title: 'Kind of game', ids: ['card-game', 'deck-building', 'word', 'abstract', 'thematic', 'classic'] },
+  { title: 'Good for', ids: ['party', 'family', 'team', 'adult', 'quick-play', 'portable'] },
+];
+
 export const GROUPS: Record<GroupId, string> = {
   social: 'Social Deduction',
   word: 'Word & Clue',

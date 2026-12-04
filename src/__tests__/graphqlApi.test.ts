@@ -114,6 +114,20 @@ describe('CSRF', () => {
     expect(await res.json()).toMatchObject({ errors: [{ message: 'owner actions must be sent as JSON' }] });
     expect(api.deps.suggestions.lookup).not.toHaveBeenCalled();
   });
+
+  it("lists a game's covers for the owner only as JSON, never over GET", async () => {
+    const covers = vi.fn(async () => ({ outcome: 'none' as const }));
+    const api = api$((d) => ({ suggestions: { ...d.suggestions, covers } }));
+    const res = await api.fetch(
+      `/api/graphql?query=${encodeURIComponent('{ boxArtCovers(bggId: 92415) { outcome } }')}`,
+      { headers: { 'x-graphql-yoga-csrf': '1', cookie: OWNER.cookie } },
+    );
+    expect(res.status).toBe(403);
+    expect(covers).not.toHaveBeenCalled();
+    const ok = await api.run('{ boxArtCovers(bggId: 92415) { outcome covers { imageId } } }', {}, OWNER);
+    expect(ok.data).toEqual({ boxArtCovers: { outcome: 'none', covers: [] } });
+    expect(covers).toHaveBeenCalledWith(92415, expect.any(AbortSignal));
+  });
 });
 
 describe('limits on a request', () => {
@@ -202,6 +216,7 @@ describe("the owner's operations", () => {
     ['pendingSuggestions', '{ pendingSuggestions { id } }'],
     ['previewGame', '{ previewGame(game: "Wingspan") { outcome } }'],
     ['previewBggId', '{ previewBggId(id: "266192") { outcome } }'],
+    ['boxArtCovers', '{ boxArtCovers(bggId: 92415) { outcome } }'],
     ['emailedSuggestion', '{ emailedSuggestion(id: "sug-aaaaaa") { suggestion { game } } }'],
     ['addGame', 'mutation { addGame(game: "Cascadia", name: "Jess") { item { id } } }'],
     ['editGame', 'mutation { editGame(id: "seti", game: "Azul") { id } }'],
@@ -271,11 +286,11 @@ describe("the owner's operations", () => {
     );
     expect(approved.data).toEqual({ decideSuggestion: { item: { status: 'APPROVED' }, lookup: 'FOUND' } });
     const edited = await api.run(
-      'mutation { editGame(id: "sug-aaaaaa", game: "Wingspan (2nd)", details: { min: 2 }) { name minPlayers } }',
+      'mutation { editGame(id: "sug-aaaaaa", game: "Wingspan (2nd)", details: { min: 2 }) { id name } }',
       {},
       OWNER,
     );
-    expect(edited.data).toEqual({ editGame: { name: 'Wingspan (2nd)', minPlayers: 2 } });
+    expect(edited.data).toEqual({ editGame: { id: 'sug-aaaaaa', name: 'Wingspan (2nd)' } });
     expect((await api.run('mutation { removeGame(id: "sug-aaaaaa") }', {}, OWNER)).data).toEqual({ removeGame: true });
     const after = await tables(api);
     expect(after.games).toEqual([]);
