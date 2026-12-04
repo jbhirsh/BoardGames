@@ -45,7 +45,7 @@ export default function ScoringRules({
           strokeLinejoin="round"
           aria-hidden="true"
         >
-          <path d="M3 6l5 5 5-5" />
+          <path d="M3 5.5l5 5 5-5" />
         </svg>
       </button>
       <ul id={id} hidden={!open}>
