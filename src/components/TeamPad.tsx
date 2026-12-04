@@ -26,7 +26,7 @@ import { TEAM_COLOURS } from './timerClasses';
 import { actionsClass, nameInputClass, newGameClass, nextClass, panelClass } from './scorePadClasses';
 
 const resetClass =
-  "relative grid size-7 cursor-pointer place-items-center rounded-full border border-border2 text-text after:absolute after:-inset-2.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue";
+  "relative grid size-8 cursor-pointer place-items-center rounded-full border border-border2 text-text after:absolute after:-inset-1.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue";
 const startClass =
   "relative inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-blue-fill pr-3.5 pl-3 text-[15px] font-semibold text-on-fill tabular-nums after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue";
 const dotClass = 'grid size-4.5 flex-none place-items-center';
@@ -249,7 +249,7 @@ export default function TeamPad({ game }: { game: TeamGameId }) {
               >
                 {running ? <PauseIcon /> : <PlayIcon />}
                 {running ? 'Pause' : done ? "Time's up" : idle ? 'Start' : 'Resume'}{' '}
-                <span className="font-normal opacity-80">{time}</span>
+                <span className="font-normal">{time}</span>
               </button>
               <button type="button" className={resetClass} aria-label="Reset the timer" onClick={timer.reset}>
                 <ResetIcon />

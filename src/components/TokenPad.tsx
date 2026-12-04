@@ -121,7 +121,7 @@ export default function TokenPad({ game }: { game: TokenGameId }) {
             return (
               <li key={i} className="flex items-center gap-2">
                 {saved ? (
-                  <span className="min-w-0 flex-1 translate-y-px truncate px-1 text-[17px] font-semibold text-text">
+                  <span className="min-w-0 flex-1 translate-y-px truncate text-[17px] font-semibold text-text">
                     {shown[i]}
                   </span>
                 ) : (
@@ -180,7 +180,7 @@ export default function TokenPad({ game }: { game: TokenGameId }) {
                     {(!over || tokens[i] < target) && (
                       <button
                         type="button"
-                        className={`relative ml-3 inline-flex h-8 flex-none cursor-pointer items-center rounded-full border border-blue/40 bg-blue-bg px-3 text-[15px] font-semibold text-blue after:absolute after:-inset-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue`}
+                        className={`relative ml-1 inline-flex h-8 flex-none cursor-pointer items-center rounded-full border border-blue/40 bg-blue-bg px-3 text-[15px] font-semibold text-blue after:absolute after:-inset-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue`}
                         aria-label={`Give ${shown[i]} a favor token`}
                         disabled={tokens[i] >= target}
                         onClick={() => give(i)}
