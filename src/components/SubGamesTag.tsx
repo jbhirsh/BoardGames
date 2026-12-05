@@ -4,7 +4,7 @@ import { fittingSubgames, subgameLabel } from '../utils/subgames';
 import Popover from './Popover';
 import { pillTapClass } from './sharedClasses';
 
-const subTagBaseClass = `sub-tag cursor-pointer rounded-[999px] border bg-blue-bg px-2 py-px font-sans text-[11.5px] leading-normal font-semibold whitespace-nowrap text-blue [transition:background_0.2s,border-color_0.2s] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${pillTapClass}`;
+const subTagBaseClass = `sub-tag cursor-pointer rounded-[999px] border bg-blue-bg px-2 py-px font-sans text-[12px] leading-normal font-semibold whitespace-nowrap text-blue [transition:background_0.2s,border-color_0.2s] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${pillTapClass}`;
 const ringedClass = 'border-blue-tint/45 inset-ring inset-ring-blue-tint/45';
 
 /** The add-ons tag, ringed while hovered or open. */

@@ -21,7 +21,7 @@ export default function PollPill() {
     <>
       <button
         type="button"
-        className={`inline-flex h-8.5 shrink-0 cursor-pointer items-center gap-1.5 rounded-control border border-border2 bg-surface px-3 text-[13px] font-semibold text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue can-hover:hover:bg-bg2 ${tapTargetClass}`}
+        className={`inline-flex h-8.5 shrink-0 cursor-pointer items-center gap-1.5 rounded-control border border-border2 bg-surface px-3 text-[14px] font-semibold text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue can-hover:hover:bg-bg2 ${tapTargetClass}`}
         onClick={() => setOpen(true)}
       >
         <svg

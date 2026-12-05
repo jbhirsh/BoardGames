@@ -61,6 +61,16 @@ describe('SaveOffline', () => {
     expect(said(container)).toBeEmptyDOMElement();
   });
 
+  it('greens the check on a saved status only, and not on one saving or full', () => {
+    const status = () => document.querySelector<HTMLElement>('.rules-save-status')!;
+    const { update } = renderItem({ state: 'saving' });
+    expect(status()).not.toHaveClass('[&_svg]:text-ok-fg');
+    update({ state: 'saved' });
+    expect(status()).toHaveClass('[&_svg]:text-ok-fg');
+    update({ state: 'full' });
+    expect(status()).not.toHaveClass('[&_svg]:text-ok-fg');
+  });
+
   it('says a save that failed did, and tries again on a tap', () => {
     const onSave = vi.fn();
     renderItem({ state: 'failed', onSave });

@@ -33,7 +33,7 @@ let nextPlayerId = 0;
 // scrolling sideways), and the tab's frame stops clipping its corners.
 const tabFrameClass =
   'group/tab inline-flex items-stretch overflow-hidden rounded-control border [transition:color_0.15s,background_0.15s,border-color_0.15s] max-sm:overflow-visible';
-const tabClass = `cursor-pointer px-4 py-2 text-[13px] font-semibold [transition:color_0.15s,background_0.15s] max-sm:px-3 ${tapTargetClass}`;
+const tabClass = `cursor-pointer px-4 py-2 text-[14px] font-semibold [transition:color_0.15s,background_0.15s] max-sm:px-3 ${tapTargetClass}`;
 const stripButtonClass = `flex-none cursor-pointer rounded-control border px-4 py-2 font-semibold [transition:color_0.15s,background_0.15s,border-color_0.15s] ${tapTargetClass}`;
 const quietStripClass = 'border-border bg-bg2 text-text3 hover:bg-bg3 hover:text-text';
 
@@ -239,7 +239,7 @@ export default function PlayerScorePad<P extends PadPlayer>({
                   // Room for more names on a phone: a player is removed from their own tab.
                   <button
                     type="button"
-                    className={`cursor-pointer px-2.5 text-[15px] opacity-50 [transition:opacity_0.15s,background_0.15s] hover:bg-bg3 hover:opacity-100 ${tapTargetClass} ${on ? '' : 'max-sm:hidden'}`}
+                    className={`cursor-pointer px-2.5 text-[14px] opacity-50 [transition:opacity_0.15s,background_0.15s] hover:bg-bg3 hover:opacity-100 ${tapTargetClass} ${on ? '' : 'max-sm:hidden'}`}
                     aria-label={`Remove ${p.name}`}
                     onClick={() => removePlayer(i)}
                   >
@@ -262,7 +262,7 @@ export default function PlayerScorePad<P extends PadPlayer>({
         )}
         <button
           type="button"
-          className={`${stripButtonClass} ml-auto text-[13px] ${showSummary ? 'active border-blue-tint/30 bg-blue-bg text-blue' : quietStripClass}`}
+          className={`${stripButtonClass} ml-auto text-[14px] ${showSummary ? 'active border-blue-tint/30 bg-blue-bg text-blue' : quietStripClass}`}
           onClick={() => setShowSummary(true)}
         >
           Results

@@ -70,7 +70,7 @@ export default function PhoneLine({
             {name}
           </Heading>
           {badge && <div className="mt-0.75">{badge}</div>}
-          <p className="line-meta mt-0.75 text-[12.5px] leading-[1.35] text-text2">{meta}</p>
+          <p className="line-meta mt-0.75 text-[12px] leading-[1.35] text-text2">{meta}</p>
         </div>
         {action}
         <button

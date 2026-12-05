@@ -39,8 +39,8 @@ export default function VoterNameSheet({
   return (
     <SheetFrame label="Who's voting?" onClose={onClose}>
       <div>
-        <h3 className="font-display text-[20px] leading-[1.2] font-bold text-dark">Who's voting?</h3>
-        <p className="mt-1 text-[13px] text-text2">{subject}</p>
+        <h3 className="font-display text-[22px] leading-[1.2] font-bold text-dark">Who's voting?</h3>
+        <p className="mt-1 text-[14px] text-text2">{subject}</p>
       </div>
       <form className="flex flex-col gap-4" onSubmit={submit}>
         <div className="flex flex-col gap-1.5">
@@ -60,7 +60,7 @@ export default function VoterNameSheet({
             }}
           />
           {error && (
-            <p role="alert" className="text-[12.5px] text-error-fg">
+            <p role="alert" className="text-[12px] text-error-fg">
               {error}
             </p>
           )}

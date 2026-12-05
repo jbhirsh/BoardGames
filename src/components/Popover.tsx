@@ -130,7 +130,7 @@ export default function Popover({ className, buttonClassName, label, title, trig
             >
               <div
                 id={`${id}-title`}
-                className="mb-1.5 text-[11px] font-semibold tracking-[0.6px] text-text3 uppercase"
+                className="mb-1.5 text-[12px] font-semibold tracking-[0.6px] text-text3 uppercase"
               >
                 {title}
               </div>

@@ -92,7 +92,7 @@ export default function MoveSheet({
         tabIndex={-1}
         className="relative flex max-h-[85dvh] w-full flex-col gap-3 overflow-y-auto overscroll-contain rounded-t-panel border border-border bg-surface p-4 pb-6 shadow-(--shadow-dialog) sm:max-w-120 sm:rounded-panel"
       >
-        <h3 className="font-display text-[18px] font-bold text-dark">
+        <h3 className="font-display text-[22px] font-bold text-dark">
           {title}: {name}
         </h3>
         <form className="flex flex-col gap-3" onSubmit={submit}>

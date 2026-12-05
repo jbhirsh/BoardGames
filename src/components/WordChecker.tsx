@@ -55,7 +55,7 @@ const verdictClasses: Record<Verdict['status'], string> = {
   unchecked: 'border-gray-tint/25 bg-gray-tint/12 text-text2',
 };
 // A line under the badge.
-const noteClass = 'mx-0.5 mt-2 text-[12.5px] leading-normal text-text2';
+const noteClass = 'mx-0.5 mt-2 text-[12px] leading-normal text-text2';
 // What the box says before there is an answer, and while it comes.
 const emptyClass = 'px-5 py-10 text-center text-[14px] text-text3';
 
@@ -181,8 +181,8 @@ export default function WordChecker() {
               <span className="w-5.5 text-center text-[22px] leading-none font-bold" aria-hidden="true">
                 {STATUS_ICON[result.status]}
               </span>
-              <span className="text-[18px] font-bold lowercase">{result.word}</span>
-              <span className="ml-auto text-[13px] font-semibold">{STATUS_TEXT[result.status]}</span>
+              <span className="text-[22px] font-bold lowercase">{result.word}</span>
+              <span className="ml-auto text-[14px] font-semibold">{STATUS_TEXT[result.status]}</span>
             </div>
             {result.status === 'valid' && result.source === 'dictionary' && (
               <p className={noteClass}>Not in our word list, but the dictionary has it.</p>
@@ -225,13 +225,13 @@ export default function WordChecker() {
                       <div key={k} className="pl-1 text-[14px] leading-normal text-text">
                         <span className="font-semibold text-text3">{k + 1}.</span> {def.definition}
                         {def.example && (
-                          <div className="mt-0.5 pl-4 text-[13px] text-text3 italic">"{def.example}"</div>
+                          <div className="mt-0.5 pl-4 text-[14px] text-text3 italic">"{def.example}"</div>
                         )}
                       </div>
                     ))}
                   </div>
                 ))}
-                <p className="text-[12.5px] leading-normal text-text2 [&_a]:underline [&_a]:underline-offset-2">
+                <p className="text-[12px] leading-normal text-text2 [&_a]:underline [&_a]:underline-offset-2">
                   Definitions from{' '}
                   <a href={wiktionaryPage(result.word)} target="_blank" rel="noopener noreferrer">
                     Wiktionary

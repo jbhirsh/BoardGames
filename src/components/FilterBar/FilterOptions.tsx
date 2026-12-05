@@ -142,7 +142,7 @@ export function KeywordOptions({ chips = false }: Pick<PickProps, 'chips'>) {
               </span>
               {name}
               {counted && (
-                <span className={`dd-opt-ct ml-auto text-[11px] font-normal ${sel ? 'text-text2' : 'text-text3'}`}>
+                <span className={`dd-opt-ct ml-auto text-[12px] font-normal ${sel ? 'text-text2' : 'text-text3'}`}>
                   {pool.filter((g) => g.kw.includes(id)).length}
                 </span>
               )}
