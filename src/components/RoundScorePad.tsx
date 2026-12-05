@@ -427,7 +427,7 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
             />
           </div>
         ) : (
-          <p className="mt-3 text-[15px] text-text" role="status">
+          <p className="mt-3 text-[16px] text-text" role="status">
             {status}
           </p>
         )}

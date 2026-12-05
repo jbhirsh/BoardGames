@@ -9,7 +9,7 @@ import type { RuleLine } from '../data/scoreCalculators';
  * comes from as a chip that opens the reader there (a line with no page,
  * a rule the pad applies itself, has no chip). The chips are one
  * width and end where the chevron's visible edge does. The title is the
- * type scale's header size (17px, semibold) and the lines its body (15px).
+ * type scale's header size (16px, semibold) and the lines its body (16px).
  */
 export default function ScoringRules({
   lines,
@@ -34,7 +34,7 @@ export default function ScoringRules({
         onClick={() => setOpen(!open)}
         className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 px-4 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue"
       >
-        <span className="text-[17px] font-semibold text-text">Scoring Rules</span>
+        <span className="text-[16px] font-semibold text-text">Scoring Rules</span>
         <svg
           className={`-mr-1 size-5 text-text2 ${open ? 'rotate-180' : ''}`}
           viewBox="0 0 16 16"
@@ -51,7 +51,7 @@ export default function ScoringRules({
       <ul id={id} hidden={!open}>
         {lines.map((line) => (
           <li key={line.text} className="flex items-center border-t border-border first:border-t-0">
-            <span className="min-w-0 flex-1 py-3 pr-2 pl-4 text-[15px] leading-[1.4] text-text">{line.text}</span>
+            <span className="min-w-0 flex-1 py-3 pr-2 pl-4 text-[16px] leading-[1.4] text-text">{line.text}</span>
             {line.page && slug && (
               <Link
                 to={rulebookPath(slug, part, line.page)}

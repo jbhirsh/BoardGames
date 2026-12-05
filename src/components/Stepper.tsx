@@ -34,7 +34,7 @@ export default function Stepper({
           <path d="M3 8h10" />
         </svg>
       </button>
-      <b className="min-w-9 text-center text-[17px] font-semibold" aria-live="polite">
+      <b className="min-w-9 text-center text-[16px] font-semibold" aria-live="polite">
         {value}
       </b>
       <button type="button" className={roundClass} disabled={!onMore} onClick={onMore} aria-label={`More ${label}`}>

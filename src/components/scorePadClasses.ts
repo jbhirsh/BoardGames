@@ -88,7 +88,7 @@ export const totalClass =
  * end of its row, and on a phone the form's whole width, in reach of
  * either thumb.
  */
-export const nextClass = `cursor-pointer self-end rounded-control bg-blue-fill px-4.5 py-2.5 text-[15px] font-semibold text-on-fill hover:not-disabled:brightness-108 max-sm:w-full ${focusOutlineClass} ${tapTargetClass}`;
+export const nextClass = `cursor-pointer self-end rounded-control bg-blue-fill px-4.5 py-2.5 text-[16px] font-semibold text-on-fill hover:not-disabled:brightness-108 max-sm:w-full ${focusOutlineClass} ${tapTargetClass}`;
 /**
  * The row under a pad holding New game. On a phone it ends the page apart
  * from the pad (24px clear of it), as wide as the panels, and clear of

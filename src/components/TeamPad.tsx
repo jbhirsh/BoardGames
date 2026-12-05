@@ -28,7 +28,7 @@ import { actionsClass, nameInputClass, newGameClass, nextClass, panelClass } fro
 const resetClass =
   "relative grid size-8 cursor-pointer place-items-center rounded-full border border-border2 text-text after:absolute after:-inset-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue";
 const startClass =
-  "relative inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-blue-fill pr-3.5 pl-3 text-[15px] font-semibold text-on-fill tabular-nums after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue";
+  "relative inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-blue-fill pr-3.5 pl-3 text-[16px] font-semibold text-on-fill tabular-nums after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue";
 const dotClass = 'grid size-4.5 flex-none place-items-center';
 
 /** A team's colour dot, nudged up a pixel so it sits on the name's cap-height middle. */
@@ -94,7 +94,7 @@ export default function TeamPad({ game }: { game: TeamGameId }) {
         <section className="flex flex-col gap-2" aria-label="Setup">
           {rules.twoPlayer && (
             <div className="flex min-h-8 items-center justify-between gap-3">
-              <span className="text-[15px] text-text" id="tp-two">
+              <span className="text-[16px] text-text" id="tp-two">
                 Two players
               </span>
               <button
@@ -128,7 +128,7 @@ export default function TeamPad({ game }: { game: TeamGameId }) {
             ))}
           </div>
           <div className="flex min-h-8 items-center justify-between gap-3">
-            <span className="pb-px text-[15px] text-text">{label}</span>
+            <span className="pb-px text-[16px] text-text">{label}</span>
             <Stepper
               value={String(setup.turns)}
               label="turns"
@@ -194,12 +194,12 @@ export default function TeamPad({ game }: { game: TeamGameId }) {
               key={i}
               className={`flex items-center justify-between gap-2 rounded-panel border px-4 py-2.5 ${active ? 'border-blue bg-blue/12' : 'border-border bg-surface'}`}
             >
-              <span className="flex min-w-0 items-center gap-1.5 text-[17px] font-semibold text-text">
+              <span className="flex min-w-0 items-center gap-1.5 text-[16px] font-semibold text-text">
                 {crown ? <ScoreIcon kind="winner" className="size-4.5 flex-none text-award-fg" /> : <Dot side={i} />}
                 <span className="truncate">{shown[i]}</span>
               </span>
               <span
-                className="text-[28px] leading-none font-bold text-blue tabular-nums"
+                className="text-[30px] leading-none font-bold text-blue tabular-nums"
                 aria-label={`${shown[i]}: ${standing.scores[i]}`}
               >
                 {standing.scores[i]}
@@ -225,7 +225,7 @@ export default function TeamPad({ game }: { game: TeamGameId }) {
         <section className={`${panelClass} flex flex-col gap-3`} aria-label="Turn">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <h3 className="flex items-center gap-1.5 text-[17px] font-semibold text-text">
+              <h3 className="flex items-center gap-1.5 text-[16px] font-semibold text-text">
                 <Dot side={side} />
                 <span className="truncate">{shown[side]}&apos;s turn</span>
               </h3>
@@ -258,7 +258,7 @@ export default function TeamPad({ game }: { game: TeamGameId }) {
           </div>
           {kinds.map((kind, i) => (
             <div key={kind.id} className="flex min-h-11 items-center justify-between gap-3">
-              <span className="text-[15px] text-text">
+              <span className="text-[16px] text-text">
                 {kind.label}
                 <span className="block text-[12px] text-text3">
                   {kind.note.replace('the other team', shown[1 - side])}
@@ -272,7 +272,7 @@ export default function TeamPad({ game }: { game: TeamGameId }) {
               />
             </div>
           ))}
-          <div className="flex items-center justify-between border-t-2 border-border pt-3 text-[15px] font-semibold text-text">
+          <div className="flex items-center justify-between border-t-2 border-border pt-3 text-[16px] font-semibold text-text">
             <span>{save.two ? 'This turn' : `${shown[side]} gets`}</span>
             <span>
               {own >= 0 ? '+' : '−'}
@@ -280,7 +280,7 @@ export default function TeamPad({ game }: { game: TeamGameId }) {
             </span>
           </div>
           {!save.two && other > 0 && (
-            <div className="flex items-center justify-between text-[15px]">
+            <div className="flex items-center justify-between text-[16px]">
               <span className="text-text2">{shown[1 - side]} gets</span>
               <b className="font-semibold text-text">+{other}</b>
             </div>
@@ -297,7 +297,7 @@ export default function TeamPad({ game }: { game: TeamGameId }) {
           type="button"
           className={
             standing.over
-              ? 'min-h-11 w-full cursor-pointer rounded-control bg-blue-fill text-[15px] font-semibold text-on-fill hover:brightness-108 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue'
+              ? 'min-h-11 w-full cursor-pointer rounded-control bg-blue-fill text-[16px] font-semibold text-on-fill hover:brightness-108 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue'
               : newGameClass
           }
           onClick={newGame}
