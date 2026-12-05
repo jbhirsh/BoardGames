@@ -66,7 +66,7 @@ function SubGameRow({ parent, sub, inRow, flat }: { parent: string; sub: SubGame
       className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2.5 gap-y-0.75 ${flat ? 'not-first:border-t not-first:border-border not-first:pt-3' : `rounded-control border border-border px-2.5 py-2.25 ${inRow ? 'bg-bg' : 'bg-surface'}`}`}
     >
       <div className="contents">
-        <span className="sub-name col-1 row-1 flex flex-wrap items-center gap-1.75 self-center text-[13.5px] font-semibold text-dark">
+        <span className="sub-name col-1 row-1 flex flex-wrap items-center gap-1.75 self-center text-[14px] font-semibold text-dark">
           {sub.name}
           {kind && <span className={`kind-chip kind-${kind} ${kindChipClass} ${kindClasses[kind]}`}>{kind}</span>}
         </span>
@@ -87,7 +87,7 @@ function SubGameRow({ parent, sub, inRow, flat }: { parent: string; sub: SubGame
           <>
             <button
               type="button"
-              className="col-span-full mt-0.5 cursor-pointer place-self-start text-[11.5px] font-semibold text-blue hover:underline"
+              className="col-span-full mt-0.5 cursor-pointer place-self-start text-[12px] font-semibold text-blue hover:underline"
               aria-expanded={open}
               aria-controls={moreId}
               aria-label={`${open ? 'Less' : 'More'} about ${sub.name}`}
@@ -100,7 +100,7 @@ function SubGameRow({ parent, sub, inRow, flat }: { parent: string; sub: SubGame
             </button>
             <div id={moreId} className="col-span-full mt-1.5 border-t border-border pt-2" hidden={!open}>
               {open && sub.desc && (
-                <p className={`sub-desc mb-2.5 ${inRow ? detailTextClass : 'text-[12.5px] leading-[1.65] text-text'}`}>
+                <p className={`sub-desc mb-2.5 ${inRow ? detailTextClass : 'text-[12px] leading-[1.65] text-text'}`}>
                   {sub.desc}
                 </p>
               )}

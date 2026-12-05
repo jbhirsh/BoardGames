@@ -435,7 +435,7 @@ function RulesPageFor() {
               state={arrival}
               // The open book's tab is drawn by its aria-current, so the look
               // and what a screen reader hears can't part.
-              className="rules-book group/book inline-flex shrink-0 snap-start items-center gap-1.75 rounded-control border border-border bg-bg2 px-3.5 py-2 text-[13px] font-medium whitespace-nowrap text-text2 [transition:background_0.15s,color_0.15s,border-color_0.15s] hover:not-aria-[current=page]:border-blue-tint/30 hover:not-aria-[current=page]:bg-blue-bg hover:not-aria-[current=page]:text-blue aria-[current=page]:border-dark aria-[current=page]:bg-dark aria-[current=page]:text-surface"
+              className="rules-book group/book inline-flex shrink-0 snap-start items-center gap-1.75 rounded-control border border-border bg-bg2 px-3.5 py-2 text-[14px] font-medium whitespace-nowrap text-text2 [transition:background_0.15s,color_0.15s,border-color_0.15s] hover:not-aria-[current=page]:border-blue-tint/30 hover:not-aria-[current=page]:bg-blue-bg hover:not-aria-[current=page]:text-blue aria-[current=page]:border-dark aria-[current=page]:bg-dark aria-[current=page]:text-surface"
               aria-current={b === book ? 'page' : undefined}
             >
               {b.label}
@@ -482,7 +482,7 @@ function RulesPageFor() {
                 pseudo-element), and one drawn that turns when open. */}
           <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-[14px] font-semibold text-text after:ml-auto after:size-1.75 after:flex-none after:transform-[rotate(45deg)] after:border-r-2 after:border-b-2 after:border-text3 after:content-[''] after:[transition:transform_0.15s] group-open/rules:after:transform-[rotate(-135deg)] hover:text-blue focus-visible:rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue [&::-webkit-details-marker]:hidden">
             House rules{' '}
-            <span className="rounded-control bg-bg3 px-1.75 py-px text-[11px] font-bold text-text2">
+            <span className="rounded-control bg-bg3 px-1.75 py-px text-[12px] font-bold text-text2">
               {game.houseRules.length}
               <span className="sr-only"> rules</span>
             </span>
@@ -490,8 +490,8 @@ function RulesPageFor() {
           <dl className="flex flex-col gap-3 px-4 pt-1 pb-4">
             {game.houseRules.map((r) => (
               <div key={r.name}>
-                <dt className="mb-0.5 text-[13px] font-semibold text-text">{r.name}</dt>
-                <dd className="text-[13px] leading-[1.6] text-text2">{r.text}</dd>
+                <dt className="mb-0.5 text-[14px] font-semibold text-text">{r.name}</dt>
+                <dd className="text-[14px] leading-[1.6] text-text2">{r.text}</dd>
               </div>
             ))}
           </dl>
@@ -544,7 +544,7 @@ function RulesPageFor() {
       {!unreachable && (
         // The reader's pages draw only near the screen, so a printout of
         // this page would be empty boxes: it prints this instead.
-        <p className="hidden text-[13px] text-text2 print:block">
+        <p className="hidden text-[14px] text-text2 print:block">
           To print this rulebook, use Open PDF and print it from the browser’s PDF viewer.
         </p>
       )}

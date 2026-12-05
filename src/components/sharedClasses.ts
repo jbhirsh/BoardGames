@@ -24,20 +24,20 @@ export const tapTargetClass =
 export const pickButtonClass =
   'inline-flex shrink-0 cursor-pointer items-center bg-blue-fill font-semibold whitespace-nowrap text-on-fill [transition:background_0.15s,transform_0.15s,opacity_0.15s] disabled:cursor-not-allowed disabled:opacity-[0.45] can-hover:hover:not-disabled:transform-[translateY(-1px)] can-hover:hover:not-disabled:bg-blue-fill-hover';
 /** The blue button's size on a section's heading line. */
-export const pickHeaderClass = 'h-8.5 gap-1.5 rounded-control px-3.5 text-[13px]';
+export const pickHeaderClass = 'h-8.5 gap-1.5 rounded-control px-3.5 text-[14px]';
 /**
  * The blue button's size in the middle of the phone's bar, where a thumb
  * rests; on the narrowest phones it drops its icon.
  */
 export const phoneActionClass =
-  'h-12 gap-2 rounded-[14px] px-5 text-[15px] shadow-(--shadow-phone-action) max-xs:px-3.5 max-xs:text-[14px] max-xs:[&_svg]:hidden';
+  'h-12 gap-2 rounded-[14px] px-5 text-[14px] shadow-(--shadow-phone-action) max-xs:px-3.5 max-xs:text-[14px] max-xs:[&_svg]:hidden';
 
 /**
  * A phone heading's quiet icon button (ViewFlip, the wishlist's Share):
  * 34px, taps reaching 44px, the glyph alone until a copy says "Copied"
  * beside its tick.
  */
-export const iconButtonClass = `inline-flex h-8.5 min-w-8.5 cursor-pointer items-center justify-center gap-1 rounded-xl px-2.5 text-[13px] font-semibold text-text2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue [&_svg]:size-5 ${tapTargetClass}`;
+export const iconButtonClass = `inline-flex h-8.5 min-w-8.5 cursor-pointer items-center justify-center gap-1 rounded-xl px-2.5 text-[14px] font-semibold text-text2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue [&_svg]:size-5 ${tapTargetClass}`;
 
 /** A section's heading line: the title and its count, then its controls at the end. */
 export const sectionHeadClass = 'sec-hd mb-4 flex flex-wrap items-center justify-end gap-2.5 sm:mb-7 sm:gap-3.5';
@@ -45,9 +45,9 @@ export const sectionHeadClass = 'sec-hd mb-4 flex flex-wrap items-center justify
 export const sectionNameClass = 'mr-auto flex min-w-0 items-baseline gap-2.5';
 /** A section's title. */
 export const sectionTitleClass =
-  'font-display text-[22px] leading-[1.15] font-bold tracking-[-0.5px] text-dark sm:text-[26px]';
+  'font-display text-[22px] leading-[1.15] font-bold tracking-[-0.5px] text-dark sm:text-[30px]';
 /** How many games a section holds, beside its title. */
-export const sectionCountClass = 'text-[11px] tracking-[1.5px] whitespace-nowrap text-text3 uppercase';
+export const sectionCountClass = 'text-[12px] tracking-[1.5px] whitespace-nowrap text-text3 uppercase';
 /** The switches at the end of a section's heading line. */
 export const sectionSwitchClass = '-mr-2.5 flex items-center gap-1 sm:mr-0 sm:gap-2.5';
 
@@ -56,7 +56,7 @@ export const sectionSwitchClass = '-mr-2.5 flex items-center gap-1 sm:mr-0 sm:ga
  * to the right; with the `group-hd` hook the tests find.
  */
 export const groupHeadingClass =
-  "group-hd mt-3 flex items-center gap-3.5 pt-5 pb-3 text-[11px] font-semibold tracking-[2px] text-text3 uppercase after:h-px after:flex-1 after:bg-border after:content-[''] first:mt-0 first:pt-1";
+  "group-hd mt-3 flex items-center gap-3.5 pt-5 pb-3 text-[12px] font-semibold tracking-[2px] text-text3 uppercase after:h-px after:flex-1 after:bg-border after:content-[''] first:mt-0 first:pt-1";
 
 /** The cards' grid: as many 290px columns as fit, stretched to the row. */
 export const cardGridClass = 'grid grid-cols-[repeat(auto-fill,minmax(290px,1fr))] gap-4';
@@ -81,7 +81,7 @@ export const metaClass = 'cmeta flex items-center gap-1 text-[12px] text-text3 [
 
 /** A quiet label pill: an expansion's base game, or when a game on its way is due. Its corners are the caller's. */
 export const labelPillClass =
-  'inline-block border border-border bg-bg2 px-2 py-px text-[11.5px] leading-normal font-semibold text-text2';
+  'inline-block border border-border bg-bg2 px-2 py-px text-[12px] leading-normal font-semibold text-text2';
 
 /**
  * A card in the grid (a collection game's, a wishlist entry's). It spans its
@@ -134,7 +134,7 @@ export const tagsClass = 'card-kw flex flex-wrap items-start gap-1';
 /** A card's body: its description, and what More opens. */
 export const cardBodyClass = 'row-2 px-4.5 pt-3 pb-4';
 /** A card's description. */
-export const cardDescClass = 'card-desc text-[13px] leading-[1.68] text-text2';
+export const cardDescClass = 'card-desc text-[14px] leading-[1.56] text-text2';
 /** The More or Less link that closes a card's description. */
 export const cardMoreClass =
   'inline cursor-pointer font-semibold whitespace-nowrap text-blue hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue';
@@ -166,11 +166,11 @@ export const rowFootClass =
 /** A section of an open card, row or line: a heading over its paragraph. */
 export const detailSectionClass = 'detail-section mb-4.5';
 /** A detail section's heading. */
-export const detailHeadingClass = 'mb-1.5 font-display text-[13px] font-bold tracking-[-0.2px] text-dark';
+export const detailHeadingClass = 'mb-1.5 font-display text-[14px] font-bold tracking-[-0.2px] text-dark';
 /** A detail section's heading in an add-on's More, a size down. */
 export const smallDetailHeadingClass = 'mb-0.75 font-display text-[12px] font-bold tracking-[-0.2px] text-dark';
 /** A detail section's paragraph. */
-export const detailTextClass = 'text-[13px] leading-[1.75] text-text2';
+export const detailTextClass = 'text-[14px] leading-[1.62] text-text2';
 /** A detail section's paragraph in an add-on's More, a size down. */
 export const smallDetailTextClass = 'text-[12px] leading-[1.6] text-text2';
 
@@ -197,7 +197,7 @@ export const wishGroupClass = '[&+&]:mt-3';
 
 /** An add-on's kind (expansion, extension, version) beside its name, on its row or its rulebook's tab. */
 export const kindChipClass =
-  'rounded-[5px] px-1.5 py-0.5 text-[9.5px] leading-[1.3] font-bold tracking-[0.6px] whitespace-nowrap uppercase';
+  'rounded-[5px] px-1.5 py-0.5 text-[12px] leading-[1.3] font-bold tracking-[0.6px] whitespace-nowrap uppercase';
 /** A kind chip's colours: an expansion's amber, an extension's green, a version's blue. */
 export const kindClasses: Readonly<Record<string, string>> = {
   expansion: 'bg-expansion-tint/12 text-expansion-fg',
@@ -219,7 +219,7 @@ export const pageHeaderClass = 'rules-header mb-8';
  * on a phone it wraps under nothing and nothing is cut.
  */
 export const pageTitleClass =
-  'rules-game-name mb-1.5 font-display text-[22px] leading-[1.2] font-bold text-dark sm:mb-1 sm:truncate sm:text-[clamp(24px,4vw,36px)]';
+  'rules-game-name mb-1.5 font-display text-[22px] leading-[1.2] font-bold text-dark sm:mb-1 sm:truncate sm:text-[30px]';
 /** The line under a page's title. */
 export const pageDescClass = 'rules-game-desc text-[14px] leading-normal text-text2';
 /**
@@ -246,7 +246,7 @@ export const pdfNoteClass = 'py-6 text-center text-[14px] text-text2';
 export const fewerWordsClass =
   'max-md:[&_.rules-more]:sr-only [&_.rules-short]:hidden max-md:[&_.rules-short]:inline max-md:[&_.rules-wide]:hidden';
 /** The rules page's Save for offline item, in the reader's toolbar. */
-export const rulesLinkClass = `rules-download inline-flex items-center gap-1.5 text-[13px] font-medium text-blue [transition:opacity_0.15s] hover:opacity-70 max-xs:gap-1.25 ${tapTargetClass}`;
+export const rulesLinkClass = `rules-download inline-flex items-center gap-1.5 text-[14px] font-medium text-blue [transition:opacity_0.15s] hover:opacity-70 max-xs:gap-1.25 ${tapTargetClass}`;
 
 /** A rulebook toolbar icon: 32px to see, with the shared invisible tap area round it. */
 export const toolButtonClass =

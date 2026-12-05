@@ -26,7 +26,7 @@ export default function ConfirmRemove({ id, name, from, busy, onRemove, onKeep }
       role="group"
       aria-label={`Remove ${name}?`}
     >
-      <span className="mr-auto text-[12.5px] text-danger-fg">
+      <span className="mr-auto text-[12px] text-danger-fg">
         Remove {name} from {from}?
       </span>
       <button type="button" className={adminDangerClass} disabled={busy} onClick={onRemove}>

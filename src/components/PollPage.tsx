@@ -138,7 +138,7 @@ export default function PollPage() {
         {poll && collectionStatus === 'loaded' && (
           <>
             {ballots.length === 0 ? (
-              <div className="rounded-panel border border-border bg-surface2 p-4 text-[13px] leading-normal text-text2">
+              <div className="rounded-panel border border-border bg-surface2 p-4 text-[14px] leading-normal text-text2">
                 No votes yet — share the link, or tick a game to vote first.
               </div>
             ) : (
@@ -150,7 +150,7 @@ export default function PollPage() {
                   🏆
                 </span>
                 <div className="min-w-0">
-                  <div className="text-[11px] font-semibold tracking-[1.5px] text-award-fg uppercase">
+                  <div className="text-[12px] font-semibold tracking-[1.5px] text-award-fg uppercase">
                     {lead.names.length > 1 ? 'Tied for the lead' : 'Leading'}
                   </div>
                   <div className="font-display text-[16px] leading-tight font-bold text-dark">
@@ -162,7 +162,7 @@ export default function PollPage() {
                 </div>
               </div>
             )}
-            <p className="-mb-2 text-[13px] text-text2">Tick every game you'd play.</p>
+            <p className="-mb-2 text-[14px] text-text2">Tick every game you'd play.</p>
             <ul className="divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface shadow-(--shadow-sm)">
               {shown.map((entry) => (
                 <PollGameCard
@@ -174,7 +174,7 @@ export default function PollPage() {
                 />
               ))}
             </ul>
-            <p className="text-center text-[12.5px] text-text3 select-all">
+            <p className="text-center text-[12px] text-text3 select-all">
               <span className="wrap-anywhere">{link.replace(/^https?:\/\//, '')}</span>
             </p>
           </>

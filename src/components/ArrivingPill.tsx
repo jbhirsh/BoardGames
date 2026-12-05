@@ -5,7 +5,7 @@
  */
 export default function ArrivingPill({ arriving }: { arriving: string }) {
   return (
-    <span className="inline-block w-fit rounded-[999px] border border-blue-tint/25 bg-blue-bg px-2 py-px text-[11.5px] leading-normal font-semibold text-blue">
+    <span className="inline-block w-fit rounded-[999px] border border-blue-tint/25 bg-blue-bg px-2 py-px text-[12px] leading-normal font-semibold text-blue">
       Arriving{arriving && ` ${arriving}`}
     </span>
   );

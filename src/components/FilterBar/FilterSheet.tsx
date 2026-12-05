@@ -69,7 +69,7 @@ export default function FilterSheet() {
 
   const section = (title: string, body: React.ReactNode) => (
     <section>
-      <h3 className="mt-4 mb-2 text-[11px] font-semibold tracking-[1.5px] text-text3 uppercase">{title}</h3>
+      <h3 className="mt-4 mb-2 text-[12px] font-semibold tracking-[1.5px] text-text3 uppercase">{title}</h3>
       {body}
     </section>
   );
@@ -107,12 +107,12 @@ export default function FilterSheet() {
             tabIndex={-1}
           >
             <div className="flex items-center justify-between border-b border-border px-gutter pt-3.5 pb-2.5">
-              <h2 id={titleId} className="font-display text-[20px] font-bold text-dark">
+              <h2 id={titleId} className="font-display text-[22px] font-bold text-dark">
                 Filters
               </h2>
               <button
                 type="button"
-                className="size-9 cursor-pointer rounded-[50%] bg-bg2 text-[15px] text-text2"
+                className="size-9 cursor-pointer rounded-[50%] bg-bg2 text-[14px] text-text2"
                 aria-label="Close filters"
                 onClick={close}
               >

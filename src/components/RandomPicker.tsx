@@ -20,7 +20,7 @@ import { phoneActionClass, pickButtonClass, pickHeaderClass } from './sharedClas
 
 // The pick's filled button, View rules.
 const viewRulesClass =
-  'inline-flex h-9 cursor-pointer items-center rounded-control bg-blue-fill px-4 text-[13px] font-semibold text-on-fill [transition:background_0.15s,border-color_0.15s] hover:bg-blue-fill-hover';
+  'inline-flex h-9 cursor-pointer items-center rounded-control bg-blue-fill px-4 text-[14px] font-semibold text-on-fill [transition:background_0.15s,border-color_0.15s] hover:bg-blue-fill-hover';
 
 const SPIN_MS = 1400;
 const TICK_MS = 75;
@@ -193,7 +193,7 @@ export default function RandomPicker({
               tabIndex={-1}
               className="pick-card relative w-full max-w-95 animate-pick-pop rounded-panel border border-border bg-surface px-7 pt-7 pb-6 text-center shadow-(--shadow-dialog)"
             >
-              <div id="pick-eyebrow" className="mb-3 text-[11px] font-semibold tracking-[2px] text-text3 uppercase">
+              <div id="pick-eyebrow" className="mb-3 text-[12px] font-semibold tracking-[2px] text-text3 uppercase">
                 {spinning ? 'Spinning…' : 'Tonight, play'}
               </div>
               {/* With no art in this build, its place stays empty, the size of the art. */}
@@ -206,30 +206,30 @@ export default function RandomPicker({
               ) : (
                 <span className="mx-auto mb-3.5 block size-30 rounded-[14px] bg-bg2" aria-hidden="true" />
               )}
-              <div className="mb-1.5 font-display text-[24px] font-bold tracking-[-0.3px] text-dark">
+              <div className="mb-1.5 font-display text-[22px] font-bold tracking-[-0.3px] text-dark">
                 {spinning ? current.name : playName}
               </div>
               {!spinning && sub && (
-                <div className="-mt-0.5 mb-2 text-[13px] font-semibold text-blue">
+                <div className="-mt-0.5 mb-2 text-[14px] font-semibold text-blue">
                   {sub.kind === 'card-game' ? `Played with the ${current.name}` : `with the ${sub.name}`}
                 </div>
               )}
-              <div className="mb-3 flex items-center justify-center gap-2 text-[13px] text-text3">
+              <div className="mb-3 flex items-center justify-center gap-2 text-[14px] text-text3">
                 <span>{shown!.players === '1' ? '1 player' : `${shown!.players} players`}</span>
                 <span aria-hidden="true">•</span>
                 <span>{shown!.dur}</span>
               </div>
               {!spinning && shown && result && (
                 <>
-                  <p className="mx-auto mb-2 max-w-[36ch] text-[13.5px] leading-[1.55] text-text2">{shown.short}</p>
-                  <p className="mb-4.5 text-[11.5px] text-text3">{result.why}</p>
+                  <p className="mx-auto mb-2 max-w-[36ch] text-[14px] leading-[1.55] text-text2">{shown.short}</p>
+                  <p className="mb-4.5 text-[12px] text-text3">{result.why}</p>
                 </>
               )}
               {!spinning && (
                 <div className="flex justify-center gap-2.5">
                   <button
                     type="button"
-                    className="h-9 cursor-pointer rounded-control border border-border px-4 text-[13px] font-semibold text-text [transition:background_0.15s,border-color_0.15s] hover:border-text3"
+                    className="h-9 cursor-pointer rounded-control border border-border px-4 text-[14px] font-semibold text-text [transition:background_0.15s,border-color_0.15s] hover:border-text3"
                     onClick={pick}
                   >
                     Pick again

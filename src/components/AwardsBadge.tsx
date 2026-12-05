@@ -71,7 +71,7 @@ export function AwardsSection({ awards = [] }: { awards?: Award[] }) {
 function Trophy({ count }: { count: number }) {
   return (
     <>
-      <span className="text-[11px] leading-none" aria-hidden="true">
+      <span className="text-[12px] leading-none" aria-hidden="true">
         🏆
       </span>
       <span className="tabular-nums">{count}</span>
@@ -119,7 +119,7 @@ export default function AwardsBadge({ itemName, awards = [], small = false, stic
   const { wins, others } = splitHonours(awards);
   if (awards.length === 0) return null;
   const rest = honoursSummary(others);
-  const size = small ? 'text-[11px]' : 'text-[11.5px]';
+  const size = small ? 'text-[12px]' : 'text-[12px]';
   const tap = sticker ? stickerTapClass : pillTapClass;
   if (wins.length === 0) {
     // A rosette and the count, as small as the trophy, so a row's badges

@@ -56,8 +56,8 @@ export default function AddGameSheet({
   return (
     <SheetFrame label="Add a game" onClose={onClose}>
       <div>
-        <h3 className="font-display text-[20px] leading-[1.2] font-bold text-dark">Add a game</h3>
-        <p className="mt-1 text-[13px] text-text2">
+        <h3 className="font-display text-[22px] leading-[1.2] font-bold text-dark">Add a game</h3>
+        <p className="mt-1 text-[14px] text-text2">
           Search BoardGameGeek for a game of yours. Everyone with the link can tick it.
         </p>
       </div>
@@ -121,14 +121,14 @@ export default function AddGameSheet({
                 />
               )}
               <div className="min-w-0 flex-1">
-                <div className="font-display text-[15px] leading-tight font-bold wrap-anywhere text-dark">
+                <div className="font-display text-[14px] leading-tight font-bold wrap-anywhere text-dark">
                   {g.name}
                   {g.year ? <span className="font-sans text-[12px] font-normal text-text3"> ({g.year})</span> : null}
                 </div>
                 <div className="mt-0.5 text-[12px] text-text3">
                   {g.players} players{g.dur ? ` · ${g.dur}` : ''}
                 </div>
-                {g.desc && <p className="mt-1 line-clamp-2 text-[12.5px] leading-normal text-text2">{g.desc}</p>}
+                {g.desc && <p className="mt-1 line-clamp-2 text-[12px] leading-normal text-text2">{g.desc}</p>}
               </div>
               <button
                 type="button"

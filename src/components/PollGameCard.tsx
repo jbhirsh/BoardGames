@@ -46,7 +46,7 @@ export default function PollGameCard({
           </div>
         </div>
         <div className="min-w-0 flex-1">
-          <h2 className="font-display text-[17px] leading-[1.2] font-bold text-dark">{entry.name}</h2>
+          <h2 className="font-display text-[16px] leading-[1.2] font-bold text-dark">{entry.name}</h2>
           <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-text3">
             <span>
               {entry.players} players{entry.dur ? ` · ${entry.dur}` : ''}
@@ -54,7 +54,7 @@ export default function PollGameCard({
             {entry.game && <DifficultyMeta item={entry.game} />}
           </div>
           {entry.short && (
-            <p className="mt-1.5 text-[13px] leading-normal text-text2">
+            <p className="mt-1.5 text-[14px] leading-normal text-text2">
               {entry.short}{' '}
               <button
                 type="button"
