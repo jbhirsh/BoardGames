@@ -70,7 +70,7 @@ export default function TableRowCells({
   const badges = (
     <span className="row-badges whitespace-nowrap *:align-[1px] empty:hidden [&>*+*]:ml-1.5">
       {subTag}
-      <AwardsBadge itemName={name} awards={awards} small />
+      <AwardsBadge itemName={name} awards={awards} />
     </span>
   );
 
@@ -81,13 +81,13 @@ export default function TableRowCells({
           <span className={`col-name ${nameClass}`}>{name}</span>
           {arriving !== undefined && <ArrivingPill arriving={arriving} />}
           {/* Folded under the name where the description column is gone. */}
-          <span className="mobile-short block font-sans text-[11.5px] leading-[1.35] font-normal whitespace-normal text-text2 sm:text-[12.5px] xl:hidden">
+          <span className="mobile-short block font-sans text-[12px] leading-[1.35] font-normal whitespace-normal text-text2 xl:hidden">
             {short} {badges}
           </span>
         </div>
       </td>
       <td
-        className={`col-hide col-players-h col-players ${cellClass(isOpen)} hidden text-[12.5px] whitespace-nowrap text-text2 lg:table-cell`}
+        className={`col-hide col-players-h col-players ${cellClass(isOpen)} hidden text-[12px] whitespace-nowrap text-text2 lg:table-cell`}
       >
         {players}
       </td>
@@ -95,7 +95,7 @@ export default function TableRowCells({
         {dur && (
           <DurationPill
             cat={durationCategory(mins)}
-            className={`row-dur inline-block rounded-[20px] px-2.5 py-0.75 text-[11px] font-medium tracking-[0.4px] whitespace-nowrap [transition:background_0.15s,color_0.15s,border-color_0.15s,transform_0.12s] ${pillTapClass} ${budget ? 'cursor-pointer can-hover:hover:transform-[scale(1.05)] can-hover:hover:border-blue-tint/30 can-hover:hover:bg-blue-bg can-hover:hover:text-blue' : ''}`}
+            className={`row-dur inline-block rounded-[20px] px-2.5 py-0.75 text-[12px] font-medium tracking-[0.4px] whitespace-nowrap [transition:background_0.15s,color_0.15s,border-color_0.15s,transform_0.12s] ${pillTapClass} ${budget ? 'cursor-pointer can-hover:hover:transform-[scale(1.05)] can-hover:hover:border-blue-tint/30 can-hover:hover:bg-blue-bg can-hover:hover:text-blue' : ''}`}
             label={dur}
             budget={budget}
             // A game longer than every budget has none to filter to.
@@ -105,7 +105,7 @@ export default function TableRowCells({
       </td>
       {difficulty && (
         <td
-          className={`col-hide col-diff ${cellClass(isOpen)} hidden text-[12.5px] whitespace-nowrap text-text2 2xl:table-cell`}
+          className={`col-hide col-diff ${cellClass(isOpen)} hidden text-[12px] whitespace-nowrap text-text2 2xl:table-cell`}
         >
           {/* The column header names it, so the cell needn't. */}
           {label ?? (
@@ -121,7 +121,7 @@ export default function TableRowCells({
         </td>
       )}
       <td
-        className={`col-hide col-short ${cellClass(isOpen)} hidden text-[12.5px] leading-[1.45] wrap-break-word text-text2 xl:table-cell`}
+        className={`col-hide col-short ${cellClass(isOpen)} hidden text-[12px] leading-[1.45] wrap-break-word text-text2 xl:table-cell`}
       >
         {short} {badges}
       </td>

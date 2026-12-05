@@ -127,6 +127,18 @@ describe('TableTimer', () => {
     expect(screen.getByRole('timer')).toHaveAccessibleName('1:00');
   });
 
+  it("says Time's up on the dial only on the time's-up screen", () => {
+    render(<Teams />);
+    // The dial has the time and nothing under it.
+    expect(screen.getByRole('timer').parentElement!.children).toHaveLength(1);
+    press('Start');
+    advance(60_100);
+    const dialog = screen.getByRole('alertdialog');
+    const sub = within(dialog).getByText("Time's up", { selector: 'div' });
+    expect(sub).toHaveClass('mt-2', 'text-[16px]', 'font-bold');
+    expect(sub.parentElement).toContainElement(within(dialog).getByRole('timer'));
+  });
+
   it('moves to the next team from the timer and from Time’s up, and the turn order shows who played', () => {
     render(<Teams />);
     expect(screen.getByRole('button', { name: /Team 1's turn/ })).toBeInTheDocument();

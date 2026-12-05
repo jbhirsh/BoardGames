@@ -16,7 +16,7 @@ export default function KeywordPill({ keyword, active, onClick, small = false }:
   const interactive = typeof onClick === 'function';
   return (
     <span
-      className={`${pillBaseClass} ${small ? 'my-0.5 mr-0.5 text-[11px]' : 'text-[11.5px]'} ${active ? 'lit border-blue-tint/35 bg-blue-bg font-medium text-blue' : 'border-border bg-bg2 text-text2 can-hover:hover:border-blue-tint/25 can-hover:hover:bg-blue-bg can-hover:hover:text-blue'}`}
+      className={`${pillBaseClass} ${small ? 'my-0.5 mr-0.5 text-[12px]' : 'text-[12px]'} ${active ? 'lit border-blue-tint/35 bg-blue-bg font-medium text-blue' : 'border-border bg-bg2 text-text2 can-hover:hover:border-blue-tint/25 can-hover:hover:bg-blue-bg can-hover:hover:text-blue'}`}
       onClick={
         interactive
           ? (e) => {

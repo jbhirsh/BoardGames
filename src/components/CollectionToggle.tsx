@@ -3,7 +3,7 @@ import { focusSection } from '../client/focus';
 import type { CollectionMode } from '../data/types';
 
 const collectionButtonBaseClass =
-  'h-8 cursor-pointer px-2.5 text-[11.5px] font-semibold tracking-[0.2px] [transition:background_0.15s,color_0.15s]';
+  'h-8 cursor-pointer px-2.5 text-[12px] font-semibold tracking-[0.2px] [transition:background_0.15s,color_0.15s]';
 
 /** We own or We want, the shown one raised in its track (with the `active` hook). */
 function collectionButtonClass(on: boolean): string {

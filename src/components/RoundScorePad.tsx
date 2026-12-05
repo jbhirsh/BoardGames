@@ -399,11 +399,11 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
                 key={i}
                 className={`flex min-w-0 flex-col gap-0.5 rounded-control border px-3 py-2.5 ${leads ? 'sc-win border-award-fg/40 bg-award-fg/10' : 'border-border'}`}
               >
-                <span className="flex items-center gap-1.5 text-[13px] font-semibold wrap-anywhere text-text2">
+                <span className="flex items-center gap-1.5 text-[14px] font-semibold wrap-anywhere text-text2">
                   {leads && <ScoreIcon kind="winner" className="size-4.5 text-award-fg" />}
                   {name}
                 </span>
-                <span className="text-[24px] font-bold text-text tabular-nums">{showScore(totals[i])}</span>
+                <span className="text-[22px] font-bold text-text tabular-nums">{showScore(totals[i])}</span>
                 {bags && (
                   <span className={sheetSubClass}>
                     {bags[i]} {bags[i] === 1 ? 'bag' : 'bags'}
@@ -425,7 +425,7 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
 
       {(!result.over || editing !== null) && (
         <section className={`${panelClass} mt-3`} id={formId} aria-labelledby={`${formId}-title`}>
-          <h2 className="mb-3 text-[17px] font-bold text-text" id={`${formId}-title`} ref={titleRef} tabIndex={-1}>
+          <h2 className="mb-3 text-[16px] font-bold text-text" id={`${formId}-title`} ref={titleRef} tabIndex={-1}>
             {editing === null ? roundName(rounds.length) : `Fix ${roundName(editing).toLowerCase()}`}
           </h2>
           <div className={formClass}>

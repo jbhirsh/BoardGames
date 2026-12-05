@@ -22,7 +22,7 @@ export default function GroupedRows<T, K extends string>({ groups, labels, colum
         <tr className="list-group-row group/heading">
           <td
             colSpan={columns}
-            className="border-y border-border bg-bg2 px-3.5 py-1.75 text-[9.5px] font-semibold tracking-[2px] text-text3 uppercase group-first/heading:border-t-0 sm:px-5 sm:pt-2 sm:pb-1.25"
+            className="border-y border-border bg-bg2 px-3.5 py-1.75 text-[12px] font-semibold tracking-[2px] text-text3 uppercase group-first/heading:border-t-0 sm:px-5 sm:pt-2 sm:pb-1.25"
           >
             {labels[key]}
           </td>

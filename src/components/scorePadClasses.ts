@@ -97,7 +97,7 @@ export const nextClass = `cursor-pointer self-end rounded-control bg-blue-fill p
 export const actionsClass = 'mt-3 flex justify-end max-sm:mt-6 max-sm:pb-[env(safe-area-inset-bottom,0px)]';
 /** New game, and a round's Delete and Cancel: quiet. */
 export const quietButtonClass =
-  'min-h-11 cursor-pointer rounded-control border border-border bg-bg2 px-4 py-2 text-[13px] font-semibold text-text2 hover:bg-bg3 hover:text-text';
+  'min-h-11 cursor-pointer rounded-control border border-border bg-bg2 px-4 py-2 text-[14px] font-semibold text-text2 hover:bg-bg3 hover:text-text';
 /** New game, in actionsClass' row. */
 export const newGameClass = `${quietButtonClass} max-sm:w-full`;
 
@@ -112,10 +112,10 @@ export const setupTitleClass = `${setupTitleBaseClass} items-baseline`;
  */
 export const setupSummaryClass = `${setupTitleBaseClass} min-h-11 cursor-pointer list-none items-center after:ml-auto after:size-1.75 after:flex-none after:transform-[rotate(45deg)] after:border-r-2 after:border-b-2 after:border-text3 after:content-[''] after:[transition:transform_0.15s] group-open/setup:after:transform-[rotate(-135deg)] [&::-webkit-details-marker]:hidden`;
 /** A line of help. */
-export const hintClass = 'text-[13px] leading-normal text-text2';
+export const hintClass = 'text-[14px] leading-normal text-text2';
 /** A group of boxes (a fieldset), its legend groupTitleClass. */
 export const groupClass = 'flex min-w-0 flex-col gap-3';
-export const groupTitleClass = 'mb-2 text-[15px] font-bold text-text';
+export const groupTitleClass = 'mb-2 text-[14px] font-bold text-text';
 
 /** A row of choice buttons, one pressed at a time. */
 export const segClass = 'flex flex-wrap gap-1.5';
@@ -125,7 +125,7 @@ export const segButtonClass = `${segButtonBaseClass} px-3.5`;
 /** A choice button sharing its row out with the others (a ticket's Made and Missed). */
 export const sharedSegButtonClass = `${segButtonBaseClass} flex-1 px-2`;
 /** A 44px × that takes a row away. */
-export const removeClass = `size-11 flex-none cursor-pointer rounded-control border border-border bg-transparent text-[20px] text-text2 ${focusOutlineClass}`;
+export const removeClass = `size-11 flex-none cursor-pointer rounded-control border border-border bg-transparent text-[22px] text-text2 ${focusOutlineClass}`;
 /** + Add a row (a ticket, a player). */
 export const addRowClass = `min-h-11 cursor-pointer self-start rounded-control border border-dashed border-blue-tint/45 bg-transparent px-4 text-[14px] font-semibold text-blue ${focusOutlineClass}`;
 /** A checkbox row: the box, then its text and any note under it. */
@@ -141,8 +141,12 @@ const cellClass = 'px-3 py-2.25 whitespace-nowrap';
 const ruledClass = 'border-b border-border';
 /** The category column stays put while the players' columns scroll. */
 const stickyClass = 'sticky left-0 z-1';
-/** A player's name over their column. */
-export const sheetHeadClass = `${cellClass} ${ruledClass} text-center align-bottom text-[13px] font-bold text-text`;
+/**
+ * A player's name over their column. It may wrap, unlike the cells below: a pair's heading
+ * ("Player 1 & Player 3") is wider than its column on a 402px phone, and would push the sheet
+ * sideways.
+ */
+export const sheetHeadClass = `px-3 py-2.25 ${ruledClass} text-center align-bottom text-[14px] font-bold text-balance text-text`;
 /** The empty cell over the category column. */
 export const sheetCornerClass = `${sheetHeadClass} ${stickyClass} bg-surface`;
 // A row heading's weight is the same in every row, the Total row's too.
@@ -159,13 +163,13 @@ const totalRowClass = 'border-t-2 border-b border-border text-[16px]';
 export const sheetTotalHeadClass = `${sheetRowHeadBaseClass} ${totalRowClass} bg-surface`;
 export const sheetTotalCellClass = `${cellClass} ${totalRowClass} text-center font-bold text-blue`;
 /** The Place row's heading, and each player's place, muted. */
-export const sheetPlaceHeadClass = `${sheetRowHeadBaseClass} bg-surface text-[13px]`;
-export const sheetPlaceCellClass = `${cellClass} text-center text-[13px] text-text2`;
+export const sheetPlaceHeadClass = `${sheetRowHeadBaseClass} bg-surface text-[14px]`;
+export const sheetPlaceCellClass = `${cellClass} text-center text-[14px] text-text2`;
 /** The winner's column, shaded. */
 export const winClass = 'sc-win bg-win/10';
 /** The more a cell holds, under its score: "7 coins", "2 bags". */
-export const sheetSubClass = 'block text-[11px] text-text3';
+export const sheetSubClass = 'block text-[12px] text-text3';
 /** How a tie was broken, under the sheet. */
-export const tieNoteClass = 'mt-3 text-[13px] text-text';
+export const tieNoteClass = 'mt-3 text-[14px] text-text';
 /** The pad's rule, muted, at the foot. */
 export const ruleClass = 'text-[12px] text-text3';

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import CardsPanel from '../components/firstPlayer/CardsPanel';
 import PotatoPanel from '../components/firstPlayer/PotatoPanel';
@@ -169,6 +169,19 @@ describe('hot potato', () => {
     const beats = sounds.playPotatoBeat.mock.calls.length;
     act(() => vi.advanceTimersByTime(2_000));
     expect(sounds.playPotatoBeat).toHaveBeenCalledTimes(beats);
+  });
+
+  it('shows its disc as ready, beating, then ended: only the beating one pulses, only the others carry a halo', () => {
+    potato();
+    const disc = () => screen.getByText(/^(Pass it on|Boom!)$/);
+    expect(disc()).toHaveClass('bg-blue-fill', 'shadow-blue-fill/25');
+    expect(disc()).not.toHaveClass('animate-potato-ring', 'bg-danger-fill');
+    start();
+    expect(disc()).toHaveClass('bg-blue-fill', 'animate-potato-ring');
+    expect(disc()).not.toHaveClass('shadow-blue-fill/25', 'shadow-danger-fill/25', 'bg-danger-fill');
+    act(() => vi.advanceTimersByTime(10_100));
+    expect(disc()).toHaveClass('bg-danger-fill', 'shadow-danger-fill/25');
+    expect(disc()).not.toHaveClass('animate-potato-ring', 'bg-blue-fill', 'shadow-blue-fill/25');
   });
 
   it('stays quiet with sound off, but still ends', () => {
@@ -385,6 +398,38 @@ describe('fingers', () => {
     const letters = fingersOf().map((f) => f.textContent);
     expect(letters.sort()).toEqual(['A', 'B']);
     expect(sounds.playFanfare).toHaveBeenCalledTimes(1);
+  });
+
+  it('colours each finger by its turn in a team game too until the pick, and in a game of individuals after it', () => {
+    panel(2, true, () => 0);
+    twoDown();
+    // Before the pick every finger is still on team 0, yet the colour and ink follow the turn.
+    let [a, b] = fingersOf();
+    expect(a).toHaveClass('bg-team-1', 'text-team-1-ink');
+    expect(b).toHaveClass('bg-team-2', 'text-black');
+    expect(b).not.toHaveClass('bg-team-1', 'text-team-1-ink');
+    cleanup();
+    panel();
+    twoDown();
+    act(() => vi.advanceTimersByTime(3_100));
+    [a, b] = fingersOf();
+    expect(a).toHaveClass('bg-team-1', 'text-team-1-ink');
+    expect(b).toHaveClass('bg-team-2', 'text-black');
+    expect(b).not.toHaveClass('bg-team-1', 'text-team-1-ink');
+  });
+
+  it('recolours the fingers by team once a team game picks, whichever finger is on which team', () => {
+    // Random 0 deals finger 1 to team B and finger 2 to team A.
+    panel(2, true, () => 0);
+    twoDown();
+    act(() => vi.advanceTimersByTime(3_100));
+    const [first, second] = fingersOf();
+    expect(first).toHaveTextContent('B');
+    expect(first).toHaveClass('bg-team-2', 'text-black');
+    expect(first).not.toHaveClass('bg-team-1', 'text-team-1-ink');
+    expect(second).toHaveTextContent('A');
+    expect(second).toHaveClass('bg-team-1', 'text-team-1-ink');
+    expect(second).not.toHaveClass('bg-team-2', 'text-black');
   });
 
   it('Pick again clears the fingers and the hold under way', () => {

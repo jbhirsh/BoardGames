@@ -41,7 +41,7 @@ export default function BggMatchSheet({ name, matches, current, onPick, onClose 
         className="relative flex max-h-[85dvh] w-full flex-col gap-3 overflow-y-auto overscroll-contain rounded-t-panel border border-border bg-surface p-4 pb-6 shadow-(--shadow-dialog) sm:max-w-120 sm:rounded-panel"
       >
         <div className="flex items-center gap-3">
-          <h3 className="mr-auto font-display text-[18px] font-bold text-dark">Which {name}?</h3>
+          <h3 className="mr-auto font-display text-[22px] font-bold text-dark">Which {name}?</h3>
           <button type="button" className={adminGhostClass} onClick={onClose}>
             Close
           </button>

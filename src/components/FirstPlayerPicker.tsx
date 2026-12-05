@@ -191,7 +191,7 @@ export default function FirstPlayerPicker({
       {rule && (
         <div className="flex flex-col gap-1 rounded-xl border border-blue bg-surface px-4 py-3">
           <span className="text-[12px] text-text2">The rulebook says · p. {rule.page}</span>
-          <b className="text-[17px]">{rule.rule}</b>
+          <b className="text-[16px]">{rule.rule}</b>
         </div>
       )}
       {way === 'wheel' && <WheelPanel key={key} {...props} />}

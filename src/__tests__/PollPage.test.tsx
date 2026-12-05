@@ -424,6 +424,24 @@ describe('adding a game', () => {
     expect(localStorage.getItem('gameroom:name')).toBe('Dana');
   });
 
+  it('shows a result’s description under it, and nothing where it has none', async () => {
+    answers({
+      SearchPollGames: () => ({
+        searchPollGames: [found, { ...found, id: 1, name: 'Bare', desc: '' }],
+      }),
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: '+ Add a game' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Add a game' });
+    fireEvent.change(within(sheet).getByLabelText('Search'), { target: { value: 'wing' } });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Search' }));
+    const rows = await within(sheet).findAllByRole('listitem');
+    const described = within(rows[0]!).getByText('Birds.');
+    expect(described.tagName).toBe('P');
+    expect(described).toHaveClass('line-clamp-2');
+    expect(rows[1]!.querySelector('p')).toBeNull();
+  });
+
   it('does not search as they type, says when BoardGameGeek has nothing or is unavailable, and wants a name first', async () => {
     const spy = answers({
       SearchPollGames: ({ query }) =>

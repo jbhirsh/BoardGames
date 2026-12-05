@@ -5,7 +5,7 @@
  * with a dot for a single choice.
  */
 const optionBaseClass =
-  'dd-opt flex cursor-pointer items-center gap-2.25 text-left text-[13px] select-none [transition:background_0.12s,color_0.12s]';
+  'dd-opt flex cursor-pointer items-center gap-2.25 text-left text-[14px] select-none [transition:background_0.12s,color_0.12s]';
 const optionListClass = 'w-full rounded-lg px-2.5 py-2';
 const optionChipClass = 'w-auto rounded-[20px] border px-3 py-1.75';
 

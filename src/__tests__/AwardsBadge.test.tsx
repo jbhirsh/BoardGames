@@ -56,7 +56,7 @@ describe('AwardsBadge', () => {
     });
 
     it("is the same rosette on a list row, without the sticker's tap area, so a row's badges stay short", () => {
-      render(<AwardsBadge itemName="Clocktower" awards={nominated} small />);
+      render(<AwardsBadge itemName="Clocktower" awards={nominated} />);
       const btn = screen.getByRole('button', {
         name: 'Clocktower: 2 honours (Nominated once · Recommended once), show which',
       });

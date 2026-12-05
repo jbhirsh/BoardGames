@@ -39,7 +39,7 @@ export default function PhoneNav() {
     <button
       key={mode}
       type="button"
-      className="flex h-13 cursor-pointer flex-col items-center justify-center gap-0.75 rounded-xl text-[11.5px] font-semibold tracking-[0.2px] whitespace-nowrap text-text2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue aria-pressed:text-blue"
+      className="flex h-13 cursor-pointer flex-col items-center justify-center gap-0.75 rounded-xl text-[12px] font-semibold tracking-[0.2px] whitespace-nowrap text-text2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue aria-pressed:text-blue"
       aria-pressed={collection === mode}
       onClick={() => dispatch({ type: 'SET_COLLECTION', payload: mode })}
     >

@@ -51,8 +51,8 @@ export default function StartPollSheet({ games, onClose }: { games: readonly Gam
   return (
     <SheetFrame label="Start a poll" onClose={onClose}>
       <div>
-        <h3 className="font-display text-[20px] leading-[1.2] font-bold text-dark">Start a poll</h3>
-        <p className="mt-1 text-[13px] text-text2">
+        <h3 className="font-display text-[22px] leading-[1.2] font-bold text-dark">Start a poll</h3>
+        <p className="mt-1 text-[14px] text-text2">
           {picked.length} of {games.length} games ticked. Untick any to drop.
         </p>
       </div>

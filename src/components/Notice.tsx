@@ -38,7 +38,7 @@ export default function Notice({
   if (live) role = tone === 'error' ? 'alert' : 'status';
   return (
     <div
-      className={`notice notice-${tone} flex items-center gap-2.5 rounded-control border px-3 py-2.5 text-[13px] leading-[1.45] ${toneClasses[tone]} ${className}`}
+      className={`notice notice-${tone} flex items-center gap-2.5 rounded-control border px-3 py-2.5 text-[14px] leading-[1.45] ${toneClasses[tone]} ${className}`}
       role={role}
     >
       <span className="flex flex-none">

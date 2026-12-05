@@ -100,7 +100,7 @@ export default function WheelPanel({ players, teams, sound, random, timerHref }:
             {Array.from({ length: teams }, (_, t) => (
               <li
                 key={t}
-                className="flex items-center gap-2 rounded-full border border-border2 bg-bg2 py-1.5 pr-3.5 pl-2.5 text-[15px] font-semibold text-text shadow-(--shadow-sm)"
+                className="flex items-center gap-2 rounded-full border border-border2 bg-bg2 py-1.5 pr-3.5 pl-2.5 text-[14px] font-semibold text-text shadow-(--shadow-sm)"
               >
                 <span className={`size-4 rounded-full shadow-[0_0_0_2px_var(--color-bg2)] ${teamClass(t)}`} />
                 Team {'ABCDEF'[t]}
@@ -131,11 +131,11 @@ export default function WheelPanel({ players, teams, sound, random, timerHref }:
                     />
                     <text
                       x={tx}
-                      y={ty + (small ? 7 : 11.5)}
+                      y={ty + (small ? 8 : 10.8)}
                       data-cx={tx}
                       data-cy={ty}
                       textAnchor="middle"
-                      fontSize={small ? 20 : 32}
+                      fontSize={small ? 22 : 30}
                       fontWeight="700"
                       className={ink}
                     >
@@ -149,7 +149,7 @@ export default function WheelPanel({ players, teams, sound, random, timerHref }:
             <path d={`M${C - 12} 4 L${C + 12} 4 L${C} 28 Z`} className="fill-text" />
           </svg>
         </div>
-        <b className="text-center text-[17px] empty:-mt-4" role="status">
+        <b className="text-center text-[16px] empty:-mt-4" role="status">
           {words}
         </b>
       </div>
