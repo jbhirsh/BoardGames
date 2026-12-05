@@ -1,18 +1,21 @@
 // The owner moving a game between the wishlist, Coming Soon and the
-// collection (#375): Mutation.moveGame, setCollectionDetails.
+// collection (#375, #456): Mutation.moveGame, from the one edit sheet's Where
+// switch.
 //
-//   wanted   -> arriving  "We bought it"
-//   arriving -> owned     "It's arrived" (Change details, ticked)
+//   wanted   -> arriving  "Coming soon" (with an optional Arrives date)
+//   wanted   -> owned     "Collection", straight, when everything is ready
+//   arriving -> owned     "Collection", once it has arrived
 //
 // The collection is `games` rows with status `owned` or `arriving` (#290's
 // part 4), so a move changes a row's status and fills what the games query
 // needs of a collection game: it makes `players`, `dur`, `short`, `video`,
 // `image` and `group` non-null, and one null in any of them fails the whole
 // query for every visitor. So a move to Coming Soon
-//   - fills `short` (BoardGameGeek's summary, which also sets `bgg_summary`,
-//     else the description's first sentence, with the wishlist card's
-//     fallbacks), `video` (kept, else the wishlist card's search), the
-//     group the owner chose and the due label, if any, and puts the game
+//   - fills `short` (the line the owner wrote, kept, else BoardGameGeek's
+//     summary, which also sets `bgg_summary`, else the description's first
+//     sentence), `video` (kept, else the wishlist card's search), the group
+//     (inferred from the keywords, api/_lib/section.ts, unless one is sent)
+//     and the Arrives date, if any, and puts the game
 //     last in the owner's order, the position worked out inside the same
 //     UPDATE so two moves can't take one place;
 //   - refuses, with a plain 409, a game that has no players, no known
@@ -47,12 +50,11 @@
 // with where the game is now. Votes stay (the row keeps its id and its
 // vote rows, which castVote ignores for a game not on the wishlist).
 //
-// There is no move back to the wishlist. Any game on Coming Soon or in the
-// collection, imported or moved on the site, can have its group and due
-// label changed (setCollectionDetails); its write-up, rulebooks and games
-// inside it stay as they are, which only a script changes. A game owned
-// from the site has no rulebook, write-up or score pad, its box art is
-// BoardGameGeek's picture cut square, and a due label is optional.
+// There is no move back to the wishlist. Any game, wherever it is, is edited
+// in the same sheet (editGame, which also sets the Arrives date of one on
+// Coming Soon), and takes a write-up and a rulebook from its Draft and Find
+// (#456). A game owned from the site has no score pad, its box art is
+// BoardGameGeek's picture cut square, and an Arrives date is optional.
 
 import { and, eq, gt, isNotNull, sql } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
@@ -64,6 +66,8 @@ import { ArtFailure, artSources, type ArtDeps, type ArtSource } from '../_lib/bo
 import { reportError } from '../_lib/sentry.js';
 import { shortDesc } from '../_lib/shortDesc.js';
 import { ARRIVING_MAX } from '../_lib/limits.js';
+import { parseArrives } from '../_lib/arrives.js';
+import { inferGroup } from '../_lib/section.js';
 import { ApiError } from './errors.js';
 import { loadGame, PLACES, type SuggestionsDeps } from './suggestions.js';
 
@@ -84,14 +88,15 @@ export interface MoveInput {
   arriving?: unknown;
 }
 
-export interface DetailsInput {
-  id: unknown;
-  group: unknown;
-  arriving?: unknown;
-}
-
-/** The status a move to each place starts from. */
-const FROM: Record<MoveTarget, GameRowType['status']> = { arriving: 'wanted', owned: 'arriving' };
+/**
+ * The statuses a move to each place starts from: Coming Soon from the
+ * wishlist, the shelf from Coming Soon or, when everything is ready, straight
+ * from the wishlist (#456).
+ */
+const FROM: Record<MoveTarget, readonly GameRowType['status'][]> = {
+  arriving: ['wanted'],
+  owned: ['wanted', 'arriving'],
+};
 const ANY_STATUS = ['wanted', 'arriving', 'owned', 'removed'] as const;
 
 const isTarget = (v: unknown): v is MoveTarget => typeof v === 'string' && Object.hasOwn(FROM, v);
@@ -133,15 +138,21 @@ const moved = (g: Pick<GameRowType, 'id' | 'name' | 'status'>): Moved => ({
 async function refusedMove(db: LibSQLDatabase, id: string, to: MoveTarget): Promise<ApiError> {
   const [now] = await db.select().from(games).where(eq(games.id, id));
   if (!now) return new ApiError(404, 'game not found');
-  if (now.status !== FROM[to]) return new ApiError(409, `${now.name} is ${PLACES[now.status]} now`);
-  const missing = to === 'arriving' ? missingDetails(now) : [];
+  if (!FROM[to].includes(now.status)) return new ApiError(409, `${now.name} is ${PLACES[now.status]} now`);
+  const missing = now.status === 'wanted' ? missingDetails(now) : [];
   return missing.length > 0
     ? new ApiError(409, missingMessage(now, missing))
     : new ApiError(409, `${now.name} changed just now: look again`);
 }
 
 /** The fields a wishlist game takes on Coming Soon, apart from its place in the order. */
-async function arrivingFields(db: LibSQLDatabase, game: GameRowType, group: string, label: string | null) {
+async function arrivingFields(
+  db: LibSQLDatabase,
+  game: GameRowType,
+  group: string,
+  label: string | null,
+  status: MoveTarget,
+) {
   const [info] =
     game.bggId == null
       ? []
@@ -149,10 +160,12 @@ async function arrivingFields(db: LibSQLDatabase, game: GameRowType, group: stri
   const summary = info?.summary?.trim() ?? '';
   const description =
     game.description.trim() || (game.source === 'owner' ? 'Added by the owner.' : 'No description yet.');
+  // A line the owner wrote on the sheet stays as written, and BoardGameGeek's no longer stands in for it.
+  const written = game.short?.trim() ?? '';
   return {
-    status: 'arriving' as const,
-    short: summary || shortDesc(description),
-    bggSummary: summary !== '',
+    status,
+    short: written || summary || shortDesc(description),
+    bggSummary: written === '' && summary !== '',
     video: game.video ?? `how to play ${game.name} board game`,
     collectionGroup: group,
     arriving: label,
@@ -221,27 +234,29 @@ async function artFields(
 }
 
 /**
- * Moves a game one step (see the header). `group` is required, and `arriving`
- * optional, for a move to Coming Soon; a move into the collection takes
- * `group` optionally (Change details' It's arrived sends it, saved with the
- * move) and ignores `arriving`, as a game on the shelf has none.
+ * Moves a game one step (see the header). `group` is optional: a game moved
+ * from the wishlist takes the one its players, time and keywords file it
+ * under, and one already on its way keeps its own. `arriving` is the Arrives
+ * date, for a move to Coming Soon only: a game on the shelf has none.
  */
 export async function moveGame(deps: Pick<SuggestionsDeps, 'db' | 'art' | 'files'>, input: MoveInput): Promise<Moved> {
   const db = await deps.db();
   if (!isTarget(input.to)) throw new ApiError(400, 'a game moves to Coming Soon or the collection');
   const to = input.to;
   const game = await loadGame(db, input.id, ANY_STATUS);
-  if (game.status !== FROM[to]) throw new ApiError(409, `${game.name} is ${PLACES[game.status]} now`);
+  if (!FROM[to].includes(game.status)) throw new ApiError(409, `${game.name} is ${PLACES[game.status]} now`);
 
   let updated: Pick<GameRowType, 'id' | 'name' | 'status'>[];
   // The art this move put in the store, if it put any.
   let art: Awaited<ReturnType<typeof artFields>>;
-  if (to === 'arriving') {
-    const group = parseGroup(input.group);
-    const label = parseLabel(input.arriving);
+  if (game.status === 'wanted') {
+    // The group is inferred from the keywords unless one is sent; the due date is Coming Soon's only.
+    const group =
+      input.group === undefined || input.group === null ? inferGroup({ kw: game.keywords }) : parseGroup(input.group);
+    const label = to === 'arriving' ? parseArrives(input.arriving) : null;
     const missing = missingDetails(game);
     if (missing.length > 0) throw new ApiError(409, missingMessage(game, missing));
-    const arriving = await arrivingFields(db, game, group, label);
+    const arriving = await arrivingFields(db, game, group, label, to);
     // Checked before the art is fetched, so a row that fails it leaves no unused file; the art
     // columns are artPath() and contentHash()'s own.
     row(gameRow, { ...game, ...arriving, position: 0 }, `${game.name}'s row`);
@@ -302,32 +317,4 @@ async function dropArt(files: FileStoreDeps | null | undefined, game: GameRowTyp
       ),
     ),
   );
-}
-
-/**
- * Changes the group and due label of any game on Coming Soon or in the
- * collection, imported or moved on the site. A game in the collection has
- * no due label.
- */
-export async function setCollectionDetails(deps: Pick<SuggestionsDeps, 'db'>, input: DetailsInput): Promise<Moved> {
-  const db = await deps.db();
-  const game = await loadGame(db, input.id, ['arriving', 'owned']);
-  const group = parseGroup(input.group);
-  const label = parseLabel(input.arriving);
-  if (game.status === 'owned' && label !== null)
-    throw new ApiError(400, `${game.name} is here, so it has no due label`);
-  // parseGroup and parseLabel have checked all it writes. The row isn't
-  // checked whole: an imported game's holds what the wishlist's rules don't
-  // allow (its box art is the collection's own file).
-  const fields = { collectionGroup: group, arriving: label };
-  const updated = await db
-    .update(games)
-    .set(fields)
-    .where(and(eq(games.id, game.id), eq(games.status, game.status)))
-    .returning({ id: games.id, name: games.name, status: games.status });
-  if (updated.length === 0) {
-    const [now] = await db.select().from(games).where(eq(games.id, game.id));
-    throw new ApiError(409, `${now?.name ?? game.name} is ${PLACES[now?.status ?? 'removed']} now`);
-  }
-  return moved(updated[0]);
 }

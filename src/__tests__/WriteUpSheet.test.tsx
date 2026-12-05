@@ -17,7 +17,7 @@ const DRAFT: DraftSection[] = [
   { heading: 'How It Plays', body: 'Move guests, pick up gems, in 7 rounds.', unsourced: ['gems', '7'] },
 ];
 
-function renderSheet(handlers: Handlers = {}) {
+function renderSheet(handlers: Handlers = {}, { edit = true }: { edit?: boolean } = {}) {
   // Its tool ideas are read as it opens: none here, unless a test says.
   const spy = stubGraphql({ ToolIdeas: () => ({ toolIdeas: [] }), ...handlers });
   const props = {
@@ -32,6 +32,8 @@ function renderSheet(handlers: Handlers = {}) {
       <WriteUpSheet gameId="suspicion" name="Suspicion" draft={DRAFT} toolsNote={null} {...props} />
     </>,
   );
+  // It opens as the card will show it; the fields are behind Edit.
+  if (edit) fireEvent.click(within(sheet()).getByRole('button', { name: 'Edit' }));
   return { spy, ...props };
 }
 
@@ -45,6 +47,18 @@ const sent = (spy: ReturnType<typeof stubGraphql>) =>
 
 describe('WriteUpSheet', () => {
   afterEach(() => vi.restoreAllMocks());
+
+  it('opens as the text the card will show, its flagged words marked, with Publish and a small Discard draft', () => {
+    renderSheet({}, { edit: false });
+    expect(within(sheet()).getByRole('heading', { name: 'Write-up: Suspicion' })).toHaveTextContent('Long description');
+    expect(within(sheet()).getByRole('heading', { level: 4, name: 'How It Plays' })).toBeInTheDocument();
+    expect(within(sheet()).getByRole('status')).toHaveTextContent('2 words aren’t in the sources');
+    expect(within(sheet()).queryByLabelText('Heading')).toBeNull();
+    expect(button('Publish')).toBeEnabled();
+    expect(button('Discard draft')).toBeEnabled();
+    fireEvent.click(button('Edit'));
+    expect(within(sheet()).getAllByLabelText('Heading')).toHaveLength(2);
+  });
 
   it('shows each section to edit, with its count of characters against the limit, and takes focus', () => {
     renderSheet();

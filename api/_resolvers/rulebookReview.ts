@@ -12,11 +12,12 @@
 // WebPs and sent as data addresses, so the page loads no address of the web's.
 //
 // Approve starts the run's publish part (the PDF goes in Blob and the
-// database, indexed, then the write-up is drafted from it); Turn down starts
-// the draft alone, from the description. Each names the run being settled,
-// read from the game's own row, and answers like Fill in does: the run now
-// going. Both are refused when the review isn't there any more, so one tap
-// can't settle what the owner didn't see.
+// database, indexed, and nothing more: the write-up is the owner's own tap,
+// #456); Turn down only closes the review, by forgetting the run it came
+// from (the artifact's few days run out on their own). Each names the review
+// being settled, read from the game's own row. Both are refused when the
+// review isn't there any more, so one tap can't settle what the owner didn't
+// see.
 
 import { eq } from 'drizzle-orm';
 import { fillInRuns } from '../_db/schema.js';
@@ -24,8 +25,8 @@ import { GithubError } from '../_lib/github.js';
 import { reviewFile } from '../_lib/rulebookFind.js';
 import { unzip } from '../_lib/zip.js';
 import { ApiError } from './errors.js';
-import { start, type FillInAnswer, type FillInDeps } from './fillIn.js';
-import { collectionGame } from './writeUps.js';
+import { forget, start, type FillInAnswer, type FillInDeps } from './fillIn.js';
+import { writeUpGame } from './writeUps.js';
 
 /** What the owner is shown of a found rulebook. */
 export interface ReviewAnswer {
@@ -75,7 +76,7 @@ async function reviewOf(deps: FillInDeps, id: string): Promise<Found | null> {
   const { github } = deps;
   if (!github) return null;
   const db = await deps.db();
-  const game = await collectionGame(db, id);
+  const game = await writeUpGame(db, id);
   const [row] = await db.select().from(fillInRuns).where(eq(fillInRuns.gameId, game.id));
   if (!row || row.runId === null) return null;
   let zip: Uint8Array | null;
@@ -125,7 +126,7 @@ async function reviewOf(deps: FillInDeps, id: string): Promise<Found | null> {
         {
           label: 'Source',
           ok: pick.source !== 'elsewhere',
-          note: pick.source === 'publisher-list' ? 'the publisher' : `${sourceWords}, ${pick.host}`,
+          note: pick.source === 'publisher-list' ? 'Publisher' : `${sourceWords}, ${pick.host}`,
         },
         { label: 'Right game', ...pick.game },
         ...(pick.unreadable
@@ -149,12 +150,12 @@ async function reviewOf(deps: FillInDeps, id: string): Promise<Found | null> {
 
 /** What the game's latest run found, for the owner to review. */
 export async function rulebookReview(deps: FillInDeps, id: unknown): Promise<ReviewAnswer> {
-  const game = await collectionGame(await deps.db(), id);
+  const game = await writeUpGame(await deps.db(), id);
   return (await reviewOf(deps, game.id))?.review ?? NOTHING;
 }
 
-async function settle(deps: FillInDeps, id: unknown, hash: string, part: 'publish' | 'draft'): Promise<FillInAnswer> {
-  const game = await collectionGame(await deps.db(), id);
+async function settle(deps: FillInDeps, id: unknown, hash: string, close: boolean): Promise<FillInAnswer> {
+  const game = await writeUpGame(await deps.db(), id);
   const found = await reviewOf(deps, game.id);
   // The tap names the PDF the owner looked at: a newer search's review is not it.
   if (found === null || found.review.hash !== hash) {
@@ -162,11 +163,11 @@ async function settle(deps: FillInDeps, id: unknown, hash: string, part: 'publis
       code: 'REVIEW_GONE',
     });
   }
-  return start(deps, game.id, { part, reviewRun: found.runId });
+  return close ? forget(deps, game.id) : start(deps, game.id, { part: 'publish', reviewRun: found.runId });
 }
 
-/** Approves the rulebook under review: publishes it, then drafts the write-up from it. */
-export const approveRulebook = (deps: FillInDeps, id: unknown, hash: string) => settle(deps, id, hash, 'publish');
+/** Approves the rulebook under review: publishes it. */
+export const approveRulebook = (deps: FillInDeps, id: unknown, hash: string) => settle(deps, id, hash, false);
 
-/** Turns the rulebook under review down: the write-up is drafted from the description alone. */
-export const turnDownRulebook = (deps: FillInDeps, id: unknown, hash: string) => settle(deps, id, hash, 'draft');
+/** Turns the rulebook under review down: the review is closed, and the game is as it was. */
+export const turnDownRulebook = (deps: FillInDeps, id: unknown, hash: string) => settle(deps, id, hash, true);

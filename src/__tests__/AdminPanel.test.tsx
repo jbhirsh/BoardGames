@@ -56,6 +56,7 @@ function mockApi(
   pending: unknown[] | Error = PENDING,
   mutation: { lookup?: string } | Reply = {},
   preview: PreviewAnswer = { outcome: 'FOUND', details: FARAWAY },
+  covers: object[] = [],
 ) {
   const lookup = 'lookup' in mutation ? mutation.lookup : null;
   const answer = (field: string) => () => ('status' in mutation ? mutation : { [field]: { lookup } });
@@ -70,6 +71,8 @@ function mockApi(
     },
     PreviewGame: async ({ game }, init) =>
       asPreview(typeof preview === 'function' ? await preview(String(game), init?.signal ?? undefined) : preview),
+    // The box art picker's lookup: nothing to pick from here (BoxArtPicker.test.tsx has its own).
+    BoxArtCovers: () => ({ boxArtCovers: { outcome: covers.length > 0 ? 'found' : 'none', covers } }),
     DecideSuggestion: answer('decideSuggestion'),
     AddGame: answer('addGame'),
   });
@@ -88,10 +91,10 @@ function renderPanel(items: WishlistItem[] = WISHLIST) {
   return reload;
 }
 
-/** What was sent besides the queue: each operation's name and its variables. */
+/** What was sent besides the queue and the box art picker's lookups: each operation's name and its variables. */
 const sent = (spy: ReturnType<typeof mockApi>) =>
   operations(spy)
-    .filter((o) => o.operationName !== 'PendingSuggestions')
+    .filter((o) => o.operationName !== 'PendingSuggestions' && o.operationName !== 'BoxArtCovers')
     .map((o) => ({ op: o.operationName, ...o.variables }));
 // The queue looks each suggestion up as it loads, so its decisions are picked out of what was sent.
 const decisions = (spy: ReturnType<typeof mockApi>) => sent(spy).filter((b) => b.op === 'DecideSuggestion');
@@ -99,6 +102,29 @@ const nameBox = (suggester: string, game: string) =>
   screen.getByRole('textbox', { name: `Game name for ${suggester}'s suggestion “${game}”` });
 const lookUpButton = (suggester: string, game: string) =>
   screen.getByRole('button', { name: `Look up the name for ${suggester}'s suggestion “${game}”` });
+
+/** Two English editions of Faraway, for the box art picker. */
+const COVERS = [
+  { imageId: 11, thumbnail: 'https://cf.geekdo-images.com/t/pic11.jpg', name: 'Faraway', year: 2023, main: true },
+  {
+    imageId: 12,
+    thumbnail: 'https://cf.geekdo-images.com/t/pic12.jpg',
+    name: 'Faraway, second printing',
+    year: 2024,
+    main: false,
+  },
+];
+
+/** Picks a cover in `scope` and says its picture has loaded, a tall one, as the browser does. */
+async function pickCover(container: HTMLElement, name: string) {
+  fireEvent.click(await within(container).findByRole('button', { name: /^Change box art for/ }));
+  const scope = screen;
+  fireEvent.click(await scope.findByRole('radio', { name }));
+  const preview = (await scope.findByRole('slider')).querySelector('img')!;
+  Object.defineProperty(preview, 'naturalWidth', { value: 600 });
+  Object.defineProperty(preview, 'naturalHeight', { value: 900 });
+  fireEvent.load(preview);
+}
 
 describe('AdminPanel', () => {
   beforeEach(() => localStorage.clear());
@@ -158,6 +184,34 @@ describe('AdminPanel', () => {
     expect(within(form).getByLabelText(/Note/)).toHaveAttribute('maxlength', String(NOTE_MAX));
   });
 
+  it('adds a game with the cover the owner picked and framed, and with none when none was picked', async () => {
+    const spy = mockApi([], {}, { outcome: 'FOUND', details: FARAWAY }, COVERS);
+    renderPanel();
+    const form = await screen.findByRole('form', { name: 'Add a game' });
+    fireEvent.change(within(form).getByLabelText('Game'), { target: { value: 'Faraway' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Look up' }));
+    await pickCover(form, 'Faraway, second printing (2024)');
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    fireEvent.click(within(form).getByRole('button', { name: 'Add to wishlist' }));
+    await waitFor(() => expect(within(form).getByRole('status')).toHaveTextContent('Faraway is on the wishlist.'));
+    const add = sent(spy).find((b) => b.op === 'AddGame');
+    // Zooming in keeps what is at the middle of the square there, so the cover's y moves with it.
+    expect(add).toMatchObject({ art: { imageId: 12, zoom: 0.6, x: 0.5, y: 0.275 } });
+  });
+
+  it('adds a game with no art field when no cover was picked', async () => {
+    const spy = mockApi([], {}, { outcome: 'FOUND', details: FARAWAY }, COVERS);
+    renderPanel();
+    const form = await screen.findByRole('form', { name: 'Add a game' });
+    fireEvent.change(within(form).getByLabelText('Game'), { target: { value: 'Faraway' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Look up' }));
+    await within(form).findByRole('button', { name: 'Change box art for Faraway' });
+    fireEvent.click(within(form).getByRole('button', { name: 'Add to wishlist' }));
+    await waitFor(() => expect(within(form).getByRole('status')).toHaveTextContent('Faraway is on the wishlist.'));
+    expect(sent(spy).find((b) => b.op === 'AddGame')).not.toHaveProperty('art');
+  });
+
   it('looks a game up first, shows what BoardGameGeek has, then adds it with those details', async () => {
     localStorage.setItem('gameroom:name', 'Jess H');
     const spy = mockApi([]);
@@ -179,7 +233,7 @@ describe('AdminPanel', () => {
     ).toEqual(['Card Game', 'Quick Play']);
     expect(within(form).getByRole('presentation')).toHaveAttribute('src', FARAWAY.img);
     expect(within(form).queryByLabelText('Section')).not.toBeInTheDocument();
-    expect(within(form).getByText(/^Goes under Heavy Strategy, from BoardGameGeek/)).toBeInTheDocument();
+    expect(within(form).queryByText(/^Goes under/)).not.toBeInTheDocument();
     expect(reload).not.toHaveBeenCalled();
 
     fireEvent.click(within(form).getByRole('button', { name: 'Add to wishlist' }));
@@ -522,6 +576,18 @@ describe('AdminPanel', () => {
       held[0].answer({ outcome: 'NO_MATCH' });
       await new Promise((r) => setTimeout(r, 0));
       expect(held).toHaveLength(1);
+    });
+
+    it('approves with the cover the owner picked for it, and without one otherwise', async () => {
+      const spy = mockApi([PENDING[0]], {}, { outcome: 'FOUND', details: FARAWAY }, COVERS);
+      renderPanel();
+      const row = (await screen.findByText(/from Alex/)).closest('li')!;
+      await pickCover(row, 'Faraway (2023), the main image');
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Approve Root' }));
+      expect(await screen.findByText('Nothing waiting.')).toBeInTheDocument();
+      const decide = sent(spy).find((b) => b.op === 'DecideSuggestion');
+      expect(decide).toMatchObject({ art: { imageId: 11, zoom: 0.5, x: 0.5, y: 0.2 }, details: FARAWAY_STORED });
     });
 
     it('corrects a misspelt name: sets the old preview aside, looks the new one up, and approves it under that name', async () => {

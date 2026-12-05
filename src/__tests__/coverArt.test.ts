@@ -113,3 +113,69 @@ describe('cutCover', () => {
     await expect(cutCover(new TextEncoder().encode('<html>no</html>'), {}, sharp)).rejects.toThrow();
   });
 });
+
+// The owner's framing (#408): the whole picture, placed by zoom, x and y, on a
+// border of the cover's own outer ring, nothing trimmed.
+describe('cutCover as framed by the owner', () => {
+  const MAGENTA: Rgb = [255, 0, 255];
+  const YELLOW: Rgb = [230, 220, 0];
+  /** A 60 x 90 cover: a 3 px magenta ring, then green, blue and yellow bands from the top. */
+  const cover = () =>
+    picture(60, 90, (x, y) =>
+      x < 3 || x >= 57 || y < 3 || y >= 87 ? MAGENTA : y < 30 ? GREEN : y < 60 ? BLUE : YELLOW,
+    );
+  const framed = async (place: { zoom: number; x: number; y: number }, bytes?: Uint8Array) =>
+    (await cutCover(bytes ?? (await cover()), { place }, sharp)).webp;
+
+  it('shows the whole cover at zoom 0, on a border of its ring colour', async () => {
+    const webp = await framed({ zoom: 0, x: 0.5, y: 0.5 });
+    expect((await sharp(webp).metadata()).width).toBe(ART_SIZE);
+    // 267 px wide, centred: the border beside it is the ring's colour, the cover's top, middle and bottom bands along its middle.
+    expect(near(await at(webp, 10, 200), MAGENTA)).toBe(true);
+    expect(near(await at(webp, 390, 200), MAGENTA)).toBe(true);
+    expectColours(await line(webp), [MAGENTA, BLUE, MAGENTA]);
+    expect(near(await at(webp, 200, 60), GREEN)).toBe(true);
+    expect(near(await at(webp, 200, 340), YELLOW)).toBe(true);
+  });
+
+  it('fills the square at zoom 0.5, sliding along the long side by y', async () => {
+    const top = await framed({ zoom: 0.5, x: 0.5, y: 0 });
+    expect(near(await at(top, 200, 100), GREEN)).toBe(true);
+    expect(near(await at(top, 200, 380), BLUE)).toBe(true);
+    const bottom = await framed({ zoom: 0.5, x: 0.5, y: 1 });
+    expect(near(await at(bottom, 200, 100), BLUE)).toBe(true);
+    expect(near(await at(bottom, 200, 370), YELLOW)).toBe(true);
+  });
+
+  it('moves along both axes at zoom 1', async () => {
+    const left = await framed({ zoom: 1, x: 0, y: 0.5 });
+    const middle = await framed({ zoom: 1, x: 0.5, y: 0.5 });
+    // At twice fill the cover is 800 px wide: its left ring shows at x 0, its green-to-blue-to-yellow bands in the middle.
+    expect(near(await at(left, 5, 200), MAGENTA)).toBe(true);
+    expect(near(await at(middle, 5, 200), MAGENTA)).toBe(false);
+  });
+
+  it('keeps white margins and bands: what the owner framed is what is cut', async () => {
+    const margins = await picture(60, 90, (x, y) => (y < 20 || x < 3 || x >= 57 ? WHITE : y < 60 ? BLUE : RED));
+    const webp = await framed({ zoom: 0.5, x: 0.5, y: 0 }, margins);
+    expect(near(await at(webp, 200, 20), WHITE)).toBe(true);
+    expect(near(await at(webp, 200, 380), BLUE)).toBe(true);
+  });
+
+  it('flattens a transparent cover onto white', async () => {
+    const clear = new Uint8Array(
+      await sharp({ create: { width: 60, height: 90, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+        .png()
+        .toBuffer(),
+    );
+    expect(near(await at(await framed({ zoom: 0, x: 0.5, y: 0.5 }, clear), 10, 200), WHITE)).toBe(true);
+  });
+
+  it('cuts a square cover whole at zoom 0.5 and zoom 0', async () => {
+    const square = await picture(50, 50, (x) => (x < 25 ? RED : BLUE));
+    for (const zoom of [0, 0.5]) {
+      const webp = await framed({ zoom, x: 0.5, y: 0.5 }, square);
+      expect([near(await at(webp, 6, 200), RED), near(await at(webp, 393, 200), BLUE)]).toEqual([true, true]);
+    }
+  });
+});

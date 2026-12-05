@@ -22,6 +22,7 @@ function locator(log: unknown[][], name: string): Record<string, unknown> {
       return Promise.resolve();
     },
     getByLabel: (label: string) => locator(log, `${name} > label ${label}`),
+    getByText: (text: string) => locator(log, `${name} > text ${text}`),
     getByRole: (role: string, options: { name: string }) => locator(log, `${name} > ${role} ${options.name}`),
   };
 }
@@ -88,11 +89,11 @@ type Collection = { games: { collection: Array<{ id: string; detail: unknown[] }
 const lostCities = (data: unknown) => (data as Collection).games.collection.find((g) => g.id === 'lost-cities');
 
 describe('the write-up scenario', () => {
-  it('opens on the grid, narrowed to the game, once its card is there', async () => {
+  it('opens on the grid, narrowed to the game, once its pencil is there', async () => {
     const { page, log } = fakes();
     expect(writeUp.path).toBe('/?v=grid&q=lost%20cities');
     await writeUp.ready(page);
-    expect(log).toEqual([['waitFor', 'button More about Lost Cities', undefined]]);
+    expect(log).toEqual([['waitFor', 'button Edit Lost Cities', undefined]]);
   });
 
   it('answers as the owner, with no draft, then the draft, and the write-up once published', async () => {
@@ -118,18 +119,19 @@ describe('the write-up scenario', () => {
     expect((await answerOf(handle, 'WishlistVotes')).fallback).toHaveBeenCalledOnce();
   });
 
-  it('opens the card, drafts, renames the first section, publishes, and shows the write-up', async () => {
+  it('opens the sheet, drafts, renames the first section, publishes, and shows the row written', async () => {
     const { page, gif, log } = fakes();
     await writeUp.play(page, gif);
     const sheet = 'dialog Write-up: Lost Cities';
+    const edit = 'dialog Edit Lost Cities';
     expect(log.filter(([what]) => what !== 'wait')).toEqual([
-      ['waitFor', 'button More about Lost Cities', undefined],
-      ['glide', 'button More about Lost Cities'],
-      ['click', 'button More about Lost Cities'],
-      ['waitFor', 'button Draft now', undefined],
-      ['glide', 'button Draft now'],
-      ['click', 'button Draft now'],
+      ['waitFor', 'button Edit Lost Cities', undefined],
+      ['glide', 'button Edit Lost Cities'],
+      ['click', 'button Edit Lost Cities'],
+      ['waitFor', edit, undefined],
+      ['click', `${edit} > button Draft`],
       ['waitFor', sheet, undefined],
+      ['click', `${sheet} > button Edit`],
       ['click', `${sheet} > group Section 1 > label Heading`],
       ['press', 'ControlOrMeta+A'],
       ['type', 'Five Expeditions', { delay: 150 }],
@@ -138,10 +140,7 @@ describe('the write-up scenario', () => {
       ['click', `${sheet} > button Dismiss: Expedition tracker`],
       ['click', `${sheet} > button Publish`],
       ['waitFor', sheet, { state: 'hidden' }],
-      ['waitFor', 'heading Five Expeditions', undefined],
-      ['waitFor', 'text Filled in: write-up published.', undefined],
-      ['glide', 'text Filled in: write-up published.'],
-      ['click', 'text Filled in: write-up published.'],
+      ['waitFor', `${edit} > text Written`, undefined],
     ]);
   });
 });

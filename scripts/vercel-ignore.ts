@@ -50,10 +50,11 @@ export function isIgnorable(path: string): boolean {
   return IGNORABLE.some((pattern) => pattern.test(path));
 }
 
-/** The files changed from one commit to another, or null when git can't say. */
-export function changedFiles(previous: string, head: string): string[] | null {
+/** The files changed from one commit to another, or null when git can't say. `cwd` is the clone (the process's own by default). */
+export function changedFiles(previous: string, head: string, cwd?: string): string[] | null {
   try {
     const out = execFileSync('git', ['diff', '--name-only', '-z', previous, head], {
+      cwd,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
     });
@@ -75,10 +76,11 @@ export type Deps = {
 };
 
 /** Fetches a ref or commit of a repository into the clone and returns its commit, or null. */
-export function fetchCommit(url: string, ref: string): string | null {
+export function fetchCommit(url: string, ref: string, cwd?: string): string | null {
   try {
     const git = (...args: string[]) =>
       execFileSync('git', args, {
+        cwd,
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'ignore'],
         timeout: FETCH_TIMEOUT_MS,

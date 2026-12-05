@@ -1,3 +1,4 @@
+import { arrivesText } from '../utils/editTarget';
 import { memo, useId, useState } from 'react';
 import type { Game } from '../data/types';
 import { useFilterDispatch, useItemFilter } from '../context/useFilter';
@@ -9,7 +10,6 @@ import DifficultyMeta from './DifficultyMeta';
 import GameActions from './GameActions';
 import GameDetail from './GameDetail';
 import CollectionAdminControls from './CollectionAdminControls';
-import FillInBox from './FillInBox';
 import Popover from './Popover';
 import { fittingSubgames, hasSubgames, subgameLabel, subgameShortLabel } from '../utils/subgames';
 import { gameAnchor } from '../utils/heroCovers';
@@ -49,8 +49,8 @@ interface Props {
  * name always the full "1 of 12 games fit"), that lists the names on hover
  * and opens the ones that fit (SubGameList) under the footer; GameActions
  * ends it, with Score or the word checker as its icon alone on a narrow card
- * that has the button. The owner's buttons (CollectionAdminControls), and
- * on a game with no write-up the Fill in box (FillInBox), close the body.
+ * that has the button. The owner's buttons (CollectionAdminControls) close
+ * the body.
  * Memoized: a filter change that leaves this game as it was doesn't redraw
  * it.
  */
@@ -97,7 +97,9 @@ function GameCard({ game }: Props) {
         </div>
         {game.arriving !== undefined && (
           <p className="pt-2 pr-(--corner-clear)">
-            <span className={`${labelPillClass} rounded-[999px]`}>Arriving{game.arriving && ` ${game.arriving}`}</span>
+            <span className={`${labelPillClass} rounded-[999px]`}>
+              Arriving{game.arriving && ` ${arrivesText(game.arriving)}`}
+            </span>
           </p>
         )}
         <div className={`${tagsClass} pt-2 pr-(--corner-clear)`}>
@@ -148,9 +150,8 @@ function GameCard({ game }: Props) {
             <AwardsSection awards={game.awards} />
           </div>
         )}
-        {/* The owner's Edit and Remove, and under them the Fill in box. */}
+        {/* The owner's Edit and Remove. */}
         <CollectionAdminControls game={game} className="mt-3" />
-        <FillInBox game={game} open={moreOpen} className="mt-3" />
       </div>
       <div className={cardFootClass} ref={footRef}>
         {game.subgames && hasFitting && (

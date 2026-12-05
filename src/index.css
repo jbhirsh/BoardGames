@@ -64,7 +64,7 @@
   --color-cite-edge: #b3470b;
   --color-blue-bg: rgba(var(--blue-rgb), 0.08);
   --color-blue-bg2: rgba(var(--blue-rgb), 0.15);
-  /* The owner's Fill in box (#405): --color-blue-bg over --color-surface,
+  /* The owner's write-up sheet (#405): --color-blue-bg over --color-surface,
      made opaque, so the box is the same blue on a card, an open row's grey
      and a line, and axe can measure the text on it (it can't through a
      tint or a gradient). */
