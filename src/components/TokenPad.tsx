@@ -8,7 +8,7 @@ import ScoringRules from './ScoringRules';
 import WinBanner from './WinBanner';
 import { useJustWon } from '../hooks/useWin';
 import { tapTargetClass } from './sharedClasses';
-import { actionsClass, nameInputClass, newGameClass, panelClass } from './scorePadClasses';
+import { actionsClass, nameInputClass, newGameClass, nextClass, panelClass } from './scorePadClasses';
 
 /** The game in progress: each player's name and favor tokens, and whether the players are saved. */
 interface Saved {
@@ -229,25 +229,15 @@ export default function TokenPad({ game }: { game: TokenGameId }) {
       </section>
 
       {!saved && (
-        <button
-          type="button"
-          className="mt-3 min-h-11 w-full cursor-pointer rounded-control bg-blue-fill pb-px text-[16px] font-semibold text-on-fill hover:brightness-108 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
-          onClick={() => setSaved(true)}
-        >
-          Save
-        </button>
+        <div className="mt-3 flex justify-end">
+          <button type="button" className={nextClass} onClick={() => setSaved(true)}>
+            Save
+          </button>
+        </div>
       )}
       {!over && <ScoringRules lines={rules.rules} slug={game} />}
       <div className={actionsClass}>
-        <button
-          type="button"
-          className={
-            over
-              ? 'min-h-11 w-full cursor-pointer rounded-control bg-blue-fill text-[16px] font-semibold text-on-fill hover:brightness-108 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue'
-              : newGameClass
-          }
-          onClick={newGame}
-        >
+        <button type="button" className={over ? nextClass : newGameClass} onClick={newGame}>
           New game
         </button>
       </div>

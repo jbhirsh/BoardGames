@@ -293,15 +293,7 @@ export default function TeamPad({ game }: { game: TeamGameId }) {
 
       {!standing.over && <ScoringRules lines={lines} slug={game} />}
       <div className={actionsClass}>
-        <button
-          type="button"
-          className={
-            standing.over
-              ? 'min-h-11 w-full cursor-pointer rounded-control bg-blue-fill text-[16px] font-semibold text-on-fill hover:brightness-108 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue'
-              : newGameClass
-          }
-          onClick={newGame}
-        >
+        <button type="button" className={standing.over ? nextClass : newGameClass} onClick={newGame}>
           New game
         </button>
       </div>
