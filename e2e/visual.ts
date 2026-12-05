@@ -56,6 +56,16 @@ export async function settle(page: Page): Promise<void> {
     for (const img of document.querySelectorAll('img')) img.loading = 'eager';
     await Promise.all([...document.images].map((img) => img.decode().catch(() => undefined)));
     await document.fonts.ready;
+    // A transition a click or hover started (a button's colour) must reach its end: the
+    // shot's `animations: 'disabled'` cancels a running one at its start, so a shot taken
+    // mid-transition differed by a few pixels from main's (a pencil's edge). Looping
+    // animations never finish, so they aren't waited for.
+    await Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    );
   });
 }
 
