@@ -281,7 +281,14 @@ function EditForm({ item, onDone }: Props & { onDone: () => void }) {
             <p className={adminMutedClass}>Not matched to a BoardGameGeek game yet.</p>
           )}
           <div className={adminActionsClass}>
-            <button type="button" className={adminGhostClass} disabled={searching} onClick={() => void findMatches()}>
+            {/* aria-disabled, not disabled: a disabled button drops focus to the page, so the sheet that
+                opens when the lookup ends would hand focus back to nothing when it closes. */}
+            <button
+              type="button"
+              className={`${adminGhostClass} aria-disabled:cursor-wait aria-disabled:opacity-60`}
+              aria-disabled={searching || undefined}
+              onClick={() => void findMatches()}
+            >
               {searching ? 'Looking up…' : 'Change match'}
             </button>
             <button
