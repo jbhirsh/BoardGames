@@ -1015,14 +1015,14 @@ export default function PdfReader({
         <div
           className={`pdf-search-results flex items-center justify-between gap-2 ${status ? 'sticky bottom-[env(safe-area-inset-bottom,0px)] z-2 min-h-10 border-t border-border bg-surface px-3 py-1' : 'pdf-search-results--idle'}`}
         >
-          <p className="text-[13px] text-text2" role="status">
+          <p className="text-[14px] text-text2" role="status">
             {status}
           </p>
           {!searching && hits && hits.length > 1 && (
             <span className="flex flex-none gap-1">
               <button
                 type="button"
-                className={`${toolButtonClass} ${tapTargetClass} text-[18px]`}
+                className={`${toolButtonClass} ${tapTargetClass} text-[22px]`}
                 aria-label="Previous match"
                 onClick={() => step(-1)}
               >
@@ -1030,7 +1030,7 @@ export default function PdfReader({
               </button>
               <button
                 type="button"
-                className={`${toolButtonClass} ${tapTargetClass} text-[18px]`}
+                className={`${toolButtonClass} ${tapTargetClass} text-[22px]`}
                 aria-label="Next match"
                 onClick={() => step(1)}
               >

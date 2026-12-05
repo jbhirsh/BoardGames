@@ -66,10 +66,10 @@ export default function SuggestForm() {
       onSubmit={onSubmit}
       aria-labelledby={`${uid}-title`}
     >
-      <h3 id={`${uid}-title`} className="mb-1.5 font-display text-[19px] font-bold text-dark">
+      <h3 id={`${uid}-title`} className="mb-1.5 font-display text-[22px] font-bold text-dark">
         Suggest a game
       </h3>
-      <p className="mb-4 text-[12.5px] text-text2">
+      <p className="mb-4 text-[12px] text-text2">
         Know something we'd love? Jess gets an email and can add it with one click.
       </p>
       <div className={fieldsClass}>

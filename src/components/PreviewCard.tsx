@@ -40,7 +40,7 @@ export default function PreviewCard({
         />
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p className="text-[13.5px] font-semibold text-dark">
+        <p className="text-[14px] font-semibold text-dark">
           {details.name}
           {details.year !== undefined && <span className={adminMutedClass}> ({details.year})</span>}
         </p>
@@ -49,7 +49,7 @@ export default function PreviewCard({
             open on, and More shows the description that gets saved. Without
             a summary, four lines of the description show. */}
         {details.summary ? (
-          <p className="text-[12.5px] leading-[1.45] text-text" id={descId}>
+          <p className="text-[12px] leading-[1.45] text-text" id={descId}>
             {moreOpen ? details.desc : details.summary}
             {details.desc && (
               <>
@@ -68,12 +68,12 @@ export default function PreviewCard({
             )}
           </p>
         ) : (
-          details.desc && <p className="line-clamp-4 text-[12.5px] leading-[1.45] text-text">{details.desc}</p>
+          details.desc && <p className="line-clamp-4 text-[12px] leading-[1.45] text-text">{details.desc}</p>
         )}
         {details.kw.length > 0 && (
           <ul className="mt-0.5 flex flex-wrap gap-1.5" aria-label="Keywords">
             {details.kw.map((k) => (
-              <li key={k} className="rounded-[20px] border border-border bg-bg2 px-2 py-0.5 text-[11.5px] text-text2">
+              <li key={k} className="rounded-[20px] border border-border bg-bg2 px-2 py-0.5 text-[12px] text-text2">
                 {KW[k as keyof typeof KW] ?? k}
               </li>
             ))}

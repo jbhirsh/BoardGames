@@ -132,7 +132,7 @@ export default function SaveOffline({
       ) : (
         <span
           ref={ref}
-          className={`rules-save rules-save-status rules-save-${state} inline-flex items-center gap-1.5 text-[13px] text-text2 focus:outline-none max-xs:gap-1.25 [&_svg]:size-3.5 [&_svg]:flex-none ${state === 'saved' ? '[&_svg]:text-ok-fg' : ''}`}
+          className={`rules-save rules-save-status rules-save-${state} inline-flex items-center gap-1.5 text-[14px] text-text2 focus:outline-none max-xs:gap-1.25 [&_svg]:size-3.5 [&_svg]:flex-none ${state === 'saved' ? '[&_svg]:text-ok-fg' : ''}`}
           tabIndex={-1}
         >
           {STATUS[state]}

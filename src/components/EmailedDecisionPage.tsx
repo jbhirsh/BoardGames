@@ -245,12 +245,12 @@ function Decide({ decision }: { decision: Decision }) {
     const sending = result?.kind === 'sending';
     body = (
       <div className="flex flex-col gap-4">
-        <p className="text-[15px] leading-[1.4] text-text">
+        <p className="text-[14px] leading-[1.4] text-text">
           Suggested by <strong className="font-semibold text-dark">{data.name}</strong>
           {decision === 'approve' && renamed && ` as “${data.game}”`}
         </p>
         {data.note && (
-          <blockquote className="rounded-r-control border-l-3 border-blue bg-bg2 px-3.5 py-2.5 text-[15px] leading-[1.45] text-text italic">
+          <blockquote className="rounded-r-control border-l-3 border-blue bg-bg2 px-3.5 py-2.5 text-[14px] leading-[1.45] text-text italic">
             “{data.note}”
           </blockquote>
         )}

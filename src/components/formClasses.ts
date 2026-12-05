@@ -27,9 +27,9 @@ export const fieldClass =
 /** The row of actions under a form's fields. */
 export const formActionsClass = 'mt-4 flex flex-wrap items-center gap-3';
 /** A form's submit button, which waits (dimmed) while sending. */
-export const submitClass = `h-8.5 cursor-pointer rounded-lg border border-blue-fill bg-blue-fill px-4 text-[13px] font-semibold text-on-fill [transition:background_0.15s] hover:not-disabled:bg-blue-fill-hover disabled:cursor-wait disabled:opacity-60 ${tapTargetClass}`;
+export const submitClass = `h-8.5 cursor-pointer rounded-lg border border-blue-fill bg-blue-fill px-4 text-[14px] font-semibold text-on-fill [transition:background_0.15s] hover:not-disabled:bg-blue-fill-hover disabled:cursor-wait disabled:opacity-60 ${tapTargetClass}`;
 /** What a form says after a submit. */
-export const formStatusClass = 'text-[12.5px] text-text2';
+export const formStatusClass = 'text-[12px] text-text2';
 
 // 30px and 34px tall, each takes taps out to 44px on a phone.
 const adminButtonBaseClass = `cursor-pointer rounded-lg border px-3 text-[12px] font-semibold [transition:background_0.15s,border-color_0.15s,color_0.15s] disabled:cursor-wait disabled:opacity-60 ${tapTargetClass}`;
@@ -45,11 +45,11 @@ export const adminLookUpClass = `${adminButtonBaseClass} h-8.5 ${quietClass}`;
 /** A row of the owner's buttons. */
 export const adminActionsClass = 'flex flex-wrap items-center gap-2';
 /** A quiet line or aside in the owner's tools. */
-export const adminMutedClass = 'text-[12.5px] text-text2';
+export const adminMutedClass = 'text-[12px] text-text2';
 /** What went wrong, under the owner's form or row. */
-export const adminErrorClass = 'mt-2 text-[12.5px] text-error-fg';
+export const adminErrorClass = 'mt-2 text-[12px] text-error-fg';
 /** A heading inside the owner's tools. */
-export const adminSubtitleClass = 'mt-4 mb-2.5 text-[11px] font-semibold tracking-[2px] text-text3 uppercase';
+export const adminSubtitleClass = 'mt-4 mb-2.5 text-[12px] font-semibold tracking-[2px] text-text3 uppercase';
 
 // The two buttons that end a sheet (a poll's Start, Who's voting and Add a
 // game): one 44px height and, in a row of two, equal halves, so neither

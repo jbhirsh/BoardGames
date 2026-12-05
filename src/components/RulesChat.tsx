@@ -138,7 +138,7 @@ const ANSWER_COMPONENTS: Components = { a: AnswerLink };
 // assistant's answer is Markdown, its parts spaced here; its page citations
 // are the site's link blue, underlined in running text.
 const bubbleBaseClass =
-  'rules-chat-bubble max-w-[80%] rounded-[14px] px-3.5 py-2.5 text-[14px] leading-normal wrap-break-word [&_:is(ol,ul)]:mt-1 [&_:is(ol,ul)]:mb-2 [&_:is(ol,ul)]:pl-5 [&_a]:text-blue [&_a]:underline [&_a]:underline-offset-2 [&_code]:rounded-[3px] [&_code]:bg-code-bg [&_code]:px-1 [&_code]:py-px [&_code]:font-[monospace] [&_code]:text-[13px] [&_li]:mb-0.5 [&_ol]:list-decimal [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:font-semibold [&_ul]:list-disc';
+  'rules-chat-bubble max-w-[80%] rounded-[14px] px-3.5 py-2.5 text-[14px] leading-normal wrap-break-word [&_:is(ol,ul)]:mt-1 [&_:is(ol,ul)]:mb-2 [&_:is(ol,ul)]:pl-5 [&_a]:text-blue [&_a]:underline [&_a]:underline-offset-2 [&_code]:rounded-[3px] [&_code]:bg-code-bg [&_code]:px-1 [&_code]:py-px [&_code]:font-[monospace] [&_code]:text-[14px] [&_li]:mb-0.5 [&_ol]:list-decimal [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:font-semibold [&_ul]:list-disc';
 
 function bubbleClass(role: 'user' | 'assistant'): string {
   return `${bubbleBaseClass} ${role === 'user' ? 'rounded-br-sm bg-blue-fill whitespace-pre-wrap text-on-fill' : 'rounded-bl-sm bg-bg2 text-text'}`;
@@ -433,7 +433,7 @@ export function RulesChatPanel({
     >
       {scope && (
         <p
-          className="rules-chat-scope border-b border-border bg-bg px-4 py-2.5 text-[12.5px] font-medium text-text2 sm:px-5"
+          className="rules-chat-scope border-b border-border bg-bg px-4 py-2.5 text-[12px] font-medium text-text2 sm:px-5"
           aria-live="polite"
         >
           {scope}
@@ -454,7 +454,7 @@ export function RulesChatPanel({
                 <p role="alert">{msg.content}</p>
                 <button
                   type="button"
-                  className="cursor-pointer rounded-control border border-blue-tint/35 bg-surface px-3.5 py-1.5 text-[13px] font-semibold text-blue hover:not-disabled:bg-blue-bg disabled:cursor-default disabled:opacity-50"
+                  className="cursor-pointer rounded-control border border-blue-tint/35 bg-surface px-3.5 py-1.5 text-[14px] font-semibold text-blue hover:not-disabled:bg-blue-bg disabled:cursor-default disabled:opacity-50"
                   onClick={() => void ask(input.trim())}
                   disabled={!input.trim() || !online}
                   aria-describedby={online ? undefined : statusId}
@@ -498,7 +498,7 @@ export function RulesChatPanel({
               <button
                 key={q}
                 type="button"
-                className="cursor-pointer rounded-[999px] border border-blue-tint/30 bg-surface px-3 py-1.75 text-left text-[13px] font-medium text-blue hover:not-disabled:bg-blue-bg disabled:cursor-not-allowed disabled:opacity-50"
+                className="cursor-pointer rounded-[999px] border border-blue-tint/30 bg-surface px-3 py-1.75 text-left text-[14px] font-medium text-blue hover:not-disabled:bg-blue-bg disabled:cursor-not-allowed disabled:opacity-50"
                 onClick={() => void ask(q, false)}
                 disabled={!online}
                 aria-describedby={online ? undefined : statusId}

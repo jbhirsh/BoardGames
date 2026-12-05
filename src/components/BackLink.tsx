@@ -20,7 +20,7 @@ export default function BackLink() {
   return (
     <Link
       to="/"
-      className={`back-link mb-6 inline-flex items-center gap-1 text-[13px] font-medium text-blue [transition:opacity_0.15s] hover:opacity-70 ${tapTargetClass}`}
+      className={`back-link mb-6 inline-flex items-center gap-1 text-[14px] font-medium text-blue [transition:opacity_0.15s] hover:opacity-70 ${tapTargetClass}`}
       onClick={(e) => {
         if (!fromList || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();

@@ -141,7 +141,7 @@ export default function FingersPanel({ players, teams, sound, random, timerHref 
     <>
       <div className={`${panelClass} gap-4`}>
         {fingers.length === 0 && (
-          <span className="text-center text-[13px] text-text2">
+          <span className="text-center text-[14px] text-text2">
             Everyone puts a finger down at once: {players} in all.
           </span>
         )}
@@ -162,7 +162,7 @@ export default function FingersPanel({ players, teams, sound, random, timerHref 
             return (
               <div
                 key={f.id}
-                className={`absolute grid size-20 -translate-1/2 place-items-center rounded-full text-[17px] font-bold ${teamInkClass(teams > 0 && winner !== null ? f.team : i, 'text')} ${teams > 0 && winner !== null ? teamClass(f.team) : COLOURS[i % COLOURS.length]} ${dim ? 'opacity-30' : ''} ${isWinner || f.id === cursor ? 'shadow-[0_0_0_6px_var(--color-surface),0_0_0_9px_var(--color-text)]' : ''}`}
+                className={`absolute grid size-20 -translate-1/2 place-items-center rounded-full text-[16px] font-bold ${teamInkClass(teams > 0 && winner !== null ? f.team : i, 'text')} ${teams > 0 && winner !== null ? teamClass(f.team) : COLOURS[i % COLOURS.length]} ${dim ? 'opacity-30' : ''} ${isWinner || f.id === cursor ? 'shadow-[0_0_0_6px_var(--color-surface),0_0_0_9px_var(--color-text)]' : ''}`}
                 style={{ left: f.x, top: f.y }}
               >
                 {winner !== null && (teams > 0 ? 'ABCDEF'[f.team] : isWinner ? '1st' : '')}
@@ -170,7 +170,7 @@ export default function FingersPanel({ players, teams, sound, random, timerHref 
             );
           })}
         </div>
-        <b className="text-center text-[17px]" role="status">
+        <b className="text-center text-[16px]" role="status">
           {words}
         </b>
       </div>

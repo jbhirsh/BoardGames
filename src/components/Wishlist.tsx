@@ -95,7 +95,7 @@ export default function Wishlist({ hidden = false }: { hidden?: boolean }) {
     // button's accessible name.
     <button
       type="button"
-      className="inline-grid h-8.5 cursor-pointer place-items-center rounded-control border border-border2 bg-surface px-3.5 text-[13px] font-semibold whitespace-nowrap text-text [transition:background_0.15s,border-color_0.15s] before:invisible before:content-[attr(data-label)/''] before:[grid-area:1/1] can-hover:hover:border-border-hover can-hover:hover:bg-bg2"
+      className="inline-grid h-8.5 cursor-pointer place-items-center rounded-control border border-border2 bg-surface px-3.5 text-[14px] font-semibold whitespace-nowrap text-text [transition:background_0.15s,border-color_0.15s] before:invisible before:content-[attr(data-label)/''] before:[grid-area:1/1] can-hover:hover:border-border-hover can-hover:hover:bg-bg2"
       data-label="Share wishlist"
       onClick={shareLink}
     >
@@ -144,7 +144,7 @@ export default function Wishlist({ hidden = false }: { hidden?: boolean }) {
         </div>
       </div>
       {/* What a vote does, for the friend a shared link brought here. */}
-      <p className="-mt-1 mb-4 text-[14px] leading-normal text-pretty text-text2 sm:-mt-3.5 sm:mb-6 sm:text-[15px]">
+      <p className="-mt-1 mb-4 text-[14px] leading-normal text-pretty text-text2 sm:-mt-3.5 sm:mb-6 sm:text-[14px]">
         Heart the games you'd play. The top pick is what we buy next.
       </p>
       {failed ? (

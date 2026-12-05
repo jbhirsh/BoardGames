@@ -60,14 +60,14 @@ export default function CardsPanel({ players, sound, random, timerHref }: PanelP
                 onClick={() => flip(i)}
                 disabled={found && !turned}
                 aria-label={turned ? (isFirst ? 'Card: 1st' : 'Card: Pass it on') : `Card ${i + 1}, face down`}
-                className={`grid cursor-pointer place-items-center rounded-xl px-1 text-center text-[15px] leading-tight font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-default ${face}`}
+                className={`grid cursor-pointer place-items-center rounded-xl px-1 text-center text-[14px] leading-tight font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-default ${face}`}
               >
                 {isFirst ? '1st' : turned ? 'Pass it on' : '?'}
               </button>
             );
           })}
         </div>
-        <b className="text-center text-[17px]" role="status">
+        <b className="text-center text-[16px]" role="status">
           {words}
         </b>
       </div>

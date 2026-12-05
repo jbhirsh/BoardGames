@@ -286,7 +286,7 @@ function EditForm({ item, onDone }: Props & { onDone: () => void }) {
             </button>
             <button
               type="button"
-              className="cursor-pointer text-[12.5px] text-blue underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+              className="cursor-pointer text-[12px] text-blue underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
               aria-expanded={linkOpen}
               onClick={() => setLinkOpen((o) => !o)}
             >
