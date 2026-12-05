@@ -52,8 +52,8 @@ describe('the wheel drawn at rest', () => {
       const [tx, ty] = at((i + 0.5) * 90, 150 * 0.6);
       expect(t).toHaveTextContent(String(i + 1));
       expect(Number(t.getAttribute('x'))).toBeCloseTo(tx!, 6);
-      expect(Number(t.getAttribute('y'))).toBeCloseTo(ty! + 11.5, 6);
-      expect(t.getAttribute('font-size')).toBe('32');
+      expect(Number(t.getAttribute('y'))).toBeCloseTo(ty! + 10.8, 6);
+      expect(t.getAttribute('font-size')).toBe('30');
       expect(t).toHaveClass(i === 0 ? 'fill-team-1-ink' : 'fill-black');
     });
   });
@@ -87,8 +87,8 @@ describe('the wheel drawn at rest', () => {
       unmount();
       return out;
     };
-    expect(size(12)).toEqual(['32', 12]);
-    expect(size(13)).toEqual(['20', 7]);
+    expect(size(12)).toEqual(['30', 11]);
+    expect(size(13)).toEqual(['22', 8]);
   });
 
   it("colours a team game's slices by team, numbered, in dark text, white on the first team's violet", () => {

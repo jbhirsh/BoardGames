@@ -10,7 +10,7 @@ import { tapTargetClass } from './sharedClasses';
 /** The panel, 440px at most. */
 export const signInPanelClass = 'max-w-110 rounded-panel border border-border bg-surface p-6 shadow-(--shadow-md)';
 /** A line saying what's happening, holding its line's height while empty. */
-export const signInStatusClass = 'min-h-[1.5em] text-[13px] leading-normal text-text2';
+export const signInStatusClass = 'min-h-[1.5em] text-[14px] leading-normal text-text2';
 /** A field's label. */
 export const signInLabelClass = 'text-[12px] font-medium text-text2';
 /** A text field, 16px so iOS doesn't zoom it. */

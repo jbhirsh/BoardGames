@@ -44,15 +44,15 @@ export default function PotatoPanel({ sound, random, timerHref }: PanelProps) {
         <div className="relative flex-1">
           {ended && <Confetti y="calc(50% - 40.75px)" />}
           <div
-            className={`absolute top-[calc(50%-40.75px)] left-1/2 grid size-50 -translate-1/2 place-items-center rounded-full pb-0.5 font-display text-[34px] font-bold text-on-fill ${ended ? 'bg-danger-fill shadow-[0_0_0_12px] shadow-danger-fill/25' : state === 'running' ? 'animate-potato-ring bg-blue-fill' : 'bg-blue-fill shadow-[0_0_0_12px] shadow-blue-fill/25'}`}
+            className={`absolute top-[calc(50%-40.75px)] left-1/2 grid size-50 -translate-1/2 place-items-center rounded-full pb-0.5 font-display text-[30px] font-bold text-on-fill ${ended ? 'bg-danger-fill shadow-[0_0_0_12px] shadow-danger-fill/25' : state === 'running' ? 'animate-potato-ring bg-blue-fill' : 'bg-blue-fill shadow-[0_0_0_12px] shadow-blue-fill/25'}`}
           >
             {ended ? 'Boom!' : 'Pass it on'}
           </div>
           <div className="absolute inset-x-0 top-[calc(50%+112px)] bottom-0 flex flex-col items-center justify-center gap-1 pt-[14.5px] text-center">
-            <b className="text-[17px]" role="status">
+            <b className="text-[16px]" role="status">
               {state === 'idle' ? 'Ready when you are' : ended ? 'Time’s up' : 'Timer is running…'}
             </b>
-            <span className="text-[13px] text-text2">
+            <span className="text-[14px] text-text2">
               {ended ? 'Whoever is holding the phone goes first.' : 'Whoever holds the phone when it ends goes first.'}
             </span>
           </div>

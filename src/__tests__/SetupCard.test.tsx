@@ -131,6 +131,19 @@ describe('the setup card on the rules page', () => {
     expect(screen.getByRole('button', { name: 'Players: 3. Change' })).toBeInTheDocument();
   });
 
+  it('fills the picked count and leaves the others plain', () => {
+    renderRules('/rules/catan?p=4');
+    fireEvent.click(setupButton());
+    fireEvent.click(screen.getByRole('button', { name: 'Players: 4. Change' }));
+    const picker = within(screen.getByRole('group', { name: 'Players' }));
+    expect(picker.getByRole('button', { name: '4' })).toHaveClass('bg-blue-fill', 'text-on-fill');
+    expect(picker.getByRole('button', { name: '4' })).not.toHaveClass('bg-bg3');
+    for (const n of ['3', '5', '6']) {
+      expect(picker.getByRole('button', { name: n })).toHaveClass('bg-bg3', 'text-text');
+      expect(picker.getByRole('button', { name: n })).not.toHaveClass('bg-blue-fill');
+    }
+  });
+
   it('remembers the count it was last used for, where a visit has lost the filter', () => {
     renderRules('/rules/catan?p=5');
     fireEvent.click(setupButton());

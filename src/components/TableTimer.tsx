@@ -92,6 +92,7 @@ function Dial({
         )}
       </svg>
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+        {/* text-[96px] is a display override Jess approved, not part of the type scale. */}
         <div
           role="timer"
           aria-label={time}
@@ -99,7 +100,7 @@ function Dial({
         >
           <Digits time={time} />
         </div>
-        {sub && <div className="mt-2 text-[17px] font-bold">{sub}</div>}
+        {sub && <div className="mt-2 text-[16px] font-bold">{sub}</div>}
       </div>
     </div>
   );
@@ -186,7 +187,7 @@ export default function TableTimer({ seconds, storageKey, team, teams, onTeams, 
               type="button"
               onClick={() => setSheet('order')}
               aria-label={`Team ${team}'s turn. Show the turn order`}
-              className="relative inline-flex h-8 cursor-pointer items-center gap-2 rounded-full bg-bg2 pr-2.5 pl-3 text-[13px] font-semibold text-text after:absolute after:-inset-1.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+              className="relative inline-flex h-8 cursor-pointer items-center gap-2 rounded-full bg-bg2 pr-2.5 pl-3 text-[14px] font-semibold text-text after:absolute after:-inset-1.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
             >
               <TeamDot team={team} />
               Team {team}
@@ -250,7 +251,7 @@ export default function TableTimer({ seconds, storageKey, team, teams, onTeams, 
             className="fixed inset-0 z-1000 flex animate-time-up flex-col gap-4 bg-danger-fill px-5 pt-14 pb-10 text-on-fill"
           >
             {hasTeams && (
-              <span className="inline-flex h-8 items-center gap-2 self-start rounded-full bg-black/25 px-3 text-[13px] font-semibold">
+              <span className="inline-flex h-8 items-center gap-2 self-start rounded-full bg-black/25 px-3 text-[14px] font-semibold">
                 <TeamDot team={team} />
                 Team {team} is done
               </span>
@@ -284,7 +285,7 @@ export default function TableTimer({ seconds, storageKey, team, teams, onTeams, 
         )}
       {sheet === 'settings' && (
         <SheetFrame label="Timer settings" onClose={() => setSheet(null)}>
-          <b className="text-[17px]">Timer settings</b>
+          <b className="text-[16px]">Timer settings</b>
           <Row label="Turn length" note={isIdle ? undefined : 'Reset to change it'}>
             <Stepper
               value={lengthWords(state.length)}
@@ -307,7 +308,7 @@ export default function TableTimer({ seconds, storageKey, team, teams, onTeams, 
       )}
       {sheet === 'order' && hasTeams && (
         <SheetFrame label="Turn order" onClose={() => setSheet(null)}>
-          <b className="text-[17px]">Turn order</b>
+          <b className="text-[16px]">Turn order</b>
           {turnOrder(team, teams).map((turn, i) => (
             <div
               key={i}
@@ -317,7 +318,7 @@ export default function TableTimer({ seconds, storageKey, team, teams, onTeams, 
                 <TeamDot team={i + 1} />
                 <b>Team {i + 1}</b>
               </span>
-              <span className="text-[13px] text-text2">
+              <span className="text-[14px] text-text2">
                 {turn === 'now' ? 'Playing now' : turn === 'next' ? 'Up next' : 'Played'}
               </span>
             </div>

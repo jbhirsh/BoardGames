@@ -71,7 +71,7 @@ export function AwardsSection({ awards = [] }: { awards?: Award[] }) {
 function Trophy({ count }: { count: number }) {
   return (
     <>
-      <span className="text-[11px] leading-none" aria-hidden="true">
+      <span className="text-[12px] leading-none" aria-hidden="true">
         🏆
       </span>
       <span className="tabular-nums">{count}</span>
@@ -101,8 +101,6 @@ function honoursButtonClass(open: boolean, tap: string): string {
 interface Props {
   itemName: string;
   awards?: Award[];
-  /** A list row's smaller pill. */
-  small?: boolean;
   /** On a card's art (stickerClass): a 44px tap on a phone, the pills' own area from sm: up. */
   sticker?: boolean;
 }
@@ -115,11 +113,10 @@ interface Props {
  * ("6 honours (Nominated 6 times)") and its list's heading what they are.
  * Renders nothing for a game with none.
  */
-export default function AwardsBadge({ itemName, awards = [], small = false, sticker = false }: Props) {
+export default function AwardsBadge({ itemName, awards = [], sticker = false }: Props) {
   const { wins, others } = splitHonours(awards);
   if (awards.length === 0) return null;
   const rest = honoursSummary(others);
-  const size = small ? 'text-[11px]' : 'text-[11.5px]';
   const tap = sticker ? stickerTapClass : pillTapClass;
   if (wins.length === 0) {
     // A rosette and the count, as small as the trophy, so a row's badges
@@ -128,7 +125,7 @@ export default function AwardsBadge({ itemName, awards = [], small = false, stic
     const count = `${others.length} ${others.length === 1 ? 'honour' : 'honours'}`;
     return (
       <Popover
-        className={`inline-flex font-sans ${size} font-semibold whitespace-nowrap text-text2`}
+        className={`inline-flex font-sans text-[12px] font-semibold whitespace-nowrap text-text2`}
         buttonClassName={(open) => honoursButtonClass(open, tap)}
         label={`${itemName}: ${count} (${rest}), show which`}
         title={`${itemName}: ${rest}`}
@@ -146,7 +143,7 @@ export default function AwardsBadge({ itemName, awards = [], small = false, stic
   const label = `${wins.length} ${wins.length === 1 ? 'award' : 'awards'}`;
   return (
     <Popover
-      className={`awards inline-flex font-sans ${size} font-semibold whitespace-nowrap text-award-fg`}
+      className={`awards inline-flex font-sans text-[12px] font-semibold whitespace-nowrap text-award-fg`}
       buttonClassName={(open) => awardsButtonClass(open, tap)}
       label={`${itemName}: ${label}, show which`}
       title={`${itemName}: ${label}`}

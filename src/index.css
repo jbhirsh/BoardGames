@@ -24,7 +24,10 @@
    widths, blurs and shadows are dropped, so a class can only reach these;
    the two line heights and five small radii the app uses are redefined,
    and everything is in px, as the old stylesheet was (spacing too, a 4px
-   step), so a larger browser font enlarges the text but not the layout. */
+   step), so a larger browser font enlarges the text but not the layout.
+   Text sizes are written in the class, from five only: 12 subtext, 14 body,
+   16 emphasis and inputs, 22 H2, 30 H1 (src/__tests__/typeScale.test.ts holds
+   them, and names the two display overrides). */
 @theme static {
   --color-*: initial;
   --color-bg: #fbfbfd;

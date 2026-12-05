@@ -34,7 +34,7 @@ export default function SetupCard({
     >
       {setup.picking ? (
         <div className="px-4 pt-3 pb-4">
-          <p className="mb-2 text-[13px] text-text2">How many are playing?</p>
+          <p className="mb-2 text-[14px] text-text2">How many are playing?</p>
           <div role="group" aria-label="Players" className="flex gap-2">
             {setup.card.counts.map((n) => (
               <button
@@ -42,7 +42,7 @@ export default function SetupCard({
                 type="button"
                 aria-pressed={n === setup.players}
                 onClick={() => setup.choose(n)}
-                className={`grid h-8 min-w-0 flex-1 cursor-pointer place-items-center rounded-control text-[13px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass} ${n === setup.players ? 'bg-blue-fill text-on-fill' : 'bg-bg3 text-text can-hover:hover:bg-blue-bg2'}`}
+                className={`grid h-8 min-w-0 flex-1 cursor-pointer place-items-center rounded-control text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass} ${n === setup.players ? 'bg-blue-fill text-on-fill' : 'bg-bg3 text-text can-hover:hover:bg-blue-bg2'}`}
               >
                 {n}
               </button>
@@ -90,7 +90,7 @@ export default function SetupCard({
                     >
                       <CheckIcon />
                     </span>
-                    <span className={`text-[13px] leading-[1.4] ${on ? 'text-text3 line-through' : 'text-text'}`}>
+                    <span className={`text-[14px] leading-[1.4] ${on ? 'text-text3 line-through' : 'text-text'}`}>
                       {l.text.map((part, i) =>
                         typeof part === 'string' ? (
                           part
@@ -115,7 +115,7 @@ export default function SetupCard({
                       aria-label={`${book.label}, page ${l.page}`}
                       className="flex h-11 w-20 shrink-0 items-center justify-end pr-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue"
                     >
-                      <span className="grid h-6 w-16 place-items-center rounded-control bg-blue-bg text-[11px] font-semibold text-blue">
+                      <span className="grid h-6 w-16 place-items-center rounded-control bg-blue-bg text-[12px] font-semibold text-blue">
                         {readerFailed ? 'PDF ↗' : tag ? `${tag} p.${l.page}` : `p.${l.page}`}
                       </span>
                     </a>

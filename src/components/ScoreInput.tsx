@@ -134,7 +134,7 @@ export function SignButton({ label, value, onFlip }: { label: string; value: num
   return (
     <button
       type="button"
-      className="size-11 cursor-pointer rounded-control border border-border bg-bg2 text-[18px] font-semibold text-text2 hover:not-disabled:bg-bg3 hover:not-disabled:text-text disabled:cursor-default disabled:opacity-45"
+      className="size-11 cursor-pointer rounded-control border border-border bg-bg2 text-[22px] font-semibold text-text2 hover:not-disabled:bg-bg3 hover:not-disabled:text-text disabled:cursor-default disabled:opacity-45"
       aria-label={label}
       title={value === 0 ? 'Type the number first' : undefined}
       disabled={value === 0}
