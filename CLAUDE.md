@@ -48,20 +48,13 @@ changing the module.
   rulebooks and games inside it change by an edit to the live data (next bullet), never a
   migration. A development database has no collection until one is imported into it.
 - **Read and edit the live data directly; a migration is only for the database's shape** (#443).
-  The project's cloud environment holds a Turso token as a network secret, so a thread sends
-  `POST https://<host>/v2/pipeline` with `{"requests":[{"type":"execute","stmt":{"sql":"..."}},{"type":"close"}]}`
-  and **no `Authorization` header**: the proxy adds it, never ask for or look for the token. The
-  exact hosts (a wildcard doesn't match): production
+  The generic rules (the `/v2/pipeline` request with no `Authorization` header, preview first,
+  never read `auth_*`, the token's limits) are in jbhirsh/ci's shared `claude-rules/CLAUDE.md`,
+  "Data (Turso)". The exact hosts (a wildcard doesn't match): production
   `boardgames-production-vercel-icfg-fwnp4f4ps1mnl8jpl96tb57b.aws-us-east-1.turso.io`, preview
-  `boardgames-preview-vercel-icfg-fwnp4f4ps1mnl8jpl96tb57b.aws-us-east-1.turso.io`. The token
-  reads, adds and updates every table, no deletes or schema changes, and expires in 30 days
-  (when reads fail, tell Jess). Rules:
-  - Try an edit on preview first. Ask Jess before changing anything visitors see, and give her
-    the old values in your reply so it can be reversed.
-  - Read the row first and keep related columns in step (`players` text with its min and max,
-    a sub-game's own).
-  - Never read `auth_*` rows (sessions, login tokens) or print them, though the token allows it.
-  - Never delete a game this way (Remove, below, also removes its files).
+  `boardgames-preview-vercel-icfg-fwnp4f4ps1mnl8jpl96tb57b.aws-us-east-1.turso.io`. This app's own
+  traps: keep related columns in step (`players` text with its min and max, a sub-game's own),
+  and never delete a game this way (Remove, below, also removes its files).
 - **The owner moves games on the site** (`moveGame`, `api/_resolvers/moves.ts`, #375): wishlist
   to Coming Soon to the collection, never back. Every collection game, imported or moved, takes
   the owner's pencil (Change details, `setCollectionDetails`, with It's arrived on Coming Soon) and
