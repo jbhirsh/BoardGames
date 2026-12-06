@@ -24,15 +24,14 @@ test('players and time filters narrow the list and survive a reload', async ({ p
     page.getByRole('region', { name: 'Our Collection' }).getByRole('button', { name: rowToggles }),
   ).toHaveCount(GAMES.length);
 
-  await page.getByRole('button', { name: 'Duration', exact: true }).click();
+  await page.getByRole('button', { name: /^Time/ }).click();
   await page.getByRole('radio', { name: 'Up to 15 min' }).click();
-  await page.getByRole('button', { name: 'Players', exact: true }).click();
-  await page.getByRole('radio', { name: '2 players' }).click();
+  await page.getByRole('textbox', { name: 'Number of players' }).fill('2');
 
   await expect(page).toHaveURL(/\/\?d=15&p=2$/);
   const assertFiltered = async () => {
-    await expect(page.getByRole('button', { name: 'Up to 15 min', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: '2 players', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Up to 15 min/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^2 players/ })).toBeVisible();
     // Bananagrams is 2–8 players in 15 minutes; Cranium needs four and an hour.
     await expect(page.getByRole('button', { name: 'Show details for Bananagrams' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Show details for Cranium' })).toHaveCount(0);
@@ -71,14 +70,14 @@ test('a full reload scrolled down the list loads the collection again, keeping i
   // its place). What the address and its history entry hold is kept.
   await expect(page).toHaveURL(/\/\?p=4$/);
   await expect(page.getByRole('button', { name: 'Hide details for Catan' })).toBeVisible();
-  await expect(page.getByRole('button', { name: '4 players', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^4 players/ })).toBeVisible();
   expect(await page.evaluate(() => window.scrollY)).toBeLessThanOrEqual(before);
 });
 
 test('a time budget keeps the quick games, and an old bucket link opens one', async ({ page }) => {
   // "Medium" from before budgets opens as up to an hour.
   await page.goto('/?d=medium');
-  await expect(page.getByRole('button', { name: 'Up to 60 min', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Up to 60 min/ })).toBeVisible();
   // Bananagrams takes 15 minutes, Cranium an hour; Cards Against Humanity
   // runs to 90.
   await expect(page.getByRole('button', { name: 'Show details for Bananagrams' })).toBeVisible();

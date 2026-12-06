@@ -1,12 +1,12 @@
 import { useFilter } from '../../context/useFilter';
-import { useWishlistItems } from '../../context/useWishlistItems';
-import { DUR_LABELS, KW, PLAYER_OPTIONS, SORT_OPTIONS, TIME_BUDGETS, playersLabel } from '../../data/keywords';
-import { useGames } from '../../context/useGames';
+import { DUR_LABELS, KEYWORD_GROUPS, KW, SORT_OPTIONS, TIME_BUDGETS } from '../../data/keywords';
 import { sortAllowed } from '../../utils/filterState';
-import { CheckIcon } from '../Icons';
+import { KeywordIcon, TimeOptionIcon } from '../KeywordIcon';
+import { tapTargetClass } from '../sharedClasses';
 import RadioOptions from './RadioOptions';
-import { markClass, markOffClass, markOnClass, optionClass } from './optionClasses';
-import type { DurationFilter, Filterable, KeywordId } from '../../data/types';
+import type { DurationFilter, KeywordId } from '../../data/types';
+import type { ReactNode } from 'react';
+import { useId, useState } from 'react';
 
 // The filter bar's choices, drawn once for both homes: the dropdowns on a
 // wide screen, which close on a pick, and the phone's filter sheet, which
@@ -15,29 +15,22 @@ import type { DurationFilter, Filterable, KeywordId } from '../../data/types';
 interface PickProps {
   /** Called after a pick, e.g. to close the dropdown it came from. */
   onPicked?: () => void;
-  /** Laid out as wrapping chips, as the phone's filter sheet has them. */
-  chips?: boolean;
 }
 
 // A time budget: each keeps every game that fits in it, quick ones included.
-const DURATION_OPTIONS: { value: DurationFilter; label: string }[] = [
-  { value: 'all', label: 'Any length' },
-  ...TIME_BUDGETS.map((b) => ({ value: b, label: DUR_LABELS[b] })),
+const DURATION_OPTIONS: { value: DurationFilter; label: string; icon: ReactNode }[] = [
+  { value: 'all', label: 'Any', icon: <TimeOptionIcon value="all" /> },
+  ...TIME_BUDGETS.map((b) => ({ value: b, label: DUR_LABELS[b], icon: <TimeOptionIcon value={b} /> })),
 ];
 
-const PLAYERS_OPTIONS: { value: number; label: string }[] = [
-  { value: 0, label: 'Any number' },
-  ...PLAYER_OPTIONS.map((n) => ({ value: n, label: n === 10 ? '10+ players' : playersLabel(n) })),
-];
-
-export function DurationOptions({ onPicked, chips }: PickProps) {
+export function DurationOptions({ onPicked }: PickProps) {
   const { state, dispatch } = useFilter();
   return (
     <RadioOptions
       label="Time available"
       options={DURATION_OPTIONS}
       selected={state.duration}
-      chips={chips}
+      menu
       onSelect={(value) => {
         dispatch({ type: 'SET_DURATION', payload: value });
         onPicked?.();
@@ -46,23 +39,7 @@ export function DurationOptions({ onPicked, chips }: PickProps) {
   );
 }
 
-export function PlayersOptions({ onPicked, chips }: PickProps) {
-  const { state, dispatch } = useFilter();
-  return (
-    <RadioOptions
-      label="Players"
-      options={PLAYERS_OPTIONS}
-      selected={state.players}
-      chips={chips}
-      onSelect={(value) => {
-        dispatch({ type: 'SET_PLAYERS', payload: value });
-        onPicked?.();
-      }}
-    />
-  );
-}
-
-export function SortOptions({ onPicked, chips }: PickProps) {
+export function SortOptions({ onPicked }: PickProps) {
   const { state, dispatch } = useFilter();
   const options = SORT_OPTIONS.filter((o) => sortAllowed(o.value, state.collection));
   return (
@@ -70,7 +47,7 @@ export function SortOptions({ onPicked, chips }: PickProps) {
       label="Sort"
       options={options}
       selected={state.baseSort}
-      chips={chips}
+      menu
       onSelect={(value) => {
         dispatch({ type: 'SET_SORT', payload: value });
         onPicked?.();
@@ -79,77 +56,140 @@ export function SortOptions({ onPicked, chips }: PickProps) {
   );
 }
 
-const modeBaseClass =
-  'flex-1 cursor-pointer rounded-md border py-1.25 text-[12px] [transition:background_0.15s,color_0.15s,border-color_0.15s]';
+/** The most players the filter counts; the top reads "10+". */
+const MAX_PLAYERS = 10;
 
-/** Any or All, with the `active` hook on the chosen one. */
-function modeClass(chosen: boolean): string {
-  return `${modeBaseClass} ${chosen ? 'active border-blue-tint/30 bg-blue-bg font-medium text-blue' : 'border-border bg-bg2 text-text2 hover:bg-bg3 hover:text-text'}`;
+/** The player count's input: a blue "Any" until a number is typed over it, from a number pad. */
+export function PlayersInput({ className, id }: { className: string; id?: string }) {
+  const { state, dispatch } = useFilter();
+  const n = state.players;
+  return (
+    <input
+      id={id}
+      type="text"
+      inputMode="numeric"
+      aria-label="Number of players"
+      placeholder="Any"
+      className={className}
+      value={n === 0 ? '' : String(n)}
+      onFocus={(e) => e.currentTarget.select()}
+      onChange={(e) => {
+        const digits = e.target.value.replace(/\D/g, '');
+        dispatch({ type: 'SET_PLAYERS', payload: digits === '' ? 0 : Math.min(MAX_PLAYERS, Number(digits)) });
+      }}
+    />
+  );
 }
 
-/** Any/All, then every keyword with how many games in view carry it. */
-export function KeywordOptions({ chips = false }: Pick<PickProps, 'chips'>) {
-  const { state, dispatch } = useFilter();
-  const { items: wishlist } = useWishlistItems();
-  const { collection, collectionStatus } = useGames();
-  // Counts follow the Own/Want toggle: the list a keyword would filter is
-  // the one whose tally sits next to it. Until the collection is in, there
-  // is nothing of it to count, so none shows.
-  const want = state.collection === 'want';
-  const pool: readonly Filterable[] = want ? wishlist : collection;
-  const counted = want || collectionStatus === 'loaded';
-  const allKw = Object.entries(KW) as [KeywordId, string][];
-
+/** The phone sheet's player count: one rounded box. 16px as iOS zooms into smaller text; the grey Any stays small. */
+export function PlayersBox() {
+  const id = useId();
   return (
-    <>
-      <div className={`flex gap-1 ${chips ? 'max-w-50 pb-2' : 'border-b border-border px-2 pt-2 pb-1'}`}>
-        <button
-          type="button"
-          className={modeClass(state.keywordMode === 'or')}
-          aria-pressed={state.keywordMode === 'or'}
-          onClick={() => dispatch({ type: 'SET_KEYWORD_MODE', payload: 'or' })}
-        >
-          Any
-        </button>
-        <button
-          type="button"
-          className={modeClass(state.keywordMode === 'and')}
-          aria-pressed={state.keywordMode === 'and'}
-          onClick={() => dispatch({ type: 'SET_KEYWORD_MODE', payload: 'and' })}
-        >
-          All
-        </button>
-      </div>
-      <div
-        className={
-          chips
-            ? 'flex flex-wrap gap-1.5'
-            : 'max-h-62.5 overflow-y-auto p-1.25 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-thumb]:rounded-xs [&::-webkit-scrollbar-thumb]:bg-border2'
-        }
+    <label
+      htmlFor={id}
+      className={`inline-flex items-center rounded-full border border-border2 bg-bg2 px-0.5 focus-within:border-blue ${tapTargetClass}`}
+    >
+      <PlayersInput
+        id={id}
+        className="h-7 w-20 bg-transparent p-0 text-center text-[16px] font-semibold text-blue outline-none placeholder:text-[14px] placeholder:font-semibold placeholder:text-blue"
+      />
+    </label>
+  );
+}
+
+/** One tile: the keyword's icon above its name. */
+function KeywordTile({ id }: { id: KeywordId }) {
+  const { state, dispatch } = useFilter();
+  const sel = state.keywords.has(id);
+  return (
+    <button
+      type="button"
+      className={`flex min-h-11 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border px-1 py-2 text-[12px] [transition:background_0.12s,color_0.12s,border-color_0.12s] ${sel ? 'border-blue-tint/35 bg-blue-bg font-medium text-blue' : 'border-border bg-bg2 text-text2 hover:text-text'}`}
+      aria-pressed={sel}
+      onClick={() => dispatch({ type: 'TOGGLE_KEYWORD', payload: id })}
+    >
+      <KeywordIcon keyword={id} />
+      {KW[id]}
+    </button>
+  );
+}
+
+/** "Match all filters": off keeps a game with any chosen keyword, on wants every one. */
+export function MatchAllSwitch() {
+  const { state, dispatch } = useFilter();
+  const all = state.keywordMode === 'and';
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={all}
+      className={`flex cursor-pointer items-center gap-2 text-[14px] ${all ? 'text-blue' : 'text-text2'} ${tapTargetClass}`}
+      onClick={() => dispatch({ type: 'SET_KEYWORD_MODE', payload: all ? 'or' : 'and' })}
+    >
+      Match all filters
+      <span
+        className={`relative h-5 w-9 rounded-full border ${all ? 'border-blue-fill bg-blue-fill' : 'border-border2 bg-bg3'}`}
       >
-        {allKw.map(([id, name]) => {
-          const sel = state.keywords.has(id);
-          return (
-            <button
-              key={id}
-              type="button"
-              className={optionClass(sel, chips)}
-              aria-pressed={sel}
-              onClick={() => dispatch({ type: 'TOGGLE_KEYWORD', payload: id })}
-            >
-              <span className={`${markClass} rounded-sm ${sel ? markOnClass : markOffClass}`}>
-                {sel && <CheckIcon />}
-              </span>
-              {name}
-              {counted && (
-                <span className={`dd-opt-ct ml-auto text-[12px] font-normal ${sel ? 'text-text2' : 'text-text3'}`}>
-                  {pool.filter((g) => g.kw.includes(id)).length}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-    </>
+        <span
+          className={`absolute top-0.5 size-3.5 rounded-full bg-on-fill [transition:left_0.15s] ${all ? 'left-4.5' : 'left-0.5'}`}
+        />
+      </span>
+    </button>
+  );
+}
+
+/**
+ * Every keyword in its labelled group. `fold` makes each group open and close
+ * (the phone's sheet, all open to start, a count of the chosen ones beside a
+ * closed title); without it the groups stand side by side (the desktop panel).
+ */
+export function KeywordGroups({ fold = false }: { fold?: boolean }) {
+  const { state } = useFilter();
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
+  return (
+    <div className={fold ? 'flex flex-col gap-1' : 'grid grid-cols-3 gap-5'}>
+      {KEYWORD_GROUPS.map((g) => {
+        const open = !fold || !closed.has(g.id);
+        const count = g.keywords.filter((k) => state.keywords.has(k)).length;
+        return (
+          <div
+            key={g.id}
+            role={fold ? undefined : 'group'}
+            aria-label={fold ? undefined : g.title}
+            className={fold ? 'rounded-xl border border-border' : undefined}
+          >
+            {fold ? (
+              <button
+                type="button"
+                className="flex min-h-11 w-full cursor-pointer items-center gap-2 px-3 text-left text-[14px] text-dark"
+                aria-expanded={open}
+                onClick={() =>
+                  setClosed((c) => {
+                    const next = new Set(c);
+                    if (!next.delete(g.id)) next.add(g.id);
+                    return next;
+                  })
+                }
+              >
+                <span className="flex-1">{g.title}</span>
+                {count > 0 && <b className="text-[14px] font-semibold text-blue">{count}</b>}
+                <span className={`text-text3 [transition:transform_0.2s] ${open ? 'rotate-90' : ''}`}>{'\u203a'}</span>
+              </button>
+            ) : (
+              <p aria-hidden="true" className="mb-2.5 text-[14px] font-normal text-dark">
+                {g.title}
+              </p>
+            )}
+            {open && (
+              <div className={`grid gap-1.5 ${fold ? 'grid-cols-3 px-3 pb-3' : 'grid-cols-2'}`}>
+                {g.keywords.map((id) => (
+                  <KeywordTile key={id} id={id} />
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
   );
 }

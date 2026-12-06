@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Award, Filterable, KeywordId } from '../data/types';
 import { useFilterDispatch, useItemFilter } from '../context/useFilter';
 import { budgetFor, sortedKw } from '../utils/filterGames';
@@ -11,6 +11,9 @@ import ArrivingPill from './ArrivingPill';
 import { ChevronIcon } from './Icons';
 import { cellClass, nameClass } from './tableClasses';
 import { pillTapClass } from './sharedClasses';
+
+/** The most tiles a table row shows, so a row stays two tile rows tall: more keywords than this show one fewer, then a "+N" tile. */
+const TABLE_TAGS = 4;
 
 interface CellsProps {
   name: string;
@@ -59,6 +62,16 @@ export default function TableRowCells({
   onToggle,
 }: CellsProps) {
   const { lit } = useItemFilter();
+  const [allTags, setAllTags] = useState(false);
+  // "+N" goes once pressed: hand its focus to the first tile it revealed.
+  const tags = useRef<HTMLDivElement>(null);
+  const revealed = useRef(false);
+  useEffect(() => {
+    if (!allTags || !revealed.current) return;
+    revealed.current = false;
+    tags.current?.querySelectorAll<HTMLElement>('[role=button]')[TABLE_TAGS - 1]?.focus();
+  }, [allTags]);
+  const cut = kw.length > TABLE_TAGS && !allTags;
   const dispatch = useFilterDispatch();
   const budget = budgetFor(mins);
   const label = difficulty && difficultyOf(difficulty);
@@ -126,15 +139,34 @@ export default function TableRowCells({
         {short} {badges}
       </td>
       <td className={`col-hide col-tags col-kw ${cellClass(isOpen)} hidden xl:table-cell`}>
-        {sortedKw(kw).map((k) => (
-          <KeywordPill
-            key={k}
-            keyword={k}
-            active={lit.has(k)}
-            small
-            onClick={() => dispatch({ type: 'TOGGLE_KEYWORD', payload: k })}
-          />
-        ))}
+        <div ref={tags} className="flex max-w-48 flex-wrap gap-x-1 gap-y-1.5 *:w-23.5 *:max-w-none">
+          {sortedKw(kw)
+            .slice(0, cut ? TABLE_TAGS - 1 : kw.length)
+            .map((k) => (
+              <KeywordPill
+                key={k}
+                keyword={k}
+                active={lit.has(k)}
+                small
+                stacked
+                onClick={() => dispatch({ type: 'TOGGLE_KEYWORD', payload: k })}
+              />
+            ))}
+          {cut && (
+            <button
+              type="button"
+              className="my-0.5 flex min-h-10 cursor-pointer items-center justify-center rounded-lg border border-border bg-bg2 text-[12px] font-medium text-text2 can-hover:hover:text-blue"
+              aria-label={`Show ${kw.length - (TABLE_TAGS - 1)} more keywords`}
+              onClick={(e) => {
+                e.stopPropagation();
+                revealed.current = true;
+                setAllTags(true);
+              }}
+            >
+              +{kw.length - (TABLE_TAGS - 1)}
+            </button>
+          )}
+        </div>
       </td>
       {extra}
       <td className={`col-actions ${cellClass(isOpen)} w-7 text-center whitespace-nowrap`}>

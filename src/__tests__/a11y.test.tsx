@@ -63,19 +63,20 @@ describe('accessibility', () => {
   );
 
   it(
-    'time and players dropdowns have no axe violations while open',
+    'time, players and keywords controls have no axe violations while open',
     async () => {
       const router = createMemoryRouter([{ element: <App />, children: [{ path: '/', element: <HomePage /> }] }], {
         initialEntries: ['/?d=30'],
       });
       const { container } = render(<RouterProvider router={router} />);
       await collectionIn();
-      fireEvent.click(screen.getByRole('button', { name: 'Up to 30 min' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Time/ }));
       expect(screen.getByRole('radiogroup', { name: 'Time available' })).toBeInTheDocument();
       expect(await axe(container, axeOptions)).toHaveNoViolations();
-      // No count chosen, so no radio is checked.
-      fireEvent.click(screen.getByRole('button', { name: 'Players' }));
-      expect(screen.getByRole('radiogroup', { name: 'Players' })).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: 'Number of players' })).toBeInTheDocument();
+      expect(await axe(container, axeOptions)).toHaveNoViolations();
+      fireEvent.click(screen.getByRole('button', { name: /^Keywords/ }));
+      expect(screen.getByRole('switch', { name: 'Match all filters' })).toBeInTheDocument();
       expect(await axe(container, axeOptions)).toHaveNoViolations();
     },
     TIMEOUT_MS,

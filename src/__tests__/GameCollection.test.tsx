@@ -26,7 +26,7 @@ function renderWithFilter(hidden = false) {
 function selectFirstKeyword() {
   fireEvent.click(screen.getByRole('button', { name: /Keywords/ }));
   const panel = document.querySelector('[data-dd="keywords"]')!;
-  const option = panel.querySelector('.dd-opt')!;
+  const option = panel.querySelector('button[aria-pressed]')!;
   fireEvent.click(option);
 }
 

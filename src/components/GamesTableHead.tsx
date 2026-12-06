@@ -33,7 +33,7 @@ export default function GamesTableHead({ extra, difficulty = false }: { extra?: 
   const sortable = (col: SortColumn, label: string, base = '') => (
     <th className={thClass(col, base)} onClick={() => dispatch({ type: 'SET_COLUMN_SORT', payload: col })}>
       {label}{' '}
-      <span className={`ml-0.75 inline-block text-[12px] ${sorted(col) ? 'text-blue opacity-100' : 'opacity-[0.3]'}`}>
+      <span className={`ml-0.75 inline-block text-[12px] ${sorted(col) ? 'text-blue opacity-100' : 'text-text3'}`}>
         {sortIcon(col)}
       </span>
     </th>
