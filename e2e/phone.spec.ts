@@ -389,7 +389,18 @@ for (const scheme of ['light', 'dark'] as const) {
       const failures = await page.evaluate(async () => {
         const { axe: injected } = window as unknown as { axe: Axe };
         const result = await injected.run(document, { runOnly: ['color-contrast'] });
-        return result.violations.flatMap((v) => v.nodes.map((n) => n.target.join(' ')));
+        // The colours axe measured go with each target: a failure that
+        // can't be repeated is read from what it saw, not guessed at.
+        return result.violations.flatMap((v) =>
+          v.nodes.map((n) => {
+            const data = (
+              n.any[0] as
+                | { data?: { fgColor?: string; bgColor?: string; contrastRatio?: number; messageKey?: string } }
+                | undefined
+            )?.data;
+            return `${n.target.join(' ')} fg ${data?.fgColor} on bg ${data?.bgColor} = ${data?.contrastRatio} (${data?.messageKey ?? 'low contrast'})`;
+          }),
+        );
       });
       expect(failures, url).toEqual([]);
     }
