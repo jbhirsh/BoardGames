@@ -1,0 +1,12 @@
+{
+  "id": 46174613869,
+  "number": 441,
+  "workflow": "E2E",
+  "branch": "claude/gracious-gates-d1ccwf-email-scrub",
+  "sha": "c0e24b20ca25021b494cbec36729035616523360",
+  "created": "2026-11-28T18:12:52Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46174613869",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

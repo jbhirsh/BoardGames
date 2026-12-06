@@ -1,0 +1,12 @@
+{
+  "id": 46566764002,
+  "number": 775,
+  "workflow": "CI",
+  "branch": "claude/remove-deletes",
+  "sha": "4a8a6ea104939f02cd0430ad9e9bf002bc61da0e",
+  "created": "2026-12-01T03:12:09Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46566764002",
+  "jobs": [
+    "ci"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 46211817243,
+  "number": 1129,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/gracious-gates-d1ccwf-profiling",
+  "sha": "05f9bf5774c78f91c5aa0503e48037e9115efbb4",
+  "created": "2026-11-29T01:34:39Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46211817243",
+  "jobs": [
+    "performance-probe"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 46959312435,
+  "number": 1340,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/eval-cache-usage",
+  "sha": "63dbcd067e4ea34bdfd0a6f3c6c3353cc2de60b1",
+  "created": "2026-12-02T20:05:05Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46959312435",
+  "jobs": [
+    "performance-probe"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 46170102376,
+  "number": 707,
+  "workflow": "CI",
+  "branch": "claude/gracious-gates-d1ccwf-chat-focus",
+  "sha": "222251abb0d5f6d414d0b6e9f235b22a8147859a",
+  "created": "2026-11-28T17:22:09Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46170102376",
+  "jobs": [
+    "ci"
+  ]
+}

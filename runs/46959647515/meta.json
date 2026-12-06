@@ -1,0 +1,12 @@
+{
+  "id": 46959647515,
+  "number": 1341,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/eval-keep-red",
+  "sha": "3c3fcd65833e1a8f31cfb5d64cbed749efc85266",
+  "created": "2026-12-02T20:06:53Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46959647515",
+  "jobs": [
+    "performance-probe"
+  ]
+}

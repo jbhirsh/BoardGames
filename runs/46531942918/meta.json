@@ -1,0 +1,12 @@
+{
+  "id": 46531942918,
+  "number": 754,
+  "workflow": "CI",
+  "branch": "bot/sync-files",
+  "sha": "917164fff85abae572cb616f3f72c11c1acfe35b",
+  "created": "2026-11-30T22:56:22Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46531942918",
+  "jobs": [
+    "ci"
+  ]
+}
