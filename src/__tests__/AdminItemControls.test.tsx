@@ -271,6 +271,25 @@ describe('AdminItemControls', () => {
       expect((lastSent(spy).variables?.details as { bgg?: string }).bgg).toBeUndefined();
     });
 
+    it('keeps focus on Change match while the lookup runs, so the sheet can hand it back', async () => {
+      let finish: (answer: unknown) => void = () => undefined;
+      stubGraphql({ PreviewGame: () => new Promise((resolve) => (finish = resolve)) });
+      const { form } = open();
+      const change = within(form).getByRole('button', { name: 'Change match' });
+      change.focus();
+      fireEvent.click(change);
+      const looking = await within(form).findByRole('button', { name: 'Looking up…' });
+      expect(looking).toBe(change);
+      expect(looking).toHaveAttribute('aria-disabled', 'true');
+      expect(looking).toHaveFocus();
+      fireEvent.click(looking);
+      finish({ previewGame: two });
+      const sheet = await screen.findByRole('dialog');
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+      expect(change).toHaveFocus();
+      expect(change).not.toHaveAttribute('aria-disabled');
+    });
+
     it('hands focus back to Change match when the sheet closes, and keeps it on a card button through a re-render', async () => {
       stubGraphql({ PreviewGame: () => ({ previewGame: two }) });
       const { form } = open();
