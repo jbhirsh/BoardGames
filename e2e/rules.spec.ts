@@ -453,3 +453,17 @@ test("a game's setup card follows the player filter, ticks off, closes when done
     page.getByRole('region', { name: 'Setup for Catan' }).getByRole('checkbox', { checked: true }),
   ).toHaveCount(0);
 });
+
+// A game with every header button (Love Letter has a score pad) at the narrowest
+// desktop width: the buttons wrap under the title rather than squeeze it to
+// nothing (the title is cut short with an ellipsis, so a squeezed one is empty
+// and, to a test, hidden).
+test("a rules page's title keeps its room beside a full row of buttons", async ({ page }) => {
+  for (const width of [1280, 900]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/rules/love-letter');
+    const title = page.getByRole('heading', { level: 1, name: 'Love Letter' });
+    await expect(title).toBeVisible();
+    expect((await title.boundingBox())!.width).toBeGreaterThan(200);
+  }
+});

@@ -56,7 +56,7 @@ export default function PageHeader({ title, desc, art, loading = false, narrow =
       {/* On a phone the art and the title share a line, the buttons wrapping
           under them, so the description isn't squeezed into a word a line. */}
       <div
-        className={`rules-title-row flex flex-wrap items-start gap-3.5 sm:flex-nowrap sm:items-center sm:gap-5 ${narrow ? 'mx-auto max-w-110' : ''}`}
+        className={`rules-title-row flex flex-wrap items-start gap-3.5 sm:items-center sm:gap-5 ${narrow ? 'mx-auto max-w-110' : ''}`}
         aria-hidden={loading || undefined}
       >
         {art &&
@@ -65,7 +65,7 @@ export default function PageHeader({ title, desc, art, loading = false, narrow =
           ) : (
             <img src={art.img} alt={`${art.name} box art`} className={artClass} />
           ))}
-        <div className="rules-title-info min-w-0 flex-[1_1_calc(100%-78px)] sm:flex-1">
+        <div className="rules-title-info min-w-0 flex-[1_1_calc(100%-78px)] sm:min-w-56 sm:flex-1">
           {loading ? (
             <>
               <div className={pageTitleClass}>
