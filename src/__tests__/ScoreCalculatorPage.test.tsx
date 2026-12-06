@@ -173,7 +173,7 @@ describe('ScoreCalculatorPage', () => {
     expect(within(sheet).getByRole('columnheader', { name: 'Player 2' }).querySelector('svg')).not.toBeNull();
     expect(within(sheet).getByRole('columnheader', { name: 'Player 1' }).querySelector('svg')).toBeNull();
     expect(screen.queryByText(/tie on \d+ VP/)).not.toBeInTheDocument();
-    expect(screen.getByText('A tie on points goes to the player with more coins.')).toBeInTheDocument();
+    expect(screen.getByText('A tie on points goes to the player with more coins')).toBeInTheDocument();
   });
 
   function playerScores(values: Record<string, string>) {

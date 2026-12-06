@@ -14,6 +14,7 @@ import {
 } from '../utils/ticketToRide';
 import { cleanInput, isBoxText, num, showScore } from '../utils/scoreInput';
 import { ordinal, places, tieNotes } from '../utils/standings';
+import ScoringRules from './ScoringRules';
 import PlayerScorePad, { ScoreSheet, type PadPlayer } from './PlayerScorePad';
 import ScoreInput, { CountRow } from './ScoreInput';
 import {
@@ -26,7 +27,6 @@ import {
   hintClass,
   noteClass,
   removeClass,
-  ruleClass,
   segButtonClass,
   segClass,
   setupClass,
@@ -257,6 +257,7 @@ function Results({ map, players }: { map: TtrMap; players: TtrPlayer[] }) {
         totals={totals.map(showScore)}
         places={placed.map((p) => (scored ? ordinal(p) : '–'))}
         won={placed.map((p) => scored && p === 1)}
+        unit="points"
       />
       {scored &&
         tieNotes(names, totals.map(pts), totals, breaks).map((note) => (
@@ -264,11 +265,13 @@ function Results({ map, players }: { map: TtrMap; players: TtrPlayer[] }) {
             {note}
           </p>
         ))}
-      <p className={`mt-2 ${ruleClass}`}>
-        A tie on points goes to the player who completed more tickets
-        {map === 'europe' ? ', then to the one who built fewer stations' : ''}, then to the holder of the{' '}
-        {MAPS[map].longest} card.
-      </p>
+      <ScoringRules
+        lines={[
+          {
+            text: `A tie on points goes to the player who completed more tickets${map === 'europe' ? ', then to the one who built fewer stations' : ''}, then to the holder of the ${MAPS[map].longest} card`,
+          },
+        ]}
+      />
     </>
   );
 }

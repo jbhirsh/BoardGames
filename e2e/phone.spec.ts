@@ -333,8 +333,21 @@ test("a score pad's and the rules page's small controls take taps 44px each way"
   ]);
   await page.goto('/score/love-letter');
   await takesTaps44([
-    page.getByRole('button', { name: 'Give Player 1 a token' }),
+    page.getByRole('button', { name: 'Add a player' }),
+    page.getByRole('button', { name: 'Save' }),
+    page.getByRole('button', { name: 'Scoring Rules' }),
     page.getByRole('button', { name: 'New game' }),
+  ]);
+  await page.getByRole('button', { name: 'Save' }).click();
+  await takesTaps44([page.getByRole('button', { name: 'Give Player 1 a favor token' })]);
+  await page.goto('/score/taboo');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await takesTaps44([
+    page.getByRole('button', { name: 'Start the timer' }),
+    page.getByRole('button', { name: 'Reset the timer' }),
+    page.getByRole('button', { name: 'More Cards guessed' }),
+    page.getByRole('button', { name: 'Fewer Cards guessed' }),
+    page.getByRole('button', { name: /^End turn/ }),
   ]);
   await page.goto('/rules/azul');
   await expect(page.getByRole('button', { name: 'Search the rulebook' })).toBeVisible();

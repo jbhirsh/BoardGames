@@ -2,9 +2,10 @@ import { useSavedState } from '../hooks/useSavedState';
 import { BASE_CARDS, KINGDOM_CARDS, dominionBreakdown, type DominionTally, type KingdomCard } from '../utils/dominion';
 import { cleanInput, isBoxText, num, showScore } from '../utils/scoreInput';
 import { ordinal, places, tieNotes } from '../utils/standings';
+import ScoringRules from './ScoringRules';
 import PlayerScorePad, { ScoreSheet, type PadPlayer } from './PlayerScorePad';
 import { CountRow } from './ScoreInput';
-import { checkboxClass, hintClass, ruleClass, setupClass, setupTitleClass, tieNoteClass } from './scorePadClasses';
+import { checkboxClass, hintClass, setupClass, setupTitleClass, tieNoteClass } from './scorePadClasses';
 
 /** A Kingdom card's chip: a checkbox and its name, blue while ticked. */
 const chipClass =
@@ -101,6 +102,7 @@ function Results({ kingdom, players }: { kingdom: ReadonlySet<KingdomCard>; play
         totals={totals.map(showScore)}
         places={placed.map((p) => (scored ? ordinal(p) : '–'))}
         won={placed.map((p) => scored && p === 1)}
+        unit="VP"
       />
       {scored &&
         tieNotes(
@@ -114,9 +116,11 @@ function Results({ kingdom, players }: { kingdom: ReadonlySet<KingdomCard>; play
             {note}
           </p>
         ))}
-      <p className={`mt-2 ${ruleClass}`}>
-        A tie on points goes to the player who had fewer turns; tied on turns too, they share the win.
-      </p>
+      <ScoringRules
+        lines={[
+          { text: 'A tie on points goes to the player who had fewer turns; tied on turns too, they share the win' },
+        ]}
+      />
     </>
   );
 }

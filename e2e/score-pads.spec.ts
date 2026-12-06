@@ -56,7 +56,7 @@ test("Uno's Score button opens its pad, and the first to 500 wins", async ({ pag
     await page.getByRole('spinbutton', { name: 'Player 2' }).fill('180');
     await page.getByRole('button', { name: `Add round ${round}` }).click();
   }
-  await expect(page.getByRole('status').filter({ hasText: 'Player 1 wins on 540.' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Player 1 wins.540' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Round 4' })).toHaveCount(0);
   page.once('dialog', (d) => d.accept());
   await page.getByRole('region', { name: 'Standings' }).getByRole('button', { name: 'New game' }).click();
@@ -123,23 +123,61 @@ test('Dominion counts only the Kingdom cards ticked', async ({ page }) => {
   await expect(page.getByText('36 VP', { exact: true })).toBeVisible();
 });
 
-test('Love Letter counts favor tokens, sets the tokens to win by the players, and ends the game', async ({ page }) => {
+test('Love Letter sets the players, saves them, counts favor tokens and ends the game', async ({ page }) => {
   await page.goto('/score/love-letter');
-  await expect(page.getByText('First to 4 tokens wins.')).toBeVisible();
-  await page.getByRole('group', { name: 'Players' }).getByRole('button', { name: '2' }).click();
-  await expect(page.getByText('First to 6 tokens wins.')).toBeVisible();
   await page.getByLabel('Player 1 name').fill('Ana');
   await page.getByLabel('Player 2 name').fill('Ben');
-  await page.getByRole('button', { name: 'Give Ana a token' }).click();
-  await page.getByRole('button', { name: 'Give Ben a token' }).click();
-  // The count is fixed once a token is given: a tap says why.
-  // The button is aria-disabled but still takes the tap (it answers with the message), which
-  // Playwright's click would wait on forever as not enabled, so the click is dispatched.
-  await page.getByRole('group', { name: 'Players' }).getByRole('button', { name: '3' }).dispatchEvent('click');
-  await expect(page.getByText(/Start a new game to change the players/)).toBeVisible();
-  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Give Ana a token' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Ana wins with 6 tokens.' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Give Ana a token' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Save' }).click();
+  // Two players need 6 tokens; once saved the players are text and can't change.
+  await expect(page.getByRole('img', { name: 'Ana has 0 of 6 tokens' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add a player' })).toHaveCount(0);
+  for (let i = 0; i < 6; i++) await page.getByRole('button', { name: 'Give Ana a favor token' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Ana wins.' })).toContainText('6 tokens');
+  await expect(page.getByRole('button', { name: 'Give Ana a favor token' })).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole('status').filter({ hasText: 'Ana wins with 6 tokens.' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Ana wins.' })).toBeVisible();
+  // New game goes back to the setup with the players kept.
+  await page.getByRole('button', { name: 'New game' }).click();
+  await expect(page.getByLabel('Player 1 name')).toHaveValue('Ana');
+});
+
+test('the team pad scores a turn at a time with the timer, ends on equal turns, and keeps the game', async ({
+  page,
+}) => {
+  await page.goto('/score/taboo');
+  await page.getByLabel('Team 1 name').fill('Owls');
+  await page.getByRole('button', { name: 'Fewer turns' }).click();
+  await page.getByRole('button', { name: 'Fewer turns' }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('heading', { name: "Owls's turn" })).toBeVisible();
+  await page.getByRole('button', { name: 'Start the timer' }).click();
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'More Cards guessed' }).click();
+  await page.getByRole('button', { name: 'More Squeaked or skipped' }).click();
+  await page.getByRole('button', { name: /^End turn/ }).click();
+  await expect(page.getByLabel('Owls: 4')).toBeVisible();
+  await expect(page.getByLabel('Team 2: 1')).toBeVisible();
+  // Ending a turn resets the timer for the next team.
+  await expect(page.getByRole('button', { name: 'Start the timer' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Owls: 4')).toBeVisible();
+  await page.getByRole('button', { name: 'More Cards guessed' }).click();
+  await page.getByRole('button', { name: /^End turn/ }).click();
+  await expect(page.getByRole('status')).toContainText('Owls wins by 2 points.');
+  await expect(page.getByRole('status')).toContainText('4 points');
+});
+
+test("Poetry's two-player way adds both players' turns and rates the total", async ({ page }) => {
+  await page.goto('/score/poetry-for-neanderthals');
+  await page.getByRole('switch', { name: 'Two players' }).click();
+  await page.getByRole('button', { name: 'Fewer turns' }).click();
+  await page.getByRole('button', { name: 'Fewer turns' }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'More 3-point phrases' }).click();
+  await page.getByRole('button', { name: 'More Skipped' }).click();
+  await page.getByRole('button', { name: /^End turn/ }).click();
+  await expect(page.getByLabel('Player 1: 11')).toBeVisible();
+  await page.getByRole('button', { name: 'End the game' }).click();
+  await expect(page.getByRole('status')).toContainText('Team Is So-So At Make Words');
+  await expect(page.getByRole('status')).toContainText('11 points');
 });

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { safeStorage } from '../client/safeStorage';
 import { revealInStrip } from '../client/revealInStrip';
+import WinBanner from './WinBanner';
+import { useCelebrateOnMount } from '../hooks/useWin';
 import { ScoreIcon } from './ScoreIcons';
 import { tapTargetClass } from './sharedClasses';
 import {
@@ -332,6 +334,8 @@ interface SheetProps {
   places: readonly string[];
   /** Who won, crowned and shaded: nobody before anyone has scored. */
   won: readonly boolean[];
+  /** What the totals count: "VP", "points". */
+  unit: string;
 }
 
 /**
@@ -339,62 +343,76 @@ interface SheetProps {
  * column per player, then Total and Place. The category column stays put
  * while the players scroll sideways on a phone.
  */
-export function ScoreSheet({ players, rows, totals, places, won }: SheetProps) {
+export function ScoreSheet({ players, rows, totals, places, won, unit }: SheetProps) {
   const win = (i: number) => (won[i] ? winClass : '');
+  const names = players.flatMap((p, i) => (won[i] ? [p.name.trim() || `Player ${i + 1}`] : []));
+  const first = won.indexOf(true);
+  const celebrate = useCelebrateOnMount(first >= 0);
   return (
-    <div className={sheetWrapClass}>
-      <table className={sheetClass}>
-        <caption className="sr-only">Scores by category</caption>
-        <thead>
-          <tr>
-            <th scope="col" className={sheetCornerClass}>
-              <span className="sr-only">Category</span>
-            </th>
-            {players.map((p, i) => (
-              <th key={p.id} scope="col" className={`${sheetHeadClass} ${win(i)}`}>
-                {won[i] && <ScoreIcon kind="winner" className="mx-auto mb-0.5 size-7 text-crown" />}
-                {p.name}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.key}>
-              <th scope="row" className={sheetRowHeadClass}>
-                {row.label}
+    <>
+      {first >= 0 && (
+        <div className="mb-3">
+          <WinBanner
+            celebrate={celebrate}
+            headline={`${names.join(' and ')} ${names.length > 1 ? 'win' : 'wins'}.`}
+            detail={`${totals[first]} ${unit}`}
+          />
+        </div>
+      )}
+      <div className={sheetWrapClass}>
+        <table className={sheetClass}>
+          <caption className="sr-only">Scores by category</caption>
+          <thead>
+            <tr>
+              <th scope="col" className={sheetCornerClass}>
+                <span className="sr-only">Category</span>
               </th>
               {players.map((p, i) => (
-                <td key={p.id} className={`${sheetCellClass} ${win(i)}`}>
-                  {row.cells[i]}
+                <th key={p.id} scope="col" className={`${sheetHeadClass} ${win(i)}`}>
+                  {won[i] && <ScoreIcon kind="winner" className="mx-auto mb-0.5 size-7 text-crown" />}
+                  {p.name}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.key}>
+                <th scope="row" className={sheetRowHeadClass}>
+                  {row.label}
+                </th>
+                {players.map((p, i) => (
+                  <td key={p.id} className={`${sheetCellClass} ${win(i)}`}>
+                    {row.cells[i]}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row" className={sheetTotalHeadClass}>
+                Total
+              </th>
+              {players.map((p, i) => (
+                <td key={p.id} className={`${sheetTotalCellClass} ${win(i)}`}>
+                  {totals[i]}
                 </td>
               ))}
             </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          <tr>
-            <th scope="row" className={sheetTotalHeadClass}>
-              Total
-            </th>
-            {players.map((p, i) => (
-              <td key={p.id} className={`${sheetTotalCellClass} ${win(i)}`}>
-                {totals[i]}
-              </td>
-            ))}
-          </tr>
-          <tr>
-            <th scope="row" className={sheetPlaceHeadClass}>
-              Place
-            </th>
-            {players.map((p, i) => (
-              <td key={p.id} className={`${sheetPlaceCellClass} ${win(i)}`}>
-                {places[i]}
-              </td>
-            ))}
-          </tr>
-        </tfoot>
-      </table>
-    </div>
+            <tr>
+              <th scope="row" className={sheetPlaceHeadClass}>
+                Place
+              </th>
+              {players.map((p, i) => (
+                <td key={p.id} className={`${sheetPlaceCellClass} ${win(i)}`}>
+                  {places[i]}
+                </td>
+              ))}
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </>
   );
 }
