@@ -5,7 +5,8 @@
 // site does, the tools the site already has for it, no issue and no idea seen
 // before), has Claude Sonnet 5.5 judge each answer (eval/tools/grading.ts says
 // how), prints a scorecard, writes eval/tools/results.json, and exits nonzero
-// unless every game was answered and judged, GAMES_PASS_MIN of them passing.
+// unless every game was answered and judged and ITEMS_SOUND_MIN of the items
+// (tools suggested, and games that got none) are sound (grading.ts says why).
 // The rulebooks' order is the seed's list, which `rulebooks.position` was
 // imported from.
 //
@@ -109,8 +110,15 @@ async function suggestAndJudge(client: Anthropic, game: SeedGame, reader: RulesT
     if ('refused' in parsed) throw new Error(`the answer can't be used: ${parsed.refused}`);
     result.ideas = parsed.ideas;
     result.dropped = parsed.dropped;
-    const answer = await askJudge(client, TOOLS_JUDGE_MODEL, VERDICT_SCHEMA, buildJudgePrompt(source, parsed.ideas));
+    // A verdict that skips a tool (the judge's answer is one sample too) is
+    // asked for once more, at once, rather than failing the game as "not judged".
+    const judgePrompt = buildJudgePrompt(source, parsed.ideas);
+    let answer = await askJudge(client, TOOLS_JUDGE_MODEL, VERDICT_SCHEMA, judgePrompt);
     result.verdict = readVerdict(answer);
+    if (result.verdict && result.verdict.tools.length !== parsed.ideas.length) {
+      answer = await askJudge(client, TOOLS_JUDGE_MODEL, VERDICT_SCHEMA, judgePrompt);
+      result.verdict = readVerdict(answer);
+    }
     if (!result.verdict) throw new Error(`the judge's answer isn't a verdict: "${answer.slice(0, 120)}"`);
   } catch (err) {
     result.error = errorMessage(err);

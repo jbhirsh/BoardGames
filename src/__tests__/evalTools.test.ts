@@ -102,6 +102,8 @@ describe('summarize', () => {
       games: 3,
       errors: 0,
       passed: 3,
+      items: 3,
+      soundItems: 3,
       tools: 2,
       soundTools: 2,
       empty: 1,
@@ -124,6 +126,29 @@ describe('summarize', () => {
   });
 });
 
+describe('the gate', () => {
+  const twoTools = (badIndex: number | null, game = 'azul') => {
+    const tools = [SOUND, SOUND].map((t, i) => (i === badIndex ? { ...t, useful: false } : t));
+    return result({ game, ideas: [IDEA, IDEA], verdict: { ...GOOD, tools } });
+  };
+
+  it('counts tools, not games: one unsound tool in ten games of two is 19 of 20 sound', () => {
+    const results = [twoTools(1), ...Array.from({ length: 9 }, () => twoTools(null))];
+    expect(summarize(results)).toMatchObject({ passed: 9, items: 20, soundItems: 19, ok: true });
+  });
+
+  it('passes at 16 of 20 sound tools, fails at 15', () => {
+    const run = (bad: number) => Array.from({ length: 10 }, (_, i) => twoTools(i < bad ? 0 : null));
+    expect(summarize(run(4)).ok).toBe(true);
+    expect(summarize(run(5)).ok).toBe(false);
+  });
+
+  it('counts a game with no tool as one item, and a tool the judge skipped as unsound', () => {
+    const skipped = result({ ideas: [IDEA, IDEA], verdict: GOOD });
+    expect(summarize([skipped, none(true), none(false)])).toMatchObject({ items: 4, soundItems: 2, ok: false });
+  });
+});
+
 describe('formatScorecard', () => {
   it('says how each game went, then the totals', () => {
     const bad = result({
@@ -136,7 +161,7 @@ describe('formatScorecard', () => {
     expect(card).toContain('7-wonders: FAIL, "Factory counter" (yes) UNSOUND "the site has a score pad"');
     expect(card).toContain('azul: FAIL, no tools (WRONGLY)');
     expect(card).toContain('catan: ERROR boom');
-    expect(card).toContain('Games passing: 1/4 (1 errors)');
+    expect(card).toContain('Items sound: 1/3 (the gate: 80%); games passing: 1/4 (1 errors)');
     expect(card.endsWith('FAIL')).toBe(true);
   });
 });
@@ -227,6 +252,24 @@ describe('main', () => {
       `the judge's answer isn't a verdict: "PASS"`,
       'the judge stopped (max_tokens)',
     ]);
+  });
+
+  it('asks the judge again, once, when its verdict skips a tool', async () => {
+    const skipping = {
+      content: [{ type: 'text', text: JSON.stringify({ ...GOOD, tools: [] }) }],
+      stop_reason: 'end_turn',
+    };
+    judged.mockResolvedValueOnce(skipping);
+    expect(await run()).toBe(0);
+    expect(judged).toHaveBeenCalledTimes(11);
+    const report = JSON.parse(written[0]) as { results: GameResult[] };
+    expect(report.results[0].verdict?.tools).toHaveLength(1);
+    judged.mockClear();
+    judged.mockResolvedValueOnce(skipping).mockResolvedValueOnce(skipping);
+    await run();
+    // Two skips in a row on one game: one more ask, not a loop; the game stays not judged.
+    expect(judged).toHaveBeenCalledTimes(11);
+    expect((JSON.parse(written[1]) as { results: GameResult[] }).results[0].verdict?.tools).toHaveLength(0);
   });
 
   it('refuses arguments, a missing sign-in, and a sign-in Claude turns down, before any request', async () => {
