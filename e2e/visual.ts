@@ -16,6 +16,34 @@ import { GAMES, LOST_CITIES_DRAFT, LOST_CITIES_IDEAS, LOST_CITIES_REVIEW, movedA
  * (visual-review.yml): nothing is committed, and merging accepts a change.
  */
 
+/** Love Letter with four named players, saved, then the given taps. */
+async function openLoveLetter(page: Page, taps: string[]): Promise<void> {
+  await page.goto('/score/love-letter');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: 'Add a player' }).click();
+  await page.getByRole('button', { name: 'Add a player' }).click();
+  for (const [i, name] of ['Ana', 'Ben', 'Cy', 'Di'].entries())
+    await page.getByLabel(`Player ${i + 1} name`).fill(name);
+  await page.getByRole('button', { name: 'Save' }).click();
+  for (const tap of taps) await page.getByRole('button', { name: tap }).click();
+}
+
+/** Taboo for Owls and Team 2: a turn each, then (`won`) the game's last, ending 7 to 3. */
+async function playTaboo(page: Page, won: boolean): Promise<void> {
+  await page.goto('/score/taboo');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.getByLabel('Team 1 name').fill('Owls');
+  if (won) for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Fewer turns' }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  const guess = async (n: number) => {
+    for (let i = 0; i < n; i++) await page.getByRole('button', { name: 'More Cards guessed' }).click();
+  };
+  await guess(won ? 7 : 5);
+  await page.getByRole('button', { name: /^End turn/ }).click();
+  await guess(won ? 3 : 4);
+  if (won) await page.getByRole('button', { name: /^End turn/ }).click();
+}
+
 export type Theme = 'light' | 'dark';
 
 /** A state to shoot: `open` gets the page there and waits until it's up. */
@@ -1342,15 +1370,102 @@ group('MORE', [
     },
   },
   {
-    name: 'score-love-letter',
+    name: 'score-love-letter-setup',
     open: async (page) => {
       await page.goto('/score/love-letter');
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-      for (const [i, name] of ['Ana', 'Ben', 'Cy', 'Di'].entries())
-        await page.getByLabel(`Player ${i + 1} name`).fill(name);
-      for (const name of ['Ana', 'Ana', 'Ben', 'Cy'])
-        await page.getByRole('button', { name: `Give ${name} a token` }).click();
-      await expect(page.getByRole('img', { name: 'Ana has 2 of 4 tokens' })).toBeVisible();
+      await page.getByRole('button', { name: 'Add a player' }).click();
+      await page.getByLabel('Player 1 name').fill('Ana');
+    },
+  },
+  {
+    name: 'score-love-letter',
+    open: async (page) => {
+      await openLoveLetter(page, ['Set Ana to 2 tokens', 'Set Ben to 1 token']);
+      await expect(page.getByRole('group', { name: 'Ana has 2 of 4 tokens' })).toBeVisible();
+    },
+  },
+  {
+    name: 'score-love-letter-rules',
+    open: async (page) => {
+      await openLoveLetter(page, ['Set Ana to 1 token']);
+      await page.getByRole('button', { name: 'Scoring Rules' }).click();
+      await expect(page.getByRole('link', { name: 'Rulebook, page 6' })).toBeVisible();
+    },
+  },
+  {
+    name: 'score-love-letter-won',
+    open: async (page) => {
+      await openLoveLetter(page, ['Set Ana to 4 tokens']);
+      await expect(page.getByRole('status')).toContainText('Ana wins.');
+    },
+  },
+  {
+    name: 'score-taboo-setup',
+    open: async (page) => {
+      await page.goto('/score/taboo');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    },
+  },
+  {
+    name: 'score-taboo',
+    open: async (page) => {
+      await playTaboo(page, false);
+    },
+  },
+  {
+    name: 'score-taboo-rules',
+    open: async (page) => {
+      await playTaboo(page, false);
+      await page.getByRole('button', { name: 'Scoring Rules' }).click();
+      await expect(page.getByRole('link', { name: 'Rulebook, page 2' }).first()).toBeVisible();
+    },
+  },
+  {
+    name: 'score-taboo-won',
+    open: async (page) => {
+      await playTaboo(page, true);
+      await expect(page.getByRole('status')).toContainText('Owls won by 4 points.');
+    },
+  },
+  {
+    name: 'score-poetry-two',
+    open: async (page) => {
+      await page.goto('/score/poetry-for-neanderthals');
+      await page.getByRole('switch', { name: 'Two players' }).click();
+      await page.getByRole('button', { name: 'Save' }).click();
+      for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'More 3-point phrases' }).click();
+      await page.getByRole('button', { name: 'More Skipped' }).click();
+      await page.getByRole('button', { name: /^End turn/ }).click();
+      await expect(page.getByLabel('Player 1: 8')).toBeVisible();
+    },
+  },
+  {
+    name: 'score-poetry-two-won',
+    open: async (page) => {
+      await page.goto('/score/poetry-for-neanderthals');
+      await page.getByRole('switch', { name: 'Two players' }).click();
+      await page.getByRole('button', { name: 'Fewer turns' }).click();
+      await page.getByRole('button', { name: 'Fewer turns' }).click();
+      await page.getByRole('button', { name: 'Save' }).click();
+      for (let i = 0; i < 7; i++) await page.getByRole('button', { name: 'More 3-point phrases' }).click();
+      await page.getByRole('button', { name: /^End turn/ }).click();
+      await page.getByRole('button', { name: 'End the game' }).click();
+      await expect(page.getByRole('status')).toContainText('Player 1 Is So-So At Make Words');
+    },
+  },
+  {
+    name: 'score-caroling-won',
+    open: async (page) => {
+      await page.goto('/score/caroling-charades');
+      await page.getByRole('button', { name: 'Fewer turns' }).click();
+      await page.getByRole('button', { name: 'Fewer turns' }).click();
+      await page.getByRole('button', { name: 'Save' }).click();
+      for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'More Carols guessed' }).click();
+      await page.getByRole('button', { name: /^End turn/ }).click();
+      for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'More Carols guessed' }).click();
+      await page.getByRole('button', { name: /^End turn/ }).click();
+      await expect(page.getByRole('status')).toContainText('Team 1 won by 2 cards.');
     },
   },
   {

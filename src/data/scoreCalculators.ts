@@ -11,6 +11,9 @@
  *     below).
  *   - Love Letter: favor tokens won a round at a time, to a count set by the
  *     players (utils/loveLetter.ts, with TOKEN_GAMES below).
+ *   - Taboo, Poetry for Neanderthals and Caroling Charades: two teams, a
+ *     turn at a time, each with the table timer (utils/teamPad.ts, with
+ *     TEAM_GAMES below).
  * A new pad needs its scoring and a component too
  * (components/ScoreCalculatorPage.tsx picks one by `kind`).
  */
@@ -24,7 +27,141 @@ export type ScorePad =
   | { kind: 'ticket-to-ride' }
   | { kind: 'dominion' }
   | { kind: 'rounds'; game: CardGameId }
-  | { kind: 'tokens'; game: TokenGameId };
+  | { kind: 'tokens'; game: TokenGameId }
+  | { kind: 'teams'; game: TeamGameId };
+
+/** The games the team pad scores: the game's slug in the collection. */
+export type TeamGameId = 'taboo' | 'poetry-for-neanderthals' | 'caroling-charades';
+
+/** Where a point of a kind goes: to the team playing, to the other team, or off the slate (a skipped card, two players). */
+type PointTo = 'self' | 'other' | 'minus';
+
+/** One kind of point a turn can bring, with a stepper on the pad. */
+interface PointKind {
+  id: string;
+  label: string;
+  /** What one is worth, in words, under the label. */
+  note: string;
+  points: number;
+  to: PointTo;
+}
+
+/** A line of the Scoring Rules card, with the rulebook page it comes from (the PDF's own number) where there is one. */
+export interface RuleLine {
+  text: string;
+  /** The rulebook page; none for a rule the pad applies itself, which then has no chip. */
+  page?: number;
+}
+
+/** A rule's sentences as lines of the Scoring Rules card, for the pads whose rule is one text. */
+export const ruleLines = (rule: string): RuleLine[] => rule.split(/(?<=\.)\s+/).map((text) => ({ text }));
+
+/** What a team's total is called, from `from` up: Poetry for Neanderthals' ratings (p. 2). */
+export interface Band {
+  from: number;
+  name: string;
+}
+
+/** A team game's pad: what a turn scores, how long it is, and what the page says. */
+export interface TeamGameRules {
+  name: string;
+  /** What is counted: points, or Caroling Charades' cards. */
+  unit: 'points' | 'cards';
+  /** A turn's length on the timer, in seconds. */
+  seconds: number;
+  /** Each team's turns, to start with (the pad lets the table change it). */
+  turns: number;
+  /** What the turns each are called in the setup. */
+  turnsLabel: string;
+  kinds: readonly PointKind[];
+  rules: readonly RuleLine[];
+  /** Only Poetry: its two-player way to play (p. 2), one team on one slate. */
+  twoPlayer?: { kinds: readonly PointKind[]; rules: readonly RuleLine[]; turnsLabel: string };
+  /** Only Poetry: the ratings by total (p. 2), for two players and for the winning team. */
+  bands?: readonly Band[];
+}
+
+const POETRY_BANDS: readonly Band[] = [
+  { from: 0, name: 'This Team Bad' },
+  { from: 11, name: 'Team Is So-So At Make Words' },
+  { from: 31, name: 'Team Have Much Big Brain' },
+  { from: 50, name: 'A Stunning Evolutionary Exemplar' },
+];
+
+/**
+ * The team games, scored as their rulebooks have them (the PDFs in Blob,
+ * #384; page numbers are the PDF's own). Taboo p. 2 and Poetry pp. 1–2 are
+ * the publishers'; Caroling Charades is The Game Room's own house sheet.
+ * Applying Poetry's ratings to a team game is the pad's own addition: the
+ * rulebook gives them for two players only.
+ */
+export const TEAM_GAMES: Record<TeamGameId, TeamGameRules> = {
+  taboo: {
+    name: 'Taboo',
+    unit: 'points',
+    seconds: 60,
+    turns: 3,
+    turnsLabel: 'Turns each',
+    kinds: [
+      { id: 'guessed', label: 'Cards guessed', note: '1 point each', points: 1, to: 'self' },
+      { id: 'squeaked', label: 'Squeaked or skipped', note: '1 point to the other team each', points: 1, to: 'other' },
+    ],
+    rules: [
+      { text: 'A guessed card is 1 point; squeaked or skipped is 1 to the other team', page: 2 },
+      { text: 'Most points wins; a tie is one more turn each', page: 2 },
+    ],
+  },
+  'poetry-for-neanderthals': {
+    name: 'Poetry for Neanderthals',
+    unit: 'points',
+    seconds: 90,
+    turns: 3,
+    turnsLabel: 'Turns each',
+    kinds: [
+      { id: 'words', label: '1-point words', note: '1 point each', points: 1, to: 'self' },
+      { id: 'phrases', label: '3-point phrases', note: '3 points each', points: 3, to: 'self' },
+      { id: 'caught', label: 'NO! or skipped', note: '1 point to the other team each', points: 1, to: 'other' },
+    ],
+    rules: [
+      { text: 'A 1-point word scores 1, a 3-point phrase scores 3', page: 1 },
+      { text: 'NO! or skipped: 1 point to the other team', page: 1 },
+      { text: 'Most points wins', page: 2 },
+      { text: '10 or less: This Team Bad', page: 2 },
+      { text: '11 to 30: Team Is So-So At Make Words', page: 2 },
+      { text: '31 to 49: Team Have Much Big Brain', page: 2 },
+      { text: '50 or more: A Stunning Evolutionary Exemplar', page: 2 },
+    ],
+    twoPlayer: {
+      turnsLabel: 'Turns each as Poet',
+      kinds: [
+        { id: 'words', label: '1-point words', note: '1 point each', points: 1, to: 'self' },
+        { id: 'phrases', label: '3-point phrases', note: '3 points each', points: 3, to: 'self' },
+        { id: 'skipped', label: 'Skipped', note: '\u22121 point each', points: 1, to: 'minus' },
+      ],
+      rules: [
+        { text: 'A 1-point word scores 1, a 3-point phrase scores 3', page: 1 },
+        { text: 'A skipped card costs 1 point', page: 2 },
+        { text: '10 or less: Player Bad', page: 2 },
+        { text: '11 to 30: Player Is So-So At Make Words', page: 2 },
+        { text: '31 to 49: Player Have Much Big Brain', page: 2 },
+        { text: '50 or more: A Stunning Evolutionary Exemplar', page: 2 },
+      ],
+    },
+    bands: POETRY_BANDS,
+  },
+  'caroling-charades': {
+    name: 'Caroling Charades',
+    unit: 'cards',
+    seconds: 60,
+    turns: 3,
+    turnsLabel: 'Rounds',
+    kinds: [{ id: 'carols', label: 'Carols guessed', note: '1 card each', points: 1, to: 'self' }],
+    rules: [
+      { text: 'A carol guessed is 1 point', page: 1 },
+      { text: 'Most cards wins', page: 1 },
+    ],
+  },
+};
 
 /** The games a token pad scores. */
 export type TokenGameId = 'love-letter';
@@ -36,8 +173,8 @@ export interface TokenGameRules {
   maxPlayers: number;
   /** The tokens that win the game, by the number of players. */
   toWin: Readonly<Record<number, number>>;
-  /** The scoring the pad applies, as the page states it under the sheet. */
-  rule: string;
+  /** The scoring the pad applies, a line a rule with its rulebook page, in the Scoring Rules card. */
+  rules: readonly RuleLine[];
 }
 
 /**
@@ -50,7 +187,11 @@ export const TOKEN_GAMES: Record<TokenGameId, TokenGameRules> = {
     minPlayers: 2,
     maxPlayers: 6,
     toWin: { 2: 6, 3: 5, 4: 4, 5: 3, 6: 3 },
-    rule: 'Whoever wins a round gains one favor token; if a round is tied, each tied player gains one. The game ends when a player has enough tokens for the number of players: 6 with 2 players, 5 with 3, 4 with 4, 3 with 5 or 6. Several players can win together (rulebook pp. 6\u20137). Changing the number of players is possible until the first token.',
+    rules: [
+      { text: "A round's winner gains 1 favor token; a tied round gives each tied player 1", page: 6 },
+      { text: 'Tokens to win: 6 with 2 players, 5 with 3, 4 with 4, 3 with 5 or 6', page: 7 },
+      { text: 'Several players can win together', page: 7 },
+    ],
   },
 };
 
@@ -156,6 +297,9 @@ const PADS: ReadonlyMap<string, ScorePad> = new Map<string, ScorePad>([
   ['card-deck/spades', { kind: 'rounds', game: 'spades' }],
   ['card-deck/euchre', { kind: 'rounds', game: 'euchre' }],
   ['love-letter', { kind: 'tokens', game: 'love-letter' }],
+  ['taboo', { kind: 'teams', game: 'taboo' }],
+  ['poetry-for-neanderthals', { kind: 'teams', game: 'poetry-for-neanderthals' }],
+  ['caroling-charades', { kind: 'teams', game: 'caroling-charades' }],
 ]);
 
 const key = (slug: string, part?: string) => (part ? `${slug}/${part}` : slug);

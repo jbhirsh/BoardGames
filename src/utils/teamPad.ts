@@ -1,0 +1,127 @@
+// The team pad's scoring (components/TeamPad.tsx), pure. TEAM_GAMES in
+// data/scoreCalculators.ts says what a turn is worth and where each kind of
+// point goes; a game is its log of turns, each a count for every kind.
+import { TEAM_GAMES, type Band, type TeamGameId, type TeamGameRules } from '../data/scoreCalculators';
+
+/** Most turns each a table can set, and the most of one kind in a turn. */
+export const MAX_TURNS = 9;
+export const MAX_COUNT = 99;
+
+/** The game in progress: the setup, the turns played and the turn being entered. */
+export interface TeamSave {
+  /** The two teams' names, or the two players'; empty until typed (the pad shows Team 1, Team 2). */
+  names: [string, string];
+  /** Poetry's two-player way: one slate for both players. */
+  two: boolean;
+  /** Turns each: a team's, or (two players) each player's as Poet. */
+  turns: number;
+  /** Each finished turn, a count for each kind of point; team 1 plays the first, team 2 the next. */
+  log: number[][];
+  /** The turn being entered now. */
+  draft: number[];
+}
+
+/** The kinds a game's pad counts: Poetry's two-player way has its own. */
+export const kindsFor = (rules: TeamGameRules, two: boolean) =>
+  two && rules.twoPlayer ? rules.twoPlayer.kinds : rules.kinds;
+
+/** What a turn's counts are worth to the team playing and to the other team (a skip's minus is the player's own). */
+export function turnPoints(
+  rules: TeamGameRules,
+  two: boolean,
+  counts: readonly number[],
+): { own: number; other: number } {
+  let own = 0;
+  let other = 0;
+  kindsFor(rules, two).forEach((kind, i) => {
+    const n = counts[i] ?? 0;
+    if (kind.to === 'other') other += n * kind.points;
+    else own += (kind.to === 'minus' ? -1 : 1) * n * kind.points;
+  });
+  return { own, other };
+}
+
+export interface TeamStanding {
+  /** Each side's score: the teams', or the two players' own turns (their sum is `total`). */
+  scores: [number, number];
+  /** Two players' one slate: both scores added; a team game's winner's own, for Poetry's rating. */
+  total: number;
+  /** Who plays the turn being entered: 0 or 1. */
+  turn: 0 | 1;
+  /** The round it is in (from 1), counting an extra round after a tie. */
+  round: number;
+  /** The rounds the game runs to: the turns each, or more once a tie is played on. */
+  rounds: number;
+  over: boolean;
+  /** The team ahead at the end: 0, 1, or -1 (not over, or two players). */
+  winner: 0 | 1 | -1;
+}
+
+/** Where the game stands after `log`, with `draft` not yet in it. */
+export function teamStanding(
+  rules: TeamGameRules,
+  two: boolean,
+  turns: number,
+  log: readonly number[][],
+): TeamStanding {
+  const scores: [number, number] = [0, 0];
+  log.forEach((counts, i) => {
+    const side = i % 2;
+    const { own, other } = turnPoints(rules, two, counts);
+    scores[side] += own;
+    if (!two) scores[1 - side] += other;
+  });
+  const total = two ? scores[0] + scores[1] : Math.max(...scores);
+  const evenRounds = log.length % 2 === 0;
+  // Teams play equal turns; a tie after them is one more turn each. Two players are done after their turns.
+  const over = two ? log.length >= 2 * turns : evenRounds && log.length >= 2 * turns && scores[0] !== scores[1];
+  const winner = over && !two ? (scores[0] > scores[1] ? 0 : 1) : -1;
+  return {
+    scores,
+    total,
+    turn: (log.length % 2) as 0 | 1,
+    round: Math.floor(log.length / 2) + 1,
+    rounds: Math.max(turns, Math.floor(log.length / 2) + 1),
+    over,
+    winner,
+  };
+}
+
+/** The rating for a total: the highest band it reaches. */
+export function bandFor(bands: readonly Band[], total: number): string {
+  let name = bands[0].name;
+  for (const band of bands) if (total >= band.from) name = band.name;
+  return name;
+}
+
+/** An empty turn for `kinds`. */
+export const emptyTurn = (rules: TeamGameRules, two: boolean): number[] => kindsFor(rules, two).map(() => 0);
+
+/** A new game: nothing set up yet. */
+export const freshSave = (rules: TeamGameRules): TeamSave => ({
+  names: ['', ''],
+  two: false,
+  turns: rules.turns,
+  log: [],
+  draft: emptyTurn(rules, false),
+});
+
+const isCount = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= MAX_COUNT;
+
+/** What a saved game must be to be read back: the shape the pad writes, or null. */
+export function readTeamSave(game: TeamGameId, v: unknown): TeamSave | null {
+  const rules = TEAM_GAMES[game];
+  if (typeof v !== 'object' || v === null) return null;
+  const { names, two, turns, log, draft } = v as Record<string, unknown>;
+  const pair: unknown = names;
+  if (!Array.isArray(pair) || pair.length !== 2) return null;
+  const [first, second]: unknown[] = pair;
+  if (typeof first !== 'string' || typeof second !== 'string') return null;
+  if (typeof two !== 'boolean' || (two && !rules.twoPlayer)) return null;
+  if (typeof turns !== 'number' || !Number.isInteger(turns) || turns < 1 || turns > MAX_TURNS) return null;
+  const width = kindsFor(rules, two).length;
+  const isTurn = (t: unknown): t is number[] => Array.isArray(t) && t.length === width && t.every(isCount);
+  if (!Array.isArray(log) || !log.every(isTurn) || !isTurn(draft)) return null;
+  const before = log as number[][];
+  return { names: [first, second], two, turns, log: before, draft };
+}

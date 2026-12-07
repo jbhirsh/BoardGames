@@ -422,7 +422,7 @@ describe('RoundScorePad: the standings and how the game stands', () => {
   it('says who won once the game is over, and offers a new game there only when not fixing a round', () => {
     seed('uno', ['Ana', 'Ben'], [{ game: 'uno', out: 0, hands: [0, 500] }]);
     render(<RoundScorePad game="uno" />);
-    expect(status()).toBe('Ana wins on 500.');
+    expect(status()).toBe('Ana wins.500');
     expect(screen.getAllByRole('button', { name: 'New game' })).toHaveLength(2);
     expect(within(standings()).getByRole('button', { name: 'New game' })).toBeInTheDocument();
     press('Fix round 1');
@@ -801,7 +801,7 @@ describe('RoundScorePad: a game that is over', () => {
       ],
     );
     render(<RoundScorePad game="uno" />);
-    expect(status()).toBe('Ana and Ben tie for the win on 500.');
+    expect(status()).toBe('Ana and Ben tie for the win.500');
     expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Add round/ })).not.toBeInTheDocument();
     press('Fix round 2');
