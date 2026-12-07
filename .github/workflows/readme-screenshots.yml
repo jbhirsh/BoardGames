@@ -70,7 +70,7 @@ jobs:
 
       - name: Install WebKit
         if: steps.decide.outputs.capture == 'true'
-        run: npx playwright install --with-deps webkit
+        uses: jbhirsh/ci/playwright-install@main
 
       # Into readme-shots/ (e2e/readme.shots.ts).
       - name: Take the screenshots
