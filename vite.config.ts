@@ -368,8 +368,20 @@ export function unshippedCode(code: string): string[] {
       if (declares) declared.add(name);
       else if (!named) used.add(name);
     }
-    const callee = node.callee;
-    if (node.type === 'CallExpression' && isNode(callee) && REQUIRE.test(`${callee.name}`)) {
+    // Rolldown 1.x writes a require as `__require()("fs")`, the helper called
+    // with no argument for `require` itself; that inner call is no require.
+    const unwrapped = (value: unknown): unknown =>
+      isNode(value) && value.type === 'ParenthesizedExpression' ? unwrapped(value.expression) : value;
+    const isHelperCall = (value: unknown): boolean =>
+      isNode(value) &&
+      value.type === 'CallExpression' &&
+      isNode(value.callee) &&
+      REQUIRE.test(`${value.callee.name}`) &&
+      (value.arguments as unknown[]).length === 0;
+    const callee = unwrapped(node.callee);
+    const requires =
+      node.type === 'CallExpression' && isNode(callee) && (REQUIRE.test(`${callee.name}`) || isHelperCall(callee));
+    if (requires && !isHelperCall(node)) {
       const [argument] = node.arguments as unknown[];
       const literal = isNode(argument) && argument.type === 'Literal' ? argument.value : undefined;
       if (typeof literal !== 'string') found.add('a require of a computed path');
