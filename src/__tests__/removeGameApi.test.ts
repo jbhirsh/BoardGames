@@ -280,6 +280,16 @@ describe('removeGame', () => {
     ]);
   });
 
+  it('deletes the rows of an id its own game borrowed honours from, when a game inside it has that id too', async () => {
+    await shelf();
+    // SETI's row borrows its inside game's honours: both ids are its own, and nothing else uses either.
+    await db.db.update(bggInfo).set({ honoursFrom: 5001 }).where(eq(bggInfo.bggId, 418059));
+    await db.db.insert(ownerAwards).values({ bggId: 5001, name: 'Spiel', year: 2024 });
+    await removeGame(deps(), 'seti');
+    const after = await left();
+    expect([after.bgg, after.awards]).toEqual([[999, 230802], [230802]]);
+  });
+
   it('keeps the suggestion a game came from, with no game, so its emailed links say it was removed', async () => {
     await seed(db.db, { suggestionRows: [pendingRow()] });
     await decideSuggestion(deps(), { id: 'sug-aaaaaa', decision: 'approve', details: null });
