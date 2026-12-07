@@ -12,6 +12,7 @@ vi.mock('@sentry/node', async (importOriginal) => ({
 }));
 
 import * as Sentry from '@sentry/node';
+import { DrizzleQueryError } from 'drizzle-orm';
 import {
   DATA_COLLECTION,
   flushSentry,
@@ -107,6 +108,10 @@ describe('api Sentry helpers', () => {
       attributes: { 'sentry.message.parameter.0': '/approve?token=[Filtered]', count: 2 },
     });
     expect(scrubLog({ level: 'error', message: 'plain' })).toEqual({ level: 'error', message: 'plain' });
+    // A message that is not text (as the SDK may hand over) goes through as it is.
+    const template = Object.assign(new String('hi %s'), { __sentry_template_string__: 'hi %s' });
+    expect(scrubLog({ level: 'info', message: template as never }).message).toBe(template);
+    expect(scrubLog({ level: 'info', message: undefined as never }).message).toBeUndefined();
   });
 
   it("tagSynthetic marks a request by its x-synthetic header's own name, and ignores anything else", () => {
@@ -153,5 +158,135 @@ describe('api Sentry helpers', () => {
     expect(vi.mocked(Sentry.flush)).toHaveBeenCalledWith(2000);
     expect(consoleError).toHaveBeenCalledWith('votes api error:', boom);
     expect(order).toEqual(['capture', 'flush', 'log']);
+  });
+
+  /** The scrubs initSentry hands the SDK, as it calls them. */
+  const hooks = () => {
+    initSentry();
+    const [options] = vi.mocked(Sentry.init).mock.calls[0];
+    return {
+      beforeSend: options!.beforeSend as (event: Sentry.ErrorEvent) => Sentry.ErrorEvent,
+      beforeSendSpan: options!.beforeSendSpan as unknown as (span: { attributes: Record<string, unknown> }) => {
+        attributes: Record<string, unknown>;
+      },
+    };
+  };
+
+  it('beforeSend scrubs every text of an event that can quote what failed', () => {
+    const event = {
+      type: undefined,
+      message: 'asked by a@b.com',
+      exception: { values: [{ value: 'token=abc failed' }, { value: 'mail c@d.org' }] },
+      breadcrumbs: [
+        { message: 'GET /x?token=abc', data: { who: 'e@f.net', params: [1] } },
+        { message: 'second', data: { n: 1 } },
+      ],
+      request: { headers: { 'User-Agent': 'ua', Accept: 'a', 'Accept-Language': 'en', Cookie: 'c', 'X-Secret': 's' } },
+    } as unknown as Sentry.ErrorEvent;
+    const out = hooks().beforeSend(event) as unknown as typeof event & Record<string, unknown>;
+    expect(out).toMatchObject({
+      message: 'asked by [Filtered]',
+      exception: { values: [{ value: 'token=[Filtered] failed' }, { value: 'mail [Filtered]' }] },
+      breadcrumbs: [
+        { message: 'GET /x?token=[Filtered]', data: { who: '[Filtered]', params: '[Filtered]' } },
+        { message: 'second', data: { n: 1 } },
+      ],
+      request: { headers: { 'User-Agent': 'ua', Accept: 'a' } },
+    });
+  });
+
+  it('beforeSend leaves alone what an event does not have', () => {
+    const { beforeSend } = hooks();
+    const bare = {} as Sentry.ErrorEvent;
+    expect(beforeSend(bare)).toEqual({});
+    const sparse = beforeSend({
+      exception: { values: [{ type: 'Error' }] },
+      breadcrumbs: [{ category: 'console' }],
+    } as Sentry.ErrorEvent);
+    expect(sparse.exception?.values?.[0]).toEqual({ type: 'Error' });
+    expect(sparse.breadcrumbs?.[0]).toEqual({ category: 'console' });
+    expect(Object.hasOwn(sparse.breadcrumbs![0], 'data')).toBe(false);
+    expect(sparse.message).toBeUndefined();
+  });
+
+  it('beforeSendSpan keeps a header attribute only when its name is listed for its direction', () => {
+    const attributes = {
+      'http.request.header.user-agent': 'ua',
+      'http.request.header.USER-AGENT': 'ua2',
+      'http.request.header.cache-control': 'no',
+      'http.request.header.cookie': 'secret',
+      'http.response.header.cache-control': 'no-store',
+      'http.response.header.server-timing': 'total;dur=1',
+      'http.response.header.user-agent': 'no',
+      'http.response.header.set-cookie': 'secret',
+      'x.http.request.header.cookie': 'elsewhere',
+      'http.request.header.x\ny': 'odd',
+      'http.url': '/api/graphql',
+      'sentry.op': 'http.server',
+    };
+    const out = hooks().beforeSendSpan({ attributes, name: 'span' } as never) as unknown as {
+      attributes: Record<string, unknown>;
+      name: string;
+    };
+    expect(out.name).toBe('span');
+    expect(Object.keys(out.attributes)).toEqual([
+      'http.request.header.user-agent',
+      'http.request.header.USER-AGENT',
+      'http.response.header.cache-control',
+      'http.response.header.server-timing',
+      'x.http.request.header.cookie',
+      'http.request.header.x\ny',
+      'http.url',
+      'sentry.op',
+    ]);
+  });
+
+  describe('reportError, for an error with a failed query in its chain', () => {
+    const failed = (cause?: unknown) => {
+      const err = new DrizzleQueryError('select 1 where a = ?', ['secret'], cause as Error);
+      err.stack = `${err.name}: ${err.message}\n    at first (a.ts:1:1)\n    at second (b.ts:2:2)`;
+      return err;
+    };
+    const reported = async (err: unknown) => {
+      await reportError('label:', err);
+      return vi.mocked(Sentry.captureException).mock.calls[0][0] as Error;
+    };
+
+    it('reports it by its SQL alone, with its own frames and its cause', async () => {
+      const cause = new Error('db down');
+      const safe = await reported(failed(cause));
+      expect(safe).not.toBeInstanceOf(DrizzleQueryError);
+      expect(safe.name).toBe('DrizzleQueryError');
+      expect(safe.message).toBe('Failed query: select 1 where a = ?');
+      expect(safe.cause).toBe(cause);
+      expect(safe.stack).toBe(
+        'DrizzleQueryError: Failed query: select 1 where a = ?\n    at first (a.ts:1:1)\n    at second (b.ts:2:2)',
+      );
+    });
+
+    it('reports one with no stack by its first line alone', async () => {
+      const err = failed();
+      err.stack = undefined;
+      expect((await reported(err)).stack).toBe('DrizzleQueryError: Failed query: select 1 where a = ?');
+    });
+
+    it("swaps one under another error's cause, and leaves an error with no cause without one", async () => {
+      const outer = new Error('outer', { cause: failed() });
+      const safe = await reported(outer);
+      expect(safe).toBe(outer);
+      expect((safe.cause as Error).message).toBe('Failed query: select 1 where a = ?');
+      expect((safe.cause as Error).stack).not.toContain('secret');
+      vi.mocked(Sentry.captureException).mockClear();
+      const plain = new Error('plain');
+      expect(await reported(plain)).toBe(plain);
+      expect(Object.hasOwn(plain, 'cause')).toBe(false);
+      const same = new Error('same', { cause: 'text' });
+      expect((await reportedAgain(same)).cause).toBe('text');
+    });
+
+    const reportedAgain = async (err: unknown) => {
+      vi.mocked(Sentry.captureException).mockClear();
+      return reported(err);
+    };
   });
 });

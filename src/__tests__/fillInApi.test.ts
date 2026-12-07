@@ -1,12 +1,20 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+// A failed cancel is reported through reportError; spied here so a test can see it without a Sentry client.
+vi.mock('../../api/_lib/sentry.js', async (importActual) => ({
+  ...(await importActual<typeof import('../../api/_lib/sentry')>()),
+  reportError: vi.fn(async () => {}),
+}));
 import { eq } from 'drizzle-orm';
 import seed from '../../test-fixtures/game-room.fixture.json';
 import type { CollectionGame } from '../../api/_db/collectionRules';
 import { fillInRuns, games } from '../../api/_db/schema';
 import { GithubError, githubClient, type GithubDeps, type JobInfo, type RunInfo } from '../../api/_lib/github';
-import { CLAIM_MS, startFillIn, type FillInDeps } from '../../api/_resolvers/fillIn';
+import { CLAIM_MS, fillInRun, forget, startFillIn, type FillInDeps } from '../../api/_resolvers/fillIn';
+import { reportError } from '../../api/_lib/sentry';
 import { removeGame } from '../../api/_resolvers/removal';
+import { approveRulebook, rulebookReview } from '../../api/_resolvers/rulebookReview';
 import { OWNER_COOKIE, testApi, type TestApi } from './helpers/api';
 import { importCollection } from './helpers/importCollection';
 import { meanwhile } from './helpers/meanwhile';
@@ -42,7 +50,10 @@ function fakeGithub(runs: Map<number, RunInfo | null> = new Map(), jobs: JobInfo
 }
 
 let api: TestApi;
-afterEach(() => api.close());
+afterEach(() => {
+  vi.mocked(reportError).mockClear();
+  return api.close();
+});
 
 /** The API with the collection imported, the wishlist's SETI, and `github` as GitHub (none for a preview). */
 async function withCollection(github: GithubDeps | null = fakeGithub(), now = () => 5000) {
@@ -226,6 +237,90 @@ describe('startFillIn', () => {
     expect(await rows()).toEqual([]);
   });
 
+  it('dispatches the whole run when called without toolsOnly', async () => {
+    const github = fakeGithub();
+    await withCollection(github);
+    await startFillIn(deps(await api.db(), github), 'azul');
+    expect(github.dispatch.mock.calls).toEqual([['azul', {}]]);
+  });
+
+  it('answers a conflict, starting nothing, when the tap that won the claim has already ended its run', async () => {
+    const runs = new Map<number, RunInfo | null>([[50, { id: 50, state: 'succeeded' }]]);
+    const github = fakeGithub(runs);
+    await withCollection(github);
+    const db = await api.db();
+    await db.insert(fillInRuns).values({ gameId: 'azul', runId: 50, startedAt: 1 });
+    runs.set(60, { id: 60, state: 'failed' });
+    const racing = meanwhile(db, 'update', async () => {
+      await db.update(fillInRuns).set({ runId: 60, startedAt: 2 }).where(eq(fillInRuns.gameId, 'azul'));
+    });
+    const lost = await startFillIn(deps(racing, github), 'azul').catch((err: unknown) => err);
+    expect(lost).toMatchObject({
+      message: 'Azul was just started or moved: look again',
+      extensions: { code: 'GAME_MOVED' },
+      status: 409,
+    });
+    expect(github.dispatch).not.toHaveBeenCalled();
+  });
+
+  it('answers the same conflict when the row that beat this tap is gone again', async () => {
+    const runs = new Map<number, RunInfo | null>([[50, { id: 50, state: 'succeeded' }]]);
+    const github = fakeGithub(runs);
+    await withCollection(github);
+    const db = await api.db();
+    await db.insert(fillInRuns).values({ gameId: 'azul', runId: 50, startedAt: 1 });
+    const racing = meanwhile(db, 'update', async () => {
+      await db.delete(fillInRuns).where(eq(fillInRuns.gameId, 'azul'));
+    });
+    await expect(startFillIn(deps(racing, github), 'azul')).rejects.toMatchObject({
+      extensions: { code: 'GAME_MOVED' },
+    });
+    expect(github.dispatch).not.toHaveBeenCalled();
+  });
+
+  it('claims nothing for a game that was removed since it was read', async () => {
+    const runs = new Map<number, RunInfo | null>([[50, { id: 50, state: 'succeeded' }]]);
+    const github = fakeGithub(runs);
+    await withCollection(github);
+    const db = await api.db();
+    await db.insert(fillInRuns).values({ gameId: 'azul', runId: 50, startedAt: 1 });
+    const racing = meanwhile(db, 'update', async () => {
+      await db.update(games).set({ status: 'removed' }).where(eq(games.id, 'azul'));
+    });
+    await expect(startFillIn(deps(racing, github), 'azul')).rejects.toMatchObject({
+      extensions: { code: 'NOT_LISTED' },
+    });
+    expect(github.dispatch).not.toHaveBeenCalled();
+    expect(await rows()).toEqual([{ gameId: 'azul', runId: 50, startedAt: 1 }]);
+  });
+
+  it('reports a failed cancel of a removed game’s run, naming it, and still answers the conflict', async () => {
+    const github = (await withCollection()) as ReturnType<typeof fakeGithub>;
+    const dispatched = github.dispatch.getMockImplementation()!;
+    github.dispatch.mockImplementation(async (game) => {
+      await removeGame({ db: api.db, runs: null }, 'azul');
+      return dispatched(game);
+    });
+    github.cancel.mockRejectedValue(new Error('GitHub down'));
+    const res = await asOwner(START, { id: 'azul' });
+    expect(codeOf(res)).toBe('GAME_MOVED');
+    expect(res.errors[0].message).toBe('Azul was moved or removed just now');
+    expect(reportError).toHaveBeenCalledTimes(1);
+    const [label, err] = vi.mocked(reportError).mock.calls[0] as [string, Error];
+    expect(label).toBe('startFillIn: cancelling a run for a removed game failed');
+    expect(err.message).toBe(`Azul (azul) was removed as its run ${RUN_URL(101)} started: cancel it in GitHub`);
+    expect((err.cause as Error).message).toBe('GitHub down');
+  });
+
+  it('says in words that the workflow is missing when GitHub answers 404 to the dispatch', async () => {
+    const github = (await withCollection()) as ReturnType<typeof fakeGithub>;
+    github.dispatch.mockRejectedValue(new GithubError('GitHub answered 404', 404));
+    const res = await asOwner(START, { id: 'azul' });
+    expect(res.errors[0].message).toBe(
+      "Couldn't start the run for Azul. GitHub can't find the fill-in workflow on main.",
+    );
+  });
+
   it('starts a run for a wishlist game (#456), and refuses a removed one and one that is gone, dispatching nothing', async () => {
     const github = (await withCollection()) as ReturnType<typeof fakeGithub>;
     const wishlist = await asOwner(START, { id: 'seti' });
@@ -324,6 +419,31 @@ describe('fillInRun', () => {
     expect((await asOwner(READ, { id: 'azul' })).errors[0].message).toBe(
       "Couldn't check the run. GitHub didn't answer properly.",
     );
+  });
+
+  it('says in words that the workflow is missing when GitHub answers 404 to the read', async () => {
+    const github = (await withCollection()) as ReturnType<typeof fakeGithub>;
+    await asOwner(START, { id: 'azul' });
+    github.run.mockRejectedValue(new GithubError('GitHub answered 404', 404));
+    expect((await asOwner(READ, { id: 'azul' })).errors[0].message).toBe(
+      "Couldn't check the run. GitHub can't find the fill-in workflow on main.",
+    );
+  });
+
+  it('reads a start in flight by the deployment’s clock, and by the real one where it has none', async () => {
+    const github = fakeGithub();
+    await withCollection(github);
+    const db = await api.db();
+    await db.insert(fillInRuns).values({ gameId: 'azul', runId: null, startedAt: 5000 });
+    expect((await fillInRun(deps(db, github, 5000 + CLAIM_MS - 1), 'azul')).state).toBe('running');
+    expect((await fillInRun(deps(db, github, 5000 + CLAIM_MS), 'azul')).state).toBe('none');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(5000 + CLAIM_MS - 1);
+      expect((await fillInRun({ db: async () => db, github }, 'azul')).state).toBe('running');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('is refused for a removed game, and read for a wishlist one (#456)', async () => {
@@ -479,6 +599,58 @@ describe('the rulebook under review', () => {
     expect(res.data).toMatchObject({ rulebookReview: { waiting: false, pictures: [], checks: [] } });
   });
 
+  it('takes a picture of 13 bytes that starts RIFF and has WEBP at 8, and none of 12, or with either word wrong', async () => {
+    for (const [page, waiting] of [
+      ['RIFF....WEBP', false],
+      ['RIFF....WEBPx', true],
+      ['XIFF....WEBPVP8 ', false],
+      ['RIFF....WEBQVP8 ', false],
+    ] as const) {
+      await started(reviewZip(reviewJson(), page));
+      const res = await asOwner(REVIEW, { id: 'azul' });
+      expect(res.data, page).toMatchObject({ rulebookReview: { waiting } });
+      await api.close();
+    }
+  });
+
+  it('reads at most 20 pictures, however many the artifact holds', async () => {
+    const pages = Object.fromEntries(Array.from({ length: 21 }, (_, n) => [`page-${n + 1}.webp`, WEBP]));
+    await started(zipOf({ 'review.json': reviewJson(), ...pages }));
+    const res = await asOwner(REVIEW, { id: 'azul' });
+    expect(res.errors).toEqual([]);
+    const { pictures } = (res.data as { rulebookReview: { pictures: string[] } }).rulebookReview;
+    expect(pictures.length).toBe(20);
+  });
+
+  it('reads nothing for a run that has not got its id yet, and nothing from GitHub where there is no token', async () => {
+    const github = await started(reviewZip());
+    const db = await api.db();
+    await db.update(fillInRuns).set({ runId: null }).where(eq(fillInRuns.gameId, 'azul'));
+    expect((await asOwner(REVIEW, { id: 'azul' })).data).toMatchObject({ rulebookReview: { waiting: false } });
+    expect(github.reviewZip).not.toHaveBeenCalled();
+    await db.update(fillInRuns).set({ runId: 101 }).where(eq(fillInRuns.gameId, 'azul'));
+    const none = deps(db, null);
+    expect(await rulebookReview(none, 'azul')).toMatchObject({ waiting: false, pictures: [] });
+    await expect(approveRulebook(none, 'azul', 'abcdef012345')).rejects.toMatchObject({
+      extensions: expect.objectContaining({ code: 'REVIEW_GONE' }),
+    });
+  });
+
+  it('answers a 502 in words when GitHub cannot give the review, with the status when it has one', async () => {
+    const github = await started(reviewZip());
+    github.reviewZip.mockRejectedValue(new GithubError('GitHub answered 404', 404));
+    const gone = await asOwner(REVIEW, { id: 'azul' });
+    expect([gone.status, codeOf(gone), gone.errors[0].message]).toEqual([
+      502,
+      'GITHUB_UNAVAILABLE',
+      "Couldn't read the rulebook's review (GitHub answered 404).",
+    ]);
+    github.reviewZip.mockRejectedValue(new Error('socket hang up'));
+    expect((await asOwner(REVIEW, { id: 'azul' })).errors[0].message).toBe("Couldn't read the rulebook's review.");
+    github.reviewZip.mockRejectedValue(new GithubError('no status', null));
+    expect((await asOwner(REVIEW, { id: 'azul' })).errors[0].message).toBe("Couldn't read the rulebook's review.");
+  });
+
   it('waits for nothing before any run, and only the owner may ask', async () => {
     await withCollection();
     expect((await asOwner(REVIEW, { id: 'azul' })).data).toMatchObject({ rulebookReview: { waiting: false } });
@@ -522,5 +694,44 @@ describe('the rulebook under review', () => {
     expect(github.dispatch).toHaveBeenCalledTimes(1);
     await withCollection(null);
     expect((await asOwner(REVIEW, { id: 'azul' })).data).toMatchObject({ rulebookReview: { waiting: false } });
+  });
+});
+
+describe('forget, which closes a game’s review', () => {
+  const ROW = { gameId: 'azul', runId: 101, startedAt: 5000 };
+
+  it('is refused where there is no GitHub, with its own code', async () => {
+    await withCollection(null);
+    const err = await forget(deps(await api.db(), null), 'azul').catch((e: unknown) => e);
+    expect(err).toMatchObject({ status: 503, extensions: { code: 'NOT_AVAILABLE' } });
+  });
+
+  it('answers none, reading nothing, for a game with no run', async () => {
+    const github = (await withCollection()) as Fake;
+    expect(await forget(deps(await api.db(), github), 'azul')).toMatchObject({ state: 'none' });
+    expect(github.run).not.toHaveBeenCalled();
+  });
+
+  it('refuses while the run is still going, keeping its row, by the deployment’s clock', async () => {
+    const runs = new Map<number, RunInfo | null>([[101, { id: 101, state: 'running' }]]);
+    const github = (await withCollection(fakeGithub(runs))) as Fake;
+    const db = await api.db();
+    await db.insert(fillInRuns).values(ROW);
+    const err = await forget(deps(db, github), 'azul').catch((e: unknown) => e);
+    expect(err).toMatchObject({ status: 409, extensions: { code: 'GAME_MOVED' } });
+    // A start still in flight counts as going by the clock given, not the real one.
+    await db.update(fillInRuns).set({ runId: null }).where(eq(fillInRuns.gameId, 'azul'));
+    const inFlight = await forget(deps(db, github, 5001), 'azul').catch((e: unknown) => e);
+    expect(inFlight).toMatchObject({ status: 409, extensions: { code: 'GAME_MOVED' } });
+    expect(await rows()).toHaveLength(1);
+  });
+
+  it('forgets an ended run, and only that row', async () => {
+    const runs = new Map<number, RunInfo | null>([[101, { id: 101, state: 'succeeded' }]]);
+    const github = (await withCollection(fakeGithub(runs))) as Fake;
+    const db = await api.db();
+    await db.insert(fillInRuns).values([ROW, { gameId: 'seti', runId: 102, startedAt: 5000 }]);
+    expect(await forget(deps(db, github), 'azul')).toMatchObject({ state: 'none' });
+    expect((await rows()).map((r) => r.gameId)).toEqual(['seti']);
   });
 });

@@ -11,8 +11,11 @@ vi.mock('@sentry/node', () => ({
 }));
 
 import * as Sentry from '@sentry/node';
-import { NoRulesText } from '../../api/_lib/rulesAssistant';
-import { MAX_HISTORY, type ChatDeps } from '../../api/_resolvers/chat';
+import { NoRulesText, RULES_ANSWER_TOKENS, RULES_ASSISTANT_MAX_TOKENS } from '../../api/_lib/rulesAssistant';
+import type { AnswerChunk } from '../../api/_lib/rulesAssistant';
+import { askRules, MAX_HISTORY, type ChatDeps } from '../../api/_resolvers/chat';
+import { answerCost } from '../../api/_lib/spend';
+import { ApiError } from '../../api/_resolvers/errors';
 import type { RateLimiter } from '../../api/_lib/rateLimit';
 import { HISTORY_SENT } from '../components/RulesChat';
 import { refusing, sseEvents, testApi, type GqlError, type TestApi } from './helpers/api';
@@ -661,5 +664,188 @@ describe('the rules assistant spend budget', () => {
     const { api } = chatApi({ spend });
     await ask(api, question);
     expect(spend.add).not.toHaveBeenCalled();
+  });
+});
+
+// askRules called as the resolver calls it, so what the API's own typed
+// arguments keep out (a history entry that is not an object, a part that is
+// not a string) and what it adds (a deferred charge) can be seen.
+describe('askRules called directly', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const usage = (input: number, output: number) => ({ input, cacheWrite: 0, cacheRead: 0, output });
+
+  function direct(
+    chunks: AnswerChunk[] | (() => AsyncIterable<AnswerChunk>) = [{ text: 'Hello' }],
+    over: Partial<ChatDeps> = {},
+  ) {
+    const streamRulesAnswer = vi.fn<ChatDeps['streamRulesAnswer']>(async () =>
+      typeof chunks === 'function'
+        ? chunks()
+        : (async function* () {
+            yield* chunks;
+          })(),
+    );
+    const deps: ChatDeps = {
+      limiter: null,
+      dailyLimiter: null,
+      spend: null,
+      assembleRulesText: async () => 'the rules',
+      streamRulesAnswer,
+      ...over,
+    };
+    return { deps, streamRulesAnswer };
+  }
+
+  async function collect(stream: Promise<AsyncGenerator<string>>) {
+    const out: string[] = [];
+    for await (const chunk of await stream) out.push(chunk);
+    return out;
+  }
+
+  const refusal = (promise: Promise<unknown>) =>
+    promise.then(
+      () => {
+        throw new Error('expected a refusal');
+      },
+      (err: unknown) => {
+        if (err instanceof ApiError) return [err.status, err.message];
+        throw err;
+      },
+    );
+
+  it('refuses a history entry that is not an object, or has a bad role or content, whatever the others are', async () => {
+    const { deps, streamRulesAnswer } = direct();
+    const bad: unknown[] = [
+      null,
+      undefined,
+      'user',
+      5,
+      { role: 'system', content: 'x' },
+      { role: 'user', content: 5 },
+      { role: 'user' },
+      { content: 'x' },
+    ];
+    for (const entry of bad) {
+      const history = [{ role: 'user', content: 'fine' }, entry];
+      expect(
+        await refusal(askRules(deps, 'ip', { slug: 'catan', message: 'hi', history })),
+        JSON.stringify(entry) ?? 'undefined',
+      ).toEqual([400, 'each history entry needs a valid role and string content']);
+    }
+    expect(streamRulesAnswer).not.toHaveBeenCalled();
+  });
+
+  it('takes both roles, exactly MAX_HISTORY entries, and exactly the most content a history may hold', async () => {
+    const { deps, streamRulesAnswer } = direct();
+    const most = RULES_ANSWER_TOKENS * MAX_HISTORY * 4;
+    const history = Array.from({ length: MAX_HISTORY }, (_, i) => ({
+      role: i % 2 ? 'model' : 'user',
+      content: 'x'.repeat(most / MAX_HISTORY),
+    }));
+    await collect(askRules(deps, 'ip', { slug: 'catan', message: 'hi', history }));
+    expect(streamRulesAnswer.mock.calls[0][0].history).toEqual(history);
+    expect(
+      await refusal(
+        askRules(deps, 'ip', {
+          slug: 'catan',
+          message: 'hi',
+          history: [...history.slice(1), { role: 'user', content: 'x'.repeat(most / MAX_HISTORY + 1) }],
+        }),
+      ),
+    ).toEqual([400, 'history content is too long']);
+  });
+
+  it('refuses a list of parts when any one is not a rulebook name, or not a string at all', async () => {
+    const { deps } = direct();
+    for (const parts of [['catan', '../bad'], ['../bad', 'catan'], ['catan', 5], [5]]) {
+      expect(await refusal(askRules(deps, 'ip', { slug: 'catan', message: 'hi', parts }))).toEqual([
+        400,
+        'parts must be a list of rulebook names',
+      ]);
+    }
+  });
+
+  it('hands the limiter the request’s defer, and tells Sentry the game and the question’s size', async () => {
+    const limiter = { limit: vi.fn(async () => ({ success: true })) };
+    const { deps } = direct([{ text: 'Hi' }], { limiter });
+    const defer = vi.fn();
+    const history = [
+      { role: 'user', content: 'a' },
+      { role: 'model', content: 'b' },
+    ];
+    await collect(askRules(deps, 'ip', { slug: 'catan', message: 'How many?', history }, defer));
+    expect(limiter.limit).toHaveBeenCalledWith('ip', defer);
+    expect(Sentry.setTag).toHaveBeenCalledWith('game_slug', 'catan');
+    expect(Sentry.setContext).toHaveBeenCalledWith('chat', { slug: 'catan', messageLength: 9, historyLength: 2 });
+    await collect(askRules(deps, 'ip', { slug: 'catan', message: 'hi' }, defer));
+    expect(Sentry.setContext).toHaveBeenLastCalledWith('chat', { slug: 'catan', messageLength: 2, historyLength: 0 });
+  });
+
+  it('yields only the text, whatever comes between it and the end, and the note after a stop a later chunk does not unsay', async () => {
+    const { deps } = direct([
+      { text: 'a' },
+      { text: undefined },
+      { text: '' },
+      { stop: 'max_tokens' },
+      { usage: usage(1, 1) },
+      { text: 'b' },
+    ]);
+    expect(await collect(askRules(deps, 'ip', { slug: 'catan', message: 'hi' }))).toEqual([
+      'a',
+      'b',
+      '\n\n_(Answer cut off — please try again.)_',
+    ]);
+    expect(Sentry.captureMessage).not.toHaveBeenCalled();
+  });
+
+  it('yields nothing at all for an answer with no text that finished or never said why it stopped', async () => {
+    for (const chunks of [[], [{ stop: 'end_turn' }], [{ text: '' }]]) {
+      const { deps } = direct(chunks);
+      expect(await collect(askRules(deps, 'ip', { slug: 'catan', message: 'hi' }))).toEqual([]);
+    }
+  });
+
+  it('charges with no defer to hand it to, and with no meter to charge at all, and ends a stream that cannot be returned', async () => {
+    const added: number[] = [];
+    const spend = { allowed: async () => true, add: vi.fn(async (micros: number) => void added.push(micros)) };
+    const chunks = [{ usage: usage(10_000, 1) }, { text: 'Seven.' }, { usage: usage(10_000, 200), stop: 'end_turn' }];
+    expect(await collect(askRules(direct(chunks, { spend }).deps, 'ip', { slug: 'catan', message: 'hi' }))).toEqual([
+      'Seven.',
+    ]);
+    await vi.waitFor(() => expect(added).toEqual([1100]));
+    // No meter: the same answer is simply not charged.
+    expect(await collect(askRules(direct(chunks).deps, 'ip', { slug: 'catan', message: 'hi' }))).toEqual(['Seven.']);
+    // A stream with no `return`, as a plain iterator has none.
+    const plain = () => {
+      const queue = [{ text: 'Plain' }];
+      return {
+        [Symbol.asyncIterator]: () => ({
+          next: async () =>
+            queue.length ? { done: false as const, value: queue.shift()! } : { done: true as const, value: undefined },
+        }),
+      };
+    };
+    expect(await collect(askRules(direct(plain).deps, 'ip', { slug: 'catan', message: 'hi' }))).toEqual(['Plain']);
+  });
+
+  it('charges an answer that ended with no text at all, as it used', async () => {
+    const added: number[] = [];
+    const spend = { allowed: async () => true, add: vi.fn(async (micros: number) => void added.push(micros)) };
+    const { deps } = direct([{ usage: usage(10_000, 200), stop: 'end_turn' }], { spend });
+    const defer = vi.fn();
+    expect(await collect(askRules(deps, 'ip', { slug: 'catan', message: 'hi' }, defer))).toEqual([]);
+    expect(added).toEqual([1100]);
+    expect(defer).toHaveBeenCalledTimes(1);
+  });
+
+  it('charges the output it used, when over the cap, for an answer that never said why it stopped', async () => {
+    const added: number[] = [];
+    const spend = { allowed: async () => true, add: vi.fn(async (micros: number) => void added.push(micros)) };
+    const { deps } = direct([{ usage: usage(20_000, RULES_ASSISTANT_MAX_TOKENS + 10) }], { spend });
+    await collect(askRules(deps, 'ip', { slug: 'catan', message: 'hi' }));
+    expect(added).toEqual([answerCost(usage(20_000, RULES_ASSISTANT_MAX_TOKENS + 10))]);
   });
 });

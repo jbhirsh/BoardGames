@@ -7,10 +7,17 @@ vi.mock('../../api/_lib/sentry.js', async (importActual) => ({
   ...(await importActual<typeof import('../../api/_lib/sentry')>()),
   reportError: vi.fn(async () => {}),
 }));
+// A lookup that throws is captured through Sentry: spied here, the rest real.
+const sentry = vi.hoisted(() => ({ captureException: vi.fn() }));
+vi.mock('@sentry/node', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@sentry/node')>()),
+  captureException: sentry.captureException,
+}));
 import { eq, ne } from 'drizzle-orm';
 import {
   addGame,
   decideSuggestion,
+  boxArtCovers,
   editGame,
   openEmailed,
   pendingList,
@@ -28,10 +35,13 @@ import { bggInfo, games, ownerAwards, rulebooks, suggestions } from '../../api/_
 import { resendMailer, type Mail } from '../../api/_lib/mail';
 import { reportError } from '../../api/_lib/sentry';
 import { parseThing, type GameDetails, type LookupResult } from '../../api/_lib/bgg';
-import { MINS_MAX, NOTE_MAX, PLAYERS_MAX } from '../../api/_lib/limits';
+import { artPath, contentHash } from '../../api/_lib/blobFiles';
+import { MINS_MAX, NOTE_MAX, PLAYERS_MAX, SHORT_MAX } from '../../api/_lib/limits';
+import { inferGroup, inferSectionFromEdit } from '../../api/_lib/section';
 import { abortReason } from './helpers/abortReason';
 import { testDb, type TestDb } from './helpers/testDb';
 import { curated, pendingRow, seed } from './helpers/rows';
+import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 
 type Found = Omit<GameDetails, 'categories' | 'mechanics' | 'section'> & Partial<GameDetails>;
 const found = (details: Found): LookupResult => ({
@@ -499,6 +509,13 @@ describe('the emailed pages', () => {
     expect((await refusal(previewEmailed(deps({ lookup }), item, 'x'))).extensions).toMatchObject({ code: 'BAD_NAME' });
     expect(await previewEmailed(deps({ lookup }), { ...item, status: 'approved' }, undefined)).toBeNull();
     expect(await previewEmailed(deps(), item, undefined)).toBeNull();
+  });
+
+  it('previews an emailed link with a null correction as the friend’s own name', async () => {
+    const lookup = vi.fn(async (): Promise<LookupResult> => ({ outcome: 'no-match' }));
+    const item = await openEmailed(deps(), 'sug-aaaaaa');
+    expect(await previewEmailed(deps({ lookup }), item, null)).toEqual({ outcome: 'no-match' });
+    expect(lookup).toHaveBeenCalledWith('Wingspan');
   });
 });
 
@@ -1037,5 +1054,720 @@ describe('BoardGameGeek token problems', () => {
     expect(await previewGame(deps(), 'Azul')).toEqual({ outcome: 'unavailable' });
     expect(reportError).not.toHaveBeenCalled();
     expect((await refusal(previewGame(deps(), 'x'))).status).toBe(400);
+  });
+});
+
+/** Previewed details, as the add form sends them back. */
+const PREVIEWED = {
+  bggId: WINGSPAN.bggId,
+  year: WINGSPAN.year,
+  min: WINGSPAN.min,
+  max: WINGSPAN.max,
+  mins: WINGSPAN.mins,
+  desc: WINGSPAN.desc,
+  kw: WINGSPAN.kw,
+  img: WINGSPAN.img,
+};
+const add = (details: unknown, over: Partial<SuggestionsDeps> = {}) =>
+  addGame(deps({ item: async () => null, ...over }), { game: 'Wingspan', name: 'Jess', details });
+const refused = async (details: unknown) => {
+  const err = await refusal(add(details));
+  expect(await rows()).toMatchObject({ games: [], suggestions: [] });
+  return err.message;
+};
+
+describe('the details an add or an approval is sent with', () => {
+  it.each([
+    [{ ...PREVIEWED, min: 2.5 }, 'players must be whole numbers from 1 to 99, min at most max'],
+    [{ ...PREVIEWED, min: 0 }, 'players must be whole numbers from 1 to 99, min at most max'],
+    [{ ...PREVIEWED, min: 100, max: 99 }, 'players must be whole numbers from 1 to 99, min at most max'],
+    [{ ...PREVIEWED, max: 100 }, 'players must be whole numbers from 1 to 99, min at most max'],
+    [{ ...PREVIEWED, max: 'many' }, 'players must be whole numbers from 1 to 99, min at most max'],
+    [{ ...PREVIEWED, mins: -1 }, 'minutes must be a whole number from 0 to 600'],
+    [{ ...PREVIEWED, mins: 601 }, 'minutes must be a whole number from 0 to 600'],
+    [{ ...PREVIEWED, mins: 2.5 }, 'minutes must be a whole number from 0 to 600'],
+    [{ ...PREVIEWED, mins: '90' }, 'minutes must be a whole number from 0 to 600'],
+    [{ ...PREVIEWED, desc: 5 }, 'description must be at most 5000 characters'],
+    [{ ...PREVIEWED, desc: 'x'.repeat(5001) }, 'description must be at most 5000 characters'],
+    [{ ...PREVIEWED, desc: 'bell\u0007' }, 'description must be at most 5000 characters'],
+    [{ ...PREVIEWED, kw: 'strategy' }, 'keywords must be a short list of keyword ids'],
+    [{ ...PREVIEWED, kw: Array(21).fill('strategy') }, 'keywords must be a short list of keyword ids'],
+    [{ ...PREVIEWED, bggId: 2.5 }, 'bggId must be a positive whole number'],
+    [{ ...PREVIEWED, year: '2019' }, 'year must be a whole number'],
+    [{ ...PREVIEWED, year: -10_000 }, 'year must be a whole number'],
+    [{ ...PREVIEWED, section: 'bogus' }, 'unknown wishlist type'],
+    [{ ...PREVIEWED, section: 7 }, 'unknown wishlist type'],
+    [{ ...PREVIEWED, weight: 0.9 }, 'weight must be from 1 to 5'],
+    [{ ...PREVIEWED, weight: 5.1 }, 'weight must be from 1 to 5'],
+    [{ ...PREVIEWED, weight: '3' }, 'weight must be from 1 to 5'],
+  ])('refuses %o', async (details, message) => {
+    expect(await refused(details)).toBe(message);
+  });
+
+  it('takes the edges of every limit, and leaves out what it is not sent', async () => {
+    const img = `https://cf.geekdo-images.com/${'x'.repeat(500 - 'https://cf.geekdo-images.com/'.length)}`;
+    expect(img).toHaveLength(500);
+    const edge = { ...PREVIEWED, min: 99, max: 99, mins: 600, year: -9999, kw: Array(20).fill('strategy'), img };
+    await add({ ...edge, desc: 'x'.repeat(5000), weight: 5, section: 'party' });
+    const [stored] = (await rows()).games;
+    expect(stored).toMatchObject({
+      minPlayers: 99,
+      maxPlayers: 99,
+      players: '99+',
+      minutes: 600,
+      year: -9999,
+      image: img,
+      keywords: ['strategy'],
+      section: 'party',
+      bggId: 266192,
+    });
+    expect(stored.description).toHaveLength(5000);
+    expect((await rows()).info[0].weight).toBe(5);
+    await db.db.delete(suggestions).where(ne(suggestions.id, ''));
+    await db.db.delete(games).where(ne(games.id, ''));
+    await add({ min: 1, max: 1, mins: 1, desc: 'A', kw: [], weight: 1, year: 9999 });
+    expect((await rows()).games.map((g) => [g.year, g.image, g.bggId, g.section, g.players, g.dur])).toEqual([
+      [9999, null, null, null, '1', '1 min'],
+    ]);
+  });
+
+  it.each([
+    [{ min: 3, max: 99 }, '3+'],
+    [{ min: 3, max: 98 }, '3–98'],
+    [{ min: 3, max: 3 }, '3'],
+    [{ min: 2, max: 4 }, '2–4'],
+  ])('words the players of %o as %s', async (players, label) => {
+    await add({ ...PREVIEWED, ...players });
+    expect((await rows()).games[0].players).toBe(label);
+  });
+
+  it('words no playing time as none, and any as its minutes', async () => {
+    await add({ ...PREVIEWED, mins: 0 });
+    expect((await rows()).games[0]).toMatchObject({ dur: null, minutes: 0 });
+  });
+
+  it('asks BGG for a summary only for details that name an entry', async () => {
+    const item = vi.fn(async () => null);
+    await add({ min: 1, max: 4, mins: 30, desc: '', kw: [] }, { item });
+    expect(item).not.toHaveBeenCalled();
+    expect((await rows()).info).toEqual([]);
+  });
+
+  it('cuts what BGG sends to the table, and keeps only the awards that are filled in', async () => {
+    const item = vi.fn(async () => ({
+      name: 'N'.repeat(250),
+      honours: [
+        { name: '  ', year: 2000, result: 'Winner' },
+        { name: 'Blank result', year: 2001, result: '  ' },
+        { name: 'A'.repeat(250), year: 2002, result: 'R'.repeat(60) },
+      ],
+    }));
+    await add(PREVIEWED, { item });
+    const [info] = (await rows()).info;
+    expect(info.name).toBe('N'.repeat(200));
+    expect(info.summary).toBeNull();
+    expect(info.honours).toEqual([{ name: 'A'.repeat(200), year: 2002, result: 'R'.repeat(40) }]);
+  });
+
+  it("refreshes a stored row with BGG's answer, keeping a weight BGG did not send", async () => {
+    await db.db
+      .insert(bggInfo)
+      .values({ bggId: 266192, name: 'Old name', summary: 'Old.', honours: [], weight: 3.3, fetchedAt: 1 });
+    const item = async () => ({ name: 'Wingspan', summary: 'New.', honours: [] });
+    await add(PREVIEWED, { item });
+    expect((await rows()).info).toEqual([
+      {
+        bggId: 266192,
+        name: 'Wingspan',
+        summary: 'New.',
+        honours: [],
+        honoursFrom: null,
+        weight: 3.3,
+        fetchedAt: 5000,
+      },
+    ]);
+  });
+
+  it('replaces a stored weight with a new one, and leaves a stored name when BGG sent none', async () => {
+    await db.db
+      .insert(bggInfo)
+      .values({ bggId: 266192, name: 'Kept name', summary: 'Kept.', honours: [], weight: 3.3, fetchedAt: 1 });
+    await add({ ...PREVIEWED, weight: 2.5 });
+    expect((await rows()).info).toEqual([
+      { bggId: 266192, name: 'Kept name', summary: 'Kept.', honours: [], honoursFrom: null, weight: 2.5, fetchedAt: 1 },
+    ]);
+  });
+});
+
+describe('what an approval or add does when nothing was looked up', () => {
+  it('saves a game with no details when there is no lookup, saying nothing of one', async () => {
+    const added = await addGame(deps({ lookup: null }), { game: 'Azul', name: 'Jess' });
+    expect(added).toEqual({
+      item: {
+        id: 'sug-bbbbbb',
+        game: 'Azul',
+        name: 'Jess',
+        note: '',
+        status: 'approved',
+        createdAt: 5000,
+        decidedAt: 5000,
+        source: 'owner',
+      },
+    });
+    await seed(db.db, { suggestionRows: [pendingRow()] });
+    const decided = await decideSuggestion(deps({ lookup: null }), { id: 'sug-aaaaaa', decision: 'approve' });
+    expect(decided.lookup).toBeUndefined();
+    expect(decided.item?.status).toBe('approved');
+    expect((await rows()).games.map((g) => [g.id, g.bggId])).toEqual([
+      ['sug-bbbbbb', null],
+      ['sug-aaaaaa', null],
+    ]);
+  });
+
+  it('keeps what BGG found for an added game, and for one an owner-made suggestion became', async () => {
+    await addGame(deps({ lookup: async () => found(WINGSPAN) }), { game: 'Wingspan', name: 'Jess' });
+    expect((await rows()).info.map((i) => [i.bggId, i.name, i.summary])).toEqual([
+      [266192, 'Wingspan', 'Attract birds.'],
+    ]);
+    await seed(db.db, { suggestionRows: [pendingRow({ id: 'sug-cccccc', gameName: 'Azul', source: 'owner' })] });
+    await decideSuggestion(deps(), { id: 'sug-cccccc', decision: 'approve' });
+    expect((await rows()).games.find((g) => g.id === 'sug-cccccc')?.suggestedBy).toBeNull();
+  });
+
+  it('refuses a decided suggestion before looking anything up', async () => {
+    await seed(db.db, { suggestionRows: [pendingRow({ status: 'denied' })] });
+    const lookup = vi.fn(async () => found(WINGSPAN));
+    const err = await refusal(decideSuggestion(deps({ lookup }), { id: 'sug-aaaaaa', decision: 'approve', game: 'x' }));
+    expect([err.status, err.message]).toEqual([409, 'Wingspan was already denied']);
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
+  it('names what a suggestion became when it was decided, or deleted, meanwhile', async () => {
+    await seed(db.db, { suggestionRows: [pendingRow()] });
+    const racing = (change: () => Promise<unknown>) =>
+      new Proxy(db.db, {
+        get(target, key) {
+          const value = Reflect.get(target, key) as unknown;
+          if (key !== 'transaction') return value;
+          return async (run: Parameters<LibSQLDatabase['transaction']>[0]) => {
+            await change();
+            return target.transaction(run);
+          };
+        },
+      });
+    const decidedMeanwhile = racing(() =>
+      db.db.update(suggestions).set({ status: 'approved' }).where(eq(suggestions.id, 'sug-aaaaaa')),
+    );
+    const first = await refusal(
+      decideSuggestion(deps({ db: async () => decidedMeanwhile }), { id: 'sug-aaaaaa', decision: 'deny' }),
+    );
+    expect(first.message).toBe('Wingspan was already approved');
+    await db.db.update(suggestions).set({ status: 'pending' }).where(eq(suggestions.id, 'sug-aaaaaa'));
+    const deletedMeanwhile = racing(() => db.db.delete(suggestions).where(eq(suggestions.id, 'sug-aaaaaa')));
+    const second = await refusal(
+      decideSuggestion(deps({ db: async () => deletedMeanwhile }), { id: 'sug-aaaaaa', decision: 'deny' }),
+    );
+    expect(second.message).toBe('Wingspan was already decided');
+  });
+
+  it('shows no decision time for a suggestion still waiting', async () => {
+    await seed(db.db, { suggestionRows: [pendingRow()] });
+    expect(await pendingList(deps())).toEqual([
+      {
+        id: 'sug-aaaaaa',
+        game: 'Wingspan',
+        name: 'Alex',
+        note: '',
+        status: 'pending',
+        createdAt: 1000,
+        source: 'friend',
+      },
+    ]);
+  });
+});
+
+describe('input that is not text', () => {
+  it('is refused by name, game and id rather than read', async () => {
+    expect((await refusal(suggestGame(deps(), { game: 'Azul', name: 123 }))).status).toBe(400);
+    expect((await refusal(suggestGame(deps(), { game: 123, name: 'Sam' }))).status).toBe(400);
+    expect((await suggestGame(deps(), { game: 'Azul', name: 'Sam', note: 123 })).note).toBe('');
+    const id = ['sug-aaaaaa'];
+    await seed(db.db, { suggestionRows: [pendingRow()], gameRows: [curated()] });
+    expect((await refusal(decideSuggestion(deps(), { id, decision: 'deny' }))).message).toBe('invalid id');
+    expect((await refusal(openEmailed(deps(), id))).status).toBe(400);
+    expect((await refusal(editGame(deps(), { id: ['seti'], game: 'SETI' }))).message).toBe('invalid id');
+  });
+
+  it('is trimmed, and held to the limits at their edges', async () => {
+    expect((await suggestGame(deps(), { game: 'Go', name: '  Sam  ', note: 'n'.repeat(200) })).name).toBe('Sam');
+    await db.db.delete(suggestions).where(ne(suggestions.id, ''));
+    expect((await suggestGame(deps(), { game: 'g'.repeat(80), name: 'Sam' })).game).toBe('g'.repeat(80));
+    expect((await refusal(suggestGame(deps(), { game: 'g'.repeat(81), name: 'Sam' }))).status).toBe(400);
+    expect((await refusal(suggestGame(deps(), { game: 'Azul', name: 'Sam', note: 'n'.repeat(201) }))).status).toBe(400);
+    expect((await refusal(suggestGame(deps(), { game: 'Az\u0007ul', name: 'Sam' }))).status).toBe(400);
+  });
+
+  it("keeps the typed spelling when BGG's differs only by something not allowed in a name", async () => {
+    const spelling = async () => 'Azul\u0007';
+    expect((await suggestGame(deps({ spelling }), { game: 'azul', name: 'Sam' })).game).toBe('azul');
+  });
+});
+
+describe('suggestGame beside other games', () => {
+  it("is not held up by another game's waiting suggestion, and leaves another game's unsent one alone", async () => {
+    await seed(db.db, {
+      suggestionRows: [pendingRow(), pendingRow({ id: 'sug-uuuuuu', gameName: 'Root', name: 'Sam', status: 'unsent' })],
+    });
+    const item = await suggestGame(deps(), { game: 'Azul', name: 'Sam' });
+    expect(item.id).toBe('sug-bbbbbb');
+    expect((await rows()).suggestions.map((r) => [r.id, r.gameName, r.status]).sort()).toEqual([
+      ['sug-aaaaaa', 'Wingspan', 'pending'],
+      ['sug-bbbbbb', 'Azul', 'pending'],
+      ['sug-uuuuuu', 'Root', 'unsent'],
+    ]);
+  });
+});
+
+describe('the clock and the ids when none is given', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('stamp an add, a suggestion and a move of entry with the real time and a minted id', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(123_456);
+    const own = deps({ now: undefined, randomId: undefined });
+    const added = await addGame(own, { game: 'Azul', name: 'Jess' });
+    expect(added.item).toMatchObject({ createdAt: 123_456, decidedAt: 123_456 });
+    expect(added.item?.id).toMatch(/^sug-[0-9a-f]{12}$/);
+    const suggested = await suggestGame(own, { game: 'Root', name: 'Sam' });
+    expect(suggested.createdAt).toBe(123_456);
+    expect(suggested.id).toMatch(/^sug-[0-9a-f]{12}$/);
+    await seed(db.db, { suggestionRows: [pendingRow()] });
+    const decided = await decideSuggestion(own, { id: 'sug-aaaaaa', decision: 'deny' });
+    expect(decided.item?.decidedAt).toBe(123_456);
+    await seed(db.db, { gameRows: [curated()] });
+    const lookupById = async () => found({ ...WINGSPAN, bggId: 5 });
+    await editGame(deps({ now: undefined, lookupById }), { id: 'seti', details: { bgg: '5' } });
+    expect((await rows()).info.find((i) => i.bggId === 5)?.fetchedAt).toBe(123_456);
+  });
+});
+
+describe('BoardGameGeek failures that report', () => {
+  it('capture a throw as an exception, and an unavailable answer with no cause as nothing', async () => {
+    sentry.captureException.mockClear();
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const boom = new Error('boom');
+    await previewGame(
+      deps({
+        lookup: async () => {
+          throw boom;
+        },
+      }),
+      'Azul',
+    );
+    expect(sentry.captureException).toHaveBeenCalledExactlyOnceWith(boom);
+    errSpy.mockClear();
+    sentry.captureException.mockClear();
+    await previewGame(deps({ lookup: async () => ({ outcome: 'unavailable' }) }), 'Azul');
+    await previewGame(deps({ lookup: async () => ({ outcome: 'no-match' }) }), 'Azul');
+    expect(sentry.captureException).not.toHaveBeenCalled();
+    expect(errSpy).not.toHaveBeenCalled();
+    errSpy.mockRestore();
+  });
+});
+
+describe('editGame, details and names', () => {
+  const CONTAINER = { ...WINGSPAN, bggId: 453740, name: 'Container', min: 3, max: 5, mins: 90, desc: 'Ports.' };
+  beforeEach(() => seed(db.db, { gameRows: [curated({ keywords: ['party'], section: 'party' })] }));
+
+  const stored = async () => (await db.db.select().from(games).where(eq(games.id, 'seti')))[0];
+
+  it('edits a game in any place but refuses a removed one, saying it is off the list', async () => {
+    await seed(db.db, {
+      gameRows: [
+        curated({ id: 'azul', name: 'Azul', bggId: 1, status: 'owned', short: 's', collectionGroup: 'coop' }),
+        curated({ id: 'gone', name: 'Gone', bggId: 2, status: 'removed' }),
+      ],
+    });
+    expect(await editGame(deps(), { id: 'azul', game: 'Azul 2' })).toEqual({ id: 'azul', name: 'Azul 2' });
+    const err = await refusal(editGame(deps(), { id: 'gone', game: 'Gone 2' }));
+    expect([err.status, err.message]).toEqual([409, 'Gone is taken off the list']);
+  });
+
+  it('refuses a name too short or of the wrong type, and takes a spelling of its own name', async () => {
+    const err = await refusal(editGame(deps(), { id: 'seti', game: 'x' }));
+    expect([err.status, err.message]).toEqual([400, 'game must be 2–80 characters']);
+    const renamed = await editGame(deps(), { id: 'seti', game: 'seti: SEARCH for extraterrestrial intelligence' });
+    expect(renamed.name).toBe('seti: SEARCH for extraterrestrial intelligence');
+  });
+
+  it('takes a null bgg as no entry to move to', async () => {
+    const lookupById = vi.fn(async () => found(CONTAINER));
+    await editGame(deps({ lookupById }), { id: 'seti', details: { bgg: null, min: 2 } });
+    expect(lookupById).not.toHaveBeenCalled();
+    expect(await stored()).toMatchObject({ minPlayers: 2, bggId: 418059 });
+  });
+
+  // What the owner changed stays whole (players, time and text each as a unit); the rest is BGG's.
+  it.each([
+    ['min', { min: 2 }, { minPlayers: 2, maxPlayers: 4 }],
+    ['max', { max: 3 }, { minPlayers: 1, maxPlayers: 3 }],
+    ['time', { mins: 45 }, { minutes: 45 }],
+    ['text', { desc: 'Mine.' }, { description: 'Mine.' }],
+  ])('keeps only the %s the owner changed when moving to an entry', async (_what, change, kept) => {
+    const lookupById = async () => found(CONTAINER);
+    await editGame(deps({ lookupById }), { id: 'seti', details: { bgg: '453740', ...change } });
+    const bggs = { minPlayers: 3, maxPlayers: 5, minutes: 90, description: 'Ports.' };
+    expect(await stored()).toMatchObject({ ...bggs, ...kept });
+  });
+
+  it('words the players and time of an edit, none for no minutes', async () => {
+    const words = async (details: object) => {
+      await editGame(deps(), { id: 'seti', details });
+      const row = await stored();
+      return [row.players, row.dur];
+    };
+    expect(await words({ min: 2 })).toEqual(['2–4', '40–160 min']);
+    expect(await words({ max: 5 })).toEqual(['2–5', '40–160 min']);
+    expect(await words({ mins: 90 })).toEqual(['2–5', '40–90 min']);
+    expect(await words({ mins: 0 })).toEqual(['2–5', null]);
+  });
+
+  it("renames a stored BGG row to the entry's own name, and falls back to the game's when it has none", async () => {
+    await db.db.insert(bggInfo).values({ bggId: 453740, name: 'Old name', honours: [], fetchedAt: 1 });
+    await editGame(deps({ lookupById: async () => found(CONTAINER) }), { id: 'seti', details: { bgg: '453740' } });
+    expect((await rows()).info.map((i) => [i.bggId, i.name])).toEqual([[453740, 'Container']]);
+    await db.db.delete(bggInfo).where(ne(bggInfo.bggId, 0));
+    await editGame(deps({ lookupById: async () => found({ ...CONTAINER, bggId: 7, name: '' }) }), {
+      id: 'seti',
+      details: { bgg: '7' },
+    });
+    expect((await rows()).info.map((i) => [i.bggId, i.name])).toEqual([
+      [7, 'SETI: Search for Extraterrestrial Intelligence'],
+    ]);
+  });
+});
+
+describe('editGame leaves what it was not asked to change', () => {
+  it('keeps a stored players label when only the text is edited', async () => {
+    await seed(db.db, { gameRows: [curated({ players: '1-4' })] });
+    await editGame(deps(), { id: 'seti', details: { desc: 'New words.' } });
+    const [row] = await db.db.select().from(games).where(eq(games.id, 'seti'));
+    expect([row.players, row.description]).toEqual(['1-4', 'New words.']);
+  });
+});
+
+describe('editGame, what it reads and what it leaves', () => {
+  const stored = async (id = 'seti') => (await db.db.select().from(games).where(eq(games.id, id)))[0];
+  const edit = (details: unknown, id = 'seti') => editGame(deps(), { id, details });
+  const why = async (p: Promise<unknown>) => {
+    const err = await refusal(p);
+    return [err.status, err.message];
+  };
+
+  it('refuses details that are not an object', async () => {
+    await seed(db.db, { gameRows: [curated()] });
+    for (const bad of [null, 'x', 5, []]) {
+      expect(await why(edit(bad))).toEqual([400, 'details must be an object']);
+    }
+  });
+
+  it('keeps the section it has when only the words change, and clears it for a type of null', async () => {
+    await seed(db.db, { gameRows: [curated({ keywords: ['party'], section: 'party' })] });
+    await edit({ desc: 'New words.' });
+    expect((await stored()).section).toBe('party');
+    await edit({ type: null });
+    expect((await stored()).section).toBeNull();
+  });
+
+  it('makes a single playing time follow the longest, and keeps a range under it', async () => {
+    await seed(db.db, {
+      gameRows: [
+        curated({ dur: '45 min', minutes: 45 }),
+        curated({ id: 'azul', name: 'Azul', bggId: 1, dur: '30–45 min', minutes: 45 }),
+      ],
+    });
+    await edit({ mins: 60 });
+    await edit({ mins: 60 }, 'azul');
+    expect((await stored()).dur).toBe('60 min');
+    expect((await stored('azul')).dur).toBe('30–60 min');
+    await edit({ from: 0, mins: 60 }, 'azul');
+    expect((await stored('azul')).dur).toBe('60 min');
+  });
+
+  it('refuses a shortest time that is not a whole number in range or is over the longest', async () => {
+    await seed(db.db, { gameRows: [curated()] });
+    const message = 'the shortest time can be at most the longest';
+    for (const details of [{ from: 'x' }, { from: -1 }, { from: 1.5 }, { from: 200, mins: 100 }]) {
+      expect(await why(edit(details))).toEqual([400, message]);
+    }
+  });
+
+  it.each([
+    ['40–160 min', '40–200 min'],
+    ['40 – 160 min', '40–200 min'],
+    ['40–160min', '40–200 min'],
+    ['x 40–160 min', '200 min'],
+    ['1–8 hrs', '200 min'],
+  ])('reads the shortest time of the label %j as the edit starts', async (dur, expected) => {
+    await seed(db.db, { gameRows: [curated({ dur, minutes: 160 })] });
+    await edit({ mins: 200 });
+    expect((await stored()).dur).toBe(expected);
+  });
+
+  it('leaves a stored playing time label as it is when the time is not edited', async () => {
+    await seed(db.db, { gameRows: [curated({ dur: '1–8 hrs', minutes: 480 })] });
+    await edit({ desc: 'Words.' });
+    expect((await stored()).dur).toBe('1–8 hrs');
+  });
+
+  it('takes a short line of exactly the limit, and refuses one over it or not text', async () => {
+    await seed(db.db, { gameRows: [curated()] });
+    await edit({ short: 'x'.repeat(SHORT_MAX) });
+    expect((await stored()).short).toBe('x'.repeat(SHORT_MAX));
+    const message = `the short description must be at most ${SHORT_MAX} characters`;
+    for (const short of ['x'.repeat(SHORT_MAX + 1), 5, null]) {
+      expect(await why(edit({ short }))).toEqual([400, message]);
+    }
+  });
+
+  it('clears a wishlist game’s short line on a blank, keeps a collection game’s, and leaves one that is the same', async () => {
+    await seed(db.db, {
+      gameRows: [
+        curated({ short: 'Mine.', bggSummary: true }),
+        curated({ id: 'blank', name: 'Blank', bggId: 2, short: null, bggSummary: true }),
+        curated({ id: 'azul', name: 'Azul', bggId: 1, status: 'owned', short: 'Shelf.', collectionGroup: 'strat' }),
+        curated({ id: 'same', name: 'Same', bggId: 3, short: 'Same.', bggSummary: true }),
+      ],
+    });
+    await edit({ short: '' });
+    expect(await stored()).toMatchObject({ short: null, bggSummary: false });
+    await edit({ short: '' }, 'blank');
+    expect(await stored('blank')).toMatchObject({ short: null, bggSummary: true });
+    await edit({ short: '' }, 'azul');
+    expect(await stored('azul')).toMatchObject({ short: 'Shelf.' });
+    await edit({ short: ' Same. ', min: 2 }, 'same');
+    expect(await stored('same')).toMatchObject({ short: 'Same.', bggSummary: true });
+    await edit({ short: 'Other.' }, 'same');
+    expect(await stored('same')).toMatchObject({ short: 'Other.', bggSummary: false });
+  });
+
+  it('files a wishlist game again only when its players, time or keywords changed', async () => {
+    const row = (id: string, over: object = {}) =>
+      curated({
+        id,
+        name: id,
+        bggId: id.length,
+        keywords: ['party', 'family'],
+        section: 'strategy',
+        minPlayers: 2,
+        maxPlayers: 4,
+        minutes: 160,
+        dur: '160 min',
+        ...over,
+      });
+    const ids = ['aa', 'bbb', 'cccc', 'ddddd', 'eeeeee', 'fffffff'];
+    await seed(db.db, { gameRows: ids.map((id) => row(id)) });
+    const section = async (id: string) => (await stored(id)).section;
+    await edit({ desc: 'Only words.' }, 'aa');
+    await edit({ kw: ['family', 'party'] }, 'bbb');
+    expect([await section('aa'), await section('bbb')]).toEqual(['strategy', 'strategy']);
+    await edit({ max: 5 }, 'cccc');
+    await edit({ mins: 90 }, 'ddddd');
+    await edit({ kw: ['party', 'family', 'word'] }, 'eeeeee');
+    await edit({ kw: ['party', 'word'] }, 'fffffff');
+    for (const id of ['cccc', 'ddddd', 'eeeeee', 'fffffff']) expect(await section(id)).toBe('party');
+    expect(await section('cccc')).toBe(inferSectionFromEdit({ max: 5, mins: 160, kw: ['party', 'family'] }));
+  });
+
+  it('puts a collection game in a group again only when its players, time or keywords changed', async () => {
+    const row = (id: string, bggId: number) =>
+      curated({
+        id,
+        name: id,
+        bggId,
+        status: 'owned',
+        short: 's',
+        keywords: ['strategy'],
+        section: null,
+        collectionGroup: 'coop',
+        minutes: 160,
+        dur: '160 min',
+      });
+    await seed(db.db, { gameRows: [row('aa', 1), row('bb', 2)] });
+    await edit({ desc: 'Only words.' }, 'aa');
+    expect((await stored('aa')).collectionGroup).toBe('coop');
+    await edit({ kw: ['word'] }, 'bb');
+    expect((await stored('bb')).collectionGroup).toBe(inferGroup({ kw: ['word'] }));
+  });
+
+  it('keeps a collection game’s own image through an edit, and refuses a wishlist game’s that no longer fits', async () => {
+    await seed(db.db, {
+      gameRows: [
+        curated({ image: '/images/old.jpg' }),
+        curated({
+          id: 'azul',
+          name: 'Azul',
+          bggId: 1,
+          status: 'owned',
+          short: 's',
+          collectionGroup: 'strat',
+          image: '/images/old.jpg',
+        }),
+      ],
+    });
+    await edit({ desc: 'Words.' }, 'azul');
+    expect((await stored('azul')).image).toBe('/images/old.jpg');
+    const error = await edit({ desc: 'Words.' }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(Error);
+    expect((await stored()).description).toBe('Search the stars.');
+  });
+});
+
+describe('box art covers and picks, what is reported and what is refused', () => {
+  const PICK = { imageId: 77, zoom: 0.5, x: 0.5, y: 0.5 };
+  const art = () => ({
+    deadline: () => new AbortController().signal,
+    locate: vi.fn(async () => new URL('https://cf.geekdo-images.com/l/pic77.jpg')),
+    download: vi.fn(async () => new Uint8Array([9])),
+    convert: vi.fn(async () => new Uint8Array([1])),
+    put: vi.fn(async () => {}),
+  });
+
+  it('answers unavailable with no covers service, and reports only what the owner can fix', async () => {
+    expect(await boxArtCovers(deps(), 5)).toEqual({ outcome: 'unavailable', covers: [] });
+    expect(reportError).not.toHaveBeenCalled();
+    expect(await boxArtCovers(deps({ covers: async () => ({ outcome: 'unavailable' }) }), 5)).toEqual({
+      outcome: 'unavailable',
+      covers: [],
+    });
+    expect(await boxArtCovers(deps({ covers: async () => ({ outcome: 'none' }) }), 5)).toEqual({
+      outcome: 'none',
+      covers: [],
+    });
+    expect(reportError).not.toHaveBeenCalled();
+    expect(sentry.captureException).not.toHaveBeenCalled();
+  });
+
+  it('captures and logs a throw as an exception, naming covers', async () => {
+    const cause = new Error('boom');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const answer = await boxArtCovers(
+      deps({
+        covers: async () => {
+          throw cause;
+        },
+      }),
+      5,
+    );
+    expect(answer).toEqual({ outcome: 'unavailable', covers: [] });
+    expect(sentry.captureException).toHaveBeenCalledWith(cause);
+    expect(log).toHaveBeenCalledWith('suggestions: BoardGameGeek covers failed', cause);
+    sentry.captureException.mockClear();
+    await boxArtCovers(deps({ covers: async () => ({ outcome: 'refused', status: 401 }) }), 5);
+    await boxArtCovers(deps({ covers: async () => ({ outcome: 'no-token' }) }), 5);
+    expect(sentry.captureException).not.toHaveBeenCalled();
+    log.mockRestore();
+  });
+
+  it('refuses a pick where either the store or the covers service is missing, with a 503', async () => {
+    await seed(db.db, { gameRows: [curated()] });
+    const covers = async () => ({ outcome: 'found' as const, covers: [] });
+    for (const over of [{ art: art() }, { covers }]) {
+      const err = await refusal(editGame(deps(over), { id: 'seti', details: { art: PICK } }));
+      expect(err.status).toBe(503);
+    }
+  });
+
+  it('names a renamed game in what it refuses of its cover, and passes on an error that is not the store’s', async () => {
+    await seed(db.db, { gameRows: [curated()] });
+    const covers = async () => ({ outcome: 'none' as const });
+    const err = await refusal(
+      editGame(deps({ art: art(), covers }), { id: 'seti', game: 'Renamed', details: { art: PICK } }),
+    );
+    expect(err.message).toBe("that cover is not one of Renamed's English editions on BoardGameGeek");
+    const found = async () => ({
+      outcome: 'found' as const,
+      covers: [{ imageId: 77, thumbnail: 'https://cf.geekdo-images.com/t/pic77.jpg', name: 'Skull', main: true }],
+    });
+    const broken = art();
+    broken.locate = vi.fn(async () => {
+      throw new TypeError('not the store');
+    });
+    const thrown = await editGame(deps({ art: broken, covers: found }), { id: 'seti', details: { art: PICK } }).catch(
+      (e: unknown) => e,
+    );
+    expect(thrown).toBeInstanceOf(TypeError);
+    expect(thrown).not.toBeInstanceOf(ApiError);
+  });
+});
+
+describe('editGame, replacing the art it had', () => {
+  const PICK = { imageId: 77, zoom: 0.5, x: 0.5, y: 0.5 };
+  const WEBP = new Uint8Array([1, 2, 3]);
+  const HASH = contentHash(WEBP);
+  const covers = async () => ({
+    outcome: 'found' as const,
+    covers: [{ imageId: 77, thumbnail: 'https://cf.geekdo-images.com/t/pic77.jpg', name: 'Skull', main: true }],
+  });
+  const art = () => ({
+    deadline: () => new AbortController().signal,
+    locate: async () => new URL('https://cf.geekdo-images.com/l/pic77.jpg'),
+    download: async () => new Uint8Array([9]),
+    convert: async () => WEBP,
+    put: async () => {},
+  });
+  const edit = (over: Partial<SuggestionsDeps>) =>
+    editGame(deps({ art: art(), covers, ...over }), { id: 'seti', details: { art: PICK } });
+
+  it('drops the file it replaces, but never the one it has just written again', async () => {
+    const OLD = artPath('seti', 'aaaaaaaaaaaa');
+    await seed(db.db, { gameRows: [curated({ artPath: OLD, artHash: 'aaaaaaaaaaaa' })] });
+    const files = { list: vi.fn(async () => []), del: vi.fn(async () => {}) };
+    await edit({ files });
+    expect(files.del).toHaveBeenCalledWith([OLD]);
+    files.del.mockClear();
+    await edit({ files });
+    expect(files.del).not.toHaveBeenCalled();
+    expect((await db.db.select().from(games).where(eq(games.id, 'seti')))[0]).toMatchObject({
+      artPath: artPath('seti', HASH),
+    });
+  });
+
+  it('reports a file it could not delete, and says nothing where no files are deleted', async () => {
+    const OLD = artPath('seti', 'aaaaaaaaaaaa');
+    await seed(db.db, { gameRows: [curated({ artPath: OLD, artHash: 'aaaaaaaaaaaa' })] });
+    const failure = new Error('store down');
+    const files = {
+      list: vi.fn(async () => []),
+      del: vi.fn(async () => {
+        throw failure;
+      }),
+    };
+    await edit({ files });
+    expect(reportError).toHaveBeenCalledTimes(1);
+    const [message, error] = vi.mocked(reportError).mock.calls[0];
+    expect(message).toBe('suggestions: deleting a box art that was not saved failed');
+    expect((error as Error).cause).toBe(failure);
+    vi.mocked(reportError).mockClear();
+    await db.db.update(games).set({ artPath: OLD, artHash: 'aaaaaaaaaaaa' }).where(eq(games.id, 'seti'));
+    await edit({});
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it('takes the time as the owner set it when only the shortest changed beside a new entry', async () => {
+    await seed(db.db, { gameRows: [curated({ dur: '40–160 min', minutes: 160 })] });
+    const lookupById = async () =>
+      found({ ...WINGSPAN, bggId: 453740, name: 'Container', min: 3, max: 5, mins: 90, desc: 'Ports.' });
+    await editGame(deps({ lookupById }), { id: 'seti', details: { bgg: '453740', from: 30 } });
+    const row = (await db.db.select().from(games).where(eq(games.id, 'seti')))[0];
+    expect([row.minutes, row.dur]).toEqual([160, '30–160 min']);
+  });
+
+  it('changes the short line of a collection game to a new one', async () => {
+    await seed(db.db, {
+      gameRows: [curated({ status: 'owned', short: 'Old.', collectionGroup: 'strat' })],
+    });
+    await editGame(deps(), { id: 'seti', details: { short: 'New.' } });
+    expect((await db.db.select().from(games).where(eq(games.id, 'seti')))[0].short).toBe('New.');
   });
 });

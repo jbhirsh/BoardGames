@@ -13,6 +13,8 @@ describe('isOwnerEmail', () => {
     expect(isOwnerEmail('jess@example.co', 'jess@example.com')).toBe(false);
     expect(isOwnerEmail('jess@example.com', null)).toBe(false);
     expect(isOwnerEmail('jess@example.com', undefined)).toBe(false);
+    // Folded to lower case, not upper: ß and ss are different addresses.
+    expect(isOwnerEmail('ß@example.com', 'ss@example.com')).toBe(false);
     expect(isOwnerEmail('', '')).toBe(false);
     expect(isOwnerEmail('  ', ' ')).toBe(false);
     expect(isOwnerEmail(undefined, 'jess@example.com')).toBe(false);

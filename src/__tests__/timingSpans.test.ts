@@ -137,4 +137,13 @@ describe('the spans beside Server-Timing', () => {
     const server = (await capture.read()).spans.filter((s) => op(s) === 'http.server');
     expect(server.map((s) => s.attributes['instance.loaded_ms']?.value)).toEqual([1234.5, undefined]);
   });
+
+  it('marks no load time on a cold request that was never told when loading ended', async () => {
+    vi.resetModules();
+    const fresh = await import('../../api/_lib/timing');
+    await Sentry.startSpan({ name: 'GET /api/graphql', op: 'http.server' }, () => fresh.timeRequest(async () => {}));
+    const server = (await capture.read()).spans.filter((s) => op(s) === 'http.server');
+    expect(server).toHaveLength(1);
+    expect(Object.keys(server[0].attributes)).not.toContain('instance.loaded_ms');
+  });
 });

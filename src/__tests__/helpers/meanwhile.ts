@@ -1,7 +1,7 @@
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 
 // A database on which another tab acts between an operation's read and its
-// write: a statement it starts with `method` (an UPDATE, an INSERT) runs
+// write: a statement it starts with `method` (an UPDATE, an INSERT, a SELECT) runs
 // `before` first, as the statement is awaited, then itself.
 
 type Method = (...args: unknown[]) => unknown;
@@ -27,7 +27,7 @@ function runningAfter<T extends object>(builder: T, before: () => Promise<unknow
 /** `db`, each statement it starts with `method` running `before` just ahead of itself. */
 export function meanwhile(
   db: LibSQLDatabase,
-  method: 'update' | 'insert',
+  method: 'update' | 'insert' | 'select',
   before: () => Promise<unknown>,
 ): LibSQLDatabase {
   return new Proxy(db, {

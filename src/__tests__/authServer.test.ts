@@ -15,7 +15,7 @@ import {
   type Auth,
   type Env,
 } from '../../api/_auth';
-import { authPasskey, authSession, authUser } from '../../api/_db/schema';
+import { authAccount, authPasskey, authSession, authUser } from '../../api/_db/schema';
 import { testDb, type TestDb } from './helpers/testDb';
 
 // Better Auth in process (api/_auth.ts) against a migrated database: the
@@ -505,6 +505,33 @@ describe("each deployment's origins", () => {
     expect(trustedOrigins({ ...PREVIEW, VERCEL_URL: undefined })).toEqual([PREVIEW_ORIGIN]);
     expect(authOrigin({})).toBe('http://localhost:5173');
     expect(trustedOrigins({})).toEqual(['http://localhost:5173']);
+  });
+
+  it("takes a preview's addresses only from a preview, and only when it has them", () => {
+    const host = 'board-games-git-branch-jbhirsh.vercel.app';
+    const dev = 'http://localhost:5173';
+    expect(authOrigin({ VERCEL_ENV: 'development', VERCEL_BRANCH_URL: host })).toBe(dev);
+    expect(authOrigin({ VERCEL_BRANCH_URL: host })).toBe(dev);
+    expect(authOrigin({ VERCEL_ENV: 'preview' })).toBe(dev);
+    expect(trustedOrigins({ VERCEL_ENV: 'development', VERCEL_URL: 'other.vercel.app' })).toEqual([dev]);
+    expect(trustedOrigins({ VERCEL_URL: 'other.vercel.app' })).toEqual([dev]);
+    expect(trustedOrigins({ VERCEL_ENV: 'preview' })).toEqual([dev]);
+  });
+
+  it('keeps its own limits, session settings and error page off the defaults', async () => {
+    const { db } = await deployment(PRODUCTION);
+    const { options } = makeAuth(PRODUCTION, db.db);
+    expect(options.rateLimit).toEqual({ enabled: false });
+    expect(options.onAPIError).toEqual({ errorURL: '/sign-in', onError: reportAuthError });
+    expect(options.account).toEqual({ modelName: 'auth_account', encryptOAuthTokens: true });
+  });
+
+  it("stores Google's tokens encrypted, never as Google sent them", async () => {
+    const { auth, db } = await deployment(PRODUCTION);
+    await signInOnProduction(auth, OWNER);
+    const [account] = await db.db.select().from(authAccount);
+    expect(account.accessToken).toBeTruthy();
+    expect(account.accessToken).not.toBe('google-access-token');
   });
 
   it('needs every setting, and the real Google secret on production alone', async () => {

@@ -45,6 +45,7 @@ describe('timeRequest and phase', () => {
 
   it('only runs the work outside a request', async () => {
     expect(await timing.phase('loose', () => 'x')).toBe('x');
+    expect(timing.phaseSync('loose', () => 'y')).toBe('y');
     const said = await timing.timeRequest(async (read) => read());
     expect(said.phases).toEqual([]);
   });
@@ -73,6 +74,12 @@ describe('timeRequest and phase', () => {
     expect(first).toMatchObject({ cold: true, loadedMs: 123.4 });
     expect(second.cold).toBe(false);
     expect(second).not.toHaveProperty('loadedMs');
+  });
+
+  it('says nothing of loading on a cold request that was never told when it finished', async () => {
+    const first = await timing.timeRequest(async (read) => read());
+    expect(first.cold).toBe(true);
+    expect(first).not.toHaveProperty('loadedMs');
   });
 
   it("records when each phase started, in ms from the request's start", async () => {
@@ -111,6 +118,29 @@ describe('timeRequest and phase', () => {
       await timing.phase('after', () => undefined);
       expect(early.phases.map((p) => p.name)).toEqual(['before', 'after']);
       expect(read().totalMs).toBeGreaterThanOrEqual(early.totalMs);
+    });
+  });
+});
+
+describe('timeField', () => {
+  it('only runs the resolver outside a request, whatever it answers', async () => {
+    expect(timing.timeField('Query.x', 'x', () => 5)).toBe(5);
+    expect(await timing.timeField('Query.x', 'x', async () => 6)).toBe(6);
+    expect(() =>
+      timing.timeField('Query.x', 'x', () => {
+        throw new Error('no');
+      }),
+    ).toThrow('no');
+  });
+
+  it('passes null and undefined answers through, which are no promises', async () => {
+    await timing.timeRequest(async (read) => {
+      expect(timing.timeField('Query.n', 'n', () => null)).toBeNull();
+      expect(timing.timeField('Query.u', 'u', () => undefined)).toBeUndefined();
+      expect(read().fields.map((f) => [f.path, f.calls])).toEqual([
+        ['n', 1],
+        ['u', 1],
+      ]);
     });
   });
 });

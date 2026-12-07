@@ -6,6 +6,8 @@ import { parseBggId } from '../../api/_lib/bggId';
 describe('parseBggId', () => {
   it.each([
     ['453740', 453740],
+    ['2147483647', 2147483647],
+    ['1', 1],
     ['  453740  ', 453740],
     ['https://boardgamegeek.com/boardgame/453740/container', 453740],
     ['https://www.boardgamegeek.com/boardgame/453740', 453740],
@@ -31,6 +33,10 @@ describe('parseBggId', () => {
     'https://example.com/boardgame/453740',
     'https://boardgamegeek.com.evil.example/boardgame/453740',
     'https://boardgamegeek.com/boardgame/',
+    'see https://boardgamegeek.com/boardgame/453740',
+    'xboardgamegeek.com/boardgame/453740',
+    'https://boardgamegeek.com/boardgame/453740x',
+    'https://boardgamegeek.com/boardgame/453740.5',
   ])('refuses %j', (text) => {
     expect(parseBggId(text)).toBeNull();
   });

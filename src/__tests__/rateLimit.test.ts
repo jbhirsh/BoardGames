@@ -2,7 +2,10 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { sql } from 'drizzle-orm';
 
-vi.mock('@sentry/node', () => ({ captureException: vi.fn() }));
+vi.mock('@sentry/node', () => ({
+  captureException: vi.fn(),
+  startSpan: (_options: unknown, callback: () => unknown) => callback(),
+}));
 
 import * as Sentry from '@sentry/node';
 import {
@@ -32,6 +35,11 @@ describe('clientIp', () => {
 
   it('handles the array header form by taking the last entry', () => {
     expect(clientIp(reqWith({ 'x-forwarded-for': ['9.9.9.9', '8.8.8.8'] }))).toBe('8.8.8.8');
+  });
+
+  it('trims x-real-ip, and skips one that is only blanks', () => {
+    expect(clientIp(reqWith({ 'x-real-ip': ' 9.9.9.9 ' }))).toBe('9.9.9.9');
+    expect(clientIp(reqWith({ 'x-real-ip': '   ', 'x-forwarded-for': '1.1.1.1' }))).toBe('1.1.1.1');
   });
 
   it('falls back to socket remoteAddress, then to "unknown"', () => {
@@ -156,6 +164,74 @@ describe('counterLimiter', () => {
     vi.useRealTimers();
   });
 
+  it('waits as long as the database takes when no timeout is set', async () => {
+    vi.useFakeTimers();
+    try {
+      let answer!: () => void;
+      const ready = new Promise<void>((resolve) => (answer = resolve));
+      const limiter = counterLimiter(
+        async () => {
+          await ready;
+          return db.db;
+        },
+        'votes',
+        5,
+        60,
+      );
+      const result = limiter.limit('k');
+      await vi.advanceTimersByTimeAsync(3_600_000);
+      answer();
+      expect(await result).toEqual({ success: true });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('leaves no timer running once the count has answered within its timeout', async () => {
+    vi.useFakeTimers();
+    try {
+      const limiter = counterLimiter(async () => db.db, 'votes', 5, 60, { timeoutMs: 2000 });
+      expect(await limiter.limit('k')).toEqual({ success: true });
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('sweeps about one request in 50 by default', async () => {
+    const random = vi.spyOn(Math, 'random');
+    try {
+      const limiter = counterLimiter(async () => db.db, 'votes', 5, 60);
+      const swept = async (roll: number) => {
+        random.mockReturnValue(roll);
+        const deferred: Promise<void>[] = [];
+        await limiter.limit('k', (work) => void deferred.push(work));
+        await Promise.all(deferred);
+        return deferred.length;
+      };
+      expect(await swept(0)).toBe(1);
+      expect(await swept(0.0199)).toBe(1);
+      expect(await swept(0.02)).toBe(0);
+      expect(await swept(0.5)).toBe(0);
+    } finally {
+      random.mockRestore();
+    }
+  });
+
+  it('reports a failed sweep to Sentry without failing the request', async () => {
+    vi.mocked(Sentry.captureException).mockClear();
+    const boom = new Error('sweep failed');
+    const d = {
+      insert: (...args: Parameters<TestDb['db']['insert']>) => db.db.insert(...args),
+      delete: () => ({ where: () => Promise.reject(boom) }),
+    } as unknown as TestDb['db'];
+    const limiter = counterLimiter(async () => d, 'votes', 5, 60, { sweep: () => true });
+    const deferred: Promise<void>[] = [];
+    expect(await limiter.limit('k', (work) => void deferred.push(work))).toEqual({ success: true });
+    await Promise.all(deferred);
+    expect(vi.mocked(Sentry.captureException)).toHaveBeenCalledWith(boom);
+  });
+
   it('throws what the database throws, which a fail-open caller lets through', async () => {
     const limiter = counterLimiter(() => Promise.reject(new Error('no database configured')), 'votes', 5, 60);
     expect(await rateLimitRefusal(limiter, 'k')).toBeNull();
@@ -172,8 +248,15 @@ describe('getLimiter', () => {
   it('builds a limiter for a configured database, and a fail-closed one in production even without one', () => {
     expect(typeof getLimiter('test-present', 10, 60, {}, { DEV_DB_PATH: '/tmp/x.db' })?.limit).toBe('function');
     expect(getLimiter('test-production', 10, 60, { failClosed: true }, { VERCEL_ENV: 'production' })).not.toBeNull();
+    // Only production builds one for no database.
+    expect(getLimiter('test-preview-closed', 10, 60, { failClosed: true }, { VERCEL_ENV: 'preview' })).toBeNull();
     // A fail-open one has nothing to refuse, so none is built.
     expect(getLimiter('test-production-open', 10, 60, {}, { VERCEL_ENV: 'production' })).toBeNull();
+  });
+
+  it("counts on the deployment's own database, which a production one without refuses", async () => {
+    const limiter = getLimiter('test-no-db', 10, 60, { failClosed: true }, { VERCEL_ENV: 'production' });
+    await expect(limiter!.limit('k')).rejects.toThrow('no database configured');
   });
 
   it('memoizes per (prefix, budget): same budget reuses, different budget does not', () => {
@@ -242,6 +325,17 @@ describe('spendMeter', () => {
     expect(await rows()).toEqual([]);
   });
 
+  it('leaves no timer running once a read has answered within its timeout', async () => {
+    vi.useFakeTimers();
+    try {
+      const meter = spendMeter(async () => db.db, 'chat-spend', { month: 1, day: 1 }, { timeoutMs: 2000 });
+      expect(await meter.allowed()).toBe(true);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('throws when the database does not answer within its timeout, so the caller fails closed', async () => {
     vi.useFakeTimers();
     try {
@@ -267,6 +361,11 @@ describe('getSpendMeter', () => {
     expect(getSpendMeter('test-spend-preview', budget, {}, { VERCEL_ENV: 'preview' })).toBeNull();
     expect(getSpendMeter('test-spend-present', budget, {}, { DEV_DB_PATH: '/tmp/x.db' })).not.toBeNull();
     expect(getSpendMeter('test-spend-production', budget, {}, { VERCEL_ENV: 'production' })).not.toBeNull();
+  });
+
+  it("reads the deployment's own database, which a production one without refuses", async () => {
+    const meter = getSpendMeter('test-spend-no-db', { month: 10, day: 2 }, {}, { VERCEL_ENV: 'production' });
+    await expect(meter!.allowed()).rejects.toThrow('no database configured');
   });
 
   it('memoizes per (prefix, budget)', () => {

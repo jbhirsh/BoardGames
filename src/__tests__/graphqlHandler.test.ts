@@ -122,7 +122,10 @@ vi.mock('../../api/_resolvers/index.js', async (importActual) => ({
     vi.fn(async (req: unknown, res: ServerResponse, ctx: { waitUntil: (work: Promise<void> | void) => void }) => {
       yoga.calls.push({ req, waitUntil: ctx.waitUntil });
       yoga.answer?.(res);
-      if (yoga.deferred) ctx.waitUntil(yoga.deferred);
+      if (yoga.deferred) {
+        ctx.waitUntil(undefined);
+        ctx.waitUntil(yoga.deferred);
+      }
     }),
   ),
 }));
@@ -236,6 +239,52 @@ describe('api/_api.ts', () => {
     finish();
     await pending;
     expect(done).toBe(true);
+  });
+
+  it('waits for every piece of work it was handed, failed or not, and none for a call with nothing', async () => {
+    let finishFirst = () => {};
+    yoga.deferred = new Promise<void>((resolve) => (finishFirst = resolve));
+    let failSecond: (error: Error) => void = () => {};
+    const second = new Promise<void>((_resolve, reject) => (failSecond = reject));
+    second.catch(() => {}); // the handler attaches its own once Yoga answers
+    let outcome = 'running';
+    const pending = call('POST', { 'content-type': 'application/json' }).then(
+      () => (outcome = 'resolved'),
+      () => (outcome = 'rejected'),
+    );
+    await vi.waitFor(() => expect(yoga.calls).toHaveLength(1));
+    yoga.calls[0].waitUntil(second);
+    // The second piece fails first: that neither ends the wait nor fails the call.
+    failSecond(new Error('background work failed'));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(outcome).toBe('running');
+    finishFirst();
+    await pending;
+    expect(outcome).toBe('resolved');
+    // A call that is handed nothing waits for nothing.
+    yoga.deferred = undefined;
+    await call('GET');
+    expect(yoga.calls).toHaveLength(2);
+  });
+
+  // Outcome-equivalent mutants (an undefined or a stray entry in the list) change nothing
+  // a caller can see, since allSettled takes anything: only the list itself shows them.
+  it('hands exactly the work it was given to allSettled, and an empty list for a call with nothing', async () => {
+    const settled = vi.spyOn(Promise, 'allSettled');
+    try {
+      const work = Promise.resolve();
+      yoga.deferred = work;
+      await call('POST', { 'content-type': 'application/json' });
+      expect(settled).toHaveBeenCalledTimes(1);
+      expect(settled.mock.calls[0][0]).toEqual([work]);
+      yoga.deferred = undefined;
+      settled.mockClear();
+      await call('GET');
+      expect(settled.mock.calls[0][0]).toEqual([]);
+    } finally {
+      settled.mockRestore();
+    }
   });
 
   it('keeps waiting, turn after turn, while that work runs', async () => {

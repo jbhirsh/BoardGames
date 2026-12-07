@@ -1,6 +1,9 @@
 // @vitest-environment node
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { votes } from '../../api/_db/schema';
+import { eq } from 'drizzle-orm';
+import { games, votes } from '../../api/_db/schema';
+import { castVote } from '../../api/_resolvers/votes';
+import { meanwhile } from './helpers/meanwhile';
 import { refusing, testApi, type TestApi } from './helpers/api';
 import { curated, seed } from './helpers/rows';
 
@@ -128,5 +131,44 @@ describe('vote', () => {
     const a = await api((d) => ({ limiters: { ...d.limiters, votes: refusing() } }));
     expect((await a.run(VOTE, { itemId: 'seti', anonId: ANON, vote: 1 })).status).toBe(429);
     expect(await (await a.db()).select().from(votes)).toEqual([]);
+  });
+});
+
+describe('castVote on its own', () => {
+  it('refuses an itemId or anonId that is not a string, even one whose text would pass', async () => {
+    const a = await api();
+    const db = await a.db();
+    await expect(castVote(db, { itemId: 123, anonId: ANON, vote: 1 })).rejects.toThrow('invalid itemId');
+    await expect(castVote(db, { itemId: 'seti', anonId: 12345678, vote: 1 })).rejects.toThrow('invalid anonId');
+    expect(await db.select().from(votes)).toEqual([]);
+  });
+
+  it('answers 404 for taking back a vote on a game that is not on the wishlist', async () => {
+    const a = await api();
+    const db = await a.db();
+    for (const itemId of ['nobody', 'gone']) {
+      await expect(castVote(db, { itemId, anonId: ANON, vote: 0 })).rejects.toMatchObject({
+        message: 'unknown itemId',
+        status: 404,
+      });
+    }
+  });
+
+  it('counts a vote that was written even when its game leaves the wishlist right after', async () => {
+    const a = await api();
+    const db = await a.db();
+    let selects = 0;
+    // The game's read, then the insert, then (the second select) the count: the game is moved in between.
+    const moving = meanwhile(db, 'select', async () => {
+      if (++selects === 2) await db.update(games).set({ status: 'removed' }).where(eq(games.id, 'seti'));
+    });
+    expect(await castVote(moving, { itemId: 'seti', anonId: ANON, vote: 1 })).toEqual({
+      itemId: 'seti',
+      count: 1,
+      myVote: 1,
+    });
+    // The race did happen: the move ran between the insert and the count.
+    expect(selects).toBe(2);
+    expect((await db.select().from(games).where(eq(games.id, 'seti')))[0]?.status).toBe('removed');
   });
 });

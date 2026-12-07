@@ -48,6 +48,23 @@ describe('parseLabel, for any input', () => {
   });
 });
 
+describe('parseLabel, by example', () => {
+  it('takes none for nothing, collapses spaces, and allows exactly the bound', () => {
+    expect(parseLabel(undefined)).toBeNull();
+    expect(parseLabel(null)).toBeNull();
+    expect(parseLabel('   ')).toBeNull();
+    expect(parseLabel(' in \t two   weeks ')).toBe('in two weeks');
+    expect(parseLabel('x'.repeat(ARRIVING_MAX))).toBe('x'.repeat(ARRIVING_MAX));
+  });
+
+  it('refuses a label of another type, or one a character over the bound', () => {
+    expect(() => parseLabel(5)).toThrow('the due label is text');
+    expect(() => parseLabel('x'.repeat(ARRIVING_MAX + 1))).toThrow(
+      `the due label can be at most ${ARRIVING_MAX} characters`,
+    );
+  });
+});
+
 describe('parseGroup, for any input', () => {
   it("answers one of the collection's groups or a 400", () => {
     fc.assert(

@@ -55,6 +55,17 @@ describe("the API's reports", () => {
     expect(raw).not.toContain(TOKEN);
   });
 
+  it('send only console warnings and errors as logs', async () => {
+    const spies = (['log', 'info', 'debug', 'warn'] as const).map((level) => vi.spyOn(console, level));
+    console.log('plain log');
+    console.info('plain info');
+    console.debug('plain debug');
+    console.warn('a warning');
+    for (const spy of spies) spy.mockRestore();
+    const { logs } = await capture.read();
+    expect(logs.map((l) => [l.level, l.body])).toEqual([['warn', 'a warning']]);
+  });
+
   it('keep a URL-encoded token out, as it travels inside a callbackURL', async () => {
     const warn = vi.spyOn(console, 'warn');
     const callback = encodeURIComponent(`/approve?id=sug-1&token=${TOKEN}`);
