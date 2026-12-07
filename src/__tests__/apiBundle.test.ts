@@ -339,6 +339,15 @@ describe('unshippedCode', () => {
     expect(unshippedCode(code)).toEqual(['__dirname', 'a require of a computed path']);
   });
 
+  it('reads the helper call Rolldown 1.x writes, `(__require())("fs")`, by its own argument', () => {
+    const ok = `var fs = (/* @__PURE__ */ __require())("node:fs"); export { fs };`;
+    expect(unshippedCode(ok)).toEqual([]);
+    const computed = `var a = (__require())(path.join("a", "b")); export { a };`;
+    expect(unshippedCode(computed)).toEqual(['a require of a computed path']);
+    const other = `var a = (__require())("left-pad"); export { a };`;
+    expect(unshippedCode(other)).toEqual(['require("left-pad")']);
+  });
+
   it('names a free __filename, and a required package the bundle leaves to a node_modules that ships without it', () => {
     // A package that isn't API_EXTERNALS (sharp is: a moved game's box art is cut with it).
     const code = `export const where = __filename; export const jimp = __require("jimp");`;
