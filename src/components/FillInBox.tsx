@@ -180,12 +180,21 @@ function Box({ game, open, className }: Required<Props>) {
 
   // Once Fill in has started the run and its button, which had focus, is
   // gone, the box's name takes focus.
+  // The ref is set here, once the render showing the start has committed,
+  // never in the click's handler: a pending effect of an earlier commit
+  // (the run loading, say) runs ahead of that render, finds the ref set
+  // and the start not yet showing, and uses it up while the button still
+  // has focus, so focus was never handed over.
   useEffect(() => {
-    if (!afterStart.current || starting) return;
+    if (starting || settling) {
+      afterStart.current = true;
+      return;
+    }
+    if (!afterStart.current) return;
     afterStart.current = false;
     const lost = document.activeElement === null || document.activeElement === document.body;
     if (lost && ref.current) focusTarget(ref.current, 'fill-in');
-  }, [starting, run]);
+  }, [starting, settling, run]);
 
   // Once the sheet has closed and given focus back to what opened it: when
   // that is gone (Draft now became Review the draft; a Publish or a Discard
@@ -218,7 +227,6 @@ function Box({ game, open, className }: Required<Props>) {
   const fillIn = async () => {
     setStarting(true);
     setError(null);
-    afterStart.current = true;
     const result = await startRun(game.slug);
     if (result.ok) {
       setRun(result.data);
@@ -233,7 +241,6 @@ function Box({ game, open, className }: Required<Props>) {
   const settle = async (decide: typeof approveRulebook, hash: string) => {
     setSettling(true);
     setError(null);
-    afterStart.current = true;
     const result = await decide(game.slug, hash);
     if (result.ok) {
       setRun(result.data);
