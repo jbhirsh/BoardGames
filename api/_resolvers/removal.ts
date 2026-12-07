@@ -77,7 +77,9 @@ async function bggIdsOf(db: LibSQLDatabase, game: { id: string; bggId: number | 
     own.length === 0
       ? []
       : await db.select({ from: bggInfo.honoursFrom }).from(bggInfo).where(inArray(bggInfo.bggId, own));
-  const lent = lenders.flatMap((r) => (r.from === null || own.includes(r.from) ? [] : [r.from]));
+  // Own ids stay in: one an own row's honours came from (say, a game inside the game) is kept by that row
+  // until the first of these DELETEs, and is free only for the third.
+  const lent = lenders.flatMap((r) => (r.from === null ? [] : [r.from]));
   return { own, lent };
 }
 
