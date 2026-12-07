@@ -236,7 +236,7 @@ jobs:
         run: npm run eval:write-up
 
       # Likewise after the write-up eval, whatever came of it; its gate (at
-      # least 8 of 10 games with sound tools, no errors) fails the job too.
+      # least 80% of the tools sound, no errors) fails the job too.
       - name: Fetch an identity token for the tools eval
         if: ${{ !cancelled() && steps.gate.outputs.available == 'true' && steps.tools.outputs.run == 'true' }}
         run: |
