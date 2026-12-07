@@ -9,6 +9,10 @@ import {
   searchMatches,
   lookupGame,
   lookupById,
+  parseSearchItems,
+  parseThings,
+  searchGames,
+  BGG_IMG_RE,
   type FetchLike,
 } from '../../api/_lib/bgg';
 
@@ -691,5 +695,150 @@ describe('lookupById', () => {
       ).outcome,
     ).toBe('no-match');
     expect((await lookupById(1, 't', async () => respond(500))).outcome).toBe('unavailable');
+  });
+});
+
+describe('BGG_IMG_RE', () => {
+  it("accepts only an https address wholly on BGG's image CDN", () => {
+    expect(BGG_IMG_RE.test('https://cf.geekdo-images.com/x.jpg')).toBe(true);
+    expect(BGG_IMG_RE.test('https://cf.geekdo-images.com/x.jpg and more')).toBe(false);
+    expect(BGG_IMG_RE.test('see https://cf.geekdo-images.com/x.jpg')).toBe(false);
+    expect(BGG_IMG_RE.test('http://evil.example/?u=https://cf.geekdo-images.com/x.jpg')).toBe(false);
+  });
+});
+
+describe('parseThing, for numbers in repeated or odd tags', () => {
+  const withNums = (first: string) =>
+    parseThing(`<items><item id="9">${first}<minplayers value="3"/><name type="primary" value="G"/></item></items>`)!;
+
+  it.each(['x5', '5x', 'abc', '', '-2', '2.5'])('skips a minplayers tag whose value is %j and reads the next', (v) => {
+    expect(withNums(`<minplayers value="${v}"/>`).min).toBe(3);
+  });
+
+  it('skips a minplayers tag with no value and reads the next', () => {
+    expect(withNums('<minplayers/>').min).toBe(3);
+  });
+
+  it('reads the weight when other attributes come before its value', () => {
+    const xml = `<items><item id="9"><name type="primary" value="G"/><averageweight id="a" value="2.5"/><numweights id="b" value="10"/></item></items>`;
+    expect(parseThing(xml)!.weight).toBe(2.5);
+  });
+
+  it('reads a year when other attributes come before its value', () => {
+    expect(parseThing('<item id="9"><yearpublished id="y" value="2001"/></item>')!.year).toBe(2001);
+  });
+});
+
+describe('parseSearchItems and searchMatches, for odd items', () => {
+  const items = (...xs: string[]) => `<items>${xs.join('')}</items>`;
+
+  it('drops an item with a non-numeric, zero or negative id, and keeps id 1', () => {
+    const xml = items(
+      '<item id="x"><name value="A"/></item>',
+      '<item id="0"><name value="B"/></item>',
+      '<item id="-3"><name value="C"/></item>',
+      '<item id="1"><name value="D"/></item>',
+      '<item><name value="E"/></item>',
+    );
+    expect(parseSearchItems(xml)).toEqual([{ id: 1, name: 'D' }]);
+  });
+
+  it('drops an item with no name or an empty one', () => {
+    expect(parseSearchItems(items('<item id="5"></item>', '<item id="6"><name value=""/></item>'))).toEqual([]);
+  });
+
+  it('reads a year that follows other attributes', () => {
+    const xml = items('<item id="5"><name value="A"/><yearpublished type="y" value="1999"/></item>');
+    expect(parseSearchItems(xml)).toEqual([{ id: 5, name: 'A', year: 1999 }]);
+    expect(searchMatches(xml, 'a')).toEqual([{ id: 5, name: 'A', year: 1999 }]);
+  });
+
+  it('searchMatches drops an item with a non-numeric id', () => {
+    expect(searchMatches(items('<item id="x"><name value="A"/></item>'), 'a')).toEqual([]);
+  });
+
+  it('parseThings drops an item with no id', () => {
+    expect(parseThings('<items><item><name type="primary" value="A"/></item></items>')).toEqual([]);
+  });
+});
+
+describe('lookup results, exactly', () => {
+  const respond = (status: number, body = '') => Promise.resolve({ status, text: async () => body });
+
+  it('has no cause when BGG answered with an error status', async () => {
+    const r = await lookupGame('x', 't', async () => respond(500));
+    expect(Object.keys(r)).toEqual(['outcome']);
+  });
+
+  it('offers the newest games first whatever order BGG lists them, and the ones with no year last', async () => {
+    const entries: [number, number | null][] = [
+      [3, 2010],
+      [1, null],
+      [7, 2020],
+      [2, 2005],
+      [6, 2018],
+      [4, 2012],
+      [5, 2015],
+    ];
+    const search = `<items>${entries
+      .map(([id, y]) => `<item id="${id}"><name value="Container"/>${y ? `<yearpublished value="${y}"/>` : ''}</item>`)
+      .join('')}</items>`;
+    const fetchLike: FetchLike = async (url) => {
+      if (url.includes('/geekitems?')) return respond(404);
+      if (url.includes('/search?')) return respond(200, search);
+      return respond(200, thingOf(Number(/id=(\d+)/.exec(url)?.[1]), 2000));
+    };
+    const r = await lookupGame('Container', 't', fetchLike);
+    expect(r.outcome === 'ambiguous' && r.matches.map((m) => m.bggId)).toEqual([7, 6, 5, 4, 3]);
+  });
+});
+
+describe('searchGames, for the shape of its answers', () => {
+  const answer = (body: string, status = 200) => ({ status, text: async () => body }) as Awaited<ReturnType<FetchLike>>;
+  const found = (id: number, year?: number) =>
+    `<item id="${id}"><name type="primary" value="G${id}"/>${year ? `<yearpublished value="${year}"/>` : ''}</item>`;
+  const detail = (id: number, year?: number) =>
+    `<item id="${id}"><name type="primary" value="G${id}"/>${year ? `<yearpublished value="${year}"/>` : ''}</item>`;
+
+  it('asks for no more than ten hits', async () => {
+    const ids = Array.from({ length: 12 }, (_, i) => i + 1);
+    const fetchLike = vi.fn<FetchLike>(async (url) =>
+      answer(
+        String(url).includes('/search')
+          ? `<items>${ids.map((i) => found(i)).join('')}</items>`
+          : `<items>${ids.map((i) => detail(i)).join('')}</items>`,
+      ),
+    );
+    const r = await searchGames('g', 't', fetchLike);
+    expect(String(fetchLike.mock.calls[1][0])).toContain('/thing?id=1,2,3,4,5,6,7,8,9,10');
+    expect(String(fetchLike.mock.calls[1][0])).not.toContain('11');
+    expect(r.outcome === 'found' && r.hits.length).toBe(10);
+  });
+
+  it('does not ask for details when the search finds nothing', async () => {
+    const fetchLike = vi.fn<FetchLike>(async () => answer('<items></items>'));
+    expect(await searchGames('g', 't', fetchLike)).toEqual({ outcome: 'no-match' });
+    expect(fetchLike).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips a hit the details lack, and says no match when none has details', async () => {
+    const search = `<items>${found(1)}${found(2)}</items>`;
+    const some = async (url: string) => answer(url.includes('/search') ? search : `<items>${detail(2)}</items>`);
+    const r = await searchGames('g', 't', some);
+    expect(r.outcome === 'found' && r.hits.map((h) => h.id)).toEqual([2]);
+    const none = async (url: string) => answer(url.includes('/search') ? search : '<items></items>');
+    expect(await searchGames('g', 't', none)).toEqual({ outcome: 'no-match' });
+  });
+
+  it("takes the year from the search when the details have none, and the details' year first otherwise", async () => {
+    const search = `<items>${found(1, 1999)}${found(2, 1999)}${found(3)}</items>`;
+    const things = `<items>${detail(1)}${detail(2, 2010)}${detail(3)}</items>`;
+    const r = await searchGames('g', 't', async (url) => answer(url.includes('/search') ? search : things));
+    expect(r.outcome === 'found' && r.hits.map((h) => [h.id, h.year])).toEqual([
+      [1, 1999],
+      [2, 2010],
+      [3, undefined],
+    ]);
+    expect(r.outcome === 'found' && 'year' in r.hits[2]).toBe(false);
   });
 });

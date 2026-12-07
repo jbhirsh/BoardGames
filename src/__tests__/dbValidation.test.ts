@@ -134,6 +134,75 @@ describe('the rows the database takes', () => {
     ]);
   });
 
+  it('hold box art to a served file or an https link, all of it', () => {
+    const ok = (image: string) => problems(gameRow, { ...game, image });
+    for (const image of ['/images/wishlist/azul.jpg', 'https://x', 'https://example.com/a.jpg?w=1']) {
+      expect(ok(image), image).toEqual([]);
+    }
+    const refused = '  image: Box art is a file the site serves or an https link';
+    for (const image of [
+      '/images/wishlist/azul.jpg extra',
+      'see https://example.com/a.jpg',
+      'x/images/wishlist/azul.jpg',
+      'https://',
+      'https:// ',
+      'https://a b',
+    ]) {
+      expect(ok(image), image).toEqual([refused]);
+    }
+  });
+
+  it('hold the fewest and most players to whole numbers from 1 to 99, the fewest not above the most', () => {
+    expect(problems(gameRow, { ...game, minPlayers: 1, maxPlayers: 99 })).toEqual([]);
+    expect(problems(gameRow, { ...game, minPlayers: 3, maxPlayers: 3 })).toEqual([]);
+    expect(problems(gameRow, { ...game, minPlayers: 0, maxPlayers: 100 })).toEqual([
+      '  minPlayers: The fewest players is at least 1',
+      '  maxPlayers: The most players is at most 99',
+    ]);
+    // Only that each is refused: the message for a fraction is zod's own (the
+    // `.int(...)` text here is never the one shown, as the column is already an integer).
+    expect(problems(gameRow, { ...game, minPlayers: 1.5, maxPlayers: 2.5 })).toHaveLength(2);
+    expect(problems(gameRow, { ...game, minPlayers: 5, maxPlayers: 4 })).toEqual([
+      "  maxPlayers: The fewest players can't be more than the most",
+    ]);
+  });
+
+  it('hold a due label to 1 to 40 characters', () => {
+    const due = (arriving: string) => problems(gameRow, { ...game, arriving });
+    expect(due('Soon')).toEqual([]);
+    expect(due('x'.repeat(40))).toEqual([]);
+    expect(due('')).toEqual(['  arriving: Say when it is due, or leave it out']);
+    expect(due('x'.repeat(41))).toEqual(['  arriving: A due label can be at most 40 characters']);
+  });
+
+  it('say which part of a game’s box art is missing when only its hash is given, without throwing', () => {
+    expect(problems(gameRow, { ...game, artHash: '0123456789ab' })).toEqual([
+      '  artHash: Box art has both its path and its hash, or neither',
+    ]);
+  });
+
+  it('let a suggestion be decided at or after the moment it was made, or not at all', () => {
+    expect(problems(suggestionRow, { ...suggestion, decidedAt: 2_000 })).toEqual([]);
+    expect(problems(suggestionRow, { ...suggestion, decidedAt: 3_000 })).toEqual([]);
+    expect(problems(suggestionRow, { ...suggestion, decidedAt: null })).toEqual([]);
+  });
+
+  it('hold a suggestion’s id to sug- and up to 60 lowercase letters, digits and dashes, all of it', () => {
+    const id = (value: string) => problems(suggestionRow, { ...suggestion, id: value });
+    const refused = ["  id: A suggestion's id is sug- then lowercase letters, digits and dashes"];
+    expect(id(`sug-${'a'.repeat(60)}`)).toEqual([]);
+    for (const bad of ['xsug-1a2b', 'sug-1a2b!', `sug-${'a'.repeat(61)}`, 'sug-', 'sug-A']) {
+      expect(id(bad), bad).toEqual(refused);
+    }
+  });
+
+  it('hold a vote to a game id and a browser id', () => {
+    expect(problems(voteRow, { gameId: 'Azul!', anonId: 'x' })).toEqual([
+      "  gameId: A game's id is lowercase letters, digits and dashes",
+      "  anonId: A browser's id is 8 to 64 letters, digits and dashes",
+    ]);
+  });
+
   it('say so when what arrives is no row at all', () => {
     const [only, ...more] = problems(voteRow, null);
     expect(only).toMatch(/^ {2}\(row\): /);
@@ -171,5 +240,9 @@ describe('the poll rows', () => {
     );
     expect(problems(pollBallotRow, { ...ballot, name: '<b>', picks: ['azul', 'azul'] }).length).toBe(2);
     expect(problems(pollGameRow, { ...added, key: 'Bad Key', img: 'ftp://x' }).length).toBe(2);
+  });
+
+  it('refuse a poll that lists a game twice', () => {
+    expect(problems(pollRow, { ...poll, games: ['azul', 'azul'] })).toEqual(['  games: A game is listed once']);
   });
 });

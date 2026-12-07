@@ -37,6 +37,7 @@ describe('artSources', () => {
     ['a user before the host', 'https://cf.geekdo-images.com@example.com/pic1.jpg'],
     ['a port', 'https://cf.geekdo-images.com:8443/pic1.jpg'],
     ['a link naming no picture', 'https://cf.geekdo-images.com/abc/img/x.jpg'],
+    ['a picture name that is not the last segment', 'https://cf.geekdo-images.com/pic1.jpg/extra'],
   ])("looks only at the game's entry for %s, and nowhere without one", (_what, image) => {
     expect(artSources({ image, bggId: 418059 })).toEqual([{ item: 418059 }]);
     expect(artSources({ image, bggId: null })).toEqual([]);
@@ -48,6 +49,12 @@ describe('pictureUrl', () => {
     expect(pictureUrl(LARGE)?.href).toBe(URL_.href);
     for (const raw of [undefined, 42, 'http://cf.geekdo-images.com/x.jpg', 'https://evil.example/x.jpg', 'nonsense'])
       expect(pictureUrl(raw)).toBeNull();
+  });
+
+  it('takes only a string: an array or object that reads as an address is not one', () => {
+    expect(pictureUrl([LARGE])).toBeNull();
+    expect(pictureUrl({ toString: () => LARGE })).toBeNull();
+    expect(pictureUrl(URL_)).toBeNull();
   });
 });
 
@@ -166,6 +173,62 @@ describe('downloadArt', () => {
     ]);
   });
 
+  it('takes a picture of exactly the limit, stated or streamed, and refuses one byte more', async () => {
+    const MB = 1024 * 1024;
+    const limit = { maxBytes: MB };
+    const stated = fetchOf(async () => new Response(bytes(MB), { headers: { 'content-length': String(MB) } }));
+    expect(await downloadArt(URL_, stated, OPEN, limit)).toEqual(bytes(MB));
+    expect(
+      await downloadArt(
+        URL_,
+        fetchOf(async () => streamed(2, MB / 2)),
+        OPEN,
+        limit,
+      ),
+    ).toEqual(bytes(MB));
+    expect(
+      await failure(
+        downloadArt(
+          URL_,
+          fetchOf(async () => streamed(2, MB / 2 + 1)),
+          OPEN,
+          limit,
+        ),
+      ),
+    ).toEqual(["BoardGameGeek's picture is over 1 MB", LASTING]);
+  });
+
+  it('answers with no body as the status it came with, cancelling nothing', async () => {
+    expect(
+      await failure(
+        downloadArt(
+          URL_,
+          fetchOf(async () => new Response(null)),
+          OPEN,
+        ),
+      ),
+    ).toEqual(["BoardGameGeek's image server answered 200", MOMENT]);
+    expect(
+      await failure(
+        downloadArt(
+          URL_,
+          fetchOf(async () => new Response(null, { status: 503 })),
+          OPEN,
+        ),
+      ),
+    ).toEqual(["BoardGameGeek's image server answered 503", MOMENT]);
+  });
+
+  it("keeps what went wrong as the failure of the moment's cause", async () => {
+    const refused = new TypeError('fetch failed');
+    const err = await downloadArt(
+      URL_,
+      fetchOf(() => Promise.reject(refused)),
+      OPEN,
+    ).catch((e: unknown) => e);
+    expect((err as ArtFailure).cause).toBe(refused);
+  });
+
   it('says so when the body stops partway', async () => {
     const broken = fetchOf(
       async () =>
@@ -213,7 +276,26 @@ describe('locateArt', () => {
     expect((await locateArt({ item: 418059 }, request, OPEN)).href).toBe(URL_.href);
   });
 
+  it('keeps the parse error as the cause of a page in place of JSON', async () => {
+    const err = await locateArt({ item: 418059 }, answering({ [ITEM]: () => new Response('<html>') }), OPEN).catch(
+      (e: unknown) => e,
+    );
+    expect((err as ArtFailure).cause).toBeInstanceOf(SyntaxError);
+  });
+
   it.each([
+    [
+      'an answer that is JSON null',
+      { [ITEM]: () => new Response('null') },
+      'BoardGameGeek has no picture for entry 418059',
+      LASTING,
+    ],
+    [
+      'an image answer that is JSON null',
+      { [ITEM]: () => json({ item: { imageid: 5 } }), [IMAGE(5)]: () => new Response('null') },
+      'BoardGameGeek has no download for picture 5',
+      LASTING,
+    ],
     [
       'an entry with no picture',
       { [ITEM]: () => json({ item: { imageid: 0 } }) },
@@ -258,6 +340,7 @@ describe('storeFailure', () => {
     ['the store busy', new blob.BlobServiceRateLimited(1)],
     ['the write aborted', new blob.BlobRequestAbortedError()],
     ['no answer in time', new DOMException('timed out', 'TimeoutError')],
+    ['the write cut short', new DOMException('aborted', 'AbortError')],
     ['no answer at all', new TypeError('fetch failed')],
     ['an answer cut off', new TypeError('terminated')],
   ])('makes %s a failure of the moment, keeping its cause', (_what, err) => {
@@ -275,6 +358,8 @@ describe('storeFailure', () => {
     ['an unknown error', new blob.BlobUnknownError()],
     ['a store that is gone', new blob.BlobStoreNotFoundError()],
     ['a bug of ours', new TypeError('x is not a function')],
+    ['another kind of DOMException', new DOMException('bad data', 'DataError')],
+    ['a TypeError that is no network failure', new TypeError('terminated early')],
     ['a failed load of the client', new Error('Cannot find package')],
   ])('passes %s on as it is', (_what, err) => {
     expect(storeFailure(err, blob)).toBe(err);

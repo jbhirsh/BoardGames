@@ -9,7 +9,7 @@ import seed from '../test-fixtures/game-room.fixture.json';
 import type { CollectionGame } from '../api/_db/collectionRules.ts';
 import { rulebooks, rulebookText } from '../api/_db/schema.ts';
 import { contentHash } from '../api/_lib/blobFiles.ts';
-import { httpsHost, plain, pick, rank, REPORT_SCHEMA, type Sources } from '../api/_lib/rulebookFind.ts';
+import { httpsHost, plain, pick, rank, REPORT_SCHEMA, reviewFile, type Sources } from '../api/_lib/rulebookFind.ts';
 import { fakeStore } from '../src/__tests__/helpers/blobStore.ts';
 import { importCollection } from '../src/__tests__/helpers/importCollection.ts';
 import { testDb, type TestDb } from '../src/__tests__/helpers/testDb.ts';
@@ -119,6 +119,117 @@ describe('rank', () => {
         expect(t).not.toMatch(/https?:\/\/|<\/?[a-z]|(?:^|[^\w@])@\w/i);
       }),
     );
+  });
+});
+
+describe('plain', () => {
+  it('trims both ends of what is left, and cuts at 240 without leaving a trailing space', () => {
+    expect(plain('  hi  there \n')).toBe('hi there');
+    expect(plain('a'.repeat(300))).toBe('a'.repeat(240));
+    expect(plain(`${'a'.repeat(239)} b c`)).toBe('a'.repeat(239));
+  });
+
+  it('removes entities, bare www. addresses and email addresses whole', () => {
+    expect(plain('a &amp; b')).toBe('a b');
+    expect(plain('a &#39; b')).toBe('a b');
+    expect(plain('a &x; b')).toBe('a b');
+    expect(plain('see www.evil.test/x now')).toBe('see now');
+    expect(plain('see WWW.evil.test now')).toBe('see now');
+    expect(plain('mail bob@evil.test now')).toBe('mail now');
+  });
+});
+
+describe('httpsHost', () => {
+  it('refuses a link with only a username, only a password, or only a port', () => {
+    expect(httpsHost('https://u@a.test/x.pdf')).toBeNull();
+    expect(httpsHost('https://:p@a.test/x.pdf')).toBeNull();
+    expect(httpsHost('https://a.test:8443/x.pdf')).toBeNull();
+    expect(httpsHost('not a link')).toBeNull();
+    expect(httpsHost('https://A.Test/x.pdf')).toBe('a.test');
+  });
+});
+
+describe('rank, more', () => {
+  it('drops a repeated link, and a copy on any one of several blocked hosts', () => {
+    const twice = rank({ candidates: [candidate(), candidate()] }, sources);
+    expect(twice).toHaveLength(1);
+    const two: Sources = { publishers: {}, blocked: ['other.test', 'blocked.test'] };
+    expect(rank({ candidates: [candidate({ url: 'https://blocked.test/a.pdf' })] }, two)).toEqual([]);
+    expect(rank({ candidates: [candidate({ url: 'https://fine.test/a.pdf' })] }, two)).toHaveLength(1);
+  });
+
+  it('finds the publisher on the list however Claude spaced and cased its name', () => {
+    const [c] = rank({ candidates: [candidate({ publisher: '  CMON  ', publisherSite: false })] }, sources);
+    expect(c?.source).toBe('publisher-list');
+  });
+
+  it('does not take a host that merely ends in a listed domain as its own', () => {
+    const [c] = rank({ candidates: [candidate({ url: 'https://notcmon.com/a.pdf', publisherSite: false })] }, sources);
+    expect(c?.source).toBe('elsewhere');
+  });
+});
+
+describe('reviewFile', () => {
+  const review = (over: Record<string, unknown> = {}, pickOver: Record<string, unknown> = {}) => ({
+    game: 'azul',
+    pick: {
+      url: 'https://cmon.com/rules.pdf',
+      host: 'cmon.com',
+      publisher: 'CMON',
+      source: 'publisher-list',
+      game: ok,
+      edition: ok,
+      english: ok,
+      complete: ok,
+      pages: 12,
+      ...pickOver,
+    },
+    sourceWords: 'The publisher’s own site',
+    size: 1000,
+    hash: 'abc',
+    pages: 12,
+    ...over,
+  });
+
+  it('reads back a good file, unreadable false when the file has none, notes and words plain', () => {
+    const read = reviewFile.parse(
+      review(
+        { sourceWords: 'Seen at <b>x</b> https://evil.test' },
+        { publisher: 'CMON @bob', game: { ok: true, note: '[a](http://e.test) `x`' } },
+      ),
+    );
+    expect(read).toEqual({
+      game: 'azul',
+      pick: {
+        url: 'https://cmon.com/rules.pdf',
+        host: 'cmon.com',
+        publisher: 'CMON',
+        source: 'publisher-list',
+        game: { ok: true, note: 'a x' },
+        edition: ok,
+        english: ok,
+        complete: ok,
+        unreadable: false,
+        pages: 12,
+      },
+      sourceWords: 'Seen at x',
+      size: 1000,
+      hash: 'abc',
+      pages: 12,
+    });
+    expect(reviewFile.parse(review({}, { unreadable: true })).pick.unreadable).toBe(true);
+  });
+
+  it('refuses a link that is not https, naming the link, and a host that is not the link’s', () => {
+    const http = reviewFile.safeParse(review({}, { url: 'http://cmon.com/rules.pdf' }));
+    expect(http.success).toBe(false);
+    const issues = http.error?.issues ?? [];
+    expect(issues.some((i) => i.path.join('.') === 'pick.url' && i.message === 'not an https link')).toBe(true);
+    const lying = reviewFile.safeParse(review({}, { host: 'evil.test' }));
+    expect(lying.success).toBe(false);
+    expect(lying.error?.issues.map((i) => i.message)).toEqual(["the host is not the link's"]);
+    expect(reviewFile.safeParse(review({ hash: undefined })).success).toBe(false);
+    expect(reviewFile.safeParse(review({}, { source: 'somewhere' })).success).toBe(false);
   });
 });
 

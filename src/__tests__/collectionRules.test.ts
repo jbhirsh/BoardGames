@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import seed from '../../test-fixtures/game-room.fixture.json';
 import {
   COLLECTION_GROUPS,
+  writeUpRuleProblems,
   SUB_GAME_KINDS,
   checkedCollection,
   type CollectionGame,
@@ -175,5 +176,132 @@ describe('the collection rules', () => {
         'one-night-werewolf: has further rulebooks but none of its own',
       ]),
     );
+  });
+});
+
+describe('the collection rules, edge by edge', () => {
+  /** The rule lines one change to one game leaves broken. */
+  const problemsOf = (id: string, change: (g: CollectionGame) => void) =>
+    broken(changed((games) => change(find(games, id)))).slice(1);
+
+  it('holds markup to a tag or an entity, in a heading or a body', () => {
+    const problems = (text: string) => writeUpRuleProblems([{ heading: 'Setup', body: text }]);
+    for (const markup of ['<b>x', 'x</b>', '<b class="y">x', '<br/>', '&amp;', '&nbsp;', '<A>x']) {
+      expect(problems(markup), markup).toEqual(['section 0.body: holds markup']);
+    }
+    for (const plain of ['2 < 3 and 5 > 4', 'a <3 b', 'Tom & Jerry; again', '&; &1; &', '<>', '</>', '< b>']) {
+      expect(problems(plain), plain).toEqual([]);
+    }
+  });
+
+  it('names where a write-up breaks the section rules', () => {
+    expect(writeUpRuleProblems([{ heading: ' ', body: 'x' }])).toEqual(['section 0.heading: is blank']);
+    expect(writeUpRuleProblems('nope')).toHaveLength(1);
+    expect(
+      writeUpRuleProblems([
+        { heading: 'A', body: 'x' },
+        { heading: 'A', body: 'y' },
+      ]),
+    ).toEqual(['the write-up: names a section twice']);
+  });
+
+  it('takes only a whole /images/ webp file name as box art', () => {
+    const image = (path: string) => broken(changed((games) => (games[0].image = path))).slice(1);
+    expect(image('/images/box-1.a.webp')).toEqual([]);
+    for (const bad of ['/images/box.webp.exe', '/images/box.webp/', 'x/images/box.webp', '/images/.webp']) {
+      expect(image(bad), bad).toEqual(['0.image: is not a box art file the site serves']);
+    }
+  });
+
+  it('asks for more than 0 minutes', () => {
+    expect(problemsOf('love-letter', (g) => Object.assign(g, { dur: '0 min', minutes: 0 }))).toEqual([
+      'love-letter: its minutes are above 0',
+    ]);
+    expect(problemsOf('love-letter', (g) => Object.assign(g, { dur: '1 min', minutes: 1 }))).toEqual([]);
+  });
+
+  it('reads a card time and a card player count whole, from their first character to their last', () => {
+    const dur = (d: string) => problemsOf('love-letter', (g) => (g.dur = d));
+    for (const bad of ['x20 min', '20 min!', ' 20 min', '20 mins']) {
+      expect(dur(bad), bad).toEqual([`love-letter: its time "${bad}" reads like "30–45 min" or "2–4 hrs"`]);
+    }
+    const players = (p: string, min: number, max: number) =>
+      problemsOf('love-letter', (g) => Object.assign(g, { players: p, minPlayers: min, maxPlayers: max }));
+    for (const bad of ['x2–6', '2–6x', '2–6++']) {
+      expect(players(bad, 2, 6), bad).toEqual([`love-letter: its players "${bad}" read like "2–4" or "2+"`]);
+    }
+    // Words with no count in them break no rule about the count they don't start with.
+    expect(players('many', 2, 6)).toEqual([
+      'love-letter: its players "many" read like "2–4" or "2+"',
+      'love-letter: its players "many" end at its most',
+    ]);
+    // More than one digit, an open end, and a single count are all as written.
+    expect(players('10–12', 10, 12)).toEqual([]);
+    expect(players('2–10', 2, 10)).toEqual([]);
+    expect(players('5', 5, 5)).toEqual([]);
+    expect(players('2+', 2, 99)).toEqual([]);
+  });
+
+  it('holds a single-count card to its most', () => {
+    expect(problemsOf('love-letter', (g) => Object.assign(g, { players: '4', minPlayers: 4, maxPlayers: 4 }))).toEqual(
+      [],
+    );
+    expect(problemsOf('love-letter', (g) => Object.assign(g, { players: '4', minPlayers: 4, maxPlayers: 5 }))).toEqual([
+      'love-letter: its players "4" end at its most',
+    ]);
+  });
+
+  it('calls a game a deck only when every game inside it is a card game', () => {
+    const inside = (g: CollectionGame, kind: 'card-game' | 'expansion', slug: string) => {
+      const sub = structuredClone(
+        find(
+          changed(() => {}),
+          'hogwarts-battle',
+        ).subgames[0],
+      );
+      Object.assign(sub, { kind, slug, bggId: null });
+      g.subgames.push(sub);
+    };
+    // Only card games inside make it a deck, which has no id of its own.
+    expect(
+      problemsOf('love-letter', (g) => {
+        inside(g, 'card-game', 'a-deck');
+      }),
+    ).toEqual(['love-letter: is a deck, with no BoardGameGeek id of its own']);
+    // A card game and an add-on inside make no deck, so its own id is fine.
+    expect(
+      problemsOf('love-letter', (g) => {
+        inside(g, 'card-game', 'a-deck');
+        inside(g, 'expansion', 'an-add-on');
+      }),
+    ).toEqual([]);
+  });
+
+  it('holds each rulebook and game inside to a slug', () => {
+    expect(
+      problemsOf('one-night-werewolf', (g) => {
+        Object.assign(g.rulebooks[1], {
+          slug: 'Bad_Slug',
+          sub: null,
+          key: 'one-night-werewolf.Bad_Slug',
+          label: 'Tab',
+        });
+      }),
+    ).toEqual(['one-night-werewolf: "Bad_Slug" is lowercase letters, digits and dashes']);
+    expect(problemsOf('one-night-werewolf', (g) => (g.subgames[0].slug = 'Daybreak'))).toEqual(
+      expect.arrayContaining(['one-night-werewolf: "Daybreak" is lowercase letters, digits and dashes']),
+    );
+  });
+
+  it('counts only a game’s first rulebook as its own, not a further one', () => {
+    expect(
+      problemsOf('hogwarts-battle', (g) => {
+        g.rulebooks = g.rulebooks.filter((r) => r.slug !== null && r.sub === null);
+        g.subgames = [];
+      }),
+    ).toEqual([
+      'hogwarts-battle: is on the shelf without a rulebook',
+      'hogwarts-battle: has further rulebooks but none of its own',
+    ]);
   });
 });

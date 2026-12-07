@@ -6,6 +6,8 @@ describe('hasSessionCookie', () => {
     expect(hasSessionCookie('better-auth.session_token=a')).toBe(true);
     expect(hasSessionCookie('x=1; __Secure-better-auth.session_token=a')).toBe(true);
     expect(hasSessionCookie(['x=1', '__Secure-better-auth.session_token=a'])).toBe(true);
+    expect(hasSessionCookie('x=1;better-auth.session_token=a')).toBe(true);
+    expect(hasSessionCookie('x=1;  __Secure-better-auth.session_token=a')).toBe(true);
     expect(hasSessionCookie('my-better-auth.session_token=a')).toBe(false);
     expect(hasSessionCookie('better-auth.session_data=a')).toBe(false);
     expect(hasSessionCookie(undefined)).toBe(false);

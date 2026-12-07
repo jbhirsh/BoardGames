@@ -1,6 +1,14 @@
 // @vitest-environment node
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { pollBallots, pollGames, polls } from '../../api/_db/schema';
+import {
+  addPollGame,
+  createPoll,
+  readPoll,
+  searchPollGames,
+  setBallot,
+  type PollsDeps,
+} from '../../api/_resolvers/polls';
 import type { LookupResult, PollSearchResult } from '../../api/_lib/bgg';
 import { OWNER_COOKIE, testApi, type TestApi } from './helpers/api';
 import { curated, seed } from './helpers/rows';
@@ -359,5 +367,194 @@ describe('addPollGame', () => {
     const a = await api();
     await openPoll(a);
     expect((await add(a, 266192)).errors[0].extensions?.code).toBe('UNAVAILABLE');
+  });
+});
+
+// The resolvers called as the GraphQL layer never calls them: its types (String!, Int!, [String!]!)
+// refuse most of these first, so each is handed over directly.
+describe('the resolvers, handed what the schema would never let through', () => {
+  const CLOSED = 'This poll has closed, or the link is wrong';
+  const refused = (status: number, message: string) =>
+    expect.objectContaining({ message, extensions: expect.objectContaining({ http: { status } }) });
+  const direct = async (over: Partial<PollsDeps> = {}) => {
+    const a = await api();
+    return { a, deps: { ...a.deps.polls, ...over } as PollsDeps };
+  };
+  const bad = (value: unknown) => value as never;
+
+  it('reads no poll for an id that only looks like one: a number, or capitals', async () => {
+    const { a, deps } = await direct();
+    await openPoll(a, { id: '1234567890123456' });
+    await openPoll(a, { id: '0123456789ABCDEF' });
+    for (const id of [bad(1234567890123456), '0123456789ABCDEF', null, undefined])
+      await expect(readPoll(deps, id, null)).rejects.toEqual(refused(404, CLOSED));
+    expect((await readPoll(deps, '1234567890123456', null)).id).toBe('1234567890123456');
+  });
+
+  it('answers the caller’s own ballot whichever it is, and none to a voter with no ballot', async () => {
+    const { a, deps } = await direct();
+    await openPoll(a);
+    await (await a.db()).insert(pollBallots).values([
+      { pollId: POLL, anonId: ANON, name: 'Sam', picks: ['azul'] },
+      { pollId: POLL, anonId: OTHER, name: 'Dana', picks: ['catan'] },
+    ]);
+    const second = await readPoll(deps, POLL, OTHER);
+    expect(second.mine).toEqual({ name: 'Dana', picks: ['catan'] });
+    expect(second.ballots).toEqual([{ name: 'Sam', picks: ['azul'] }]);
+    const stranger = await readPoll(deps, POLL, 'anon-cccccccc');
+    expect(stranger.mine).toBeNull();
+    expect(stranger.ballots).toEqual([
+      { name: 'Dana', picks: ['catan'] },
+      { name: 'Sam', picks: ['azul'] },
+    ]);
+  });
+
+  it('refuses a poll without a title, and games that are not a list of shelf slugs, each with its own words', async () => {
+    const { deps } = await direct();
+    await expect(createPoll(deps, { title: 5, games: ['azul'] })).rejects.toEqual(refused(400, 'A poll needs a title'));
+    for (const games of ['azul', null, ['azul', 'Bad Id'], ['azul', 5], [5], [null]])
+      await expect(createPoll(deps, { title: 'T', games })).rejects.toEqual(
+        refused(400, 'A poll is made of games from the shelf'),
+      );
+  });
+
+  it('takes 40 games and refuses 41, in words that say the bound', async () => {
+    const { a, deps } = await direct();
+    const slugs = Array.from({ length: 41 }, (_, i) => `g-${i}`);
+    await seed(await a.db(), { gameRows: slugs.map((id, i) => shelf(id, `Game ${i}`, { bggId: 1000 + i })) });
+    expect((await createPoll(deps, { title: 'T', games: slugs.slice(0, 40) })).games).toEqual(slugs.slice(0, 40));
+    await expect(createPoll(deps, { title: 'T', games: slugs })).rejects.toEqual(
+      refused(400, 'A poll has 1 to 40 games'),
+    );
+    await expect(createPoll(deps, { title: 'T', games: [] })).rejects.toEqual(refused(400, 'A poll has 1 to 40 games'));
+  });
+
+  it('makes its own random id when none is given', async () => {
+    const { deps } = await direct({ randomId: undefined });
+    const first = await createPoll(deps, { title: 'T', games: ['azul'] });
+    const second = await createPoll(deps, { title: 'T', games: ['azul'] });
+    expect(first.id).toMatch(/^[0-9a-f]{16}$/);
+    expect(second.id).toMatch(/^[0-9a-f]{16}$/);
+    expect(second.id).not.toBe(first.id);
+  });
+
+  it('refuses a ballot or an added game for a poll id that is not one, a voter id or a name that is not text', async () => {
+    const { a, deps } = await direct();
+    await openPoll(a, { id: '1234567890123456' });
+    const ballot = { pollId: POLL, voterId: ANON, name: 'Sam', picks: ['azul'] };
+    for (const id of ['nope', bad(1234567890123456), undefined])
+      await expect(setBallot(deps, { ...ballot, pollId: id })).rejects.toEqual(refused(404, CLOSED));
+    for (const id of ['nope', bad(1234567890123456), undefined])
+      await expect(addPollGame(deps, { pollId: id, voterId: ANON, name: 'Sam', bggId: 1 })).rejects.toEqual(
+        refused(404, CLOSED),
+      );
+    await expect(setBallot(deps, { ...ballot, voterId: 12345678 })).rejects.toEqual(refused(400, 'invalid voterId'));
+    const name = refused(400, "Use a first name: letters, numbers, spaces and . ' - (up to 30)");
+    for (const bogus of [5, null, undefined, '   '])
+      await expect(setBallot(deps, { ...ballot, name: bogus })).rejects.toEqual(name);
+    await expect(setBallot(deps, { ...ballot, picks: 'azul' })).rejects.toEqual(refused(400, 'invalid picks'));
+    expect(await (await a.db()).select().from(pollBallots)).toEqual([]);
+  });
+
+  it('refuses the write of a ballot for a poll that closed after it was read', async () => {
+    const { a, deps } = await direct();
+    await openPoll(a);
+    const real = await a.db();
+    // The poll closes as the ballot's own games are read; the clock then reads earlier, so only the write's guard notices.
+    const tampered = Object.create(real, {
+      select: {
+        value: (fields: Record<string, unknown>) => {
+          const query = real.select(fields as never);
+          if (!('key' in fields)) return query;
+          return {
+            from: () => ({
+              where: async (cond: never) => {
+                const rows = await query.from(pollGames).where(cond);
+                await real.update(polls).set({ closesAt: 5000 });
+                return rows;
+              },
+            }),
+          };
+        },
+      },
+    }) as typeof real;
+    const clock = [5000, 1000];
+    const racing: PollsDeps = { ...deps, db: async () => tampered, now: () => clock.shift() ?? 1000 };
+    await expect(setBallot(racing, { pollId: POLL, voterId: ANON, name: 'Sam', picks: ['azul'] })).rejects.toEqual(
+      refused(404, CLOSED),
+    );
+    expect(await real.select().from(pollBallots)).toEqual([]);
+  });
+
+  it('says in its own words why a search is refused, and takes 2 to 80 characters', async () => {
+    const search = vi.fn(async (): Promise<PollSearchResult> => ({ outcome: 'no-match' }));
+    const { deps } = await direct({ search });
+    const words = refused(400, 'Search for 2 to 80 characters');
+    for (const query of [bad(5), bad(null), 'a', ' a ', '', 'x'.repeat(81)])
+      await expect(searchPollGames(deps, query)).rejects.toEqual(words);
+    expect(search).not.toHaveBeenCalled();
+    expect(await searchPollGames(deps, 'ab')).toEqual([]);
+    expect(await searchPollGames(deps, 'x'.repeat(80))).toEqual([]);
+    expect(search.mock.calls).toEqual([['ab'], ['x'.repeat(80)]]);
+  });
+
+  it('tells a friend whether BoardGameGeek failed to answer or is not there to ask', async () => {
+    for (const [outcome, message] of [
+      ['unavailable', "BoardGameGeek didn't answer. Try again in a moment."],
+      ['no-token', "Searching BoardGameGeek isn't available right now."],
+      ['refused', "Searching BoardGameGeek isn't available right now."],
+    ] as const) {
+      const { a, deps } = await direct({
+        search: async () => bad({ outcome }),
+        lookupById: async () => bad({ outcome }),
+      });
+      await openPoll(a);
+      await expect(searchPollGames(deps, 'wing')).rejects.toEqual(refused(503, message));
+      await expect(addPollGame(deps, { pollId: POLL, voterId: ANON, name: 'Sam', bggId: 1 })).rejects.toEqual(
+        refused(503, message),
+      );
+    }
+    const { deps } = await direct();
+    await expect(searchPollGames(deps, 'wing')).rejects.toEqual(
+      refused(503, "Searching BoardGameGeek isn't available right now."),
+    );
+  });
+
+  it('adds a game only for a whole BoardGameGeek id from 1 to 999,999,999', async () => {
+    const lookupById = vi.fn(async (id: number) => found({ bggId: id }));
+    const { a, deps } = await direct({ lookupById });
+    await openPoll(a);
+    const input = { pollId: POLL, voterId: ANON, name: 'Sam' };
+    for (const bggId of [bad('5'), 1.5, NaN, null, undefined, 0, -3, 1_000_000_000])
+      await expect(addPollGame(deps, { ...input, bggId })).rejects.toEqual(refused(400, 'invalid bggId'));
+    expect(lookupById).not.toHaveBeenCalled();
+    const view = await addPollGame(deps, { ...input, bggId: 999_999_999 });
+    expect(view.addedGames.map((g) => g.key)).toEqual(['bgg:999999999']);
+    expect(lookupById).toHaveBeenCalledWith(999_999_999);
+    await addPollGame(deps, { ...input, bggId: 1 });
+    expect(lookupById).toHaveBeenCalledWith(1);
+  });
+
+  it('adds a shelf game that has no players or time written as empty words, not as nothing', async () => {
+    const { a, deps } = await direct();
+    await seed(await a.db(), { gameRows: [shelf('plain', 'Plain', { bggId: 77, players: null, dur: null })] });
+    await openPoll(a);
+    const view = await addPollGame(deps, { pollId: POLL, voterId: ANON, name: 'Sam', bggId: 77 });
+    expect(view.addedGames).toEqual([
+      { key: 'plain', name: 'Plain', players: '', dur: '', img: null, awards: [], addedBy: 'Sam' },
+    ]);
+  });
+
+  it('answers 404 for an ambiguous or unnamed game, and adds one with no honours with none', async () => {
+    const none = refused(404, 'BoardGameGeek has no such game');
+    for (const result of [{ outcome: 'ambiguous' }, { outcome: 'no-match' }, found({ name: '' })]) {
+      const { a, deps } = await direct({ lookupById: async () => bad(result) });
+      await openPoll(a);
+      await expect(addPollGame(deps, { pollId: POLL, voterId: ANON, name: 'Sam', bggId: 5 })).rejects.toEqual(none);
+    }
+    const { a, deps } = await direct({ lookupById: async () => found({ honours: undefined }) });
+    await openPoll(a);
+    const view = await addPollGame(deps, { pollId: POLL, voterId: ANON, name: 'Sam', bggId: 5 });
+    expect(view.addedGames[0].awards).toEqual([]);
   });
 });

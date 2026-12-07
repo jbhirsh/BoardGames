@@ -1,5 +1,6 @@
 // @vitest-environment node
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { LibSQLDatabase } from 'drizzle-orm/libsql';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import seed from '../../test-fixtures/game-room.fixture.json';
 import type { CollectionGame } from '../../api/_db/collectionRules';
 import { rulesTextReader } from '../../api/_db/rulesText';
@@ -62,6 +63,23 @@ describe('rulesTextReader', () => {
         .map((k) => k.slice('catan.'.length))
         .sort(),
     );
+  });
+
+  it('asks the database nothing for no keys', async () => {
+    const all = vi.fn().mockRejectedValue(new Error('queried'));
+    const read = rulesTextReader({ all } as unknown as LibSQLDatabase);
+    expect(await read.texts([])).toEqual(new Map());
+    expect(all).not.toHaveBeenCalled();
+  });
+
+  it('leaves out a key that is only the game and its dot, as it names no part', async () => {
+    await db.db
+      .insert(rulebooks)
+      .values({ key: 'catan.', gameId: 'catan', subSlug: null, slug: '', label: 'X', position: 11 });
+    await db.db.insert(rulebookText).values({ key: 'catan.', text: 'empty part' });
+    const parts = await rulesTextReader(db.db).partsOf('catan');
+    expect(parts).not.toContain('');
+    expect(parts.length).toBeGreaterThan(0);
   });
 
   it('feeds the assistant: a game with text assembles, one without is NoRulesText, and a failing database is neither', async () => {

@@ -222,6 +222,26 @@ describe('removeGame', () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 
+  it('leaves alone a file under the game’s prefix that is not one of its pictures', async () => {
+    await shelf();
+    const files = fakeFiles([ART, 'art/seti-notes.txt']);
+    await removeGame(deps({ files }), 'seti');
+    expect(files.del.mock.calls[0][0]).toEqual([ART, 'rules/seti.pdf', 'site/rules/seti.aliens.pdf']);
+  });
+
+  it('stamps a suggestion it marks removed with the time, from the clock when none is given', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(123_456);
+      await seed(db.db, { suggestionRows: [pendingRow()] });
+      await decideSuggestion(deps(), { id: 'sug-aaaaaa', decision: 'approve', details: null });
+      await removeGame(deps({ now: undefined }), 'sug-aaaaaa');
+      expect(await db.db.select().from(suggestions)).toMatchObject([{ status: 'removed', decidedAt: 123_456 }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('deletes no file when the game has none, and asks no store when there is none', async () => {
     await seed(db.db, { gameRows: [curated()] });
     const files = fakeFiles([ANOTHER_GAMES]);
@@ -356,6 +376,7 @@ describe('removeGame', () => {
     expect(err.message).toBe(
       "SETI: Search for Extraterrestrial Intelligence (seti) was removed, but its pictures under art/seti- couldn't be listed: any there are left in the store",
     );
+    expect((err.cause as Error).message).toBe('no answer');
   });
 });
 

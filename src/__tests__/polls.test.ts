@@ -9,6 +9,10 @@ describe('cleanTitle', () => {
     expect(cleanTitle('')).toBe('Game night');
     expect(cleanTitle('​\n\t')).toBe('Game night');
   });
+  it('trims before cutting, so padding does not eat into the 60, and again after, so the cut leaves no trailing space', () => {
+    expect(cleanTitle(`  ${'a'.repeat(60)}`)).toBe('a'.repeat(60));
+    expect(cleanTitle(`${'a'.repeat(59)} b`)).toBe('a'.repeat(59));
+  });
   it('cuts to 60 characters, never in the middle of a character', () => {
     expect(Array.from(cleanTitle('😀'.repeat(100))).length).toBe(60);
   });
@@ -23,6 +27,7 @@ describe('the poll patterns', () => {
     for (const bad of ['bgg:0', 'bgg:', 'Bgg:1', 'bgg:1234567890', 'a b', '-x'])
       expect(POLL_KEY_RE.test(bad)).toBe(false);
     expect(POLL_KEY_RE.test(bggKey(5))).toBe(true);
+    expect(bggKey(266192)).toBe('bgg:266192');
   });
 });
 

@@ -9,13 +9,19 @@ import { OWNER_COOKIE, testApi, type GqlError, type TestApi } from './helpers/ap
 import { importCollection } from './helpers/importCollection';
 import { ApiError } from '../../api/_resolvers/errors';
 import { removeGame } from '../../api/_resolvers/removal';
-import { draftWriteUp } from '../../api/_resolvers/writeUps';
+import { discardWriteUp, draftWriteUp, publishWriteUp, writeUpDraft } from '../../api/_resolvers/writeUps';
 import { meanwhile } from './helpers/meanwhile';
 import { curated, seed as seedRows } from './helpers/rows';
 
 // A collection game's write-up drafted by Claude (#391), through the whole
 // API over a fake model: the owner's alone, as JSON, on a collection game,
 // from its rulebooks and description, saved apart from the games answer.
+
+const sentry = vi.hoisted(() => ({ captureMessage: vi.fn() }));
+vi.mock('@sentry/node', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@sentry/node')>()),
+  captureMessage: sentry.captureMessage,
+}));
 
 const COLLECTION = seed.collection as CollectionGame[];
 const ARRIVING = COLLECTION.find((g) => g.status === 'ARRIVING')!;
@@ -37,7 +43,10 @@ const answer = (sections: unknown = SECTIONS): DraftReply => ({
 });
 
 let api: TestApi;
-afterEach(() => api.close());
+afterEach(async () => {
+  sentry.captureMessage.mockClear();
+  await api.close();
+});
 
 /** The API with the collection imported, the wishlist's SETI, Azul's rulebook text, and `draft` as the model. */
 async function withCollection(
@@ -300,6 +309,82 @@ describe('discardWriteUp', () => {
     expect((await asOwner(DISCARD, { id: 'azul' })).data).toEqual({ discardWriteUp: true });
     expect((await asOwner(DRAFT, { id: 'azul' })).data).toEqual({ writeUpDraft: null });
     const [azul] = await (await api.db()).select().from(games).where(eq(games.id, 'azul'));
+    expect(azul.detail).toEqual(COLLECTION.find((g) => g.id === 'azul')!.detail);
+  });
+});
+
+describe('what is reported to Sentry when a draft is refused', () => {
+  it("reports a declined draft as a warning, tagged with Claude's category", async () => {
+    await withCollection(vi.fn(async () => ({ text: '', stop: 'refusal', refusal: 'cyber' })));
+    await asOwner(MAKE, { id: 'azul' });
+    expect(sentry.captureMessage).toHaveBeenCalledExactlyOnceWith('write-up: the model declined to draft', {
+      level: 'warning',
+      tags: { refusal_category: 'cyber' },
+    });
+  });
+
+  it('reports the spent cap as a plain warning, with no tags', async () => {
+    await withCollection(
+      vi.fn(async () => {
+        throw Object.assign(new Error('spent'), { status: 400, type: 'billing_error' });
+      }),
+    );
+    await asOwner(MAKE, { id: 'azul' });
+    expect(sentry.captureMessage).toHaveBeenCalledExactlyOnceWith(
+      'write-up: the Claude spend cap or credit is spent',
+      'warning',
+    );
+  });
+
+  it('reports nothing for a refusal that carries no notice', async () => {
+    await withCollection(vi.fn(async () => ({ ...answer(), stop: 'max_tokens' })));
+    await asOwner(MAKE, { id: 'azul' });
+    expect(sentry.captureMessage).not.toHaveBeenCalled();
+  });
+});
+
+describe('the write-up operations called on their own', () => {
+  it('refuse an id that is not a string, even one whose text is a slug', async () => {
+    await withCollection();
+    const deps = { db: api.deps.writeUp.db };
+    await expect(writeUpDraft(deps, 1234)).rejects.toMatchObject({ message: 'invalid id', status: 400 });
+    await expect(discardWriteUp(deps, 1234)).rejects.toMatchObject({ message: 'invalid id', status: 400 });
+  });
+
+  it('answers a stored draft with no unsourced list for a section as an empty one', async () => {
+    await withCollection();
+    const db = await api.db();
+    await db.insert(writeUpDrafts).values({ gameId: 'azul', sections: SECTIONS, unsourced: [['2018']], createdAt: 7 });
+    expect(await writeUpDraft({ db: async () => db }, 'azul')).toEqual({
+      gameId: 'azul',
+      createdAt: 7,
+      sections: [
+        { ...SECTIONS[0], unsourced: ['2018'] },
+        { ...SECTIONS[1], unsourced: [] },
+      ],
+    });
+  });
+
+  it('publish answers 409, changing nothing, when the game is moved after it was read', async () => {
+    await withCollection();
+    const db = await api.db();
+    await db.insert(writeUpDrafts).values({ gameId: 'azul', sections: SECTIONS, unsourced: [[], []], createdAt: 7 });
+    const moving = new Proxy(db, {
+      get(target, key) {
+        const value = Reflect.get(target, key) as unknown;
+        if (key !== 'transaction') return value;
+        return async (run: Parameters<typeof db.transaction>[0]) => {
+          await db.update(games).set({ status: 'removed' }).where(eq(games.id, 'azul'));
+          return db.transaction(run);
+        };
+      },
+    });
+    await expect(publishWriteUp({ db: async () => moving }, 'azul', SECTIONS)).rejects.toMatchObject({
+      message: 'Azul was moved just now: look again',
+      status: 409,
+    });
+    expect(await db.select().from(writeUpDrafts)).toHaveLength(1);
+    const [azul] = await db.select().from(games).where(eq(games.id, 'azul'));
     expect(azul.detail).toEqual(COLLECTION.find((g) => g.id === 'azul')!.detail);
   });
 });

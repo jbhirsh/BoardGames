@@ -2,16 +2,34 @@
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { connection, open, recordedEnvironment } from '../api/_db/connection.ts';
-import { databaseFor, openFor, recordEnvironment, runMigrations } from './db.ts';
+import { databaseFor, isEmpty, openFor, recordEnvironment, runMigrations } from './db.ts';
 import { expectedEnvironment, migrateDatabase, run as runMigrate } from './db-migrate.ts';
+
+// Every database the scripts open, so a test can tell whether its client was closed.
+const opened = vi.hoisted(() => [] as Array<{ client: { close: () => void } }>);
+vi.mock('../api/_db/connection.ts', async (original) => {
+  const real = await original<typeof import('../api/_db/connection.ts')>();
+  return {
+    ...real,
+    open: (conn: Parameters<typeof real.open>[0]) => {
+      const db = real.open(conn);
+      vi.spyOn(db.client, 'close');
+      opened.push(db);
+      return db;
+    },
+  };
+});
 
 let dirs: string[] = [];
 afterEach(() => {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
   dirs = [];
+  opened.length = 0;
+  vi.unstubAllEnvs();
 });
 
 /** A path for a database file nobody has opened yet. */
@@ -244,5 +262,78 @@ describe('openFor', () => {
     opened.client.close();
     await expect(openFor(env, 'production')).rejects.toThrow('a production deploy is pointed at the preview database');
     await expect(openFor({ DEV_DB_PATH: path }, undefined)).rejects.toThrow('this is the preview database');
+  });
+});
+
+describe('isEmpty', () => {
+  it("is true with no tables or only internal ones (underscore-named, like Drizzle's), false with any of its own", async () => {
+    await withDb(freshPath(), async (db) => {
+      expect(await isEmpty(db)).toBe(true);
+      await db.run(sql`CREATE TABLE __drizzle_migrations (id integer)`);
+      expect(await isEmpty(db)).toBe(true);
+      await db.run(sql`CREATE TABLE someone_elses (id integer)`);
+      expect(await isEmpty(db)).toBe(false);
+    });
+  });
+});
+
+describe('closing the database', () => {
+  it('closes the client after a migration, and when one is refused', async () => {
+    const path = freshPath();
+    await claimed(path, 'preview');
+    opened.length = 0;
+    await migrateDatabase({ DEV_DB_PATH: path }, 'preview');
+    expect(opened).toHaveLength(1);
+    expect(opened[0].client.close).toHaveBeenCalledTimes(1);
+
+    await expect(migrateDatabase({ DEV_DB_PATH: path }, undefined)).rejects.toThrow(/this is the preview database/);
+    expect(opened).toHaveLength(2);
+    expect(opened[1].client.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes the client openFor opened when its record is refused, and leaves it open when it matches', async () => {
+    const path = freshPath();
+    await claimed(path, 'preview');
+    opened.length = 0;
+    const env = { TURSO_URL: `file:${path}` };
+    await expect(openFor(env, 'production')).rejects.toThrow(/pointed at the preview database/);
+    expect(opened[0].client.close).toHaveBeenCalledTimes(1);
+    const ok = await openFor(env, 'preview');
+    expect(opened[1].client.close).not.toHaveBeenCalled();
+    ok.client.close();
+  });
+});
+
+describe('db-migrate as a command', () => {
+  const script = fileURLToPath(new URL('./db-migrate.ts', import.meta.url));
+
+  /** Loads the script afresh as Node's entry point with `args`, as `npm run db:migrate` does, and returns what it logged. */
+  async function runAsEntry(args: string[], entry = script) {
+    const argv = process.argv;
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    process.argv = [argv[0], entry, ...args];
+    vi.resetModules();
+    try {
+      await import('./db-migrate.ts');
+      return log.mock.calls;
+    } finally {
+      process.argv = argv;
+      log.mockRestore();
+      // Drop the copies the entry run loaded (and their mocked connection), so no later import reuses them.
+      vi.resetModules();
+    }
+  }
+
+  it('migrates the database and logs the line, its first argument naming the environment', async () => {
+    const path = freshPath();
+    await claimed(path, 'preview');
+    vi.stubEnv('DEV_DB_PATH', path);
+    vi.stubEnv('VERCEL', undefined);
+    vi.stubEnv('VERCEL_ENV', undefined);
+    expect(await runAsEntry(['preview'])).toEqual([['db:migrate: migrated.']]);
+  });
+
+  it('does nothing when it is only imported', async () => {
+    expect(await runAsEntry([], fileURLToPath(new URL('./db.ts', import.meta.url)))).toEqual([]);
   });
 });

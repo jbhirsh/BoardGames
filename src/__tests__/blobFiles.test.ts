@@ -2,9 +2,11 @@
 import { describe, it, expect } from 'vitest';
 import {
   artPath,
+  artPrefix,
   blobBaseUrl,
   blobUrl,
   contentHash,
+  HASH_RE,
   parseArtPath,
   parseRulebookPath,
   rulebookPath,
@@ -23,7 +25,15 @@ describe('blobBaseUrl', () => {
   });
 
   it('is null for no token, or one not shaped as Vercel makes them', () => {
-    for (const token of [undefined, '', 'abc', 'vercel_blob_rw__secret', 'vercel_blob_ro_abc_secret', `${TOKEN}/x`]) {
+    for (const token of [
+      undefined,
+      '',
+      'abc',
+      'vercel_blob_rw__secret',
+      'vercel_blob_ro_abc_secret',
+      `${TOKEN}/x`,
+      `x${TOKEN}`,
+    ]) {
       expect(blobBaseUrl(token)).toBeNull();
     }
   });
@@ -50,6 +60,15 @@ describe('contentHash', () => {
   });
 });
 
+describe('HASH_RE', () => {
+  it('holds exactly a contentHash: 12 lower-case hex digits, nothing around them', () => {
+    expect(HASH_RE.test(contentHash(new Uint8Array([1, 2, 3])))).toBe(true);
+    for (const text of ['0123456789a', '0123456789abc', 'x0123456789ab', '0123456789abx', '0123456789AB', '']) {
+      expect(HASH_RE.test(text)).toBe(false);
+    }
+  });
+});
+
 describe('paths', () => {
   it('a rulebook keeps the path its key gives it', () => {
     expect(rulebookPath('catan.cities-and-knights')).toBe('rules/catan.cities-and-knights.pdf');
@@ -70,6 +89,12 @@ describe('paths', () => {
     });
   });
 
+  it('every picture of a game starts with its art prefix, a longer id’s too', () => {
+    expect(artPrefix('seti')).toBe('art/seti-');
+    expect(artPath('seti', '0123456789ab').startsWith(artPrefix('seti'))).toBe(true);
+    expect(artPath('seti-2', '0123456789ab').startsWith(artPrefix('seti'))).toBe(true);
+  });
+
   it('reads nothing else as either', () => {
     for (const path of [
       'rules/x.txt',
@@ -81,6 +106,9 @@ describe('paths', () => {
       'site/x.pdf',
       'site/art/x-0123456789ab.webp',
       'other/site/rules/x.pdf',
+      'rules/x.pdf.bak',
+      'site/rules/x.pdf/y',
+      'art/x-0123456789ab.webp.bak',
     ]) {
       expect(parseRulebookPath(path) ?? parseArtPath(path)).toBeNull();
     }

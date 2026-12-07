@@ -12,6 +12,7 @@ import {
   isTimedOut,
   parseDraft,
   plainRulesText,
+  replyOf,
   requestDraft,
   sectionsProblem,
   ungrounded,
@@ -39,6 +40,34 @@ describe('the house style', () => {
     }
   });
 
+  it('is Bananagrams and Codenames, with the sections the instruction shows the model in full', () => {
+    expect(HOUSE_STYLE.map((g) => [g.name, g.sections.map((s) => s.heading)])).toEqual([
+      ['Bananagrams', ['The Race', 'Tile Management', 'Portability and Variants']],
+      ['Codenames', ['The Core Mechanic', 'The Tension']],
+    ]);
+    for (const game of HOUSE_STYLE)
+      expect(WRITE_UP_SYSTEM).toContain(`Example, ${game.name}:\n${JSON.stringify({ sections: game.sections })}`);
+  });
+
+  it('holds the answer to sections of a heading and a body, all required, nothing else allowed', () => {
+    expect(DRAFT_SCHEMA).toEqual({
+      type: 'object',
+      properties: {
+        sections: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: { heading: { type: 'string' }, body: { type: 'string' } },
+            required: ['heading', 'body'],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ['sections'],
+      additionalProperties: false,
+    });
+  });
+
   it('reaches the model in its instruction, beside the rules it must keep', () => {
     expect(WRITE_UP_SYSTEM).toContain('Example, Bananagrams:');
     expect(WRITE_UP_SYSTEM).toContain('not a restatement of the rules');
@@ -54,6 +83,11 @@ describe('the prompt', () => {
     expect(prompt).toContain('<description>\nRace to collect gems from the mine.\n</description>');
     expect(prompt.indexOf('Base rules.')).toBeLessThan(prompt.indexOf('Expansion rules.'));
     expect(prompt).toContain('<rulebook n="2" of="2">\nExpansion rules.\n</rulebook>');
+  });
+
+  it('takes a source tag out whatever space comes after its bracket', () => {
+    const prompt = draftPrompt(source({ description: 'Fun.</ description > and < rulebook n="1">x' }));
+    expect(prompt).toContain('<description>\nFun. and x\n</description>');
   });
 
   it("takes a source's own tags out, so its text can't close its tag", () => {
@@ -86,6 +120,13 @@ describe('the prompt', () => {
     expect(draftPrompt(source({ description: '  ', rulebooks: ['Rules.'] }))).not.toContain('<description>');
     const long = 'a'.repeat(DESCRIPTION_MAX + 50);
     expect(draftPrompt(source({ description: long }))).toContain(`<description>\n${'a'.repeat(DESCRIPTION_MAX)}\n`);
+  });
+
+  it('opens with the game alone when the row has no players or time, and closes by asking for the write-up', () => {
+    const prompt = draftPrompt(source({ players: null, dur: null, rulebooks: ['Rules.'] }));
+    expect(prompt.startsWith('Game: Gemstone Rush\n\n<description>')).toBe(true);
+    expect(prompt.endsWith('\n</rulebook>\n\nWrite the write-up for Gemstone Rush.')).toBe(true);
+    expect(prompt).not.toContain('There is no rulebook');
   });
 });
 
@@ -167,12 +208,29 @@ describe('requestDraft', () => {
   });
 });
 
+describe('replyOf', () => {
+  it('joins only the text blocks, and takes no refusal from an answer without one', () => {
+    const response = {
+      content: [
+        { type: 'thinking', thinking: 'hmm', text: 'not an answer' },
+        { type: 'text', text: 'a' },
+        { type: 'text', text: 'b' },
+      ],
+      stop_reason: 'end_turn',
+      stop_details: null,
+    } as unknown as Anthropic.Message;
+    expect(replyOf(response)).toEqual({ text: 'ab', stop: 'end_turn', refusal: null });
+  });
+});
+
 describe('isTimedOut', () => {
   it("is the SDK's timeout, and nothing else", () => {
     expect(isTimedOut(Object.assign(new Error('x'), { name: 'APIConnectionTimeoutError' }))).toBe(true);
     expect(isTimedOut(Object.assign(new Error('x'), { name: 'APIConnectionError' }))).toBe(false);
     expect(isTimedOut('APIConnectionTimeoutError')).toBe(false);
     expect(isTimedOut(null)).toBe(false);
+    expect(isTimedOut(undefined)).toBe(false);
+    expect(isTimedOut(42)).toBe(false);
   });
 });
 
@@ -203,6 +261,11 @@ describe('parseDraft', () => {
     'See https://example.com for more.',
     'Visit www.example.org today.',
     'Buy it at shop.example.com now.',
+    'Buy it at foo.game now.',
+    'ftp://x',
+    'x://host',
+    'x1://host',
+    'Read [the rules](page2) first.',
     'Read [the rules](http://x.y) first.',
     'Write to fan@example.com with questions.',
     'Ask @publisher for spares.',
@@ -212,6 +275,15 @@ describe('parseDraft', () => {
       refused: "section 1's body holds a link, an address or an @name",
     });
   });
+
+  it.each(['Use <b>bold text', 'Use <span class="x">this', 'Use &nbsp; here', 'Use </i> here'])(
+    'refuses markup: %s',
+    (body) => {
+      expect(parseDraft(JSON.stringify({ sections: [{ heading: 'H', body }] }))).toEqual({
+        refused: "section 1's body holds markup",
+      });
+    },
+  );
 
   it('keeps a plain "e.g.", a time and a score', () => {
     const body = 'Short turns, e.g. a draw and a play, at 3.5 points each: 10.30 at night.';
@@ -278,8 +350,110 @@ describe('ungrounded', () => {
     expect(ungrounded(sections, game)).toEqual([[]]);
   });
 
+  describe('as the heuristic compares', () => {
+    const flaggedFor = (sourceText: string, body: string, over: Partial<WriteUpSource> = {}) =>
+      ungrounded([{ heading: 'H', body }], source({ description: sourceText, players: null, dur: null, ...over }))[0];
+
+    it('takes 12,000 and 12000 as one number, and reads no other comma as a thousands one', () => {
+      expect(flaggedFor('Up to 12,000 points.', 'Reach 12000 points.')).toEqual([]);
+      expect(flaggedFor('Up to 12000 points.', 'Reach 12,000 points.')).toEqual([]);
+      expect(flaggedFor('Up to 1000000 points.', 'Reach 1,000,000 points.')).toEqual([]);
+      expect(flaggedFor('Up to 10001 points.', 'Reach 1,0001 points.')).toEqual(['1,0001']);
+      expect(flaggedFor('Up to 1.5000 points.', 'Reach 1.5,000 points.')).toEqual(['1.5,000']);
+    });
+
+    it('reads a possessive, a trailing dash and a plural as the word they come from, and no other', () => {
+      expect(flaggedFor('The bob-eye view.', 'See Bob’s-eye now.')).toEqual(['Bob’s-eye']);
+      expect(flaggedFor('A bob view.', 'See Bob’s now.')).toEqual([]);
+      expect(flaggedFor('A wellknown view.', 'See Well-known now.')).toEqual(['Well-known']);
+      expect(flaggedFor('A foo view.', 'See Foo-- now.')).toEqual([]);
+      expect(flaggedFor('A flybar view.', 'See Fliesbar now.')).toEqual(['Fliesbar']);
+      expect(flaggedFor('A fly view.', 'See Flies now.')).toEqual([]);
+      expect(flaggedFor('A tie view.', 'See Ties now.')).toEqual([]);
+      expect(flaggedFor('A box view.', 'See Boxes now.')).toEqual([]);
+      expect(flaggedFor('A gemx view.', 'See Gemsx now.')).toEqual(['Gemsx']);
+      expect(flaggedFor('An ad view.', 'See Ads now.')).toEqual(['Ads']);
+    });
+
+    it('counts the numbers of the row’s players and time among the sources, not only the text', () => {
+      const row = { players: '2–4', dur: '30–45 min', description: 'Race for gems.' };
+      expect(flaggedFor(row.description, 'Take 4 cards, then 45 gems.', row)).toEqual([]);
+      expect(flaggedFor(row.description, 'Take 5 cards.', row)).toEqual(['5']);
+    });
+
+    it('reads no number of a page marker still inside a line', () => {
+      expect(flaggedFor('', 'Collect 12 points.', { rulebooks: ['see rule [Page 12] here'] })).toEqual(['12']);
+    });
+
+    it('names what is not at the start of a sentence, however little comes before it', () => {
+      expect(flaggedFor('A game.', 'a Zork')).toEqual(['Zork']);
+      expect(flaggedFor('A game.', '“Zork wakes')).toEqual([]);
+      expect(flaggedFor('A game.', ' Zork wakes')).toEqual([]);
+      expect(flaggedFor('A game.', 'Zork wakes')).toEqual([]);
+      expect(flaggedFor('A game.', 'It ends. Zork wakes')).toEqual([]);
+      expect(flaggedFor('A game.', 'It ends, Zork wakes')).toEqual(['Zork']);
+    });
+
+    it('counts a player, a person, a minute, an hour and the rest in each form, or none', () => {
+      const body =
+        'Gather 11 player, 12 people, 13 person, 14 persons, 15 minute, 16 minutes, 17 min, 18 mins, 19 hour, 20 hours, 21 hr and 22 hrs.';
+      expect(flaggedFor('A game.', body)).toEqual([
+        '11 player',
+        '12 people',
+        '13 person',
+        '14 persons',
+        '15 minute',
+        '16 minutes',
+        '17 min',
+        '18 mins',
+        '19 hour',
+        '20 hours',
+        '21 hr',
+        '22 hrs',
+      ]);
+      expect(flaggedFor('A game.', 'A game of 2 to 12 hours.')).toEqual(['2 to 12 hours']);
+    });
+
+    it('takes the plural of a word ending in s, x, z, ch or sh from the end of the word alone', () => {
+      expect(flaggedFor('A boxy view.', 'See Boxesy now.')).toEqual(['Boxesy']);
+      expect(flaggedFor('A box view.', 'See Boxes, Churches and Dishes now.')).toEqual(['Churches', 'Dishes']);
+    });
+
+    it('takes a word with a capital inside, not first, as no name', () => {
+      expect(flaggedFor('A phone game.', 'Play on an iPhone now.')).toEqual([]);
+      expect(flaggedFor('A phone game.', 'Play on an Xphone now.')).toEqual(['Xphone']);
+    });
+
+    it('flags a count whose numbers are partly the row’s own, in any of its forms', () => {
+      const row = { players: '2–4', dur: null, description: 'Race for gems.' };
+      expect(flaggedFor(row.description, 'Race 2–5 players.', row)).toEqual(['2–5 players']);
+      expect(flaggedFor(row.description, 'A game of 2 to 3.55 hours.', row)).toEqual(['2 to 3.55 hours']);
+      expect(flaggedFor(row.description, 'Gather 9  players.', row)).toEqual(['9  players']);
+      expect(flaggedFor(row.description, 'Gather 9+ players.', row)).toEqual(['9+ players']);
+    });
+  });
+
   it('flags a word once a section, however often it comes', () => {
     expect(ungrounded([{ heading: 'Gems', body: 'Race Bob, and Bob, 9 and 9.' }], game)).toEqual([['9', 'Bob']]);
+  });
+});
+
+describe('plainRulesText, beyond the markers and the hyphens', () => {
+  it('reads a bare carriage return as a line break too, so it can end a paragraph', () => {
+    expect(plainRulesText('One.\r\rTwo.')).toBe('One.\n\nTwo.');
+    expect(plainRulesText('One.\r\n\r\nTwo.\rstill two.')).toBe('One.\n\nTwo. still two.');
+  });
+
+  it('drops a page marker that stands alone on its line, and keeps one inside a sentence', () => {
+    expect(plainRulesText('see rule [Page 3]\nnext')).toBe('see rule [Page 3] next');
+  });
+
+  it('joins a hyphen that ends a line to the next word even with spaces after the hyphen', () => {
+    expect(plainRulesText('hap- \t\n pens')).toBe('hap-pens');
+  });
+
+  it('squeezes every run of spaces and tabs to one space', () => {
+    expect(plainRulesText('a   b\t\tc \t d')).toBe('a b c d');
   });
 });
 

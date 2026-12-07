@@ -311,6 +311,155 @@ describe('moveGame to the collection ("It\'s arrived")', () => {
   });
 });
 
+describe('a move that loses a race, and what it says', () => {
+  /** The database with `onUpdate` run ahead of each UPDATE and `onSelect` ahead of each SELECT. */
+  const racing = (onUpdate: () => Promise<unknown>, onSelect: () => Promise<unknown>): LibSQLDatabase =>
+    meanwhile(meanwhile(db.db, 'update', onUpdate), 'select', onSelect);
+  const NAME = 'SETI: Search for Extraterrestrial Intelligence';
+  const onItsWay = (over: Parameters<typeof curated>[0] = {}) =>
+    curated({
+      ...storedArt('seti'),
+      status: 'arriving',
+      collectionGroup: 'strat',
+      short: 'Soon.',
+      position: 99,
+      ...over,
+    });
+
+  it('names what a wishlist game lost since it was read', async () => {
+    await withCollection(wish());
+    const losing = between(() => db.db.update(games).set({ players: null }).where(eq(games.id, 'seti')));
+    expect(
+      await refusal(moveGame({ ...deps(), db: async () => losing }, { id: 'seti', to: 'arriving', group: 'coop' })),
+    ).toEqual([409, `${NAME} needs its players before it can move: edit it on the wishlist first`]);
+    expect((await rowOf('seti')).status).toBe('wanted');
+  });
+
+  it('says the game changed just now when it lost something and had it back by the time it is looked at', async () => {
+    await withCollection(wish());
+    let lost = false;
+    const flicker = racing(
+      async () => {
+        lost = true;
+        await db.db.update(games).set({ players: null }).where(eq(games.id, 'seti'));
+      },
+      async () => {
+        if (!lost) return;
+        lost = false;
+        await db.db.update(games).set({ players: '1–4' }).where(eq(games.id, 'seti'));
+      },
+    );
+    expect(
+      await refusal(moveGame({ ...deps(), db: async () => flicker }, { id: 'seti', to: 'arriving', group: 'coop' })),
+    ).toEqual([409, `${NAME} changed just now: look again`]);
+  });
+
+  it("asks nothing of a game's details when it is It's arrived that lost the race", async () => {
+    await withCollection(onItsWay({ players: null }));
+    let moved = false;
+    const flicker = racing(
+      async () => {
+        moved = true;
+        await db.db.update(games).set({ status: 'wanted' }).where(eq(games.id, 'seti'));
+      },
+      async () => {
+        if (!moved) return;
+        moved = false;
+        await db.db.update(games).set({ status: 'arriving' }).where(eq(games.id, 'seti'));
+      },
+    );
+    expect(await refusal(moveGame({ ...deps(), db: async () => flicker }, { id: 'seti', to: 'owned' }))).toEqual([
+      409,
+      `${NAME} changed just now: look again`,
+    ]);
+  });
+
+  it('takes a due date, and a blank one as none', async () => {
+    await withCollection(wish());
+    await moveGame(deps(), { id: 'seti', to: 'arriving', group: 'strat', arriving: '2026-12-24' });
+    expect((await rowOf('seti')).arriving).toBe('2026-12-24');
+    expect(await editGame(deps(), { id: 'seti', arriving: '   ' })).toMatchObject({ id: 'seti' });
+    expect((await rowOf('seti')).arriving).toBeNull();
+  });
+
+  it('infers the group when none or null is sent, and takes the date only for Coming Soon', async () => {
+    await withCollection(wish());
+    await moveGame(deps(), { id: 'seti', to: 'arriving', group: null, arriving: '2026-12-24' });
+    expect(await rowOf('seti')).toMatchObject({ status: 'arriving', arriving: '2026-12-24' });
+    expect((await rowOf('seti')).collectionGroup).toBeTruthy();
+    await db.db.delete(games).where(eq(games.id, 'seti'));
+    await seedRows(db.db, { gameRows: [wish()] });
+    await moveGame(deps(), { id: 'seti', to: 'owned', arriving: '2026-12-24' });
+    expect(await rowOf('seti')).toMatchObject({ status: 'owned', arriving: null });
+  });
+
+  it('refuses a `to` that is not text but reads as a place', async () => {
+    await withCollection(wish());
+    expect(await refusal(moveGame(deps(), { id: 'seti', to: ['arriving'], group: 'coop' }))).toEqual([
+      400,
+      'a game moves to Coming Soon or the collection',
+    ]);
+    expect((await rowOf('seti')).status).toBe('wanted');
+  });
+
+  it("takes a null due label as none, and a null group on It's arrived as keeping the group", async () => {
+    await withCollection(wish());
+    await moveGame(deps(), { id: 'seti', to: 'arriving', group: 'strat', arriving: null });
+    expect((await rowOf('seti')).arriving).toBeNull();
+    await moveGame(deps(), { id: 'seti', to: 'owned', group: null });
+    expect(await rowOf('seti')).toMatchObject({ status: 'owned', collectionGroup: 'strat' });
+  });
+});
+
+describe('the words a moved game takes when BoardGameGeek has few', () => {
+  it('trims its summary, and falls back to the description when the summary is blank or none', async () => {
+    await seedRows(db.db, {
+      gameRows: [
+        curated({ ...storedArt('a'), id: 'a', name: 'Alpha', bggId: 11, description: 'Alpha text. More.' }),
+        curated({ ...storedArt('b'), id: 'b', name: 'Beta', bggId: 12, description: 'Beta text. More.' }),
+        curated({ ...storedArt('c'), id: 'c', name: 'Gamma', bggId: 13, description: 'Gamma text. More.' }),
+      ],
+    });
+    await db.db.insert(bggInfo).values([
+      { bggId: 11, name: 'Alpha', summary: '  Padded summary.  ', honours: [], fetchedAt: 1 },
+      { bggId: 12, name: 'Beta', summary: '   ', honours: [], fetchedAt: 1 },
+      { bggId: 13, name: 'Gamma', summary: null, honours: [], fetchedAt: 1 },
+    ]);
+    for (const id of ['a', 'b', 'c']) await moveGame(deps(), { id, to: 'arriving', group: 'party' });
+    expect(await rowOf('a')).toMatchObject({ short: 'Padded summary.', bggSummary: true });
+    expect(await rowOf('b')).toMatchObject({ short: 'Beta text.', bggSummary: false });
+    expect(await rowOf('c')).toMatchObject({ short: 'Gamma text.', bggSummary: false });
+  });
+
+  it('keeps a line the owner wrote, trimmed, over BoardGameGeek’s, and says it is not BoardGameGeek’s', async () => {
+    await seedRows(db.db, {
+      gameRows: [
+        curated({ ...storedArt('a'), id: 'a', name: 'Alpha', bggId: 11, short: '  Mine.  ' }),
+        curated({ ...storedArt('b'), id: 'b', name: 'Beta', bggId: 12, short: '   ' }),
+      ],
+    });
+    await db.db.insert(bggInfo).values([
+      { bggId: 11, name: 'Alpha', summary: 'Theirs.', honours: [], fetchedAt: 1 },
+      { bggId: 12, name: 'Beta', summary: 'Theirs too.', honours: [], fetchedAt: 1 },
+    ]);
+    for (const id of ['a', 'b']) await moveGame(deps(), { id, to: 'arriving', group: 'party' });
+    expect(await rowOf('a')).toMatchObject({ short: 'Mine.', bggSummary: false });
+    expect(await rowOf('b')).toMatchObject({ short: 'Theirs too.', bggSummary: true });
+  });
+
+  it('says an owner-added game was added by the owner, and a blank description of another is none yet', async () => {
+    await seedRows(db.db, {
+      gameRows: [
+        curated({ ...storedArt('a'), id: 'a', name: 'Alpha', bggId: null, description: '', source: 'owner' }),
+        curated({ ...storedArt('b'), id: 'b', name: 'Beta', bggId: null, description: '   ', source: 'friend' }),
+      ],
+    });
+    for (const id of ['a', 'b']) await moveGame(deps(), { id, to: 'arriving', group: 'party' });
+    expect((await rowOf('a')).short).toBe('Added by the owner.');
+    expect((await rowOf('b')).short).toBe('No description yet.');
+  });
+});
+
 describe('votes', () => {
   it('stay with the game, which takes no new ones on Coming Soon', async () => {
     await withCollection(wish());
@@ -662,7 +811,8 @@ describe("a moved game's box art", () => {
     expect(reportError).not.toHaveBeenCalled();
 
     await seedRows(db.db, { gameRows: [bare()] });
-    files.del.mockRejectedValueOnce(new Error('store down'));
+    const storeDown = new Error('store down');
+    files.del.mockRejectedValueOnce(storeDown);
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(
       (await refusal(moveGame(deps(removedOnPut(), files), { id: 'seti', to: 'arriving', group: 'strat' })))[0],
@@ -672,6 +822,7 @@ describe("a moved game's box art", () => {
       'moveGame: deleting the box art of a game removed during its move failed',
       `${NAME} (seti) was removed during its move, but the box art the move saved is left in the store: ${CUT_PATH}`,
     ]);
+    expect(err.cause).toBe(storeDown);
     logged.mockRestore();
 
     // Where removals delete no files (not production), neither does the move.
@@ -680,6 +831,55 @@ describe("a moved game's box art", () => {
     expect(
       (await refusal(moveGame(deps(removedOnPut(), null), { id: 'seti', to: 'arriving', group: 'strat' })))[0],
     ).toBe(404);
+    expect(files.del).not.toHaveBeenCalled();
+  });
+
+  // Only an imported game on its way can lack one of the two: the wishlist's move checks the row whole.
+  it.each([
+    ['a path but no hash', { artPath: artPath('seti', STORED), artHash: null }],
+    ['a hash but no path', { artPath: null, artHash: STORED }],
+  ])("is fetched on It's arrived for a game whose row has %s", async (_n, over) => {
+    await withCollection(onItsWay(over));
+    const { art } = fakeArt();
+    await moveGame(deps(art), { id: 'seti', to: 'owned' });
+    expect(art.locate).toHaveBeenCalledTimes(1);
+    expect(await rowOf('seti')).toMatchObject({ status: 'owned', artPath: CUT_PATH, artHash: contentHash(CUT) });
+  });
+
+  it('fetches nothing for a game that lacks details, refusing before it reaches for the art', async () => {
+    await withCollection(bare({ players: null }));
+    const { art } = fakeArt();
+    expect(await refusal(moveGame(deps(art), { id: 'seti', to: 'arriving', group: 'strat' }))).toEqual([
+      409,
+      `${NAME} needs its players before it can move: edit it on the wishlist first`,
+    ]);
+    expect(art.locate).not.toHaveBeenCalled();
+    expect(art.put).not.toHaveBeenCalled();
+  });
+
+  it('is left in the store, not deleted, when the game was only moved meanwhile, not removed', async () => {
+    await withCollection(bare());
+    const files = { list: vi.fn(async () => [] as string[]), del: vi.fn(async (paths: string[]) => void paths) };
+    const { art } = fakeArt();
+    const moving = between(() => db.db.update(games).set({ status: 'arriving' }).where(eq(games.id, 'seti')));
+    expect(
+      await refusal(
+        moveGame({ ...deps(art, files), db: async () => moving }, { id: 'seti', to: 'arriving', group: 'strat' }),
+      ),
+    ).toEqual([409, `${NAME} is on its way now`]);
+    expect(art.put).toHaveBeenCalledTimes(1);
+    expect(files.del).not.toHaveBeenCalled();
+  });
+
+  it('deletes nothing from the store for a game removed meanwhile that had its art already', async () => {
+    await withCollection(wish());
+    const files = { list: vi.fn(async () => [] as string[]), del: vi.fn(async (paths: string[]) => void paths) };
+    const removing = between(() => removeGame(deps(), 'seti'));
+    expect(
+      await refusal(
+        moveGame({ ...deps(null, files), db: async () => removing }, { id: 'seti', to: 'arriving', group: 'strat' }),
+      ),
+    ).toEqual([404, 'game not found']);
     expect(files.del).not.toHaveBeenCalled();
   });
 

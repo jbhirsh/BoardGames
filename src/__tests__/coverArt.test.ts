@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
+import { crc32 } from 'node:zlib';
 import sharp from 'sharp';
 import { ART_SIZE, coverSquare, cutCover } from '../../api/_lib/coverArt';
 
@@ -47,6 +48,11 @@ describe('coverSquare', () => {
   it('centres the square on a wide cover, and on a nearly square tall one', () => {
     expect(coverSquare(1000, 800)).toEqual({ x: 100, y: 0, side: 800 });
     expect(coverSquare(1000, 1100)).toEqual({ x: 0, y: 50, side: 1000 });
+  });
+
+  it('counts a cover exactly 1.15 times as tall as wide as not yet tall', () => {
+    expect(coverSquare(1000, 1150)).toEqual({ x: 0, y: 75, side: 1000 });
+    expect(coverSquare(1000, 1151)).toEqual({ x: 0, y: 30, side: 1000 });
   });
 
   it('keeps the top of a tall cover, unless a focus says where', () => {
@@ -111,6 +117,55 @@ describe('cutCover', () => {
 
   it('throws for bytes that are no picture', async () => {
     await expect(cutCover(new TextEncoder().encode('<html>no</html>'), {}, sharp)).rejects.toThrow();
+  });
+
+  it('cuts the box from its own top, not only from the picture’s', async () => {
+    const stacked = await picture(50, 100, (_x, y) => (y < 50 ? RED : BLUE));
+    const { webp } = await cutCover(stacked, { box: [0, 0.5, 1, 0.5] }, sharp);
+    expectColours(await line(webp), [BLUE, BLUE, BLUE]);
+  });
+
+  it('refuses a picture over the pixel limit, before decoding it', async () => {
+    // A tiny PNG whose header claims the size, so the check is the header's and no pixel is ever allocated.
+    const claiming = async (width: number, height: number) => {
+      const png = Buffer.from(await picture(1, 1, () => RED));
+      png.writeUInt32BE(width, 16); // IHDR: width, then height, at the chunk's data
+      png.writeUInt32BE(height, 20);
+      png.writeUInt32BE(crc32(png.subarray(12, 29)), 29); // the IHDR's own checksum
+      return new Uint8Array(png);
+    };
+    // One pixel over the 40 million fails on the limit; exactly 40 million passes it (and fails later, on its missing pixels).
+    await expect(cutCover(await claiming(8001, 5000), {}, sharp)).rejects.toThrow(/pixel limit/i);
+    const atLimit = await cutCover(await claiming(8000, 5000), {}, sharp).catch((e: Error) => e);
+    expect(atLimit).toBeInstanceOf(Error);
+    expect((atLimit as Error).message).not.toMatch(/pixel limit/i);
+  });
+
+  it('writes the webp at the art quality and effort', async () => {
+    const noisy = await picture(120, 120, (x, y) => [(x * 37 + y * 11) % 256, (x * y) % 256, (x * 7 + y * 53) % 256]);
+    const { data, info } = await sharp(noisy).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const want = await sharp(data, { raw: info })
+      .resize(ART_SIZE, ART_SIZE)
+      .webp({ quality: 82, effort: 6 })
+      .toBuffer();
+    const { webp } = await cutCover(noisy, {}, sharp);
+    expect(Buffer.from(webp).equals(want)).toBe(true);
+  });
+
+  it('takes a tall cover’s bands from its own left and right strips, just inside its edges', async () => {
+    // 40 wide: the strips are columns 1 to 3 (red) and 36 to 38 (green); the columns beside them differ.
+    const tall = await picture(40, 100, (x) => (x === 0 ? GREEN : x < 4 ? RED : x < 36 ? BLUE : x < 39 ? GREEN : RED));
+    const { webp } = await cutCover(tall, { fit: true }, sharp);
+    expectColours(await line(webp, true), [RED, BLUE, GREEN]);
+  });
+
+  it('takes a wide cover’s bands from its own top and bottom strips, row by row', async () => {
+    // 100 high: the strips are rows 2 to 4 (red, in a gradient across) and 95 to 97 (green); the rows beside them differ.
+    const wide = await picture(150, 100, (_x, y) =>
+      y < 2 ? GREEN : y < 5 ? RED : y < 95 ? BLUE : y < 98 ? GREEN : RED,
+    );
+    const { webp } = await cutCover(wide, { fit: true }, sharp);
+    expectColours(await line(webp), [RED, BLUE, GREEN]);
   });
 });
 

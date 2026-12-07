@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
-import { getTableConfig } from 'drizzle-orm/sqlite-core';
+import { getTableConfig, SQLiteSyncDialect } from 'drizzle-orm/sqlite-core';
 import {
   authAccount,
   authPasskey,
@@ -10,13 +10,18 @@ import {
   authVerification,
   games,
   meta,
+  ownerAwards,
   pollBallots,
   pollGames,
   polls,
+  rateLimits,
   rulebooks,
   subGames,
   suggestions,
+  toolIdeas,
   votes,
+  SUGGESTION_SOURCES,
+  SUGGESTION_STATUSES,
 } from '../../api/_db/schema';
 import { testDb, type TestDb } from './helpers/testDb';
 
@@ -248,5 +253,75 @@ describe('the committed migrations', () => {
     await db.insert(pollGames).values(added);
     await expect(db.insert(pollGames).values(added)).rejects.toThrow();
     await expect(db.insert(pollGames).values({ ...added, pollId: 'fedcba9876543210', key: 'bgg:2' })).rejects.toThrow();
+  });
+
+  it('declare each table’s indexes, composite keys and CHECKs, which the migrations are generated from', () => {
+    const dialect = new SQLiteSyncDialect();
+    const shape = (table: Parameters<typeof getTableConfig>[0]) => {
+      const config = getTableConfig(table);
+      return {
+        indexes: config.indexes.map(
+          (i) => `${i.config.name}(${i.config.columns.map((c) => (c as { name: string }).name)})`,
+        ),
+        keys: config.primaryKeys.map((k) => k.columns.map((c) => c.name)),
+        checks: config.checks.map((c) => `${c.name}: ${dialect.sqlToQuery(c.value).sql}`),
+      };
+    };
+    expect(shape(subGames)).toEqual({
+      indexes: [],
+      keys: [['game_id', 'slug']],
+      checks: ["sub_games_kind_known: \"sub_games\".\"kind\" IN ('expansion', 'extension', 'version', 'card-game')"],
+    });
+    expect(shape(rulebooks)).toEqual({
+      indexes: ['rulebooks_game_id(game_id)'],
+      keys: [],
+      checks: ['rulebooks_position_counted: "rulebooks"."position" >= 0'],
+    });
+    expect(shape(toolIdeas)).toEqual({
+      indexes: ['tool_ideas_game_idx(game_id)'],
+      keys: [],
+      checks: ['tool_ideas_possible_ok: "tool_ideas"."possible" IN (\'yes\', \'partly\')'],
+    });
+    expect(shape(suggestions).checks).toEqual([
+      "suggestions_status_known: \"suggestions\".\"status\" IN ('pending', 'approved', 'denied', 'unsent', 'removed')",
+      'suggestions_source_known: "suggestions"."source" IN (\'friend\', \'owner\')',
+    ]);
+    expect(shape(ownerAwards)).toEqual({ indexes: [], keys: [['bgg_id', 'name', 'year']], checks: [] });
+    expect(shape(rateLimits)).toEqual({
+      indexes: ['rate_limits_expires_at(expires_at)'],
+      keys: [['key', 'window_start']],
+      checks: [],
+    });
+    expect(shape(authSession).indexes).toEqual(['auth_session_user_id(user_id)']);
+    expect(shape(authAccount).indexes).toEqual(['auth_account_user_id(user_id)']);
+    expect(shape(authVerification).indexes).toEqual(['auth_verification_identifier(identifier)']);
+    expect(shape(authPasskey).indexes).toEqual([
+      'auth_passkey_user_id(user_id)',
+      'auth_passkey_credential_id(credential_id)',
+    ]);
+  });
+
+  it('type a suggestion’s status and source by the lists their CHECKs hold', () => {
+    expect(suggestions.status.enumValues).toEqual([...SUGGESTION_STATUSES]);
+    expect(suggestions.source.enumValues).toEqual([...SUGGESTION_SOURCES]);
+  });
+
+  it('keep a passkey’s creation time as a date', async () => {
+    current = await testDb();
+    const { db } = current;
+    await db.insert(authUser).values({ id: 'u1', name: 'Jess', email: 'jess@example.com' });
+    const createdAt = new Date('2030-01-01T00:00:00Z');
+    await db.insert(authPasskey).values({
+      id: 'p1',
+      publicKey: 'key',
+      userId: 'u1',
+      credentialID: 'cred',
+      counter: 0,
+      deviceType: 'multiDevice',
+      backedUp: true,
+      createdAt,
+    });
+    const [row] = await db.select().from(authPasskey);
+    expect(row.createdAt).toEqual(createdAt);
   });
 });

@@ -1,8 +1,10 @@
 // @vitest-environment node
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { createApi } from '../../api/_resolvers/index';
+import { limits } from '../../api/_resolvers/limits';
+import { buildContext, limit, requireAdmin, requireJson } from '../../api/_resolvers/context';
 import { ApiError, guarded } from '../../api/_resolvers/errors';
-import type { LookupResult } from '../../api/_lib/bgg';
+import type { LookupResult, PollSearchResult } from '../../api/_lib/bgg';
 import { eq } from 'drizzle-orm';
 import { games, suggestions } from '../../api/_db/schema';
 import { OWNER_COOKIE, refusing, testApi, type TestApi } from './helpers/api';
@@ -160,6 +162,69 @@ describe('limits on a request', () => {
     expect((await api.run('{ __type(name: "Query") { fields { type { name } } } }')).errors).toEqual([]);
   });
 
+  it('counts depth through fragments, takes 6 levels and refuses 7, and answers with a BAD_REQUEST at the operation', async () => {
+    const api = testApi();
+    const six = '{ __type(name: "Query") { fields { type { ofType { ofType { name } } } } } }';
+    const seven = '{ __type(name: "Query") { fields { type { ofType { ofType { ofType { name } } } } } } }';
+    expect((await api.run(six)).errors).toEqual([]);
+    const tooDeep = await api.run(seven);
+    expect(tooDeep.errors).toEqual([
+      expect.objectContaining({
+        message: 'A request may nest at most 6 levels',
+        extensions: expect.objectContaining({ code: 'BAD_REQUEST' }),
+        locations: [{ line: 1, column: 1 }],
+      }),
+    ]);
+    const spread = (levels: string) =>
+      `{ __type(name: "Query") { ...F } } fragment F on __Type { fields { type { ${levels} } } }`;
+    const viaFragment = (inner: string) => api.run(spread(inner));
+    expect((await viaFragment('ofType { name }')).errors).toEqual([]);
+    expect((await viaFragment('ofType { ofType { name } }')).errors).toEqual([]);
+    expect((await viaFragment('ofType { ofType { ofType { name } } }')).errors.map((e) => e.message)).toEqual([
+      'A request may nest at most 6 levels',
+    ]);
+    const inline = (inner: string) =>
+      api.run(`{ __type(name: "Query") { ... on __Type { fields { type { ${inner} } } } } }`);
+    expect((await inline('ofType { ofType { name } }')).errors).toEqual([]);
+    expect((await inline('ofType { ofType { ofType { name } } }')).errors.map((e) => e.message)).toEqual([
+      'A request may nest at most 6 levels',
+    ]);
+    const deepSibling = await api.run(
+      '{ __typename __type(name: "Query") { name fields { type { ofType { ofType { ofType { name } } } } } } }',
+    );
+    expect(deepSibling.errors[0].message).toBe('A request may nest at most 6 levels');
+  });
+
+  it('follows a fragment that spreads itself or one that is not there without failing in its own way', async () => {
+    const api = testApi();
+    const cycle = await api.run(
+      '{ __type(name: "Query") { ...A } } fragment A on __Type { name ...B } fragment B on __Type { ...A }',
+    );
+    expect(cycle.errors.map((e) => e.message)).toEqual(['Cannot spread fragment "A" within itself via "B".']);
+    const missing = await api.run('{ __type(name: "Query") { ...Nope } }');
+    expect(missing.errors.map((e) => e.message)).toEqual(['Unknown fragment "Nope".']);
+  });
+
+  it('adds its rules by request: aliases and depth always, introspection off in production, queries only for a GET', () => {
+    const rules = (production: boolean, request?: { method: string }) => {
+      const added: { name: string }[] = [];
+      limits({ production }).onValidate?.({
+        addValidationRule: (rule: { name: string }) => void added.push(rule),
+        context: { request },
+      } as never);
+      return added.map((r) => r.name);
+    };
+    expect(rules(false)).toEqual(['maxAliases', 'maxDepth']);
+    expect(rules(false, { method: 'POST' })).toEqual(['maxAliases', 'maxDepth']);
+    expect(rules(false, { method: 'GET' })).toEqual(['maxAliases', 'maxDepth', 'queriesOnly']);
+    expect(rules(true, { method: 'GET' })).toEqual([
+      'maxAliases',
+      'maxDepth',
+      'NoSchemaIntrospectionCustomRule',
+      'queriesOnly',
+    ]);
+  });
+
   it('runs no subscription over GET, so a link can never ask the model', async () => {
     const stream = vi.fn(async () => (async function* () {})());
     const api = testApi((d) => ({ chat: { ...d.chat, streamRulesAnswer: stream } }));
@@ -312,6 +377,174 @@ describe("the owner's operations", () => {
   });
 });
 
+describe("the owner's previews, as the schema reads them", () => {
+  const withHonours: LookupResult = {
+    outcome: 'found',
+    details: {
+      ...(WINGSPAN.outcome === 'found' ? WINGSPAN.details : ({} as never)),
+      honours: [{ name: 'Spiel des Jahres', year: 2019, result: 'Winner' }],
+    },
+  };
+  const wingspan = WINGSPAN.outcome === 'found' ? WINGSPAN.details : (undefined as never);
+  const PREVIEW =
+    '{ previewGame(game: "Wingspan") { outcome details { honours { name year result } } matches { name honours { name } } } }';
+
+  it('lists the honours of a found game, or none when the lookup had none', async () => {
+    for (const [lookup, honours] of [
+      [withHonours, [{ name: 'Spiel des Jahres', year: 2019, result: 'Winner' }]],
+      [WINGSPAN, []],
+    ] as const) {
+      const api = api$((d) => ({ suggestions: { ...d.suggestions, lookup: vi.fn(async () => lookup) } }));
+      expect((await api.run(PREVIEW, {}, OWNER)).data).toEqual({
+        previewGame: { outcome: 'FOUND', details: { honours }, matches: null },
+      });
+    }
+  });
+
+  it('lists every game of an ambiguous name, each with its honours, and no details', async () => {
+    const lookup = vi.fn(async (): Promise<LookupResult> => ({
+      outcome: 'ambiguous',
+      matches: [
+        { ...wingspan, name: 'Wingspan' },
+        { ...wingspan, name: 'Wingspan Asia', honours: [{ name: 'Golden Geek', year: null, result: 'Nominee' }] },
+      ],
+    }));
+    const api = api$((d) => ({ suggestions: { ...d.suggestions, lookup } }));
+    expect((await api.run(PREVIEW, {}, OWNER)).data).toEqual({
+      previewGame: {
+        outcome: 'AMBIGUOUS',
+        details: null,
+        matches: [
+          { name: 'Wingspan', honours: [] },
+          { name: 'Wingspan Asia', honours: [{ name: 'Golden Geek' }] },
+        ],
+      },
+    });
+  });
+
+  it('gives the emailed preview the same shape, honours and matches included', async () => {
+    const EMAILED_FULL = `query ($id: String!) { emailedSuggestion(id: $id) { preview { outcome details { honours { name } } matches { name } } } }`;
+    for (const [lookup, expected] of [
+      [withHonours, { outcome: 'FOUND', details: { honours: [{ name: 'Spiel des Jahres' }] }, matches: null }],
+      [
+        { outcome: 'ambiguous', matches: [wingspan] } as LookupResult,
+        { outcome: 'AMBIGUOUS', details: null, matches: [{ name: 'Wingspan' }] },
+      ],
+    ] as const) {
+      const api = api$((d) => ({ suggestions: { ...d.suggestions, lookup: vi.fn(async () => lookup) } }));
+      await seed(await api.db(), { suggestionRows: [pendingRow()] });
+      expect((await api.run(EMAILED_FULL, { id: 'sug-aaaaaa' }, OWNER)).data).toEqual({
+        emailedSuggestion: { preview: expected },
+      });
+    }
+  });
+
+  it('reads the queue over GET, a read that needs the session and not JSON', async () => {
+    const api = api$();
+    await seed(await api.db(), { suggestionRows: [pendingRow()] });
+    const url = `/api/graphql?query=${encodeURIComponent('{ pendingSuggestions { id } }')}`;
+    const res = await api.fetch(url, { headers: { 'x-graphql-yoga-csrf': '1', cookie: OWNER.cookie } });
+    expect(await res.json()).toEqual({ data: { pendingSuggestions: [{ id: 'sug-aaaaaa' }] } });
+  });
+
+  it('looks up the corrected name when the owner approves under another one', async () => {
+    const lookup = vi.fn(async () => WINGSPAN);
+    const api = api$((d) => ({ suggestions: { ...d.suggestions, lookup } }));
+    await seed(await api.db(), { suggestionRows: [pendingRow()] });
+    const res = await api.run(
+      'mutation { decideSuggestion(id: "sug-aaaaaa", decision: APPROVE, game: "Wingspan Asia") { item { status } } }',
+      {},
+      OWNER,
+    );
+    expect(res.errors).toEqual([]);
+    expect(lookup).toHaveBeenCalledWith('Wingspan Asia');
+    expect((await tables(api)).games.map((g) => g.name)).toEqual(['Wingspan Asia']);
+  });
+
+  it('refuses a poll search sent over GET, as it does a poll read', async () => {
+    const search = vi.fn(async (): Promise<PollSearchResult> => ({ outcome: 'no-match' }));
+    const api = api$((d) => ({ polls: { ...d.polls, search } }));
+    const query = encodeURIComponent('{ searchPollGames(query: "wingspan") { id } }');
+    const res = await api.fetch(`/api/graphql?query=${query}`, { headers: { 'x-graphql-yoga-csrf': '1' } });
+    expect(((await res.json()) as { errors: { message: string }[] }).errors[0].message).toBe(
+      'this must be sent as JSON',
+    );
+    expect(search).not.toHaveBeenCalled();
+  });
+});
+
+describe('the request context', () => {
+  const contextFor = (
+    over: Partial<Parameters<typeof buildContext>[1]> = {},
+    ownerSession = vi.fn(async () => ({ owner: true })),
+  ) => {
+    const setCookie = vi.fn();
+    const defer = vi.fn();
+    const ctx = buildContext({ ownerSession } as never, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      setCookie,
+      defer,
+      ...over,
+    });
+    return { ctx, setCookie, defer, ownerSession };
+  };
+
+  it("takes the caller's address from the socket when no header names it", () => {
+    expect(contextFor({ remoteAddress: '203.0.113.9' }).ctx.ip).toBe('203.0.113.9');
+    expect(contextFor({ headers: { 'x-real-ip': '198.51.100.2' }, remoteAddress: '203.0.113.9' }).ctx.ip).toBe(
+      '198.51.100.2',
+    );
+    expect(contextFor().ctx.ip).toBe('unknown');
+  });
+
+  it('is JSON only for a POST that says so', () => {
+    expect(contextFor().ctx.json).toBe(true);
+    expect(contextFor({ method: 'GET' }).ctx.json).toBe(false);
+    expect(contextFor({ method: 'POST', headers: { 'content-type': 'text/plain' } }).ctx.json).toBe(false);
+    expect(contextFor({ method: 'POST', headers: {} }).ctx.json).toBe(false);
+  });
+
+  it('asks the owner check once, and sets no cookie when it renews none', async () => {
+    const { ctx, setCookie, ownerSession } = contextFor();
+    expect(await Promise.all([ctx.admin(), ctx.admin()])).toEqual([true, true]);
+    expect(ownerSession).toHaveBeenCalledTimes(1);
+    expect(setCookie).not.toHaveBeenCalled();
+    const renewing = contextFor(
+      {},
+      vi.fn(async () => ({ owner: false, setCookies: ['a=1', 'b=2'] }) as never),
+    );
+    expect(await renewing.ctx.admin()).toBe(false);
+    expect(renewing.setCookie.mock.calls).toEqual([['a=1'], ['b=2']]);
+  });
+
+  it('lets the owner through to a mutation sent as JSON, and a read that is not, and refuses the rest in words', async () => {
+    const json = contextFor().ctx;
+    await expect(requireAdmin(json)).resolves.toBeUndefined();
+    const plain = contextFor({ method: 'GET' });
+    await expect(requireAdmin(plain.ctx, false)).resolves.toBeUndefined();
+    await expect(requireAdmin(plain.ctx)).rejects.toThrow('owner actions must be sent as JSON');
+    const stranger = contextFor(
+      {},
+      vi.fn(async () => ({ owner: false })),
+    );
+    await expect(requireAdmin(stranger.ctx)).rejects.toThrow('owner sign-in required');
+    expect(() => requireJson(plain.ctx)).toThrow('this must be sent as JSON');
+    expect(() => requireJson(json)).not.toThrow();
+  });
+
+  it("counts a request under the caller's address, handing the limiter the request's way to defer work", async () => {
+    const { ctx, defer } = contextFor({ remoteAddress: '203.0.113.9' });
+    const limiter = { limit: vi.fn(async () => ({ success: true })) };
+    await limit(ctx, limiter);
+    expect(limiter.limit).toHaveBeenCalledWith('203.0.113.9', defer);
+    await expect(limit(ctx, { limit: async () => ({ success: false }) })).rejects.toThrow(
+      'Too many requests. Please slow down.',
+    );
+    await expect(limit(ctx, null)).resolves.toBeUndefined();
+  });
+});
+
 describe('the emailed approve and deny links', () => {
   const EMAILED = `query EmailedSuggestion($id: String!, $game: String) {
     emailedSuggestion(id: $id) { suggestion { game status } preview(game: $game) { outcome } }
@@ -440,6 +673,27 @@ describe('guarded', () => {
     expect(JSON.stringify(err.toJSON())).not.toContain('socket hang up');
     expect(errSpy).toHaveBeenCalledWith('x the shop is shut', cause);
     errSpy.mockRestore();
+  });
+
+  it('reports a cause only for a 502 that has one', async () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const bare = await guarded('x', 1000, async () => Promise.reject(new ApiError(502, 'the shop is shut'))).catch(
+      (e: unknown) => e as ApiError,
+    );
+    expect(Object.hasOwn(bare, 'cause')).toBe(false);
+    await guarded('x', 1000, async () =>
+      Promise.reject(new ApiError(409, 'taken', {}, new Error('not for Sentry'))),
+    ).catch(() => {});
+    expect(errSpy).not.toHaveBeenCalled();
+    errSpy.mockRestore();
+  });
+
+  it('clears its timer however the work ends', async () => {
+    vi.useFakeTimers();
+    await guarded('x', 1000, async () => 42);
+    expect(vi.getTimerCount()).toBe(0);
+    await guarded('x', 1000, async () => Promise.reject(new ApiError(409, 'taken'))).catch(() => {});
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('names an unknown status a server error', () => {

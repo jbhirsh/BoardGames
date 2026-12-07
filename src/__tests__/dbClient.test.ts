@@ -6,6 +6,24 @@ import { testDb, type TestDb } from './helpers/testDb';
 // The API's database client (api/_db/client.ts): opened once an instance,
 // and refused before any query when it isn't this deployment's.
 
+const opened = vi.hoisted(() => ({ clients: [] as { close: () => void; closed?: boolean }[] }));
+vi.mock('@libsql/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@libsql/client')>();
+  return {
+    ...actual,
+    createClient: (...args: Parameters<typeof actual.createClient>) => {
+      const client = actual.createClient(...args);
+      const close = client.close.bind(client);
+      client.close = () => {
+        (client as unknown as { closed: boolean }).closed = true;
+        close();
+      };
+      opened.clients.push(client as never);
+      return client;
+    },
+  };
+});
+
 let current: TestDb | undefined;
 afterEach(() => {
   current?.close();
@@ -55,6 +73,15 @@ describe('the API database client', () => {
     const env = { VERCEL_ENV: 'preview', DEV_DB_PATH: current.path };
     await expect(database(env)).rejects.toThrow('a preview deploy is pointed at the production database');
     await expect(database({ VERCEL_ENV: 'production', DEV_DB_PATH: current.path })).resolves.toBeDefined();
+  });
+
+  it('closes the connection of a database it refuses', async () => {
+    current = await testDb();
+    await current.db.insert(meta).values({ key: 'environment', value: 'production' });
+    const { openChecked } = await load();
+    opened.clients.length = 0;
+    await expect(openChecked({ VERCEL_ENV: 'preview', DEV_DB_PATH: current.path })).rejects.toThrow('production');
+    expect(opened.clients.map((c) => c.closed)).toEqual([true]);
   });
 
   it("refuses a real database's record where no deployment is named, and a deploy with none configured", async () => {

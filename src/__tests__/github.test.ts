@@ -7,6 +7,7 @@ import {
   parseDispatch,
   parseJobs,
   parseRun,
+  runUrl,
   stateOf,
   RESULT_PREFIX,
   SUMMARY_MAX,
@@ -249,5 +250,200 @@ describe('reviewZip', () => {
     );
     await expect(client(fake(() => json({ nope: 1 }))).reviewZip(31)).rejects.toBeInstanceOf(GithubError);
     await expect(client(fake(() => json({}))).reviewZip(0)).rejects.toBeInstanceOf(GithubError);
+  });
+});
+
+describe('a run id that cannot be one', () => {
+  it.each([0, -1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1])(
+    'is refused before any request, whichever call it is given to: %s',
+    async (id) => {
+      const fetchFn = fake(() => json({}));
+      const c = client(fetchFn);
+      const message = `${id} is not a run's id`;
+      for (const call of [
+        () => c.cancel(id),
+        () => c.run(id),
+        () => c.jobs(id),
+        () => c.reviewZip(id),
+        () => c.dispatch('azul', { part: 'publish', reviewRun: id }),
+      ]) {
+        await expect(call()).rejects.toMatchObject({ name: 'GithubError', message, status: null, maybeStarted: false });
+      }
+      expect(fetchFn).not.toHaveBeenCalled();
+    },
+  );
+
+  it('takes the smallest whole id, 1', async () => {
+    const fetchFn = fake(() => json({ id: 1, status: 'queued', conclusion: null }));
+    expect(await client(fetchFn).run(1)).toEqual({ id: 1, state: 'running' });
+  });
+});
+
+describe('what a failed read is, and is not', () => {
+  it('is no possible start for a GET that could not reach GitHub', async () => {
+    const err = await client(
+      fake(() => {
+        throw new TypeError('fetch failed');
+      }),
+    )
+      .run(9)
+      .catch((e: unknown) => e);
+    expect(err).toMatchObject({
+      status: null,
+      maybeStarted: false,
+      message: 'GitHub did not answer GET /repos/jbhirsh/BoardGames/actions/runs/9',
+    });
+    expect((err as GithubError).cause).toBeInstanceOf(TypeError);
+  });
+
+  it('is no possible start for a GET that answered what is not JSON, or not the shape', async () => {
+    const notJson = await client(fake(() => new Response('oops')))
+      .run(9)
+      .catch((e: unknown) => e);
+    expect(notJson).toMatchObject({ status: 200, maybeStarted: false });
+    const badShape = await client(fake(() => json('nope')))
+      .run(9)
+      .catch((e: unknown) => e);
+    expect(badShape).toMatchObject({
+      status: 200,
+      maybeStarted: false,
+      message: "GitHub's answer for run 9 was not what its API documents",
+    });
+    const badJobs = await client(fake(() => json({ jobs: 'many' })))
+      .jobs(9)
+      .catch((e: unknown) => e);
+    expect(badJobs).toMatchObject({ status: 200, maybeStarted: false });
+  });
+
+  it('may have started a run when a POST answered what is not JSON, or no run id', async () => {
+    const notJson = await client(fake(() => new Response('<html>')))
+      .dispatch('azul')
+      .catch((e: unknown) => e);
+    expect(notJson).toMatchObject({ status: 200, maybeStarted: true });
+    const none = await client(fake(() => new Response(null, { status: 204 })))
+      .dispatch('azul')
+      .catch((e: unknown) => e);
+    expect(none).toMatchObject({ status: 204, maybeStarted: true });
+  });
+
+  it('treats a 404 with an unreadable or empty body as an answer of its own', async () => {
+    const unreadable = {
+      ok: false,
+      status: 404,
+      text: () => Promise.reject(new Error('stream broke')),
+    } as unknown as Response;
+    expect(await client(fake(() => unreadable)).run(9)).toBeNull();
+    await expect(client(fake(() => unreadable)).cancel(9)).resolves.toBeUndefined();
+    expect(await client(fake(() => new Response('', { status: 404 }))).run(9)).toBeNull();
+  });
+
+  it('sends no body with a GET or a bodyless POST', async () => {
+    const fetchFn = fake(() => json({ id: 9, status: 'queued', conclusion: null }));
+    await client(fetchFn).run(9);
+    expect(fetchFn.mock.calls[0][1]?.body).toBeUndefined();
+    const cancelFn = fake(() => new Response(null, { status: 202 }));
+    await client(cancelFn).cancel(9);
+    expect(cancelFn.mock.calls[0][1]?.body).toBeUndefined();
+  });
+});
+
+describe('what the parsers leave out', () => {
+  it('reads no run for a skipped one, or one whose state is unknown', () => {
+    expect(parseRun({ id: 1, status: 'completed', conclusion: 'skipped' })).toBeNull();
+    expect(parseRun({ id: 1, status: 'dancing', conclusion: null })).toBeNull();
+  });
+
+  it('lists no job whose state is unknown, nor one that was skipped', () => {
+    const job = (status: string, conclusion: string | null) => ({ name: 'j', status, conclusion, steps: [] });
+    expect(parseJobs({ jobs: [job('dancing', null), job('completed', null), job('completed', 'skipped')] })).toEqual(
+      [],
+    );
+  });
+
+  it('takes the first line with text in it, even after a line of spaces', () => {
+    expect(oneLine('   \nDrafted')).toBe('Drafted');
+    expect(oneLine('\t\r\n\r\nok')).toBe('ok');
+  });
+
+  it('cuts at SUMMARY_MAX without leaving a trailing space', () => {
+    expect(oneLine(`${'x'.repeat(SUMMARY_MAX - 1)} yyy`)).toBe('x'.repeat(SUMMARY_MAX - 1));
+  });
+});
+
+describe('reviewZip, the download', () => {
+  const listing = (artifacts: object[]) => ({ artifacts });
+  const live = { id: 9, name: 'rulebook-review', expired: false, size_in_bytes: 500 };
+  const MAX = 4 * 1024 * 1024;
+  const download = (answer: Response | (() => never)) =>
+    vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(json(listing([live])))
+      .mockImplementationOnce(async () => (typeof answer === 'function' ? answer() : answer));
+
+  it('picks the live artifact of that name from among others', async () => {
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        json(listing([{ ...live, id: 1, name: 'something-else' }, { ...live, id: 2, expired: true }, live])),
+      )
+      .mockResolvedValueOnce(new Response(new Uint8Array([5])));
+    expect(await client(fetchFn).reviewZip(31)).toEqual(new Uint8Array([5]));
+    expect(fetchFn.mock.calls[1][0]).toBe('https://api.github.com/repos/jbhirsh/BoardGames/actions/artifacts/9/zip');
+    expect(fetchFn.mock.calls[1][1]?.headers).toMatchObject({ Authorization: 'Bearer token-123' });
+    const none = fake(() => json(listing([{ ...live, name: 'something-else' }])));
+    expect(await client(none).reviewZip(31)).toBeNull();
+  });
+
+  it('fails as GitHub not answering, with its cause, when the download cannot be made', async () => {
+    const cause = new TypeError('fetch failed');
+    const err = await client(
+      download(() => {
+        throw cause;
+      }),
+    )
+      .reviewZip(31)
+      .catch((e: unknown) => e);
+    expect(err).toMatchObject({
+      name: 'GithubError',
+      message: "GitHub did not answer the review's download",
+      status: null,
+      maybeStarted: false,
+    });
+    expect((err as GithubError).cause).toBe(cause);
+  });
+
+  it('is none for a download that is gone (404 or 410), and fails on any other refusal with its status', async () => {
+    expect(await client(download(new Response('', { status: 404 }))).reviewZip(31)).toBeNull();
+    expect(await client(download(new Response('', { status: 410 }))).reviewZip(31)).toBeNull();
+    const err = await client(download(new Response('', { status: 500 })))
+      .reviewZip(31)
+      .catch((e: unknown) => e);
+    expect(err).toMatchObject({ message: "GitHub answered 500 to the review's download", status: 500 });
+  });
+
+  it('keeps a review of exactly the largest size, and refuses one over it, listed or downloaded', async () => {
+    const exact = await client(download(new Response(new Uint8Array(MAX)))).reviewZip(31);
+    expect(exact?.length).toBe(MAX);
+    const over = await client(download(new Response(new Uint8Array(MAX + 1))))
+      .reviewZip(31)
+      .catch((e: unknown) => e);
+    expect(over).toMatchObject({
+      name: 'GithubError',
+      status: 200,
+      message: "GitHub's answer for run 31's review (too large) was not what its API documents",
+    });
+    const listedBig = fake(() => json(listing([{ ...live, size_in_bytes: MAX + 1 }])));
+    await expect(client(listedBig).reviewZip(31)).rejects.toMatchObject({ status: 200, maybeStarted: false });
+    const listedExact = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(json(listing([{ ...live, size_in_bytes: MAX }])))
+      .mockResolvedValueOnce(new Response(new Uint8Array([1])));
+    expect(await client(listedExact).reviewZip(31)).toEqual(new Uint8Array([1]));
+  });
+});
+
+describe('runUrl', () => {
+  it('is the run’s page on github.com', () => {
+    expect(runUrl(4242)).toBe('https://github.com/jbhirsh/BoardGames/actions/runs/4242');
   });
 });
