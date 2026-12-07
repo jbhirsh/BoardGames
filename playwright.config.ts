@@ -5,10 +5,10 @@ import { defineConfig, devices } from '@playwright/test';
 const PORT = 4174;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 const CI = !!process.env.CI;
-// Visual regression (e2e/visual.ts): every state on the desktop, the core
-// pages and the phone-only states on the phone.
-const VISUAL = /visual(-full|-desktop|-phone)?\.spec\.ts$/;
-// The phone project's own spec, e2e/phone.spec.ts (not visual-phone.spec.ts).
+// Visual regression (e2e/visual.spec.ts): every state, in both themes, on the
+// desktop and on the phone.
+const VISUAL = /visual\.spec\.ts$/;
+// The phone project's own spec, e2e/phone.spec.ts.
 const PHONE = /(^|[\\/])phone\.spec\.ts$/;
 // A 13 inch MacBook Air's screen, as the visual suite's desktop (ci#247).
 const DESKTOP = { viewport: { width: 1470, height: 956 }, reducedMotion: 'reduce' } as const;
@@ -84,12 +84,14 @@ export default defineConfig({
       use: { ...devices['Desktop Safari'] },
     },
     { name: 'phone', testMatch: PHONE, use: { ...IPHONE } },
-    // The visual suite: every state in both themes on the desktop, the core
-    // pages and what only a phone shows on the iPhone. Reduced motion holds
-    // the hero's row of covers still.
+    // The visual suite: every state in both themes, on the desktop and on the
+    // iPhone (the same spec, e2e/visual.spec.ts). Reduced motion holds the
+    // hero's row of covers still.
     {
       name: 'visual-webkit',
-      testMatch: /visual(-full|-desktop)?\.spec\.ts$/,
+      testMatch: VISUAL,
+      // What exists on a phone alone (a scenario's `only: 'phone'`).
+      grepInvert: /@phone/,
       use: { ...devices['Desktop Safari'], ...DESKTOP },
     },
     // The README's screenshots (e2e/readme.shots.ts), only when asked for.
@@ -98,7 +100,7 @@ export default defineConfig({
       : []),
     {
       name: 'visual-phone-webkit',
-      testMatch: /visual(-phone)?\.spec\.ts$/,
+      testMatch: VISUAL,
       use: { ...IPHONE, reducedMotion: 'reduce' },
     },
   ],

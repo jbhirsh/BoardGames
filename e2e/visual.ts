@@ -4,13 +4,11 @@ import { artPath } from './fixtures/files';
 import { GAMES, LOST_CITIES_DRAFT, LOST_CITIES_IDEAS, LOST_CITIES_REVIEW, movedAnswer } from './games';
 
 /**
- * Visual regression's pages and states (the visual*.spec.ts files), and how
- * each is shot, all in WebKit, Safari's engine. The visual-* projects in
- * playwright.config.ts decide which spec runs where: visual.spec.ts, the
- * core pages in the light theme, on a desktop and on the iPhone;
- * visual-desktop.spec.ts, the collection's grid on a desktop;
- * visual-full.spec.ts, everything in both themes, on the desktop;
- * visual-phone.spec.ts, what only a phone shows, and its grid.
+ * Visual regression's pages and states, and how each is shot, all in WebKit,
+ * Safari's engine. Every scenario in a `group` below is shot by one spec,
+ * visual.spec.ts, in both themes (dark first), in both visual-* projects of
+ * playwright.config.ts: the desktop and the iPhone. So a new page or state
+ * goes in a group here, and is on both viewports with nothing else to write.
  *
  * CI takes every shot fresh into /visual-shots, which git ignores
  * (playwright.config.ts), and visual review compares a PR's with main's
@@ -23,7 +21,36 @@ export type Theme = 'light' | 'dark';
 export interface Scenario {
   name: string;
   open: (page: Page) => Promise<void>;
+  /**
+   * Set only for a state that exists on one viewport alone (the Filters
+   * sheet's button is a phone's). Every other scenario is shot on both, and
+   * there is no `desktop` value: visual review refuses a new desktop shot
+   * with no phone one beside it.
+   */
+  only?: 'phone';
 }
+
+const registered = new Map<string, string>();
+
+/**
+ * Declares a group of scenarios. Every one in the file goes through here,
+ * and visual.spec.ts shoots all of them: a list that skipped `group` would
+ * never be shot, and no screen is left to one viewport. A shot's file name
+ * carries only the scenario's name and the project, so a name used twice
+ * would have one shot overwrite the other: it throws instead.
+ */
+function group(label: string, scenarios: Scenario[]): Scenario[] {
+  for (const { name } of scenarios) {
+    const first = registered.get(name);
+    if (first !== undefined)
+      throw new Error(`Scenario "${name}" is in both ${first} and ${label}: names are shot file names.`);
+    registered.set(name, label);
+  }
+  ALL.push(...scenarios);
+  return scenarios;
+}
+
+const ALL: Scenario[] = [];
 
 /** The system theme, and Math.random pinned, which picks the random pick and orders the hero. */
 export async function prepare(page: Page, theme: Theme): Promise<void> {
@@ -89,8 +116,8 @@ async function stubDefinition(page: Page, definition: string): Promise<void> {
   );
 }
 
-/** The pages every engine shoots. */
-export const CORE: Scenario[] = [
+/** The core pages. */
+group('CORE', [
   {
     name: 'home-list',
     open: async (page) => {
@@ -120,14 +147,14 @@ export const CORE: Scenario[] = [
       await expect(page.getByRole('heading', { level: 1, name: 'Word Checker' })).toBeVisible();
     },
   },
-];
+]);
 
 /**
  * The collection's grid of cards, and one card's award list open, which a
  * desktop and a phone lay out their own way (a phone opens on its lines, so
  * these ask for the grid).
  */
-export const GRID: Scenario[] = [
+group('GRID', [
   {
     name: 'home-grid',
     open: async (page) => {
@@ -160,7 +187,7 @@ export const GRID: Scenario[] = [
       await expect(soon.getByRole('list', { name: /Arkham Horror: Remastered expansion/ })).toBeVisible();
     },
   },
-];
+]);
 
 /** Answers every call of one operation with the same data. */
 const answer = (page: Page, operation: string, data: unknown) => stubOperation(page, operation, () => data);
@@ -285,8 +312,8 @@ async function pickerWay(page: Page, way?: string, path = '/first/poetry-for-nea
   }
 }
 
-/** The table timer's and the first-player picker's states (#422): in MORE, and on phones. */
-export const TOOLS: Scenario[] = [
+/** The table timer's and the first-player picker's states (#422). */
+group('TOOLS', [
   { name: 'timer-idle', open: (page) => timerAt(page, null) },
   {
     name: 'timer-running',
@@ -394,10 +421,10 @@ export const TOOLS: Scenario[] = [
       await expect(page.getByRole('status')).toHaveText('Hold still…');
     },
   },
-];
+]);
 
 /** The owner's Poll pill and Start a poll sheet, and the game night poll page's states (#291). */
-export const POLL: Scenario[] = [
+group('POLL', [
   {
     name: 'poll-home-owner',
     open: async (page) => {
@@ -474,10 +501,10 @@ export const POLL: Scenario[] = [
       await expect(page.getByRole('heading', { level: 1, name: /has closed/ })).toBeVisible();
     },
   },
-];
+]);
 
-/** The pages the owner's emails open, each read stubbed: in MORE, and on phones. */
-export const LINKS: Scenario[] = [
+/** The pages the owner's emails open, each read stubbed. */
+group('LINKS', [
   {
     name: 'approve-link',
     open: async (page) => {
@@ -518,7 +545,7 @@ export const LINKS: Scenario[] = [
       await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
     },
   },
-];
+]);
 
 /** A passkey's registration options, as Better Auth's passkey plugin answers them. */
 export const REGISTER_OPTIONS = {
@@ -587,8 +614,8 @@ const anotherAccount = () => ({ user: { email: 'sam.rivera@gmail.com' }, session
 /** Better Auth's answer to adding a passkey on a session over a day old. */
 const notFresh = () => authRefusal(403, 'SESSION_NOT_FRESH');
 
-/** /sign-in's states (components/SignInPage.tsx): in MORE, and on phones. */
-export const SIGN_IN: Scenario[] = [
+/** /sign-in's states (components/SignInPage.tsx). */
+group('SIGN_IN', [
   {
     name: 'sign-in',
     open: async (page) => {
@@ -663,7 +690,7 @@ export const SIGN_IN: Scenario[] = [
       await page.mouse.move(0, 0);
     },
   },
-];
+]);
 
 /**
  * Holds the games query out for good, as a first visit's slow network does
@@ -695,7 +722,7 @@ export async function collectionIn(page: Page): Promise<void> {
 }
 
 /** The games query's states: a first visit still waiting for it, and the owner's tools on every entry it brings. */
-export const GAMES_STATES: Scenario[] = [
+group('GAMES_STATES', [
   {
     name: 'collection-loading',
     open: async (page) => {
@@ -1053,7 +1080,7 @@ export const GAMES_STATES: Scenario[] = [
       await box.scrollIntoViewIfNeeded();
     },
   },
-];
+]);
 
 /** A run whose search found a rulebook and previewed it, as the owner's query answers it. */
 const FILL_IN_PREVIEWED = {
@@ -1097,12 +1124,12 @@ async function fillingIn(page: Page): Promise<void> {
 }
 
 /**
- * A game's setup card (#424), on a phone in both themes: open for the
+ * A game's setup card (#424): open for the
  * filter's count (Catan at five, the longest, with the extension's lines
  * and the tabs above the title), asking for the count, and every line
  * ticked, when the card has closed and the button says so.
  */
-export const SETUP: Scenario[] = [
+group('SETUP', [
   {
     name: 'rules-setup',
     open: async (page) => {
@@ -1142,10 +1169,10 @@ export const SETUP: Scenario[] = [
       await firstPageDrawn(page);
     },
   },
-];
+]);
 
-/** The rest of the app's states, shot on the desktop. */
-export const MORE: Scenario[] = [
+/** The rest of the app's states. */
+group('MORE', [
   {
     name: 'wishlist',
     open: async (page) => {
@@ -1165,6 +1192,14 @@ export const MORE: Scenario[] = [
     open: async (page) => {
       await page.goto('/?d=60&k=strategy');
       await collectionIn(page);
+      // The desktop's Keywords menu is the phone's Filters sheet, which lists the
+      // keywords itself, so each opens what its screen has.
+      const phone = (page.viewportSize()?.width ?? 0) <= 520;
+      if (phone) {
+        await page.getByRole('button', { name: /^Filters/ }).click();
+        await expect(page.getByRole('dialog', { name: 'Filters' })).toBeVisible();
+        return;
+      }
       await page.getByRole('button', { name: /^Keywords/ }).click();
       await expect(
         page.getByRole('group', { name: 'How it plays' }).getByRole('button', { name: 'Strategy', pressed: true }),
@@ -1272,7 +1307,6 @@ export const MORE: Scenario[] = [
       await expect(page.getByText('A curved fruit.')).toBeVisible();
     },
   },
-  ...SIGN_IN,
   {
     name: 'not-found',
     open: async (page) => {
@@ -1280,7 +1314,40 @@ export const MORE: Scenario[] = [
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     },
   },
-  ...LINKS,
-  ...GAMES_STATES,
-  ...POLL,
-];
+]);
+
+/**
+ * The foot of each long page, one screen like every other shot (the top of
+ * each is in CORE and GRID; a whole-page capture runs 3800px tall, ci#247),
+ * and the phone's Filters sheet.
+ */
+group('PAGES', [
+  ...(
+    [
+      ['home-list-foot', '/'],
+      ['home-grid-foot', '/?v=grid'],
+      ['wishlist-foot', '/?c=want'],
+    ] as const
+  ).map(([name, url]): Scenario => ({
+    name,
+    open: async (page) => {
+      await page.goto(url);
+      await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();
+      await collectionIn(page);
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    },
+  })),
+  {
+    name: 'filter-sheet',
+    only: 'phone',
+    open: async (page) => {
+      await page.goto('/');
+      await collectionIn(page);
+      await page.getByRole('button', { name: /^Filters/ }).click();
+      await expect(page.getByRole('dialog', { name: 'Filters' })).toBeVisible();
+    },
+  },
+]);
+
+/** Every state to shoot, from every group above, in the order they were declared. */
+export const SCENARIOS: readonly Scenario[] = ALL;
