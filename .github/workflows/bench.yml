@@ -39,13 +39,15 @@ on:
   push:
     branches: [main]
 
-# A new push to a PR cancels the run for its old head, whose numbers no
-# longer matter. Each push to main is grouped by its own commit, so none
-# waits on, cancels or is cancelled by another: every one reaches the
-# history the PRs are compared with.
+# Each run is grouped by its own commit, so none waits on, cancels or is
+# cancelled by another: a push to a PR lets the old head's bench finish
+# (about two minutes) rather than showing a Cancelled row in the PR's
+# checks, and every push to main reaches the history the PRs are compared
+# with. The reports are not a job here: job-reports.yml publishes them and
+# keeps the PR's comment when this workflow finishes (workflow_run), as for
+# CI and E2E, so their comment queue can't cancel anything in the PR's list.
 concurrency:
-  group: bench-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('push-{0}', github.sha) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: bench-${{ github.sha }}
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -103,17 +105,3 @@ jobs:
           job: Cold-start bench
           measurements: ${{ steps.probe.outputs.results }}
           measurements-history-event: push
-
-  # Publishes the run's job report to the repository's Pages and keeps one
-  # comment on the PR with every job's summary (jbhirsh/ci's
-  # job-reports.yml), once the bench is done, failed or not; a push to main
-  # comments on no PR. Not a required check. The workflow's permissions: {}
-  # grants nothing, so it asks for what job-reports.yml's jobs need.
-  reports:
-    needs: [bench]
-    if: ${{ !cancelled() }}
-    permissions:
-      contents: write
-      actions: read
-      pull-requests: write
-    uses: jbhirsh/ci/.github/workflows/job-reports.yml@main
