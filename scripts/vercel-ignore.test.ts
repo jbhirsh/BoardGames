@@ -143,7 +143,6 @@ describe('changedFiles', () => {
 
   it('lists the files that differ between two commits, names with spaces included', () => {
     const { dir, git } = repo();
-    const cwd = process.cwd();
     writeFileSync(join(dir, 'a.txt'), '1');
     git('add', 'a.txt');
     git('commit', '-qm', 'one');
@@ -155,14 +154,9 @@ describe('changedFiles', () => {
     const second = git('rev-parse', 'HEAD');
     git('commit', '-q', '--allow-empty', '-m', 'three');
     const third = git('rev-parse', 'HEAD');
-    process.chdir(dir);
-    try {
-      expect(changedFiles(first, second)).toEqual(['src/b c.ts']);
-      expect(changedFiles(second, third)).toEqual([]);
-      expect(changedFiles('c'.repeat(40), third)).toBeNull();
-    } finally {
-      process.chdir(cwd);
-    }
+    expect(changedFiles(first, second, dir)).toEqual(['src/b c.ts']);
+    expect(changedFiles(second, third, dir)).toEqual([]);
+    expect(changedFiles('c'.repeat(40), third, dir)).toBeNull();
   });
 
   it('fetches a ref of another repository into the clone, and says null for one it cannot reach', () => {
@@ -173,13 +167,7 @@ describe('changedFiles', () => {
     const sha = source.git('rev-parse', 'HEAD');
     const branch = source.git('rev-parse', '--abbrev-ref', 'HEAD');
     const clone = repo();
-    const cwd = process.cwd();
-    process.chdir(clone.dir);
-    try {
-      expect(fetchCommit(source.dir, branch)).toBe(sha);
-      expect(fetchCommit(source.dir, 'nothing-here')).toBeNull();
-    } finally {
-      process.chdir(cwd);
-    }
+    expect(fetchCommit(source.dir, branch, clone.dir)).toBe(sha);
+    expect(fetchCommit(source.dir, 'nothing-here', clone.dir)).toBeNull();
   });
 });
