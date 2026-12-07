@@ -86,8 +86,8 @@ describe('SevenWondersPad', () => {
   it('says nothing of ties, and crowns nobody, before anyone has scored', () => {
     renderPad();
     fireEvent.click(screen.getByRole('button', { name: 'Results' }));
-    const rule = screen.getByText('A tie on points goes to the player with more coins.');
-    expect(Array.from(rule.parentElement!.querySelectorAll('p')).map((p) => p.textContent)).toEqual([rule.textContent]);
+    expect(screen.getByText('A tie on points goes to the player with more coins')).toBeInTheDocument();
+    expect(document.querySelectorAll('p')).toHaveLength(0);
     expect(screen.getByRole('table')).not.toHaveTextContent('1st');
   });
 

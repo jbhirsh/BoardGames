@@ -1,5 +1,5 @@
 const roundClass =
-  "relative grid size-7 cursor-pointer place-items-center rounded-full border border-border2 text-text after:absolute after:-inset-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-default disabled:opacity-40";
+  "relative grid size-7 cursor-pointer place-items-center rounded-full border border-border2 text-text after:absolute after:-inset-2.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-default disabled:opacity-40";
 
 /**
  * A number with a minus and a plus either side (the timer's length and
@@ -34,7 +34,7 @@ export default function Stepper({
           <path d="M3 8h10" />
         </svg>
       </button>
-      <b className="min-w-9 text-center" aria-live="polite">
+      <b className="min-w-9 text-center text-[16px] font-semibold" aria-live="polite">
         {value}
       </b>
       <button type="button" className={roundClass} disabled={!onMore} onClick={onMore} aria-label={`More ${label}`}>

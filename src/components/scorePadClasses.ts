@@ -88,7 +88,9 @@ export const totalClass =
  * end of its row, and on a phone the form's whole width, in reach of
  * either thumb.
  */
-export const nextClass = `cursor-pointer self-end rounded-control bg-blue-fill px-4.5 py-2.5 text-[14px] font-semibold text-on-fill hover:not-disabled:brightness-108 max-sm:w-full ${focusOutlineClass} ${tapTargetClass}`;
+export const nextClass = `cursor-pointer self-end rounded-control bg-blue-fill px-4.5 py-2.5 text-[16px] font-semibold text-on-fill hover:not-disabled:brightness-108 max-sm:w-full ${focusOutlineClass} ${tapTargetClass}`;
+/** Save and a finished game's New game: nextClass, the full width of the pad on every screen. */
+export const wideNextClass = `${nextClass} sm:w-full`;
 /**
  * The row under a pad holding New game. On a phone it ends the page apart
  * from the pad (24px clear of it), as wide as the panels, and clear of
@@ -98,8 +100,8 @@ export const actionsClass = 'mt-3 flex justify-end max-sm:mt-6 max-sm:pb-[env(sa
 /** New game, and a round's Delete and Cancel: quiet. */
 export const quietButtonClass =
   'min-h-11 cursor-pointer rounded-control border border-border bg-bg2 px-4 py-2 text-[14px] font-semibold text-text2 hover:bg-bg3 hover:text-text';
-/** New game, in actionsClass' row. */
-export const newGameClass = `${quietButtonClass} max-sm:w-full`;
+/** New game, in actionsClass' row: the full width of the pad on every screen. */
+export const newGameClass = `${quietButtonClass} w-full`;
 
 /** What the whole table shares, above the players: the map played, the Kingdom, the players' names. */
 export const setupClass = 'mb-3 flex min-w-0 flex-col gap-3 rounded-panel border border-border bg-surface p-4';

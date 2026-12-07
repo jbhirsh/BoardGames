@@ -387,6 +387,7 @@ describe('ScoreSheet', () => {
         totals={['1', '2']}
         places={['2nd', '1st']}
         won={[false, true]}
+        unit="points"
       />,
     );
     const heads = screen.getAllByRole('columnheader').slice(1);

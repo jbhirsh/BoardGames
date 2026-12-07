@@ -98,7 +98,7 @@ export const SITE_TOOLS =
   'It can keep the state of one device (a game in progress on one phone), and look things up in the games the site already holds. ' +
   "It cannot: connect several players' phones, keep accounts for guests, read a camera or any hardware, draw on artwork the site does not hold, or reproduce a rulebook's text. " +
   'Every game already has: its rules page and the rules chat, a random picker over the collection, and its write-up and box art. ' +
-  "Games with their own tools already: a score pad for 7 Wonders, for Ticket to Ride (the US and Europe maps), for Dominion (with Intrigue) and for Uno; round-by-round score pads for the card deck's rummy, hearts, golf, spades and euchre; a word checker for Bananagrams.";
+  "Games with their own tools already: a score pad for 7 Wonders, for Ticket to Ride (the US and Europe maps), for Dominion (with Intrigue) and for Uno; round-by-round score pads for the card deck's rummy, hearts, golf, spades and euchre; a favor-token pad for Love Letter; a two-team score pad with the table timer for Taboo, Poetry for Neanderthals and Caroling Charades; a word checker for Bananagrams.";
 
 /** The games with a tool of their own today, by game id, as haveFor says them. */
 export const PAD_GAMES: Readonly<Record<string, string>> = {
@@ -107,6 +107,9 @@ export const PAD_GAMES: Readonly<Record<string, string>> = {
   dominion: 'a score pad, with Intrigue',
   uno: 'a round-by-round score pad',
   'love-letter': 'a favor-token pad, with the tokens to win set by the number of players',
+  taboo: 'a two-team score pad with the table timer',
+  'poetry-for-neanderthals': 'a two-team score pad with the table timer, and a two-player way to play with its ratings',
+  'caroling-charades': 'a two-team score pad with the table timer',
   'card-deck': 'round-by-round score pads for rummy, hearts, golf, spades and euchre',
   bananagrams: 'a word checker',
 };

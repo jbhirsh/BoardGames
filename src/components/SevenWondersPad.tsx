@@ -9,6 +9,7 @@ import {
   type Tally,
 } from '../utils/sevenWonders';
 import { cleanInput, isBoxText, num } from '../utils/scoreInput';
+import ScoringRules from './ScoringRules';
 import PlayerScorePad, { ScoreSheet, type PadPlayer } from './PlayerScorePad';
 import ScoreInput, { SignButton } from './ScoreInput';
 import { ScoreIcon, type ScoreIconKind } from './ScoreIcons';
@@ -19,7 +20,6 @@ import {
   labelTextClass,
   pointsClass,
   rowClass,
-  ruleClass,
   sheetSubClass,
   tieNoteClass,
 } from './scorePadClasses';
@@ -240,13 +240,14 @@ function Results({ players }: { players: PlayerScores[] }) {
         totals={sheet.map((s) => s.total)}
         places={players.map((_, i) => (scored ? ordinal(placeOf.get(i)!) : '–'))}
         won={players.map((_, i) => scored && placeOf.get(i) === 1)}
+        unit="VP"
       />
       {notes.map((note) => (
         <p key={note} className={tieNoteClass}>
           {note}
         </p>
       ))}
-      <p className={`mt-2 ${ruleClass}`}>A tie on points goes to the player with more coins.</p>
+      <ScoringRules lines={[{ text: 'A tie on points goes to the player with more coins' }]} />
     </>
   );
 }
