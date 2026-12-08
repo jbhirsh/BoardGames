@@ -7,23 +7,35 @@ import { useEffect } from 'react';
  * document's scroll offset, hence the top offset and the restore. A modal
  * that navigates away closes first (flushSync), so the offset is back by
  * the time the router saves it for Back.
+ *
+ * Locks nest (a sheet opens over a sheet): only the first pins the page and
+ * only the last to let go puts it back. A second lock would read the pinned
+ * page's scroll as 0 and throw the page to the top behind the sheet.
  */
+let locks = 0;
+let restore: (() => void) | null = null;
+
 export function useScrollLock(open: boolean) {
   useEffect(() => {
     if (!open) return;
-    const scrollY = window.scrollY;
-    const { overflow, position, top, width } = document.body.style;
-    Object.assign(document.body.style, {
-      position: 'fixed',
-      top: `-${scrollY}px`,
-      width: '100%',
-      overflow: 'hidden',
-    });
+    if (locks++ === 0) {
+      const scrollY = window.scrollY;
+      const { overflow, position, top, width } = document.body.style;
+      Object.assign(document.body.style, {
+        position: 'fixed',
+        top: `-${scrollY}px`,
+        width: '100%',
+        overflow: 'hidden',
+      });
+      restore = () => {
+        Object.assign(document.body.style, { overflow, position, top, width });
+        // 'instant' is required: the legacy two-arg form resolves to 'auto',
+        // which inherits html{scroll-behavior:smooth} and glides on dismiss.
+        window.scrollTo({ top: scrollY, behavior: 'instant' });
+      };
+    }
     return () => {
-      Object.assign(document.body.style, { overflow, position, top, width });
-      // 'instant' is required: the legacy two-arg form resolves to 'auto',
-      // which inherits html{scroll-behavior:smooth} and glides on dismiss.
-      window.scrollTo({ top: scrollY, behavior: 'instant' });
+      if (--locks === 0) restore?.();
     };
   }, [open]);
 }
