@@ -85,10 +85,10 @@ jobs:
           # Signs in by workload identity federation (the Anthropic Console's
           # Workload identity): the job's OIDC token for a short-lived Claude
           # API token, so no secret is stored. These IDs aren't secret.
-          anthropic_federation_rule_id: fdrl_01BuwYpezaN3Vw9dbwvdF5JY
+          anthropic_federation_rule_id: fdrl_011yy4LgkpgNokhLaLnYCdhF
           anthropic_organization_id: 22970ab4-b9f2-4f4b-a7d7-d2e0bab4fcac
-          anthropic_service_account_id: svac_01UZj2itXNdhewkTjp9Wv6YG
-          anthropic_workspace_id: wrkspc_01GbH32ibMELoz7yNtpC8bB6
+          anthropic_service_account_id: svac_012datm3gmcLfqiZFCNtjUX3
+          anthropic_workspace_id: wrkspc_01BGBfmbM5MmdUCtdd3FDzWY
           # No track_progress here: the action only accepts it on
           # pull_request/issue events, where it has a comment thread to update.
           # This workflow runs on schedule/workflow_dispatch, so setting it
