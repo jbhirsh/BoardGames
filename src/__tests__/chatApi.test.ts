@@ -848,4 +848,27 @@ describe('askRules called directly', () => {
     await collect(askRules(deps, 'ip', { slug: 'catan', message: 'hi' }));
     expect(added).toEqual([answerCost(usage(20_000, RULES_ASSISTANT_MAX_TOKENS + 10))]);
   });
+  it('closes the model stream and charges what it used when the reader ends the answer before reading any of it', async () => {
+    const added: number[] = [];
+    const spend = { allowed: async () => true, add: vi.fn(async (micros: number) => void added.push(micros)) };
+    const closed = vi.fn();
+    const stream = () => {
+      const queue: AnswerChunk[] = [{ usage: usage(10_000, 1) }, { text: 'Seven.' }];
+      return {
+        [Symbol.asyncIterator]: () => ({
+          next: async () =>
+            queue.length ? { done: false as const, value: queue.shift()! } : { done: true as const, value: undefined },
+          return: async () => {
+            closed();
+            return { done: true as const, value: undefined };
+          },
+        }),
+      };
+    };
+    const answer = await askRules(direct(stream, { spend }).deps, 'ip', { slug: 'catan', message: 'hi' });
+    // Yoga ending the stream (a client that went away) before its first pull.
+    expect(await answer.return(undefined)).toEqual({ done: true, value: undefined });
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect(added).toEqual([answerCost(usage(10_000, RULES_ASSISTANT_MAX_TOKENS))]);
+  });
 });

@@ -329,7 +329,32 @@ async function* ending(stop: string | undefined): AsyncGenerator<string> {
  * tokens or was declined; a failure partway ends it with the cut-off note.
  * Its spend is charged when it ends, however it ends.
  */
-async function* answer(first: string, rest: AsyncIterator<AnswerChunk>, answered: Answered): AsyncGenerator<string> {
+function answer(first: string, rest: AsyncIterator<AnswerChunk>, answered: Answered): AsyncGenerator<string> {
+  const body = answerBody(first, rest, answered);
+  const next = body.next.bind(body);
+  const end = body.return.bind(body);
+  let started = false;
+  body.next = (...args) => {
+    started = true;
+    return next(...args);
+  };
+  // A generator ended before its first next() never runs its finally, so the
+  // model's stream would stay open and its spend uncharged: do both here.
+  body.return = async (value) => {
+    if (!started) {
+      await rest.return?.();
+      answered.charge();
+    }
+    return end(value);
+  };
+  return body;
+}
+
+async function* answerBody(
+  first: string,
+  rest: AsyncIterator<AnswerChunk>,
+  answered: Answered,
+): AsyncGenerator<string> {
   try {
     yield first;
     for (;;) {
