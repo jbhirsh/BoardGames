@@ -1,6 +1,6 @@
 name: Visual review
 
-# Visual review (ci#64) after a screenshot run: when E2E or the GIF bot
+# Visual review (ci#64) after a screenshot run: when Visual shots or the GIF bot
 # finishes, each PR's screenshots are compared with main's, the `Visual
 # changes` status is set and the before/after table goes into the PR's
 # description. Runs from the default branch's copy of this file, on events
@@ -18,7 +18,7 @@ name: Visual review
 # in jbhirsh/ci, never in an app.
 on:
   workflow_run:
-    workflows: [E2E, PR]
+    workflows: [Visual shots, PR]
     types: [completed]
 
 permissions: {}
