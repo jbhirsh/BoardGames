@@ -1417,7 +1417,8 @@ group('PAGES', [
       await page.goto(url);
       await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();
       await collectionIn(page);
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+      await page.waitForFunction(() => innerHeight + scrollY >= document.documentElement.scrollHeight - 1);
     },
   })),
   {
