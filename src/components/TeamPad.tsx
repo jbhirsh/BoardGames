@@ -172,8 +172,9 @@ export default function TeamPad({ game }: { game: TeamGameId }) {
     if (save && save.log.length > 0 && !standing.over && !window.confirm('Clear every score and start a new game?'))
       return;
     timer.reset();
+    if (save) setDraftSetup({ ...save, log: [], draft: emptyTurn(rules, save.two) });
+    else setDraftSetup(freshSave(rules));
     setSave(null);
-    setDraftSetup(freshSave(rules));
   }
 
   const winLine =
