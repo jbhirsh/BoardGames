@@ -103,7 +103,7 @@ export default function FirstPlayerPicker({
   return (
     <>
       <div className={`grid items-center gap-2 ${within ? 'grid-cols-2' : 'grid-cols-3'}`}>
-        <Dropdown label={`Way to pick: ${WAY_NAMES[way]}`} trigger={WAY_NAMES[way]} width="w-56">
+        <Dropdown label={`Way to pick: ${WAY_NAMES[way]}`} trigger={WAY_NAMES[way]} width="w-full" fill>
           {(close) =>
             ways.map((w) => (
               <Choice
@@ -120,7 +120,12 @@ export default function FirstPlayerPicker({
           }
         </Dropdown>
         {!within && (
-          <Dropdown label={`Who: ${team ? 'Team' : 'Individual'}`} trigger={team ? 'Team' : 'Individual'} width="w-48">
+          <Dropdown
+            label={`Who: ${team ? 'Team' : 'Individual'}`}
+            trigger={team ? 'Team' : 'Individual'}
+            width="w-full"
+            fill
+          >
             {(close) => (
               <>
                 <Choice
@@ -148,13 +153,14 @@ export default function FirstPlayerPicker({
         <Dropdown
           label={`${players} players${within ? ' on the team' : ''}${team ? `, ${teams} teams` : ''}. Change`}
           trigger={
-            <>
+            <span className="inline-flex items-center gap-1.5">
               {team ? <PeopleIcon /> : <PersonIcon />}
               {players}
-            </>
+            </span>
           }
           align="right"
           width="w-64 gap-2 p-3"
+          fill
         >
           {() => (
             <>

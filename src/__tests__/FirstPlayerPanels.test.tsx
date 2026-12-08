@@ -6,6 +6,7 @@ import PotatoPanel from '../components/firstPlayer/PotatoPanel';
 import FingersPanel from '../components/firstPlayer/FingersPanel';
 import FirstPlayerPage from '../components/FirstPlayerPage';
 import Dropdown from '../components/Dropdown';
+import ScorePadFrame from '../components/ScorePadFrame';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 
 // The picker's cards, hot potato and fingers, the dropdown they share, and
@@ -782,6 +783,21 @@ describe('the dropdown', () => {
     expect(right).not.toHaveClass('left-0');
   });
 
+  it('sets its label and arrow 6px apart, or 10px when told to fill', () => {
+    const plain = menu();
+    expect(trigger().firstElementChild).toHaveClass('gap-1.5');
+    expect(trigger().firstElementChild).not.toHaveClass('gap-2.5');
+    plain.unmount();
+    render(
+      <Dropdown label="Way" trigger="Wheel" width="w-full" fill>
+        {() => null}
+      </Dropdown>,
+    );
+    expect(trigger().firstElementChild).toHaveClass('gap-2.5');
+    expect(trigger().firstElementChild).not.toHaveClass('gap-1.5');
+    expect(trigger().firstElementChild!.lastElementChild!.tagName.toLowerCase()).toBe('svg');
+  });
+
   it('closes on Escape and gives focus back to its button, but not on another key', () => {
     menu();
     fireEvent.click(trigger());
@@ -828,6 +844,22 @@ describe('the dropdown', () => {
     fireEvent.click(trigger());
     view.unmount();
     expect(seen(remove, 'pointerdown')).toBe(2);
+  });
+});
+
+describe('the score pad frame', () => {
+  const inFrame = (wide?: boolean) =>
+    render(
+      <MemoryRouter>
+        <ScorePadFrame name="Catan" wide={wide}>
+          <p>pad</p>
+        </ScorePadFrame>
+      </MemoryRouter>,
+    ).getByText('pad').parentElement!;
+  it('holds a pad to 720px, unless the page is wide', () => {
+    expect(inFrame()).toHaveClass('max-w-180');
+    cleanup();
+    expect(inFrame(true)).not.toHaveClass('max-w-180');
   });
 });
 

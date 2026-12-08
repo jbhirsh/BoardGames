@@ -29,7 +29,7 @@ function AnyGame() {
     <>
       <title>Who goes first · The Game Room</title>
       <PageHeader title="Who goes first" desc="Pick who starts, for any game" art={false} />
-      <div ref={ref} className="flex max-w-180 flex-col gap-4" style={{ height }}>
+      <div ref={ref} className="flex flex-col gap-4" style={{ height }}>
         <FirstPlayerPicker />
       </div>
     </>
@@ -46,6 +46,7 @@ function GamesFirstPlayer({ slug }: { slug: string }) {
       art={game}
       loading={!game && games.collectionStatus === 'loading'}
       title="Who goes first"
+      wide
     >
       <div ref={ref} className="flex flex-col gap-4" style={{ height }}>
         <FirstPlayerPicker rule={firstPlayerRule(slug)} timerHref={timerPreset(slug) ? `/timer/${slug}` : undefined} />

@@ -14,6 +14,7 @@ export default function Dropdown({
   trigger,
   align = 'left',
   width,
+  fill = false,
   children,
 }: {
   /** What the button is called to a screen reader. */
@@ -23,6 +24,8 @@ export default function Dropdown({
   align?: 'left' | 'right';
   /** The menu's width class. */
   width: string;
+  /** The button fills its cell: more room between the label and the arrow. */
+  fill?: boolean;
   children: (close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -65,7 +68,7 @@ export default function Dropdown({
         onClick={() => setOpen(!open)}
         className={`${dropdownClass} ${open ? 'border-blue/40 bg-blue/12 text-blue' : 'border-border bg-bg2 text-text'}`}
       >
-        <span className="inline-flex items-center gap-1.5">
+        <span className={`inline-flex items-center ${fill ? 'gap-2.5' : 'gap-1.5'}`}>
           {trigger}
           <DownIcon />
         </span>
