@@ -55,7 +55,7 @@ const awardsOf = (entry: BggEntry | undefined): Award[] =>
   (entry?.honours ?? []).map((h) => ({ name: h.name, ...(h.year == null ? {} : { year: h.year }), result: h.result }));
 
 const isSection = (v: unknown): v is WishlistSection =>
-  typeof v === 'string' && v !== 'suggested' && v in WISHLIST_TYPES;
+  typeof v === 'string' && v !== 'suggested' && Object.hasOwn(WISHLIST_TYPES, v);
 
 /**
  * A game or a game inside one with what BoardGameGeek says about its id:
@@ -119,7 +119,7 @@ export function toWishlistItem(g: ListedGame, info: BggIndex): WishlistItem {
     max: g.maxPlayers,
     mins: g.minutes,
     dur: g.dur ?? '',
-    kw: g.keywords.filter((k): k is KeywordId => k in KW),
+    kw: g.keywords.filter((k): k is KeywordId => Object.hasOwn(KW, k)),
     type: isSection(g.section) ? g.section : 'suggested',
     awards: awardsOf(entry),
     detail: g.detail?.map((d) => ({ ...d })) ?? [],
