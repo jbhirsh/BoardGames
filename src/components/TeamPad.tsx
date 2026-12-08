@@ -23,7 +23,7 @@ import { PauseIcon, PlayIcon, ResetIcon } from './TimerIcons';
 import WinBanner from './WinBanner';
 import { useJustWon } from '../hooks/useWin';
 import { TEAM_COLOURS } from './timerClasses';
-import { nameInputClass, newGameClass, panelClass, wideNextClass } from './scorePadClasses';
+import { finishedNewGameClass, nameInputClass, panelClass, quietButtonClass, wideNextClass } from './scorePadClasses';
 
 const resetClass =
   "relative grid size-8 cursor-pointer place-items-center rounded-full border border-border2 text-text after:absolute after:-inset-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue";
@@ -168,6 +168,13 @@ export default function TeamPad({ game }: { game: TeamGameId }) {
     setSave({ ...save, log: [...save.log, save.draft], draft: emptyTurn(rules, save.two) });
   }
 
+  /** Takes the last turn back: its counts return to the steppers to change and end again. */
+  function undoTurn() {
+    if (!save || save.log.length === 0) return;
+    timer.reset();
+    setSave({ ...save, log: save.log.slice(0, -1), draft: save.log[save.log.length - 1] });
+  }
+
   function newGame() {
     if (save && save.log.length > 0 && !standing.over && !window.confirm('Clear every score and start a new game?'))
       return;
@@ -250,9 +257,11 @@ export default function TeamPad({ game }: { game: TeamGameId }) {
                 {running ? 'Pause' : done ? "Time's up" : idle ? 'Start' : 'Resume'}{' '}
                 <span className="font-normal">{time}</span>
               </button>
-              <button type="button" className={resetClass} aria-label="Reset the timer" onClick={timer.reset}>
-                <ResetIcon />
-              </button>
+              {!idle && (
+                <button type="button" className={resetClass} aria-label="Reset the timer" onClick={timer.reset}>
+                  <ResetIcon />
+                </button>
+              )}
             </span>
           </div>
           {kinds.map((kind, i) => (
@@ -291,8 +300,17 @@ export default function TeamPad({ game }: { game: TeamGameId }) {
       )}
 
       {!standing.over && <ScoringRules lines={lines} slug={game} />}
-      <div className="mt-3 flex justify-end max-sm:pb-[env(safe-area-inset-bottom,0px)]">
-        <button type="button" className={standing.over ? wideNextClass : newGameClass} onClick={newGame}>
+      <div className="mt-3 flex gap-3 max-sm:pb-[env(safe-area-inset-bottom,0px)]">
+        {save && save.log.length > 0 && (
+          <button type="button" className={`${quietButtonClass} flex-1`} onClick={undoTurn}>
+            Undo last turn
+          </button>
+        )}
+        <button
+          type="button"
+          className={standing.over ? finishedNewGameClass : `${quietButtonClass} flex-1`}
+          onClick={newGame}
+        >
           New game
         </button>
       </div>

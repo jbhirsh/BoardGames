@@ -100,6 +100,8 @@ export const actionsClass = 'mt-3 flex justify-end max-sm:mt-6 max-sm:pb-[env(sa
 /** New game, and a round's Delete and Cancel: quiet. */
 export const quietButtonClass =
   'min-h-11 cursor-pointer rounded-control border border-border bg-bg2 px-4 py-2 text-[14px] font-semibold text-text2 hover:bg-bg3 hover:text-text';
+/** A finished game's New game beside Undo: filled like nextClass, sharing the row. */
+export const finishedNewGameClass = `min-h-11 flex-1 cursor-pointer rounded-control bg-blue-fill px-4.5 py-2.5 text-[16px] font-semibold text-on-fill hover:not-disabled:brightness-108 ${focusOutlineClass}`;
 /** New game, in actionsClass' row: the full width of the pad on every screen. */
 export const newGameClass = `${quietButtonClass} w-full`;
 

@@ -156,6 +156,11 @@ test('the team pad scores a turn at a time with the timer, ends on equal turns, 
   await page.getByRole('button', { name: /^End turn/ }).click();
   await expect(page.getByLabel('Owls: 4')).toBeVisible();
   await expect(page.getByLabel('Team 2: 1')).toBeVisible();
+  // Undo last turn takes it back, and the same turn can be ended again.
+  await page.getByRole('button', { name: 'Undo last turn' }).click();
+  await expect(page.getByLabel('Owls: 0')).toBeVisible();
+  await page.getByRole('button', { name: /^End turn/ }).click();
+  await expect(page.getByLabel('Owls: 4')).toBeVisible();
   // Ending a turn resets the timer for the next team.
   await expect(page.getByRole('button', { name: 'Start the timer' })).toBeVisible();
   await page.reload();
