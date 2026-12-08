@@ -1380,6 +1380,7 @@ describe('the team pad', () => {
   it('lets the timer start, pause and reset, and keeps points addable', () => {
     renderPage('/score/taboo');
     click('Start');
+    expect(screen.queryByRole('button', { name: 'Reset the timer' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Start the timer' }));
     expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
@@ -1442,6 +1443,28 @@ describe('the team pad', () => {
     click('Start');
     expect(screen.getByText('Round 1 of 2')).toBeInTheDocument();
     expect(score('Owls')).toHaveTextContent('0');
+  });
+
+  it('takes the last turn back, even a game-ending one, with its counts to change again', () => {
+    renderPage('/score/taboo');
+    fireEvent.change(screen.getByLabelText('Team 1 name'), { target: { value: 'Owls' } });
+    click('Fewer turns');
+    click('Fewer turns');
+    click('Start');
+    expect(screen.queryByRole('button', { name: 'Undo last turn' })).not.toBeInTheDocument();
+    more('Cards guessed');
+    more('Cards guessed');
+    endTurn();
+    endTurn();
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    click('Undo last turn');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Team 2' })).toBeInTheDocument();
+    expect(score('Owls')).toHaveTextContent('2');
+    click('Undo last turn');
+    expect(screen.getByRole('heading', { name: 'Owls' })).toBeInTheDocument();
+    expect(screen.getByText('Owls gets')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Undo last turn' })).not.toBeInTheDocument();
   });
 
   it('asks before New game only while a game is under way', () => {

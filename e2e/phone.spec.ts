@@ -344,9 +344,11 @@ test("a score pad's and the rules page's small controls take taps 44px each way"
   const heart = page.getByRole('button', { name: 'Set Player 1 to 1 token' });
   expect((await tapArea(heart)).height).toBeGreaterThanOrEqual(44);
   await page.goto('/score/taboo');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Reset the timer' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Start the timer' }).click();
   await takesTaps44([
-    page.getByRole('button', { name: 'Start the timer' }),
+    page.getByRole('button', { name: 'Pause' }),
     page.getByRole('button', { name: 'Reset the timer' }),
     page.getByRole('button', { name: 'More Cards guessed' }),
     page.getByRole('button', { name: 'Fewer Cards guessed' }),
