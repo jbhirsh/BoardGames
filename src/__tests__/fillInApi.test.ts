@@ -632,7 +632,7 @@ describe('the rulebook under review', () => {
     const none = deps(db, null);
     expect(await rulebookReview(none, 'azul')).toMatchObject({ waiting: false, pictures: [] });
     await expect(approveRulebook(none, 'azul', 'abcdef012345')).rejects.toMatchObject({
-      extensions: expect.objectContaining({ code: 'REVIEW_GONE' }),
+      extensions: expect.objectContaining({ code: 'REVIEW_GONE' }) as unknown,
     });
   });
 

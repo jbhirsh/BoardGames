@@ -6,7 +6,7 @@ import PlayerScorePad, { ScoreSheet, type PadPlayer } from '../components/Player
 // one-box pad of its own so the saved game, the player strip and the hand-on
 // are held without a game's rules in the way.
 
-const reveal = vi.hoisted(() => vi.fn());
+const reveal = vi.hoisted(() => vi.fn<(strip: HTMLElement, el: HTMLElement) => void>());
 vi.mock('../client/revealInStrip', () => ({ revealInStrip: reveal }));
 
 interface Pl extends PadPlayer {

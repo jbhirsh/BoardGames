@@ -640,7 +640,8 @@ describe('CoverCarousel', () => {
       const errors: unknown[] = [];
       const note = (e: ErrorEvent) => {
         e.preventDefault();
-        errors.push(e.error);
+        const { error }: { error: unknown } = e;
+        errors.push(error);
       };
       window.addEventListener('error', note);
       try {

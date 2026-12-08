@@ -549,7 +549,8 @@ describe('RandomPicker spins, settles and starts over', () => {
     // The pending tick: the last timer the picker set for its tick.
     const pendingTick = () => {
       const i = setSpy.mock.calls.map((c) => c[1]).lastIndexOf(75);
-      return setSpy.mock.results[i].value as unknown;
+      const { value }: { value: unknown } = setSpy.mock.results[i];
+      return value;
     };
     const { unmount } = renderAt();
     pick();

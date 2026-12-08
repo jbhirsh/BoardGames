@@ -15,7 +15,7 @@ import { stubMatchMedia } from './helpers/stubMatchMedia';
 const sounds = vi.hoisted(() => ({
   playFanfare: vi.fn(),
   playTick: vi.fn(),
-  playPotatoBeat: vi.fn(),
+  playPotatoBeat: vi.fn<(n: number, gapMs: number) => void>(),
   playPotatoEnd: vi.fn(),
   playPop: vi.fn(),
   playEnd: vi.fn(),
