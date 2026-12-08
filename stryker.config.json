@@ -21,6 +21,7 @@
   "mutator": {
     "excludedMutations": ["StringLiteral"]
   },
+  "dryRunTimeoutMinutes": 30,
   "thresholds": {
     "high": 80,
     "low": 60,
