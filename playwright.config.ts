@@ -37,7 +37,7 @@ export default defineConfig({
   // than tried again (jbhirsh/ci#58).
   retries: 0,
   // In CI, JUnit too, for the job summary (jbhirsh/ci's job-summary, in
-  // e2e.yml): each test named with its project, since the visual suite runs
+  // e2e.yml, visual-shots.yml): each test named with its project, since the visual suite runs
   // the same tests in several.
   reporter: CI
     ? [
@@ -62,7 +62,7 @@ export default defineConfig({
     serviceWorkers: 'block',
   },
   // Visual review's shots (e2e/visual.ts), into /visual-shots, which git
-  // ignores: CI takes them fresh with --update-snapshots=all (e2e.yml) and
+  // ignores: CI takes them fresh with --update-snapshots=all (visual-shots.yml) and
   // jbhirsh/ci's visual-review compares them with main's. File names stay
   // Playwright's own, which `visual-review.columns` pairs into rows.
   snapshotPathTemplate: 'visual-shots/{testFileName}-snapshots/{arg}{-projectName}{-platform}{ext}',

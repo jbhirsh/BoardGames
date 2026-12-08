@@ -31,8 +31,8 @@
     "source": "the production build, every /api call and the dictionary stubbed (e2e/readme.shots.ts)"
   },
   "visual-review": {
-    "workflow": "e2e.yml",
-    "job": "E2E Tests (Playwright)",
+    "workflow": "visual-shots.yml",
+    "job": "Visual Shots (Playwright)",
     "folders": ["visual-shots/*-snapshots"],
     "columns": [
       { "label": "Phone", "file": "{state}-visual-phone-webkit-linux.png" },
