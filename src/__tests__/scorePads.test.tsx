@@ -1429,6 +1429,21 @@ describe('the team pad', () => {
     expect(screen.getByText('1 point to Owls each')).toBeInTheDocument();
   });
 
+  it('takes New game back to the setup with the names and turns kept', () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    renderPage('/score/taboo');
+    fireEvent.change(screen.getByLabelText('Team 1 name'), { target: { value: 'Owls' } });
+    click('Fewer turns');
+    click('Start');
+    more('Cards guessed');
+    endTurn();
+    click('New game');
+    expect(screen.getByLabelText('Team 1 name')).toHaveValue('Owls');
+    click('Start');
+    expect(screen.getByText('Round 1 of 2')).toBeInTheDocument();
+    expect(score('Owls')).toHaveTextContent('0');
+  });
+
   it('asks before New game only while a game is under way', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     renderPage('/score/taboo');
