@@ -37,6 +37,12 @@ describe('findMatches', () => {
     ]);
   });
 
+  it('folds case by lower-casing, so a dotless i is no capital I', () => {
+    expect(findMatches('ı', 'I')).toEqual([]);
+    expect(findMatches('I', 'ı')).toEqual([]);
+    expect(findMatches('ſ', 'S')).toEqual([]);
+  });
+
   it('finds nothing for a blank query', () => {
     expect(findMatches('anything', '   ')).toEqual([]);
   });

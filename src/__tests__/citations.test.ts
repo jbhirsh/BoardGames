@@ -116,6 +116,11 @@ describe('linkCitations', () => {
     ['a run with "to"', catan, '(pp. 3 to 4)', `(${cite(catan, 3)}, ${cite(catan, 4)})`],
     ['a run of five, in full', catan, '(pp. 1–5)', `(${[1, 2, 3, 4, 5].map((n) => cite(catan, n)).join(', ')})`],
     ['a run of six, by its ends', catan, '(pp. 1–6)', `(${cite(catan, 1)}–${cite(catan, 6)})`],
+    ['a long run with spaces round its hyphen', catan, '(pp. 6 - 40)', `(${cite(catan, 6)}–${cite(catan, 40)})`],
+    ['a long run with "to"', catan, '(pp. 6 to 40)', `(${cite(catan, 6)}–${cite(catan, 40)})`],
+    ['a long run to a two-digit page', catan, '(pp. 6–40)', `(${cite(catan, 6)}–${cite(catan, 40)})`],
+    ['a page with a space before the closing parenthesis', catan, 'Up (p. 5 ).', `Up (${cite(catan, 5)}).`],
+    ['words that are no citation, spaced', catan, '( Foo p. 5 )', '( Foo p. 5 )'],
     ['a run of one', catan, '(pp. 4–4)', `(${cite(catan, 4)})`],
     ['a page and a run', catan, '(p. 2, 6–7)', `(${cite(catan, 2)}, ${cite(catan, 6)}, ${cite(catan, 7)})`],
     // Named rulebooks: the tab label shown on the first page, the model's spelling gone.
@@ -318,5 +323,32 @@ describe('citedPage', () => {
     expect(citedPage('/rules/catan.pdf#page=12345', catan)).toBeNull();
     expect(citedPage('https://example.com/#page=5', catan)).toBeNull();
     expect(citedPage('#page=5', catan)).toBeNull();
+  });
+});
+
+describe('rulebook names with punctuation', () => {
+  const rules = (slug: string) => `/rules/q.${slug}.pdf`;
+  const game: Game = {
+    ...quickGame,
+    moreRules: [
+      { slug: 'part-two', label: 'Part – Two', pdf: rules('part-two') },
+      { slug: 'appendix', label: 'Advanced Rules Appendix', pdf: rules('appendix') },
+    ],
+  };
+  const [base, two, appendix] = rulebooks(game);
+
+  it('names a tab by its label however the punctuation between its words is written', () => {
+    expect(mentionedRulebooks('It is in Part: Two.', game, base)).toEqual([two]);
+    expect(mentionedRulebooks('It is in Part -- Two.', game, base)).toEqual([two]);
+  });
+
+  it('keeps "rules" inside a name, and drops it only at the end', () => {
+    const link = (text: string, page: number) => `[${text}](${appendix.pdf}#page=${page})`;
+    expect(linkCitations('(Advanced Rules Appendix p. 4)', game, appendix)).toBe(
+      `(${link('Advanced Rules Appendix p. 4', 4)})`,
+    );
+    expect(linkCitations('(Advanced Rules Appendix rules p. 4)', game, appendix)).toBe(
+      `(${link('Advanced Rules Appendix p. 4', 4)})`,
+    );
   });
 });

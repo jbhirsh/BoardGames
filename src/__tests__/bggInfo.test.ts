@@ -82,8 +82,8 @@ describe('toWishlistItem', () => {
   });
 });
 
-describe('a wishlist game with a name that is on every object', () => {
-  const game: ListedGame = {
+describe('a wishlist game, field by field', () => {
+  const base: ListedGame = {
     id: 'sug-2',
     name: 'Root',
     source: 'CURATED',
@@ -92,14 +92,156 @@ describe('a wishlist game with a name that is on every object', () => {
     maxPlayers: 4,
     minutes: 90,
     description: 'Woodland war.',
-    keywords: ['strategy', 'constructor', 'toString'],
-    section: 'toString',
+    keywords: [],
   };
+  const none = new Map();
 
-  it('is filed under friends, and keeps only the keywords it knows', () => {
-    const item = toWishlistItem(game, new Map());
-    expect(item.type).toBe('suggested');
-    expect(item.kw).toEqual(['strategy']);
+  it('keeps only what it knows, leaving the optional fields out', () => {
+    expect(toWishlistItem(base, none)).toStrictEqual({
+      id: 'sug-2',
+      name: 'Root',
+      desc: 'Woodland war.',
+      blurb: 'Woodland war.',
+      detail: [],
+      short: 'Woodland war.',
+      yt: 'how to play Root board game',
+      players: '',
+      min: 2,
+      max: 4,
+      mins: 90,
+      dur: '',
+      kw: [],
+      type: 'suggested',
+      awards: [],
+      source: 'curated',
+    });
+  });
+
+  it('carries every optional field it is given', () => {
+    const item = toWishlistItem(
+      {
+        ...base,
+        players: '2–4',
+        dur: '90 min',
+        bggId: 5,
+        year: 2018,
+        suggestedBy: 'Alex',
+        expands: 'Base',
+        video: 'root video',
+        art: { url: 'https://art.example/root.webp' },
+      },
+      indexBgg([{ bggId: 5, summary: null, weight: 3.7, honours: [{ name: 'Prize', year: 2019, result: 'Winner' }] }]),
+    );
+    expect(item).toStrictEqual({
+      id: 'sug-2',
+      name: 'Root',
+      desc: 'Woodland war.',
+      blurb: 'Woodland war.',
+      detail: [],
+      short: 'Woodland war.',
+      yt: 'root video',
+      players: '2–4',
+      min: 2,
+      max: 4,
+      mins: 90,
+      dur: '90 min',
+      kw: [],
+      type: 'suggested',
+      awards: [{ name: 'Prize', year: 2019, result: 'Winner' }],
+      source: 'curated',
+      bgg: 5,
+      year: 2018,
+      weight: 3.7,
+      suggestedBy: 'Alex',
+      expands: 'Base',
+      img: 'https://art.example/root.webp',
+    });
+  });
+
+  it('leaves the year out of an honour that has none', () => {
+    const entry = {
+      bggId: 5,
+      summary: null,
+      weight: null,
+      honours: [{ name: 'Prize', year: null, result: 'Nominee' }],
+    };
+    expect(toWishlistItem({ ...base, bggId: 5 }, indexBgg([entry])).awards).toStrictEqual([
+      { name: 'Prize', result: 'Nominee' },
+    ]);
+  });
+
+  it('says why a game with no description has none, by who added it', () => {
+    expect(toWishlistItem({ ...base, description: '' }, none).desc).toBe('No description yet.');
+    expect(toWishlistItem({ ...base, description: '', source: 'OWNER' }, none).desc).toBe('Added by the owner.');
+    expect(toWishlistItem({ ...base, description: '', note: 'Fun', source: 'OWNER' }, none).desc).toBe('“Fun”');
+  });
+
+  it('keeps only keywords it knows, never an inherited name', () => {
+    expect(toWishlistItem({ ...base, keywords: ['strategy', 'constructor', 'nope', 'toString'] }, none).kw).toEqual([
+      'strategy',
+    ]);
+  });
+
+  it('files a game under a section it knows, and any other name under friends', () => {
+    expect(toWishlistItem({ ...base, section: 'party' }, none).type).toBe('party');
+    expect(toWishlistItem({ ...base, section: 'bogus' }, none).type).toBe('suggested');
+    expect(toWishlistItem({ ...base, section: 'toString' }, none).type).toBe('suggested');
+    expect(toWishlistItem({ ...base, section: 'suggested' }, none).type).toBe('suggested');
+    expect(toWishlistItem({ ...base, section: undefined }, none).type).toBe('suggested');
+  });
+
+  describe('its art', () => {
+    const img = (art: ListedGame['art'], image?: string | null) => toWishlistItem({ ...base, art, image }, none).img;
+
+    it('is its file in storage first', () => {
+      expect(img({ url: 'https://store.example/a.webp' }, 'https://bgg.example/t.jpg')).toBe(
+        'https://store.example/a.webp',
+      );
+    });
+
+    it('is an https link to another server when it has no file', () => {
+      expect(img(null, 'https://bgg.example/t.jpg')).toBe('https://bgg.example/t.jpg');
+      expect(img(undefined, 'https://bgg.example/t.jpg')).toBe('https://bgg.example/t.jpg');
+    });
+
+    it('is never a path the site no longer serves, or a link that is not https', () => {
+      expect(img(null, '/art/root.webp')).toBeUndefined();
+      expect(img(null, 'http://bgg.example/t.jpg')).toBeUndefined();
+      expect(img(null, 'http://bgg.example/?to=https://elsewhere.example/t.jpg')).toBeUndefined();
+      expect(img(null, '')).toBeUndefined();
+      expect(img(null, null)).toBeUndefined();
+      expect(img(null)).toBeUndefined();
+      expect('img' in toWishlistItem({ ...base, image: '/art/root.webp' }, none)).toBe(false);
+    });
+  });
+});
+
+describe('the collection’s BGG data', () => {
+  const catan = COLLECTION.find((g) => g.slug === 'catan')!;
+  const entry = (over: Partial<Parameters<typeof indexBgg>[0][number]> = {}) =>
+    indexBgg([{ bggId: catan.bgg!, summary: 'Trade and build.', weight: null, honours: [], ...over }]);
+  const of = (game: typeof catan, info: ReturnType<typeof indexBgg>) => collectionWithBgg([game], info)[0];
+
+  it('keeps a game’s own weight when BGG has none', () => {
+    expect(of({ ...catan, weight: 2.5 }, entry({ weight: null }))).toHaveProperty('weight', 2.5);
+    const unweighed: Partial<typeof catan> = { ...catan };
+    delete unweighed.weight;
+    expect(of(unweighed as typeof catan, entry({ weight: null }))).not.toHaveProperty('weight');
+    expect(of({ ...catan, weight: 2.5 }, entry({ weight: 3.1 }))).toHaveProperty('weight', 3.1);
+  });
+
+  it('puts BGG’s summary only on a game whose flag is set', () => {
+    expect(of({ ...catan, bggSummary: false as unknown as true }, entry()).short).toBe(catan.short);
+    expect(of({ ...catan, bggSummary: true }, entry()).short).toBe('Trade and build.');
+    const unflagged: Partial<typeof catan> = { ...catan };
+    delete unflagged.bggSummary;
+    expect(of(unflagged as typeof catan, entry()).short).toBe(catan.short);
+  });
+
+  it('gives a game with no BGG id what it had', () => {
+    const unlisted: Partial<typeof catan> = { ...catan };
+    delete unlisted.bgg;
+    expect(of(unlisted as typeof catan, entry())).toStrictEqual(unlisted);
   });
 });
 

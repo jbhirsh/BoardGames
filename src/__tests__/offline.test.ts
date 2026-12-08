@@ -29,6 +29,8 @@ describe('routeFor', () => {
     expect(route('/api/graphql?query=q&operationName=Games', 'GET', 'cors')).toBe('games');
     expect(route('/api/graphql?operationName=Games', 'POST', 'cors')).toBe('skip');
     expect(route('/api/graphql?operationName=Session', 'GET', 'cors')).toBe('skip');
+    expect(route('/api/other?operationName=Games', 'GET', 'cors')).toBe('skip');
+    expect(route('/elsewhere?operationName=Games', 'GET', 'cors')).toBe('skip');
     expect(route('/api/graphql?operationName=Games', 'GET', 'cors', 'https://elsewhere.example')).toBe('skip');
   });
 
@@ -55,6 +57,13 @@ describe('routeFor', () => {
       '/rules/x.txt',
       '/site/x.pdf',
       '/site/art/catan-0123456789ab.webp',
+      '/art/catan-0123456789ab.webp.bak',
+      '/art/catan-0123456789ab.webpx',
+      '/rules/catan.pdf.bak',
+      '/rules/catan.pdfx',
+      '/site/rules/catan.pdf.bak',
+      '/other/rules/catan.pdf',
+      '/other/site/rules/catan.pdf',
       '/',
     ]) {
       expect(store(path), path).toBe('skip');

@@ -15,6 +15,12 @@ describe('normalizeWord', () => {
     expect(normalizeWord('...')).toBeNull();
   });
 
+  it('drops every mark in a run of them, at the start as at the end', () => {
+    expect(normalizeWord('((ok))')).toBe('ok');
+    expect(normalizeWord('“‘qi’”')).toBe('qi');
+    expect(normalizeWord('!?ok?!')).toBe('ok');
+  });
+
   it('refuses anything but letters', () => {
     expect(normalizeWord("rock'n'roll")).toBeNull();
     expect(normalizeWord('two words')).toBeNull();

@@ -81,8 +81,9 @@ class FakeCaches {
   async has(name: string) {
     return this.caches.has(name);
   }
-  async match(request: RequestInfo | URL) {
-    for (const cache of this.caches.values()) {
+  async match(request: RequestInfo | URL, options?: { cacheName?: string }) {
+    for (const [name, cache] of this.caches) {
+      if (options?.cacheName !== undefined && options.cacheName !== name) continue;
       const hit = await cache.match(request);
       if (hit) return hit;
     }
@@ -524,6 +525,106 @@ describe('the files an answer names', () => {
     expect(await savedFiles(storage(fake), ORIGIN)).toBeNull();
     await games.put(GAMES_KEY, new Response(JSON.stringify(ANSWER)));
     expect(await savedFiles(storage(fake), ORIGIN)).toEqual(FILES);
+  });
+});
+
+describe('the worker’s answers about files, in the details', () => {
+  it('reads the games answer from its own cache only', async () => {
+    const fake = new FakeCaches();
+    await (await fake.open(ASSETS)).put(GAMES_KEY, new Response(JSON.stringify(ANSWER)));
+    expect(await savedFiles(storage(fake), ORIGIN)).toBeNull();
+  });
+
+  it('has files for an answer that names only box art, or only rulebooks', () => {
+    const art = { data: { games: { collection: [{ art: { url: `${STORE}/art/x-aaaaaaaaaaaa.webp`, hash: 'a' } }] } } };
+    const books = { data: { games: { collection: [{ rulebooks: [{ url: '/rules/x.pdf', hash: 'h' }] }] } } };
+    expect(filesIn(art, ORIGIN)).toEqual({
+      rulebooks: {},
+      art: { [`${STORE}/art/x-aaaaaaaaaaaa.webp`]: 'a' },
+      rulebookPaths: new Map(),
+      artPaths: new Set(['/art/x-aaaaaaaaaaaa.webp']),
+    });
+    expect(filesIn(books, ORIGIN)).toEqual({
+      rulebooks: { [`${ORIGIN}/rules/x.pdf`]: 'h' },
+      art: {},
+      rulebookPaths: new Map([['/rules/x.pdf', 'h']]),
+      artPaths: new Set(),
+    });
+  });
+
+  it('keeps an address that is no URL as it is, for a key and a path alike', () => {
+    const answer = { data: { games: { collection: [{ rulebooks: [{ url: 'http://', hash: 'h' }] }] } } };
+    const files = filesIn(answer, ORIGIN)!;
+    expect(files.rulebooks).toEqual({ 'http://': 'h' });
+    expect(files.rulebookPaths).toEqual(new Map([['http://', 'h']]));
+    expect(legacyKey('http://', ORIGIN)).toBeNull();
+  });
+
+  it('drops a saved copy whose entry has gone by the time it is read', async () => {
+    const fake = new FakeCaches();
+    await fake.saveRulebook('/rules/azul.pdf');
+    const rulebooks = await fake.open(RULEBOOKS);
+    rulebooks.match = async () => undefined;
+    await pruneFiles(FILES, storage(fake));
+    expect(fake.paths(RULEBOOKS)).toEqual([]);
+  });
+
+  it('clears only the old code and pdf.js files at the top of the site', async () => {
+    const fake = new FakeCaches();
+    online(fake, B);
+    await install(B, storage(fake));
+    const assets = await fake.open(ASSETS);
+    for (const path of ['/assets/old.js', '/pdfjs/x.js', '/other/assets/keep.js', '/other/pdfjs/keep.js'])
+      await assets.put(path, new Response(path));
+    await activate(B, storage(fake), null);
+    expect(fake.paths(ASSETS)).toEqual(['/other/assets/keep.js', '/other/pdfjs/keep.js']);
+  });
+
+  it('marks a rulebook with an empty hash when there is no answer to take one from', async () => {
+    const fake = new FakeCaches();
+    online(fake, A);
+    await saveRulebook(
+      '/rules/new.pdf',
+      A,
+      storage(fake),
+      async () => new Response('%PDF'),
+      async () => null,
+      ORIGIN,
+    );
+    expect((await (await fake.open(RULEBOOKS)).match('/rules/new.pdf'))!.headers.get(RULEBOOK_VERSION)).toBe('');
+  });
+
+  describe('the saver', () => {
+    const noAnswer = async () => null;
+    const saverOver = (source: () => Promise<Files | null>, fetcher = async () => new Response('%PDF')) => {
+      const fake = new FakeCaches();
+      online(fake, A);
+      const replies: SaveReply[] = [];
+      return {
+        replies,
+        saving: saver(A, storage(fake), fetcher, source, ORIGIN),
+        reply: (r: SaveReply) => void replies.push(r),
+      };
+    };
+
+    it('answers nothing while no games answer names any file', async () => {
+      const { saving, replies, reply } = saverOver(noAnswer);
+      await saving.answer({ type: SAVE_MESSAGE, path: '/rules/catan.pdf', save: true }, reply);
+      expect(replies).toEqual([]);
+    });
+
+    it('answers nothing to no message at all, nor to a path that is not a string', async () => {
+      const numbered = { ...FILES, rulebooks: { ...FILES.rulebooks, [`${ORIGIN}/7`]: 'h' } };
+      const { saving, replies, reply } = saverOver(async () => numbered);
+      await saving.answer(undefined, reply);
+      await saving.answer({ type: SAVE_MESSAGE, path: 7, save: false }, reply);
+      expect(replies).toEqual([]);
+    });
+
+    it('fails a save whose error is nothing at all, rather than throwing from the handler', async () => {
+      const { saving } = saverOver(files, () => Promise.reject(null));
+      expect(await saving.save('/rules/catan.pdf')).toBe('failed');
+    });
   });
 });
 

@@ -152,6 +152,51 @@ describe('roundIssue', () => {
   });
 });
 
+describe('roundIssue, once someone has shot the moon', () => {
+  it('says nothing of the hand, whatever the points taken', () => {
+    expect(roundIssue({ game: 'hearts', moon: 1, taken: [26, 0, 0] })).toBeNull();
+    expect(roundIssue({ game: 'hearts', moon: 0, taken: [0, 0, 0, 0] })).toBeNull();
+  });
+});
+
+describe('isRound, counts', () => {
+  it('takes whole numbers from 0 up to the most a hand holds, and nothing else', () => {
+    const hearts = (taken: unknown[]) => isRound('hearts', 3, { game: 'hearts', moon: null, taken });
+    expect(hearts([26, 0, 0])).toBe(true);
+    expect(hearts([0, 0, 0])).toBe(true);
+    for (const bad of [-1, 27, 1.5, '3', null, NaN, Infinity]) expect(hearts([bad, 0, 0]), String(bad)).toBe(false);
+    const uno = (hands: unknown[]) => isRound('uno', 2, { game: 'uno', out: 0, hands });
+    expect(uno([0, 4000])).toBe(true);
+    for (const bad of [-1, 1.5, '3', NaN, Infinity]) expect(uno([0, bad]), String(bad)).toBe(false);
+    const spades = (tricks: unknown[]) => isRound('spades', 4, { game: 'spades', bids: [1, 1, 1, 1], tricks });
+    expect(spades([13, 0, 0, 0])).toBe(true);
+    for (const bad of [-1, 14, 2.5]) expect(spades([bad, 0, 0, 0]), String(bad)).toBe(false);
+    const euchre = (tricks: unknown) => isRound('euchre', 4, { game: 'euchre', makers: 0, tricks, alone: false });
+    expect(euchre(5)).toBe(true);
+    expect(euchre(0)).toBe(true);
+    for (const bad of [-1, 6, 2.5]) expect(euchre(bad), String(bad)).toBe(false);
+  });
+
+  it('takes a moon shot by a player at the table, and no one outside it', () => {
+    const shot = (moon: unknown) => isRound('hearts', 4, { game: 'hearts', moon, taken: [0, 0, 0, 0] });
+    expect(shot(3)).toBe(true);
+    expect(shot(0)).toBe(true);
+    expect(shot(4)).toBe(false);
+    expect(shot(-1)).toBe(false);
+    expect(shot(undefined)).toBe(false);
+  });
+
+  it('takes either partnership as the makers, and only a boolean for going alone', () => {
+    const euchre = (makers: unknown, alone: unknown) =>
+      isRound('euchre', 4, { game: 'euchre', makers, tricks: 3, alone });
+    expect(euchre(0, false)).toBe(true);
+    expect(euchre(1, true)).toBe(true);
+    expect(euchre(0, 'yes')).toBe(false);
+    expect(euchre(1, undefined)).toBe(false);
+    expect(euchre(2, false)).toBe(false);
+  });
+});
+
 describe('isRound', () => {
   it('takes a round of the game for its number of players', () => {
     expect(isRound('rummy', 2, { game: 'rummy', out: 1, hands: [12, 0] })).toBe(true);

@@ -25,6 +25,9 @@ describe('digitNudge', () => {
 
   it('gives 0 when the layout reports no cap height', () => {
     expect(digitNudge({ height: 0, baseline: 0, capHeight: 0 })).toBe(0);
+    // Not the offset its baseline alone would give.
+    expect(digitNudge({ height: 20, baseline: 12, capHeight: 0 })).toBe(0);
+    expect(digitNudge({ height: 20, baseline: 12, capHeight: -3 })).toBe(0);
     expect(digitNudge({ height: 17, baseline: 13, capHeight: NaN })).toBe(0);
   });
 });

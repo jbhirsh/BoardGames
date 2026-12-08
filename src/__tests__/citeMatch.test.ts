@@ -50,6 +50,10 @@ describe('stem', () => {
     ['bus', 'bus'],
     ['the', 'the'],
     ['over', 'over'],
+    // An -er comes off a five-letter word too, and a double consonant in the
+    // middle of a word is kept.
+    ['water', 'wat'],
+    ['bookkeeping', 'bookkeep'],
   ])('%s → %s', (word, expected) => {
     expect(stem(word)).toBe(expected);
   });
@@ -63,6 +67,13 @@ describe('words', () => {
       ['develop', 'develop', 'de-\nvelop'],
       ['7', '7', '7'],
       ['cards', 'card', 'Cards'],
+    ]);
+  });
+
+  it('keeps an apostrophe inside a word, whatever follows it', () => {
+    expect(words('they’re o’clock').map((w) => [w.plain, w.start, w.end])).toEqual([
+      ['theyre', 0, 7],
+      ['oclock', 8, 15],
     ]);
   });
 
@@ -88,6 +99,33 @@ describe('citingClause', () => {
     ['from a line break', 'Setup:\nPlace the robber on the desert (', 'Place the robber on the desert'],
     ['after a quoted sentence end', 'It says “stop.” Then discard half (', 'Then discard half'],
     ['the whole text when nothing bounds it', 'Discard half your cards ', 'Discard half your cards'],
+    ['the whole text with no parenthesis and no spaces to trim', 'Discard half your cards', 'Discard half your cards'],
+    [
+      'a closed parenthesis that is the last one',
+      'Move the robber (the grey piece) to a hex',
+      'Move the robber (the grey piece) to a hex',
+    ],
+    ['nothing before a citation that opens the text', '(', ''],
+    [
+      'past every separator left before it',
+      'Knights stop the barbarians (p. 4);— and a 7 moves the robber (',
+      'and a 7 moves the robber',
+    ],
+    [
+      'past a citation written with no space after its p.',
+      'Knights stop the barbarians (p.4), and a 7 moves the robber (',
+      'and a 7 moves the robber',
+    ],
+    [
+      'past a citation of several pages',
+      'Knights stop the barbarians (Catan p. 5, 11) and a 7 moves the robber (',
+      'and a 7 moves the robber',
+    ],
+    [
+      'keeping a parenthesis whose p. is followed by no page',
+      'Roll the dice (see pp.xyz) then discard half (',
+      'Roll the dice (see pp.xyz) then discard half',
+    ],
   ])('%s', (_, before, expected) => {
     expect(citingClause(before)).toBe(expected);
   });
@@ -222,6 +260,70 @@ describe('findCited', () => {
     );
   });
 
+  it('counts a digit as a word, and a single letter as none', () => {
+    expect(cited('The robber steals 7 cards.', 'robber steals 7')).toBe('The robber steals 7 cards.');
+    expect(findCited('The robber steals x cards.', 'robber steals x')).toBeNull();
+  });
+
+  it('needs three of the clause’s words found, not two of them', () => {
+    expect(findCited('The robber steals.', 'the robber steals a dragon')).toBeNull();
+  });
+
+  it('accepts exactly half of the clause’s words', () => {
+    // Six words wanted, three of them found.
+    expect(cited('Orc elf wolf.', 'orc elf wolf bear boar cat')).toBe('Orc elf wolf.');
+    expect(findCited('Orc elf.', 'orc elf wolf bear boar cat')).toBeNull();
+  });
+
+  it('lets a passage that starts a sentence be three words long', () => {
+    expect(cited('Hello there. Robber steals dragon.', 'robber steals dragon')).toBe('Robber steals dragon.');
+  });
+
+  it('does not count a heading break that ends where a word ends', () => {
+    // A break at the very end of "robber" is not between it and "steals".
+    const text = 'robber steals dragon';
+    expect(findCited(text, 'robber steals dragon', [6])).toEqual([0, text.length]);
+    expect(findCited(text, 'robber steals dragon', [7])).toBeNull();
+  });
+
+  it('prefers the passage that crosses fewer sentences, though it spans more words', () => {
+    const filler = Array.from({ length: 14 }, () => 'x').join(' ');
+    // The first holds four words over a sentence end, the second three in one
+    // sentence, spread wider: as many words, half a word's worth crossed.
+    const near = 'alpha beta gamma. The player.';
+    const far = 'alpha x x x beta x x x gamma';
+    expect(cited(`${near} ${filler} ${far}`, 'alpha beta gamma player')).toBe(far);
+    expect(cited(`${far} ${filler} ${near}`, 'alpha beta gamma player')).toBe(far);
+  });
+
+  it('prefers the rarer words whichever comes first', () => {
+    const filler = Array.from({ length: 14 }, () => 'x').join(' ');
+    const common = 'orc elf hex';
+    const rare = 'robber steal hex';
+    const text = `${rare} ${filler} ${common} ${filler} ${common} ${filler} ${common}`;
+    expect(cited(text, 'the robber steals from an orc elf hex')).toBe(rare);
+  });
+
+  it('prefers the passage whose words come in the clause’s order', () => {
+    const filler = Array.from({ length: 14 }, () => 'x').join(' ');
+    const wrong = 'elf orc dragon wolf';
+    const right = 'dragon orc elf wolf';
+    expect(cited(`${wrong} ${filler} ${right}`, 'dragon orc elf wolf')).toBe(right);
+    expect(cited(`${right} ${filler} ${wrong}`, 'dragon orc elf wolf')).toBe(right);
+  });
+
+  it('ends a sentence at a full stop set apart by a space', () => {
+    expect(cited('Roll the robber steals dragon . Then more.', 'robber steals dragon')).toBe(
+      'Roll the robber steals dragon .',
+    );
+  });
+
+  it('starts a passage at an indented line that starts with a capital', () => {
+    expect(cited('robbers\n  The robber steals a dragon.', 'the robber steals a dragon')).toBe(
+      'The robber steals a dragon.',
+    );
+  });
+
   describe("a heading's lettering", () => {
     const run = (str: string, fontName: string, size: number, hasEOL = true): StyledRun => ({
       str,
@@ -247,6 +349,18 @@ describe('findCited', () => {
       expect(lineBreaks(inline, pageText(inline).starts)).toEqual([]);
     });
 
+    it('ignores a run of spaces, and runs with no lettering to compare', () => {
+      const spaced = [run('Roll the dice.', 'body', 10), run(' ', 'other', 20), run('Then move.', 'body', 10)];
+      expect(lineBreaks(spaced, pageText(spaced).starts)).toEqual([]);
+      const bare = (str: string, fontName: string): StyledRun => ({ str, hasEOL: true, fontName });
+      const plain = [bare('Roll the dice.', 'body'), bare('Then move.', 'body')];
+      expect(lineBreaks(plain, pageText(plain).starts)).toEqual([]);
+      const sized = [bare('Roll the dice.', 'body'), run('Then move.', 'body', 10)];
+      expect(lineBreaks(sized, pageText(sized).starts)).toEqual([pageText(sized).starts[1]]);
+      const unsized = [run('Roll the dice.', 'body', 10), bare('Then move.', 'body')];
+      expect(lineBreaks(unsized, pageText(unsized).starts)).toEqual([pageText(unsized).starts[1]]);
+    });
+
     it('is never crossed in widening a passage', () => {
       const clause = 'A city takes 3 ore and 2 grain';
       expect(cited(text, clause)).toContain('settlements.');
@@ -265,6 +379,12 @@ describe('findCited', () => {
 });
 
 describe('passageStart', () => {
+  it('gives exactly six words whole, and splits on any run of spaces', () => {
+    expect(passageStart('If you roll a 7')).toBe('If you roll a 7');
+    expect(passageStart('If you roll a 7 now')).toBe('If you roll a 7 now');
+    expect(passageStart('If  you   roll a 7 now and')).toBe('If you roll a 7 now…');
+  });
+
   it('gives the first six words, marked as cut', () => {
     expect(passageStart(' If you roll a “7,” no one\nreceives any resources ')).toBe('If you roll a “7,” no…');
   });

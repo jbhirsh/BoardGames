@@ -62,6 +62,26 @@ describe('pollEntries', () => {
   });
 });
 
+describe('a shelf game as an entry', () => {
+  it('carries its one line, or none when it has none', () => {
+    const withLine = { ...first, short: 'A line.' };
+    const without = { ...second, short: '' };
+    const entries = pollEntries(poll({ games: [first.slug, second.slug] }), [withLine, without]);
+    expect(entries.map((e) => e.short)).toEqual(['A line.', null]);
+  });
+
+  it('carries its awards, an empty list when it has none', () => {
+    const award = { name: 'KdJ', year: 2019, result: 'Winner' };
+    const bare: Partial<typeof first> = { ...first };
+    delete bare.awards;
+    const entries = pollEntries(poll({ games: [first.slug, second.slug] }), [
+      { ...first, awards: [award] },
+      { ...bare, slug: second.slug } as typeof second,
+    ]);
+    expect(entries.map((e) => e.awards)).toStrictEqual([[award], []]);
+  });
+});
+
 describe('who voted', () => {
   const ballots = [
     { name: 'Sam', picks: [first.slug, second.slug] },
@@ -71,6 +91,10 @@ describe('who voted', () => {
   it('puts the caller among the others', () => {
     expect(allBallots(poll({ ballots: [ballots[0]] }), ballots[1])).toEqual([ballots[0], ballots[1]]);
     expect(allBallots(poll({ ballots }), null)).toEqual(ballots);
+  });
+
+  it('leaves the caller out when they have ticked nothing', () => {
+    expect(allBallots(poll({ ballots }), { name: 'Max', picks: [] })).toEqual(ballots);
   });
 
   it('lists who ticked each game', () => {
@@ -88,6 +112,18 @@ describe('who voted', () => {
     const tied = votersByKey([{ name: 'Sam', picks: [first.slug, second.slug] }]);
     expect(leaders(entries, tied)).toEqual({ names: [second.name, first.name], votes: 1 });
     expect(leaders(entries, new Map())).toEqual({ names: [], votes: 0 });
+  });
+});
+
+describe('orderKeys among many equals', () => {
+  it('keeps games with the same votes in their own order', () => {
+    const entries = pollEntries(poll({ games: SHELF.slice(0, 6).map((g) => g.slug) }), SHELF);
+    const keys = entries.map((e) => e.key);
+    const voters = votersByKey([
+      { name: 'Sam', picks: [keys[4], keys[1]] },
+      { name: 'Dana', picks: [keys[4]] },
+    ]);
+    expect(orderKeys(entries, voters)).toEqual([keys[4], keys[1], keys[0], keys[2], keys[3], keys[5]]);
   });
 });
 

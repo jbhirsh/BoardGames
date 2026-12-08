@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { approvalDetails, approvedText, linkProblem, missText, withoutToken } from '../utils/emailedLinks';
+import {
+  approvalDetails,
+  approvedText,
+  filterTokens,
+  linkProblem,
+  missText,
+  withoutToken,
+} from '../utils/emailedLinks';
 
 const DETAILS = {
   bggId: 1,
@@ -19,6 +26,7 @@ describe('emailedLinks', () => {
     expect(linkProblem('NOT_FOUND')).toBe('Suggestion not found');
     expect(linkProblem('FORBIDDEN')).toBe('Link not valid');
     expect(linkProblem('BAD_NAME')).toBe('Name not recognised');
+    expect(linkProblem('AMBIGUOUS')).toBe('Several games share the name');
     expect(linkProblem('INTERNAL_SERVER_ERROR')).toBe('Something went wrong');
     expect(linkProblem(undefined)).toBe('Something went wrong');
   });
@@ -42,6 +50,9 @@ describe('emailedLinks', () => {
     expect(approvalDetails({ outcome: 'found', details: DETAILS })).toBe(DETAILS);
     expect(approvalDetails({ outcome: 'found' })).toBeNull();
     for (const outcome of ['no-match', 'no-token', 'refused'] as const) expect(approvalDetails({ outcome })).toBeNull();
+    // Details that came with a miss are not the game's: it is approved without any.
+    for (const outcome of ['no-match', 'no-token', 'refused'] as const)
+      expect(approvalDetails({ outcome, details: DETAILS })).toBeNull();
     expect(approvalDetails({ outcome: 'unavailable' })).toBeUndefined();
     expect(approvalDetails(null)).toBeUndefined();
   });
@@ -74,5 +85,53 @@ describe('emailedLinks', () => {
     );
     expect(withoutToken('/poll/0123456789abcdef0')).toBe('/poll/0123456789abcdef0');
     expect(withoutToken('https://games.example/rules/catan')).toBe('https://games.example/rules/catan');
+  });
+
+  it('refuses to guess between several games of one name', () => {
+    expect(missText('Root', 'ambiguous')).toBe(
+      'BoardGameGeek has several games called “Root”. Approving here would have to guess, so it is refused: choose which one you mean on the site, or correct the name below and look it up again.',
+    );
+    expect(approvalDetails({ outcome: 'ambiguous' })).toBeUndefined();
+    expect(approvalDetails({ outcome: 'ambiguous', details: DETAILS })).toBeUndefined();
+    expect(approvedText('Root', 'Alex', 'ambiguous', undefined)).toBe(
+      'Root is now on the wishlist, credited to Alex. BoardGameGeek has several games with that name, so it was not approved: sign in on the site and choose the one you mean.',
+    );
+  });
+});
+
+describe('filterTokens', () => {
+  it('replaces a token whole, up to the next separator', () => {
+    expect(filterTokens('go to /a?token=abc123&b=1')).toBe('go to /a?token=[Filtered]&b=1');
+    expect(filterTokens('/a?b=1#token=abc123#x')).toBe('/a?b=1#token=[Filtered]#x');
+    expect(filterTokens('say token=abc123 now')).toBe('say token=[Filtered] now');
+    expect(filterTokens('say token=abc123"tail')).toBe('say token=[Filtered]"tail');
+    expect(filterTokens("say token=abc123'tail")).toBe("say token=[Filtered]'tail");
+  });
+
+  it('replaces a token at the very start of the text', () => {
+    expect(filterTokens('token=abc123')).toBe('token=[Filtered]');
+    expect(filterTokens('TOKEN=abc123')).toBe('TOKEN=[Filtered]');
+  });
+
+  it('leaves a word that merely ends in "token"', () => {
+    expect(filterTokens('mytoken=abc123')).toBe('mytoken=abc123');
+    expect(filterTokens('a/token=abc123')).toBe('a/token=abc123');
+  });
+
+  it('replaces a token inside another link’s parameter, encoded once or twice', () => {
+    expect(filterTokens('/in?callbackURL=%2Fa%3Ftoken%3Dabc123%26b%3D1')).toBe(
+      '/in?callbackURL=%2Fa%3Ftoken%3D[Filtered]%26b%3D1',
+    );
+    expect(filterTokens('/in?callbackURL=%252Fa%253Ftoken%253Dabc123%2526b%253D1')).toBe(
+      '/in?callbackURL=%252Fa%253Ftoken%253D[Filtered]%2526b%253D1',
+    );
+  });
+
+  it('takes a poll’s id out of the text too', () => {
+    expect(filterTokens('GET /poll/0123456789abcdef?token=abc')).toBe('GET /poll/:id?token=[Filtered]');
+  });
+
+  it('changes nothing in text with no token', () => {
+    expect(filterTokens('GET /rules/catan?page=5')).toBe('GET /rules/catan?page=5');
   });
 });

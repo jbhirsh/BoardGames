@@ -37,6 +37,22 @@ describe('the issue for an idea', () => {
     );
   });
 
+  it('ends each line with one full stop, after the spaces round it are gone', () => {
+    const body = ideaBody('Lost Cities', { name: 'Tracker', does: '  Shows totals ', why: ' Easy to forget!  ' });
+    expect(body).toContain('- Shows totals.\n- Easy to forget!\n');
+    expect(body).toContain('- [ ] Shows totals.\n');
+    expect(ideaBody('Lost Cities', { name: 'Tracker', does: 'Shows totals?', why: 'Why' })).toContain(
+      '- Shows totals?\n',
+    );
+  });
+
+  it('stops at 1500 characters, far under the limit on a link', () => {
+    const body = ideaBody('Lost Cities', { ...IDEA, does: 'Shows totals '.repeat(200) });
+    expect(body).toHaveLength(1500);
+    expect(body.startsWith('## Goal\n')).toBe(true);
+    expect(ideaBody('Lost Cities', IDEA).length).toBeLessThan(1500);
+  });
+
   it('is a link to the new-issue page with the title and body encoded in it', () => {
     const link = new URL(ideaIssueUrl('Lost Cities', IDEA));
     expect(`${link.origin}${link.pathname}`).toBe(ISSUES_NEW);
