@@ -29,6 +29,8 @@ interface Props {
   loading?: boolean;
   /** The heading, "Score Calculator" unless the page (the table timer) says otherwise. */
   title?: string;
+  /** The page's whole column, not 720px: for a page with no rows of labels and boxes (who goes first). */
+  wide?: boolean;
   children: ReactNode;
 }
 
@@ -40,7 +42,14 @@ interface Props {
  * wake lock (useWakeLock), so a phone on the table doesn't lock between
  * turns.
  */
-export default function ScorePadFrame({ name, art, loading = false, title = 'Score Calculator', children }: Props) {
+export default function ScorePadFrame({
+  name,
+  art,
+  loading = false,
+  title = 'Score Calculator',
+  wide = false,
+  children,
+}: Props) {
   const [nudge] = useState(measureDigitNudge);
   useWakeLock(true);
   return (
@@ -49,7 +58,7 @@ export default function ScorePadFrame({ name, art, loading = false, title = 'Sco
       <PageHeader title={title} desc={name} art={art ?? true} loading={loading} />
       {/* 720px at most: across the page's whole 960px a row's label sat
           some 870px from its box. A phone's pads are narrower anyway. */}
-      <div className="max-w-180" style={{ '--digit-nudge': `${nudge}px` } as CSSProperties}>
+      <div className={wide ? undefined : 'max-w-180'} style={{ '--digit-nudge': `${nudge}px` } as CSSProperties}>
         {children}
       </div>
     </>
