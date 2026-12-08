@@ -34,7 +34,7 @@ async function playTaboo(page: Page, won: boolean): Promise<void> {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await page.getByLabel('Team 1 name').fill('Owls');
   if (won) for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Fewer turns' }).click();
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
   const guess = async (n: number) => {
     for (let i = 0; i < n; i++) await page.getByRole('button', { name: 'More Cards guessed' }).click();
   };
@@ -1437,7 +1437,7 @@ group('MORE', [
     open: async (page) => {
       await page.goto('/score/poetry-for-neanderthals');
       await page.getByRole('switch', { name: 'Two players' }).click();
-      await page.getByRole('button', { name: 'Save' }).click();
+      await page.getByRole('button', { name: 'Start', exact: true }).click();
       for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'More 3-point phrases' }).click();
       await page.getByRole('button', { name: 'More Skipped' }).click();
       await page.getByRole('button', { name: /^End turn/ }).click();
@@ -1451,7 +1451,7 @@ group('MORE', [
       await page.getByRole('switch', { name: 'Two players' }).click();
       await page.getByRole('button', { name: 'Fewer turns' }).click();
       await page.getByRole('button', { name: 'Fewer turns' }).click();
-      await page.getByRole('button', { name: 'Save' }).click();
+      await page.getByRole('button', { name: 'Start', exact: true }).click();
       for (let i = 0; i < 7; i++) await page.getByRole('button', { name: 'More 3-point phrases' }).click();
       await page.getByRole('button', { name: /^End turn/ }).click();
       await page.getByRole('button', { name: 'End the game' }).click();
@@ -1464,7 +1464,7 @@ group('MORE', [
       await page.goto('/score/caroling-charades');
       await page.getByRole('button', { name: 'Fewer turns' }).click();
       await page.getByRole('button', { name: 'Fewer turns' }).click();
-      await page.getByRole('button', { name: 'Save' }).click();
+      await page.getByRole('button', { name: 'Start', exact: true }).click();
       for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'More Carols guessed' }).click();
       await page.getByRole('button', { name: /^End turn/ }).click();
       for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'More Carols guessed' }).click();

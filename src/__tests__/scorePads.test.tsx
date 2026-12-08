@@ -1316,7 +1316,7 @@ describe('the team pad', () => {
     fireEvent.change(screen.getByLabelText('Team 1 name'), { target: { value: 'Owls' } });
     click('Fewer turns');
     click('Fewer turns');
-    click('Save');
+    click('Start');
     expect(screen.getByRole('heading', { name: 'Owls' })).toBeInTheDocument();
     expect(screen.getByText('Round 1 of 1')).toBeInTheDocument();
 
@@ -1333,7 +1333,7 @@ describe('the team pad', () => {
     endTurn();
     // 3 to 3: a tie, so one more turn each.
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    expect(screen.getByText('Round 2 of 2')).toBeInTheDocument();
+    expect(screen.getByText('Tie-break round')).toBeInTheDocument();
     more('Cards guessed');
     endTurn();
     endTurn();
@@ -1342,7 +1342,7 @@ describe('the team pad', () => {
 
   it('keeps the game over a reload, and New game goes back to the setup', () => {
     const { unmount } = renderPage('/score/caroling-charades');
-    click('Save');
+    click('Start');
     more('Carols guessed');
     more('Carols guessed');
     endTurn();
@@ -1365,7 +1365,7 @@ describe('the team pad', () => {
     expect(screen.getByText('Turns each as Poet')).toBeInTheDocument();
     click('Fewer turns');
     click('Fewer turns');
-    click('Save');
+    click('Start');
     for (let i = 0; i < 7; i++) more('3-point phrases');
     more('Skipped');
     expect(screen.getByText('+20')).toBeInTheDocument();
@@ -1379,7 +1379,7 @@ describe('the team pad', () => {
 
   it('lets the timer start, pause and reset, and keeps points addable', () => {
     renderPage('/score/taboo');
-    click('Save');
+    click('Start');
     fireEvent.click(screen.getByRole('button', { name: 'Start the timer' }));
     expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
@@ -1390,7 +1390,7 @@ describe('the team pad', () => {
 
   it('shows its Scoring Rules closed, with the rulebook pages', () => {
     renderPage('/score/taboo');
-    click('Save');
+    click('Start');
     expect(screen.getByRole('button', { name: 'Scoring Rules' })).toHaveAttribute('aria-expanded', 'false');
     click('Scoring Rules');
     expect(screen.getAllByRole('link', { name: 'Rulebook, page 2' })).toHaveLength(2);
@@ -1404,7 +1404,7 @@ describe('the team pad', () => {
     while (!screen.getByRole('button', { name: 'More turns' }).hasAttribute('disabled')) click('More turns');
     expect(turns()).toHaveTextContent('9');
     expect(screen.getByRole('button', { name: 'More turns' })).toBeDisabled();
-    click('Save');
+    click('Start');
     expect(screen.getByRole('button', { name: 'Fewer Cards guessed' })).toBeDisabled();
     more('Cards guessed');
     expect(screen.getByRole('button', { name: 'Fewer Cards guessed' })).toBeEnabled();
@@ -1419,7 +1419,7 @@ describe('the team pad', () => {
     renderPage('/score/taboo');
     fireEvent.change(screen.getByLabelText('Team 1 name'), { target: { value: 'Owls' } });
     fireEvent.change(screen.getByLabelText('Team 2 name'), { target: { value: 'Cats' } });
-    click('Save');
+    click('Start');
     expect(screen.getByRole('button', { name: 'End turn · Cats is next' })).toBeInTheDocument();
     expect(screen.getByText('1 point to Cats each')).toBeInTheDocument();
     more('Squeaked or skipped');
@@ -1432,11 +1432,11 @@ describe('the team pad', () => {
   it('asks before New game only while a game is under way', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     renderPage('/score/taboo');
-    click('Save');
+    click('Start');
     click('New game');
     expect(confirm).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Team 1 name')).toBeInTheDocument();
-    click('Save');
+    click('Start');
     more('Cards guessed');
     endTurn();
     click('New game');
@@ -1455,7 +1455,7 @@ describe('the team pad', () => {
   it("shows a two-player turn's skips as a minus, and a team's single point in the singular", () => {
     renderPage('/score/poetry-for-neanderthals');
     fireEvent.click(screen.getByRole('switch', { name: 'Two players' }));
-    click('Save');
+    click('Start');
     expect(screen.getByText('+0')).toBeInTheDocument();
     more('Skipped');
     expect(screen.getByText('\u22121')).toBeInTheDocument();
