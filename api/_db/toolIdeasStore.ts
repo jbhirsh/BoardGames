@@ -1,6 +1,6 @@
 // A game's tool ideas' rows (#391), read and written the same way by the site
 // (api/_resolvers/toolIdeas.ts) and the fill-in run's tools job
-// (scripts/fill-in-tools.ts). Imports its siblings with their `.ts` names, as
+// (api/_lib/toolIdeasJob.ts). Imports its siblings with their `.ts` names, as
 // the script loads it under plain Node (api/tsconfig.json says why).
 
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';

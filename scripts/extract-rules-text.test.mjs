@@ -202,4 +202,17 @@ describe('rulesTextOf', () => {
       'odd: no text in the PDF and OCR gave none',
     );
   });
+
+  it('waits for an OCR that finishes later, and says why one that fails gave none', async () => {
+    extractsTo({ 'scan.pdf': [''], 'long.pdf': [''] });
+    const later = async (_files, { outputDir }) => {
+      await Promise.resolve();
+      writeFileSync(join(outputDir, 'scan.txt'), '[Page 1]\nread later');
+    };
+    expect(await rulesTextOf(Buffer.from('scan.pdf'), 'scan', later)).toBe('[Page 1]\nread later');
+    const tooLong = async () => {
+      throw new Error('this scan has 90 pages');
+    };
+    await expect(rulesTextOf(Buffer.from('long.pdf'), 'long', tooLong)).rejects.toThrow('this scan has 90 pages');
+  });
 });

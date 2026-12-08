@@ -17,7 +17,6 @@ const fake = vi.hoisted(() => ({
   requestDraft: vi.fn(async () => 'a draft'),
   streamRulesAnswer: vi.fn(async () => 'a stream'),
   reportError: vi.fn(async () => {}),
-  githubClient: vi.fn(() => ({})),
   locateArt: vi.fn(async () => new URL('https://cf.geekdo-images.com/p.jpg')),
   downloadArt: vi.fn(async () => new Uint8Array([1])),
   toBoxArt: vi.fn(async () => new Uint8Array([2])),
@@ -76,11 +75,6 @@ vi.mock('../../api/_lib/writeUp.js', async (importActual) => ({
   requestDraft: fake.requestDraft,
 }));
 
-vi.mock('../../api/_lib/github.js', async (importActual) => ({
-  ...(await importActual<typeof import('../../api/_lib/github.js')>()),
-  githubClient: fake.githubClient,
-}));
-
 vi.mock('../../api/_lib/boxArt.js', async (importActual) => ({
   ...(await importActual<typeof import('../../api/_lib/boxArt.js')>()),
   locateArt: fake.locateArt,
@@ -137,7 +131,6 @@ beforeEach(() => {
   vi.stubEnv('VERCEL_BLOB_RETRIES', undefined);
   vi.stubEnv('ANTHROPIC_API_KEY', 'sk-test');
   vi.stubEnv('BLOB_READ_WRITE_TOKEN', '');
-  vi.stubEnv('GITHUB_DISPATCH_TOKEN', '');
   vi.clearAllMocks();
   fake.claudeOptions.length = 0;
   fake.getSpendMeter.mockReturnValue(fake.meter);
@@ -296,29 +289,17 @@ describe("a moved game's box art", () => {
   });
 });
 
-describe('GitHub', () => {
-  it('is off with no token, and built with the token it has', async () => {
-    expect((await freshDeps()).fillIn.github).toBeNull();
-    expect((await freshDeps()).suggestions.runs).toBeNull();
-    expect(fake.githubClient).not.toHaveBeenCalled();
-    vi.stubEnv('GITHUB_DISPATCH_TOKEN', 'gh-token');
-    const deps = await freshDeps();
-    expect(fake.githubClient).toHaveBeenCalledWith('gh-token', fetch);
-    expect(deps.suggestions.runs).toBe(deps.fillIn.github);
-    const github = deps.fillIn.github!;
-    const { value }: { value: unknown } = fake.githubClient.mock.results[0];
-    const client = value as Record<string, ReturnType<typeof vi.fn>>;
-    for (const name of ['dispatch', 'cancel', 'run', 'jobs', 'reviewZip']) client[name] = vi.fn(async () => name);
-    expect(await phases(() => github.dispatch('azul', { replace: true } as never))).toEqual(['github.dispatch']);
-    expect(await github.cancel(1)).toBe('cancel');
-    expect(await github.run(2)).toBe('run');
-    expect(await github.jobs(3)).toBe('jobs');
-    expect(await github.reviewZip(4)).toBe('reviewZip');
-    expect(client.dispatch).toHaveBeenCalledWith('azul', { replace: true });
-    expect(client.cancel).toHaveBeenCalledWith(1);
-    expect(client.run).toHaveBeenCalledWith(2);
-    expect(client.jobs).toHaveBeenCalledWith(3);
-    expect(client.reviewZip).toHaveBeenCalledWith(4);
+describe("the fill-in run's work", () => {
+  it('is off without the store, a Find key and production, and built when it has all three', async () => {
+    expect((await freshDeps()).fillIn.work).toBeNull();
+    vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_rw_store1_secret');
+    vi.stubEnv('ANTHROPIC_FIND_API_KEY', 'find-key');
+    expect((await freshDeps()).fillIn.work).toBeNull();
+    vi.stubEnv('VERCEL_ENV', 'production');
+    const work = (await freshDeps()).fillIn.work!;
+    expect(work).not.toBeNull();
+    expect(Object.keys(work).sort()).toEqual(['dropPdf', 'find', 'publish', 'tools']);
+    expect((await freshDeps()).fillIn.blobBase).toBe('https://store1.public.blob.vercel-storage.com');
   });
 });
 

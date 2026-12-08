@@ -62,12 +62,16 @@ changing the module.
   wishlist section and the collection group follow from players, minutes and keywords
   (`api/_lib/section.ts`). Arrives is an ISO date in the `arriving` column (an older label still
   shows as written). Any game can have a long description (Draft, `draftWriteUp`) and a rulebook
-  (Find, the fill-in run, then Approve); neither runs unless the owner taps it. A game moved from the
+  (Find, the fill-in run, then Approve); neither runs unless the owner taps it, and both run on the site's own function (`api/_fillInServer.ts`, `fillInWork`), never a workflow. A game moved from the
   wishlist has no score pad (its tool ideas are the collection's), and
   always has served box art: the one its row had in the store, or BoardGameGeek's full-size
   picture (never the `image` thumbnail), fetched, cut as `npm run box-art` cuts an unpinned cover
   (`api/_lib/coverArt.ts`, sharp) and stored when it moves, in the move's own UPDATE.
   `scripts/index-files.ts` refuses a shelf game without art.
+- **The fill-in run's server never opens a stranger's PDF before Approve** (#503): Find fetches it through
+  `api/_lib/safeFetch.ts` (https and port 443, no private addresses, a size cap), stores it at
+  `fill-in/<game>/<nonce>.pdf` and the owner's browser draws the pages (`useRulebookPages`); Approve
+  then checks its hash and indexes it. A new use of that PDF on the server needs its own decision.
 - **Remove deletes a game** (`removeGame`, `api/_resolvers/removal.ts`): every row that is its own
   in one batch, then its files in Blob, on production only (the store is shared with the
   previews). A new table keyed by a game's id (as `write_up_drafts` is), or a new kind of file

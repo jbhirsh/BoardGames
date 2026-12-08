@@ -1,4 +1,4 @@
-// What the fill-in run's rulebook search (scripts/find-rulebook.ts, #391)
+// What the fill-in run's rulebook search (api/_lib/rulebookSearch.ts, #391)
 // takes from Claude and keeps: the candidates it reports through its one
 // tool, each read as outside input (a model's answer, built from web pages),
 // and ranked by what our code, not the model, decides: the publisher's own
@@ -243,7 +243,6 @@ export const reviewFile = z
     sourceWords: z.string().transform(plain),
     size: z.number().int(),
     hash: z.string(),
-    pages: z.number().int(),
   })
   .refine((r) => httpsHost(r.pick.url) === r.pick.host, "the host is not the link's");
 export type Review = z.infer<typeof reviewFile> & { runnersUp: Candidate[] };

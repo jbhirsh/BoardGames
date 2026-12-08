@@ -425,7 +425,7 @@ type ToolIdea {
   why: String!
 }
 
-"Where a fill-in run, or one of its jobs, stands. NONE: no run, or one GitHub no longer has."
+"Where a fill-in run, or one of its jobs, stands. NONE: no run."
 enum FillInState {
   NONE
   RUNNING
@@ -435,12 +435,12 @@ enum FillInState {
 
 "A game's latest fill-in run, for the owner alone."
 type FillInRun {
-  "False where this deployment can't reach GitHub: the run only runs on the live site."
+  "False where this deployment can't do the work: it only runs on the live site."
   available: Boolean!
   state: FillInState!
   "Each job the box knows, once the run has ended."
   jobs: [FillInJob!]!
-  "The run on github.com, when there is one."
+  "Always null now: the run is the site's own, with nothing to open."
   url: String
 }
 
@@ -453,13 +453,12 @@ type RulebookReview {
   publisher: String
   "Whose site it came from: the publisher's, or not."
   sourceWords: String
-  pages: Int
   size: Int
   "The PDF's hash: Approve and Turn down send it back, naming what the owner saw."
   hash: String
   checks: [ReviewCheck!]!
-  "The PDF's first pages, each as a data address."
-  pictures: [String!]!
+  "Where the browser reads the PDF, to draw its first pages; the site never opens it before Approve."
+  pdfUrl: String
 }
 
 "One thing Claude checked about a found rulebook."

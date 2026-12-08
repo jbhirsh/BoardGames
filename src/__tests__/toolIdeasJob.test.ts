@@ -1,25 +1,19 @@
 // @vitest-environment node
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import seed from '../test-fixtures/game-room.fixture.json';
-import type { CollectionGame } from '../api/_db/collectionRules.ts';
-import { games, rulebooks, rulebookText, toolIdeas } from '../api/_db/schema.ts';
-import { parseJobs, RESULT_PREFIX } from '../api/_lib/github.ts';
-import type { ToolSource } from '../api/_lib/toolIdeas.ts';
-import type { DraftReply } from '../api/_lib/writeUp.ts';
-import { importCollection } from '../src/__tests__/helpers/importCollection.ts';
-import { curated, seed as seedRows } from '../src/__tests__/helpers/rows.ts';
-import { testDb, type TestDb } from '../src/__tests__/helpers/testDb.ts';
-import { recordEnvironment } from './db.ts';
-import { gameIssues, NOTHING_LINE, run, suggestedLine, suggestTools } from './fill-in-tools.ts';
+import seed from '../../test-fixtures/game-room.fixture.json';
+import type { CollectionGame } from '../../api/_db/collectionRules.ts';
+import { games, rulebooks, rulebookText, toolIdeas } from '../../api/_db/schema.ts';
+import type { ToolSource } from '../../api/_lib/toolIdeas.ts';
+import type { DraftReply } from '../../api/_lib/writeUp.ts';
+import { importCollection } from './helpers/importCollection.ts';
+import { curated, seed as seedRows } from './helpers/rows.ts';
+import { testDb, type TestDb } from './helpers/testDb.ts';
+import { gameIssues, NOTHING_LINE, suggestedLine, suggestTools } from '../../api/_lib/toolIdeasJob.ts';
 
-// The fill-in run's tools job over a migrated test database and a fake model:
+// The fill-in run's tools job (#503) over a migrated test database and a fake model:
 // what it saves, the line it ends with for each way a request can come out,
-// what it reads of the repository's issues, and that the id it is given is
-// checked.
+// what it reads of the repository's issues.
 
 const COLLECTION = seed.collection as CollectionGame[];
 const IDEA = {
@@ -170,7 +164,6 @@ describe('suggestedLine', () => {
 });
 
 describe('gameIssues', () => {
-  const env = { GITHUB_REPOSITORY: 'jbhirsh/BoardGames', GITHUB_TOKEN: 't', GITHUB_API_URL: 'https://gh.test' };
   const page = (items: unknown[]) => Response.json(items);
 
   it('keeps the issues, not the pull requests, that name the game in their title or body, newest first, as the repository gave them', async () => {
@@ -184,13 +177,14 @@ describe('gameIssues', () => {
         { number: 'x', state: 'open', title: 'bad' },
       ]),
     );
-    expect(await gameIssues(env, 'Azul', fetchFn)).toEqual([
+    expect(await gameIssues('Azul', fetchFn)).toEqual([
       { number: 5, open: true, title: 'Azul score pad' },
       { number: 4, open: false, title: 'A timer' },
     ]);
     const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('https://gh.test/repos/jbhirsh/BoardGames/issues?state=all&per_page=100&page=1');
-    expect(init.headers).toMatchObject({ authorization: 'Bearer t' });
+    expect(url).toBe('https://api.github.com/repos/jbhirsh/BoardGames/issues?state=all&per_page=100&page=1');
+    // The repository is public: no token goes with the request.
+    expect(init.headers).toEqual({ accept: 'application/vnd.github+json' });
   });
 
   it('reads on while a page is full, and treats a name as text, not a pattern', async () => {
@@ -199,90 +193,14 @@ describe('gameIssues', () => {
       .fn()
       .mockResolvedValueOnce(page(full))
       .mockResolvedValueOnce(page([{ number: 1, state: 'open', title: 'Tools for A.B (2nd ed.)', body: '' }]));
-    expect(await gameIssues(env, 'A.B (2nd ed.)', fetchFn)).toEqual([
+    expect(await gameIssues('A.B (2nd ed.)', fetchFn)).toEqual([
       { number: 1, open: true, title: 'Tools for A.B (2nd ed.)' },
     ]);
     expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 
   it('throws when GitHub does not answer as documented, rather than suggest what was already filed', async () => {
-    await expect(gameIssues(env, 'Azul', async () => new Response('no', { status: 403 }))).rejects.toThrow('403');
-    await expect(gameIssues(env, 'Azul', async () => Response.json({ message: 'x' }))).rejects.toThrow('list');
-    await expect(gameIssues({ ...env, GITHUB_TOKEN: undefined }, 'Azul')).rejects.toThrow('GITHUB_TOKEN');
-  });
-});
-
-describe('run', () => {
-  let folder: string;
-  let output: string;
-  beforeEach(() => {
-    folder = mkdtempSync(join(tmpdir(), 'fill-in-tools-'));
-    output = join(folder, 'output');
-    vi.spyOn(console, 'log').mockImplementation(() => {});
-  });
-  afterEach(() => {
-    rmSync(folder, { recursive: true, force: true });
-    vi.restoreAllMocks();
-  });
-
-  /** The production database the job opens: this test's file, recorded as production. */
-  async function env() {
-    await recordEnvironment(db.db, 'production');
-    return { GITHUB_OUTPUT: output, TURSO_URL: `file:${db.path}`, TURSO_TOKEN: 'token' };
-  }
-  const summary = () => readFileSync(output, 'utf8');
-  const deps =
-    (model = ask()) =>
-    (database: typeof db.db) => ({ db: database, ask: model, issues: issues() });
-
-  it('writes the result line to the step’s output, which the site reads as the job’s result step', async () => {
-    expect(await run(await env(), ['azul'], deps())).toBe(0);
-    expect(summary()).toBe('summary=Suggested: 1 tool\n');
-    const line = summary().slice('summary='.length).trim();
-    expect(
-      parseJobs({
-        jobs: [
-          {
-            name: 'suggest tool ideas',
-            status: 'completed',
-            conclusion: 'success',
-            steps: [{ name: 'Suggest tools' }, { name: `${RESULT_PREFIX}${line}` }],
-          },
-        ],
-      }),
-    ).toEqual([{ name: 'suggest tool ideas', state: 'succeeded', summary: 'Suggested: 1 tool' }]);
-  });
-
-  it('exits 0 with nothing to suggest and with a refusal, saying why', async () => {
-    expect(await run(await env(), ['azul'], deps(ask(async () => reply([]))))).toBe(0);
-    expect(summary()).toBe(`summary=${NOTHING_LINE}\n`);
-    rmSync(output);
-    expect(await run(await env(), ['azul'], deps(ask(async () => reply([], { stop: 'refusal' }))))).toBe(0);
-    expect(summary()).toBe('summary=No ideas: Claude declined.\n');
-  });
-
-  it.each([[[]], [['a', 'b']], [['Not A Slug']], [['../x']], [['']]])(
-    'refuses the id %j, touching nothing',
-    async (args) => {
-      const model = ask();
-      expect(await run(await env(), args, deps(model))).toBe(1);
-      expect(summary()).toBe("summary=No ideas: that isn't a game id.\n");
-      expect(model).not.toHaveBeenCalled();
-      expect(await saved()).toEqual([]);
-    },
-  );
-
-  it('says the job failed, and throws for the log, on anything unexpected', async () => {
-    await expect(run(await env(), ['azul'], deps(ask(() => Promise.reject(new Error('boom')))))).rejects.toThrow(
-      'boom',
-    );
-    expect(summary()).toBe("summary=The tools job failed before it could suggest: see the run's log.\n");
-  });
-
-  it('refuses a database that does not record production', async () => {
-    const wrong = { GITHUB_OUTPUT: output, TURSO_URL: `file:${db.path}`, TURSO_TOKEN: 'token' };
-    await recordEnvironment(db.db, 'preview');
-    await expect(run(wrong, ['azul'], deps())).rejects.toThrow(/preview/);
-    expect(await saved()).toEqual([]);
+    await expect(gameIssues('Azul', async () => new Response('no', { status: 403 }))).rejects.toThrow('403');
+    await expect(gameIssues('Azul', async () => Response.json({ message: 'x' }))).rejects.toThrow('list');
   });
 });

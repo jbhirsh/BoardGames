@@ -1,26 +1,24 @@
 // @vitest-environment node
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import fc from 'fast-check';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import seed from '../test-fixtures/game-room.fixture.json';
 import type { CollectionGame } from '../api/_db/collectionRules.ts';
-import { rulebooks, rulebookText } from '../api/_db/schema.ts';
+import { games, rulebooks, rulebookText } from '../api/_db/schema.ts';
 import { contentHash } from '../api/_lib/blobFiles.ts';
 import { httpsHost, plain, pick, rank, REPORT_SCHEMA, reviewFile, type Sources } from '../api/_lib/rulebookFind.ts';
 import { fakeStore } from '../src/__tests__/helpers/blobStore.ts';
 import { importCollection } from '../src/__tests__/helpers/importCollection.ts';
 import { testDb, type TestDb } from '../src/__tests__/helpers/testDb.ts';
 import { recordEnvironment } from './db.ts';
-import { findRulebook, type FindDeps } from './find-rulebook.ts';
-import { isPdf, previewRulebook } from './preview-rulebook.ts';
-import { publishRulebook } from './publish-rulebook.ts';
+import { findWork, type FindWorkDeps } from '../api/_lib/fillInWork.ts';
+import { isPdf } from '../api/_lib/rulebookPreview.ts';
+import { publishRulebook } from '../api/_lib/rulebookPublish.ts';
+import { findRulebook, type FindDeps } from '../api/_lib/rulebookSearch.ts';
 
 // The rulebook half of the fill-in run (#391): ranking what Claude reports,
-// the search over a fake model, the preview over a fake fetch and renderer,
-// and the publish over a fake store, on a migrated test database.
+// the search over a fake model, the download of its pick over a fake fetch
+// and store, and the publish over a fake store, on a migrated test database.
 
 const sources: Sources = { publishers: { cmon: ['cmon.com'] }, blocked: ['blocked.test'] };
 const ok = { ok: true, note: 'fine' };
@@ -187,7 +185,6 @@ describe('reviewFile', () => {
     sourceWords: 'The publisher’s own site',
     size: 1000,
     hash: 'abc',
-    pages: 12,
     ...over,
   });
 
@@ -215,7 +212,6 @@ describe('reviewFile', () => {
       sourceWords: 'Seen at x',
       size: 1000,
       hash: 'abc',
-      pages: 12,
     });
     expect(reviewFile.parse(review({}, { unreadable: true })).pick.unreadable).toBe(true);
   });
@@ -285,65 +281,100 @@ describe('findRulebook', () => {
 });
 
 const PDF = new TextEncoder().encode('%PDF-1.7 a rulebook');
-const folder = () => mkdtempSync(join(tmpdir(), 'rb-'));
 
-describe('previewRulebook', () => {
-  const candidatesIn = (dir: string) =>
-    writeFileSync(
-      join(dir, 'candidates.json'),
-      JSON.stringify({ game: 'azul', candidates: rank({ candidates: [candidate()] }, sources) }),
-    );
-  const deps = {
-    fetchPdf: async () => PDF,
-    drawPages: async () => ({ webps: [new Uint8Array([1]), new Uint8Array([2])], pages: 9 }),
+describe('findWork', () => {
+  const picked = () => ({ candidates: [candidate()] });
+  const make = (over: Partial<FindWorkDeps> = {}) => {
+    const store = fakeStore();
+    const deps: FindWorkDeps = {
+      db: db.db,
+      sources,
+      search: async () => picked(),
+      fetchPdf: async () => PDF,
+      pdfs: {
+        write: (path, bytes) => store.write(path, bytes, { contentType: 'application/pdf', maxAge: 0, replace: true }),
+        read: async () => PDF,
+        remove: (path) => store.remove(path),
+      },
+      nonce: () => 'n0nce',
+      ...over,
+    };
+    return { deps, store };
   };
 
-  it('writes the review, a picture of each page drawn and the PDF it will publish', async () => {
-    const [from, to] = [folder(), folder()];
-    candidatesIn(from);
-    expect(await previewRulebook(deps, from, to)).toEqual({ ok: true, line: 'Ready to review: 9 pages from cmon.com' });
-    const review: unknown = JSON.parse(readFileSync(join(to, 'review.json'), 'utf8'));
-    expect(review).toMatchObject({ game: 'azul', size: PDF.length, hash: contentHash(PDF), pages: 9 });
-    expect(readFileSync(join(to, 'page-1.webp'))).toEqual(Buffer.from([1]));
-    expect(readFileSync(join(to, 'page-2.webp'))).toEqual(Buffer.from([2]));
-    expect(readFileSync(join(to, 'rulebook.pdf'))).toEqual(Buffer.from(PDF));
+  it('saves the picked PDF under the game, and answers the review for the owner to look at', async () => {
+    const { deps, store } = make();
+    const out = await findWork(deps, 'azul');
+    expect(out.jobs).toEqual([
+      { name: 'find', state: 'succeeded', summary: "Found: cmon.com, the publisher's own site" },
+      { name: 'preview', state: 'succeeded', summary: 'Ready to review: cmon.com' },
+    ]);
+    expect(out.pdfPath).toBe('fill-in/azul/n0nce.pdf');
+    expect(store.files.has('fill-in/azul/n0nce.pdf')).toBe(true);
+    expect(out.review).toMatchObject({
+      game: 'azul',
+      size: PDF.length,
+      hash: contentHash(PDF),
+      sourceWords: "The publisher's own site",
+    });
+    expect(out.review?.pick.host).toBe('cmon.com');
+    expect(reviewFile.safeParse(JSON.parse(JSON.stringify(out.review))).success).toBe(true);
   });
 
-  it('refuses what is not a PDF, will not download or will not open', async () => {
-    const from = folder();
-    candidatesIn(from);
-    const refuse = (d: object) => previewRulebook({ ...deps, ...d }, from, folder());
-    expect((await refuse({ fetchPdf: async () => new TextEncoder().encode('<html>') })).line).toContain("isn't a PDF");
-    expect((await refuse({ fetchPdf: async () => Promise.reject(new Error('404')) })).line).toContain("wouldn't give");
-    expect((await refuse({ drawPages: async () => Promise.reject(new Error('bad')) })).line).toContain(
-      "couldn't be opened",
-    );
+  it('says what stopped the preview, and keeps no PDF, when the pick will not download or is not a PDF', async () => {
+    const down = make({ fetchPdf: async () => Promise.reject(new Error('404')) });
+    expect((await findWork(down.deps, 'azul')).jobs[1]?.summary).toBe("No preview: cmon.com wouldn't give the PDF.");
+    const html = make({ fetchPdf: async () => new TextEncoder().encode('<html>') });
+    const out = await findWork(html.deps, 'azul');
+    expect(out.jobs[1]?.summary).toBe("No preview: what cmon.com gave isn't a PDF.");
+    expect(out.review).toBeUndefined();
+    expect(html.store.files.size).toBe(0);
+    expect(down.store.files.size).toBe(0);
+  });
+
+  it('has no preview when nothing right was found, and no search for a game that has its rulebook', async () => {
+    const nothing = make({ search: async () => null });
+    const out = await findWork(nothing.deps, 'azul');
+    expect(out.jobs).toEqual([{ name: 'find', state: 'succeeded', summary: 'Nothing found: no rulebook turned up.' }]);
+    const fetchPdf = vi.fn(async () => PDF);
+    const has = make({ fetchPdf });
+    expect((await findWork(has.deps, 'catan')).jobs[0]?.summary).toBe('No search: the game already has a rulebook.');
+    expect(fetchPdf).not.toHaveBeenCalled();
+  });
+
+  it('recognises a PDF by its header', () => {
     expect(isPdf(new Uint8Array([37, 80, 68, 70, 45, 49]))).toBe(true);
-  });
-
-  it('has nothing to preview when nothing was picked', async () => {
-    const from = folder();
-    writeFileSync(join(from, 'candidates.json'), JSON.stringify({ game: 'azul', candidates: [] }));
-    expect((await previewRulebook(deps, from, folder())).ok).toBe(false);
+    expect(isPdf(new TextEncoder().encode('%PDF'))).toBe(false);
+    expect(isPdf(new TextEncoder().encode('<html>'))).toBe(false);
   });
 });
 
 describe('publishRulebook', () => {
-  const reviewed = (over: Record<string, unknown> = {}) => {
-    const dir = folder();
-    writeFileSync(join(dir, 'rulebook.pdf'), PDF);
-    writeFileSync(
-      join(dir, 'review.json'),
-      JSON.stringify({ game: 'azul', size: PDF.length, hash: contentHash(PDF), ...over }),
+  const reviewed = (over: Record<string, unknown> = {}) => ({
+    game: 'azul',
+    size: PDF.length,
+    hash: contentHash(PDF),
+    ...over,
+  });
+  const publish = (
+    store: ReturnType<typeof fakeStore>,
+    index: () => Promise<void>,
+    id: string,
+    review: object | null,
+    bytes: Uint8Array | null,
+  ) =>
+    publishRulebook(
+      { db: db.db, write: (p, b, o) => store.write(p, b, o), remove: (p) => store.remove(p), index },
+      id,
+      review as never,
+      bytes,
     );
-    return dir;
-  };
 
   it('stores the PDF, records the row, indexes it, and leaves them in place', async () => {
     const store = fakeStore();
     const index = vi.fn(async () => {});
-    const out = await publishRulebook({ db: db.db, store, index }, 'azul', reviewed());
-    expect(out.ok).toBe(true);
+    const out = await publish(store, index, 'azul', reviewed(), PDF);
+    expect(out).toEqual({ ok: true, line: `Published: ${PDF.length} bytes, indexed` });
     expect(store.files.has('site/rules/azul.pdf')).toBe(true);
     expect(store.writes[0]).toMatchObject({ replace: false, contentType: 'application/pdf' });
     expect(await db.db.select().from(rulebooks).where(eq(rulebooks.key, 'azul'))).toEqual([
@@ -362,31 +393,60 @@ describe('publishRulebook', () => {
     expect(index).toHaveBeenCalledWith('azul');
   });
 
+  it('refuses, and clears the orphan, when a file already sits at the rulebook’s path with no row', async () => {
+    const store = fakeStore();
+    await store.write('site/rules/azul.pdf', new Uint8Array([1]), {
+      contentType: 'application/pdf',
+      maxAge: 0,
+      replace: false,
+    });
+    const out = await publish(store, async () => {}, 'azul', reviewed(), PDF);
+    expect(out.ok).toBe(false);
+    expect(out.line).toMatch(/^Not published: the PDF was refused/);
+    expect(store.files.size).toBe(0);
+  });
+
   it('takes the row and the PDF back out when the index refuses the text', async () => {
     const store = fakeStore();
-    const out = await publishRulebook(
-      {
-        db: db.db,
-        store,
-        index: async () => Promise.reject(new Error('the files break their rules\n  azul: garbled')),
-      },
+    const out = await publish(
+      store,
+      async () => Promise.reject(new Error('the files break their rules\n  azul: garbled')),
       'azul',
       reviewed(),
+      PDF,
     );
     expect(out.line).toBe('Not published: the PDF was refused (the files break their rules   azul: garbled)');
     expect(store.files.size).toBe(0);
     expect(await db.db.select().from(rulebooks).where(eq(rulebooks.gameId, 'azul'))).toEqual([]);
   });
 
-  it('refuses a preview that is another game’s, a changed PDF, a missing one, or a game that has a rulebook', async () => {
+  it('says it was refused without a reason when what was thrown is not an error', async () => {
+    const out = await publish(fakeStore(), async () => Promise.reject('plain'), 'azul', reviewed(), PDF);
+    expect(out.line).toBe('Not published: the PDF was refused (it failed)');
+  });
+
+  it('refuses a preview that is another game’s, a changed PDF, a missing one, or a game that has a rulebook or is gone', async () => {
     const store = fakeStore();
     const index = vi.fn(async () => {});
-    const go = (id: string, dir: string) => publishRulebook({ db: db.db, store, index }, id, dir);
-    expect((await go('azul', reviewed({ game: 'catan' }))).line).toContain('another game');
-    expect((await go('azul', reviewed({ hash: '000000000000' }))).line).toContain("isn't the one");
-    expect((await go('azul', folder())).line).toContain('missing or unreadable');
-    expect((await go('catan', reviewed())).line).toContain('already has a rulebook');
+    expect((await publish(store, index, 'azul', reviewed({ game: 'catan' }), PDF)).line).toContain('another game');
+    expect((await publish(store, index, 'azul', reviewed({ hash: '000000000000' }), PDF)).line).toContain(
+      "isn't the one",
+    );
+    expect((await publish(store, index, 'azul', reviewed({ size: 3 }), PDF)).line).toContain("isn't the one");
+    expect((await publish(store, index, 'azul', reviewed(), new TextEncoder().encode('<html>'))).line).toContain(
+      "isn't the one",
+    );
+    expect((await publish(store, index, 'azul', null, PDF)).line).toContain('preview is missing');
+    expect((await publish(store, index, 'azul', reviewed(), null)).line).toContain('preview is missing');
+    expect((await publish(store, index, 'catan', reviewed(), PDF)).line).toContain('already has a rulebook');
+    expect((await publish(store, index, 'nope', reviewed(), PDF)).line).toContain('no longer on the site');
     expect(store.writes).toEqual([]);
     expect(index).not.toHaveBeenCalled();
+  });
+
+  it('refuses a game that was taken off the list', async () => {
+    await db.db.update(games).set({ status: 'removed' }).where(eq(games.id, 'azul'));
+    const out = await publish(fakeStore(), async () => {}, 'azul', reviewed(), PDF);
+    expect(out.line).toBe('Not published: the game was taken off the list.');
   });
 });

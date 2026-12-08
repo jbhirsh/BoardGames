@@ -19,7 +19,7 @@ const PREVIEWED = {
   url: RUN_URL,
   jobs: [
     { name: 'find', state: 'SUCCEEDED', summary: "Found: www.example-publisher.test, the publisher's own site" },
-    { name: 'preview', state: 'SUCCEEDED', summary: 'Ready to review: 8 pages from www.example-publisher.test' },
+    { name: 'preview', state: 'SUCCEEDED', summary: 'Ready to review: www.example-publisher.test' },
   ],
 };
 
@@ -156,7 +156,7 @@ test('a found rulebook opens as a review with what was checked and pages to turn
   const panel = page.getByRole('group', { name: `Rulebook found for ${GAME}` });
   const checks = panel.getByRole('list', { name: 'What Claude checked' }).getByRole('listitem');
   await expect(checks).toHaveCount(5);
-  await expect(checks.last()).toContainText('8 pages · 1.2 MB');
+  await expect(checks.last()).toContainText('3 pages · 1.2 MB');
   await expect(panel.getByRole('link', { name: 'Open the PDF at www.example-publisher.test' })).toHaveAttribute(
     'href',
     LOST_CITIES_REVIEW.url,

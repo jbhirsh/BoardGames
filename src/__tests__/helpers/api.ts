@@ -89,7 +89,7 @@ export function testApi(over: (deps: ApiDeps) => Partial<ApiDeps> = () => ({})):
       draft: async () => ({ text: '', stop: 'end_turn', refusal: null }),
       now: () => 5000,
     },
-    fillIn: { db, github: null, now: () => 5000 },
+    fillIn: { db, work: null, blobBase: null, now: () => 5000 },
     blobBase: null,
     limiters: { votes: null, suggest: null },
     ownerSession: vi.fn(fakeOwnerSession),

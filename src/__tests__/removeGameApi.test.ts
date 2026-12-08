@@ -41,7 +41,7 @@ const ART = 'art/seti-0123456789ab.webp';
 const OLD_ART = 'art/seti-ba9876543210.webp';
 const ANOTHER_GAMES = 'art/seti-2-0123456789ab.webp';
 const AZUL_ART = 'art/azul-0123456789ab.webp';
-const SETI_RUN = 777;
+const SETI_PDF = 'fill-in/seti/aaaa.pdf';
 
 let db: TestDb;
 beforeEach(async () => {
@@ -175,8 +175,8 @@ async function shelf(status: 'wanted' | 'arriving' | 'owned' = 'owned') {
   await db.db.insert(writeUpDrafts).values([draftFor('seti'), draftFor('azul')]);
   await db.db.insert(toolIdeas).values([ideaFor('seti'), ideaFor('seti', true), ideaFor('azul')]);
   await db.db.insert(fillInRuns).values([
-    { gameId: 'seti', runId: SETI_RUN, startedAt: 1 },
-    { gameId: 'azul', runId: 888, startedAt: 1 },
+    { gameId: 'seti', startedAt: 1, status: 'succeeded', pdfPath: SETI_PDF },
+    { gameId: 'azul', startedAt: 1, status: 'succeeded', pdfPath: 'fill-in/azul/bbbb.pdf' },
   ]);
 }
 
@@ -218,7 +218,13 @@ describe('removeGame', () => {
     await removeGame(deps({ files }), 'seti');
     expect(files.list).toHaveBeenCalledWith('art/seti-');
     expect(files.del).toHaveBeenCalledTimes(1);
-    expect(files.del.mock.calls[0][0]).toEqual([ART, 'rules/seti.pdf', 'site/rules/seti.aliens.pdf', OLD_ART]);
+    expect(files.del.mock.calls[0][0]).toEqual([
+      ART,
+      'rules/seti.pdf',
+      'site/rules/seti.aliens.pdf',
+      SETI_PDF,
+      OLD_ART,
+    ]);
     expect(reportError).not.toHaveBeenCalled();
   });
 
@@ -226,7 +232,7 @@ describe('removeGame', () => {
     await shelf();
     const files = fakeFiles([ART, 'art/seti-notes.txt']);
     await removeGame(deps({ files }), 'seti');
-    expect(files.del.mock.calls[0][0]).toEqual([ART, 'rules/seti.pdf', 'site/rules/seti.aliens.pdf']);
+    expect(files.del.mock.calls[0][0]).toEqual([ART, 'rules/seti.pdf', 'site/rules/seti.aliens.pdf', SETI_PDF]);
   });
 
   it('stamps a suggestion it marks removed with the time, from the clock when none is given', async () => {
@@ -371,7 +377,7 @@ describe('removeGame', () => {
     const [label, err] = vi.mocked(reportError).mock.calls[0] as [string, Error];
     expect(label).toBe('removeGame: deleting a removed game’s files failed');
     expect(err.message).toBe(
-      `SETI: Search for Extraterrestrial Intelligence (seti) was removed, but its files are left in the store: ${ART}, rules/seti.pdf, site/rules/seti.aliens.pdf, ${OLD_ART}`,
+      `SETI: Search for Extraterrestrial Intelligence (seti) was removed, but its files are left in the store: ${ART}, rules/seti.pdf, site/rules/seti.aliens.pdf, ${SETI_PDF}, ${OLD_ART}`,
     );
     expect((err.cause as Error).message).toBe('store down');
   });
@@ -381,12 +387,16 @@ describe('removeGame', () => {
     const files = fakeFiles();
     files.list.mockRejectedValue(new Error('no answer'));
     await removeGame(deps({ files }), 'seti');
-    expect(files.del).toHaveBeenCalledWith([ART, 'rules/seti.pdf', 'site/rules/seti.aliens.pdf']);
+    expect(files.del).toHaveBeenCalledWith([ART, 'rules/seti.pdf', 'site/rules/seti.aliens.pdf', SETI_PDF]);
     const [, err] = vi.mocked(reportError).mock.calls[0] as [string, Error];
     expect(err.message).toBe(
       "SETI: Search for Extraterrestrial Intelligence (seti) was removed, but its pictures under art/seti- couldn't be listed: any there are left in the store",
     );
     expect((err.cause as Error).message).toBe('no answer');
+    const [, previewErr] = vi.mocked(reportError).mock.calls[1] as [string, Error];
+    expect(previewErr.message).toBe(
+      "SETI: Search for Extraterrestrial Intelligence (seti) was removed, but its review PDFs under fill-in/seti/ couldn't be listed: any there are left in the store",
+    );
   });
 });
 
@@ -414,55 +424,37 @@ describe('a vote cast while its game is removed', () => {
   });
 });
 
-describe('removing a game with a fill-in run (#391)', () => {
-  const runs = () => ({ cancel: vi.fn(async (id: number) => void id) });
-
-  it('cancels the game’s run, once its rows are gone, and no other game’s', async () => {
+describe('removing a game with a fill-in run (#391, #503)', () => {
+  it('deletes the run’s row, and the PDF its search left for the owner to decide on, and no other game’s', async () => {
     await shelf();
-    const github = runs();
-    github.cancel.mockImplementation(async () => {
-      expect((await left()).runs).toEqual(['azul']);
-    });
-    await removeGame(deps({ runs: github }), 'seti');
-    expect(github.cancel.mock.calls).toEqual([[SETI_RUN]]);
+    const files = fakeFiles([SETI_PDF, 'fill-in/azul/bbbb.pdf']);
+    await removeGame(deps({ files }), 'seti');
     expect((await left()).runs).toEqual(['azul']);
-    expect(reportError).not.toHaveBeenCalled();
+    expect(files.del.mock.calls.flat().flat()).toContain(SETI_PDF);
+    expect(files.del.mock.calls.flat().flat()).not.toContain('fill-in/azul/bbbb.pdf');
   });
 
-  it('removes the game, and reports the run to cancel by hand, when GitHub fails', async () => {
+  it('deletes a PDF whose path no row recorded, as a Find cut off before it was written down leaves one', async () => {
     await shelf();
-    const github = runs();
-    github.cancel.mockRejectedValue(new Error('GitHub down'));
-    await removeGame(deps({ runs: github }), 'seti');
-    expect((await left()).games).toEqual(['azul']);
-    expect(reportError).toHaveBeenCalledTimes(1);
-    const [label, err] = vi.mocked(reportError).mock.calls[0] as [string, Error];
-    expect(label).toBe('removeGame: cancelling a removed game’s fill-in run failed');
-    expect(err.message).toBe(
-      `SETI: Search for Extraterrestrial Intelligence (seti) was removed, but its fill-in run https://github.com/jbhirsh/BoardGames/actions/runs/${SETI_RUN} may still be going: cancel it in GitHub`,
-    );
-    expect((err.cause as Error).message).toBe('GitHub down');
+    await db.db.update(fillInRuns).set({ pdfPath: null }).where(eq(fillInRuns.gameId, 'seti'));
+    const files = fakeFiles(['fill-in/seti/cutoff.pdf', 'fill-in/azul/bbbb.pdf']);
+    await removeGame(deps({ files }), 'seti');
+    expect(files.del.mock.calls.flat().flat()).toContain('fill-in/seti/cutoff.pdf');
+    expect(files.del.mock.calls.flat().flat()).not.toContain('fill-in/azul/bbbb.pdf');
   });
 
-  it('deletes the run’s row even where GitHub is out of reach (a preview)', async () => {
+  it('deletes no PDF for a run that left none', async () => {
     await shelf();
-    await removeGame(deps({ runs: null }), 'seti');
+    await db.db.update(fillInRuns).set({ pdfPath: null }).where(eq(fillInRuns.gameId, 'seti'));
+    const files = fakeFiles();
+    await removeGame(deps({ files }), 'seti');
+    expect(files.del.mock.calls.flat().flat()).not.toContain(SETI_PDF);
     expect((await left()).runs).toEqual(['azul']);
   });
 
-  it('cancels nothing for a start still in flight (no run id yet) or a game with no run', async () => {
+  it('keeps the run’s row and PDF when another tap moved the game first', async () => {
     await shelf();
-    await db.db.update(fillInRuns).set({ runId: null }).where(eq(fillInRuns.gameId, 'seti'));
-    const github = runs();
-    await removeGame(deps({ runs: github }), 'seti');
-    await db.db.delete(fillInRuns).where(eq(fillInRuns.gameId, 'azul'));
-    await removeGame(deps({ runs: github }), 'azul');
-    expect(github.cancel).not.toHaveBeenCalled();
-  });
-
-  it('cancels nothing when another tap moved the game first, and keeps its row', async () => {
-    await shelf();
-    const github = runs();
+    const files = fakeFiles([SETI_PDF]);
     const moving = new Proxy(db.db, {
       get(target, key) {
         if (key !== 'batch') return Reflect.get(target, key) as unknown;
@@ -472,8 +464,8 @@ describe('removing a game with a fill-in run (#391)', () => {
         };
       },
     });
-    await refusal(removeGame(deps({ db: async () => moving, runs: github }), 'seti'));
-    expect(github.cancel).not.toHaveBeenCalled();
+    await refusal(removeGame(deps({ db: async () => moving, files }), 'seti'));
+    expect(files.del).not.toHaveBeenCalled();
     expect((await left()).runs).toEqual(['azul', 'seti']);
   });
 });

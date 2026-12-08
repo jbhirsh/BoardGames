@@ -299,21 +299,29 @@ export const toolIdeas = sqliteTable(
 );
 
 /**
- * A game's fill-in run (.github/workflows/fill-in.yml, #391): the one GitHub
- * Actions run the owner's Fill in button started for it, the latest, so one
- * row a game. `runId` is GitHub's id for the run, none while the dispatch is
- * still in flight (a claim, so a second tap can't start another run) and
- * `startedAt` when it was claimed or started, in ms. What the run came to is
- * not stored: the owner's query reads it from GitHub when the game is
- * opened (api/_resolvers/fillIn.ts). Removing a game deletes its row, and
- * cancels its run (api/_resolvers/removal.ts).
+ * A game's fill-in run (#391, #503): the latest one the owner's Find, Approve
+ * or Suggest more started for it, so one row a game. The server does the work
+ * itself, after its answer (api/_resolvers/fillIn.ts): `startedAt` is when it
+ * was claimed (so a second tap can't start another), `status` where it stands,
+ * `jobs` what each job came to, and a search's review waits in `review` and
+ * its PDF in Blob at `pdfPath` until the owner decides. Removing a game
+ * deletes its row and the PDF (api/_resolvers/removal.ts).
  */
 export const fillInRuns = sqliteTable('fill_in_runs', {
   gameId: text('game_id')
     .primaryKey()
     .references(() => games.id),
+  /** No longer set: the run was GitHub's (#503); old rows keep theirs, which nothing reads. */
   runId: integer('run_id'),
   startedAt: integer('started_at').notNull(),
+  /** Where the server's own run stands: `running`, `succeeded` or `failed`; null on a row from GitHub's time. */
+  status: text('status', { enum: ['running', 'succeeded', 'failed'] }),
+  /** The result line of each job the run did, as JSON (api/_resolvers/fillIn.ts). */
+  jobs: text('jobs'),
+  /** The rulebook review a search left, as JSON (api/_lib/rulebookFind.ts's `Review`). */
+  review: text('review'),
+  /** Where the previewed PDF waits in Blob until the owner decides. */
+  pdfPath: text('pdf_path'),
 });
 
 /**

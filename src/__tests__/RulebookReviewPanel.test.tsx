@@ -1,14 +1,18 @@
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import RulebookReviewPanel from '../components/RulebookReviewPanel';
 import type { RulebookReview } from '../client/fillInApi';
+
+// The pages are drawn by the browser's pdf.js (hooks/useRulebookPages.ts, tested on its own).
+const PICTURES = ['data:image/webp;base64,AA', 'data:image/webp;base64,BB', 'data:image/webp;base64,CC'];
+const drawn = vi.hoisted(() => ({ state: { pictures: [] as string[], pages: null as number | null, failed: false } }));
+vi.mock('../hooks/useRulebookPages', () => ({ useRulebookPages: () => drawn.state }));
 
 const REVIEW: RulebookReview = {
   url: 'https://example.com/root.pdf',
   host: 'example.com',
   publisher: 'Leder Games',
   sourceWords: "the publisher's site",
-  pages: 24,
   size: 3_355_443,
   hash: 'abc',
   checks: [
@@ -16,7 +20,7 @@ const REVIEW: RulebookReview = {
     { label: 'This game', ok: true, note: 'Matches Root.' },
     { label: 'Full rules', ok: true, note: 'All of it.' },
   ],
-  pictures: ['data:image/webp;base64,AA', 'data:image/webp;base64,BB', 'data:image/webp;base64,CC'],
+  pdfUrl: 'https://store.example/fill-in/root/abc.pdf',
 };
 
 function renderPanel(over: Partial<RulebookReview> = {}, busy = false) {
@@ -34,6 +38,10 @@ function renderPanel(over: Partial<RulebookReview> = {}, busy = false) {
   return { onApprove, onTurnDown };
 }
 
+beforeEach(() => {
+  drawn.state = { pictures: PICTURES, pages: 24, failed: false };
+});
+
 const checks = () => within(screen.getByRole('list', { name: 'What Claude checked' }));
 const item = (label: string) => checks().getByText(label).closest('li') as HTMLElement;
 
@@ -42,7 +50,7 @@ describe('RulebookReviewPanel', () => {
     renderPanel();
     expect(screen.getByRole('group', { name: 'Rulebook found for Root' })).toBeInTheDocument();
     const page = screen.getByRole('img', { name: 'Page 1 of the rulebook found for Root' });
-    expect(page).toHaveAttribute('src', REVIEW.pictures[0]);
+    expect(page).toHaveAttribute('src', PICTURES[0]);
     const open = screen.getByRole('link', { name: 'Open the PDF at example.com' });
     expect(open).toHaveAttribute('href', REVIEW.url);
     expect(open).toHaveAttribute('target', '_blank');
@@ -59,23 +67,38 @@ describe('RulebookReviewPanel', () => {
     expect(next).toBeEnabled();
     fireEvent.click(next);
     expect(count()).toBe('2 / 3');
-    expect(screen.getByRole('img')).toHaveAttribute('src', REVIEW.pictures[1]);
+    expect(screen.getByRole('img')).toHaveAttribute('src', PICTURES[1]);
     expect(screen.getByRole('img')).toHaveAccessibleName('Page 2 of the rulebook found for Root');
     expect(previous).toBeEnabled();
     expect(next).toBeEnabled();
     fireEvent.click(next);
     expect(count()).toBe('3 / 3');
-    expect(screen.getByRole('img')).toHaveAttribute('src', REVIEW.pictures[2]);
+    expect(screen.getByRole('img')).toHaveAttribute('src', PICTURES[2]);
     expect(next).toBeDisabled();
     fireEvent.click(previous);
     expect(count()).toBe('2 / 3');
-    expect(screen.getByRole('img')).toHaveAttribute('src', REVIEW.pictures[1]);
+    expect(screen.getByRole('img')).toHaveAttribute('src', PICTURES[1]);
     fireEvent.click(previous);
-    expect(screen.getByRole('img')).toHaveAttribute('src', REVIEW.pictures[0]);
+    expect(screen.getByRole('img')).toHaveAttribute('src', PICTURES[0]);
+  });
+
+  it('says it is drawing the pages until the first one is there, and when they cannot be drawn', () => {
+    drawn.state = { pictures: [], pages: null, failed: false };
+    const { unmount } = render(
+      <RulebookReviewPanel review={REVIEW} name="Root" busy={false} onApprove={vi.fn()} onTurnDown={vi.fn()} />,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('Drawing the pages…');
+    expect(screen.queryByRole('img')).toBeNull();
+    unmount();
+    drawn.state = { pictures: [], pages: null, failed: true };
+    render(<RulebookReviewPanel review={REVIEW} name="Root" busy={false} onApprove={vi.fn()} onTurnDown={vi.fn()} />);
+    expect(screen.getByRole('status')).toHaveTextContent("The pages couldn't be drawn");
+    expect(screen.getByRole('link', { name: 'Open the PDF at example.com' })).toBeInTheDocument();
   });
 
   it('has no pager for a single page', () => {
-    renderPanel({ pictures: [REVIEW.pictures[0]] });
+    drawn.state = { pictures: [PICTURES[0]!], pages: 1, failed: false };
+    renderPanel();
     expect(screen.queryByRole('button', { name: 'Previous page' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Next page' })).toBeNull();
     expect(document.querySelector('[aria-live="polite"]')).toBeNull();
@@ -127,8 +150,8 @@ describe('RulebookReviewPanel', () => {
   });
 
   it('says a page in the singular, and a failed full-rules check still says its length', () => {
+    drawn.state = { pictures: PICTURES, pages: 1, failed: false };
     renderPanel({
-      pages: 1,
       size: 2048,
       checks: [{ label: 'Full rules', ok: false, note: 'Only a summary.' }],
     });

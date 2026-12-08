@@ -1,5 +1,5 @@
 {
-  "//": "Where a game's rulebook is looked for (#391, find-rulebook.ts). `publishers` maps a publisher's name, lower case, to the domains it publishes rulebooks on: a copy from one of them is ranked first, as the publisher's own. `blocked` is every host the search may never return: this site, and the Blob store's host, so it can't 'find' the site's own copies. Add a publisher when a search names one that isn't listed.",
+  "//": "Where a game's rulebook is looked for (#391, rulebookSearch.ts). `publishers` maps a publisher's name, lower case, to the domains it publishes rulebooks on: a copy from one of them is ranked first, as the publisher's own. `blocked` is every host the search may never return: this site, and the Blob store's host, so it can't 'find' the site's own copies. Add a publisher when a search names one that isn't listed.",
   "publishers": {
     "asmodee": ["asmodee.com", "asmodee.us", "asmodee.net", "fantasyflightgames.com", "ravensburger.com"],
     "fantasy flight games": ["fantasyflightgames.com", "asmodee.com"],

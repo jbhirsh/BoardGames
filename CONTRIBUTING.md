@@ -25,7 +25,7 @@ variables below, in
 | `ANTHROPIC_API_KEY` | serverless | the Claude API key for the rules assistant, Sensitive, in Production and Preview (its spend: One-time setup) |
 | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | build and serverless | the deployment's Turso database and its token, set in Vercel per environment |
 | `BLOB_READ_WRITE_TOKEN` | serverless; the scripts; checked at build | the Blob store's token, set in Vercel for production and preview (`scripts/check-blob-env.ts` fails a build whose token is missing or misshapen): the API reads only the store's id from it, to name the files' public address |
-| `GITHUB_DISPATCH_TOKEN` | serverless, Production only | a fine-grained token for this repository, Actions read and write and nothing else (One-time setup): the Fill in button starts `fill-in.yml` with it and reads its run; without it (a preview) the box says the run is only on the live site |
+| `ANTHROPIC_FIND_API_KEY` | serverless, Production only | the key the Fill in button's rulebook Find, Approve and Suggest more run on (One-time setup): its own key (`boardgames-find`) in the boardgames workspace, apart from the chat's `ANTHROPIC_API_KEY`; without it, or in a preview, the box says the run is only on the live site |
 | `TURSO_URL`, `TURSO_TOKEN` | local scripts (`.env.local`) | the database `index-files` and `box-art` write or read, whichever environment you name |
 | `DEV_DB_PATH` | local (optional) | a SQLite file used in place of Turso for development |
 | `SENTRY_AUTH_TOKEN` | build (optional) | Sentry source-map upload during `vite build` |
@@ -94,17 +94,17 @@ The CI tooling is shared with fog-and-frontier and sift from
   once for each eval it grades, for a short-lived Claude token through the Claude Console's
   workload identity rule `boardgames-eval` (issuer `github-actions`, this repository, the
   `pull_request` and `workflow_dispatch` events), which bills a workspace with a spend cap of its
-  own, so a run of evals can't spend the chat's. The rule's IDs are in `eval.yml`. `fill-in.yml`
-  (the Fill in button's run, a `workflow_dispatch`) signs in through the same rule, so its drafts
-  bill that workspace; if the rule names a workflow or a branch as well as the events, add
-  `fill-in.yml` and `main`. Its tools job also reads this repository's issues, with the run's own
-  token (`issues: read`, so it doesn't suggest a tool already filed); nothing in it writes one.
-- **The Fill in button's token:** `GITHUB_DISPATCH_TOKEN` in Vercel, Production only: a
-  fine-grained token for this repository alone with Actions read and write, and Metadata read,
-  which GitHub adds. It has no Checks permission to give, and needs none: the site reads a run's
-  jobs, whose last step's name is the result line. It can start any workflow on `main` and cancel
-  runs, so keep its expiry short and renew it. Fill in writes production's database with
-  `TURSO_PRODUCTION_URL` and `TURSO_PRODUCTION_TOKEN` (below), and runs from `main` only.
+  own, so a run of evals can't spend the chat's. The rule's IDs are in `eval.yml`.
+- **The Fill in button's key** (#503): the Fill in run (Find, Approve, Suggest more) runs on the site's
+  own function, not a workflow, signing in with `ANTHROPIC_FIND_API_KEY` in Vercel, Production only. Create
+  it in the Claude Console as its own key (`boardgames-find`) in the boardgames workspace, so its spend
+  shows apart from the chat's; the workspace's cap is shared with the chat. Fill in writes production's
+  database and the Blob store with the function's own settings, and needs no GitHub token (the tools job
+  reads this repository's public issues, unsigned, so it doesn't suggest a tool already filed). A scanned
+  rulebook is read on Approve by the function itself (`api/_lib/ocrPdf.ts`: tesseract.js, up to three
+  workers, about 4 s a page for each; its language data downloads to the temp folder on first use), and
+  refused past 40 pages for each worker, so a longer one is indexed with `npm run rules-text-layer` and
+  `upload-files`, as before. `vercel.json` gives the function 300 s.
 - **Actions secrets for the files:** `BLOB_READ_WRITE_TOKEN` (the store's token, from Vercel's
   Storage tab), `TURSO_PREVIEW_URL` and `TURSO_PREVIEW_TOKEN`, `TURSO_PRODUCTION_URL` and
   `TURSO_PRODUCTION_TOKEN` (write tokens, used only by Index files, which hands the script only

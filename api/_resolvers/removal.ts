@@ -24,12 +24,12 @@
 // is now. A batch, not an interactive transaction: one round trip, holding
 // no lock while this function waits.
 //
-// Then, once that has committed, its fill-in run, if one was going, is
-// cancelled in GitHub (best effort: the game is gone by then, so a failed
-// cancel still answers success, and is reported to Sentry naming the run, for
-// the owner to cancel by hand), and its files in the Blob store go: its box
-// art, every other picture under its id (wishlist art, replaced art), and its
-// rulebooks' PDFs, each at the path its row named (blobFiles.ts). A picture or
+// Then, once that has committed, its files in the Blob store go: its box
+// art, every other picture under its id (wishlist art, replaced art), its
+// rulebooks' PDFs, each at the path its row named (blobFiles.ts), and the PDF
+// a search left waiting for the owner's decision (`fill_in_runs.pdf_path`). A
+// search still going when the game is removed writes its end under its claim
+// only, finds the row gone, and deletes its own PDF (fillIn.ts). A picture or
 // PDF no row names fails the next indexing run (scripts/index-files.ts), so
 // one left behind matters; but the game is gone by then, so a failed delete
 // still answers success, and is reported to Sentry naming the files, for the
@@ -55,7 +55,6 @@ import {
   writeUpDrafts,
 } from '../_db/schema.js';
 import { artPrefix, parseArtPath, storedRulebookPath, type FileStoreDeps } from '../_lib/blobFiles.js';
-import { runUrl, type GithubDeps } from '../_lib/github.js';
 import { reportError } from '../_lib/sentry.js';
 import { ApiError } from './errors.js';
 import { loadGame, PLACES, type SuggestionsDeps } from './suggestions.js';
@@ -87,10 +86,7 @@ async function bggIdsOf(db: LibSQLDatabase, game: { id: string; bggId: number | 
  * The owner removing a game from the wishlist, Coming Soon or the
  * collection (see the header): its rows in one transaction, then its files.
  */
-export async function removeGame(
-  deps: Pick<SuggestionsDeps, 'db' | 'files' | 'now' | 'runs'>,
-  id: unknown,
-): Promise<void> {
+export async function removeGame(deps: Pick<SuggestionsDeps, 'db' | 'files' | 'now'>, id: unknown): Promise<void> {
   const db = await deps.db();
   const now = deps.now ?? (() => Date.now());
   const game = await loadGame(db, id, ['wanted', 'arriving', 'owned']);
@@ -110,7 +106,7 @@ export async function removeGame(
     db
       .delete(fillInRuns)
       .where(and(eq(fillInRuns.gameId, game.id), still))
-      .returning({ runId: fillInRuns.runId }),
+      .returning({ pdfPath: fillInRuns.pdfPath }),
     db
       .update(suggestions)
       .set({ status: 'removed', decidedAt: now() })
@@ -136,28 +132,14 @@ export async function removeGame(
       current ? `${game.name} is ${PLACES[current.status]} now` : `${game.name} was removed just now`,
     );
   }
-  const known = [...(removed[0].artPath === null ? [] : [removed[0].artPath]), ...removedBooks.map(storedRulebookPath)];
-  const runId = removedRuns[0]?.runId ?? null;
-  if (deps.runs && runId !== null) await cancelRun(deps.runs, game, runId);
+  // A search's PDF waiting for a decision is the game's file too.
+  const waiting = removedRuns[0]?.pdfPath ?? null;
+  const known = [
+    ...(removed[0].artPath === null ? [] : [removed[0].artPath]),
+    ...removedBooks.map(storedRulebookPath),
+    ...(waiting === null ? [] : [waiting]),
+  ];
   if (deps.files) await deleteFiles(deps.files, game, known);
-}
-
-/**
- * Cancels a removed game's fill-in run. Never throws: a failure is reported,
- * naming the run, as the game is gone already.
- */
-async function cancelRun(runs: Pick<GithubDeps, 'cancel'>, game: { id: string; name: string }, runId: number) {
-  await runs.cancel(runId).catch((err: unknown) =>
-    reportError(
-      'removeGame: cancelling a removed game’s fill-in run failed',
-      new Error(
-        `${game.name} (${game.id}) was removed, but its fill-in run ${runUrl(runId)} may still be going: cancel it in GitHub`,
-        {
-          cause: err,
-        },
-      ),
-    ),
-  );
 }
 
 /**
@@ -166,18 +148,23 @@ async function cancelRun(runs: Pick<GithubDeps, 'cancel'>, game: { id: string; n
  * naming the files left, as the game is gone already.
  */
 async function deleteFiles(files: FileStoreDeps, game: { id: string; name: string }, known: string[]) {
-  const prefix = artPrefix(game.id);
-  const pictures = await files.list(prefix).catch(async (err: unknown) => {
-    await reportError(
-      'removeGame: listing a removed game’s pictures failed',
-      new Error(
-        `${game.name} (${game.id}) was removed, but its pictures under ${prefix} couldn't be listed: any there are left in the store`,
-        { cause: err },
-      ),
-    );
-    return [];
-  });
-  const paths = [...new Set([...known, ...pictures.filter((path) => parseArtPath(path)?.gameId === game.id)])];
+  // What the game's id names in the store: its pictures, and a PDF a Find cut off before its row learned the path.
+  const listed = async (prefix: string, what: string) =>
+    files.list(prefix).catch(async (err: unknown) => {
+      await reportError(
+        `removeGame: listing a removed game’s ${what} failed`,
+        new Error(
+          `${game.name} (${game.id}) was removed, but its ${what} under ${prefix} couldn't be listed: any there are left in the store`,
+          { cause: err },
+        ),
+      );
+      return [];
+    });
+  const pictures = await listed(artPrefix(game.id), 'pictures');
+  const previews = await listed(`fill-in/${game.id}/`, 'review PDFs');
+  const paths = [
+    ...new Set([...known, ...pictures.filter((path) => parseArtPath(path)?.gameId === game.id), ...previews]),
+  ];
   if (paths.length === 0) return;
   await files.del(paths).catch((err: unknown) =>
     reportError(

@@ -1204,7 +1204,7 @@ const FILL_IN_PREVIEWED = {
   url: 'https://github.com/jbhirsh/BoardGames/actions/runs/101',
   jobs: [
     { name: 'find', state: 'SUCCEEDED', summary: "Found: www.example-publisher.test, the publisher's own site" },
-    { name: 'preview', state: 'SUCCEEDED', summary: 'Ready to review: 8 pages from www.example-publisher.test' },
+    { name: 'preview', state: 'SUCCEEDED', summary: 'Ready to review: www.example-publisher.test' },
   ],
 };
 

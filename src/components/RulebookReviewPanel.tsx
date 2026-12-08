@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useRulebookPages } from '../hooks/useRulebookPages';
 import type { RulebookReview } from '../client/fillInApi';
 import ExternalLink from './ExternalLink';
 import { tapTargetClass } from './sharedClasses';
@@ -49,24 +50,32 @@ const FULL_RULES = 'Full rules';
  * (the source, this game, its edition, English, the full rules and how long
  * they are); and Approve or Turn down. Nothing here is public: Approve is
  * what puts it on the site. The words are Claude's, kept plain by the API,
- * and shown as text; the pages are data addresses, so nothing loads from the
- * web.
+ * and shown as text; the pages are drawn in the browser from the PDF the site saved, so nothing
+ * loads from the web but that.
  */
 export default function RulebookReviewPanel({ review, name, busy, onApprove, onTurnDown }: Props) {
   const [page, setPage] = useState(0);
-  const last = review.pictures.length - 1;
-  const pagesWord = review.pages === 1 ? 'page' : 'pages';
+  const drawn = useRulebookPages(review.pdfUrl);
+  const last = drawn.pictures.length - 1;
+  const pages = drawn.pages;
+  const pagesWord = pages === 1 ? 'page' : 'pages';
   return (
     <div className={reviewPanelClass} role="group" aria-label={`Rulebook found for ${name}`}>
       <div className={reviewRowClass}>
         <div className={reviewPageColumnClass}>
           <div className={reviewPageWrapClass}>
             <div className={reviewPageFrameClass}>
-              <img
-                src={review.pictures[page]}
-                alt={`Page ${page + 1} of the rulebook found for ${name}`}
-                className={reviewPageClass}
-              />
+              {drawn.pictures[page] ? (
+                <img
+                  src={drawn.pictures[page]}
+                  alt={`Page ${page + 1} of the rulebook found for ${name}`}
+                  className={reviewPageClass}
+                />
+              ) : (
+                <p role="status" className="p-4 text-center text-[14px] text-text2">
+                  {drawn.failed ? "The pages couldn't be drawn: open the PDF at its source." : 'Drawing the pages…'}
+                </p>
+              )}
             </div>
             <ExternalLink href={review.url} className={reviewOpenClass} aria-label={`Open the PDF at ${review.host}`}>
               <span aria-hidden="true">↗</span>
@@ -84,7 +93,7 @@ export default function RulebookReviewPanel({ review, name, busy, onApprove, onT
                 <span aria-hidden="true">‹</span>
               </button>
               <span aria-live="polite">
-                {page + 1} / {review.pictures.length}
+                {page + 1} / {drawn.pictures.length}
               </span>
               <button
                 type="button"
@@ -122,7 +131,8 @@ export default function RulebookReviewPanel({ review, name, busy, onApprove, onT
                 <span className="sr-only">{check.ok ? ': yes. ' : ': no. '}</span>{' '}
                 {/* A pass needs no reason (the page is there to judge); a fail says why. The Source's note is its short line either way. */}
                 {(check.ok ? check.label === SOURCE : true) && check.note}
-                {check.label === FULL_RULES && ` ${review.pages} ${pagesWord} · ${sizeOf(review.size)}`}
+                {check.label === FULL_RULES &&
+                  ` ${pages === null ? '' : `${pages} ${pagesWord} · `}${sizeOf(review.size)}`}
               </span>
             </li>
           ))}

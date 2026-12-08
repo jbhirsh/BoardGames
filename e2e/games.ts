@@ -236,10 +236,6 @@ export const COMING_SOON = shown(ALL_GAMES.filter((_, i) => COLLECTION[i].status
 /** The wishlist's entries by name, in the seed's order. */
 export const WISHLIST = seed.wishlist;
 
-/** A rulebook's page, as the review shows it: a small WebP, as a data address. */
-const RULEBOOK_PAGE =
-  'data:image/webp;base64,UklGRgwFAABXRUJQVlA4IAAFAABQWQCdASpoAeABPrVOo0snJCMhsBIJ8OAWiWdu+F+sA+D98BzOC77QzD/91O4rfoh+ksZWcv/T8CVpFh0QZX8ggyv5BBlfwCsHztsBtCmFPgIM6fAQZ0+AgzppAq1srRMSr+zo6vDqYNK+n3U64l2cmvjVnfFCZD0BL5BBlfyCDK/j/Tm28yCgaJTRNE0TRNE0TRNE0TRNE0TRM90IEdSvlErv2NPd4JfIIMr+QPM+rPz38VdaVUkAzhnPL4P3CUTRNE0TRNE0TRNDA0BSF7DIqjw8N5qsFH0QZX8ggy7LTm28yDtGRsEvkEGV/IIL7hLcG1ITur3UBK5m0KYU98zW9X03rfirrqzyipI5rQKaXTLcDzghxJuSxczpxbAMzzHraCVoDGdPgIM6fAQZ098+YhWX0n5YGMfjR1TWrzFHVzyQxcfsg3/GmgmSWf7TNwjnuBTS6ZbgecEi8lms4XS6Rg03KEx3PvdMB0TNoUwp8BBnTxuZX03rfirrddHVNavMUdXPJDFx+yD+bZS62pQus2MNCvn08JJWMJrux+xSRzWgU0CHimhdShdZsYahLHqFh9kMXH7IYuP2QbrU8XVTHU/3Jk7q91ASuZtCmFPfM1vV9N634q66s8oqSOa0Cml0y3A84IcE6sU7rfAet6h3x0sJa8BBnT4CDOnwEGdPfPmIVl9J+WBjH40dU1q8xR1c8kMXH7IN/xpoJkln+0zcI57gU0umW4HnBIvJZrOF0ukYVseCLAYTTbrVDCnwEGdPgIM4mjriv89/FXW66Oqa1eYo6ueSGLj9kH82ynlQk6fGGTqRu52KSOa0Cml0y3A84JF5KxuLUyhJ0+MMnVCUQj4CDOnwEGdPgIM6a1Kq2ogJ9pfXOZX8ggyv5BBlfw9jpPRJp+rMqWAa0KYU+Agzp8BBnT4CDOnG6zCbzGzJLtVhEtg2wbYNsG2DbBtg2wbtaQAA/v6Ofwoj2qfKESAFF++JK5Urvtbg5Hck2nd+nkdfJIQvXyJrDTocXqQsV5Lek+J6s/dcigSOzJnZv+65FAkdy5M1AoLtQoSN6t5kY6RgoPJBh1DtNUqeTjwBc5AAAfWwkr5okPMNiZbCgD3ZHZ1F+MVmMZf8GD4nes1hRnQo6XWPpdzwzPGpDdxu43cbuN2hgOVgndGUz7h3t3WPPCIwgAOveFO2/pJzxZ3XHeIJczLjttWCQlKzYzL69JJfXpJL6kK8S1RZWN/mFLPNjlrs4KomyJsibImyNf4RZ/qD1gACvqLxuDx6xB0XJdYYBK100sj1BQL8X4SmUlxTlZD32l9Ej5wCz9qO1HajwXcFaOARnAAXAkXRu+sfAQEa+Cbb/s6I9QUC8ge/4xhbGiuH71VomYRgWzlbhZfkD1iDouS6wwj4h/80AoqZLI9QUC/F+EplK8T4tuFpqC+kX+r5WvXXrr1160yIMMr11NC4Ei6N31j4CFvewnBbYSLsplTiYA3BRUydB05LwcgSfrsDD8gesQdFyXWGAdmjIqBvyyPUFAvxfhKZTyfnJDL0ZisLZImx926EFaY4H8D+A1OCiplBOzQxi1skbwxAcrAddDLI9QUC8gAxSyWSJsdXiMAg3g05WQsAGifwBFF8oo6syEtLFS4GqXRMdevKv4fFtCbffjPrrOs6zrOs6zrOs6zrOs6zrOs6zWZ1U3KL3iu9IzFdrypobAAAAAAAAA==';
-
 /** What the preview job left of a rulebook found for Lost Cities, as the owner's review query answers it. */
 export const LOST_CITIES_REVIEW = {
   waiting: true,
@@ -247,10 +243,10 @@ export const LOST_CITIES_REVIEW = {
   host: 'www.example-publisher.test',
   publisher: 'Kosmos',
   sourceWords: "The publisher's own site",
-  pages: 8,
   size: 1_258_291,
   hash: 'abcdef012345',
-  pictures: [RULEBOOK_PAGE, RULEBOOK_PAGE, RULEBOOK_PAGE],
+  // The browser draws the pages from the PDF: the suite's three-page stand-in, on the preview's own origin.
+  pdfUrl: '/rules/generic.pdf',
   checks: [
     { label: 'Source', ok: true, note: 'Publisher' },
     { label: 'Right game', ok: true, note: 'The cover says Lost Cities.' },
