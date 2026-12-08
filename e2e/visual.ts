@@ -1094,6 +1094,10 @@ group('GAMES_STATES', [
       });
       await expect(ideas.getByRole('listitem')).toHaveCount(2);
       await ideas.scrollIntoViewIfNeeded();
+      // The click on Edit leaves the pointer where that button was, and the sheet's layout then
+      // moves; WebKit hovers whatever lands under the pointer after a delay of its own, so the
+      // "Add a section" icon came out grey in one run and blue in the next. Move it clear.
+      await page.mouse.move(0, 0);
     },
   },
   {
