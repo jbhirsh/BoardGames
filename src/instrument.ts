@@ -138,7 +138,7 @@ function scrubValue(value: unknown): unknown {
 /** Each attribute with any emailed link's token taken out. */
 const scrubAttributes = (attributes: Record<string, unknown>) => scrubValue(attributes) as Record<string, unknown>;
 
-const HEADER_ATTRIBUTE = /^http\.(request|response)\.header\.(.+)$/;
+const HEADER_ATTRIBUTE = /^http\.(request|response)\.header\.([\s\S]+)$/;
 
 /** Whether an attribute is a header, by a name not on its list: dataCollection's allow-list matches by substring. */
 function unlistedHeader(key: string): boolean {
