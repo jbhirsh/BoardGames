@@ -10,7 +10,8 @@
       "patches/**",
       ".github/workflows/mutation.yml"
     ],
-    "smoke": ["src/utils/filterUrl.ts", "src/utils/pickRandom.ts", "src/utils/urls.ts"]
+    "smoke": ["src/utils/filterUrl.ts", "src/utils/pickRandom.ts", "src/utils/urls.ts"],
+    "sweep": { "shards": 12, "timeoutMinutes": 300 }
   },
   "audit": {
     "graph": ["src", "api", "e2e"]
