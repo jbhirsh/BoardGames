@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type Anthropic from '@anthropic-ai/sdk';
 import {
+  DOES_MAX,
   haveFor,
   IDEAS_MAX,
   PAD_GAMES,
@@ -10,6 +11,7 @@ import {
   requestIdeas,
   TOOLS_MODEL,
   toolsPrompt,
+  type ToolIdea,
   type ToolSource,
 } from '../../api/_lib/toolIdeas';
 import { suggestFrom, ToolsRefused } from '../../api/_lib/toolIdeasRun';
@@ -81,25 +83,26 @@ describe('parseIdeas', () => {
     expect(kept).toMatchObject({ possible: 'partly' });
   });
 
-  it('drops an idea with a blank field, or one too long, and repeats', () => {
-    const parsed = parseIdeas(
-      answer(
-        idea({ why: '   ' }),
-        idea({ name: 'N'.repeat(61) }),
-        idea({ does: 'x'.repeat(301) }),
-        idea({ name: 'Round log' }),
-        idea({ name: 'ROUND-log' }),
-      ),
-    );
+  it('drops an idea with a blank field, and repeats, and cuts a field that is too long at a word', () => {
+    const parsed = parseIdeas(answer(idea({ why: '   ' }), idea({ name: 'Round log' }), idea({ name: 'ROUND-log' })));
     expect(parsed).toEqual({
       ideas: [{ ...idea({ name: 'Round log' }), possible: 'yes' }],
-      dropped: [
-        '"Expedition tracker": a field is blank',
-        `"${'N'.repeat(61)}": a field is too long`,
-        '"Expedition tracker": a field is too long',
-        '"ROUND-log": given before',
-      ],
+      dropped: ['"Expedition tracker": a field is blank', '"ROUND-log": given before'],
     });
+  });
+
+  it('cuts a field over its cap at a word with an ellipsis, and keeps the idea', () => {
+    const words = (n: number) => 'word '.repeat(n).trim();
+    const parsed = parseIdeas(
+      answer(idea({ name: words(20), does: words(80), how: 'x'.repeat(500), why: words(5) })),
+    ) as { ideas: ToolIdea[]; dropped: string[] };
+    expect(parsed.dropped).toEqual([]);
+    const [kept] = parsed.ideas;
+    expect(kept.name).toBe(`${words(11)}…`);
+    expect(kept.does).toBe(`${words(59)}…`);
+    expect(kept.how).toBe(`${'x'.repeat(399)}…`);
+    expect(kept.why).toBe(words(5));
+    expect(kept.does.length).toBeLessThanOrEqual(DOES_MAX);
   });
 
   it('drops a name already given, dismissed or not, and keeps at most three', () => {
