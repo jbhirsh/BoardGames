@@ -200,4 +200,38 @@ describe('SaveOffline', () => {
     update({ state: 'saving' });
     expect(document.body).toHaveFocus();
   });
+
+  it('forgets the last news when the rulebook changes under the same state, but not when only hiding changes', () => {
+    const { container, update } = renderItem({ state: 'saving' });
+    update({ state: 'saved' });
+    expect(said(container)).toHaveTextContent('Saved on this device.');
+    update({ state: 'saved', hidden: true });
+    expect(said(container)).toHaveTextContent('Saved on this device.');
+    update({ state: 'saved', hidden: false });
+    expect(said(container)).toHaveTextContent('Saved on this device.');
+    update({ state: 'saved', pdf: '/rules/azul.pdf' });
+    expect(said(container)).toBeEmptyDOMElement();
+  });
+
+  it('keeps a save that ends on a rulebook it showed, announced when only the hiding changed meanwhile', () => {
+    const { container, update } = renderItem({ state: 'saving' });
+    update({ state: 'saving', hidden: true });
+    update({ state: 'saving', hidden: false });
+    update({ state: 'saved' });
+    expect(said(container)).toHaveTextContent('Saved on this device.');
+  });
+
+  it('does not pull focus back from an element that has it, though the item thinks it does', () => {
+    const { update } = renderItem({ state: 'unsaved' });
+    const button = screen.getByRole('button', { name: 'Save for offline' });
+    // The item was told of focus, which is really elsewhere, as when focus
+    // moved without the item's blur being seen.
+    fireEvent.focus(button);
+    const other = document.createElement('input');
+    document.body.append(other);
+    other.focus();
+    update({ state: 'saving' });
+    expect(other).toHaveFocus();
+    other.remove();
+  });
 });

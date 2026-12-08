@@ -62,6 +62,17 @@ describe('tieNotes', () => {
     ]);
   });
 
+  it('names only the players level with each other in each place, in order', () => {
+    const made: TieBreak = { label: 'tickets completed', values: [3, 3, 2, 1] };
+    expect(tieNotes(['A', 'B', 'C', 'D'], shown([5, 5, 5, 5]), [5, 5, 5, 5], [made])).toEqual([
+      'A, B, C and D tie on 5 points, broken on tickets completed: A 3, B 3, C 2, D 1. A and B still share 1st.',
+    ]);
+    const pairs: TieBreak = { label: 'tickets completed', values: [3, 3, 1, 1] };
+    expect(tieNotes(['A', 'B', 'C', 'D'], shown([5, 5, 5, 5]), [5, 5, 5, 5], [pairs])).toEqual([
+      'A, B, C and D tie on 5 points, broken on tickets completed: A 3, B 3, C 1, D 1. A and B still share 1st. C and D still share 3rd.',
+    ]);
+  });
+
   it('says a tie no tie-break settles is shared', () => {
     const made: TieBreak = { label: 'tickets completed', values: [2, 2] };
     expect(tieNotes(['Ana', 'Ben'], shown([5, 5]), [5, 5], [made])).toEqual([

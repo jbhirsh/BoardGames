@@ -45,4 +45,17 @@ describe('Notice', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(onClick).toHaveBeenCalledTimes(1);
   });
+  it.each([
+    ['info', 'border-info-border', 'bg-info-bg', 'text-info-fg'],
+    ['warning', 'border-warn-border', 'bg-warn-bg', 'text-warn-fg'],
+    ['error', 'border-danger-border', 'bg-danger-bg', 'text-danger-fg'],
+  ] as const)('colours a %s notice with its own tokens and no other', (tone, border, bg, fg) => {
+    const { container } = render(<Notice tone={tone}>Said.</Notice>);
+    const notice = container.firstElementChild!;
+    expect(notice).toHaveClass(border, bg, fg);
+    expect(notice.className).not.toContain('undefined');
+    for (const other of ['border-info-border', 'border-warn-border', 'border-danger-border']) {
+      if (other !== border) expect(notice).not.toHaveClass(other);
+    }
+  });
 });

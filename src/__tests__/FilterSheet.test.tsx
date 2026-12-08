@@ -139,6 +139,41 @@ describe('the filter bar on a phone', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('shuts an open menu with the sheet, so it reopens with every menu closed', () => {
+    renderBar();
+    fireEvent.click(filtersButton());
+    fireEvent.click(within(sheet()).getByRole('button', { name: /^Sort/ }));
+    expect(within(sheet()).getByRole('button', { name: /^Sort/ })).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(within(sheet()).getByRole('button', { name: /^Show / }));
+    fireEvent.click(filtersButton());
+    expect(within(sheet()).getByRole('button', { name: /^Sort/ })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  describe('on a touch inside the sheet', () => {
+    const players = () => within(sheet()).getByRole('textbox', { name: 'Number of players' });
+
+    it('puts the number pad away when the touch lands anywhere but on the box', () => {
+      renderBar();
+      fireEvent.click(filtersButton());
+      players().focus();
+      expect(players()).toHaveFocus();
+      fireEvent.pointerDown(players());
+      expect(players()).toHaveFocus();
+      fireEvent.pointerDown(within(sheet()).getByRole('heading', { level: 2, name: 'Filters' }));
+      expect(players()).not.toHaveFocus();
+    });
+
+    it('leaves focus on a button or the sheet itself, which are not typing', () => {
+      renderBar();
+      fireEvent.click(filtersButton());
+      const close = within(sheet()).getByRole('button', { name: 'Close filters' });
+      close.focus();
+      fireEvent.pointerDown(within(sheet()).getByRole('heading', { level: 2, name: 'Filters' }));
+      expect(close).toHaveFocus();
+      expect(sheet().ownerDocument.activeElement).toBe(close);
+    });
+  });
+
   it('keeps Tab inside the sheet', () => {
     renderBar('/?p=4');
     fireEvent.click(filtersButton());

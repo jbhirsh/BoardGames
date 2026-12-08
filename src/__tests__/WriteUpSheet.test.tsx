@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { axe } from 'vitest-axe';
 import * as matchers from 'vitest-axe/matchers';
 import WriteUpSheet from '../components/WriteUpSheet';
@@ -245,5 +245,226 @@ describe('WriteUpSheet', () => {
     fireEvent.keyDown(sheet(), { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(2);
     expect(sent(spy)).toEqual([]);
+  });
+  it('names each section by its number, in the row that is hidden from screen readers', () => {
+    renderSheet();
+    const rows = within(sheet())
+      .getAllByRole('group')
+      .map((g) => g.querySelector('[aria-hidden="true"]')?.textContent);
+    expect(rows).toEqual(['1Section 1', '2Section 2']);
+  });
+
+  it('shows no line above the footer until there is something to say', () => {
+    renderSheet();
+    expect(within(sheet()).queryByRole('status')).toBeNull();
+    expect(within(sheet()).queryByRole('alert')).toBeNull();
+    expect(within(sheet()).queryByText('Writing a new draft…')).toBeNull();
+    expect(sheet()).toHaveAttribute('aria-busy', 'false');
+  });
+
+  it.each([
+    ['Publish', 'Publishing…', 'PublishWriteUp', { publishWriteUp: [] }],
+    ['Discard', 'Discarding…', 'DiscardWriteUp', { discardWriteUp: true }],
+    ['Draft again', 'Drafting…', 'DraftWriteUp', { draftWriteUp: { sections: DRAFT } }],
+  ])(
+    'holds every control while %s runs, saying so, and frees them when it is answered',
+    async (name, busy, op, answer) => {
+      let finish: (value: unknown) => void = () => undefined;
+      const { spy } = renderSheet({ [op]: () => new Promise((resolve) => (finish = resolve)) });
+      fireEvent.click(button(name));
+      expect(sheet()).toHaveAttribute('aria-busy', 'true');
+      const footer = ['Publish', 'Discard', 'Draft again'].map((n) => (n === name ? busy : n));
+      for (const label of [...footer, 'Close', 'Add a section']) expect(button(label)).toBeDisabled();
+      for (const group of within(sheet()).getAllByRole('group')) expect(group).toBeDisabled();
+      await waitFor(() => expect(finish).not.toBe(undefined));
+      finish(answer);
+      await waitFor(() => expect(sheet()).toHaveAttribute('aria-busy', 'false'));
+      expect(sent(spy)).toHaveLength(1);
+      expect(button('Close')).toBeEnabled();
+    },
+  );
+
+  it('clears the last refusal as the next call starts', async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    renderSheet({
+      PublishWriteUp: () => gqlError('The write-up can’t be published.', 'INVALID_WRITE_UP'),
+      DraftWriteUp: () => new Promise((resolve) => (finish = resolve)),
+    });
+    fireEvent.click(button('Publish'));
+    expect(await within(sheet()).findByRole('alert')).toHaveTextContent('can’t be published');
+    fireEvent.click(button('Draft again'));
+    expect(await within(sheet()).findByRole('status')).toHaveTextContent('Writing a new draft…');
+    expect(within(sheet()).queryByRole('alert')).toBeNull();
+    finish({ draftWriteUp: { sections: DRAFT } });
+    await waitFor(() => expect(sheet()).toHaveAttribute('aria-busy', 'false'));
+  });
+
+  it('does not move focus when only the text changes', () => {
+    renderSheet();
+    const heading = within(sheet()).getAllByLabelText('Heading')[1];
+    const text = within(sheet()).getAllByLabelText('Text')[0];
+    text.focus();
+    fireEvent.change(heading, { target: { value: 'Elsewhere' } });
+    expect(text).toHaveFocus();
+  });
+});
+
+describe('WriteUpSheet, the text as the card shows it', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  function read(sections: DraftSection[], handlers: Handlers = {}, props: { hasToolIdeas?: boolean } = {}) {
+    const spy = stubGraphql({ ToolIdeas: () => ({ toolIdeas: [] }), ...handlers });
+    const callbacks = { onPublished: vi.fn(), onRedrafted: vi.fn(), onDiscarded: vi.fn(), onClose: vi.fn() };
+    render(
+      <WriteUpSheet gameId="suspicion" name="Suspicion" draft={sections} toolsNote={null} {...props} {...callbacks} />,
+    );
+    return { spy, ...callbacks, body: within(sheet()).getByRole('heading', { level: 4 }).parentElement! };
+  }
+  const one = (body: string, unsourced: string[] = []): DraftSection[] => [{ heading: 'Rules', body, unsourced }];
+  const section = () => within(sheet()).getByRole('heading', { level: 4 }).parentElement as HTMLElement;
+
+  it('shows **bold** and *italic* words as such, and nothing that only looks like them', () => {
+    read(one('A **bold move** and *quiet ones*, 2 x 3 and a **dangling'));
+    const p = section().querySelector('p')!;
+    expect(p.querySelector('b')).toHaveTextContent(/^bold move$/);
+    expect(p.querySelector('i')).toHaveTextContent(/^quiet ones$/);
+    expect(p).toHaveTextContent('A bold move and quiet ones, 2 x 3 and a **dangling');
+  });
+
+  it('shows a lone run of stars as plain text, or as italic when there are three or more', () => {
+    const shown: [string, string, 'i' | null][] = [
+      ['****', '**', 'i'],
+      ['***', '*', 'i'],
+      ['**', '**', null],
+      ['*', '*', null],
+      ['**x', '**x', null],
+      ['x**', 'x**', null],
+      ['*x', '*x', null],
+      ['x*', 'x*', null],
+      ['**dangling', '**dangling', null],
+      ['dangling**', 'dangling**', null],
+      ['*dangling', '*dangling', null],
+      ['dangling*', 'dangling*', null],
+    ];
+    for (const [body, text, tag] of shown) {
+      cleanup();
+      read(one(body));
+      const p = section().querySelector('p')!;
+      expect(p.textContent).toBe(text);
+      expect(p.querySelector('b')).toBeNull();
+      expect(p.querySelector('i') === null).toBe(tag === null);
+    }
+  });
+
+  it('keeps a single newline in a paragraph and starts a new one at a blank line', () => {
+    read(one('First line\nsecond line\n\nNext paragraph'));
+    const paragraphs = section().querySelectorAll('p');
+    expect([...paragraphs].map((p) => p.textContent)).toEqual(['First line second line', 'Next paragraph']);
+  });
+
+  it('shows lines that all start with "- " or "* " as a list, and any other as a paragraph', () => {
+    read(one('- one\n* **two**\n\n- one\nplain\n\nsay a - b\n\n-x\n- y'));
+    const lists = section().querySelectorAll('ul');
+    expect(lists).toHaveLength(1);
+    const items = [...lists[0].querySelectorAll('li')];
+    expect(items.map((li) => li.textContent)).toEqual(['one', 'two']);
+    expect(items[1].querySelector('b')).toHaveTextContent('two');
+    expect([...section().querySelectorAll('p')].map((p) => p.textContent)).toEqual([
+      '- one plain',
+      'say a - b',
+      '-x - y',
+    ]);
+  });
+
+  it('marks the flagged words, whatever characters they hold, and only in plain text', () => {
+    read(one('We use C++ and (x) here, and **C++** bold, plus gems.', ['C++', '(x)', 'gems']));
+    const marks = [...section().querySelectorAll('mark')].map((m) => m.textContent);
+    expect(marks).toEqual(['C++', '(x)', 'gems']);
+    expect(section().querySelector('b')).toHaveTextContent('C++');
+    expect(section().querySelector('b mark')).toBeNull();
+  });
+
+  it('leaves a paragraph with nothing flagged as one piece of text', () => {
+    read(one('Nothing flagged here.'));
+    expect(section().querySelector('p')!.childNodes).toHaveLength(1);
+    expect(section().querySelector('mark')).toBeNull();
+  });
+
+  it('counts the words or numbers the sources lack, each in its own way', () => {
+    const banner = () => within(sheet()).queryByRole('status');
+    read(one('No flags'));
+    expect(banner()).toBeNull();
+    cleanup();
+    read(one('In 7 rounds', ['7']));
+    expect(banner()).toHaveTextContent('1 number isn’t in the sources: 7');
+    cleanup();
+    read(one('In 77 and 8 rounds', ['77', '8']));
+    expect(banner()).toHaveTextContent('2 numbers aren’t in the sources: 778');
+    cleanup();
+    read(one('Take a7 here', ['a7']));
+    expect(banner()).toHaveTextContent('1 word isn’t in the sources: a7');
+    cleanup();
+    read(one('Take 7a here', ['7a']));
+    expect(banner()).toHaveTextContent('1 word isn’t in the sources: 7a');
+    cleanup();
+    read(one('Take gems in 7 rounds', ['gems', '7']));
+    expect(banner()).toHaveTextContent('2 words aren’t in the sources: gems7');
+    expect(banner()!.querySelectorAll('mark')).toHaveLength(2);
+  });
+
+  it('shows no refusal until there is one, then shows it with the text kept', async () => {
+    read(one('Text'), { PublishWriteUp: () => gqlError('Not publishable.', 'INVALID_WRITE_UP') });
+    expect(within(sheet()).queryByRole('alert')).toBeNull();
+    fireEvent.click(button('Publish'));
+    expect(await within(sheet()).findByRole('alert')).toHaveTextContent('Not publishable.');
+    expect(button('Publish')).toBeEnabled();
+  });
+
+  it('holds Publish and Discard draft while either runs, and says which', async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    const { spy } = read(one('Text'), { PublishWriteUp: () => new Promise((resolve) => (finish = resolve)) });
+    fireEvent.click(button('Publish'));
+    expect(button('Publishing…')).toBeDisabled();
+    expect(button('Discard draft')).toBeDisabled();
+    finish({ publishWriteUp: [] });
+    await waitFor(() => expect(button('Publish')).toBeEnabled());
+    expect(sent(spy)).toHaveLength(1);
+  });
+
+  it('discards from the text, saying so while it does', async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    const { spy, onDiscarded } = read(one('Text'), {
+      DiscardWriteUp: () => new Promise((resolve) => (finish = resolve)),
+    });
+    fireEvent.click(button('Discard draft'));
+    expect(button('Discarding…')).toBeDisabled();
+    expect(button('Publish')).toBeDisabled();
+    await waitFor(() => expect(sent(spy)).toEqual([['DiscardWriteUp', { id: 'suspicion' }]]));
+    finish({ discardWriteUp: true });
+    await waitFor(() => expect(onDiscarded).toHaveBeenCalled());
+  });
+
+  it('goes back to the text from the fields with Read, which a running call holds', async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    read(one('Text'), { DraftWriteUp: () => new Promise((resolve) => (finish = resolve)) });
+    fireEvent.click(button('Edit'));
+    fireEvent.click(button('Draft again'));
+    expect(button('Read')).toBeDisabled();
+    finish({ draftWriteUp: { sections: one('Newer') } });
+    await waitFor(() => expect(button('Read')).toBeEnabled());
+    fireEvent.click(button('Read'));
+    expect(within(sheet()).queryByLabelText('Heading')).toBeNull();
+    expect(within(sheet()).getByText('Newer')).toBeInTheDocument();
+  });
+
+  it('is a modal dialog, with the tool ideas under the sections unless the game has no pad', () => {
+    read(one('Text'));
+    expect(sheet()).toHaveAttribute('aria-modal', 'true');
+    fireEvent.click(button('Edit'));
+    expect(within(sheet()).getByLabelText('Ideas for tools')).toBeInTheDocument();
+    cleanup();
+    read(one('Text'), {}, { hasToolIdeas: false });
+    fireEvent.click(button('Edit'));
+    expect(within(sheet()).queryByLabelText('Ideas for tools')).toBeNull();
   });
 });

@@ -37,6 +37,11 @@ describe('pickRandom', () => {
     expect(pickRandom(pool, 'a', first)).toBe('b');
   });
 
+  it('excludes nothing when nothing is excluded, even an undefined item in the pool', () => {
+    expect(pickRandom<string | undefined>([undefined, 'a'], undefined, first)).toBeUndefined();
+    expect(pickRandom<string | undefined>(['a', undefined], undefined, last)).toBeUndefined();
+  });
+
   it('falls back to the first pool element when every item equals exclude', () => {
     const pool = ['a', 'a', 'a'];
     expect(pickRandom(pool, 'a', last)).toBe('a');
@@ -466,5 +471,243 @@ describe('RandomPicker in the phone bar', () => {
     const { container } = renderPicker(<RandomPicker variant="bar" hidden />);
     expect(screen.queryByRole('button', { name: 'Pick for us' })).not.toBeInTheDocument();
     expect(container.querySelector('.phone-action')).toHaveAttribute('hidden');
+  });
+});
+
+describe('RandomPicker spins, settles and starts over', () => {
+  const POOL = SHELF.filter((g) => !g.subgames?.length).slice(0, 3);
+  let random: MockInstance<typeof Math.random>;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    random = vi.spyOn(Math, 'random').mockReturnValue(0);
+  });
+  afterEach(() => {
+    random.mockRestore();
+    vi.useRealTimers();
+  });
+
+  function renderAt(url = '/', collection = POOL, over: Partial<React.ComponentProps<typeof CollectionFixture>> = {}) {
+    return render(
+      <MemoryRouter initialEntries={[url]}>
+        <CollectionFixture collection={collection} {...over}>
+          <FilterProvider>
+            <RandomPicker />
+          </FilterProvider>
+        </CollectionFixture>
+      </MemoryRouter>,
+    );
+  }
+  const trigger = () => screen.getByRole('button', { name: /^Pick for us$/ });
+  const pick = () => act(() => fireEvent.click(trigger()));
+  const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+  /** The name the card shows right now, spinning or settled. */
+  const shownName = () => document.querySelector('.pick-card .font-display')!.textContent;
+  const liveRegion = () => document.querySelector('[aria-live="polite"][aria-atomic="true"]')!.textContent;
+
+  it('flips through the games while it spins, never showing the same one twice running', () => {
+    renderAt();
+    pick();
+    const first = shownName();
+    advance(75);
+    // Math.random is 0, so only leaving out the game just shown moves it on.
+    const second = shownName();
+    expect(second).not.toBe(first);
+    advance(75);
+    expect(shownName()).toBe(first);
+  });
+
+  it('opens on a game other than the one just offered when picking again', () => {
+    renderAt();
+    pick();
+    const first = shownName();
+    advance(2000);
+    expect(screen.getByRole('dialog')).toHaveAccessibleName(`Tonight, play — ${first}`);
+    act(() => fireEvent.click(screen.getByRole('button', { name: 'Pick again' })));
+    expect(shownName()).not.toBe(first);
+  });
+
+  it('opens a pick after closing on a fresh start, not one that leaves out the last game shown', () => {
+    renderAt();
+    pick();
+    const first = shownName();
+    advance(2000);
+    act(() => fireEvent.click(screen.getByRole('button', { name: 'Close' })));
+    pick();
+    expect(shownName()).toBe(first);
+  });
+
+  it('gives the card a tabindex of -1, so it can hold focus without being a stop', () => {
+    renderAt();
+    pick();
+    expect(screen.getByRole('dialog')).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('keeps one spin going: closing or leaving stops it, and picking again restarts it rather than adding another', () => {
+    const setSpy = vi.spyOn(window, 'setTimeout');
+    const clearSpy = vi.spyOn(window, 'clearTimeout');
+    // The pending tick: the last timer the picker set for its tick.
+    const pendingTick = () => {
+      const i = setSpy.mock.calls.map((c) => c[1]).lastIndexOf(75);
+      return setSpy.mock.results[i].value as unknown;
+    };
+    const { unmount } = renderAt();
+    pick();
+    // Nothing was pending to stop at the first pick.
+    expect(clearSpy).not.toHaveBeenCalledWith(null);
+    advance(100);
+    const first = pendingTick();
+    clearSpy.mockClear();
+    // The button is still there under the dialog: pressing it again sets the pending tick aside.
+    pick();
+    expect(clearSpy).toHaveBeenCalledWith(first);
+    expect(clearSpy).toHaveBeenCalledTimes(1);
+    advance(2000);
+    expect(screen.queryByText('Spinning…')).toBeNull();
+
+    // Settled: nothing is pending, so closing stops nothing.
+    clearSpy.mockClear();
+    act(() => fireEvent.click(screen.getByRole('button', { name: 'Close' })));
+    expect(clearSpy).not.toHaveBeenCalled();
+
+    pick();
+    advance(100);
+    const second = pendingTick();
+    clearSpy.mockClear();
+    act(() => fireEvent.click(screen.getByRole('button', { name: 'Close' })));
+    expect(clearSpy).toHaveBeenCalledWith(second);
+    const ticks = setSpy.mock.calls.filter((c) => c[1] === 75).length;
+    advance(3000);
+    expect(setSpy.mock.calls.filter((c) => c[1] === 75).length).toBe(ticks);
+
+    pick();
+    advance(100);
+    const third = pendingTick();
+    clearSpy.mockClear();
+    unmount();
+    expect(clearSpy).toHaveBeenCalledWith(third);
+  });
+
+  it('settles on the tick that reaches the spin time, not one after', () => {
+    renderAt();
+    pick();
+    // The clock jumps so the next tick comes exactly 1.4 seconds after the pick.
+    vi.setSystemTime(Date.now() + 1325);
+    advance(75);
+    expect(screen.queryByText('Spinning…')).toBeNull();
+  });
+
+  it('is still spinning a tick before the spin time', () => {
+    renderAt();
+    pick();
+    vi.setSystemTime(Date.now() + 1324);
+    advance(75);
+    expect(screen.getByText('Spinning…')).toBeInTheDocument();
+  });
+
+  it('works through every game before offering one again, then starts over without the one just shown', () => {
+    // Math.random is 0.5: the middle of what is left. Three games P0 P1 P2 are
+    // offered as P1, P2, P0; the fourth pick starts over from the others than P0.
+    random.mockReturnValue(0.5);
+    renderAt();
+    const names: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      pick();
+      advance(2000);
+      names.push(screen.getByRole('dialog').getAttribute('aria-label')!.replace('Tonight, play — ', ''));
+      act(() => fireEvent.click(screen.getByRole('button', { name: 'Close' })));
+    }
+    expect(new Set(names.slice(0, 3)).size).toBe(3);
+    expect(names[3]).toBe(names[1]);
+  });
+
+  it('offers the only game again and again, without trouble', () => {
+    renderAt('/', POOL.slice(0, 1));
+    for (let i = 0; i < 3; i++) {
+      pick();
+      advance(2000);
+      expect(screen.getByRole('dialog')).toHaveAccessibleName(`Tonight, play — ${POOL[0].name}`);
+      act(() => fireEvent.click(screen.getByRole('button', { name: 'Close' })));
+    }
+  });
+
+  it('only announces a pick once it is settled, and not once it is closed', () => {
+    renderAt();
+    expect(liveRegion()).toBe('');
+    pick();
+    const first = shownName();
+    expect(liveRegion()).toBe('');
+    advance(2000);
+    expect(liveRegion()).toBe(`Tonight, play — ${first}`);
+    act(() => fireEvent.click(screen.getByRole('button', { name: 'Close' })));
+    expect(liveRegion()).toBe('');
+  });
+
+  it('shows a spinning card its own game, never the add-on a settled pick before it had', () => {
+    renderAt('/?q=Euchre', SHELF);
+    pick();
+    advance(2000);
+    expect(screen.getByText('Played with the Card Deck')).toBeInTheDocument();
+    const euchre = SHELF.find((g) => g.slug === 'card-deck')!.subgames!.find((s) => s.name === 'Euchre')!;
+    const deck = SHELF.find((g) => g.slug === 'card-deck')!;
+    expect(euchre.players).not.toBe(deck.players);
+    act(() => fireEvent.click(screen.getByRole('button', { name: 'Pick again' })));
+    expect(screen.getByText('Spinning…')).toBeInTheDocument();
+    expect(screen.getByText(`${deck.players} players`)).toBeInTheDocument();
+    expect(screen.queryByText('Played with the Card Deck')).not.toBeInTheDocument();
+  });
+
+  it('keeps what it settled on when Pick again is pressed after the filters left nothing', () => {
+    render(
+      <MemoryRouter>
+        <CollectionFixture collection={POOL}>
+          <FilterProvider>
+            <FilterBar />
+            <RandomPicker />
+          </FilterProvider>
+        </CollectionFixture>
+      </MemoryRouter>,
+    );
+    pick();
+    const first = shownName();
+    advance(2000);
+    act(() => fireEvent.change(screen.getByPlaceholderText('Search games...'), { target: { value: '__nothing__' } }));
+    act(() => fireEvent.click(screen.getByRole('button', { name: 'Pick again' })));
+    expect(screen.queryByText('Spinning…')).toBeNull();
+    expect(screen.getByRole('dialog')).toHaveAccessibleName(`Tonight, play — ${first}`);
+  });
+
+  it('says what a pick fits: the players alone, the time alone, and both', () => {
+    const { unmount } = renderAt('/?p=4');
+    pick();
+    advance(2000);
+    expect(screen.getByText(/^Fits 4 players · (one of \d+ games|the only match)$/)).toBeInTheDocument();
+    unmount();
+    const duration = renderAt('/?d=15', SHELF);
+    pick();
+    advance(2000);
+    expect(screen.getByText(/^Fits up to 15 min · (one of \d+ games|the only match)$/)).toBeInTheDocument();
+    duration.unmount();
+    renderAt('/', POOL);
+    pick();
+    advance(2000);
+    expect(screen.getByText(`One of ${POOL.length} games`)).toBeInTheDocument();
+  });
+
+  it("seats a game of more than one as its players, and a header button has neither the bar's dice nor its size", () => {
+    renderAt('/?q=Azul', SHELF);
+    pick();
+    advance(2000);
+    const azul = SHELF.find((g) => g.name === 'Azul')!;
+    expect(azul.players).not.toBe('1');
+    expect(screen.getByText(`${azul.players} players`)).toBeInTheDocument();
+    expect(trigger().querySelector('svg')).toBeNull();
+    expect(trigger()).not.toHaveClass('phone-action');
+  });
+
+  it('blames the filters for a disabled button only once the collection is in', () => {
+    renderAt('/', [], { collectionStatus: 'loading' });
+    expect(trigger()).toBeDisabled();
+    expect(trigger()).not.toHaveAttribute('title');
   });
 });

@@ -6,10 +6,10 @@ vi.mock('../client/auth', () => ({
   signInWithGoogle: vi.fn(async () => ({ ok: true })),
   signInWithPasskey: vi.fn(async () => ({ ok: true })),
 }));
-import { screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { act, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import EmailedDecisionPage from '../components/EmailedDecisionPage';
 import { AuthContext } from '../context/authContextValue';
-import { signInWithGoogle, signedInEmail } from '../client/auth';
+import { signInWithGoogle, signInWithPasskey, signedInEmail } from '../client/auth';
 import { GAME_MAX, GAME_MIN } from '../data/suggestionLimits';
 import { renderRouted } from './routed';
 import { gqlError, operations, stubGraphql, type Handlers } from './helpers/graphqlFetch';
@@ -302,5 +302,249 @@ describe('EmailedDecisionPage', () => {
     expect(sent(spy, 'DecideByLink')).toHaveLength(1);
     // No preview (no lookup configured): no details, so the server looks it up.
     expect(sent(spy, 'DecideByLink')[0].variables).not.toHaveProperty('details');
+  });
+});
+
+/** A promise the test settles by hand. */
+function gate<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
+
+describe('EmailedDecisionPage: its loading, its refusals and its sign-in', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const signedOut = (path = '/approve?id=sug-aaaaaa') => {
+    const refresh = vi.fn(async () => {});
+    renderRouted(
+      <AuthContext.Provider value={{ admin: false, loaded: true, refresh }}>
+        <EmailedDecisionPage />
+      </AuthContext.Provider>,
+      [path],
+      path.split('?')[0],
+    );
+    return refresh;
+  };
+  const google = () => screen.getByRole('button', { name: /Google/ });
+  const passkey = () => screen.getByRole('button', { name: /passkey/ });
+
+  it.each([
+    ['/approve', 'Approve a suggestion'],
+    ['/deny', 'Deny a suggestion'],
+  ])('waits for the session before reading anything at %s', (path, title) => {
+    const spy = api();
+    renderRouted(
+      <AuthContext.Provider value={{ admin: true, loaded: false, refresh: vi.fn(async () => {}) }}>
+        <EmailedDecisionPage />
+      </AuthContext.Provider>,
+      [`${path}?id=sug-aaaaaa`],
+      path,
+    );
+    expect(screen.getByRole('heading', { name: title })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Loading…');
+    expect(operations(spy)).toEqual([]);
+  });
+
+  it.each([
+    ['/approve', 'Approve a suggestion'],
+    ['/deny', 'Deny a suggestion'],
+  ])("says it is loading the suggestion, under the decision's own title, at %s", async (path, title) => {
+    const held = gate<unknown>();
+    stubGraphql({ EmailedSuggestion: () => held.promise });
+    renderRouted(asOwner(), [`${path}?id=sug-aaaaaa`], path);
+    expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Loading…');
+    expect(screen.queryByRole('button', { name: /^(Approve|Deny)$/ })).not.toBeInTheDocument();
+  });
+
+  it('shows the sign-in only once it knows nobody is signed in, and no failure before one', async () => {
+    const held = gate<string | null>();
+    vi.mocked(signedInEmail).mockReturnValueOnce(held.promise);
+    signedOut();
+    expect(screen.getByRole('status')).toHaveTextContent('Loading…');
+    expect(screen.queryByRole('button', { name: /Google/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /passkey/ })).not.toBeInTheDocument();
+    await act(async () => held.resolve(null));
+    expect(google()).toBeEnabled();
+    expect(passkey()).toBeEnabled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('keeps Google busy once it has left for Google, and offers nothing else meanwhile', async () => {
+    const held = gate<{ ok: boolean }>();
+    vi.mocked(signInWithGoogle).mockReturnValueOnce(held.promise as ReturnType<typeof signInWithGoogle>);
+    signedOut();
+    await screen.findByRole('button', { name: 'Sign in with Google' });
+    fireEvent.click(google());
+    expect(screen.getByRole('button', { name: 'Opening Google…' })).toBeDisabled();
+    expect(passkey()).toBeDisabled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await act(async () => held.resolve({ ok: true }));
+    expect(screen.getByRole('button', { name: 'Opening Google…' })).toBeDisabled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('says when Google did not start, frees the buttons, and takes the failure back on the next try', async () => {
+    const first = gate<{ ok: boolean }>();
+    const second = gate<{ ok: boolean }>();
+    vi.mocked(signInWithGoogle)
+      .mockReturnValueOnce(first.promise as ReturnType<typeof signInWithGoogle>)
+      .mockReturnValueOnce(second.promise as ReturnType<typeof signInWithGoogle>);
+    signedOut();
+    await screen.findByRole('button', { name: 'Sign in with Google' });
+    fireEvent.click(google());
+    await act(async () => first.resolve({ ok: false }));
+    expect(screen.getByRole('alert')).toHaveTextContent("That didn't sign you in. Try again.");
+    expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeEnabled();
+    expect(passkey()).toBeEnabled();
+    fireEvent.click(google());
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Opening Google…' })).toBeDisabled();
+  });
+
+  it('signs in with a passkey: busy while it runs, the session refreshed when it works', async () => {
+    const held = gate<{ ok: boolean }>();
+    vi.mocked(signInWithPasskey).mockReturnValueOnce(held.promise as ReturnType<typeof signInWithPasskey>);
+    const refresh = signedOut();
+    await screen.findByRole('button', { name: 'Sign in with a passkey' });
+    fireEvent.click(passkey());
+    expect(screen.getByRole('button', { name: 'Signing in…' })).toBeDisabled();
+    expect(google()).toBeDisabled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await act(async () => held.resolve({ ok: true }));
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Sign in with a passkey' })).toBeEnabled();
+    expect(google()).toBeEnabled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('says when the passkey did not sign in, frees the buttons, and takes it back on the next try', async () => {
+    const second = gate<{ ok: boolean }>();
+    vi.mocked(signInWithPasskey)
+      .mockResolvedValueOnce({ ok: false, code: 'X' })
+      .mockReturnValueOnce(second.promise as ReturnType<typeof signInWithPasskey>);
+    const refresh = signedOut();
+    await screen.findByRole('button', { name: 'Sign in with a passkey' });
+    fireEvent.click(passkey());
+    expect(await screen.findByRole('alert')).toHaveTextContent("That didn't sign you in. Try again.");
+    expect(refresh).not.toHaveBeenCalled();
+    expect(passkey()).toBeEnabled();
+    expect(google()).toBeEnabled();
+    fireEvent.click(passkey());
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('says what stopped a decision only as it was said: a code without its status is a link problem, a status is only for its own code', async () => {
+    for (const [refusal, title, text] of [
+      [gqlError('The link is not valid', 'ALREADY_DECIDED', 409), 'Something went wrong', 'The link is not valid'],
+      [
+        gqlError('Arkham Horror is already on the list', 'CONFLICT', 409, { status: 'denied' }),
+        'Already on the list',
+        'Arkham Horror is already on the list. Nothing changed.',
+      ],
+      [
+        gqlError('the game must be 2–80 characters', 'BAD_NAME', 400),
+        'Name not recognised',
+        'the game must be 2–80 characters Go back and try again.',
+      ],
+    ] as const) {
+      api({ decided: refusal });
+      approve();
+      fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
+      expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent(text);
+      document.body.innerHTML = '';
+    }
+  });
+
+  it('shows no suggestion of an earlier address once the page moves to another name, and asks for the new one', async () => {
+    const calls: Array<{ vars: Record<string, unknown>; signal?: AbortSignal; answer: (v: unknown) => void }> = [];
+    stubGraphql({
+      EmailedSuggestion: (vars, init) =>
+        new Promise((resolve) => calls.push({ vars, signal: init?.signal ?? undefined, answer: resolve })),
+    });
+    const router = visit('/approve?id=sug-aaaaaa&game=First');
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0].signal?.aborted).toBe(false);
+    await act(async () => {
+      await router.navigate('/approve?id=sug-aaaaaa&game=Second');
+    });
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls[0].signal?.aborted).toBe(true);
+    expect(calls[1].vars).toEqual({ id: 'sug-aaaaaa', game: 'Second' });
+    await act(async () => calls[1].answer({ emailedSuggestion: { suggestion: MISSPELT, preview: null } }));
+    expect(await screen.findByRole('heading', { name: 'Approve Second?' })).toBeInTheDocument();
+    // The first lookup's answer comes last, and means nothing now.
+    await act(async () =>
+      calls[0].answer({
+        emailedSuggestion: { suggestion: { ...MISSPELT, name: 'Stale' }, preview: null },
+      }),
+    );
+    expect(screen.getByRole('heading', { name: 'Approve Second?' })).toBeInTheDocument();
+    expect(screen.queryByText('Stale')).not.toBeInTheDocument();
+    expect(screen.getByText('Robin', { selector: 'strong' })).toBeInTheDocument();
+  });
+
+  it('shows the old suggestion no longer than it takes to ask for the corrected name', async () => {
+    const second = gate<unknown>();
+    let calls = 0;
+    stubGraphql({
+      EmailedSuggestion: () =>
+        ++calls === 1 ? { emailedSuggestion: { suggestion: MISSPELT, preview: null } } : second.promise,
+    });
+    approve();
+    const box = await screen.findByRole('textbox', { name: 'Wrong game? Correct the name and look it up again.' });
+    fireEvent.change(box, { target: { value: 'Arkham Horror' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Look up' }));
+    expect(await screen.findByRole('heading', { name: 'Approve a suggestion' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Loading…');
+    expect(screen.queryByText('Robin')).not.toBeInTheDocument();
+  });
+
+  it('is a form that looks the name up without leaving the page', async () => {
+    api();
+    approve();
+    const box = await screen.findByRole('textbox', { name: 'Wrong game? Correct the name and look it up again.' });
+    expect(fireEvent.submit(box.closest('form')!)).toBe(false);
+  });
+
+  it('says on a denial only who suggested it, whatever name the address carries, and what BoardGameGeek has only when it found it', async () => {
+    api({ preview: () => ({ outcome: 'NO_MATCH', details: null }) });
+    visit('/deny?id=sug-aaaaaa&game=Something+Else');
+    expect(await screen.findByRole('heading', { name: 'Deny Arkham Horry?' })).toBeInTheDocument();
+    expect(screen.getByText('Robin', { selector: 'strong' }).parentElement).toHaveTextContent(/^Suggested by Robin$/);
+    expect(screen.queryByText(/had no match/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^BoardGameGeek/)).not.toBeInTheDocument();
+  });
+
+  it('shows a card only for a lookup that found something, and a line only for one that found nothing', async () => {
+    api({ preview: () => ({ outcome: 'FOUND', details: null }) });
+    approve();
+    expect(await screen.findByRole('button', { name: 'Approve' })).toBeInTheDocument();
+    expect(screen.queryByText(/BoardGameGeek/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('presentation')).not.toBeInTheDocument();
+    document.body.innerHTML = '';
+
+    api({ preview: () => ({ outcome: 'NO_MATCH', details: ARKHAM_FOUND }) });
+    approve();
+    expect(await screen.findByText(/^BoardGameGeek had no match for “Arkham Horry”/)).toBeInTheDocument();
+    expect(screen.queryByText('Investigate Arkham.')).not.toBeInTheDocument();
+  });
+
+  it("colours Approve as the page's filled button and Deny as a danger one", async () => {
+    api();
+    approve();
+    const approveButton = await screen.findByRole('button', { name: 'Approve' });
+    expect(approveButton).toHaveClass('bg-blue-fill', 'text-on-fill', 'h-11', 'w-full');
+    expect(approveButton).not.toHaveClass('bg-danger-bg');
+    document.body.innerHTML = '';
+    api();
+    deny();
+    const denyButton = await screen.findByRole('button', { name: 'Deny' });
+    expect(denyButton).toHaveClass('bg-danger-bg', 'text-danger-fg', 'border-danger-border', 'h-11', 'w-full');
+    expect(denyButton).not.toHaveClass('bg-blue-fill');
   });
 });

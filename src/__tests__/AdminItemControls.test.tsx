@@ -114,4 +114,60 @@ describe('AdminItemControls', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('owner sign-in required');
     expect(reload).not.toHaveBeenCalled();
   });
+
+  /** A promise the test settles by hand. */
+  const gate = <T,>() => {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>((r) => {
+      resolve = r;
+    });
+    return { promise, resolve };
+  };
+
+  it('holds the answer while a removal is out, asks the API once, and frees it when refused', async () => {
+    const held = gate<unknown>();
+    const spy = stubGraphql({ RemoveGame: () => held.promise });
+    renderControls();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Root' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, remove' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Yes, remove' })).toBeDisabled());
+    expect(screen.getByRole('button', { name: 'Keep it' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, remove' }));
+    held.resolve(gqlError('owner sign-in required', 'FORBIDDEN', 403));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(operations(spy)).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Yes, remove' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Keep it' })).toBeEnabled();
+  });
+
+  it('clears the last refusal when it tries again, and when the bin is pressed', async () => {
+    const second = gate<unknown>();
+    let calls = 0;
+    stubGraphql({
+      RemoveGame: () => {
+        calls += 1;
+        return calls === 1 ? gqlError('Root was moved just now', 'CONFLICT', 409) : second.promise;
+      },
+    });
+    renderControls();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Root' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, remove' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, remove' }));
+    await waitFor(() => expect(calls).toBe(2));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    second.resolve(gqlError('Still no', 'CONFLICT', 409));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Still no');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Root' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('keeps no line under its buttons until there is a question or a refusal to put in it', () => {
+    const { container } = renderControls();
+    expect(container.querySelector('.basis-full')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Root' }));
+    expect(container.querySelector('.basis-full')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep it' }));
+    expect(container.querySelector('.basis-full')).toBeNull();
+  });
 });

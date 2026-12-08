@@ -91,7 +91,9 @@ describe('ThemeToggle', () => {
     const radio = (name: string) => screen.getByRole('radio', { name });
     expect(screen.getAllByRole('radio').map((r) => r.tabIndex)).toEqual([0, -1, -1]);
 
-    fireEvent.keyDown(radio('Match system'), { key: 'ArrowRight' });
+    // The arrow is the toggle's, so the page doesn't scroll with it; any other key is left alone.
+    expect(fireEvent.keyDown(radio('Match system'), { key: 'a' })).toBe(true);
+    expect(fireEvent.keyDown(radio('Match system'), { key: 'ArrowRight' })).toBe(false);
     expect(radio('Light')).toHaveFocus();
     expect(radio('Light')).toHaveAttribute('aria-checked', 'true');
     expect(document.documentElement.dataset.theme).toBe('light');

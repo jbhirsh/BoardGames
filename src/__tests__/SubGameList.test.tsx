@@ -203,4 +203,35 @@ describe('flat', () => {
     for (const li of items) expect(li).not.toHaveClass('border');
     expect(items[1]).toHaveClass('not-first:border-t');
   });
+  it('boxes each game on the surface by default, and on the page’s own colour inside a list row', () => {
+    const { unmount } = render(
+      <MemoryRouter>
+        <FilterProvider>
+          <SubGameList game={deckGame as WithSubs} />
+        </FilterProvider>
+      </MemoryRouter>,
+    );
+    for (const li of screen.getAllByRole('listitem')) {
+      expect(li).toHaveClass('border', 'rounded-control', 'bg-surface');
+      expect(li).not.toHaveClass('bg-bg');
+      expect(li).not.toHaveClass('not-first:border-t');
+    }
+    unmount();
+    render(
+      <MemoryRouter>
+        <FilterProvider>
+          <SubGameList game={deckGame as WithSubs} inRow />
+        </FilterProvider>
+      </MemoryRouter>,
+    );
+    for (const li of screen.getAllByRole('listitem')) expect(li).toHaveClass('border', 'bg-bg');
+  });
+
+  it('shows no awards for a game that has none recorded', () => {
+    const [first] = addonGame.subgames!;
+    const bare = { ...first, awards: undefined };
+    renderList({ ...addonGame, subgames: [bare] });
+    expect(screen.queryByRole('button', { name: /award/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('listitem')).not.toHaveTextContent(/Stryker|award/i);
+  });
 });

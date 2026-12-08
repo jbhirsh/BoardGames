@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, within, act } from '@testing-library/react';
+import { render, screen, fireEvent, within, act, cleanup, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, type Location } from 'react-router';
 import RulesPage from '../components/RulesPage';
 import { FilterProvider } from '../context/FilterContext';
@@ -10,6 +10,8 @@ import { PROBE_MS, type SaveState } from '../pdfjs/saved';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { COLLECTION } from './helpers/collection';
 import { CollectionFixture } from './helpers/GamesFixture';
+import { SHELF } from './helpers/collection';
+import { createMemoryRouter, RouterProvider } from 'react-router';
 
 /** The Download PDF link's name: its words, then its size once known. */
 const DOWNLOAD = /^Download PDF( \d+(\.\d)? [KM]B)?$/;
@@ -20,7 +22,12 @@ const entryState = (router: { state: { location: Location<unknown> } }): unknown
 // pdf.js needs a real browser; PdfReader.test.tsx covers the reader itself.
 // This one says it has failed when a test sets `reader.fails`, and throws
 // for a rulebook whose path holds `reader.broken`.
-const reader = vi.hoisted(() => ({ fails: false, broken: 'vampire' as string | null }));
+const reader = vi.hoisted(() => ({
+  fails: false,
+  broken: 'vampire' as string | null,
+  // Each reader's way to say it failed, for a test that has one fail late.
+  failers: [] as Array<{ src: string; fail: () => void }>,
+}));
 vi.mock('../components/PdfReader', async () => {
   const { useEffect } = await import('react');
   return {
@@ -42,6 +49,11 @@ vi.mock('../components/PdfReader', async () => {
       if (reader.broken !== null && src.includes(reader.broken)) throw new Error('reader broke');
       useEffect(() => {
         if (reader.fails) onFail?.(src);
+        const failer = { src, fail: () => onFail?.(src) };
+        reader.failers.push(failer);
+        return () => {
+          reader.failers.splice(reader.failers.indexOf(failer), 1);
+        };
       }, [onFail, src]);
       return (
         <section
@@ -971,6 +983,7 @@ describe("RulesPage's reader", () => {
     );
     ask();
     await screen.findByRole('link', { name: 'Cities & Knights p. 4' });
+    await act(async () => {});
     expect(screen.getByRole('region', { name: 'Cities & Knights rules' })).toHaveAttribute('data-warm', '');
   });
 
@@ -1437,5 +1450,225 @@ describe("RulesPage's reader", () => {
       expect(await screen.findByRole('status')).toHaveTextContent(/Tap Save for offline next time/);
       expect(screen.queryByRole('button', { name: /^Save/ })).not.toBeInTheDocument();
     });
+  });
+});
+
+describe("RulesPage's pieces", () => {
+  const headWith = () =>
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, headers: new Headers() } as Response);
+  const heads = (spy: ReturnType<typeof headWith>) =>
+    spy.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === 'HEAD').map(([url]) => url);
+  const renderWith = (path: string, over: Partial<React.ComponentProps<typeof CollectionFixture>> = {}) =>
+    render(
+      <CollectionFixture {...over}>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route
+              path="/rules/:slug/:part?"
+              element={
+                <FilterProvider>
+                  <RulesPage />
+                </FilterProvider>
+              }
+            />
+          </Routes>
+        </MemoryRouter>
+      </CollectionFixture>,
+    );
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    reader.fails = false;
+    reader.broken = 'vampire';
+  });
+
+  it('asks the network about no PDF for a game it does not have, nor for a tab it does not have', () => {
+    const spy = headWith();
+    renderWith('/rules/does-not-exist');
+    expect(screen.getByText('Game not found')).toBeInTheDocument();
+    expect(spy).not.toHaveBeenCalled();
+    cleanup();
+    renderWith('/rules/catan/no-such-tab');
+    expect(heads(spy)).not.toContain('');
+    expect(heads(spy).every((url) => String(url).startsWith('/rules/'))).toBe(true);
+  });
+
+  it('waits behind the rules header while the collection loads, and says so when it never came', () => {
+    renderWith('/rules/catan', { collection: [], comingSoon: [], collectionStatus: 'loading' });
+    expect(screen.queryByText('Game not found')).not.toBeInTheDocument();
+    expect(screen.queryByText(/The rules didn't load/)).not.toBeInTheDocument();
+    expect(screen.getByRole('banner')).toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('says the rules did not load when the collection failed, and tries again on a tap', () => {
+    const reload = vi.fn();
+    renderWith('/rules/catan', { collection: [], comingSoon: [], collectionStatus: 'failed', reload });
+    const note = screen.getByText("The rules didn't load. Check your connection and try again.");
+    expect(note.closest('.notice')).toHaveClass('notice-error');
+    expect(screen.queryByText('Game not found')).not.toBeInTheDocument();
+    expect(document.title).toBe('Rules · The Game Room');
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('links to the table timer from a game that has a preset, and only there', () => {
+    headWith();
+    const timed = SHELF.find((g) => g.slug === 'taboo')!;
+    renderWith(`/rules/${timed.slug}`);
+    expect(screen.getByRole('link', { name: 'Start the timer' })).toHaveAttribute('href', '/timer/taboo');
+    cleanup();
+    renderWith('/rules/catan');
+    expect(screen.queryByRole('link', { name: 'Start the timer' })).toBeNull();
+  });
+
+  it('names the download by its size only where the build knows it', async () => {
+    headWith();
+    const azul = SHELF.find((g) => g.slug === 'azul')!;
+    const unsized = { ...azul, rulesBytes: undefined };
+    renderWith('/rules/azul', { collection: SHELF.map((g) => (g.slug === 'azul' ? unsized : g)) });
+    await screen.findByRole('region', { name: 'Azul rules' });
+    expect(screen.getByRole('link', { name: 'Download PDF' })).toBeInTheDocument();
+    expect(document.getElementById('rules-download-size')).toBeNull();
+    cleanup();
+    renderWith('/rules/azul');
+    await screen.findByRole('region', { name: 'Azul rules' });
+    expect(document.getElementById('rules-download-size')).toHaveTextContent(/^1\.5 MB$/);
+  });
+
+  it('passes the reader only a quote that is words', async () => {
+    headWith();
+    const at = (quote: unknown) =>
+      render(
+        <CollectionFixture>
+          <MemoryRouter initialEntries={[{ pathname: '/rules/catan', search: '?page=3', state: { quote } }]}>
+            <Routes>
+              <Route
+                path="/rules/:slug/:part?"
+                element={
+                  <FilterProvider>
+                    <RulesPage />
+                  </FilterProvider>
+                }
+              />
+            </Routes>
+          </MemoryRouter>
+        </CollectionFixture>,
+      );
+    at(42);
+    expect(await screen.findByRole('region', { name: 'Catan rules' })).not.toHaveAttribute('data-quote');
+    cleanup();
+    at('');
+    expect(await screen.findByRole('region', { name: 'Catan rules' })).not.toHaveAttribute('data-quote');
+    cleanup();
+    at('roll a 7');
+    expect(await screen.findByRole('region', { name: 'Catan rules' })).toHaveAttribute('data-quote', 'roll a 7');
+  });
+
+  it('keeps its reader through the network coming back when nothing had failed', async () => {
+    headWith();
+    renderWith('/rules/catan');
+    const shown = await screen.findByRole('region', { name: 'Catan rules' });
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+    expect(screen.getByRole('region', { name: 'Catan rules' })).toBe(shown);
+  });
+
+  it('stops listening for the network once the failed rulebook loads, and asks about the PDF afresh as it retries', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const spy = headWith();
+    reader.broken = 'catan';
+    const remove = vi.spyOn(window, 'removeEventListener');
+    renderWith('/rules/catan');
+    await screen.findByText(/couldn’t be shown here/);
+    const before = heads(spy).length;
+    reader.broken = null;
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+    await screen.findByRole('region', { name: 'Catan rules' });
+    // The retry's own HEAD was sent as it began, whether or not the reader failed again.
+    expect(heads(spy).length).toBeGreaterThan(before);
+    expect(remove).toHaveBeenCalledWith('online', expect.any(Function));
+  });
+
+  it('judges a late failure of a tab left behind by its own HEAD, not the open tab’s', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const spy = headWith();
+    renderWith('/rules/catan');
+    await screen.findByRole('region', { name: 'Catan rules' });
+    const catan = reader.failers.find((f) => f.src === '/rules/catan.pdf')!;
+    fireEvent.click(
+      within(screen.getByRole('navigation', { name: 'Rulebooks' })).getByRole('link', { name: /Cities & Knights/ }),
+    );
+    await screen.findByRole('region', { name: /Cities & Knights rules/ });
+    const asked = heads(spy).filter((url) => url === '/rules/catan.pdf').length;
+    await act(async () => catan.fail());
+    expect(heads(spy).filter((url) => url === '/rules/catan.pdf').length).toBeGreaterThan(asked);
+  });
+
+  it('says no more of a failure than it knows, once the tab is left for one that is not there', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    headWith();
+    reader.broken = 'catan';
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/rules/:slug/:part?',
+          element: (
+            <FilterProvider>
+              <RulesPage />
+            </FilterProvider>
+          ),
+        },
+      ],
+      { initialEntries: ['/rules/catan'] },
+    );
+    render(
+      <CollectionFixture>
+        <RouterProvider router={router} />
+      </CollectionFixture>,
+    );
+    await screen.findByText(/couldn’t be shown here/);
+    await act(async () => {
+      await router.navigate('/rules/catan/no-such-tab');
+    });
+    await waitFor(() => expect(router.state.location.pathname).toBe('/rules/catan'));
+  });
+
+  it('keeps the last saved answer while the tab and the network change together', async () => {
+    const OFFLINE = "You're offline — the assistant needs a connection.";
+    headWith();
+    const container = Object.assign(new EventTarget(), { controller: { postMessage: () => {} } });
+    Object.defineProperty(navigator, 'serviceWorker', { value: container, configurable: true });
+    let answer: (saved: boolean) => void = () => {};
+    vi.stubGlobal('caches', {
+      match: (src: string) =>
+        src === '/rules/catan.pdf'
+          ? Promise.resolve(undefined)
+          : new Promise((resolve) => {
+              answer = (saved) => resolve(saved ? new Response('%PDF') : undefined);
+            }),
+    });
+    renderWith('/rules/catan');
+    await screen.findByRole('region', { name: 'Catan rules' });
+    fireEvent.click(screen.getByRole('button', { name: /ai rules assistant/i }));
+    await act(async () => {});
+    const says = () =>
+      screen.getByPlaceholderText('Ask a rules question...').closest('form')!.previousElementSibling as HTMLElement;
+    // Both change in one step: this tab's rulebook is asked after, and the browser goes offline.
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    act(() => {
+      fireEvent.click(
+        within(screen.getByRole('navigation', { name: 'Rulebooks' })).getByRole('link', { name: /Cities & Knights/ }),
+      );
+      window.dispatchEvent(new Event('offline'));
+    });
+    await screen.findByRole('region', { name: /Cities & Knights rules/ });
+    // The last answer (Catan is not saved) stands until the new one comes.
+    expect(says()).toHaveTextContent(new RegExp(`^${OFFLINE}$`));
+    await act(async () => answer(false));
+    delete (navigator as { serviceWorker?: unknown }).serviceWorker;
   });
 });

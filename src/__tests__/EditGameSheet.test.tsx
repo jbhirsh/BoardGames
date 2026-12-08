@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import EditGameSheet from '../components/EditGameSheet';
 import { GamesContext } from '../context/gamesContextValue';
 import { fromGame, fromWishlist, minutesChip, minutesFrom, playersChip, type EditTarget } from '../utils/editTarget';
@@ -363,5 +363,338 @@ describe('EditGameSheet', () => {
     const picker = await screen.findByRole('dialog', { name: /Box art/ });
     fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => expect(picker).not.toBeInTheDocument());
+  });
+});
+
+describe('EditGameSheet, what it sends and shows', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const editStubs = { ...stubs, EditGame: () => ({ editGame: { id: 'root' } }) };
+  const edits = (spy: ReturnType<typeof stubGraphql>) => operations(spy).filter((o) => o.operationName === 'EditGame');
+  const moves = (spy: ReturnType<typeof stubGraphql>) => operations(spy).filter((o) => o.operationName === 'MoveGame');
+  const detailsOf = (spy: ReturnType<typeof stubGraphql>) =>
+    (edits(spy).at(-1)?.variables as { details: Record<string, unknown> }).details;
+  const save = (sheet: HTMLElement) => fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
+  const found = (over: object = {}) => ({
+    bggId: 5,
+    name: 'Root',
+    year: 2018,
+    min: 3,
+    max: 5,
+    mins: 100,
+    desc: 'A new line.',
+    kw: [],
+    img: '/art/picked.webp',
+    weight: null,
+    section: 'two-player',
+    summary: 's',
+    honours: [],
+    ...over,
+  });
+  const pickGame = async (sheet: HTMLElement, details: object) => {
+    fireEvent.click(within(sheet).getByRole('button', { name: /^BoardGameGeek/ }));
+    const link = screen.getByRole('dialog', { name: 'BoardGameGeek' });
+    fireEvent.submit(within(link).getByRole('searchbox').closest('form')!);
+    fireEvent.click(await screen.findByRole('button', { name: /^Use Root/ }));
+    expect(details).toBeDefined();
+  };
+  const preview = (details: object) => ({
+    PreviewGame: () => ({ previewGame: { outcome: 'FOUND', details, matches: null } }),
+  });
+
+  it('is a modal dialog only a script focuses, and draws the link icon', () => {
+    stubGraphql(stubs);
+    const { sheet } = renderSheet();
+    expect(sheet).toHaveAttribute('aria-modal', 'true');
+    expect(sheet).toHaveAttribute('tabindex', '-1');
+    expect(
+      within(sheet)
+        .getByRole('button', { name: /^BoardGameGeek/ })
+        .querySelector('svg'),
+    ).not.toBeNull();
+  });
+
+  it('sends trimmed words, the short line only when it changed, and no BoardGameGeek id it already has', async () => {
+    const spy = stubGraphql(editStubs);
+    const { sheet, onClose } = renderSheet(fromWishlist({ ...item, desc: 'Woodland war.' }));
+    fireEvent.change(within(sheet).getByRole('textbox', { name: 'Name' }), { target: { value: '  Root  ' } });
+    save(sheet);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(edits(spy)[0].variables).toMatchObject({ game: 'Root', details: { desc: 'Woodland war.' } });
+    expect(detailsOf(spy)).not.toHaveProperty('short');
+    expect(detailsOf(spy)).not.toHaveProperty('bgg');
+    expect(detailsOf(spy)).not.toHaveProperty('art');
+    fireEvent.change(within(sheet).getByRole('textbox', { name: 'Short description' }), {
+      target: { value: '  Woods.  ' },
+    });
+    save(sheet);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(2));
+    expect(detailsOf(spy)).toMatchObject({ short: 'Woods.' });
+  });
+
+  it('takes players, time, the line and the id from a game picked at BoardGameGeek, and sends them', async () => {
+    const spy = stubGraphql({ ...editStubs, ...preview(found()) });
+    const { sheet, onClose } = renderSheet();
+    await pickGame(sheet, found());
+    expect(within(sheet).getByRole('button', { name: '3–5 players' })).toBeInTheDocument();
+    // The shortest was 60 and the new game's only time is 100: both ends follow it.
+    expect(within(sheet).getByRole('button', { name: '100 min' })).toBeInTheDocument();
+    expect(within(sheet).getByRole('button', { name: 'BoardGameGeek: matched (5)' })).toBeInTheDocument();
+    expect(sheet.querySelector('img')).toHaveAttribute('src', '/art/picked.webp');
+    save(sheet);
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(detailsOf(spy)).toMatchObject({ min: 3, max: 5, mins: 100, from: 100, desc: 'A new line.', bgg: '5' });
+  });
+
+  it('sends no BoardGameGeek id when the game picked is the one it has', async () => {
+    const spy = stubGraphql({ ...editStubs, ...preview(found({ bggId: 237182 })) });
+    const { sheet, onClose } = renderSheet();
+    await pickGame(sheet, found());
+    save(sheet);
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(detailsOf(spy)).not.toHaveProperty('bgg');
+  });
+
+  it('sends the cover framed in the box art picker, and shows it on the sheet', async () => {
+    const spy = stubGraphql({
+      ...editStubs,
+      BoxArtCovers: () => ({
+        boxArtCovers: {
+          outcome: 'found',
+          covers: [{ imageId: 7, thumbnail: '/t/pic7.jpg', name: 'Edition', year: 2020, main: false }],
+        },
+      }),
+    });
+    const { sheet, onClose } = renderSheet();
+    expect(sheet.querySelector('img')).toBeNull();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Change box art for Root' }));
+    fireEvent.click(await screen.findByRole('radio', { name: 'Edition (2020)' }));
+    const frame = await screen.findByRole('slider');
+    const image = frame.querySelector('img')!;
+    Object.defineProperty(image, 'naturalWidth', { value: 600 });
+    Object.defineProperty(image, 'naturalHeight', { value: 900 });
+    fireEvent.load(image);
+    expect(sheet.querySelector('img')).toHaveAttribute('src', '/t/pic7.jpg');
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog', { name: 'Box art' })).not.toBeInTheDocument();
+    save(sheet);
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(detailsOf(spy)).toMatchObject({ art: { imageId: 7, zoom: 0.5, x: 0.5, y: 0.2 } });
+  });
+
+  it('names the box art picker for the name as typed, or the game’s own when it is blank', async () => {
+    stubGraphql({
+      ...stubs,
+      BoxArtCovers: () => ({
+        boxArtCovers: {
+          outcome: 'found',
+          covers: [{ imageId: 7, thumbnail: '/t/pic7.jpg', name: 'Edition', year: 2020, main: false }],
+        },
+      }),
+    });
+    const { sheet } = renderSheet();
+    const name = within(sheet).getByRole('textbox', { name: 'Name' });
+    fireEvent.change(name, { target: { value: '  Branch  ' } });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Change box art for Root' }));
+    expect(await screen.findByRole('radiogroup', { name: 'Box art for Branch' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    fireEvent.change(name, { target: { value: '   ' } });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Change box art for Root' }));
+    expect(await screen.findByRole('radiogroup', { name: 'Box art for Root' })).toBeInTheDocument();
+  });
+
+  it('closes the BoardGameGeek and minutes sheets from their Done, and shows the cover only when it has one', () => {
+    stubGraphql(stubs);
+    const { sheet } = renderSheet({ ...fromWishlist(item), img: '/art/root.webp' });
+    expect(sheet.querySelector('img')).toHaveAttribute('src', '/art/root.webp');
+    fireEvent.click(within(sheet).getByRole('button', { name: /^BoardGameGeek/ }));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'BoardGameGeek' })).getByRole('button', { name: 'Done' }),
+    );
+    expect(screen.queryByRole('dialog', { name: 'BoardGameGeek' })).not.toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole('button', { name: '60–90 min' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Minutes' })).getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog', { name: 'Minutes' })).not.toBeInTheDocument();
+  });
+
+  it('moves only the end that is pushed past the other', () => {
+    stubGraphql(stubs);
+    const { sheet } = renderSheet();
+    fireEvent.click(within(sheet).getByRole('button', { name: '2–4 players' }));
+    const players = within(screen.getByRole('dialog', { name: 'Players' }));
+    fireEvent.click(players.getByRole('button', { name: 'More fewest' }));
+    expect(within(sheet).getByRole('button', { name: '3–4 players' })).toBeInTheDocument();
+    fireEvent.click(players.getByRole('button', { name: 'Less most' }));
+    expect(within(sheet).getByRole('button', { name: '3 players' })).toBeInTheDocument();
+    fireEvent.click(players.getByRole('button', { name: 'More most' }));
+    fireEvent.click(players.getByRole('button', { name: 'Less fewest' }));
+    expect(within(sheet).getByRole('button', { name: '2–4 players' })).toBeInTheDocument();
+    fireEvent.click(players.getByRole('button', { name: 'Close Players' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: '60–90 min' }));
+    const minutes = within(screen.getByRole('dialog', { name: 'Minutes' }));
+    fireEvent.click(minutes.getByRole('button', { name: 'More shortest' }));
+    expect(within(sheet).getByRole('button', { name: '65–90 min' })).toBeInTheDocument();
+    fireEvent.click(minutes.getByRole('button', { name: 'Less longest' }));
+    expect(within(sheet).getByRole('button', { name: '65–85 min' })).toBeInTheDocument();
+  });
+
+  it('offers a game its own place and those after it, and no others', () => {
+    stubGraphql(stubs);
+    const { sheet } = renderSheet();
+    const radio = (name: string) => within(sheet).getByRole('radio', { name });
+    expect(radio('Wishlist')).toBeEnabled();
+    expect(radio('Coming soon')).not.toBeChecked();
+    expect(radio('Collection')).not.toBeChecked();
+    expect(radio('Coming soon')).toBeEnabled();
+    cleanup();
+    const onTheWay = renderSheet({ ...fromWishlist(item), place: 'arriving' }).sheet;
+    expect(within(onTheWay).getByRole('radio', { name: 'Wishlist' })).toBeDisabled();
+    expect(within(onTheWay).getByRole('radio', { name: 'Coming soon' })).toBeEnabled();
+    expect(within(onTheWay).getByRole('radio', { name: 'Collection' })).toBeEnabled();
+    cleanup();
+    const owned = renderSheet({ ...fromWishlist(item), place: 'owned' }).sheet;
+    expect(within(owned).getByRole('radio', { name: 'Coming soon' })).toBeDisabled();
+    expect(within(owned).getByRole('radio', { name: 'Collection' })).toBeEnabled();
+  });
+
+  it('says what is missing for each thing alone, and nothing when it has them all or has not moved', () => {
+    stubGraphql(stubs);
+    const needs = (over: Partial<EditTarget>, to = 'Collection') => {
+      const { sheet } = renderSheet({ ...fromWishlist(item), img: '/art/root.webp', ...over });
+      fireEvent.click(within(sheet).getByRole('radio', { name: to }));
+      const notice = within(sheet).queryByText(/^Needs/);
+      cleanup();
+      return notice?.textContent ?? null;
+    };
+    expect(needs({ max: 0 })).toBe('Needs players first');
+    expect(needs({ mins: 0 })).toBe('Needs minutes first');
+    expect(needs({ img: undefined })).toBe('Needs box art first');
+    expect(needs({})).toBeNull();
+    expect(needs({ max: 0 }, 'Wishlist')).toBeNull();
+  });
+
+  it('shows the Arrives date as a short day, and none for a date not yet set', () => {
+    stubGraphql(stubs);
+    const onTheWay = { ...fromWishlist(item), place: 'arriving' as const, arriving: '2026-12-24' };
+    const { sheet } = renderSheet(onTheWay);
+    expect(within(sheet).getByText('Dec 24')).toBeInTheDocument();
+    cleanup();
+    const bare = renderSheet({ ...onTheWay, arriving: '' }).sheet;
+    expect(within(bare).queryByText(/^[A-Z][a-z]{2} \d+$/)).not.toBeInTheDocument();
+    expect(within(bare).getByLabelText('Arrives')).toHaveValue('');
+  });
+
+  it('leaves the date out of the edit of a game that is only moving to Coming soon, and out of a move to the collection', async () => {
+    const spy = stubGraphql({
+      ...editStubs,
+      MoveGame: () => ({ moveGame: { id: 'root', status: 'ARRIVING' } }),
+    });
+    const { sheet, onClose } = renderSheet();
+    fireEvent.click(within(sheet).getByRole('radio', { name: 'Coming soon' }));
+    save(sheet);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(edits(spy)[0].variables).not.toHaveProperty('arriving');
+    expect(moves(spy)[0].variables).toEqual({ id: 'root', to: 'ARRIVING', arriving: null });
+    fireEvent.change(within(sheet).getByLabelText('Arrives'), { target: { value: '2026-12-24' } });
+    fireEvent.click(within(sheet).getByRole('radio', { name: 'Collection' }));
+    save(sheet);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(2));
+    expect(edits(spy)[1].variables).not.toHaveProperty('arriving');
+    expect(moves(spy)[1].variables).toEqual({ id: 'root', to: 'OWNED', arriving: null });
+  });
+
+  it('holds Save while it saves, says so, and sends once however often it is submitted', async () => {
+    let finish!: (answer: unknown) => void;
+    const spy = stubGraphql({
+      ...stubs,
+      EditGame: () => new Promise((resolve) => (finish = resolve)),
+    });
+    const { sheet, onClose } = renderSheet();
+    const form = within(sheet).getByRole('form', { name: 'Game details' });
+    expect(fireEvent.submit(form)).toBe(false);
+    await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Saving…' })).toBeDisabled());
+    expect(within(sheet).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    fireEvent.submit(form);
+    finish({ editGame: { id: 'root' } });
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(edits(spy)).toHaveLength(1);
+  });
+
+  it('frees Save after a refusal, and clears the error as the next try starts', async () => {
+    const second = new Promise(() => undefined);
+    let calls = 0;
+    stubGraphql({
+      ...stubs,
+      EditGame: () => {
+        calls += 1;
+        return calls === 1 ? gqlError('owner sign-in required', 'FORBIDDEN', 403) : second;
+      },
+    });
+    const { sheet } = renderSheet();
+    save(sheet);
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent('owner sign-in required');
+    expect(within(sheet).getByRole('button', { name: 'Save' })).toBeEnabled();
+    save(sheet);
+    await waitFor(() => expect(calls).toBe(2));
+    expect(within(sheet).queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('frees Save after a refused move', async () => {
+    stubGraphql({
+      ...stubs,
+      EditGame: () => ({ editGame: { id: 'root' } }),
+      MoveGame: () => gqlError('Not now', 'CONFLICT', 409),
+    });
+    const { sheet } = renderSheet();
+    fireEvent.click(within(sheet).getByRole('radio', { name: 'Coming soon' }));
+    save(sheet);
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent("Saved, but it didn't move: Not now");
+    expect(within(sheet).getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  it('leaves Enter in other fields alone, and Enter in the name from adding a line', () => {
+    stubGraphql(stubs);
+    const { sheet } = renderSheet();
+    const name = within(sheet).getByLabelText('Name');
+    expect(fireEvent.keyDown(name, { key: 'a' })).toBe(true);
+    expect(fireEvent.keyDown(name, { key: 'Enter' })).toBe(false);
+  });
+
+  it('trims the description it sends, and sends a short line only when its words changed', async () => {
+    const spy = stubGraphql(editStubs);
+    const { sheet, onClose } = renderSheet(fromWishlist({ ...item, blurb: '  Woodland war.  ', short: 'Woods' }));
+    fireEvent.change(within(sheet).getByRole('textbox', { name: 'Short description' }), {
+      target: { value: 'Woods  ' },
+    });
+    save(sheet);
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(detailsOf(spy)).toMatchObject({ desc: 'Woodland war.' });
+    expect(detailsOf(spy)).not.toHaveProperty('short');
+  });
+
+  it('keeps the cover picked for a game when the game picked again is the same one', async () => {
+    const spy = stubGraphql({
+      ...editStubs,
+      ...preview(found({ bggId: 237182 })),
+      BoxArtCovers: () => ({
+        boxArtCovers: {
+          outcome: 'found',
+          covers: [{ imageId: 7, thumbnail: '/t/pic7.jpg', name: 'Edition', year: 2020, main: false }],
+        },
+      }),
+    });
+    const { sheet, onClose } = renderSheet();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Change box art for Root' }));
+    fireEvent.click(await screen.findByRole('radio', { name: 'Edition (2020)' }));
+    const image = (await screen.findByRole('slider')).querySelector('img')!;
+    Object.defineProperty(image, 'naturalWidth', { value: 600 });
+    Object.defineProperty(image, 'naturalHeight', { value: 900 });
+    fireEvent.load(image);
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await pickGame(sheet, found());
+    expect(sheet.querySelector('img')).toHaveAttribute('src', '/t/pic7.jpg');
+    save(sheet);
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(detailsOf(spy)).toMatchObject({ art: { imageId: 7 } });
   });
 });

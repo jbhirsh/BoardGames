@@ -54,6 +54,25 @@ describe('the three dropdown buttons', () => {
     expect(screen.getByRole('button', { name: 'Shuffle' })).toBeInTheDocument();
   });
 
+  it('ticks the chosen way alone, and the Who menu closes after either choice', () => {
+    render(<FirstPlayerPicker />);
+    press(/Way to pick/);
+    for (const b of screen.getAllByRole('button', { pressed: true })) expect(b.querySelector('svg')).not.toBeNull();
+    const unchosen = screen.getAllByRole('button', { pressed: false });
+    expect(unchosen.length).toBeGreaterThan(0);
+    for (const b of unchosen) expect(b.querySelector('svg')).toBeNull();
+    press('Cards');
+
+    press(/Who: Individual/);
+    press('Team');
+    expect(screen.queryByRole('button', { name: 'Individual' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Team' })).not.toBeInTheDocument();
+    press(/Who: Team/);
+    press('Individual');
+    expect(screen.queryByRole('button', { name: 'Individual' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Team' })).not.toBeInTheDocument();
+  });
+
   it('drops Fingers, and falls back to the wheel, when there are more than 5 players', () => {
     render(<FirstPlayerPicker random={rolls(0)} />);
     choose(/Way to pick/, 'Fingers');

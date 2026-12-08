@@ -89,4 +89,16 @@ describe('VoteButton', () => {
     rerender(<VoteButton compact itemName="Splendor" voteCount={4} voted onClick={() => {}} />);
     expect(screen.getByRole('button', { name: 'Voted for Splendor (4 votes)' })).toHaveTextContent(/^♥4$/);
   });
+  it('sits as a card’s full button by default, as a list row’s in a table, and smaller beside the owner’s tools', () => {
+    const { rerender } = render(<VoteButton itemName="Splendor" voteCount={0} voted={false} onClick={() => {}} />);
+    const btn = () => screen.getByRole('button');
+    expect(btn()).toHaveClass('min-w-[8.4em]', 'px-3', 'max-sm:min-w-[8em]');
+    rerender(<VoteButton inTable itemName="Splendor" voteCount={0} voted={false} onClick={() => {}} />);
+    expect(btn()).toHaveClass('min-w-[8.4em]', 'px-3');
+    expect(btn()).not.toHaveClass('max-sm:min-w-[8em]');
+    expect(btn()).not.toHaveClass('vote-btn--compact');
+    rerender(<VoteButton small itemName="Splendor" voteCount={0} voted={false} onClick={() => {}} />);
+    expect(btn()).toHaveClass('vote-btn--compact', 'px-2.5');
+    expect(btn()).not.toHaveClass('max-sm:min-w-[8em]');
+  });
 });
