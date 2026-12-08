@@ -25,6 +25,8 @@ import { useJustWon } from '../hooks/useWin';
 import { TEAM_TEXT } from './timerClasses';
 import { finishedNewGameClass, nameInputClass, panelClass, quietButtonClass, wideNextClass } from './scorePadClasses';
 
+/** Seconds left at which the timer pill turns amber and blinks. */
+const WARN_SECONDS = 10;
 const pillClass = 'relative flex h-8 w-29 items-stretch rounded-full text-[16px] font-semibold tabular-nums';
 const pillPartClass =
   "relative flex cursor-pointer items-center justify-center after:absolute after:-inset-y-1.5 after:content-[''] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue";
@@ -144,7 +146,10 @@ export default function TeamPad({ game }: { game: TeamGameId }) {
   const running = timer.timer.status === 'running';
   const idle = timer.timer.status === 'idle';
   const done = timer.timer.status === 'done';
-  const time = clock(idle ? rules.seconds : secondsLeft(timer.timer, timer.now));
+  const left = secondsLeft(timer.timer, timer.now);
+  // The last 10 seconds of a running turn: amber, blinking, before it goes red.
+  const warning = running && left <= WARN_SECONDS;
+  const time = clock(idle ? rules.seconds : left);
   const bump = (i: number, by: 1 | -1) =>
     setSave({ ...save, draft: save.draft.map((n, j) => (j === i ? Math.min(MAX_COUNT, Math.max(0, n + by)) : n)) });
   const lastTurn = standing.over ? false : save.two && save.log.length === 2 * save.turns - 1;
@@ -229,7 +234,7 @@ export default function TeamPad({ game }: { game: TeamGameId }) {
             <span
               role="group"
               aria-label="Timer"
-              className={`${pillClass} ${done ? 'bg-bad-tint/12 text-error-fg' : 'bg-blue-bg text-blue'}`}
+              className={`${pillClass} ${done ? 'bg-bad-tint/12 text-error-fg' : warning ? 'animate-time-warn bg-warn-bg text-warn-fg' : 'bg-blue-bg text-blue'}`}
             >
               <button
                 type="button"
