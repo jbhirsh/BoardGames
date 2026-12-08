@@ -626,6 +626,16 @@ describe('editGame', () => {
     });
   });
 
+  it('keeps an hours label when the sheet sends the times it was opened with', async () => {
+    await seed(db.db, { gameRows: [curated({ id: 'long', name: 'Long', bggId: 1, dur: '1–8 hrs', minutes: 480 })] });
+    expect(
+      await editedRow(deps(), { id: 'long', details: { from: 480, mins: 480, short: 'A new line' } }),
+    ).toMatchObject({
+      minutes: 480,
+      dur: '1–8 hrs',
+    });
+  });
+
   it('keeps a playing time range with its label, and the short end under the long one (#456)', async () => {
     expect(await editedRow(deps(), { id: 'seti', details: { from: 30, mins: 45 } })).toMatchObject({
       minutes: 45,

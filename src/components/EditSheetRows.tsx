@@ -194,23 +194,23 @@ export function RulebookRow({ target }: { target: EditTarget }) {
   const [error, setError] = useState<string | null>(null);
   const [published, setPublished] = useState(false);
 
+  // The run is read when the sheet opens: nothing polls.
   useEffect(() => {
-    if (target.rules) return;
     const abort = new AbortController();
     void loadRun(target.id, abort.signal).then((result) => {
       if (abort.signal.aborted) return;
       if (result.ok) setRun(result.data);
       else {
-        setRun(NO_RUN);
+        setRun((was) => was ?? NO_RUN);
         setError(result.error);
       }
     });
     return () => abort.abort();
-  }, [target.id, target.rules]);
+  }, [target.id]);
 
   const previewed = run?.state === 'succeeded' && run.jobs.some((j) => j.name === 'preview' && j.state === 'succeeded');
   useEffect(() => {
-    if (target.rules || !previewed || review !== undefined) return;
+    if (!previewed || review !== undefined) return;
     const abort = new AbortController();
     void loadReview(target.id, abort.signal).then((result) => {
       if (abort.signal.aborted) return;
@@ -221,7 +221,7 @@ export function RulebookRow({ target }: { target: EditTarget }) {
       }
     });
     return () => abort.abort();
-  }, [target.id, target.rules, previewed, review]);
+  }, [target.id, previewed, review]);
 
   const going = busy || run?.state === 'running';
   const find = async () => {
@@ -252,18 +252,20 @@ export function RulebookRow({ target }: { target: EditTarget }) {
   };
 
   const size = target.rulesBytes === undefined ? '' : ` · ${(target.rulesBytes / 1048576).toFixed(1)} MB`;
+  // Why a search failed, in the job's own words, when it left any.
+  const why = run?.state === 'failed' ? run.jobs.find((j) => j.state === 'failed')?.summary : null;
   let state: ReactNode = 'None';
-  if (target.rules)
+  if (published) state = 'Publishing…';
+  else if (going) state = <span className="sr-only">Searching…</span>;
+  else if (review) state = 'Found one';
+  else if (run?.state === 'succeeded' && !target.rules) state = 'Nothing found';
+  else if (run?.state === 'failed' && !target.rules) state = why ? `Search failed: ${why}` : 'Search failed';
+  else if (target.rules)
     state = (
       <>
         {check}On the site{size}
       </>
     );
-  else if (published) state = 'Publishing…';
-  else if (going) state = 'Searching…';
-  else if (review) state = 'Found one';
-  else if (run?.state === 'succeeded') state = 'Nothing found';
-  else if (run?.state === 'failed') state = 'Search failed';
   return (
     <>
       <div className={rowClass}>
@@ -278,22 +280,33 @@ export function RulebookRow({ target }: { target: EditTarget }) {
           <button type="button" className={pillClass} aria-haspopup="dialog" onClick={() => setReviewing(true)}>
             Review
           </button>
+        ) : going ? (
+          <span className="flex size-8 flex-none items-center justify-center text-blue">{bigSpinner}</span>
         ) : (
-          !target.rules &&
-          !published &&
-          (going ? (
-            <span className="flex size-8 flex-none items-center justify-center text-blue">{bigSpinner}</span>
-          ) : (
-            <button
-              type="button"
-              className={`${pillClass} pr-3.5`}
-              disabled={run === null || !run.available}
-              onClick={() => void find()}
-            >
-              {magnifier}
-              Find
-            </button>
-          ))
+          !published && (
+            <>
+              {target.rules && (
+                <a
+                  className={pillClass}
+                  href={target.rules}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={`View the rulebook for ${target.name}`}
+                >
+                  View
+                </a>
+              )}
+              <button
+                type="button"
+                className={`${pillClass} pr-3.5`}
+                disabled={run === null || !run.available}
+                onClick={() => void find()}
+              >
+                {magnifier}
+                {target.rules ? 'Find again' : 'Find'}
+              </button>
+            </>
+          )
         )}
       </div>
       {run?.available === false && (

@@ -120,10 +120,9 @@ export default function EditGameSheet({ target, onClose }: Props) {
       id: target.id,
       game: name.trim(),
       details: {
-        min,
-        max,
-        mins,
-        from,
+        // Only what the owner changed: sending the times as they were would rewrite an hours label ("1–8 hrs") as minutes.
+        ...(min !== target.min || max !== target.max ? { min, max } : {}),
+        ...(mins !== target.mins || from !== target.from ? { mins, from } : {}),
         desc: desc.trim(),
         ...(short.trim() !== target.short ? { short: short.trim() } : {}),
         kw: [...kw],
@@ -319,12 +318,16 @@ export default function EditGameSheet({ target, onClose }: Props) {
             <label className="mb-1.5 block text-[12px] text-text2" htmlFor={`${uid}-short`}>
               Short description
             </label>
-            <input
+            <textarea
               id={`${uid}-short`}
-              className={`${fieldClass} h-11 w-full rounded-xl text-[14px]!`}
+              rows={1}
+              className={`${fieldClass} block field-sizing-content min-h-11 w-full resize-none rounded-xl py-2.5 text-[14px]! leading-5`}
               value={short}
               maxLength={SHORT_MAX}
-              onChange={(e) => setShort(e.target.value)}
+              onChange={(e) => setShort(e.target.value.replace(/\n/g, ' '))}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.preventDefault();
+              }}
             />
           </div>
 
