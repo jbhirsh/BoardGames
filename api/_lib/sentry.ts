@@ -88,7 +88,7 @@ function onlyListed<T>(headers: Record<string, T>, names: readonly string[]): Re
   return Object.fromEntries(Object.entries(headers).filter(([name]) => names.includes(name.toLowerCase())));
 }
 
-const HEADER_ATTRIBUTE = /^http\.(request|response)\.header\.(.+)$/;
+const HEADER_ATTRIBUTE = /^http\.(request|response)\.header\.([\s\S]+)$/;
 
 /** A span with its header attributes cut to the exact names listed, as scrubEvent does an event's. */
 function scrubSpan(span: StreamedSpan): StreamedSpan {

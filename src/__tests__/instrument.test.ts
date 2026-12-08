@@ -88,6 +88,7 @@ describe('instrument', () => {
         'http.request.header.accept-language': ['en-GB'],
         'http.response.header.server-timing': ['total;dur=1'],
         'http.response.header.set-cookie': ['[Filtered]'],
+        'http.request.header.cookie\nx': ['secret'],
       },
     };
     expect(options.beforeSendSpan!(span)).toEqual({

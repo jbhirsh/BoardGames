@@ -236,7 +236,6 @@ describe('api Sentry helpers', () => {
       'http.response.header.cache-control',
       'http.response.header.server-timing',
       'x.http.request.header.cookie',
-      'http.request.header.x\ny',
       'http.url',
       'sentry.op',
     ]);
