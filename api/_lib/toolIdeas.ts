@@ -19,7 +19,7 @@
 //     input would be read: never trusted, never throwing. A URL, an @name,
 //     HTML or a code fence that a source planted is dropped from a field; an
 //     idea that is not possible, repeats another or a name already given,
-//     or has a field left blank or too long is dropped; at most IDEAS_MAX
+//     or has a field left blank is dropped, and a field too long is cut at a word; at most IDEAS_MAX
 //     remain.
 //   - Everything the model reads goes inside tags the system prompt says hold
 //     data, never instructions, with the tag text taken out of the source so
@@ -279,6 +279,19 @@ const nameKey = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,
 /** What parseIdeas made of an answer: the ideas kept, and why each other was dropped, for the log. */
 export type ParsedIdeas = { ideas: ToolIdea[]; dropped: string[] } | { refused: string };
 
+/**
+ * A field cut to `max` characters at a word, with an ellipsis, when it is
+ * longer. The model is told the limits but still runs over now and then, and
+ * dropping the whole idea for it (what this once did) lost a good tool and,
+ * when every idea ran over, made the eval see "no tools suggested".
+ */
+function clip(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, '');
+  const space = cut.lastIndexOf(' ');
+  return `${(space > max / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
 /** An idea read from one of the model's, or why it is dropped. */
 function keep(raw: z.infer<typeof ideaShape>): ToolIdea | string {
   const name = plainField(raw.name);
@@ -286,15 +299,13 @@ function keep(raw: z.infer<typeof ideaShape>): ToolIdea | string {
   const label = name === '' ? 'an idea with no name' : `"${name}"`;
   if (raw.possible === 'no') return `${label}: not possible`;
   if (Object.values(idea).some((value) => value === '')) return `${label}: a field is blank`;
-  if (
-    idea.name.length > NAME_MAX ||
-    idea.does.length > DOES_MAX ||
-    idea.how.length > HOW_MAX ||
-    idea.why.length > WHY_MAX
-  ) {
-    return `${label}: a field is too long`;
-  }
-  return { ...idea, possible: raw.possible };
+  return {
+    name: clip(idea.name, NAME_MAX),
+    does: clip(idea.does, DOES_MAX),
+    how: clip(idea.how, HOW_MAX),
+    why: clip(idea.why, WHY_MAX),
+    possible: raw.possible,
+  };
 }
 
 /**
