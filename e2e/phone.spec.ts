@@ -401,6 +401,10 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(page.getByRole('button', { name: `Hide details for ${open}` })).toBeVisible();
       // Measured at rest: the row's expand shifts what sits under each line while it runs.
       await atRest(page);
+      // axe scrolls each line it measures into view, and the root scrolls
+      // smoothly: it measured a line mid-glide, over a hero cover, one run
+      // in a few dozen (#f2eadf under the text). Jump instead.
+      await page.addStyleTag({ content: 'html { scroll-behavior: auto !important; }' });
       await page.addScriptTag({ content: axe.source });
       const failures = await page.evaluate(async () => {
         const { axe: injected } = window as unknown as { axe: Axe };
