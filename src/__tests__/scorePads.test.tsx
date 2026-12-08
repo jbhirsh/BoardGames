@@ -1389,6 +1389,26 @@ describe('the team pad', () => {
     expect(screen.getByRole('button', { name: 'Start the timer' })).toHaveTextContent('1:00');
   });
 
+  it("turns the timer amber for its last 10 seconds, then red at time's up", () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      renderPage('/score/taboo');
+      click('Start');
+      fireEvent.click(screen.getByRole('button', { name: 'Start the timer' }));
+      const pill = screen.getByRole('group', { name: 'Timer' });
+      expect(pill).toHaveClass('bg-blue-bg');
+      act(() => vi.advanceTimersByTime(49_000));
+      expect(pill).toHaveClass('bg-blue-bg');
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(pill).toHaveClass('animate-time-warn', 'bg-warn-bg');
+      act(() => vi.advanceTimersByTime(10_000));
+      expect(pill).toHaveClass('bg-bad-tint/12');
+      expect(pill).not.toHaveClass('animate-time-warn');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('shows its Scoring Rules closed, with the rulebook pages', () => {
     renderPage('/score/taboo');
     click('Start');

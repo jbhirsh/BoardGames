@@ -230,6 +230,9 @@
      (under the 3 flashes a second that can trigger seizures); with reduced
      motion it holds steady, as the rule below ends every animation. */
   --animate-time-up: time-up 2s ease-in-out infinite;
+  /* A team pad's timer in its last 10 seconds: one soft blink a second, in
+     amber; with reduced motion the amber holds steady, as above. */
+  --animate-time-warn: time-warn 1s ease-in-out infinite;
   /* Hot potato's ring while the phone is passed round: it swells and
      settles slowly, so it is plain that something is going on. */
   --animate-potato-ring: potato-ring 1.6s ease-in-out infinite;
@@ -313,6 +316,11 @@
     }
     50% {
       box-shadow: 0 0 0 32px color-mix(in srgb, var(--color-blue-fill) 8%, transparent);
+    }
+  }
+  @keyframes time-warn {
+    50% {
+      opacity: 0.45;
     }
   }
   @keyframes time-up {
