@@ -4,7 +4,7 @@ import type { CollectionAnswer } from '../data/types';
 import { SCORE_PAD_KEYS } from '../data/scoreCalculators';
 import { rulebooks } from '../utils/rulebooks';
 import { TIMER_PRESETS } from '../data/timers';
-import { findGame, opensRulesPage, opensScorePad, opensTimer } from '../utils/subPages';
+import { findGame, opensFirstPlayer, opensRulesPage, opensScorePad, opensTimer } from '../utils/subPages';
 
 const LOADED: CollectionAnswer = { collection: SHELF, comingSoon: COMING_SOON, collectionStatus: 'loaded' };
 
@@ -67,4 +67,25 @@ describe('opensTimer', () => {
       expect(opensTimer(slug)).toBe(false);
     },
   );
+});
+
+describe('opensFirstPlayer', () => {
+  it('opens for every game of the collection, on the shelf or on its way', () => {
+    for (const game of COLLECTION) expect(opensFirstPlayer(game.slug, LOADED), game.slug).toBe(true);
+  });
+
+  it('opens the page for no game at all, whose address names none', () => {
+    expect(opensFirstPlayer(undefined, LOADED)).toBe(true);
+  });
+
+  it.each(['', 'no-such-game'])('opens no page for %j once the collection is in', (slug) => {
+    expect(opensFirstPlayer(slug, LOADED)).toBe(false);
+  });
+
+  it.each(['loading', 'failed'] as const)('opens any address while the collection is %s', (status) => {
+    const none: CollectionAnswer = { collection: [], comingSoon: [], collectionStatus: status };
+    expect(opensFirstPlayer('no-such-game', none)).toBe(true);
+    expect(opensFirstPlayer('catan', none)).toBe(true);
+    expect(opensFirstPlayer(undefined, none)).toBe(true);
+  });
 });

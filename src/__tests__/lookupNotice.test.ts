@@ -52,4 +52,16 @@ describe('lookupNotice', () => {
       "Approved, but “Root” couldn't be looked up: BoardGameGeek refused the request (check BGG_API_TOKEN). Fill in its details with Edit.",
     );
   });
+
+  it('asks the owner to choose when several games share the name, wherever it is shown', () => {
+    expect(lookupNotice('ambiguous', 'Root', 'preview')).toBe(
+      'BoardGameGeek has several games called “Root”. Choose the one you mean.',
+    );
+    expect(lookupNotice('ambiguous', 'Root', 'queue')).toBe(
+      'BoardGameGeek has several games called “Root”. Choose the one you mean.',
+    );
+    expect(lookupNotice('ambiguous', 'Root', 'approved')).toBe(
+      'Approved, but BoardGameGeek has several games called “Root”. Fill in its details with Edit.',
+    );
+  });
 });

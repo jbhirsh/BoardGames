@@ -382,6 +382,13 @@ describe('filterWishlist', () => {
     expect(found.map((w) => w.id)).toEqual(['sug-a']);
   });
 
+  it('searches past a suggestion that names no one', () => {
+    const nobody = { ...WISHLIST[0], id: 'sug-n', name: 'Mystery', desc: 'A puzzle.', suggestedBy: undefined };
+    const nulled = { ...nobody, id: 'sug-null', suggestedBy: null as unknown as string };
+    const found = filterWishlist([nobody, nulled], { ...initialFilterState, keywords: new Set(), search: 'alex' });
+    expect(found).toEqual([]);
+  });
+
   it('groups by wishlist type under the group sort', () => {
     const grouped = filterWishlist(WISHLIST, {
       ...initialFilterState,
@@ -640,6 +647,37 @@ describe('weight sort', () => {
 
   it('puts the heaviest first, a deck by its heaviest game, unknowns still last', () => {
     expect(names(sortGames([unknown, b, a, deck, c], 'weight-desc'))).toEqual(['Deck', 'A', 'B', 'C', 'Unknown']);
+  });
+
+  it.each([
+    ['weight-asc', ['B', 'A', 'Unknown']],
+    ['weight-desc', ['A', 'B', 'Unknown']],
+  ] as const)('keeps unknown weights last under %s whichever way round they start', (sort, expected) => {
+    for (const list of [
+      [unknown, a, b],
+      [unknown, b, a],
+      [a, unknown, b],
+      [b, unknown, a],
+      [a, b, unknown],
+      [b, a, unknown],
+    ])
+      expect(names(sortGames(list, sort))).toEqual(expected);
+  });
+
+  it('judges a deck by those of its games whose weight is known', () => {
+    const partly: Game = {
+      ...mediumGame,
+      name: 'Partly',
+      subgames: [
+        { ...card, name: 'Snap', weight: 1.1 },
+        { ...card, name: 'Unrated' },
+        { ...card, name: 'Bridge', weight: 3 },
+      ],
+    };
+    const middle = { ...longGame, name: 'Middle', weight: 2 };
+    expect(names(sortGames([middle, partly], 'weight-asc'))).toEqual(['Partly', 'Middle']);
+    expect(names(sortGames([partly, middle], 'weight-desc'))).toEqual(['Partly', 'Middle']);
+    expect(names(sortGames([middle, partly], 'weight-desc'))).toEqual(['Partly', 'Middle']);
   });
 });
 describe('isColumnSort', () => {

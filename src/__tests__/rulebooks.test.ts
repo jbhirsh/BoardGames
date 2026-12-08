@@ -367,3 +367,137 @@ describe('starterQuestions', () => {
     expect(starterQuestions(more, rulebooks(more)[1])[0]).toBe("What's new in Game 2?");
   });
 });
+
+describe('the rulebooks’ sizes', () => {
+  it('carry the bytes the games answer gives, on every kind of rulebook', () => {
+    const game: Game = {
+      ...quickGame,
+      rulesBytes: 100,
+      moreRules: [{ slug: 'g2', label: 'Game 2', pdf: '/rules/q.g2.pdf', bytes: 200 }],
+      subgames: [
+        sub({
+          slug: 'box',
+          kind: 'expansion',
+          rules: '/rules/q.box.pdf',
+          rulesBytes: 300,
+          moreRules: [{ slug: 'box-2', label: 'Box 2', pdf: '/rules/q.box-2.pdf', bytes: 400 }],
+        }),
+      ],
+    };
+    expect(rulebooks(game).map((b) => b.bytes)).toEqual([100, 200, 300, 400]);
+  });
+
+  it('leave bytes out where the answer gives none', () => {
+    const game: Game = {
+      ...quickGame,
+      moreRules: [{ slug: 'g2', label: 'Game 2', pdf: '/rules/q.g2.pdf' }],
+      subgames: [
+        sub({
+          slug: 'box',
+          kind: 'expansion',
+          rules: '/rules/q.box.pdf',
+          moreRules: [{ slug: 'box-2', label: 'Box 2', pdf: '/rules/q.box-2.pdf' }],
+        }),
+      ],
+    };
+    for (const book of rulebooks(game)) expect(Object.keys(book)).not.toContain('bytes');
+  });
+});
+
+describe('chatParts with several add-ons', () => {
+  it('finds the add-on a further rulebook belongs to, not the first with any further rulebooks', () => {
+    const rules = (slug: string) => `/rules/q.${slug}.pdf`;
+    const game: Game = {
+      ...quickGame,
+      subgames: [
+        sub({
+          slug: 'a',
+          kind: 'expansion',
+          rules: rules('a'),
+          moreRules: [
+            { slug: 'a-2', label: 'A 2', pdf: rules('a-2') },
+            { slug: 'a-3', label: 'A 3', pdf: rules('a-3') },
+          ],
+        }),
+        sub({
+          name: 'Box B',
+          slug: 'b',
+          min: 3,
+          max: 8,
+          kind: 'expansion',
+          rules: rules('b'),
+          moreRules: [
+            { slug: 'b-2', label: 'B 2', pdf: rules('b-2') },
+            { slug: 'b-3', label: 'B 3', pdf: rules('b-3') },
+          ],
+        }),
+      ],
+    };
+    const books = rulebooks(game);
+    const b2 = books.find((b) => b.part === 'b-2')!;
+    expect(chatParts(game, b2)).toEqual(['b', 'b-2']);
+    expect(starterQuestions(game, b2).slice(0, 2)).toEqual([
+      'What does B 2 change?',
+      'How do we set up for 4 players?',
+    ]);
+    const b = books.find((x) => x.part === 'b')!;
+    expect(chatParts(game, b)).toEqual(['b']);
+    expect(starterQuestions(game, b)[0]).toBe('What does Box B change?');
+  });
+});
+
+describe('chatScope wording', () => {
+  const more = (slug: string, label: string) => ({ slug, label, pdf: `/rules/q.${slug}.pdf` });
+
+  it('joins three or more rulebooks with commas and a last "and"', () => {
+    const game: Game = {
+      ...quickGame,
+      rulesLabel: 'Alpha',
+      moreRules: [more('beta', 'Beta'), more('gamma', 'Gamma'), more('delta', 'Delta')],
+    };
+    const books = rulebooks(game);
+    expect(chatScope(game, books[3])).toBe('Reading: Delta, plus Alpha, Beta and Gamma.');
+    expect(chatScope(game, books[2])).toBe('Reading: Gamma, plus Alpha and Beta.');
+  });
+
+  it('runs two-digit numbers together', () => {
+    const game: Game = {
+      ...quickGame,
+      rulesLabel: 'Game 8',
+      moreRules: [more('g9', 'Game 9'), more('g10', 'Game 10'), more('g11', 'Game 11'), more('g12', 'Game 12')],
+    };
+    expect(chatScope(game, rulebooks(game)[4])).toBe('Reading: Game 12, plus Game 8–11.');
+  });
+
+  it('only runs together labels with the same words before the number', () => {
+    const game: Game = {
+      ...quickGame,
+      rulesLabel: 'Game 1',
+      moreRules: [more('box-2', 'Box 2'), more('box-3', 'Box 3')],
+    };
+    expect(chatScope(game, rulebooks(game)[2])).toBe('Reading: Box 3, plus Game 1 and Box 2.');
+  });
+
+  it('leaves a label that only has a number inside it as it is', () => {
+    const game: Game = {
+      ...quickGame,
+      rulesLabel: 'Base',
+      moreRules: [more('x1', 'Game 1 Extra'), more('x2', 'Game 2 Extra'), more('x3', 'Game 3 Extra')],
+    };
+    expect(chatScope(game, rulebooks(game)[3])).toBe(
+      'Reading: Game 3 Extra, plus Base, Game 1 Extra and Game 2 Extra.',
+    );
+  });
+});
+
+describe('rulesPathFor for a deck that does not fit', () => {
+  it('keeps the overview even when a game inside it with a rulebook would seat the table', () => {
+    const deck: Game = {
+      ...quickGame,
+      min: 2,
+      max: 4,
+      subgames: [sub({ slug: 'big', kind: 'card-game', min: 5, max: 8, rules: '/rules/q.big.pdf' })],
+    };
+    expect(rulesPathFor(deck, { ...initialFilterState, players: 8 })).toBe('/rules/quick-game');
+  });
+});

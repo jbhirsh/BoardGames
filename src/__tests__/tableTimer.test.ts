@@ -80,7 +80,44 @@ describe('the table timer', () => {
   });
 });
 
+describe('the table timer, in the details', () => {
+  it('only ends a timer that is running, whatever else it carries', () => {
+    const stale = { status: 'paused', length: 30, leftMs: 1000, endsAt: 0 } as unknown as Parameters<typeof tick>[0];
+    expect(tick(stale, 5)).toBe(stale);
+    const idleStale = { status: 'idle', length: 30, endsAt: 0 } as unknown as Parameters<typeof tick>[0];
+    expect(tick(idleStale, 5)).toBe(idleStale);
+  });
+
+  it('draws nothing left of a turn with no length', () => {
+    expect(fractionLeft({ status: 'idle', length: 0 }, 0)).toBe(0);
+  });
+});
+
 describe('a timer read back from storage', () => {
+  it('takes only the fields of its own status', () => {
+    for (const bad of [
+      { status: 'bogus', length: 60, endsAt: 5 },
+      { status: 'bogus', length: 60, leftMs: 5 },
+      { status: 'paused', length: 60, endsAt: 5 },
+      { status: 'running', length: 60, leftMs: 5 },
+      { status: 'running', length: 60, endsAt: Infinity },
+      { status: 'running', length: 60, endsAt: NaN },
+      { status: 'paused', length: 60, leftMs: NaN },
+      { status: 'paused', length: 60, leftMs: 'soon' },
+    ])
+      expect(readTimer(bad), JSON.stringify(bad)).toBeNull();
+    expect(readTimer({ status: 'running', length: 60, endsAt: 5, leftMs: 9 })).toStrictEqual({
+      status: 'running',
+      length: 60,
+      endsAt: 5,
+    });
+    expect(readTimer({ status: 'paused', length: 60, leftMs: 0, endsAt: 9 })).toStrictEqual({
+      status: 'paused',
+      length: 60,
+      leftMs: 0,
+    });
+  });
+
   it('returns every state it can write', () => {
     for (const timer of [
       idle(60),

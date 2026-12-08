@@ -43,7 +43,20 @@ describe('resolvePick', () => {
   });
 
   it('falls back to the game when none of its games fit', () => {
-    expect(resolvePick(deckGame, at({ players: 3, duration: 15 }), first)).toEqual({ game: deckGame });
+    expect(resolvePick(deckGame, at({ players: 3, duration: 15 }), first)).toStrictEqual({ game: deckGame });
+  });
+
+  it('leaves a game with nothing inside as it is under any filter or search', () => {
+    expect(resolvePick(mediumGame, at({ players: 9, duration: 15, search: 'zzz' }), last)).toStrictEqual({
+      game: mediumGame,
+    });
+  });
+
+  it('ignores spaces round a search, and draws among the games it names', () => {
+    expect(resolvePick(deckGame, at({ search: ' presid ' }), first)).toEqual({ game: deckGame, sub: presidentSub });
+    // "e" is in both Speed and President.
+    expect(resolvePick(deckGame, at({ search: 'e' }), first)).toEqual({ game: deckGame, sub: speedSub });
+    expect(resolvePick(deckGame, at({ search: 'e' }), last)).toEqual({ game: deckGame, sub: presidentSub });
   });
 });
 

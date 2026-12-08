@@ -184,7 +184,8 @@ describe('api Sentry helpers', () => {
       request: { headers: { 'User-Agent': 'ua', Accept: 'a', 'Accept-Language': 'en', Cookie: 'c', 'X-Secret': 's' } },
     } as unknown as Sentry.ErrorEvent;
     const out = hooks().beforeSend(event) as unknown as typeof event & Record<string, unknown>;
-    expect(out).toMatchObject({
+    expect(out).toEqual({
+      type: undefined,
       message: 'asked by [Filtered]',
       exception: { values: [{ value: 'token=[Filtered] failed' }, { value: 'mail [Filtered]' }] },
       breadcrumbs: [

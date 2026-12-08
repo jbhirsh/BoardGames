@@ -115,6 +115,15 @@ describe('tieBreaks', () => {
     ]);
   });
 
+  it('names only the players level with each other, in each place, in order', () => {
+    expect(tieBreaks([p('Ana', 40, 5, 1), p('Ben', 40, 5, 1), p('Cleo', 40, 3, 3), p('Dev', 40, 2, 4)])).toEqual([
+      'Ana, Ben, Cleo and Dev tie on 40 VP; coins break the tie: Ana 5, Ben 5, Cleo 3, Dev 2. Ana and Ben still share 1st.',
+    ]);
+    expect(tieBreaks([p('Ana', 40, 5, 1), p('Ben', 40, 5, 1), p('Cleo', 40, 3, 3), p('Dev', 40, 3, 3)])).toEqual([
+      'Ana, Ben, Cleo and Dev tie on 40 VP; coins break the tie: Ana 5, Ben 5, Cleo 3, Dev 3. Ana and Ben still share 1st. Cleo and Dev still share 3rd.',
+    ]);
+  });
+
   it('notes each tied total separately', () => {
     expect(tieBreaks([p('Ana', 50, 4, 1), p('Ben', 50, 2, 2), p('Cleo', 30, 1, 3), p('Dev', 30, 1, 3)])).toHaveLength(
       2,

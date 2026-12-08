@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   MAX_FINGERS,
   clampPlayers,
+  fingerTeams,
   dealCards,
   pickFinger,
   pickIndex,
@@ -73,6 +74,37 @@ describe('the wheel', () => {
     // Four slices of 90 degrees: slice 1's middle is 135 degrees clockwise of the top, so the wheel turns the rest of the way round.
     expect(degrees % 360).toBe(360 - 135);
     expect(degrees).toBeGreaterThanOrEqual(4 * 360);
+  });
+});
+
+describe('more exact picks', () => {
+  it('times a potato between its limits by the random number', () => {
+    expect(potatoMs(() => 0.5)).toBe(25000);
+    expect(potatoMs(() => 0.5, 1000, 3000)).toBe(2000);
+    expect(potatoMs(() => 0.9999, 1000, 3000)).toBe(2999);
+  });
+
+  it('turns the wheel 4 to 7 whole turns more than the slice it stops on', () => {
+    // Four slices: slice 1's middle needs 225 degrees past a whole number of turns.
+    expect(spin(4, seq(0.3, 0)).degrees).toBe(4 * 360 + 225);
+    expect(spin(4, seq(0.3, 0.3)).degrees).toBe(5 * 360 + 225);
+    expect(spin(4, seq(0.3, 0.99)).degrees).toBe(7 * 360 + 225);
+  });
+
+  it('deals fingers into teams the way players are dealt', () => {
+    const teams = fingerTeams(5, 2, seq(0.3, 0.6, 0.1, 0.9));
+    expect(teams).toEqual(splitTeams(5, 2, seq(0.3, 0.6, 0.1, 0.9)));
+    expect(teams.filter((t) => t === 0)).toHaveLength(3);
+    expect(teams.filter((t) => t === 1)).toHaveLength(2);
+  });
+
+  it('shuffles with one draw for each player but the first', () => {
+    let draws = 0;
+    splitTeams(6, 3, () => {
+      draws++;
+      return 0.5;
+    });
+    expect(draws).toBe(5);
   });
 });
 

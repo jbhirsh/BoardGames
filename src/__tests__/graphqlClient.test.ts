@@ -44,6 +44,54 @@ describe('query', () => {
   });
 });
 
+describe('query and request, in the details', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('passes the abort signal along on a GET too, and none when it has none', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ data: { session: { admin: false } } }));
+    const controller = new AbortController();
+    await query(SessionDocument, {}, controller.signal);
+    expect(spy.mock.calls[0][1]?.signal).toBe(controller.signal);
+    await query(SessionDocument, {});
+    expect(spy.mock.calls[1][1]).not.toHaveProperty('signal');
+  });
+
+  /** A document as codegen writes one, from its text. */
+  const doc = (text: string) => ({ toString: () => text }) as never;
+
+  it('names the operation by the first word after query, mutation or subscription, however spaced', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ data: {} }));
+    await request(doc('query   Spaced { x }'), {});
+    await request(doc('mutation\nLine { x }'), {});
+    await request(doc('{ x }'), {});
+    const names = spy.mock.calls.map(
+      ([, init]) => (JSON.parse(String(init?.body)) as { operationName?: string }).operationName,
+    );
+    expect(names).toEqual(['Spaced', 'Line', undefined]);
+    await query(doc('{ x }'), {});
+    expect(new URL(String(spy.mock.calls[3][0]), 'https://x.example').searchParams.get('operationName')).toBe('');
+  });
+
+  it('takes only strings for a message, a code and a status, and only objects for errors', async () => {
+    const generic = 'Something went wrong. Try again in a minute.';
+    const spy = vi.spyOn(globalThis, 'fetch');
+    spy.mockResolvedValueOnce(json({ errors: [{ message: 42, extensions: { code: 7, status: { no: true } } }] }, 400));
+    expect(await request(SessionDocument, {})).toStrictEqual({
+      ok: false,
+      error: generic,
+      code: undefined,
+      status: undefined,
+    });
+    spy.mockResolvedValueOnce(json({ errors: ['junk', null, { message: 'the real one' }] }, 400));
+    expect(await request(SessionDocument, {})).toStrictEqual({
+      ok: false,
+      error: 'the real one',
+      code: undefined,
+      status: undefined,
+    });
+  });
+});
+
 describe('request', () => {
   afterEach(() => vi.restoreAllMocks());
 
@@ -162,6 +210,51 @@ describe('subscriptions over server-sent events', () => {
     ]);
   });
 
+  it('reads an answer that is not an object as an empty one', async () => {
+    for (const data of ['null', '"text"', '7']) {
+      const answers = [];
+      for await (const answer of readEvents(reader(`event: next\ndata: ${data}\n\n`))) answers.push(answer);
+      expect(answers, data).toStrictEqual([{ data: null, errors: [] }]);
+    }
+  });
+
+  it('ignores a comment line inside an event, and keeps a space that is part of the data', async () => {
+    const answers = [];
+    const text = 'event: next\n: a comment\ndata:{"data":{"askRules":"two  words"}}\n\n';
+    for await (const answer of readEvents(reader(text))) answers.push(answer);
+    expect(answers).toEqual([{ data: { askRules: 'two  words' }, errors: [] }]);
+  });
+
+  it('hands over each answer as its event arrives, and waits for the rest of a split one', async () => {
+    const encoder = new TextEncoder();
+    let stream!: ReadableStreamDefaultController<Uint8Array>;
+    const body = new ReadableStream<Uint8Array>({ start: (c) => void (stream = c) });
+    const answers = readEvents<{ askRules: string }>(body.getReader());
+    // One whole event, and half of the next.
+    stream.enqueue(encoder.encode(event({ data: { askRules: 'a' } }) + 'event: next\ndata: {"data":'));
+    expect(await answers.next()).toEqual({ done: false, value: { data: { askRules: 'a' }, errors: [] } });
+    const second = answers.next();
+    stream.enqueue(encoder.encode('{"askRules":"b"}}\n\n'));
+    expect(await second).toEqual({ done: false, value: { data: { askRules: 'b' }, errors: [] } });
+    stream.close();
+    expect(await answers.next()).toEqual({ done: true, value: undefined });
+  });
+
+  it('joins a character split between two reads', async () => {
+    const bytes = new TextEncoder().encode(event({ data: { askRules: 'café' } }));
+    const at = bytes.indexOf(0xc3) + 1;
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(bytes.slice(0, at));
+        c.enqueue(bytes.slice(at));
+        c.close();
+      },
+    });
+    const answers = [];
+    for await (const answer of readEvents(body.getReader())) answers.push(answer);
+    expect(answers).toEqual([{ data: { askRules: 'café' }, errors: [] }]);
+  });
+
   it("finds a refusal's code in an event stream or a JSON answer, and nothing in anything else", async () => {
     expect(
       await errorCode(new Response(event({ errors: [{ message: 'x', extensions: { code: 'DAILY_LIMIT' } }] }))),
@@ -178,6 +271,7 @@ describe("the page's start-up trace", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
     document.head.querySelectorAll('meta[name="sentry-trace"], meta[name="baggage"]').forEach((meta) => meta.remove());
   });
 
@@ -220,6 +314,19 @@ describe("the page's start-up trace", () => {
     client.endStartupTrace();
     await client.query(GamesDocument, {});
     expect(sentHeaders(spy.mock.calls[3][1])).toEqual({ 'x-graphql-yoga-csrf': '1' });
+  });
+
+  it('names the environment in the baggage when the build has one', async () => {
+    vi.stubGlobal('__VERCEL_ENV__', 'preview');
+    await load('https://key@o1.ingest.sentry.io/1');
+    const baggage = document.head.querySelector<HTMLMetaElement>('meta[name="baggage"]')?.content;
+    expect(baggage!.split(',').map((entry) => entry.split('=')[0])).toEqual([
+      'sentry-trace_id',
+      'sentry-public_key',
+      'sentry-environment',
+      'sentry-sample_rand',
+    ]);
+    expect(baggage).toContain('sentry-environment=preview,');
   });
 
   it('begins a different trace on each page', async () => {

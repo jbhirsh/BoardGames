@@ -42,6 +42,11 @@ describe('activeFilters', () => {
     expect(state.keywords.size).toBe(2);
   });
 
+  it('names no search of blank space', () => {
+    expect(activeFilters(at({ search: '   ' }))).toEqual([]);
+    expect(activeFilters(at({ search: '' }))).toEqual([]);
+  });
+
   it('says "1 player", not "1 players"', () => {
     expect(activeFilters(at({ players: 1 }))[0].label).toBe('1 player');
   });
