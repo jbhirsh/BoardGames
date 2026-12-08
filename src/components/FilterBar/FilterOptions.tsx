@@ -68,9 +68,11 @@ export function PlayersInput({ className, id }: { className: string; id?: string
       id={id}
       type="text"
       inputMode="numeric"
+      pattern="[0-9]*"
       aria-label="Number of players"
       placeholder="Any"
-      className={className}
+      // The grey Any is only a hint: it goes while the field has focus, so the cursor isn't drawn over it.
+      className={`${className} focus:placeholder:text-transparent`}
       value={n === 0 ? '' : String(n)}
       onFocus={(e) => e.currentTarget.select()}
       onChange={(e) => {
