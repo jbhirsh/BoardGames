@@ -1,6 +1,6 @@
 // A write-up draft's rows (#391), read and written the same way by the site
 // (api/_resolvers/writeUps.ts) and the fill-in run's tools job
-// (scripts/fill-in-tools.ts): what a game's draft is written from, and the
+// (api/_lib/toolIdeasJob.ts): what a game's draft is written from, and the
 // draft saved in `write_up_drafts`. Imports its siblings with their `.ts`
 // names, as the script loads it under plain Node (api/tsconfig.json says why).
 

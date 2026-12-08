@@ -6,8 +6,8 @@
   "devCommand": "npx vite --port $PORT",
   "functions": {
     "api/graphql.ts": {
-      "includeFiles": "api/_schema.graphql",
-      "maxDuration": 60
+      "includeFiles": "{api/_schema.graphql,public/words/*,node_modules/tesseract.js/src/**,node_modules/tesseract.js-core/*.wasm}",
+      "maxDuration": 300
     }
   },
   "headers": [

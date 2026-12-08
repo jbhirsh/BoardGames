@@ -2,7 +2,7 @@
 // lists the ones the owner hasn't dismissed, and Mutation.dismissToolIdea
 // hides one. Both are the owner's alone, sent as JSON, and only for a game on
 // Coming Soon or in the collection (as every write-up operation is). The ideas
-// are written by the fill-in run's tools job (scripts/fill-in-tools.ts), never
+// are written by the fill-in run's tools job (api/_lib/toolIdeasJob.ts), never
 // by the site, and a game's Remove deletes them (removal.ts). The site never
 // writes to GitHub: the owner opens an idea as an issue by their own hand
 // (src/utils/toolIdeaIssue.ts).

@@ -8,7 +8,16 @@ import { gqlError, operations, stubGraphql } from './helpers/graphqlFetch';
 // The Long description and Rulebook rows of the edit sheet (#456): what each
 // says, and that only a tap of Draft or Find sets Claude going.
 
-afterEach(() => vi.restoreAllMocks());
+// The pages are drawn by the browser's pdf.js (hooks/useRulebookPages.ts, tested on its own).
+const drawn = vi.hoisted(() => ({ pictures: ['data:image/webp;base64,AA==', 'data:image/webp;base64,AA=='] }));
+vi.mock('../hooks/useRulebookPages', () => ({
+  useRulebookPages: () => ({ pictures: drawn.pictures, pages: 12, failed: false }),
+}));
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  drawn.pictures = ['data:image/webp;base64,AA==', 'data:image/webp;base64,AA=='];
+});
 
 const item: WishlistItem = {
   id: 'azul',
@@ -46,10 +55,9 @@ const review = {
   host: 'example.test',
   publisher: 'Plan B',
   sourceWords: 'The publisher',
-  pages: 12,
   size: 2097152,
   hash: 'abc',
-  pictures: ['data:image/webp;base64,AA==', 'data:image/webp;base64,AA=='],
+  pdfUrl: 'https://blob.test/fill-in/azul/a.pdf',
   checks: [
     { label: 'Source', ok: true, note: 'Publisher' },
     { label: 'Right game', ok: true, note: '' },
@@ -256,9 +264,10 @@ describe('RulebookRow', () => {
   });
 
   it('turns a rulebook down, closing the review with nothing published', async () => {
+    drawn.pictures = ['data:image/webp;base64,AA=='];
     stubGraphql({
       FillInRun: () => ({ fillInRun: previewed }),
-      RulebookReview: () => ({ rulebookReview: { ...review, pictures: ['data:image/webp;base64,AA=='] } }),
+      RulebookReview: () => ({ rulebookReview: review }),
       TurnDownRulebook: () => ({ turnDownRulebook: run('SUCCEEDED') }),
     });
     render(<RulebookRow target={target()} />);

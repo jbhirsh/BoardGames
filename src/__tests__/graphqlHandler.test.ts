@@ -63,21 +63,6 @@ vi.mock('../../api/_lib/bgg.js', async (importActual) => ({
   fetchBggItem: vi.fn(async () => null),
 }));
 
-// GitHub, as the client the function builds with GITHUB_DISPATCH_TOKEN.
-const githubCalls = vi.hoisted(() => ({
-  client: {
-    dispatch: vi.fn(async () => 1),
-    cancel: vi.fn(async () => {}),
-    run: vi.fn(async () => null),
-    jobs: vi.fn(async () => []),
-    reviewZip: vi.fn(async () => null as Uint8Array | null),
-  },
-}));
-vi.mock('../../api/_lib/github.js', async (importActual) => ({
-  ...(await importActual<typeof import('../../api/_lib/github.js')>()),
-  githubClient: vi.fn(() => githubCalls.client),
-}));
-
 vi.mock('../../api/_lib/editions.js', async (importActual) => ({
   ...(await importActual<typeof import('../../api/_lib/editions.js')>()),
   fetchCovers: vi.fn(async () => ({ outcome: 'none' as const })),
@@ -376,7 +361,6 @@ describe('api/_api.ts', () => {
   });
 
   it('builds the services once, from the environment', () => {
-    vi.stubEnv('GITHUB_DISPATCH_TOKEN', 'gh-token');
     vi.stubEnv('SUGGESTIONS_TO', 'jess@example.com');
     vi.stubEnv('RESEND_API_KEY', '');
     const deps = getDeps();
@@ -391,31 +375,15 @@ describe('api/_api.ts', () => {
     expect(deps.ownerSession).toEqual(expect.any(Function));
   });
 
-  it("times each of GitHub's and the polls' calls as a phase of its own", async () => {
+  it("times each of the polls' calls as a phase of its own", async () => {
     vi.stubEnv('BGG_API_TOKEN', 'bgg-token');
     const deps = getDeps();
     vi.mocked(phase).mockClear();
-    const github = deps.fillIn.github!;
-    await github.dispatch('azul', { replace: true } as never);
-    await github.cancel(1);
-    await github.run(2);
-    await github.jobs(3);
-    await github.reviewZip(4);
-    expect(githubCalls.client.dispatch).toHaveBeenCalledWith('azul', { replace: true });
-    expect(githubCalls.client.reviewZip).toHaveBeenCalledWith(4);
     await deps.polls.search!('azul');
     expect(searchGames).toHaveBeenCalledWith('azul', 'bgg-token', fetch, 6000);
     await deps.polls.lookupById!(230802);
     expect(lookupById).toHaveBeenCalledWith(230802, 'bgg-token', fetch, 6000);
-    expect(vi.mocked(phase).mock.calls.map(([name]) => name)).toEqual([
-      'github.dispatch',
-      'github.cancel',
-      'github.run',
-      'github.jobs',
-      'github.reviewZip',
-      'bgg.poll-search',
-      'bgg.poll-lookup-by-id',
-    ]);
+    expect(vi.mocked(phase).mock.calls.map(([name]) => name)).toEqual(['bgg.poll-search', 'bgg.poll-lookup-by-id']);
   });
 
   it('hands each service its token, fetch and time limit, each call a phase', async () => {

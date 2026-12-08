@@ -64,7 +64,6 @@ import { ArtFailure, type ArtDeps } from '../_lib/boxArt.js';
 import { artPath, contentHash, type FileStoreDeps } from '../_lib/blobFiles.js';
 import { parsePick, type BoxArtPick } from '../_lib/boxArtPick.js';
 import type { Cover, CoversResult } from '../_lib/editions.js';
-import type { GithubDeps } from '../_lib/github.js';
 import {
   DESC_MAX,
   GAME_MAX,
@@ -139,11 +138,6 @@ export interface SuggestionsDeps {
    * (api/_api.ts), which leaves them.
    */
   files?: FileStoreDeps | null;
-  /**
-   * Cancels a removed game's fill-in run (removal.ts, api/_lib/github.ts);
-   * null where the deployment has no GitHub token (a preview).
-   */
-  runs?: Pick<GithubDeps, 'cancel'> | null;
   /** null when email isn't configured: suggestions are then refused, never lost silently. */
   mailer: Mailer | null;
   /** Absolute origin the emailed links point at; only consulted when sending. */

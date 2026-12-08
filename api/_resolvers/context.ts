@@ -32,8 +32,8 @@ export interface ApiDeps {
   chat: ChatDeps;
   /** A collection game's write-up, drafted by Claude: the database and the draft request. */
   writeUp: WriteUpDeps;
-  /** A collection game's fill-in run on GitHub Actions: the database and GitHub, none on a deployment without the token. */
-  fillIn: FillInDeps;
+  /** A game's fill-in run, done in this function: the database, the store and Claude's search, none on a deployment that can't. */
+  fillIn: Omit<FillInDeps, 'defer'>;
   /** The public address of the Blob store the files are in (blobFiles.ts), or null where none is configured: the answer then names no files. */
   blobBase: BlobBase | null;
   /** Per-IP limits, each failing open: votes (reads and writes), new suggestions. */

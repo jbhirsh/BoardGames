@@ -102,7 +102,7 @@ const ocrInChild = (files, { rulesDir, outputDir }) =>
 
 /**
  * A rulebook's text from its bytes: extracted, or OCR'd when it is a scan or
- * unpdf can't read it. `ocr` is OCR's seam, by default the child process.
+ * unpdf can't read it. `ocr` is OCR's seam (it may be async), by default the child process.
  * Throws when even OCR gives nothing.
  */
 export async function rulesTextOf(bytes, key, ocr = ocrInChild) {
@@ -115,7 +115,7 @@ export async function rulesTextOf(bytes, key, ocr = ocrInChild) {
   const dir = await mkdtemp(join(tmpdir(), 'ocr-'));
   try {
     await writeFile(join(dir, `${key}.pdf`), bytes);
-    ocr([`${key}.pdf`], { rulesDir: dir, outputDir: dir });
+    await ocr([`${key}.pdf`], { rulesDir: dir, outputDir: dir });
     return await readFile(join(dir, `${key}.txt`), 'utf8');
   } catch (err) {
     throw new Error(`${key}: no text in the PDF and OCR gave none (${err.message})`, { cause: err });

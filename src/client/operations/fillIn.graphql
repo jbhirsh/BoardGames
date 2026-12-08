@@ -20,10 +20,9 @@ query RulebookReview($id: String!) {
     host
     publisher
     sourceWords
-    pages
     size
     hash
-    pictures
+    pdfUrl
     checks {
       label
       ok

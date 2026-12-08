@@ -78,11 +78,15 @@ describe('vercel.json functions', () => {
   it('ships the one file the API reads at run time, from the working directory, beside its bundle', () => {
     // api/_resolvers/index.ts reads the schema, which the bundle in
     // api/_bundle/ doesn't name itself; the rules text is in the database
-    // (#384), not on disk.
-    expect(config.functions?.['api/graphql.ts']?.includeFiles).toBe('api/_schema.graphql');
+    // (#384), not on disk. Approve's rulebook indexing reads the word lists
+    // (public/words) the same way, and reads a scan with tesseract.js, whose
+    // worker script and WebAssembly it loads by path, which tracing doesn't follow.
+    expect(config.functions?.['api/graphql.ts']?.includeFiles).toBe(
+      '{api/_schema.graphql,public/words/*,node_modules/tesseract.js/src/**,node_modules/tesseract.js-core/*.wasm}',
+    );
   });
 
-  it('gives every API function its own time limit, of at most 60 s', () => {
+  it('gives every API function its own time limit, of at most 300 s', () => {
     // A file whose name starts with `_` is a module, never a function.
     const functions = readdirSync(join(process.cwd(), 'api'))
       .filter((f) => f.endsWith('.ts') && !f.startsWith('_'))
@@ -91,7 +95,7 @@ describe('vercel.json functions', () => {
     for (const f of functions) {
       const limit = config.functions?.[f]?.maxDuration;
       expect(limit, f).toBeGreaterThan(0);
-      expect(limit, f).toBeLessThanOrEqual(60);
+      expect(limit, f).toBeLessThanOrEqual(300);
     }
   });
 });

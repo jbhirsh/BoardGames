@@ -147,13 +147,13 @@ const Query = {
   fillInRun: (_: unknown, args: { id: string }, ctx: ApiContext) =>
     guarded(...FILL_IN, async () => {
       await requireAdmin(ctx);
-      return fillInRun(ctx.deps.fillIn, args.id);
+      return fillInRun({ ...ctx.deps.fillIn, defer: ctx.defer }, args.id);
     }),
 
   rulebookReview: (_: unknown, args: { id: string }, ctx: ApiContext) =>
     guarded(...FILL_IN, async () => {
       await requireAdmin(ctx);
-      return rulebookReview(ctx.deps.fillIn, args.id);
+      return rulebookReview({ ...ctx.deps.fillIn, defer: ctx.defer }, args.id);
     }),
 };
 
@@ -262,19 +262,19 @@ const Mutation = {
   startFillIn: (_: unknown, args: { id: string; toolsOnly?: boolean | null }, ctx: ApiContext) =>
     guarded(...FILL_IN, async () => {
       await requireAdmin(ctx);
-      return startFillIn(ctx.deps.fillIn, args.id, args.toolsOnly === true);
+      return startFillIn({ ...ctx.deps.fillIn, defer: ctx.defer }, args.id, args.toolsOnly === true);
     }),
 
   approveRulebook: (_: unknown, args: { id: string; hash: string }, ctx: ApiContext) =>
     guarded(...FILL_IN, async () => {
       await requireAdmin(ctx);
-      return approveRulebook(ctx.deps.fillIn, args.id, args.hash);
+      return approveRulebook({ ...ctx.deps.fillIn, defer: ctx.defer }, args.id, args.hash);
     }),
 
   turnDownRulebook: (_: unknown, args: { id: string; hash: string }, ctx: ApiContext) =>
     guarded(...FILL_IN, async () => {
       await requireAdmin(ctx);
-      return turnDownRulebook(ctx.deps.fillIn, args.id, args.hash);
+      return turnDownRulebook({ ...ctx.deps.fillIn, defer: ctx.defer }, args.id, args.hash);
     }),
 };
 

@@ -19,10 +19,9 @@ const review = {
   host: 'example.test',
   publisher: 'Kosmos',
   sourceWords: 'The publisher',
-  pages: 8,
   size: 2048,
   hash: 'abc',
-  pictures: ['data:image/webp;base64,AA=='],
+  pdfUrl: 'https://blob.test/fill-in/azul/a.pdf',
   checks: [{ label: 'Source', ok: true, note: 'Publisher' }],
 };
 
@@ -60,12 +59,12 @@ describe('the fill-in client', () => {
   it('reads a review, and says none when a part of it is missing', async () => {
     let answer: Record<string, unknown> = review;
     stubGraphql({ RulebookReview: () => ({ rulebookReview: answer }) });
-    expect(await loadReview('azul')).toMatchObject({ ok: true, data: { host: 'example.test', pages: 8, size: 2048 } });
-    answer = { ...review, pages: null, size: null };
-    expect(await loadReview('azul')).toMatchObject({ ok: true, data: { pages: 0, size: 0 } });
+    expect(await loadReview('azul')).toMatchObject({ ok: true, data: { host: 'example.test', size: 2048 } });
+    answer = { ...review, size: null };
+    expect(await loadReview('azul')).toMatchObject({ ok: true, data: { size: 0 } });
     answer = { ...review, waiting: false };
     expect(await loadReview('azul')).toEqual({ ok: true, data: null });
-    answer = { ...review, pictures: [] };
+    answer = { ...review, pdfUrl: null };
     expect(await loadReview('azul')).toEqual({ ok: true, data: null });
   });
 

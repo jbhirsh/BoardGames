@@ -27,10 +27,10 @@ import { CLAUDE_MAX_RETRIES } from '../../api/_lib/claude.ts';
 import { checkEnvironment } from '../../api/_db/environment.ts';
 import { games, rulebooks, rulebookText } from '../../api/_db/schema.ts';
 import { pick, rank, type Candidate } from '../../api/_lib/rulebookFind.ts';
-import { fetchPdf } from '../../scripts/preview-rulebook.ts';
-import { realSearch, type Wanted } from '../../scripts/find-rulebook.ts';
-import { rulesTextOf } from '../../scripts/extract-rules-text.mjs';
+import { fetchPdf } from '../../api/_lib/rulebookPreview.ts';
+import { realSearch, type Wanted } from '../../api/_lib/rulebookSearch.ts';
 import sources from '../../scripts/rulebook-sources.json' with { type: 'json' };
+import { rulesTextOf } from '../../scripts/extract-rules-text.mjs';
 import { classify, overlap, tally, type Outcome } from './overlap.ts';
 import { realJudge } from './sameGame.ts';
 
@@ -119,7 +119,12 @@ export async function blindSearch(
  * with a 401.
  */
 export function realDeps(client = new Anthropic({ maxRetries: CLAUDE_MAX_RETRIES })): BlindDeps {
-  return { search: realSearch(undefined, client), fetchPdf, textOf: rulesTextOf, sameGame: realJudge(client) };
+  return {
+    search: realSearch(client),
+    fetchPdf: (url) => fetchPdf(url, sources.blocked),
+    textOf: rulesTextOf,
+    sameGame: realJudge(client),
+  };
 }
 
 const RESULTS_FILE = fileURLToPath(new URL('./results.json', import.meta.url));

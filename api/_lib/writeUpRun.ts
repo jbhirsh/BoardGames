@@ -1,6 +1,6 @@
 // A write-up draft's request and what it comes to, shared by the two places
 // that draft (#391): Draft now in the site (api/_resolvers/writeUps.ts) and
-// the tools job's script (scripts/fill-in-tools.ts). Each gets the same
+// the tools job's script (api/_lib/toolIdeasJob.ts). Each gets the same
 // sections and checks, or the same refusal with its own words: the long
 // message the owner reads in the box, and `line`, the one line a run's
 // result step carries.

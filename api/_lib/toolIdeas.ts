@@ -1,7 +1,7 @@
 // The tools Claude suggests for a collection game (#391): up to three things
 // that would help at the table (a score pad, a setup checklist, a round
 // tracker), each only if it would help this game in particular and the site
-// could build it. The fill-in run's tools job (scripts/fill-in-tools.ts) and
+// could build it. The fill-in run's tools job (api/_lib/toolIdeasJob.ts) and
 // the tools eval (eval/tools/) both call it, so the prompt, the schema and
 // the checks are written once, here. The owner reads each idea in the
 // write-up sheet and opens a GitHub issue for the ones they want by their own

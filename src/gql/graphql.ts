@@ -58,7 +58,7 @@ export type DetailsInput = {
   year?: number | null | undefined;
 };
 
-/** Where a fill-in run, or one of its jobs, stands. NONE: no run, or one GitHub no longer has. */
+/** Where a fill-in run, or one of its jobs, stands. NONE: no run. */
 export type FillInState =
   | 'FAILED'
   | 'NONE'
@@ -216,7 +216,7 @@ export type RulebookReviewQueryVariables = Exact<{
 }>;
 
 
-export type RulebookReviewQuery = { rulebookReview: { waiting: boolean, url: string | null, host: string | null, publisher: string | null, sourceWords: string | null, pages: number | null, size: number | null, hash: string | null, pictures: Array<string>, checks: Array<{ label: string, ok: boolean, note: string }> } };
+export type RulebookReviewQuery = { rulebookReview: { waiting: boolean, url: string | null, host: string | null, publisher: string | null, sourceWords: string | null, size: number | null, hash: string | null, pdfUrl: string | null, checks: Array<{ label: string, ok: boolean, note: string }> } };
 
 export type ApproveRulebookMutationVariables = Exact<{
   id: string;
@@ -695,10 +695,9 @@ export const RulebookReviewDocument = new TypedDocumentString(`
     host
     publisher
     sourceWords
-    pages
     size
     hash
-    pictures
+    pdfUrl
     checks {
       label
       ok

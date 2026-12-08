@@ -805,7 +805,7 @@ test('a found rulebook has Approve and Turn down a thumb’s height each, side b
       available: true,
       state: 'SUCCEEDED',
       url: null,
-      jobs: [{ name: 'preview', state: 'SUCCEEDED', summary: 'Ready to review: 8 pages from example.test' }],
+      jobs: [{ name: 'preview', state: 'SUCCEEDED', summary: 'Ready to review: example.test' }],
     },
   }));
   await stubOperation(page, 'RulebookReview', () => ({ rulebookReview: LOST_CITIES_REVIEW }));

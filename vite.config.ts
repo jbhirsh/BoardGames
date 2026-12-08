@@ -241,11 +241,13 @@ const API_TYPES = 'graphql.d.mts';
 
 // What the bundle leaves to Node, which Vercel's tracing ships beside it:
 // native addons (libsql's, loaded by a computed require, and sharp's, the
-// image library a moved game's box art is cut with) and the optional
+// image library a moved game's box art is cut with), the scan reader
+// (api/_lib/ocrPdf.ts: tesseract.js, with worker scripts and WebAssembly it
+// loads by path, and the native canvas unpdf draws the pages with) and the optional
 // requires inside `ws`, which stay unresolved when they aren't installed, as
 // they aren't. Anything else left out, but Node's built-ins, fails the build
 // (apiExternals).
-export const API_EXTERNALS = ['libsql', 'sharp', 'bufferutil', 'utf-8-validate'];
+export const API_EXTERNALS = ['libsql', 'sharp', 'tesseract.js', '@napi-rs/canvas', 'bufferutil', 'utf-8-validate'];
 
 /** A chunk of the API's bundle, as far as its checks read it. */
 export interface ApiChunk {
