@@ -374,8 +374,8 @@ describe('addPollGame', () => {
 // refuse most of these first, so each is handed over directly.
 describe('the resolvers, handed what the schema would never let through', () => {
   const CLOSED = 'This poll has closed, or the link is wrong';
-  const refused = (status: number, message: string) =>
-    expect.objectContaining({ message, extensions: expect.objectContaining({ http: { status } }) });
+  const refused = (status: number, message: string): unknown =>
+    expect.objectContaining({ message, extensions: expect.objectContaining({ http: { status } }) as unknown });
   const direct = async (over: Partial<PollsDeps> = {}) => {
     const a = await api();
     return { a, deps: { ...a.deps.polls, ...over } as PollsDeps };

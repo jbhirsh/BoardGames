@@ -334,13 +334,13 @@ function answer(first: string, rest: AsyncIterator<AnswerChunk>, answered: Answe
   const next = body.next.bind(body);
   const end = body.return.bind(body);
   let started = false;
-  body.next = (...args) => {
+  body.next = (...args: [] | [unknown]) => {
     started = true;
     return next(...args);
   };
   // A generator ended before its first next() never runs its finally, so the
   // model's stream would stay open and its spend uncharged: do both here.
-  body.return = async (value) => {
+  body.return = async (value: unknown) => {
     if (!started) {
       await rest.return?.();
       answered.charge();

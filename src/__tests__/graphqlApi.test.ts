@@ -171,7 +171,7 @@ describe('limits on a request', () => {
     expect(tooDeep.errors).toEqual([
       expect.objectContaining({
         message: 'A request may nest at most 6 levels',
-        extensions: expect.objectContaining({ code: 'BAD_REQUEST' }),
+        extensions: expect.objectContaining({ code: 'BAD_REQUEST' }) as unknown,
         locations: [{ line: 1, column: 1 }],
       }),
     ]);

@@ -170,7 +170,7 @@ describe('Claude', () => {
     const deps = await freshDeps();
     const draft = await deps.writeUp.draft('the source' as never, 5000);
     expect(fake.claudeOptions).toEqual([{ apiKey: 'sk-test', maxRetries: 0 }]);
-    const client = fake.instrument.mock.results[0].value;
+    const { value: client }: { value: unknown } = fake.instrument.mock.results[0];
     expect(fake.requestDraft).toHaveBeenCalledWith(client, 'the source', { timeoutMs: 5000 });
     expect(draft).toBe('a draft');
   });
@@ -189,7 +189,8 @@ describe('Claude', () => {
       expect(await deps.chat.streamRulesAnswer(options)).toBe('a stream');
     });
     expect(names).toEqual(['claude.load', 'claude']);
-    expect(fake.streamRulesAnswer).toHaveBeenCalledWith(fake.instrument.mock.results[0].value, options);
+    const { value: client }: { value: unknown } = fake.instrument.mock.results[0];
+    expect(fake.streamRulesAnswer).toHaveBeenCalledWith(client, options);
   });
 
   it('times the SDK load once, and tries again after a load that failed', async () => {
@@ -267,7 +268,8 @@ describe("a moved game's box art", () => {
     expect(signal.aborted).toBe(false);
     deadline.abort(new Error('time is up'));
     expect(signal.aborted).toBe(true);
-    expect((signal.reason as Error).message).toBe('time is up');
+    const { reason }: { reason: unknown } = signal;
+    expect((reason as Error).message).toBe('time is up');
   });
 
   it("answers a failed write as the store's failure, with the client's own errors", async () => {
@@ -280,7 +282,7 @@ describe("a moved game's box art", () => {
     });
     expect(fake.storeFailure).toHaveBeenCalledWith(
       fake.putFail,
-      expect.objectContaining({ put: expect.any(Function) }),
+      expect.objectContaining({ put: expect.any(Function) as unknown }),
     );
   });
 
@@ -304,7 +306,8 @@ describe('GitHub', () => {
     expect(fake.githubClient).toHaveBeenCalledWith('gh-token', fetch);
     expect(deps.suggestions.runs).toBe(deps.fillIn.github);
     const github = deps.fillIn.github!;
-    const client = fake.githubClient.mock.results[0].value as Record<string, ReturnType<typeof vi.fn>>;
+    const { value }: { value: unknown } = fake.githubClient.mock.results[0];
+    const client = value as Record<string, ReturnType<typeof vi.fn>>;
     for (const name of ['dispatch', 'cancel', 'run', 'jobs', 'reviewZip']) client[name] = vi.fn(async () => name);
     expect(await phases(() => github.dispatch('azul', { replace: true } as never))).toEqual(['github.dispatch']);
     expect(await github.cancel(1)).toBe('cancel');
