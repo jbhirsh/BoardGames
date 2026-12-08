@@ -125,6 +125,33 @@ describe('CoverCarousel', () => {
     expect(toggle.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it('has no pause button until the games query brings covers to pause', () => {
+    const { rerender } = render(
+      <MemoryRouter>
+        <CollectionFixture collection={[]}>
+          <FilterProvider>
+            <WishlistFixture>
+              <CoverCarousel want={false} />
+            </WishlistFixture>
+          </FilterProvider>
+        </CollectionFixture>
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('button', { name: 'Pause cover carousel' })).toBeNull();
+    rerender(
+      <MemoryRouter>
+        <CollectionFixture>
+          <FilterProvider>
+            <WishlistFixture>
+              <CoverCarousel want={false} />
+            </WishlistFixture>
+          </FilterProvider>
+        </CollectionFixture>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('button', { name: 'Pause cover carousel' })).toBeInTheDocument();
+  });
+
   describe('as one Tab stop', () => {
     const tabbable = (c: HTMLElement) =>
       [...c.querySelectorAll('.hero-reel-list:not([aria-hidden]) button')].filter(
