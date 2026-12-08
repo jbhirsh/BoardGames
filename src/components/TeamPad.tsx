@@ -22,24 +22,12 @@ import Stepper from './Stepper';
 import { PauseIcon, PlayIcon, ResetIcon } from './TimerIcons';
 import WinBanner from './WinBanner';
 import { useJustWon } from '../hooks/useWin';
-import { TEAM_COLOURS } from './timerClasses';
+import { TEAM_TEXT } from './timerClasses';
 import { finishedNewGameClass, nameInputClass, panelClass, quietButtonClass, wideNextClass } from './scorePadClasses';
 
-const resetClass =
-  "relative grid size-8 cursor-pointer place-items-center rounded-full border border-border2 text-text after:absolute after:-inset-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue";
-const startClass =
-  "relative inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-blue-fill pr-3.5 pl-3 text-[16px] font-semibold text-on-fill tabular-nums after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue";
-const dotClass = 'grid size-4.5 flex-none place-items-center';
-
-/** A team's colour dot, nudged up a pixel so it sits on the name's cap-height middle. */
-function Dot({ side }: { side: number }) {
-  return (
-    <span className={dotClass} aria-hidden="true">
-      <span className={`size-2.5 -translate-y-px rounded-full ${TEAM_COLOURS[side]}`} />
-    </span>
-  );
-}
-
+const pillClass = 'relative flex h-8 w-29 items-stretch rounded-full text-[16px] font-semibold tabular-nums';
+const pillPartClass =
+  "relative flex cursor-pointer items-center justify-center after:absolute after:-inset-y-1.5 after:content-[''] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue";
 function load(game: TeamGameId): TeamSave | null {
   try {
     return readTeamSave(game, JSON.parse(safeStorage.get(`gameroom:score:${game}`) ?? 'null'));
@@ -205,11 +193,11 @@ export default function TeamPad({ game }: { game: TeamGameId }) {
               className={`flex min-w-0 items-center justify-between gap-2 rounded-panel border px-4 py-2.5 ${active ? 'border-blue bg-blue/12' : 'border-border bg-surface'}`}
             >
               <span className="flex min-w-0 items-center gap-1.5 text-[16px] font-semibold text-text">
-                {crown ? <ScoreIcon kind="winner" className="size-4.5 flex-none text-award-fg" /> : <Dot side={i} />}
-                <span className="min-w-0 wrap-anywhere">{shown[i]}</span>
+                {crown && <ScoreIcon kind="winner" className="size-4.5 flex-none text-award-fg" />}
+                <span className={`min-w-0 wrap-anywhere ${TEAM_TEXT[i]}`}>{shown[i]}</span>
               </span>
               <span
-                className="flex-none text-[30px] leading-none font-bold text-blue tabular-nums"
+                className={`flex-none text-[30px] leading-none font-bold tabular-nums ${TEAM_TEXT[i]}`}
                 aria-label={`${shown[i]}: ${standing.scores[i]}`}
               >
                 {standing.scores[i]}
@@ -231,20 +219,23 @@ export default function TeamPad({ game }: { game: TeamGameId }) {
         <section className={`${panelClass} flex flex-col gap-3`} aria-label="Turn">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <h3 className="flex items-center gap-1.5 text-[16px] font-semibold text-text">
-                <Dot side={side} />
+              <h3 className={`text-[16px] font-semibold ${TEAM_TEXT[side]}`}>
                 <span className="min-w-0 wrap-anywhere">{shown[side]}</span>
               </h3>
-              <p className="pl-6 text-[12px] text-text3">
+              <p className="text-[12px] text-text3">
                 {standing.round > view.turns ? 'Tie-break round' : `Round ${standing.round} of ${standing.rounds}`}
               </p>
             </div>
-            <span className="flex flex-none items-center gap-3">
+            <span
+              role="group"
+              aria-label="Timer"
+              className={`${pillClass} ${done ? 'bg-bad-tint/12 text-error-fg' : 'bg-blue-bg text-blue'}`}
+            >
               <button
                 type="button"
-                className={startClass}
+                className={`${pillPartClass} min-w-0 flex-1 gap-1.5 after:inset-x-0`}
                 aria-label={
-                  running ? 'Pause' : done ? "Time's up, start again" : idle ? 'Start the timer' : 'Resume the timer'
+                  running ? 'Pause' : done ? 'Reset the timer' : idle ? 'Start the timer' : 'Resume the timer'
                 }
                 onClick={() => {
                   unlockSound();
@@ -253,13 +244,17 @@ export default function TeamPad({ game }: { game: TeamGameId }) {
                   else timer.start();
                 }}
               >
-                {running ? <PauseIcon /> : <PlayIcon />}
-                {running ? 'Pause' : done ? "Time's up" : idle ? 'Start' : 'Resume'}{' '}
-                <span className="font-normal">{time}</span>
+                {done ? <ResetIcon /> : running ? <PauseIcon thin /> : <PlayIcon thin />}
+                <span>{time}</span>
               </button>
-              {!idle && (
-                <button type="button" className={resetClass} aria-label="Reset the timer" onClick={timer.reset}>
-                  <ResetIcon />
+              {!idle && !done && (
+                <button
+                  type="button"
+                  className={`${pillPartClass} w-9 border-l border-current/20 after:-inset-x-1.5`}
+                  aria-label="Reset the timer"
+                  onClick={timer.reset}
+                >
+                  <ResetIcon size={12} />
                 </button>
               )}
             </span>

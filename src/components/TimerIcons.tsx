@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 /** The table timer's and the picker's small line icons, 15px, in the text's colour. */
-function icon(paths: ReactNode, size = 15) {
+function icon(paths: ReactNode, size = 15, strokeWidth = 1.8) {
   return (
     <svg
       width={size}
@@ -9,7 +9,7 @@ function icon(paths: ReactNode, size = 15) {
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.8"
+      strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
@@ -19,12 +19,13 @@ function icon(paths: ReactNode, size = 15) {
   );
 }
 
-export const ResetIcon = () =>
+export const ResetIcon = ({ size }: { size?: number } = {}) =>
   icon(
     <>
       <path d="M3 8a5 5 0 1 0 1.6-3.7" />
       <path d="M3 2.5v3h3" />
     </>,
+    size,
   );
 export const NextIcon = () =>
   icon(
@@ -33,14 +34,31 @@ export const NextIcon = () =>
       <path d="M13 3v10" />
     </>,
   );
-export const PauseIcon = () =>
-  icon(
-    <>
-      <rect x="3" y="2" width="3.4" height="12" rx="1" fill="currentColor" />
-      <rect x="9.6" y="2" width="3.4" height="12" rx="1" fill="currentColor" />
-    </>,
-  );
-export const PlayIcon = () => icon(<path d="M4 2v12l9-6z" fill="currentColor" />);
+/**
+ * The filled icons are stroked too (the line icons' 1.8px, which fattens a
+ * solid shape); `thin` drops the stroke and draws the bars and triangle at
+ * their own size, for a small pill.
+ */
+export const PauseIcon = ({ thin }: { thin?: boolean } = {}) =>
+  thin
+    ? icon(
+        <>
+          <rect x="3.8" y="2.6" width="2.8" height="10.8" rx="1" fill="currentColor" />
+          <rect x="9.4" y="2.6" width="2.8" height="10.8" rx="1" fill="currentColor" />
+        </>,
+        14,
+        0,
+      )
+    : icon(
+        <>
+          <rect x="3" y="2" width="3.4" height="12" rx="1" fill="currentColor" />
+          <rect x="9.6" y="2" width="3.4" height="12" rx="1" fill="currentColor" />
+        </>,
+      );
+export const PlayIcon = ({ thin }: { thin?: boolean } = {}) =>
+  thin
+    ? icon(<path d="M4.5 3v10l8-5z" fill="currentColor" />, 14, 0.8)
+    : icon(<path d="M4 2v12l9-6z" fill="currentColor" />);
 export const ClockIcon = () =>
   icon(
     <>
