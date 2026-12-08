@@ -94,9 +94,17 @@ describe('the setup card on the rules page', () => {
     fireEvent.click(setupButton());
     const switchTo = (name: string) => within(card()).getByRole('button', { name });
     expect(switchTo('New players')).toHaveAttribute('aria-pressed', 'true');
+    expect(switchTo('New players')).toHaveClass('bg-blue-fill', 'text-on-fill');
+    expect(switchTo('Experienced')).toHaveAttribute('aria-pressed', 'false');
+    expect(switchTo('Experienced')).toHaveClass('text-text2');
+    expect(switchTo('Experienced')).not.toHaveClass('bg-blue-fill');
     expect(boxes().some((b) => /4 Epidemic cards/.test(b.textContent ?? ''))).toBe(true);
     fireEvent.click(switchTo('Experienced'));
     expect(switchTo('Experienced')).toHaveAttribute('aria-pressed', 'true');
+    expect(switchTo('Experienced')).toHaveClass('bg-blue-fill', 'text-on-fill');
+    expect(switchTo('New players')).toHaveAttribute('aria-pressed', 'false');
+    expect(switchTo('New players')).toHaveClass('text-text2');
+    expect(switchTo('New players')).not.toHaveClass('bg-blue-fill');
     expect(boxes().some((b) => /5 Epidemic cards/.test(b.textContent ?? ''))).toBe(true);
     cleanup();
     renderRules('/rules/pandemic?p=3');
@@ -302,6 +310,8 @@ describe('the setup card on the rules page', () => {
       },
     });
     expect(router.state.historyAction).toBe('REPLACE');
+    // The window stays put until the reader moves it, as for a citation.
+    expect(router.state.preventScrollReset).toBe(true);
   });
 
   it('names a line of the game’s own rulebook by its page alone', () => {
@@ -316,6 +326,19 @@ describe('the setup card on the rules page', () => {
     fireEvent.click(setupButton());
     fireEvent.click(within(card()).getAllByRole('link', { name: 'Base game, page 3' })[0], { ctrlKey: true });
     expect(router.state.location.pathname).toBe('/rules/catan');
+  });
+
+  it('leaves any button but the main one, and any modifier, to the browser, and takes the main one itself', () => {
+    const router = renderRules('/rules/catan?p=4');
+    fireEvent.click(setupButton());
+    const chip = within(card()).getAllByRole('link', { name: 'Base game, page 3' })[0];
+    for (const init of [{ button: 1 }, { button: 2 }, { metaKey: true }, { shiftKey: true }, { altKey: true }]) {
+      expect(fireEvent.click(chip, init)).toBe(true);
+      expect(router.state.location.search).toBe('?p=4');
+    }
+    // A plain click is the page's: the browser's own navigation is stopped.
+    expect(fireEvent.click(chip)).toBe(false);
+    expect(router.state.location.search).toBe('?page=3');
   });
 
   it('opens the PDF itself, in a new tab, when the reader failed', async () => {

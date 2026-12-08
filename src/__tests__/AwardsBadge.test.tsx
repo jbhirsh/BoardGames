@@ -263,3 +263,74 @@ describe('AwardsSection', () => {
     expect(container).toBeEmptyDOMElement();
   });
 });
+
+describe('AwardsBadge: defaults, wording and classes', () => {
+  const nominee = (n: number) => ({ name: `Prize ${n}`, year: 2020 + n, result: 'Nominee' });
+
+  it('renders nothing when no awards are given at all', () => {
+    const badge = render(<AwardsBadge itemName="Bare" />);
+    expect(badge.container).toBeEmptyDOMElement();
+    const section = render(<AwardsSection />);
+    expect(section.container).toBeEmptyDOMElement();
+  });
+
+  it('counts one honour in the singular, in the rosette pill', () => {
+    render(<AwardsBadge itemName="Solo" awards={[nominee(1)]} />);
+    expect(screen.getByRole('button', { name: 'Solo: 1 honour (Nominated once), show which' })).toBeInTheDocument();
+  });
+
+  it('colours the gold pill deeper while open, and the grey one lighter', () => {
+    render(<AwardsBadge itemName="Gold" awards={[awards[0]]} />);
+    const gold = screen.getByRole('button', { name: /Gold/ });
+    expect(gold).toHaveClass('border-gold/40', 'bg-gold/12');
+    expect(gold).not.toHaveClass('bg-gold/24');
+    fireEvent.click(gold);
+    expect(gold).toHaveClass('border-gold/65', 'bg-gold/24');
+    expect(gold).not.toHaveClass('bg-gold/12');
+
+    render(<AwardsBadge itemName="Grey" awards={[nominee(1)]} />);
+    const grey = screen.getByRole('button', { name: /Grey/ });
+    expect(grey).toHaveClass('border-border', 'bg-bg2');
+    fireEvent.click(grey);
+    expect(grey).toHaveClass('border-border-hover', 'bg-surface');
+    expect(grey).not.toHaveClass('bg-bg2');
+  });
+
+  it("lists a pill's honours in a plain row, and says nothing under a win-only list", () => {
+    render(<AwardsBadge itemName="One Win" awards={[awards[0]]} />);
+    fireEvent.click(screen.getByRole('button', { name: /One Win/ }));
+    const list = screen.getByRole('list');
+    expect(list).toHaveClass('flex', 'gap-0.75');
+    expect(list).not.toHaveClass('grid');
+    expect(screen.getByRole('group', { name: 'One Win: 1 award' }).querySelector('p')).toBeNull();
+  });
+
+  it('says what the rest come to under the wins, when there are any', () => {
+    render(<AwardsBadge itemName="Mixed" awards={[awards[0], nominee(1)]} />);
+    fireEvent.click(screen.getByRole('button', { name: /Mixed/ }));
+    expect(screen.getByRole('group', { name: 'Mixed: 1 award' }).querySelector('p')).toHaveTextContent(
+      'Nominated once',
+    );
+  });
+
+  it('heads the wins and the other honours of an open card only when there are some', () => {
+    const { unmount } = render(<AwardsSection awards={[awards[0]]} />);
+    expect(screen.getByRole('heading', { name: 'Awards' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Other honours/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('list')).toHaveClass('grid');
+    unmount();
+
+    render(<AwardsSection awards={[nominee(1), nominee(2)]} />);
+    expect(screen.queryByRole('heading', { name: 'Awards' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Other honours · 2' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /more$/ })).not.toBeInTheDocument();
+  });
+
+  it('shows three other honours and a button for the rest, which shows them all', () => {
+    render(<AwardsSection awards={[1, 2, 3, 4, 5].map(nominee)} />);
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: '2 more' }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(5);
+    expect(screen.queryByRole('button', { name: /more$/ })).not.toBeInTheDocument();
+  });
+});

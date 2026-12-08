@@ -39,4 +39,15 @@ describe('GameDetail', () => {
     const { container } = render(<GameDetail sections={[]} />);
     expect(container).toBeEmptyDOMElement();
   });
+  it('draws a section a size down in an add-on’s More, and full size otherwise', () => {
+    const { rerender } = render(<GameDetail sections={sections} />);
+    expect(screen.getAllByRole('heading')[0]).toHaveClass('text-[14px]');
+    expect(screen.getAllByRole('heading')[0]).not.toHaveClass('text-[12px]');
+    expect(screen.getByText('Everyone gets a secret role.')).toHaveClass('text-[14px]');
+    rerender(<GameDetail sections={sections} small />);
+    expect(screen.getAllByRole('heading')[0]).toHaveClass('text-[12px]');
+    expect(screen.getAllByRole('heading')[0]).not.toHaveClass('text-[14px]');
+    expect(screen.getByText('Everyone gets a secret role.')).toHaveClass('text-[12px]');
+    expect(screen.getByText('Everyone gets a secret role.')).not.toHaveClass('text-[14px]');
+  });
 });

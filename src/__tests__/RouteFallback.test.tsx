@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { screen } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import RouteFallback, { RulesFallback } from '../components/RouteFallback';
 import { SHELF } from './helpers/collection';
 import { renderRouted } from './routed';
@@ -72,4 +72,12 @@ describe('RulesFallback', () => {
       expect(buttons()).toEqual([]);
     },
   );
+  it('is as wide as the page, unless the page it stands in for is narrow', () => {
+    renderRouted(<RouteFallback title="Poll" />, ['/poll'], '/poll');
+    const row = () => screen.getByRole('banner').querySelector('.rules-title-row')!;
+    expect(row()).not.toHaveClass('max-w-110');
+    cleanup();
+    renderRouted(<RouteFallback title="Poll" narrow />, ['/poll'], '/poll');
+    expect(row()).toHaveClass('mx-auto', 'max-w-110');
+  });
 });

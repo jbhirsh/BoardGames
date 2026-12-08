@@ -94,6 +94,13 @@ describe('CoverCarousel', () => {
     expect(covers[0]).toHaveAccessibleName(`Show ${wantCovers(WISHLIST)[0].name} in the list`);
   });
 
+  it("keeps the browser's own image drag from competing with the row's", () => {
+    const { container } = renderReel();
+    const imgs = [...container.querySelectorAll('img')];
+    expect(imgs).toHaveLength(SHELF.length * 2);
+    for (const img of imgs) expect(img).toHaveAttribute('draggable', 'false');
+  });
+
   it('hides the second copy of the row from screen readers and the Tab order', () => {
     const { container } = renderReel();
     const lists = container.querySelectorAll('.hero-reel-list');
@@ -165,6 +172,15 @@ describe('CoverCarousel', () => {
       expect(document.activeElement).toBe(first);
     });
 
+    it('keeps the page from scrolling under the keys it takes', () => {
+      renderReel();
+      const first = covers()[0];
+      first.focus();
+      for (const key of ['ArrowRight', 'ArrowLeft', 'Home', 'End']) {
+        expect(fireEvent.keyDown(document.activeElement!, { key })).toBe(false);
+      }
+    });
+
     it('keeps its stop on the last cover when the row turns to a shorter list', () => {
       const { container, rerender } = renderReel(true);
       const wish = within(screen.getByRole('list', { name: 'Wishlist covers' })).getAllByRole('button');
@@ -226,6 +242,47 @@ describe('CoverCarousel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Play cover carousel' }));
     expect(reel).not.toHaveClass('is-paused');
     expect(screen.getByRole('button', { name: 'Pause cover carousel' })).toBeInTheDocument();
+  });
+
+  it("joins only the states that hold into the reel's classes", () => {
+    const { container } = renderReel();
+    const reel = container.querySelector('.hero-reel')!;
+    expect(reel.className).not.toMatch(/false|\s{2}|^\s|\s$/);
+    expect(reel).toHaveClass('-mx-gutter');
+    fireEvent.click(screen.getByRole('button', { name: 'Pause cover carousel' }));
+    expect(reel.className).not.toMatch(/false|\s{2}|^\s|\s$/);
+  });
+
+  it('pauses the track itself while paused, off screen or held, and not otherwise', () => {
+    const { container } = renderReel();
+    const track = container.querySelector('.hero-reel-track')!;
+    const pausedByState = () => track.classList.contains('[animation-play-state:paused]');
+    expect(pausedByState()).toBe(false);
+    // Paused by its toggle alone.
+    fireEvent.click(screen.getByRole('button', { name: 'Pause cover carousel' }));
+    expect(pausedByState()).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Play cover carousel' }));
+    expect(pausedByState()).toBe(false);
+    // Idle alone: a hidden tab.
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(pausedByState()).toBe(true);
+    hidden.mockReturnValue(false);
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(pausedByState()).toBe(false);
+    hidden.mockRestore();
+    // Held alone: pressed.
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Show Azul in the list' }), {
+      pointerId: 1,
+      isPrimary: true,
+      button: 0,
+      clientX: 5,
+    });
+    expect(pausedByState()).toBe(true);
   });
 
   it('holds still while off screen or in a hidden tab', () => {
@@ -545,6 +602,55 @@ describe('CoverCarousel', () => {
       to(600);
       fireEvent.pointerLeave(view, { pointerId: 1 });
       expect(reel).toHaveClass('is-dragging');
+    });
+
+    it('starts the drag at exactly the drag distance, and not a pixel short', () => {
+      const { reel, down, to } = setUp();
+      down(500);
+      to(504);
+      expect(reel).not.toHaveClass('is-dragging');
+      to(505);
+      expect(reel).toHaveClass('is-dragging');
+    });
+
+    it('leaves the focus outside the row alone when a drag starts', () => {
+      const { down, to } = setUp();
+      const input = document.createElement('input');
+      document.body.append(input);
+      try {
+        down(500);
+        input.focus();
+        to(520);
+        expect(input).toHaveFocus();
+      } finally {
+        input.remove();
+      }
+    });
+
+    it('swallows the click that follows a drag, so it opens nothing', () => {
+      const { cover, down, to, up } = setUp();
+      down(500);
+      to(600);
+      up();
+      expect(fireEvent.click(cover)).toBe(false);
+    });
+
+    it('throws nothing for a move or a leave with nothing pressed', () => {
+      const { view, cover, to } = setUp();
+      const errors: unknown[] = [];
+      const note = (e: ErrorEvent) => {
+        e.preventDefault();
+        errors.push(e.error);
+      };
+      window.addEventListener('error', note);
+      try {
+        to(600);
+        fireEvent.pointerLeave(view, { pointerId: 1 });
+        fireEvent.pointerUp(cover, { pointerId: 1 });
+      } finally {
+        window.removeEventListener('error', note);
+      }
+      expect(errors).toEqual([]);
     });
 
     it('does nothing for people who ask for less motion', () => {

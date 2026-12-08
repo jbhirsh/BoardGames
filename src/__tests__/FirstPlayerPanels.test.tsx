@@ -128,6 +128,70 @@ describe('cards', () => {
   });
 });
 
+describe('cards: the deal and the burst', () => {
+  const burst = (c: HTMLElement) => c.querySelector<HTMLElement>('.pointer-events-none.absolute.size-0');
+  const deal = (players: number, random: () => number) =>
+    render(<CardsPanel players={players} teams={0} sound={false} random={random} />);
+
+  it('deals again on Shuffle, so the 1st can be a different card', () => {
+    let chance = 0.55;
+    deal(4, () => chance);
+    chance = 0.1;
+    fireEvent.click(screen.getByRole('button', { name: 'Shuffle' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Card 1, face down' }));
+    expect(screen.getByRole('button', { name: 'Card: 1st' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Player 1 goes first');
+  });
+
+  it('keeps its deal until Shuffle: the order of picking changes nothing', () => {
+    let chance = 0.55;
+    deal(4, () => chance);
+    chance = 0.1;
+    fireEvent.click(screen.getByRole('button', { name: 'Card 1, face down' }));
+    expect(screen.getByRole('button', { name: 'Card: Pass it on' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Player 2, pick a card');
+  });
+
+  it.each([
+    // players, chance, 1st card, where the burst goes
+    [4, 0.1, 0, '25%', '25%'],
+    [4, 0.3, 1, '75%', '25%'],
+    [4, 0.55, 2, '25%', '75%'],
+    [4, 0.8, 3, '75%', '75%'],
+    [6, 0.2, 1, '75%', '16.6667%'],
+    [5, 0.9, 4, '25%', '83.3333%'],
+    [6, 0.6, 3, '75%', '50%'],
+  ])('bursts over the 1st card dealt among %i (chance %f, card %i) at %s, %s', (players, chance, first, x, y) => {
+    const { container } = deal(players, () => chance);
+    expect(burst(container)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: `Card ${first + 1}, face down` }));
+    expect(burst(container)!.style.left).toBe(x);
+    expect(burst(container)!.style.top).toBe(y);
+  });
+
+  it('shows no burst while the 1st is still hidden, and none after Pick again', () => {
+    const { container } = deal(4, () => 0.55);
+    fireEvent.click(screen.getByRole('button', { name: 'Card 1, face down' }));
+    expect(burst(container)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Card 3, face down' }));
+    expect(burst(container)).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Pick again' }));
+    expect(burst(container)).toBeNull();
+  });
+
+  it('turns off the face-down cards once the 1st is found, and only those', () => {
+    deal(4, () => 0.55);
+    fireEvent.click(screen.getByRole('button', { name: 'Card 1, face down' }));
+    for (const name of ['Card 2, face down', 'Card 3, face down', 'Card 4, face down'])
+      expect(screen.getByRole('button', { name })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Card 3, face down' }));
+    expect(screen.getByRole('button', { name: 'Card 2, face down' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Card 4, face down' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Card: Pass it on' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Card: 1st' })).toBeEnabled();
+  });
+});
+
 describe('hot potato', () => {
   beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] }));
   // random 0: the shortest, 10 seconds.
@@ -201,6 +265,67 @@ describe('hot potato', () => {
     act(() => vi.advanceTimersByTime(11_000));
     expect(sounds.playPotatoBeat).toHaveBeenCalledTimes(1);
     expect(sounds.playPotatoEnd).not.toHaveBeenCalled();
+  });
+
+  it('ends the moment its time is up, not a beat later, on the last beat it was due', () => {
+    potato();
+    start();
+    act(() => vi.advanceTimersByTime(9_999));
+    expect(screen.getByRole('status')).toHaveTextContent('Timer is running…');
+    expect(sounds.playPotatoEnd).not.toHaveBeenCalled();
+    const beats = sounds.playPotatoBeat.mock.calls.length;
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.getByRole('status')).toHaveTextContent('Time’s up');
+    expect(sounds.playPotatoEnd).toHaveBeenCalledTimes(1);
+    // The time's end itself is a buzz, not one more beat.
+    expect(sounds.playPotatoBeat).toHaveBeenCalledTimes(beats);
+  });
+
+  it('counts its beats up from 0, each with the gap to the next', () => {
+    potato();
+    start();
+    act(() => vi.advanceTimersByTime(2_000));
+    const calls = sounds.playPotatoBeat.mock.calls;
+    expect(calls.length).toBeGreaterThan(4);
+    calls.forEach(([n], i) => expect(n).toBe(i));
+    expect(calls[0]![1]).toBe(440);
+    expect(calls[1]![1]).toBeCloseTo(440 - (290 * 440) / 8000, 6);
+  });
+
+  it('bursts confetti from the disc once it ends, and not before', () => {
+    const { container } = potato();
+    const burst = () => container.querySelector<HTMLElement>('.pointer-events-none.absolute.size-0');
+    expect(burst()).toBeNull();
+    start();
+    expect(burst()).toBeNull();
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(burst()).not.toBeNull();
+    expect(burst()!.style.top).toBe('calc(50% - 40.75px)');
+    expect(burst()!.style.left).toBe('50%');
+  });
+
+  it.each([
+    // timer link?, quiet once ended?
+    [undefined, false],
+    ['/timer/mysterium', true],
+  ])('with the game timer %s, plays again as %s', (timerHref, quiet) => {
+    render(
+      <MemoryRouter>
+        <PotatoPanel players={4} teams={0} sound={false} random={() => 0} timerHref={timerHref} />
+      </MemoryRouter>,
+    );
+    const button = (name: string) => screen.getByRole('button', { name });
+    const isMain = (b: HTMLElement) => b.classList.contains('bg-blue-fill') && !b.classList.contains('bg-surface');
+    const isQuiet = (b: HTMLElement) => b.classList.contains('bg-surface') && !b.classList.contains('bg-blue-fill');
+    expect(isMain(button('Start'))).toBe(true);
+    expect(screen.queryByRole('link', { name: /Start the timer/ })).not.toBeInTheDocument();
+    start();
+    expect(isMain(button('Start'))).toBe(true);
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(isQuiet(button('Play again'))).toBe(quiet);
+    expect(isMain(button('Play again'))).toBe(!quiet);
+    if (timerHref) expect(screen.getByRole('link', { name: /Start the timer/ })).toHaveAttribute('href', timerHref);
+    else expect(screen.queryByRole('link', { name: /Start the timer/ })).not.toBeInTheDocument();
   });
 });
 
@@ -451,6 +576,164 @@ describe('fingers', () => {
     act(() => vi.advanceTimersByTime(5_000));
     expect(sounds.playFanfare).not.toHaveBeenCalled();
   });
+
+  it('asks everyone for a finger, saying how many, until the first touches down', () => {
+    panel(0, true, () => 0.7, 3);
+    expect(screen.getByText('Everyone puts a finger down at once: 3 in all.')).toBeInTheDocument();
+    expect(fingersOf()).toHaveLength(0);
+    pointer(area(), 'pointerdown', 1);
+    expect(screen.queryByText(/Everyone puts a finger down/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Pick again' }));
+    expect(screen.getByText('Everyone puts a finger down at once: 3 in all.')).toBeInTheDocument();
+  });
+
+  it('refuses a finger beyond the players while the full count holds still', () => {
+    panel();
+    twoDown();
+    pointer(area(), 'pointerdown', 3, 150, 250);
+    expect(fingersOf()).toHaveLength(2);
+    expect(sounds.playPop).toHaveBeenCalledTimes(2);
+    expect(status()).toHaveTextContent('Hold still…');
+  });
+
+  it('moves a lone finger, the only one it has', () => {
+    panel();
+    pointer(area(), 'pointerdown', 1, 55, 57);
+    pointer(area(), 'pointermove', 1, 105, 107);
+    expect([fingersOf()[0]!.style.left, fingersOf()[0]!.style.top]).toEqual(['100px', '100px']);
+  });
+
+  it('keeps the finger that stays when the other lifts', () => {
+    panel();
+    twoDown();
+    pointer(area(), 'pointerup', 2);
+    const [left] = fingersOf();
+    expect([left!.style.left, left!.style.top]).toEqual(['50px', '50px']);
+    expect(left).toHaveClass('bg-team-1');
+  });
+
+  it('restarts the hold the moment a finger lifts and returns, not at the first time it was due', () => {
+    panel();
+    twoDown();
+    act(() => vi.advanceTimersByTime(2_000));
+    pointer(area(), 'pointerup', 2);
+    pointer(area(), 'pointerdown', 2, 105, 207);
+    act(() => vi.advanceTimersByTime(1_100));
+    expect(sounds.playFanfare).not.toHaveBeenCalled();
+    expect(status()).toHaveTextContent('Hold still…');
+    act(() => vi.advanceTimersByTime(2_000));
+    expect(sounds.playFanfare).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the result standing when a finger lifts after the pick', () => {
+    panel();
+    twoDown();
+    act(() => vi.advanceTimersByTime(3_100));
+    pointer(area(), 'pointerup', 1);
+    pointer(area(), 'pointercancel', 2);
+    expect(fingersOf()).toHaveLength(2);
+    expect(status()).toHaveTextContent('Finger 2 goes first');
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(sounds.playFanfare).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes new fingers again after Pick again, the old pick forgotten', () => {
+    panel();
+    twoDown();
+    act(() => vi.advanceTimersByTime(3_100));
+    fireEvent.click(screen.getByRole('button', { name: 'Pick again' }));
+    pointer(area(), 'pointerdown', 5, 55, 57);
+    expect(fingersOf()).toHaveLength(1);
+    expect(status()).toHaveTextContent('Waiting for 1 more');
+    expect(fingersOf()[0]).not.toHaveClass('opacity-30');
+    expect(fingersOf()[0]).toBeEmptyDOMElement();
+  });
+
+  describe('with the highlight running round', () => {
+    beforeEach(() => stubMatchMedia(false));
+
+    it('ticks once a step: twice round the fingers and on to the pick, then lands', () => {
+      panel();
+      twoDown();
+      act(() => vi.advanceTimersByTime(3_000));
+      // Finger 2 is picked (random 0.7): two rounds of two, then the second finger, 6 steps in all.
+      act(() => vi.advanceTimersByTime(2_000));
+      expect(sounds.playTick).toHaveBeenCalledTimes(6);
+      expect(sounds.playFanfare).toHaveBeenCalledTimes(1);
+      expect(status()).toHaveTextContent('Finger 2 goes first');
+    });
+
+    it('slows each step by the square of how far round it is, and waits a beat before landing', () => {
+      const timeouts: number[] = [];
+      const real = window.setTimeout;
+      vi.spyOn(window, 'setTimeout').mockImplementation(((fn: () => void, ms?: number) => {
+        timeouts.push(ms ?? 0);
+        return real(fn, ms);
+      }) as typeof window.setTimeout);
+      panel();
+      twoDown();
+      act(() => vi.advanceTimersByTime(3_000));
+      act(() => vi.advanceTimersByTime(2_000));
+      const hold = timeouts.indexOf(3000);
+      expect(hold).toBeGreaterThanOrEqual(0);
+      const after = timeouts.slice(hold + 1, hold + 7);
+      const expected = [90, 100.4, 131.6, 183.6, 256.4, 260];
+      expect(after).toHaveLength(6);
+      after.forEach((ms, k) => expect(ms).toBeCloseTo(expected[k]!, 6));
+    });
+
+    it('ticks only with sound on', () => {
+      panel(0, false);
+      twoDown();
+      act(() => vi.advanceTimersByTime(6_000));
+      expect(sounds.playTick).not.toHaveBeenCalled();
+      expect(status()).toHaveTextContent('Finger 2 goes first');
+    });
+
+    it('stops the run when Pick again is pressed part of the way round', () => {
+      panel();
+      twoDown();
+      act(() => vi.advanceTimersByTime(3_000));
+      expect(status()).toHaveTextContent('Picking…');
+      const ticks = sounds.playTick.mock.calls.length;
+      fireEvent.click(screen.getByRole('button', { name: 'Pick again' }));
+      act(() => vi.advanceTimersByTime(5_000));
+      expect(sounds.playTick).toHaveBeenCalledTimes(ticks);
+      expect(sounds.playFanfare).not.toHaveBeenCalled();
+      expect(status()).toHaveTextContent('Put a finger down');
+      // The pad is free for fingers again: the run's highlight no longer holds it.
+      pointer(area(), 'pointerdown', 8, 55, 57);
+      expect(fingersOf()).toHaveLength(1);
+    });
+  });
+
+  it('draws no teams for individuals: chance is asked for once, for the pick alone', () => {
+    const random = vi.fn(() => 0.7);
+    panel(0, true, random);
+    twoDown();
+    act(() => vi.advanceTimersByTime(3_100));
+    expect(random).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no team letter on a finger before the pick in a team game', () => {
+    panel(2, true, () => 0);
+    twoDown();
+    fingersOf().forEach((f) => expect(f).toBeEmptyDOMElement());
+  });
+
+  it('offers Start the timer only after the pick, beside Pick again', () => {
+    render(
+      <MemoryRouter>
+        <FingersPanel players={2} teams={0} sound={false} random={() => 0.7} timerHref="/timer/mysterium" />
+      </MemoryRouter>,
+    );
+    vi.spyOn(area(), 'getBoundingClientRect').mockReturnValue({ left: 5, top: 7, width: 400, height: 500 } as DOMRect);
+    twoDown();
+    expect(screen.queryByRole('link', { name: /Start the timer/ })).not.toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(3_100));
+    expect(screen.getByRole('link', { name: /Start the timer/ })).toHaveAttribute('href', '/timer/mysterium');
+    expect(screen.getByRole('button', { name: 'Pick again' })).toBeInTheDocument();
+  });
 });
 
 describe('the dropdown', () => {
@@ -582,5 +865,16 @@ describe('the Who goes first page', () => {
     expect(container.querySelector('.rules-box-art')).toBeNull();
     // The window's 900px less the 46px at the bottom, from the top of a page that jsdom lays out at 0.
     expect(container.querySelector<HTMLElement>('.flex-col')!.style.height).toBe('854px');
+  });
+
+  it("fills the screen the same on a game's own page", () => {
+    const { container } = render(
+      <MemoryRouter initialEntries={['/first/catan']}>
+        <Routes>
+          <Route path="/first/:slug" element={<FirstPlayerPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(container.querySelector<HTMLElement>('.flex-col.gap-4[style]')!.style.height).toBe('854px');
   });
 });

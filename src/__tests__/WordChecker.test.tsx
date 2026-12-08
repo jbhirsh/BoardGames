@@ -591,3 +591,298 @@ describe('WordChecker with the word-game list', () => {
     expect(screen.getByText('Looking up the meaning…')).toBeInTheDocument();
   });
 });
+
+/** What Wiktionary answers, word by word, when the test says. */
+function heldDictionary() {
+  const held = new Map<string, (r: Response) => void>();
+  vi.spyOn(globalThis, 'fetch').mockImplementation(
+    (url) =>
+      new Promise((resolve) => {
+        held.set(decodeURIComponent(String(url).split('/').pop()!), resolve);
+      }),
+  );
+  return held;
+}
+const found = (word: string, ...definitions: string[]) =>
+  ({
+    ok: true,
+    status: 200,
+    json: async () => wiktionary('Noun', ...definitions.map((d) => `${d} (${word})`)),
+  }) as Response;
+const enter = (word: string) => {
+  fireEvent.change(screen.getByPlaceholderText('Enter a word...'), { target: { value: word } });
+  fireEvent.submit(screen.getByPlaceholderText('Enter a word...').closest('form')!);
+};
+const settled = () => act(async () => {});
+
+describe('WordChecker: what each verdict shows', () => {
+  it.each([
+    ['valid from the list', new Set(['hello']), 'hello', 'reject', 'Valid word', '✓', 'bg-ok-tint/12'],
+    ['invalid', null, 'hello', 'missing', 'Not a valid word', '✗', 'bg-bad-tint/10'],
+    ['unlisted', new Set(['other']), 'hello', 'reject', 'Not in our word list', '?', 'bg-info-bg'],
+    ['unchecked', null, 'hello', 'reject', "Couldn't check right now", '?', 'bg-gray-tint/12'],
+  ] as const)(
+    'marks a word %s with its own icon and colours',
+    async (_name, list, word, dictionary, text, icon, tint) => {
+      vi.mocked(loadWordList).mockResolvedValue(list);
+      const fetchSpy = vi.spyOn(globalThis, 'fetch');
+      if (dictionary === 'reject') fetchSpy.mockRejectedValue(new Error('offline'));
+      else fetchSpy.mockResolvedValue(notFound());
+      renderChecker();
+      enter(word);
+      const label = await screen.findByText(text);
+      await settled();
+      const badge = label.parentElement!;
+      expect(badge.querySelector('[aria-hidden="true"]')!.textContent).toBe(icon);
+      expect(badge).toHaveClass(tint);
+    },
+  );
+
+  it("numbers a sense's first two definitions, and shows no third", async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(found('hello', 'One', 'Two', 'Three'));
+    renderChecker();
+    enter('hello');
+    expect(await screen.findByText(/One \(hello\)/)).toBeInTheDocument();
+    const numbers = Array.from(document.querySelectorAll('.font-semibold.text-text3')).map((n) => n.textContent);
+    expect(numbers).toEqual(['1.', '2.']);
+    expect(screen.queryByText(/Three/)).not.toBeInTheDocument();
+  });
+
+  it('says a word came from the dictionary only when the list lacked it', async () => {
+    vi.mocked(loadWordList).mockResolvedValue(new Set(['other']));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(found('hello', 'One'));
+    const { unmount } = renderChecker();
+    enter('hello');
+    expect(await screen.findByText('Not in our word list, but the dictionary has it.')).toBeInTheDocument();
+    unmount();
+
+    vi.mocked(loadWordList).mockResolvedValue(new Set(['hello']));
+    renderChecker();
+    enter('hello');
+    expect(await screen.findByText(/One \(hello\)/)).toBeInTheDocument();
+    expect(screen.queryByText('Not in our word list, but the dictionary has it.')).not.toBeInTheDocument();
+  });
+
+  it('says it is asking the dictionary only while it is, and offers the retry only when it could not be reached', async () => {
+    vi.mocked(loadWordList).mockResolvedValue(new Set(['other']));
+    const held = heldDictionary();
+    renderChecker();
+    enter('hello');
+    expect(await screen.findByText('Checking the dictionary…')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Looking up the meaning…')).not.toBeInTheDocument();
+    held.get('hello')!({ ok: false, status: 503 } as Response);
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.queryByText('Checking the dictionary…')).not.toBeInTheDocument();
+    expect(screen.queryByText('Looking up the meaning…')).not.toBeInTheDocument();
+  });
+
+  it('looks up a meaning only for a word that is valid', async () => {
+    vi.mocked(loadWordList).mockResolvedValue(new Set(['hello']));
+    const held = heldDictionary();
+    renderChecker();
+    enter('hello');
+    expect(await screen.findByText('Looking up the meaning…')).toBeInTheDocument();
+    held.get('hello')!(found('hello', 'One'));
+    expect(await screen.findByText(/One \(hello\)/)).toBeInTheDocument();
+    expect(screen.queryByText('Looking up the meaning…')).not.toBeInTheDocument();
+
+    for (const word of ['nope', 'zzzz']) {
+      held.clear();
+      vi.mocked(loadWordList).mockResolvedValue(word === 'nope' ? null : new Set(['other']));
+      enter(word);
+      await waitFor(() => expect(held.has(word)).toBe(true));
+      held.get(word)!(word === 'nope' ? notFound() : ({ ok: false, status: 503 } as Response));
+      await screen.findByText(word === 'nope' ? 'Not a valid word' : 'Not in our word list');
+      expect(screen.queryByText('Looking up the meaning…')).not.toBeInTheDocument();
+    }
+  });
+
+  it('says only what is wrong with something that is not a word: no verdict beside the note', async () => {
+    renderChecker();
+    enter('hello world');
+    expect(await screen.findByText(/Use one word of letters only/)).toBeInTheDocument();
+    expect(document.querySelector('.lowercase')).toBeNull();
+    expect(screen.queryByText(/Type a word to check/)).not.toBeInTheDocument();
+    enter('a');
+    expect(await screen.findByText('Words need at least two letters.')).toBeInTheDocument();
+    expect(screen.queryByText(/Use one word of letters only/)).not.toBeInTheDocument();
+    expect(document.querySelector('.lowercase')).toBeNull();
+  });
+
+  it('does nothing for a box of spaces, not even a note, and keeps Check off', () => {
+    renderChecker();
+    fireEvent.change(screen.getByPlaceholderText('Enter a word...'), { target: { value: '   ' } });
+    expect(screen.getByText('Check')).toBeDisabled();
+    fireEvent.submit(screen.getByPlaceholderText('Enter a word...').closest('form')!);
+    expect(screen.queryByText(/Use one word of letters only/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Type a word to check/)).toBeInTheDocument();
+  });
+
+  it('is a form: submitting it keeps the page where it is', () => {
+    vi.mocked(loadWordList).mockResolvedValue(new Set(['hello']));
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
+    renderChecker();
+    fireEvent.change(screen.getByPlaceholderText('Enter a word...'), { target: { value: 'hello' } });
+    expect(fireEvent.submit(screen.getByPlaceholderText('Enter a word...').closest('form')!)).toBe(false);
+  });
+
+  it('shows the box to type in only when there is nothing else to say', async () => {
+    vi.mocked(loadWordList).mockResolvedValue(new Set(['hello']));
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
+    renderChecker();
+    enter('hello');
+    expect(await screen.findByText('Valid word')).toBeInTheDocument();
+    await settled();
+    expect(screen.queryByText(/Type a word to check/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Checking...')).not.toBeInTheDocument();
+  });
+
+  it('shows Checking... alone while it waits for the list, and the old verdict goes at once', async () => {
+    let listed!: (words: Set<string>) => void;
+    vi.mocked(loadWordList)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(new Set(['hello']))
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            listed = resolve;
+          }),
+      );
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(notFound());
+    renderChecker();
+    enter('hello');
+    expect(await screen.findByText('Valid word')).toBeInTheDocument();
+    await settled();
+    enter('world');
+    expect(await screen.findByText('Checking...')).toBeInTheDocument();
+    expect(screen.queryByText('Valid word')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Type a word to check/)).not.toBeInTheDocument();
+    await act(async () => listed(new Set()));
+    await screen.findByText('Not a valid word');
+    expect(screen.queryByText('Checking...')).not.toBeInTheDocument();
+  });
+
+  it('frees the box and drops Checking... once the dictionary has answered with no list', async () => {
+    const held = heldDictionary();
+    renderChecker();
+    enter('hello');
+    await waitFor(() => expect(held.has('hello')).toBe(true));
+    expect(screen.getByPlaceholderText('Enter a word...')).toBeDisabled();
+    expect(screen.getByText('Checking...')).toBeInTheDocument();
+    held.get('hello')!(notFound());
+    await screen.findByText('Not a valid word');
+    expect(screen.getByPlaceholderText('Enter a word...')).toBeEnabled();
+    expect(screen.queryByText('Checking...')).not.toBeInTheDocument();
+  });
+});
+
+describe('WordChecker: only the latest check answers', () => {
+  it('ignores a check whose list arrives after a later one began, even when a note came between', async () => {
+    let first!: (words: Set<string>) => void;
+    let second!: (words: Set<string>) => void;
+    vi.mocked(loadWordList)
+      .mockResolvedValueOnce(null)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            first = resolve;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            second = resolve;
+          }),
+      );
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
+    renderChecker();
+    enter('hello');
+    await waitFor(() => expect(first).toBeDefined());
+    enter('a');
+    expect(await screen.findByText('Words need at least two letters.')).toBeInTheDocument();
+    enter('world');
+    await waitFor(() => expect(second).toBeDefined());
+    await act(async () => first(new Set(['hello'])));
+    expect(screen.queryByText('hello')).not.toBeInTheDocument();
+    expect(screen.getByText('Checking...')).toBeInTheDocument();
+    await act(async () => second(new Set(['world'])));
+    expect(await screen.findByText('world')).toBeInTheDocument();
+    expect(screen.queryByText('hello')).not.toBeInTheDocument();
+  });
+
+  it('ignores the meanings of an earlier word when a later one has been checked', async () => {
+    vi.mocked(loadWordList).mockResolvedValue(new Set(['hello', 'world']));
+    const held = heldDictionary();
+    renderChecker();
+    enter('hello');
+    await waitFor(() => expect(held.has('hello')).toBe(true));
+    enter('world');
+    await waitFor(() => expect(held.has('world')).toBe(true));
+    await act(async () => held.get('hello')!(found('hello', 'Greeting')));
+    expect(screen.queryByText(/Greeting/)).not.toBeInTheDocument();
+    expect(screen.getByText('world')).toBeInTheDocument();
+    await act(async () => held.get('world')!(found('world', 'Planet')));
+    expect(await screen.findByText(/Planet \(world\)/)).toBeInTheDocument();
+  });
+
+  it("ignores the dictionary's answer for an earlier word when a later one has been checked", async () => {
+    vi.mocked(loadWordList).mockResolvedValue(new Set(['other']));
+    const held = heldDictionary();
+    renderChecker();
+    enter('hello');
+    await waitFor(() => expect(held.has('hello')).toBe(true));
+    enter('world');
+    await waitFor(() => expect(held.has('world')).toBe(true));
+    await act(async () => held.get('hello')!(notFound()));
+    expect(screen.queryByText('Not a valid word')).not.toBeInTheDocument();
+    expect(screen.getByText('Checking the dictionary…')).toBeInTheDocument();
+  });
+  it('ignores the dictionary alone answering for an earlier word when there is no list', async () => {
+    vi.mocked(loadWordList).mockResolvedValue(null);
+    const held = heldDictionary();
+    renderChecker();
+    enter('hello');
+    await waitFor(() => expect(held.has('hello')).toBe(true));
+    enter('world');
+    await waitFor(() => expect(held.has('world')).toBe(true));
+    await act(async () => held.get('hello')!(found('hello', 'Greeting')));
+    expect(screen.queryByText('hello')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Greeting/)).not.toBeInTheDocument();
+    await act(async () => held.get('world')!(found('world', 'Planet')));
+    expect(await screen.findByText(/Planet \(world\)/)).toBeInTheDocument();
+    expect(screen.queryByText('hello')).not.toBeInTheDocument();
+  });
+  it('keeps a retry of the dictionary ahead of a slower check begun before it', async () => {
+    let list!: (words: Set<string>) => void;
+    vi.mocked(loadWordList)
+      .mockResolvedValueOnce(new Set(['other']))
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            list = resolve;
+          }),
+      )
+      .mockResolvedValue(new Set(['other']));
+    const held = new Map<string, (r: Response) => void>();
+    let calls = 0;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => {
+      if (calls++ === 0) return Promise.reject(new Error('offline'));
+      return new Promise((resolve) => {
+        held.set(`call ${calls}`, resolve);
+      });
+    });
+    renderChecker();
+    enter('hello');
+    await waitFor(() => expect(list).toBeDefined());
+    enter('world');
+    expect(await screen.findByText("The dictionary couldn't be reached to double-check.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(held.size).toBe(1));
+    // The earlier check's list comes in last, and has its word: it is no longer wanted.
+    await act(async () => list(new Set(['hello'])));
+    expect(screen.queryByText('hello')).not.toBeInTheDocument();
+    expect(screen.getByText('world')).toBeInTheDocument();
+    expect(screen.getByText('Checking the dictionary…')).toBeInTheDocument();
+  });
+});

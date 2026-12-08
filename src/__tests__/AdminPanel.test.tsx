@@ -7,6 +7,7 @@ import { WISHLIST } from './helpers/wishlist';
 import { GAME_MAX, GAME_MIN, NAME_MAX, NOTE_MAX } from '../data/suggestionLimits';
 import type { WishlistItem } from '../data/types';
 import { gqlError, operations, stubGraphql, type Reply } from './helpers/graphqlFetch';
+import { getDisplayName } from '../client/displayName';
 
 const PENDING = [
   { id: 'sug-1', game: 'Root', name: 'Alex', note: 'Mean fun' },
@@ -150,6 +151,15 @@ describe('AdminPanel', () => {
     ]);
     expect(reload).toHaveBeenCalledTimes(1);
     expect(screen.getByDisplayValue('Ark Nova')).toBeInTheDocument();
+  });
+
+  it('approves as the friend wrote it when the lookup has not come back, and reloads the wishlist', async () => {
+    const spy = mockApi(PENDING, {}, () => new Promise(() => {}));
+    const reload = renderPanel();
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve Root' }));
+    await waitFor(() => expect(screen.queryByDisplayValue('Root')).not.toBeInTheDocument());
+    expect(decisions(spy)).toEqual([{ op: 'DecideSuggestion', decision: 'APPROVE', id: 'sug-1' }]);
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it('denies without reloading, and says when the queue is empty', async () => {
@@ -708,6 +718,372 @@ describe('AdminPanel', () => {
       expect(screen.getByRole('button', { name: 'Deny Ark Nova' })).toHaveTextContent(/^Deny$/);
       expect(lookUpButton('Sam', 'Ark Nova')).toHaveTextContent(/^Look up$/);
       expect(lookUpButton('Sam', 'Azul')).toBeInTheDocument();
+    });
+  });
+});
+
+/** A promise the test settles by hand. */
+function gate<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
+
+describe('AdminPanel: what each state of the queue and the form shows', () => {
+  const edition = (bggId: number, year: number) => ({ ...FARAWAY, bggId, year, desc: `Edition of ${year}.` });
+  const several: PreviewBody = { outcome: 'AMBIGUOUS', matches: [edition(1, 2007), edition(2, 2026)] };
+  const rowOf = (suggester: string, game: string) => nameBox(suggester, game).closest('li')!;
+  const heldPreviews = () => {
+    const held: Array<{ game: string; signal?: AbortSignal; answer: (body: PreviewBody) => void }> = [];
+    const preview = (game: string, signal?: AbortSignal) =>
+      new Promise<PreviewBody>((resolve) => {
+        held.push({ game, signal, answer: resolve });
+      });
+    return { held, preview };
+  };
+
+  beforeEach(() => localStorage.clear());
+  afterEach(() => vi.restoreAllMocks());
+
+  it('shows only what the queue is in: loading, the list or nothing, never the others', async () => {
+    mockApi();
+    renderPanel();
+    expect(screen.getByText('Loading…')).toBeInTheDocument();
+    expect(screen.queryByText('Nothing waiting.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Couldn't load the queue/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('list')).not.toBeInTheDocument();
+    await screen.findByDisplayValue('Root');
+    expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
+    expect(screen.queryByText('Nothing waiting.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Couldn't load the queue/)).not.toBeInTheDocument();
+    // The queue's own rows: a row's lookup may list matches of its own as it answers.
+    expect(screen.getAllByRole('list')[0].children).toHaveLength(2);
+  });
+
+  it('shows an empty queue as a line, with no list, and a failed one as its own line', async () => {
+    mockApi([]);
+    renderPanel();
+    expect(await screen.findByText('Nothing waiting.')).toBeInTheDocument();
+    expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
+    expect(screen.queryByRole('list')).not.toBeInTheDocument();
+    cleanup();
+    vi.restoreAllMocks();
+    mockApi(new Error('offline'));
+    renderPanel();
+    expect(await screen.findByText(/Couldn't load the queue/)).toBeInTheDocument();
+    expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
+    expect(screen.queryByText('Nothing waiting.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('list')).not.toBeInTheDocument();
+  });
+
+  it('asks for the queue with a signal, aborted when the panel goes', async () => {
+    let signal: AbortSignal | undefined;
+    stubGraphql({
+      PendingSuggestions: (_vars, init) => {
+        signal = init?.signal ?? undefined;
+        return { pendingSuggestions: [] };
+      },
+    });
+    renderPanel();
+    await screen.findByText('Nothing waiting.');
+    expect(signal).toBeDefined();
+    expect(signal!.aborted).toBe(false);
+    cleanup();
+    expect(signal!.aborted).toBe(true);
+  });
+
+  it("keeps every row from deciding while one decision is out, and clears the last one's error when the next starts", async () => {
+    const second = gate<unknown>();
+    let calls = 0;
+    stubGraphql({
+      PendingSuggestions: () => ({ pendingSuggestions: PENDING }),
+      PreviewGame: () => ({ previewGame: { outcome: 'FOUND', details: FARAWAY, matches: null } }),
+      DecideSuggestion: () => (++calls === 1 ? gqlError('Root was already denied') : second.promise),
+    });
+    renderPanel();
+    await waitFor(() => expect(screen.getAllByText('Explore Alula backwards.')).toHaveLength(2));
+    fireEvent.click(screen.getByRole('button', { name: 'Approve Root' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Root was already denied');
+    expect(screen.getByRole('button', { name: 'Approve Root' })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Deny Ark Nova' }));
+    await waitFor(() => expect(calls).toBe(2));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    for (const name of ['Approve Root', 'Deny Root', 'Approve Ark Nova', 'Deny Ark Nova']) {
+      expect(screen.getByRole('button', { name })).toBeDisabled();
+    }
+    second.resolve({ decideSuggestion: { lookup: null } });
+    await waitFor(() => expect(screen.queryByDisplayValue('Ark Nova')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Approve Root' })).toBeEnabled();
+  });
+
+  describe('a name BoardGameGeek has several games for', () => {
+    it("opens the choice on the row only when asked, closes it with Close, and doesn't reopen it for a later lookup", async () => {
+      mockApi([PENDING[0]], {}, several);
+      renderPanel();
+      expect(await screen.findByText(/has several games called “Root”/)).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Choose which one' }));
+      let sheet = await screen.findByRole('dialog', { name: 'Which Root?' });
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Choose which one' }));
+      sheet = await screen.findByRole('dialog', { name: 'Which Root?' });
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Use Faraway (2007), BGG 1' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.getByText('Edition of 2007.')).toBeInTheDocument();
+      // Another name that is as ambiguous answers with its notice, not with the sheet already open.
+      fireEvent.change(nameBox('Alex', 'Root'), { target: { value: 'Root again' } });
+      fireEvent.click(lookUpButton('Alex', 'Root'));
+      expect(await screen.findByText(/has several games called “Root again”/)).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('offers the choice only for an answer that has one', async () => {
+      mockApi([PENDING[0]], {}, { outcome: 'NO_MATCH' });
+      renderPanel();
+      expect(await screen.findByText(/had no match for “Root”/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Choose which one' })).not.toBeInTheDocument();
+    });
+
+    it('drops the choice when the name changes under it', async () => {
+      mockApi([PENDING[0]], {}, several);
+      renderPanel();
+      await screen.findByText(/has several games called “Root”/);
+      fireEvent.click(screen.getByRole('button', { name: 'Approve Root' }));
+      await screen.findByRole('dialog', { name: 'Which Root?' });
+      fireEvent.change(nameBox('Alex', 'Root'), { target: { value: 'Roo' } });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it("opens the add form's choice only when asked, closes it with Close, and drops it when the name changes", async () => {
+      mockApi([], {}, several);
+      renderPanel();
+      const form = await screen.findByRole('form', { name: 'Add a game' });
+      fireEvent.change(within(form).getByLabelText('Game'), { target: { value: 'Faraway' } });
+      fireEvent.click(within(form).getByRole('button', { name: 'Look up' }));
+      expect(await within(form).findByText(/has several games called “Faraway”/)).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      fireEvent.click(within(form).getByRole('button', { name: 'Choose which one' }));
+      const sheet = await screen.findByRole('dialog', { name: 'Which Faraway?' });
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+      fireEvent.click(within(form).getByRole('button', { name: 'Choose which one' }));
+      await screen.findByRole('dialog', { name: 'Which Faraway?' });
+      fireEvent.change(within(form).getByLabelText('Game'), { target: { value: 'Faraways' } });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it("doesn't reopen the add form's choice for the next ambiguous lookup after one was picked", async () => {
+      mockApi([], {}, several);
+      renderPanel();
+      const form = await screen.findByRole('form', { name: 'Add a game' });
+      fireEvent.change(within(form).getByLabelText('Game'), { target: { value: 'Faraway' } });
+      fireEvent.click(within(form).getByRole('button', { name: 'Look up' }));
+      await within(form).findByText(/has several games called “Faraway”/);
+      fireEvent.click(within(form).getByRole('button', { name: 'Choose which one' }));
+      const sheet = await screen.findByRole('dialog', { name: 'Which Faraway?' });
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Use Faraway (2007), BGG 1' }));
+      fireEvent.change(within(form).getByLabelText('Game'), { target: { value: 'Faraway 2' } });
+      fireEvent.click(within(form).getByRole('button', { name: 'Look up' }));
+      await within(form).findByText(/has several games called “Faraway 2”/);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  describe("a queued row's lookup", () => {
+    it('drops an error when the name is looked up again', async () => {
+      let calls = 0;
+      mockApi([PENDING[0]], {}, () => (++calls === 1 ? gqlError('owner sign-in required') : new Promise(() => {})));
+      renderPanel();
+      expect(await screen.findByText('owner sign-in required')).toBeInTheDocument();
+      fireEvent.click(lookUpButton('Alex', 'Root'));
+      await screen.findByText('Looking up “Root” on BoardGameGeek…');
+      expect(screen.queryByText('owner sign-in required')).not.toBeInTheDocument();
+    });
+
+    it('is a form: submitting it looks the name up without leaving the page', async () => {
+      mockApi([PENDING[0]]);
+      renderPanel();
+      await screen.findByText('Explore Alula backwards.');
+      expect(fireEvent.submit(nameBox('Alex', 'Root').closest('form')!)).toBe(false);
+    });
+
+    it("says what the friend typed only when the owner's name is another game, not another spelling", async () => {
+      mockApi([PENDING[0]]);
+      renderPanel();
+      await screen.findByText('Explore Alula backwards.');
+      fireEvent.change(nameBox('Alex', 'Root'), { target: { value: 'root' } });
+      expect(screen.getByText(/^from Alex: “Mean fun”$/)).toBeInTheDocument();
+      fireEvent.change(nameBox('Alex', 'Root'), { target: { value: 'Rootz' } });
+      expect(screen.getByText(/^from Alex as “Root”: “Mean fun”$/)).toBeInTheDocument();
+    });
+
+    it('shows a notice only for an answer that needs one, and no empty line when there is nothing to say', async () => {
+      mockApi([PENDING[0]]);
+      renderPanel();
+      await screen.findByText('Explore Alula backwards.');
+      const li = rowOf('Alex', 'Root');
+      expect(li.querySelector('.notice')).toBeNull();
+      expect(Array.from(li.querySelectorAll('p')).filter((p) => p.textContent === '')).toEqual([]);
+      expect(li.querySelector('.empty\\:hidden')!.children).toHaveLength(1);
+    });
+
+    it('hides its notice while the name is looked up again, and says the lookup is out', async () => {
+      const { held, preview } = heldPreviews();
+      mockApi([PENDING[0]], {}, preview);
+      renderPanel();
+      await waitFor(() => expect(held).toHaveLength(1));
+      held[0].answer({ outcome: 'NO_MATCH' });
+      await screen.findByText(/had no match for “Root”/);
+      fireEvent.click(lookUpButton('Alex', 'Root'));
+      await waitFor(() => expect(held).toHaveLength(2));
+      expect(screen.getByText('Looking up “Root” on BoardGameGeek…')).toBeInTheDocument();
+      expect(screen.queryByText(/had no match/)).not.toBeInTheDocument();
+      expect(rowOf('Alex', 'Root').querySelector('.notice')).toBeNull();
+    });
+
+    it('ignores an answer for a lookup that was set aside, which arrives after it', async () => {
+      const { held, preview } = heldPreviews();
+      mockApi([PENDING[0]], {}, preview);
+      renderPanel();
+      await waitFor(() => expect(held).toHaveLength(1));
+      fireEvent.change(nameBox('Alex', 'Root'), { target: { value: 'Root: Marauder' } });
+      fireEvent.submit(nameBox('Alex', 'Root').closest('form')!);
+      await waitFor(() => expect(held).toHaveLength(2));
+      expect(held[0].signal?.aborted).toBe(true);
+      held[0].answer({ outcome: 'FOUND', details: FARAWAY });
+      await new Promise((r) => setTimeout(r, 0));
+      expect(screen.getByText('Looking up “Root: Marauder” on BoardGameGeek…')).toBeInTheDocument();
+      expect(screen.queryByText('Explore Alula backwards.')).not.toBeInTheDocument();
+      held[1].answer({ outcome: 'FOUND', details: { ...FARAWAY, desc: 'The right one.' } });
+      expect(await screen.findByText('The right one.')).toBeInTheDocument();
+      expect(screen.queryByText(/^Looking up/)).not.toBeInTheDocument();
+    });
+
+    it('asks to look a corrected name up only while that is something to do', async () => {
+      const { held, preview } = heldPreviews();
+      mockApi([PENDING[0]], {}, preview);
+      renderPanel();
+      const hint = 'Look the corrected name up to check its details; Approve does that first.';
+      await waitFor(() => expect(held).toHaveLength(1));
+      // Not renamed, and the friend's own lookup is out.
+      expect(screen.queryByText(hint)).not.toBeInTheDocument();
+      held[0].answer({ outcome: 'NO_MATCH' });
+      await screen.findByText(/had no match for “Root”/);
+      // Renamed: the lookup was for the old name.
+      fireEvent.change(nameBox('Alex', 'Root'), { target: { value: 'Root 2' } });
+      expect(screen.getByText(hint)).toBeInTheDocument();
+      // Renamed and its lookup out.
+      fireEvent.click(lookUpButton('Alex', 'Root'));
+      await waitFor(() => expect(held).toHaveLength(2));
+      expect(screen.queryByText(hint)).not.toBeInTheDocument();
+      // Renamed and looked up.
+      held[1].answer({ outcome: 'NO_MATCH' });
+      await screen.findByText(/had no match for “Root 2”/);
+      expect(screen.queryByText(hint)).not.toBeInTheDocument();
+    });
+
+    it('does not ask for a lookup of the name as it came, nor of one that was refused as listed', async () => {
+      const hint = 'Look the corrected name up to check its details; Approve does that first.';
+      mockApi([PENDING[0]], {}, gqlError('owner sign-in required'));
+      renderPanel();
+      await screen.findByText('owner sign-in required');
+      expect(screen.queryByText(hint)).not.toBeInTheDocument();
+      fireEvent.change(nameBox('Alex', 'Root'), { target: { value: 'Root 2' } });
+      expect(screen.getByText(hint)).toBeInTheDocument();
+      fireEvent.change(nameBox('Alex', 'Root'), { target: { value: 'Root' } });
+      // Back to the name as it came, with no answer for it and no error.
+      expect(screen.queryByText(hint)).not.toBeInTheDocument();
+      fireEvent.change(nameBox('Alex', 'Root'), { target: { value: WISHLIST[0].name } });
+      expect(screen.getByText(hint)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: `Approve ${WISHLIST[0].name}` }));
+      expect(screen.getByText(`${WISHLIST[0].name} is already on the wishlist.`)).toBeInTheDocument();
+      expect(screen.queryByText(hint)).not.toBeInTheDocument();
+    });
+  });
+
+  describe('the add form', () => {
+    it('says nothing until there is something to say', async () => {
+      mockApi([]);
+      renderPanel();
+      const form = await screen.findByRole('form', { name: 'Add a game' });
+      expect(within(form).getByRole('status').textContent).toBe('');
+      expect(within(form).getByRole('button', { name: 'Look up' })).toBeEnabled();
+    });
+
+    it('is a form: submitting it looks the name up without leaving the page', async () => {
+      mockApi([]);
+      renderPanel();
+      const form = await screen.findByRole('form', { name: 'Add a game' });
+      fireEvent.change(within(form).getByLabelText('Game'), { target: { value: 'Faraway' } });
+      expect(fireEvent.submit(form)).toBe(false);
+    });
+
+    it('shows a lookup under way and an add under way, and takes no second submit meanwhile', async () => {
+      const lookup = gate<unknown>();
+      const add = gate<unknown>();
+      const spy = stubGraphql({
+        PendingSuggestions: () => ({ pendingSuggestions: [] }),
+        PreviewGame: () => lookup.promise,
+        AddGame: () => add.promise,
+      });
+      renderPanel();
+      const form = await screen.findByRole('form', { name: 'Add a game' });
+      fireEvent.change(within(form).getByLabelText('Game'), { target: { value: 'Faraway' } });
+      fireEvent.click(within(form).getByRole('button', { name: 'Look up' }));
+      const button = await within(form).findByRole('button', { name: 'Looking up…' });
+      expect(button).toBeDisabled();
+      fireEvent.submit(form);
+      expect(sent(spy)).toEqual([{ op: 'PreviewGame', game: 'Faraway' }]);
+      lookup.resolve({ previewGame: { outcome: 'FOUND', details: FARAWAY, matches: null } });
+
+      fireEvent.click(await within(form).findByRole('button', { name: 'Add to wishlist' }));
+      const adding = await within(form).findByRole('button', { name: 'Adding…' });
+      expect(adding).toBeDisabled();
+      fireEvent.submit(form);
+      expect(sent(spy).map((o) => o.op)).toEqual(['PreviewGame', 'AddGame']);
+      add.resolve({ addGame: { lookup: null } });
+      await waitFor(() => expect(within(form).getByRole('status')).toHaveTextContent('Faraway is on the wishlist.'));
+    });
+
+    it('adds the name and note trimmed, remembers the name, and empties the form for the next game', async () => {
+      const spy = mockApi([]);
+      const reload = renderPanel();
+      const form = await screen.findByRole('form', { name: 'Add a game' });
+      fireEvent.change(within(form).getByLabelText('Game'), { target: { value: 'Faraway' } });
+      fireEvent.change(within(form).getByLabelText('Added by'), { target: { value: '  Sam  ' } });
+      fireEvent.change(within(form).getByLabelText(/Note/), { target: { value: '  Short and sweet  ' } });
+      fireEvent.click(within(form).getByRole('button', { name: 'Look up' }));
+      fireEvent.click(await within(form).findByRole('button', { name: 'Add to wishlist' }));
+      await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+      expect(sent(spy)[1]).toMatchObject({ op: 'AddGame', game: 'Faraway', name: 'Sam', note: 'Short and sweet' });
+      expect(getDisplayName()).toBe('Sam');
+      expect(within(form).getByLabelText(/Note/)).toHaveValue('');
+      expect(within(form).getByLabelText('Game')).toHaveValue('');
+      // The answer was for that game: asking for it again looks it up again.
+      fireEvent.change(within(form).getByLabelText('Game'), { target: { value: 'Faraway' } });
+      expect(within(form).getByRole('button', { name: 'Look up' })).toBeInTheDocument();
+      expect(within(form).queryByText('Explore Alula backwards.')).not.toBeInTheDocument();
+    });
+
+    it('keeps what was typed when the add fails, and says only the failure', async () => {
+      mockApi([], gqlError('Faraway is already on the list'));
+      const reload = renderPanel();
+      const form = await screen.findByRole('form', { name: 'Add a game' });
+      fireEvent.change(within(form).getByLabelText('Game'), { target: { value: 'Faraway' } });
+      fireEvent.change(within(form).getByLabelText(/Note/), { target: { value: 'Keep me' } });
+      fireEvent.click(within(form).getByRole('button', { name: 'Look up' }));
+      fireEvent.click(await within(form).findByRole('button', { name: 'Add to wishlist' }));
+      await waitFor(() => expect(within(form).getByRole('status').textContent).toBe('Faraway is already on the list'));
+      expect(within(form).getByLabelText(/Note/)).toHaveValue('Keep me');
+      expect(within(form).getByLabelText('Game')).toHaveValue('Faraway');
+      expect(getDisplayName()).toBeNull();
+      expect(reload).not.toHaveBeenCalled();
     });
   });
 });

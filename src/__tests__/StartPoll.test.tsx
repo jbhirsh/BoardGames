@@ -145,3 +145,61 @@ describe('Start a poll, with more games than a poll holds', () => {
     expect(operations(spy)[0].variables.games).toHaveLength(40);
   });
 });
+
+describe('Start a poll while it is being made', () => {
+  const open = () => {
+    renderPill();
+    fireEvent.click(screen.getByRole('button', { name: 'Poll' }));
+    return screen.getByRole('dialog', { name: 'Start a poll' });
+  };
+
+  it('ticks every game to begin with, and unticks one on its box', () => {
+    const sheet = open();
+    const boxes = within(sheet).getAllByRole('checkbox');
+    expect(boxes.map((b) => (b as HTMLInputElement).checked)).toEqual(boxes.map(() => true));
+    fireEvent.click(boxes[1]);
+    expect((boxes[0] as HTMLInputElement).checked).toBe(true);
+    expect((boxes[1] as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(boxes[1]);
+    expect((boxes[1] as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('holds Create poll off while the request is out, and sends it once', async () => {
+    let answer!: (data: unknown) => void;
+    const spy = stubGraphql({
+      CreatePoll: () => new Promise((resolve) => (answer = resolve)),
+    });
+    const sheet = open();
+    const create = within(sheet).getByRole('button', { name: 'Create poll' });
+    fireEvent.click(create);
+    fireEvent.click(create);
+    expect(create).toBeDisabled();
+    await waitFor(() => expect(operations(spy)).toHaveLength(1));
+    answer({ createPoll: { id: '0123456789abcdef' } });
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/poll/0123456789abcdef'));
+    expect(operations(spy)).toHaveLength(1);
+  });
+
+  it('clears an earlier error as soon as it tries again, and enables the button once it fails', async () => {
+    let calls = 0;
+    let finish!: () => void;
+    stubGraphql({
+      CreatePoll: () => {
+        calls += 1;
+        if (calls === 1) return gqlError('Not now');
+        return new Promise<void>((resolve) => (finish = resolve)).then(() => gqlError('Still not'));
+      },
+    });
+    const sheet = open();
+    const create = within(sheet).getByRole('button', { name: 'Create poll' });
+    fireEvent.click(create);
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent('Not now');
+    expect(create).toBeEnabled();
+    fireEvent.click(create);
+    expect(within(sheet).queryByRole('alert')).toBeNull();
+    expect(create).toBeDisabled();
+    finish();
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent('Still not');
+    expect(create).toBeEnabled();
+  });
+});

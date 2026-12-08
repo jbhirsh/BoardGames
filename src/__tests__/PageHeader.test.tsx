@@ -70,4 +70,12 @@ describe('PageHeader', () => {
     expect(screen.getByRole('banner').querySelector('div.rules-box-art')).not.toBeNull();
     expect(screen.queryByRole('img')).toBeNull();
   });
+  it('is as wide as the page by default, and keeps its title row narrow when asked', () => {
+    renderRouted(<PageHeader title="Poll" desc="Closed" art={false} />);
+    const row = () => screen.getByRole('banner').querySelector('.rules-title-row')!;
+    expect(row()).not.toHaveClass('mx-auto', 'max-w-110');
+    cleanup();
+    renderRouted(<PageHeader title="Poll" desc="Closed" art={false} narrow />);
+    expect(row()).toHaveClass('mx-auto', 'max-w-110');
+  });
 });

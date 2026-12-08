@@ -40,6 +40,10 @@ const pdf = vi.hoisted(() => ({
   opened: [] as string[],
   slowDoc: '',
   docUntil: Promise.resolve(),
+  // What each page's render was asked: the canvas's size and the transform.
+  textCancels: 0,
+  textLayers: 0,
+  renderArgs: [] as { n: number; width: number; height: number; scale: number; transform: unknown }[],
 }));
 
 vi.mock('pdfjs-dist', () => {
@@ -49,7 +53,14 @@ vi.mock('pdfjs-dist', () => {
       height: (pdf.heights[n - 1] ?? 130) * scale,
       scale,
     }),
-    render: () => {
+    render: (args: { canvas: HTMLCanvasElement; viewport: { scale: number }; transform?: unknown }) => {
+      pdf.renderArgs.push({
+        n,
+        width: args.canvas.width,
+        height: args.canvas.height,
+        scale: args.viewport.scale,
+        transform: args.transform,
+      });
       pdf.calls.push(`render ${n}`);
       pdf.drawn.push(`${url} ${n}`);
       pdf.renders++;
@@ -91,6 +102,7 @@ vi.mock('pdfjs-dist', () => {
       textContentSource: { items: { str: string }[] };
       container: HTMLElement;
     }) {
+      pdf.textLayers++;
       this.#items = textContentSource.items;
       this.#container = container;
     }
@@ -102,7 +114,9 @@ vi.mock('pdfjs-dist', () => {
         this.#container.append(span);
       }
     }
-    cancel() {}
+    cancel() {
+      pdf.textCancels++;
+    }
   }
   return {
     PDFWorker,
@@ -144,6 +158,8 @@ import { stubMatchMedia } from './helpers/stubMatchMedia';
 const ports: EventTarget[] = [];
 // Each page's visibility callback, so a test can scroll a page away.
 const observers: ((e: { isIntersecting: boolean }[]) => void)[] = [];
+// What each page's observer was made with, and how many have let go.
+const watching = { options: [] as unknown[], disconnected: 0, resizeDisconnected: 0 };
 // The column's size callback, so a test can turn the phone.
 let resize: (width: number) => void = () => {};
 
@@ -168,7 +184,13 @@ beforeEach(() => {
   pdf.hangFrom = '';
   pdf.failNext = '';
   pdf.slowDoc = '';
+  pdf.renderArgs = [];
+  pdf.textCancels = 0;
+  pdf.textLayers = 0;
+  watching.resizeDisconnected = 0;
   observers.length = 0;
+  watching.options.length = 0;
+  watching.disconnected = 0;
   vi.stubGlobal(
     'Worker',
     class extends EventTarget {
@@ -183,14 +205,17 @@ beforeEach(() => {
     'IntersectionObserver',
     class {
       cb: (e: { isIntersecting: boolean }[]) => void;
-      constructor(cb: (e: { isIntersecting: boolean }[]) => void) {
+      constructor(cb: (e: { isIntersecting: boolean }[]) => void, options?: unknown) {
         this.cb = cb;
+        watching.options.push(options);
       }
       observe() {
         observers.push(this.cb);
         this.cb([{ isIntersecting: !pdf.away }]);
       }
-      disconnect() {}
+      disconnect() {
+        watching.disconnected++;
+      }
     },
   );
   vi.stubGlobal(
@@ -204,7 +229,9 @@ beforeEach(() => {
         resize = (width) => this.cb([{ contentRect: { width } }]);
         resize(300);
       }
-      disconnect() {}
+      disconnect() {
+        watching.resizeDisconnected++;
+      }
     },
   );
 });
@@ -615,6 +642,41 @@ describe('PdfReader', () => {
       expect(pdf.opened).toEqual(['/rules/x.pdf', '/rules/y.pdf', '/rules/y.pdf']);
       expect(await screen.findByText('Two')).toBeInTheDocument();
       expect(screen.queryByText(/couldn’t be shown here/)).not.toBeInTheDocument();
+    });
+
+    it('draws nothing of a rulebook that opens only after the reader has closed', async () => {
+      let open = () => {};
+      pdf.slowDoc = '/rules/y.pdf';
+      pdf.docUntil = new Promise<void>((resolve) => {
+        open = resolve;
+      });
+      pdf.pages = [['One'], ['Two']];
+      const { unmount } = render(<PdfReader src="/rules/x.pdf" title="X rules" warm={[Y]} />);
+      await screen.findAllByRole('group');
+      await flush();
+      unmount();
+      await act(async () => open());
+      await flush();
+      expect(pdf.drawn.filter((d) => d.startsWith('/rules/y.pdf'))).toEqual([]);
+    });
+
+    it('does not open a kept rulebook afresh when its reader closed before it failed', async () => {
+      let open = () => {};
+      pdf.slowDoc = '/rules/y.pdf';
+      pdf.docUntil = new Promise<void>((resolve) => {
+        open = resolve;
+      });
+      pdf.failNext = '/rules/y.pdf';
+      pdf.pages = [['One'], ['Two']];
+      const { rerender } = render(<PdfReader src="/rules/x.pdf" title="X rules" warm={[Y]} />);
+      await screen.findByText('One');
+      await flush();
+      pdf.slowDoc = '';
+      rerender(<PdfReader key="y" src="/rules/y.pdf" title="Y rules" warm={[Y]} />);
+      rerender(<div />);
+      await act(async () => open());
+      await flush();
+      expect(pdf.opened).toEqual(['/rules/x.pdf', '/rules/y.pdf']);
     });
 
     it('gets nothing ready offline', async () => {
@@ -1303,6 +1365,25 @@ describe('PdfReader', () => {
         expect(scrolled).toHaveLength(1);
       });
 
+      it.each([
+        ['top at the scroll margin', 0],
+        ['bottom at the foot of the screen', 748],
+      ])('leaves a passage with its %s where it is', async (_name, at) => {
+        marksAt(at);
+        await openAt(ROBBER, { page: 2, key: key(), quote: QUOTE });
+        expect(scrolled).toHaveLength(1);
+      });
+
+      it('brings a passage up once, and not again when the text is laid anew', async () => {
+        marksAt(300);
+        await openAt(ROBBER, { page: 2, key: key(), quote: QUOTE });
+        expect(scrolled).toHaveLength(1);
+        marksAt(2000);
+        act(() => resize(200));
+        await flush();
+        expect(scrolled).toHaveLength(1);
+      });
+
       it('leaves the scroll to someone who took it over', async () => {
         top = (p) => (p === '2' ? 400 : 0);
         marksAt(2000);
@@ -1322,6 +1403,669 @@ describe('PdfReader', () => {
       render(<PdfReader src="/rules/x.pdf" title="X rules" onFail={onFail} />);
       await screen.findByText(/couldn’t be shown here/);
       expect(onFail).toHaveBeenCalledTimes(1);
+    });
+
+    it('draws nothing for a page that loads only after the reader has closed', async () => {
+      pdf.slowPage = 2;
+      let load = () => {};
+      pdf.slowUntil = new Promise<void>((resolve) => {
+        load = resolve;
+      });
+      pdf.pages = [['One'], ['Two']];
+      const view = render(<PdfReader src="/rules/x.pdf" title="X rules" />);
+      await screen.findAllByRole('group');
+      await flush();
+      view.unmount();
+      await act(async () => load());
+      await flush();
+      expect(pdf.rendered).toEqual([1]);
+    });
+
+    it('reads no text for a page whose drawing was called off', async () => {
+      pdf.stepwise = true;
+      pdf.pages = [['One']];
+      const view = render(<PdfReader src="/rules/x.pdf" title="X rules" />);
+      await screen.findAllByRole('group');
+      await flush();
+      expect(pdf.calls).toEqual(['render 1']);
+      view.unmount();
+      await flush();
+      expect(pdf.calls).toEqual(['render 1']);
+    });
+
+    it('lays no text over a page that is closed while its text is read, and calls off the layer when redrawn', async () => {
+      let read = () => {};
+      pdf.slowText = 1;
+      pdf.textUntil = new Promise<void>((resolve) => {
+        read = resolve;
+      });
+      pdf.pages = [['One']];
+      const view = render(<PdfReader src="/rules/x.pdf" title="X rules" />);
+      await screen.findAllByRole('group');
+      await flush();
+      const layer = document.querySelector('.textLayer')!;
+      view.unmount();
+      await act(async () => read());
+      await flush();
+      expect(layer.childElementCount).toBe(0);
+    });
+
+    it('calls off a text layer when the width changes, and watches the column no more once closed', async () => {
+      const view = await open([['One']]);
+      expect(pdf.textCancels).toBe(0);
+      act(() => resize(200));
+      await flush();
+      expect(pdf.textCancels).toBe(1);
+      expect(watching.resizeDisconnected).toBe(0);
+      view.unmount();
+      expect(watching.resizeDisconnected).toBe(1);
+    });
+
+    it('does not hear of a failure after the reader has closed', async () => {
+      pdf.fail = true;
+      const onFail = vi.fn();
+      const view = render(<PdfReader src="/rules/x.pdf" title="X rules" onFail={onFail} />);
+      view.unmount();
+      await flush();
+      expect(onFail).not.toHaveBeenCalled();
+    });
+
+    it('opens a new rulebook when the address changes under it', async () => {
+      const view = await open([['One']]);
+      view.rerender(<PdfReader src="/rules/y.pdf" title="Y rules" />);
+      await flush();
+      expect(pdf.opened).toEqual(['/rules/x.pdf', '/rules/y.pdf']);
+    });
+
+    it('listens to the scroll without blocking it', async () => {
+      const added = vi.spyOn(window, 'addEventListener');
+      await open([['One']]);
+      const scrolls = added.mock.calls.filter(([type]) => type === 'scroll');
+      expect(scrolls).toHaveLength(2);
+      for (const call of scrolls) expect(call[2]).toEqual({ passive: true });
+    });
+
+    it('marks hits, the current one and the cited passage each in its own colour, and scrolls to the current', async () => {
+      const centred: string[] = [];
+      Element.prototype.scrollIntoView = function (this: Element, options?: unknown) {
+        if ((options as { block?: string } | undefined)?.block === 'center') centred.push(this.textContent ?? '');
+      };
+      try {
+        await open([['An outbreak, then an outbreak']]);
+        await search('outbreak');
+        const hits = [...document.querySelectorAll('mark.pdf-hit')];
+        expect(hits[0].className).toContain('bg-search-current');
+        expect(hits[1].className).toContain('bg-search-hit');
+        expect(hits[1].className).not.toContain('undefined');
+        expect(centred).toEqual(['outbreak']);
+      } finally {
+        delete (Element.prototype as Partial<Element>).scrollIntoView;
+      }
+    });
+
+    it('marks and reads the match on a page that is away from the screen', async () => {
+      pdf.away = true;
+      await open([['One'], ['Two outbreak']]);
+      await search('outbreak');
+      expect(marks()).toEqual(['outbreak']);
+    });
+
+    it('leaves the scroll alone at the top of the page, once its place is known', async () => {
+      Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
+      const by = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        const el = this as HTMLElement;
+        if (el.dataset.page) return { top: -50, bottom: 150, height: 200, width: 300 } as DOMRect;
+        if (el.classList.contains('bg-border')) return { top: 0, bottom: 0, height: 0, width: 300 } as DOMRect;
+        return { top: 0, bottom: 0, height: 0, width: 0 } as DOMRect;
+      });
+      try {
+        await open([['One']]);
+        act(() => {
+          window.dispatchEvent(new Event('scroll'));
+        });
+        act(() => resize(200));
+        expect(by).not.toHaveBeenCalled();
+      } finally {
+        delete (window as { scrollY?: number }).scrollY;
+      }
+    });
+
+    it('speaks no more once its reader closes while the scroll is on its way', async () => {
+      top = (p) => (p === '2' ? 400 : 0);
+      let frames = 0;
+      vi.stubGlobal('requestAnimationFrame', () => ++frames);
+      const view = await openAt([['One'], ['Two']], { page: 2, key: key() });
+      const before = frames;
+      view.unmount();
+      await act(async () => {
+        window.dispatchEvent(new Event('scrollend'));
+      });
+      await flush();
+      expect(frames).toBe(before);
+    });
+
+    it('rings and speaks nothing for a page that is drawn only after its reader closes', async () => {
+      let paint = () => {};
+      pdf.paint = new Promise<void>((resolve) => {
+        paint = resolve;
+      });
+      let frames = 0;
+      vi.stubGlobal('requestAnimationFrame', () => ++frames);
+      const view = await openAt([['One'], ['Two']], { page: 2, key: key() });
+      const el = page(2);
+      const before = frames;
+      view.unmount();
+      await act(async () => paint());
+      await flush();
+      expect(el.classList.contains('pdf-page--cited')).toBe(false);
+      expect(frames).toBe(before);
+    });
+
+    it('draws the pages around a citation past the end, and keeps no jump for it on a second visit', async () => {
+      const view = await openAt([['One'], ['Two']], { page: 9, key: 'past-end' });
+      await flush();
+      expect(pdf.rendered).toContain(1);
+      expect(pdf.rendered).toContain(2);
+      view.unmount();
+      const frames = new Map<number, FrameRequestCallback>();
+      let id = 0;
+      vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+        frames.set(++id, cb);
+        return id;
+      });
+      await openAt([['One'], ['Two']], { page: 9, key: 'past-end' });
+      expect(frames.size).toBe(0);
+    });
+
+    it('says where a passage starts, not where its page does', async () => {
+      const frames = new Map<number, FrameRequestCallback>();
+      let id = 0;
+      vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+        frames.set(++id, cb);
+        return id;
+      });
+      vi.stubGlobal('cancelAnimationFrame', (n: number) => {
+        frames.delete(n);
+      });
+      await openAt(
+        [
+          ['Setup is quick.'],
+          [
+            'A preface nobody needs.',
+            'If you roll a 7, nobody collects resources.',
+            'Then you must move the robber to another hex.',
+          ],
+        ],
+        { page: 2, key: key(), quote: 'On a 7 nobody collects resources, and you move the robber' },
+      );
+      await flush();
+      act(() => {
+        for (const cb of frames.values()) cb(0);
+      });
+      expect(document.querySelector('[aria-live="polite"]')).toHaveTextContent(
+        /^Page 2\. Highlighted: If you roll a 7, nobody…$/,
+      );
+    });
+
+    it('lays one text layer, not two, when the width changes while the text is read', async () => {
+      let read = () => {};
+      pdf.slowText = 1;
+      pdf.textUntil = new Promise<void>((resolve) => {
+        read = resolve;
+      });
+      pdf.pages = [['One']];
+      render(<PdfReader src="/rules/x.pdf" title="X rules" />);
+      await screen.findAllByRole('group');
+      await flush();
+      act(() => resize(200));
+      await flush();
+      await act(async () => read());
+      await flush();
+      expect(pdf.textLayers).toBe(1);
+    });
+
+    it('says where a jump went once, though the scroll was taken over and the page drawn after', async () => {
+      top = (p) => (p === '2' ? 400 : 0);
+      let paint = () => {};
+      pdf.paint = new Promise<void>((resolve) => {
+        paint = resolve;
+      });
+      let frames = 0;
+      vi.stubGlobal('requestAnimationFrame', () => ++frames);
+      await openAt([['One'], ['Two']], { page: 2, key: key() });
+      await act(async () => {
+        window.dispatchEvent(new Event('touchstart'));
+      });
+      await flush();
+      expect(frames).toBe(1);
+      await act(async () => paint());
+      await flush();
+      expect(frames).toBe(1);
+    });
+
+    it('keeps the ring of the jump it is on when an earlier jump’s heights arrive late', async () => {
+      pdf.slowPage = 2;
+      let load = () => {};
+      pdf.slowUntil = new Promise<void>((resolve) => {
+        load = resolve;
+      });
+      const view = await openAt([['One'], ['Two']], { page: 2, key: key() });
+      await jumpTo(view, { page: 1, key: key() });
+      await flush();
+      expect(ringed()).toEqual(['1']);
+      await act(async () => load());
+      await flush();
+      expect(ringed()).toEqual(['1']);
+    });
+
+    it('listens for someone taking the scroll over while it waits, and lets go once it ends', async () => {
+      top = (p) => (p === '2' ? 400 : 0);
+      const added = vi.spyOn(window, 'addEventListener');
+      const removed = vi.spyOn(window, 'removeEventListener');
+      const cleared = vi.spyOn(globalThis, 'clearTimeout');
+      await openAt([['One'], ['Two']], { page: 2, key: key() });
+      for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
+        const call = added.mock.calls.find(([t]) => t === type)!;
+        expect(call[2]).toEqual({ passive: true });
+        expect(removed.mock.calls.some(([t]) => t === type)).toBe(false);
+      }
+      cleared.mockClear();
+      await act(async () => {
+        window.dispatchEvent(new Event('scrollend'));
+      });
+      for (const type of ['scrollend', 'wheel', 'touchstart', 'pointerdown', 'keydown']) {
+        const was = added.mock.calls.find(([t]) => t === type)!;
+        expect(removed.mock.calls).toContainEqual([type, was[1]]);
+      }
+      expect(cleared.mock.calls.some(([timer]) => timer !== undefined)).toBe(true);
+    });
+
+    it('stops listening when the reader closes while it waits for the scroll', async () => {
+      top = (p) => (p === '2' ? 400 : 0);
+      const removed = vi.spyOn(window, 'removeEventListener');
+      const view = await openAt([['One'], ['Two']], { page: 2, key: key() });
+      removed.mockClear();
+      view.unmount();
+      for (const type of ['scrollend', 'wheel', 'touchstart', 'pointerdown', 'keydown']) {
+        expect(removed.mock.calls.some(([t]) => t === type)).toBe(true);
+      }
+    });
+
+    it('says a missing page once, and says nothing of it for a jump to a page that is there', async () => {
+      const frames = new Map<number, FrameRequestCallback>();
+      let id = 0;
+      vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+        frames.set(++id, cb);
+        return id;
+      });
+      vi.stubGlobal('cancelAnimationFrame', (n: number) => {
+        frames.delete(n);
+      });
+      const runFrames = () =>
+        act(() => {
+          const due = [...frames.values()];
+          frames.clear();
+          for (const cb of due) cb(0);
+        });
+      const view = await openAt([['One'], ['Two']], { page: 9, key: key() });
+      runFrames();
+      const status = screen.getByRole('status');
+      expect(status).toHaveTextContent('no page 9');
+      await jumpTo(view, { page: 2, key: key() });
+      runFrames();
+      expect(status).not.toHaveTextContent('no page 9');
+      expect(status).toBeEmptyDOMElement();
+    });
+
+    it('hands back the frame it was waiting for when it speaks again or the reader closes', async () => {
+      let id = 0;
+      const cancels: number[] = [];
+      vi.stubGlobal('requestAnimationFrame', () => ++id);
+      vi.stubGlobal('cancelAnimationFrame', (n: number) => cancels.push(n));
+      const view = await openAt([['One'], ['Two']], { page: 9, key: key() });
+      await jumpTo(view, { page: 9, key: key() });
+      expect(cancels.filter((n) => n > 0)).toEqual([1]);
+      view.unmount();
+      expect(cancels.filter((n) => n > 0)).toEqual([1, 2]);
+    });
+  });
+
+  describe("the reader's bar, its place and its pages' drawing", () => {
+    const layout = { readerTop: 0, boxWidth: 300, pages: {} as Record<string, [number, number]> };
+    const scrollTo = (y: number) => {
+      Object.defineProperty(window, 'scrollY', { configurable: true, value: y });
+      act(() => {
+        window.dispatchEvent(new Event('scroll'));
+      });
+    };
+    const bar = () => document.querySelector<HTMLElement>('.pdf-search')!;
+    const hidden = () => bar().classList.contains('-translate-y-full');
+    const releasePages = () => {
+      layout.readerTop = 0;
+      layout.boxWidth = 300;
+      layout.pages = {};
+    };
+
+    beforeEach(() => {
+      releasePages();
+      Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        const el = this as HTMLElement;
+        if (el.tagName === 'SECTION') return { top: layout.readerTop, bottom: 0, height: 0, width: 0 } as DOMRect;
+        const box = layout.pages[el.dataset.page ?? ''];
+        if (box) return { top: box[0], bottom: box[1], height: box[1] - box[0], width: 300 } as DOMRect;
+        if (el.classList.contains('bg-border'))
+          return { top: 0, bottom: 0, height: 0, width: layout.boxWidth } as DOMRect;
+        return { top: 0, bottom: 0, height: 0, width: 0 } as DOMRect;
+      });
+    });
+    afterEach(() => {
+      delete (window as { scrollY?: number }).scrollY;
+      vi.restoreAllMocks();
+    });
+
+    describe('the search bar on a scroll', () => {
+      it('slides away on a scroll down of more than 6px once the reader has gone off the top, and shows with a scroll up of more than 3px', async () => {
+        await open([['One']]);
+        layout.readerTop = -9;
+        expect(hidden()).toBe(false);
+        expect(bar()).not.toHaveAttribute('inert');
+        scrollTo(6);
+        expect(hidden()).toBe(false);
+        scrollTo(13);
+        expect(hidden()).toBe(true);
+        expect(bar()).toHaveAttribute('inert');
+        // Three up is not enough, four is.
+        scrollTo(10);
+        expect(hidden()).toBe(true);
+        scrollTo(6);
+        expect(hidden()).toBe(false);
+        expect(bar()).not.toHaveAttribute('inert');
+        // Each scroll is measured from the one before it.
+        scrollTo(12);
+        expect(hidden()).toBe(false);
+        scrollTo(19);
+        expect(hidden()).toBe(true);
+      });
+
+      it('stays while the reader is not yet off the top of the screen, and returns when it comes back', async () => {
+        await open([['One']]);
+        layout.readerTop = -8;
+        scrollTo(100);
+        expect(hidden()).toBe(false);
+        layout.readerTop = -9;
+        scrollTo(200);
+        expect(hidden()).toBe(true);
+        layout.readerTop = 0;
+        scrollTo(300);
+        expect(hidden()).toBe(false);
+      });
+
+      it('stays while the search is open, and returns when it opens', async () => {
+        await open([['One']]);
+        layout.readerTop = -50;
+        scrollTo(100);
+        expect(hidden()).toBe(true);
+        fireEvent.click(screen.getByRole('button', { name: 'Search the rulebook' }));
+        expect(hidden()).toBe(false);
+        scrollTo(300);
+        expect(hidden()).toBe(false);
+        expect(bar()).not.toHaveAttribute('inert');
+      });
+
+      it('stops listening when the reader closes', async () => {
+        const removed = vi.spyOn(window, 'removeEventListener');
+        const view = await open([['One']]);
+        view.unmount();
+        expect(removed.mock.calls.filter(([type]) => type === 'scroll')).toHaveLength(2);
+      });
+    });
+
+    describe('keeping its place when the column changes width', () => {
+      const scrollBy = () => vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+
+      it('puts the page that was at the top, and how far into it, back at the top', async () => {
+        await open([['One'], ['Two']]);
+        layout.pages = { 1: [-50, 150], 2: [150, 350] };
+        scrollTo(100);
+        layout.pages = { 1: [-10, 390], 2: [390, 790] };
+        const by = scrollBy();
+        layout.boxWidth = 200;
+        act(() => resize(200));
+        // A quarter of the way into a first page that is now 400 tall.
+        expect(by).toHaveBeenCalledTimes(1);
+        expect(by).toHaveBeenCalledWith(0, 90);
+      });
+
+      it.each([
+        ['a page that ends at the top of the screen is the one above it', { 1: [-100, 0], 2: [0, 100] }, 1, 20],
+        ['a page with no height is passed over', { 1: [5, 5], 2: [5, 105] }, 1, 20],
+        ['a page below the top is at its start', { 1: [40, 140], 2: [140, 240] }, 0, 20],
+      ] as const)('%s', async (_name, before, index, shown) => {
+        await open([['One'], ['Two']]);
+        layout.pages = before as unknown as typeof layout.pages;
+        scrollTo(100);
+        layout.pages = { [index + 1]: [shown, shown + 100] };
+        const by = scrollBy();
+        layout.boxWidth = 200;
+        act(() => resize(200));
+        expect(by).toHaveBeenCalledWith(0, shown);
+      });
+
+      it("remembers the place only while the pages are at the width they were drawn at, to the pixel's whole", async () => {
+        await open([['One'], ['Two']]);
+        layout.pages = { 1: [-50, 150], 2: [150, 350] };
+        layout.boxWidth = 300.6;
+        scrollTo(100);
+        // The phone turning scrolls the page while it reflows: not the reader's.
+        layout.pages = { 1: [-100, 100], 2: [100, 300] };
+        layout.boxWidth = 299.9;
+        scrollTo(150);
+        layout.pages = { 1: [-10, 390], 2: [390, 790] };
+        const by = scrollBy();
+        layout.boxWidth = 200;
+        act(() => resize(200.7));
+        expect(by).toHaveBeenCalledWith(0, 90);
+      });
+
+      it('leaves the scroll alone at the top of the page, or with no place yet remembered', async () => {
+        await open([['One'], ['Two']]);
+        layout.pages = { 1: [-50, 150], 2: [150, 350] };
+        const by = scrollBy();
+        // Scrolled, but not a scroll event heard yet.
+        Object.defineProperty(window, 'scrollY', { configurable: true, value: 100 });
+        act(() => resize(250));
+        expect(by).not.toHaveBeenCalled();
+        scrollTo(100);
+        scrollTo(0);
+        layout.boxWidth = 200;
+        act(() => resize(200));
+        expect(by).not.toHaveBeenCalled();
+      });
+
+      it('stops listening to the scroll and the column when the reader closes', async () => {
+        const removed = vi.spyOn(window, 'removeEventListener');
+        const view = await open([['One']]);
+        view.unmount();
+        expect(removed.mock.calls.filter(([type]) => type === 'scroll')).toHaveLength(2);
+      });
+    });
+
+    describe('the search bar and its field', () => {
+      it('puts the cursor in the field as the search opens, and is back to the magnifier when closed', async () => {
+        await open([['One']]);
+        fireEvent.click(screen.getByRole('button', { name: 'Search the rulebook' }));
+        expect(screen.getByRole('searchbox', { name: 'Search the rulebook' })).toHaveFocus();
+        fireEvent.click(screen.getByRole('button', { name: 'Close search' }));
+        expect(screen.queryByRole('search')).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Search the rulebook' })).toBeEnabled();
+      });
+
+      it('holds the search button until the rulebook is open, and gives it to a reader with one', async () => {
+        const view = await open([['One']]);
+        expect(screen.getByRole('button', { name: 'Search the rulebook' })).toBeEnabled();
+        fireEvent.click(screen.getByRole('button', { name: 'Search the rulebook' }));
+        expect(screen.getByRole('button', { name: 'Search' })).toBeEnabled();
+        let open2 = () => {};
+        pdf.slowDoc = '/rules/y.pdf';
+        pdf.docUntil = new Promise<void>((resolve) => {
+          open2 = resolve;
+        });
+        view.rerender(<PdfReader key="y" src="/rules/y.pdf" title="Y rules" />);
+        expect(screen.getByRole('button', { name: 'Search the rulebook' })).toBeDisabled();
+        open2();
+        await flush();
+        expect(screen.getByRole('button', { name: 'Search the rulebook' })).toBeEnabled();
+      });
+
+      it('keeps the rulebook’s own controls for a rulebook that cannot be shown, and no row for none', async () => {
+        pdf.fail = true;
+        const view = render(
+          <PdfReader src="/rules/x.pdf" title="X rules" actions={<a href="/rules/x.pdf">Download</a>} />,
+        );
+        await screen.findByText(/couldn’t be shown here/);
+        expect(screen.getByRole('link', { name: 'Download' })).toBeInTheDocument();
+        expect(view.container.querySelector('.justify-end')).not.toBeNull();
+        view.rerender(<PdfReader src="/rules/x.pdf" title="X rules" />);
+        expect(view.container.querySelector('.justify-end')).toBeNull();
+      });
+
+      it('draws the rulebook’s own controls at the bar’s right when it can be shown', async () => {
+        pdf.pages = [['One']];
+        render(<PdfReader src="/rules/x.pdf" title="X rules" actions={<a href="/rules/x.pdf">Download</a>} />);
+        await screen.findAllByRole('group');
+        expect(bar()).toContainElement(screen.getByRole('link', { name: 'Download' }));
+      });
+    });
+
+    describe('searching', () => {
+      it('keeps the page from being sent, says it is searching while the text is read, and clears the old search', async () => {
+        let read = () => {};
+        pdf.slowText = 2;
+        pdf.textUntil = new Promise<void>((resolve) => {
+          read = resolve;
+        });
+        await open([['An outbreak'], ['Another outbreak'], ['outbreak']]);
+        fireEvent.click(screen.getByRole('button', { name: 'Search the rulebook' }));
+        fireEvent.change(screen.getByRole('searchbox', { name: 'Search the rulebook' }), {
+          target: { value: 'outbreak' },
+        });
+        expect(fireEvent.submit(screen.getByRole('search'))).toBe(false);
+        await act(async () => {});
+        expect(screen.getByRole('status')).toHaveTextContent('Searching…');
+        read();
+        await flush();
+        expect(screen.getByRole('status')).toHaveTextContent('1 of 3 · page 1');
+        fireEvent.click(screen.getByRole('button', { name: 'Next match' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Next match' }));
+        expect(screen.getByRole('status')).toHaveTextContent('3 of 3 · page 3');
+        // A new search starts again from the first match.
+        await search('outbreak');
+        expect(screen.getByRole('status')).toHaveTextContent('1 of 3 · page 1');
+      });
+
+      it('counts a rulebook of blank text as scanned', async () => {
+        await open([['   '], ['\t']]);
+        await search('werewolf');
+        expect(screen.getByRole('status')).toHaveTextContent(/scanned image/);
+      });
+
+      it('says a rulebook with text has no matches rather than scanned', async () => {
+        await open([['   '], ['Some words']]);
+        await search('werewolf');
+        expect(screen.getByRole('status')).toHaveTextContent('No matches for “werewolf”.');
+      });
+    });
+
+    describe('drawing a page', () => {
+      it('draws for the screen’s pixel ratio, up to twice, and sizes the canvas to it', async () => {
+        vi.stubGlobal('devicePixelRatio', 2);
+        await open([['One']]);
+        expect(pdf.renderArgs).toEqual([{ n: 1, width: 600, height: 780, scale: 3, transform: [2, 0, 0, 2, 0, 0] }]);
+      });
+
+      it('draws at plain scale with no transform at a ratio of 1', async () => {
+        vi.stubGlobal('devicePixelRatio', 1);
+        await open([['One']]);
+        expect(pdf.renderArgs).toEqual([{ n: 1, width: 300, height: 390, scale: 3, transform: undefined }]);
+      });
+
+      it('takes a ratio of 1 where the browser has none', async () => {
+        vi.stubGlobal('devicePixelRatio', 0);
+        await open([['One']]);
+        expect(pdf.renderArgs[0]).toMatchObject({ width: 300, height: 390, transform: undefined });
+      });
+
+      it('keeps a very tall page’s canvas under the pixel cap', async () => {
+        vi.stubGlobal('devicePixelRatio', 2);
+        pdf.heights = [100000];
+        await open([['One']]);
+        const [args] = pdf.renderArgs;
+        const dpr = Math.sqrt(4_000_000 / (300 * 300000));
+        expect(args.width).toBe(Math.floor(300 * dpr));
+        expect(args.height).toBe(Math.floor(300000 * dpr));
+        expect(args.transform).toEqual([dpr, 0, 0, dpr, 0, 0]);
+      });
+
+      it('sizes a page before it is drawn like the first one, then like itself', async () => {
+        pdf.heights = [200, 100];
+        pdf.away = true;
+        await open([['One'], ['Two']]);
+        const ratios = () => [...document.querySelectorAll<HTMLElement>('.pdf-page')].map((el) => el.style.aspectRatio);
+        const before = ratios();
+        expect(before[0]).toBe(before[1]);
+        expect(before[0]).toMatch(/^1 \/ 2$|^0\.5$|^1\s*\/\s*2$/);
+        pdf.away = false;
+        act(() => observers.forEach((cb) => cb([{ isIntersecting: true }])));
+        await flush();
+        await flush();
+        const after = ratios();
+        expect(after[0]).toBe(before[0]);
+        expect(after[1]).not.toBe(after[0]);
+      });
+
+      it('lays the text over the page at the page’s scale, replacing what was there, and again after a turn', async () => {
+        await open([['One']]);
+        const layer = document.querySelector<HTMLElement>('.textLayer')!;
+        expect(layer.style.getPropertyValue('--total-scale-factor')).toBe('3');
+        expect(layer.querySelectorAll('span')).toHaveLength(1);
+        act(() => resize(200));
+        await flush();
+        expect(layer.style.getPropertyValue('--total-scale-factor')).toBe('2');
+        expect(layer.querySelectorAll('span')).toHaveLength(1);
+      });
+
+      it('watches each page from 1000px away, and lets go of them when it closes', async () => {
+        const view = await open([['One'], ['Two']]);
+        expect(watching.options).toEqual([{ rootMargin: '1000px 0px' }, { rootMargin: '1000px 0px' }]);
+        expect(watching.disconnected).toBe(0);
+        view.unmount();
+        expect(watching.disconnected).toBe(2);
+      });
+
+      it('stops watching the screen’s ratio when it closes', async () => {
+        const media = stubMatchMedia(false);
+        const view = await open([['One']]);
+        expect(media.listeners.size).toBe(1);
+        view.unmount();
+        expect(media.listeners.size).toBe(0);
+      });
+
+      it('scrolls to the page holding the match it is on, before its text is laid', async () => {
+        const scrolled: unknown[] = [];
+        Element.prototype.scrollIntoView = function (options?: unknown) {
+          scrolled.push([(this as HTMLElement).className.split(' ')[0], options]);
+        };
+        try {
+          pdf.away = true;
+          await open([['One'], ['Two outbreak']]);
+          await search('outbreak');
+          expect(scrolled).toContainEqual(['pdf-page', { block: 'start' }]);
+        } finally {
+          delete (Element.prototype as Partial<Element>).scrollIntoView;
+        }
+      });
     });
   });
 

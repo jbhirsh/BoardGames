@@ -53,6 +53,13 @@ describe('SuggestForm', () => {
     expect(alreadyListed(example, WISHLIST, COLLECTION)).toBeNull();
   });
 
+  it('says nothing for a blank name, or one with no letters, whatever the lists hold', () => {
+    const odd = [{ ...COLLECTION[0], name: '!!!' }];
+    expect(alreadyListed('', WISHLIST, odd)).toBeNull();
+    expect(alreadyListed('   ', WISHLIST, odd)).toBeNull();
+    expect(alreadyListed('???', [{ ...WISHLIST[0], name: '...' }], [])).toBeNull();
+  });
+
   it('bounds each field as the API does', () => {
     render(
       <GamesFixture>
@@ -182,5 +189,63 @@ describe('SuggestForm', () => {
     expect(screen.getByRole('button', { name: 'Sending…' })).toBeDisabled();
     resolve(Response.json({ data: sent }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Send suggestion' })).toBeEnabled());
+  });
+
+  const renderForm = () =>
+    render(
+      <GamesFixture>
+        <WishlistFixture>
+          <SuggestForm />
+        </WishlistFixture>
+      </GamesFixture>,
+    );
+
+  it('keeps the page from reloading on submit', () => {
+    stubGraphql({ SuggestGame: () => sent });
+    renderForm();
+    fill();
+    const notPrevented = fireEvent.submit(screen.getByRole('button', { name: 'Send suggestion' }).closest('form')!);
+    expect(notPrevented).toBe(false);
+  });
+
+  it('sends nothing more while a suggestion is on its way', async () => {
+    let resolve: (data: unknown) => void = () => {};
+    const spy = stubGraphql({ SuggestGame: () => new Promise((r) => (resolve = r)) });
+    renderForm();
+    fill();
+    const form = screen.getByRole('button', { name: 'Send suggestion' }).closest('form')!;
+    fireEvent.submit(form);
+    await waitFor(() => expect(operations(spy)).toHaveLength(1));
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    resolve(sent);
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/^Thanks!/));
+    expect(operations(spy)).toHaveLength(1);
+  });
+
+  it('trims the name and the note before sending, and confirms with the trimmed game', async () => {
+    const spy = stubGraphql({ SuggestGame: () => sent });
+    renderForm();
+    fireEvent.change(screen.getByLabelText('Game'), { target: { value: '  Root  ' } });
+    fireEvent.change(screen.getByLabelText('Your name'), { target: { value: '  Alex  ' } });
+    fireEvent.change(screen.getByLabelText(/Why\?/), { target: { value: '  Mean fun  ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send suggestion' }));
+    await waitFor(() => expect(operations(spy)).toHaveLength(1));
+    expect(operations(spy)[0].variables).toEqual({ game: 'Root', name: 'Alex', note: 'Mean fun' });
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toBe("Thanks! Root is waiting for Jess's approval."),
+    );
+    expect(localStorage.getItem('gameroom:name')).toBe('Alex');
+  });
+
+  it('empties the game and the note after sending, keeping the name', async () => {
+    stubGraphql({ SuggestGame: () => sent });
+    renderForm();
+    fill();
+    fireEvent.click(screen.getByRole('button', { name: 'Send suggestion' }));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/^Thanks!/));
+    expect(screen.getByLabelText('Game')).toHaveValue('');
+    expect(screen.getByLabelText(/Why\?/)).toHaveValue('');
+    expect(screen.getByLabelText('Your name')).toHaveValue('Alex');
   });
 });

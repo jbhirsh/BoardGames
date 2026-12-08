@@ -31,8 +31,10 @@ describe('CollectionToggle', () => {
   it('switches the filter state and reflects the URL mode', () => {
     renderToggle('/?c=want');
     expect(screen.getByRole('button', { name: 'We want' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'We own' })).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(screen.getByRole('button', { name: 'We own' }));
     expect(screen.getByRole('button', { name: 'We own' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'We want' })).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('status')).toHaveTextContent('own');
   });
 
@@ -65,5 +67,28 @@ describe('CollectionToggle', () => {
         within(screen.getByRole('region', { name: 'want' })).getByRole('button', { name: 'We want' }),
       ).toHaveFocus(),
     );
+  });
+});
+
+describe('CollectionToggle: the shown one', () => {
+  it('raises only the shown one in its track, and moves the raise when the other is chosen', () => {
+    renderToggle();
+    const own = screen.getByRole('button', { name: 'We own' });
+    const want = screen.getByRole('button', { name: 'We want' });
+    expect(own).toHaveClass('active', 'bg-surface', 'text-dark');
+    expect(own).not.toHaveClass('text-text3');
+    expect(want).not.toHaveClass('active', 'bg-surface');
+    expect(want).toHaveClass('text-text3');
+    fireEvent.click(want);
+    expect(want).toHaveClass('active', 'bg-surface', 'text-dark');
+    expect(own).not.toHaveClass('active', 'bg-surface');
+    expect(own).toHaveClass('text-text3');
+  });
+
+  it('marks each button as the target for focus, by its own name', () => {
+    renderToggle();
+    expect(screen.getByRole('button', { name: 'We own' })).toHaveAttribute('data-focus-target', 'own-toggle');
+    expect(screen.getByRole('button', { name: 'We want' })).toHaveAttribute('data-focus-target', 'want-toggle');
+    expect(screen.getByRole('group', { name: 'Which games to show' })).toBeInTheDocument();
   });
 });

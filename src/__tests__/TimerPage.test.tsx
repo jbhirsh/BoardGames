@@ -3,18 +3,21 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import TimerPage from '../components/TimerPage';
 import FirstPlayerPage from '../components/FirstPlayerPage';
+import type { GamesData } from '../context/gamesContextValue';
+import { CollectionFixture } from './helpers/GamesFixture';
 
 // /timer/:slug and /first/:slug? (components/TimerPage.tsx, FirstPlayerPage.tsx).
 
-function renderPage(path: string) {
-  return render(
+function renderPage(path: string, games: Partial<GamesData> | null = null) {
+  const routes = (
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/timer/:slug" element={<TimerPage />} />
         <Route path="/first/:slug?" element={<FirstPlayerPage />} />
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter>
   );
+  return render(games ? <CollectionFixture {...games}>{routes}</CollectionFixture> : routes);
 }
 
 beforeEach(() => localStorage.clear());
@@ -56,6 +59,78 @@ describe('TimerPage', () => {
     expect(screen.getByRole('button', { name: /Team 2's turn/ })).toBeInTheDocument();
   });
 
+  it('names the game in the header and the tab title, or its slug while the games query lacks it', () => {
+    const first = renderPage('/timer/poetry-for-neanderthals', {});
+    expect(screen.getByText('Poetry for Neanderthals')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Poetry for Neanderthals box art' })).toBeInTheDocument();
+    expect(document.title).toBe('Poetry for Neanderthals table timer · The Game Room');
+    first.unmount();
+    renderPage('/timer/poetry-for-neanderthals');
+    expect(screen.getByText('poetry-for-neanderthals')).toBeInTheDocument();
+    expect(document.title).toBe('poetry-for-neanderthals table timer · The Game Room');
+  });
+
+  it('greys the header only while the games query is out and has not brought the game', () => {
+    const out = renderPage('/timer/poetry-for-neanderthals', { collection: [], collectionStatus: 'loading' });
+    expect(screen.getByRole('status')).toHaveTextContent('Loading…');
+    out.unmount();
+    const arrived = renderPage('/timer/poetry-for-neanderthals', { collectionStatus: 'loading' });
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    arrived.unmount();
+    renderPage('/timer/poetry-for-neanderthals', { collection: [], collectionStatus: 'failed' });
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('fills the screen below its header, never under 480px', () => {
+    const inner = window.innerHeight;
+    try {
+      window.innerHeight = 1000;
+      const tall = renderPage('/timer/poetry-for-neanderthals');
+      expect(screen.getByRole('timer').closest('[style]')).toHaveStyle({ height: '954px' });
+      tall.unmount();
+      window.innerHeight = 300;
+      renderPage('/timer/poetry-for-neanderthals');
+      expect(screen.getByRole('timer').closest('[style]')).toHaveStyle({ height: '480px' });
+    } finally {
+      window.innerHeight = inner;
+    }
+  });
+
+  it('keeps the number of teams from the settings, and the turn inside it', () => {
+    localStorage.setItem('timer:poetry-for-neanderthals:teams', '3');
+    localStorage.setItem('timer:poetry-for-neanderthals:team', '3');
+    renderPage('/timer/poetry-for-neanderthals');
+    expect(screen.getByRole('button', { name: /Team 3's turn/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '3 teams. Change settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fewer teams' }));
+    expect(localStorage.getItem('timer:poetry-for-neanderthals:teams')).toBe('2');
+    expect(localStorage.getItem('timer:poetry-for-neanderthals:team')).toBe('2');
+    expect(screen.getByRole('button', { name: '2 teams. Change settings' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'More teams' }));
+    expect(localStorage.getItem('timer:poetry-for-neanderthals:teams')).toBe('3');
+    expect(screen.getByRole('button', { name: /Team 2's turn/ })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['a string', '"4"'],
+    ['a number too big to count', '1e999'],
+    ['an object', '{"n":4}'],
+  ])('ignores saved teams that are %s', (_what, saved) => {
+    localStorage.setItem('timer:poetry-for-neanderthals:teams', saved);
+    localStorage.setItem('timer:poetry-for-neanderthals:team', saved);
+    renderPage('/timer/poetry-for-neanderthals');
+    expect(screen.getByRole('button', { name: '2 teams. Change settings' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Team 1's turn/ })).toBeInTheDocument();
+  });
+
+  it('reads saved numbers of teams and turns', () => {
+    localStorage.setItem('timer:poetry-for-neanderthals:teams', '4');
+    localStorage.setItem('timer:poetry-for-neanderthals:team', '3');
+    renderPage('/timer/poetry-for-neanderthals');
+    expect(screen.getByRole('button', { name: '4 teams. Change settings' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Team 3's turn/ })).toBeInTheDocument();
+  });
+
   it('is the timer alone: Who goes first is its own page', () => {
     renderPage('/timer/poetry-for-neanderthals');
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
@@ -82,5 +157,22 @@ describe('FirstPlayerPage', () => {
   it('shows no rule for a game whose rulebook gives none', () => {
     renderPage('/first/catan');
     expect(screen.queryByText(/The rulebook says/)).not.toBeInTheDocument();
+  });
+
+  it('greys its header while the collection that names the game is still out', () => {
+    renderPage('/first/catan', { collection: [], comingSoon: [], collectionStatus: 'loading' });
+    expect(screen.getByText('Loading…')).toBeInTheDocument();
+  });
+
+  it('shows the game’s own name and art at once when it is in, even while the collection reloads', () => {
+    renderPage('/first/catan', { collectionStatus: 'loading' });
+    expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
+    expect(screen.getByText('Catan')).toBeInTheDocument();
+  });
+
+  it('does not grey the header once the collection is in, whether or not it has the game', () => {
+    renderPage('/first/not-a-game');
+    expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
+    expect(screen.getByText('not-a-game')).toBeInTheDocument();
   });
 });

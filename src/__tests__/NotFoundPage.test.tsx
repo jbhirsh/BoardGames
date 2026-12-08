@@ -49,7 +49,7 @@ function renderAt(path: string) {
     ],
     { initialEntries: [path] },
   );
-  return render(<RouterProvider router={router} />);
+  return Object.assign(render(<RouterProvider router={router} />), { router });
 }
 
 describe('NotFoundPage', () => {
@@ -121,5 +121,25 @@ describe('NotFoundPage', () => {
   it('keeps the page out of search results', () => {
     render(<RouterProvider router={createMemoryRouter([{ path: '/', element: <NotFoundPage /> }])} />);
     expect(document.querySelector('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+  });
+
+  it('reports each new error as it comes, and drops a reload for one that is not a chunk error', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    window.sessionStorage.removeItem(RELOAD_KEY);
+    const { container, router } = renderAt('/stale');
+    await waitFor(() => expect(window.sessionStorage.getItem(RELOAD_KEY)).not.toBeNull());
+    expect(container).toBeEmptyDOMElement();
+    await act(async () => {
+      await router.navigate('/boom');
+    });
+    expect(await screen.findByRole('heading', { name: 'Something went wrong' })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(Sentry.captureException).toHaveBeenCalledWith(expect.objectContaining({ message: 'render failed' })),
+    );
+    await act(async () => {
+      await router.navigate('/broken');
+    });
+    await waitFor(() => expect(Sentry.captureException).toHaveBeenCalledWith(expect.objectContaining({ status: 500 })));
+    window.sessionStorage.removeItem(RELOAD_KEY);
   });
 });

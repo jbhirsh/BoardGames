@@ -8,13 +8,14 @@ import { CollectionFixture } from './helpers/GamesFixture';
 import { LOADING, SHELF } from './helpers/collection';
 import { WEIGHED_GAMES } from './helpers/wishlist';
 import { difficultyOf } from '../utils/difficulty';
+import { setDisplayName } from '../client/displayName';
 import { gqlError, operations, stubGraphql, type Handlers } from './helpers/graphqlFetch';
 
 // The poll page (#291): the games a poll holds, who ticked what, the first
 // tick's name, and what it says when something goes wrong.
 
 const ID = '0123456789abcdef';
-const [first, second, third] = SHELF;
+const [first, second, third, fourth] = SHELF;
 
 const poll = (over: Partial<PollData> = {}): PollData => ({
   id: ID,
@@ -472,5 +473,251 @@ describe('adding a game', () => {
     fireEvent.click(await within(sheet).findByRole('button', { name: `Add ${found.name}` }));
     expect(await within(sheet).findByRole('alert')).toHaveTextContent(/first name/);
     expect(operations(spy).some((o) => o.operationName === 'AddPollGame')).toBe(false);
+  });
+});
+
+describe('the poll page: ordering, names and notices', () => {
+  const treeOf = (over: Partial<React.ComponentProps<typeof CollectionFixture>> = {}) => (
+    <CollectionFixture {...over}>
+      <MemoryRouter initialEntries={[`/poll/${ID}`]}>
+        <FilterProvider>
+          <Routes>
+            <Route path="/poll/:id" element={<PollPage />} />
+          </Routes>
+        </FilterProvider>
+      </MemoryRouter>
+    </CollectionFixture>
+  );
+  /** The notice of that role, once it is there: the notice and its message. */
+  const shown = async (role: 'alert' | 'status') => {
+    await screen.findByRole(role);
+    return noticeText(role);
+  };
+  const noticeText = (role: 'alert' | 'status') => {
+    const notice = screen.getByRole(role);
+    return { notice, text: notice.querySelector('.notice-text')!.textContent };
+  };
+
+  it('puts the games in order of their votes once the games are in, though the poll came first', async () => {
+    answers();
+    const view = render(treeOf(LOADING));
+    await screen.findByText('2 voted');
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+    view.rerender(treeOf());
+    await screen.findByRole('heading', { level: 2, name: second.name });
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      second.name,
+      third.name,
+      first.name,
+    ]);
+  });
+
+  it('puts four games in order of their votes, even when that reverses the poll’s own order', async () => {
+    answers({
+      Poll: () => ({
+        poll: poll({
+          games: [first.slug, second.slug, third.slug, fourth.slug],
+          ballots: [
+            { name: 'Sam', picks: [fourth.slug, third.slug, second.slug] },
+            { name: 'Dana', picks: [fourth.slug, third.slug] },
+            { name: 'Lee', picks: [fourth.slug] },
+          ],
+        }),
+      }),
+    });
+    renderPage();
+    await screen.findByRole('heading', { level: 2, name: fourth.name });
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      fourth.name,
+      third.name,
+      second.name,
+      first.name,
+    ]);
+  });
+
+  it('puts a game in order of its votes when the most-voted one comes last and the next comes first', async () => {
+    answers({
+      Poll: () => ({
+        poll: poll({
+          games: [first.slug, second.slug, third.slug],
+          ballots: [
+            { name: 'Sam', picks: [third.slug, first.slug, second.slug] },
+            { name: 'Dana', picks: [third.slug, first.slug] },
+            { name: 'Lee', picks: [third.slug] },
+          ],
+        }),
+      }),
+    });
+    renderPage();
+    await screen.findByRole('heading', { level: 2, name: third.name });
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      third.name,
+      first.name,
+      second.name,
+    ]);
+  });
+
+  it('names the leader and its votes, or the leaders when they tie, and says "1 vote" in the singular', async () => {
+    answers({
+      Poll: () => ({
+        poll: poll({
+          ballots: [
+            { name: 'Sam', picks: [second.slug] },
+            { name: 'Dana', picks: [third.slug] },
+          ],
+        }),
+      }),
+    });
+    const tied = renderPage();
+    expect(await screen.findByText('Tied for the lead')).toBeInTheDocument();
+    expect(screen.queryByText('Leading')).not.toBeInTheDocument();
+    expect(screen.getByText(`${second.name} · ${third.name}`)).toBeInTheDocument();
+    expect(screen.getByText('1 vote')).toBeInTheDocument();
+    tied.unmount();
+    vi.restoreAllMocks();
+
+    answers();
+    renderPage();
+    expect(await screen.findByText('Leading')).toBeInTheDocument();
+    expect(screen.queryByText('Tied for the lead')).not.toBeInTheDocument();
+    expect(screen.getByText('2 votes')).toBeInTheDocument();
+  });
+
+  it('names the game being ticked, whichever it is, when it asks the first name', async () => {
+    answers();
+    renderPage();
+    fireEvent.click(await waitFor(() => tickOf(second.name)));
+    const sheet = await screen.findByRole('dialog', { name: "Who's voting?" });
+    expect(within(sheet).getByText(`Your first tick: ${second.name}`)).toBeInTheDocument();
+    expect(within(sheet).getByRole('button', { name: 'Vote' })).toBeInTheDocument();
+  });
+
+  it("offers the name this browser gave before, and the ballot's own name over it", async () => {
+    localStorage.setItem('gameroom:name', 'Remembered');
+    answers();
+    const { unmount } = renderPage();
+    fireEvent.click(await waitFor(() => tickOf(first.name)));
+    expect(await screen.findByLabelText(/first name/)).toHaveValue('Remembered');
+    unmount();
+
+    answers({ Poll: () => ({ poll: poll({ mine: { name: 'Jordan', picks: [first.slug] } }) }) });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Change' }));
+    const sheet = await screen.findByRole('dialog');
+    expect(within(sheet).getByLabelText(/first name/)).toHaveValue('Jordan');
+    expect(within(sheet).getByText('Your name on this poll')).toBeInTheDocument();
+    expect(within(sheet).getByRole('button', { name: 'Save' })).toBeInTheDocument();
+  });
+
+  it('starts the name box empty when no one has given a name', async () => {
+    answers();
+    renderPage();
+    fireEvent.click(await waitFor(() => tickOf(first.name)));
+    expect(await screen.findByLabelText(/first name/)).toHaveValue('');
+  });
+
+  it('says it is offline in the warning tone, and asks again on Try again', async () => {
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+    try {
+      let up = false;
+      answers({
+        Poll: () => {
+          if (!up) throw new Error('offline');
+          return { poll: poll() };
+        },
+      });
+      renderPage();
+      const { notice, text } = await shown('status');
+      expect(text).toBe("You're offline. Open the link again once you're back.");
+      expect(notice).toHaveClass('notice-warning');
+      up = true;
+      fireEvent.click(within(notice).getByRole('button', { name: 'Try again' }));
+      expect(await screen.findByRole('heading', { level: 1, name: 'Friday night' })).toBeInTheDocument();
+    } finally {
+      Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+    }
+  });
+
+  it('says what went wrong when it is online but the poll did not load, in the error tone', async () => {
+    answers({
+      Poll: () => {
+        throw new Error('down');
+      },
+    });
+    renderPage();
+    const { notice, text } = await shown('alert');
+    expect(text).toBe('Something went wrong. Try again in a minute.');
+    expect(notice).toHaveClass('notice-error');
+  });
+
+  it('says a tick that did not save, with why while that is all it knows, and plainly once the poll is read again', async () => {
+    let polls = 0;
+    answers({
+      Poll: () => {
+        polls++;
+        // The first read is the page's; the read after the failed write never answers.
+        if (polls === 2) return new Promise(() => {});
+        return { poll: poll({ mine: { name: 'Jordan', picks: [] } }) };
+      },
+      SetBallot: () => gqlError('Server error', 'INTERNAL_SERVER_ERROR', 500),
+    });
+    const { unmount } = renderPage();
+    fireEvent.click(await waitFor(() => tickOf(first.name)));
+    const withReason = await shown('alert');
+    expect(withReason.text).toBe("That tick didn't save, so it was undone. Server error");
+    expect(withReason.notice).toHaveClass('notice-error');
+    unmount();
+
+    polls = 100;
+    renderPage();
+    fireEvent.click(await waitFor(() => tickOf(first.name)));
+    const plain = await shown('alert');
+    await waitFor(() => expect(noticeText('alert').text).toBe("That tick didn't save, so it was undone."));
+    expect(plain.notice).toBeInTheDocument();
+  });
+
+  it('asks for the games again when they did not load', async () => {
+    answers();
+    const reload = vi.fn();
+    renderPage({ ...LOADING, collectionStatus: 'failed', reload });
+    const { notice, text } = await shown('alert');
+    expect(text).toBe("The games didn't load. Check your connection and try again.");
+    expect(notice).toHaveClass('notice-error');
+    fireEvent.click(within(notice).getByRole('button', { name: 'Try again' }));
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+  it('says nothing is wrong while the poll is still coming in', async () => {
+    stubGraphql({ Poll: () => new Promise(() => {}) });
+    renderPage();
+    expect(await screen.findByLabelText('Loading the poll')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    expect(screen.queryByText('The poll did not load.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByText(/No votes yet/)).not.toBeInTheDocument();
+    // Nor the games' list or the link under it, with no poll yet.
+    expect(screen.queryByText(new RegExp(`/poll/${ID}`))).not.toBeInTheDocument();
+  });
+
+  it('adds a game as the name a friend voted with, whatever name the device holds', async () => {
+    setDisplayName('Someone else');
+    const spy = answers({
+      SearchPollGames: () => ({
+        searchPollGames: [
+          { bggId: 266192, name: 'Wingspan', year: 2019, players: '1–5', dur: '1 hr', desc: 'Birds.', img: null },
+        ],
+      }),
+      AddPollGame: () => ({ addPollGame: poll({ mine: { name: 'Jordan', picks: [first.slug] } }) }),
+      Poll: () => ({ poll: poll({ mine: { name: 'Jordan', picks: [first.slug] } }) }),
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: '+ Add a game' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Add a game' });
+    fireEvent.change(within(sheet).getByLabelText('Search'), { target: { value: 'wingspan' } });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Search' }));
+    fireEvent.click(await within(sheet).findByRole('button', { name: 'Add Wingspan' }));
+    await waitFor(() => expect(operations(spy).some((o) => o.operationName === 'AddPollGame')).toBe(true));
+    expect(operations(spy).find((o) => o.operationName === 'AddPollGame')?.variables).toMatchObject({
+      name: 'Jordan',
+    });
   });
 });

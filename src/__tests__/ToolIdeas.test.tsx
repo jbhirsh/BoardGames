@@ -136,6 +136,89 @@ describe('ToolIdeas', () => {
     expect(screen.getByRole('button', { name: 'Suggest more' })).toBeEnabled();
   });
 
+  it('opens only the first idea, and shows no Suggest more or empty note until the ideas are in', async () => {
+    let answer: (() => void) | undefined;
+    renderIdeas({
+      ToolIdeas: () =>
+        new Promise((resolve) => {
+          answer = () => resolve({ toolIdeas: [TRACKER, TIMER] });
+        }),
+    });
+    expect(within(section()).queryByRole('button', { name: 'Suggest more' })).toBeNull();
+    expect(within(section()).queryByText(/None yet/)).toBeNull();
+    await waitFor(() => expect(answer).toBeDefined());
+    answer!();
+    const cards = await within(section()).findAllByRole('listitem');
+    expect(cards[0].querySelector('details')).toHaveAttribute('open');
+    expect(cards[1].querySelector('details')).not.toHaveAttribute('open');
+    expect(within(section()).queryByText(/None yet/)).toBeNull();
+    expect(within(section()).getByRole('button', { name: 'Suggest more' })).toBeEnabled();
+  });
+
+  it('reads the ideas of the game it is given when that changes, and drops the old answer', async () => {
+    let answerFirst: (() => void) | undefined;
+    const spy = stubGraphql({
+      ToolIdeas: (variables) =>
+        variables.id === 'first'
+          ? new Promise((resolve) => {
+              answerFirst = () => resolve({ toolIdeas: [TRACKER] });
+            })
+          : { toolIdeas: [TIMER] },
+    });
+    const { rerender } = render(<ToolIdeas gameId="first" name="First" note={null} />);
+    await waitFor(() => expect(answerFirst).toBeDefined());
+    rerender(<ToolIdeas gameId="second" name="Second" note={null} />);
+    expect(await screen.findByText('Turn timer')).toBeInTheDocument();
+    answerFirst!();
+    await waitFor(() => expect(operations(spy)).toHaveLength(2));
+    expect(operations(spy).map((op) => op.variables.id)).toEqual(['first', 'second']);
+    // The first game's late answer must not replace the second's.
+    await Promise.resolve();
+    expect(screen.queryByText('Expedition tracker')).toBeNull();
+    expect(screen.getByText('Turn timer')).toBeInTheDocument();
+  });
+
+  it('clears an earlier problem as a new dismissal or request starts', async () => {
+    let answer: (() => void) | undefined;
+    let calls = 0;
+    renderIdeas({
+      DismissToolIdea: () => {
+        calls += 1;
+        if (calls === 1) return gqlError('Not yours', 'FORBIDDEN', 403);
+        return new Promise((resolve) => {
+          answer = () => resolve({ dismissToolIdea: true });
+        });
+      },
+      StartFillIn: () => new Promise(() => {}),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Dismiss: Expedition tracker' }));
+    expect(await within(section()).findByRole('alert')).toHaveTextContent('Not yours');
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss: Expedition tracker' }));
+    expect(within(section()).queryByRole('alert')).toBeNull();
+    await waitFor(() => expect(answer).toBeDefined());
+    answer!();
+    await waitFor(() => expect(screen.queryByText('Expedition tracker')).toBeNull());
+  });
+
+  it('holds Suggest more while it asks, and clears an earlier problem as it starts', async () => {
+    let calls = 0;
+    renderIdeas({
+      DismissToolIdea: () => gqlError('Not yours', 'FORBIDDEN', 403),
+      StartFillIn: () => {
+        calls += 1;
+        return new Promise(() => {});
+      },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Dismiss: Expedition tracker' }));
+    expect(await within(section()).findByRole('alert')).toHaveTextContent('Not yours');
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest more' }));
+    expect(within(section()).queryByRole('alert')).toBeNull();
+    const asking = screen.getByRole('button', { name: 'Asking…' });
+    expect(asking).toBeDisabled();
+    fireEvent.click(asking);
+    await waitFor(() => expect(calls).toBe(1));
+  });
+
   it('has no accessibility violations, with ideas or without', async () => {
     const { container, unmount } = renderIdeas();
     await screen.findAllByRole('listitem');

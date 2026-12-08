@@ -76,6 +76,21 @@ describe('ComingSoon', () => {
     }
   });
 
+  it('opens one line at a time on a phone, leaving the others closed', () => {
+    stubMatchMedia(true);
+    renderComingSoon();
+    const toggles = () => screen.getAllByRole('button', { name: /^(Show|Hide) details for / });
+    const expanded = () => toggles().map((b) => b.getAttribute('aria-expanded'));
+    const names = toggles().map((b) => b.getAttribute('aria-label')!.replace(/^Show details for /, ''));
+    expect(names).toHaveLength(COMING_SOON.length);
+    expect(names.length).toBeGreaterThan(1);
+    expect(expanded()).toEqual(names.map(() => 'false'));
+    fireEvent.click(screen.getByRole('button', { name: `Show details for ${names[0]}` }));
+    expect(expanded()).toEqual(names.map((_, i) => (i === 0 ? 'true' : 'false')));
+    fireEvent.click(screen.getByRole('button', { name: `Show details for ${names[1]}` }));
+    expect(expanded()).toEqual(names.map((_, i) => (i === 1 ? 'true' : 'false')));
+  });
+
   it('opens a row on a click, as the collection does', () => {
     renderComingSoon();
     const first = COMING_SOON[0]!.name;

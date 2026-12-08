@@ -6,6 +6,7 @@ import { FilterProvider } from '../context/FilterContext';
 import { SHELF } from './helpers/collection';
 import { collectionSpan } from '../utils/collectionStats';
 import { CollectionFixture } from './helpers/GamesFixture';
+import { COMING_SOON } from './helpers/collection';
 
 function renderHero(want = false) {
   return render(
@@ -62,5 +63,20 @@ describe('Hero', () => {
     expect(container.querySelector('.hero-stats')).toBeNull();
     expect(container.querySelector('.hero-eyebrow')).toBeNull();
     expect(screen.queryByText('Player Range')).not.toBeInTheDocument();
+  });
+  it('says "1 game" for a collection of one, and "games" for any other number', () => {
+    const { unmount } = render(
+      <MemoryRouter>
+        <CollectionFixture collection={[SHELF[0]]} comingSoon={COMING_SOON}>
+          <FilterProvider>
+            <Hero want={false} />
+          </FilterProvider>
+        </CollectionFixture>
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(/What fits tonight\?$/)).toHaveTextContent(/^1 game[,.] /);
+    unmount();
+    renderHero();
+    expect(screen.getByText(/What fits tonight\?$/)).toHaveTextContent(new RegExp(`^${SHELF.length} games[,.] `));
   });
 });

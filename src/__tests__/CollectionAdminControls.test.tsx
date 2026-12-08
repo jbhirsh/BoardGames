@@ -127,4 +127,63 @@ describe('CollectionAdminControls', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Root was moved just now: look again');
     expect(reload).not.toHaveBeenCalled();
   });
+  /** A promise the test settles by hand. */
+  const gate = <T,>() => {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>((r) => {
+      resolve = r;
+    });
+    return { promise, resolve };
+  };
+
+  it('holds both buttons and the answer buttons while a removal is out, then frees them when it is refused', async () => {
+    const held = gate<unknown>();
+    stubGraphql({ RemoveGame: () => held.promise });
+    renderControls(moved());
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Root' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, remove' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit Root' })).toBeDisabled());
+    expect(screen.getByRole('button', { name: 'Remove Root' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Yes, remove' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Keep it' })).toBeDisabled();
+    held.resolve(gqlError('Root was moved just now: look again', 'CONFLICT', 409));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit Root' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Remove Root' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Yes, remove' })).toBeEnabled();
+  });
+
+  it('clears the last refusal when it tries again, and when the bin is pressed', async () => {
+    const second = gate<unknown>();
+    let calls = 0;
+    stubGraphql({
+      RemoveGame: () => {
+        calls += 1;
+        return calls === 1 ? gqlError('Root was moved just now: look again', 'CONFLICT', 409) : second.promise;
+      },
+    });
+    renderControls(moved());
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Root' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, remove' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    // Trying again clears it while the request is out.
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, remove' }));
+    await waitFor(() => expect(calls).toBe(2));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    second.resolve(gqlError('Still no', 'CONFLICT', 409));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Still no');
+    // Pressing the bin clears it too.
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Root' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('saving without moving it reloads but leaves focus where it is', async () => {
+    stubGraphql({ EditGame: () => ({ editGame: { id: 'root' } }) });
+    renderHeading('Our Collection');
+    const { reload } = renderControls(moved());
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Root' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('heading', { name: 'Our Collection' })).not.toHaveFocus();
+  });
 });

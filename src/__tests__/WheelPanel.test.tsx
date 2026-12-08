@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import WheelPanel from '../components/firstPlayer/WheelPanel';
 import { spin, splitTeams } from '../utils/firstPlayer';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
@@ -166,6 +167,39 @@ describe('a spin with less motion', () => {
   });
 });
 
+describe('the Start the timer link', () => {
+  beforeEach(() => stubMatchMedia((q) => q.includes('reduced-motion')));
+  afterEach(() => vi.clearAllMocks());
+  const isMain = (b: HTMLElement) => b.classList.contains('bg-blue-fill') && !b.classList.contains('bg-surface');
+  const isQuiet = (b: HTMLElement) => b.classList.contains('bg-surface') && !b.classList.contains('bg-blue-fill');
+
+  it('comes only after a pick, beside a quiet Spin again, going to the timer', () => {
+    render(
+      <MemoryRouter>
+        <WheelPanel players={4} teams={0} sound={false} random={() => 0.6} timerHref="/timer/mysterium" />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('link', { name: /Start the timer/ })).not.toBeInTheDocument();
+    expect(isMain(screen.getByRole('button', { name: 'Spin' }))).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Spin' }));
+    expect(screen.getByRole('link', { name: /Start the timer/ })).toHaveAttribute('href', '/timer/mysterium');
+    expect(isQuiet(screen.getByRole('button', { name: 'Spin again' }))).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Spin' })).not.toBeInTheDocument();
+  });
+
+  it('is not offered for a game with no timer, which keeps its main Spin', () => {
+    render(
+      <MemoryRouter>
+        <WheelPanel players={4} teams={0} sound={false} random={() => 0.6} />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Spin' }));
+    expect(screen.queryByRole('link', { name: /Start the timer/ })).not.toBeInTheDocument();
+    expect(isMain(screen.getByRole('button', { name: 'Spin' }))).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Spin again' })).not.toBeInTheDocument();
+  });
+});
+
 describe('a spin frame by frame', () => {
   let frames: Array<(now: number) => void>;
   let cancelled: number[];
@@ -246,6 +280,46 @@ describe('a spin frame by frame', () => {
     expect(slices(container).some((p) => p.getAttribute('class')!.includes('/35'))).toBe(false);
     frame(0);
     expect(rotor(container)).toBe(stopped);
+  });
+
+  it('starts a second spin without a tick, and eases it from where the first stopped', () => {
+    const pick = spin(4, random);
+    const { container } = render(<WheelPanel players={4} teams={0} sound random={random} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Spin' }));
+    frame(9999);
+    const rest = pick.degrees % 360;
+    expect(rest).not.toBe(0);
+    sounds.playTick.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Spin' }));
+    // Still in the slice it rests in: nothing crossed, so no tick.
+    frame(0);
+    expect(sounds.playTick).not.toHaveBeenCalled();
+    // Seven eighths of the way from where it rests to where it lands.
+    frame(2100);
+    expect(rotor(container)).toBe(`rotate(${rest + (pick.degrees - rest) * 0.875} 170 170)`);
+  });
+
+  it('shows the confetti only once a winner is picked, at the wheel under the pointer', () => {
+    const burst = (c: HTMLElement) => c.querySelector<HTMLElement>('.pointer-events-none.absolute.size-0');
+    const { container } = render(<WheelPanel players={4} teams={0} sound random={random} />);
+    expect(burst(container)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Spin' }));
+    expect(burst(container)).toBeNull();
+    frame(9999);
+    expect(burst(container)).not.toBeNull();
+    expect(burst(container)!.style.left).toBe('50%');
+    expect(burst(container)!.style.top).toBe('24%');
+    // A new spin clears the last winner, and its confetti with it.
+    fireEvent.click(screen.getByRole('button', { name: 'Spin' }));
+    expect(burst(container)).toBeNull();
+  });
+
+  it('can be taken away with a frame still pending without turning a wheel that is gone', () => {
+    const { unmount } = render(<WheelPanel players={4} teams={0} sound random={random} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Spin' }));
+    const pending = frames.shift()!;
+    unmount();
+    expect(() => pending(1000 + 2100)).not.toThrow();
   });
 
   it('stops asking for frames when it is taken away mid-spin', () => {

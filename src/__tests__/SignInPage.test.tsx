@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { cleanup, act, fireEvent, renderHook, screen, waitFor } from '@testing-library/react';
 import SignInPage from '../components/SignInPage';
@@ -6,6 +7,27 @@ import type { Auth } from '../hooks/useAuth';
 import { useAuth } from '../context/useAuth';
 import type { AuthOutcome } from '../client/auth';
 import { renderRouted } from './routed';
+
+/** The page under a session the test can flip between owner and not, from outside. */
+const session: { setOwner: (admin: boolean) => void } = { setOwner: () => {} };
+function FlippingSession() {
+  const [admin, set] = useState(false);
+  useEffect(() => {
+    session.setOwner = set;
+  }, []);
+  return (
+    <AuthContext.Provider value={{ admin, loaded: true, refresh: vi.fn(async () => {}) }}>
+      <SignInPage />
+    </AuthContext.Provider>
+  );
+}
+
+/** A promise the test settles by hand. */
+function later<T>() {
+  let settle: (v: T) => void = () => {};
+  const promise = new Promise<T>((r) => (settle = r));
+  return { promise, settle };
+}
 
 // The page's own words for each state and failure; Better Auth's client
 // (client/auth.ts) is the test's.
@@ -260,5 +282,144 @@ describe('SignInPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
     await waitFor(() => expect(auth.refresh).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+  it('takes only the error out of the address, keeping whatever else it carries', async () => {
+    const { router } = renderPage({}, '/sign-in?foo=bar&error=access_denied&error_description=x');
+    await waitFor(() => expect(router.state.location.search).toBe('?foo=bar'));
+    expect(router.state.historyAction).toBe('REPLACE');
+  });
+
+  it('leaves an address with no error alone, and takes one out that arrives later', async () => {
+    const { router } = renderPage({}, '/sign-in?foo=bar');
+    await googleButton();
+    expect(router.state.location.search).toBe('?foo=bar');
+    expect(router.state.historyAction).toBe('POP');
+    await act(async () => {
+      await router.navigate('/sign-in?error=access_denied&foo=bar');
+    });
+    await waitFor(() => expect(router.state.location.search).toBe('?foo=bar'));
+  });
+
+  it('stops listening for the cached page coming back once it is gone', async () => {
+    const removed = vi.spyOn(window, 'removeEventListener');
+    const added = vi.spyOn(window, 'addEventListener');
+    renderPage();
+    const [, shown] = added.mock.calls.find(([type]) => type === 'pageshow')!;
+    await googleButton();
+    cleanup();
+    expect(removed).toHaveBeenCalledWith('pageshow', shown);
+  });
+
+  it('shows nothing of the panel until it is known who is signed in', async () => {
+    const asking = later<string | null>();
+    client.signedInEmail.mockReturnValue(asking.promise);
+    renderPage();
+    const container = document.body;
+    expect(client.signedInEmail).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(container.querySelector('.mx-auto.rounded-panel')).toBeNull();
+    asking.settle(null);
+    expect(await googleButton()).toBeInTheDocument();
+    expect(container.querySelector('.mx-auto.rounded-panel')).not.toBeNull();
+  });
+
+  it('forgets an answer that comes late, after the session changed under it', async () => {
+    const first = later<string | null>();
+    const second = later<string | null>();
+    client.signedInEmail.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    renderRouted(<FlippingSession />, ['/sign-in'], '/sign-in');
+    expect(client.signedInEmail).toHaveBeenCalledTimes(1);
+    act(() => session.setOwner(true));
+    expect(screen.getByText("You're signed in as the owner on this browser.")).toBeInTheDocument();
+    act(() => session.setOwner(false));
+    expect(client.signedInEmail).toHaveBeenCalledTimes(2);
+    // The first lookup answers now: it is out of date, and nothing shows of it.
+    await act(async () => first.settle('stale@example.com'));
+    expect(screen.queryByText(/stale@example\.com/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    await act(async () => second.settle(null));
+    expect(await googleButton()).toBeInTheDocument();
+  });
+
+  it('asks who is signed in again after each sign-in or sign-out, not only the first', async () => {
+    client.signInWithPasskey.mockResolvedValue(OK);
+    client.signOut.mockResolvedValue(OK);
+    const { auth } = renderPage();
+    client.signedInEmail.mockResolvedValue('sam.rivera@gmail.com');
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in with a passkey' }));
+    expect(await screen.findByText(/You're signed in as sam\.rivera@gmail\.com/)).toBeInTheDocument();
+    // Nothing is left busy after the sign-in.
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeEnabled();
+    client.signedInEmail.mockResolvedValue(null);
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    expect(await googleButton()).toBeInTheDocument();
+    expect(auth.refresh).toHaveBeenCalledTimes(2);
+    expect(client.signedInEmail).toHaveBeenCalledTimes(3);
+  });
+
+  it("shows a sign-out under way, in the owner's panel and in another account's, with its button held", async () => {
+    const owner = later<AuthOutcome>();
+    client.signOut.mockReturnValueOnce(owner.promise);
+    renderPage({ admin: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    expect(await screen.findByRole('button', { name: 'Signing out…' })).toBeDisabled();
+    cleanup();
+
+    const other = later<AuthOutcome>();
+    client.signOut.mockReturnValueOnce(other.promise);
+    client.signedInEmail.mockResolvedValue('sam.rivera@gmail.com');
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    expect(await screen.findByRole('button', { name: 'Signing out…' })).toBeDisabled();
+  });
+
+  it('shows a passkey sign-in under way on its button', async () => {
+    const pending = later<AuthOutcome>();
+    client.signInWithPasskey.mockReturnValue(pending.promise);
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in with a passkey' }));
+    expect(await screen.findByRole('button', { name: 'Signing in…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeDisabled();
+  });
+
+  it('says this device has a passkey as a status line only once it has one, and not beside its own notice', async () => {
+    const note = 'This device has a passkey. Next time, sign in with Face ID.';
+    renderPage({ admin: true });
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
+    client.addPasskey.mockResolvedValue(OK);
+    fireEvent.click(screen.getByRole('button', { name: 'Add a passkey on this device' }));
+    await screen.findByText('Passkey added. Next time, sign in with Face ID.');
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
+    cleanup();
+    localStorage.setItem('gameroom:passkey', '1');
+    renderPage({ admin: true });
+    expect(screen.getByText(note)).toBeInTheDocument();
+  });
+
+  it("says the device's refusal of a second passkey once, not also as the status line", async () => {
+    client.addPasskey.mockResolvedValue(failed('ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED'));
+    renderPage({ admin: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Add a passkey on this device' }));
+    await screen.findByText('This device already has a passkey. Next time, sign in with Face ID.');
+    expect(screen.queryByText('This device has a passkey. Next time, sign in with Face ID.')).not.toBeInTheDocument();
+  });
+
+  it('treats the stale-session code as a plain failure when another action meets it', async () => {
+    client.signOut.mockResolvedValue(failed('SESSION_NOT_FRESH'));
+    renderPage({ admin: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent("Signing out didn't work. Try again.");
+    expect(screen.queryByText(/needs a sign-in from today/)).not.toBeInTheDocument();
+  });
+
+  it("treats the device's 'already has one' code as a failure when another action meets it", async () => {
+    client.signInWithPasskey.mockResolvedValue(failed('ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED'));
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in with a passkey' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent("Signing in didn't work. Try again.");
+    // Nothing was learned about this device: a later owner visit still offers to add one.
+    cleanup();
+    renderPage({ admin: true });
+    expect(screen.getByRole('button', { name: 'Add a passkey on this device' })).toBeInTheDocument();
   });
 });

@@ -60,6 +60,13 @@ describe('TableRowCells', () => {
     expect(tags()[3]).toHaveFocus();
   });
 
+  it('opens the rest from "+N" without toggling the row', () => {
+    const { onRowClick } = renderCells({ kw: ['strategy', 'abstract', 'family', 'party', 'word'] });
+    fireEvent.click(screen.getByRole('button', { name: 'Show 2 more keywords' }));
+    expect(onRowClick).not.toHaveBeenCalled();
+    expect(screen.getAllByRole('button', { pressed: false })).toHaveLength(5);
+  });
+
   it('shows every keyword when there are four or fewer, with no "+N"', () => {
     renderCells({ kw: ['strategy', 'abstract', 'family', 'party'] });
     expect(screen.getAllByRole('button', { pressed: false })).toHaveLength(4);

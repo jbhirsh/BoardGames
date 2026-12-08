@@ -7,6 +7,7 @@ import PhoneListView from '../components/PhoneListView';
 import WishLine from '../components/WishLine';
 import WishlistPhoneListView from '../components/WishlistPhoneListView';
 import { FilterProvider } from '../context/FilterContext';
+import { useFilter } from '../context/useFilter';
 import { WEIGHED_GAMES, WISHLIST } from './helpers/wishlist';
 import { WISHLIST_TYPES } from '../data/keywords';
 import { groupItems } from '../utils/filterGames';
@@ -150,6 +151,50 @@ describe('WishLine', () => {
     expect(document.querySelector('.line-meta')).toHaveTextContent(/^45 min$/);
   });
 
+  function Keywords() {
+    const { state } = useFilter();
+    return <output>{[...state.keywords].join(',')}</output>;
+  }
+
+  it('shows its tags in name order inside the open line, lit while chosen, and toggles one by its pill', () => {
+    const item: WishlistItem = { ...plain, kw: ['party', 'word', 'abstract'] };
+    const { container } = renderWithFilter(
+      <>
+        <ul>
+          <WishLine
+            item={item}
+            voteCount={0}
+            voted={false}
+            onVote={() => {}}
+            isOpen
+            onToggle={() => {}}
+            headingLevel={4}
+          />
+        </ul>
+        <Keywords />
+      </>,
+    );
+    const tags = container.querySelector('.card-kw') as HTMLElement;
+    expect(tags).toHaveClass('mb-3.5');
+    const pills = within(tags).getAllByRole('button');
+    expect(pills.map((b) => b.textContent)).toEqual(['Abstract', 'Party', 'Word']);
+    expect(pills.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'false']);
+    fireEvent.click(pills[1]);
+    expect(screen.getByRole('status')).toHaveTextContent(/^party$/);
+    expect(within(tags).getByRole('button', { name: 'Party' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(tags).getByRole('button', { name: 'Party' })).toHaveClass('lit');
+    expect(within(tags).getByRole('button', { name: 'Word' })).not.toHaveClass('lit');
+    fireEvent.click(within(tags).getByRole('button', { name: 'Word' }));
+    expect(screen.getByRole('status')).toHaveTextContent(/^(party,word|word,party)$/);
+    fireEvent.click(within(tags).getByRole('button', { name: 'Party' }));
+    expect(screen.getByRole('status')).toHaveTextContent(/^word$/);
+  });
+
+  it('draws no tag list for an entry without tags', () => {
+    const { container } = renderLine({ ...plain, kw: [] });
+    expect(container.querySelector('.card-kw')).toBeNull();
+  });
+
   it('votes without toggling the line', () => {
     const onVote = vi.fn();
     const onToggle = vi.fn();
@@ -195,6 +240,24 @@ describe('WishlistPhoneListView', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: `Hide details for ${b.name}` }));
     expect(screen.getByRole('button', { name: `Show details for ${b.name}` })).toBeInTheDocument();
+  });
+
+  it('shows each entry its own votes, and none as no votes', () => {
+    renderWithFilter(
+      <WishlistPhoneListView
+        groups={[{ key: null, items: WISHLIST.slice(0, 2) }]}
+        counts={{ [WISHLIST[0].id]: 3 }}
+        myVotes={new Set()}
+        onVote={() => {}}
+        disabled={false}
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: new RegExp(`^Vote for ${WISHLIST[0].name} \\(3 votes\\)`) }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: new RegExp(`^Vote for ${WISHLIST[1].name}\\b`) })).not.toHaveTextContent(
+      /[1-9]/,
+    );
   });
 
   it('lists a flat list at h3', () => {

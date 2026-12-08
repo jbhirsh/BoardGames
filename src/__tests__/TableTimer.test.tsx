@@ -252,4 +252,251 @@ describe('TableTimer', () => {
     expect(screen.getByRole('timer')).toHaveAccessibleName('1:00');
     expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
   });
+  describe('the dial', () => {
+    const rings = () => Array.from(document.querySelectorAll('svg[viewBox="0 0 340 340"] circle'));
+    const circumference = 2 * Math.PI * 150;
+
+    it('sets each digit and colon in its own cell, in the text colour, grey while idle', () => {
+      render(<TableTimer seconds={90} storageKey="t" />);
+      const dial = screen.getByRole('timer');
+      expect(dial.textContent).toBe('1:30');
+      expect(Array.from(dial.children).map((c) => [c.textContent, c.className])).toEqual([
+        ['1', 'inline-block w-[0.62em] text-center'],
+        [':', 'inline-block w-[0.3em] text-center'],
+        ['3', 'inline-block w-[0.62em] text-center'],
+        ['0', 'inline-block w-[0.62em] text-center'],
+      ]);
+      expect(dial).toHaveClass('text-text2');
+      expect(dial).not.toHaveClass('text-text');
+      press('Start');
+      expect(screen.getByRole('timer')).toHaveClass('text-text');
+      expect(screen.getByRole('timer')).not.toHaveClass('text-text2');
+    });
+
+    it('draws the whole ring while idle and the part left once running', () => {
+      render(<TableTimer seconds={60} storageKey="t" />);
+      const [track, bar] = rings();
+      expect(rings()).toHaveLength(2);
+      expect(track).toHaveClass('stroke-bg2');
+      expect(bar).toHaveClass('stroke-blue');
+      expect(bar).toHaveAttribute('stroke-dasharray', `${circumference} ${circumference}`);
+      press('Start');
+      advance(15_000);
+      const [, running] = rings();
+      const [dash, gap] = running.getAttribute('stroke-dasharray')!.split(' ').map(Number);
+      expect(dash).toBeCloseTo(circumference * 0.75, 6);
+      expect(gap).toBeCloseTo(circumference, 6);
+    });
+
+    it('is white on the red screen, with a bare track and no bar for the time that has gone', () => {
+      render(<TableTimer seconds={5} storageKey="t" />);
+      press('Start');
+      advance(5_100);
+      const dialog = screen.getByRole('alertdialog');
+      const dial = within(dialog).getByRole('timer');
+      expect(dial).toHaveClass('text-on-fill');
+      expect(dial).not.toHaveClass('text-text2');
+      expect(dial).not.toHaveClass('text-text');
+      expect(dial.textContent).toBe('0:00');
+      const circles = Array.from(dialog.querySelectorAll('svg circle'));
+      expect(circles).toHaveLength(1);
+      expect(circles[0]).toHaveClass('stroke-on-fill/30');
+      expect(circles[0]).not.toHaveClass('stroke-bg2');
+    });
+  });
+
+  describe('the teams', () => {
+    it('shows the team in its own colour, the sixth team included', () => {
+      const dot = () => screen.getByRole('button', { name: /turn\. Show the turn order/ }).querySelector('span')!;
+      const { rerender } = render(<TableTimer seconds={60} storageKey="t" team={1} teams={6} />);
+      expect(dot()).toHaveClass('size-2', 'rounded-full', 'bg-team-1');
+      rerender(<TableTimer seconds={60} storageKey="t" team={2} teams={6} />);
+      expect(dot().className).toBe('size-2 rounded-full bg-team-2');
+      rerender(<TableTimer seconds={60} storageKey="t" team={6} teams={6} />);
+      expect(dot().className).toBe('size-2 rounded-full bg-team-6');
+    });
+
+    it('needs both the team and the count to show teams', () => {
+      const { rerender } = render(<TableTimer seconds={60} storageKey="t" team={2} />);
+      expect(screen.queryByRole('button', { name: 'Next team' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /turn order/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /teams\./ })).not.toBeInTheDocument();
+      rerender(<TableTimer seconds={60} storageKey="t" teams={3} />);
+      expect(screen.queryByRole('button', { name: 'Next team' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /turn order/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /teams\./ })).not.toBeInTheDocument();
+    });
+
+    it('lays the buttons in two columns without teams and three with them', () => {
+      const { rerender } = render(<TableTimer seconds={60} storageKey="t" />);
+      const grid = () => screen.getByRole('button', { name: 'Start' }).parentElement!;
+      expect(grid()).toHaveClass('grid-cols-2');
+      expect(grid()).not.toHaveClass('grid-cols-3');
+      expect(grid().children).toHaveLength(2);
+      rerender(<TableTimer seconds={60} storageKey="t" team={1} teams={3} />);
+      expect(grid()).toHaveClass('grid-cols-3');
+      expect(grid()).not.toHaveClass('grid-cols-2');
+      expect(grid().children).toHaveLength(3);
+    });
+
+    it('does nothing more than reset when no one listens for the next team', () => {
+      const errors = vi.fn();
+      window.addEventListener('error', errors);
+      render(<TableTimer seconds={60} storageKey="t" team={1} teams={3} />);
+      press('Start');
+      advance(10_000);
+      press('Next team');
+      expect(errors).not.toHaveBeenCalled();
+      window.removeEventListener('error', errors);
+      expect(screen.getByRole('timer')).toHaveAccessibleName('1:00');
+    });
+
+    it("names the team on the time's-up screen only when there are teams", () => {
+      const first = render(<Teams />);
+      press('Start');
+      advance(60_100);
+      const dialog = screen.getByRole('alertdialog');
+      expect(within(dialog).getByText('Team 1 is done')).toBeInTheDocument();
+      expect(within(dialog).getByText('Team 1 is done').querySelector('span')).toHaveClass('bg-team-1');
+      expect(within(dialog).getByRole('button', { name: 'Next team' }).parentElement).toHaveClass('grid-cols-2');
+      first.unmount();
+      localStorage.clear();
+      render(<TableTimer seconds={5} storageKey="t" />);
+      press('Start');
+      advance(5_100);
+      const bare = screen.getByRole('alertdialog');
+      expect(within(bare).queryByText(/is done/)).not.toBeInTheDocument();
+      expect(within(bare).queryByRole('button', { name: 'Next team' })).not.toBeInTheDocument();
+      expect(within(bare).getByRole('button', { name: 'Reset' }).parentElement).toHaveClass('grid-cols-1');
+      expect(within(bare).getByRole('button', { name: 'Reset' }).parentElement).not.toHaveClass('grid-cols-2');
+    });
+
+    it('lists the turn order in each team’s colour, the one playing now picked out', () => {
+      render(<TableTimer seconds={60} storageKey="t" team={2} teams={3} />);
+      press(/Team 2's turn/);
+      const order = screen.getByRole('dialog', { name: 'Turn order' });
+      const rows = within(order)
+        .getAllByText(/^Team \d$/)
+        .map((b) => b.closest('div')!);
+      expect(rows.map((r) => r.textContent)).toEqual(['Team 1Played', 'Team 2Playing now', 'Team 3Up next']);
+      expect(rows.map((r) => r.querySelector('span span')!.className)).toEqual([
+        'size-2 rounded-full bg-team-1',
+        'size-2 rounded-full bg-team-2',
+        'size-2 rounded-full bg-team-3',
+      ]);
+      expect(rows[1]).toHaveClass('border-blue', 'bg-blue/12');
+      expect(rows[1]).not.toHaveClass('border-border');
+      for (const quiet of [rows[0], rows[2]]) {
+        expect(quiet).toHaveClass('border-border', 'bg-bg2');
+        expect(quiet).not.toHaveClass('border-blue');
+      }
+    });
+
+    it('closes the turn order with Done, with Escape, and shows no sheet until asked', () => {
+      render(<TableTimer seconds={60} storageKey="t" team={1} teams={3} />);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      press(/Team 1's turn/);
+      expect(screen.getAllByRole('dialog')).toHaveLength(1);
+      press('Done');
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      press(/Team 1's turn/);
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('the settings', () => {
+    it('opens from the length chip and from the teams chip, and only shows its own sheet', () => {
+      render(<Teams />);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      press('3 teams. Change settings');
+      expect(screen.getAllByRole('dialog').map((d) => d.getAttribute('aria-label'))).toEqual(['Timer settings']);
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      press(/Turn length 1:00/);
+      expect(screen.getAllByRole('dialog').map((d) => d.getAttribute('aria-label'))).toEqual(['Timer settings']);
+    });
+
+    it('steps the length down by 5 seconds and up by 5, within 0:05 and 10:00', () => {
+      render(<TableTimer seconds={60} storageKey="t" />);
+      press(/Turn length 1:00/);
+      fireEvent.click(screen.getByRole('button', { name: 'Fewer turn length' }));
+      expect(screen.getByRole('dialog')).toHaveTextContent('0:55');
+      fireEvent.click(screen.getByRole('button', { name: 'More turn length' }));
+      fireEvent.click(screen.getByRole('button', { name: 'More turn length' }));
+      expect(screen.getByRole('dialog')).toHaveTextContent('1:05');
+      expect(screen.getByRole('timer')).toHaveAccessibleName('1:05');
+    });
+
+    it('enables Fewer one step above 0:05 and More one step below 10:00', () => {
+      const low = render(<TableTimer seconds={10} storageKey="t" />);
+      press(/Turn length 0:10/);
+      expect(screen.getByRole('button', { name: 'Fewer turn length' })).toBeEnabled();
+      low.unmount();
+      localStorage.clear();
+      const high = render(<TableTimer seconds={595} storageKey="t" />);
+      press(/Turn length 9:55/);
+      expect(screen.getByRole('button', { name: 'More turn length' })).toBeEnabled();
+      fireEvent.click(screen.getByRole('button', { name: 'More turn length' }));
+      expect(screen.getByRole('button', { name: 'More turn length' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Fewer turn length' })).toBeEnabled();
+      high.unmount();
+    });
+
+    it('stops More at 10:00 and Fewer at 0:05', () => {
+      render(<TableTimer seconds={600} storageKey="t" />);
+      press(/Turn length 10:00/);
+      expect(screen.getByRole('button', { name: 'More turn length' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Fewer turn length' })).toBeEnabled();
+    });
+
+    it('says nothing about resetting while the timer is fresh', () => {
+      render(<TableTimer seconds={60} storageKey="t" />);
+      press(/Turn length/);
+      expect(screen.queryByText('Reset to change it')).not.toBeInTheDocument();
+      expect(screen.queryByText('Teams')).not.toBeInTheDocument();
+    });
+
+    it('changes the number of teams a step at a time, within 2 and 6', () => {
+      const onTeams = vi.fn();
+      const mid = render(<TableTimer seconds={60} storageKey="t" team={1} teams={3} onTeams={onTeams} />);
+      press('3 teams. Change settings');
+      const sheet = screen.getByRole('dialog', { name: 'Timer settings' });
+      expect(within(sheet).getByText('Teams')).toBeInTheDocument();
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Fewer teams' }));
+      fireEvent.click(within(sheet).getByRole('button', { name: 'More teams' }));
+      expect(onTeams.mock.calls).toEqual([[2], [4]]);
+      mid.unmount();
+      onTeams.mockClear();
+
+      const low = render(<TableTimer seconds={60} storageKey="t" team={1} teams={2} onTeams={onTeams} />);
+      press('2 teams. Change settings');
+      expect(screen.getByRole('button', { name: 'Fewer teams' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'More teams' })).toBeEnabled();
+      low.unmount();
+
+      const top = render(<TableTimer seconds={60} storageKey="t" team={1} teams={6} onTeams={onTeams} />);
+      press('6 teams. Change settings');
+      expect(screen.getByRole('button', { name: 'More teams' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Fewer teams' })).toBeEnabled();
+      fireEvent.click(screen.getByRole('button', { name: 'Fewer teams' }));
+      expect(onTeams).toHaveBeenCalledWith(5);
+      top.unmount();
+
+      render(<TableTimer seconds={60} storageKey="t" team={1} teams={5} onTeams={onTeams} />);
+      press('5 teams. Change settings');
+      expect(screen.getByRole('button', { name: 'More teams' })).toBeEnabled();
+    });
+
+    it('has a Teams row only with both the teams and a way to change them', () => {
+      const first = render(<TableTimer seconds={60} storageKey="t" team={1} teams={3} />);
+      press('3 teams. Change settings');
+      expect(screen.queryByText('Teams')).not.toBeInTheDocument();
+      first.unmount();
+      render(<TableTimer seconds={60} storageKey="t" onTeams={vi.fn()} />);
+      press(/Turn length/);
+      expect(screen.queryByText('Teams')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'More teams' })).not.toBeInTheDocument();
+    });
+  });
 });

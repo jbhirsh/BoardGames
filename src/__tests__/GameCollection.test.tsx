@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { act, render, screen, fireEvent, within } from '@testing-library/react';
+import { act, cleanup, render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import GameCollection from '../components/GameCollection';
 import FilterBar from '../components/FilterBar/FilterBar';
@@ -234,5 +234,21 @@ describe('GameCollection header', () => {
     const header = document.querySelector('.sec-hd') as HTMLElement;
     expect(header).toHaveTextContent(/games/);
     expect(screen.getByRole('button', { name: 'Pick for us' }).closest('.sec-hd')).toBe(header);
+  });
+  it('has the Own/Want toggle in its heading on a wide screen, and not on a phone, where the bar carries it', () => {
+    renderWithFilter();
+    expect(
+      within(document.querySelector('.sec-hd') as HTMLElement).getByRole('group', { name: 'Which games to show' }),
+    ).toBeInTheDocument();
+    cleanup();
+    stubMatchMedia(true);
+    renderWithFilter();
+    expect(screen.queryByRole('group', { name: 'Which games to show' })).not.toBeInTheDocument();
+  });
+
+  it('says nothing is wrong with a collection that loaded', () => {
+    renderWithFilter();
+    expect(screen.queryByText(/didn't load/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
   });
 });

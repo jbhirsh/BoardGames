@@ -6,6 +6,10 @@ import NoResults from '../components/NoResults';
 import { FilterProvider } from '../context/FilterContext';
 import { useFilter } from '../context/useFilter';
 import { CollectionFixture } from './helpers/GamesFixture';
+import { WISHLIST } from './helpers/wishlist';
+import { filterGames, filterWishlist } from '../utils/filterGames';
+import { SHELF } from './helpers/collection';
+import { initialFilterState } from '../data/initialFilterState';
 
 function Probe() {
   const { state } = useFilter();
@@ -105,5 +109,54 @@ describe('NoResults', () => {
     renderAt('/?p=10&d=15');
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(screen.getByRole('status')).toHaveTextContent(/^own\|0\|all\|$/);
+  });
+
+  it('says several games on the way "fit", and several wishlist or owned games "fit" too', () => {
+    const { unmount } = renderAt('/?q=dungeon');
+    expect(screen.getByText('2 games on the way fit, under Coming Soon below.')).toBeInTheDocument();
+    unmount();
+    renderAt('/?q=dominion');
+    expect(screen.getByRole('button', { name: '2 games on the wishlist fit' })).toBeInTheDocument();
+  });
+
+  it('counts what dropping a filter brings back from the wishlist, on the wishlist', () => {
+    renderAt('/?c=want&q=dominion&p=1', 'wishlist');
+    const base = { ...initialFilterState, collection: 'want' as const };
+    const withoutSearch = filterWishlist(WISHLIST, { ...base, players: 1 }).length;
+    expect(withoutSearch).toBeGreaterThan(2);
+    expect(screen.getByRole('button', { name: 'Drop 1 player, 2 games' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: `Drop “dominion”, ${withoutSearch} games` })).toBeInTheDocument();
+  });
+
+  it('offers no switch to the other list when nothing there fits', () => {
+    const { unmount } = renderAt('/?p=10&d=15');
+    expect(screen.queryByRole('button', { name: /on the wishlist/ })).toBeNull();
+    expect(screen.getAllByRole('button').some((b) => /fits?$/.test(b.textContent ?? ''))).toBe(false);
+    unmount();
+    renderAt('/?c=want&q=zzzz', 'wishlist');
+    expect(screen.queryByRole('button', { name: /we own/ })).toBeNull();
+  });
+
+  it('lists no way to loosen the filters when none is on', () => {
+    renderAt('/');
+    expect(screen.queryByRole('list', { name: 'Loosen the filters' })).toBeNull();
+    expect(screen.queryByRole('list')).toBeNull();
+  });
+
+  it("counts each drop from the list it is for: the collection's games, not the wishlist's", () => {
+    renderAt('/?p=2&d=30&q=a');
+    const base = { ...initialFilterState, players: 2, duration: '30' as never, search: 'a' };
+    const games = filterGames(SHELF, { ...base, search: '' }).length;
+    const wishes = filterWishlist(WISHLIST, { ...base, search: '' }).length;
+    expect(games).not.toBe(wishes);
+    expect(screen.getByRole('button', { name: new RegExp(`^Drop “a”, ${games} games?$`) })).toBeInTheDocument();
+  });
+
+  it('offers at most the three drops that bring back the most, and no filter line without filters', () => {
+    const { unmount } = renderAt('/?p=2&d=30&k=strategy,abstract&q=a');
+    expect(screen.getAllByRole('button', { name: /^Drop / })).toHaveLength(3);
+    unmount();
+    renderAt('/');
+    expect(screen.queryByText(/^Filtering for/)).toBeNull();
   });
 });

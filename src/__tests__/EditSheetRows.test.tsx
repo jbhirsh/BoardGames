@@ -300,3 +300,285 @@ describe('RulebookRow', () => {
     expect(screen.queryByRole('button', { name: 'Find' })).not.toBeInTheDocument();
   });
 });
+
+/** A promise the test settles by hand. */
+const gate = <T,>() => {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+};
+
+describe('LongDescriptionRow, reads and resets', () => {
+  it('opens no review until Review is tapped, and closes it again once published or discarded', async () => {
+    stubGraphql({
+      WriteUpDraft: () => draftAnswer,
+      PublishWriteUp: () => ({ publishWriteUp: true }),
+      DiscardWriteUp: () => ({ discardWriteUp: true }),
+      ToolIdeas: () => ({ toolIdeas: [] }),
+    });
+    const { unmount } = render(<LongDescriptionRow target={target()} onPublished={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Publish' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    unmount();
+    render(<LongDescriptionRow target={target()} onPublished={vi.fn()} />);
+    expect(await screen.findByRole('button', { name: 'Review' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard draft' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('reads the draft again for another game, and drops the read when it goes', async () => {
+    const signals: AbortSignal[] = [];
+    const spy = stubGraphql({
+      WriteUpDraft: (_v, init) => {
+        if (init?.signal) signals.push(init.signal);
+        return { writeUpDraft: null };
+      },
+    });
+    const { rerender, unmount } = render(<LongDescriptionRow target={target()} onPublished={vi.fn()} />);
+    await waitFor(() => expect(operations(spy)).toHaveLength(1));
+    rerender(<LongDescriptionRow target={target({ id: 'root' })} onPublished={vi.fn()} />);
+    await waitFor(() => expect(operations(spy).map((o) => o.variables)).toEqual([{ id: 'azul' }, { id: 'root' }]));
+    expect(signals[0].aborted).toBe(true);
+    expect(signals[1].aborted).toBe(false);
+    unmount();
+    expect(signals[1].aborted).toBe(true);
+  });
+
+  it('clears the last error as it drafts again', async () => {
+    const second = gate<unknown>();
+    let calls = 0;
+    stubGraphql({
+      WriteUpDraft: () => ({ writeUpDraft: null }),
+      DraftWriteUp: () => {
+        calls += 1;
+        return calls === 1 ? gqlError('Claude is busy', 'UPSTREAM', 502) : second.promise;
+      },
+    });
+    render(<LongDescriptionRow target={target()} onPublished={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Draft' }));
+    expect(await screen.findByText('Claude is busy')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Draft' }));
+    await waitFor(() => expect(calls).toBe(2));
+    expect(screen.queryByText('Claude is busy')).not.toBeInTheDocument();
+  });
+});
+
+describe('RulebookRow, reads and resets', () => {
+  it('asks nothing of a game that has its rulebook, and shows its size only when known', async () => {
+    const spy = stubGraphql({});
+    const { unmount } = render(<RulebookRow target={target({ rules: 'https://x/rules/azul.pdf' })} />);
+    expect(screen.getByRole('status').textContent).toBe('On the site');
+    unmount();
+    render(<RulebookRow target={target({ rules: 'https://x/rules/azul.pdf', rulesBytes: 3 * 1048576 })} />);
+    expect(screen.getByRole('status').textContent).toBe('On the site · 3.0 MB');
+    expect(operations(spy)).toHaveLength(0);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('reads the run again for another game, and drops the read when it goes', async () => {
+    const signals: AbortSignal[] = [];
+    const spy = stubGraphql({
+      FillInRun: (_v, init) => {
+        if (init?.signal) signals.push(init.signal);
+        return { fillInRun: run('NONE') };
+      },
+    });
+    const { rerender, unmount } = render(<RulebookRow target={target()} />);
+    await waitFor(() => expect(operations(spy)).toHaveLength(1));
+    rerender(<RulebookRow target={target({ id: 'root' })} />);
+    await waitFor(() => expect(operations(spy).map((o) => o.variables)).toEqual([{ id: 'azul' }, { id: 'root' }]));
+    expect(signals[0].aborted).toBe(true);
+    unmount();
+    expect(signals[1].aborted).toBe(true);
+  });
+
+  it('asks for a review only when a preview job succeeded, and only once', async () => {
+    const answers: Record<string, ReturnType<typeof run>> = {
+      none: run('SUCCEEDED'),
+      other: run('SUCCEEDED', [{ name: 'write-up', state: 'SUCCEEDED' }]),
+      failed: run('SUCCEEDED', [{ name: 'preview', state: 'FAILED' }]),
+      mixed: run('SUCCEEDED', [
+        { name: 'write-up', state: 'FAILED' },
+        { name: 'preview', state: 'SUCCEEDED' },
+      ]),
+    };
+    for (const [name, answer] of Object.entries(answers)) {
+      const spy = stubGraphql({
+        FillInRun: () => ({ fillInRun: answer }),
+        RulebookReview: () => ({ rulebookReview: review }),
+      });
+      const { unmount } = render(<RulebookRow target={target()} />);
+      await waitFor(() => expect(screen.getByRole('status')).not.toHaveTextContent(/^None$/));
+      if (name === 'mixed') {
+        await screen.findByRole('button', { name: 'Review' });
+        expect(operations(spy).filter((o) => o.operationName === 'RulebookReview')).toHaveLength(1);
+      } else {
+        expect(screen.getByRole('status')).toHaveTextContent('Nothing found');
+        expect(operations(spy).some((o) => o.operationName === 'RulebookReview')).toBe(false);
+      }
+      unmount();
+    }
+  });
+
+  it('does not ask for the review again once it has it', async () => {
+    let asked = 0;
+    stubGraphql({
+      FillInRun: () => ({ fillInRun: previewed }),
+      RulebookReview: () => {
+        asked += 1;
+        return asked === 1 ? { rulebookReview: review } : gqlError('Asked twice', 'NOT_FOUND', 404);
+      },
+    });
+    render(<RulebookRow target={target()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    await screen.findByRole('group', { name: 'Rulebook found for Azul' });
+    expect(asked).toBe(1);
+    expect(screen.queryByText('Asked twice')).not.toBeInTheDocument();
+  });
+
+  it('opens no review until Review is tapped, with no Done on it, and closes it from its ✕', async () => {
+    stubGraphql({ FillInRun: () => ({ fillInRun: previewed }), RulebookReview: () => ({ rulebookReview: review }) });
+    render(<RulebookRow target={target()} />);
+    await screen.findByRole('button', { name: 'Review' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Rulebook found' });
+    expect(within(sheet).queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Close Rulebook found' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Review' })).toBeInTheDocument();
+  });
+
+  it('shows Searching while a search is being started, and the result once it has', async () => {
+    const started = gate<unknown>();
+    stubGraphql({
+      FillInRun: () => ({ fillInRun: run('NONE') }),
+      StartFillIn: () => started.promise,
+    });
+    render(<RulebookRow target={target()} />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Find' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Find' }));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Searching…'));
+    expect(screen.queryByRole('button', { name: 'Find' })).not.toBeInTheDocument();
+    started.resolve({ startFillIn: run('SUCCEEDED') });
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Nothing found'));
+    expect(screen.getByRole('button', { name: 'Find' })).toBeEnabled();
+  });
+
+  it('clears an earlier error as a search starts', async () => {
+    const started = gate<unknown>();
+    stubGraphql({
+      FillInRun: () => gqlError('No run for you', 'FORBIDDEN', 403),
+      StartFillIn: () => started.promise,
+    });
+    render(<RulebookRow target={target()} />);
+    expect(await screen.findByText('No run for you')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Find' }));
+    await waitFor(() => expect(screen.queryByText('No run for you')).not.toBeInTheDocument());
+  });
+
+  it('asks for the review again after a failed read and a new search', async () => {
+    let asked = 0;
+    stubGraphql({
+      FillInRun: () => ({ fillInRun: previewed }),
+      StartFillIn: () => ({ startFillIn: previewed }),
+      RulebookReview: () => {
+        asked += 1;
+        return asked === 1 ? gqlError('The PDF is gone', 'NOT_FOUND', 404) : { rulebookReview: review };
+      },
+    });
+    render(<RulebookRow target={target()} />);
+    expect(await screen.findByText('The PDF is gone')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Find' }));
+    expect(await screen.findByRole('button', { name: 'Review' })).toBeInTheDocument();
+    expect(asked).toBe(2);
+  });
+
+  it('holds the review’s buttons while a decision is out, frees them if it is refused, and clears the error on the next', async () => {
+    const first = gate<unknown>();
+    let calls = 0;
+    stubGraphql({
+      FillInRun: () => ({ fillInRun: previewed }),
+      RulebookReview: () => ({ rulebookReview: review }),
+      ApproveRulebook: () => {
+        calls += 1;
+        return calls === 1 ? first.promise : new Promise(() => undefined);
+      },
+    });
+    render(<RulebookRow target={target()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    const panel = within(await screen.findByRole('group', { name: 'Rulebook found for Azul' }));
+    fireEvent.click(panel.getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(panel.getByRole('button', { name: 'Approve' })).toBeDisabled());
+    expect(panel.getByRole('button', { name: 'Turn down' })).toBeDisabled();
+    first.resolve(gqlError('Not now', 'CONFLICT', 409));
+    expect(await screen.findByText('Not now')).toBeInTheDocument();
+    expect(panel.getByRole('button', { name: 'Approve' })).toBeEnabled();
+    expect(panel.getByRole('button', { name: 'Turn down' })).toBeEnabled();
+    fireEvent.click(panel.getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(calls).toBe(2));
+    expect(screen.queryByText('Not now')).not.toBeInTheDocument();
+  });
+
+  it('reads the review again only when the one shown is gone', async () => {
+    let asked = 0;
+    stubGraphql({
+      FillInRun: () => ({ fillInRun: previewed }),
+      RulebookReview: () => {
+        asked += 1;
+        return { rulebookReview: review };
+      },
+      ApproveRulebook: () => gqlError('That one changed', 'REVIEW_GONE', 409),
+      TurnDownRulebook: () => gqlError('Not now', 'CONFLICT', 409),
+    });
+    render(<RulebookRow target={target()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    const panel = within(await screen.findByRole('group', { name: 'Rulebook found for Azul' }));
+    fireEvent.click(panel.getByRole('button', { name: 'Turn down' }));
+    expect(await screen.findByText('Not now')).toBeInTheDocument();
+    expect(asked).toBe(1);
+    fireEvent.click(panel.getByRole('button', { name: 'Approve' }));
+    expect(await screen.findByText('That one changed')).toBeInTheDocument();
+    await waitFor(() => expect(asked).toBe(2));
+  });
+
+  it('takes the run a turn down answers, shows no rulebook found, and leaves the next review shut', async () => {
+    stubGraphql({
+      FillInRun: () => ({ fillInRun: previewed }),
+      StartFillIn: () => ({ startFillIn: previewed }),
+      RulebookReview: () => ({ rulebookReview: review }),
+      TurnDownRulebook: () => ({ turnDownRulebook: run('NONE') }),
+    });
+    render(<RulebookRow target={target()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Turn down' }));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/^None$/));
+    expect(screen.queryByRole('button', { name: 'Review' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Find' }));
+    expect(await screen.findByRole('button', { name: 'Review' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('RulebookRow, leaving while the review is read', () => {
+  it('drops the review read when it goes', async () => {
+    let signal: AbortSignal | undefined;
+    const spy = stubGraphql({
+      FillInRun: () => ({ fillInRun: previewed }),
+      RulebookReview: (_v, init) => {
+        signal = init?.signal ?? undefined;
+        return new Promise(() => undefined);
+      },
+    });
+    const { unmount } = render(<RulebookRow target={target()} />);
+    await waitFor(() => expect(operations(spy).some((o) => o.operationName === 'RulebookReview')).toBe(true));
+    expect(signal?.aborted).toBe(false);
+    unmount();
+    expect(signal?.aborted).toBe(true);
+  });
+});

@@ -159,4 +159,9 @@ describe('WishlistRow', () => {
       expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     }
   });
+  it('spans the expanded section across every column of its row', () => {
+    const { container } = renderRow({ isOpen: true });
+    const row = container.querySelector('tr.game-row')!;
+    expect(container.querySelector('tr.row-expand td')).toHaveAttribute('colspan', String(row.children.length));
+  });
 });

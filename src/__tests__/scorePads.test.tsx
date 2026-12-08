@@ -3,10 +3,12 @@ import { render, screen, fireEvent, within, act } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, createMemoryRouter, RouterProvider } from 'react-router';
 import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
 import { CollectionFixture } from './helpers/GamesFixture';
+import type { GamesData } from '../context/gamesContextValue';
+import { SHELF } from './helpers/collection';
 
-function renderPage(path: string) {
+function renderPage(path: string, games: Partial<GamesData> = {}) {
   return render(
-    <CollectionFixture>
+    <CollectionFixture {...games}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/score/:slug/:part?" element={<ScoreCalculatorPage />} />
@@ -51,6 +53,46 @@ describe('ScoreCalculatorPage picks the pad', () => {
   ])('shows the not-found page for %s (%s)', (path) => {
     renderPage(path);
     expect(screen.getByRole('heading', { level: 1, name: 'No score calculator' })).toBeInTheDocument();
+  });
+});
+
+describe('ScoreCalculatorPage names a pad the games query does not bring', () => {
+  const none = { collection: [] };
+  it.each([
+    ['/score/7-wonders', '7 Wonders'],
+    ['/score/ticket-to-ride', 'Ticket to Ride'],
+    ['/score/dominion', 'Dominion'],
+    ['/score/card-deck/hearts', 'Hearts'],
+    ['/score/love-letter', 'Love Letter'],
+  ])('calls %s by its own name', (path, name) => {
+    renderPage(path, none);
+    expect(screen.getByRole('heading', { level: 1, name: 'Score Calculator' })).toBeInTheDocument();
+    expect(screen.getByText(name, { selector: 'p, div' })).toBeInTheDocument();
+    expect(document.title).toBe(`${name} score · The Game Room`);
+  });
+
+  it("names a deck's game by the deck's own list of games, and a game by its row", () => {
+    renderPage('/score/card-deck/hearts');
+    expect(screen.getByText('Hearts')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Card Deck box art' })).toBeInTheDocument();
+  });
+
+  it('names the game from its row when it has no games inside it', () => {
+    const deck = SHELF.find((g) => g.slug === 'card-deck')!;
+    renderPage('/score/card-deck/hearts', { collection: [{ ...deck, subgames: undefined }] });
+    expect(screen.getByText('Card Deck')).toBeInTheDocument();
+    expect(document.title).toBe('Card Deck score · The Game Room');
+  });
+
+  it("greys the header only while the games query is out and the game isn't in", () => {
+    const first = renderPage('/score/dominion', { collection: [], collectionStatus: 'loading' });
+    expect(screen.getByRole('status')).toHaveTextContent('Loading…');
+    first.unmount();
+    const second = renderPage('/score/dominion', { collectionStatus: 'loading' });
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    second.unmount();
+    renderPage('/score/dominion', { collection: [], collectionStatus: 'loaded' });
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });
 
@@ -188,6 +230,245 @@ describe('Ticket to Ride', () => {
   });
 });
 
+describe('Ticket to Ride, the details', () => {
+  const TTR = 'gameroom:score:ticket-to-ride';
+  const routesOf = (over: Record<string, unknown> = {}) => ({
+    ...Object.fromEntries([1, 2, 3, 4, 5, 6, 8].map((l) => [String(l), ''])),
+    ...over,
+  });
+  const ttrPlayer = (id: number, name: string, over: Record<string, unknown> = {}) => ({
+    id,
+    name,
+    routes: routesOf(),
+    tickets: [],
+    longest: false,
+    stations: '3',
+    ...over,
+  });
+  const text = (id: string) => document.getElementById(id)!.textContent;
+  const tabs = () =>
+    screen
+      .getAllByRole('button', { name: /^(Player \d|Ann|Bo)$/ })
+      .map((b) => b.textContent)
+      .sort();
+  const columns = () =>
+    within(screen.getByRole('table'))
+      .getAllByRole('columnheader')
+      .slice(1)
+      .map((h) => [h.textContent, h.querySelector('svg') !== null]);
+  const rowNames = () =>
+    within(screen.getByRole('table'))
+      .getAllByRole('rowheader')
+      .map((h) => h.textContent);
+  const confirmSpy = () => vi.spyOn(window, 'confirm').mockReturnValue(false);
+
+  it('loads a saved game it wrote, tickets and all', () => {
+    localStorage.setItem(
+      TTR,
+      JSON.stringify({
+        players: [
+          ttrPlayer(0, 'Ann', { routes: routesOf({ '3': '2' }), tickets: [{ points: '5', made: false }] }),
+          ttrPlayer(1, 'Bo'),
+        ],
+        active: 0,
+      }),
+    );
+    renderPage('/score/ticket-to-ride');
+    expect(screen.getByRole('button', { name: 'Ann' })).toBeInTheDocument();
+    expect(box(/3-train/)).toHaveValue(2);
+    expect(box('Ticket 1 points')).toHaveValue(5);
+    expect(screen.getByText('3 points')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['routes that are not an object', { routes: 'many' }],
+    ['routes that are a text of digits', { routes: '012345678' }],
+    ['no routes', { routes: null }],
+    ['routes without every length', { routes: { 1: '', 2: '' } }],
+    ['a route count that is not a number', { routes: routesOf({ '4': 'lots' }) }],
+    ['tickets that are not a list', { tickets: {} }],
+    ['a ticket that is a number', { tickets: [5] }],
+    ['a ticket that is null', { tickets: [null] }],
+    ['a ticket with points that are not a number', { tickets: [{ points: 'x', made: true }] }],
+    ['a ticket that is not made or missed', { tickets: [{ points: '5', made: 'yes' }] }],
+    [
+      'a good ticket then a bad one',
+      {
+        tickets: [
+          { points: '5', made: true },
+          { points: 'x', made: true },
+        ],
+      },
+    ],
+    ['a longest path that is not yes or no', { longest: 'yes' }],
+    ['stations that are not a number', { stations: 'three' }],
+  ])('starts fresh from a saved player with %s', (_what, over) => {
+    localStorage.setItem(TTR, JSON.stringify({ players: [ttrPlayer(0, 'Ann'), ttrPlayer(1, 'Bo', over)], active: 0 }));
+    renderPage('/score/ticket-to-ride');
+    expect(tabs()).toEqual(['Player 1', 'Player 2']);
+  });
+
+  it('keeps one good route length among missing ones from loading', () => {
+    localStorage.setItem(
+      TTR,
+      JSON.stringify({ players: [ttrPlayer(0, 'Ann'), ttrPlayer(1, 'Bo', { routes: { 1: '' } })], active: 0 }),
+    );
+    renderPage('/score/ticket-to-ride');
+    expect(tabs()).toEqual(['Player 1', 'Player 2']);
+  });
+
+  it('writes a point in the singular, for a gain or a loss of one', () => {
+    renderPage('/score/ticket-to-ride');
+    expect(text('sc-route-1-worth')).toBe('1 point each');
+    expect(text('sc-route-2-worth')).toBe('2 points each');
+    type(/1-train route\b/, '1');
+    expect(text('sc-route-1-pts')).toBe('= 1 point');
+    expect(screen.getByRole('group', { name: 'Routes = 1 point' })).toBeInTheDocument();
+    click('+ Add ticket');
+    type('Ticket 1 points', '1');
+    click('Missed', group('Ticket 1'));
+    expect(screen.getByRole('group', { name: 'Destination tickets = -1 point' })).toBeInTheDocument();
+  });
+
+  it("sets each route's unit and points by the count and the table", () => {
+    renderPage('/score/ticket-to-ride');
+    type(/3-train routes/, '2');
+    expect(text('sc-route-3-unit')).toBe('routes');
+    expect(text('sc-route-3-pts')).toBe('= 8 points');
+    expect(text('sc-route-3-worth')).toBe('4 points each');
+    type(/3-train routes/, '1');
+    expect(text('sc-route-3-unit')).toBe('route');
+    expect(text('sc-route-3-pts')).toBe('= 4 points');
+  });
+
+  it("totals the tickets made less the tickets missed in the group's heading", () => {
+    renderPage('/score/ticket-to-ride');
+    click('+ Add ticket');
+    type('Ticket 1 points', '5');
+    click('+ Add ticket');
+    type('Ticket 2 points', '3');
+    click('Missed', group('Ticket 2'));
+    expect(screen.getByRole('group', { name: 'Destination tickets = 2 points' })).toBeInTheDocument();
+  });
+
+  it('holds routes, tickets and stations to 0 and their most, with no minus', () => {
+    renderPage('/score/ticket-to-ride');
+    type(/3-train routes/, '-5');
+    expect(box(/3-train routes/)).toHaveValue(0);
+    type(/3-train routes/, '500');
+    expect(box(/3-train routes/)).toHaveValue(99);
+    click('+ Add ticket');
+    type('Ticket 1 points', '-5');
+    expect(box('Ticket 1 points')).toHaveValue(0);
+    type('Ticket 1 points', '500');
+    expect(box('Ticket 1 points')).toHaveValue(99);
+    click('Europe');
+    type(/Stations kept/, '-1');
+    expect(box(/Stations kept/)).toHaveValue(0);
+  });
+
+  it('has the stations box on the European map only', () => {
+    renderPage('/score/ticket-to-ride');
+    expect(screen.queryByRole('spinbutton', { name: /Stations kept/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: /European Express/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /Longest Continuous Path/ })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['routes of one length', () => type(/3-train routes/, '1')],
+    ['a ticket with points', () => (click('+ Add ticket'), type('Ticket 1 points', '2'))],
+    ['the longest path', () => fireEvent.click(screen.getByRole('checkbox', { name: /Longest Continuous Path/ }))],
+    ['fewer stations kept', () => (click('Europe'), type(/Stations kept/, '2'))],
+  ])('asks before a new game once there are %s', (_what, score) => {
+    const confirm = confirmSpy();
+    renderPage('/score/ticket-to-ride');
+    score();
+    click('New game');
+    expect(confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts a new game without asking with an empty ticket, or every station kept', () => {
+    const confirm = confirmSpy();
+    renderPage('/score/ticket-to-ride');
+    click('+ Add ticket');
+    click('Europe');
+    click('New game');
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it('names the rows of the sheet for the map, the longest path as the map calls it', () => {
+    renderPage('/score/ticket-to-ride');
+    click('Results');
+    expect(rowNames()).toEqual([
+      'Routes',
+      'Tickets completed',
+      'Tickets missed',
+      'Longest Continuous Path',
+      'Total',
+      'Place',
+    ]);
+    click('Europe');
+    expect(rowNames()).toEqual([
+      'Routes',
+      'Tickets completed',
+      'Tickets missed',
+      'European Express',
+      'Stations',
+      'Total',
+      'Place',
+    ]);
+  });
+
+  it('places and crowns a lone scorer, and nobody who has not scored', () => {
+    renderPage('/score/ticket-to-ride');
+    type(/3-train routes/, '1');
+    click('Results');
+    expect(cells('Place')).toEqual(['1st', '2nd']);
+    expect(columns()).toEqual([
+      ['Player 1', true],
+      ['Player 2', false],
+    ]);
+    expect(screen.queryByText(/^Player .* tie on/)).not.toBeInTheDocument();
+  });
+
+  it('crowns neither player of a tie, nor anyone before a score', () => {
+    renderPage('/score/ticket-to-ride');
+    click('Results');
+    expect(columns()).toEqual([
+      ['Player 1', false],
+      ['Player 2', false],
+    ]);
+    expect(cells('Place')).toEqual(['–', '–']);
+  });
+
+  it('says how a tie is settled, on the map played', () => {
+    const rule = (re: RegExp) => screen.getByText(re, { selector: 'p' }).textContent;
+    renderPage('/score/ticket-to-ride');
+    click('Results');
+    expect(rule(/^A tie on points/)).toBe(
+      'A tie on points goes to the player who completed more tickets, then to the holder of the Longest Continuous Path card.',
+    );
+    click('Europe');
+    click('Results');
+    expect(rule(/^A tie on points/)).toBe(
+      'A tie on points goes to the player who completed more tickets, then to the one who built fewer stations, then to the holder of the European Express card.',
+    );
+  });
+
+  it('opens on the map asked for, over the one saved', () => {
+    localStorage.setItem('gameroom:score:ticket-to-ride:map', '"europe"');
+    renderPage('/score/ticket-to-ride?map=usa');
+    expect(screen.getByRole('button', { name: 'United States' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Europe' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('keeps the saved map when the one asked for is not a map', () => {
+    localStorage.setItem('gameroom:score:ticket-to-ride:map', '"europe"');
+    renderPage('/score/ticket-to-ride?map=mars');
+    expect(screen.getByRole('button', { name: 'Europe' })).toHaveAttribute('aria-pressed', 'true');
+  });
+});
+
 describe('Dominion', () => {
   it('counts the base cards, and the Kingdom cards only once ticked', () => {
     renderPage('/score/dominion');
@@ -244,6 +525,150 @@ describe('Dominion', () => {
     unmount();
     renderPage('/score/dominion');
     expect(screen.getByRole('checkbox', { name: 'Harem (Farm)' })).toBeChecked();
+  });
+});
+
+describe('Dominion, the details', () => {
+  const DOM = 'gameroom:score:dominion';
+  const FIELDS = ['estates', 'duchies', 'provinces', 'curses', 'gardens', 'deck', 'duke', 'harem', 'mill', 'nobles'];
+  const domPlayer = (id: number, name: string, over: Record<string, unknown> = {}) => ({
+    id,
+    name,
+    ...Object.fromEntries(FIELDS.map((f) => [f, ''])),
+    ...over,
+  });
+  const text = (id: string) => document.getElementById(id)!.textContent;
+  const tabs = () =>
+    screen
+      .getAllByRole('button', { name: /^(Player \d|Ann|Bo)$/ })
+      .map((b) => b.textContent)
+      .sort();
+  const columns = () =>
+    within(screen.getByRole('table'))
+      .getAllByRole('columnheader')
+      .slice(1)
+      .map((h) => [h.textContent, h.querySelector('svg') !== null]);
+
+  it('loads a saved game it wrote, and starts fresh from a player it did not', () => {
+    localStorage.setItem(
+      DOM,
+      JSON.stringify({ players: [domPlayer(0, 'Ann', { estates: '4' }), domPlayer(1, 'Bo')], active: 0 }),
+    );
+    const { unmount } = renderPage('/score/dominion');
+    expect(tabs()).toEqual(['Ann', 'Bo']);
+    expect(box(/Estates/)).toHaveValue(4);
+    unmount();
+    localStorage.setItem(
+      DOM,
+      JSON.stringify({ players: [domPlayer(0, 'Ann'), domPlayer(1, 'Bo', { mill: 3 })], active: 0 }),
+    );
+    renderPage('/score/dominion');
+    expect(tabs()).toEqual(['Player 1', 'Player 2']);
+  });
+
+  it('keeps no Kingdom of its own until one is ticked, and empties it for a new game', () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    renderPage('/score/dominion');
+    expect(localStorage.getItem(`${DOM}:kingdom`)).toBe('[]');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Mill' }));
+    expect(localStorage.getItem(`${DOM}:kingdom`)).toBe('["mill"]');
+    click('New game');
+    expect(localStorage.getItem(`${DOM}:kingdom`)).toBe('[]');
+  });
+
+  it.each([
+    ['an Estate', () => type(/Estates/, '1'), true],
+    ['a Curse', () => type(/Curses/, '1'), true],
+    ['nothing', () => {}, false],
+    ['a zero', () => type(/Estates/, '0'), false],
+  ])('asks before a new game for %s', (_what, score, asks) => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    renderPage('/score/dominion');
+    score();
+    click('New game');
+    expect(confirm).toHaveBeenCalledTimes(asks ? 1 : 0);
+  });
+
+  it('asks before a new game for the size of a deck alone', () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    renderPage('/score/dominion');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Gardens' }));
+    type(/Cards in your deck/, '20');
+    click('New game');
+    expect(confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it("names each box's unit in the singular for one card, and says what it is worth", () => {
+    renderPage('/score/dominion');
+    type(/Estates/, '1');
+    expect(text('sc-estates-unit')).toBe('card');
+    expect(text('sc-estates-pts')).toBe('= 1 VP');
+    expect(text('sc-estates-worth')).toBe('1 VP each');
+    type(/Estates/, '2');
+    expect(text('sc-estates-unit')).toBe('cards');
+    expect(text('sc-estates-pts')).toBe('= 2 VP');
+    type(/Curses/, '2');
+    expect(text('sc-curses-pts')).toBe('= −2 VP');
+    expect(text('sc-curses-worth')).toBe('−1 VP each');
+    expect(text('sc-provinces-unit')).toBe('cards');
+  });
+
+  it('counts the cards in the deck by tens for each Gardens, in the singular for one', () => {
+    renderPage('/score/dominion');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Gardens' }));
+    expect(text('sc-deck-unit')).toBe('cards');
+    type(/Cards in your deck/, '1');
+    expect(text('sc-deck-unit')).toBe('card');
+    type(/Cards in your deck/, '42');
+    expect(text('sc-deck-unit')).toBe('cards');
+    expect(text('sc-deck-pts')).toBe('4 VP a Gardens');
+    expect(text('sc-deck-worth')).toBe('Every card you have, for Gardens');
+  });
+
+  it('holds the cards to 0 and 99, and the deck to 0 and 999, with no minus', () => {
+    renderPage('/score/dominion');
+    type(/Estates/, '-4');
+    expect(box(/Estates/)).toHaveValue(0);
+    type(/Estates/, '400');
+    expect(box(/Estates/)).toHaveValue(99);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Gardens' }));
+    type(/Cards in your deck/, '-4');
+    expect(box(/Cards in your deck/)).toHaveValue(0);
+    type(/Cards in your deck/, '5000');
+    expect(box(/Cards in your deck/)).toHaveValue(999);
+  });
+
+  it('places and crowns a lone scorer, and nobody before anyone has scored', () => {
+    renderPage('/score/dominion');
+    click('Results');
+    expect(cells('Place')).toEqual(['–', '–']);
+    expect(columns()).toEqual([
+      ['Player 1', false],
+      ['Player 2', false],
+    ]);
+    expect(screen.queryByText(/^Player .* tie on/)).not.toBeInTheDocument();
+    click('Player 1');
+    type(/Provinces/, '1');
+    click('Results');
+    expect(cells('Place')).toEqual(['1st', '2nd']);
+    expect(cells('Total')).toEqual(['6', '0']);
+    expect(columns()).toEqual([
+      ['Player 1', true],
+      ['Player 2', false],
+    ]);
+  });
+
+  it('crowns both players of a tie', () => {
+    renderPage('/score/dominion');
+    type(/Estates/, '2');
+    click('Next: Player 2');
+    type(/Estates/, '2');
+    click('See results');
+    expect(cells('Place')).toEqual(['1st', '1st']);
+    expect(columns()).toEqual([
+      ['Player 1', true],
+      ['Player 2', true],
+    ]);
   });
 });
 
@@ -669,6 +1094,169 @@ describe('Love Letter', () => {
     click('New game');
     expect(tokenOf('Priya')).toHaveAccessibleName('Priya has 0 of 4 tokens');
     expect(screen.getByRole('button', { name: '5' })).toHaveAttribute('aria-disabled', 'false');
+  });
+
+  const LL = 'gameroom:score:love-letter';
+  const names = () => screen.getAllByRole('textbox').map((n) => (n as HTMLInputElement).value);
+  const crowned = () => screen.getAllByRole('listitem').map((li) => li.querySelector('svg.text-award-fg') !== null);
+
+  it('loads a saved game for 2 to 6 players, and no other', () => {
+    localStorage.setItem(LL, JSON.stringify({ names: ['A', 'B'], tokens: [1, 0] }));
+    const two = renderPage('/score/love-letter');
+    expect(names()).toEqual(['A', 'B']);
+    expect(tokenOf('A')).toHaveAccessibleName('A has 1 of 6 tokens');
+    two.unmount();
+    const six = ['A', 'B', 'C', 'D', 'E', 'F'];
+    localStorage.setItem(LL, JSON.stringify({ names: six, tokens: [0, 0, 3, 0, 0, 0] }));
+    const full = renderPage('/score/love-letter');
+    expect(names()).toEqual(six);
+    expect(tokenOf('C')).toHaveAccessibleName('C has 3 of 3 tokens');
+    full.unmount();
+    localStorage.setItem(LL, JSON.stringify({ names: [], tokens: [] }));
+    renderPage('/score/love-letter');
+    expect(names()).toEqual(['Player 1', 'Player 2', 'Player 3', 'Player 4']);
+  });
+
+  it.each([
+    ['names that are not all text', { names: ['A', 5], tokens: [0, 0] }],
+    ['a number of names it cannot play', { names: ['A', 'B', 'C', 'D', 'E', 'F', 'G'], tokens: [0, 0, 0, 0, 0, 0, 0] }],
+    ['names that are one text', { names: 'ABCD', tokens: [0, 0, 0, 0] }],
+  ])('starts fresh from a save with %s', (_what, saved) => {
+    localStorage.setItem(LL, JSON.stringify(saved));
+    renderPage('/score/love-letter');
+    expect(names()).toEqual(['Player 1', 'Player 2', 'Player 3', 'Player 4']);
+  });
+
+  it.each([
+    ['not JSON', '{'],
+    ['a number', '7'],
+    ['null', 'null'],
+  ])('starts fresh from a save that is %s', (_what, saved) => {
+    localStorage.setItem(LL, saved);
+    renderPage('/score/love-letter');
+    expect(names()).toEqual(['Player 1', 'Player 2', 'Player 3', 'Player 4']);
+  });
+
+  it('offers 2 to 6 players, with the chosen count pressed', () => {
+    renderPage('/score/love-letter');
+    const counts = within(group('Players')).getAllByRole('button');
+    expect(counts.map((b) => b.textContent)).toEqual(['2', '3', '4', '5', '6']);
+    expect(counts.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true', 'false', 'false']);
+    expect(counts.map((b) => b.getAttribute('aria-disabled'))).toEqual(['false', 'false', 'false', 'false', 'false']);
+    click('6', group('Players'));
+    expect(
+      within(group('Players'))
+        .getAllByRole('button')
+        .map((b) => b.getAttribute('aria-pressed')),
+    ).toEqual(['false', 'false', 'false', 'false', 'true']);
+    expect(names()).toHaveLength(6);
+    expect(tokenOf('Player 6')).toHaveAccessibleName('Player 6 has 0 of 3 tokens');
+  });
+
+  it('gives a new count its own target, tokens and names, keeping the names already typed', () => {
+    renderPage('/score/love-letter');
+    fireEvent.change(screen.getByLabelText('Player 1 name'), { target: { value: 'Dana' } });
+    click('2', group('Players'));
+    expect(names()).toEqual(['Dana', 'Player 2']);
+    expect(tokenOf('Dana')).toHaveAccessibleName('Dana has 0 of 6 tokens');
+    expect(screen.getAllByRole('img', { name: /tokens$/ })).toHaveLength(2);
+  });
+
+  it('marks the pressed count and disables the others once a token is given', () => {
+    renderPage('/score/love-letter');
+    give('Player 1');
+    const counts = within(group('Players')).getAllByRole('button');
+    expect(counts.map((b) => b.getAttribute('aria-disabled'))).toEqual(['true', 'true', 'false', 'true', 'true']);
+    expect(counts.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true', 'false', 'false']);
+  });
+
+  it('names a player by what is typed, trimmed, or by their place when it is blank', () => {
+    renderPage('/score/love-letter');
+    fireEvent.change(screen.getByLabelText('Player 1 name'), { target: { value: '  Dana ' } });
+    fireEvent.change(screen.getByLabelText('Player 2 name'), { target: { value: '   ' } });
+    expect(screen.getByRole('button', { name: 'Give Dana a token' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Give Player 2 a token' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Take a token from Player 2' })).toBeInTheDocument();
+    expect(tokenOf('Player 2')).toHaveAccessibleName('Player 2 has 0 of 4 tokens');
+  });
+
+  it('draws a heart for each token to win, filled for each held, and a bar for − and +', () => {
+    renderPage('/score/love-letter');
+    give('Player 2');
+    give('Player 2');
+    const hearts = tokenOf('Player 2').querySelectorAll('svg');
+    expect(hearts).toHaveLength(4);
+    expect(Array.from(hearts).map((h) => h.getAttribute('fill'))).toEqual([
+      'currentColor',
+      'currentColor',
+      'none',
+      'none',
+    ]);
+    expect(Array.from(hearts).map((h) => h.getAttribute('class'))).toEqual([
+      'size-4 flex-none text-vote',
+      'size-4 flex-none text-vote',
+      'size-4 flex-none text-text3',
+      'size-4 flex-none text-text3',
+    ]);
+    expect(hearts[0].querySelector('path')).toHaveAttribute(
+      'd',
+      'M12 21s-8-5.3-8-11a4.5 4.5 0 018-2.8A4.5 4.5 0 0120 10c0 5.7-8 11-8 11z',
+    );
+    const minus = screen.getByRole('button', { name: 'Take a token from Player 2' }).querySelector('path')!;
+    const plus = screen.getByRole('button', { name: 'Give Player 2 a token' }).querySelector('path')!;
+    expect(minus).toHaveAttribute('d', 'M1 6h10');
+    expect(plus).toHaveAttribute('d', 'M1 6h10M6 1v10');
+  });
+
+  it('keeps Take a token off until the player has one', () => {
+    renderPage('/score/love-letter');
+    expect(screen.getByRole('button', { name: 'Take a token from Player 1' })).toBeDisabled();
+    give('Player 1');
+    expect(screen.getByRole('button', { name: 'Take a token from Player 1' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Take a token from Player 2' })).toBeDisabled();
+  });
+
+  it('crowns whoever leads, or whoever has won, and nobody before a token', () => {
+    renderPage('/score/love-letter');
+    expect(crowned()).toEqual([false, false, false, false]);
+    give('Player 2');
+    expect(crowned()).toEqual([false, true, false, false]);
+    give('Player 3');
+    expect(crowned()).toEqual([false, true, true, false]);
+    give('Player 3');
+    expect(crowned()).toEqual([false, false, true, false]);
+    give('Player 3');
+    give('Player 3');
+    expect(screen.getByRole('status')).toHaveTextContent('Player 3 wins with 4 tokens.');
+    expect(crowned()).toEqual([false, false, true, false]);
+  });
+
+  it('asks before clearing the tokens, and clears nothing if the answer is no', () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    renderPage('/score/love-letter');
+    click('New game');
+    expect(confirm).not.toHaveBeenCalled();
+    give('Player 1');
+    click('New game');
+    expect(confirm).toHaveBeenCalledWith('Clear every token and start a new game? The players stay.');
+    expect(tokenOf('Player 1')).toHaveAccessibleName('Player 1 has 1 of 4 tokens');
+    confirm.mockReturnValue(true);
+    click('New game');
+    expect(tokenOf('Player 1')).toHaveAccessibleName('Player 1 has 0 of 4 tokens');
+  });
+
+  it('drops the players-are-fixed message when a token is given or the game is new', () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    renderPage('/score/love-letter');
+    give('Player 1');
+    click('5', group('Players'));
+    expect(screen.getByText(/Start a new game to change the players/)).toBeInTheDocument();
+    give('Player 2');
+    expect(screen.queryByText(/Start a new game to change the players/)).not.toBeInTheDocument();
+    click('5', group('Players'));
+    expect(screen.getByText(/Start a new game to change the players/)).toBeInTheDocument();
+    click('New game');
+    expect(screen.queryByText(/Start a new game to change the players/)).not.toBeInTheDocument();
   });
 
   it('starts fresh from anything it did not save itself', () => {

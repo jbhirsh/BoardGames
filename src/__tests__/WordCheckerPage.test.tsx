@@ -63,4 +63,15 @@ describe('WordCheckerPage', () => {
     renderPage();
     expect(screen.getByText('Check')).toBeInTheDocument();
   });
+  it('leaves out the box art when there is no game to take it from', () => {
+    render(
+      <CollectionFixture collection={[]} comingSoon={[]} collectionStatus="failed">
+        <MemoryRouter>
+          <WordCheckerPage />
+        </MemoryRouter>
+      </CollectionFixture>,
+    );
+    expect(screen.getByRole('banner').querySelector('.rules-box-art')).toBeNull();
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+  });
 });
