@@ -65,7 +65,7 @@ test("the owner changes a game's BoardGameGeek match: a sheet of every game with
   const form = page.getByRole('dialog', { name: `Edit ${SETI}` });
   await form.getByRole('button', { name: /^BoardGameGeek/ }).click();
   const sheet = page.getByRole('dialog', { name: 'BoardGameGeek' });
-  await sheet.getByRole('searchbox').press('Enter');
+  // The sheet searches the game's name as it opens.
   await expect(sheet.getByRole('button', { name: /^Use / })).toHaveCount(2);
   await sheet.getByRole('button', { name: `Use ${SETI} (2026), BGG 2` }).click();
   await expect(sheet).toBeHidden();

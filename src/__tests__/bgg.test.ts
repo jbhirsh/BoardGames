@@ -599,6 +599,14 @@ describe('searchMatches', () => {
     ]);
   });
 
+  it('lists a game once when the search names it twice (a second name of the same game)', () => {
+    const twice = `<items>
+  <item type="boardgameexpansion" id="355958"><name type="primary" value="Dominion: Seaside"/><yearpublished value="2022"/></item>
+  <item type="boardgameexpansion" id="355958"><name type="alternate" value="Dominion: Seaside"/><yearpublished value="2022"/></item>
+</items>`;
+    expect(searchMatches(twice, 'dominion seaside')).toEqual([{ id: 355958, name: 'Dominion: Seaside', year: 2022 }]);
+  });
+
   it('falls back to the part before a colon only when no whole name matches, and says nothing for no match', () => {
     expect(searchMatches(CONTAINER_SEARCH, 'container deluxe')).toEqual([]);
     expect(

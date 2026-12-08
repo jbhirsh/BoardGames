@@ -990,8 +990,8 @@ group('GAMES_STATES', [
       });
       const sheet = await ownerEdit(page);
       await sheet.getByRole('button', { name: /^BoardGameGeek/ }).click();
+      // The sheet searches the name as it opens.
       const link = page.getByRole('dialog', { name: 'BoardGameGeek' });
-      await link.getByRole('searchbox').press('Enter');
       await expect(link.getByRole('button', { name: /^Use / })).toHaveCount(2);
     },
   },
@@ -999,12 +999,17 @@ group('GAMES_STATES', [
     // A link or id BoardGameGeek has no game for, in a Notice.
     name: 'wishlist-owner-edit-link-error',
     open: async (page) => {
+      // The name's own search, which the sheet makes as it opens, lists the game; the id typed over it has none.
+      await answer(page, 'PreviewGame', {
+        previewGame: { outcome: 'AMBIGUOUS', details: null, matches: [MATCH(2007), MATCH(2026)] },
+      });
       await answer(page, 'PreviewBggId', {
         previewBggId: { outcome: 'NO_MATCH', details: null, matches: null },
       });
       const sheet = await ownerEdit(page);
       await sheet.getByRole('button', { name: /^BoardGameGeek/ }).click();
       const link = page.getByRole('dialog', { name: 'BoardGameGeek' });
+      await expect(link.getByRole('button', { name: /^Use / })).toHaveCount(2);
       await link.getByRole('searchbox').or(link.getByRole('textbox')).first().fill('999999999');
       await link.getByRole('searchbox').press('Enter');
       await expect(page.getByRole('alert')).toBeVisible();

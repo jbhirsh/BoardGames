@@ -1,8 +1,7 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 import { previewBggId, previewGame, type Preview } from '../client/adminApi';
 import { lookupNotice, type PreviewDetails } from '../utils/lookupNotice';
 import { SearchIcon } from './Icons';
-import Notice from './Notice';
 import PickerSheet from './PickerSheet';
 import { adminErrorClass, sheetFieldClass } from './formClasses';
 
@@ -19,40 +18,75 @@ interface Props {
 /** A BoardGameGeek link or a number is looked up by id; anything else is a name. */
 const isIdOrLink = (text: string) => /^\d+$/.test(text) || /boardgamegeek\.com/i.test(text);
 
+/** What a search answers: one game picked outright, a list to choose from, or why not. */
+interface Lookup {
+  pick?: PreviewDetails;
+  found?: readonly PreviewDetails[];
+  error?: string | null;
+}
+
+/** Looks `query` up: a link or id gives its one game, a name the games that have it (each once, newest first). */
+async function lookup(query: string, asName = false): Promise<Lookup> {
+  if (!query) return {};
+  if (!asName && isIdOrLink(query)) {
+    const result = await previewBggId(query);
+    if (!result.ok) return { error: result.error };
+    const details = (result.data as Preview).details;
+    return details ? { pick: details } : { error: lookupNotice(result.data.outcome, query, 'preview') };
+  }
+  const result = await previewGame(query);
+  if (!result.ok) return { error: result.error };
+  const list = result.data.matches ?? (result.data.details ? [result.data.details] : []);
+  if (list.length === 0) return { error: lookupNotice(result.data.outcome, query, 'preview') };
+  const once = list.filter((m, i) => list.findIndex((o) => o.bggId === m.bggId) === i);
+  return { found: once.sort((a, b) => (b.year ?? 0) - (a.year ?? 0) || a.bggId - b.bggId) };
+}
+
 /**
  * The sheet behind the link icon after the title (#456): one search field
  * that takes a name, a BoardGameGeek link or its id, and the games it finds
  * as a list, the current match ticked. Tapping one fills the form with its
- * details. It starts from the game's own name, so the list is there to open.
+ * details. It searches the game's own name as it opens, so the list is
+ * there at once, with the current match highlighted.
  */
 export default function BggLinkSheet({ name, current, onPick, onClose }: Props) {
   const fieldId = useId();
   const [text, setText] = useState(name);
   const [found, setFound] = useState<readonly PreviewDetails[] | null>(null);
-  const [busy, setBusy] = useState(false);
+  // The sheet opens searching the game's name.
+  const [busy, setBusy] = useState(name.trim() !== '');
   const [error, setError] = useState<string | null>(null);
 
-  const search = async (e?: FormEvent) => {
-    e?.preventDefault();
+  const apply = (r: Lookup) => {
+    setBusy(false);
+    if (r.pick) return onPick(r.pick);
+    if (r.error) return setError(r.error);
+    setFound(r.found ?? null);
+  };
+
+  const search = async (e: FormEvent) => {
+    e.preventDefault();
     const query = text.trim();
     if (busy || !query) return;
     setBusy(true);
     setError(null);
-    if (isIdOrLink(query)) {
-      const result = await previewBggId(query);
-      setBusy(false);
-      if (!result.ok) return setError(result.error);
-      const details = (result.data as Preview).details;
-      if (details) return onPick(details);
-      return setError(lookupNotice(result.data.outcome, query, 'preview'));
-    }
-    const result = await previewGame(query);
-    setBusy(false);
-    if (!result.ok) return setError(result.error);
-    const list = result.data.matches ?? (result.data.details ? [result.data.details] : []);
-    if (list.length === 0) return setError(lookupNotice(result.data.outcome, query, 'preview'));
-    setFound([...list].sort((a, b) => (b.year ?? 0) - (a.year ?? 0) || a.bggId - b.bggId));
+    apply(await lookup(query));
   };
+
+  // The game's own name is searched as the sheet opens.
+  useEffect(() => {
+    let live = true;
+    void lookup(name.trim(), true).then((r) => {
+      if (!live) return;
+      setBusy(false);
+      // The game's name is searched as a name even when it is all digits ("1830"), never as an id.
+      if (r.error) setError(r.error);
+      else setFound(r.found ?? null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [name]);
 
   return (
     <PickerSheet title="BoardGameGeek" onClose={onClose}>
@@ -78,10 +112,10 @@ export default function BggLinkSheet({ name, current, onPick, onClose }: Props) 
           {error}
         </p>
       )}
-      {!error && !found && current === undefined && (
-        <Notice tone="warning" className="mt-3 justify-center text-[14px] [&_.notice-text]:flex-none">
-          No matches
-        </Notice>
+      {busy && !found && (
+        <p className="mt-3 text-center text-[14px] text-text2" role="status">
+          Searching…
+        </p>
       )}
       {found && (
         <ul className="mt-3 divide-y divide-border rounded-xl border border-border" aria-label="Games found">
@@ -89,7 +123,8 @@ export default function BggLinkSheet({ name, current, onPick, onClose }: Props) 
             <li key={m.bggId}>
               <button
                 type="button"
-                className="flex min-h-14 w-full cursor-pointer items-center gap-3 px-3 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue can-hover:hover:bg-bg2"
+                aria-current={m.bggId === current ? 'true' : undefined}
+                className={`flex min-h-14 w-full cursor-pointer items-center gap-3 px-3 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue can-hover:hover:bg-bg2 ${m.bggId === current ? 'bg-blue-bg' : ''}`}
                 aria-label={`Use ${m.name}${m.year === undefined ? '' : ` (${m.year})`}, BGG ${m.bggId}`}
                 onClick={() => onPick(m)}
               >

@@ -38,12 +38,40 @@ function open(props: { current?: number } = {}) {
 }
 
 describe('BggLinkSheet', () => {
-  it('starts from the game’s name with no Search button, and says nothing matched until it has', () => {
-    stubGraphql({});
-    const { field } = open();
+  it('searches a game named only in digits as a name, not as a BoardGameGeek id', async () => {
+    const spy = stubGraphql({
+      PreviewGame: () => ({ previewGame: { outcome: 'FOUND', details: match(7, '1830', 1986), matches: null } }),
+    });
+    const onPick = vi.fn();
+    render(<BggLinkSheet name="1830" onPick={onPick} onClose={vi.fn()} />);
+    expect(await screen.findByRole('button', { name: /^Use 1830/ })).toBeInTheDocument();
+    expect(operations(spy).map((o) => o.operationName)).toEqual(['PreviewGame']);
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it('searches the game’s name as it opens, with no Search button, and highlights the current match', async () => {
+    const spy = stubGraphql({
+      PreviewGame: () => ({
+        previewGame: {
+          outcome: 'AMBIGUOUS',
+          details: null,
+          matches: [
+            match(1, '7 Wonders Duel', 2015),
+            match(2, '7 Wonders Duel', 2015),
+            match(1, '7 Wonders Duel', 2015),
+          ],
+        },
+      }),
+    });
+    const { field } = open({ current: 2 });
     expect(field).toHaveValue('7 Wonders Duel');
     expect(screen.queryByRole('button', { name: 'Search' })).not.toBeInTheDocument();
-    expect(screen.getByText('No matches')).toBeInTheDocument();
+    const rows = await screen.findAllByRole('button', { name: /^Use 7 Wonders Duel/ });
+    // A game listed twice is one row.
+    expect(rows).toHaveLength(2);
+    expect(rows.filter((r) => r.getAttribute('aria-current') === 'true')).toHaveLength(1);
+    expect(rows.find((r) => r.getAttribute('aria-current') === 'true')).toHaveAccessibleName(/BGG 2$/);
+    expect(operations(spy).filter((o) => o.operationName === 'PreviewGame')).toHaveLength(1);
   });
 
   it('lists the games a name finds, newest first, with the current match ticked, and picks one', async () => {
@@ -71,9 +99,12 @@ describe('BggLinkSheet', () => {
 
   it('takes a link or an id by its number, and fills the form from the one game', async () => {
     const spy = stubGraphql({
+      PreviewGame: () => ({ previewGame: { outcome: 'NO_MATCH', details: null, matches: [] } }),
       PreviewBggId: () => ({ previewBggId: { outcome: 'FOUND', details: match(9, 'Azul', 2017), matches: null } }),
     });
     const { search, onPick } = open();
+    // The search the sheet opens with settles first.
+    await screen.findByRole('alert');
     search('https://boardgamegeek.com/boardgame/9/azul');
     await waitFor(() => expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ bggId: 9 })));
     expect(operations(spy).some((o) => o.operationName === 'PreviewBggId')).toBe(true);
@@ -98,8 +129,9 @@ describe('BggLinkSheet', () => {
       PreviewGame: () => ({ previewGame: { outcome: 'NO_MATCH', details: null, matches: [] } }),
     });
     const { search } = open();
+    await waitFor(() => expect(operations(spy)).toHaveLength(1));
     search('   ');
-    expect(operations(spy)).toHaveLength(0);
+    expect(operations(spy)).toHaveLength(1);
     search('zzz');
     expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
@@ -161,10 +193,15 @@ describe('BggLinkSheet', () => {
   });
 
   it('says an id lookup failed with the error it was refused with', async () => {
-    stubGraphql({ PreviewBggId: () => gqlError('BoardGameGeek is down', 'UPSTREAM', 502) });
+    stubGraphql({
+      PreviewGame: () => ({ previewGame: { outcome: 'NO_MATCH', details: null, matches: [] } }),
+      PreviewBggId: () => gqlError('BoardGameGeek is down', 'UPSTREAM', 502),
+    });
     const { search, onPick } = open();
+    // The search the sheet opens with settles first.
+    await screen.findByRole('alert');
     search('123');
-    expect(await screen.findByRole('alert')).toHaveTextContent('BoardGameGeek is down');
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('BoardGameGeek is down'));
     expect(onPick).not.toHaveBeenCalled();
   });
 
@@ -223,7 +260,8 @@ describe('BggLinkSheet', () => {
       PreviewGame: () => ({ previewGame: { outcome: 'NO_MATCH', details: null, matches: [] } }),
     });
     const { search } = open();
-    expect(screen.getByText('No matches')).toBeInTheDocument();
+    expect(screen.queryByText('No matches')).not.toBeInTheDocument();
+    await screen.findByRole('alert');
     search('zzz');
     await screen.findByRole('alert');
     expect(screen.queryByText('No matches')).not.toBeInTheDocument();

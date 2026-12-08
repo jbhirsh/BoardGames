@@ -195,7 +195,11 @@ export function searchMatches(xml: string, wanted: string): SearchMatch[] {
     const year = Number(/<yearpublished[^>]*value="(\d+)"/.exec(item)?.[1]) || undefined;
     return [{ id, name, year, full: norm(name), beforeColon: norm(name.split(':')[0] ?? '') }];
   });
-  const pick = (hits: typeof named) => hits.map(({ id, name, year }) => ({ id, name, ...(year ? { year } : {}) }));
+  // A game BGG lists once for each of its names (an alternate name spelled the same) is one game.
+  const pick = (hits: typeof named) =>
+    hits
+      .filter((h, i) => hits.findIndex((o) => o.id === h.id) === i)
+      .map(({ id, name, year }) => ({ id, name, ...(year ? { year } : {}) }));
   const exact = named.filter((n) => n.full === target);
   if (exact.length > 0) return pick(exact);
   return pick(named.filter((n) => n.beforeColon === target && n.full.startsWith(target)));
