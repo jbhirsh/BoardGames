@@ -59,7 +59,12 @@ test('a full reload scrolled down the list loads the collection again, keeping i
   const toggle = page.getByRole('button', { name: 'Show details for Catan' });
   await toggle.click();
   await expect(page.getByRole('button', { name: 'Hide details for Catan' })).toBeVisible();
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  // The root scrolls smoothly, so a plain scrollTo glides: reading scrollY at
+  // once, or reloading, catches it part way (1784 of 7115 in WebKit), and the
+  // reload then restores the position the glide had saved, below `before`.
+  // Jump instead, and read the position once the jump has landed.
+  await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+  await page.waitForFunction(() => innerHeight + scrollY >= document.documentElement.scrollHeight - 1);
   const before = await page.evaluate(() => window.scrollY);
   expect(before).toBeGreaterThan(0);
 
