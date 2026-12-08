@@ -36,6 +36,10 @@ export default defineConfig({
   // No retries, in CI too: a flaky test is a bug, found and fixed rather
   // than tried again (jbhirsh/ci#58).
   retries: 0,
+  // Three workers in CI: the runner has four cores and WebKit's rendering is
+  // CPU-bound, so two leave one core idle and four starve the page's own
+  // waits into timeouts (measured on BoardGames#480).
+  workers: CI ? 3 : undefined,
   // In CI, JUnit too, for the job summary (jbhirsh/ci's job-summary, in
   // e2e.yml): each test named with its project, since the visual suite runs
   // the same tests in several.
