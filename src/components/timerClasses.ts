@@ -14,3 +14,13 @@ export const dropdownClass =
 export const menuRowClass =
   'flex h-11 w-full cursor-pointer items-center justify-between rounded-lg px-3 text-[14px] text-text';
 export const TEAM_COLOURS = ['bg-team-1', 'bg-team-2', 'bg-team-3', 'bg-team-4', 'bg-team-5', 'bg-team-6'] as const;
+
+/** A team's name on the score pads, in the same order; AA text colours in both themes. */
+export const TEAM_TEXT = [
+  'text-team-text-1',
+  'text-team-text-2',
+  'text-team-text-3',
+  'text-team-text-4',
+  'text-team-text-5',
+  'text-team-text-6',
+] as const;

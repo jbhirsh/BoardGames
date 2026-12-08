@@ -138,6 +138,13 @@
      (black is about 3:1 there), black on the dark theme's pale blue. The
      other five take black in both themes. */
   --color-team-1-ink: #ffffff;
+  /* A team's name on the score pads, AA (4.5:1) on the white surface; the dark theme's are lighter. */
+  --color-team-text-1: #0066cc;
+  --color-team-text-2: #c0225c;
+  --color-team-text-3: #4f46c8;
+  --color-team-text-4: #1a7a3c;
+  --color-team-text-5: #8a5a00;
+  --color-team-text-6: #0a7c80;
   /* The play glyph on the outlined video buttons: YouTube's red, lifted in
      the dark theme to keep it as legible on --color-surface and --color-bg2. */
   --color-yt-red: #cc0000;
@@ -385,6 +392,12 @@
     --color-team-4: #bde0fe;
     --color-team-5: #ffc8dd;
     --color-team-6: #caffbf;
+    --color-team-text-1: #5ab0ff;
+    --color-team-text-2: #ff7aa8;
+    --color-team-text-3: #a29bff;
+    --color-team-text-4: #52d17a;
+    --color-team-text-5: #f0b840;
+    --color-team-text-6: #3fd0d4;
     --color-team-1-ink: #000000;
     --color-bg: #111113;
     --color-bg2: #242428;
@@ -444,6 +457,12 @@
   --color-team-4: #bde0fe;
   --color-team-5: #ffc8dd;
   --color-team-6: #caffbf;
+  --color-team-text-1: #5ab0ff;
+  --color-team-text-2: #ff7aa8;
+  --color-team-text-3: #a29bff;
+  --color-team-text-4: #52d17a;
+  --color-team-text-5: #f0b840;
+  --color-team-text-6: #3fd0d4;
   --color-team-1-ink: #000000;
   --color-bg: #111113;
   --color-bg2: #242428;
