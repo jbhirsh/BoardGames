@@ -39,8 +39,9 @@ name: Fill in
 #
 # Claude, by workload identity, as the evals sign in (eval.yml): the job's
 # identity token traded for a short-lived Claude token, with no stored key.
-# The Console rule those IDs name (boardgames-eval) must trust this workflow
-# too, or the find fails at its first call. The database is production's,
+# The Console rule those IDs name (boardgames-fill-in, a rule of its own: the
+# eval's rule requires the claim workflow = "Rules Assistant Eval") must trust
+# this workflow, or the find fails at its first call. The database is production's,
 # with its write token, the repository secrets Index files already holds:
 #
 #   TURSO_PRODUCTION_URL, TURSO_PRODUCTION_TOKEN
@@ -125,7 +126,7 @@ jobs:
         id: find
         env:
           GAME: ${{ inputs.game }}
-          ANTHROPIC_FEDERATION_RULE_ID: fdrl_01Qd7UWpJZ8JALCG74jR758U
+          ANTHROPIC_FEDERATION_RULE_ID: fdrl_01MFHh2XEBeV9Ei5BEK3Wp3L
           ANTHROPIC_ORGANIZATION_ID: 22970ab4-b9f2-4f4b-a7d7-d2e0bab4fcac
           ANTHROPIC_SERVICE_ACCOUNT_ID: svac_01WU7sUmtPabMX6FRkeAhyaS
           ANTHROPIC_WORKSPACE_ID: wrkspc_01EE5J3kTeDnWXbGmR9TaixU
@@ -338,9 +339,9 @@ jobs:
         id: tools
         env:
           GAME: ${{ inputs.game }}
-          # The evals' rule, service account and
-          # workspace. These IDs aren't secret.
-          ANTHROPIC_FEDERATION_RULE_ID: fdrl_01Qd7UWpJZ8JALCG74jR758U
+          # Find's own rule (boardgames-fill-in), with the evals' service
+          # account and workspace. These IDs aren't secret.
+          ANTHROPIC_FEDERATION_RULE_ID: fdrl_01MFHh2XEBeV9Ei5BEK3Wp3L
           ANTHROPIC_ORGANIZATION_ID: 22970ab4-b9f2-4f4b-a7d7-d2e0bab4fcac
           ANTHROPIC_SERVICE_ACCOUNT_ID: svac_01WU7sUmtPabMX6FRkeAhyaS
           ANTHROPIC_WORKSPACE_ID: wrkspc_01EE5J3kTeDnWXbGmR9TaixU
