@@ -89,7 +89,10 @@ function loadGame<P extends PadPlayer>(
         new Set(players.map((p) => p.id)).size === players.length
       ) {
         nextPlayerId = Math.max(nextPlayerId, ...players.map((p) => p.id + 1));
-        const idx = typeof active === 'number' && active >= 0 && active < players.length ? active : 0;
+        const idx =
+          Number.isInteger(active) && (active as number) >= 0 && (active as number) < players.length
+            ? (active as number)
+            : 0;
         return { players, active: idx };
       }
     }

@@ -143,6 +143,7 @@ describe('PlayerScorePad: the saved game', () => {
     ['a place that is text', '1'],
     ['no place', undefined],
     ['a place that is null', null],
+    ['a place with a fraction', 0.5],
   ])('opens the first player for %s', (_what, active) => {
     save({ players: [player(1, 'A'), player(2, 'B')], active });
     render(<Pad />);
