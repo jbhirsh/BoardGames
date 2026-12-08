@@ -159,8 +159,11 @@ describe('EditGameSheet', () => {
     expect(sent[0].variables).toMatchObject({
       id: 'root',
       game: 'Root',
-      details: { min: 2, max: 4, mins: 90, from: 60, kw: ['strategy'], short: 'War in the woods.' },
+      details: { kw: ['strategy'], short: 'War in the woods.' },
     });
+    // Players and times the owner left alone aren't sent: an hours label ("1–8 hrs") would be rewritten as minutes.
+    expect(sent[0].variables).not.toHaveProperty('details.mins');
+    expect(sent[0].variables).not.toHaveProperty('details.min');
     expect(sent[1].variables).toEqual({ id: 'root', to: 'ARRIVING', group: undefined, arriving: '2026-12-24' });
     expect(reload).toHaveBeenCalled();
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Wishlist' })).toHaveFocus());
@@ -246,7 +249,7 @@ describe('EditGameSheet', () => {
     expect(await screen.findByRole('dialog', { name: 'Write-up: Root' })).toBeInTheDocument();
   });
 
-  it('finds the rulebook only when Find is tapped, and says it is searching', async () => {
+  it('finds the rulebook only when Find is tapped, and shows it is searching', async () => {
     const spy = stubGraphql({
       ...stubs,
       StartFillIn: () => ({
@@ -257,7 +260,8 @@ describe('EditGameSheet', () => {
     await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Find' })).toBeEnabled());
     expect(operations(spy).some((o) => o.operationName === 'StartFillIn')).toBe(false);
     fireEvent.click(within(sheet).getByRole('button', { name: 'Find' }));
-    await waitFor(() => expect(within(sheet).getByText('Searching…')).toBeInTheDocument());
+    await waitFor(() => expect(within(sheet).queryByRole('button', { name: 'Find' })).not.toBeInTheDocument());
+    expect(operations(spy).some((o) => o.operationName === 'StartFillIn')).toBe(true);
   });
 
   it('shows a published rulebook as on the site, with nothing to find', () => {

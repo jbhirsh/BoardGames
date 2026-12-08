@@ -33,11 +33,11 @@ const target = (over: Partial<EditTarget> = {}): EditTarget => ({ ...fromWishlis
 
 const sections = [{ heading: 'The Idea', body: 'Tiles.', unsourced: [] }];
 const draftAnswer = { writeUpDraft: { gameId: 'azul', createdAt: 1, sections } };
-const run = (state: string, jobs: { name: string; state: string }[] = []) => ({
+const run = (state: string, jobs: { name: string; state: string; summary?: string }[] = []) => ({
   available: true,
   state,
   url: null,
-  jobs: jobs.map((j) => ({ ...j, summary: null })),
+  jobs: jobs.map((j) => ({ summary: null, ...j })),
 });
 const previewed = run('SUCCEEDED', [{ name: 'preview', state: 'SUCCEEDED' }]);
 const review = {
@@ -193,8 +193,8 @@ describe('RulebookRow', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Find' })).toBeEnabled());
     expect(operations(spy).some((o) => o.operationName === 'StartFillIn')).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Find' }));
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Searching…'));
-    expect(screen.queryByRole('button', { name: 'Find' })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Find' })).not.toBeInTheDocument());
+    expect(screen.getByRole('status')).toHaveTextContent('Searching…');
   });
 
   it('says what a finished search left: nothing found, or a failure', async () => {
@@ -293,11 +293,27 @@ describe('RulebookRow', () => {
     expect(await screen.findByText('The PDF is gone')).toBeInTheDocument();
   });
 
-  it('has no Find where the rulebook is already on the site', () => {
-    stubGraphql({});
-    render(<RulebookRow target={target({ rules: 'https://x/rules/azul.pdf' })} />);
-    expect(screen.getByRole('status')).toHaveTextContent('On the site');
+  it('shows a rulebook already on the site, with a link to open it and a way to find another', async () => {
+    stubGraphql({ FillInRun: () => ({ fillInRun: run('NONE') }) });
+    render(<RulebookRow target={target({ rules: 'https://x/rules/azul.pdf', rulesBytes: 2097152 })} />);
+    expect(screen.getByRole('status')).toHaveTextContent('On the site · 2.0 MB');
+    const view = screen.getByRole('link', { name: 'View the rulebook for Azul' });
+    expect(view).toHaveAttribute('href', 'https://x/rules/azul.pdf');
     expect(screen.queryByRole('button', { name: 'Find' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Find again' })).toBeEnabled();
+  });
+
+  it('shows a search that ended in failure, with the job’s own words, when the sheet opens', async () => {
+    stubGraphql({
+      FillInRun: () => ({
+        fillInRun: run('FAILED', [{ name: 'find', state: 'FAILED', summary: 'Claude refused the sign-in' }]),
+      }),
+    });
+    render(<RulebookRow target={target()} />);
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('Search failed: Claude refused the sign-in'),
+    );
+    expect(screen.queryByRole('button', { name: 'Check the search' })).not.toBeInTheDocument();
   });
 });
 
@@ -369,14 +385,14 @@ describe('LongDescriptionRow, reads and resets', () => {
 });
 
 describe('RulebookRow, reads and resets', () => {
-  it('asks nothing of a game that has its rulebook, and shows its size only when known', async () => {
-    const spy = stubGraphql({});
+  it('only reads the search run for a game that has its rulebook, and shows its size only when known', async () => {
+    const spy = stubGraphql({ FillInRun: () => ({ fillInRun: run('NONE') }) });
     const { unmount } = render(<RulebookRow target={target({ rules: 'https://x/rules/azul.pdf' })} />);
     expect(screen.getByRole('status').textContent).toBe('On the site');
     unmount();
     render(<RulebookRow target={target({ rules: 'https://x/rules/azul.pdf', rulesBytes: 3 * 1048576 })} />);
     expect(screen.getByRole('status').textContent).toBe('On the site · 3.0 MB');
-    expect(operations(spy)).toHaveLength(0);
+    expect(operations(spy).every((o) => o.operationName === 'FillInRun')).toBe(true);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
@@ -463,8 +479,8 @@ describe('RulebookRow, reads and resets', () => {
     render(<RulebookRow target={target()} />);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Find' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'Find' }));
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Searching…'));
-    expect(screen.queryByRole('button', { name: 'Find' })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Find' })).not.toBeInTheDocument());
+    expect(screen.getByRole('status')).toHaveTextContent('Searching…');
     started.resolve({ startFillIn: run('SUCCEEDED') });
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Nothing found'));
     expect(screen.getByRole('button', { name: 'Find' })).toBeEnabled();

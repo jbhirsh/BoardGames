@@ -201,9 +201,10 @@ export interface EditGameInput {
   id: string;
   game: string;
   details: {
-    min: number;
-    max: number;
-    mins: number;
+    /** Players, mins and from are sent only when the owner changed them: a saved hours label stays as it was. */
+    min?: number;
+    max?: number;
+    mins?: number;
     /** The shortest playing time of a range; left out, it follows `mins`. */
     from?: number;
     desc: string;
