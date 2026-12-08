@@ -70,7 +70,8 @@ tests a push can affect plus the build on push; both do nothing when `$CI` is se
 | Lint, Test, Build and Audit (`ci.yml`, job `ci`) | commit messages, pins, lint, Prettier, layering, type-check, GraphQL codegen and database migrations drift, type coverage, unit tests with coverage (the axe suite included), unmeasured source files, build, `npm audit --omit=dev` (critical only) |
 | Claude Review (`claude-review.yml`) | jbhirsh/ci's AI review, skipped (and passing) on a draft until the `claude-review` label is added, then on every push of a ready PR; this repo's guide is `.github/claude-review.md` |
 | StrykerJS (`mutation.yml`) | mutation testing of the lines a PR changed; the monthly full sweep (`mutation-sweep.yml`) isn't a PR check |
-| E2E Tests (Playwright) (`e2e.yml`) | the e2e suite in WebKit, on a desktop and an iPhone, and the screenshots visual review compares |
+| E2E Tests (Playwright) (`e2e.yml`) | the e2e suite in WebKit, on a desktop and an iPhone |
+| Visual Shots (Playwright) (`visual-shots.yml`) | the screenshots visual review compares, of every page on a desktop and an iPhone in both themes; it runs beside E2E on a machine of its own |
 | Answer-Quality Eval (`eval.yml`) | the rules assistant against the golden set, the write-up drafts against ten games' sources (at least 8 of 10 grounded) and the tool suggestions for ten games (at least 80% of the tools sound), each when its own code changes |
 | `Description Check` (`pr-description.yml`, the row `PR / Description Check`) | the PR's description held to the shared shape (jbhirsh/ci's `pr-template`) |
 | `Visual changes` (`pr-screens.yml`'s `PR / Screens Check` and `visual-review.yml`) | visual review: this PR's screenshots against main's, with the before/after table in its description; a commit status from GitHub Actions, not a check run |

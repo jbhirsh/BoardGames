@@ -20,7 +20,7 @@ changing the module.
   libraries WebKit needs; Claude's cloud sessions have only Chromium, which can't stand in).
 - A plan's mockup (visual review's table on its issue, with no branch): stage the throwaway
   change (`git add -N` for new files), then
-  `gh workflow run e2e.yml --ref main -f mockup_patch="$(git diff --binary HEAD | base64 -w0)" -f mockup_issue=<n>`.
+  `gh workflow run visual-shots.yml --ref main -f mockup_patch="$(git diff --binary HEAD | base64 -w0)" -f mockup_issue=<n>`.
   Only `visual-review.mockupPaths` may change, never a lockfile, and the base64 holds at most
   65,535 characters.
 - Rulebooks and box art are in Blob, not the repo: `npm run box-art`, `npm run upload-files`,

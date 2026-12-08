@@ -19,7 +19,7 @@ on:
     # run on the head is still going, so the last to finish must wake it.
     # CI's "Autofix triggers" step (jbhirsh/ci's autofix/check-triggers)
     # fails a PR that leaves one out or names a workflow that doesn't exist.
-    workflows: ["CI", "Claude Review", "Mutation", "Rules Assistant Eval", "E2E", "Cold-start bench"]
+    workflows: ["CI", "Claude Review", "Mutation", "Rules Assistant Eval", "E2E", "Visual shots", "Cold-start bench"]
     types: [completed]
 
 concurrency:
