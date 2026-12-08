@@ -319,8 +319,10 @@ export default function CoverCarousel({ want }: { want: boolean }) {
 
   return (
     <div ref={reelRef} className={classes} style={lap}>
-      {/* First in the Tab order, ahead of the covers; set under the row's right end (over it on a phone). */}
-      {!still && (
+      {/* First in the Tab order, ahead of the covers; set under the row's right end (over it on a phone).
+          Not before there are covers to pause: a Tab from it would land past the row's covers, which
+          arrive a moment after it (the games query), leaving them behind the keyboard. */}
+      {!still && shown.length > 0 && (
         <button
           type="button"
           className="absolute top-1/2 right-gutter z-1 inline-flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[50%] border border-border bg-surface text-text2 opacity-100 shadow-(--shadow-md) [transition:opacity_0.15s,color_0.15s] hover:text-text hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue max-sm:before:absolute max-sm:before:-inset-2.5 max-sm:before:rounded-[50%] max-sm:before:content-[''] sm:top-[calc(100%+8px)] sm:size-6.5 sm:translate-y-0 sm:opacity-[0.85] sm:shadow-(--shadow-sm) xl:top-[calc(100%+16px)]"
