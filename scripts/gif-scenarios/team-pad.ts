@@ -14,10 +14,10 @@ export default {
   viewport: { width: 402, height: 874 },
   colorScheme: 'dark',
   ready: async (page) => {
-    await page.getByRole('button', { name: 'Save' }).waitFor();
+    await page.getByRole('button', { name: 'Start', exact: true }).waitFor();
   },
   play: async (page, gif) => {
-    await clickInShot(page, gif, page.getByRole('button', { name: 'Save' }));
+    await clickInShot(page, gif, page.getByRole('button', { name: 'Start', exact: true }));
     await clickInShot(page, gif, page.getByRole('button', { name: 'Start the timer' }));
     for (let i = 0; i < 3; i++) await clickInShot(page, gif, page.getByRole('button', { name: 'More Cards guessed' }));
     await clickInShot(page, gif, page.getByRole('button', { name: 'More Squeaked or skipped' }));

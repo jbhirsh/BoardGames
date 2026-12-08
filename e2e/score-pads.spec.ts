@@ -147,7 +147,7 @@ test('the team pad scores a turn at a time with the timer, ends on equal turns, 
   await page.getByLabel('Team 1 name').fill('Owls');
   await page.getByRole('button', { name: 'Fewer turns' }).click();
   await page.getByRole('button', { name: 'Fewer turns' }).click();
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Owls' })).toBeVisible();
   await page.getByRole('button', { name: 'Start the timer' }).click();
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
@@ -170,7 +170,7 @@ test("Poetry's two-player way adds both players' turns and rates the total", asy
   await page.getByRole('switch', { name: 'Two players' }).click();
   await page.getByRole('button', { name: 'Fewer turns' }).click();
   await page.getByRole('button', { name: 'Fewer turns' }).click();
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
   for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'More 3-point phrases' }).click();
   await page.getByRole('button', { name: 'More Skipped' }).click();
   await page.getByRole('button', { name: /^End turn/ }).click();

@@ -52,7 +52,7 @@ function load(game: TeamGameId): TeamSave | null {
  * The pad for Taboo, Poetry for Neanderthals and Caroling Charades
  * (TEAM_GAMES in data/scoreCalculators.ts says how each is scored;
  * utils/teamPad.ts scores it). Top to bottom:
- *   - Setup, until Save: the names (faded placeholders to type over), the
+ *   - Setup, until Start: the names (faded placeholders to type over), the
  *     turns each team plays, and for Poetry a switch to its two-player way
  *     (one slate, each player the Poet in turn, a rating by the total).
  *   - The scoreboard: the two teams' scores, the team whose turn it is
@@ -69,7 +69,7 @@ function load(game: TeamGameId): TeamSave | null {
 export default function TeamPad({ game }: { game: TeamGameId }) {
   const rules = TEAM_GAMES[game];
   const [save, setSave] = useState<TeamSave | null>(() => load(game));
-  // The setup's own fields, until Save.
+  // The setup's own fields, until Start.
   const [draftSetup, setDraftSetup] = useState<TeamSave>(() => freshSave(rules));
   const timer = useTableTimer(`gameroom:timer:${game}`, rules.seconds, playEnd);
 
@@ -141,7 +141,7 @@ export default function TeamPad({ game }: { game: TeamGameId }) {
             className={wideNextClass}
             onClick={() => setSave({ ...setup, draft: emptyTurn(rules, setup.two) })}
           >
-            Save
+            Start
           </button>
         </section>
         <ScoringRules lines={setup.two && rules.twoPlayer ? rules.twoPlayer.rules : rules.rules} slug={game} />
@@ -228,7 +228,7 @@ export default function TeamPad({ game }: { game: TeamGameId }) {
                 <span className="min-w-0 wrap-anywhere">{shown[side]}</span>
               </h3>
               <p className="pl-6 text-[12px] text-text3">
-                Round {standing.round} of {standing.rounds}
+                {standing.round > view.turns ? 'Tie-break round' : `Round ${standing.round} of ${standing.rounds}`}
               </p>
             </div>
             <span className="flex flex-none items-center gap-3">

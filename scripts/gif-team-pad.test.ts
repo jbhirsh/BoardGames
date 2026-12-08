@@ -32,18 +32,18 @@ function fakes() {
 }
 
 describe('the team pad scenario', () => {
-  it("opens Taboo's pad and waits for its Save", async () => {
+  it("opens Taboo's pad and waits for its Start", async () => {
     const { page, log } = fakes();
     expect(teamPad.path).toBe('/score/taboo');
     await teamPad.ready!(page);
-    expect(log).toEqual(['waitFor button Save']);
+    expect(log).toEqual(['waitFor button Start']);
   });
 
   it('saves, starts the timer, scores a turn, ends it and waits for the next team', async () => {
     const { page, gif, log } = fakes();
     await teamPad.play(page, gif);
     expect(clicked).toEqual([
-      'button Save',
+      'button Start',
       'button Start the timer',
       'button More Cards guessed',
       'button More Cards guessed',
