@@ -87,7 +87,7 @@ export default function ToolIdeas({ gameId, name, note }: Props) {
       setError(result.error);
       return;
     }
-    setIdeas((now) => (now ?? []).filter((i) => i.id !== idea.id));
+    setIdeas((now) => now!.filter((i) => i.id !== idea.id));
     headRef.current?.focus();
   };
 

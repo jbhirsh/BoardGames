@@ -24,12 +24,11 @@ function loadGame(game: TokenGameId): Saved {
   const fresh = { names: ['', ''], tokens: [0, 0], saved: false };
   try {
     const saved: unknown = JSON.parse(safeStorage.get(`gameroom:score:${game}`) ?? 'null');
-    if (typeof saved !== 'object' || saved === null) return fresh;
+    // Anything but an object (a number, null) has no names, or throws here: both start fresh.
     const { names, tokens, saved: past } = saved as Record<string, unknown>;
     if (
       !Array.isArray(names) ||
       names.length < rules.minPlayers ||
-      names.length > rules.maxPlayers ||
       !names.every((n: unknown): n is string => typeof n === 'string') ||
       !isTokens(game, names.length, tokens)
     )
@@ -220,7 +219,7 @@ export default function TokenPad({ game }: { game: TokenGameId }) {
             <WinBanner
               celebrate={celebrate}
               headline={`${list} ${winners.length > 1 ? 'win' : 'wins'}.`}
-              detail={`${wonWith} ${wonWith === 1 ? 'token' : 'tokens'}`}
+              detail={`${wonWith} tokens`}
             />
           </div>
         )}

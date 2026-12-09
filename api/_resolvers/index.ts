@@ -310,19 +310,12 @@ const enums = {
   FillInState: { NONE: 'none', RUNNING: 'running', SUCCEEDED: 'succeeded', FAILED: 'failed' },
 };
 
-/**
- * WishlistGame's deprecated `asin`: its column is gone (#324), but an older
- * client (an open tab, the service worker's copy of the app) still selects
- * it, so it answers null rather than failing that client's whole query.
- */
-const WishlistGame = { asin: () => null };
-
 // Each field with a resolver of its own is timed into the request's
 // Server-Timing (./timed.ts).
 const schema = timedResolvers(
   createSchema<ApiContext>({
     typeDefs,
-    resolvers: { Query, Mutation, Subscription, EmailedSuggestion, WishlistGame, ...enums },
+    resolvers: { Query, Mutation, Subscription, EmailedSuggestion, ...enums },
   }),
 );
 

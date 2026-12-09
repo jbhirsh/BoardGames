@@ -48,7 +48,6 @@ export default function FingersPanel({ players, teams, sound, random, timerHref 
     setFingers(next);
   }
   function land(now: Finger[], chosen: Finger) {
-    setCursor(null);
     if (teams > 0) {
       const split = fingerTeams(now.length, teams, random);
       set(now.map((f, i) => ({ ...f, team: split[i]! })));
@@ -72,12 +71,9 @@ export default function FingersPanel({ players, teams, sound, random, timerHref 
   }
   function settle() {
     window.clearTimeout(hold.current);
-    setWinner(null);
-    setCursor(null);
     if (fingersRef.current.length < players) return;
     hold.current = window.setTimeout(() => {
       const now = fingersRef.current;
-      if (now.length < players) return;
       const chosen = pickFinger(now, random);
       if (reduced) land(now, chosen);
       else run(now, chosen);
@@ -90,14 +86,8 @@ export default function FingersPanel({ players, teams, sound, random, timerHref 
     return { x: keep(e.clientX - box.left, box.width), y: keep(e.clientY - box.top, box.height) };
   }
   function down(e: PointerEvent) {
-    // After a pick the fingers are left as they were until Pick again.
-    if (
-      winner !== null ||
-      cursor !== null ||
-      fingersRef.current.length >= players ||
-      fingersRef.current.some((f) => f.id === e.pointerId)
-    )
-      return;
+    // After a pick the fingers are left as they were until Pick again: all of them are down.
+    if (fingersRef.current.length >= players || fingersRef.current.some((f) => f.id === e.pointerId)) return;
     if (sound) {
       unlockSound();
       playPop();

@@ -2,7 +2,6 @@
 // `random` is the caller's Math.random, passed in so this stays pure.
 export function pickRandom<T>(pool: readonly T[], exclude: T | undefined, random: () => number): T {
   if (pool.length === 0) throw new Error('pool empty');
-  if (pool.length === 1) return pool[0];
   if (exclude === undefined) {
     return pool[Math.floor(random() * pool.length)];
   }

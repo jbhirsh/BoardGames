@@ -118,8 +118,8 @@ function usePdfHead(pdf: string, attempt: number, wanted: boolean) {
   }, [pdf, attempt, wanted]);
   /** Whether the network answered this reader's HEAD, or a new one if it hasn't been sent. */
   return useCallback((of: string, at: number) => {
-    const a = answer.current;
-    return a?.pdf === of && a.attempt === at ? a.reached : head(of).then((res) => res !== null);
+    const a = answer.current!;
+    return a.pdf === of && a.attempt === at ? a.reached : head(of).then((res) => res !== null);
   }, []);
 }
 

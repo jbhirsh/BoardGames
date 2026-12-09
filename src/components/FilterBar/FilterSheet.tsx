@@ -44,7 +44,7 @@ export default function FilterSheet() {
   const close = useCallback(() => {
     setOpen(false);
     setMenu(null);
-    triggerRef.current?.focus();
+    triggerRef.current!.focus();
   }, []);
   useScrollLock(open);
   useDialogFocus(sheetRef, open, close);
@@ -71,7 +71,7 @@ export default function FilterSheet() {
   function clearFilters() {
     dispatch({ type: 'CLEAR_FILTERS', payload: SHEET_FILTERS });
     // The button goes once nothing is on; keep focus in the sheet.
-    doneRef.current?.focus();
+    doneRef.current!.focus();
   }
 
   return (

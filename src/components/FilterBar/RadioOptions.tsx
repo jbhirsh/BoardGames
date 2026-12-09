@@ -43,7 +43,7 @@ export default function RadioOptions<T extends string | number>({
     const to = radioMove(e.key, from, options.length);
     if (to === null) return;
     e.preventDefault();
-    refs.current[to]?.focus();
+    refs.current[to]!.focus();
   };
 
   return (

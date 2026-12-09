@@ -75,28 +75,25 @@ function loadGame<P extends PadPlayer>(
   valid: (p: Record<string, unknown>) => boolean,
 ): SavedGame<P> {
   const isPlayer = (p: unknown): p is P => {
-    if (typeof p !== 'object' || p === null) return false;
+    // A saved null throws here, which the try below reads as no saved game.
     const r = p as Record<string, unknown>;
     return Number.isSafeInteger(r.id) && (r.id as number) >= 0 && typeof r.name === 'string' && valid(r);
   };
   try {
     const saved: unknown = JSON.parse(safeStorage.get(key) ?? 'null');
-    if (typeof saved === 'object' && saved !== null) {
-      const { players, active } = saved as Record<string, unknown>;
-      if (
-        Array.isArray(players) &&
-        players.length >= min &&
-        players.length <= max &&
-        players.every(isPlayer) &&
-        new Set(players.map((p) => p.id)).size === players.length
-      ) {
-        nextPlayerId = Math.max(nextPlayerId, ...players.map((p) => p.id + 1));
-        const idx =
-          Number.isInteger(active) && (active as number) >= 0 && (active as number) < players.length
-            ? (active as number)
-            : 0;
-        return { players, active: idx };
-      }
+    // A saved null throws on the destructuring, which the catch reads as no saved game.
+    const { players, active } = saved as Record<string, unknown>;
+    if (
+      Array.isArray(players) &&
+      players.length >= min &&
+      players.length <= max &&
+      players.every(isPlayer) &&
+      new Set(players.map((p) => p.id)).size === players.length
+    ) {
+      nextPlayerId = Math.max(nextPlayerId, ...players.map((p) => p.id + 1));
+      // Only a place the list has (a whole number in range) is taken, else the first player opens.
+      const idx = Number.isInteger(active) && players[active as number] !== undefined ? (active as number) : 0;
+      return { players, active: idx };
     }
   } catch {
     // Not a saved game's JSON, or none stored: start a fresh game.
@@ -185,13 +182,11 @@ export default function PlayerScorePad<P extends PadPlayer>({
   }
 
   function addPlayer() {
-    if (players.length >= maxPlayers) return;
     setPlayers((prev) => [...prev, newPlayer(blank, `Player ${prev.length + 1}`)]);
     setActivePlayer(players.length);
   }
 
   function removePlayer(idx: number) {
-    if (players.length <= minPlayers) return;
     const p = players[idx];
     if (hasScores(p) && !window.confirm(`Remove ${p.name} and their scores?`)) return;
     setPlayers((prev) => prev.filter((_, i) => i !== idx));

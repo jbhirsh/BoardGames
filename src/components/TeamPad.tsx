@@ -71,7 +71,7 @@ export default function TeamPad({ game }: { game: TeamGameId }) {
   const two = (save ?? draftSetup).two;
   const view = save ?? draftSetup;
   const standing = teamStanding(rules, two, view.turns, view.log);
-  const celebrate = useJustWon(save !== null && standing.over);
+  const celebrate = useJustWon(standing.over);
   const base = two ? 'Player' : 'Team';
   const shown = [0, 1].map((i) => view.names[i].trim() || `${base} ${i + 1}`);
 
@@ -92,7 +92,7 @@ export default function TeamPad({ game }: { game: TeamGameId }) {
                 role="switch"
                 aria-checked={setup.two}
                 aria-labelledby="tp-two"
-                onClick={() => patch({ two: !setup.two, draft: emptyTurn(rules, !setup.two) })}
+                onClick={() => patch({ two: !setup.two })}
                 className={`relative h-6 w-10 flex-none cursor-pointer rounded-full after:absolute after:-inset-2.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${setup.two ? 'bg-blue-fill' : 'bg-bg3'}`}
               >
                 <span
@@ -142,7 +142,7 @@ export default function TeamPad({ game }: { game: TeamGameId }) {
   const kinds = kindsFor(rules, save.two);
   const { own, other } = turnPoints(rules, save.two, save.draft);
   const side = standing.turn;
-  const noun = (n: number) => (n === 1 ? rules.unit.replace(/s$/, '') : rules.unit);
+  const noun = (n: number) => (n === 1 ? rules.unit.slice(0, -1) : rules.unit);
   const running = timer.timer.status === 'running';
   const idle = timer.timer.status === 'idle';
   const done = timer.timer.status === 'done';
@@ -152,45 +152,39 @@ export default function TeamPad({ game }: { game: TeamGameId }) {
   const time = clock(idle ? rules.seconds : left);
   const bump = (i: number, by: 1 | -1) =>
     setSave({ ...save, draft: save.draft.map((n, j) => (j === i ? Math.min(MAX_COUNT, Math.max(0, n + by)) : n)) });
-  const lastTurn = standing.over ? false : save.two && save.log.length === 2 * save.turns - 1;
+  const lastTurn = save.two && save.log.length === 2 * save.turns - 1;
 
-  function endTurn() {
-    if (!save) return;
+  const endTurn = () => {
     unlockSound();
     timer.reset();
     setSave({ ...save, log: [...save.log, save.draft], draft: emptyTurn(rules, save.two) });
-  }
+  };
 
   /** Takes the last turn back: its counts return to the steppers to change and end again. */
-  function undoTurn() {
-    if (!save || save.log.length === 0) return;
+  const undoTurn = () => {
     timer.reset();
     setSave({ ...save, log: save.log.slice(0, -1), draft: save.log[save.log.length - 1] });
-  }
+  };
 
-  function newGame() {
-    if (save && save.log.length > 0 && !standing.over && !window.confirm('Clear every score and start a new game?'))
-      return;
+  const newGame = () => {
+    if (save.log.length > 0 && !standing.over && !window.confirm('Clear every score and start a new game?')) return;
     timer.reset();
-    if (save) setDraftSetup({ ...save, log: [], draft: emptyTurn(rules, save.two) });
-    else setDraftSetup(freshSave(rules));
+    setDraftSetup({ ...save, log: [] });
     setSave(null);
-  }
+  };
 
-  const winLine =
-    standing.winner < 0
-      ? ''
-      : `${shown[standing.winner]} won by ${Math.abs(standing.scores[0] - standing.scores[1])} ${noun(Math.abs(standing.scores[0] - standing.scores[1]))}.`;
+  const margin = Math.abs(standing.scores[0] - standing.scores[1]);
+  const winLine = `${shown[standing.winner]} won by ${margin} ${noun(margin)}.`;
   // The rulebook's ratings name the team; the two-player way names the player instead.
   const band = rules.bands ? bandFor(rules.bands, standing.total) : '';
-  const rating = save.two ? band.replace(/^This Team /, `${shown[0]} `).replace(/^Team /, `${shown[0]} `) : band;
+  const rating = save.two ? band.replace(/^(?:This )?Team /, `${shown[0]} `) : band;
   const lines = save.two && rules.twoPlayer ? rules.twoPlayer.rules : rules.rules;
 
   return (
     <>
       <div className="mb-3 grid grid-cols-2 gap-3">
         {[0, 1].map((i) => {
-          const crown = standing.over && !save.two && standing.winner === i;
+          const crown = standing.winner === i;
           const active = !standing.over && side === i;
           return (
             <div
@@ -301,7 +295,7 @@ export default function TeamPad({ game }: { game: TeamGameId }) {
 
       {!standing.over && <ScoringRules lines={lines} slug={game} />}
       <div className="mt-3 flex gap-3 max-sm:pb-[env(safe-area-inset-bottom,0px)]">
-        {save && save.log.length > 0 && (
+        {save.log.length > 0 && (
           <button type="button" className={`${quietButtonClass} flex-1`} onClick={undoTurn}>
             Undo last turn
           </button>

@@ -39,7 +39,7 @@ export default function PollPage() {
   // Sorted once, when the page first has its games, so a tick never moves a card.
   const [order, setOrder] = useState<string[] | null>(null);
   if (order === null && poll && collectionStatus === 'loaded') setOrder(orderKeys(entries, voters));
-  const position = new Map((order ?? []).map((key, i) => [key, i]));
+  const position = new Map(order?.map((key, i) => [key, i]));
   const shown = [...entries].sort((a, b) => (position.get(a.key) ?? 9999) - (position.get(b.key) ?? 9999));
   const lead = leaders(entries, voters);
   const link = `${window.location.origin}/poll/${id}`;
@@ -122,7 +122,7 @@ export default function PollPage() {
         )}
         {failed && (
           <Notice tone="error" action={{ label: 'Try again', onClick: retry }}>
-            {message && message !== ''
+            {message
               ? `That tick didn't save, so it was undone. ${message}`
               : "That tick didn't save, so it was undone."}
           </Notice>

@@ -7,6 +7,6 @@
 /** The first sentence of `desc`, or all of it when it has no full stop. */
 export function shortDesc(desc: string): string {
   // A closing quote or bracket after the stop stays with the sentence.
-  const m = /^(.*?[.!?][”"')\]]*)(?=\s|$)/s.exec(desc.trim());
+  const m = /(.*?[.!?][”"')\]]*)(?=\s)/s.exec(desc.trim());
   return m ? m[1] : desc.trim();
 }

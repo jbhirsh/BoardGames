@@ -125,17 +125,18 @@ function body<TVariables>(document: TypedDocumentString<unknown, TVariables>, va
  */
 function readAnswer<T>(json: unknown): Answer<T> {
   if (!isRecord(json)) return { data: null, errors: [] };
-  const errors: unknown[] = Array.isArray(json.errors) ? json.errors : [];
   return {
     data: isRecord(json.data) ? (json.data as T) : null,
-    errors: errors.filter(isRecord).map((e) => {
-      const extensions = isRecord(e.extensions) ? e.extensions : {};
-      return {
-        message: text(e.message) ?? GENERIC_ERROR,
-        code: text(extensions.code),
-        status: text(extensions.status),
-      };
-    }),
+    errors: Array.isArray(json.errors)
+      ? (json.errors as unknown[]).filter(isRecord).map((e) => {
+          const extensions = isRecord(e.extensions) ? e.extensions : {};
+          return {
+            message: text(e.message) ?? GENERIC_ERROR,
+            code: text(extensions.code),
+            status: text(extensions.status),
+          };
+        })
+      : [],
   };
 }
 
@@ -167,18 +168,15 @@ export function openStream<TResult, TVariables>(
 
 /** The `data:` of each event in a server-sent stream's text, by event name. */
 function events(text: string): Array<{ event: string; data: string }> {
-  return text
-    .split('\n\n')
-    .filter((block) => block.trim() !== '')
-    .map((block) => {
-      let event = 'message';
-      const data: string[] = [];
-      for (const line of block.split('\n')) {
-        if (line.startsWith('event:')) event = line.slice(6).trim();
-        else if (line.startsWith('data:')) data.push(line.slice(5).replace(/^ /, ''));
-      }
-      return { event, data: data.join('\n') };
-    });
+  return text.split('\n\n').map((block) => {
+    let event = 'message';
+    const data: string[] = [];
+    for (const line of block.split('\n')) {
+      if (line.startsWith('event:')) event = line.slice(6).trim();
+      else if (line.startsWith('data:')) data.push(line.slice(5).replace(/^ /, ''));
+    }
+    return { event, data: data.join('\n') };
+  });
 }
 
 /**
@@ -211,7 +209,7 @@ export async function errorCode(response: Response): Promise<string | undefined>
   try {
     const text = await response.text();
     const next = events(text).find((e) => e.event === 'next');
-    return readAnswer(JSON.parse(next ? next.data : text)).errors[0]?.code;
+    return readAnswer(JSON.parse(next ? next.data : text)).errors[0].code;
   } catch {
     return undefined;
   }
@@ -230,7 +228,7 @@ export async function request<TResult, TVariables>(
       body: body(document, variables),
       ...(signal ? { signal } : {}),
     });
-    const json: unknown = await response.json().catch(() => null);
+    const json: unknown = await response.json().catch(() => undefined);
     return settle(readAnswer<TResult>(json), response.ok);
   } catch {
     return { ok: false, error: GENERIC_ERROR };
@@ -268,7 +266,7 @@ export async function query<TResult, TVariables>(
       ...(signal ? { signal } : {}),
       ...(fresh ? { cache: 'reload' as const } : {}),
     });
-    const json: unknown = await response.json().catch(() => null);
+    const json: unknown = await response.json().catch(() => undefined);
     return settle(readAnswer<TResult>(json), response.ok);
   } catch {
     return { ok: false, error: GENERIC_ERROR };

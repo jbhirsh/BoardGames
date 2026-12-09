@@ -56,7 +56,6 @@ export default function RandomPicker({
   const { state, filteredGames } = useFilterResults();
   const { collectionStatus } = useGames();
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
   const [spinning, setSpinning] = useState(false);
   const [current, setCurrent] = useState<Game | null>(null);
   // The settled pick, with the game inside it to play when that's what fits,
@@ -84,11 +83,10 @@ export default function RandomPicker({
 
   const close = useCallback(() => {
     stopTicking();
-    setOpen(false);
     setSpinning(false);
     setCurrent(null);
     setResult(null);
-    triggerRef.current?.focus();
+    triggerRef.current!.focus();
   }, [stopTicking]);
 
   const pick = useCallback(() => {
@@ -96,7 +94,6 @@ export default function RandomPicker({
     const startState = stateRef.current;
     if (pool.length === 0) return;
     stopTicking();
-    setOpen(true);
     setSpinning(true);
     setResult(null);
     setCurrent((prev) => pickRandom(pool, prev ?? undefined, Math.random));
@@ -141,6 +138,8 @@ export default function RandomPicker({
     return stopTicking;
   }, [stopTicking]);
 
+  // The dialog is open exactly while a game is shown: picking sets one, closing clears it.
+  const open = current !== null;
   useScrollLock(open);
   useDialogFocus(cardRef, open, close);
 
@@ -154,7 +153,7 @@ export default function RandomPicker({
   const shown = sub ?? current;
 
   // Stays mounted at top-level so older NVDA+Firefox / VoiceOver combos that ignore late-added live regions still hear the pick.
-  const liveMessage = open && current && !spinning ? `Tonight, play — ${spokenName}` : '';
+  const liveMessage = current && !spinning ? `Tonight, play — ${spokenName}` : '';
 
   return (
     <>
@@ -178,8 +177,7 @@ export default function RandomPicker({
 
       {/* On the page itself, out of the phone bar, whose sticky stacking
           and backdrop blur would hold a fixed dialog inside the bar. */}
-      {open &&
-        current &&
+      {current &&
         createPortal(
           <div className="fixed inset-0 z-1000 flex items-center justify-center overflow-y-auto overscroll-contain p-6">
             <Backdrop onClick={close} />
@@ -209,7 +207,7 @@ export default function RandomPicker({
               <div className="mb-1.5 font-display text-[22px] font-bold tracking-[-0.3px] text-dark">
                 {spinning ? current.name : playName}
               </div>
-              {!spinning && sub && (
+              {sub && (
                 <div className="-mt-0.5 mb-2 text-[14px] font-semibold text-blue">
                   {sub.kind === 'card-game' ? `Played with the ${current.name}` : `with the ${sub.name}`}
                 </div>
@@ -219,9 +217,9 @@ export default function RandomPicker({
                 <span aria-hidden="true">•</span>
                 <span>{shown!.dur}</span>
               </div>
-              {!spinning && shown && result && (
+              {result && (
                 <>
-                  <p className="mx-auto mb-2 max-w-[36ch] text-[14px] leading-[1.55] text-text2">{shown.short}</p>
+                  <p className="mx-auto mb-2 max-w-[36ch] text-[14px] leading-[1.55] text-text2">{shown!.short}</p>
                   <p className="mb-4.5 text-[12px] text-text3">{result.why}</p>
                 </>
               )}

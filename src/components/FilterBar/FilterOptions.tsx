@@ -77,7 +77,7 @@ export function PlayersInput({ className, id }: { className: string; id?: string
       onFocus={(e) => e.currentTarget.select()}
       onChange={(e) => {
         const digits = e.target.value.replace(/\D/g, '');
-        dispatch({ type: 'SET_PLAYERS', payload: digits === '' ? 0 : Math.min(MAX_PLAYERS, Number(digits)) });
+        dispatch({ type: 'SET_PLAYERS', payload: Math.min(MAX_PLAYERS, Number(digits)) });
       }}
     />
   );

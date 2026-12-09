@@ -87,12 +87,6 @@ export default function EditGameSheet({ target, onClose }: Props) {
 
   // The picked game's players, time and description fill the sheet, as saving will store them.
   const choose = (d: PreviewDetails) => {
-    // A cover picked for the old game isn't one of the new game's editions: the picker is keyed by
-    // the game, so it unmounts without clearing what it handed up.
-    if (d.bggId !== bgg) {
-      setArt(null);
-      setArtSrc(null);
-    }
     setPicked(d);
     setMin(d.min);
     setMax(d.max);
@@ -382,7 +376,7 @@ export default function EditGameSheet({ target, onClose }: Props) {
             max: PLAYERS_MAX,
             onChange: (v) => {
               setMin(v);
-              if (v > max) setMax(v);
+              setMax(Math.max(max, v));
             },
           }}
           high={{
@@ -393,7 +387,7 @@ export default function EditGameSheet({ target, onClose }: Props) {
             max: PLAYERS_MAX,
             onChange: (v) => {
               setMax(v);
-              if (v < min) setMin(v);
+              setMin(Math.min(min, v));
             },
           }}
           onClose={() => setOpen(null)}
@@ -410,7 +404,7 @@ export default function EditGameSheet({ target, onClose }: Props) {
             max: MINS_MAX,
             onChange: (v) => {
               setFrom(v);
-              if (v > mins) setMins(v);
+              setMins(Math.max(mins, v));
             },
           }}
           high={{
@@ -421,7 +415,7 @@ export default function EditGameSheet({ target, onClose }: Props) {
             max: MINS_MAX,
             onChange: (v) => {
               setMins(v);
-              if (v < from) setFrom(v);
+              setFrom(Math.min(from, v));
             },
           }}
           onClose={() => setOpen(null)}

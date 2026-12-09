@@ -32,7 +32,7 @@ export interface SectionInput {
 export function inferSection({ max, weight, categories, mechanics }: SectionInput): WishlistSection {
   if (max <= 2) return 'two-player';
   if (categories.includes('Party Game') || max >= 8) return 'party';
-  if (weight !== undefined && weight >= HEAVY_FROM) return 'heavy';
+  if ((weight ?? 0) >= HEAVY_FROM) return 'heavy';
   if (mechanics.includes('Cooperative Game')) return 'coop';
   return 'strategy';
 }
