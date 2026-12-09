@@ -435,7 +435,7 @@ describe('RandomPicker picks something playable', () => {
 
   it('names an add-on with its game, and says so on the card', () => {
     const catan = SHELF.find((g) => g.slug === 'catan')!;
-    const addon = catan.subgames!.find((s) => s.kind !== 'card-game')!;
+    const addon = catan.subgames!.find((s) => s.kind === 'expansion')!;
     renderAt(`/?q=${encodeURIComponent(addon.name)}`);
     spin();
     expect(screen.getByRole('dialog')).toHaveAccessibleName(`Tonight, play — Catan with the ${addon.name}`);

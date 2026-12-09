@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   fittingSubgames,
   hasSubgames,
+  listedSubgames,
   shownKind,
   subgameLabel,
   subgameShortLabel,
@@ -47,14 +48,22 @@ describe('subgameNoun and subgameTitle', () => {
     expect(subgameNoun(addons, 1)).toBe('expansion');
     expect(subgameNoun(addons, 3)).toBe('expansions');
     expect(subgameTitle(addons)).toBe('Expansions');
-    expect(subgameNoun([extension], 1)).toBe('extension');
-    expect(subgameTitle([extension])).toBe('Extensions');
     expect(subgameNoun([version, version], 2)).toBe('versions');
     expect(subgameTitle([version])).toBe('Versions');
   });
 
+  it('leaves an extension out: it is part of the game, not an add-on', () => {
+    expect(subgameNoun([extension, ...addons], 1)).toBe('expansion');
+    expect(subgameTitle([extension, ...addons])).toBe('Expansions');
+    expect(listedSubgames([extension, version, ...addons])).toEqual([version, ...addons]);
+    expect(subgameLabel([extension, ...addons], state())).toBe(
+      `+${addons.length} ${subgameNoun(addons, addons.length)}`,
+    );
+    expect(subgameShortLabel([extension, ...addons], state())).toBe(`+${addons.length}`);
+    expect(fittingSubgames([extension], state())).toEqual([]);
+  });
+
   it('names a mix of kinds as add-ons', () => {
-    expect(subgameNoun([extension, ...addons], 2)).toBe('add-ons');
     expect(subgameNoun([version, ...addons], 1)).toBe('add-on');
     expect(subgameTitle([version, ...addons])).toBe('Add-ons');
     expect(subgameNoun([], 0)).toBe('add-ons');

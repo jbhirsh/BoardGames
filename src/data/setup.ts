@@ -49,6 +49,12 @@ export interface SetupCard {
    * game up two ways): `lines` takes it as its second argument.
    */
   levels?: boolean;
+  /**
+   * The card opens by itself with the count picker while no count is known:
+   * a game that is set up differently by its player count (Catan with its 5–6
+   * extension), so the page asks before it shows a setup.
+   */
+  asks?: boolean;
   lines: (players: number, experienced?: boolean) => SetupLine[];
 }
 
@@ -258,6 +264,7 @@ const catan: SetupCard = {
   counts: range(3, 6),
   tags: { [EXTENSION]: '5–6' },
   levels: true,
+  asks: true,
   lines: (n, experienced = false) => [
     ...(n >= 5
       ? [

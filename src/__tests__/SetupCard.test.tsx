@@ -118,11 +118,19 @@ describe('the setup card on the rules page', () => {
     expect(within(card()).queryByRole('button', { name: 'Experienced' })).toBeNull();
   });
 
+  it("stays closed on Catan when the filter already has a count, and on a game that doesn't ask", () => {
+    renderRules('/rules/catan?p=4');
+    expect(screen.queryByText('How many are playing?')).toBeNull();
+    cleanup();
+    renderRules('/rules/love-letter?p=9');
+    expect(screen.queryByText('How many are playing?')).toBeNull();
+  });
+
   it('asks how many are playing when the filter has no count the card covers', () => {
     renderRules('/rules/catan?p=2');
     // Two can't play Catan, so the filter's count is no help.
     expect(screen.queryByRole('button', { name: /^Players:/ })).toBeNull();
-    fireEvent.click(setupButton());
+    // Catan's card asks by itself on opening, with no tap on Setup.
     expect(screen.getByText('How many are playing?')).toBeInTheDocument();
     const picker = screen.getByRole('group', { name: 'Players' });
     expect(

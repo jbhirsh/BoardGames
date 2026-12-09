@@ -148,8 +148,8 @@ describe('accessibility', () => {
       await collectionIn();
       // The tag is in the description column and again in the description
       // folded under the name for narrow widths; open the column's.
-      fireEvent.click(screen.getAllByRole('button', { name: 'Catan: +2 add-ons, show which' })[1]);
-      expect(screen.getByRole('group', { name: 'Catan: +2 add-ons' })).toBeInTheDocument();
+      fireEvent.click(screen.getAllByRole('button', { name: 'Catan: +1 expansion, show which' })[1]);
+      expect(screen.getByRole('group', { name: 'Catan: +1 expansion' })).toBeInTheDocument();
       // The panel is portalled onto the body, outside the render container.
       const results = await axe(document.body, bodyAxeOptions);
       expect(results).toHaveNoViolations();

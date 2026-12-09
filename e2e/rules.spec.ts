@@ -123,8 +123,8 @@ test('the daily cap says the assistant is resting for today, by the box, not to 
   await expect(page.getByPlaceholder('Ask a rules question...')).toHaveValue('Does everyone answer each question?');
 });
 
-test('under a players filter, Rules opens the add-on the game fits through', async ({ page }) => {
-  // Catan seats 3–4; at five it is listed for its 5–6 Player Extension.
+test('under a players filter, Rules opens the rulebook the game fits through', async ({ page }) => {
+  // Catan's box seats 3–4; at five it fits through its 5–6 Player Extension.
   await page.goto('/?q=catan&p=5&v=grid');
   await page.getByRole('link', { name: 'Play Catan' }).click();
   await expect(page).toHaveURL(/\/rules\/catan\/5-6-player-extension$/);

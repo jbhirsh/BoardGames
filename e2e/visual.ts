@@ -1279,6 +1279,15 @@ group('SETUP', [
     },
   },
   {
+    // Catan opened with no count anywhere: the card asks by itself.
+    name: 'rules-setup-asks',
+    open: async (page) => {
+      await page.goto('/rules/catan');
+      await expect(page.getByRole('group', { name: 'Players' })).toBeVisible();
+      await firstPageDrawn(page);
+    },
+  },
+  {
     name: 'rules-setup-done',
     open: async (page) => {
       await page.goto('/rules/catan?p=4');

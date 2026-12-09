@@ -63,7 +63,8 @@ function useTicks(slug: string, card: SetupCard | undefined) {
 export function useSetupCard(slug: string, filterPlayers: number): SetupCardState | null {
   const card = setupCardFor(slug);
   const [saved, setSaved] = useTicks(slug, card);
-  const [open, setOpen] = useState(false);
+  // null until the visitor opens or closes the card: a card that asks (Catan's) then opens by itself while no count is known.
+  const [openChoice, setOpen] = useState<boolean | null>(null);
   const [asked, setAsked] = useState(false);
   const [chosen, setChosen] = useState<number | null>(null);
   const [level, setLevel] = useSavedState<boolean>(`gameroom:setup:${slug}:experienced`, false, (stored) =>
@@ -76,6 +77,7 @@ export function useSetupCard(slug: string, filterPlayers: number): SetupCardStat
   if (!card) return null;
 
   const players = chosen ?? supportedCount(card, filterPlayers) ?? lastUsed;
+  const open = openChoice ?? (card.asks === true && players === null);
   const hasLevels = card.levels === true;
   const experienced = hasLevels && level;
   const lines = players === null ? [] : card.lines(players, experienced);
@@ -110,6 +112,7 @@ export function useSetupCard(slug: string, filterPlayers: number): SetupCardStat
     },
     choose: (n) => {
       setChosen(n);
+      setOpen(true);
       setLastUsed(n);
       setAsked(false);
     },
