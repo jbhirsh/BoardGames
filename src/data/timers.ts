@@ -44,6 +44,7 @@ export const TIMER_PRESETS: Record<string, TimerPreset> = {
 };
 
 /** The preset for a game, or undefined when its rules give none. */
-export function timerPreset(slug: string): TimerPreset | undefined {
-  return Object.hasOwn(TIMER_PRESETS, slug) ? TIMER_PRESETS[slug] : undefined;
+export function timerPreset(slug: string | undefined): TimerPreset | undefined {
+  const name = String(slug);
+  return Object.hasOwn(TIMER_PRESETS, name) ? TIMER_PRESETS[name] : undefined;
 }

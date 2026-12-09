@@ -16,7 +16,7 @@ export interface Word {
   end: number;
 }
 
-const list = (text: string) => text.split(/\s+/).filter(Boolean);
+const list = (text: string) => text.trim().split(/\s+/);
 
 // Words that say nothing about which rule is meant. Matched on the word as
 // written (lowercased, apostrophes gone), before stemming.
@@ -190,19 +190,17 @@ export function findCited(page: string, clause: string, breaks: readonly number[
   const said = words(clause);
   const order = [...new Set(said.filter(meaningful).map((w) => w.stem))];
   const wanted = new Set(order);
-  if (wanted.size < MIN_MATCHED) return null;
   const all = words(page);
   const freq = new Map<string, number>();
-  for (const w of all) if (wanted.has(w.stem)) freq.set(w.stem, (freq.get(w.stem) ?? 0) + 1);
+  for (const w of all) freq.set(w.stem, (freq.get(w.stem) ?? 0) + 1);
   const span = Math.max(MIN_SPAN, Math.round(said.length * SPAN_FACTOR));
-  const gap = (k: number) => page.slice(all[k].end, all[k + 1]?.start ?? page.length);
+  const gap = (k: number) => page.slice(all[k].end, all[k + 1]?.start);
   const crosses = (a: number, b: number) => breaks.some((at) => at > a && at <= b);
   // A sentence ends after word k, or a heading does.
   const endsAfter = all.map((w, k) => ENDS.test(gap(k)) || crosses(w.end, all[k + 1]?.start ?? page.length));
 
   let best: Window | null = null;
   for (let i = 0; i < all.length; i++) {
-    if (!wanted.has(all[i].stem)) continue;
     const found: string[] = [];
     let rarity = 0;
     let to = i;
@@ -231,11 +229,16 @@ export function findCited(page: string, clause: string, breaks: readonly number[
 /** Whether one candidate passage beats another (see findCited). */
 function better(a: Window, b: Window): boolean {
   const net = (w: Window) => w.found.reduce((sum, s) => sum + (GENERIC.has(s) ? 0.5 : 1), 0) - w.crossed / 2;
-  if (net(a) !== net(b)) return net(a) > net(b);
-  if (a.crossed !== b.crossed) return a.crossed < b.crossed;
-  if (Math.abs(a.rarity - b.rarity) > 1e-9) return a.rarity > b.rarity;
-  if (a.to - a.from !== b.to - b.from) return a.to - a.from < b.to - b.from;
-  return a.ordered > b.ordered;
+  const rarer = a.rarity - b.rarity;
+  // The first thing that tells them apart decides; positive favours `a`.
+  const verdict = [
+    net(a) - net(b),
+    b.crossed - a.crossed,
+    Math.abs(rarer) > 1e-9 ? rarer : 0,
+    b.to - b.from - (a.to - a.from),
+    a.ordered - b.ordered,
+  ].find((d) => d !== 0);
+  return (verdict ?? 0) > 0;
 }
 
 /**
@@ -250,12 +253,12 @@ function widen(page: string, all: readonly Word[], endsAfter: readonly boolean[]
     if (k === 0 || endsAfter[k - 1] || NEW_LINE.test(page.slice(all[k - 1].end, all[k].start + 1))) {
       start = all[k].start;
       // With the bracket or quote it opens with: "(2) Then…", "“Distance…".
-      while (start > 0 && OPENERS.includes(page[start - 1])) start--;
+      while (OPENERS.includes(page[start - 1])) start--;
       break;
     }
   }
   let end = all[to].end;
-  for (let k = to, n = 0; n <= AHEAD_WORDS && k < all.length; k++, n++) {
+  for (let k = to, n = 0; n <= AHEAD_WORDS; k++, n++) {
     if (endsAfter[k]) {
       // Through its full stop, or to the end of a heading, which has none.
       end = all[k].end + (ENDS.exec(page.slice(all[k].end))?.[0].length ?? 0);

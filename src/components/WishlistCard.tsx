@@ -67,7 +67,7 @@ function WishlistCard({ item, voteCount, voted, onVote, disabled, headingLevel =
   const hasMore = short !== item.desc.trim();
   // The head's text keeps clear of the box art in its corner, where there is art.
   const clear = item.img ? 'pr-(--corner-clear)' : '';
-  const awarded = (item.awards?.length ?? 0) > 0;
+  const awarded = item.awards.length > 0;
   // The owner's footer also holds the box, pencil and bin. Its one row
   // needs: three 32px buttons and their two 6px gaps (108px), the footer's 8px
   // gap, a full Vote (its reserve for "Voted · 24" is about 109px) and the

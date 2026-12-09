@@ -186,7 +186,7 @@ function WishlistBody({
   const orderKey = `${loaded}|${state.sort}|${filtered.map((w) => w.id).join(',')}`;
   const [order, setOrder] = useState({ key: orderKey, counts });
   if (order.key !== orderKey) setOrder({ key: orderKey, counts });
-  const orderCounts = order.key === orderKey ? order.counts : counts;
+  const orderCounts = order.counts;
 
   // Under the "group" sort, items are grouped by wishlist type with the
   // most-voted first; a column sort clicked on top of it keeps the groups

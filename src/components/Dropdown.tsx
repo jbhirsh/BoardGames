@@ -35,13 +35,13 @@ export default function Dropdown({
   // Focus goes back to the button when the menu closes, as a chosen row has just gone.
   const wasOpen = useRef(false);
   useEffect(() => {
-    if (wasOpen.current && !open) button.current?.focus();
+    if (wasOpen.current && !open) button.current!.focus();
     wasOpen.current = open;
   }, [open]);
   useEffect(() => {
     if (!open) return;
     const outside = (e: PointerEvent) => {
-      if (!wrap.current?.contains(e.target as Node)) {
+      if (!wrap.current!.contains(e.target as Node)) {
         // Pressing elsewhere leaves focus where it went.
         wasOpen.current = false;
         setOpen(false);

@@ -82,7 +82,7 @@ export function parseEditions(
 export function mainImageId(xml: string): number | null {
   const top = xml.split('<versions>')[0] ?? '';
   const image = text(top, 'image');
-  return image === '' ? null : pictureId(image);
+  return pictureId(image);
 }
 
 /**
@@ -139,30 +139,30 @@ export async function fetchCovers(
 ): Promise<CoversResult> {
   if (!token) return { outcome: 'no-token' };
   try {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const res = await request(`${BASE}/thing?id=${bggId}&versions=1`, {
+    const ask = () =>
+      request(`${BASE}/thing?id=${bggId}&versions=1`, {
         signal,
         redirect: 'error',
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (res.status === 401 || res.status === 403) {
-        await res.body?.cancel();
-        return { outcome: 'refused', status: res.status };
-      }
-      if (res.status === 202 && attempt === 0) {
-        await res.body?.cancel();
-        continue;
-      }
-      if (res.status !== 200) {
-        await res.body?.cancel();
-        return { outcome: 'unavailable' };
-      }
-      const xml = await readText(res, VERSIONS_MAX_BYTES);
-      if (xml === null) return { outcome: 'unavailable' };
-      const covers = selectCovers(xml);
-      return covers.length === 0 ? { outcome: 'none' } : { outcome: 'found', covers };
+    let res = await ask();
+    // BoardGameGeek's 202 means "queued": ask once more at once, and take whatever that answers.
+    if (res.status === 202) {
+      await res.body?.cancel();
+      res = await ask();
     }
-    return { outcome: 'unavailable' };
+    if (res.status === 401 || res.status === 403) {
+      await res.body?.cancel();
+      return { outcome: 'refused', status: res.status };
+    }
+    if (res.status !== 200) {
+      await res.body?.cancel();
+      return { outcome: 'unavailable' };
+    }
+    const xml = await readText(res, VERSIONS_MAX_BYTES);
+    if (xml === null) return { outcome: 'unavailable' };
+    const covers = selectCovers(xml);
+    return covers.length === 0 ? { outcome: 'none' } : { outcome: 'found', covers };
   } catch (cause) {
     return { outcome: 'unavailable', cause };
   }

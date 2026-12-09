@@ -302,10 +302,11 @@ const PADS: ReadonlyMap<string, ScorePad> = new Map<string, ScorePad>([
   ['caroling-charades', { kind: 'teams', game: 'caroling-charades' }],
 ]);
 
-const key = (slug: string, part?: string) => (part ? `${slug}/${part}` : slug);
+// A missing slug (a route without one) keys as "undefined", which no pad has.
+const key = (slug: string | undefined, part?: string) => (part ? `${String(slug)}/${part}` : String(slug));
 
 /** The pad for a game, or for a game inside one (`part`), if it has one. */
-export function scorePadFor(slug: string, part?: string): ScorePad | undefined {
+export function scorePadFor(slug: string | undefined, part?: string): ScorePad | undefined {
   return PADS.get(key(slug, part));
 }
 

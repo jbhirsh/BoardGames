@@ -172,20 +172,18 @@ export default function WriteUpSheet({
   };
   const ref = useModalSheet(close);
   const uid = useId();
-  const addRef = useRef<HTMLButtonElement>(null);
   const [sections, setSections] = useState<EditSection[]>(draft);
   const [error, setError] = useState<string | null>(null);
   // The section whose heading takes focus once the sections have changed:
   // the new one after Add, the one before (or now first) after Remove,
-  // whose button is gone with it; none, and Add takes it.
-  const focusNext = useRef<number | null | undefined>(undefined);
+  // whose button is gone with it.
+  const focusNext = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     const next = focusNext.current;
     if (next === undefined) return;
     focusNext.current = undefined;
-    if (next === null) addRef.current?.focus();
-    else document.getElementById(`${uid}-h${next}`)?.focus();
+    document.getElementById(`${uid}-h${next}`)!.focus();
   }, [sections, uid]);
 
   const add = () => {
@@ -194,7 +192,7 @@ export default function WriteUpSheet({
   };
 
   const remove = (index: number) => {
-    focusNext.current = sections.length > 1 ? Math.max(0, index - 1) : null;
+    focusNext.current = Math.max(0, index - 1);
     setSections((s) => withoutSection(s, index));
   };
 
@@ -204,7 +202,6 @@ export default function WriteUpSheet({
     call: () => Promise<{ ok: true; data: T } | { ok: false; error: string }>,
     done: (data: T) => void,
   ) => {
-    if (busy) return;
     setBusy(what);
     setError(null);
     const result = await call();
@@ -322,7 +319,6 @@ export default function WriteUpSheet({
                 </fieldset>
               ))}
               <button
-                ref={addRef}
                 type="button"
                 className={addSectionClass}
                 disabled={busy !== null || sections.length >= SECTIONS_MAX}

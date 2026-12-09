@@ -65,11 +65,9 @@ export default function TableRowCells({
   const [allTags, setAllTags] = useState(false);
   // "+N" goes once pressed: hand its focus to the first tile it revealed.
   const tags = useRef<HTMLDivElement>(null);
-  const revealed = useRef(false);
   useEffect(() => {
-    if (!allTags || !revealed.current) return;
-    revealed.current = false;
-    tags.current?.querySelectorAll<HTMLElement>('[role=button]')[TABLE_TAGS - 1]?.focus();
+    if (!allTags) return;
+    tags.current!.querySelectorAll<HTMLElement>('[role=button]')[TABLE_TAGS - 1].focus();
   }, [allTags]);
   const cut = kw.length > TABLE_TAGS && !allTags;
   const dispatch = useFilterDispatch();
@@ -159,7 +157,6 @@ export default function TableRowCells({
               aria-label={`Show ${kw.length - (TABLE_TAGS - 1)} more keywords`}
               onClick={(e) => {
                 e.stopPropagation();
-                revealed.current = true;
                 setAllTags(true);
               }}
             >

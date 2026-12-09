@@ -16,8 +16,7 @@ const SESSION_COOKIE = /(^|;\s*)(__Secure-)?better-auth\.session_token=/;
 
 /** Whether a request carries a session cookie at all. */
 export function hasSessionCookie(cookie: string | string[] | undefined): boolean {
-  const value = Array.isArray(cookie) ? cookie.join('; ') : cookie;
-  return typeof value === 'string' && SESSION_COOKIE.test(value);
+  return SESSION_COOKIE.test(Array.isArray(cookie) ? cookie.join('; ') : (cookie ?? ''));
 }
 
 /** Reads a request's owner session (ownerSessionReader in api/_auth.ts). */

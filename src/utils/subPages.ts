@@ -35,7 +35,7 @@ export function opensRulesPage(slug: string | undefined, games: CollectionAnswer
  * so a pad opens with no games query answer at all.
  */
 export function opensScorePad(slug: string | undefined, part: string | undefined): boolean {
-  return slug !== undefined && scorePadFor(slug, part) !== undefined;
+  return scorePadFor(slug, part) !== undefined;
 }
 
 /**
@@ -52,5 +52,5 @@ export function opensFirstPlayer(slug: string | undefined, games: CollectionAnsw
  * Decided from that data alone, so a timer opens with no games query answer.
  */
 export function opensTimer(slug: string | undefined): boolean {
-  return slug !== undefined && timerPreset(slug) !== undefined;
+  return timerPreset(slug) !== undefined;
 }

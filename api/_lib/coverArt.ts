@@ -120,8 +120,7 @@ function meanColour(
   for (let y = strip.top; y < strip.top + strip.height; y++) {
     for (let x = strip.left; x < strip.left + strip.width; x++) {
       const at = (y * info.width + x) * info.channels;
-      // Grey (one or two channels) is the same value in each.
-      for (let c = 0; c < 3; c++) sums[c]! += data[at + (info.channels < 3 ? 0 : c)]!;
+      for (const c of sums.keys()) sums[c]! += data[at + c]!;
     }
   }
   const [r, g, b] = sums.map((sum) => Math.round(sum / (strip.width * strip.height)));
@@ -160,7 +159,7 @@ export async function cutCover(bytes: Uint8Array, cut: CoverCut, sharp: typeof S
       { left: 0, top: info.height - ring, width: info.width, height: ring },
       { left: 0, top: ring, width: ring, height: info.height - 2 * ring },
       { left: info.width - ring, top: ring, width: ring, height: info.height - 2 * ring },
-    ].filter((strip) => strip.width > 0 && strip.height > 0);
+    ].filter((strip) => strip.height > 0);
     const colours = strips.map((strip) => ({ strip, ...meanColour(flat, strip) }));
     const area = colours.reduce((sum, { strip }) => sum + strip.width * strip.height, 0);
     const mean = (c: 'r' | 'g' | 'b') =>
@@ -178,8 +177,8 @@ export async function cutCover(bytes: Uint8Array, cut: CoverCut, sharp: typeof S
       .extract({
         left: cropLeft,
         top: cropTop,
-        width: Math.min(w - cropLeft, ART_SIZE - Math.max(0, left)),
-        height: Math.min(h - cropTop, ART_SIZE - Math.max(0, top)),
+        width: Math.min(w, ART_SIZE),
+        height: Math.min(h, ART_SIZE),
       })
       .png()
       .toBuffer();

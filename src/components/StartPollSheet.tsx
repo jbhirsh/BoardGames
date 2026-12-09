@@ -25,7 +25,6 @@ export default function StartPollSheet({ games, onClose }: { games: readonly Gam
   const tooMany = picked.length > MAX;
 
   const create = async () => {
-    if (busy || picked.length === 0 || tooMany) return;
     setBusy(true);
     setError(null);
     const result = await createPoll(

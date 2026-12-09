@@ -17,11 +17,11 @@ export const COLLECTION_COLUMNS = TABLE_COLUMNS + 1;
 export default function GamesTableHead({ extra, difficulty = false }: { extra?: ReactNode; difficulty?: boolean }) {
   const { state, dispatch } = useFilter();
 
-  function thClass(col: SortColumn, base = '') {
+  function thClass(col: SortColumn, base: string) {
     const classes = [base, 'sortable', headCellClass, 'cursor-pointer select-none hover:bg-bg3 hover:text-dark'];
     if (state.sort === col + '-asc') classes.push('sort-asc');
     if (state.sort === col + '-desc') classes.push('sort-desc');
-    return classes.filter(Boolean).join(' ');
+    return classes.join(' ');
   }
   const sorted = (col: SortColumn) => state.sort === col + '-asc' || state.sort === col + '-desc';
 
@@ -30,7 +30,7 @@ export default function GamesTableHead({ extra, difficulty = false }: { extra?: 
     return '▲';
   }
 
-  const sortable = (col: SortColumn, label: string, base = '') => (
+  const sortable = (col: SortColumn, label: string, base: string) => (
     <th className={thClass(col, base)} onClick={() => dispatch({ type: 'SET_COLUMN_SORT', payload: col })}>
       {label}{' '}
       <span className={`ml-0.75 inline-block text-[12px] ${sorted(col) ? 'text-blue opacity-100' : 'text-text3'}`}>

@@ -122,7 +122,7 @@ export default function WordChecker() {
 
   /** Try again: the same question, with the box ready for the next word. */
   function retry(run: () => Promise<void>) {
-    inputRef.current?.focus();
+    inputRef.current!.focus();
     void run();
   }
 

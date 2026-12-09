@@ -9,7 +9,7 @@ import NotFoundPage from './NotFoundPage';
 import ScorePadFrame from './ScorePadFrame';
 import TableTimer from './TableTimer';
 
-const readCount = (stored: unknown) => (typeof stored === 'number' && Number.isFinite(stored) ? stored : null);
+const readCount = (stored: unknown) => (Number.isFinite(stored) ? (stored as number) : null);
 
 /**
  * /timer/:slug (#422): a game's table timer, for a game whose rulebook states

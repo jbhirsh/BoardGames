@@ -60,7 +60,7 @@ export default function ScoreCalculatorPage() {
     );
   }
   const game = findGame(games, slug);
-  const sub = part === undefined ? undefined : game?.subgames?.find((s) => s.slug === part);
+  const sub = game?.subgames?.find((s) => s.slug === part);
   const pad = scorePadFor(slug, part)!;
 
   return (

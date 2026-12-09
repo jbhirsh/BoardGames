@@ -41,7 +41,7 @@ export function dominionBreakdown(t: DominionTally, kingdom: ReadonlySet<Kingdom
     gardens: has('gardens') ? t.gardens * Math.floor(t.deck / 10) : 0,
     duke: has('duke') ? t.duke * t.duchies : 0,
     harem: has('harem') ? t.harem * 2 : 0,
-    mill: has('mill') ? t.mill * 1 : 0,
+    mill: has('mill') ? t.mill : 0,
     nobles: has('nobles') ? t.nobles * 2 : 0,
   };
   return { ...rows, total: Object.values(rows).reduce((sum, vp) => sum + vp, 0) };

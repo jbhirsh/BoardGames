@@ -103,13 +103,7 @@ function OwnersOnly({ title }: { title: string }) {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    let live = true;
-    void signedInEmail().then((e) => {
-      if (live) setEmail(e);
-    });
-    return () => {
-      live = false;
-    };
+    void signedInEmail().then(setEmail);
   }, []);
 
   const google = async () => {
@@ -197,23 +191,23 @@ function Decide({ decision }: { decision: Decision }) {
   const item = outcome?.ok ? outcome.data : null;
   const shown = game ?? item?.game ?? '';
 
-  const decide = async () => {
-    if (!item || result?.kind === 'sending') return;
+  // Only the waiting page's button calls it, and that button is disabled while a decision is on its way.
+  const decide = async (queued: Emailed) => {
     setResult({ kind: 'sending' });
-    const details = decision === 'approve' ? approvalDetails(item.preview) : undefined;
+    const details = approvalDetails(queued.preview);
     const sent = await decideByLink({
       id,
       decision,
       ...(decision === 'approve' ? { game: shown, details } : {}),
     });
     if (!sent.ok) {
-      setResult({ kind: 'done', ...decisionRefused(sent, item.game) });
+      setResult({ kind: 'done', ...decisionRefused(sent, queued.game) });
       return;
     }
     setResult(
       decision === 'approve'
-        ? { kind: 'done', title: 'Approved', text: approvedText(shown, item.name, sent.data.lookup, details) }
-        : { kind: 'done', title: 'Denied', text: `${item.game} won't appear on the wishlist.` },
+        ? { kind: 'done', title: 'Approved', text: approvedText(shown, queued.name, sent.data.lookup, details) }
+        : { kind: 'done', title: 'Denied', text: `${queued.game} won't appear on the wishlist.` },
     );
   };
 
@@ -268,7 +262,7 @@ function Decide({ decision }: { decision: Decision }) {
             type="button"
             className={decision === 'approve' ? approveClass : denyClass}
             disabled={sending}
-            onClick={() => void decide()}
+            onClick={() => void decide(data)}
           >
             {decision === 'approve' ? 'Approve' : 'Deny'}
           </button>

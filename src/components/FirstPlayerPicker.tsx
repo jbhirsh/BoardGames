@@ -29,7 +29,6 @@ interface Settings {
 const DEFAULTS: Settings = { way: 'wheel', team: false, players: 4, teams: 2 };
 
 function readSettings(stored: unknown): Settings | null {
-  if (typeof stored !== 'object' || stored === null) return null;
   const s = stored as Record<string, unknown>;
   const way = WAYS.find((w) => w === s.way);
   if (!way || typeof s.team !== 'boolean') return null;

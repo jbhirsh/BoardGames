@@ -57,7 +57,7 @@ function fold(text: string): string {
  * between words across items.
  */
 export function findMatches(text: string, query: string): Match[] {
-  const words = query.trim().split(/\s+/).filter(Boolean).map(fold);
+  const words = query.split(/\s+/).filter(Boolean).map(fold);
   if (words.length === 0) return [];
   const haystack = fold(text);
   const found: Match[] = [];
@@ -76,7 +76,7 @@ export function findMatches(text: string, query: string): Match[] {
 function matchEnd(text: string, from: number, words: string[]): number {
   let at = from;
   for (const [i, word] of words.entries()) {
-    if (i > 0) while (at < text.length && /\s/.test(text[at])) at++;
+    if (i > 0) while (/\s/.test(text[at])) at++;
     if (!text.startsWith(word, at)) return -1;
     at += word.length;
   }

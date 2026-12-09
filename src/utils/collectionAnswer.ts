@@ -25,7 +25,7 @@ export type UncheckedGame = Omit<AnsweredGame, 'group' | 'subgames'> & {
   subgames: ReadonlyArray<Omit<AnsweredSubGame, 'kind'> & { kind: string }>;
 };
 
-const KINDS: Record<SubGameKind, true> = { expansion: true, extension: true, version: true, 'card-game': true };
+const KINDS: Record<SubGameKind, null> = { expansion: null, extension: null, version: null, 'card-game': null };
 
 const isGroup = (group: string): group is GroupId => Object.hasOwn(GROUPS, group);
 const isKind = (kind: string): kind is SubGameKind => Object.hasOwn(KINDS, kind);

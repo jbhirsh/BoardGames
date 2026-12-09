@@ -43,7 +43,6 @@ function Controls({ game, className }: { game: Game; className: string }) {
   };
 
   const remove = async () => {
-    if (busy) return;
     setBusy(true);
     setError(null);
     const result = await removeGame(game.slug);

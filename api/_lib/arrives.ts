@@ -12,7 +12,9 @@ const isDate = (v: string) => {
   const m = ISO_DATE.exec(v);
   if (!m) return false;
   const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
-  return d.getUTCFullYear() === Number(m[1]) && d.getUTCMonth() === Number(m[2]) - 1 && d.getUTCDate() === Number(m[3]);
+  // The year catches a month outside 1 to 12 (it rolls into another year) and a year before 100 (Date.UTC reads it as 19xx); the
+  // day catches a day the month lacks (it rolls into the next month, whose date differs), so the month needs no check of its own.
+  return d.getUTCFullYear() === Number(m[1]) && d.getUTCDate() === Number(m[3]);
 };
 
 /** The date the sheet's date picker sends, or none for blank or null; anything else is a 400. */

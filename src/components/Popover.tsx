@@ -53,11 +53,11 @@ export default function Popover({ className, buttonClassName, label, title, trig
   // viewport and there is room above; scrolling closes it, so a panel that
   // opened out of view could never be reached.
   useLayoutEffect(() => {
-    if (!open || !btnRef.current) return;
-    const r = btnRef.current.getBoundingClientRect();
+    if (!open) return;
+    const r = btnRef.current!.getBoundingClientRect();
     const width = Math.min(POP_WIDTH, window.innerWidth - 16);
     const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8));
-    const height = popRef.current?.offsetHeight ?? 0;
+    const height = popRef.current!.offsetHeight;
     const below = r.bottom + GAP;
     const above = r.top - GAP - height;
     const top = below + height > window.innerHeight - 8 && above >= 8 ? above : below;
@@ -77,7 +77,7 @@ export default function Popover({ className, buttonClassName, label, title, trig
     };
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
-      if (!wrapRef.current?.contains(t) && !popRef.current?.contains(t)) close();
+      if (!wrapRef.current!.contains(t) && !popRef.current!.contains(t)) close();
     };
     window.addEventListener('scroll', close, true);
     window.addEventListener('resize', close);

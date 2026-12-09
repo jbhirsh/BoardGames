@@ -22,7 +22,7 @@ export function decodeEntities(s: string): string {
   return decodeOnce(decodeOnce(s));
 }
 
-const codePoint = (n: number, raw: string) => (n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : raw);
+const codePoint = (n: number, raw: string) => (n <= 0x10ffff ? String.fromCodePoint(n) : raw);
 
 // The named entities BGG's descriptions use: typographic punctuation and
 // symbols here, accented letters by DIACRITIC below. Any other name is left
@@ -153,12 +153,12 @@ export function cleanText(raw: string, max: number): string {
   // Split after sentence punctuation followed by whitespace, so decimals
   // like "2.0" stay whole.
   let out = '';
-  for (const sentence of text.split(/(?<=[.!?])\s+/)) {
+  for (const sentence of text.split(/(?<=[.!?])\s/)) {
     const next = out ? `${out} ${sentence}` : sentence;
     if (next.length > max) break;
     out = next;
   }
-  return out || text.slice(0, max - 1).replace(/\s+\S*$/, '') + '…';
+  return out || text.slice(0, max - 1).replace(/\s\S*$/, '') + '…';
 }
 
 /**
@@ -206,7 +206,7 @@ const RESULTS = [
 export function parseHonour(raw: string): Honour {
   let rest = raw.replace(/\s+/g, ' ').trim();
   let year: number | null = null;
-  const y = /^(\d{4})\s+(.*)$/.exec(rest);
+  const y = /^(\d{4}) (.*)/.exec(rest);
   if (y) {
     year = Number(y[1]);
     rest = y[2];
@@ -215,7 +215,7 @@ export function parseHonour(raw: string): Honour {
   const word = RESULTS.find((r) => lower.endsWith(` ${r.toLowerCase()}`) || lower === r.toLowerCase());
   if (word)
     return { name: rest.slice(0, rest.length - word.length).replace(/[\s:–-]+$/, '') || rest, year, result: word };
-  const place = /^(.*?)[\s:–-]*\b(\d+)(?:st|nd|rd|th) Place$/i.exec(rest);
+  const place = /(.*?)[\s:–-]*\b(\d+)(?:st|nd|rd|th) Place$/i.exec(rest);
   if (place) return { name: place[1] || rest, year, result: `${place[2]}${ordinal(Number(place[2]))} Place` };
   if (/ d['’]Argent$/i.test(rest)) return { name: rest, year, result: '2nd Place' };
   if (/ de Bronze$/i.test(rest)) return { name: rest, year, result: '3rd Place' };
@@ -274,11 +274,13 @@ export async function fetchBggItem(
   if (!item) return null;
   const short = typeof item.short_description === 'string' ? cleanText(item.short_description, 300) : '';
   const links = record(item.links)?.boardgamehonor;
-  const honours = (Array.isArray(links) ? links : [])
-    .map((l: unknown) => record(l)?.name)
-    .filter((n): n is string => typeof n === 'string' && n.trim() !== '')
-    .map((n) => parseHonour(decodeEntities(n)));
-  const name = typeof item.name === 'string' && item.name.trim() ? decodeEntities(item.name.trim()) : undefined;
+  const honours = Array.isArray(links)
+    ? (links as unknown[])
+        .map((l) => record(l)?.name)
+        .filter((n): n is string => typeof n === 'string' && n.trim() !== '')
+        .map((n) => parseHonour(decodeEntities(n)))
+    : [];
+  const name = typeof item.name === 'string' ? decodeEntities(item.name.trim()) : undefined;
   return { ...(name ? { name } : {}), ...(short ? { summary: short } : {}), honours };
 }
 

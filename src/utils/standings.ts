@@ -26,8 +26,9 @@ export function places(totals: readonly number[], breaks: readonly TieBreak[] = 
   return keys.map((mine) => 1 + keys.filter((theirs) => beats(theirs, mine)).length);
 }
 
+/** "A and B", "A, B and C": for two or more names, as only players sharing a place are named. */
 function names(list: readonly string[]): string {
-  return list.length <= 2 ? list.join(' and ') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
+  return `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
 }
 
 export function ordinal(n: number): string {

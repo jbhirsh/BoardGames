@@ -60,9 +60,11 @@ export function lookupNotice(
   game: string,
   context: 'preview' | 'queue' | 'approved',
 ): string | null {
-  if (outcome === undefined || outcome === 'found' || !(outcome in CAUSE)) return null;
-  const cause = CAUSE[outcome](game);
+  // Nothing ran (undefined), the game was found, or the outcome is one this build doesn't know: nothing to say.
+  if (!Object.hasOwn(CAUSE, String(outcome))) return null;
+  const known = outcome as keyof typeof CAUSE;
+  const cause = CAUSE[known](game);
   return context === 'approved'
     ? `Approved, but ${cause} Fill in its details with Edit.`
-    : `${cause} ${PREVIEW_ADVICE[outcome](ACT[context])}`;
+    : `${cause} ${PREVIEW_ADVICE[known](ACT[context])}`;
 }

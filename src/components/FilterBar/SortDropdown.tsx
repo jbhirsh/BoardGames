@@ -1,11 +1,12 @@
 import { useFilter } from '../../context/useFilter';
 import Dropdown from './Dropdown';
 import { SortOptions } from './FilterOptions';
-import { SORT_OPTIONS } from '../../data/keywords';
+import type { BaseSort } from '../../data/types';
 import type { PillProps } from './pillProps';
 
 /** The sort as the pill says it: short, so it fits beside the caret. */
-const PILL_LABELS: Record<string, string> = {
+const PILL_LABELS: Record<BaseSort, string> = {
+  az: 'A\u2192Z',
   group: 'By type',
   quick: 'Quickest',
   long: 'Longest',
@@ -14,8 +15,7 @@ const PILL_LABELS: Record<string, string> = {
 
 export default function SortDropdown({ isOpen, onToggle, fill, className, panelClass }: PillProps) {
   const { state } = useFilter();
-  const picked = SORT_OPTIONS.find((o) => o.value === state.baseSort);
-  const current = PILL_LABELS[state.baseSort] ?? picked?.label ?? 'Sort';
+  const current = PILL_LABELS[state.baseSort];
 
   return (
     <Dropdown

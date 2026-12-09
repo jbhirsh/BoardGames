@@ -82,7 +82,6 @@ export function searchParamsToFilter(params: URLSearchParams): FilterState {
 
   const p = params.get('p');
   const players = (() => {
-    if (!p) return initialFilterState.players;
     const n = Number(p);
     return Number.isInteger(n) && n > 0 && n <= MAX_PLAYERS ? n : initialFilterState.players;
   })();

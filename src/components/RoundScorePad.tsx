@@ -83,11 +83,9 @@ interface Draft {
 
 // Euchre is scored by partnership alone, so its pad names the two
 // partnerships; Spades scores each player's bid, so it names all four.
-const seats = (game: CardGameId, rules: CardGameRules) => (game === 'euchre' ? 2 : rules.minPlayers);
-
 function startingNames(game: CardGameId, rules: CardGameRules): string[] {
   if (game === 'euchre') return ['Team 1', 'Team 2'];
-  return Array.from({ length: seats(game, rules) }, (_, i) => `Player ${i + 1}`);
+  return Array.from({ length: rules.minPlayers }, (_, i) => `Player ${i + 1}`);
 }
 
 function emptyDraft(players: number): Draft {
@@ -137,7 +135,7 @@ function roundOf(game: CardGameId, d: Draft): Round | string {
         ? 'Enter the points each player took.'
         : { game, moon: null, taken: nums(d.boxes) };
     case 'golf':
-      return d.boxes.some((b) => b === '' || b === '-')
+      return d.boxes.some((b) => b === '')
         ? "Enter every player's score, 0 included."
         : { game, scores: nums(d.boxes) };
     case 'spades':
@@ -156,7 +154,6 @@ function loadGame(game: CardGameId, rules: CardGameRules): Saved {
   const fresh = { names: startingNames(game, rules), rounds: [] };
   try {
     const saved: unknown = JSON.parse(safeStorage.get(`gameroom:score:${game}`) ?? 'null');
-    if (typeof saved !== 'object' || saved === null) return fresh;
     const { names, rounds } = saved as Record<string, unknown>;
     const counts = game === 'euchre' ? [2, 2] : [rules.minPlayers, rules.maxPlayers];
     if (
@@ -166,8 +163,8 @@ function loadGame(game: CardGameId, rules: CardGameRules): Saved {
       !names.every((n: unknown): n is string => typeof n === 'string')
     )
       return fresh;
-    const players = game === 'euchre' ? 4 : names.length;
-    if (!Array.isArray(rounds) || !rounds.every((r: unknown): r is Round => isRound(game, players, r))) return fresh;
+    if (!Array.isArray(rounds) || !rounds.every((r: unknown): r is Round => isRound(game, names.length, r)))
+      return fresh;
     return { names, rounds };
   } catch {
     return fresh;
@@ -242,7 +239,7 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
   const [names, setNames] = useState(initial.names);
   const [rounds, setRounds] = useState(initial.rounds);
   // A box a player, or for Spades the four players' bids and tricks.
-  const players = game === 'euchre' ? 4 : names.length;
+  const players = names.length;
   const [draft, setDraft] = useState(() => emptyDraft(players));
   // The round being fixed, or null when the form enters the next.
   const [editing, setEditing] = useState<number | null>(null);
@@ -259,8 +256,8 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
   // reader there, focus at its heading.
   useEffect(() => {
     if (editing === null) return;
-    titleRef.current?.scrollIntoView?.({ block: 'start' });
-    titleRef.current?.focus({ preventScroll: true });
+    titleRef.current!.scrollIntoView?.({ block: 'start' });
+    titleRef.current!.focus({ preventScroll: true });
   }, [editing]);
 
   // A name cleared in its box still needs one wherever it labels a box or
