@@ -64,6 +64,8 @@ test('only a cover holds the row still, not the gaps or the room round it', asyn
   await page.goto('/');
   const row = track(page);
   const covers = row.getByRole('button');
+  // The row's animation starts once the covers are drawn, so wait for it.
+  await expect.poll(() => row.evaluate((el) => el.parentElement!.getAnimations().length)).toBeGreaterThan(0);
   // Wound to its start and slowed to a standstill, so the covers stay where
   // they were measured; the play state still follows the stylesheet.
   await row.evaluate((el) => {
