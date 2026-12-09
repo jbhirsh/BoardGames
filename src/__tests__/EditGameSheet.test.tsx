@@ -169,6 +169,17 @@ describe('EditGameSheet', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Wishlist' })).toHaveFocus());
   });
 
+  it('reloads the collection after an edit that moves nothing, then closes', async () => {
+    stubGraphql({ ...stubs, EditGame: () => ({ editGame: { id: 'root' } }) });
+    const { sheet, reload, onClose } = renderSheet();
+    fireEvent.change(within(sheet).getByRole('textbox', { name: 'Short description' }), {
+      target: { value: 'War in the woods.' },
+    });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the edit and says why when the move is refused', async () => {
     stubGraphql({
       ...stubs,

@@ -5,6 +5,20 @@ import App, { HomePage } from '../App';
 import { SHELF } from './helpers/collection';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { operations } from './helpers/graphqlFetch';
+import { stubResizeObserver } from './helpers/stubResizeObserver';
+import type { BeforeSendEvent } from '@vercel/analytics';
+
+// Vercel Analytics is only a component that reports page views; the test
+// takes the props App gives it, to hold what App filters out of them.
+const analytics = vi.hoisted(() => ({
+  beforeSend: undefined as undefined | ((e: BeforeSendEvent) => BeforeSendEvent | null),
+}));
+vi.mock('@vercel/analytics/react', () => ({
+  Analytics: (props: { beforeSend?: (e: BeforeSendEvent) => BeforeSendEvent | null }) => {
+    analytics.beforeSend = props.beforeSend;
+    return null;
+  },
+}));
 
 function renderApp(url = '/') {
   const router = createMemoryRouter(
@@ -22,6 +36,27 @@ function renderApp(url = '/') {
 describe('App', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it("never lets an emailed link's token reach page-view analytics, and keeps the rest of the event", () => {
+    renderApp();
+    const sent = analytics.beforeSend!({
+      type: 'pageview',
+      url: 'https://games.example/approve/sug-aaaaaa?token=secret&x=1',
+    });
+    expect(sent).toEqual({ type: 'pageview', url: 'https://games.example/approve/sug-aaaaaa?x=1' });
+  });
+
+  it("publishes the sticky header's height for the table head to park under", () => {
+    const observer = stubResizeObserver();
+    try {
+      document.documentElement.style.removeProperty('--thead-top');
+      renderApp();
+      observer.resize(0);
+      expect(document.documentElement.style.getPropertyValue('--thead-top')).toBe('0px');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('renders without crashing', () => {

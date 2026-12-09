@@ -43,6 +43,10 @@ const pdf = vi.hoisted(() => ({
   // What each page's render was asked: the canvas's size and the transform.
   textCancels: 0,
   textLayers: 0,
+  // Text layers whose render finishes only when the test says so, one for each layer made, in turn.
+  layerHolds: [] as Promise<void>[],
+  // Every page asked of the document, in order.
+  pageAsks: [] as number[],
   renderArgs: [] as { n: number; width: number; height: number; scale: number; transform: unknown }[],
 }));
 
@@ -107,6 +111,9 @@ vi.mock('pdfjs-dist', () => {
       this.#container = container;
     }
     async render() {
+      await pdf.layerHolds.shift();
+      // A layer called off draws nothing, as pdf.js's.
+      if (this.#cancelled) return;
       for (const item of this.#items) {
         const span = document.createElement('span');
         span.textContent = item.str;
@@ -114,7 +121,9 @@ vi.mock('pdfjs-dist', () => {
         this.#container.append(span);
       }
     }
+    #cancelled = false;
     cancel() {
+      this.#cancelled = true;
       pdf.textCancels++;
     }
   }
@@ -136,6 +145,7 @@ vi.mock('pdfjs-dist', () => {
               return {
                 numPages: pdf.pages.length,
                 getPage: async (n: number) => {
+                  pdf.pageAsks.push(n);
                   if (n === pdf.slowPage) await pdf.slowUntil;
                   return page(n, pdf.pages[n - 1], url);
                 },
@@ -187,6 +197,8 @@ beforeEach(() => {
   pdf.renderArgs = [];
   pdf.textCancels = 0;
   pdf.textLayers = 0;
+  pdf.layerHolds = [];
+  pdf.pageAsks = [];
   watching.resizeDisconnected = 0;
   observers.length = 0;
   watching.options.length = 0;
@@ -363,6 +375,13 @@ describe('PdfReader', () => {
     expect(pdf.destroyed).toBe(1);
   });
 
+  it('stops listening to the shared worker for failure once it goes away', async () => {
+    const { unmount } = await open([['x']]);
+    const listeners = ports.map((port) => vi.spyOn(port, 'removeEventListener'));
+    unmount();
+    expect(listeners.some((spy) => spy.mock.calls.some(([type]) => type === 'error'))).toBe(true);
+  });
+
   it('opens the next rulebook on the same worker, which closing one leaves running', async () => {
     const { rerender } = await open([['First book']]);
     pdf.pages = [['Second book']];
@@ -386,6 +405,45 @@ describe('PdfReader', () => {
     act(() => observers[0]([{ isIntersecting: true }]));
     await act(async () => {});
     expect(pdf.renders).toBe(2);
+  });
+
+  it('draws and lays nothing while the column has no width, and again once it has one', async () => {
+    await open([['Only page']]);
+    const canvas = document.querySelector('canvas')!;
+    const [renders, layers] = [pdf.renders, pdf.textLayers];
+    expect(canvas.width).toBe(300);
+    act(() => resize(0));
+    await flush();
+    expect(canvas.width).toBe(0);
+    expect(pdf.renders).toBe(renders);
+    expect(pdf.textLayers).toBe(layers);
+    act(() => resize(200));
+    await flush();
+    expect(canvas.width).toBe(200);
+    expect(pdf.renders).toBeGreaterThan(renders);
+  });
+
+  it('lays the text of a page that waited its turn once its drawing is called off, as when the browser is zoomed', async () => {
+    const media = stubMatchMedia(false);
+    vi.stubGlobal('devicePixelRatio', 1);
+    pdf.stepwise = true;
+    pdf.pages = [['One'], ['Two'], ['Three']];
+    render(<PdfReader src="/rules/x.pdf" title="X rules" />);
+    await screen.findAllByRole('group');
+    await flush();
+    // One page is drawn at a time; the text of every page waits for its image.
+    expect(pdf.rendered).toHaveLength(1);
+    expect(screen.queryByText('Two')).not.toBeInTheDocument();
+    expect(screen.queryByText('Three')).not.toBeInTheDocument();
+    vi.stubGlobal('devicePixelRatio', 1.5);
+    await act(async () => media.set(false));
+    await flush();
+    // The drawings that were waiting are gone, and their text no longer waits for them.
+    expect(screen.getByText('Two')).toBeInTheDocument();
+    expect(screen.getByText('Three')).toBeInTheDocument();
+    // A drawing called off before its turn is taken out of the queue, never started: page 2 was asked for
+    // by its text and its new drawing, not by the old one.
+    expect(pdf.pageAsks.filter((n) => n === 2)).toHaveLength(2);
   });
 
   it('draws the pages again for a new pixel ratio, as when the browser is zoomed', async () => {
@@ -768,6 +826,18 @@ describe('PdfReader', () => {
       view: { rerender: (ui: React.ReactElement) => void },
       jump: { page: number; key: string; quote?: string },
     ) => act(async () => view.rerender(<PdfReader src="/rules/x.pdf" title="X rules" jump={jump} />));
+
+    it('rings no page whose jump was left for another before its image was drawn', async () => {
+      let paint = () => {};
+      pdf.paint = new Promise<void>((resolve) => {
+        paint = resolve;
+      });
+      const view = await openAt([['One'], ['Two'], ['Three']], { page: 2, key: key() });
+      await jumpTo(view, { page: 3, key: key() });
+      await act(async () => paint());
+      await flush();
+      expect(ringed()).toEqual(['3']);
+    });
 
     it('names each page with the count, so focus on one says where it is', async () => {
       await open([['One'], ['Two']]);
@@ -1202,6 +1272,51 @@ describe('PdfReader', () => {
         await vi.waitFor(() => expect(said()).toHaveTextContent('Page 2. Highlighted: If you roll a 7, nobody…'));
       });
 
+      it('keeps the passage of the jump it is on when the text of an earlier jump comes in late', async () => {
+        let late = () => {};
+        pdf.slowText = 2;
+        pdf.textUntil = new Promise<void>((resolve) => {
+          late = resolve;
+        });
+        const view = await openAt([['Setup is quick.'], ['Trade with the bank at four to one.'], ROBBER[1]], {
+          page: 2,
+          key: key(),
+          quote: 'Trade with the bank at four to one',
+        });
+        await jumpTo(view, { page: 3, key: key(), quote: QUOTE });
+        await flush();
+        expect(cites()).toEqual(PASSAGE);
+        await act(async () => late());
+        await flush();
+        expect(cites()).toEqual(PASSAGE);
+      });
+
+      it('says nothing more once a passage said at the landing is cleared by a search', async () => {
+        await openAt(ROBBER, { page: 2, key: key(), quote: QUOTE });
+        await vi.waitFor(() => expect(said()).toHaveTextContent('Page 2. Highlighted: If you roll a 7, nobody…'));
+        await search('robber');
+        await flush();
+        expect(cites()).toEqual([]);
+        expect(said()).toHaveTextContent(/^Page 2\. Highlighted: If you roll a 7, nobody…$/);
+      });
+
+      it('says nothing more once a passage said after the landing is cleared by a search', async () => {
+        let text = () => {};
+        pdf.slowText = 2;
+        pdf.textUntil = new Promise<void>((resolve) => {
+          text = resolve;
+        });
+        await openAt(ROBBER, { page: 2, key: key(), quote: QUOTE });
+        await vi.waitFor(() => expect(said()).toHaveTextContent(/^Page 2$/));
+        await act(async () => text());
+        await flush();
+        await vi.waitFor(() => expect(said()).toHaveTextContent(/^Highlighted: If you roll a 7, nobody…$/));
+        await search('robber');
+        await flush();
+        expect(cites()).toEqual([]);
+        expect(said()).toHaveTextContent(/^Highlighted: If you roll a 7, nobody…$/);
+      });
+
       it('marks nothing, and only rings the page, when too few of the words are there', async () => {
         await openAt(ROBBER, { page: 2, key: key(), quote: 'Trade with the bank at four to one' });
         expect(cites()).toEqual([]);
@@ -1382,6 +1497,28 @@ describe('PdfReader', () => {
         act(() => resize(200));
         await flush();
         expect(scrolled).toHaveLength(1);
+      });
+
+      it('does not bring a passage up for a jump that was taken over because an earlier one was waiting to', async () => {
+        let text = () => {};
+        pdf.slowText = 2;
+        pdf.textUntil = new Promise<void>((resolve) => {
+          text = resolve;
+        });
+        marksAt(2000);
+        // The first jump lands with no passage marked yet: it would bring the passage up when it is.
+        const view = await openAt(ROBBER, { page: 2, key: key(), quote: QUOTE });
+        // The second is left to the visitor, who scrolls it away.
+        const again = jumpTo(view, { page: 2, key: key(), quote: QUOTE });
+        top = (p) => (p === '2' ? 400 : 0);
+        await again;
+        await act(async () => {
+          window.dispatchEvent(new Event('touchstart'));
+        });
+        await act(async () => text());
+        await flush();
+        expect(cites()).toHaveLength(2);
+        expect(scrolled.filter((s) => (s.options as { block?: string } | undefined)?.block === 'center')).toEqual([]);
       });
 
       it('leaves the scroll to someone who took it over', async () => {
@@ -1623,6 +1760,47 @@ describe('PdfReader', () => {
       await act(async () => read());
       await flush();
       expect(pdf.textLayers).toBe(1);
+    });
+
+    it('lays one text layer, not two, when the width changes while the text of a page now far away is read', async () => {
+      let read = () => {};
+      pdf.slowText = 1;
+      pdf.textUntil = new Promise<void>((resolve) => {
+        read = resolve;
+      });
+      pdf.pages = [['One']];
+      render(<PdfReader src="/rules/x.pdf" title="X rules" />);
+      await screen.findAllByRole('group');
+      await flush();
+      // The page goes far from the screen: no drawing holds the text layer back, which keeps its place.
+      act(() => observers[0]([{ isIntersecting: false }]));
+      await flush();
+      act(() => resize(200));
+      await flush();
+      await act(async () => read());
+      await flush();
+      expect(pdf.textLayers).toBe(1);
+    });
+
+    it('puts no text layer from before a width change on the page when its drawing ends after it', async () => {
+      let finish = () => {};
+      pdf.layerHolds = [
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+      ];
+      pdf.pages = [['Only page']];
+      render(<PdfReader src="/rules/x.pdf" title="X rules" />);
+      await screen.findAllByRole('group');
+      await flush();
+      act(() => resize(200));
+      await flush();
+      expect(pdf.textLayers).toBe(2);
+      await act(async () => finish());
+      await flush();
+      // The words are found in the layer now on the page, not the one called off.
+      await search('only');
+      expect(document.querySelectorAll('mark').length).toBeGreaterThan(0);
     });
 
     it('says where a jump went once, though the scroll was taken over and the page drawn after', async () => {

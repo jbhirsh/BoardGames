@@ -558,6 +558,128 @@ describe('Wishlist engagement', () => {
     expect(purpose.compareDocumentPosition(first)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
+  describe('with the filter driven from outside', () => {
+    function Driver({ hidden }: { hidden?: boolean }) {
+      const { dispatch } = useFilter();
+      return (
+        <>
+          <button onClick={() => dispatch({ type: 'SET_SEARCH', payload: 'the' })}>search the</button>
+          <button onClick={() => dispatch({ type: 'SET_SEARCH', payload: 'zombie' })}>search zombie</button>
+          <button onClick={() => dispatch({ type: 'SET_SEARCH', payload: 'fec' })}>search fec</button>
+          {hidden === undefined ? <Wishlist /> : <Wishlist hidden={hidden} />}
+        </>
+      );
+    }
+    const renderDriven = (url: string, hidden?: boolean) =>
+      render(
+        <MemoryRouter initialEntries={[url]}>
+          <GamesProvider>
+            <FilterProvider>
+              <WishlistProvider>
+                <Driver hidden={hidden} />
+              </WishlistProvider>
+            </FilterProvider>
+          </GamesProvider>
+        </MemoryRouter>,
+      );
+
+    it('is showing, and the anchor, when it is not told to hide', async () => {
+      mockVotes({});
+      const { container } = renderDriven('/?c=want');
+      await screen.findByText(WISHLIST[0].name);
+      const section = container.querySelector('section.wishlist')!;
+      expect(section).not.toHaveAttribute('hidden');
+      expect(section).toHaveAttribute('id', 'collection');
+      expect(screen.getByRole('heading', { name: 'Wishlist' })).toBeVisible();
+      expect(screen.getByRole('heading', { name: 'Wishlist' })).toHaveAttribute('tabindex', '-1');
+      expect(screen.getByRole('group', { name: 'Which games to show' })).toBeInTheDocument();
+    });
+
+    it('counts one game as "1 game"', async () => {
+      mockVotes({});
+      renderDriven('/?c=want');
+      await screen.findByText(WISHLIST[0].name);
+      fireEvent.click(screen.getByText('search zombie'));
+      expect(await screen.findByText('1 game')).toBeInTheDocument();
+      expect(screen.queryByText('1 games')).not.toBeInTheDocument();
+    });
+
+    it('takes up the votes cast when the filter changes, though not while they are cast', async () => {
+      const zombie = WISHLIST.find((w) => w.name === 'Zombie Burrito')!;
+      const ids = () =>
+        Array.from(document.querySelectorAll('[data-item-id]')).map((el) => el.getAttribute('data-item-id'));
+      mockVotes({ splendor: 3 }, [], [], { voted: 9 });
+      renderDriven('/?c=want&s=votes&v=grid');
+      const vote = await screen.findByRole('button', { name: 'Vote for Zombie Burrito (0 votes)' });
+      await waitFor(() => expect(vote).toBeEnabled());
+      expect(ids()[0]).toBe('splendor');
+      fireEvent.click(vote);
+      await screen.findByRole('button', { name: 'Voted for Zombie Burrito (9 votes)' });
+      expect(ids()[0]).toBe('splendor');
+
+      fireEvent.click(screen.getByText('search the'));
+      await waitFor(() => expect(ids()[0]).toBe(zombie.id));
+      expect(ids()).not.toContain('splendor');
+    });
+
+    it('takes up the votes cast when the filter changes to as many other games', async () => {
+      const ids = () =>
+        Array.from(document.querySelectorAll('[data-item-id]')).map((el) => el.getAttribute('data-item-id'));
+      mockVotes({ nemesis: 5 }, [], [], { voted: 9 });
+      renderDriven('/?c=want&s=votes&v=grid&q=inf');
+      const vote = await screen.findByRole('button', { name: 'Vote for Zombie Burrito (0 votes)' });
+      await waitFor(() => expect(vote).toBeEnabled());
+      expect(ids()).toEqual(['nemesis', 'zombie-burrito']);
+      fireEvent.click(vote);
+      await screen.findByRole('button', { name: 'Voted for Zombie Burrito (9 votes)' });
+      expect(ids()).toEqual(['nemesis', 'zombie-burrito']);
+
+      fireEvent.click(screen.getByText('search fec'));
+      await waitFor(() => expect(ids()).toEqual(['zombie-burrito', 'blood-on-the-clocktower']));
+    });
+
+    describe('keeping its heading under the sticky bar', () => {
+      const stickyBar = (height: number) => {
+        const bar = document.createElement('div');
+        bar.setAttribute('data-sticky-header', '');
+        Object.defineProperty(bar, 'offsetHeight', { value: height });
+        document.body.append(bar);
+        return bar;
+      };
+
+      it('scrolls back when a filter change leaves it above the bar', async () => {
+        const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+        const bar = stickyBar(60);
+        try {
+          mockVotes({});
+          renderDriven('/?c=want');
+          await screen.findByText(WISHLIST[0].name);
+          expect(scrollTo).not.toHaveBeenCalled();
+          fireEvent.click(screen.getByText('search zombie'));
+          await screen.findByText('1 game');
+          expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'instant' });
+        } finally {
+          bar.remove();
+        }
+      });
+
+      it('leaves the page alone while it is hidden', async () => {
+        const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+        const bar = stickyBar(60);
+        try {
+          mockVotes({});
+          renderDriven('/?c=want', true);
+          await waitFor(() => expect(document.querySelector('[data-item-id]')).not.toBeNull());
+          fireEvent.click(screen.getByText('search zombie'));
+          await waitFor(() => expect(document.querySelectorAll('[data-item-id]')).toHaveLength(1));
+          expect(scrollTo).not.toHaveBeenCalled();
+        } finally {
+          bar.remove();
+        }
+      });
+    });
+  });
+
   describe('Share wishlist', () => {
     let writeText: ReturnType<typeof vi.fn>;
     let originalClipboard: PropertyDescriptor | undefined;

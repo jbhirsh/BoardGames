@@ -5,6 +5,13 @@ import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
 import { CollectionFixture } from './helpers/GamesFixture';
 import type { GamesData } from '../context/gamesContextValue';
 import { SHELF } from './helpers/collection';
+import { unlockSound } from '../client/tableSound';
+
+// A tap on a Love Letter heart unlocks the sound; the real function runs.
+vi.mock('../client/tableSound', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../client/tableSound')>();
+  return { ...actual, unlockSound: vi.fn(actual.unlockSound) };
+});
 
 function renderPage(path: string, games: Partial<GamesData> = {}) {
   return render(
@@ -1134,6 +1141,40 @@ describe('Love Letter', () => {
     expect(screen.queryByLabelText('Player 3 name')).not.toBeInTheDocument();
     // Two are left: no player can be removed.
     expect(screen.queryByRole('button', { name: /^Remove/ })).not.toBeInTheDocument();
+  });
+
+  it('takes the removed player’s own tokens with them, from a setup saved with tokens', () => {
+    localStorage.setItem(
+      'gameroom:score:love-letter',
+      JSON.stringify({ names: ['Ana', 'Ben', 'Cy'], tokens: [0, 0, 2], saved: false }),
+    );
+    renderPage('/score/love-letter');
+    click('Remove Ben');
+    save();
+    expect(tokenOf('Ana')).toHaveAccessibleName('Ana has 0 of 6 tokens');
+    expect(tokenOf('Cy')).toHaveAccessibleName('Cy has 2 of 6 tokens');
+    expect(JSON.parse(localStorage.getItem('gameroom:score:love-letter')!)).toEqual({
+      names: ['Ana', 'Cy'],
+      tokens: [0, 2],
+      saved: true,
+    });
+  });
+
+  it('unlocks the sound on a tap of a heart', () => {
+    renderPage('/score/love-letter');
+    save();
+    vi.mocked(unlockSound).mockClear();
+    give('Player 1');
+    expect(unlockSound).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps room for a remove button on the add row only while one shows on the name rows', () => {
+    renderPage('/score/love-letter');
+    const addRow = () => screen.getByRole('button', { name: 'Add a player' }).closest('li')!;
+    expect(addRow().children).toHaveLength(1);
+    click('Add a player');
+    expect(screen.getAllByRole('button', { name: /^Remove/ })).toHaveLength(3);
+    expect(addRow().children).toHaveLength(2);
   });
 
   it('asks before New game while a game is under way, not before one is over or not begun', () => {

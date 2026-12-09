@@ -274,6 +274,24 @@ describe('the setup card on the rules page', () => {
     expect(screen.getByRole('button', { name: /^Set up, done/ })).toHaveFocus();
   });
 
+  it('takes no focus when the page opens', () => {
+    renderRules('/rules/bananagrams?p=4');
+    expect(setupButton()).not.toHaveFocus();
+    expect(document.body).toHaveFocus();
+  });
+
+  it('leaves focus alone when something else has it as the count is picked', () => {
+    renderRules('/rules/bananagrams?p=4');
+    fireEvent.click(setupButton());
+    fireEvent.click(screen.getByRole('button', { name: 'Players: 4. Change' }));
+    const elsewhere = document.body.appendChild(document.createElement('button'));
+    elsewhere.focus();
+    fireEvent.click(within(screen.getByRole('group', { name: 'Players' })).getByRole('button', { name: '5' }));
+    expect(setupButton()).not.toHaveFocus();
+    expect(elsewhere).toHaveFocus();
+    elsewhere.remove();
+  });
+
   it('is done again on a visit when every line was ticked, without opening', () => {
     window.localStorage.setItem('gameroom:setup:bananagrams', JSON.stringify(['bunch', 'tiles@4', 'split']));
     renderRules('/rules/bananagrams?p=4');

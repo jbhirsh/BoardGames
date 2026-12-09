@@ -329,6 +329,14 @@ describe('the poll page', () => {
     expect(await screen.findByText(/The games didn't load/)).toBeInTheDocument();
   });
 
+  it('holds back its list, and its no-votes note, until the games are in', async () => {
+    answers({ Poll: () => ({ poll: poll({ ballots: [] }) }) });
+    renderPage(LOADING);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Friday night' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Loading the poll')).toBeInTheDocument();
+    expect(screen.queryByText(/No votes yet/)).not.toBeInTheDocument();
+  });
+
   it('drops a game the collection no longer has, and shows one a friend added with who added it', async () => {
     answers({
       Poll: () => ({

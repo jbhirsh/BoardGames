@@ -11,7 +11,29 @@ const row = (n: string) => (
   </tr>
 );
 
+const keyedRow = (n: string) => (
+  <tr key={n}>
+    <td>{n}</td>
+  </tr>
+);
+
 describe('GroupedRows', () => {
+  it('keys each group by its own name, so React tells them apart', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const view = (keys: ('a' | 'b')[]) => (
+      <table>
+        <tbody>
+          <GroupedRows groups={keys.map((key) => ({ key, items: [key] }))} labels={labels} columns={2} row={keyedRow} />
+        </tbody>
+      </table>
+    );
+    const { rerender } = render(view(['a', 'b']));
+    const b = screen.getByText('Group B');
+    rerender(view(['b']));
+    expect(screen.getByText('Group B')).toBe(b);
+    expect(error.mock.calls).toEqual([]);
+  });
+
   it('puts each group under a heading row across the table', () => {
     render(
       <table>
@@ -51,6 +73,6 @@ describe('GroupedRows', () => {
     );
     expect(document.querySelector('.list-group-row')).toBeNull();
     expect([...document.querySelectorAll('tr')].map((tr) => tr.textContent)).toEqual(['1', '2']);
-    expect(error).not.toHaveBeenCalled();
+    expect(error.mock.calls).toEqual([]);
   });
 });

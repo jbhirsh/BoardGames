@@ -44,6 +44,23 @@ function renderCells(overrides: Partial<Props> = {}, onRowClick = vi.fn()) {
 }
 
 describe('TableRowCells', () => {
+  it('takes no focus when it draws, however many keywords it has', () => {
+    renderCells({ kw: ['strategy', 'abstract', 'family', 'party'] });
+    expect(screen.getAllByRole('button', { pressed: false })).toHaveLength(4);
+    expect(document.body).toHaveFocus();
+  });
+
+  it('says "Arriving" under the name only for a game on its way, with its date when it has one', () => {
+    const { unmount } = renderCells();
+    expect(screen.queryByText(/^Arriving/)).not.toBeInTheDocument();
+    unmount();
+    const bare = renderCells({ arriving: '' });
+    expect(screen.getByText(/^Arriving/)).toHaveTextContent(/^Arriving$/);
+    bare.unmount();
+    renderCells({ arriving: '2026-12-02' });
+    expect(screen.getByText(/^Arriving /)).toHaveTextContent(/^Arriving \S+/);
+  });
+
   it('shows at most four keyword tiles: three and a "+N" that opens the rest and moves focus onto them', () => {
     renderCells({ kw: ['strategy', 'abstract', 'family', 'party', 'word'] });
     const tags = () => screen.getAllByRole('button', { pressed: false });

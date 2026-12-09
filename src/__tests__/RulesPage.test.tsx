@@ -38,6 +38,7 @@ vi.mock('../components/PdfReader', async () => {
       warm,
       onFail,
       actions,
+      failNote,
     }: {
       src: string;
       title: string;
@@ -45,6 +46,7 @@ vi.mock('../components/PdfReader', async () => {
       warm?: readonly { src: string; page: number }[];
       onFail?: (src: string) => void;
       actions?: import('react').ReactNode;
+      failNote?: import('react').ReactNode;
     }) {
       if (reader.broken !== null && src.includes(reader.broken)) throw new Error('reader broke');
       useEffect(() => {
@@ -65,15 +67,16 @@ vi.mock('../components/PdfReader', async () => {
           data-warm={warm?.map((w) => `${w.src}:${w.page}`).join(' ')}
         >
           {actions}
+          {failNote}
         </section>
       );
     },
   };
 });
 
-function renderAt(path: string) {
+function renderAt(path: string, over: Partial<React.ComponentProps<typeof CollectionFixture>> = {}) {
   return render(
-    <CollectionFixture>
+    <CollectionFixture {...over}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route
@@ -779,6 +782,8 @@ describe("RulesPage's reader", () => {
       expect(await screen.findByText(/couldn’t be shown here/)).toBeInTheDocument();
       expect(screen.queryByText(NOT_SAVED)).not.toBeInTheDocument();
       expect(screen.getByRole('link', { name: DOWNLOAD })).toBeInTheDocument();
+      // One HEAD for each reader, the second's answering for its own failure too.
+      expect(fetchSpy.mock.calls.filter(([, init]) => init?.method === 'HEAD')).toHaveLength(2);
     });
 
     it('pays no heed to the saved check of a tab left before it answered', async () => {
@@ -1000,6 +1005,7 @@ describe("RulesPage's reader", () => {
       );
       ask();
       await screen.findByRole('link', { name: 'Base game p. 5' });
+      await act(async () => {});
       expect(screen.getByRole('region', { name: 'Cities & Knights rules' })).toHaveAttribute('data-warm', '');
     } finally {
       reader.fails = false;
@@ -1267,6 +1273,7 @@ describe("RulesPage's reader", () => {
       await act(async () => {});
       expect(screen.queryByRole('button', { name: /^Save/ })).not.toBeInTheDocument();
       expect(screen.queryByText(/Sav(ed|ing)/)).not.toBeInTheDocument();
+      expect(document.querySelector('.rules-save')).toBeNull();
     });
 
     it('offers to save a large rulebook in the toolbar, described by its size, without waiting for the HEAD', async () => {
@@ -1281,6 +1288,19 @@ describe("RulesPage's reader", () => {
       // in the header.
       expect(screen.getByRole('banner')).not.toContainElement(button);
       expect(links()).toContainElement(button);
+    });
+
+    it('points the button at the download size only where the build knows one', async () => {
+      vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}));
+      savedHere();
+      // Its size unknown, a small one is asked to save at once, and the worker says it still waits for a tap.
+      worker({ saving: () => ['unsaved'] });
+      const seven = SHELF.find((g) => g.slug === '7-wonders')!;
+      renderAt('/rules/7-wonders', {
+        collection: SHELF.map((g) => (g === seven ? { ...g, rulesBytes: undefined } : g)),
+      });
+      const button = await saveButton();
+      expect(button).not.toHaveAttribute('aria-describedby');
     });
 
     it('saves it on a tap, saying it is saving and then that it is saved', async () => {
@@ -1606,6 +1626,75 @@ describe("RulesPage's pieces", () => {
     const asked = heads(spy).filter((url) => url === '/rules/catan.pdf').length;
     await act(async () => catan.fail());
     expect(heads(spy).filter((url) => url === '/rules/catan.pdf').length).toBeGreaterThan(asked);
+  });
+
+  it.each([
+    ['a network that answers', true, /couldn’t be shown here/],
+    ['one that does not', false, /Not saved on this device yet/],
+  ])(
+    'judges a late failure of an earlier reader of the same rulebook by a HEAD of its own, on %s',
+    async (_name, answers, note) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      reader.broken = null;
+      // HEADs: the first reader's, the retry's (both answered), then the late failure's own.
+      let sent = 0;
+      const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+        sent += 1;
+        if (sent > 2 && !answers) throw new TypeError('Failed to fetch');
+        return { ok: true, headers: new Headers() } as Response;
+      });
+      renderWith('/rules/catan');
+      await screen.findByRole('region', { name: 'Catan rules' });
+      const first = reader.failers.find((f) => f.src === '/rules/catan.pdf')!;
+      await act(async () => first.fail());
+      await screen.findByText(/couldn’t be shown here/);
+      // The network returns: another reader, with a HEAD of its own.
+      act(() => {
+        window.dispatchEvent(new Event('online'));
+      });
+      await screen.findByRole('region', { name: 'Catan rules' });
+      expect(heads(spy)).toHaveLength(2);
+
+      await act(async () => first.fail());
+      await screen.findByText(note);
+      expect(heads(spy)).toHaveLength(3);
+    },
+  );
+
+  it('lets a failure be judged only by its own answer, not by an earlier one that comes in late', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    reader.broken = null;
+    headWith();
+    controlledBy();
+    // The first question of the saved copy waits; the second is answered at once.
+    let release: () => void = () => {};
+    let armed = false;
+    vi.stubGlobal('caches', {
+      match: async () => {
+        if (armed) {
+          armed = false;
+          await new Promise<void>((resolve) => (release = resolve));
+        }
+        return undefined;
+      },
+    });
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    try {
+      renderWith('/rules/catan');
+      await screen.findByRole('region', { name: 'Catan rules' });
+      const fail = reader.failers.find((f) => f.src === '/rules/catan.pdf')!;
+      armed = true;
+      await act(async () => fail.fail());
+      await act(async () => fail.fail());
+      await screen.findByText(/couldn’t be shown here/);
+      // The browser goes offline, then the first answer comes in: it is not this failure's.
+      online.mockReturnValue(false);
+      await act(async () => release());
+      expect(screen.getByText(/couldn’t be shown here/)).toBeInTheDocument();
+      expect(screen.queryByText(/Not saved on this device yet/)).not.toBeInTheDocument();
+    } finally {
+      delete (navigator as { serviceWorker?: unknown }).serviceWorker;
+    }
   });
 
   it('says no more of a failure than it knows, once the tab is left for one that is not there', async () => {

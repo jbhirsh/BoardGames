@@ -8,6 +8,8 @@ import PlayerScorePad, { ScoreSheet, type PadPlayer } from '../components/Player
 
 const reveal = vi.hoisted(() => vi.fn<(strip: HTMLElement, el: HTMLElement) => void>());
 vi.mock('../client/revealInStrip', () => ({ revealInStrip: reveal }));
+const fanfare = vi.hoisted(() => vi.fn<() => void>());
+vi.mock('../client/tableSound', () => ({ playFanfare: fanfare }));
 
 interface Pl extends PadPlayer {
   score: string;
@@ -399,5 +401,59 @@ describe('ScoreSheet', () => {
     expect(cells[0].className).not.toBe(cells[1].className);
     expect(cells[2].className).not.toBe(cells[3].className);
     expect(cells[4].className).not.toBe(cells[5].className);
+  });
+
+  it('names a winner with no name by their seat, and says "win" for a tie', () => {
+    render(
+      <ScoreSheet
+        players={[
+          { id: 1, name: 'A' },
+          { id: 2, name: ' ' },
+          { id: 3, name: 'C' },
+        ]}
+        rows={[{ key: 'r', label: 'Row', cells: ['1', '5', '5'] }]}
+        totals={['1', '5', '5']}
+        places={['3rd', '1st', '1st']}
+        won={[false, true, true]}
+        unit="points"
+      />,
+    );
+    expect(screen.getByText('Player 2 and C win.')).toBeInTheDocument();
+  });
+
+  const sheet = (won: boolean[]) => (
+    <ScoreSheet
+      players={[
+        { id: 1, name: 'A' },
+        { id: 2, name: 'B' },
+      ]}
+      rows={[{ key: 'r', label: 'Row', cells: ['1', '2'] }]}
+      totals={['1', '2']}
+      places={['2nd', '1st']}
+      won={won}
+      unit="points"
+    />
+  );
+
+  it('says "wins" for one winner, with their total, and plays the fanfare once', () => {
+    fanfare.mockClear();
+    render(sheet([false, true]));
+    expect(screen.getByText('B wins.')).toBeInTheDocument();
+    expect(screen.getByText('2 points')).toBeInTheDocument();
+    expect(fanfare).toHaveBeenCalledTimes(1);
+  });
+
+  it('crowns a winner in the first seat', () => {
+    fanfare.mockClear();
+    render(sheet([true, false]));
+    expect(screen.getByText('A wins.')).toBeInTheDocument();
+    expect(fanfare).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no banner and plays no fanfare when nobody has won', () => {
+    fanfare.mockClear();
+    render(sheet([false, false]));
+    expect(screen.queryByText(/wins?\.$/)).not.toBeInTheDocument();
+    expect(fanfare).not.toHaveBeenCalled();
   });
 });
