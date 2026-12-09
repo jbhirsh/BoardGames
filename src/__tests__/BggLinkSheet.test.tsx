@@ -37,6 +37,14 @@ function open(props: { current?: number } = {}) {
   return { onPick, onClose, field, search };
 }
 
+describe('BggLinkSheet submit', () => {
+  it('keeps the page where it is when the search is sent', () => {
+    stubGraphql({ PreviewGame: () => ({ previewGame: { outcome: 'NO_MATCH', details: null, matches: null } }) });
+    const { field } = open();
+    expect(fireEvent.submit(field.closest('form')!)).toBe(false);
+  });
+});
+
 describe('BggLinkSheet', () => {
   it('searches a game named only in digits as a name, not as a BoardGameGeek id', async () => {
     const spy = stubGraphql({

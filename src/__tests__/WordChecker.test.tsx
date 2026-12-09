@@ -127,6 +127,10 @@ describe('WordChecker', () => {
     await waitFor(() => {
       expect(screen.getByText('Not a valid word')).toBeInTheDocument();
     });
+    // Only a valid word has a meaning to look up, and an invalid one has no notes at all.
+    expect(screen.queryByText('Looking up the meaning…')).not.toBeInTheDocument();
+    expect(screen.queryByText('Checking the dictionary…')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
   });
 
   it('calls a word invalid when Wiktionary has it, but only as something unplayable', async () => {

@@ -600,6 +600,27 @@ describe('AdminPanel', () => {
       expect(decide).toMatchObject({ art: { imageId: 11, zoom: 0.5, x: 0.5, y: 0.2 }, details: FARAWAY_STORED });
     });
 
+    it('drops the cover it was picked for when the corrected name finds no game', async () => {
+      const spy = mockApi(
+        [PENDING[0]],
+        {},
+        byGame({ Root: { outcome: 'FOUND', details: FARAWAY }, Nowhere: { outcome: 'NO_MATCH' } }),
+        COVERS,
+      );
+      renderPanel();
+      const row = (await screen.findByText(/from Alex/)).closest('li')!;
+      await pickCover(row, 'Faraway (2023), the main image');
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+      fireEvent.change(nameBox('Alex', 'Root'), { target: { value: 'Nowhere' } });
+      fireEvent.click(lookUpButton('Alex', 'Root'));
+      expect(await screen.findByText(/had no match for “Nowhere”/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Approve Nowhere' }));
+      expect(await screen.findByText('Nothing waiting.')).toBeInTheDocument();
+      const decide = sent(spy).find((b) => b.op === 'DecideSuggestion')!;
+      expect(decide).toMatchObject({ game: 'Nowhere' });
+      expect(decide).not.toHaveProperty('art');
+    });
+
     it('corrects a misspelt name: sets the old preview aside, looks the new one up, and approves it under that name', async () => {
       const MISSPELT = { id: 'sug-3', game: 'Arkham Horry', name: 'Robin', note: '' };
       const ARKHAM = {

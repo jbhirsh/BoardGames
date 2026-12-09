@@ -95,6 +95,16 @@ describe('CollectionAdminControls', () => {
     ).toBeChecked();
   });
 
+  it('closes the edit sheet on Close and Cancel, and opens it again from the pencil', () => {
+    renderControls(moved());
+    for (const closer of ['Close', 'Cancel']) {
+      fireEvent.click(screen.getByRole('button', { name: 'Edit Root' }));
+      const sheet = screen.getByRole('dialog', { name: 'Edit Root' });
+      fireEvent.click(within(sheet).getByRole('button', { name: closer }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+    }
+  });
+
   it.each([
     [moved(), 'Remove Root from Coming Soon?'],
     [moved({ status: 'OWNED', arriving: null }), 'Remove Root from the collection?'],

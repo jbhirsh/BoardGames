@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { act, render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent, within } from '@testing-library/react';
 import { stubResizeObserver } from './helpers/stubResizeObserver';
 import { AuthContext } from '../context/authContextValue';
 import { MemoryRouter } from 'react-router';
@@ -87,6 +87,27 @@ describe('WishlistCard', () => {
     expect(second.container.querySelector('.card-kw')).toContainElement(
       screen.getByRole('button', { name: /1 award, show which/ }),
     );
+  });
+
+  it('keeps the name out of the tab order but focusable, and draws a tag row only for tags, or an award with no art', () => {
+    const art = '/images/wishlist/x.jpg';
+    const { container, unmount } = renderCard({ item: { ...testItem, img: art, kw: [] } });
+    expect(screen.getByRole('heading', { level: 4 })).toHaveAttribute('tabindex', '-1');
+    expect(container.querySelector('.card-kw')).toBeNull();
+    unmount();
+    const tagged = renderCard({ item: { ...testItem, img: art } });
+    const tags = tagged.container.querySelector('.card-kw')!;
+    expect(tags).toBeInTheDocument();
+    expect(tags.querySelector('.awards')).toBeNull();
+    expect(within(tags as HTMLElement).getAllByRole('button')).toHaveLength(2);
+  });
+
+  it('names the base game of an expansion, and says nothing without one', () => {
+    const { unmount } = renderCard();
+    expect(screen.queryByText(/^Expansion for/)).toBeNull();
+    unmount();
+    renderCard({ item: { ...testItem, expands: 'Catan' } });
+    expect(screen.getByText(/^Expansion for Catan/)).toBeInTheDocument();
   });
 
   it('uses an h4 by default and an h3 when asked, so flat lists keep heading order', () => {
@@ -226,6 +247,12 @@ describe('WishlistCard More', () => {
       'aria-expanded',
       'true',
     );
+  });
+
+  it('has no More when the blurb is one sentence with spaces around it', () => {
+    renderCard({ item: { ...testItem, desc: '  A padded sentence.  ' } });
+    expect(screen.getByText('A padded sentence.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^More about/ })).not.toBeInTheDocument();
   });
 
   it('has no More when the blurb is one sentence', () => {

@@ -43,6 +43,18 @@ describe('GameActions', () => {
     },
   );
 
+  it('keeps its tool labels on show unless told to draw icons only', () => {
+    renderRouted(
+      <FilterProvider>
+        <GameActions game={sevenWondersGame} variant="card" />
+      </FilterProvider>,
+    );
+    expect(screen.getByText('Score')).not.toHaveClass('sr-only');
+    cleanup();
+    renderActions(sevenWondersGame, 'card', vi.fn(), true);
+    expect(screen.getByText('Score')).toHaveClass('sr-only');
+  });
+
   it('offers the word checker on its game only', () => {
     expect(renderActions(bananagramsGame, 'card').names()).toEqual([
       'Play Bananagrams',

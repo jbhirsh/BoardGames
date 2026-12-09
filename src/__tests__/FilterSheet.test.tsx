@@ -91,11 +91,30 @@ describe('the filter bar on a phone', () => {
     expect(filtersButton()).toHaveTextContent('Filters · 3');
   });
 
+  it('is a dialog the page can focus but Tab skips, and shows no count while the collection is still out', () => {
+    render(
+      <MemoryRouter>
+        <CollectionFixture collectionStatus="loading" collection={[]}>
+          <FilterProvider>
+            <WishlistFixture>
+              <FilterBar />
+            </WishlistFixture>
+          </FilterProvider>
+        </CollectionFixture>
+      </MemoryRouter>,
+    );
+    fireEvent.click(filtersButton());
+    expect(sheet()).toHaveAttribute('tabindex', '-1');
+    expect(within(sheet()).getByRole('button', { name: 'Show games' })).toBeInTheDocument();
+  });
+
   it('folds a group shut with a count of its chosen keywords, and opens it again', () => {
     renderBar('/?k=party,word');
     fireEvent.click(filtersButton());
     const who = within(sheet()).getByRole('button', { name: /^Good for/ });
     expect(who).toHaveTextContent('1');
+    // A group with none chosen shows no count, not a 0.
+    expect(within(sheet()).getByRole('button', { name: /^How/ })).not.toHaveTextContent('0');
     fireEvent.click(who);
     expect(who).toHaveAttribute('aria-expanded', 'false');
     expect(within(sheet()).queryByRole('button', { name: 'Party' })).not.toBeInTheDocument();

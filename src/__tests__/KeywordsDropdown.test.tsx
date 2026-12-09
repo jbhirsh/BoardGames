@@ -54,6 +54,13 @@ describe('KeywordsDropdown', () => {
     const { pill } = renderPill();
     expect(pill.querySelector('svg')).toHaveClass('text-blue');
     expect(pill).toHaveAttribute('aria-expanded', 'false');
+    expect(pill).not.toHaveClass('active');
+  });
+
+  it('is not styled active even with keywords chosen', () => {
+    const { pill } = renderPill({}, '/?k=word,party');
+    expect(pill).toHaveAccessibleName('Keywords 2 keywords');
+    expect(pill).not.toHaveClass('active');
   });
 
   it('asks to open or close when pressed', () => {

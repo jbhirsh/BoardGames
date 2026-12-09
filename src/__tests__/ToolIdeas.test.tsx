@@ -37,6 +37,7 @@ describe('ToolIdeas', () => {
     expect(within(section()).getByText('Looking for ideas…')).toBeInTheDocument();
     const cards = await within(section()).findAllByRole('listitem');
     expect(cards).toHaveLength(2);
+    expect(screen.queryByText('Looking for ideas…')).not.toBeInTheDocument();
     expect(operations(spy).map((op) => [op.operationName, op.variables])).toEqual([
       ['ToolIdeas', { id: 'lost-cities' }],
     ]);
