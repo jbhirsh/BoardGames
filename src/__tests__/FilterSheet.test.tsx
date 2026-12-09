@@ -73,7 +73,12 @@ describe('the filter bar on a phone', () => {
     // Sort and length are two pills, the player count a box, the keywords three open groups.
     expect(within(sheet()).getByRole('button', { name: /^Sort/ })).toBeInTheDocument();
     expect(within(sheet()).getByRole('button', { name: /^Time/ })).toBeInTheDocument();
-    expect(within(sheet()).getByRole('textbox', { name: 'Number of players' })).toBeInTheDocument();
+    const box = within(sheet()).getByRole('textbox', { name: 'Number of players' });
+    // iOS's own number keypad types it: no pad of ours opens, as on the desktop.
+    expect(box).toHaveAttribute('inputmode', 'numeric');
+    expect(box).toHaveAttribute('pattern', '[0-9]*');
+    fireEvent.focus(box);
+    expect(within(sheet()).queryByRole('group', { name: 'Number of players pad' })).not.toBeInTheDocument();
     expect(within(sheet()).getAllByRole('button', { expanded: true })).toHaveLength(3);
     expect(within(sheet()).getByRole('button', { name: `Show ${SHELF.length} games` })).toBeInTheDocument();
     // Nothing to clear yet.

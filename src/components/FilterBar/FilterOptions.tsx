@@ -1,6 +1,7 @@
 import { useFilter } from '../../context/useFilter';
 import { DUR_LABELS, KEYWORD_GROUPS, KW, SORT_OPTIONS, TIME_BUDGETS } from '../../data/keywords';
 import { sortAllowed } from '../../utils/filterState';
+import { MAX_PLAYERS } from '../../utils/playersPad';
 import { KeywordIcon, TimeOptionIcon } from '../KeywordIcon';
 import { tapTargetClass } from '../sharedClasses';
 import RadioOptions from './RadioOptions';
@@ -56,25 +57,27 @@ export function SortOptions({ onPicked }: PickProps) {
   );
 }
 
-/** The most players the filter counts; the top reads "10+". */
-const MAX_PLAYERS = 10;
-
-/** The player count's input: a blue "Any" until a number is typed over it, from a number pad. */
-export function PlayersInput({ className, id }: { className: string; id?: string }) {
+/** The player count's input: a blue "Any" until a number is typed over it, or picked on the pad that opens from it. */
+export function PlayersInput({ className, id, onOpen }: { className: string; id?: string; onOpen?: () => void }) {
+  // With a pad of our own beside it (the desktop's), the system keypad stays away; the phone's sheet leaves it to iOS.
   const { state, dispatch } = useFilter();
   const n = state.players;
   return (
     <input
       id={id}
       type="text"
-      inputMode="numeric"
-      pattern="[0-9]*"
+      inputMode={onOpen ? 'none' : 'numeric'}
+      pattern={onOpen ? undefined : '[0-9]*'}
       aria-label="Number of players"
       placeholder="Any"
       // The grey Any is only a hint: it goes while the field has focus, so the cursor isn't drawn over it.
       className={`${className} focus:placeholder:text-transparent`}
       value={n === 0 ? '' : String(n)}
-      onFocus={(e) => e.currentTarget.select()}
+      onFocus={(e) => {
+        e.currentTarget.select();
+        onOpen?.();
+      }}
+      onClick={onOpen}
       onChange={(e) => {
         const digits = e.target.value.replace(/\D/g, '');
         dispatch({ type: 'SET_PLAYERS', payload: Math.min(MAX_PLAYERS, Number(digits)) });
@@ -83,7 +86,7 @@ export function PlayersInput({ className, id }: { className: string; id?: string
   );
 }
 
-/** The phone sheet's player count: one rounded box. 16px as iOS zooms into smaller text; the grey Any stays small. */
+/** The phone sheet's player count: one rounded box, typed on iOS's own number keypad. 16px as iOS zooms into smaller text; the grey Any stays small. */
 export function PlayersBox() {
   const id = useId();
   return (

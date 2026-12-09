@@ -18,6 +18,33 @@ test('the home page lists the whole collection', async ({ page }) => {
   }
 });
 
+test('the Players pill opens a number pad that sets the count, and typing still works', async ({ page }) => {
+  await page.goto('/');
+  const box = page.getByRole('textbox', { name: 'Number of players' });
+  await box.click();
+  const pad = page.getByRole('group', { name: 'Number of players pad' });
+  await expect(pad).toBeVisible();
+  // Its three columns of 40px keys stay side by side: an unsized popup squeezed them into the pill's half width.
+  expect((await pad.boundingBox())?.width).toBe(146);
+  await pad.getByRole('button', { name: '2', exact: true }).click();
+  await expect(page).toHaveURL(/\/\?p=2$/);
+  await expect(box).toHaveValue('2');
+  await expect(box).toBeFocused();
+  await expect(pad).toBeVisible();
+  await box.press('Backspace');
+  await box.pressSequentially('3');
+  await expect(page).toHaveURL(/\/\?p=3$/);
+  await expect(pad.getByRole('button', { name: '3', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await box.press('Enter');
+  await expect(pad).toBeHidden();
+  await box.click();
+  await page.keyboard.press('Escape');
+  await expect(pad).toBeHidden();
+  await box.click();
+  await page.getByRole('heading', { level: 1 }).click();
+  await expect(pad).toBeHidden();
+});
+
 test('players and time filters narrow the list and survive a reload', async ({ page }) => {
   await page.goto('/');
   await expect(

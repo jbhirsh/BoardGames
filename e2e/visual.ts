@@ -1327,6 +1327,24 @@ group('MORE', [
     },
   },
   {
+    // The desktop's Players pill with its number pad open; the phone has no pad of ours (iOS's own keypad types the
+    // count), so its shot is the Filters sheet with the Players box focused.
+    name: 'players-pad',
+    open: async (page) => {
+      await page.goto('/');
+      await collectionIn(page);
+      const phone = (page.viewportSize()?.width ?? 0) <= 520;
+      if (phone) {
+        await page.getByRole('button', { name: /^Filters/ }).click();
+        await expect(page.getByRole('dialog', { name: 'Filters' })).toBeVisible();
+        await page.getByRole('textbox', { name: 'Number of players' }).focus();
+        return;
+      }
+      await page.getByRole('textbox', { name: 'Number of players' }).click();
+      await expect(page.getByRole('group', { name: 'Number of players pad' })).toBeVisible();
+    },
+  },
+  {
     name: 'details-open',
     open: async (page) => {
       await page.goto('/');
