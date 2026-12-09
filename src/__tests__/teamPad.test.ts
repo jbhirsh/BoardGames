@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TEAM_GAMES } from '../data/scoreCalculators';
+import { TEAM_GAMES, type TeamGameRules } from '../data/scoreCalculators';
 import { bandFor, emptyTurn, freshSave, readTeamSave, teamStanding, turnPoints } from '../utils/teamPad';
 
 const taboo = TEAM_GAMES.taboo;
@@ -154,5 +154,55 @@ describe('a saved game', () => {
   it("reads Poetry's two-player turns, three kinds like the teams'", () => {
     const save = { ...freshSave(poetry), two: true, draft: emptyTurn(poetry, true) };
     expect(readTeamSave('poetry-for-neanderthals', save)).toEqual(save);
+  });
+});
+
+describe('with rules of its own', () => {
+  const custom: TeamGameRules = {
+    name: 'Custom',
+    unit: 'points',
+    seconds: 30,
+    turns: 2,
+    turnsLabel: 'Turns',
+    kinds: [
+      { id: 'a', label: 'A', note: '', points: 1, to: 'self' },
+      { id: 'b', label: 'B', note: '', points: 2, to: 'other' },
+    ],
+    rules: [],
+    twoPlayer: {
+      turnsLabel: 'Turns as Poet',
+      rules: [],
+      kinds: [
+        { id: 'a', label: 'A', note: '', points: 1, to: 'self' },
+        { id: 'b', label: 'B', note: '', points: 2, to: 'other' },
+        { id: 'c', label: 'C', note: '', points: 1, to: 'minus' },
+      ],
+    },
+  };
+
+  it('multiplies what goes to the other team by what each is worth', () => {
+    expect(turnPoints(custom, false, [0, 3])).toEqual({ own: 0, other: 6 });
+  });
+
+  it('gives a team game the other team its points, and a two-player slate none', () => {
+    expect(teamStanding(custom, false, 2, [[1, 3]]).scores).toEqual([1, 6]);
+    expect(teamStanding(custom, true, 2, [[1, 3, 0]]).scores).toEqual([1, 0]);
+  });
+
+  it('starts a fresh game with a turn as long as the team kinds, not the two-player ones', () => {
+    expect(freshSave(custom).draft).toEqual([0, 0]);
+    expect(freshSave(custom).two).toBe(false);
+  });
+});
+
+describe('a saved game with names that are not a pair of strings in an array', () => {
+  it('refuses a list of names that is not exactly two', () => {
+    expect(readTeamSave('taboo', { ...freshSave(taboo), names: ['a', 'b', 'c'] })).toBeNull();
+    expect(readTeamSave('taboo', { ...freshSave(taboo), names: ['a'] })).toBeNull();
+  });
+
+  it('refuses names that are a two-letter string', () => {
+    const fresh = { ...freshSave(taboo), names: 'ab' };
+    expect(readTeamSave('taboo', fresh)).toBeNull();
   });
 });

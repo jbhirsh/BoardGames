@@ -46,6 +46,15 @@ describe('the issue for an idea', () => {
     );
   });
 
+  it('adds the full stop when a stop or mark sits inside the text but not at its end', () => {
+    const body = ideaBody('Lost Cities', {
+      name: 'Tracker',
+      does: 'Scores 3.5 points a card',
+      why: 'Why? Hard to recall',
+    });
+    expect(body).toContain('- Scores 3.5 points a card.\n- Why? Hard to recall.\n');
+  });
+
   it('stops at 1500 characters, far under the limit on a link', () => {
     const body = ideaBody('Lost Cities', { ...IDEA, does: 'Shows totals '.repeat(200) });
     expect(body).toHaveLength(1500);

@@ -8,6 +8,8 @@ import {
   authSession,
   authUser,
   authVerification,
+  bggInfo,
+  fillInRuns,
   games,
   meta,
   ownerAwards,
@@ -15,11 +17,17 @@ import {
   pollGames,
   polls,
   rateLimits,
+  rulebookText,
   rulebooks,
   subGames,
   suggestions,
   toolIdeas,
   votes,
+  writeUpDrafts,
+  GAME_SOURCES,
+  GAME_STATUSES,
+  SUB_GAME_KINDS,
+  TOOL_POSSIBLE,
   SUGGESTION_SOURCES,
   SUGGESTION_STATUSES,
 } from '../../api/_db/schema';
@@ -304,6 +312,64 @@ describe('the committed migrations', () => {
   it('type a suggestion’s status and source by the lists their CHECKs hold', () => {
     expect(suggestions.status.enumValues).toEqual([...SUGGESTION_STATUSES]);
     expect(suggestions.source.enumValues).toEqual([...SUGGESTION_SOURCES]);
+  });
+
+  it('type a game’s status and source, a sub-game’s kind and a tool idea’s verdict by their lists', () => {
+    expect(games.status.enumValues).toEqual([...GAME_STATUSES]);
+    expect(games.source.enumValues).toEqual([...GAME_SOURCES]);
+    expect(subGames.kind.enumValues).toEqual([...SUB_GAME_KINDS]);
+    expect(toolIdeas.possible.enumValues).toEqual([...TOOL_POSSIBLE]);
+  });
+
+  it('start a sub-game’s write-up empty, a tool idea undismissed, and number tool ideas by the database', () => {
+    expect(subGames.detail.default).toEqual([]);
+    expect(toolIdeas.dismissed.default).toBe(false);
+    expect(toolIdeas.id.primary).toBe(true);
+    expect(toolIdeas.id).toMatchObject({ autoIncrement: true });
+  });
+
+  it('point the rulebook text, drafts, fill-in runs and tool ideas at the row they belong to', () => {
+    const target = (table: Parameters<typeof getTableConfig>[0]) => {
+      const [fk] = getTableConfig(table).foreignKeys;
+      return getTableConfig(fk.reference().foreignTable).name;
+    };
+    expect(target(rulebookText)).toBe('rulebooks');
+    expect(target(writeUpDrafts)).toBe('games');
+    expect(target(fillInRuns)).toBe('games');
+    expect(target(toolIdeas)).toBe('games');
+  });
+
+  it('delete a user’s sessions, accounts and passkeys with the user, and keep sign-in’s times as dates', () => {
+    for (const table of [authSession, authAccount, authPasskey]) {
+      const [fk] = getTableConfig(table).foreignKeys;
+      expect(getTableConfig(fk.reference().foreignTable).name, getTableConfig(table).name).toBe('auth_user');
+      expect(fk.onDelete, getTableConfig(table).name).toBe('cascade');
+    }
+    const when = new Date('2030-01-01T00:00:00Z');
+    for (const column of [
+      authAccount.accessTokenExpiresAt,
+      authAccount.refreshTokenExpiresAt,
+      authVerification.expiresAt,
+    ]) {
+      expect(column.mapFromDriverValue(when.getTime()), column.name).toEqual(when);
+      expect(column.mapToDriverValue(when), column.name).toBe(when.getTime());
+    }
+  });
+
+  it('read the columns kept as JSON, booleans and times back as the values the code writes', () => {
+    const when = new Date('2030-01-01T00:00:00Z');
+    expect(rulebooks.inSite.default).toBe(false);
+    expect(rulebooks.inSite.mapFromDriverValue(1)).toBe(true);
+    expect(toolIdeas.dismissed.mapFromDriverValue(0)).toBe(false);
+    expect(authPasskey.backedUp.mapFromDriverValue(1)).toBe(true);
+    expect(authSession.expiresAt.mapFromDriverValue(when.getTime())).toEqual(when);
+    expect(writeUpDrafts.sections.mapFromDriverValue('[{"a":1}]')).toEqual([{ a: 1 }]);
+    expect(writeUpDrafts.unsourced.mapFromDriverValue('[["x"]]')).toEqual([['x']]);
+    expect(bggInfo.honours.mapFromDriverValue('[{"name":"n"}]')).toEqual([{ name: 'n' }]);
+    expect(getTableConfig(bggInfo).name).toBe('bgg_info');
+    expect(getTableConfig(bggInfo).columns.map((c) => c.name)).toEqual(
+      expect.arrayContaining(['bgg_id', 'name', 'summary', 'honours', 'weight', 'honours_from']),
+    );
   });
 
   it('keep a passkey’s creation time as a date', async () => {

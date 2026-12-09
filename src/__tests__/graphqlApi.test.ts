@@ -247,6 +247,31 @@ describe('limits on a request', () => {
   });
 });
 
+describe('the response around every answer', () => {
+  const SESSION = JSON.stringify({ query: '{ session { admin } }' });
+  const post = { method: 'POST', headers: { 'content-type': 'application/json' }, body: SESSION };
+
+  it('marks only a query over GET as never to be cached, not a POST', async () => {
+    const api = api$();
+    const res = await api.fetch('/api/graphql', post);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBeNull();
+  });
+
+  it('serves no landing page to a browser opening the endpoint', async () => {
+    const res = await api$().fetch('/api/graphql', { headers: { accept: 'text/html' } });
+    expect(res.headers.get('content-type') ?? '').not.toContain('text/html');
+    expect(await res.text()).not.toMatch(/<html|GraphiQL|Yoga/i);
+  });
+
+  it('answers a request whose Node request has no socket', async () => {
+    const api = api$();
+    const yoga = createApi(() => api.deps);
+    const res = await yoga.fetch('https://games.example/api/graphql', post, { req: { headers: {} } });
+    expect(await res.json()).toEqual({ data: { session: { admin: false } } });
+  });
+});
+
 describe('the games query', () => {
   it('answers anyone over GET with the CSRF header, the same whether or not the owner is signed in', async () => {
     const api = api$();
@@ -573,6 +598,7 @@ describe('the emailed approve and deny links', () => {
       emailedSuggestion: { suggestion: { game: 'Wingspan', status: 'DENIED' }, preview: null },
     });
     expect(lookup).not.toHaveBeenCalled();
+    expect(res.errors).toEqual([]);
   });
 
   it('refuses a mistyped link and a bad corrected name', async () => {

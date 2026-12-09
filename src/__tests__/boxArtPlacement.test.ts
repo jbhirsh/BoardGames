@@ -85,6 +85,8 @@ describe('zoomed and moved', () => {
     expect(moved(...TALL, place, 0, -10).y).toBe(1);
     expect(moved(...TALL, place, 0, 10).y).toBe(0);
     expect(canMove(...TALL, place)).toBe(true);
+    // A wide cover fills the height and overflows only along the width.
+    expect(canMove(...WIDE, place)).toBe(true);
     expect(canMove(...SQUARE, place)).toBe(false);
     expect(canMove(...TALL, { ...place, zoom: 0 })).toBe(false);
   });

@@ -27,6 +27,19 @@ describe('ownCovers', () => {
     expect(covers).toHaveLength(SHELF.length - 2);
   });
 
+  it('takes only a whole file name under art/, as a webp', () => {
+    const [first, second, third, ...rest] = SHELF;
+    const covers = ownCovers([
+      { ...first, img: '/art/x.webp.exe' },
+      { ...second, img: '/art/x.webp?v=2' },
+      { ...third, img: '/art/x.webp' },
+      ...rest,
+    ]);
+    expect(covers.map((c) => c.id)).not.toContain(first.slug);
+    expect(covers.map((c) => c.id)).not.toContain(second.slug);
+    expect(covers.map((c) => c.id)).toContain(third.slug);
+  });
+
   it('keeps a still row of the favourites', () => {
     expect(STILL_COUNT).toBe(FAVOURITES.length);
   });

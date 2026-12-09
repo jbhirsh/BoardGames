@@ -12,6 +12,11 @@ describe('inferSectionFromEdit', () => {
     expect(at(4, 90, ['strategy'])).toBe('strategy');
     expect(at(4, 150, [])).toBe('strategy');
   });
+
+  it('calls a strategy game heavy from 120 minutes, not 119', () => {
+    expect(at(4, 120, ['strategy'])).toBe('heavy');
+    expect(at(4, 119, ['strategy'])).toBe('strategy');
+  });
 });
 
 describe('inferGroup', () => {
