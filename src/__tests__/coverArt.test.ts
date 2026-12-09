@@ -233,4 +233,46 @@ describe('cutCover as framed by the owner', () => {
       expect([near(await at(webp, 6, 200), RED), near(await at(webp, 393, 200), BLUE)]).toEqual([true, true]);
     }
   });
+
+  /** Whether each channel of `got` is within `by` of `want`: a flat colour, as a lossy webp keeps it. */
+  const within = (got: Rgb, want: Rgb, by = 14) => got.every((v, i) => Math.abs(v - want[i]!) <= by);
+
+  it('weights the ring colour by each edge strip: its own colour, by its area', async () => {
+    const edges = await picture(60, 90, (x, y) =>
+      y < 3 ? [255, 0, 0] : y >= 87 ? [0, 0, 255] : x < 3 ? [0, 255, 0] : x >= 57 ? [255, 255, 0] : [50, 50, 50],
+    );
+    // Strips of 180, 180, 252 and 252 px: red and yellow give 128 of red, green and yellow 149 of green, red 53 of blue.
+    expect(within(await at(await framed({ zoom: 0, x: 0.5, y: 0.5 }, edges), 10, 200), [128, 149, 53])).toBe(true);
+  });
+
+  it('takes a ring three pixels deep, fewer on a narrow cover', async () => {
+    // Its outermost pixel is red and the two inside it blue: a ring of three reads a third red.
+    const deep = await picture(20, 30, (x, y) => {
+      const d = Math.min(x, y, 19 - x, 29 - y);
+      return d === 0 ? [220, 0, 0] : d < 3 ? [0, 0, 220] : WHITE;
+    });
+    expect(within(await at(await framed({ zoom: 0, x: 0.5, y: 0.5 }, deep), 10, 200), [73, 0, 147])).toBe(true);
+    // 5 px across holds a ring of two: its middle column, red among green, stays out of the strips.
+    const narrow = await picture(5, 40, (x) => (x === 2 ? RED : GREEN));
+    expect(near(await at(await framed({ zoom: 0, x: 0.5, y: 0.5 }, narrow), 10, 200), GREEN)).toBe(true);
+    expect(within(await at(await framed({ zoom: 0, x: 0.5, y: 0.5 }, narrow), 10, 200), GREEN, 20)).toBe(true);
+  });
+
+  it('colours the border of a cover too small for side strips', async () => {
+    // 6 x 4 has a ring of two: no height left for the sides.
+    const small = await picture(6, 4, () => RED);
+    expect(within(await at(await framed({ zoom: 0, x: 0.5, y: 0.5 }, small), 200, 10), RED, 20)).toBe(true);
+    // 1 x 2 has a ring of one, not none.
+    const thin = await picture(1, 2, () => RED);
+    expect(within(await at(await framed({ zoom: 0, x: 0.5, y: 0.5 }, thin), 10, 200), RED, 20)).toBe(true);
+  });
+
+  it('cuts the part of an overflowing cover that shows, at the place it frames', async () => {
+    const webp = await framed({ zoom: 1, x: 0.25, y: 0.25 });
+    // The cover is 800 x 1200 here: 100 px in from its left and 200 px down, which is green down to its 30th px and blue below.
+    expect(near(await at(webp, 5, 100), GREEN)).toBe(true);
+    expect(near(await at(webp, 395, 100), GREEN)).toBe(true);
+    expect(near(await at(webp, 5, 300), BLUE)).toBe(true);
+    expect(near(await at(webp, 395, 300), BLUE)).toBe(true);
+  });
 });

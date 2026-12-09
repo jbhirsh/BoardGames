@@ -70,6 +70,30 @@ describe('parseEditions', () => {
   });
 });
 
+describe('parseEditions on sparse markup', () => {
+  const wrap = (inner: string) => `<versions><item type="boardgameversion" id="1">${inner}</item></versions>`;
+
+  it('reads an edition with no name, year or links as empty, with no year key', () => {
+    expect(parseEditions(wrap(''))).toStrictEqual([{ name: '', english: false, image: '', thumbnail: '' }]);
+  });
+
+  it('reads a name tag with no value, and links with no type or no value', () => {
+    const xml = wrap(
+      `<name type="primary" /><link id="3" value="English" /><link type="language" id="4" /><yearpublished value="2001" />`,
+    );
+    expect(parseEditions(xml)).toStrictEqual([{ name: '', year: 2001, english: false, image: '', thumbnail: '' }]);
+  });
+
+  it('reads a year with other attributes before its value', () => {
+    expect(parseEditions(wrap('<yearpublished type="x" value="1999" />'))[0]).toMatchObject({ year: 1999 });
+  });
+
+  it('counts only a language link as a language', () => {
+    const xml = wrap('<link type="boardgamepublisher" id="5" value="English" />');
+    expect(parseEditions(xml)[0]).toMatchObject({ english: false });
+  });
+});
+
 describe('mainImageId', () => {
   it("is the game's own picture, read before its editions", () => {
     expect(mainImageId(answer([{ id: 1 }], 777))).toBe(777);
@@ -110,6 +134,34 @@ describe('selectCovers', () => {
       .replace(/https:\/\/cf\.geekdo-images\.com/g, 'https://evil.example')
       .replace('</versions>', `${edition({ id: 2, pic: 2 }).replace(/pic2\.jpg/g, 'x.jpg')}</versions>`);
     expect(selectCovers(xml)).toEqual([]);
+  });
+
+  it('keeps editions of the same year, or all without one, in the order listed', () => {
+    const names = (editions: Edition[]) => selectCovers(answer(editions)).map((c) => c.name);
+    expect(
+      names([
+        { id: 1, name: 'A', year: 2000, pic: 41 },
+        { id: 2, name: 'B', year: 2000, pic: 42 },
+        { id: 3, name: 'C', year: 2000, pic: 43 },
+        { id: 4, name: 'D', year: 2000, pic: 44 },
+      ]),
+    ).toEqual(['A', 'B', 'C', 'D']);
+    expect(
+      names([
+        { id: 1, name: 'A', pic: 41 },
+        { id: 2, name: 'B', pic: 42 },
+        { id: 3, name: 'C', pic: 43 },
+      ]),
+    ).toEqual(['A', 'B', 'C']);
+  });
+
+  it('gives a cover with no year no year key at all', () => {
+    expect(selectCovers(answer([{ id: 1 }]))[0]).toStrictEqual({
+      imageId: 1,
+      thumbnail: img(1, 'thumb'),
+      name: 'Edition',
+      main: false,
+    });
   });
 
   it('stops at the most it offers', () => {
@@ -182,5 +234,42 @@ describe('fetchCovers', () => {
     expect(await ask(() => big).result).toEqual({ outcome: 'unavailable' });
     const declared = new Response('small', { headers: { 'content-length': String(VERSIONS_MAX_BYTES + 1) } });
     expect(await ask(() => declared).result).toEqual({ outcome: 'unavailable' });
+  });
+
+  it('reads an answer exactly at the cap, declared or streamed', async () => {
+    const exact = 'x'.repeat(VERSIONS_MAX_BYTES);
+    expect(await ask(() => new Response(exact)).result).toEqual({ outcome: 'none' });
+    const declared = new Response('small', { headers: { 'content-length': String(VERSIONS_MAX_BYTES) } });
+    expect(await ask(() => declared).result).toEqual({ outcome: 'none' });
+  });
+
+  it('is unavailable, without a cause, for a 200 with no body at all', async () => {
+    expect(await ask(() => new Response(null, { status: 200 })).result).toEqual({ outcome: 'unavailable' });
+  });
+
+  it('answers a refusal, a queued answer or an error status that has no body to cancel', async () => {
+    expect(await ask(() => new Response(null, { status: 403 })).result).toEqual({ outcome: 'refused', status: 403 });
+    expect(await ask(() => new Response(null, { status: 503 })).result).toEqual({ outcome: 'unavailable' });
+    const request = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 202 }))
+      .mockResolvedValueOnce(new Response(answer([{ id: 1 }])));
+    expect(await fetchCovers(1, 't', request, AbortSignal.timeout(5000))).toMatchObject({ outcome: 'found' });
+  });
+
+  it('cancels the body of a refused, queued or failed answer', async () => {
+    const cancelled = async (status: number) => {
+      const res = new Response('body', { status });
+      const cancel = vi.spyOn(res.body!, 'cancel');
+      await fetchCovers(
+        1,
+        't',
+        vi.fn<typeof fetch>(async () => res),
+        AbortSignal.timeout(5000),
+      );
+      return cancel.mock.calls.length;
+    };
+    expect(await cancelled(401)).toBe(1);
+    expect(await cancelled(503)).toBe(1);
   });
 });

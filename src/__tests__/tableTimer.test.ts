@@ -116,6 +116,12 @@ describe('a timer read back from storage', () => {
       length: 60,
       leftMs: 0,
     });
+    // A full minute left is as much as a minute-long timer can hold.
+    expect(readTimer({ status: 'paused', length: 60, leftMs: 60_000 })).toStrictEqual({
+      status: 'paused',
+      length: 60,
+      leftMs: 60_000,
+    });
   });
 
   it('returns every state it can write', () => {
