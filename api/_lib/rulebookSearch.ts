@@ -89,13 +89,37 @@ export async function findRulebook(deps: FindDeps, id: string): Promise<Found> {
   return { found: true, line: `Found: ${best.host}, ${SOURCE_WORDS[best.source].toLowerCase()}`, candidates };
 }
 
+/** One turn of the Find conversation: the user's or the model's. */
+type Turn = { role: 'user' | 'assistant'; content: string | Anthropic.ContentBlockParam[] };
+
+/**
+ * `messages` with a cache breakpoint on the last block of the last message, so
+ * what a request sends is read back from cache (a tenth of the price) by the
+ * next request that starts with the same text: the next turn of a growing
+ * conversation, or the next try of the same request. The breakpoint
+ * must sit after all the stable text, so it goes last; a string becomes a text
+ * block to carry it. Returns copies and leaves `messages` alone.
+ */
+export function cacheLastBlock(messages: Turn[]): Turn[] {
+  const last = messages.at(-1);
+  if (last === undefined) return messages;
+  const blocks: Anthropic.ContentBlockParam[] =
+    typeof last.content === 'string' ? [{ type: 'text', text: last.content }] : [...last.content];
+  const end = blocks.at(-1);
+  if (end === undefined || end.type === 'thinking' || end.type === 'redacted_thinking') return messages;
+  // The API refuses a breakpoint on an empty text block.
+  if (end.type === 'text' && end.text === '') return messages;
+  blocks[blocks.length - 1] = { ...end, cache_control: { type: 'ephemeral' } };
+  return [...messages.slice(0, -1), { ...last, content: blocks }];
+}
+
 /** The search's whole limit, short of the function's, so a slow one is written as a failure; it only ends a hang. */
 const SEARCH_MS = 200_000;
 
 /** The real search: Claude with its web tools and the one report tool, as `client` is signed in. */
 export function realSearch(client: Anthropic, sourcesIn: Sources = sources as Sources) {
   return async (wanted: Wanted): Promise<unknown> => {
-    const messages: Anthropic.MessageParam[] = [{ role: 'user', content: findPrompt(wanted) }];
+    const messages: Turn[] = [{ role: 'user', content: findPrompt(wanted) }];
     // One limit for every turn, leaving the PDF fetch and the store write after it room inside the function's own.
     const signal = AbortSignal.timeout(SEARCH_MS);
     for (let turn = 0; turn < MAX_TURNS; turn++) {
@@ -126,7 +150,8 @@ export function realSearch(client: Anthropic, sourcesIn: Sources = sources as So
               input_schema: REPORT_SCHEMA as unknown as Anthropic.Tool.InputSchema,
             },
           ],
-          messages,
+          // Each turn resends the whole conversation, web pages and all: cache it, so the next turn reads it back.
+          messages: cacheLastBlock(messages),
         },
         { signal },
       );
