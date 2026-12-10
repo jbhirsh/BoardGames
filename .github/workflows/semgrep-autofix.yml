@@ -1,178 +1,67 @@
-# Weekly Semgrep scan → Claude autofix. The PR check (code-security.yml's
-# Semgrep job) catches a finding before it merges, but a new registry rule
-# matching already-merged code only shows up here — nothing else turns it
-# into a fix. This closes that loop the same way
-# claude-autofix.yml does for review threads: scan, then hand real findings to
-# Claude to fix, validate against the full CI suite, and open ONE consolidated
-# PR (never one per finding).
-#
-# Runs on the shared Monday 06:00 UTC sweep cadence (code-security.yml,
-# weekly-audit.yml, Dependabot), so all robot output lands together on
-# Monday morning. Scans with the free Semgrep CLI (--config auto) rather than the
-# platform API, so no SEMGREP_APP_TOKEN is needed; zero findings means the
-# Claude step never runs and the job costs a couple of CLI minutes.
-#
-# PRs opened with the default Actions token don't trigger pull_request
-# workflows (recursion guard), so after opening the PR the agent dispatches
-# CI onto the branch via `gh workflow run ci.yml` — workflow_dispatch is
-# exempt from the guard, and the check runs land on the PR's head commit.
-# Claude Review, mutation, and Code Security still don't run on dispatched CI;
-# the full CI command set also runs in-job before anything is pushed.
-name: Semgrep Autofix
+name: Semgrep autofix
 
+# Semgrep on main, with Claude to fix what it finds (ci#290). Code
+# Security's Semgrep job fails a pull request with a finding, for its author
+# to fix; a new registry rule matching code already merged shows up only on
+# main. This scans main with jbhirsh/ci's semgrep action, as Code Security
+# does, and hands a failed scan's report to jbhirsh/ci's scheduled-autofix
+# workflow: a draft PR with a fix the scan passes on, or an issue. A false
+# positive is allowlisted in jbhirsh/ci's semgrep/scan.ts, never with
+# `nosemgrep` or `.semgrepignore`.
+#
+# Its own workflow, not a job of Code Security: that one runs on every pull
+# request, Dependabot's included, where a job asking for write permissions
+# fails the whole run. Monday 06:00 UTC, with the weekly audit and
+# Dependabot, and by hand.
+#
+# This is the canonical copy every app holds (sync/manifest.json); change it
+# in jbhirsh/ci, never in an app.
 on:
   schedule:
     - cron: "0 6 * * 1"
   workflow_dispatch:
 
 concurrency:
-  group: semgrep-autofix
+  group: ${{ github.workflow }}
   cancel-in-progress: false
-
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 permissions:
   contents: read
 
 jobs:
-  scan-and-fix:
-    name: Scan and fix
+  semgrep:
+    name: Semgrep
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      contents: write
-      pull-requests: write
-      issues: write
-      # Lets the agent `gh workflow run ci.yml` on its branch so the PR gets
-      # real CI checks despite the Actions-token recursion guard.
-      actions: write
-      # claude-code-action exchanges an OIDC token for the Claude GitHub App's
-      # token before it starts; without this every run that has work to do
-      # fails with "Could not fetch an OIDC token".
-      id-token: write
+    timeout-minutes: 15
+    outputs:
+      findings: ${{ steps.semgrep.outputs.findings }}
+      allowed: ${{ steps.semgrep.outputs.allowed }}
     steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
+      - id: semgrep
+        uses: jbhirsh/ci/semgrep@main
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-
-      - name: Run Semgrep
-        id: semgrep
-        run: |
-          pipx install semgrep
-          semgrep scan --config auto --json --output semgrep-findings.json
-          COUNT=$(jq '.results | length' semgrep-findings.json)
-          echo "Findings: $COUNT"
-          jq -r '.results[] | "\(.check_id) \(.path):\(.start.line)"' semgrep-findings.json || true
-          echo "count=$COUNT" >> "$GITHUB_OUTPUT"
-
-      # Only needed by the fix step's validation commands (lint, tsc, vitest,
-      # build), so zero-finding weeks skip the install entirely.
-      - name: Install dependencies for validation
-        if: steps.semgrep.outputs.count != '0'
-        run: npm ci
-
-      - uses: anthropics/claude-code-action@v1
-        if: steps.semgrep.outputs.count != '0'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          # Signs in by workload identity federation (the Anthropic Console's
-          # Workload identity): the job's OIDC token for a short-lived Claude
-          # API token, so no secret is stored. These IDs aren't secret.
-          anthropic_federation_rule_id: fdrl_011yy4LgkpgNokhLaLnYCdhF
-          anthropic_organization_id: 22970ab4-b9f2-4f4b-a7d7-d2e0bab4fcac
-          anthropic_service_account_id: svac_012datm3gmcLfqiZFCNtjUX3
-          anthropic_workspace_id: wrkspc_01BGBfmbM5MmdUCtdd3FDzWY
-          # No track_progress here: the action only accepts it on
-          # pull_request/issue events, where it has a comment thread to update.
-          # This workflow runs on schedule/workflow_dispatch, so setting it
-          # fails the run before the agent starts.
-          prompt: |
-            REPO_DIR: ${{ github.workspace }}
-            REPO: ${{ github.repository }}
-
-            `semgrep-findings.json` at the repo root holds this week's Semgrep
-            scan of main. Each entry in `.results[]` has `check_id`, `path`,
-            `start.line`, `end.line`, and `extra.message` / `extra.severity`.
-            Turn the real findings into ONE consolidated fix PR.
-
-            ## Step 1 — triage every finding
-
-            Read the code around each finding and classify it REAL or FALSE
-            POSITIVE. Judge against how this codebase actually works (e.g. a
-            "tainted path" finding on a value already validated against
-            SLUG_RE at the boundary is a false positive — this repo validates
-            at boundaries by design: the shared rules' "Validate only at
-            boundaries").
-
-            NEVER "fix" a finding by adding `// nosemgrep`, creating or
-            editing `.semgrepignore`, or weakening any config — suppressions
-            are banned in this repo. A finding is either fixed in code or
-            reported as a false positive; there is no third option.
-
-            ## Step 2 — fix the REAL findings
-
-            Create a branch `semgrep-autofix-$(date -u +%Y-%m-%d)`. Apply the
-            minimum correct change for every real finding — no drive-by
-            refactors. If a fix changes behavior in reducer actions, filter
-            utilities, or API handlers, add or extend a unit test in
-            `src/__tests__/` (per-file coverage threshold is 80% lines).
-
-            ## Step 3 — validate exactly like CI
-
-            Dependencies are already installed (`npm ci` ran before this
-            step). Run, in order, and fix any regression before pushing:
-              - `npm run lint`
-              - `npm run format:check` (`npm run format` rewrites what it flags)
-              - `npm run depcruise` (skip if this script doesn't exist yet)
-              - `npm run typecheck`
-              - `npx vitest run --coverage`
-              - `npm run build`
-
-            NEVER use `--no-verify`.
-
-            ## Step 4 — one clean commit, one PR
-
-            Squash all work into ONE commit: imperative subject ≤72 chars,
-            body explaining why, ending with the trailer
-            `Co-Authored-By: Claude <noreply@anthropic.com>`.
-
-            Push the branch and open a single PR with `gh pr create`. The
-            body must contain:
-              - a table: finding (check_id, file:line) → what the fix was
-              - a "False positives" section: each skipped finding with one
-                sentence of reasoning, so a human can decide whether to
-                allowlist it upstream in jbhirsh/ci's semgrep/scan.ts
-              - a note that CI was dispatched onto the branch (see below)
-                and that Claude Review / mutation / Code Security don't run on
-                dispatched CI
-
-            Immediately after the PR is created, dispatch the real CI suite
-            onto the branch so the PR gets checks (PRs opened with the
-            Actions token don't trigger pull_request workflows, but
-            workflow_dispatch is exempt from that guard):
-
-            ```
-            gh workflow run ci.yml --ref "$(git branch --show-current)"
-            ```
-
-            `semgrep-findings.json` is untracked scratch output — never
-            `git add` it (and never `git add -A` / `git add .`).
-
-            ## Step 5 — if NOTHING is real
-
-            If every finding is a false positive, open NO pull request.
-            Instead open (or update, if one is already open with the same
-            title) an issue titled "Semgrep triage: false positives to
-            allowlist" listing each finding and why it doesn't apply, so a
-            human can allowlist them in jbhirsh/ci's semgrep/scan.ts (EXCLUDED_RULES) and future
-            runs go quiet.
-          claude_args: |
-            --max-turns 80
-            --allowedTools "Read,Edit,Write,Glob,Grep,Task,Bash(git:*),Bash(npm:*),Bash(npx:*),Bash(gh:*),Bash(jq:*),Bash(date:*)"
+  # Only for findings: a scan that failed to install spends no pass.
+  autofix:
+    name: Autofix
+    needs: semgrep
+    if: ${{ failure() && needs.semgrep.outputs.findings != '' && needs.semgrep.outputs.findings != '0' }}
+    uses: jbhirsh/ci/.github/workflows/scheduled-autofix.yml@main
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+      id-token: write
+    secrets:
+      bot_pr_token: ${{ secrets.BOT_PR_TOKEN }}
+    with:
+      name: semgrep
+      label: semgrep
+      task_from: ci
+      task: semgrep/autofix.md
+      report_artifact: semgrep-report
+      report_file: semgrep-report.md
+      allowed: ${{ needs.semgrep.outputs.allowed }}
+      refused: "**/.semgrepignore"
+      refused_lines: nosemgrep
+      recheck: node "$CI_DIR/semgrep/scan.ts"
+      recheck_setup: semgrep
