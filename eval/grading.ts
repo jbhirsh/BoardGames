@@ -114,7 +114,10 @@ export function gradeContains(expected: string, answer: string): boolean {
 // Case-insensitive to match the other graders — model output casing is not stable.
 // The pattern is the golden set's own, never a user's. `search` takes it as a
 // pattern string, wrapped in a case-insensitive group, and throws a SyntaxError
-// for one that does not compile, as `new RegExp` did.
+// for one that does not compile, as `new RegExp` did (which Semgrep's
+// detect-non-literal-regexp blocks). Node 24's V8 mis-matches a `(?i:)` group
+// holding two `{0,3}` runs (`5\W{0,3}6\W{0,3}p` misses "5-6 Player"), where
+// `\W*`, `{1,3}` and the `i` flag all match: write a golden pattern with `*`.
 export function gradeRegex(pattern: string, answer: string): boolean {
   return answer.search(`(?i:${pattern})`) !== -1;
 }
