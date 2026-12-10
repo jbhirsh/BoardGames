@@ -3,7 +3,7 @@
 // tools job would give it (the game's row, its description and its
 // rulebooks' text in their tabs' order, put together by writeUpSource() as the
 // site does, the tools the site already has for it, no issue and no idea seen
-// before), has Claude Sonnet 5.5 judge each answer (eval/tools/grading.ts says
+// before), has the shared judge (eval/judge.ts) grade each answer (eval/tools/grading.ts says
 // how), prints a scorecard, writes eval/tools/results.json, and exits nonzero
 // unless every game was answered and judged and ITEMS_SOUND_MIN of the items
 // (tools suggested, and games that got none) are sound (grading.ts says why).
@@ -23,8 +23,7 @@
 // changes), and reads the rulebooks' text from the preview database with a
 // read-only token (TURSO_DATABASE_URL and TURSO_READ_TOKEN,
 // eval/rulesDb.ts) or DEV_DB_PATH. Each run is real Claude calls: about 10
-// requests by Haiku and 10 judgements by Sonnet at medium effort, about a
-// dollar or two.
+// requests and 10 judgements, all by Haiku, well under a dollar.
 //
 // The run happens only when this file is executed; importing it, as its test
 // does, runs nothing.
@@ -44,7 +43,8 @@ import {
 import type { RulesTextReader } from '../../api/_lib/rulesAssistant.ts';
 import { writeUpSource } from '../../api/_lib/writeUp.ts';
 import { openRulesText } from '../rulesDb.ts';
-import { askJudge, errorMessage, exitWith, runEach, signedInClient, writeReport } from '../shared.ts';
+import { askJudge, JUDGE_MODEL } from '../judge.ts';
+import { errorMessage, exitWith, runEach, signedInClient, writeReport } from '../shared.ts';
 import {
   buildJudgePrompt,
   formatScorecard,
@@ -67,9 +67,6 @@ export const EVAL_GAMES = [
   'exploding-kittens',
   'suspicion',
 ];
-
-/** The judge's model: stronger than the suggester's, and another one. */
-export const TOOLS_JUDGE_MODEL = 'claude-sonnet-5-5';
 
 const SEED_PATH = fileURLToPath(new URL('../../test-fixtures/game-room.fixture.json', import.meta.url));
 const RESULTS_PATH = fileURLToPath(new URL('./results.json', import.meta.url));
@@ -113,10 +110,10 @@ async function suggestAndJudge(client: Anthropic, game: SeedGame, reader: RulesT
     // A verdict that skips a tool (the judge's answer is one sample too) is
     // asked for once more, at once, rather than failing the game as "not judged".
     const judgePrompt = buildJudgePrompt(source, parsed.ideas);
-    let answer = await askJudge(client, TOOLS_JUDGE_MODEL, VERDICT_SCHEMA, judgePrompt);
+    let answer = await askJudge(client, VERDICT_SCHEMA, judgePrompt);
     result.verdict = readVerdict(answer);
     if (result.verdict && result.verdict.tools.length !== parsed.ideas.length) {
-      answer = await askJudge(client, TOOLS_JUDGE_MODEL, VERDICT_SCHEMA, judgePrompt);
+      answer = await askJudge(client, VERDICT_SCHEMA, judgePrompt);
       result.verdict = readVerdict(answer);
     }
     if (!result.verdict) throw new Error(`the judge's answer isn't a verdict: "${answer.slice(0, 120)}"`);
@@ -135,7 +132,7 @@ export interface ToolsEvalDeps {
 
 /** One eval run; resolves to the exit code. */
 export async function main(argv: string[], deps: ToolsEvalDeps = {}): Promise<number> {
-  const signedIn = await signedInClient('eval:tools', argv, TOOLS_JUDGE_MODEL, deps.claude);
+  const signedIn = await signedInClient('eval:tools', argv, JUDGE_MODEL, deps.claude);
   if (signedIn === 1) return 1;
   const { client, signIn } = signedIn;
   const seed = JSON.parse(readFileSync(SEED_PATH, 'utf8')) as { collection: SeedGame[] };
@@ -150,7 +147,7 @@ export async function main(argv: string[], deps: ToolsEvalDeps = {}): Promise<nu
   const results = await runEach(
     games as SeedGame[],
     rules,
-    `Suggesting with ${TOOLS_MODEL}, judged by ${TOOLS_JUDGE_MODEL} (signed in by ${signIn})`,
+    `Suggesting with ${TOOLS_MODEL}, judged by ${JUDGE_MODEL} (signed in by ${signIn})`,
     (game) => suggestAndJudge(client, game, rules.reader),
   );
 
@@ -159,7 +156,7 @@ export async function main(argv: string[], deps: ToolsEvalDeps = {}): Promise<nu
   const report = {
     generatedAt: new Date().toISOString(),
     model: TOOLS_MODEL,
-    judge: TOOLS_JUDGE_MODEL,
+    judge: JUDGE_MODEL,
     summary,
     results,
   };

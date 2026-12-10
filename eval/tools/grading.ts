@@ -2,8 +2,7 @@
 // answer schema, reading its verdict, and the scorecard. Pure: no I/O, tested
 // from src/__tests__/evalTools.test.ts.
 //
-// The judge, Claude Sonnet 5.5 at medium effort, is a stronger model than the
-// one suggesting, and sees what the suggester saw (the game's row, its
+// The judge (eval/judge.ts, shared by every eval) sees what the suggester saw (the game's row, its
 // description, its rulebooks' text, the tools the site already has) with the
 // tools it suggested. For each tool it says three things (#391):
 //   - useful: it would help people play this game in particular, not a

@@ -1,33 +1,15 @@
-// What the write-up eval and the tools eval share (#391): the judge call, the
+// What the write-up eval and the tools eval share (#391): the
 // sign-in check, the report's writing and the entry point that runs a `main`
 // only when its file is executed. Each eval says in its own header what it
 // grades; this module has no rule of its own.
 
 import { writeFileSync } from 'node:fs';
 import Anthropic from '@anthropic-ai/sdk';
-import { CLAUDE_MAX_RETRIES, onceMore } from '../api/_lib/claude.ts';
+import { CLAUDE_MAX_RETRIES } from '../api/_lib/claude.ts';
 import type { z } from 'zod';
 import { claudeSignIn } from './cli.ts';
 
 export const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
-
-/** The judge's answer for one item, as JSON text in `schema`'s shape; throws when it gave none. */
-export async function askJudge(client: Anthropic, model: string, schema: Record<string, unknown>, prompt: string) {
-  const reply = await onceMore(() =>
-    client.beta.messages.create({
-      model,
-      // Medium effort, with room to think: at low it missed rules that were
-      // there in long rulebooks, so the same draft passed one run and failed the next.
-      max_tokens: 16384,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      output_config: { effort: 'medium', format: { type: 'json_schema', schema } },
-      messages: [{ role: 'user', content: prompt }],
-    }),
-  );
-  if (reply.stop_reason !== 'end_turn') throw new Error(`the judge stopped (${reply.stop_reason ?? 'no reason'})`);
-  return reply.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('');
-}
 
 /**
  * The client of a run, signed in, or the exit code with the reason printed.
