@@ -81,7 +81,7 @@ interface SeedGame {
   description: string;
   detail: Section[];
   /** Its rulebooks in their tabs' order, which `rulebooks.position` keeps (the import wrote it from this list). */
-  rulebooks: { key: string }[];
+  rulebooks: { key: string; sub: string | null }[];
 }
 
 /** One game drafted and judged; an error at any step is the result's, never a throw. */
@@ -96,10 +96,10 @@ async function draftAndJudge(client: Anthropic, game: SeedGame, reader: RulesTex
     error: null,
   };
   try {
-    // As the site builds it (writeUpSource): every rulebook in its tabs'
-    // order, and the row's fields alone, so the human write-up (`detail`)
+    // As the site builds it (writeUpSource): the game's own rulebooks (not a
+    // game inside it's: Europe, Cities and Knights) in its tabs' order, and the row's fields alone, so the human write-up (`detail`)
     // can't reach the drafter.
-    const keys = game.rulebooks.map((r) => r.key);
+    const keys = game.rulebooks.filter((r) => !r.sub).map((r) => r.key);
     const texts = await reader.texts(keys);
     const source = writeUpSource(game, keys, texts);
     // Shown in the scorecard, so a draft judged ungrounded can be told from one given no rules.

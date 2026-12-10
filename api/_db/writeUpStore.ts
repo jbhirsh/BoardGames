@@ -4,7 +4,7 @@
 // draft saved in `write_up_drafts`. Imports its siblings with their `.ts`
 // names, as the script loads it under plain Node (api/tsconfig.json says why).
 
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { games, rulebooks, rulebookText, writeUpDrafts } from './schema.ts';
 import { writeUpSource, type Section, type WriteUpSource } from '../_lib/writeUp.ts';
@@ -16,9 +16,11 @@ export const COLLECTION = ['owned', 'arriving'] as const;
 export const WRITE_UP_PLACES = ['wanted', 'arriving', 'owned'] as const;
 
 /**
- * What a draft of `game` is written from: its row, its description and every
- * rulebook's text in its tabs' order (`rulebooks.position`), its own first,
- * put together by writeUpSource() as the eval puts it together.
+ * What a draft of `game` is written from: its row, its description and the
+ * text of each rulebook of its own (no `sub_slug`: the rules of a game inside
+ * it, such as Ticket to Ride Europe or Catan's Cities and Knights, would leak
+ * into its write-up) in its tabs' order (`rulebooks.position`), put together
+ * by writeUpSource() as the eval puts it together.
  */
 export async function sourceOf(
   db: LibSQLDatabase,
@@ -28,7 +30,7 @@ export async function sourceOf(
     .select({ key: rulebooks.key, text: rulebookText.text })
     .from(rulebooks)
     .leftJoin(rulebookText, eq(rulebookText.key, rulebooks.key))
-    .where(eq(rulebooks.gameId, game.id))
+    .where(and(eq(rulebooks.gameId, game.id), isNull(rulebooks.subSlug)))
     .orderBy(asc(rulebooks.position));
   const texts = new Map(rows.flatMap((row) => (row.text === null ? [] : [[row.key, row.text] as const])));
   return writeUpSource(

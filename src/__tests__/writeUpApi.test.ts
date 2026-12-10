@@ -92,6 +92,17 @@ describe('draftWriteUp', () => {
     expect((await asOwner(DRAFT, { id: 'azul' })).data).toEqual({ writeUpDraft: saved });
   });
 
+  it("leaves out the rulebooks of a game inside the game: only the game's own are sent", async () => {
+    const draft = await withCollection();
+    await (await api.db()).insert(rulebookText).values([
+      { key: 'catan', text: 'Catan base rules.' },
+      { key: 'catan.cities-and-knights', text: 'Cities and Knights rules.' },
+    ]);
+    const res = await asOwner(MAKE, { id: 'catan' });
+    expect(res.errors).toEqual([]);
+    expect(draft.mock.calls[0][0].rulebooks).toEqual(['Catan base rules.']);
+  });
+
   it('drafts a game on its way from its description alone, and replaces an earlier draft', async () => {
     const draft = await withCollection();
     await asOwner(MAKE, { id: ARRIVING.id });
