@@ -17,13 +17,20 @@
 # src/__tests__/readmeShots.test.ts holds equal, and test-fixtures/game-room.fixture.json, the
 # wishlist and collection the tests render).
 #
+# Type coverage (`npm run typecov`, 100%, a CI gate) runs beside the tests and
+# the build, not after them: it only reads the tsconfig projects, so it overlaps
+# them rather than adding to them. It runs on every push, as a type can lose coverage
+# from any code file or config.
+#
 # No-op in CI (see pre-commit).
 [ -n "$CI" ] && exit 0
 
 set -e
 zero=0000000000000000000000000000000000000000
 changed=$(mktemp)
-trap 'rm -f "$changed"' EXIT
+typecov_log=$(mktemp)
+typecov_pid=
+trap 'rm -f "$changed" "$typecov_log"; [ -n "$typecov_pid" ] && kill "$typecov_pid" 2>/dev/null || true' EXIT
 
 # Git passes one line per ref being pushed. What changed is what the remote
 # hasn't seen: since its tip when the push builds on it, else (a new branch,
@@ -55,6 +62,11 @@ done
 # shellcheck disable=SC2046 # one variable name per word, by design
 unset $(git rev-parse --local-env-vars)
 
+# Started now so it runs while the tests and the build do.
+echo "▶ pre-push: type coverage (in parallel)"
+npm run typecov >"$typecov_log" 2>&1 &
+typecov_pid=$!
+
 code='^(src|api|eval|scripts|\.github/scripts)/.+\.(ts|tsx|mts|mjs|js)$'
 untested='^([^/]+\.md|docs/.*|\.github/workflows/.*|\.github/dependabot\.yml|\.githooks/.*|e2e/.*|playwright\.config\.ts|scripts/.*\.(json|md)|index\.html|\.gitignore|\.env\.example)$'
 read='^(README\.md|e2e/readme\.shots\.ts|src/data/(games|wishlist)\.ts)$'
@@ -74,3 +86,14 @@ fi
 
 echo "▶ pre-push: production build"
 npm run build
+
+if [ -n "$typecov_pid" ]; then
+  if ! wait "$typecov_pid"; then
+    typecov_pid=
+    cat "$typecov_log"
+    echo "✖ pre-push: type coverage failed: an identifier is typed any (npx type-coverage -p <tsconfig> --detail --ignore-files 'src/gql/**' lists them)"
+    exit 1
+  fi
+  typecov_pid=
+  echo "✔ pre-push: type coverage"
+fi
