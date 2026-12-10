@@ -133,9 +133,11 @@ test('pulled right, the row turns to glide right, coming round its loop', async 
   // Between finishing and being wound round, the row has no animation for
   // a frame: no time, which the poll waits out.
   const time = () => row.evaluate((el) => Number(el.parentElement!.getAnimations()[0]?.currentTime));
-  const lap = await row.evaluate((el) =>
-    Number(el.parentElement!.getAnimations()[0].effect!.getComputedTiming().duration),
-  );
+  const lapOf = () =>
+    row.evaluate((el) => Number(el.parentElement!.getAnimations()[0]?.effect?.getComputedTiming().duration));
+  // Just after the page loads, the row may not be animating yet.
+  await expect.poll(lapOf).toBeGreaterThan(0);
+  const lap = await lapOf();
   // The middle of the row, whatever is under it: pressed, the row holds.
   const cover = (await row.getByRole('button').first().boundingBox())!;
   const x = page.viewportSize()!.width / 2;
