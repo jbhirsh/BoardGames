@@ -2,8 +2,8 @@
 // through the real drafting call (api/_lib/writeUp.ts), from what the site
 // would draft from (the game's row, its description and its rulebooks'
 // text in their tabs' order, put together by writeUpSource() as the site
-// does, with the retry given what is left of the same budget), has Claude
-// Sonnet 5.5 judge each draft (eval/write-up/grading.ts says how), prints a
+// does, with the retry given what is left of the same budget), has the
+// shared judge (eval/judge.ts) grade each draft (eval/write-up/grading.ts says how), prints a
 // scorecard, writes eval/write-up/results.json, and exits nonzero unless
 // every draft was judged, GROUNDED_MIN of them grounded. The rulebooks' order is the seed's list,
 // which `rulebooks.position` was imported from.
@@ -21,7 +21,7 @@
 // read-only token (TURSO_DATABASE_URL and TURSO_READ_TOKEN,
 // eval/rulesDb.ts) or DEV_DB_PATH.
 // Each run is real Claude calls: about 10 drafts by Haiku and 10 judgements
-// by Sonnet at medium effort, about a dollar or two.
+// by Haiku at medium effort, about half a dollar.
 //
 // The run happens only when this file is executed; importing it, as its
 // test does, runs nothing.
@@ -42,7 +42,8 @@ import {
 } from '../../api/_lib/writeUp.ts';
 import type { RulesTextReader } from '../../api/_lib/rulesAssistant.ts';
 import { openRulesText } from '../rulesDb.ts';
-import { askJudge, errorMessage, exitWith, runEach, signedInClient, writeReport } from '../shared.ts';
+import { askJudge, JUDGE_MODEL } from '../judge.ts';
+import { errorMessage, exitWith, runEach, signedInClient, writeReport } from '../shared.ts';
 import {
   buildJudgePrompt,
   formatScorecard,
@@ -65,9 +66,6 @@ export const EVAL_GAMES = [
   'catan',
   'suspicion',
 ];
-
-/** The judge's model: stronger than the drafter's, and another one. */
-export const WRITE_UP_JUDGE_MODEL = 'claude-sonnet-5-5';
 
 const SEED_PATH = fileURLToPath(new URL('../../test-fixtures/game-room.fixture.json', import.meta.url));
 const RESULTS_PATH = fileURLToPath(new URL('./results.json', import.meta.url));
@@ -121,7 +119,6 @@ async function draftAndJudge(client: Anthropic, game: SeedGame, reader: RulesTex
     result.flagged = ungrounded(parsed.sections, source).flat();
     const answer = await askJudge(
       client,
-      WRITE_UP_JUDGE_MODEL,
       VERDICT_SCHEMA,
       buildJudgePrompt(draftPrompt(source), game.detail, parsed.sections),
     );
@@ -142,7 +139,7 @@ export interface WriteUpEvalDeps {
 
 /** One eval run; resolves to the exit code. */
 export async function main(argv: string[], deps: WriteUpEvalDeps = {}): Promise<number> {
-  const signedIn = await signedInClient('eval:write-up', argv, WRITE_UP_JUDGE_MODEL, deps.claude);
+  const signedIn = await signedInClient('eval:write-up', argv, JUDGE_MODEL, deps.claude);
   if (signedIn === 1) return 1;
   const { client, signIn } = signedIn;
   const seed = JSON.parse(readFileSync(SEED_PATH, 'utf8')) as { collection: SeedGame[] };
@@ -159,7 +156,7 @@ export async function main(argv: string[], deps: WriteUpEvalDeps = {}): Promise<
   const results = await runEach(
     games as SeedGame[],
     rules,
-    `Drafting with ${WRITE_UP_MODEL}, judged by ${WRITE_UP_JUDGE_MODEL} (signed in by ${signIn})`,
+    `Drafting with ${WRITE_UP_MODEL}, judged by ${JUDGE_MODEL} (signed in by ${signIn})`,
     (game) => draftAndJudge(client, game, rules.reader),
   );
 
@@ -168,7 +165,7 @@ export async function main(argv: string[], deps: WriteUpEvalDeps = {}): Promise<
   const report = {
     generatedAt: new Date().toISOString(),
     model: WRITE_UP_MODEL,
-    judge: WRITE_UP_JUDGE_MODEL,
+    judge: JUDGE_MODEL,
     summary,
     results,
   };

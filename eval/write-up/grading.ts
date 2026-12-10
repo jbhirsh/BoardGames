@@ -2,8 +2,7 @@
 // instruction and answer schema, reading its verdict, and the scorecard.
 // Pure: no I/O, tested from src/__tests__/evalWriteUp.test.ts.
 //
-// The judge, Claude Sonnet 5.5 at medium effort, is a stronger model than
-// the one drafting, and sees what the drafter saw (the game's row, its description and its
+// The judge (eval/judge.ts, shared by every eval) sees what the drafter saw (the game's row, its description and its
 // rulebook's text) plus the collection's own write-up, which the drafter
 // never sees, as the reference for the house style. It scores three
 // things: grounding (no claim in the draft is false or made up; the judge

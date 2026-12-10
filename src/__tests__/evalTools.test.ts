@@ -13,7 +13,8 @@ import {
   type GameResult,
   type Verdict,
 } from '../../eval/tools/grading';
-import { EVAL_GAMES, main, TOOLS_JUDGE_MODEL } from '../../eval/tools/run';
+import { EVAL_GAMES, main } from '../../eval/tools/run';
+import { JUDGE_MODEL } from '../../eval/judge';
 
 const SOUND = { name: 'Factory counter', useful: true, buildable: true, repeats: false, reason: 'fine' };
 const GOOD: Verdict = { tools: [SOUND], nothingRight: false, reason: 'fine' };
@@ -211,7 +212,7 @@ describe('main', () => {
 
   it('asks about and judges every game, writes the results and passes', async () => {
     expect(await run()).toBe(0);
-    expect(retrieve).toHaveBeenCalledWith(TOOLS_JUDGE_MODEL);
+    expect(retrieve).toHaveBeenCalledWith(JUDGE_MODEL);
     expect(asked).toHaveBeenCalledTimes(10);
     expect(judged).toHaveBeenCalledTimes(10);
     expect(close).toHaveBeenCalled();
@@ -250,7 +251,7 @@ describe('main', () => {
       'the suggester stopped (refusal)',
       "the answer can't be used: the answer is not a list of ideas",
       `the judge's answer isn't a verdict: "PASS"`,
-      'the judge stopped (max_tokens)',
+      'the judge stopped early (max_tokens)',
     ]);
   });
 

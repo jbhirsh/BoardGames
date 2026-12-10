@@ -12,7 +12,8 @@ import {
   type GameResult,
   type Verdict,
 } from '../../eval/write-up/grading';
-import { EVAL_GAMES, main, WRITE_UP_JUDGE_MODEL } from '../../eval/write-up/run';
+import { EVAL_GAMES, main } from '../../eval/write-up/run';
+import { JUDGE_MODEL } from '../../eval/judge';
 
 const GOOD: Verdict = { unsupported: [], style: 'good', summary: true, reason: 'fine' };
 const result = (over: Partial<GameResult> = {}): GameResult => ({
@@ -156,7 +157,7 @@ describe('main', () => {
 
   it('drafts and judges every game, writes the results and passes', async () => {
     expect(await run()).toBe(0);
-    expect(retrieve).toHaveBeenCalledWith(WRITE_UP_JUDGE_MODEL);
+    expect(retrieve).toHaveBeenCalledWith(JUDGE_MODEL);
     expect(drafts).toHaveBeenCalledTimes(10);
     expect(judged).toHaveBeenCalledTimes(10);
     expect(close).toHaveBeenCalled();
@@ -215,7 +216,7 @@ describe('main', () => {
       'the drafter stopped (refusal)',
       "the draft can't be used: the answer is not a list of sections",
       `the judge's answer isn't a verdict: "PASS"`,
-      'the judge stopped (max_tokens)',
+      'the judge stopped early (max_tokens)',
     ]);
   });
 
