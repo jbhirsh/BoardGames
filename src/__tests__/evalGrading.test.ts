@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import {
   buildJudgePrompt,
@@ -94,6 +95,15 @@ describe('gradeRegex', () => {
 
   it('is case-insensitive', () => {
     expect(gradeRegex('seven cards', 'SEVEN CARDS each')).toBe(true);
+  });
+
+  it("matches the golden set's own Catan pattern on a right answer", () => {
+    // `5\\W{0,3}6\\W{0,3}player…` in the inline (?i:) group missed this in Node 24, and the entry failed a right answer.
+    const catan = (JSON.parse(readFileSync('eval/golden-set.json', 'utf8')) as { entries: GoldenEntry[] }).entries.find(
+      (e) => e.id === 'catan-five-players-points-to-extension',
+    )!;
+    expect(gradeRegex(catan.expected, 'check the **5-6 Player Extension** rulebook')).toBe(true);
+    expect(gradeRegex(catan.expected, 'the 5-6 player expansion')).toBe(false);
   });
 
   it('fails when the pattern does not match', () => {
