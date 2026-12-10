@@ -659,12 +659,44 @@ async function pickArt(
   if (covers.outcome !== 'found' && covers.outcome !== 'none') {
     throw new ApiError(502, `${name} wasn't saved: BoardGameGeek's covers couldn't be checked. Try again in a minute.`);
   }
-  if (covers.outcome === 'none' || !covers.covers.some((c) => c.imageId === pick.imageId)) {
-    throw new ApiError(400, `that cover is not one of ${name}'s English editions on BoardGameGeek`);
-  }
-  const url = await art.locate({ picture: pick.imageId }, deadline).catch(failed('found'));
+  const cover = covers.outcome === 'found' ? covers.covers.find((c) => c.imageId === pick.imageId) : undefined;
+  if (!cover) throw new ApiError(400, `that cover is not one of ${name}'s English editions on BoardGameGeek`);
+  const url = await art.locate({ image: cover.image }, deadline).catch(failed('found'));
   const bytes = await art.download(url, deadline).catch(failed('fetched'));
   const webp = await art.convert(bytes, { zoom: pick.zoom, x: pick.x, y: pick.y }).catch(failed('cut'));
+  const hash = contentHash(webp);
+  const path = artPath(gameId, hash);
+  await art.put(path, webp, deadline).catch(failed('saved'));
+  return { artPath: path, artHash: hash, deadline };
+}
+
+/**
+ * A game added with no cover picked gets its BoardGameGeek entry's main
+ * picture, cut as a move cuts it, so every game is added with art. When
+ * BoardGameGeek or the store doesn't answer, or the deadline (which began
+ * with the operation, as a pick's does) passes, the add is refused with a
+ * 502 to try again, as a failed pick is, and nothing is stored. Null only
+ * where nothing can be fetched: no store, or a game with no entry.
+ */
+async function mainArt(
+  deps: SuggestionsDeps,
+  { gameId, bggId, name }: { gameId: string; bggId: number | undefined; name: string },
+  deadline: AbortSignal | undefined,
+): Promise<PickedArt | null> {
+  const art = deps.art;
+  if (!art || bggId === undefined || !deadline) return null;
+  const failed = (what: string) => (err: unknown) => {
+    if (!(err instanceof ArtFailure)) throw err;
+    throw new ApiError(
+      502,
+      `${name} wasn't saved: its box art couldn't be ${what} (${err.message}). Try again in a minute.`,
+      {},
+      err,
+    );
+  };
+  const url = await art.locate({ item: bggId }, deadline).catch(failed('found'));
+  const bytes = await art.download(url, deadline).catch(failed('fetched'));
+  const webp = await art.convert(bytes).catch(failed('cut'));
   const hash = contentHash(webp);
   const path = artPath(gameId, hash);
   await art.put(path, webp, deadline).catch(failed('saved'));
@@ -848,6 +880,7 @@ export async function decideSuggestion(
   const pick = input.decision === 'approve' ? pickOf(input.art) : null;
   if (input.decision !== 'approve' && input.art != null) throw new ApiError(400, 'a denial has no box art');
   const deadline = artDeadline(deps, pick, 'the game');
+  const mainDeadline = pick ? undefined : deps.art?.deadline();
   const item = await loadSuggestion(db, input.id);
   const already = (status: string) =>
     new ApiError(409, `${item.gameName} was already ${status}`, { code: 'ALREADY_DECIDED', status });
@@ -871,7 +904,9 @@ export async function decideSuggestion(
   const picked =
     pick && deadline
       ? await pickArt(deps, { gameId: item.id, bggId: saved?.details?.bggId, name: game }, pick, deadline)
-      : null;
+      : saved
+        ? await mainArt(deps, { gameId: item.id, bggId: saved.details?.bggId, name: game }, mainDeadline)
+        : null;
 
   const at = now();
   const status = input.decision === 'approve' ? 'approved' : 'denied';
@@ -955,6 +990,7 @@ export async function addGame(deps: SuggestionsDeps, input: AddInput): Promise<D
   const { game, name, note } = entryOf(input);
   const pick = pickOf(input.art);
   const deadline = artDeadline(deps, pick, game);
+  const mainDeadline = pick ? undefined : deps.art?.deadline();
   const given =
     input.details === undefined ? undefined : input.details === null ? null : ok(previewedDetails(input.details));
   const dup = await listedAs(db, game);
@@ -972,7 +1008,7 @@ export async function addGame(deps: SuggestionsDeps, input: AddInput): Promise<D
   const picked =
     pick && deadline
       ? await pickArt(deps, { gameId: id, bggId: saved.details?.bggId, name: game }, pick, deadline)
-      : null;
+      : await mainArt(deps, { gameId: id, bggId: saved.details?.bggId, name: game }, mainDeadline);
   await writing(deps, db, picked, game, () =>
     db.transaction(async (tx) => {
       await tx.insert(games).values(gameFrom(id, game, 'owner', null, saved.details, at, picked));

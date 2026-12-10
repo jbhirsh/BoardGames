@@ -7,13 +7,15 @@
 // and the move records that path and hash in its own UPDATE
 // (api/_resolvers/moves.ts).
 //
-// Full size, as the script takes it: a game's `image` is the lookup's
-// thumbnail (about 200 px, bgg.ts), which cut to 400 px would be blurred. So
-// the picture is found by its BoardGameGeek image id, the `pic<id>` its
-// thumbnail's link names, or, with no such link, the main image of the game's
-// BoardGameGeek entry (`bggId`); BoardGameGeek's own images API
-// (api.geekdo.com, an address built here from the number alone) then gives
-// its `large` download (up to 1024 px), as the script reads it.
+// Full size: a game's `image` is the lookup's thumbnail (about 200 px,
+// bgg.ts), which cut to 400 px would be blurred, and its address can't be
+// turned into the original's (it carries a signature). So the picture is
+// either an address the XML API already listed for a cover the owner picked
+// (editions.ts, `{ image }`), or the main image of the game's BoardGameGeek
+// entry (`{ item }`), which the XML API's `thing?id=` answers with, using the
+// token the lookups use. BoardGameGeek's website images API
+// (api.geekdo.com/api/images/<id>) is not used: it is unofficial and now
+// answers 404 (2026-12-10).
 //
 // Every address BoardGameGeek answers with is checked where it arrives: only
 // its image host over https (BGG_IMG_RE). Nothing follows a redirect (one
@@ -31,16 +33,17 @@
 import type * as Blob from '@vercel/blob';
 import type Sharp from 'sharp';
 import { BGG_IMG_RE } from './bgg.js';
+import { decodeEntities } from './bggSite.js';
 import { cutCover, type BoxArtPlace } from './coverArt.js';
 
-/** Where a game's full-size picture is found: its BoardGameGeek image id, or its entry's main image. */
-export type ArtSource = { picture: number } | { item: number };
+/** Where a game's full-size picture is found: an address BoardGameGeek listed for a cover, or its entry's main image. */
+export type ArtSource = { image: string } | { item: number };
 
 /** What a move needs to put a game's box art in the store. */
 export interface ArtDeps {
   /** A signal that aborts when the art step's time is up (ART_BUDGET_MS): one deadline for every call below. */
   deadline(): AbortSignal;
-  /** The full-size picture's address, as locateArt finds it. */
+  /** The full-size picture's address, as locateArt finds it (the BGG_API_TOKEN, when set, goes with its one request). */
   locate(source: ArtSource, deadline: AbortSignal): Promise<URL>;
   /** The picture at that address, as downloadArt fetches it. */
   download(url: URL, deadline: AbortSignal): Promise<Uint8Array>;
@@ -79,12 +82,12 @@ const LOCATE_MS = 3000;
 const DOWNLOAD_MS = 6000;
 /** The largest picture taken: BoardGameGeek's 1024 px `large` is well under it. */
 const DOWNLOAD_MAX_BYTES = 8 * 1024 * 1024;
-/** The largest answer from its images API: a few kB of JSON. */
+/** The largest answer from the entry's XML: a few kB (names and links). */
 const LOOKUP_MAX_BYTES = 256 * 1024;
 
-const ITEM_URL = (bggId: number) =>
-  `https://api.geekdo.com/api/geekitems?objectid=${bggId}&objecttype=thing&nosession=1`;
-const IMAGE_URL = (pictureId: number) => `https://api.geekdo.com/api/images/${pictureId}`;
+const ITEM_URL = (bggId: number) => `https://boardgamegeek.com/xmlapi2/thing?id=${bggId}`;
+/** The entry's main image, the first `<image>` of its XML answer. */
+const MAIN_IMAGE_RE = /<image>\s*([^<]*?)\s*<\/image>/;
 
 /** The `pic<id>` a link to BoardGameGeek's image host names, as its last path segment. */
 const PICTURE_RE = /\/pic(\d{1,12})\.[A-Za-z]{3,4}$/;
@@ -99,16 +102,11 @@ export function pictureId(link: string): number | null {
 }
 
 /**
- * Where to look for a game's full-size picture, in order: the image id its
- * `image` link names, when that is a link to BoardGameGeek's image host,
- * then its BoardGameGeek entry's main image (where the picture its link
- * names has gone). None for a game with neither (a path the app used to
- * serve, another host, no entry): there is nothing to fetch.
+ * Where to look for a game's full-size picture: its BoardGameGeek entry's
+ * main image. None for a game with no entry: there is nothing to fetch.
  */
-export function artSources(game: { image: string | null; bggId: number | null }): ArtSource[] {
-  const { image, bggId } = game;
-  const picture = image === null ? null : pictureId(image);
-  return [...(picture === null ? [] : [{ picture }]), ...(isId(bggId) ? [{ item: bggId }] : [])];
+export function artSources(game: { bggId: number | null }): ArtSource[] {
+  return isId(game.bggId) ? [{ item: game.bggId }] : [];
 }
 
 /** A download address BoardGameGeek answered with, if it is one: https on its image host (BGG_IMG_RE). */
@@ -141,7 +139,7 @@ const GONE = new Set([404, 410]);
  * A request with the rules every one here keeps: no redirect, the deadline
  * and its own time limit, whichever ends first, and the size cap.
  */
-async function capped(
+async function attempt(
   url: URL | string,
   request: typeof fetch,
   {
@@ -149,14 +147,20 @@ async function capped(
     timeoutMs,
     maxBytes,
     tooLarge,
-  }: { deadline: AbortSignal; timeoutMs: number; maxBytes: number; tooLarge: string },
+    headers,
+  }: { deadline: AbortSignal; timeoutMs: number; maxBytes: number; tooLarge: string; headers?: HeadersInit },
 ): Promise<Uint8Array> {
   const signal = AbortSignal.any([deadline, AbortSignal.timeout(timeoutMs)]);
   const fail = (err: unknown): never => {
     if (err instanceof ArtFailure) throw err;
     throw new ArtFailure("BoardGameGeek's image server didn't answer", { cause: err });
   };
-  const res = await request(url, { redirect: 'error', signal }).catch(fail);
+  const res = await request(url, { redirect: 'error', signal, ...(headers ? { headers } : {}) }).catch(fail);
+  // 202 is BoardGameGeek's "queued, ask again": no data yet, and not a picture's absence.
+  if (res.status === 202) {
+    await res.body?.cancel();
+    throw new ArtFailure('BoardGameGeek had not prepared its answer yet');
+  }
   if (!res.ok || res.body === null) {
     await res.body?.cancel();
     throw GONE.has(res.status)
@@ -171,44 +175,49 @@ async function capped(
 }
 
 /**
- * An answer's JSON. A page served in its place (a challenge, a rate limit)
- * is a failure of the moment: the data may be there next time.
+ * attempt, once more at once when it failed for the moment (no answer, a 5xx,
+ * a 429, a queued 202): a blip of BoardGameGeek's usually clears by itself.
+ * No pause, and none once the deadline has passed; a lasting failure (no such
+ * picture, too large, not a picture) is final.
  */
-function json(bytes: Uint8Array): unknown {
+async function capped(...args: Parameters<typeof attempt>): Promise<Uint8Array> {
   try {
-    return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+    return await attempt(...args);
   } catch (err) {
-    throw new ArtFailure('BoardGameGeek sent a page in place of its data', { cause: err });
+    if (!(err instanceof ArtFailure) || err.lasting || args[2].deadline.aborted) throw err;
+    return attempt(...args);
   }
 }
 
-/** A property of a JSON answer, or undefined where the answer has no such object. */
-const field = (from: unknown, key: string): unknown =>
-  typeof from === 'object' && from !== null ? (from as Record<string, unknown>)[key] : undefined;
-
 /**
- * The full-size picture's address: the entry's main image id first, for an
- * `item`, then that image's `large` download (else its `original`), checked
- * by pictureUrl. Throws a lasting ArtFailure when BoardGameGeek has none,
- * and one of the moment when it doesn't answer.
+ * The full-size picture's address: a cover's own, checked by pictureUrl, or
+ * the entry's main image from its XML answer (`token` sent as BoardGameGeek
+ * asks). Throws a lasting ArtFailure when BoardGameGeek has none, and one of
+ * the moment when it doesn't answer.
  */
-export async function locateArt(source: ArtSource, request: typeof fetch, deadline: AbortSignal): Promise<URL> {
-  const options = {
-    deadline,
-    timeoutMs: LOCATE_MS,
-    maxBytes: LOOKUP_MAX_BYTES,
-    tooLarge: "BoardGameGeek's answer is too large",
-  };
-  let picture: number;
-  if ('picture' in source) picture = source.picture;
-  else {
-    const id = Number(field(field(json(await capped(ITEM_URL(source.item), request, options)), 'item'), 'imageid'));
-    if (!isId(id)) throw new ArtFailure(`BoardGameGeek has no picture for entry ${source.item}`, { lasting: true });
-    picture = id;
+export async function locateArt(
+  source: ArtSource,
+  request: typeof fetch,
+  deadline: AbortSignal,
+  token?: string,
+): Promise<URL> {
+  if ('image' in source) {
+    const url = pictureUrl(source.image);
+    if (url === null) throw new ArtFailure('BoardGameGeek has no download for that cover', { lasting: true });
+    return url;
   }
-  const sizes = field(json(await capped(IMAGE_URL(picture), request, options)), 'images');
-  const url = pictureUrl(field(field(sizes, 'large'), 'url')) ?? pictureUrl(field(field(sizes, 'original'), 'url'));
-  if (url === null) throw new ArtFailure(`BoardGameGeek has no download for picture ${picture}`, { lasting: true });
+  if (!token) throw new ArtFailure("BoardGameGeek's key isn't set, so its picture can't be looked up");
+  const xml = new TextDecoder().decode(
+    await capped(ITEM_URL(source.item), request, {
+      deadline,
+      timeoutMs: LOCATE_MS,
+      maxBytes: LOOKUP_MAX_BYTES,
+      tooLarge: "BoardGameGeek's answer is too large",
+      headers: { Authorization: `Bearer ${token}` },
+    }),
+  );
+  const url = pictureUrl(decodeEntities(MAIN_IMAGE_RE.exec(xml)?.[1] ?? ''));
+  if (url === null) throw new ArtFailure(`BoardGameGeek has no picture for entry ${source.item}`, { lasting: true });
   return url;
 }
 

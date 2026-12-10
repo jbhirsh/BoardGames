@@ -125,7 +125,14 @@ describe('selectCovers', () => {
       ['Newest', 31, false],
       ['No year', 33, false],
     ]);
-    expect(covers[1]).toEqual({ imageId: 32, thumbnail: img(32, 'thumb'), name: 'Oldest', year: 2011, main: false });
+    expect(covers[1]).toEqual({
+      imageId: 32,
+      thumbnail: img(32, 'thumb'),
+      image: img(32),
+      name: 'Oldest',
+      year: 2011,
+      main: false,
+    });
     expect(covers[4]).not.toHaveProperty('year');
   });
 
@@ -159,6 +166,7 @@ describe('selectCovers', () => {
     expect(selectCovers(answer([{ id: 1 }]))[0]).toStrictEqual({
       imageId: 1,
       thumbnail: img(1, 'thumb'),
+      image: img(1),
       name: 'Edition',
       main: false,
     });

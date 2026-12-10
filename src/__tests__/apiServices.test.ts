@@ -207,6 +207,7 @@ describe("a moved game's box art", () => {
 
   it('hands the client its calls, each a phase, with the retries off', async () => {
     vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_rw_store1_secret');
+    vi.stubEnv('BGG_API_TOKEN', 'bgg-token');
     const art = (await freshDeps()).suggestions.art!;
     expect(process.env.VERCEL_BLOB_RETRIES).toBe('0');
     const deadline = AbortSignal.timeout(60_000);
@@ -219,10 +220,10 @@ describe("a moved game's box art", () => {
     timeout.mockRestore();
 
     const url = new URL('https://cf.geekdo-images.com/p.jpg');
-    expect(await phases(async () => expect(await art.locate({ picture: 7 }, deadline)).toBeInstanceOf(URL))).toEqual([
+    expect(await phases(async () => expect(await art.locate({ item: 7 }, deadline)).toBeInstanceOf(URL))).toEqual([
       'bgg.image',
     ]);
-    expect(fake.locateArt).toHaveBeenCalledWith({ picture: 7 }, fetch, deadline);
+    expect(fake.locateArt).toHaveBeenCalledWith({ item: 7 }, fetch, deadline, 'bgg-token');
 
     expect(await phases(async () => expect(await art.download(url, deadline)).toEqual(new Uint8Array([1])))).toEqual([
       'art.download',

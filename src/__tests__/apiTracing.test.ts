@@ -215,6 +215,8 @@ beforeAll(async () => {
   vi.stubEnv('SUGGESTIONS_TO', OWNER);
   vi.stubEnv('APP_URL', 'https://games.example');
   vi.stubEnv('ANTHROPIC_API_KEY', 'test-key');
+  // The suite expects the lookups to run without BoardGameGeek's key, whatever the shell holds.
+  vi.stubEnv('BGG_API_TOKEN', '');
   const { default: handler } = await import('../../api/_api');
   server = createServer((req, res) => void handled.push(handler(req, res)));
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));

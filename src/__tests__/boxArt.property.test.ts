@@ -4,7 +4,7 @@ import fc from 'fast-check';
 import { artSources, pictureUrl } from '../../api/_lib/boxArt';
 import { coverSquare } from '../../api/_lib/coverArt';
 
-// A game's `image` and BoardGameGeek id are stored data a move fetches by,
+// A game's BoardGameGeek id is stored data a move fetches by,
 // BoardGameGeek's answer names the address it downloads, and a picture's
 // size is whatever BoardGameGeek sends: all outside input. A failure prints
 // the seed and the shrunk counterexample; pass them to fc.assert to replay it.
@@ -16,42 +16,16 @@ const anyLink = fc.oneof(
   fc.string().map((s) => `https://${HOST}${s}`),
   fc.string().map((s) => `https://${HOST}/${s}`),
 );
-const anyImage = fc.option(anyLink, { nil: null });
 const anyBggId = fc.option(fc.oneof(fc.integer(), fc.double()), { nil: null });
 
-describe('artSources, for any image and BoardGameGeek id', () => {
-  it('never throws, and answers positive whole ids, an image id first and the entry at most once, last', () => {
+describe('artSources, for any BoardGameGeek id', () => {
+  it('never throws, and answers the entry once, by a positive whole id, or nothing', () => {
     fc.assert(
-      fc.property(anyImage, anyBggId, (image, bggId) => {
-        const sources = artSources({ image, bggId });
-        expect(sources.length).toBeLessThanOrEqual(2);
-        for (const source of sources) {
-          const id = 'picture' in source ? source.picture : source.item;
-          expect(Number.isSafeInteger(id) && id > 0).toBe(true);
-        }
-        expect(sources.filter((s) => 'item' in s)).toEqual(
+      fc.property(anyBggId, (bggId) => {
+        expect(artSources({ bggId })).toEqual(
           typeof bggId === 'number' && Number.isSafeInteger(bggId) && bggId > 0 ? [{ item: bggId }] : [],
         );
-        if (sources.length === 2) expect('picture' in sources[0]!).toBe(true);
       }),
-    );
-  });
-
-  it("reads the image id from any link to a picture on BoardGameGeek's image host, of any size", () => {
-    const path = fc.stringMatching(/^[A-Za-z0-9_.\-/=():]{0,60}$/);
-    const size = fc.constantFrom('__thumb', '__small', '__large', '__original', '');
-    fc.assert(
-      fc.property(
-        size,
-        path,
-        fc.integer({ min: 1, max: 99_999_999 }),
-        fc.constantFrom('jpg', 'png', 'webp'),
-        (s, p, id, ext) => {
-          expect(artSources({ image: `https://${HOST}/x${s}/${p}/pic${id}.${ext}`, bggId: null })).toEqual([
-            { picture: id },
-          ]);
-        },
-      ),
     );
   });
 });
