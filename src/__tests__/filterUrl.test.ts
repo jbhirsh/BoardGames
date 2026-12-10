@@ -147,6 +147,7 @@ describe('searchParamsToFilter', () => {
   it('ignores non-numeric or out-of-range player counts', () => {
     expect(searchParamsToFilter(new URLSearchParams('p=abc')).players).toBe(0);
     expect(searchParamsToFilter(new URLSearchParams('p=0')).players).toBe(0);
+    expect(searchParamsToFilter(new URLSearchParams('p=1')).players).toBe(1);
     expect(searchParamsToFilter(new URLSearchParams('p=999')).players).toBe(0);
     expect(searchParamsToFilter(new URLSearchParams('p=-3')).players).toBe(0);
     // Partial numeric strings: parseInt('5abc', 10) === 5 would silently
