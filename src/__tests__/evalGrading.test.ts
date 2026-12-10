@@ -145,31 +145,40 @@ describe('readJudgeVerdict', () => {
 
 describe('buildJudgePrompt', () => {
   it('frames expected as a reference answer and embeds question, reference, and response', () => {
-    const prompt = buildJudgePrompt('How many cards?', 'Each player is dealt 7 cards.', 'You are dealt 7 cards.');
+    const prompt = buildJudgePrompt(
+      'How many cards?',
+      'Each player is dealt 7 cards.',
+      'You are dealt 7 cards.',
+      'Deal 7 cards to each player.',
+    );
     expect(prompt).toContain('Question asked to the assistant: How many cards?');
     expect(prompt).toContain('Reference answer:');
     expect(prompt).toContain('Each player is dealt 7 cards.');
     expect(prompt).toContain('You are dealt 7 cards.');
     expect(prompt).toContain('does not need to repeat every detail');
     expect(prompt).toContain('contradicts the reference answer');
+    expect(prompt).toContain('<rulebook>\nDeal 7 cards to each player.\n</rulebook>');
+    expect(prompt).toContain('ignore them');
     expect(prompt).not.toContain('Expected fact');
   });
 
   it('asks for a verdict and a one-line reason', () => {
-    expect(buildJudgePrompt('q', 'ref', 'ans')).toContain('Give your verdict, PASS or FAIL, and a one-line reason.');
+    expect(buildJudgePrompt('q', 'ref', 'ans', 'rules')).toContain(
+      'Give your verdict, PASS or FAIL, and a one-line reason.',
+    );
   });
 
   it('includes notes as accept-but-not-require guidance when present', () => {
-    const prompt = buildJudgePrompt('q', 'ref', 'ans', 'Mentioning house-rule variants is fine.');
+    const prompt = buildJudgePrompt('q', 'ref', 'ans', 'rules', 'Mentioning house-rule variants is fine.');
     expect(prompt).toContain('Grading guidance');
     expect(prompt).toContain('Mentioning house-rule variants is fine.');
     expect(prompt).toContain('but not required');
   });
 
   it('omits the guidance section when notes is absent, empty, or blank', () => {
-    expect(buildJudgePrompt('q', 'ref', 'ans')).not.toContain('Grading guidance');
-    expect(buildJudgePrompt('q', 'ref', 'ans', '')).not.toContain('Grading guidance');
-    expect(buildJudgePrompt('q', 'ref', 'ans', '   ')).not.toContain('Grading guidance');
+    expect(buildJudgePrompt('q', 'ref', 'ans', 'rules')).not.toContain('Grading guidance');
+    expect(buildJudgePrompt('q', 'ref', 'ans', 'rules', '')).not.toContain('Grading guidance');
+    expect(buildJudgePrompt('q', 'ref', 'ans', 'rules', '   ')).not.toContain('Grading guidance');
   });
 });
 

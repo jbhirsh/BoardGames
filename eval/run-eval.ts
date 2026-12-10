@@ -31,7 +31,7 @@ import { isAbsolute, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import Anthropic from '@anthropic-ai/sdk';
 import { CLAUDE_MAX_RETRIES } from '../api/_lib/claude.ts';
-import { RULES_ASSISTANT_MODEL } from '../api/_lib/rulesAssistant.ts';
+import { assembleRulesText, RULES_ASSISTANT_MODEL } from '../api/_lib/rulesAssistant.ts';
 import type { RulesTextReader } from '../api/_lib/rulesAssistant.ts';
 import { askRulesAssistant } from './ask.ts';
 import {
@@ -107,7 +107,11 @@ async function gradeEntry(
   let judgeReply: string | undefined;
   if (entry.matchType === 'judge') {
     try {
-      judgeReply = await judgeAnswer(claude, buildJudgePrompt(entry.question, entry.expected, answer, entry.notes));
+      const rules = await assembleRulesText(reader, entry.game, entry.parts);
+      judgeReply = await judgeAnswer(
+        claude,
+        buildJudgePrompt(entry.question, entry.expected, answer, rules, entry.notes),
+      );
     } catch (err) {
       return { answer, passed: false, reason: `judge error: ${errorMessage(err)}`, error: true };
     }
