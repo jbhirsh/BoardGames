@@ -24,11 +24,15 @@ describe('resolvePick', () => {
   });
 
   it('names the add-on when the game fits only through it', () => {
-    // A base game for three or four whose Big Box seats up to six, the way
-    // Catan's 5-6 player extension does.
+    // A base game for three or four whose Big Box seats up to six.
     const smallBase = { ...addonGame, max: 4 };
     const sub = addonGame.subgames![0];
     expect(resolvePick(smallBase, at({ players: 6 }), first)).toEqual({ game: smallBase, sub });
+  });
+
+  it('never names an extension: it is part of the game', () => {
+    const smallBase = { ...addonGame, max: 4, subgames: [{ ...addonGame.subgames![0], kind: 'extension' as const }] };
+    expect(resolvePick(smallBase, at({ players: 6 }), first)).toEqual({ game: smallBase });
   });
 
   it('leaves a game that fits on its own without an add-on', () => {

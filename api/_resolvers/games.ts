@@ -62,6 +62,7 @@ type CollectionView = Omit<CollectionGame, 'players' | 'dur' | 'short' | 'group'
 interface Art {
   url: string;
   hash: string;
+  edge: string | null;
 }
 
 /** Where a rulebook's PDF is and what it is, or nulls until it is indexed. */
@@ -72,8 +73,8 @@ interface RulebookFile {
 }
 
 /** A game's art, when the store is known and the indexing run has seen its picture. */
-function artOf(base: BlobBase | null, g: Pick<GameRow, 'artPath' | 'artHash'>): Art | null {
-  return base && g.artPath && g.artHash ? { url: blobUrl(base, g.artPath), hash: g.artHash } : null;
+function artOf(base: BlobBase | null, g: Pick<GameRow, 'artPath' | 'artHash' | 'artEdge'>): Art | null {
+  return base && g.artPath && g.artHash ? { url: blobUrl(base, g.artPath), hash: g.artHash, edge: g.artEdge } : null;
 }
 
 export interface GamesAnswer {
@@ -153,7 +154,9 @@ async function collection(
       video: s.video,
       bggId: s.bggId,
       weight: s.weight,
+      keywords: s.keywords,
       detail: s.detail,
+      art: artOf(base, s),
     })),
   }));
 }
@@ -171,7 +174,7 @@ export async function listGames(deps: Pick<SuggestionsDeps, 'db'>, base: BlobBas
   const honoursOf = new Map(infos.map((i) => [i.bggId, i.honours]));
   const owned = new Map<number, Honour[]>();
   for (const a of awards) {
-    owned.set(a.bggId, [...(owned.get(a.bggId) ?? []), { name: a.name, year: a.year, result: 'Winner' }]);
+    owned.set(a.bggId, [...(owned.get(a.bggId) ?? []), { name: a.name, year: a.year, result: a.result, own: true }]);
   }
   const bgg: BggView[] = infos.map((i) => ({
     bggId: i.bggId,

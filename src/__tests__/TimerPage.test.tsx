@@ -41,22 +41,33 @@ describe('TimerPage', () => {
   });
 
   it('goes round the teams with Next team and keeps the turn for next time', () => {
-    const first = renderPage('/timer/poetry-for-neanderthals');
-    fireEvent.click(screen.getByRole('button', { name: 'Next team' }));
+    const first = renderPage('/timer/cranium');
+    const next = () => {
+      fireEvent.click(screen.getByRole('button', { name: /turn\. Show the turn order/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Next team' }));
+    };
+    next();
     expect(screen.getByRole('button', { name: /Team 2's turn/ })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Next team' }));
+    next();
     expect(screen.getByRole('button', { name: /Team 1's turn/ })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Next team' }));
+    next();
     first.unmount();
-    renderPage('/timer/poetry-for-neanderthals');
+    renderPage('/timer/cranium');
     expect(screen.getByRole('button', { name: /Team 2's turn/ })).toBeInTheDocument();
   });
 
   it('fixes a saved turn that no longer fits the number of teams', () => {
-    localStorage.setItem('timer:poetry-for-neanderthals:teams', '2');
-    localStorage.setItem('timer:poetry-for-neanderthals:team', '9');
-    renderPage('/timer/poetry-for-neanderthals');
+    localStorage.setItem('timer:cranium:teams', '2');
+    localStorage.setItem('timer:cranium:team', '9');
+    renderPage('/timer/cranium');
     expect(screen.getByRole('button', { name: /Team 2's turn/ })).toBeInTheDocument();
+  });
+
+  it('gives a team game its two teams by name, with no Teams setting', () => {
+    renderPage('/timer/poetry-for-neanderthals');
+    expect(screen.getByRole('button', { name: /Team Glad's turn/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Turn length/ }));
+    expect(screen.queryByRole('button', { name: 'More teams' })).not.toBeInTheDocument();
   });
 
   it('names the game in the header and the tab title, or its slug while the games query lacks it', () => {
@@ -86,28 +97,28 @@ describe('TimerPage', () => {
     try {
       window.innerHeight = 1000;
       const tall = renderPage('/timer/poetry-for-neanderthals');
-      expect(screen.getByRole('timer').closest('[style]')).toHaveStyle({ height: '954px' });
+      expect(screen.getByRole('timer').closest('[style]')).toHaveStyle({ minHeight: '954px' });
       tall.unmount();
       window.innerHeight = 300;
       renderPage('/timer/poetry-for-neanderthals');
-      expect(screen.getByRole('timer').closest('[style]')).toHaveStyle({ height: '480px' });
+      expect(screen.getByRole('timer').closest('[style]')).toHaveStyle({ minHeight: '480px' });
     } finally {
       window.innerHeight = inner;
     }
   });
 
   it('keeps the number of teams from the settings, and the turn inside it', () => {
-    localStorage.setItem('timer:poetry-for-neanderthals:teams', '3');
-    localStorage.setItem('timer:poetry-for-neanderthals:team', '3');
-    renderPage('/timer/poetry-for-neanderthals');
+    localStorage.setItem('timer:cranium:teams', '3');
+    localStorage.setItem('timer:cranium:team', '3');
+    renderPage('/timer/cranium');
     expect(screen.getByRole('button', { name: /Team 3's turn/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '3 teams. Change settings' }));
     fireEvent.click(screen.getByRole('button', { name: 'Fewer teams' }));
-    expect(localStorage.getItem('timer:poetry-for-neanderthals:teams')).toBe('2');
-    expect(localStorage.getItem('timer:poetry-for-neanderthals:team')).toBe('2');
+    expect(localStorage.getItem('timer:cranium:teams')).toBe('2');
+    expect(localStorage.getItem('timer:cranium:team')).toBe('2');
     expect(screen.getByRole('button', { name: '2 teams. Change settings' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'More teams' }));
-    expect(localStorage.getItem('timer:poetry-for-neanderthals:teams')).toBe('3');
+    expect(localStorage.getItem('timer:cranium:teams')).toBe('3');
     expect(screen.getByRole('button', { name: /Team 2's turn/ })).toBeInTheDocument();
   });
 
@@ -116,17 +127,17 @@ describe('TimerPage', () => {
     ['a number too big to count', '1e999'],
     ['an object', '{"n":4}'],
   ])('ignores saved teams that are %s', (_what, saved) => {
-    localStorage.setItem('timer:poetry-for-neanderthals:teams', saved);
-    localStorage.setItem('timer:poetry-for-neanderthals:team', saved);
-    renderPage('/timer/poetry-for-neanderthals');
+    localStorage.setItem('timer:cranium:teams', saved);
+    localStorage.setItem('timer:cranium:team', saved);
+    renderPage('/timer/cranium');
     expect(screen.getByRole('button', { name: '2 teams. Change settings' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Team 1's turn/ })).toBeInTheDocument();
   });
 
   it('reads saved numbers of teams and turns', () => {
-    localStorage.setItem('timer:poetry-for-neanderthals:teams', '4');
-    localStorage.setItem('timer:poetry-for-neanderthals:team', '3');
-    renderPage('/timer/poetry-for-neanderthals');
+    localStorage.setItem('timer:cranium:teams', '4');
+    localStorage.setItem('timer:cranium:team', '3');
+    renderPage('/timer/cranium');
     expect(screen.getByRole('button', { name: '4 teams. Change settings' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Team 3's turn/ })).toBeInTheDocument();
   });

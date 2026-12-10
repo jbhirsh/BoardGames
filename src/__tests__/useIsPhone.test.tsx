@@ -14,7 +14,7 @@ describe('useIsPhone', () => {
   it('asks for the stylesheet phone width and follows changes', () => {
     const media = stubMatchMedia(true);
     const { result, unmount } = renderHook(() => useIsPhone());
-    expect(media.matchMedia).toHaveBeenCalledWith('(max-width: 520px)');
+    expect(media.matchMedia).toHaveBeenCalledWith('(max-width: 768px)');
     expect(result.current).toBe(true);
 
     act(() => media.set(false));

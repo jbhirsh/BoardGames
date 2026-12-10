@@ -10,6 +10,10 @@ interface Props {
   label: string;
   /** The panel's heading. */
   title: string;
+  /** The heading is for screen readers only and the panel is as narrow as its text (a trophy's counts, which name nothing the button hasn't). */
+  quiet?: boolean;
+  /** Opens above the button when there is room (a badge that sits on a control the panel must not cover). */
+  above?: boolean;
   /** What the button shows. */
   trigger: ReactNode;
   /** The panel's body. */
@@ -34,7 +38,17 @@ const GAP = 6;
  * Clicks on the button and in the panel stop there, so a table row behind
  * them doesn't toggle.
  */
-export default function Popover({ className, buttonClassName, label, title, trigger, children, activate }: Props) {
+export default function Popover({
+  className,
+  buttonClassName,
+  label,
+  title,
+  quiet = false,
+  above: preferAbove = false,
+  trigger,
+  children,
+  activate,
+}: Props) {
   const [pinned, setPinned] = useState(false);
   const [hover, setHover] = useState(false);
   const [pos, setPos] = useState<CSSProperties>({});
@@ -56,13 +70,15 @@ export default function Popover({ className, buttonClassName, label, title, trig
     if (!open) return;
     const r = btnRef.current!.getBoundingClientRect();
     const width = Math.min(POP_WIDTH, window.innerWidth - 16);
-    const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8));
+    // A quiet panel is as wide as its text, so it is the text's width that keeps it on screen.
+    const shown = quiet ? Math.min(width, popRef.current!.offsetWidth) : width;
+    const left = Math.max(8, Math.min(r.left, window.innerWidth - shown - 8));
     const height = popRef.current!.offsetHeight;
     const below = r.bottom + GAP;
     const above = r.top - GAP - height;
-    const top = below + height > window.innerHeight - 8 && above >= 8 ? above : below;
-    setPos({ position: 'fixed', top, left, width });
-  }, [open]);
+    const top = (preferAbove || below + height > window.innerHeight - 8) && above >= 8 ? above : below;
+    setPos({ position: 'fixed', top, left });
+  }, [open, quiet, preferAbove]);
 
   // The list is anchored to where the button was; once the page moves, or
   // the user clicks elsewhere or presses Escape, it goes away.
@@ -90,6 +106,16 @@ export default function Popover({ className, buttonClassName, label, title, trig
       document.removeEventListener('mousedown', onDown);
     };
   }, [open]);
+
+  // What the panel is measured as before it is placed: as wide as it will be, so the
+  // measure that keeps it on screen (and above or below the button) is of the panel itself.
+  const maxWidth = Math.min(POP_WIDTH, window.innerWidth - 16);
+  const firstPaint: CSSProperties = {
+    position: 'fixed',
+    top: 0,
+    left: 0,
+    ...(quiet ? { width: 'max-content', maxWidth } : { width: maxWidth }),
+  };
 
   return (
     <span className={className} ref={wrapRef}>
@@ -126,11 +152,11 @@ export default function Popover({ className, buttonClassName, label, title, trig
               className="z-400 animate-pop-in rounded-control border border-border bg-surface px-3 py-2.5 text-left font-normal whitespace-normal shadow-(--shadow-lg)"
               role={activate ? 'tooltip' : 'group'}
               aria-labelledby={activate ? undefined : `${id}-title`}
-              style={pos}
+              style={{ ...firstPaint, ...pos }}
             >
               <div
                 id={`${id}-title`}
-                className="mb-1.5 text-[12px] font-semibold tracking-[0.6px] text-text3 uppercase"
+                className={quiet ? 'sr-only' : 'mb-1.5 text-[12px] font-semibold tracking-[0.6px] text-text3 uppercase'}
               >
                 {title}
               </div>

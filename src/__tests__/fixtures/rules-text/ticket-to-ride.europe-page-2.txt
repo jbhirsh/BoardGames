@@ -1,0 +1,89 @@
+32
+Components
+u 1 map of Europe
+u 240 Colored Train Cars (45 each in Blue, Red, Green, Yellow and Black, plus some extra replacement cars in each color)
+u 15 Colored Train Stations (three each, matching the trains’ colors)
+u 158 Illustrated cards including:
+u 5 Wooden Scoring Markers (1 each of the 5 players’ colors)
+u 1 Rules booklet
+u 1 Days of Wonder Online access number (located on back of Rules)
+Setting up the Game
+Place the board in the center of the table. Each player receives a set of 45 Co-
+lored Train Cars, a matching set of three Colored Train Stations and the corres-
+ponding Scoring Marker. Each player places his Scoring marker on Start ➊ on the
+Scoring Track running along the map’s border. Throughout the game, each time a
+player scores points, he will advance his marker accordingly.
+Shuffle the Train cards and deal a starting hand of four cards to each player ➋.
+Place the remaining deck of Train cards near the board, then turn the top five
+cards from the deck face up, and lay them one next to the other ➌.
+Place the European Express Bonus and the Summary card, face up, next to the
+board, as a reminder to the players ➍.
+Take the deck of Destination Tickets and separate the long routes (the six Destina-
+tion Tickets with a blue background) from the regular routes; Shuffle the long routes,
+and randomly deal one to each player ➎. Put any remaining long routes back in the game box without letting anyone see them.
+Now shuffle the regular Destination Tickets - all short routes with a plain background -, deal three to each player ➏, and place the remainder in a
+draw pile face down, next to the board. You are now ready to begin.
+Beginning of the Game
+Before taking their first turn, players must choose which Destination Tickets they will keep from among those they were initially dealt. Each player
+must keep a minimum of two tickets although they may keep more. Put any Destination Tickets you wish to discard back in the game box without letting
+any of the other players see them. The Tickets that are put away may either be long routes or regular ones. The tickets you decide to keep are held
+until the end of the game.
+Object of the Game
+The object of the game is to score the highest number of total points. Points can be scored by:
+u Claiming a Route between two adjacent cities on the map;
+u Successfully completing a Continuous Path of routes between two cities listed on your Destination Ticket(s);
+u Completing the Longest Continuous Path of routes to win the European Express Bonus card;
+u And for each Train Station kept in reserve at the end of the game.
+Points are deducted from the players’ total score for each of their Destination Tickets that are not successfully completed by the end of the game.
+The Game Turn
+The player who has visited the most European countries in his lifetime begins the
+game, and play then proceeds clockwise. On his turn, a player must perform one
+(and only one) of the following four actions:
+Draw Train Car Cards – The player may draw two Train cards (or just one, if the
+card he selects is a face-up Locomotive. See Locomotives for special rules);
+Claim a Route – The player claims a route on the board by playing a set of Train
+cards from his hand that match the color and quantity of the spaces that make
+up the route. He places one of his colored trains on each space, and scores the
+number of points indicated on the Route Scoring Table for that route’s length;
+Draw Destination Tickets – The player draws three Destination Tickets from the
+top of the Tickets deck, and must keep at least one of them;
+Build a Train Station – The player may build a Station in any city that does not
+yet have one. To build his first Train Station, the player plays one Train card of
+any color and places one of his Train Stations on that city. To build his second
+station, a player must play a set of two cards of the same color, and to build his
+third station a set of three cards of the same color.
+Drawing Train Cards
+There are eight types of regular Train cards, in quantities of 12 each, and 14 Loco-
+motive cards. The colors of each type of Train card match the colors of various
+routes between cities on the board – Purple, Blue, Orange, White, Green, Yellow,
+Black, and Red.
+If a player chooses to draw Train cards,
+he may draw two cards per turn. Either of
+these cards can be drawn from the five
+face-up cards next to the board or from
+the top of the deck (blind draw). If drawing
+a face-up card, the player must immediately
+replace it with a new card taken from the top of
+the draw pile. If a player selects a face-up Locomotive
+card, it is the only card he may pick this turn (see Locomotives).
+If, at any time, three of the five face-up Train cards are Locomotives, all five cards are immediately dis-
+carded, and five new cards turned face-up to replace them.
+A player may have any number of cards in his hand at any time. When the draw pile is exhausted, the
+discards are reshuffled into a new draw pile deck. The cards must be shuffled thoroughly, since they will
+usually have been discarded in sets.
+In the unlikely event there are no cards left in the deck, and no discards available to shuffle as a result
+of players hoarding cards in their hands, a player will not be able to draw Train cards. He must then Claim a
+Route, Draw Destination Tickets or Build a Station.
+110 Train Car cards : 12 of each color, plus 14 Locomotives
+1 Scoring
+card 1 European Express Bonus for
+the Longest Continuous Path
+6 long routes with
+a blue background
+40 regular routes
+46 Destination
+Ticket cards
+Important Note
+Players familiar with the first game in this series,Ticket to Ride®,
+should focus their attention on the following new features:
+Ferries, Tunnels and Train Stations.

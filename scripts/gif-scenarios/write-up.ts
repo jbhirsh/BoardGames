@@ -1,5 +1,5 @@
 // The owner's write-up sheet (#391, #456): on a game in the collection with no
-// write-up yet, the owner opens its pencil and taps Draft on the Long
+// write-up yet, the owner opens its pencil and taps Generate on the Long
 // description row, the draft opens in the sheet, the owner renames its first
 // section, turns a suggested tool away under the sections (Dismiss), and
 // publishes it, and the row says it is written.
@@ -51,7 +51,7 @@ export default {
     await edit.waitFor();
     // Holds the opened sheet in shot for the viewer; the next click waits for its button itself.
     await page.waitForTimeout(800);
-    await gif.click(page, edit.getByRole('button', { name: 'Draft' }));
+    await gif.click(page, edit.getByRole('button', { name: 'Generate', exact: true }));
     const sheet = page.getByRole('dialog', { name: `Write-up: ${GAME}` });
     await sheet.waitFor();
     // The draft, and its check under the second section; then the first one's heading, renamed.

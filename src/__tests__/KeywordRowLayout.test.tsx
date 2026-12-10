@@ -1,0 +1,342 @@
+import { describe, it, expect, vi, afterEach, type Mock } from 'vitest';
+import { render, screen, act, fireEvent, cleanup } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import KeywordRow from '../components/KeywordRow';
+import { FilterProvider } from '../context/FilterContext';
+import type { KeywordId } from '../data/types';
+
+// Layout the way a browser would give it: a width for each pill (read while the row is in its natural state), the row's own width and padding, and the card that clips the "+N" bubble.
+const WIDTHS: Record<string, number> = { 'quick-play': 30, 'card-game': 40, cooperative: 50 };
+const KEYS: KeywordId[] = ['cooperative', 'quick-play', 'card-game'];
+
+type Layout = {
+  client?: number;
+  padLeft?: string;
+  padRight?: string;
+  flexGrow?: string;
+  widths?: Record<string, number>;
+  clip?: { left: number; right: number; width: number } | null;
+  more?: { right: number };
+  bubble?: number;
+  lefts?: number[];
+};
+let layout: Layout = {};
+
+const realComputedStyle = window.getComputedStyle.bind(window);
+const observers: { cb: () => void; target?: Element; disconnect: Mock<() => void> }[] = [];
+
+function stub(l: Layout) {
+  layout = l;
+  observers.length = 0;
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      rec: (typeof observers)[number];
+      constructor(cb: () => void) {
+        this.rec = { cb, disconnect: vi.fn() };
+        observers.push(this.rec);
+      }
+      observe(target: Element) {
+        this.rec.target = target;
+      }
+      unobserve() {}
+      disconnect() {
+        this.rec.disconnect();
+      }
+    },
+  );
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+    const kw = this.dataset.kw;
+    if (kw) return this.parentElement?.hasAttribute('data-natural') ? ((layout.widths ?? WIDTHS)[kw] ?? 0) : 0;
+    return this.hasAttribute('data-bubble') ? (layout.bubble ?? 0) : 0;
+  });
+  vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
+    const i = Array.from(this.parentElement?.children ?? []).indexOf(this);
+    return layout.lefts?.[i] ?? 0;
+  });
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains('card-kw') ? (layout.client ?? 0) : 0;
+  });
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    if (this.hasAttribute('data-clip')) return { ...layout.clip } as DOMRect;
+    if (this.hasAttribute('data-more')) return { right: layout.more?.right ?? 0 } as DOMRect;
+    return { left: 0, right: 0, width: 0 } as DOMRect;
+  });
+  vi.spyOn(window, 'getComputedStyle').mockImplementation((el: Element) => {
+    const base = { display: 'block', visibility: 'visible', overflowX: 'visible' };
+    if (el.hasAttribute('data-kw')) return { ...base, flexGrow: layout.flexGrow ?? '0' } as CSSStyleDeclaration;
+    if (el.classList.contains('card-kw'))
+      return { ...base, paddingLeft: layout.padLeft ?? '', paddingRight: layout.padRight ?? '' } as CSSStyleDeclaration;
+    if (el.hasAttribute('data-clip')) return { ...base, overflowX: 'hidden' } as CSSStyleDeclaration;
+    return realComputedStyle(el);
+  });
+}
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+function row(props: Partial<Parameters<typeof KeywordRow>[0]> = {}, url = '/', clip = false) {
+  const inner = <KeywordRow keywords={KEYS} {...props} />;
+  return render(
+    <MemoryRouter initialEntries={[url]}>
+      <FilterProvider>
+        {clip ? (
+          <div data-clip="">
+            <div data-testid="inner">{inner}</div>
+          </div>
+        ) : (
+          inner
+        )}
+      </FilterProvider>
+    </MemoryRouter>,
+  );
+}
+const pills = () => Array.from(document.querySelectorAll('[data-kw]')).map((el) => el.textContent);
+const rowEl = () => document.querySelector('.card-kw') as HTMLElement;
+
+describe('KeywordRow fitting', () => {
+  it('keeps pills out of sight until there is room to measure, and while there is none', () => {
+    stub({ client: 0 });
+    row();
+    expect(rowEl().className).toContain('invisible');
+    cleanup();
+    stub({ client: 1 });
+    row();
+    expect(rowEl().className).not.toContain('invisible');
+  });
+
+  it('carries its own class and the open state', () => {
+    stub({ client: 300 });
+    row({ className: 'mine' });
+    expect(rowEl().className).toContain('mine');
+    expect(rowEl().className).not.toContain('undefined');
+    expect(rowEl()).not.toHaveAttribute('data-open');
+    cleanup();
+    stub({ client: 10 });
+    row();
+    fireEvent.click(screen.getByRole('button', { name: /more/ }));
+    expect(rowEl()).toHaveAttribute('data-open');
+    fireEvent.pointerDown(document.body);
+    expect(rowEl()).not.toHaveAttribute('data-open');
+  });
+
+  it('measures the pills in their natural state and leaves the row as it was', () => {
+    stub({ client: 128 });
+    row();
+    expect(pills()).toHaveLength(3);
+    expect(rowEl()).not.toHaveAttribute('data-natural');
+  });
+
+  it('fits to the pixel: all of them at 128, two at 112, one below that', () => {
+    const cases: [number, number][] = [
+      [128, 3],
+      [127, 2],
+      [112, 2],
+      [111, 1],
+      [67, 0],
+      [68, 1],
+    ];
+    for (const [client, shown] of cases) {
+      stub({ client });
+      row();
+      expect(pills(), `at ${client}`).toHaveLength(shown);
+      if (shown < 3) expect(screen.getByRole('button', { name: new RegExp(`^${3 - shown} more`) })).toBeInTheDocument();
+      else expect(screen.queryByRole('button', { name: /more/ })).toBeNull();
+      cleanup();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('takes the row padding out of the room', () => {
+    stub({ client: 144, padLeft: '10px', padRight: '6px' });
+    row();
+    expect(pills()).toHaveLength(3);
+    cleanup();
+    stub({ client: 143, padLeft: '10px', padRight: '6px' });
+    row();
+    expect(pills()).toHaveLength(2);
+    cleanup();
+    stub({ client: 137, padLeft: '10px', padRight: '' });
+    row();
+    expect(pills()).toHaveLength(2);
+    cleanup();
+    stub({ client: 134, padLeft: '', padRight: '6px' });
+    row();
+    expect(pills()).toHaveLength(3);
+  });
+
+  it('gives every pill the widest one’s room where they share the row equally', () => {
+    stub({ client: 157, flexGrow: '1' });
+    row({ spread: true });
+    expect(pills()).toHaveLength(2);
+    cleanup();
+    stub({ client: 158, flexGrow: '1' });
+    row({ spread: true });
+    expect(pills()).toHaveLength(3);
+    cleanup();
+    stub({ client: 128, flexGrow: '0' });
+    row({ spread: true });
+    expect(pills()).toHaveLength(3);
+    cleanup();
+    stub({ client: 128, flexGrow: '1' });
+    row();
+    expect(pills()).toHaveLength(3);
+  });
+
+  it('shows everything when a pill has no width yet, or the row has none', () => {
+    stub({ client: 20, widths: { 'quick-play': 30, 'card-game': 0, cooperative: 50 } });
+    row();
+    expect(pills()).toHaveLength(3);
+    cleanup();
+    stub({ client: 0 });
+    row();
+    expect(pills()).toHaveLength(3);
+    cleanup();
+    stub({ client: 0, padLeft: '10px' });
+    row();
+    expect(pills()).toHaveLength(3);
+  });
+
+  it('refits as the row resizes, and stops watching when it goes', () => {
+    stub({ client: 128 });
+    const { unmount } = row();
+    expect(observers.every((o) => o.target === rowEl())).toBe(true);
+    expect(pills()).toHaveLength(3);
+    layout.client = 112;
+    act(() => observers.filter((o) => o.target).forEach((o) => o.cb()));
+    expect(pills()).toHaveLength(2);
+    unmount();
+    expect(observers.length).toBeGreaterThan(1);
+    expect(observers.every((o) => o.disconnect.mock.calls.length > 0)).toBe(true);
+  });
+
+  it('lists the lit ones first, then by length', () => {
+    stub({ client: 300 });
+    row({}, '/?k=cooperative,card-game');
+    expect(pills()).toEqual(['Cards', 'Cooperative', 'Quick']);
+    cleanup();
+    row({}, '/?k=card-game');
+    expect(pills()).toEqual(['Cards', 'Quick', 'Cooperative']);
+  });
+
+  it('passes its sizes and shapes down to the pills', () => {
+    stub({ client: 300 });
+    row();
+    expect(document.querySelector('[data-kw]')?.className).toContain('shrink-0');
+    expect(document.querySelector('[data-kw]')?.className).not.toContain('flex-1');
+    expect(document.querySelector('.h-5\\.5')).toBeNull();
+    cleanup();
+    row({ spread: true });
+    expect(document.querySelector('[data-kw]')?.className).toContain('sm:flex-1');
+    cleanup();
+    row({ spread: true, plain: true, tiny: true });
+    expect(document.querySelector('[data-kw]')?.className).not.toContain('sm:flex-1');
+    expect(document.querySelector('[data-kw]')?.className).toContain('flex-1');
+    expect(document.querySelector('.h-5\\.5')).not.toBeNull();
+  });
+});
+
+describe('KeywordRow pills', () => {
+  it('toggle their keyword on a tap, shown or folded away, and light up', () => {
+    stub({ client: 112 });
+    row();
+    const shown = () => screen.getAllByRole('button', { pressed: false });
+    expect(shown().length).toBeGreaterThan(0);
+    fireEvent.click(document.querySelector('[data-kw] [role="button"]') as HTMLElement);
+    expect(document.querySelector('[data-kw] [aria-pressed="true"]')).not.toBeNull();
+    const folded = document.querySelector('[data-bubble] [role="button"]') as HTMLElement;
+    expect(folded).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(folded);
+    expect(document.querySelector('[data-bubble] [aria-pressed="true"]')).not.toBeNull();
+  });
+
+  it('are plain labels where the filter is not theirs to change', () => {
+    stub({ client: 112 });
+    row({ plain: true }, '/?k=cooperative');
+    expect(document.querySelectorAll('[data-kw] [role="button"]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-bubble] [role="button"]')).toHaveLength(0);
+    expect(document.querySelector('.lit')).toBeNull();
+  });
+
+  it('stagger as the bubble opens', () => {
+    stub({ client: 10 });
+    row();
+    const delays = Array.from(document.querySelectorAll<HTMLElement>('[data-bubble] > span')).map(
+      (s) => s.style.transitionDelay,
+    );
+    expect(delays).toEqual(['0ms', '30ms', '60ms']);
+  });
+
+  it('light up in the bubble when the filter has them', () => {
+    stub({ client: 112 });
+    row({}, '/?k=cooperative');
+    const bubble = document.querySelector('[data-bubble]') as HTMLElement;
+    expect(bubble.querySelector('.lit')).toBeNull();
+    cleanup();
+    stub({ client: 10 });
+    row({}, '/?k=cooperative');
+    expect(document.querySelector('[data-bubble] .lit')).not.toBeNull();
+  });
+});
+
+describe('KeywordRow bubble', () => {
+  const clipRect = { left: 10, right: 210, width: 200 };
+
+  it('narrows to the card that clips it and slides right until it fits', () => {
+    stub({ client: 10, clip: clipRect, more: { right: 150 }, bubble: 120, lefts: [20, 35, 60] });
+    row({}, '/', true);
+    const bubble = document.querySelector('[data-bubble]') as HTMLElement;
+    expect(bubble.style.maxWidth).toBe('184px');
+    expect(bubble.style.right).toBe('-4px');
+  });
+
+  it('is held off the card edge on the right, and kept clear of the left one', () => {
+    stub({
+      client: 10,
+      clip: { left: 10, right: 100, width: 90 },
+      more: { right: 150 },
+      bubble: 120,
+      lefts: [20, 35, 60],
+    });
+    row({}, '/', true);
+    const bubble = document.querySelector('[data-bubble]') as HTMLElement;
+    expect(bubble.style.maxWidth).toBe('74px');
+    expect(bubble.style.right).toBe('58px');
+    cleanup();
+    stub({ client: 10, clip: clipRect, more: { right: 50 }, bubble: 120, lefts: [20, 35, 60] });
+    row({}, '/', true);
+    expect((document.querySelector('[data-bubble]') as HTMLElement).style.right).toBe('-68px');
+  });
+
+  it('measures from the nearest ancestor that clips, however many sit between', () => {
+    stub({ client: 10, clip: clipRect, more: { right: 150 }, bubble: 120, lefts: [20] });
+    row({}, '/', true);
+    expect((document.querySelector('[data-bubble]') as HTMLElement).style.maxWidth).toBe('184px');
+  });
+
+  it('is left alone with no clipping card, or one with no width', () => {
+    stub({ client: 10, clip: clipRect, more: { right: 150 }, bubble: 120, lefts: [20] });
+    row();
+    expect((document.querySelector('[data-bubble]') as HTMLElement).style.maxWidth).toBe('');
+    cleanup();
+    stub({ client: 10, clip: { left: 0, right: 0, width: 0 }, bubble: 120 });
+    row({}, '/', true);
+    expect((document.querySelector('[data-bubble]') as HTMLElement).style.maxWidth).toBe('');
+    cleanup();
+    stub({ client: 10, clip: { left: 0, right: 5, width: -5 }, bubble: 120 });
+    row({}, '/', true);
+    expect((document.querySelector('[data-bubble]') as HTMLElement).style.maxWidth).toBe('');
+  });
+
+  it('is placed again as the card resizes, and when the folded pills change', () => {
+    stub({ client: 10, clip: clipRect, more: { right: 150 }, bubble: 120, lefts: [20, 35, 60] });
+    row({}, '/', true);
+    const bubble = document.querySelector('[data-bubble]') as HTMLElement;
+    layout.more = { right: 50 };
+    act(() => observers.filter((o) => o.target).forEach((o) => o.cb()));
+    expect(bubble.style.right).toBe('-68px');
+  });
+});

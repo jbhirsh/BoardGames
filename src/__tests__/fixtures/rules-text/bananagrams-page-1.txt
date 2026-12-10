@@ -32,10 +32,8 @@ BANANAGRAMS is a labor of love, grown out of a passion
 for wit, wordplay and silliness... We hope you enjoy playing
 it as much as our family enjoyed creating it!
 SET-UP
-1. 
-Place all 144 tiles facedown in the center of the table. These form the BUNCH.
-2. 
-Each player now takes their ‘STARTING TILES’ from the BUNCH:
+1. Place all 144 tiles facedown in the center of the table. These form the BUNCH.
+2. Each player now takes their ‘STARTING TILES’ from the BUNCH:
 WINNING!
 When the BUNCH is depleted to fewer tiles than number of players, the first person to use ALL
 their letters in a connected word grid and call out “BANANAS!” wins that hand and is declared
@@ -46,19 +44,16 @@ player is out of the game. The ROTTEN BANANA’s letters are returned to the BUN
 Play resumes for the other players until one of them calls out “BANANAS!”
 HOW TO PLAY
 Object: Be the first to use all your letters.
-1. 
-To start, any player calls out “SPLIT!” Everyone simultaneously turns their tiles faceup
+1. To start, any player calls out “SPLIT!” Everyone simultaneously turns their tiles faceup
 and races to arrange them in their own intersecting word grid... Words must read left
 to right horizontally, or top to bottom vertically. You may rearrange your grid at any
 time, and as often as you like.
-2. 
-Whenever a player places their last faceup letter in their grid, that person calls
+2. Whenever a player places their last faceup letter in their grid, that person calls
 out “PEEL!” Every player—including the one saying “PEEL”—then takes another
 tile from the BUNCH.
-3. 
-At any time during the game, you may call out “DUMP!” and put one of your letters
+3. At any time during the game, you may call out “DUMP!” and put one of your letters
 back, facedown in the BUNCH. However, you MUST take three more tiles in exchange!
 This has no effect on other players and there’s no limit to the number of times
 you may DUMP.
 Ages 7-107
-1to 8 Players
+1 to 8 Players

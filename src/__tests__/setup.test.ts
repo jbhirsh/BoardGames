@@ -1,11 +1,11 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
-import { SETUP_GAMES, setupCardFor, supportedCount, type SetupLine } from '../data/setup';
+import { countMatters, SETUP_GAMES, setupCardFor, supportedCount, type SetupLine } from '../data/setup';
 import { findCited, words } from '../utils/citeMatch';
 
 /** A line's words as plain text: the count's number in place. */
-const said = (l: SetupLine) => l.text.map((t) => (typeof t === 'string' ? t : t.n)).join('');
+const said = (l: SetupLine) => l.text.map((t) => (typeof t === 'string' ? t : 'n' in t ? t.n : t.pick)).join('');
 
 /** One page of a rulebook, as `pdftotext -raw` reads it: an excerpt kept in fixtures/rules-text/. */
 function page(book: string, n: number): string {
@@ -20,21 +20,109 @@ const plain = (s: string) =>
     .trim();
 
 /** The rulebook file a line is read from: the game's own, or the tab's. */
-const bookOf = (slug: string, l: SetupLine) => (l.part === undefined ? slug : `${slug}.${l.part}`);
+const bookOf = (slug: string, l: SetupLine) => (l.part === undefined ? slug : `${slug.split('.')[0]}.${l.part}`);
 
 const linesOf = (slug: string, n: number, experienced = false) => setupCardFor(slug)!.lines(n, experienced);
 
 describe('the setup cards', () => {
-  it('cover the first five games, each for the counts its rulebook allows', () => {
-    expect(SETUP_GAMES.toSorted()).toEqual(['bananagrams', 'catan', 'exploding-kittens', 'love-letter', 'pandemic']);
+  it('cover the games drafted so far, each for the counts its rulebook allows', () => {
+    expect(SETUP_GAMES.toSorted()).toEqual([
+      '7-wonders',
+      'analyze-me',
+      'arkham-horror-remastered',
+      'azul',
+      'bananagrams',
+      'cards-against-humanity',
+      'caroling-charades',
+      'catan',
+      'catan.cities-and-knights',
+      'codenames',
+      'cranium',
+      'dominion',
+      'dominion.intrigue',
+      'dungeon-crawler-carl-unstoppable',
+      'exploding-kittens',
+      'far-out-questions',
+      'for-the-girls',
+      'hogwarts-battle',
+      'hogwarts-battle.game-2',
+      'hogwarts-battle.game-3',
+      'hogwarts-battle.game-4',
+      'hogwarts-battle.game-5',
+      'hogwarts-battle.game-6',
+      'hogwarts-battle.game-7',
+      'hogwarts-battle.monster-box-2',
+      'hogwarts-battle.monster-box-3',
+      'hogwarts-battle.monster-box-4',
+      'hogwarts-battle.monster-box-of-monsters',
+      'love-letter',
+      'mysterium',
+      'one-night-werewolf',
+      'one-night-werewolf.daybreak',
+      'one-night-werewolf.vampire',
+      'pandemic',
+      'poetry-for-neanderthals',
+      'risk',
+      'suspicion',
+      'taboo',
+      'taco-goat-cheese-pizza',
+      'taco-vs-burrito',
+      'these-cards-will-get-you-drunk',
+      'throw-throw-burrito',
+      'ticket-to-ride',
+      'ticket-to-ride.europe',
+      'truth-or-dare-tower',
+      'uno',
+    ]);
     expect(Object.fromEntries(SETUP_GAMES.map((g) => [g, setupCardFor(g)!.counts]))).toEqual({
       'exploding-kittens': [2, 3, 4, 5],
       pandemic: [2, 3, 4],
       'love-letter': [2, 3, 4, 5, 6],
       bananagrams: [2, 3, 4, 5, 6, 7, 8],
       catan: [3, 4, 5, 6],
+      'catan.cities-and-knights': [3, 4],
+      'ticket-to-ride': [2, 3, 4, 5],
+      'ticket-to-ride.europe': [2, 3, 4, 5],
+      azul: [2, 3, 4],
+      codenames: [4, 5, 6, 7, 8],
+      '7-wonders': [3, 4, 5, 6, 7],
+      dominion: [2, 3, 4],
+      risk: [2, 3, 4, 5],
+      uno: [2, 3, 4, 5, 6, 7, 8, 9, 10],
+      'taco-vs-burrito': [2, 3, 4],
+      'taco-goat-cheese-pizza': [2, 3, 4, 5, 6, 7, 8],
+      'throw-throw-burrito': [2, 3, 4, 5, 6],
+      mysterium: [2, 3, 4, 5, 6, 7],
+      suspicion: [2, 3, 4, 5, 6],
+      'dominion.intrigue': [2, 3, 4, 5, 6],
+      'hogwarts-battle': [2, 3, 4],
+      'hogwarts-battle.game-2': [2, 3, 4],
+      'hogwarts-battle.game-3': [2, 3, 4],
+      'hogwarts-battle.game-4': [2, 3, 4],
+      'hogwarts-battle.game-5': [2, 3, 4],
+      'hogwarts-battle.game-6': [2, 3, 4],
+      'hogwarts-battle.game-7': [2, 3, 4],
+      'hogwarts-battle.monster-box-of-monsters': [2, 3, 4],
+      'hogwarts-battle.monster-box-2': [2, 3, 4],
+      'hogwarts-battle.monster-box-3': [2, 3, 4],
+      'hogwarts-battle.monster-box-4': [2, 3, 4],
+      'arkham-horror-remastered': [1, 2, 3, 4, 5, 6, 7, 8],
+      cranium: [4, 5, 6, 7, 8, 9, 10, 11, 12],
+      'for-the-girls': [3, 4, 5, 6, 7, 8, 9, 10],
+      'cards-against-humanity': [4, 5, 6, 7, 8, 9, 10],
+      'dungeon-crawler-carl-unstoppable': [1, 2],
+      'analyze-me': [3, 4, 5, 6, 7, 8, 9, 10],
+      taboo: [4, 5, 6, 7, 8, 9, 10],
+      'poetry-for-neanderthals': [4, 5, 6, 7, 8, 9, 10],
+      'truth-or-dare-tower': [2, 3, 4, 5, 6, 7, 8],
+      'caroling-charades': [2, 3, 4, 5, 6, 7, 8],
+      'far-out-questions': [2, 3, 4, 5, 6, 7, 8],
+      'these-cards-will-get-you-drunk': [2, 3, 4, 5, 6, 7, 8],
+      'one-night-werewolf': [3, 4, 5, 6, 7, 8, 9, 10],
+      'one-night-werewolf.vampire': [3, 4, 5, 6, 7, 8, 9, 10],
+      'one-night-werewolf.daybreak': [3, 4, 5, 6, 7, 8, 9, 10],
     });
-    expect(setupCardFor('azul')).toBeUndefined();
+    expect(setupCardFor('splendor')).toBeUndefined();
   });
 
   it('say what the rulebook says for every count: the lines that change with it', () => {
@@ -42,7 +130,7 @@ describe('the setup cards', () => {
     // page each cites (the plan's Details table).
     const count = (slug: string, n: number) =>
       linesOf(slug, n)
-        .flatMap((l) => l.text.filter((t): t is { n: string } => typeof t !== 'string'))
+        .flatMap((l) => l.text.filter((t): t is { n: string } => typeof t !== 'string' && 'n' in t))
         .map((t) => t.n);
     expect([2, 3, 4, 5].map((n) => count('exploding-kittens', n))).toEqual([
       ['2', '1'],
@@ -62,6 +150,72 @@ describe('the setup cards', () => {
       ['11'],
     ]);
     expect([3, 4, 5, 6].map((n) => count('catan', n))).toEqual([[], [], [], []]);
+  });
+
+  it('say the numbers that change with the count, as the rulebook’s tables do', () => {
+    const said = (slug: string, n: number, id: string) =>
+      linesOf(slug, n)
+        .find((l) => l.id.startsWith(id))!
+        .text.map((t) => (typeof t === 'string' ? t : 'n' in t ? t.n : t.pick))
+        .join('');
+    expect([2, 3, 4].map((n) => said('azul', n, 'factories'))).toEqual([
+      'Put 5 Factory displays in a circle in the middle of the table.',
+      'Put 7 Factory displays in a circle in the middle of the table.',
+      'Put 9 Factory displays in a circle in the middle of the table.',
+    ]);
+    expect([3, 4, 5, 6, 7].map((n) => said('7-wonders', n, 'guilds'))).toEqual(
+      [5, 6, 7, 8, 9].map(
+        (g) => `Age III: take out the 10 Guilds (purple), secretly keep ${g} at random and shuffle them into its deck.`,
+      ),
+    );
+    expect([3, 4, 5, 6, 7].map((n) => said('7-wonders', n, 'age-decks'))).toEqual(
+      [3, 4, 5, 6, 7].map(
+        (n) => `Make a deck for each Age, with only the cards marked 3+ up to ${n}+; the rest go back in the box.`,
+      ),
+    );
+    expect([2, 3, 4].map((n) => said('dominion', n, 'victory'))).toEqual([
+      'Put out 8 each of Estate, Duchy and Province.',
+      'Put out 12 each of Estate, Duchy and Province.',
+      'Put out 12 each of Estate, Duchy and Province.',
+    ]);
+    expect([2, 3, 4].map((n) => said('dominion', n, 'curses'))).toEqual([
+      'Put out 10 Curses.',
+      'Put out 20 Curses.',
+      'Put out 30 Curses.',
+    ]);
+    expect([2, 3, 4, 5, 6, 7].map((n) => said('mysterium', n, 'tokens'))).toEqual([
+      'Each psychic takes 0 clairvoyancy tokens of their color.',
+      'Each psychic takes 0 clairvoyancy tokens of their color.',
+      'Each psychic takes 4 clairvoyancy tokens of their color.',
+      'Each psychic takes 4 clairvoyancy tokens of their color.',
+      'Each psychic takes 6 clairvoyancy tokens of their color.',
+      'Each psychic takes 6 clairvoyancy tokens of their color.',
+    ]);
+    expect([2, 3, 4, 5, 6].map((n) => said('suspicion', n, 'gems').match(/of (\d) tiles/)![1])).toEqual([
+      '4',
+      '5',
+      '6',
+      '7',
+      '8',
+    ]);
+    expect([3, 4, 5].map((n) => said('risk', n, 'armies'))).toEqual([
+      'Each player picks a color and counts out 35 Infantry.',
+      'Each player picks a color and counts out 30 Infantry.',
+      'Each player picks a color and counts out 25 Infantry.',
+    ]);
+  });
+
+  it('give Risk its own two-player setup, with the neutral army, and only that', () => {
+    const ids = (n: number) => linesOf('risk', n).map((l) => l.id);
+    expect(ids(2).every((id) => id.startsWith('two-'))).toBe(true);
+    expect(ids(3).some((id) => id.startsWith('two-'))).toBe(false);
+  });
+
+  it('end the cards that fix who starts with that rule, from the rulebook', () => {
+    const last = (slug: string) => linesOf(slug, setupCardFor(slug)!.counts[0]!).at(-1)!;
+    expect(last('codenames').id).toBe('first-player');
+    expect(last('risk').id).toBe('two-wilds');
+    expect(linesOf('risk', 3).at(-1)!.id).toBe('first-player');
   });
 
   it('give Exploding Kittens the Defuse and Kitten lines of its two-or-three-player box', () => {
@@ -148,8 +302,8 @@ describe('the setup cards', () => {
             expect(l.page).toBeGreaterThan(0);
             expect(l.quote.length).toBeGreaterThan(20);
             expect(said(l).length).toBeGreaterThan(10);
-            // A tab named is one the card has a chip name for.
-            if (l.part !== undefined) expect(card.tags[l.part]).toBeDefined();
+            // A tab named is one the card has a chip name for, unless it is the card's own book.
+            if (l.part !== undefined && !slug.endsWith(`.${l.part}`)) expect(card.tags[l.part]).toBeDefined();
           }
         }
     }
@@ -210,5 +364,22 @@ describe('the quotes', () => {
     const marked = new Set(words(text.slice(found![0], found![1])).map((w) => w.stem));
     const quoted = words(l.quote).map((w) => w.stem);
     expect(quoted.filter((s) => marked.has(s)).length / quoted.length).toBeGreaterThan(0.6);
+  });
+});
+
+describe('One Night Ultimate Werewolf', () => {
+  it('always uses 3 more role cards than players', () => {
+    const cards = (n: number) =>
+      linesOf('one-night-werewolf', n)
+        .flatMap((l) => l.text.filter((t): t is { n: string } => typeof t !== 'string' && 'n' in t))
+        .map((t) => t.n);
+    expect([3, 6, 10].map(cards)).toEqual([['6'], ['9'], ['13']]);
+  });
+
+  describe('countMatters', () => {
+    it('is false for a card whose steps are the same at every count, true where a count changes one', () => {
+      expect(countMatters(setupCardFor('arkham-horror-remastered')!)).toBe(false);
+      expect(countMatters(setupCardFor('exploding-kittens')!)).toBe(true);
+    });
   });
 });

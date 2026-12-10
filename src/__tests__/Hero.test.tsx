@@ -3,10 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import Hero from '../components/Hero';
 import { FilterProvider } from '../context/FilterContext';
-import { SHELF } from './helpers/collection';
-import { collectionSpan } from '../utils/collectionStats';
 import { CollectionFixture } from './helpers/GamesFixture';
-import { COMING_SOON } from './helpers/collection';
 
 function renderHero(want = false) {
   return render(
@@ -29,18 +26,15 @@ describe('Hero', () => {
     expect(heading.textContent).toContain('Room');
   });
 
-  it('states the collection size and span from the data, not literals', () => {
+  it('has no subtitle on the collection', () => {
     renderHero();
-    const { shortest, longest } = collectionSpan(SHELF)!;
-    expect(
-      screen.getByText(`${SHELF.length} games, ${shortest} to ${longest}. What fits tonight?`),
-    ).toBeInTheDocument();
+    expect(screen.queryByText(/What fits|games,/)).not.toBeInTheDocument();
+    expect(document.querySelector('header p')).toBeNull();
   });
 
-  it('speaks to a friend opening the wishlist when the toggle is on want', () => {
+  it("turns the covers to the wishlist's when the toggle is on want, the title staying put", () => {
     renderHero(true);
-    expect(screen.getByText('Help us pick our next game from the wishlist below.')).toBeInTheDocument();
-    expect(screen.queryByText(/What fits tonight\?/)).not.toBeInTheDocument();
+    expect(document.querySelector('header p')).toBeNull();
     // The title stays put; the covers turn to the wishlist's.
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Our Game Room');
     expect(screen.getByRole('list', { name: 'Wishlist covers' })).toBeInTheDocument();
@@ -63,20 +57,5 @@ describe('Hero', () => {
     expect(container.querySelector('.hero-stats')).toBeNull();
     expect(container.querySelector('.hero-eyebrow')).toBeNull();
     expect(screen.queryByText('Player Range')).not.toBeInTheDocument();
-  });
-  it('says "1 game" for a collection of one, and "games" for any other number', () => {
-    const { unmount } = render(
-      <MemoryRouter>
-        <CollectionFixture collection={[SHELF[0]]} comingSoon={COMING_SOON}>
-          <FilterProvider>
-            <Hero want={false} />
-          </FilterProvider>
-        </CollectionFixture>
-      </MemoryRouter>,
-    );
-    expect(screen.getByText(/What fits tonight\?$/)).toHaveTextContent(/^1 game[,.] /);
-    unmount();
-    renderHero();
-    expect(screen.getByText(/What fits tonight\?$/)).toHaveTextContent(new RegExp(`^${SHELF.length} games[,.] `));
   });
 });

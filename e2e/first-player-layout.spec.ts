@@ -6,7 +6,7 @@ import { test, expect } from './fixtures';
 // button, with room between a row's text and its check.
 test('Who goes first fills the page and its buttons and menus are set as designed', async ({ page }) => {
   await page.setViewportSize({ width: 402, height: 874 });
-  await page.goto('/first/catan');
+  await page.goto('/first/taboo');
   const who = page.getByRole('button', { name: /^Who: Individual/ });
   await expect(who).toBeVisible();
   await who.click();

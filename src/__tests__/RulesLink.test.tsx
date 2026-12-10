@@ -32,14 +32,4 @@ describe('RulesLink', () => {
     fireEvent.click(link);
     expect(onRow).not.toHaveBeenCalled();
   });
-
-  it('searches for the rules of a game with none, in a new tab', () => {
-    renderLink({ ...quickGame, rules: undefined });
-    const link = screen.getByRole('link', { name: `Rules for ${quickGame.name}` });
-    expect(link).toHaveAttribute('title', `Rules for ${quickGame.name}`);
-    expect(link).toHaveAttribute('target', '_blank');
-    expect(link).toHaveClass('mine');
-    expect(link).toHaveTextContent('Rules');
-    expect(link).not.toHaveTextContent('Play');
-  });
 });

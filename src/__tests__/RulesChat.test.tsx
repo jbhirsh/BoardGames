@@ -72,7 +72,7 @@ function statusRegion(): HTMLElement {
 }
 
 function openPanel() {
-  fireEvent.click(screen.getByRole('button', { name: /ai rules assistant/i }));
+  fireEvent.click(screen.getByRole('button', { name: /^rule helper$/i }));
 }
 
 function send(question: string) {
@@ -102,7 +102,7 @@ describe('RulesChat', () => {
     expect(screen.queryByPlaceholderText('Ask a rules question...')).toBeNull();
     openPanel();
     expect(screen.getByText('Hi! Ask me anything about the rules for Cranium.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /close ai chat/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /close rule helper/i })).toBeInTheDocument();
   });
 
   it('sends only the last HISTORY_SENT messages of a long conversation', async () => {
@@ -1759,7 +1759,7 @@ describe('RulesChat: what each condition guards', () => {
     await waitFor(() => expect(asked).toHaveLength(1));
     screen.getByRole('button', { name: 'Elsewhere' }).focus();
     // The panel is closed before the frame comes.
-    fireEvent.click(screen.getByRole('button', { name: /close ai chat/i }));
+    fireEvent.click(screen.getByRole('button', { name: /close rule helper/i }));
     expect(() => act(() => asked[0](0))).not.toThrow();
     expect(screen.getByRole('button', { name: 'Elsewhere' })).toHaveFocus();
   });
@@ -1796,9 +1796,9 @@ describe('RulesChat: what each condition guards', () => {
         <RulesChatPanel slug="uno" gameName="UNO" />
       </>,
     );
-    expect(screen.getByRole('button', { name: 'AI Rules Assistant' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'AI Rules Assistant' }));
-    expect(screen.getByRole('button', { name: 'AI Rules Assistant' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Rule Helper' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Rule Helper' }));
+    expect(screen.getByRole('button', { name: 'Rule Helper' })).toBeInTheDocument();
     expect(container.querySelector('.rules-chat-panel')).toBeNull();
   });
 

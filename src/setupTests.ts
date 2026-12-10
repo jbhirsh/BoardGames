@@ -31,6 +31,17 @@ globalThis.IntersectionObserver = class IntersectionObserver {
 // the files that run in Node, which have no window.
 if (typeof window !== 'undefined') window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
 
+// jsdom has no FontFaceSet: a component listening for the fonts to load gets an inert one.
+if (typeof document !== 'undefined')
+  Object.defineProperty(document, 'fonts', {
+    value: { addEventListener() {}, removeEventListener() {} },
+    configurable: true,
+  });
+
+// jsdom has no Web Animations: an element has none running, which the pop-up's
+// close cancels before it slides away. A test with one running sets its own.
+if (typeof Element !== 'undefined') Element.prototype.getAnimations = () => [];
+
 // The games query (context/GamesContext.tsx), which every page asks once:
 // answered by default with the seed's wishlist (test-fixtures/game-room.fixture.json), as the API
 // would, so a page renders its wishlist without each test stubbing it. Any

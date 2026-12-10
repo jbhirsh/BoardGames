@@ -4,7 +4,7 @@ import { dealCards } from '../../utils/firstPlayer';
 import ActionRow from './ActionRow';
 import { panelClass, timerMainClass, timerQuietClass } from '../timerClasses';
 import Confetti from './Confetti';
-import type { PanelProps } from './panelTypes';
+import { playerName, type PanelProps } from './panelTypes';
 
 /**
  * Cards: one face-down card a player, one of them secretly 1st. Each player
@@ -12,7 +12,7 @@ import type { PanelProps } from './panelTypes';
  * ends the round. The first card is dealt before anyone taps, so the order
  * of picking can't change who is first.
  */
-export default function CardsPanel({ players, sound, random, timerHref }: PanelProps) {
+export default function CardsPanel({ players, sound, random, timerHref, names }: PanelProps) {
   const [first, setFirst] = useState(() => dealCards(players, random));
   const [flips, setFlips] = useState<number[]>([]);
   const found = flips.includes(first);
@@ -32,7 +32,9 @@ export default function CardsPanel({ players, sound, random, timerHref }: PanelP
     setFlips([...flips, card]);
   }
 
-  const words = found ? `Player ${flips.length} goes first` : `Player ${flips.length + 1}, pick a card`;
+  const words = found
+    ? `${playerName(names, flips.length - 1)} goes first`
+    : `${playerName(names, flips.length)}, pick a card`;
   return (
     <>
       <div className={`${panelClass} justify-between gap-4`}>

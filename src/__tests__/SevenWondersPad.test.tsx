@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import SevenWondersPad from '../components/SevenWondersPad';
+import { mountPad, showResults } from './helpers/startPad';
 
 // 7 Wonders' score pad: what its form and Results sheet draw, and which
 // saved games it takes back. Its scoring is in sevenWonders.test.ts.
@@ -15,11 +16,12 @@ const blankPlayer = (id: number, name: string, over: Record<string, string> = {}
   ...over,
 });
 
-const renderPad = () =>
-  render(
+const renderPad = (start = true) =>
+  mountPad(
     <MemoryRouter>
       <SevenWondersPad />
     </MemoryRouter>,
+    { start },
   );
 const type = (id: string, value: string) =>
   fireEvent.change(document.getElementById(id) as HTMLInputElement, { target: { value } });
@@ -63,7 +65,7 @@ describe('SevenWondersPad', () => {
 
   it('draws each row of the Results sheet with its category’s icon and colour', () => {
     renderPad();
-    fireEvent.click(screen.getByRole('button', { name: 'Results' }));
+    showResults();
     const rows = within(screen.getByRole('table')).getAllByRole('rowheader');
     const colours: Record<string, string> = {
       Military: '#d44',
@@ -85,7 +87,7 @@ describe('SevenWondersPad', () => {
 
   it('says nothing of ties, and crowns nobody, before anyone has scored', () => {
     renderPad();
-    fireEvent.click(screen.getByRole('button', { name: 'Results' }));
+    showResults();
     expect(screen.getByText('A tie on points goes to the player with more coins')).toBeInTheDocument();
     expect(document.querySelectorAll('p')).toHaveLength(0);
     expect(screen.getByRole('table')).not.toHaveTextContent('1st');
@@ -94,7 +96,7 @@ describe('SevenWondersPad', () => {
   it('crowns a winner as soon as one player has scored, though another has not', () => {
     renderPad();
     type('sc-military', '3');
-    fireEvent.click(screen.getByRole('button', { name: 'Results' }));
+    showResults();
     expect(screen.getByRole('table')).toHaveTextContent('1st');
     expect(screen.getByRole('table')).toHaveTextContent('2nd');
   });
@@ -105,15 +107,15 @@ describe('SevenWondersPad', () => {
       JSON.stringify({ players: [blankPlayer(0, 'Ana', { gears: '2' }), blankPlayer(1, 'Bo')], active: 0 }),
     );
     const kept = renderPad();
-    expect(screen.getByRole('button', { name: 'Ana' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Ana / })).toBeInTheDocument();
     kept.unmount();
 
     localStorage.setItem(
       KEY,
       JSON.stringify({ players: [blankPlayer(0, 'Ana', { gears: 'x' }), blankPlayer(1, 'Bo')], active: 0 }),
     );
-    renderPad();
-    expect(screen.queryByRole('button', { name: 'Ana' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Player 1' })).toBeInTheDocument();
+    renderPad(false);
+    expect(screen.queryByDisplayValue('Ana')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Player 1 name')).toHaveValue('Player 1');
   });
 });

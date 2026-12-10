@@ -40,11 +40,13 @@ query Games {
       keywords
       section
       expands
+      expandsKind
       video
       image
       art {
         url
         hash
+        edge
       }
       bggId
       year
@@ -72,6 +74,7 @@ query Games {
         name
         year
         result
+        own
       }
     }
     collection {
@@ -93,6 +96,7 @@ query Games {
       art {
         url
         hash
+        edge
       }
       bggId
       weight
@@ -128,9 +132,15 @@ query Games {
         video
         bggId
         weight
+        keywords
         detail {
           heading
           body
+        }
+        art {
+          url
+          hash
+          edge
         }
       }
     }

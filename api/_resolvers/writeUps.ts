@@ -49,6 +49,10 @@ export interface WriteUpDeps {
 /** A draft as the owner's sheet reads it: each section with what in it is in none of the sources. */
 export interface DraftAnswer {
   gameId: string;
+  /** The one-line description Claude wrote with it, when it keeps the rules (never stored: the owner's sheet shows it before Save). */
+  short?: string | null;
+  /** Why there is none, when Claude gave one that was refused. */
+  shortNote?: string | null;
   sections: (Section & { unsourced: string[] })[];
   createdAt: number;
 }
@@ -109,12 +113,12 @@ async function draftOf(deps: WriteUpDeps, source: WriteUpSource) {
 export async function draftWriteUp(deps: WriteUpDeps, id: unknown): Promise<DraftAnswer> {
   const db = await deps.db();
   const game = await writeUpGame(db, id);
-  const { sections, unsourced } = await draftOf(deps, await sourceOf(db, game));
+  const { sections, unsourced, short, shortNote } = await draftOf(deps, await sourceOf(db, game));
   const row = { gameId: game.id, sections, unsourced, createdAt: (deps.now ?? Date.now)() };
   // The game may have been removed or moved while Claude drafted: the save
   // writes the draft only if the game is still listed.
   if (!(await saveDraft(db, row))) throw new ApiError(409, `${game.name} was moved just now: look again`);
-  return answerOf(row);
+  return { ...answerOf(row), short, shortNote };
 }
 
 /** The game's saved draft, or null. */

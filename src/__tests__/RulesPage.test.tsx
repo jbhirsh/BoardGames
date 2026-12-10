@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within, act, cleanup, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, type Location } from 'react-router';
 import RulesPage from '../components/RulesPage';
@@ -6,11 +6,14 @@ import { FilterProvider } from '../context/FilterContext';
 import PageFrame from '../components/PageFrame';
 import { FROM_LIST } from '../utils/fromList';
 import { renderRouted } from './routed';
+import type { ReactElement } from 'react';
+import type { InitialEntry } from 'react-router';
 import { PROBE_MS, type SaveState } from '../pdfjs/saved';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { COLLECTION } from './helpers/collection';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { SHELF } from './helpers/collection';
+import { TABBED } from './helpers/tabbed';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 
 /** The Download PDF link's name: its words, then its size once known. */
@@ -74,9 +77,15 @@ vi.mock('../components/PdfReader', async () => {
   };
 });
 
-function renderAt(path: string, over: Partial<React.ComponentProps<typeof CollectionFixture>> = {}) {
+/** renderRouted with Catan's strip of tabs (TABBED). */
+function renderTabbed(element: ReactElement, entries?: InitialEntry[], path?: string) {
+  return renderRouted(<CollectionFixture collection={TABBED}>{element}</CollectionFixture>, entries, path);
+}
+
+function renderAt(path: string, over: boolean | { collection: typeof SHELF } = true) {
+  const collection = typeof over === 'object' ? over.collection : over ? TABBED : SHELF;
   return render(
-    <CollectionFixture {...over}>
+    <CollectionFixture collection={collection}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route
@@ -121,13 +130,12 @@ describe('RulesPage', () => {
     expect(screen.getByText('Game not found')).toBeInTheDocument();
   });
 
-  it('says there is no rulebook yet for a game on its way without one, rather than redirecting', () => {
-    const game = COLLECTION.find((g) => !g.rules)!;
+  it('gives a game on its way without a rulebook its own page saying so, rather than redirecting', () => {
+    const game = COLLECTION.find((g) => !g.rules && g.arriving !== undefined)!;
     renderAt(`/rules/${game.slug}`);
-    expect(screen.getByText('No rulebook yet')).toBeInTheDocument();
-    expect(
-      screen.getByText(`We don't have the rulebook for ${game.name} yet. It will be here once we do.`),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: game.name })).toBeInTheDocument();
+    expect(screen.getByText(`No rulebook for ${game.name} yet. It will be here once we do.`)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: new RegExp(`^${game.name}: arriving`) })).toBeInTheDocument();
   });
 
   it('renders the game for a known slug and no Word Checker button for non-word games', () => {
@@ -142,32 +150,43 @@ describe('RulesPage', () => {
 
   it('links to the score calculator from a game that has one, and only there', () => {
     const { unmount } = renderAt('/rules/7-wonders');
-    expect(screen.getByRole('link', { name: 'Score calculator' })).toHaveAttribute('href', '/score/7-wonders');
+    expect(screen.getByRole('link', { name: 'Score' })).toHaveAttribute('href', '/score/7-wonders');
     unmount();
     renderAt('/rules/catan');
-    expect(screen.queryByRole('link', { name: 'Score calculator' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Score' })).toBeNull();
+  });
+
+  it('puts the tutorial first and the AI assistant last, the odd count leaving the assistant a row to itself', () => {
+    renderAt('/rules/7-wonders');
+    const box = screen.getByRole('button', { name: 'Rule Helper' }).parentElement!;
+    const names = Array.from(box.children).map((el) => el.textContent!.trim());
+    expect(names[0]).toBe('Tutorial');
+    expect(names.at(-1)).toBe('Rule Helper');
+    expect(screen.getByRole('link', { name: 'Tutorial' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('youtube.com'),
+    );
+    expect(box.classList.contains('*:last:col-span-2')).toBe(box.children.length > 2 && box.children.length % 2 === 1);
+    expect(box).toHaveClass(box.children.length > 2 ? 'grid' : 'flex');
   });
 
   it("links a deck's game to its own pad, and a game's other rulebooks to the game's", () => {
     const { unmount } = renderAt('/rules/card-deck/hearts');
-    expect(screen.getByRole('link', { name: 'Score calculator' })).toHaveAttribute('href', '/score/card-deck/hearts');
+    expect(screen.getByRole('link', { name: 'Score' })).toHaveAttribute('href', '/score/card-deck/hearts');
     unmount();
     const again = renderAt('/rules/dominion/intrigue');
-    expect(screen.getByRole('link', { name: 'Score calculator' })).toHaveAttribute('href', '/score/dominion');
+    expect(screen.getByRole('link', { name: 'Score' })).toHaveAttribute('href', '/score/dominion');
     again.unmount();
     const europe = renderAt('/rules/ticket-to-ride/europe');
-    expect(screen.getByRole('link', { name: 'Score calculator' })).toHaveAttribute(
-      'href',
-      '/score/ticket-to-ride?map=europe',
-    );
+    expect(screen.getByRole('link', { name: 'Score' })).toHaveAttribute('href', '/score/ticket-to-ride?map=europe');
     europe.unmount();
     renderAt('/rules/card-deck/spoons');
-    expect(screen.queryByRole('link', { name: 'Score calculator' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Score' })).toBeNull();
   });
 
   it('offers starter questions shaped by the tab on screen', () => {
     renderAt('/rules/catan/5-6-player-extension');
-    fireEvent.click(screen.getByRole('button', { name: /AI Rules Assistant/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Rule Helper/i }));
     expect(screen.getByRole('button', { name: 'What does 5–6 Player Extension change?' })).toBeInTheDocument();
   });
 
@@ -209,10 +228,6 @@ describe('RulesPage', () => {
 
     it("keeps them on an add-on's tabs, which are played on top of the game", () => {
       renderAt('/rules/hogwarts-battle/monster-box-2');
-      // An unknown tab falls back to Game 1, which has them too: pin the tab.
-      expect(
-        within(screen.getByRole('navigation', { name: 'Rulebooks' })).getByRole('link', { current: 'page' }),
-      ).toHaveTextContent('Monster Box 2');
       expect(within(houseRules()).getByText('Altered villain setup')).toBeInTheDocument();
     });
 
@@ -222,7 +237,87 @@ describe('RulesPage', () => {
     });
   });
 
+  describe('a game on box after box', () => {
+    it('asks which game in its setup, switching the rulebook, and turns to the Monster Box with the header pager', async () => {
+      renderAt('/rules/hogwarts-battle');
+      fireEvent.click(screen.getByRole('button', { name: /^Setup/ }));
+      const games = within(screen.getByRole('group', { name: 'Which game are you playing?' }));
+      expect(games.getAllByRole('button')).toHaveLength(7);
+      // The tabs give way to the question while the setup is open.
+      expect(screen.queryByRole('navigation', { name: 'Rulebooks' })).not.toBeInTheDocument();
+      fireEvent.click(games.getAllByRole('button')[3]!);
+      expect(await screen.findByRole('region', { name: / rules$/ })).toHaveAttribute(
+        'data-src',
+        '/rules/hogwarts-battle.game-4.pdf',
+      );
+      fireEvent.click(within(screen.getByRole('group', { name: 'Versions' })).getAllByRole('button')[1]!);
+      expect(await screen.findByRole('group', { name: 'Which box are you playing?' })).toBeInTheDocument();
+    });
+  });
+
+  describe("a game's versions", () => {
+    const viewer = () => screen.findByRole('region', { name: / rules$/ });
+    const versions = () => screen.getByRole('group', { name: 'Versions' });
+    const dot = (name: string) => within(versions()).getByRole('button', { name });
+
+    beforeEach(() => localStorage.clear());
+    afterEach(() => localStorage.clear());
+
+    it('pages between the base game and its add-ons with dots, not tabs or a pop-up', async () => {
+      renderAt('/rules/catan', false);
+      expect(screen.queryByRole('navigation', { name: 'Rulebooks' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(within(versions()).getAllByRole('button')).toHaveLength(3);
+      expect(dot('Base game')).toHaveAttribute('aria-current', 'true');
+      expect(await viewer()).toHaveAttribute('data-src', '/rules/catan.pdf');
+    });
+
+    it('switches the title, the rulebook, the tutorial and the setup to Cities & Knights, and back', async () => {
+      renderAt('/rules/catan', false);
+      fireEvent.click(dot('Cities & Knights'));
+      expect(await viewer()).toHaveAttribute('data-src', '/rules/catan.cities-and-knights.pdf');
+      expect(screen.getByRole('heading', { level: 1, name: 'Cities & Knights' })).toBeInTheDocument();
+      expect(dot('Cities & Knights')).toHaveAttribute('aria-current', 'true');
+      // Its own tutorial and its own setup, never the base game's.
+      expect(screen.getByRole('link', { name: /Tutorial/ })).toHaveAttribute('href', expect.stringContaining('Cities'));
+      fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+      expect(screen.getByRole('checkbox', { name: /barbarian ship on its space/ })).toBeInTheDocument();
+      expect(screen.queryByText(/Add the 4 small sea frames/)).not.toBeInTheDocument();
+
+      fireEvent.click(dot('Base game'));
+      expect(await viewer()).toHaveAttribute('data-src', '/rules/catan.pdf');
+      expect(screen.getByRole('heading', { level: 1, name: 'Catan' })).toBeInTheDocument();
+    });
+
+    it('asks how many are playing in the Setup card, and the steps follow the count', () => {
+      renderAt('/rules/catan', false);
+      expect(screen.getByText('How many are playing?')).toBeInTheDocument();
+      fireEvent.click(within(screen.getByRole('group', { name: 'Players' })).getByRole('button', { name: '5' }));
+      expect(screen.getByRole('checkbox', { name: /sea frames/ })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Change:/ })).not.toBeInTheDocument();
+    });
+
+    it('opens on the version its address names', async () => {
+      renderAt('/rules/catan/cities-and-knights', false);
+      expect(dot('Cities & Knights')).toHaveAttribute('aria-current', 'true');
+      expect(await viewer()).toHaveAttribute('data-src', '/rules/catan.cities-and-knights.pdf');
+      fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+      const card = screen.getByRole('region', { name: 'Setup for Catan' });
+      expect(within(card).getByRole('checkbox', { name: /barbarian ship on its space/ })).toBeInTheDocument();
+      expect(within(card).queryByText(/sea frames/)).not.toBeInTheDocument();
+    });
+
+    it("shows the game's players, time, difficulty and keywords under its line", () => {
+      renderAt('/rules/catan', false);
+      const header = screen.getByRole('banner');
+      expect(within(header).getByText(/3–4|3–6/)).toBeInTheDocument();
+      expect(within(header).getByText('Strategy')).toBeInTheDocument();
+    });
+  });
+
   describe('rulebook tabs', () => {
+    beforeEach(() => localStorage.clear());
+    afterEach(() => localStorage.clear());
     const tabs = () => screen.getByRole('navigation', { name: 'Rulebooks' });
     // The reader loads lazily, so it is waited for.
     const viewer = () => screen.findByRole('region', { name: / rules$/ });
@@ -232,57 +327,54 @@ describe('RulesPage', () => {
       expect(screen.queryByRole('navigation', { name: 'Rulebooks' })).not.toBeInTheDocument();
     });
 
-    it("gives a game's own further rulebooks a tab each, then its add-ons", async () => {
+    it("gives a game that plays box after box no tab strip: Setup's own picker chooses the game", async () => {
       renderAt('/rules/hogwarts-battle/game-4');
-      const links = within(tabs()).getAllByRole('link');
-      expect(links.map((l) => l.textContent)).toEqual([
-        'Game 1',
-        'Game 2',
-        'Game 3',
-        'Game 4',
-        'Game 5',
-        'Game 6',
-        'Game 7',
-        'Monster Box 1expansion',
-        'Monster Box 2expansion',
-        'Monster Box 3expansion',
-        'Monster Box 4expansion',
-      ]);
-      expect(within(tabs()).getByRole('link', { current: 'page' })).toHaveTextContent('Game 4');
+      expect(screen.queryByRole('navigation', { name: 'Rulebooks' })).not.toBeInTheDocument();
       expect(await viewer()).toHaveAttribute('data-src', '/rules/hogwarts-battle.game-4.pdf');
       expect(await viewer()).toHaveAccessibleName('Hogwarts Battle: Game 4 rules');
     });
 
-    it('opens on the base game, with a tab per add-on marked by its kind', async () => {
+    it('opens on the base game, with a tab per add-on', async () => {
       renderAt('/rules/catan');
       const links = within(tabs()).getAllByRole('link');
-      // The extension's name already says what it is, so only the expansion is tagged.
-      expect(links.map((l) => l.textContent)).toEqual([
-        'Base game',
-        '5–6 Player Extension',
-        'Cities & Knightsexpansion',
-      ]);
+      expect(links.map((l) => l.textContent)).toEqual(['Base game', '5–6 Player Extension', 'Cities & Knights']);
       expect(links[0]).toHaveAttribute('aria-current', 'page');
       expect(links[1]).not.toHaveAttribute('aria-current');
       expect(links[1]).toHaveAttribute('href', '/rules/catan/5-6-player-extension');
       expect(await viewer()).toHaveAttribute('data-src', '/rules/catan.pdf');
     });
 
-    it('shows the chosen rulebook, its line and its download', async () => {
+    it('gives a deck game its own setup card for its own count, and the overview none', () => {
+      localStorage.setItem('gameroom:players:card-deck.euchre', JSON.stringify({ players: 4, part: null }));
+      const { unmount } = renderAt('/rules/card-deck/euchre');
+      // The count is set under the title, never on the button.
+      expect(screen.queryByRole('button', { name: /^Players:/ })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+      expect(screen.getByRole('checkbox', { name: /Use 24 cards/ })).toBeInTheDocument();
+      unmount();
+      renderAt('/rules/card-deck');
+      expect(screen.queryByRole('button', { name: 'Setup' })).not.toBeInTheDocument();
+    });
+
+    it("shows a deck game's rulebook with no tab strip, and the game's own name as its heading", async () => {
+      localStorage.setItem('gameroom:players:card-deck.euchre', JSON.stringify({ players: 4, part: null }));
       renderAt('/rules/card-deck/euchre');
-      const current = within(tabs()).getByRole('link', { current: 'page' });
-      expect(current).toHaveTextContent('Euchre');
-      expect(within(tabs()).getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '/rules/card-deck');
+      expect(screen.queryByRole('navigation', { name: 'Rulebooks' })).not.toBeInTheDocument();
       expect(await viewer()).toHaveAttribute('data-src', '/rules/card-deck.euchre.pdf');
       expect(await viewer()).toHaveAccessibleName('Euchre rules');
       expect(screen.getByRole('link', { name: DOWNLOAD })).toHaveAttribute('href', '/rules/card-deck.euchre.pdf');
       expect(screen.getByText(/two jacks that outrank everything/)).toBeInTheDocument();
-      // The heading stays the deck: the page is the family's, the tab is the game.
+      expect(screen.getByRole('heading', { level: 1, name: 'Euchre' })).toBeInTheDocument();
+    });
+
+    it("sends an unknown deck game to the deck's overview", () => {
+      renderAt('/rules/card-deck/mahjong');
       expect(screen.getByRole('heading', { name: 'Card Deck' })).toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: / rules$/ })).not.toBeInTheDocument();
     });
 
     it('switches tabs in place, so Back still returns to the list it came from', () => {
-      const router = renderRouted(
+      const router = renderTabbed(
         // In its frame, as main.tsx routes it: the frame draws Back.
         <PageFrame fallback={null}>
           <FilterProvider>
@@ -303,19 +395,13 @@ describe('RulesPage', () => {
       expect(router.state.location).toMatchObject({ pathname: '/', search: '?p=5' });
     });
 
-    it("falls back to the game's own rulebook for an unknown tab", async () => {
-      renderAt('/rules/card-deck/mahjong');
-      expect(within(tabs()).getByRole('link', { current: 'page' })).toHaveTextContent('Overview');
-      expect(await viewer()).toHaveAttribute('data-src', '/rules/card-deck.pdf');
-    });
-
     it('scrolls the tab strip sideways to the chosen tab, and only the strip', () => {
-      // jsdom has no layout: place Rummy 300px into the strip, and record
+      // jsdom has no layout: place Cities & Knights 300px into the strip, and record
       // which elements get scrolled where.
       const offset = vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (
         this: HTMLElement,
       ) {
-        return this.textContent === 'Rummy' ? 300 : 0;
+        return this.textContent === 'Cities & Knights' ? 300 : 0;
       });
       const scrolled: [Element, number][] = [];
       const original = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollLeft');
@@ -327,7 +413,7 @@ describe('RulesPage', () => {
         },
       });
       try {
-        renderAt('/rules/card-deck/rummy');
+        renderAt('/rules/catan/cities-and-knights');
         // 48px short of it, clear of the strip's faded edge.
         expect(scrolled).toEqual([[tabs(), 252]]);
       } finally {
@@ -355,7 +441,7 @@ describe('RulesPage', () => {
         },
       });
       try {
-        renderAt('/rules/card-deck');
+        renderAt('/rules/catan');
         expect(tabs()).toHaveClass('fade-end');
         expect(tabs()).not.toHaveClass('fade-start');
 
@@ -378,7 +464,7 @@ describe('RulesPage', () => {
 
     it('brings a tab reached by keyboard clear of the faded edges', () => {
       // jsdom has no layout: a 300px strip; each tab 60px wide at a set offset.
-      const at: Record<string, number> = { Overview: 0, Euchre: 280, Spades: 220, Hearts: 260 };
+      const at: Record<string, number> = { 'Base game': 0, '5–6 Player Extension': 280, 'Cities & Knights': 220 };
       let left = 0;
       const restore = [
         vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(300),
@@ -396,17 +482,18 @@ describe('RulesPage', () => {
         },
       });
       try {
-        renderAt('/rules/card-deck');
+        renderAt('/rules/catan');
         const tab = (name: string) => within(tabs()).getByRole('link', { name });
         // Past the right edge: scrolled until its end is 48px clear.
-        fireEvent.focus(tab('Euchre'));
+        fireEvent.focus(tab('5–6 Player Extension'));
         expect(left).toBe(88);
         // Inside the left fade: scrolled back until its start is 48px clear.
         left = 200;
-        fireEvent.focus(tab('Spades'));
+        fireEvent.focus(tab('Cities & Knights'));
         expect(left).toBe(172);
         // Well inside: left alone.
-        fireEvent.focus(tab('Hearts'));
+        left = 172;
+        fireEvent.focus(tab('5–6 Player Extension'));
         expect(left).toBe(172);
       } finally {
         restore.forEach((r) => r.mockRestore());
@@ -420,7 +507,7 @@ describe('RulesPage', () => {
       vi.stubGlobal('fetch', fetchMock);
       try {
         renderAt('/rules/catan/cities-and-knights');
-        fireEvent.click(screen.getByRole('button', { name: /ai rules assistant/i }));
+        fireEvent.click(screen.getByRole('button', { name: /^rule helper$/i }));
         fireEvent.change(screen.getByPlaceholderText('Ask a rules question...'), { target: { value: 'Barbarians?' } });
         fireEvent.click(screen.getByRole('button', { name: 'Send' }));
         await screen.findByText(/something went wrong/);
@@ -435,7 +522,7 @@ describe('RulesPage', () => {
       vi.stubGlobal('fetch', fetchMock);
       try {
         renderAt('/rules/hogwarts-battle/monster-box-3');
-        fireEvent.click(screen.getByRole('button', { name: /ai rules assistant/i }));
+        fireEvent.click(screen.getByRole('button', { name: /^rule helper$/i }));
         expect(screen.getByText('Reading: Monster Box 3, plus Game 1–7 and Monster Box 1–2.')).toBeInTheDocument();
         fireEvent.change(screen.getByPlaceholderText('Ask a rules question...'), { target: { value: 'Patronus?' } });
         fireEvent.click(screen.getByRole('button', { name: 'Send' }));
@@ -474,14 +561,14 @@ describe('RulesPage', () => {
         ),
       );
       try {
-        const router = renderRouted(
+        const router = renderTabbed(
           <FilterProvider>
             <RulesPage />
           </FilterProvider>,
           ['/?p=3', { pathname: '/rules/catan', state: FROM_LIST }],
           '/rules/:slug/:part?',
         );
-        fireEvent.click(screen.getByRole('button', { name: /ai rules assistant/i }));
+        fireEvent.click(screen.getByRole('button', { name: /^rule helper$/i }));
         fireEvent.change(screen.getByPlaceholderText('Ask a rules question...'), { target: { value: 'Knights?' } });
         fireEvent.click(screen.getByRole('button', { name: 'Send' }));
         fireEvent.click(await screen.findByRole('link', { name: /Open Cities & Knights/ }));
@@ -514,7 +601,7 @@ describe('RulesPage', () => {
       );
       try {
         renderAt('/rules/catan/cities-and-knights');
-        fireEvent.click(screen.getByRole('button', { name: /ai rules assistant/i }));
+        fireEvent.click(screen.getByRole('button', { name: /^rule helper$/i }));
         fireEvent.change(screen.getByPlaceholderText('Ask a rules question...'), { target: { value: 'Robber?' } });
         fireEvent.click(screen.getByRole('button', { name: 'Send' }));
         expect(await screen.findByRole('link', { name: 'Base game p. 11' })).toHaveAttribute(
@@ -574,10 +661,18 @@ describe("RulesPage's reader", () => {
     expect(download).toHaveAccessibleName('Download PDF 4.6 MB');
   });
 
-  it('has Who starts? in its header, which opens the game’s own picker', () => {
+  it('has Pick a player under the setup steps, not in its header, opening the game’s own picker', () => {
     headWith({});
-    renderAt('/rules/7-wonders');
-    expect(screen.getByRole('link', { name: 'Who starts?' })).toHaveAttribute('href', '/first/7-wonders');
+    renderAt('/rules/7-wonders?p=4');
+    expect(screen.queryByRole('link', { name: 'Pick a player' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+    expect(screen.getByRole('link', { name: 'Pick a player' })).toHaveAttribute('href', '/first/7-wonders');
+  });
+
+  it('has no Pick a player where the rulebook fixes the first player', () => {
+    headWith({});
+    renderAt('/rules/azul');
+    expect(screen.queryByRole('link', { name: 'Pick a player' })).not.toBeInTheDocument();
   });
 
   it('cancels the size request when the page goes away', async () => {
@@ -659,7 +754,7 @@ describe("RulesPage's reader", () => {
       expect(screen.queryByRole('link', { name: 'Open PDF' })).not.toBeInTheDocument();
       expect(screen.queryByText(/To print this rulebook/)).not.toBeInTheDocument();
       // The chat's own notice doesn't send them to it.
-      fireEvent.click(screen.getByRole('button', { name: /ai rules assistant/i }));
+      fireEvent.click(screen.getByRole('button', { name: /^rule helper$/i }));
       expect(screen.getByText(OFFLINE, { exact: true })).toBeInTheDocument();
     });
 
@@ -678,7 +773,7 @@ describe("RulesPage's reader", () => {
       );
       expect(screen.queryByText(NOT_SAVED)).not.toBeInTheDocument();
       expect(screen.getByRole('link', { name: DOWNLOAD })).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: /ai rules assistant/i }));
+      fireEvent.click(screen.getByRole('button', { name: /^rule helper$/i }));
       await vi.waitFor(() => expect(chatSays()).toHaveTextContent(OFFLINE + STILL_WORKS));
     });
 
@@ -688,7 +783,7 @@ describe("RulesPage's reader", () => {
       const match = savedHere();
       renderAt('/rules/catan');
       await screen.findByRole('region', { name: 'Catan rules' });
-      fireEvent.click(screen.getByRole('button', { name: /ai rules assistant/i }));
+      fireEvent.click(screen.getByRole('button', { name: /^rule helper$/i }));
       await vi.waitFor(() => expect(match).toHaveBeenCalledWith('/rules/catan.pdf', expect.anything()));
       await vi.waitFor(() => expect(chatSays()).toHaveTextContent(new RegExp(`^${OFFLINE}$`)));
     });
@@ -697,7 +792,7 @@ describe("RulesPage's reader", () => {
       headWith({});
       renderAt('/rules/catan');
       await screen.findByRole('region', { name: 'Catan rules' });
-      fireEvent.click(screen.getByRole('button', { name: /ai rules assistant/i }));
+      fireEvent.click(screen.getByRole('button', { name: /^rule helper$/i }));
       await act(async () => {});
       // Saved in the background since it was opened.
       const match = savedHere('/rules/catan.pdf');
@@ -715,7 +810,7 @@ describe("RulesPage's reader", () => {
       savedHere('/rules/catan.pdf');
       renderAt('/rules/catan');
       await screen.findByRole('region', { name: 'Catan rules' });
-      fireEvent.click(screen.getByRole('button', { name: /ai rules assistant/i }));
+      fireEvent.click(screen.getByRole('button', { name: /^rule helper$/i }));
       await vi.waitFor(() => expect(chatSays()).toHaveTextContent(OFFLINE + STILL_WORKS));
 
       vi.stubGlobal('caches', {
@@ -748,7 +843,7 @@ describe("RulesPage's reader", () => {
       expect(await screen.findByRole('region', { name: /Vampire rules/ })).toHaveAttribute('data-src', VAMPIRE);
       expect(screen.queryByText(NOT_SAVED)).not.toBeInTheDocument();
       expect(screen.getByRole('link', { name: DOWNLOAD })).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: /ai rules assistant/i }));
+      fireEvent.click(screen.getByRole('button', { name: /^rule helper$/i }));
       await vi.waitFor(() => expect(chatSays()).toHaveTextContent(OFFLINE + STILL_WORKS));
     });
 
@@ -801,7 +896,7 @@ describe("RulesPage's reader", () => {
       });
       renderAt('/rules/catan');
       await screen.findByRole('region', { name: 'Catan rules' });
-      fireEvent.click(screen.getByRole('button', { name: /ai rules assistant/i }));
+      fireEvent.click(screen.getByRole('button', { name: /^rule helper$/i }));
       fireEvent.click(tab(/Cities & Knights/));
       await vi.waitFor(() => expect(chatSays()).toHaveTextContent(new RegExp(`^${OFFLINE}$`)));
       await act(async () => late(true));
@@ -909,14 +1004,14 @@ describe("RulesPage's reader", () => {
       } as unknown as Response;
     });
   const ask = () => {
-    fireEvent.click(screen.getByRole('button', { name: /ai rules assistant/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^rule helper$/i }));
     fireEvent.change(screen.getByPlaceholderText('Ask a rules question...'), { target: { value: 'Robber?' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
   };
 
   it('opens a citation of another tab at its page in the reader, in place, under the answer', async () => {
     answering('A 7 moves the robber (Catan p. 5), knights (Cities And Knights p. 4), as before (p. 3).');
-    const router = renderRouted(
+    const router = renderTabbed(
       <FilterProvider>
         <RulesPage />
       </FilterProvider>,
@@ -962,7 +1057,7 @@ describe("RulesPage's reader", () => {
 
   it('has the reader get the first page an answer cites in another tab ready as the answer lands', async () => {
     answering('Knights first (Cities And Knights p. 4). A 7 moves the robber (Catan p. 5, 6).');
-    renderRouted(
+    renderTabbed(
       <FilterProvider>
         <RulesPage />
       </FilterProvider>,
@@ -979,7 +1074,7 @@ describe("RulesPage's reader", () => {
 
   it('gets nothing ready for an answer that cites only the rulebook on screen', async () => {
     answering('Knights first (Cities And Knights p. 4).');
-    renderRouted(
+    renderTabbed(
       <FilterProvider>
         <RulesPage />
       </FilterProvider>,
@@ -996,7 +1091,7 @@ describe("RulesPage's reader", () => {
     reader.fails = true;
     try {
       answering('A 7 moves the robber (Catan p. 5).');
-      renderRouted(
+      renderTabbed(
         <FilterProvider>
           <RulesPage />
         </FilterProvider>,
@@ -1014,7 +1109,7 @@ describe("RulesPage's reader", () => {
 
   it('marks nothing for a citation with no words of its own before it', async () => {
     answering('Robber (p. 3), (p. 4).');
-    renderRouted(
+    renderTabbed(
       <FilterProvider>
         <RulesPage />
       </FilterProvider>,
@@ -1030,7 +1125,7 @@ describe("RulesPage's reader", () => {
 
   it('jumps the reader on screen to a page of its own rulebook, again on each tap', async () => {
     answering('Roll two dice (p. 3).');
-    const router = renderRouted(
+    const router = renderTabbed(
       <FilterProvider>
         <RulesPage />
       </FilterProvider>,
@@ -1054,7 +1149,7 @@ describe("RulesPage's reader", () => {
 
   it('leaves a link that is not a citation to the browser', async () => {
     answering('See [the FAQ](https://example.com/faq).');
-    const router = renderRouted(
+    const router = renderTabbed(
       <FilterProvider>
         <RulesPage />
       </FilterProvider>,
@@ -1084,7 +1179,7 @@ describe("RulesPage's reader", () => {
 
   it('names no rulebook for a game with only its own', async () => {
     answering('Draw two (p. 4).');
-    renderRouted(
+    renderTabbed(
       <FilterProvider>
         <RulesPage />
       </FilterProvider>,
@@ -1101,7 +1196,7 @@ describe("RulesPage's reader", () => {
     reader.fails = true;
     try {
       answering('A 7 moves the robber (Catan p. 5).');
-      const router = renderRouted(
+      const router = renderTabbed(
         <FilterProvider>
           <RulesPage />
         </FilterProvider>,
@@ -1119,7 +1214,7 @@ describe("RulesPage's reader", () => {
   it("leaves citations to open the PDF when the reader itself won't load", async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     answering('A vampire wakes (Vampire p. 2).');
-    const router = renderRouted(
+    const router = renderTabbed(
       <FilterProvider>
         <RulesPage />
       </FilterProvider>,
@@ -1138,7 +1233,7 @@ describe("RulesPage's reader", () => {
     const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     answering('A vampire wakes (Vampire p. 2).');
     try {
-      const router = renderRouted(
+      const router = renderTabbed(
         <FilterProvider>
           <RulesPage />
         </FilterProvider>,
@@ -1167,7 +1262,7 @@ describe("RulesPage's reader", () => {
   it('takes citations in the reader again on another tab once one has failed', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     answering('Everyone wakes in order (p. 3).');
-    const router = renderRouted(
+    const router = renderTabbed(
       <FilterProvider>
         <RulesPage />
       </FilterProvider>,
@@ -1186,7 +1281,7 @@ describe("RulesPage's reader", () => {
   it('opens a citation in place on a desktop too, leaving a new tab to a modified click', async () => {
     desktop();
     answering('A 7 moves the robber (Catan p. 5).');
-    const router = renderRouted(
+    const router = renderTabbed(
       <FilterProvider>
         <RulesPage />
       </FilterProvider>,
@@ -1480,7 +1575,7 @@ describe("RulesPage's pieces", () => {
     spy.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === 'HEAD').map(([url]) => url);
   const renderWith = (path: string, over: Partial<React.ComponentProps<typeof CollectionFixture>> = {}) =>
     render(
-      <CollectionFixture {...over}>
+      <CollectionFixture collection={TABBED} {...over}>
         <MemoryRouter initialEntries={[path]}>
           <Routes>
             <Route
@@ -1742,7 +1837,7 @@ describe("RulesPage's pieces", () => {
     });
     renderWith('/rules/catan');
     await screen.findByRole('region', { name: 'Catan rules' });
-    fireEvent.click(screen.getByRole('button', { name: /ai rules assistant/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^rule helper$/i }));
     await act(async () => {});
     const says = () =>
       screen.getByPlaceholderText('Ask a rules question...').closest('form')!.previousElementSibling as HTMLElement;
@@ -1759,5 +1854,125 @@ describe("RulesPage's pieces", () => {
     expect(says()).toHaveTextContent(new RegExp(`^${OFFLINE}$`));
     await act(async () => answer(false));
     delete (navigator as { serviceWorker?: unknown }).serviceWorker;
+  });
+
+  describe("the Card Deck's players pop-up", () => {
+    beforeEach(() => localStorage.clear());
+    afterEach(() => localStorage.clear());
+    const games = () => screen.getAllByRole('link').map((l) => l.textContent);
+    const pop = () => screen.getByRole('dialog', { name: 'How many are playing?' });
+    const saved = (key: string) => JSON.parse(localStorage.getItem(`gameroom:players:${key}`) ?? 'null') as unknown;
+    const pick = (n: number) => {
+      fireEvent.click(within(pop()).getByRole('button', { name: String(n) }));
+      fireEvent.click(within(pop()).getByRole('button', { name: 'Save' }));
+    };
+
+    it('opens by itself over every game when no count is saved, and a count shortens the list and closes it', () => {
+      renderAt('/rules/card-deck');
+      expect(within(pop()).getAllByRole('button', { name: /^\d$/ })).toHaveLength(8);
+      expect(screen.getByText('12 games')).toBeInTheDocument();
+      pick(5);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.getByText(/^\d+ games for 5 players$/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Change: 5 players' })).toBeInTheDocument();
+      expect(saved('card-deck')).toEqual({ players: 5, part: null });
+      expect(games().some((g) => g?.startsWith('Euchre'))).toBe(false);
+      expect(games().some((g) => g?.startsWith('Hearts'))).toBe(true);
+    });
+
+    it('keeps the deck with no count when the pop-up is closed unchosen, until the pencil asks again', () => {
+      renderAt('/rules/card-deck');
+      fireEvent.keyDown(pop(), { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.getByText('12 games')).toBeInTheDocument();
+      expect(saved('card-deck')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Change: Choose players' }));
+      expect(pop()).toBeInTheDocument();
+    });
+
+    it('opens on the saved count, and the pencil changes it', () => {
+      localStorage.setItem('gameroom:players:card-deck', JSON.stringify({ players: 4, part: null }));
+      renderAt('/rules/card-deck');
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(games().some((g) => g?.startsWith('Euchre'))).toBe(true);
+      fireEvent.click(screen.getByRole('button', { name: 'Change: 4 players' }));
+      expect(within(pop()).getByRole('button', { name: '4' })).toHaveAttribute('aria-pressed', 'true');
+      pick(1);
+      expect(screen.getByText('1 game for 1 player')).toBeInTheDocument();
+    });
+
+    it('saves the count for the game a row opens, and each game keeps its own', () => {
+      localStorage.setItem('gameroom:players:card-deck', JSON.stringify({ players: 4, part: null }));
+      localStorage.setItem('gameroom:players:card-deck.hearts', JSON.stringify({ players: 3, part: null }));
+      const { unmount } = renderAt('/rules/card-deck');
+      fireEvent.click(screen.getByRole('link', { name: /^Euchre/ }));
+      expect(saved('card-deck.euchre')).toEqual({ players: 4, part: null });
+      expect(saved('card-deck.hearts')).toEqual({ players: 3, part: null });
+      unmount();
+      renderAt('/rules/card-deck/hearts');
+      expect(screen.getByRole('button', { name: 'Change: 3 players' })).toBeInTheDocument();
+    });
+
+    it('asks a game for its count in a pop-up of the counts it seats, and sets up for the one chosen', () => {
+      renderAt('/rules/card-deck/hearts');
+      expect(
+        within(pop())
+          .getAllByRole('button', { name: /^\d$/ })
+          .map((b) => b.textContent),
+      ).toEqual(['3', '4', '5']);
+      pick(5);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(saved('card-deck.hearts')).toEqual({ players: 5, part: null });
+      expect(saved('card-deck')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+      expect(screen.getByRole('region', { name: 'Setup for Card Deck' })).toBeInTheDocument();
+    });
+
+    it('seeds the deck from the players filter and saves it', () => {
+      localStorage.setItem('gameroom:players:card-deck', JSON.stringify({ players: 2, part: null }));
+      render(
+        <CollectionFixture collection={SHELF}>
+          <MemoryRouter initialEntries={['/rules/card-deck?p=6']}>
+            <Routes>
+              <Route
+                path="/rules/:slug/:part?"
+                element={
+                  <FilterProvider>
+                    <RulesPage />
+                  </FilterProvider>
+                }
+              />
+            </Routes>
+          </MemoryRouter>
+        </CollectionFixture>,
+      );
+      expect(screen.getByRole('button', { name: 'Change: 6 players' })).toBeInTheDocument();
+      expect(saved('card-deck')).toEqual({ players: 6, part: null });
+    });
+
+    it("goes back from a deck game to the deck, and keeps the deck's own Back on the list", () => {
+      localStorage.setItem('gameroom:players:card-deck.euchre', JSON.stringify({ players: 4, part: null }));
+      render(
+        <CollectionFixture collection={SHELF}>
+          <MemoryRouter initialEntries={[{ pathname: '/rules/card-deck/euchre', state: FROM_LIST }]}>
+            <Routes>
+              <Route
+                path="/rules/:slug/:part?"
+                element={
+                  <PageFrame fallback={null}>
+                    <FilterProvider>
+                      <RulesPage />
+                    </FilterProvider>
+                  </PageFrame>
+                }
+              />
+            </Routes>
+          </MemoryRouter>
+        </CollectionFixture>,
+      );
+      expect(screen.getByRole('link', { name: '← Card Deck' })).toHaveAttribute('href', '/rules/card-deck');
+      fireEvent.click(screen.getByRole('link', { name: '← Card Deck' }));
+      expect(screen.getByRole('link', { name: /Back to The Game Room/ })).toBeInTheDocument();
+    });
   });
 });

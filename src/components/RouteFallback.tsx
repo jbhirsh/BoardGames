@@ -6,8 +6,8 @@ import { WORD_CHECKER_GAME } from '../data/wordChecker';
 import { rulebooks } from '../utils/rulebooks';
 import { findGame } from '../utils/subPages';
 import PageHeader from './PageHeader';
-import { AiRulesIcon, CalculatorIcon } from './Icons';
-import { headerButtonClass } from './sharedClasses';
+import { AiRulesIcon, CalculatorIcon, YouTubeIcon } from './Icons';
+import { headerActionsClass, headerButtonClass } from './sharedClasses';
 
 interface Props {
   /** The page's heading, drawn as a bar its size (the words aren't shown). */
@@ -58,22 +58,31 @@ export function RulesFallback() {
   const game = findGame(useGames(), slug);
   const book = game && rulebooks(game).find((b) => b.part === part);
   if (!game || !book) return <RouteFallback />;
+  const count =
+    [game.yt, scorePadLink(game.slug, book.part), game.slug === WORD_CHECKER_GAME].filter(Boolean).length + 1;
   return (
     <RouteFallback title={game.name} desc={book.short}>
-      <button type="button" className={buttonClass} disabled>
-        <AiRulesIcon size={16} />
-        AI Rules Assistant
-      </button>
-      {scorePadLink(game.slug, book.part) && (
-        <span className={buttonClass}>
-          <CalculatorIcon /> Score calculator
-        </span>
-      )}
-      {game.slug === WORD_CHECKER_GAME && (
+      <div className={headerActionsClass(count)}>
+        {game.yt && (
+          <span className={`${buttonClass} [&_svg]:size-4`}>
+            <YouTubeIcon /> Tutorial
+          </span>
+        )}
+        {scorePadLink(game.slug, book.part) && (
+          <span className={buttonClass}>
+            <CalculatorIcon /> Score
+          </span>
+        )}
+        {game.slug === WORD_CHECKER_GAME && (
+          <button type="button" className={buttonClass} disabled>
+            Word Checker
+          </button>
+        )}
         <button type="button" className={buttonClass} disabled>
-          Word Checker
+          <AiRulesIcon size={16} />
+          Rule Helper
         </button>
-      )}
+      </div>
     </RouteFallback>
   );
 }

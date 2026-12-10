@@ -82,6 +82,7 @@ import { button, escapeHtml, mailLayout, type Mail, type Mailer } from '../_lib/
 import { bggInfo, games, suggestions } from '../_db/schema.js';
 import { bggInfoRow, checked as row, gameRow, suggestionRow } from '../_db/validation.js';
 import { ApiError } from './errors.js';
+import { awardStatements, bggHonours, checkedAwards, type OwnAward } from './awards.js';
 
 const KW_MAX = 20;
 
@@ -1115,6 +1116,8 @@ export interface EditInput {
   details?: unknown;
   /** The date a game on Coming Soon is due, as the date picker sends it; blank clears it. */
   arriving?: unknown;
+  /** The owner's own awards for the game's BGG id, replacing the ones stored (api/_resolvers/awards.ts). */
+  awards?: unknown;
 }
 
 /** The game an edit answers. */
@@ -1241,6 +1244,15 @@ export async function editGame(deps: SuggestionsDeps, input: EditInput): Promise
     if (game.status !== 'arriving') throw new ApiError(400, `${game.name} isn't on its way, so it has no arrival date`);
     fields.arriving = parseArrives(input.arriving);
   }
+  // The owner's awards are the BGG id's, so two games sharing an id share them; a BGG match changed in this
+  // same save takes them to the new id (the old id's rows stay).
+  let awards: { bggId: number; list: OwnAward[] } | undefined;
+  if (input.awards !== undefined) {
+    const bggId = moved?.details.bggId ?? game.bggId ?? null;
+    if (bggId === null) throw new ApiError(400, `${game.name} has no BoardGameGeek match yet: match it first`);
+    const listed = moved?.saved.item?.honours ?? (await bggHonours(db, bggId));
+    awards = { bggId, list: checkedAwards(input.awards, listed, new Date(now()).getUTCFullYear()) };
+  }
   let note: string | undefined;
   if (input.note !== undefined) {
     // Unlike a new suggestion's, an edit's note must be text: null is a
@@ -1261,8 +1273,10 @@ export async function editGame(deps: SuggestionsDeps, input: EditInput): Promise
           deadline,
         )
       : null;
-  if (picked) Object.assign(fields, { artPath: picked.artPath, artHash: picked.artHash });
-  if (Object.keys(fields).length === 0 && note === undefined) throw new ApiError(400, 'nothing to change');
+  // The old picture's edge colour no longer fits: Index files reads the new one.
+  if (picked) Object.assign(fields, { artPath: picked.artPath, artHash: picked.artHash, artEdge: null });
+  if (Object.keys(fields).length === 0 && note === undefined && awards === undefined)
+    throw new ApiError(400, 'nothing to change');
   await writing(deps, db, picked, game.name, async () => {
     // An imported game's `image` is the collection's own file, which the wishlist's rule refuses: not checked unless it changed.
     const image = game.status !== 'wanted' && fields.image === undefined ? { image: null } : {};
@@ -1278,6 +1292,7 @@ export async function editGame(deps: SuggestionsDeps, input: EditInput): Promise
         if (info) await info;
       }
       if (note !== undefined) await tx.update(suggestions).set({ note }).where(eq(suggestions.gameId, game.id));
+      if (awards) for (const statement of awardStatements(tx, awards.bggId, awards.list)) await statement;
     });
   });
   // The art it replaced is no one's now (production only, as Remove deletes files).

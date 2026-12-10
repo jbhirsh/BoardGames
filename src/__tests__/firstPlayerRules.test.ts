@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest';
+import {
+  FIRST_PLAYER_RULES,
+  FIXED_FIRST_PLAYER,
+  TEAM_GAMES,
+  fixedFirstPlayer,
+  teamPlay,
+} from '../data/firstPlayerRules';
+
+describe('fixedFirstPlayer', () => {
+  it('names the rule and its page for a game whose book fixes the first player', () => {
+    expect(fixedFirstPlayer('ticket-to-ride')).toEqual({
+      rule: 'The most experienced traveler goes first.',
+      page: 2,
+    });
+  });
+
+  it('is undefined for a game that rolls, lets the players choose, or says nothing', () => {
+    for (const slug of ['risk', 'uno', 'exploding-kittens', '7-wonders', 'bananagrams', 'toString']) {
+      expect(fixedFirstPlayer(slug)).toBeUndefined();
+    }
+  });
+
+  it('keeps a game with a team-only rule on its picker', () => {
+    for (const slug of Object.keys(FIRST_PLAYER_RULES)) expect(fixedFirstPlayer(slug)).toBeUndefined();
+  });
+
+  it('gives every rule a sentence and a rulebook page', () => {
+    for (const { rule, page } of Object.values(FIXED_FIRST_PLAYER)) {
+      expect(rule).toMatch(/\.$/);
+      expect(page).toBeGreaterThanOrEqual(1);
+    }
+  });
+});
+
+describe('teamPlay', () => {
+  it('is true for a game the rulebook plays in teams and false for any other', () => {
+    expect(teamPlay('taboo')).toBe(true);
+    expect(teamPlay('bananagrams')).toBe(false);
+    expect(teamPlay('constructor')).toBe(false);
+  });
+
+  it('lists no game whose page offers no choice of team', () => {
+    for (const slug of Object.keys(TEAM_GAMES)) {
+      expect(fixedFirstPlayer(slug)).toBeUndefined();
+      expect(FIRST_PLAYER_RULES[slug]?.within).toBeUndefined();
+    }
+  });
+});

@@ -178,14 +178,16 @@ describe('ActiveTags from the link', () => {
   const FULL = '/?d=15&p=1&k=word,party&q=azul';
   const strip = () => document.querySelector('.atags') as HTMLElement;
 
-  it('shows the strip, laid out as a flex row, only while a filter is on', () => {
+  it('shows the strip, held to the bar column as a flex row, only while a filter is on', () => {
     const { unmount } = renderAt('/');
     expect(strip()).toHaveClass('hidden');
     expect(strip()).not.toHaveClass('show');
     expect(strip()).not.toHaveClass('flex');
     unmount();
     renderAt('/?p=3');
-    expect(strip()).toHaveClass('show', 'flex', 'flex-wrap', 'items-center', 'border-b', 'bg-bg2');
+    expect(strip()).toHaveClass('show', 'block', 'border-b', 'bg-bg2');
+    // The tags sit in the filter bar's own column, so they line up with it.
+    expect(strip().firstElementChild).toHaveClass('mx-auto', 'max-w-340', 'flex', 'flex-wrap', 'items-center');
     expect(strip()).not.toHaveClass('hidden');
   });
 

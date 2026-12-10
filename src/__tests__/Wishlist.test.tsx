@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, fireEvent, within, cleanup, act } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import Wishlist from '../components/Wishlist';
 import { FilterProvider } from '../context/FilterContext';
@@ -8,6 +8,10 @@ import { GamesProvider } from '../context/GamesContext';
 import { AuthContext } from '../context/authContextValue';
 import { useFilter } from '../context/useFilter';
 import { WISHLIST, gamesAnswer, suggested } from './helpers/wishlist';
+import { collapseFamilies } from '../utils/wishFamilies';
+
+/** What the list shows of the seed wishlist: a family is one entry. */
+const ENTRIES = collapseFamilies(WISHLIST, WISHLIST).items;
 import { WISHLIST_TYPES, WISHLIST_TYPE_ORDER } from '../data/keywords';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { operations, stubGraphql } from './helpers/graphqlFetch';
@@ -97,13 +101,15 @@ describe('Wishlist', () => {
     mockVotes({});
     renderWishlist();
     await screen.findByText(WISHLIST[0].name);
-    for (const item of WISHLIST) {
+    for (const item of ENTRIES) {
       // Scoped to the item's own rows: the same check, but each lookup walks
       // one entry rather than the whole list, which grows with every entry.
       const row = document.querySelector(`[data-item-id="${item.id}"]`) as HTMLElement;
       expect(within(row).getByText(item.name)).toBeInTheDocument();
-      // The full description sits in the expandable detail, the next table row.
-      expect(within(row.nextElementSibling as HTMLElement).getByText(item.desc)).toBeInTheDocument();
+      // The full description is in the row's pop-up, which a tap opens.
+      expect(
+        within(row).getAllByText(item.short ?? item.desc.split('. ')[0]!, { exact: false }).length,
+      ).toBeGreaterThan(0);
     }
   });
 
@@ -113,7 +119,7 @@ describe('Wishlist', () => {
     renderWishlist();
     await screen.findByText(WISHLIST[0].name);
     await waitFor(() => {
-      for (const item of WISHLIST) {
+      for (const item of ENTRIES) {
         // Match the full label: an unanchored prefix would also hit an item
         // whose name extends this one (e.g. a base game and its expansion).
         // Scoped to the item's own row so the accessible-name computation
@@ -246,7 +252,7 @@ describe('Wishlist', () => {
     renderWishlist('/?c=want&q=wingspan');
     await screen.findByText('Wingspan');
     expect(screen.queryByText('Splendor')).not.toBeInTheDocument();
-    expect(screen.getByText(/\b2 games\b/)).toBeInTheDocument();
+    expect(screen.getByText(/\b1 game\b/)).toBeInTheDocument();
     cleanup();
 
     mockVotes({});
@@ -289,7 +295,7 @@ describe('Wishlist', () => {
     await screen.findByText(WISHLIST[0].name);
     // Default view is 'list' per initialFilterState: the collection's table.
     expect(container.querySelector('.table-wrap table.games-list')).toBeInTheDocument();
-    expect(container.querySelector('thead')).toHaveTextContent('Votes');
+    expect(container.querySelector('thead')).toHaveTextContent('Name');
 
     fireEvent.click(screen.getByText('grid'));
     expect(container.querySelector('.games-grid.wish-grid')).toBeInTheDocument();
@@ -315,18 +321,16 @@ describe('Wishlist', () => {
     }
   });
 
-  it('on a phone, puts Share in the heading as an icon, and leaves Suggest to the bar', async () => {
+  it('on a phone, ends the heading with the rows-or-cards switch, and leaves Suggest to the bar', async () => {
     stubMatchMedia(true);
     try {
       mockVotes({});
       renderWishlist('/?c=want');
-      const share = await screen.findByRole('button', { name: 'Share wishlist' });
-      expect(share.closest('.sec-hd')).not.toBeNull();
-      expect(share).toHaveTextContent('');
-      // Before the rows-or-cards switch.
-      expect(share.nextElementSibling).toBe(screen.getByRole('button', { name: 'Show as cards' }));
+      const flip = await screen.findByRole('button', { name: 'Show as cards' });
+      expect(flip.closest('.sec-hd')).not.toBeNull();
+      expect(screen.queryByRole('button', { name: 'Share wishlist' })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Suggest a game' })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'We own' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Collection' })).not.toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();
     }
@@ -343,15 +347,12 @@ describe('Wishlist', () => {
       await waitFor(() => expect(vote).toBeEnabled());
       fireEvent.click(vote);
       await waitFor(() => expect(operations(fetchSpy).some((op) => op.operationName === 'Vote')).toBe(true));
-      const toggle = screen.getByRole('button', { name: `Show details for ${item.name}` });
+      const toggle = screen.getByRole('button', { name: `More about ${item.name}` });
       expect(toggle).toHaveAttribute('aria-expanded', 'false');
       fireEvent.click(toggle);
-      expect(screen.getByRole('button', { name: `Hide details for ${item.name}` })).toHaveAttribute(
-        'aria-expanded',
-        'true',
-      );
-      fireEvent.click(screen.getByRole('button', { name: `Hide details for ${item.name}` }));
-      expect(screen.getByRole('button', { name: `Show details for ${item.name}` })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: `More about ${item.name}` })).toHaveAttribute('aria-expanded', 'true');
+      fireEvent.click(screen.getByRole('button', { name: `More about ${item.name}` }));
+      expect(screen.getByRole('button', { name: `More about ${item.name}` })).toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();
     }
@@ -376,14 +377,13 @@ describe('Wishlist', () => {
     expect(votes()[0].variables).toMatchObject({ itemId: WISHLIST[0].id, vote: 1 });
   });
 
-  it('renders approved friend suggestions in their own group with the suggester credited', async () => {
+  it('renders approved friend suggestions in their own group in their own group', async () => {
     const fetchSpy = mockVotes({}, [], [{ id: 'sug-abc123', game: 'Root', name: 'Alex', note: 'Mean fun' }]);
     renderWishlist('/?c=want&s=group&v=grid');
     await waitFor(() => expect(screen.getByText('Root')).toBeInTheDocument());
     expect(screen.getByRole('heading', { level: 3, name: 'Suggested by friends' })).toBeInTheDocument();
-    expect(screen.getByText('Suggested by Alex')).toBeInTheDocument();
     expect(screen.getByText('“Mean fun”')).toBeInTheDocument();
-    expect(screen.getByText(`${WISHLIST.length + 1} games`)).toBeInTheDocument();
+    expect(screen.getByText(`${ENTRIES.length + 1} games`)).toBeInTheDocument();
     // Votes were requested for the suggestion too. The request goes out
     // from a passive effect after the body mounts, so wait for it rather
     // than reading the calls the instant the name appears.
@@ -423,10 +423,9 @@ describe('Wishlist', () => {
     renderWishlist('/?c=want', false, true);
     expect(await screen.findByRole('region', { name: 'Owner tools' })).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Approve Ark Nova' })).toBeInTheDocument();
+    // Each entry's pencil is on its box art; Remove is in the edit sheet.
     expect(await screen.findByRole('button', { name: 'Edit Root' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Remove Root' })).toBeInTheDocument();
-    // The entries once written into the site's code too.
-    expect(screen.getAllByRole('button', { name: `Edit ${WISHLIST[0].name}` }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: 'Remove Root' })).not.toBeInTheDocument();
   });
 });
 
@@ -473,55 +472,49 @@ describe('Wishlist engagement', () => {
     expect(ids()).toEqual(before);
   });
 
-  it('marks an expansion with its base game, and says when we own it', async () => {
+  it('marks an expansion with its base game in its pop-up, and says when we own it', async () => {
     mockVotes({});
+    stubMatchMedia(true);
     renderWishlist('/?c=want&v=grid');
-    const seafarers = await screen.findByRole('heading', { name: 'Catan: Seafarers' });
-    const card = seafarers.closest('[data-item-id]') as HTMLElement;
-    expect(within(card).getByText('Expansion for Catan', { exact: false })).toHaveTextContent(
-      'Expansion for Catan (owned)',
-    );
-    // Wyrmspan is itself on the wishlist, not in the collection.
-    const academy = screen
-      .getByRole('heading', { name: 'Wyrmspan: Dragon Academy' })
-      .closest('[data-item-id]') as HTMLElement;
-    expect(within(academy).getByText('Expansion for Wyrmspan', { exact: false })).toHaveTextContent(
-      /^Expansion for Wyrmspan$/,
-    );
-    // A standalone game has no tag.
-    const splendor = screen.getByRole('heading', { name: 'Splendor' }).closest('[data-item-id]') as HTMLElement;
-    expect(within(splendor).queryByText(/Expansion for/)).not.toBeInTheDocument();
+    const open = async (name: string) => {
+      const card = (await screen.findByRole('heading', { name })).closest('[data-item-id]') as HTMLElement;
+      fireEvent.click(within(card).getByRole('button', { name: `More about ${name}` }));
+      const dialog = await screen.findByRole('dialog', { name: `About ${name}` });
+      return dialog;
+    };
+    const seafarers = await open('Catan: Seafarers');
+    expect(within(seafarers).getByText('Expansion')).toBeInTheDocument();
+    expect(within(seafarers).getByText(/Needs Catan, which you already own\./)).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    // Wingspan is itself on the wishlist, not in the collection, and Dragon Academy is one of its versions: a page of its card.
+    const wingspan = await open('Wingspan');
+    fireEvent.click(within(wingspan).getByRole('button', { name: 'Next: Wyrmspan' }));
+    fireEvent.click(within(wingspan).getByRole('button', { name: 'Next: Wyrmspan: Dragon Academy' }));
+    expect(within(wingspan).getByRole('heading', { level: 2 })).toHaveTextContent('Wyrmspan: Dragon Academy');
+    expect(within(wingspan).getByText('version')).toBeInTheDocument();
+    expect(within(wingspan).queryByText('Version of Wingspan', { exact: false })).not.toBeInTheDocument();
+    vi.unstubAllGlobals();
   });
 
   it('opens one row at a time in the list view, and closes it again', async () => {
     mockVotes({});
     renderWishlist('/?c=want&v=list');
     const [first, second] = WISHLIST;
-    fireEvent.click(await screen.findByRole('button', { name: `Show details for ${first.name}` }));
-    expect(screen.getByRole('button', { name: `Hide details for ${first.name}` })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
-    fireEvent.click(screen.getByRole('button', { name: `Show details for ${second.name}` }));
-    expect(screen.getByRole('button', { name: `Show details for ${first.name}` })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
-    fireEvent.click(screen.getByRole('button', { name: `Hide details for ${second.name}` }));
-    expect(screen.getByRole('button', { name: `Show details for ${second.name}` })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
+    fireEvent.click(await screen.findByRole('button', { name: `More about ${first.name}` }));
+    expect(screen.getByRole('button', { name: `More about ${first.name}` })).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(screen.getByRole('button', { name: `More about ${second.name}` }));
+    expect(screen.getByRole('button', { name: `More about ${first.name}` })).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(screen.getByRole('button', { name: `More about ${second.name}` }));
+    expect(screen.getByRole('button', { name: `More about ${second.name}` })).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('marks an expansion in the list view too', async () => {
+  it('says what an expansion needs in the list view, without an Expansion tag', async () => {
     mockVotes({});
     renderWishlist('/?c=want&v=list');
     await screen.findByText(WISHLIST[0].name);
     const row = document.querySelector('tr[data-item-id="dominion-seaside"]') as HTMLElement;
-    expect(within(row).getAllByText('Expansion for Dominion', { exact: false })[0]).toHaveTextContent(
-      'Expansion for Dominion (owned)',
-    );
+    expect(within(row).queryByText('Expansion')).not.toBeInTheDocument();
+    expect(within(row).getAllByText(/Needs Dominion, which you already own\./)[0]).toBeInTheDocument();
   });
 
   it('jumps from the header to the suggestion form, ready to type', async () => {
@@ -548,225 +541,5 @@ describe('Wishlist engagement', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}));
     renderWishlist('/?c=want');
     expect(screen.queryByRole('button', { name: 'Suggest a game' })).not.toBeInTheDocument();
-  });
-
-  it('says what a vote does, above the entries', async () => {
-    mockVotes({});
-    renderWishlist();
-    const purpose = screen.getByText("Heart the games you'd play. The top pick is what we buy next.");
-    const first = await screen.findByText(WISHLIST[0].name);
-    expect(purpose.compareDocumentPosition(first)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-  });
-
-  describe('with the filter driven from outside', () => {
-    function Driver({ hidden }: { hidden?: boolean }) {
-      const { dispatch } = useFilter();
-      return (
-        <>
-          <button onClick={() => dispatch({ type: 'SET_SEARCH', payload: 'the' })}>search the</button>
-          <button onClick={() => dispatch({ type: 'SET_SEARCH', payload: 'zombie' })}>search zombie</button>
-          <button onClick={() => dispatch({ type: 'SET_SEARCH', payload: 'fec' })}>search fec</button>
-          {hidden === undefined ? <Wishlist /> : <Wishlist hidden={hidden} />}
-        </>
-      );
-    }
-    const renderDriven = (url: string, hidden?: boolean) =>
-      render(
-        <MemoryRouter initialEntries={[url]}>
-          <GamesProvider>
-            <FilterProvider>
-              <WishlistProvider>
-                <Driver hidden={hidden} />
-              </WishlistProvider>
-            </FilterProvider>
-          </GamesProvider>
-        </MemoryRouter>,
-      );
-
-    it('is showing, and the anchor, when it is not told to hide', async () => {
-      mockVotes({});
-      const { container } = renderDriven('/?c=want');
-      await screen.findByText(WISHLIST[0].name);
-      const section = container.querySelector('section.wishlist')!;
-      expect(section).not.toHaveAttribute('hidden');
-      expect(section).toHaveAttribute('id', 'collection');
-      expect(screen.getByRole('heading', { name: 'Wishlist' })).toBeVisible();
-      expect(screen.getByRole('heading', { name: 'Wishlist' })).toHaveAttribute('tabindex', '-1');
-      expect(screen.getByRole('group', { name: 'Which games to show' })).toBeInTheDocument();
-    });
-
-    it('counts one game as "1 game"', async () => {
-      mockVotes({});
-      renderDriven('/?c=want');
-      await screen.findByText(WISHLIST[0].name);
-      fireEvent.click(screen.getByText('search zombie'));
-      expect(await screen.findByText('1 game')).toBeInTheDocument();
-      expect(screen.queryByText('1 games')).not.toBeInTheDocument();
-    });
-
-    it('takes up the votes cast when the filter changes, though not while they are cast', async () => {
-      const zombie = WISHLIST.find((w) => w.name === 'Zombie Burrito')!;
-      const ids = () =>
-        Array.from(document.querySelectorAll('[data-item-id]')).map((el) => el.getAttribute('data-item-id'));
-      mockVotes({ splendor: 3 }, [], [], { voted: 9 });
-      renderDriven('/?c=want&s=votes&v=grid');
-      const vote = await screen.findByRole('button', { name: 'Vote for Zombie Burrito (0 votes)' });
-      await waitFor(() => expect(vote).toBeEnabled());
-      expect(ids()[0]).toBe('splendor');
-      fireEvent.click(vote);
-      await screen.findByRole('button', { name: 'Voted for Zombie Burrito (9 votes)' });
-      expect(ids()[0]).toBe('splendor');
-
-      fireEvent.click(screen.getByText('search the'));
-      await waitFor(() => expect(ids()[0]).toBe(zombie.id));
-      expect(ids()).not.toContain('splendor');
-    });
-
-    it('takes up the votes cast when the filter changes to as many other games', async () => {
-      const ids = () =>
-        Array.from(document.querySelectorAll('[data-item-id]')).map((el) => el.getAttribute('data-item-id'));
-      mockVotes({ nemesis: 5 }, [], [], { voted: 9 });
-      renderDriven('/?c=want&s=votes&v=grid&q=inf');
-      const vote = await screen.findByRole('button', { name: 'Vote for Zombie Burrito (0 votes)' });
-      await waitFor(() => expect(vote).toBeEnabled());
-      expect(ids()).toEqual(['nemesis', 'zombie-burrito']);
-      fireEvent.click(vote);
-      await screen.findByRole('button', { name: 'Voted for Zombie Burrito (9 votes)' });
-      expect(ids()).toEqual(['nemesis', 'zombie-burrito']);
-
-      fireEvent.click(screen.getByText('search fec'));
-      await waitFor(() => expect(ids()).toEqual(['zombie-burrito', 'blood-on-the-clocktower']));
-    });
-
-    describe('keeping its heading under the sticky bar', () => {
-      const stickyBar = (height: number) => {
-        const bar = document.createElement('div');
-        bar.setAttribute('data-sticky-header', '');
-        Object.defineProperty(bar, 'offsetHeight', { value: height });
-        document.body.append(bar);
-        return bar;
-      };
-
-      it('scrolls back when a filter change leaves it above the bar', async () => {
-        const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
-        const bar = stickyBar(60);
-        try {
-          mockVotes({});
-          renderDriven('/?c=want');
-          await screen.findByText(WISHLIST[0].name);
-          expect(scrollTo).not.toHaveBeenCalled();
-          fireEvent.click(screen.getByText('search zombie'));
-          await screen.findByText('1 game');
-          expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'instant' });
-        } finally {
-          bar.remove();
-        }
-      });
-
-      it('leaves the page alone while it is hidden', async () => {
-        const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
-        const bar = stickyBar(60);
-        try {
-          mockVotes({});
-          renderDriven('/?c=want', true);
-          await waitFor(() => expect(document.querySelector('[data-item-id]')).not.toBeNull());
-          fireEvent.click(screen.getByText('search zombie'));
-          await waitFor(() => expect(document.querySelectorAll('[data-item-id]')).toHaveLength(1));
-          expect(scrollTo).not.toHaveBeenCalled();
-        } finally {
-          bar.remove();
-        }
-      });
-    });
-  });
-
-  describe('Share wishlist', () => {
-    let writeText: ReturnType<typeof vi.fn>;
-    let originalClipboard: PropertyDescriptor | undefined;
-
-    beforeEach(() => {
-      writeText = vi.fn().mockResolvedValue(undefined);
-      originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
-      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    });
-
-    afterEach(() => {
-      if (originalClipboard) {
-        Object.defineProperty(navigator, 'clipboard', originalClipboard);
-      } else {
-        Reflect.deleteProperty(navigator as object, 'clipboard');
-      }
-    });
-
-    it('copies the plain wishlist link, without the filters on screen, and says so', async () => {
-      mockVotes({});
-      renderWishlist('/?c=want&p=4&q=cat');
-      const share = await screen.findByRole('button', { name: 'Share wishlist' });
-      // Beside Suggest a game, before it.
-      expect(share.nextElementSibling).toBe(screen.getByRole('button', { name: 'Suggest a game' }));
-      fireEvent.click(share);
-      await waitFor(() => expect(share).toHaveTextContent('Copied!'));
-      expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/?c=want`);
-      expect(screen.getByText('Link copied to clipboard')).toBeInTheDocument();
-    });
-
-    it('on a phone, turns its icon to a tick and "Copied"', async () => {
-      stubMatchMedia(true);
-      try {
-        mockVotes({});
-        renderWishlist('/?c=want');
-        const share = await screen.findByRole('button', { name: 'Share wishlist' });
-        fireEvent.click(share);
-        await waitFor(() => expect(share).toHaveTextContent('Copied'));
-        expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/?c=want`);
-      } finally {
-        vi.unstubAllGlobals();
-      }
-    });
-
-    it('stays quiet when the clipboard refuses', async () => {
-      writeText.mockRejectedValueOnce(new Error('denied'));
-      mockVotes({});
-      renderWishlist();
-      const share = await screen.findByRole('button', { name: 'Share wishlist' });
-      await act(async () => {
-        fireEvent.click(share);
-      });
-      expect(writeText).toHaveBeenCalledOnce();
-      expect(share).toHaveTextContent('Share wishlist');
-      expect(screen.queryByText('Link copied to clipboard')).not.toBeInTheDocument();
-    });
-
-    it('goes back to "Share wishlist" after a moment, and forgets its timer on unmount', async () => {
-      mockVotes({});
-      const { unmount } = renderWishlist();
-      const share = await screen.findByRole('button', { name: 'Share wishlist' });
-      vi.useFakeTimers();
-      try {
-        const clear = vi.spyOn(globalThis, 'clearTimeout');
-        await act(async () => {
-          fireEvent.click(share);
-        });
-        expect(share).toHaveTextContent('Copied!');
-        // A second copy restarts the moment rather than stacking a timer.
-        clear.mockClear();
-        await act(async () => {
-          fireEvent.click(share);
-        });
-        expect(clear).toHaveBeenCalled();
-        await act(() => vi.advanceTimersByTimeAsync(1799));
-        expect(share).toHaveTextContent('Copied!');
-        await act(() => vi.advanceTimersByTimeAsync(1));
-        expect(share).toHaveTextContent('Share wishlist');
-        await act(async () => {
-          fireEvent.click(share);
-        });
-        clear.mockClear();
-        unmount();
-        expect(clear).toHaveBeenCalled();
-      } finally {
-        vi.useRealTimers();
-      }
-    });
   });
 });

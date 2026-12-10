@@ -241,3 +241,66 @@ export async function cutCover(bytes: Uint8Array, cut: CoverCut, sharp: typeof S
   }
   return { webp: new Uint8Array(out), width: info.width, height: info.height };
 }
+
+/** How far apart a colour's strongest and weakest channels are: near 0 for white, grey and black. */
+const spread = (r: number, g: number, b: number) => Math.max(r, g, b) - Math.min(r, g, b);
+/** Below this spread an edge counts as having no hue; at or above this one a pixel counts as colourful. */
+const NEUTRAL = 40;
+const COLOURFUL = 60;
+
+/**
+ * The colour of a box art's outer edge as `#rrggbb`: the most common colour
+ * among its outer RING pixels (the border the cut gave it), not their mean,
+ * which blends a purple box with its cream trim into a pink the art never
+ * has. Pixels are bucketed to 4 levels a channel; the biggest bucket's average
+ * is the answer; an edge with no hue (white, grey, black) gives way to the
+ * picture's most common colourful one. Read from the stored picture, so one
+ * reading serves every cut.
+ */
+export async function edgeColour(bytes: Uint8Array, sharp: typeof Sharp): Promise<string> {
+  const { data, info } = await sharp(bytes, { limitInputPixels: MAX_PIXELS })
+    .flatten({ background: '#ffffff' })
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const { width, height, channels } = info;
+  const ring = Math.max(1, Math.min(RING, Math.floor(Math.min(width, height) / 2)));
+  type Bucket = { n: number; r: number; g: number; b: number };
+  const edge = new Map<number, Bucket>();
+  const colourful = new Map<number, Bucket>();
+  let colourfulPixels = 0;
+  const add = (buckets: Map<number, Bucket>, r: number, g: number, b: number) => {
+    const key = ((r >> 6) << 4) | ((g >> 6) << 2) | (b >> 6);
+    const bucket = buckets.get(key) ?? { n: 0, r: 0, g: 0, b: 0 };
+    bucket.n++;
+    bucket.r += r;
+    bucket.g += g;
+    bucket.b += b;
+    buckets.set(key, bucket);
+  };
+  for (let y = 0; y < height; y++) {
+    const inBand = y < ring || y >= height - ring;
+    for (let x = 0; x < width; x++) {
+      const at = (y * width + x) * channels;
+      const [r, g, b] = [0, 1, 2].map((c) => data[at + (channels < 3 ? 0 : c)]!) as [number, number, number];
+      if (inBand || x < ring || x >= width - ring) add(edge, r, g, b);
+      if (spread(r, g, b) >= COLOURFUL) {
+        colourfulPixels++;
+        add(colourful, r, g, b);
+      }
+    }
+  }
+  const biggest = (buckets: Map<number, Bucket>) =>
+    [...buckets.values()].reduce((best, bucket) => (bucket.n > best.n ? bucket : best));
+  const hex = (top: Bucket) =>
+    `#${[top.r, top.g, top.b]
+      .map((sum) =>
+        Math.round(sum / top.n)
+          .toString(16)
+          .padStart(2, '0'),
+      )
+      .join('')}`;
+  const top = biggest(edge);
+  // A white, grey or black edge has no hue to turn: take the picture's most common colourful one instead, when it has any to speak of.
+  const neutral = spread(top.r / top.n, top.g / top.n, top.b / top.n) < NEUTRAL;
+  return neutral && colourfulPixels >= (width * height) / 100 ? hex(biggest(colourful)) : hex(top);
+}

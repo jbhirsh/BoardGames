@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type Anthropic from '@anthropic-ai/sdk';
+import { SHORT_LINE_MAX as LIMIT_MAX, SHORT_LINE_MIN as LIMIT_MIN } from '../../api/_lib/limits';
 import seed from '../../test-fixtures/game-room.fixture.json';
 import {
   DESCRIPTION_MAX,
@@ -14,7 +15,10 @@ import {
   plainRulesText,
   replyOf,
   requestDraft,
+  SHORT_LINE_MAX,
+  SHORT_LINE_MIN,
   sectionsProblem,
+  shortProblem,
   ungrounded,
   writeUpSource,
   type WriteUpSource,
@@ -46,13 +50,16 @@ describe('the house style', () => {
       ['Codenames', ['The Core Mechanic', 'The Tension']],
     ]);
     for (const game of HOUSE_STYLE)
-      expect(WRITE_UP_SYSTEM).toContain(`Example, ${game.name}:\n${JSON.stringify({ sections: game.sections })}`);
+      expect(WRITE_UP_SYSTEM).toContain(
+        `Example, ${game.name}:\n${JSON.stringify({ sections: game.sections, short: game.short })}`,
+      );
   });
 
   it('holds the answer to sections of a heading and a body, all required, nothing else allowed', () => {
     expect(DRAFT_SCHEMA).toEqual({
       type: 'object',
       properties: {
+        short: { type: 'string' },
         sections: {
           type: 'array',
           items: {
@@ -63,7 +70,7 @@ describe('the house style', () => {
           },
         },
       },
-      required: ['sections'],
+      required: ['sections', 'short'],
       additionalProperties: false,
     });
   });
@@ -238,6 +245,36 @@ describe('parseDraft', () => {
   it('reads the sections, trimmed', () => {
     expect(parseDraft('{"sections":[{"heading":" The Race ","body":"Go fast. "}]}')).toEqual({
       sections: [{ heading: 'The Race', body: 'Go fast.' }],
+      short: null,
+      shortNote: 'Claude gave no one-line description',
+    });
+  });
+
+  it('reads the one-line description with the sections, trimmed', () => {
+    const line = 'Race to peel tiles into a crossword grid before anyone else finishes.';
+    expect(line.length).toBeGreaterThanOrEqual(SHORT_LINE_MIN);
+    expect(parseDraft(JSON.stringify({ short: ` ${line} `, sections: [{ heading: 'H', body: 'B.' }] }))).toEqual({
+      sections: [{ heading: 'H', body: 'B.' }],
+      short: line,
+      shortNote: null,
+    });
+  });
+
+  it('keeps the sections when the one-line description is not text', () => {
+    const parsed = parseDraft(JSON.stringify({ short: 7, sections: [{ heading: 'H', body: 'B.' }] }));
+    expect(parsed).toEqual({
+      sections: [{ heading: 'H', body: 'B.' }],
+      short: null,
+      shortNote: 'Claude gave no one-line description',
+    });
+  });
+
+  it('drops a one-line description that breaks the rules, keeping the sections, and says why', () => {
+    const parsed = parseDraft(JSON.stringify({ short: 'Too short.', sections: [{ heading: 'H', body: 'B.' }] }));
+    expect(parsed).toEqual({
+      sections: [{ heading: 'H', body: 'B.' }],
+      short: null,
+      shortNote: 'the one-line description is not 60 to 78 characters',
     });
   });
 
@@ -287,7 +324,7 @@ describe('parseDraft', () => {
 
   it('keeps a plain "e.g.", a time and a score', () => {
     const body = 'Short turns, e.g. a draw and a play, at 3.5 points each: 10.30 at night.';
-    expect(parseDraft(JSON.stringify({ sections: [{ heading: 'H', body }] }))).toEqual({
+    expect(parseDraft(JSON.stringify({ sections: [{ heading: 'H', body }] }))).toMatchObject({
       sections: [{ heading: 'H', body }],
     });
   });
@@ -474,5 +511,47 @@ describe('plainRulesText', () => {
     const prompt = draftPrompt(source({ rulebooks: ['[Page 1]\nDraw a\ncard.'] }));
     expect(prompt).toContain('<rulebook n="1" of="1">\nDraw a card.\n</rulebook>');
     expect(prompt).not.toContain('[Page 1]');
+  });
+});
+
+describe('shortProblem', () => {
+  const ok = 'Harvest resources, build settlements and trade ruthlessly the whole game.';
+  const fill = (text: string) => text.padEnd(SHORT_LINE_MIN, ' x').slice(0, SHORT_LINE_MAX);
+
+  it('keeps a plain sentence of 60 to 78 characters', () => {
+    expect(ok.length).toBeGreaterThanOrEqual(SHORT_LINE_MIN);
+    expect(ok.length).toBeLessThanOrEqual(SHORT_LINE_MAX);
+    expect(shortProblem(ok)).toBeNull();
+    expect(
+      shortProblem("It's a race to peel tiles into a connected crossword before the others do.".slice(0, 70)),
+    ).toBeNull();
+  });
+
+  it('refuses a line outside the band, at both edges', () => {
+    const band = 'the one-line description is not 60 to 78 characters';
+    expect(shortProblem('a'.repeat(SHORT_LINE_MIN - 1))).toBe(band);
+    expect(shortProblem('a'.repeat(SHORT_LINE_MAX + 1))).toBe(band);
+    expect(shortProblem('a'.repeat(SHORT_LINE_MIN))).toBeNull();
+    expect(shortProblem('a'.repeat(SHORT_LINE_MAX))).toBeNull();
+  });
+
+  it('refuses a line break, quotes, markdown, markup, a link, an address or an @name, and a second sentence', () => {
+    expect(shortProblem(fill('Line one.\nLine two.'))).toBe('the one-line description is more than one line');
+    expect(shortProblem(fill('Say "go" and race the other players to the finish line'))).toMatch(/quote or markdown/);
+    expect(shortProblem(fill('Race the **other** players to the finish line of the board'))).toMatch(
+      /quote or markdown/,
+    );
+    expect(shortProblem(fill('Race <b>the other</b> players to the finish line of the board'))).toMatch(/markup/);
+    expect(shortProblem(fill('Race the other players, see https://x.example for rules of'))).toMatch(/link/);
+    expect(shortProblem(fill('Race the other players, mail me@example.com for the rules of'))).toMatch(/link/);
+    expect(shortProblem(fill('Race the other players. Then count points on the track.'))).toMatch(
+      /more than one sentence/,
+    );
+  });
+});
+
+describe('the one-line description band', () => {
+  it('is written in limits.ts too, in step', () => {
+    expect([SHORT_LINE_MIN, SHORT_LINE_MAX]).toEqual([LIMIT_MIN, LIMIT_MAX]);
   });
 });

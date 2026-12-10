@@ -8,7 +8,12 @@
 export interface TextRun {
   str: string;
   hasEOL?: boolean;
+  /** The run's height in the page's units; a run under MIN_SEARCH_HEIGHT is hidden print (a barcode's digits, a legal line) and is never searched. */
+  height?: number;
 }
+
+/** The smallest text a search reads, in the page's units (points). */
+const MIN_SEARCH_HEIGHT = 4;
 
 /** A page's text as one string, with where each item starts in it. */
 export interface PageText {
@@ -31,7 +36,7 @@ export function pageText(runs: readonly TextRun[]): PageText {
   const starts: number[] = [];
   for (const run of runs) {
     starts.push(text.length);
-    text += run.str;
+    if (run.height === undefined || run.height >= MIN_SEARCH_HEIGHT) text += run.str;
     if (run.hasEOL) text += '\n';
   }
   return { text, starts };

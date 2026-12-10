@@ -103,24 +103,6 @@ describe('Icons', () => {
     );
   });
 
-  it('SunIcon', () => {
-    expect(markup(<Icons.SunIcon />)).toMatchInlineSnapshot(
-      `"<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="1.5"></circle><path d="M8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15M3 3l1 1M12 12l1 1M13 3l-1 1M4 12l-1 1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg>"`,
-    );
-  });
-
-  it('MoonIcon', () => {
-    expect(markup(<Icons.MoonIcon />)).toMatchInlineSnapshot(
-      `"<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"></path></svg>"`,
-    );
-  });
-
-  it('AutoThemeIcon', () => {
-    expect(markup(<Icons.AutoThemeIcon />)).toMatchInlineSnapshot(
-      `"<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.5"></circle><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor"></path></svg>"`,
-    );
-  });
-
   it('InfoIcon', () => {
     expect(markup(<Icons.InfoIcon />)).toMatchInlineSnapshot(
       `"<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.3"></circle><path d="M8 7.2v3.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path><circle cx="8" cy="4.9" r=".9" fill="currentColor"></circle></svg>"`,
@@ -238,6 +220,30 @@ describe('Icons', () => {
   it('OutArrowIcon', () => {
     expect(markup(<Icons.OutArrowIcon />)).toMatchInlineSnapshot(
       `"<svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M4 10l6-6M5 4h5v5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>"`,
+    );
+  });
+
+  it('LaurelIcon', () => {
+    expect(markup(<Icons.LaurelIcon />)).toMatchInlineSnapshot(
+      `"<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 21c-3-1-5-4-5-8M16 21c3-1 5-4 5-8M8 18c-2-1-3-3-3-5M16 18c2-1 3-3 3-5"></path><path d="M12 6l1.6 3.2 3.4.5-2.5 2.4.6 3.4-3.1-1.6-3.1 1.6.6-3.4L7 9.7l3.4-.5z" fill="currentColor"></path></svg>"`,
+    );
+    expect(markup(<Icons.LaurelIcon size={18} />)).toMatchInlineSnapshot(
+      `"<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 21c-3-1-5-4-5-8M16 21c3-1 5-4 5-8M8 18c-2-1-3-3-3-5M16 18c2-1 3-3 3-5"></path><path d="M12 6l1.6 3.2 3.4.5-2.5 2.4.6 3.4-3.1-1.6-3.1 1.6.6-3.4L7 9.7l3.4-.5z" fill="currentColor"></path></svg>"`,
+    );
+  });
+
+  it('CalendarIcon', () => {
+    expect(markup(<Icons.CalendarIcon />)).toMatchInlineSnapshot(
+      `"<svg width="12" height="12" viewBox="0 0 16 16" fill="none"><rect x="2" y="3" width="12" height="11" rx="2" stroke="currentColor" stroke-width="1.3"></rect><path d="M2 7h12M5.5 1.5v3M10.5 1.5v3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"></path></svg>"`,
+    );
+  });
+
+  it('VoteHeartIcon, outlined and filled', () => {
+    expect(markup(<Icons.VoteHeartIcon filled={false} />)).toMatchInlineSnapshot(
+      `"<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 14.2S1.8 10.4 1.8 6.1A3.3 3.3 0 0 1 8 4.6a3.3 3.3 0 0 1 6.2 1.5C14.2 10.4 8 14.2 8 14.2z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"></path></svg>"`,
+    );
+    expect(markup(<Icons.VoteHeartIcon filled />)).toMatchInlineSnapshot(
+      `"<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 14.2S1.8 10.4 1.8 6.1A3.3 3.3 0 0 1 8 4.6a3.3 3.3 0 0 1 6.2 1.5C14.2 10.4 8 14.2 8 14.2z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"></path></svg>"`,
     );
   });
 });

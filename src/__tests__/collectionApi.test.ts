@@ -18,7 +18,7 @@ const BASE = 'https://store1.public.blob.vercel-storage.com';
 const unindexed = COLLECTION.map((g) => ({
   ...g,
   weight: null,
-  subgames: g.subgames.map((s) => ({ ...s, weight: null })),
+  subgames: g.subgames.map((s) => ({ ...s, weight: null, keywords: [], art: null })),
   art: null,
   rulebooks: g.rulebooks.map((r) => ({ ...r, url: null, size: null, hash: null })),
 }));
@@ -27,8 +27,8 @@ const unindexed = COLLECTION.map((g) => ({
 const indexed = COLLECTION.map((g) => ({
   ...g,
   weight: null,
-  subgames: g.subgames.map((s) => ({ ...s, weight: null })),
-  art: { url: `${BASE}/${artPath(g.id, indexedHash(`art ${g.id}`))}`, hash: indexedHash(`art ${g.id}`) },
+  subgames: g.subgames.map((s) => ({ ...s, weight: null, keywords: [], art: null })),
+  art: { url: `${BASE}/${artPath(g.id, indexedHash(`art ${g.id}`))}`, hash: indexedHash(`art ${g.id}`), edge: null },
   rulebooks: g.rulebooks.map((r) => ({
     ...r,
     url: `${BASE}/rules/${r.key}.pdf`,
@@ -106,11 +106,12 @@ describe('the collection over GraphQL', () => {
       games {
         collection {
           id status arriving group name players minPlayers maxPlayers dur minutes short description
-          keywords video image art { url hash } bggId weight bggSummary
+          keywords video image art { url hash edge } bggId weight bggSummary
           detail { heading body } houseRules { name text } rulebooks { key sub slug label url size hash }
           subgames {
-            slug kind name players minPlayers maxPlayers dur minutes short description video bggId weight
+            slug kind name players minPlayers maxPlayers dur minutes short description video bggId weight keywords
             detail { heading body }
+            art { url hash edge }
           }
         }
       }

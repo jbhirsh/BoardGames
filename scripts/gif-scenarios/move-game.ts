@@ -58,8 +58,11 @@ export default {
     await sheet.waitFor({ state: 'hidden' });
     await page.waitForTimeout(1000);
     // Off the wishlist, and under Coming Soon in the collection.
-    await clickInShot(page, gif, page.getByRole('button', { name: 'We own' }));
-    await page.locator(`#game-${ID}`).getByText('Arriving Dec 24').waitFor();
+    await clickInShot(page, gif, page.getByRole('button', { name: 'Collection', exact: true }));
+    await page
+      .getByRole('region', { name: 'Coming Soon' })
+      .getByRole('button', { name: `${GAME}: arriving Dec 24` })
+      .waitFor();
     await page.waitForTimeout(1500);
     await clickInShot(page, gif, page.getByRole('button', { name: `Edit ${GAME}` }));
     const here = page.getByRole('dialog', { name: `Edit ${GAME}` });

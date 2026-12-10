@@ -62,11 +62,11 @@ describe('focusSection', () => {
     page(`
       <section id="collection">
         <h2 tabindex="-1" data-focus-target="title">Shown</h2>
-        <button data-focus-target="want-toggle">We want</button>
+        <button data-focus-target="want-toggle">Wishlist</button>
       </section>`);
     focusSection('want-toggle');
     vi.advanceTimersToNextFrame();
-    expect(document.activeElement).toHaveTextContent('We want');
+    expect(document.activeElement).toHaveTextContent('Wishlist');
   });
 
   it('does nothing with no section on the page', () => {
@@ -92,10 +92,10 @@ describe("the home page's focus targets", () => {
     await collectionIn();
     marked(screen.getByRole('heading', { level: 2, name: 'Our Collection' }), 'title');
     const section = document.getElementById('collection')!;
-    marked(within(section).getByRole('button', { name: 'We own' }), 'own-toggle');
-    marked(within(section).getByRole('button', { name: 'We want' }), 'want-toggle');
+    marked(within(section).getByRole('button', { name: 'Collection' }), 'own-toggle');
+    marked(within(section).getByRole('button', { name: 'Wishlist' }), 'want-toggle');
     for (const game of SHELF) {
-      marked(screen.getByRole('button', { name: `Show details for ${game.name}` }), 'item');
+      marked(screen.getByRole('button', { name: `More about ${game.name}` }), 'item');
     }
   });
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import WishlistRow from '../components/WishlistRow';
 import { FilterProvider } from '../context/FilterContext';
@@ -57,7 +57,7 @@ function renderRow(overrides: Partial<Props> = {}) {
 describe('WishlistRow', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("is the collection's table row: name, players, duration pill, description, tags, vote and chevron", () => {
+  it("is the collection's table row: name, players, duration pill, description, tags and vote", () => {
     const { container } = renderRow({ voteCount: 4 });
     const row = container.querySelector('tr.game-row')!;
     expect(row).toHaveAttribute('data-item-id', 'test-row-game');
@@ -67,15 +67,14 @@ describe('WishlistRow', () => {
     expect(row.querySelector('.row-dur')).toHaveTextContent('20 min');
     expect(row.querySelector('td.col-short')).toHaveTextContent('A row of a game.');
     expect(Array.from(row.querySelectorAll('.col-kw .kw-pill')).map((p) => p.textContent)).toEqual([
-      'Bluffing',
       'Party',
+      'Bluffing',
     ]);
-    expect(row.querySelector('.col-vote .vote-btn')).toHaveTextContent('4');
-    expect(row.querySelector('.col-actions .row-chevron')).toBeInTheDocument();
+    expect(row.querySelector('.col-vote button')).toHaveTextContent('4');
     expect(row.querySelector('.awards')).toBeNull();
   });
 
-  it('toggles the row on click, but not from the vote button, the duration pill or a keyword', () => {
+  it('toggles the row on click, but not from the vote button, or the duration pill', () => {
     const onToggle = vi.fn();
     const onVote = vi.fn();
     const { container } = renderRow({ onToggle, onVote });
@@ -85,12 +84,11 @@ describe('WishlistRow', () => {
     fireEvent.click(screen.getByRole('button', { name: /Vote for Row Game/ }));
     expect(onVote).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByText('20 min'));
-    fireEvent.click(screen.getByText('Party'));
-    expect(screen.getByRole('status')).toHaveTextContent('30|party');
+    expect(screen.getByRole('status')).toHaveTextContent('30|');
     expect(onToggle).toHaveBeenCalledTimes(1);
   });
 
-  it('marks an open row and shows the full entry in the expanded section', () => {
+  it('marks an open row and shows the full entry in its pop-up', () => {
     const item = {
       ...testItem,
       img: '/images/wishlist/r.jpg',
@@ -99,29 +97,25 @@ describe('WishlistRow', () => {
     };
     const { container } = renderRow({ item, isOpen: true });
     expect(container.querySelector('tr.game-row')).toHaveClass('open');
-    const expand = container.querySelector('tr.row-expand')!;
-    expect(expand.querySelector('.row-art')).toHaveAttribute('src', '/images/wishlist/r.jpg');
-    expect(expand.querySelector('.row-credit')).toHaveTextContent('Suggested by Alex');
-    expect(expand.querySelector('.row-awards h3')).toHaveTextContent('Awards');
-    expect(expand.querySelectorAll('.awards-list li')).toHaveLength(1);
-    expect(container.querySelector('td.col-short .row-badges .awards')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Row Game: 1 award, show which' })).toHaveLength(2);
-    expect(screen.getByRole('link', { name: 'Buy Row Game on Amazon' })).toHaveAttribute(
+    const popup = screen.getByRole('dialog', { name: 'About Row Game' });
+    expect(popup.querySelector('img')).toHaveAttribute('src', '/images/wishlist/r.jpg');
+    expect(popup).toHaveTextContent('Suggested by Alex');
+    expect(popup.querySelector('.row-awards h3')).toHaveTextContent('Awards');
+    expect(popup.querySelectorAll('.awards-list li')).toHaveLength(1);
+    // The art carries the mark, so no count closes the description.
+    expect(container.querySelector('td.col-short .row-badges .awards')).toBeNull();
+    expect(screen.getByRole('button', { name: /: 1 win$/ })).toBeInTheDocument();
+    expect(within(popup).getByRole('link', { name: 'Open page for Row Game' })).toHaveAttribute(
       'href',
-      expect.stringContaining('amazon.com'),
-    );
-    expect(screen.getByRole('link', { name: /YouTube/ })).toHaveAttribute(
-      'href',
-      expect.stringContaining('youtube.com'),
+      '/wish/test-row-game',
     );
   });
 
   it('leaves out the duration pill for an unknown play time and the credit and awards for a curated entry', () => {
     const { container } = renderRow({ item: { ...testItem, dur: '', mins: 0 } });
     expect(container.querySelector('.row-dur')).toBeNull();
-    expect(container.querySelector('.row-credit')).toBeNull();
+    expect(container.querySelector('tr.game-row img')).toBeNull();
     expect(container.querySelector('.row-awards')).toBeNull();
-    expect(container.querySelector('.row-art')).toBeNull();
   });
 
   it('reflects a cast vote and a disabled vote', () => {
@@ -132,36 +126,22 @@ describe('WishlistRow', () => {
     expect(screen.getByRole('button', { name: /Vote for/ })).toBeDisabled();
   });
 
-  it('has a labelled chevron button that toggles the row once, and keeps the closed panel inert', () => {
+  it('has a labelled button that opens the row once, and shows the pop-up only while open', () => {
     const onToggle = vi.fn();
     const { unmount } = renderRow({ onToggle });
-    const chevron = screen.getByRole('button', { name: 'Show details for Row Game' });
-    expect(chevron).toHaveAttribute('aria-expanded', 'false');
-    expect(document.querySelector('.row-expand-inner')).toHaveAttribute('inert');
-    fireEvent.click(chevron);
+    const opener = screen.getByRole('button', { name: 'More about Row Game' });
+    expect(opener).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(opener);
     expect(onToggle).toHaveBeenCalledTimes(1);
     unmount();
     renderRow({ isOpen: true });
-    expect(screen.getByRole('button', { name: 'Hide details for Row Game' })).toHaveAttribute('aria-expanded', 'true');
-    expect(document.querySelector('.row-expand-inner')).not.toHaveAttribute('inert');
+    expect(screen.getByRole('button', { name: 'More about Row Game' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
-  it('opens the links in a new window without an opener', () => {
+  it('keeps Buy and Tutorial out of the pop-up: they are on the game page', () => {
     renderRow({ isOpen: true });
-    const links: [string | RegExp, unknown][] = [
-      [/YouTube/, expect.stringContaining('youtube.com')],
-      ['Buy Row Game on Amazon', 'https://www.amazon.com/s?k=Row%20Game%20board%20game'],
-    ];
-    for (const [name, href] of links) {
-      const link = screen.getByRole('link', { name });
-      expect(link).toHaveAttribute('href', href);
-      expect(link).toHaveAttribute('target', '_blank');
-      expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-    }
-  });
-  it('spans the expanded section across every column of its row', () => {
-    const { container } = renderRow({ isOpen: true });
-    const row = container.querySelector('tr.game-row')!;
-    expect(container.querySelector('tr.row-expand td')).toHaveAttribute('colspan', String(row.children.length));
+    expect(screen.queryByRole('link', { name: /YouTube|Amazon/ })).toBeNull();
   });
 });

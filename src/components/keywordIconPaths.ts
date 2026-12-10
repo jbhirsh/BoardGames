@@ -29,8 +29,8 @@ export const KEYWORD_ICON_PATHS: Record<KeywordId, string> = {
   family: '<path d="m3 11 9-8 9 8M5 10v10h14V10M12 18s-3-2-3-4a1.6 1.6 0 0 1 3-.8 1.6 1.6 0 0 1 3 .8c0 2-3 4-3 4z"/>',
   classic: '<circle cx="12" cy="9" r="6"/><path d="m9 14-1.5 7L12 18.5 16.5 21 15 14"/>',
   thematic: '<path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2zM22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8z"/>',
-  portable:
-    '<g transform="translate(0 1)"><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" /><rect width="20" height="14" x="2" y="6" rx="2" /></g>',
+  'hidden-roles':
+    '<path d="M3 8c3 1.500 5 2 9 2s6-.5 9-2c0 6-3 10-9 10S3 14 3 8zM8.500 12.500h.01M15.500 12.500h.01"/>',
   'quick-play': '<circle cx="12" cy="14" r="7"/><path d="M12 10v4l2 2M9 2h6"/>',
 };
 

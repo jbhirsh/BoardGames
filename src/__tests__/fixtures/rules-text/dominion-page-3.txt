@@ -1,0 +1,167 @@
+Each player takes 3 Estates and 7 Coppers and shuffles them face down as a starting deck.
+Place 17 face-up piles of cards on the table: the 7 Base card piles, which are always used, and always the
+same, and 10 Kingdom card piles, which vary from game to game. The full set of cards available this
+game is called the Supply.
+Kingdom Cards Base Cards
+The Supply
+Trash mat
+The Base cards are Copper, Silver, Gold, Estate, Duchy, Province, and Curse.
+• Copper, Silver, Gold: Use every copy you have of these (except Coppers players already have).
+• Estate, Duchy, Province: Use 8 copies of each for a 2-player game, 12 copies for 3-4 players.
+• Curse: Use 10 with 2 players, 20 with 3 players, all 30 with 4 players.
+There are 26 Kingdom cards. If you have expansions, you can use those Kingdom cards as well. Choose
+10 Kingdom cards to use, however you like; the others will not be used this game. You can pick the
+Kingdom cards randomly by shuffling the randomizer cards - the cards with the blue framed backs -
+and turning over 10 of them. There are a few pre-made sets of 10 cards in the Recommended Sets
+section that you can try. For your very first game of Dominion, use these cards: Cellar, Market,
+Merchant, Militia, Mine, Moat, Remodel, Smithy, Village, Workshop.
+Whichever 10 cards you pick, get out those piles - 10 copies of each card (do not put the randomizer
+card in the pile). When a Victory Kingdom card is used (e.g. Gardens), it gets 8 copies for 2 players, 12
+copies for 3-4 players, as with the other Victory cards.
+Put the Trash mat near the piles.
+3
+Silver
+Treasure
+Gold
+Treasure
+Estate
+Victory
+1
+Province
+Victory
+6
+Curse
+Curse
+-1
+Remodel
+Trash a card from your hand.
+Gain a card costing up to
+more than it.
+Action
++1 Card
++1 Action
++1 Buy
++
+Market
+Action
+Workshop
+Gain a card costing up to .
+Action
+Trash
+Estate
+Victory
+1
+Estate
+Victory
+1
+Duchy
+Victory
+3
+Duchy
+Victory
+3
+Province
+Victory
+6
+Curse
+Curse
+-1
+Copper
+Treasure
+Copper
+Treasure
+Silver
+Treasure
+Gold
+Treasure
+Gold
+Treasure
+Cellar
++1 Action
+Discard any number of cards.
++1 Card per card discarded.
+Action
+Cellar
++1 Action
+Discard any number of cards.
++1 Card per card discarded.
+Action
+Moat
++2 Cards
+When another player plays
+an Attack card, you may 昀rst
+reveal this from your hand, to
+be unaffected by it.
+Action - Reaction
+Moat
++2 Cards
+When another player plays
+an Attack card, you may 昀rst
+reveal this from your hand, to
+be unaffected by it.
+Action - Reaction
+Village
++1 Card
++2 Actions
+Action
+Village
++1 Card
++2 Actions
+Action
+Merchant
++1 Card
++1 Action
+The 昀rst time you play a Silver
+this turn, + .
+Action
+Workshop
+Gain a card costing up to .
+Action
+Artisan
+Gain a card to your hand
+costing up to .
+Put a card from your hand
+onto your deck
+Action
++3 Cards
+Smithy
+Action
+Remodel
+Trash a card from your hand.
+Gain a card costing up to
+more than it.
+Action
++
+Each other player discards
+down to 3 cards in hand.
+Militia
+Action - Attack
++
+Each other player discards
+down to 3 cards in hand.
+Militia
+Action - Attack
++1 Card
++1 Action
++1 Buy
++
+Market
+Action
+Mine
+You may trash a Treasure from
+your hand. Gain a Treasure to
+your hand costing up to
+more than it.
+Action
+Mine
+You may trash a Treasure from
+your hand. Gain a Treasure to
+your hand costing up to
+more than it.
+Action
+Merchant
++1 Card
++1 Action
+The 昀rst time you play a Silver
+this turn, + .
+Action

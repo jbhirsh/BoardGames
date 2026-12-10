@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import seed from '../test-fixtures/game-room.fixture.json';
 import type { CollectionGame } from '../api/_db/collectionRules.ts';
 import { ENVIRONMENT_KEY, recordedEnvironment } from '../api/_db/connection.ts';
-import { games, meta, rulebooks, rulebookText } from '../api/_db/schema.ts';
-import { artPath, contentHash } from '../api/_lib/blobFiles.ts';
+import { games, meta, rulebooks, rulebookText, subGames } from '../api/_db/schema.ts';
+import { artPath, contentHash, subArtId } from '../api/_lib/blobFiles.ts';
 import { fakeStore, type FakeStore } from '../src/__tests__/helpers/blobStore.ts';
 import { importCollection } from '../src/__tests__/helpers/importCollection.ts';
 import { prose } from '../src/__tests__/helpers/rulesProse.ts';
@@ -49,6 +49,7 @@ const deps = (over: Partial<IndexDeps> = {}): IndexDeps => ({
   expected: 'preview',
   dictionary,
   extract,
+  edge: () => Promise.resolve('#336699'),
   log: (l) => void lines.push(l),
   ...over,
 });
@@ -76,6 +77,7 @@ describe('indexFiles', () => {
     expect(art).toMatchObject({
       artPath: artPath('azul', contentHash(bytes('art of azul'))),
       artHash: contentHash(bytes('art of azul')),
+      artEdge: '#336699',
     });
   });
 
@@ -134,6 +136,24 @@ describe('indexFiles', () => {
     expect(await problemsOf()).toEqual([
       "rules/sprawl.pdf is no rulebook's: " + LEFT_OVER,
       "site/rules/notes.txt isn't named site/rules/<key>.pdf",
+    ]);
+  });
+
+  it("records a game inside another's own box art on its row, and refuses one for a game that isn't inside it", async () => {
+    const [inside] = await db.db.select().from(subGames).where(eq(subGames.gameId, 'catan'));
+    const id = subArtId('catan', inside.slug);
+    const path = artPath(id, contentHash(bytes('art of inside')));
+    store.files.set(path, { bytes: bytes('art of inside'), uploadedAt: 5 });
+
+    await indexFiles(deps());
+
+    const row = (await db.db.select().from(subGames).where(eq(subGames.slug, inside.slug)))[0];
+    expect(row).toMatchObject({ artPath: path, artHash: contentHash(bytes('art of inside')), artEdge: '#336699' });
+    expect((await db.db.select().from(games).where(eq(games.id, 'catan')))[0].artPath).not.toBe(path);
+
+    store.files.set(artPath('catan--ghost', contentHash(bytes('g'))), { bytes: bytes('g'), uploadedAt: 6 });
+    expect(await problemsOf()).toEqual([
+      'art/catan--ghost-' + contentHash(bytes('g')) + ".webp is no game's: " + LEFT_OVER,
     ]);
   });
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useConfirm } from './ConfirmSheet';
 import { playEnd, unlockSound } from '../client/tableSound';
 import { safeStorage } from '../client/safeStorage';
 import { TEAM_GAMES, type TeamGameId } from '../data/scoreCalculators';
@@ -16,14 +17,15 @@ import {
   turnPoints,
   type TeamSave,
 } from '../utils/teamPad';
-import { ScoreIcon } from './ScoreIcons';
 import ScoringRules from './ScoringRules';
 import Stepper from './Stepper';
 import { PauseIcon, PlayIcon, ResetIcon } from './TimerIcons';
 import WinBanner from './WinBanner';
 import { useJustWon } from '../hooks/useWin';
 import { TEAM_TEXT } from './timerClasses';
-import { finishedNewGameClass, nameInputClass, panelClass, quietButtonClass, wideNextClass } from './scorePadClasses';
+import PlayerNames from './PlayerNames';
+import ScoreCards from './ScoreCards';
+import { finishedNewGameClass, panelClass, quietButtonClass, wideNextClass } from './scorePadClasses';
 
 /** Seconds left at which the timer pill turns amber and blinks. */
 const WARN_SECONDS = 10;
@@ -57,6 +59,7 @@ function load(game: TeamGameId): TeamSave | null {
  * The game in progress is kept in localStorage.
  */
 export default function TeamPad({ game }: { game: TeamGameId }) {
+  const { ask, dialog } = useConfirm();
   const rules = TEAM_GAMES[game];
   const [save, setSave] = useState<TeamSave | null>(() => load(game));
   // The setup's own fields, until Start.
@@ -101,22 +104,11 @@ export default function TeamPad({ game }: { game: TeamGameId }) {
               </button>
             </div>
           )}
-          <div className="grid grid-cols-2 gap-3">
-            {[0, 1].map((i) => (
-              <input
-                key={i}
-                className={`${nameInputClass} w-full min-w-0 text-left placeholder:text-text3`}
-                type="text"
-                aria-label={`${base} ${i + 1} name`}
-                placeholder={`${base} ${i + 1}`}
-                value={setup.names[i]}
-                maxLength={24}
-                onChange={(e) =>
-                  patch({ names: i ? [setup.names[0], e.target.value] : [e.target.value, setup.names[1]] })
-                }
-              />
-            ))}
-          </div>
+          <PlayerNames
+            names={setup.names}
+            placeholder={(i) => `${base} ${i + 1}`}
+            onRename={(i, name) => patch({ names: i ? [setup.names[0], name] : [name, setup.names[1]] })}
+          />
           <div className="flex min-h-8 items-center justify-between gap-3">
             <span className="pb-px text-[16px] text-text">{label}</span>
             <Stepper
@@ -167,10 +159,19 @@ export default function TeamPad({ game }: { game: TeamGameId }) {
   };
 
   const newGame = () => {
-    if (save.log.length > 0 && !standing.over && !window.confirm('Clear every score and start a new game?')) return;
-    timer.reset();
-    setDraftSetup({ ...save, log: [] });
-    setSave(null);
+    const start = () => {
+      timer.reset();
+      setDraftSetup({ ...save, log: [], draft: emptyTurn(rules, save.two) });
+      setSave(null);
+    };
+    if (save.log.length === 0) start();
+    else
+      ask({
+        title: 'Start a new game?',
+        body: 'Every score is cleared. The players stay.',
+        yes: 'Start over',
+        run: start,
+      });
   };
 
   const margin = Math.abs(standing.scores[0] - standing.scores[1]);
@@ -182,29 +183,16 @@ export default function TeamPad({ game }: { game: TeamGameId }) {
 
   return (
     <>
-      <div className="mb-3 grid grid-cols-2 gap-3">
-        {[0, 1].map((i) => {
-          const crown = standing.winner === i;
-          const active = !standing.over && side === i;
-          return (
-            <div
-              key={i}
-              className={`flex min-w-0 items-center justify-between gap-2 rounded-panel border px-4 py-2.5 ${active ? 'border-blue bg-blue/12' : 'border-border bg-surface'}`}
-            >
-              <span className="flex min-w-0 items-center gap-1.5 text-[16px] font-semibold text-text">
-                {crown && <ScoreIcon kind="winner" className="size-4.5 flex-none text-award-fg" />}
-                <span className={`min-w-0 wrap-anywhere ${TEAM_TEXT[i]}`}>{shown[i]}</span>
-              </span>
-              <span
-                className={`flex-none text-[30px] leading-none font-bold tabular-nums ${TEAM_TEXT[i]}`}
-                aria-label={`${shown[i]}: ${standing.scores[i]}`}
-              >
-                {standing.scores[i]}
-              </span>
-            </div>
-          );
-        })}
-      </div>
+      {dialog}
+      <ScoreCards
+        label="Teams"
+        cards={[0, 1].map((i) => ({
+          name: shown[i],
+          score: standing.scores[i],
+          active: !standing.over && side === i,
+          crown: standing.over && !save.two && standing.winner === i,
+        }))}
+      />
 
       {standing.over ? (
         <section aria-label="Result">

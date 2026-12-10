@@ -46,10 +46,9 @@ describe('ListView', () => {
     expect(firstRowName()).toBe(sortItems(GAMES, 'weight-desc', () => 0)[0].name);
     expect(header).toHaveClass('sort-desc');
     // Each game's row reads its weight.
-    const catan = GAMES.find((g) => g.slug === 'catan')!;
     const row = screen.getAllByRole('row').find((r) => r.querySelector('span.col-name')?.textContent === 'Catan')!;
     // The fixture's made-up weight for Catan is 2.1, a Medium.
-    expect(within(row).getByText(`Medium · ${catan.weight!.toFixed(1)}`)).toBeInTheDocument();
+    expect(within(row).getByText('Difficulty: Medium')).toBeInTheDocument();
   });
 
   it('puts no Rules link on a collapsed row: Rules lives in the open panel', () => {
@@ -82,7 +81,7 @@ describe('ListView', () => {
     expect(screen.getByText('Players')).toBeInTheDocument();
     expect(screen.getByText('Duration')).toBeInTheDocument();
     expect(screen.getByText('Description')).toBeInTheDocument();
-    expect(screen.getByText('Tags')).toBeInTheDocument();
+    expect(screen.getByText('Keywords')).toBeInTheDocument();
   });
 
   it('clicking Name header toggles sort', () => {
@@ -243,49 +242,38 @@ function renderListRoutes(entries: string[] = ['/']) {
 
 const toggleFor = (name: string) =>
   screen.getByRole('button', {
-    name: (label) => label === `Show details for ${name}` || label === `Hide details for ${name}`,
+    name: (label) => label === `More about ${name}` || label === `More about ${name}`,
   });
 const back = () => screen.getByRole('link', { name: /Back to The Game Room/ });
 
 describe('ListView open row through a round trip', () => {
   it('starts with no row open on a fresh visit', () => {
     renderListRoutes(['/?p=4']);
-    for (const toggle of screen.getAllByRole('button', { name: /^Show details for / })) {
+    for (const toggle of screen.getAllByRole('button', { name: /^More about / })) {
       expect(toggle).toHaveAttribute('aria-expanded', 'false');
     }
   });
 
-  it("keeps the open row in the list's own history entry, not the URL", async () => {
+  it('opens a pop-up without touching the history entry or the URL', async () => {
     const router = renderListRoutes(['/?p=4']);
+    const before = router.state.historyAction;
     await act(async () => {
       fireEvent.click(toggleFor('Catan'));
     });
     expect(toggleFor('Catan')).toHaveAttribute('aria-expanded', 'true');
-    expect(router.state.historyAction).toBe('REPLACE');
-    expect(router.state.location.pathname).toBe('/');
+    expect(screen.getByRole('dialog', { name: 'About Catan' })).toBeInTheDocument();
+    expect(router.state.historyAction).toBe(before);
     expect(router.state.location.search).toBe('?p=4');
-    expect(entryState(router)).toEqual({ openRow: 'Catan' });
-
-    // Another row takes its place; closing it leaves none recorded.
-    await act(async () => {
-      fireEvent.click(toggleFor('Pandemic'));
-    });
-    expect(entryState(router)).toEqual({ openRow: 'Pandemic' });
-    expect(toggleFor('Catan')).toHaveAttribute('aria-expanded', 'false');
-    await act(async () => {
-      fireEvent.click(toggleFor('Pandemic'));
-    });
-    expect(toggleFor('Pandemic')).toHaveAttribute('aria-expanded', 'false');
-    expect(entryState(router)).toEqual({});
+    expect(entryState(router)).toBeNull();
   });
 
-  it("brings the row back open after its Rules and the page's Back link", async () => {
+  it("comes back to the list with no pop-up open after its Play and the page's Back link", async () => {
     const router = renderListRoutes();
     await act(async () => {
       fireEvent.click(toggleFor('Catan'));
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole('link', { name: 'Play Catan' }));
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('link', { name: 'Play Catan' }));
     });
     expect(router.state.location.pathname).toBe('/rules/catan');
 
@@ -293,51 +281,11 @@ describe('ListView open row through a round trip', () => {
       fireEvent.click(back());
     });
     expect(router.state.historyAction).toBe('POP');
-    expect(toggleFor('Catan')).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('link', { name: 'Play Catan' })).toBeInTheDocument();
+    expect(toggleFor('Catan')).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it("brings the row back open after its Score and the browser's Back", async () => {
-    const router = renderListRoutes();
-    await act(async () => {
-      fireEvent.click(toggleFor('7 Wonders'));
-    });
-    // Other games have a pad too: this row's own.
-    const score = screen
-      .getAllByRole('link', { name: /Score/ })
-      .find((link) => link.getAttribute('href') === '/score/7-wonders')!;
-    await act(async () => {
-      fireEvent.click(score);
-    });
-    expect(router.state.location.pathname).toBe('/score/7-wonders');
-
-    await act(async () => {
-      await router.navigate(-1);
-    });
-    expect(toggleFor('7 Wonders')).toHaveAttribute('aria-expanded', 'true');
-  });
-
-  it('keeps the row recorded when a filter rewrites the URL with it open', async () => {
-    const router = renderListRoutes();
-    await act(async () => {
-      fireEvent.click(toggleFor('Catan'));
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: '3 players' }));
-    });
-    expect(router.state.location.search).toBe('?p=3');
-    expect(entryState(router)).toEqual({ openRow: 'Catan' });
-
-    await act(async () => {
-      fireEvent.click(screen.getByRole('link', { name: 'Play Catan' }));
-    });
-    await act(async () => {
-      fireEvent.click(back());
-    });
-    expect(toggleFor('Catan')).toHaveAttribute('aria-expanded', 'true');
-  });
-
-  it('lists each game once under its own group, and brings a row there back open', async () => {
+  it('lists each game once under its own group', async () => {
     const router = renderListRoutes(['/?p=2&s=group']);
     const rows = Array.from(document.querySelectorAll<HTMLElement>('tbody tr.game-row, tbody tr.list-group-row'));
     const names: string[] = [];
@@ -355,24 +303,7 @@ describe('ListView open row through a round trip', () => {
     }
     expect(names.length).toBe(new Set(names).size);
     expect(names.length).toBeLessThan(GAMES.length);
-
-    await act(async () => {
-      fireEvent.click(toggleFor('Pandemic'));
-    });
-    expect(toggleFor('Pandemic')).toHaveAttribute('aria-expanded', 'true');
-    expect(toggleFor('Dominion')).toHaveAttribute('aria-expanded', 'false');
-    await act(async () => {
-      fireEvent.click(screen.getByRole('link', { name: 'Play Pandemic' }));
-    });
-    await act(async () => {
-      await router.navigate(-1);
-    });
     expect(router.state.location.search).toBe('?p=2&s=group');
-    expect(toggleFor('Pandemic')).toHaveAttribute('aria-expanded', 'true');
-    await act(async () => {
-      fireEvent.click(toggleFor('Pandemic'));
-    });
-    expect(toggleFor('Pandemic')).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('heads only the groups with a game showing', () => {
@@ -391,7 +322,7 @@ describe('ListView open row through a round trip', () => {
       fireEvent.click(toggleFor('Catan'));
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole('link', { name: 'Play Catan' }));
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('link', { name: 'Play Catan' }));
     });
     // A fresh push to the home page, as from a deep link's Back.
     await act(async () => {

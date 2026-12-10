@@ -5,7 +5,7 @@ import { spin, splitTeams } from '../../utils/firstPlayer';
 import ActionRow from './ActionRow';
 import { timerMainClass, timerQuietClass, panelClass } from '../timerClasses';
 import Confetti from './Confetti';
-import { resultWords, teamClass, teamInkClass, type PanelProps } from './panelTypes';
+import { resultWords, teamClass, teamInkClass, teamName, type PanelProps } from './panelTypes';
 
 const SIZE = 340;
 const R = 150;
@@ -33,7 +33,7 @@ const point = (deg: number, radius: number) => {
  * it jump to the result. The angle is driven by hand each frame (not a CSS
  * transition) so a tick can sound exactly when a slice crosses the pointer.
  */
-export default function WheelPanel({ players, teams, sound, random, timerHref }: PanelProps) {
+export default function WheelPanel({ players, teams, sound, random, timerHref, names, teamNames }: PanelProps) {
   const [split] = useState(() => (teams > 0 ? splitTeams(players, teams, random) : null));
   const [winner, setWinner] = useState<number | null>(null);
   const [spinning, setSpinning] = useState(false);
@@ -90,20 +90,18 @@ export default function WheelPanel({ players, teams, sound, random, timerHref }:
 
   const small = players > 12;
   let words = '';
-  if (winner !== null) words = resultWords(winner, split ? split[winner]! : null);
-  else if (spinning) words = 'Spinning…';
+  if (winner !== null) words = resultWords(winner, split ? split[winner]! : null, names, teamNames);
   return (
     <>
       <div className={`${panelClass} justify-center gap-4`}>
         {split && (
-          <ul className="absolute top-3 right-3 left-3 flex flex-wrap gap-2">
+          <ul className="flex flex-wrap justify-center gap-2">
             {Array.from({ length: teams }, (_, t) => (
               <li
                 key={t}
-                className="flex items-center gap-2 rounded-full border border-border2 bg-bg2 py-1.5 pr-3.5 pl-2.5 text-[14px] font-semibold text-text shadow-(--shadow-sm)"
+                className={`rounded-full px-3.5 py-1.5 text-[14px] font-semibold shadow-(--shadow-sm) ${teamClass(t)} ${teamInkClass(t, 'text')}`}
               >
-                <span className={`size-4 rounded-full shadow-[0_0_0_2px_var(--color-bg2)] ${teamClass(t)}`} />
-                Team {'ABCDEF'[t]}
+                {teamName(teamNames, t)}
               </li>
             ))}
           </ul>
@@ -152,17 +150,17 @@ export default function WheelPanel({ players, teams, sound, random, timerHref }:
         <b className="text-center text-[16px] empty:-mt-4" role="status">
           {words}
         </b>
+        <ActionRow timerHref={winner !== null ? timerHref : undefined}>
+          <button
+            type="button"
+            className={winner !== null && timerHref ? timerQuietClass : timerMainClass}
+            onClick={go}
+            disabled={spinning}
+          >
+            {spinning ? 'Spinning…' : winner !== null && timerHref ? 'Spin again' : 'Spin'}
+          </button>
+        </ActionRow>
       </div>
-      <ActionRow timerHref={winner !== null ? timerHref : undefined}>
-        <button
-          type="button"
-          className={winner !== null && timerHref ? timerQuietClass : timerMainClass}
-          onClick={go}
-          disabled={spinning}
-        >
-          {winner !== null && timerHref ? 'Spin again' : 'Spin'}
-        </button>
-      </ActionRow>
     </>
   );
 }

@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
   await stubOperation(page, 'RemoveGame', () => ({ removeGame: true }));
 });
 
-test('the owner edits a written entry from its pencil, and removes it from its bin after confirming', async ({
+test('the owner edits a written entry from the pencil on its art, and deletes it from the sheet after confirming', async ({
   page,
 }) => {
   await page.goto('/?c=want&v=grid&q=seti');
@@ -30,11 +30,10 @@ test('the owner edits a written entry from its pencil, and removes it from its b
   expect(await edited).toMatchObject({ id: 'seti', game: 'SETI' });
   await expect(sheet).toBeHidden();
 
-  await card.getByRole('button', { name: `Remove ${SETI}` }).click();
-  const confirm = card.getByRole('group', { name: `Remove ${SETI}?` });
-  await expect(confirm).toBeVisible();
+  await card.getByRole('button', { name: `Edit ${SETI}` }).click();
+  await sheet.getByRole('button', { name: 'Delete game' }).click();
   const removed = nextOperation(page, 'RemoveGame');
-  await confirm.getByRole('button', { name: 'Yes, remove' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click();
   expect(await removed).toEqual({ id: 'seti' });
 });
 
@@ -81,27 +80,6 @@ test('a visitor sees no pencil or bin', async ({ page }) => {
   await expect(page.getByRole('button', { name: `Edit ${SETI}` })).toHaveCount(0);
 });
 
-test("the owner's card footers stay one row at the desktop's widths, two-digit votes and all", async ({ page }) => {
-  // Every entry has 23 votes, so Vote's label is as wide as a count usually gets.
-  await stubOperation(page, 'WishlistVotes', ({ ids }) => ({
-    wishlistVotes: { counts: (Array.isArray(ids) ? ids : []).map((id: unknown) => ({ id, count: 23 })), myVotes: [] },
-  }));
-  /** The vertical centre of what `locator` finds. */
-  const middle = async (locator: ReturnType<typeof page.getByRole>) => {
-    const box = (await locator.boundingBox())!;
-    return box.y + box.height / 2;
-  };
-  // 1440: four 304px cards; 1304: four 290px cards, the narrowest the grid makes.
-  for (const width of [1440, 1304]) {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto('/?c=want&v=grid&q=seti');
-    const edit = page.getByRole('button', { name: `Edit ${SETI}` });
-    const video = page.getByRole('link', { name: `Watch ${SETI} tutorial on YouTube` });
-    await expect(page.getByRole('button', { name: `Vote for ${SETI} (23 votes)` })).toBeVisible();
-    expect(Math.abs((await middle(edit)) - (await middle(video)))).toBeLessThan(2);
-  }
-});
-
 /** Where the stubbed API holds Lost Cities, which the owner's moves change: the games query answers by it. */
 function holdLostCities(page: Parameters<typeof stubOperation>[0]) {
   const place = { now: 'wanted' as 'wanted' | 'arriving' | 'owned' };
@@ -144,11 +122,12 @@ test('the owner moves a game from the wishlist to Coming soon with its date, the
   // It left the wishlist at once...
   await expect(page.getByRole('heading', { name: LOST })).toHaveCount(0);
 
-  // ...and is under Coming Soon, tagged with its date, with the owner's pencil and bin.
+  // ...and is under Coming Soon, tagged with its date, with the owner's pencil.
   await page.goto('/?v=grid&q=lost%20cities');
   const soon = page.getByRole('region', { name: 'Coming Soon' });
-  await expect(soon.getByText('Arriving Dec 24')).toBeVisible();
-  for (const name of [`Edit ${LOST}`, `Remove ${LOST}`]) await expect(soon.getByRole('button', { name })).toBeVisible();
+  await expect(soon.getByRole('button', { name: `${LOST}: arriving Dec 24` })).toBeVisible();
+  await expect(soon.getByRole('button', { name: `Edit ${LOST}` })).toBeVisible();
+  await expect(soon.getByRole('button', { name: `Remove ${LOST}` })).toHaveCount(0);
   await soon.getByRole('button', { name: `Edit ${LOST}` }).click();
   const here = page.getByRole('dialog', { name: `Edit ${LOST}` });
   // Forward only: it can't go back to the wishlist.
@@ -159,9 +138,10 @@ test('the owner moves a game from the wishlist to Coming soon with its date, the
   expect(await arrived).toEqual({ id: 'lost-cities', to: 'OWNED', arriving: null });
   await expect(here).toBeHidden();
   await expect(page.getByRole('region', { name: 'Coming Soon' })).toHaveCount(0);
-  // On the shelf now, with the same pencil and bin and a Rules button that searches the web.
-  for (const name of [`Edit ${LOST}`, `Remove ${LOST}`]) await expect(page.getByRole('button', { name })).toBeVisible();
-  await expect(page.getByRole('link', { name: `Rules for ${LOST}` })).toHaveAttribute('href', /google\.com\/search/);
+  // On the shelf now, with the same pencil. It has no rulebook, so no Play and no web search.
+  await expect(page.getByRole('button', { name: `Edit ${LOST}` })).toBeVisible();
+  await expect(page.getByRole('link', { name: `Rules for ${LOST}` })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: `Play ${LOST}` })).toHaveCount(0);
 });
 
 test('a wishlist game goes straight to the collection', async ({ page }) => {
@@ -184,7 +164,7 @@ test('a move the API refuses shows its reason in the sheet, which stays open wit
   await sheet.getByRole('radio', { name: 'Coming soon' }).click();
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(sheet.getByRole('alert')).toHaveText(`Saved, but it didn't move: ${LOST} is on its way now`);
-  await sheet.getByRole('button', { name: 'Cancel' }).click();
+  await sheet.getByRole('button', { name: 'Close' }).click();
   await expect(sheet).toBeHidden();
 });
 
@@ -204,17 +184,18 @@ test('a game on its way changes its date in the sheet, or is removed, asking fir
   expect(await changed).toMatchObject({ id: 'lost-cities', arriving: '2026-12-31' });
   await expect(sheet).toBeHidden();
 
-  await soon.getByRole('button', { name: `Remove ${LOST}` }).click();
-  const ask = soon.getByRole('group', { name: `Remove ${LOST}?` });
-  await expect(ask).toContainText(`Remove ${LOST} from Coming Soon?`);
+  await soon.getByRole('button', { name: `Edit ${LOST}` }).click();
+  await sheet.getByRole('button', { name: 'Delete game' }).click();
+  const ask = page.getByRole('alertdialog');
   await ask.getByRole('button', { name: 'Keep it' }).click();
-  await soon.getByRole('button', { name: `Remove ${LOST}` }).click();
+  await expect(ask).toHaveCount(0);
+  await sheet.getByRole('button', { name: 'Delete game' }).click();
   const removed = nextOperation(page, 'RemoveGame');
-  await soon.getByRole('button', { name: 'Yes, remove' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click();
   expect(await removed).toEqual({ id: 'lost-cities' });
 });
 
-test('a game that came with the collection has the same pencil and bin', async ({ page }) => {
+test('a game that came with the collection has the same pencil and the same sheet', async ({ page }) => {
   await page.goto('/?v=grid&q=codenames');
   // The search leaves Codenames alone on the page.
   const card = page.getByRole('main');
@@ -230,11 +211,10 @@ test('a game that came with the collection has the same pencil and bin', async (
   expect(await changed).toMatchObject({ id: 'codenames', details: { short: 'A word game for teams.' } });
   await expect(sheet).toBeHidden();
 
-  await card.getByRole('button', { name: 'Remove Codenames' }).click();
-  const ask = card.getByRole('group', { name: 'Remove Codenames?' });
-  await expect(ask).toContainText('Remove Codenames from the collection?');
+  await card.getByRole('button', { name: 'Edit Codenames' }).click();
+  await sheet.getByRole('button', { name: 'Delete game' }).click();
   const removed = nextOperation(page, 'RemoveGame');
-  await ask.getByRole('button', { name: 'Yes, remove' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click();
   expect(await removed).toEqual({ id: 'codenames' });
 });
 
@@ -245,10 +225,10 @@ test('a visitor sees no owner buttons on Coming Soon or the wishlist', async ({ 
   );
   await page.goto('/?v=grid&q=lost%20cities');
   const soon = page.getByRole('region', { name: 'Coming Soon' });
-  await expect(soon.getByText('Arriving Dec 24')).toBeVisible();
-  await expect(soon.getByRole('button', { name: /^(Edit|Remove) / })).toHaveCount(0);
+  await expect(soon.getByRole('button', { name: `${LOST}: arriving Dec 24` })).toBeVisible();
+  await expect(soon.getByRole('button', { name: /^Edit / })).toHaveCount(0);
   await page.goto('/?c=want&v=grid&q=wingspan');
-  await expect(page.getByRole('button', { name: /^(Edit|Remove) / })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Edit / })).toHaveCount(0);
 });
 
 test("the owner replaces a game's box art by picking another English edition's cover, and Save sends it with the edit", async ({
@@ -287,4 +267,43 @@ test("the owner replaces a game's box art by picking another English edition's c
   const edited = nextOperation(page, 'EditGame');
   await form.getByRole('button', { name: 'Save' }).click();
   expect(await edited).toMatchObject({ id: 'seti', details: { art: { imageId: 22, zoom: 0.4 } } });
+});
+
+test('a sheet opened over the edit sheet and closed again leaves both where they were', async ({ page }) => {
+  // A phone's height, so the edit sheet scrolls.
+  await page.setViewportSize({ width: 402, height: 520 });
+  await page.goto('/?c=want&v=grid&q=lost%20cities');
+  const pencil = page.getByRole('button', { name: `Edit ${LOST}` });
+  await pencil.scrollIntoViewIfNeeded();
+  const pageAt = await page.evaluate(() => window.scrollY);
+  await pencil.click();
+  const sheet = page.getByRole('dialog', { name: `Edit ${LOST}` });
+  // The sheet's body scrolls between its pinned header and footer.
+  const bodyTop = () =>
+    sheet.evaluate((el) => {
+      const body = [...el.querySelectorAll('div')].find((d) => getComputedStyle(d).overflowY === 'auto');
+      return body?.scrollTop ?? -1;
+    });
+  await sheet.evaluate((el) => {
+    const body = [...el.querySelectorAll('div')].find((d) => getComputedStyle(d).overflowY === 'auto');
+    body?.scrollTo(0, body.scrollHeight);
+  });
+  const scrolled = await bodyTop();
+  expect(scrolled).toBeGreaterThan(0);
+
+  await sheet.getByRole('button', { name: /^Keywords/ }).click();
+  const keywords = page.getByRole('dialog', { name: 'Keywords' });
+  const tile = keywords.getByRole('list').last().getByRole('button').last();
+  await tile.scrollIntoViewIfNeeded();
+  const inside = await keywords.evaluate((el) => el.scrollTop);
+  await tile.click();
+  // Switching a keyword on keeps the keywords sheet's own place.
+  await expect.poll(() => keywords.evaluate((el) => el.scrollTop)).toBe(inside);
+  await keywords.getByRole('button', { name: 'Done' }).click();
+  await expect(keywords).toBeHidden();
+  await expect.poll(bodyTop).toBe(scrolled);
+
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await expect(sheet).toBeHidden();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(pageAt);
 });

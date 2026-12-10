@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router';
 import { axe } from 'vitest-axe';
 import * as matchers from 'vitest-axe/matchers';
 import App, { HomePage } from '../App';
 import WordCheckerPage from '../components/WordCheckerPage';
+import { startPad, showResults } from './helpers/startPad';
 import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
 import SignInPage from '../components/SignInPage';
 import RulesPage from '../components/RulesPage';
@@ -16,6 +17,7 @@ import SaveOffline from '../components/SaveOffline';
 import { WISHLIST, gamesAnswer, suggested } from './helpers/wishlist';
 import { collectionIn } from './helpers/collection';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
+import { FilterProvider } from '../context/FilterContext';
 import { graphqlFetch } from './helpers/graphqlFetch';
 import { AuthContext } from '../context/authContextValue';
 import type { AuthOutcome } from '../client/auth';
@@ -103,15 +105,14 @@ describe('accessibility', () => {
   );
 
   it(
-    "home page with a card's games open has no axe violations",
+    'home page with a card paged to a game inside it has no axe violations',
     async () => {
       const router = createMemoryRouter([{ element: <App />, children: [{ path: '/', element: <HomePage /> }] }], {
         initialEntries: ['/?p=2&v=grid'],
       });
       const { container } = render(<RouterProvider router={router} />);
       await collectionIn();
-      fireEvent.click(screen.getByRole('button', { name: /games fit$/ }));
-      expect(screen.getByRole('list', { name: 'Card Deck games' })).toBeInTheDocument();
+      fireEvent.click(screen.getAllByRole('button', { name: /^Next: / })[0]!);
       const results = await axe(container, axeOptions);
       expect(results).toHaveNoViolations();
     },
@@ -119,38 +120,18 @@ describe('accessibility', () => {
   );
 
   it(
-    'list row with an add-on opened to more about it has no axe violations',
-    async () => {
-      const router = createMemoryRouter([{ element: <App />, children: [{ path: '/', element: <HomePage /> }] }], {
-        initialEntries: ['/?q=catan'],
-      });
-      const { container } = render(<RouterProvider router={router} />);
-      await collectionIn();
-      fireEvent.click(screen.getByRole('button', { name: 'Show details for Catan' }));
-      fireEvent.click(screen.getByRole('button', { name: 'More about Cities & Knights' }));
-      expect(screen.getByRole('button', { name: 'Less about Cities & Knights' })).toHaveAttribute(
-        'aria-expanded',
-        'true',
-      );
-      const results = await axe(container, axeOptions);
-      expect(results).toHaveNoViolations();
-    },
-    TIMEOUT_MS,
-  );
-
-  it(
-    'list row with its add-ons listed from the tag has no axe violations',
+    'list row with its pop-up turned to an add-on has no axe violations',
     async () => {
       const router = createMemoryRouter([{ element: <App />, children: [{ path: '/', element: <HomePage /> }] }], {
         initialEntries: ['/?q=catan'],
       });
       render(<RouterProvider router={router} />);
       await collectionIn();
-      // The tag is in the description column and again in the description
-      // folded under the name for narrow widths; open the column's.
-      fireEvent.click(screen.getAllByRole('button', { name: 'Catan: +2 add-ons, show which' })[1]);
-      expect(screen.getByRole('group', { name: 'Catan: +2 add-ons' })).toBeInTheDocument();
-      // The panel is portalled onto the body, outside the render container.
+      fireEvent.click(screen.getByRole('button', { name: 'More about Catan' }));
+      const popup = screen.getByRole('dialog', { name: 'About Catan' });
+      fireEvent.click(within(popup).getByRole('button', { name: /^Next:/ }));
+      expect(screen.getByRole('heading', { level: 2, name: /^Catan: Cities & Knights/ })).toBeInTheDocument();
+      // The pop-up is portalled onto the body, outside the render container.
       const results = await axe(document.body, bodyAxeOptions);
       expect(results).toHaveNoViolations();
     },
@@ -158,14 +139,29 @@ describe('accessibility', () => {
   );
 
   it(
-    'rules page with rulebook tabs has no axe violations',
+    'rules page with the version pager has no axe violations',
     async () => {
       const router = createMemoryRouter(
         [{ element: <App />, children: [{ path: '/rules/:slug/:part?', element: <RulesPage /> }] }],
-        { initialEntries: ['/rules/catan/cities-and-knights'] },
+        { initialEntries: ['/rules/catan'] },
       );
       const { container } = render(<RouterProvider router={router} />);
-      expect(await screen.findByRole('navigation', { name: 'Rulebooks' })).toBeInTheDocument();
+      expect(await screen.findByRole('group', { name: 'Versions' })).toBeInTheDocument();
+      const results = await axe(container, axeOptions);
+      expect(results).toHaveNoViolations();
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    'rules page of a game that plays box after box has no axe violations',
+    async () => {
+      const router = createMemoryRouter(
+        [{ element: <App />, children: [{ path: '/rules/:slug/:part?', element: <RulesPage /> }] }],
+        { initialEntries: ['/rules/hogwarts-battle/game-4'] },
+      );
+      const { container } = render(<RouterProvider router={router} />);
+      expect(await screen.findByRole('heading', { level: 1, name: 'Hogwarts Battle' })).toBeInTheDocument();
       const results = await axe(container, axeOptions);
       expect(results).toHaveNoViolations();
     },
@@ -285,6 +281,7 @@ describe('accessibility', () => {
         await screen.findByText('Plan and build a modern zoo.', undefined, slow);
         await screen.findByText(/had no match for “Arkham Horry”/, undefined, slow);
         // The edit sheet is the densest admin control; scan it open.
+        fireEvent.click(await screen.findByRole('button', { name: 'More about Root' }, slow));
         fireEvent.click(await screen.findByRole('button', { name: 'Edit Root' }, slow));
         await screen.findByRole('dialog', { name: 'Edit Root' }, slow);
         const results = await axe(container, axeOptions);
@@ -436,32 +433,37 @@ describe('accessibility', () => {
         initialEntries: ['/score/7-wonders'],
       });
       const { container } = render(<RouterProvider router={router} />);
-      expect(screen.getByLabelText('Player Name')).toBeInTheDocument();
+      expect(screen.getByLabelText('Player 1 name')).toBeInTheDocument();
+      expect(await axe(container, axeOptions)).toHaveNoViolations();
+
+      startPad();
+      expect(screen.getByRole('list', { name: 'Players' })).toBeInTheDocument();
       expect(await axe(container, axeOptions)).toHaveNoViolations();
 
       fireEvent.change(screen.getByLabelText(/Civilian/), { target: { value: '5' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Results' }));
+      showResults();
       expect(screen.getByRole('table', { name: 'Scores by category' })).toBeInTheDocument();
       expect(await axe(container, axeOptions)).toHaveNoViolations();
     },
     TIMEOUT_MS,
   );
 
-  it.each(['/score/ticket-to-ride', '/score/dominion'])(
+  it.each(['/score/ticket-to-ride?map=europe', '/score/dominion'])(
     '%s has no axe violations, form and results',
     async (path) => {
       const router = createMemoryRouter([{ path: '/score/:slug/:part?', element: <ScoreCalculatorPage /> }], {
         initialEntries: [path],
       });
       const { container } = render(<RouterProvider router={router} />);
-      if (path.endsWith('ticket-to-ride')) {
-        fireEvent.click(screen.getByRole('button', { name: 'Europe' }));
+      expect(await axe(container, axeOptions)).toHaveNoViolations();
+      startPad();
+      if (path.includes('ticket-to-ride')) {
         fireEvent.click(screen.getByRole('button', { name: '+ Add ticket' }));
       } else {
         fireEvent.click(screen.getByRole('checkbox', { name: 'Gardens' }));
       }
       expect(await axe(container, axeOptions)).toHaveNoViolations();
-      fireEvent.click(screen.getByRole('button', { name: 'Results' }));
+      showResults();
       expect(await axe(container, axeOptions)).toHaveNoViolations();
     },
     TIMEOUT_MS,
@@ -526,7 +528,7 @@ describe('accessibility on a phone', () => {
     async () => {
       const { container } = renderHome('/');
       await collectionIn();
-      fireEvent.click(screen.getByRole('button', { name: 'Show details for Catan' }));
+      fireEvent.click(screen.getByRole('button', { name: 'More about Catan' }));
       expect(await axe(container, axeOptions)).toHaveNoViolations();
     },
     OWNER_TIMEOUT_MS,
@@ -536,7 +538,7 @@ describe('accessibility on a phone', () => {
     'the wishlist, with the bar and a line open, has no axe violations',
     async () => {
       const { container } = renderHome('/?c=want');
-      fireEvent.click(await screen.findByRole('button', { name: `Show details for ${WISHLIST[0].name}` }));
+      fireEvent.click(await screen.findByRole('button', { name: `More about ${WISHLIST[0].name}` }));
       expect(await axe(container, axeOptions)).toHaveNoViolations();
     },
     OWNER_TIMEOUT_MS,
@@ -578,9 +580,11 @@ describe('accessibility on a phone', () => {
       const { container } = render(
         <CollectionFixture>
           <MemoryRouter initialEntries={['/poll/0123456789abcdef']}>
-            <Routes>
-              <Route path="/poll/:id" element={<PollPage />} />
-            </Routes>
+            <FilterProvider>
+              <Routes>
+                <Route path="/poll/:id" element={<PollPage />} />
+              </Routes>
+            </FilterProvider>
           </MemoryRouter>
         </CollectionFixture>,
       );
@@ -589,7 +593,7 @@ describe('accessibility on a phone', () => {
       fireEvent.click(screen.getByRole('button', { name: `Vote for ${SHELF[0].name} (1 vote)` }));
       expect(await axe(document.body, bodyAxeOptions)).toHaveNoViolations();
       fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
-      fireEvent.click(screen.getByRole('button', { name: '+ Add a game' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Add Game' }));
       fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'wing' } });
       fireEvent.click(screen.getByRole('button', { name: 'Search' }));
       await screen.findByRole('button', { name: 'Add Wingspan' });

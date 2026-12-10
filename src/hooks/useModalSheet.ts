@@ -24,7 +24,8 @@ export function useModalSheet(onClose: () => void) {
   useLayoutEffect(() => {
     const opener = document.activeElement;
     return () => {
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+      // preventScroll: a sheet closing must not scroll the sheet or page under it to bring its opener into view.
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
     };
   }, []);
   useScrollLock(true);

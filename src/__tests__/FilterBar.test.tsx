@@ -91,15 +91,14 @@ describe('Time menu', () => {
 });
 
 describe('Players box', () => {
-  it('hides its grey Any while focused, so the cursor is not drawn over it, and asks for the number pad', () => {
+  it('hides its grey Any while focused, so the cursor is not drawn over it, and keeps the system keypad away, for the pad of its own', () => {
     renderFilterBar();
     const box = screen.getByRole('textbox', { name: 'Number of players' });
     expect(box.className).toContain('focus:placeholder:text-transparent');
-    expect(box).toHaveAttribute('inputmode', 'numeric');
-    expect(box).toHaveAttribute('pattern', '[0-9]*');
+    expect(box).toHaveAttribute('inputmode', 'none');
   });
 
-  it('takes a typed count too, keeps it to numbers and 10, and clears to Any', () => {
+  it('takes a typed count too, keeps it to numbers and 50, and clears to Any', () => {
     renderFilterBar();
     const box = screen.getByRole('textbox', { name: 'Number of players' });
     expect(box).toHaveValue('');
@@ -108,8 +107,10 @@ describe('Players box', () => {
     expect(screen.getByRole('textbox', { name: 'Number of players' })).toHaveValue('4');
     fireEvent.change(box, { target: { value: '4x' } });
     expect(box).toHaveValue('4');
+    fireEvent.change(box, { target: { value: '30' } });
+    expect(box).toHaveValue('30');
     fireEvent.change(box, { target: { value: '99' } });
-    expect(box).toHaveValue('10');
+    expect(box).toHaveValue('50');
     fireEvent.change(box, { target: { value: '' } });
     expect(box).toHaveValue('');
   });
@@ -124,8 +125,11 @@ describe('Keywords panel', () => {
     }
     const how = screen.getByRole('group', { name: 'How it plays' });
     expect(within(how).getByRole('button', { name: 'Bluffing' })).toBeInTheDocument();
-    expect(within(how).queryByRole('button', { name: 'Portable' })).not.toBeInTheDocument();
-    for (const name of ['Strategy', 'Bluffing', 'Physical', 'Card Game', 'Portable']) {
+    const kind = screen.getByRole('group', { name: 'Kind of game' });
+    expect(within(kind).getByRole('button', { name: 'Hidden Roles' })).toBeInTheDocument();
+    expect(within(how).queryByRole('button', { name: 'Hidden Roles' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Portable' })).not.toBeInTheDocument();
+    for (const name of ['Strategy', 'Bluffing', 'Active', 'Cards']) {
       expect(screen.getAllByRole('button', { name })).toHaveLength(1);
     }
   });

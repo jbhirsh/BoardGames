@@ -87,6 +87,7 @@ vi.mock('../lazyPages', () => ({
   SignInPage: stand('SignInPage'),
   EmailedDecisionPage: stand('EmailedDecisionPage'),
   PollPage: stand('PollPage'),
+  WishPage: stand('WishPage'),
 }));
 
 /** Loads main.tsx afresh at `path`, rendering into a new #root. */
@@ -202,24 +203,24 @@ describe("a page's loading header", () => {
 });
 
 describe("a page's frame", () => {
-  const back = () => screen.queryByRole('link', { name: /Back to The Game Room/ });
+  const back = () => screen.queryByRole('link', { name: /Back( to The Game Room)?$/ });
 
   it.each([
-    '/rules/catan',
-    '/score/7-wonders',
-    '/timer/poetry-for-neanderthals',
-    '/first',
-    '/word-checker',
-    '/sign-in',
-    '/approve',
-    '/poll/0123456789abcdef',
-  ])('%s keeps one Back link from its loading header to the page', async (path) => {
+    ['/rules/catan', '/'],
+    ['/score/7-wonders', '/rules/7-wonders'],
+    ['/timer/poetry-for-neanderthals', '/rules/poetry-for-neanderthals'],
+    ['/first', '/'],
+    ['/word-checker', '/'],
+    ['/sign-in', '/'],
+    ['/approve', '/'],
+    ['/poll/0123456789abcdef', '/'],
+  ])('%s keeps one Back link from its loading header to the page', async (path, href) => {
     let arrive!: () => void;
     state.loading = new Promise<void>((resolve) => (arrive = resolve));
     await open(path);
     expect(await screen.findByRole('status')).toHaveTextContent('Loading…');
     const before = back();
-    expect(before).toHaveAttribute('href', '/');
+    expect(before).toHaveAttribute('href', href);
     await act(async () => arrive());
     expect(await heading()).toBeInTheDocument();
     // The same element: a press begun on the loading page's Back and ended

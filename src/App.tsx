@@ -50,7 +50,7 @@ export function HomePage() {
             {!isPhone && <ActiveTags />}
           </div>
           {isPhone && <ActiveTags />}
-          <main className="mx-auto w-full max-w-340 flex-1 px-gutter pt-3.5 pb-12 sm:pt-13">
+          <main className="mx-auto w-full max-w-340 flex-1 px-gutter pt-3.5 pb-12 sm:pt-7">
             <GameCollection hidden={collection !== 'own'} />
             <Wishlist hidden={collection !== 'want'} />
           </main>

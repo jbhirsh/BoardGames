@@ -139,10 +139,10 @@ describe('the move-game scenario', () => {
       ['fill', `${sheet} > label Arrives`, '2026-12-24'],
       ['click', `${sheet} > button Save`],
       ['waitFor', sheet, { state: 'hidden' }],
-      ['waitFor', 'button We own', undefined],
-      ['glide', 'button We own'],
-      ['click', 'button We own'],
-      ['waitFor', 'css #game-lost-cities > text Arriving Dec 24', undefined],
+      ['waitFor', 'button Collection', undefined],
+      ['glide', 'button Collection'],
+      ['click', 'button Collection'],
+      ['waitFor', 'region Coming Soon > button Lost Cities: arriving Dec 24', undefined],
       ['waitFor', 'button Edit Lost Cities', undefined],
       ['glide', 'button Edit Lost Cities'],
       ['click', 'button Edit Lost Cities'],
@@ -160,7 +160,7 @@ describe('the move-game scenario', () => {
 
   describe('keeps every pointer target in the window', () => {
     const BUY = 'button Edit Lost Cities';
-    const own = 'button We own';
+    const own = 'button Collection';
     const edit = BUY;
     /** The scrolls and clicks, in order, with the glides that aim a scroll. */
     const moves = (log: unknown[][]) => log.filter(([what]) => ['scroll', 'click', 'glide'].includes(String(what)));

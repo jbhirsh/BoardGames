@@ -5,27 +5,18 @@ import VoterNameSheet from '../components/VoterNameSheet';
 function renderSheet(initial = '') {
   const onName = vi.fn();
   const onClose = vi.fn();
-  render(
-    <VoterNameSheet
-      initial={initial}
-      subject="Your first tick: Catan"
-      action="Vote"
-      onName={onName}
-      onClose={onClose}
-    />,
-  );
+  render(<VoterNameSheet initial={initial} action="Vote" onName={onName} onClose={onClose} />);
   return { onName, onClose };
 }
 
-const field = () => screen.getByLabelText('Your first name, so friends see who picked what');
+const field = () => screen.getByLabelText('Your first name');
 const form = () => field().closest('form')!;
 
 describe('VoterNameSheet', () => {
-  it('asks who is voting, for what, starting from the name it has', () => {
+  it('asks who is voting, starting from the name it has', () => {
     renderSheet('Alex');
     expect(screen.getByRole('dialog', { name: "Who's voting?" })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: "Who's voting?" })).toBeInTheDocument();
-    expect(screen.getByText('Your first tick: Catan')).toBeInTheDocument();
     expect(field()).toHaveValue('Alex');
     expect(field()).toHaveAttribute('maxlength', '30');
     expect(field()).toHaveAttribute('autocomplete', 'given-name');

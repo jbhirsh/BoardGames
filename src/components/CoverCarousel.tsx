@@ -169,7 +169,7 @@ export default function CoverCarousel({ want }: { want: boolean }) {
     const half = trackRef.current!.scrollWidth / 2;
     const offset = li.offsetLeft + li.offsetWidth / 2 - view.width / 2;
     const lap = Number(anim.effect!.getComputedTiming().duration);
-    anim.currentTime = ((((offset % half) + half) % half) / half) * lap;
+    anim.currentTime = ((((-offset % half) + half) % half) / half) * lap;
     if (offset < 0) setTwin(shown[[...li.parentElement!.children].indexOf(li)].id);
   };
 
@@ -205,7 +205,7 @@ export default function CoverCarousel({ want }: { want: boolean }) {
     }
     const { anim, time, half, lap } = p.drag;
     p.drag.dx = e.clientX - p.x;
-    const t = time - (p.drag.dx / half) * lap;
+    const t = time + (p.drag.dx / half) * lap;
     // Wound past either end of a lap, it comes round to the same covers
     // in the other copy, so the loop never jumps.
     anim.currentTime = ((t % lap) + lap) % lap;
@@ -235,7 +235,7 @@ export default function CoverCarousel({ want }: { want: boolean }) {
   // same, and carries on.
   const turn = (anim: Animation, dx: number) => {
     if (dx === 0) return;
-    anim.playbackRate = dx > 0 ? -1 : 1;
+    anim.playbackRate = dx > 0 ? 1 : -1;
     anim.onfinish = () => {
       anim.currentTime = Number(anim.effect!.getComputedTiming().duration);
     };
@@ -307,7 +307,7 @@ export default function CoverCarousel({ want }: { want: boolean }) {
 
   const lap = { '--reel-lap': `${covers.length * SECONDS_PER_COVER}s` } as CSSProperties;
   const classes = [
-    'hero-reel relative mt-3 flow-root [--cover-gap:8px] [--cover-r:11px] [--cover:48px] [--reel-fade:clamp(40px,12vw,200px)] max-sm:col-span-full sm:mt-0 sm:[--cover-gap:18px] sm:[--cover-r:20px] sm:[--cover:104px]',
+    'hero-reel relative mt-3 flow-root [--cover-gap:8px] [--cover-r:11px] [--cover:48px] [--reel-fade:clamp(40px,12vw,200px)] col-span-full sm:mt-0 sm:[--cover-gap:14px] sm:[--cover-r:16px] sm:[--cover:80px]',
     still ? 'hero-reel--still' : '-mx-gutter',
     paused && 'is-paused',
     idle && 'is-idle',
@@ -319,13 +319,13 @@ export default function CoverCarousel({ want }: { want: boolean }) {
 
   return (
     <div ref={reelRef} className={classes} style={lap}>
-      {/* First in the Tab order, ahead of the covers; set under the row's right end (over it on a phone).
+      {/* First in the Tab order, ahead of the covers; set over the row's right end, a glass circle on the covers.
           Not before there are covers to pause: a Tab from it would land past the row's covers, which
           arrive a moment after it (the games query), leaving them behind the keyboard. */}
       {!still && shown.length > 0 && (
         <button
           type="button"
-          className="absolute top-1/2 right-gutter z-1 inline-flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[50%] border border-border bg-surface text-text2 opacity-100 shadow-(--shadow-md) [transition:opacity_0.15s,color_0.15s] hover:text-text hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue max-sm:before:absolute max-sm:before:-inset-2.5 max-sm:before:rounded-[50%] max-sm:before:content-[''] sm:top-[calc(100%+8px)] sm:size-6.5 sm:translate-y-0 sm:opacity-[0.85] sm:shadow-(--shadow-sm) xl:top-[calc(100%+16px)]"
+          className="absolute top-1/2 right-gutter z-1 inline-flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[50%] border border-on-fill/30 bg-black/35 text-on-fill shadow-(--shadow-md) backdrop-blur-[12px] backdrop-saturate-150 [transition:background-color_0.15s] before:absolute before:-inset-1.5 before:rounded-[50%] before:content-[''] hover:bg-black/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
           aria-label={paused ? 'Play cover carousel' : 'Pause cover carousel'}
           title={paused ? 'Play' : 'Pause'}
           onClick={() => setPaused((p) => !p)}

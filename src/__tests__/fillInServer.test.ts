@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   gameIssues: vi.fn(),
   requestIdeas: vi.fn(),
   indexFiles: vi.fn(),
+  edgeOfBytes: vi.fn(),
   rulesTextOf: vi.fn(),
   loadDictionary: vi.fn(),
   ocrFiles: vi.fn<(files: string[], dirs: object, engine: unknown, workers: number) => Promise<void>>(),
@@ -30,7 +31,7 @@ vi.mock('../../api/_lib/rulebookPreview.ts', () => ({ fetchPdf: mocks.fetchPdf }
 vi.mock('../../api/_lib/rulebookPublish.ts', () => ({ publishRulebook: mocks.publishRulebook }));
 vi.mock('../../api/_lib/toolIdeasJob.ts', () => ({ suggestTools: mocks.suggestTools, gameIssues: mocks.gameIssues }));
 vi.mock('../../api/_lib/toolIdeas.ts', () => ({ requestIdeas: mocks.requestIdeas }));
-vi.mock('../../scripts/index-files.ts', () => ({ indexFiles: mocks.indexFiles }));
+vi.mock('../../scripts/index-files.ts', () => ({ indexFiles: mocks.indexFiles, edgeOfBytes: mocks.edgeOfBytes }));
 vi.mock('../../scripts/extract-rules-text.mjs', () => ({ rulesTextOf: mocks.rulesTextOf }));
 vi.mock('../../api/_lib/ocrPdf.ts', async (original) => ({
   ...(await original<typeof import('../../api/_lib/ocrPdf')>()),
@@ -254,7 +255,12 @@ describe('fillInWork', () => {
     );
     const work = fillInWork(services(), 'production', 'key')!;
     await work.publish({ id: 'azul' } as never, null, null);
-    expect(mocks.indexFiles.mock.calls[0][0]).toMatchObject({ db, expected: 'production', dictionary: 'dict' });
+    expect(mocks.indexFiles.mock.calls[0][0]).toMatchObject({
+      db,
+      expected: 'production',
+      dictionary: 'dict',
+      edge: mocks.edgeOfBytes,
+    });
     expect(mocks.indexFiles.mock.calls[0][1]).toEqual({ game: 'azul' });
     // The engine is built for the temp folder (the function's one writable place), with a worker for each core up to three.
     const [files, dirs, engine, workers] = mocks.ocrFiles.mock.calls[0];

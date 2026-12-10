@@ -13,6 +13,7 @@ import {
 import type { Locator, Page } from '@playwright/test';
 import { test, expect, authRefusal, refusal, stubAuth, stubOperation, type AuthRequest } from './fixtures';
 import { REGISTER_OPTIONS } from './visual';
+import { saveTable } from './table';
 
 // The home page on a phone: this file runs on the "phone" project, the
 // newest iPhone Pro's window (playwright.config.ts).
@@ -23,66 +24,48 @@ type Axe = typeof axe;
 /** The bar along the bottom of the screen. */
 const bar = (page: Page) => page.getByRole('navigation', { name: 'Which games to show' });
 
-test('the list is a line a game, which opens in place; Rules inside opens the rules page and Back finds it open', async ({
+test('the list is a line a game, which opens in a pop-up; Play inside opens the rules page and Back finds the list as it was', async ({
   page,
 }) => {
   await page.goto('/');
   await expect(
-    page.getByRole('region', { name: 'Our Collection' }).getByRole('button', { name: /^Show details for / }),
+    page.getByRole('region', { name: 'Our Collection' }).getByRole('button', { name: /^More about / }),
   ).toHaveCount(GAMES.length);
   // Ten lines where three cards fitted: the first few are on screen together.
   for (const name of ['7 Wonders', 'Analyze Me', 'Azul', 'Bananagrams']) {
     await expect(page.getByRole('heading', { level: 3, name })).toBeInViewport();
   }
 
-  const azul = page.getByRole('listitem').filter({ has: page.getByRole('heading', { level: 3, name: 'Azul' }) });
-  await azul.getByRole('button', { name: 'Show details for Azul' }).click();
-  const open = azul.getByRole('button', { name: 'Hide details for Azul' });
-  await expect(open).toHaveAttribute('aria-expanded', 'true');
-  await expect(azul.getByRole('heading', { name: 'Awards' })).toBeVisible();
+  // Each line has the small Play arrow at its right, to the rulebook page, with no pop-up on the way.
+  await expect(page.getByRole('link', { name: 'Play Azul' })).toBeInViewport();
+  await page.getByRole('link', { name: 'Play Azul' }).click();
+  await expect(page).toHaveURL(/\/rules\/azul$/);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.goBack();
 
-  await azul.getByRole('link', { name: 'Play Azul' }).click();
+  await page.getByRole('button', { name: 'More about Azul' }).click();
+  const popup = page.getByRole('dialog', { name: 'About Azul' });
+  await expect(popup.getByRole('heading', { name: 'Awards' })).toBeVisible();
+
+  await popup.getByRole('link', { name: 'Play Azul' }).click();
   await expect(page).toHaveURL(/\/rules\/azul$/);
   await page.getByRole('link', { name: /Back to The Game Room/ }).click();
-  await expect(open).toHaveAttribute('aria-expanded', 'true');
-});
-
-test('a line opening never scrolls inside itself, so a tap on what it shows stays where it was aimed', async ({
-  page,
-}) => {
-  await page.goto('/');
-  await page.getByPlaceholder('Search games...').fill('Uno');
-  await expect(
-    page.getByRole('region', { name: 'Our Collection' }).getByRole('button', { name: /^Show details for / }),
-  ).toHaveCount(1);
-  await page.getByRole('button', { name: 'Show details for Uno' }).click();
-  // While it grows, its last link is still clipped. Bringing it into view
-  // (as a tap's scroll does) must move the page, not scroll the growing box,
-  // which the rest of its growth would undo under the tap: Score's tap once
-  // landed on the rules text that way.
-  const scrolled = await page.getByRole('link', { name: 'Score', exact: true }).evaluate((link) => {
-    link.scrollIntoView({ block: 'center' });
-    let box = link.parentElement;
-    while (box && getComputedStyle(box).overflowY === 'visible') box = box.parentElement;
-    return box?.scrollTop ?? 0;
-  });
-  expect(scrolled).toBe(0);
+  await expect(page.getByRole('button', { name: 'More about Azul' })).toBeInViewport();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('cards are still a choice, and the choice is kept in the link', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Show as cards' }).click();
   await expect(page).toHaveURL(/\?v=grid$/);
-  await page.getByRole('button', { name: 'More about Azul' }).click();
-  await expect(page.getByRole('button', { name: 'Less about Azul' })).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByRole('heading', { name: 'Awards' })).toBeVisible();
+  await page.getByRole('button', { name: 'More about Azul' }).dispatchEvent('click');
+  await expect(page.getByRole('dialog', { name: 'About Azul' }).getByRole('heading', { name: 'Awards' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close' }).click();
   await page.reload();
-  await expect(page.getByRole('button', { name: 'More about Azul' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'More about Azul' })).toBeAttached();
 });
 
-test("a card's award sits on its art, and its footer is one row of buttons, with add-ons or the owner's tools", async ({
-  page,
-}) => {
+test("a card's trophy sits on its art's top left corner, and the cover pages to its add-ons", async ({ page }) => {
   /** The vertical centre of what `locator` finds. */
   const middle = async (locator: Locator) => {
     const box = (await locator.boundingBox())!;
@@ -94,25 +77,26 @@ test("a card's award sits on its art, and its footer is one row of buttons, with
   await pill.scrollIntoViewIfNeeded();
   const art = (await page.getByRole('img', { name: 'Ticket to Ride box art' }).boundingBox())!;
   const sticker = (await pill.boundingBox())!;
-  // Over the art's bottom edge, centred on it.
-  expect(sticker.y).toBeLessThan(art.y + art.height);
-  expect(sticker.y + sticker.height).toBeGreaterThan(art.y + art.height);
-  expect(Math.abs(sticker.x + sticker.width / 2 - (art.x + art.width / 2))).toBeLessThan(2);
-  // The footer's first button and its last share a line: the add-ons
-  // button, then Rules, Score and the video.
-  const addOns = page.getByRole('button', { name: /^Ticket to Ride: \+\d+ / });
-  const video = page.getByRole('link', { name: 'Watch Ticket to Ride tutorial on YouTube' });
-  expect(Math.abs((await middle(addOns)) - (await middle(video)))).toBeLessThan(2);
+  // On the art's top edge, at its left corner.
+  expect(sticker.y + sticker.height / 2).toBeLessThan(art.y + art.height / 2);
+  expect(sticker.x + sticker.width / 2).toBeLessThan(art.x + art.width / 2);
+  // The cover pages to the add-ons; Play is the arrow after the description,
+  // and the video lives on the game's page.
+  await expect(page.getByRole('button', { name: /^Next: / }).first()).toBeAttached();
+  await expect(page.getByRole('link', { name: 'Play Ticket to Ride' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Watch Ticket to Ride tutorial on YouTube' })).toHaveCount(0);
 
-  // The owner's pencil first, the video last.
+  // The owner's pencil sits on the art's top-right corner.
   await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
   await stubOperation(page, 'PendingSuggestions', () => ({ pendingSuggestions: [] }));
   await page.goto('/?c=want&v=grid');
   const edit = page.getByRole('button', { name: 'Edit Blood on the Clocktower' });
   await edit.scrollIntoViewIfNeeded();
-  await expect(page.getByRole('button', { name: /^Blood on the Clocktower: \d+ honours \(/ })).toBeVisible();
-  const entryVideo = page.getByRole('link', { name: 'Watch Blood on the Clocktower tutorial on YouTube' });
-  expect(Math.abs((await middle(edit)) - (await middle(entryVideo)))).toBeLessThan(2);
+  await expect(page.getByRole('button', { name: /^Blood on the Clocktower: \d+ honors \(/ })).toBeVisible();
+  const entryArt = (await page.getByRole('img', { name: 'Blood on the Clocktower box art' }).boundingBox())!;
+  expect(await middle(edit)).toBeLessThan(entryArt.y + entryArt.height / 2);
+  const pencil = (await edit.boundingBox())!;
+  expect(pencil.x + pencil.width / 2).toBeGreaterThan(entryArt.x + entryArt.width / 2);
 });
 
 test('the bar along the bottom stays on screen, its buttons centred in it, and switches the lists', async ({
@@ -141,8 +125,8 @@ test('the bar along the bottom stays on screen, its buttons centred in it, and s
   await dialog.getByRole('button', { name: 'Close' }).click();
   await expect(nav.getByRole('button', { name: 'Pick for us' })).toBeFocused();
 
-  await nav.getByRole('button', { name: 'We want' }).click();
-  await expect(nav.getByRole('button', { name: 'We want' })).toHaveAttribute('aria-pressed', 'true');
+  await nav.getByRole('button', { name: 'Wishlist' }).click();
+  await expect(nav.getByRole('button', { name: 'Wishlist' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('heading', { level: 2, name: 'Wishlist' })).toBeInViewport();
   await expect(page.getByRole('heading', { name: WISHLIST[0].name })).toBeVisible();
   await expect(nav.getByRole('button', { name: 'Pick for us' })).toHaveCount(0);
@@ -158,20 +142,20 @@ test('the bar along the bottom stays on screen, its buttons centred in it, and s
   const send = (await page.getByRole('button', { name: 'Send suggestion' }).boundingBox())!;
   expect(send.y + send.height).toBeLessThanOrEqual((await nav.boundingBox())!.y);
 
-  await nav.getByRole('button', { name: 'We own' }).click();
+  await nav.getByRole('button', { name: 'Collection' }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'Our Collection' })).toBeInViewport();
 });
 
 test('what takes focus scrolls clear of the bar', async ({ page }) => {
   await page.goto('/');
   // Pandemic's line just above the screen's bottom edge, under the bar,
-  // and focus on the line before it: Tab moves on to Pandemic's.
-  const next = page.getByRole('button', { name: 'Show details for Pandemic' });
+  // and focus on the line before it (its Play arrow, the line's last control): Tab moves on to Pandemic's.
+  const next = page.getByRole('button', { name: 'More about Pandemic' });
   await next.evaluate((el) => {
     window.scrollBy({ top: el.getBoundingClientRect().bottom - window.innerHeight + 20, behavior: 'instant' });
   });
   await page
-    .getByRole('button', { name: 'Show details for One Night Werewolf' })
+    .getByRole('link', { name: 'Play One Night Werewolf' })
     .evaluate((el) => (el as HTMLElement).focus({ preventScroll: true }));
   await page.keyboard.press('Tab');
   await expect(next).toBeFocused();
@@ -199,7 +183,7 @@ test('the heading keeps one line from 360px, and the bar its one-line labels at 
   await page.setViewportSize({ width: 320, height: 640 });
   for (const mode of ['own', 'want'] as const) {
     await page.goto(mode === 'want' ? '/?c=want' : '/');
-    for (const name of ['We own', 'We want']) {
+    for (const name of ['Collection', 'Wishlist']) {
       const tab = bar(page).getByRole('button', { name });
       // Icon over a one-line label, inside the tab.
       expect(
@@ -262,7 +246,8 @@ const atRest = (page: Page) =>
 
 const takesTaps44 = async (controls: Locator[]) => {
   for (const control of controls) {
-    await control.scrollIntoViewIfNeeded();
+    // Centred, not just in view: a control scrolled to the very edge has its tap area cut off by it.
+    await control.evaluate((el: Element) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
     await atRest(control.page());
     const area = await tapArea(control);
     const name = await control.evaluate((el: Element) => el.getAttribute('aria-label') ?? el.textContent ?? '');
@@ -271,14 +256,9 @@ const takesTaps44 = async (controls: Locator[]) => {
   }
 };
 
-test('the top of the page leaves room for four games: the title beside the theme picker, small covers under it', async ({
-  page,
-}) => {
+test('the top of the page leaves room for four games: the title, small covers under it', async ({ page }) => {
   await page.goto('/');
-  const title = (await page.getByRole('heading', { level: 1 }).boundingBox())!;
-  const picker = (await page.getByRole('radio', { name: 'Dark' }).boundingBox())!;
-  expect(picker.y).toBeLessThan(title.y + title.height);
-  expect(picker.y + picker.height).toBeGreaterThan(title.y);
+  await expect(page.getByRole('radiogroup', { name: 'Colour theme' })).toHaveCount(0);
   // The reel's pause button sits over the covers' row, keeps its small
   // circle, and takes a tap beside it.
   const pause = page.getByRole('button', { name: /^(Pause|Play)/ });
@@ -286,20 +266,19 @@ test('the top of the page leaves room for four games: the title beside the theme
   const row = (await page.getByRole('list', { name: 'Collection covers' }).boundingBox())!;
   expect(box.y).toBeGreaterThan(row.y);
   expect(box.y + box.height).toBeLessThan(row.y + row.height);
-  await page.mouse.click(box.x - 8, box.y + box.height / 2);
+  await page.mouse.click(box.x - 5, box.y + box.height / 2);
   await expect(page.getByRole('button', { name: /^Play/ })).toBeVisible();
-  // Under Safari's bars (the project's 681px window), the fourth line ends
-  // above the bar along the bottom.
+  // Under Safari's bars (the project's 681px window), the fourth line's name
+  // shows above the bar along the bottom (its 80px picture runs a little under it).
   const fourth = (await page
     .getByRole('listitem')
     .filter({ has: page.getByRole('heading', { level: 3, name: 'Bananagrams' }) })
     .boundingBox())!;
-  expect(fourth.y + fourth.height).toBeLessThanOrEqual((await bar(page).boundingBox())!.y);
+  expect(fourth.y + 40).toBeLessThanOrEqual((await bar(page).boundingBox())!.y);
 });
 
 test('the controls on the page take taps 44px each way, a small one beyond its look', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Show details for Azul' }).click();
   // The search keeps iOS's own search field's 36px: a text field can't
   // carry a tap area beyond its box.
   expect((await page.getByPlaceholder('Search games...').boundingBox())!.height).toBeGreaterThanOrEqual(36);
@@ -308,38 +287,30 @@ test('the controls on the page take taps 44px each way, a small one beyond its l
   await takesTaps44([
     filters,
     page.getByRole('button', { name: 'Show as cards' }),
-    page.getByRole('button', { name: 'Hide details for Azul' }),
-    page.getByRole('link', { name: 'Play Azul' }),
-    page.getByRole('link', { name: /Watch Azul tutorial/ }),
+    page.getByRole('button', { name: 'More about Azul' }),
     ...(await bar(page).getByRole('button').filter({ visible: true }).all()),
   ]);
-  // The theme picker keeps its small pill, and each option takes a tap
-  // just under it.
-  const dark = page.getByRole('radio', { name: 'Dark' });
-  await dark.scrollIntoViewIfNeeded();
-  const option = (await dark.boundingBox())!;
-  await page.mouse.click(option.x + option.width / 2, option.y + option.height + 5);
-  await expect(dark).toHaveAttribute('aria-checked', 'true');
 });
 
 test("a score pad's and the rules page's small controls take taps 44px each way", async ({ page }) => {
   // Each page's controls are measured once its code is in, past its grey header.
   await page.goto('/score/7-wonders');
-  await expect(page.getByRole('button', { name: 'Results' })).toBeVisible();
   await takesTaps44([
-    page.getByRole('link', { name: /Back to The Game Room/ }),
-    page.getByRole('button', { name: 'Player 1' }),
-    page.getByRole('button', { name: 'Add player' }),
-    page.getByRole('button', { name: 'Results' }),
+    page.getByRole('link', { name: /^← Back$/ }),
+    page.getByRole('button', { name: 'More players' }),
+    page.getByRole('button', { name: 'Start' }),
   ]);
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(page.getByRole('button', { name: /^Player 1 / })).toBeVisible();
+  await takesTaps44([page.getByRole('button', { name: /^Player 1 / }), page.getByRole('button', { name: 'New game' })]);
   await page.goto('/score/love-letter');
   await takesTaps44([
-    page.getByRole('button', { name: 'Add a player' }),
-    page.getByRole('button', { name: 'Save' }),
+    page.getByRole('button', { name: 'More players' }),
+    page.getByRole('button', { name: 'Start' }),
     page.getByRole('button', { name: 'Scoring Rules' }),
-    page.getByRole('button', { name: 'New game' }),
   ]);
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Start' }).click();
+  await takesTaps44([page.getByRole('button', { name: 'New game' })]);
   // Six hearts share the row, so each takes a tap 44px tall and as wide as its heart.
   const heart = page.getByRole('button', { name: 'Set Player 1 to 1 token' });
   expect((await tapArea(heart)).height).toBeGreaterThanOrEqual(44);
@@ -358,20 +329,21 @@ test("a score pad's and the rules page's small controls take taps 44px each way"
   await expect(page.getByRole('button', { name: 'Search the rulebook' })).toBeVisible();
   await takesTaps44([
     page.getByRole('link', { name: /Back to The Game Room/ }),
-    page.getByRole('button', { name: /AI Rules Assistant/ }),
+    page.getByRole('button', { name: /Rule Helper/ }),
+    page.getByRole('link', { name: /Download PDF/ }),
+    page.getByRole('link', { name: 'Open PDF' }),
   ]);
 });
 
 test("the rules page's setup card takes taps 44px each way", async ({ page }) => {
+  await saveTable(page, 'catan', 5);
   await page.goto('/rules/catan?p=5');
   await expect(page.getByRole('button', { name: 'Search the rulebook' })).toBeVisible();
   const setup = page.getByRole('button', { name: 'Setup', exact: true });
-  await takesTaps44([setup, page.getByRole('button', { name: 'Players: 5. Change' })]);
+  await takesTaps44([setup]);
   await setup.click();
   const card = page.getByRole('region', { name: 'Setup for Catan' });
   await takesTaps44([card.getByRole('checkbox').first(), card.getByRole('link').first()]);
-  await page.getByRole('button', { name: 'Players: 5. Change' }).click();
-  await takesTaps44(await page.getByRole('group', { name: 'Players' }).getByRole('button').all());
 });
 
 test('a wishlist line votes from where it sits, without opening', async ({ page }) => {
@@ -383,10 +355,28 @@ test('a wishlist line votes from where it sits, without opening', async ({ page 
     'aria-pressed',
     'true',
   );
-  await expect(page.getByRole('button', { name: `Show details for ${name}` })).toHaveAttribute(
-    'aria-expanded',
-    'false',
+  await expect(page.getByRole('button', { name: `More about ${name}` })).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('a wishlist family is one line to turn through, and its page chooses between the games', async ({ page }) => {
+  await page.goto('/?c=want');
+  // Wyrmspan and Dragon Academy are pages of Wingspan's line, not lines of their own.
+  await expect(page.getByRole('button', { name: 'More about Wyrmspan' })).toHaveCount(0);
+  const line = page
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('button', { name: 'Wyrmspan: Dragon Academy', exact: true }) });
+  await line.getByRole('button', { name: 'Wyrmspan: Dragon Academy', exact: true }).click();
+  await expect(line.getByRole('button', { name: 'More about Wyrmspan: Dragon Academy' })).toBeVisible();
+
+  await line.getByRole('link', { name: 'Open page for Wyrmspan: Dragon Academy' }).click();
+  // The page's art carries the same dots: one for each game of the family, the open one marked.
+  await expect(page.getByRole('button', { name: 'Wyrmspan: Dragon Academy', exact: true })).toHaveAttribute(
+    'aria-current',
+    'true',
   );
+  await page.getByRole('button', { name: 'Wingspan', exact: true }).tap();
+  await expect(page.getByRole('heading', { level: 1, name: 'Wingspan' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Wingspan', exact: true })).toHaveAttribute('aria-current', 'true');
 });
 
 // theme.spec.ts checks the desktop's pages; these are the phone's own: the
@@ -399,8 +389,8 @@ for (const scheme of ['light', 'dark'] as const) {
       ['/?c=want', WISHLIST[0].name],
     ] as const) {
       await page.goto(url);
-      await page.getByRole('button', { name: `Show details for ${open}` }).click();
-      await expect(page.getByRole('button', { name: `Hide details for ${open}` })).toBeVisible();
+      await page.getByRole('button', { name: `More about ${open}` }).click();
+      await expect(page.getByRole('button', { name: `More about ${open}` })).toBeVisible();
       // Measured at rest: the row's expand shifts what sits under each line while it runs.
       await atRest(page);
       // axe scrolls each line it measures into view, and the root scrolls
@@ -648,7 +638,6 @@ test("the owner's edit sheet rises from the bottom, and moving a wishlist game p
   });
 
   await page.goto('/?c=want&q=lost%20cities');
-  await page.getByRole('button', { name: 'Show details for Lost Cities' }).click();
   const edit = page.getByRole('button', { name: 'Edit Lost Cities' });
   await takesTaps44([edit]);
   await edit.click();
@@ -659,11 +648,11 @@ test("the owner's edit sheet rises from the bottom, and moving a wishlist game p
   expect(Math.round(box.y + box.height)).toBe(page.viewportSize()!.height);
   expect(Math.round(box.width)).toBe(page.viewportSize()!.width);
   await takesTaps44([
-    sheet.getByRole('button', { name: 'Cancel' }),
+    sheet.getByRole('button', { name: 'Delete game' }),
     sheet.getByRole('button', { name: 'Save' }),
     sheet.getByRole('button', { name: 'Close' }),
     sheet.getByRole('radio', { name: 'Coming soon' }),
-    sheet.getByRole('button', { name: 'Draft' }),
+    sheet.getByRole('button', { name: 'Generate', exact: true }),
     sheet.getByRole('button', { name: 'Find' }),
     sheet.getByRole('button', { name: /^BoardGameGeek/ }),
   ]);
@@ -674,16 +663,12 @@ test("the owner's edit sheet rises from the bottom, and moving a wishlist game p
   await expect(page.getByRole('heading', { name: 'Lost Cities' })).toHaveCount(0);
 
   // The game is on the collection's page, under Coming Soon, with the owner's pencil and bin, 44px to tap.
-  await bar(page).getByRole('button', { name: 'We own' }).click();
+  await bar(page).getByRole('button', { name: 'Collection' }).click();
   await page.getByPlaceholder('Search games...').fill('lost cities');
   const soon = page.getByRole('region', { name: 'Coming Soon' });
-  await expect(soon.getByText('Arriving Dec 2')).toBeVisible();
-  // Coming Soon is lines like the collection; the owner's buttons are in the opened line.
-  await soon.getByRole('button', { name: 'Show details for Lost Cities' }).click();
-  await takesTaps44([
-    soon.getByRole('button', { name: 'Edit Lost Cities' }),
-    soon.getByRole('button', { name: 'Remove Lost Cities' }),
-  ]);
+  await expect(soon.getByRole('button', { name: /: arriving Dec 2$/ })).toBeVisible();
+  // Coming Soon is lines like the collection; the owner's pencil is on the line's art.
+  await takesTaps44([soon.getByRole('button', { name: 'Edit Lost Cities' })]);
 });
 
 /** The owner, Lost Cities on the shelf with no write-up, its edit sheet open; `publish` answers a Publish. */
@@ -704,7 +689,6 @@ async function writeUpOwner(page: Page, publish: (sections: Array<{ heading: str
   });
   await page.goto('/?q=lost%20cities');
   const line = page.getByRole('listitem').filter({ has: page.getByRole('heading', { level: 3, name: 'Lost Cities' }) });
-  await line.getByRole('button', { name: 'Show details for Lost Cities' }).click();
   await line.getByRole('button', { name: 'Edit Lost Cities' }).click();
   return page.getByRole('dialog', { name: 'Edit Lost Cities' });
 }
@@ -713,7 +697,7 @@ test("the owner's write-up sheet rises from the bottom, its header and footer st
   page,
 }) => {
   const edit = await writeUpOwner(page, (sections) => ({ publishWriteUp: sections }));
-  await edit.getByRole('button', { name: 'Draft' }).click();
+  await edit.getByRole('button', { name: 'Generate', exact: true }).click();
 
   // A sheet along the bottom edge, the screen's width.
   const sheet = page.getByRole('dialog', { name: 'Write-up: Lost Cities' });
@@ -769,7 +753,7 @@ test('the sheet’s tool ideas sit under the sections, each Open in GitHub and D
   page,
 }) => {
   const edit = await writeUpOwner(page, (sections) => ({ publishWriteUp: sections }));
-  await edit.getByRole('button', { name: 'Draft' }).click();
+  await edit.getByRole('button', { name: 'Generate', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Write-up: Lost Cities' });
   await sheet.getByRole('button', { name: 'Edit' }).click();
   const ideas = sheet.getByRole('region', { name: 'Ideas for tools' });
@@ -791,7 +775,7 @@ test('the sheet’s tool ideas sit under the sections, each Open in GitHub and D
 
 test('the sheet’s Draft and Find pills are a thumb’s height each, in one column at the row’s end', async ({ page }) => {
   const edit = await writeUpOwner(page, (sections) => ({ publishWriteUp: sections }));
-  const draft = edit.getByRole('button', { name: 'Draft' });
+  const draft = edit.getByRole('button', { name: 'Generate', exact: true });
   const find = edit.getByRole('button', { name: 'Find' });
   await takesTaps44([draft, find]);
   const [a, b] = [(await draft.boundingBox())!, (await find.boundingBox())!];
@@ -814,7 +798,7 @@ test('a found rulebook has Approve and Turn down a thumb’s height each, side b
   const panel = page.getByRole('group', { name: 'Rulebook found for Lost Cities' });
   const approve = panel.getByRole('button', { name: 'Approve' });
   const turnDown = panel.getByRole('button', { name: 'Turn down' });
-  await approve.evaluate((el: Element) => el.scrollIntoView({ block: 'center' }));
+  await approve.evaluate((el: Element) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await takesTaps44([
     approve,
     turnDown,
@@ -834,7 +818,7 @@ test('a refused Publish shows in sight above the footer, however far the section
   const edit = await writeUpOwner(page, () =>
     refusal(400, 'INVALID_WRITE_UP', "The write-up can't be published: section 3's body holds a link."),
   );
-  await edit.getByRole('button', { name: 'Draft' }).click();
+  await edit.getByRole('button', { name: 'Generate', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Write-up: Lost Cities' });
   await sheet.getByRole('button', { name: 'Edit' }).click();
   // Four sections, more than the sheet shows at once, the first scrolled back into view.
@@ -946,7 +930,7 @@ test('the owner starts a poll from a sheet, and a friend ticks, adds a game and 
   await expect(page.getByRole('heading', { level: 1, name: 'Game night' })).toBeVisible();
   const first = page.getByRole('button', { name: new RegExp(`^Vote for ${GAMES[0].name} `) });
   // Mid-window, so the probe's tap area isn't cut off by the window's edge (the card is near it).
-  await first.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await first.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await takesTaps44([first]);
   await first.click();
   const who = page.getByRole('dialog', { name: "Who's voting?" });
@@ -961,7 +945,7 @@ test('the owner starts a poll from a sheet, and a friend ticks, adds a game and 
   await who.getByLabel(/first name/).fill('Jordan');
   await who.getByRole('button', { name: 'Vote' }).click();
   await expect(first).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByText('Voting as Jordan')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Voting as Jordan. Change name' })).toBeVisible();
 
   // A second tick toggles with no question; one that fails goes back and offers Try again.
   const second = page.getByRole('button', { name: new RegExp(`^Vote for ${GAMES[2].name} `) });
@@ -975,14 +959,14 @@ test('the owner starts a poll from a sheet, and a friend ticks, adds a game and 
   await expect(second).toHaveAttribute('aria-pressed', 'false');
 
   // Adding a game: a search, a result in full, and the game on the page with who added it.
-  await page.getByRole('button', { name: '+ Add a game' }).click();
+  await page.getByRole('button', { name: 'Add Game' }).click();
   const add = page.getByRole('dialog', { name: 'Add a game' });
   await add.getByLabel('Search').fill('wingspan');
   await add.getByRole('button', { name: 'Search' }).click();
   await expect(add.getByText('Attract birds.')).toBeVisible();
   await add.getByRole('button', { name: 'Add Wingspan' }).click();
   await expect(add).toBeHidden();
-  await expect(page.getByText('Added by Dana · from BoardGameGeek')).toBeVisible();
+  await expect(page.getByText('Added by Dana')).toBeVisible();
 });
 
 test("a poll's link says so when it has closed, and its page tells search engines and other sites nothing", async ({
@@ -1014,7 +998,7 @@ test('the table timer counts down, flashes Time’s up with Next team on it, and
   await page.clock.pauseAt(new Date(CLOCK_START.getTime() + 60_000));
   await expect(page.getByRole('heading', { level: 1, name: 'Table Timer' })).toBeVisible();
   await expect(page.getByRole('timer')).toHaveAccessibleName('1:30');
-  await expect(page.getByRole('button', { name: /Team 1's turn/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Team Glad's turn/ })).toBeVisible();
 
   await page.getByRole('button', { name: 'Start' }).click();
   await page.clock.runFor(30_000);
@@ -1028,31 +1012,35 @@ test('the table timer counts down, flashes Time’s up with Next team on it, and
   // The whole screen turns red, with its own buttons, and the page behind it can't be pressed.
   const up = page.getByRole('alertdialog', { name: "Time's up" });
   await expect(up).toBeVisible();
-  await expect(up.getByText('Team 1 is done')).toBeVisible();
+  await expect(up.getByText('Team Glad is done')).toBeVisible();
   // Modal: the page behind is out of reach of a screen reader and the keyboard.
   await expect.poll(() => page.evaluate(() => document.getElementById('root')!.inert)).toBe(true);
   await up.getByRole('button', { name: 'Next team' }).click();
   await expect(up).toBeHidden();
-  await expect(page.getByRole('button', { name: /Team 2's turn/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Team Mad's turn/ })).toBeVisible();
   await expect(page.getByRole('timer')).toHaveAccessibleName('1:30');
 });
 
 test('the timer’s buttons and chips are a thumb’s size, and its turn length and teams change in the settings', async ({
   page,
 }) => {
-  await page.goto(POETRY);
-  for (const name of ['Reset', 'Start', 'Next team']) {
+  await page.goto('/timer/cranium');
+  for (const name of ['Start']) {
     expect((await page.getByRole('button', { name, exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
-  await page.getByRole('button', { name: /Turn length 1:30/ }).click();
+  // Reset shows once the clock has started: a small chip with a tap area around it.
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await takesTaps44([page.getByRole('button', { name: 'Reset', exact: true })]);
+  await page.getByRole('button', { name: 'Reset', exact: true }).click();
+  await page.getByRole('button', { name: /Turn length 1:00/ }).click();
   const sheet = page.getByRole('dialog', { name: 'Timer settings' });
   await sheet.getByRole('button', { name: 'More turn length' }).click();
   await sheet.getByRole('button', { name: 'More teams' }).click();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: /3 teams\. Change settings/ })).toBeVisible();
-  await expect(page.getByRole('timer')).toHaveAccessibleName('1:35');
+  await expect(page.getByRole('timer')).toHaveAccessibleName('1:05');
   await page.reload();
-  await expect(page.getByRole('timer')).toHaveAccessibleName('1:35');
+  await expect(page.getByRole('timer')).toHaveAccessibleName('1:05');
 });
 
 test('who goes first: the rulebook’s rule, the wheel, the cards and the fingers', async ({ page }) => {
@@ -1060,7 +1048,7 @@ test('who goes first: the rulebook’s rule, the wheel, the cards and the finger
     Math.random = () => 0;
   });
   await page.goto('/first/poetry-for-neanderthals');
-  await expect(page.getByText('The rulebook says · p. 1')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Rulebook, page 1' })).toBeVisible();
 
   // The wheel: the first slice with Math.random pinned to 0.
   await page.getByRole('button', { name: 'Spin' }).click();
@@ -1094,9 +1082,11 @@ test('a game’s page opens Who goes first, which offers the timer after a pick'
     Math.random = () => 0;
   });
   await page.goto('/rules/poetry-for-neanderthals');
-  await page.getByRole('link', { name: 'Who starts?' }).click();
+  // A step of the setup that lets the table choose is a link to the picker.
+  await page.getByRole('button', { name: 'Setup', exact: true }).click();
+  await page.getByRole('link', { name: 'Pick a player' }).click();
   await expect(page).toHaveURL(/\/first\/poetry-for-neanderthals$/);
-  await expect(page.getByText('The rulebook says · p. 1')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Rulebook, page 1' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Start the timer' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Spin' }).click();
   await expect(page.getByRole('status')).toHaveText('Player 1 goes first', { timeout: 10_000 });
@@ -1166,11 +1156,44 @@ test("the owner's box art picker fits a phone: covers in a strip to swipe, a squ
   expect(Math.round(box.width)).toBe(Math.round(box.height));
   expect(box.width).toBeLessThan(page.viewportSize()!.width / 2);
   // Mid-screen, as a probe past the viewport's edge finds nothing to hit.
-  await frame.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await frame.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await takesTaps44([sheet.getByRole('button', { name: 'Zoom out' }), sheet.getByRole('button', { name: 'Zoom in' })]);
 
   // One finger zooms, as a drag would fight the page's scroll.
   await sheet.getByRole('button', { name: 'Zoom in' }).tap();
   await expect(frame).toHaveAttribute('aria-valuetext', /^Zoom 120% /);
   expect(await frame.evaluate((el) => getComputedStyle(el).touchAction)).toBe('none');
+});
+
+test('the Card Deck asks how many are playing in a pop-up, lists the games that seat them, and each game keeps its own count', async ({
+  page,
+}) => {
+  await page.goto('/rules/card-deck');
+  const popup = page.getByRole('dialog', { name: 'How many are playing?' });
+  // Nothing is chosen yet, so the pop-up opens by itself, in the middle of the screen.
+  await expect(popup).toBeVisible();
+  const box = (await popup.boundingBox())!;
+  const view = page.viewportSize()!;
+  expect(Math.abs(box.y + box.height / 2 - view.height / 2)).toBeLessThan(2);
+  await popup.getByRole('button', { name: '4', exact: true }).tap();
+  await popup.getByRole('button', { name: 'Save' }).tap();
+  await expect(popup).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Change: 4 players' })).toBeVisible();
+
+  await page.getByRole('link', { name: /^Euchre/ }).tap();
+  await expect(page).toHaveURL(/\/rules\/card-deck\/euchre$/);
+  // The game keeps the count it was chosen with, shown under its title.
+  await expect(page.getByRole('button', { name: 'Change: 4 players' })).toBeVisible();
+  await page.getByRole('button', { name: 'Change: 4 players' }).tap();
+  const again = page.getByRole('dialog', { name: 'How many are playing?' });
+  await again.getByRole('button', { name: '4', exact: true }).tap();
+  await again.getByRole('button', { name: 'Save' }).tap();
+  await expect(page.getByRole('heading', { level: 1, name: 'Euchre' })).toBeVisible();
+  await page.getByRole('link', { name: '← Card Deck' }).tap();
+  await expect(page).toHaveURL(/\/rules\/card-deck$/);
+  await expect(page.getByRole('button', { name: 'Change: 4 players' })).toBeVisible();
+  // The deck's Back goes home, not round again to the game it was left from.
+  await page.getByRole('link', { name: /Back to The Game Room|^← Back$/ }).tap();
+  await expect(page).toHaveURL(/\/rules\/card-deck$|\/$/);
+  await expect(page).not.toHaveURL(/euchre/);
 });

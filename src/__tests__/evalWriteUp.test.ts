@@ -9,18 +9,21 @@ import {
   formatScorecard,
   readVerdict,
   summarize,
+  contentBreaks,
   type GameResult,
   type Verdict,
 } from '../../eval/write-up/grading';
 import { EVAL_GAMES, main } from '../../eval/write-up/run';
 import { JUDGE_MODEL } from '../../eval/judge';
 
-const GOOD: Verdict = { unsupported: [], style: 'good', summary: true, reason: 'fine' };
+const GOOD: Verdict = { unsupported: [], style: 'good', summary: true, repeats: false, reason: 'fine' };
 const result = (over: Partial<GameResult> = {}): GameResult => ({
   game: 'azul',
   ms: 1000,
   sections: [{ heading: 'H', body: 'B' }],
   flagged: [],
+  short: 'Draft coloured tiles to build a palace wall, scoring as you place them.',
+  contentBreaks: [],
   sourceChars: { rulebooks: [5000, 0], description: 300 },
   verdict: GOOD,
   error: null,
@@ -89,6 +92,40 @@ describe('summarize', () => {
   });
 });
 
+describe('the one-line description and content rules', () => {
+  it('finds a count of players, a playing time or an award, and nothing in a plain draft', () => {
+    expect(contentBreaks('Draft tiles and build a wall.')).toEqual([]);
+    expect(contentBreaks('A game for 2–4 players.')).toEqual(['2–4 players']);
+    expect(contentBreaks('Plays in 45 minutes. A Spiel des Jahres pick.')).toEqual([
+      'Plays in 45 minutes',
+      'Spiel des Jahres',
+    ]);
+    // Ordinary prose that only mentions players, time or winning is no break.
+    expect(
+      contentBreaks(
+        'Award a point to the winner of the trick. Players have 2 minutes to think; the prize cards go in the pool.',
+      ),
+    ).toEqual([]);
+    expect(contentBreaks('')).toEqual([]);
+  });
+
+  it('fails the run when fewer than 8 of 10 drafts keep their one-line description or the content rules', () => {
+    const ten = (bad: number, over: Partial<GameResult>) => [
+      ...Array(10 - bad).fill(result()),
+      ...Array(bad).fill(result(over)),
+    ];
+    expect(summarize(ten(2, { short: null }))).toMatchObject({ ok: true, noShort: 2 });
+    expect(summarize(ten(3, { short: null }))).toMatchObject({ ok: false, noShort: 3 });
+    expect(summarize(ten(2, { contentBreaks: ['2–4 players'] }))).toMatchObject({ ok: true, breaks: 2 });
+    expect(summarize(ten(3, { contentBreaks: ['2–4 players'] }))).toMatchObject({ ok: false, breaks: 3 });
+    expect(summarize(ten(3, { verdict: { ...GOOD, repeats: true } }))).toMatchObject({ ok: false, repeating: 3 });
+    expect(summarize(ten(2, { verdict: { ...GOOD, repeats: true } }))).toMatchObject({ ok: true, repeating: 2 });
+    expect(formatScorecard(summarize(ten(1, { short: null })), ten(1, { short: null }))).toContain(
+      'One-line description kept: 9/10; no player counts, times or awards: 10/10; no repeated points: 10/10',
+    );
+  });
+});
+
 describe('formatScorecard', () => {
   it('says how each game went, then the totals', () => {
     const results = [
@@ -118,7 +155,10 @@ describe('main', () => {
     partsOf: async () => [],
   };
   const close = vi.fn();
-  const draftText = JSON.stringify({ sections: [{ heading: 'Rules', body: 'A fine game from 1995.' }] });
+  const draftText = JSON.stringify({
+    short: 'A fine old game of trading and building, played over many rounds.',
+    sections: [{ heading: 'Rules', body: 'A fine game from 1995.' }],
+  });
 
   let drafts: Mock<(params: { messages: { content: string }[] }) => Promise<unknown>>;
   let judged: Mock<(params: unknown) => Promise<unknown>>;

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import SheetFrame from '../components/SheetFrame';
+import { stubMatchMedia } from './helpers/stubMatchMedia';
 
 describe('SheetFrame', () => {
   it('is a modal dialog named by its label, focusable by script only, around its children', () => {
@@ -23,6 +24,44 @@ describe('SheetFrame', () => {
       </SheetFrame>,
     );
     fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('rises from the bottom of a phone, unless centred, which keeps it in the middle at every width', () => {
+    const { unmount } = render(
+      <SheetFrame label="Sheet" onClose={() => {}}>
+        <p>Inside</p>
+      </SheetFrame>,
+    );
+    expect(screen.getByRole('dialog').parentElement).toHaveClass('items-end', 'sm:items-center');
+    unmount();
+    render(
+      <SheetFrame label="Sheet" onClose={() => {}} centered>
+        <p>Inside</p>
+      </SheetFrame>,
+    );
+    const frame = screen.getByRole('dialog').parentElement!;
+    expect(frame).toHaveClass('items-center');
+    expect(frame).not.toHaveClass('items-end');
+  });
+
+  it('has a grab handle and slides away when its header is swiped down past the distance, then closes', () => {
+    stubMatchMedia((q) => q.includes('max-width'));
+    const onClose = vi.fn();
+    render(
+      <SheetFrame title="Filters" onClose={onClose}>
+        <p>Inside</p>
+      </SheetFrame>,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Filters' });
+    expect(dialog.querySelector('[data-sheet-grab]')).not.toBeNull();
+    const head = screen.getByRole('heading', { name: 'Filters' });
+    fireEvent.touchStart(head, { touches: [{ clientY: 100 }] });
+    fireEvent.touchMove(head, { touches: [{ clientY: 260 }] });
+    fireEvent.touchEnd(head);
+    expect(dialog.style.transform).toBe('translateY(110%)');
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.transitionEnd(dialog);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

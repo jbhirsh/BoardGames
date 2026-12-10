@@ -1,8 +1,10 @@
 import { Suspense, type ReactNode } from 'react';
-import { useParams, type Params } from 'react-router';
+import { useLocation, useParams, type Params } from 'react-router';
 import { useGames } from '../context/useGames';
 import type { GamesData } from '../context/gamesContextValue';
 import BackLink from './BackLink';
+import { isDeck } from '../utils/filterGames';
+import { findGame } from '../utils/subPages';
 import { pageClass } from './sharedClasses';
 
 interface Props {
@@ -28,11 +30,16 @@ interface Props {
  */
 export default function PageFrame({ fallback, opens, children }: Props) {
   const params = useParams();
+  const location = useLocation();
   const games = useGames();
   if (opens && !opens(params, games)) return <Suspense fallback={null}>{children}</Suspense>;
+  // A game inside the Card Deck goes back to the deck.
+  const game =
+    location.pathname.startsWith('/rules/') && params.part !== undefined ? findGame(games, params.slug) : undefined;
+  const deck = game !== undefined && isDeck(game.subgames) ? game : undefined;
   return (
     <div className={pageClass}>
-      <BackLink />
+      {deck ? <BackLink to={`/rules/${deck.slug}`} label={deck.name} /> : <BackLink />}
       <Suspense fallback={fallback}>{children}</Suspense>
     </div>
   );

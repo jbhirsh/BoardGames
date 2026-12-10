@@ -27,4 +27,4 @@ export function cellClass(open: boolean): string {
 }
 
 /** A game's name, in its cell and again inside it, over the folded description. */
-export const nameClass = 'font-display text-[14px] leading-[1.2] font-bold text-balance text-dark';
+export const nameClass = 'text-[16px] leading-[1.2] font-bold text-balance text-dark';

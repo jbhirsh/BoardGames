@@ -19,50 +19,51 @@ export default function ActiveTags() {
   const hasAny = anyFilterOn(state, FILTER_FIELDS);
 
   return (
-    <div
-      className={`atags flex-wrap items-center gap-1.75 border-b border-border bg-bg2 px-gutter py-2 ${hasAny ? 'show flex' : 'hidden'}`}
-    >
-      {hasDuration && (
-        <button className={tagClass} onClick={() => dispatch({ type: 'SET_DURATION', payload: 'all' })}>
-          {DUR_LABELS[state.duration]} {'\u2715'}
-        </button>
-      )}
-      {hasPlayers && (
-        <button className={tagClass} onClick={() => dispatch({ type: 'SET_PLAYERS', payload: 0 })}>
-          {playersLabel(state.players)} {'\u2715'}
-        </button>
-      )}
-      {[...state.keywords].map((kw: KeywordId) => (
-        <button key={kw} className={tagClass} onClick={() => dispatch({ type: 'TOGGLE_KEYWORD', payload: kw })}>
-          {KW[kw]} {'\u2715'}
-        </button>
-      ))}
-      {hasSearch && (
-        <button className={tagClass} onClick={() => dispatch({ type: 'SET_SEARCH', payload: '' })}>
-          &quot;{state.search}&quot; {'\u2715'}
-        </button>
-      )}
-      {hasAny && (
-        <button
-          type="button"
-          className="ml-auto cursor-pointer px-2 py-1 text-[12px] font-medium text-blue [transition:color_0.15s] hover:text-dark"
-          onClick={() => copy(buildShareUrl(state, window.location.origin))}
-        >
-          {copied ? 'Copied!' : 'Share link'}
-        </button>
-      )}
-      {hasAny && (
-        <button
-          type="button"
-          className="cursor-pointer text-[12px] text-text3 [transition:color_0.15s] hover:text-text"
-          onClick={() => dispatch({ type: 'CLEAR_ALL' })}
-        >
-          Clear all
-        </button>
-      )}
-      <span className="sr-only" aria-live="polite" aria-atomic="true">
-        {copied ? 'Link copied to clipboard' : ''}
-      </span>
+    <div className={`atags border-b border-border bg-bg2 py-2 ${hasAny ? 'show block' : 'hidden'}`}>
+      {/* The strip runs the page's width; the tags are held to the filter bar's own column, so they line up with it. */}
+      <div className="mx-auto flex w-full max-w-340 flex-wrap items-center gap-1.75 px-gutter">
+        {hasDuration && (
+          <button className={tagClass} onClick={() => dispatch({ type: 'SET_DURATION', payload: 'all' })}>
+            {DUR_LABELS[state.duration]} {'\u2715'}
+          </button>
+        )}
+        {hasPlayers && (
+          <button className={tagClass} onClick={() => dispatch({ type: 'SET_PLAYERS', payload: 0 })}>
+            {playersLabel(state.players)} {'\u2715'}
+          </button>
+        )}
+        {[...state.keywords].map((kw: KeywordId) => (
+          <button key={kw} className={tagClass} onClick={() => dispatch({ type: 'TOGGLE_KEYWORD', payload: kw })}>
+            {KW[kw]} {'\u2715'}
+          </button>
+        ))}
+        {hasSearch && (
+          <button className={tagClass} onClick={() => dispatch({ type: 'SET_SEARCH', payload: '' })}>
+            &quot;{state.search}&quot; {'\u2715'}
+          </button>
+        )}
+        {hasAny && (
+          <button
+            type="button"
+            className="ml-auto cursor-pointer px-2 py-1 text-[12px] font-medium text-blue [transition:color_0.15s] hover:text-dark"
+            onClick={() => copy(buildShareUrl(state, window.location.origin))}
+          >
+            {copied ? 'Copied!' : 'Share link'}
+          </button>
+        )}
+        {hasAny && (
+          <button
+            type="button"
+            className="cursor-pointer text-[12px] text-text3 [transition:color_0.15s] hover:text-text"
+            onClick={() => dispatch({ type: 'CLEAR_ALL' })}
+          >
+            Clear all
+          </button>
+        )}
+        <span className="sr-only" aria-live="polite" aria-atomic="true">
+          {copied ? 'Link copied to clipboard' : ''}
+        </span>
+      </div>
     </div>
   );
 }

@@ -61,7 +61,7 @@ changing the module.
   collection, or the wishlist straight to the collection), never back. Nobody picks a heading: the
   wishlist section and the collection group follow from players, minutes and keywords
   (`api/_lib/section.ts`). Arrives is an ISO date in the `arriving` column (an older label still
-  shows as written). Any game can have a long description (Draft, `draftWriteUp`) and a rulebook
+  shows as written). Any game can have a long description (Generate, `draftWriteUp`, which also writes a one-line `short` of 60 to 78 characters into the sheet's Short description field, unsaved until Save) and a rulebook
   (Find, the fill-in run, then Approve); neither runs unless the owner taps it, and both run on the site's own function (`api/_fillInServer.ts`, `fillInWork`), never a workflow. A game moved from the
   wishlist has no score pad (its tool ideas are the collection's), and
   always has served box art: the one its row had in the store, or BoardGameGeek's full-size
@@ -197,7 +197,7 @@ changing the module.
   it: 44px touch targets (an invisible tap area around a smaller control rather than a bigger
   box, `tapTargetClass` in `sharedClasses.ts`), the main actions in reach of a thumb, as much
   on a screen as reads well. Unprefixed classes are the phone's; wider screens add breakpoint
-  variants (`sm:` from 521px up to `2xl:` from 1081px, in `src/index.css`). The `max-*`
+  variants (`sm:` from 769px, the phone-to-desktop switch, up to `2xl:` from 1081px, in `src/index.css`). The `max-*`
   variants carried over from the old `max-width` blocks convert when next touched. Show a UI
   change at phone size in the PR first.
 - **Every style is a Tailwind class** (v4), written on the element; there is no other

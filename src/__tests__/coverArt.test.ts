@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { crc32 } from 'node:zlib';
 import sharp from 'sharp';
-import { ART_SIZE, coverSquare, cutCover } from '../../api/_lib/coverArt';
+import { ART_SIZE, coverSquare, cutCover, edgeColour } from '../../api/_lib/coverArt';
 
 // The one cut for every box art, the box-art script's and a move's, with the
 // real sharp on small made-up pictures: each is painted in bands of colour, so
@@ -274,5 +274,71 @@ describe('cutCover as framed by the owner', () => {
     expect(near(await at(webp, 395, 100), GREEN)).toBe(true);
     expect(near(await at(webp, 5, 300), BLUE)).toBe(true);
     expect(near(await at(webp, 395, 300), BLUE)).toBe(true);
+  });
+});
+
+describe('edgeColour', () => {
+  it('reads the outer ring of a picture, not its middle, as #rrggbb', async () => {
+    const png = await sharp({ create: { width: 40, height: 40, channels: 3, background: '#c8321e' } })
+      .composite([
+        {
+          input: await sharp({ create: { width: 20, height: 20, channels: 3, background: '#0000ff' } })
+            .png()
+            .toBuffer(),
+          left: 10,
+          top: 10,
+        },
+      ])
+      .png()
+      .toBuffer();
+    expect(await edgeColour(png, sharp)).toBe('#c8321e');
+  });
+
+  it('takes the most common edge colour, not the blend of them', async () => {
+    const png = await sharp({ create: { width: 40, height: 40, channels: 3, background: '#552c6a' } })
+      .composite([
+        {
+          input: await sharp({ create: { width: 40, height: 6, channels: 3, background: '#f5e6c8' } })
+            .png()
+            .toBuffer(),
+          left: 0,
+          top: 0,
+        },
+      ])
+      .png()
+      .toBuffer();
+    expect(await edgeColour(png, sharp)).toBe('#552c6a');
+  });
+
+  it('takes the picture’s most common colourful colour when the edge is white', async () => {
+    const png = await sharp({ create: { width: 40, height: 40, channels: 3, background: '#e9ebe8' } })
+      .composite([
+        {
+          input: await sharp({ create: { width: 24, height: 24, channels: 3, background: '#c8321e' } })
+            .png()
+            .toBuffer(),
+          left: 8,
+          top: 8,
+        },
+      ])
+      .png()
+      .toBuffer();
+    expect(await edgeColour(png, sharp)).toBe('#c8321e');
+  });
+
+  it('keeps a white edge when the picture has hardly any colour', async () => {
+    const png = await sharp({ create: { width: 40, height: 40, channels: 3, background: '#e9ebe8' } })
+      .png()
+      .toBuffer();
+    expect(await edgeColour(png, sharp)).toBe('#e9ebe8');
+  });
+
+  it('puts a transparent picture on white', async () => {
+    const png = await sharp({
+      create: { width: 10, height: 10, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
+    })
+      .png()
+      .toBuffer();
+    expect(await edgeColour(png, sharp)).toBe('#ffffff');
   });
 });

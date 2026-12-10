@@ -21,48 +21,17 @@
  * Chancellor and Spy (21 cards, 13 tokens), Exploding Kittens the original
  * base game, Catan the base game with the 5–6 extension for 5 or 6.
  */
+import { deckSetupCardFor } from './deckSetup';
+import { boxGameCards } from './setupGames';
+import { moreCards } from './setupMore';
+import { monsterCards } from './setupMonsters';
+import { partyCards } from './setupParty';
+import { line, PICK, range } from './setupLines';
+import type { SetupCard } from './setupTypes';
 
-/** A line's words: plain text, and a number that changes with the count. */
-type SetupText = readonly (string | { n: string })[];
-
-export interface SetupLine {
-  id: string;
-  text: SetupText;
-  /** The rulebook tab's slug; undefined for the game's own. */
-  part?: string;
-  page: number;
-  /** The rulebook's own words on `page`, for the reader to mark. */
-  quote: string;
-}
-
-/** A game's card: the counts it covers and the lines for one of them. */
-export interface SetupCard {
-  /** Every player count the card has lines for, in order. */
-  counts: readonly number[];
-  /**
-   * What a chip says for a rulebook tab: the tab's short name before the
-   * page ("5–6 p.3"). A line of the game's own rulebook says only "p.3".
-   */
-  tags: Readonly<Record<string, string>>;
-  /**
-   * The card has a New players / Experienced choice (the rulebook sets the
-   * game up two ways): `lines` takes it as its second argument.
-   */
-  levels?: boolean;
-  lines: (players: number, experienced?: boolean) => SetupLine[];
-}
+export type { SetupCard, SetupLine } from './setupTypes';
 
 const EXTENSION = '5-6-player-extension';
-
-const line = (id: string, text: SetupText | string, page: number, quote: string, part?: string): SetupLine => ({
-  id,
-  text: typeof text === 'string' ? [text] : text,
-  page,
-  quote,
-  ...(part === undefined ? {} : { part }),
-});
-
-const range = (min: number, max: number) => Array.from({ length: max - min + 1 }, (_, i) => min + i);
 
 const exploding: SetupCard = {
   counts: range(2, 5),
@@ -116,7 +85,7 @@ const exploding: SetupCard = {
       1,
       'Shuffle the deck, and put it face down in the middle of the table.',
     ),
-    line('first-player', 'Pick the first player.', 1, 'Pick a player to go first.'),
+    line('first-player', [PICK, ' to go first.'], 1, 'Pick a player to go first.'),
   ],
 };
 
@@ -247,7 +216,7 @@ const bananagrams: SetupCard = {
     ),
     line(
       'split',
-      'Someone calls "Split!" and everyone turns their tiles up.',
+      [PICK, ' to call “Split!”, and everyone turns their tiles up.'],
       1,
       'To start, any player calls out “SPLIT!” Everyone simultaneously turns their tiles faceup',
     ),
@@ -258,6 +227,7 @@ const catan: SetupCard = {
   counts: range(3, 6),
   tags: { [EXTENSION]: '5–6' },
   levels: true,
+  asks: true,
   lines: (n, experienced = false) => [
     ...(n >= 5
       ? [
@@ -399,6 +369,89 @@ const catan: SetupCard = {
 };
 
 /**
+ * Cities & Knights, a version of Catan with its own rulebook: the card is
+ * kept under `catan.cities-and-knights` and the rules page shows it on that
+ * tab, in place of Catan's. 3 or 4 players, the beginners' map.
+ */
+const CK = 'cities-and-knights';
+const citiesKnights: SetupCard = {
+  counts: range(3, 4),
+  tags: {},
+  lines: () => [
+    line(
+      'ck-labels',
+      'First game only: stick the labels on the 24 knights and pull the flip-chart pages apart.',
+      3,
+      'Before you play Cities & Knights for the first time, you need to label all 24 knight tokens',
+      CK,
+    ),
+    line(
+      'ck-map',
+      "Lay out the beginners' map (Illustration D), with the barbarian tile beside the board.",
+      4,
+      'Beginners should set up the game according to the example shown here.',
+      CK,
+    ),
+    line(
+      'ck-stacks',
+      'Sort the resource cards into 5 stacks and the commodity cards into 3, face up.',
+      4,
+      'Sort the new commodity cards into 3 stacks, one for each commodity.',
+      CK,
+    ),
+    line(
+      'ck-progress',
+      'Divide the progress cards into 3 stacks by flag colour, shuffle each and place them facedown.',
+      4,
+      'Divide the progress cards into 3 stacks by the flag color on the back of each card',
+      CK,
+    ),
+    line(
+      'ck-board-pieces',
+      'Put the 3 metropolises, the merchant, the 3 dice (yellow, red, event) and the Longest Road card by the island.',
+      4,
+      'Place the 3 metropolises, the merchant cone, the 3 dice',
+      CK,
+    ),
+    line(
+      'ck-ship',
+      'Put the barbarian ship on its space on the barbarian tile, and the robber on the desert.',
+      4,
+      'Place the black wooden ship on the “barbarian ship” space on the Barbarian Tile.',
+      CK,
+    ),
+    line(
+      'ck-pieces',
+      'Each player takes a color: 5 settlements, 4 cities, 15 roads, 6 knights (2 basic, 2 strong, 2 mighty), 3 city walls and a flip-chart.',
+      4,
+      'Each player selects a color and takes all of the pieces of that color.',
+      CK,
+    ),
+    line(
+      'ck-first',
+      'Each player rolls the dice: the highest roll starts.',
+      4,
+      'Each player rolls the dice; the player with the highest roll begins.',
+      CK,
+    ),
+    line(
+      'ck-placement',
+      'Place 1 settlement and 1 road each, clockwise; then 1 city and 1 road each, starting with the last player and going counterclockwise.',
+      4,
+      'Each player now places 1 city and 1 road',
+      CK,
+    ),
+    line(
+      'ck-resources',
+      'Take 1 resource for each terrain your city touches, and put your flip-chart in front of you on its first page.',
+      4,
+      'You get 1 resource for each terrain that your city is adjacent to.',
+      CK,
+    ),
+  ],
+};
+
+/**
  * A line whose words hold a number that changes with the count is a different
  * line at each count, so its id says which: a tick made at 4 players is not
  * one at 5.
@@ -409,7 +462,7 @@ function perCount(card: SetupCard): SetupCard {
     lines: (n, experienced) =>
       card
         .lines(n, experienced)
-        .map((l) => (l.text.some((t) => typeof t !== 'string') ? { ...l, id: `${l.id}@${n}` } : l)),
+        .map((l) => (l.text.some((t) => typeof t !== 'string' && 'n' in t) ? { ...l, id: `${l.id}@${n}` } : l)),
   };
 }
 
@@ -419,14 +472,36 @@ const CARDS: Readonly<Record<string, SetupCard>> = {
   'love-letter': perCount(loveLetter),
   bananagrams: perCount(bananagrams),
   catan: perCount(catan),
+  'catan.cities-and-knights': citiesKnights,
+  ...Object.fromEntries(
+    Object.entries({ ...boxGameCards, ...moreCards, ...monsterCards, ...partyCards }).map(([slug, card]) => [
+      slug,
+      perCount(card),
+    ]),
+  ),
 };
 
 /** The slugs of the games that have a setup card. */
 export const SETUP_GAMES = Object.keys(CARDS);
 
+/** A game inside the Card Deck is `card-deck.<game>`, like Catan's `catan.<version>`; its cards are deckSetup.ts's. */
+const DECK_PREFIX = 'card-deck.';
+
 /** A game's setup card, or undefined for a game without one. */
 export function setupCardFor(slug: string): SetupCard | undefined {
-  return CARDS[slug];
+  const deckGame = slug.startsWith(DECK_PREFIX) ? slug.slice(DECK_PREFIX.length) : undefined;
+  return deckGame === undefined ? CARDS[slug] : deckSetupCardFor(deckGame);
+}
+
+/**
+ * Whether the player count changes the card's steps: a card whose lines are
+ * the same at every count (and have no New players / Experienced choice to
+ * show) has no count to ask for, so its page shows the steps and no picker.
+ */
+export function countMatters(card: SetupCard): boolean {
+  const at = (n: number) => JSON.stringify(card.lines(n, false));
+  const first = at(card.counts[0]!);
+  return card.counts.some((n) => at(n) !== first);
 }
 
 /** The count to show: the one asked for, where the card covers it, else none. */

@@ -7,6 +7,16 @@ describe('pageText', () => {
     expect(page.text).toBe('Draw two cards\nThen play');
     expect(page.starts).toEqual([0, 5, 15]);
   });
+
+  it('leaves out print too small to read, keeping every item its place', () => {
+    const page = pageText([
+      { str: 'Draw ', height: 12 },
+      { str: '0123456789', height: 3 },
+      { str: 'two', height: 4 },
+    ]);
+    expect(page.text).toBe('Draw two');
+    expect(page.starts).toEqual([0, 5, 5]);
+  });
 });
 
 describe('findMatches', () => {

@@ -1,0 +1,48 @@
+2
+300 cards
+268 Kingdom cards
+10 each of Baron, Bridge, Conspirator, Courtier, Courtyard, Diplomat, Ironworks, Lurker,
+Masquerade, Mining Village, Minion, Patrol, Pawn, Replace, Secret Passage,
+Shanty Town, Steward, Swindler, Torturer, Trading Post, Upgrade, Wishing Well
+12 each of Duke, Harem, Mill, and Nobles
+26 Randomizer cards (one of each Kingdom card with a blue banded back)
+6 blank cards (unused)
+1 Plastic organizer tray
+1 Organizing Inlay
+1 Rule booklet
+Before the first game, remove the three sets of cards from their wrappings and place them in the card
+tray. The included inlay suggests a way to organize the cards.
+Intrigue has 26 Kingdom cards, with 26 corresponding randomizer cards. Players will need the Treasure
+cards, Victory cards, Curse cards, and Trash mat/card from either Dominion or Base Cards; the first
+edition of Intrigue included base cards but this edition does not. If players wish to choose Kingdom
+cards randomly, they can shuffle the randomizer cards from this expansion with the ones from
+Dominion and/or any other expansions they have.
+Victory piles start with 8 cards for 2 players, 12 cards for 3-6 players. That includes Duke, Harem, Mill,
+and Nobles.
+Intrigue has cards that give players a choice between two or more options. A player given a choice picks
+any choice, even if unable to do the instruction, then does as much of it as they can. For example, Sylvia
+plays Steward with one card left in her hand. She can pick the "trash 2 cards from your hand" option
+despite only having one card in hand. If she picks that option, she trashes the one card in her hand.
+Sometimes one of the options of a card with a choice is to make + . To track the , players can push
+the card up slightly from the line of played cards.
+Intrigue has three Victory cards that have another type as well: Harem, Mill, and Nobles. These cards are
+both types for all purposes. For example, since Nobles is an Action card, it can be played in the Action
+phase, can be trashed from the Supply with Lurker, and so on; since it is a Victory card, it is worth
+when scoring, is put into a player's hand due to Patrol, and so on.
+Harem
+Treasure - Victory
+2
+2
+2 2
+1
+Mill
++1 Card
++1 Action
+You may discard 2 cards,
+for + .
+Action - Victory
+2
+Nobles
+Choose one: +3 Cards;
+or +2 Actions.
+Action - Victory

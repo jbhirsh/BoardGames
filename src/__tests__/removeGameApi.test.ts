@@ -228,6 +228,38 @@ describe('removeGame', () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 
+  it('also deletes the box art of a game inside it', async () => {
+    await shelf();
+    const own = 'art/seti--aliens-0123456789ab.webp';
+    await db.db.update(subGames).set({ artPath: own, artHash: '0123456789ab' }).where(eq(subGames.slug, 'aliens'));
+    const files = fakeFiles();
+    await removeGame(deps({ files }), 'seti');
+    expect(files.del.mock.calls[0][0]).toEqual([
+      ART,
+      own,
+      'rules/seti.pdf',
+      'site/rules/seti.aliens.pdf',
+      SETI_PDF,
+      OLD_ART,
+    ]);
+  });
+
+  it('also deletes a replaced picture of a game inside it, not just its current one', async () => {
+    await shelf();
+    const older = 'art/seti--aliens-ba9876543210.webp';
+    const files = fakeFiles([ART, older]);
+    await removeGame(deps({ files }), 'seti');
+    expect(files.del.mock.calls[0][0]).toContain(older);
+  });
+
+  it('leaves alone the picture of another game whose id only begins like a sub-game’s', async () => {
+    await shelf();
+    const other = 'art/seti--other-ba9876543210.webp';
+    const files = fakeFiles([ART, other]);
+    await removeGame(deps({ files }), 'seti');
+    expect(files.del.mock.calls[0][0]).not.toContain(other);
+  });
+
   it('leaves alone a file under the game’s prefix that is not one of its pictures', async () => {
     await shelf();
     const files = fakeFiles([ART, 'art/seti-notes.txt']);

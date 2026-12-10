@@ -15,6 +15,9 @@ export interface Rulebook {
   kind?: SubGameKind;
 }
 
+/** Whether a game has a page to play from: one with a rulebook, or one on its way, whose page says its rulebook isn't here yet. */
+export const hasPlayPage = (game: Game): boolean => Boolean(game.rules) || game.arriving !== undefined;
+
 /**
  * Every rulebook a game's rules page can show: its own first (where it has
  * one: a game on its way, or one the owner moved on the site, may not), then its
