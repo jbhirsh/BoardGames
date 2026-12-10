@@ -1007,7 +1007,7 @@ describe('listGames', () => {
         name: 'Dominion (2nd)',
         summary: null,
         weight: 2.3,
-        honours: [winner, { name: 'Dice Tower Best Game', year: 2009, result: 'Winner' }],
+        honours: [winner, { name: 'Dice Tower Best Game', year: 2009, result: 'Winner', own: true }],
       },
     ]);
   });
@@ -1025,14 +1025,14 @@ describe('listGames', () => {
         name: 'BoardGameGeek 77',
         summary: null,
         weight: null,
-        honours: [{ name: 'Fixture Prize', year: 2010, result: 'Winner' }],
+        honours: [{ name: 'Fixture Prize', year: 2010, result: 'Winner', own: true }],
       },
       {
         bggId: seti.bggId,
         name: seti.name,
         summary: null,
         weight: null,
-        honours: [{ name: 'Dice Tower Game of the Year', year: 2024, result: 'Winner' }],
+        honours: [{ name: 'Dice Tower Game of the Year', year: 2024, result: 'Winner', own: true }],
       },
     ]);
   });

@@ -75,8 +75,6 @@ const TEXT_ON_FILL: [text: string, fill: Fill, where: string][] = [
   ],
   ['text3', 'row-hover', "a hovered row's chevron and credit"],
   ['text3', 'bg3', "a score calculator tab's name while its remove button is hovered"],
-  ['yt-red', 'surface', "the play glyph on a card's or an add-on's video button"],
-  ['yt-red', 'bg2', "the play glyph on an expanded row's video button"],
   ['on-fill', 'vote', 'a voted Vote button'],
   ['on-fill', 'vote-hover', 'a voted Vote button, hovered'],
   ['text', { tint: 'vote-rgb', alpha: 0.1, over: 'surface' }, 'a Vote button on a card or a list row'],
@@ -153,11 +151,4 @@ describe('layered theme tokens', () => {
       expect(contrast(token(BLOCKS.light, text), fillHex(BLOCKS.light, fill))).toBeLessThan(4.5);
     });
   }
-
-  it('are the same in both dark blocks, token for token', () => {
-    const system = declarations(BLOCKS['system dark']);
-    const toggled = declarations(BLOCKS['toggled dark']);
-    expect(system.size).toBeGreaterThan(30);
-    expect(Object.fromEntries(toggled)).toEqual(Object.fromEntries(system));
-  });
 });

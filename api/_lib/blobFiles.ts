@@ -73,6 +73,9 @@ export const storedRulebookPath = (row: { key: string; inSite: boolean }): strin
 /** A game's box art's path in the store, for the picture whose contents hash to `hash`. */
 export const artPath = (gameId: string, hash: string): string => `art/${gameId}-${hash}.webp`;
 
+/** The id a game inside another's box art is named by in place of a game's: `<game>--<slug>`. */
+export const subArtId = (gameId: string, slug: string): string => `${gameId}--${slug}`;
+
 /**
  * What every picture of a game's path starts with, `art/<game id>-`: a
  * game's wishlist art, its box art and any it replaced alike. A longer id

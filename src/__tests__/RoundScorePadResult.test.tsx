@@ -3,6 +3,16 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import RoundScorePad from '../components/RoundScorePad';
 import type { CardGameId } from '../data/scoreCalculators';
 
+// The pads ask through useConfirm (a sheet); these tests are about what each pad asks and does with the answer, so the sheet is answered by window.confirm's spy. The sheet itself is ConfirmSheet.test.tsx's.
+vi.mock('../components/ConfirmSheet', () => ({
+  useConfirm: () => ({
+    ask: (a: { title: string; run: () => void }) => {
+      if (window.confirm(a.title)) a.run();
+    },
+    dialog: null,
+  }),
+}));
+
 // How the round pad ends a game and what it shows around the result: the
 // banner, the standings line while a round is fixed, the Scoring Rules card,
 // the sound, and a saved Euchre game, each through the pad as it mounts.
@@ -32,7 +42,7 @@ describe('a golf game that is over', () => {
     expect(banner).toHaveTextContent('Ana wins.45');
     expect(rulesCard()).toBeNull();
     expect(screen.queryByRole('button', { name: /^Add hole/ })).toBeNull();
-    expect(within(standings()).getByRole('button', { name: 'New game' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'New game' })).toBeInTheDocument();
   });
 
   it('names a tie in the banner', () => {
@@ -46,7 +56,6 @@ describe('a golf game that is over', () => {
     render(<RoundScorePad game="golf" />);
     press('Fix hole 1');
     expect(within(standings()).getByRole('status')).toHaveTextContent('Ana and Ben tie for the win on 45.');
-    expect(within(standings()).queryByRole('button', { name: 'New game' })).toBeNull();
     expect(screen.getByRole('heading', { level: 2, name: 'Fix hole 1' })).toBeInTheDocument();
     expect(rulesCard()).not.toBeNull();
     press('Cancel');
@@ -65,7 +74,7 @@ describe('a golf game that is over', () => {
     seed('golf', ['Ana', 'Ben'], holes([[5, 6]]));
     render(<RoundScorePad game="golf" />);
     expect(rulesCard()).not.toBeNull();
-    expect(within(standings()).getByRole('status')).toHaveTextContent('9 holes; the lowest total wins. 1 of 9 played.');
+    expect(within(standings()).getByRole('status')).toHaveTextContent('1 of 9 played.');
   });
 });
 
@@ -108,6 +117,7 @@ describe('a saved game that is Euchre', () => {
     expect(screen.queryByRole('button', { name: 'Fix hand 1' })).toBeNull();
     localStorage.setItem(KEY('golf'), 'null');
     render(<RoundScorePad game="golf" />);
-    expect(screen.getAllByRole('region', { name: 'Standings' })).toHaveLength(2);
+    // Neither is a game in play, so each asks for its names first.
+    expect(screen.getAllByRole('button', { name: 'Start' })).toHaveLength(2);
   });
 });

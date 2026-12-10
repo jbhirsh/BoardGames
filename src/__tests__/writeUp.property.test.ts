@@ -8,6 +8,9 @@ import {
   ungrounded,
   type Section,
   type WriteUpSource,
+  SHORT_LINE_MAX,
+  SHORT_LINE_MIN,
+  shortProblem,
 } from '../../api/_lib/writeUp';
 
 // What the model answers (api/_lib/writeUp.ts) is outside input: any string
@@ -69,7 +72,7 @@ describe('parseDraft, for any answer', () => {
     });
     fc.assert(
       fc.property(writeUps, (sections) => {
-        expect(parseDraft(JSON.stringify({ sections }))).toEqual({ sections });
+        expect(parseDraft(JSON.stringify({ sections }))).toMatchObject({ sections });
       }),
     );
   });
@@ -231,6 +234,33 @@ describe('plainRulesText', () => {
           expect(paragraph).not.toMatch(/\n|^\s|\s$/);
           expect(paragraph).not.toBe('');
         }
+      }),
+    );
+  });
+});
+describe('shortProblem, for any line', () => {
+  it('never throws, and a line it keeps is in the band, one line, with no quote, markup or link', () => {
+    fc.assert(
+      fc.property(fc.string({ maxLength: 120 }), (text) => {
+        const problem = shortProblem(text.trim());
+        if (problem !== null) return;
+        const line = text.trim();
+        expect(line.length).toBeGreaterThanOrEqual(SHORT_LINE_MIN);
+        expect(line.length).toBeLessThanOrEqual(SHORT_LINE_MAX);
+        expect(line).not.toMatch(/[\r\n"<>@*`]|:\/\//);
+      }),
+      { numRuns: 500 },
+    );
+  });
+
+  it('keeps any plain sentence in the band', () => {
+    const word = fc.stringMatching(/^[A-Za-z]{2,9}$/);
+    fc.assert(
+      fc.property(fc.array(word, { minLength: 9, maxLength: 12 }), (words) => {
+        const line = `${words.join(' ')}.`.slice(0, SHORT_LINE_MAX);
+        fc.pre(line.length >= SHORT_LINE_MIN && line.endsWith('.') && !line.endsWith(' .'));
+        fc.pre(!/\.[a-z]/i.test(line));
+        expect(shortProblem(line)).toBeNull();
       }),
     );
   });

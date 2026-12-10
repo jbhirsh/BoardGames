@@ -46,6 +46,7 @@ import { askJudge, JUDGE_MODEL } from '../judge.ts';
 import { errorMessage, exitWith, runEach, signedInClient, writeReport } from '../shared.ts';
 import {
   buildJudgePrompt,
+  contentBreaks,
   formatScorecard,
   readVerdict,
   summarize,
@@ -89,6 +90,8 @@ async function draftAndJudge(client: Anthropic, game: SeedGame, reader: RulesTex
     ms: 0,
     sections: [],
     flagged: [],
+    short: null,
+    contentBreaks: [],
     sourceChars: { rulebooks: [], description: 0 },
     verdict: null,
     error: null,
@@ -117,10 +120,14 @@ async function draftAndJudge(client: Anthropic, game: SeedGame, reader: RulesTex
     if ('refused' in parsed) throw new Error(`the draft can't be used: ${parsed.refused}`);
     result.sections = parsed.sections;
     result.flagged = ungrounded(parsed.sections, source).flat();
+    result.short = parsed.short;
+    result.contentBreaks = contentBreaks(
+      `${parsed.short ?? ''}\n${parsed.sections.map((s) => `${s.heading}\n${s.body}`).join('\n')}`,
+    );
     const answer = await askJudge(
       client,
       VERDICT_SCHEMA,
-      buildJudgePrompt(draftPrompt(source), game.detail, parsed.sections),
+      buildJudgePrompt(draftPrompt(source), game.detail, parsed.sections, parsed.short),
     );
     result.verdict = readVerdict(answer);
     if (!result.verdict) throw new Error(`the judge's answer isn't a verdict: "${answer.slice(0, 120)}"`);

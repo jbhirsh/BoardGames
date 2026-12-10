@@ -9,7 +9,7 @@ export function LoadingCards({ label }: { label: string }) {
   return (
     <div className={cardGridClass} aria-busy="true" aria-label={label}>
       {Array.from({ length: 6 }, (_, i) => (
-        <div key={i} className="h-56 animate-pulse rounded-panel border border-border bg-bg2" />
+        <div key={i} className="mt-4 h-56 animate-pulse rounded-panel border border-border bg-bg2" />
       ))}
     </div>
   );

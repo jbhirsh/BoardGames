@@ -62,6 +62,8 @@ const art = (id: string) => ({ url: artPath(id), hash: artFile(id).hash });
 const COLLECTION: AnsweredGame[] = (seed.collection as AnsweredGame[]).map((g) => ({
   ...g,
   art: art(g.id),
+  // The seed's games inside one have no keywords of their own: they take their game's.
+  subgames: g.subgames.map((s) => ({ ...s, keywords: s.keywords ?? [] })),
   rulebooks: g.rulebooks.map((r) => {
     const file = BOOKS.get(r.key)!;
     return { ...r, url: rulebookPath(r.key), size: file.bytes.length, hash: file.hash };
@@ -255,3 +257,18 @@ export const LOST_CITIES_REVIEW = {
     { label: 'Full rules', ok: true, note: 'All eight pages of rules, with examples.' },
   ],
 };
+
+/** How many wishlist entries a list shows: a game and the versions and expansions that point to it (through `expands`) are one. */
+export function wishEntries(items: readonly { name: string; expands?: string | null }[]): number {
+  const byName = new Map(items.map((i) => [i.name, i]));
+  const root = (i: { name: string; expands?: string | null }): string => {
+    let cur = i;
+    for (let hops = 0; cur.expands && hops < 5; hops++) {
+      const next = byName.get(cur.expands);
+      if (!next) return cur.expands;
+      cur = next;
+    }
+    return cur.name;
+  };
+  return new Set(items.map(root)).size;
+}

@@ -1,0 +1,26 @@
+6
+1. Player Mat: Take a player mat and place it in front of you. Use either color; the layout is mirrored,
+but they are identical otherwise.
+2. Health & Mana: Take a health marker (red) and a mana marker (purple). Set them in their default
+starting positions on your player mat: “10” on the health track and “2” on the mana track .
+3. Gold: Take 3 gold tokens worth 1 gold each from the supply. Place them in the designated
+space on your player mat.
+4. Portrait: Find the card with the portrait of your chosen crawler. Place it in the designated space
+on your player mat.
+5. Race & Class: Find the cards for your chosen race and class. Place them along the top edge of
+your player mat. Follow any extra setup listed on your race and adjust your starting resources to
+match the values listed there.
+Note: These cards are only used in arcade mode and after a certain point in campaign mode.
+6. Starting Deck: Gather your initial 11-card deck. Shuffle the deck and place it in the designated
+space on your player mat, threat side up.
+Note: Always check the contents against the current deck list on the campaign sheet.
+7. Starting Hand: Draw 3 cards from your deck. Hold these cards in your hand so that you are
+viewing the core side, not the threat side.
+8. Battlefield: Take 3 cards from your deck. Place these cards in a row next to your deck, threat side up.
+Note: Keep adding this way until 3 non-Fast active threats are on the battlefield and 1 is visible
+on top of your deck.
+9. Action Point Discs: Find the 6 action point discs of your chosen player color.
+Place them off to the side of your player mat.
+10.Level Discs: Find the 2 level discs of your chosen player color. Stack them together
+above the level-1 core deck.
+C - Crawler Setup

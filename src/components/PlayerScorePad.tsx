@@ -1,18 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useConfirm } from './ConfirmSheet';
 import { safeStorage } from '../client/safeStorage';
-import { revealInStrip } from '../client/revealInStrip';
+import PlayerNames from './PlayerNames';
+import ScoreCards from './ScoreCards';
 import WinBanner from './WinBanner';
 import { useCelebrateOnMount } from '../hooks/useWin';
 import { ScoreIcon } from './ScoreIcons';
-import { tapTargetClass } from './sharedClasses';
 import {
-  actionsClass,
   formClass,
-  labelClass,
-  nameInputClass,
-  newGameClass,
   wideNextClass,
   panelClass,
+  quietButtonClass,
   sheetCellClass,
   sheetClass,
   sheetCornerClass,
@@ -29,21 +27,6 @@ import {
 
 let nextPlayerId = 0;
 
-// The strip's buttons: a player's tab (their name, and on the chosen one,
-// a × removing them), then Add and Results. A phone gives each a 44px tap
-// area; the strip gains room for those (it clips what passes its edges,
-// scrolling sideways), and the tab's frame stops clipping its corners.
-const tabFrameClass =
-  'group/tab inline-flex items-stretch overflow-hidden rounded-control border [transition:color_0.15s,background_0.15s,border-color_0.15s] max-sm:overflow-visible';
-const tabClass = `cursor-pointer px-4 py-2 text-[14px] font-semibold [transition:color_0.15s,background_0.15s] max-sm:px-3 ${tapTargetClass}`;
-const stripButtonClass = `flex-none cursor-pointer rounded-control border px-4 py-2 font-semibold [transition:color_0.15s,background_0.15s,border-color_0.15s] ${tapTargetClass}`;
-const quietStripClass = 'border-border bg-bg2 text-text3 hover:bg-bg3 hover:text-text';
-
-// Scrolls the player strip sideways just far enough to show the chosen tab.
-function scrollIntoStrip(el: HTMLDivElement | null) {
-  if (el?.parentElement) revealInStrip(el.parentElement, el);
-}
-
 /** What every pad keeps for a player; each pad adds its own fields. */
 export interface PadPlayer {
   id: number;
@@ -56,6 +39,8 @@ export type Fields<P extends PadPlayer> = Omit<P, keyof PadPlayer>;
 interface SavedGame<P> {
   players: P[];
   active: number;
+  /** Whether Start has locked the names in; a game saved before Start existed is one in play. */
+  started: boolean;
 }
 
 function newPlayer<P extends PadPlayer>(blank: () => Fields<P>, name: string): P {
@@ -63,7 +48,7 @@ function newPlayer<P extends PadPlayer>(blank: () => Fields<P>, name: string): P
 }
 
 function newGame<P extends PadPlayer>(blank: () => Fields<P>): SavedGame<P> {
-  return { players: [newPlayer(blank, 'Player 1'), newPlayer(blank, 'Player 2')], active: 0 };
+  return { players: [newPlayer(blank, 'Player 1'), newPlayer(blank, 'Player 2')], active: 0, started: false };
 }
 
 /** The saved game, if it's one this pad could have written; a fresh one otherwise. */
@@ -82,7 +67,7 @@ function loadGame<P extends PadPlayer>(
   try {
     const saved: unknown = JSON.parse(safeStorage.get(key) ?? 'null');
     // A saved null throws on the destructuring, which the catch reads as no saved game.
-    const { players, active } = saved as Record<string, unknown>;
+    const { players, active, started } = saved as Record<string, unknown>;
     if (
       Array.isArray(players) &&
       players.length >= min &&
@@ -93,7 +78,7 @@ function loadGame<P extends PadPlayer>(
       nextPlayerId = Math.max(nextPlayerId, ...players.map((p) => p.id + 1));
       // Only a place the list has (a whole number in range) is taken, else the first player opens.
       const idx = Number.isInteger(active) && players[active as number] !== undefined ? (active as number) : 0;
-      return { players, active: idx };
+      return { players, active: idx, started: typeof started === 'boolean' ? started : true };
     }
   } catch {
     // Not a saved game's JSON, or none stored: start a fresh game.
@@ -126,13 +111,14 @@ interface Props<P extends PadPlayer> {
 
 /**
  * A score pad scored a player at a time, its phone passed round the table:
- * 7 Wonders, Ticket to Ride, Dominion. The players scroll sideways in one
- * strip, with Add and Results always at its end; each player's form opens
- * at their name, then the pad's boxes (`form`) and their total, then Next,
- * which hands on to the next player and after the last shows Results, the
- * pad's own sheet (ScoreSheet, mostly). New game asks before clearing any
- * score, as removing a player with scores does. The game in progress is
- * kept in localStorage (safeStorage, so private mode just doesn't
+ * 7 Wonders, Ticket to Ride, Dominion. It asks for the names first
+ * (PlayerNames, then Start, which locks them in until New game); then each
+ * player is a score card (ScoreCards, as on the team pads) that opens
+ * their form, the pad's boxes (`form`) and their total, then Next, which
+ * hands on to the next player and after the last shows Results, the pad's
+ * own sheet (ScoreSheet, mostly). Undo takes the last Next back. New game
+ * keeps the names and asks before clearing any score. The game in progress
+ * is kept in localStorage (safeStorage, so private mode just doesn't
  * remember), and a saved game only loads if it's one this pad could have
  * written.
  */
@@ -150,25 +136,26 @@ export default function PlayerScorePad<P extends PadPlayer>({
   setup,
   onNewGame,
 }: Props<P>) {
+  const { ask, dialog } = useConfirm();
   const [initial] = useState(() => loadGame(storageKey, minPlayers, maxPlayers, blank, valid));
   const [players, setPlayers] = useState<P[]>(initial.players);
   const [activePlayer, setActivePlayer] = useState(initial.active);
+  const [started, setStarted] = useState(initial.started);
   const [showSummary, setShowSummary] = useState(false);
   // Set when Next hands the phone on, so the next player's form starts at
-  // their name rather than wherever the last player left off.
+  // its top rather than wherever the last player left off.
   const handedOn = useRef(false);
-  const nameRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    safeStorage.set(storageKey, JSON.stringify({ players, active: activePlayer }));
-  }, [storageKey, players, activePlayer]);
+    safeStorage.set(storageKey, JSON.stringify({ players, active: activePlayer, started }));
+  }, [storageKey, players, activePlayer, started]);
 
   useEffect(() => {
     if (!handedOn.current) return;
     handedOn.current = false;
     panelRef.current?.scrollIntoView?.({ block: 'start' });
-    (nameRef.current ?? panelRef.current)?.focus({ preventScroll: true });
+    panelRef.current?.focus({ preventScroll: true });
   }, [activePlayer, showSummary]);
 
   const current = players[activePlayer];
@@ -177,8 +164,8 @@ export default function PlayerScorePad<P extends PadPlayer>({
     setPlayers((prev) => prev.map((p, i) => (i === activePlayer ? { ...p, ...patch } : p)));
   }
 
-  function updateName(name: string) {
-    setPlayers((prev) => prev.map((p, i) => (i === activePlayer ? { ...p, name } : p)));
+  function renameAt(idx: number, name: string) {
+    setPlayers((prev) => prev.map((p, i) => (i === idx ? { ...p, name } : p)));
   }
 
   function addPlayer() {
@@ -187,19 +174,34 @@ export default function PlayerScorePad<P extends PadPlayer>({
   }
 
   function removePlayer(idx: number) {
-    const p = players[idx];
-    if (hasScores(p) && !window.confirm(`Remove ${p.name} and their scores?`)) return;
     setPlayers((prev) => prev.filter((_, i) => i !== idx));
     setActivePlayer((a) => (a >= idx && a > 0 ? a - 1 : a));
   }
 
+  /** New game keeps the names, clears the scores and asks for the names again. */
   function startNewGame() {
-    if (players.some(hasScores) && !window.confirm('Clear every score and start a new game?')) return;
-    const fresh = newGame(blank);
-    setPlayers(fresh.players);
-    setActivePlayer(fresh.active);
-    setShowSummary(false);
-    onNewGame?.();
+    const start = () => {
+      setPlayers((prev) => prev.map((p) => ({ ...p, ...blank() })));
+      setActivePlayer(0);
+      setShowSummary(false);
+      setStarted(false);
+      onNewGame?.();
+    };
+    if (!players.some(hasScores)) start();
+    else
+      ask({
+        title: 'Start a new game?',
+        body: 'Every score is cleared. The players stay.',
+        yes: 'Start over',
+        run: start,
+      });
+  }
+
+  /** Takes the last Next back: on to the player before, or from Results to the last player. */
+  function undo() {
+    handedOn.current = true;
+    if (showSummary) setShowSummary(false);
+    else setActivePlayer((a) => Math.max(0, a - 1));
   }
 
   // Passing the phone round the table: on to the next player, and after the
@@ -212,86 +214,59 @@ export default function PlayerScorePad<P extends PadPlayer>({
 
   const next = players[activePlayer + 1];
 
-  return (
-    <>
-      {setup}
-      <div className="mb-3 flex items-stretch gap-1">
-        <div className="flex min-w-0 flex-1 scrollbar-none gap-1 overflow-x-auto *:flex-none max-sm:-my-1 max-sm:py-1 [&::-webkit-scrollbar]:hidden">
-          {players.map((p, i) => {
-            const on = i === activePlayer && !showSummary;
-            return (
-              <div
-                key={p.id}
-                className={`${tabFrameClass} ${on ? 'border-blue-tint/30 bg-blue-bg' : 'border-border bg-bg2 hover:bg-bg3'}`}
-                ref={i === activePlayer ? scrollIntoStrip : undefined}
-              >
-                <button
-                  type="button"
-                  className={`${tabClass} ${on ? 'active text-blue' : 'text-text3 hover:text-text'}`}
-                  onClick={() => {
-                    setActivePlayer(i);
-                    setShowSummary(false);
-                  }}
-                >
-                  {p.name}
-                </button>
-                {players.length > minPlayers && (
-                  // Room for more names on a phone: a player is removed from their own tab.
-                  <button
-                    type="button"
-                    className={`cursor-pointer px-2.5 text-[14px] opacity-50 [transition:opacity_0.15s,background_0.15s] hover:bg-bg3 hover:opacity-100 ${tapTargetClass} ${on ? '' : 'max-sm:hidden'}`}
-                    aria-label={`Remove ${p.name}`}
-                    onClick={() => removePlayer(i)}
-                  >
-                    &times;
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
-        {players.length < maxPlayers && (
+  if (!started) {
+    return (
+      <>
+        {dialog}
+        {setup}
+        <section className="flex flex-col gap-2" aria-label="Players">
+          <PlayerNames
+            names={players.map((p) => p.name)}
+            placeholder={(i) => `Player ${i + 1}`}
+            onRename={renameAt}
+            onAdd={players.length < maxPlayers ? addPlayer : undefined}
+            onRemove={players.length > minPlayers ? removePlayer : undefined}
+          />
           <button
             type="button"
-            className={`${stripButtonClass} ${quietStripClass} text-[16px]`}
-            aria-label="Add player"
-            onClick={addPlayer}
+            className={wideNextClass}
+            onClick={() => {
+              setActivePlayer(0);
+              setStarted(true);
+            }}
           >
-            +
+            Start
           </button>
-        )}
-        <button
-          type="button"
-          className={`${stripButtonClass} ml-auto text-[14px] ${showSummary ? 'active border-blue-tint/30 bg-blue-bg text-blue' : quietStripClass}`}
-          onClick={() => setShowSummary(true)}
-        >
-          Results
-        </button>
-      </div>
+        </section>
+      </>
+    );
+  }
+
+  return (
+    <>
+      {dialog}
+      {setup}
+      <ScoreCards
+        label="Players"
+        cards={players.map((p, i) => ({
+          name: p.name.trim() || `Player ${i + 1}`,
+          score: total(p),
+          description: `${total(p)} ${unit}`,
+          active: i === activePlayer && !showSummary,
+        }))}
+        onSelect={(i) => {
+          setActivePlayer(i);
+          setShowSummary(false);
+        }}
+      />
 
       {showSummary ? (
         <div className={panelClass} ref={panelRef} tabIndex={-1} role="region" aria-label="Results">
           {results(players)}
         </div>
       ) : (
-        <div className={panelClass} key={current.id} ref={panelRef}>
+        <div className={panelClass} key={current.id} ref={panelRef} tabIndex={-1}>
           <div className={formClass}>
-            {/* On a phone the name's box spans the form under its label, its
-                edges on the rows' edges; a wider screen has it beside. */}
-            <div className="flex items-center justify-between gap-3 max-sm:flex-col max-sm:items-stretch max-sm:gap-1.5">
-              <label className={labelClass} htmlFor="sc-player-name">
-                Player Name
-              </label>
-              <input
-                ref={nameRef}
-                id="sc-player-name"
-                className={`${nameInputClass} text-left max-sm:w-full max-sm:flex-none sm:max-w-50 sm:text-center`}
-                type="text"
-                value={current.name}
-                onChange={(e) => updateName(e.target.value)}
-              />
-            </div>
-
             {form(current, update)}
 
             <div className={totalClass}>
@@ -308,8 +283,13 @@ export default function PlayerScorePad<P extends PadPlayer>({
         </div>
       )}
 
-      <div className={actionsClass}>
-        <button type="button" className={newGameClass} onClick={startNewGame}>
+      <div className="mt-3 flex gap-3 max-sm:mt-6 max-sm:pb-[env(safe-area-inset-bottom,0px)]">
+        {(activePlayer > 0 || showSummary) && (
+          <button type="button" className={`${quietButtonClass} flex-1`} onClick={undo}>
+            Undo
+          </button>
+        )}
+        <button type="button" className={`${quietButtonClass} flex-1`} onClick={startNewGame}>
           New game
         </button>
       </div>

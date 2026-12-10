@@ -1,22 +1,23 @@
 import { memo } from 'react';
+import CardEditButton from './CardEditButton';
+import { fromWishlist } from '../utils/editTarget';
 import type { WishlistItem } from '../data/types';
-import { AwardsSection } from './AwardsBadge';
-import WishlistLinks from './WishlistLinks';
-import VoteButton from './VoteButton';
-import ExpansionTag from './ExpansionTag';
-import AdminItemControls from './AdminItemControls';
-import { TABLE_COLUMNS } from './GamesTableHead';
-import TableRowCells, { TableRowExpand } from './TableRowCells';
+import { useWishEntry, type WishFamily } from '../hooks/useWishPager';
+import ArtPager from './ArtPager';
+import VoteHeart from './VoteHeart';
+import WishPopup from './WishPopup';
+import WishPageLink from './WishPageLink';
+import TableRowCells from './TableRowCells';
 import { shortDesc } from '../utils/shortDesc';
+import { needsBase, withNeeds } from '../utils/wishNeeds';
+import { useOwnedGames } from '../context/useGames';
 import { wishAnchor } from '../utils/heroCovers';
-import { detailSectionClass, detailTextClass, rowFootClass } from './sharedClasses';
-import { cellClass } from './tableClasses';
-
-/** The shared columns plus the vote column. */
-export const WISHLIST_COLUMNS = TABLE_COLUMNS + 1;
 
 interface Props {
+  /** The entry; a family's first page. */
   item: WishlistItem;
+  /** The family it stands for, when it has more than one page. */
+  family?: WishFamily;
   voteCount: number;
   voted: boolean;
   /** Called with the entry's id, as onToggle is, so one callback serves every row. */
@@ -27,37 +28,51 @@ interface Props {
 }
 
 /**
- * A wishlist entry in the list: the collection's table row, with a vote
- * column, and the buy and video links in the expanded section. Memoized: a
+ * A wishlist entry in the list: the collection's table row, with the vote
+ * heart stacked over the page arrow in its last column, whose pop-up (WishPopup) holds the buy and video links. Memoized: a
  * filter change that leaves this entry as it was doesn't redraw it.
  */
 export default memo(WishlistRow);
 
-function WishlistRow({ item, voteCount, voted, onVote, disabled, isOpen, onToggle: toggleRow }: Props) {
-  const onToggle = () => toggleRow(item.id);
+function WishlistRow({
+  item: head,
+  voteCount: headVotes,
+  voted: headVoted,
+  family,
+  onVote,
+  disabled,
+  isOpen,
+  onToggle: toggleRow,
+}: Props) {
+  const { pager, item, voteCount, voted } = useWishEntry(head, headVotes, headVoted, family);
+  const owned = useOwnedGames().some((g) => g.name === needsBase(item));
+  const onToggle = () => toggleRow(head.id);
   return (
     <>
       <tr
-        id={wishAnchor(item.id)}
+        id={wishAnchor(head.id)}
         className={`game-row group/row cursor-pointer scroll-mt-[calc(var(--thead-top,91px)+48px)] ${isOpen ? 'open' : ''}`}
         onClick={onToggle}
         data-testid="wishlist-item"
-        data-item-id={item.id}
+        data-item-id={head.id}
       >
         <TableRowCells
           name={item.name}
+          img={item.img}
+          artOverlay={<ArtPager pager={pager} />}
+          edit={<CardEditButton name={item.name} target={() => fromWishlist(item)} />}
           players={item.players}
           dur={item.dur}
           mins={item.mins}
-          short={item.short ?? shortDesc(item.desc)}
+          short={withNeeds(item.short ?? shortDesc(item.desc), needsBase(item), owned)}
           kw={item.kw}
           awards={item.awards}
-          subTag={item.expands && <ExpansionTag base={item.expands} wrap />}
           isOpen={isOpen}
           onToggle={onToggle}
-          extra={
-            <td className={`col-vote ${cellClass(isOpen)} w-[1%] text-right whitespace-nowrap`}>
-              <VoteButton
+          play={
+            <div className="col-vote flex flex-col items-center gap-2">
+              <VoteHeart
+                where="line"
                 itemName={item.name}
                 voteCount={voteCount}
                 voted={voted}
@@ -66,35 +81,24 @@ function WishlistRow({ item, voteCount, voted, onVote, disabled, isOpen, onToggl
                   onVote(item.id);
                 }}
                 disabled={disabled}
-                inTable
               />
-            </td>
+              <WishPageLink id={item.id} name={item.name} />
+            </div>
           }
         />
       </tr>
-      <TableRowExpand colSpan={WISHLIST_COLUMNS} isOpen={isOpen}>
-        <div className={detailSectionClass}>
-          {item.img && (
-            <img
-              src={item.img}
-              alt={`${item.name} box art`}
-              className="row-art float-right mb-2 ml-3.5 size-16 rounded-xl border border-border bg-art-matte object-contain filter-(--art-dim)"
-              loading="lazy"
-            />
-          )}
-          <p className={detailTextClass}>{item.desc}</p>
-          {item.suggestedBy && (
-            <p className={`row-credit mt-1.5 ${detailTextClass}`}>Suggested by {item.suggestedBy}</p>
-          )}
-        </div>
-        <AwardsSection awards={item.awards} />
-        <div className={`${rowFootClass} flex-wrap`}>
-          <AdminItemControls item={item} />
-          <span className="ml-auto flex items-center gap-2">
-            <WishlistLinks item={item} />
-          </span>
-        </div>
-      </TableRowExpand>
+      {isOpen && (
+        <WishPopup
+          item={head}
+          family={family}
+          startAt={item.id}
+          voteCount={headVotes}
+          voted={headVoted}
+          onVote={onVote}
+          disabled={disabled}
+          onClose={onToggle}
+        />
+      )}
     </>
   );
 }

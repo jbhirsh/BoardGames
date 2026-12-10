@@ -30,8 +30,8 @@ function renderNav(loaded = true) {
   );
 }
 
-const own = () => screen.getByRole('button', { name: 'We own' });
-const want = () => screen.getByRole('button', { name: 'We want' });
+const own = () => screen.getByRole('button', { name: 'Collection' });
+const want = () => screen.getByRole('button', { name: 'Wishlist' });
 // A hidden button has no accessible name, so the two are found by their text.
 const pick = () => screen.getByText('Pick for us').closest('button')!;
 const suggest = () => screen.getByText('Suggest a game').closest('button')!;
@@ -39,15 +39,15 @@ const suggest = () => screen.getByText('Suggest a game').closest('button')!;
 describe('PhoneNav', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('names itself, and puts We own, the list’s action and We want in a row', () => {
+  it('names itself, and puts Collection, the list’s action and Wishlist in a row', () => {
     renderNav();
     const bar = screen.getByRole('navigation', { name: 'Which games to show' });
     expect(bar).toHaveAttribute('data-phone-nav');
     expect(Array.from(bar.querySelectorAll('button')).map((b) => b.textContent?.trim())).toEqual([
-      'We own',
+      'Collection',
       'Pick for us',
       'Suggest a game',
-      'We want',
+      'Wishlist',
     ]);
   });
 

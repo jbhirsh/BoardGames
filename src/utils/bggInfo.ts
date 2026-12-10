@@ -12,7 +12,7 @@ export interface BggEntry {
   bggId: number;
   summary?: string | null;
   weight?: number | null;
-  honours: ReadonlyArray<{ name: string; year?: number | null; result: string }>;
+  honours: ReadonlyArray<{ name: string; year?: number | null; result: string; own?: boolean | null }>;
 }
 
 /** A wishlist game as the games query answers it (Query.games's `wishlist`). */
@@ -31,11 +31,12 @@ export interface ListedGame {
   keywords: readonly string[];
   section?: string | null;
   expands?: string | null;
+  expandsKind?: string | null;
   video?: string | null;
   /** Box art as it was before the files moved to storage (#384): a path no longer served, or a BoardGameGeek link, which still shows. */
   image?: string | null;
   /** Its box art in storage, once the indexing run has seen the file. */
-  art?: { url: string } | null;
+  art?: { url: string; edge?: string | null } | null;
   bggId?: number | null;
   year?: number | null;
   /** The line the owner wrote for its card, if any. */
@@ -52,7 +53,12 @@ export type BggIndex = ReadonlyMap<number, BggEntry>;
 export const indexBgg = (rows: readonly BggEntry[]): BggIndex => new Map(rows.map((r) => [r.bggId, r]));
 
 const awardsOf = (entry: BggEntry | undefined): Award[] =>
-  (entry?.honours ?? []).map((h) => ({ name: h.name, ...(h.year == null ? {} : { year: h.year }), result: h.result }));
+  (entry?.honours ?? []).map((h) => ({
+    name: h.name,
+    ...(h.year == null ? {} : { year: h.year }),
+    result: h.result,
+    ...(h.own ? { own: true } : {}),
+  }));
 
 const isSection = (v: unknown): v is WishlistSection =>
   typeof v === 'string' && v !== 'suggested' && Object.hasOwn(WISHLIST_TYPES, v);
@@ -130,6 +136,8 @@ export function toWishlistItem(g: ListedGame, info: BggIndex): WishlistItem {
     ...(entry?.weight == null ? {} : { weight: entry.weight }),
     ...(g.suggestedBy ? { suggestedBy: g.suggestedBy } : {}),
     ...(g.expands ? { expands: g.expands } : {}),
+    ...(g.expandsKind === 'version' ? { expandsKind: 'version' as const } : {}),
     ...(img ? { img } : {}),
+    ...(g.art?.edge ? { imgEdge: g.art.edge } : {}),
   };
 }

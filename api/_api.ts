@@ -14,6 +14,7 @@ import { rulesTextReader } from './_db/rulesText.js';
 import { assembleRulesText, loadClaude, streamRulesAnswer } from './_lib/rulesAssistant.js';
 import { requestDraft } from './_lib/writeUp.js';
 import { fillInWork } from './_fillInServer.js';
+import { realAwardSearch } from './_lib/awardSearch.js';
 import { flushSentry, initSentry, instrumentClaude, reportError, tagSynthetic } from './_lib/sentry.js';
 import { spendBudget } from './_lib/spend.js';
 import { markLoaded, phase, phaseSync, serverTimingHeader, timeRequest, type Timing } from './_lib/timing.js';
@@ -250,6 +251,14 @@ function buildDeps(): ApiDeps {
       draft: async (source, timeoutMs) => {
         const client = await claudeClient();
         return phase('claude.write-up', () => requestDraft(client, source, { timeoutMs }));
+      },
+    },
+    awards: {
+      db,
+      // awards.ts retries at once, within the search's own limit.
+      search: async (wanted, timeoutMs) => {
+        const client = await claudeClient();
+        return phase('claude.awards', () => realAwardSearch(client)(wanted, timeoutMs));
       },
     },
     fillIn: {

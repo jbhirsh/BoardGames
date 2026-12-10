@@ -1,0 +1,72 @@
+import KindTag from './KindTag';
+import { Link } from 'react-router';
+import type { Game } from '../data/types';
+import { useItemFilter } from '../context/useFilter';
+import { shownKind } from '../utils/subgames';
+import { PAGE_HUE, shiftHue } from '../utils/tint';
+import { useVersionPager } from '../hooks/useVersionPager';
+import { FROM_LIST } from '../utils/fromList';
+import { hasPlayPage, rulebookPath, rulesPathFor } from '../utils/rulebooks';
+import CardPopup from './CardPopup';
+import DifficultyMeta from './DifficultyMeta';
+import { deckIconEdge, pageArt } from '../data/deckIcons';
+import PopupPager from './PopupPager';
+import { ArrowRightIcon } from './TimerIcons';
+
+interface Props {
+  game: Game;
+  /** The card's page, to open on: the name of the game inside it that it shows. */
+  shown?: Pick<Game, 'name'>;
+  onClose: () => void;
+}
+
+const playClass =
+  'inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-blue-fill text-[14px] font-semibold text-on-fill hover:bg-blue-fill-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue [&_svg]:size-4';
+
+/**
+ * A collection game's pop-up (CardPopup): what a card, a row or a line
+ * opens. Play is pinned at the bottom for a game with a rulebook, and opens the rulebook of the page the pop-up is turned to. The games
+ * inside it that fit the filters are its pages: dots and arrows over the
+ * hero turn to them, the hero's colour, the name, the facts and the line
+ * turning with the page.
+ * It opens on the page its card was on.
+ */
+export default function GamePopup({ game, shown, onClose }: Props) {
+  const filter = useItemFilter();
+  const pager = useVersionPager(game, shown?.name);
+  const { cur, at } = pager;
+  const page = pager.shown;
+  const art = pageArt(game, cur);
+  const pageEdge = game.imgEdge && at > 0 ? shiftHue(game.imgEdge, at * PAGE_HUE) : game.imgEdge;
+  const kind = cur && shownKind(cur.name, cur.kind);
+  return (
+    <CardPopup
+      id={`pop-${game.slug}`}
+      name={cur && cur.kind !== 'card-game' ? `${game.name}: ${page.name}` : page.name}
+      img={art}
+      imgEdge={art === game.img ? pageEdge : (cur!.imgEdge ?? deckIconEdge(cur!.slug))}
+      heroControls={pager.pages > 1 && <PopupPager pager={pager} />}
+      players={page.players}
+      dur={page.dur}
+      difficulty={<DifficultyMeta item={cur ?? game} bars labelled />}
+      tag={kind && <KindTag>{kind}</KindTag>}
+      kw={cur?.kw ?? game.kw}
+      short={page.short}
+      detail={page.detail ?? game.detail}
+      awards={cur ? undefined : game.awards}
+      foot={
+        hasPlayPage(game) && (
+          <Link
+            className={playClass}
+            to={cur?.rules ? rulebookPath(game.slug, cur.slug) : rulesPathFor(game, filter)}
+            state={FROM_LIST}
+            aria-label={`Play ${game.name}`}
+          >
+            Play <ArrowRightIcon />
+          </Link>
+        )
+      }
+      onClose={onClose}
+    />
+  );
+}

@@ -95,7 +95,7 @@ describe('BggMatchSheet', () => {
 
   it('closes from its button, the backdrop and Escape', () => {
     const { onClose } = renderSheet([OLD]);
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Close Which/ }));
     expect(onClose).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(2);

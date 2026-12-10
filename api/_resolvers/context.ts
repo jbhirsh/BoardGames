@@ -15,6 +15,7 @@ import type { PollsDeps } from './polls.js';
 import type { SuggestionsDeps } from './suggestions.js';
 import type { FillInDeps } from './fillIn.js';
 import type { WriteUpDeps } from './writeUps.js';
+import type { AwardsDeps } from './awards.js';
 
 /** Whether a request's session is the owner's, and the cookies that renew it (api/_auth.ts). */
 export interface OwnerSession {
@@ -32,6 +33,8 @@ export interface ApiDeps {
   chat: ChatDeps;
   /** A collection game's write-up, drafted by Claude: the database and the draft request. */
   writeUp: WriteUpDeps;
+  /** Generate's awards search: the database and Claude's web search. */
+  awards: AwardsDeps;
   /** A game's fill-in run, done in this function: the database, the store and Claude's search, none on a deployment that can't. */
   fillIn: Omit<FillInDeps, 'defer'>;
   /** The public address of the Blob store the files are in (blobFiles.ts), or null where none is configured: the answer then names no files. */

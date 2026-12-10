@@ -1,9 +1,10 @@
 import { useParams } from 'react-router';
 import { useGames } from '../context/useGames';
-import { firstPlayerRule } from '../data/firstPlayerRules';
+import { firstPlayerRule, teamPlay } from '../data/firstPlayerRules';
 import { timerPreset } from '../data/timers';
 import { useFillHeight } from '../hooks/useFillHeight';
 import { useWakeLock } from '../hooks/useWakeLock';
+import { rulebookPath } from '../utils/rulebooks';
 import { findGame } from '../utils/subPages';
 import FirstPlayerPicker from './FirstPlayerPicker';
 import PageHeader from './PageHeader';
@@ -29,7 +30,7 @@ function AnyGame() {
     <>
       <title>Who goes first · The Game Room</title>
       <PageHeader title="Who goes first" desc="Pick who starts, for any game" art={false} />
-      <div ref={ref} className="flex flex-col gap-4" style={{ height }}>
+      <div ref={ref} className="-mt-2 flex flex-col gap-4" style={{ minHeight: height }}>
         <FirstPlayerPicker />
       </div>
     </>
@@ -48,8 +49,13 @@ function GamesFirstPlayer({ slug }: { slug: string }) {
       title="Who goes first"
       wide
     >
-      <div ref={ref} className="flex flex-col gap-4" style={{ height }}>
-        <FirstPlayerPicker rule={firstPlayerRule(slug)} timerHref={timerPreset(slug) ? `/timer/${slug}` : undefined} />
+      <div ref={ref} className="-mt-2 flex flex-col gap-4" style={{ minHeight: height }}>
+        <FirstPlayerPicker
+          rule={firstPlayerRule(slug)}
+          rulebookHref={rulebookPath(slug, undefined, firstPlayerRule(slug)?.page)}
+          teamPlay={teamPlay(slug)}
+          timerHref={timerPreset(slug) ? `/timer/${slug}` : undefined}
+        />
       </div>
     </ScorePadFrame>
   );

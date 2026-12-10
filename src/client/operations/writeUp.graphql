@@ -9,7 +9,11 @@ query WriteUpDraft($id: String!) {
 
 mutation DraftWriteUp($id: String!) {
   draftWriteUp(id: $id) {
-    ...Draft
+    sections {
+      ...DraftedSection
+    }
+    short
+    shortNote
   }
 }
 
@@ -26,8 +30,12 @@ mutation DiscardWriteUp($id: String!) {
 
 fragment Draft on WriteUpDraft {
   sections {
-    heading
-    body
-    unsourced
+    ...DraftedSection
   }
+}
+
+fragment DraftedSection on DraftSection {
+  heading
+  body
+  unsourced
 }

@@ -1,12 +1,15 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { useSavedState } from '../hooks/useSavedState';
 import { MAX_PLAYERS, MIN_PLAYERS, WAYS, clampPlayers, waysFor, type Random, type Way } from '../utils/firstPlayer';
+import { teamName, playerName, teamClass, teamInkClass } from './firstPlayer/panelTypes';
 import { MAX_TEAMS, MIN_TEAMS, clampTeams } from '../utils/turns';
 import Dropdown from './Dropdown';
 import CardsPanel from './firstPlayer/CardsPanel';
 import FingersPanel from './firstPlayer/FingersPanel';
 import PotatoPanel from './firstPlayer/PotatoPanel';
 import WheelPanel from './firstPlayer/WheelPanel';
+import PlayerNames from './PlayerNames';
 import Stepper from './Stepper';
 import { CheckIcon, PeopleIcon, PersonIcon } from './TimerIcons';
 import { menuRowClass } from './timerClasses';
@@ -24,9 +27,16 @@ interface Settings {
   team: boolean;
   players: number;
   teams: number;
+  /** What the players and teams are called, by seat; a blank one reads "Player 3". */
+  names: string[];
+  teamNames: string[];
 }
 
-const DEFAULTS: Settings = { way: 'wheel', team: false, players: 4, teams: 2 };
+const DEFAULTS: Settings = { way: 'wheel', team: false, players: 4, teams: 2, names: [], teamNames: [] };
+
+const NAME_MAX = 24;
+const readNames = (stored: unknown): string[] =>
+  Array.isArray(stored) ? (stored as unknown[]).map((n) => (typeof n === 'string' ? n.slice(0, NAME_MAX) : '')) : [];
 
 function readSettings(stored: unknown): Settings | null {
   const s = stored as Record<string, unknown>;
@@ -39,6 +49,8 @@ function readSettings(stored: unknown): Settings | null {
     team: s.team,
     players,
     teams: clampTeams(s.teams),
+    names: readNames(s.names),
+    teamNames: readNames(s.teamNames),
   };
 }
 
@@ -74,20 +86,27 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
  */
 export default function FirstPlayerPicker({
   rule,
+  rulebookHref,
   timerHref,
+  teamPlay = true,
   random = Math.random,
 }: {
   rule?: FirstPlayerRule;
+  /** The rulebook at the rule's page, which the page chip opens. */
+  rulebookHref?: string;
+  /** False for a game only ever played one by one: the Team choice is then not offered. */
+  teamPlay?: boolean;
   /** The game's timer page, offered after a pick. */
   timerHref?: string;
   random?: Random;
 }) {
   const [settings, setSettings] = useSavedState('first-player', DEFAULTS, readSettings);
   const [round, setRound] = useState(0);
-  const { way, players, teams } = settings;
+  const { way, players, teams, names, teamNames } = settings;
   // A rule that names the team leaves only a player of it to pick.
   const within = rule?.within;
-  const team = within ? false : settings.team;
+  const individualOnly = Boolean(within) || !teamPlay;
+  const team = individualOnly ? false : settings.team;
   const ways = waysFor(players);
   const set = (change: Partial<Settings>) => {
     const next = { ...settings, ...change };
@@ -96,12 +115,18 @@ export default function FirstPlayerPicker({
     setSettings(next);
     setRound(round + 1);
   };
+  // A name is typed into a panel that keeps running: it never restarts one, as a count does.
+  const rename = (list: 'names' | 'teamNames', i: number, value: string) => {
+    const next = Array.from({ length: Math.max(i + 1, settings[list].length) }, (_, j) => settings[list][j] ?? '');
+    next[i] = value;
+    setSettings({ ...settings, [list]: next });
+  };
   const teamCount = team ? teams : 0;
-  const props = { players, teams: teamCount, sound: true, random, timerHref };
+  const props = { players, teams: teamCount, sound: true, random, timerHref, names, teamNames };
   const key = `${way}-${players}-${teamCount}-${round}`;
   return (
     <>
-      <div className={`grid items-center gap-2 ${within ? 'grid-cols-2' : 'grid-cols-3'}`}>
+      <div className={`grid items-center gap-2 ${individualOnly ? 'grid-cols-2' : 'grid-cols-3'}`}>
         <Dropdown label={`Way to pick: ${WAY_NAMES[way]}`} trigger={WAY_NAMES[way]} width="w-full" fill>
           {(close) =>
             ways.map((w) => (
@@ -118,7 +143,7 @@ export default function FirstPlayerPicker({
             ))
           }
         </Dropdown>
-        {!within && (
+        {!individualOnly && (
           <Dropdown
             label={`Who: ${team ? 'Team' : 'Individual'}`}
             trigger={team ? 'Team' : 'Individual'}
@@ -158,27 +183,11 @@ export default function FirstPlayerPicker({
             </span>
           }
           align="right"
-          width="w-64 gap-2 p-3"
+          width="w-72 gap-2 p-3"
           fill
         >
           {() => (
             <>
-              <Row label={within ? 'Players on team' : 'Players'}>
-                <Stepper
-                  value={String(players)}
-                  label="players"
-                  onLess={
-                    players > MIN_PLAYERS
-                      ? () =>
-                          set({
-                            players: clampPlayers(players - 1),
-                            way: waysFor(players - 1).includes(way) ? way : 'wheel',
-                          })
-                      : undefined
-                  }
-                  onMore={players < MAX_PLAYERS ? () => set({ players: clampPlayers(players + 1) }) : undefined}
-                />
-              </Row>
               {team && (
                 <Row label="Teams">
                   <Stepper
@@ -189,14 +198,61 @@ export default function FirstPlayerPicker({
                   />
                 </Row>
               )}
+              <ul className="flex max-h-60 flex-col gap-1.5 overflow-y-auto" aria-label="Names">
+                {team &&
+                  Array.from({ length: teams }, (_, t) => (
+                    <li key={`t${t}`} className="flex">
+                      <input
+                        className={`h-8 w-full min-w-0 rounded-full px-3.5 text-[14px] font-semibold shadow-(--shadow-sm) outline-none placeholder:text-current placeholder:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${teamClass(t)} ${teamInkClass(t, 'text')}`}
+                        type="text"
+                        aria-label={`Team ${'ABCDEF'[t]} name`}
+                        placeholder={teamName([], t)}
+                        value={teamNames[t] ?? ''}
+                        maxLength={NAME_MAX}
+                        onChange={(e) => rename('teamNames', t, e.target.value)}
+                      />
+                    </li>
+                  ))}
+              </ul>
+              <PlayerNames
+                title={within ? 'Players on team' : 'Players'}
+                names={Array.from({ length: players }, (_, i) => names[i] ?? '')}
+                placeholder={(i) => playerName([], i)}
+                onRename={(i, value) => rename('names', i, value)}
+                onRemove={
+                  players > MIN_PLAYERS
+                    ? () =>
+                        set({
+                          players: clampPlayers(players - 1),
+                          way: waysFor(players - 1).includes(way) ? way : 'wheel',
+                        })
+                    : undefined
+                }
+                onAdd={players < MAX_PLAYERS ? () => set({ players: clampPlayers(players + 1) }) : undefined}
+              />
             </>
           )}
         </Dropdown>
       </div>
       {rule && (
-        <div className="flex flex-col gap-1 rounded-xl border border-blue bg-surface px-4 py-3">
-          <span className="text-[12px] text-text2">The rulebook says · p. {rule.page}</span>
-          <b className="text-[16px]">{rule.rule}</b>
+        <div className="flex items-center rounded-xl border border-blue bg-surface pl-4">
+          <b className="min-w-0 flex-1 py-3 text-[16px]">{rule.rule}</b>
+          {/* The page chip of a setup line: blue, at the right, and it opens the rulebook there. */}
+          {rulebookHref ? (
+            <Link
+              to={rulebookHref}
+              aria-label={`Rulebook, page ${rule.page}`}
+              className="flex h-11 w-20 shrink-0 items-center justify-end pr-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue"
+            >
+              <span className="grid h-6 w-16 place-items-center rounded-control bg-blue-bg text-[12px] font-semibold text-blue">
+                p.{rule.page}
+              </span>
+            </Link>
+          ) : (
+            <span className="mr-2 grid h-6 w-16 shrink-0 place-items-center rounded-control bg-blue-bg text-[12px] font-semibold text-blue">
+              p.{rule.page}
+            </span>
+          )}
         </div>
       )}
       {way === 'wheel' && <WheelPanel key={key} {...props} />}

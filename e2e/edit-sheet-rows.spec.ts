@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, nextOperation, refusal, stubOperation } from './fixtures';
 import { LOST_CITIES_DRAFT, LOST_CITIES_REVIEW, movedAnswer } from './games';
 
-// The edit sheet's Long description and Rulebook rows (#456), on Lost Cities
+// The edit sheet's Descriptions and Rulebook rows (#456, #516), on Lost Cities
 // on the shelf with no write-up: Draft, then review, edit and publish or
 // discard; Find, then review, Approve or Turn down; each refusal in the API's
 // words. Nothing runs unless the owner taps it. The API is stubbed by
@@ -50,13 +50,18 @@ test('nothing runs until the owner taps: opening the sheet asks only what is the
     return { startFillIn: RUNNING };
   });
   await open(page);
-  await expect(sheet(page).getByRole('button', { name: 'Draft' })).toBeEnabled();
+  await expect(sheet(page).getByRole('button', { name: 'Generate', exact: true })).toBeEnabled();
   await expect(sheet(page).getByRole('button', { name: 'Find' })).toBeEnabled();
   expect(started).toEqual([]);
 });
 
-test('the owner drafts a long description, edits it and publishes it', async ({ page }) => {
-  await stubOperation(page, 'DraftWriteUp', () => ({ draftWriteUp: { sections: LOST_CITIES_DRAFT } }));
+test('the owner generates both descriptions: the short line fills its field, the long one is edited and published', async ({
+  page,
+}) => {
+  const line = 'Race to lay expedition cards in rising order, and mind the cost of each trip.';
+  await stubOperation(page, 'DraftWriteUp', () => ({
+    draftWriteUp: { sections: LOST_CITIES_DRAFT, short: line, shortNote: null },
+  }));
   let published: unknown = null;
   await stubOperation(page, 'PublishWriteUp', ({ sections }) => {
     published = sections;
@@ -64,8 +69,10 @@ test('the owner drafts a long description, edits it and publishes it', async ({ 
   });
   await open(page);
   const drafting = nextOperation(page, 'DraftWriteUp');
-  await sheet(page).getByRole('button', { name: 'Draft' }).click();
+  await sheet(page).getByRole('button', { name: 'Generate', exact: true }).click();
   expect(await drafting).toEqual({ id: ID });
+  // The one-line description is in its field for review, and nothing is saved until Save.
+  await expect(sheet(page).getByRole('textbox', { name: 'Short description' })).toHaveValue(line);
 
   // The draft opens at once as the text the card will show, its flagged word marked; Edit opens the fields.
   await expect(writeUp(page)).toBeVisible();
@@ -94,7 +101,7 @@ test('a draft waiting is reviewed, kept on Close, and discarded', async ({ page 
   await stubOperation(page, 'DiscardWriteUp', () => ({ discardWriteUp: true }));
   await open(page, { draft: LOST_CITIES_DRAFT });
   await expect(sheet(page).getByText('Draft ready')).toBeVisible();
-  await sheet(page).getByRole('button', { name: 'Review' }).first().click();
+  await sheet(page).getByRole('button', { name: 'Open the long description for Lost Cities' }).click();
   await writeUp(page).getByRole('button', { name: 'Edit' }).click();
   await expect(writeUp(page).getByRole('group', { name: 'Section 1' }).getByLabel('Heading')).toHaveValue(
     'The Expeditions',
@@ -103,24 +110,24 @@ test('a draft waiting is reviewed, kept on Close, and discarded', async ({ page 
   await expect(writeUp(page)).toBeHidden();
   await expect(sheet(page).getByText('Draft ready')).toBeVisible();
 
-  await sheet(page).getByRole('button', { name: 'Review' }).first().click();
+  await sheet(page).getByRole('button', { name: 'Open the long description for Lost Cities' }).click();
   const discarding = nextOperation(page, 'DiscardWriteUp');
   await writeUp(page).getByRole('button', { name: 'Discard draft' }).click();
   expect(await discarding).toEqual({ id: ID });
   await expect(writeUp(page)).toBeHidden();
-  await expect(sheet(page).getByRole('button', { name: 'Draft' })).toBeVisible();
+  await expect(sheet(page).getByRole('button', { name: 'Generate', exact: true })).toBeVisible();
 });
 
 for (const [code, message] of [
   ['SPEND_CAP', "Claude's spend cap is reached."],
   ['NO_RULEBOOK', 'Lost Cities has no rulebook to draft from.'],
 ] as const) {
-  test(`a ${code} refusal shows in the sheet in its own words, with Draft to try again`, async ({ page }) => {
+  test(`a ${code} refusal shows in the sheet in its own words, with Generate to try again`, async ({ page }) => {
     await stubOperation(page, 'DraftWriteUp', () => refusal(409, code, message));
     await open(page);
-    await sheet(page).getByRole('button', { name: 'Draft' }).click();
+    await sheet(page).getByRole('button', { name: 'Generate', exact: true }).click();
     await expect(sheet(page).getByRole('alert')).toHaveText(message);
-    await expect(sheet(page).getByRole('button', { name: 'Draft' })).toBeEnabled();
+    await expect(sheet(page).getByRole('button', { name: 'Generate', exact: true })).toBeEnabled();
   });
 }
 

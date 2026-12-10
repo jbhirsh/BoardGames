@@ -8,8 +8,11 @@ import {
   type FillInRun,
   type RulebookReview,
 } from '../client/fillInApi';
+import { findAwards, type FoundAward } from '../client/adminApi';
 import { draftWriteUp, loadDraft, type DraftSection } from '../client/writeUpApi';
+import { awardsSummary, type OwnAward } from '../utils/awards';
 import type { EditTarget } from '../utils/editTarget';
+import AwardsSheet from './AwardsSheet';
 import Notice from './Notice';
 import PickerSheet from './PickerSheet';
 import RulebookReviewPanel from './RulebookReviewPanel';
@@ -24,8 +27,11 @@ const bigSpinner = (
 );
 
 /** The small pill a row ends in (Draft, Find); 28px drawn, 44px to tap. */
-const pillClass = `flex h-8 flex-none cursor-pointer items-center gap-1.5 rounded-full border border-border bg-transparent px-3 text-[14px] text-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-default disabled:opacity-70 can-hover:hover:not-disabled:bg-bg3 ${tapTargetClass}`;
-const rowClass = 'flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left';
+const pillClass = `flex h-8 w-30 flex-none cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border bg-transparent px-3 text-[14px] text-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-default disabled:opacity-70 can-hover:hover:not-disabled:bg-bg3 ${tapTargetClass}`;
+const rowClass = 'flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left';
+// A row with something to open is tapped anywhere (the chevron is its keyboard and screen-reader way in).
+const openRowClass = 'cursor-pointer can-hover:hover:bg-bg3/50';
+const chevronClass = `-mr-2 flex size-8 flex-none items-center justify-center text-text3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass}`;
 const labelClass = 'text-[14px] text-text';
 const stateClass = 'block truncate text-[12px] text-text2';
 
@@ -69,6 +75,12 @@ const magnifier = (
   </svg>
 );
 
+const chevron = (
+  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="size-4 flex-none text-text3">
+    <path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+  </svg>
+);
+
 const check = (
   <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="mr-1 inline size-3.5 text-ok-fg">
     <path d="M3.5 8.5 6.5 11.5 12.5 4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
@@ -76,18 +88,32 @@ const check = (
 );
 
 /**
- * The Long description row of the edit sheet (#456): where the game's
- * write-up stands, and Draft, which has Claude write one from its rulebook
- * and description on the owner's tap, never on its own. A draft waiting, or
- * one just written, opens in WriteUpSheet, which publishes it or throws it
- * away. Read once, when the sheet opens.
+ * The Descriptions row of the edit sheet (#516, which replaced #456's Long
+ * description row): where the game's long write-up stands, and Generate,
+ * which has Claude write the long description and the one-line one together
+ * on the owner's tap, never on its own. The one-line description goes to
+ * `onShort` (the sheet's Short description field, unsaved until Save); the
+ * long one opens in WriteUpSheet, which publishes it or throws it away. The
+ * row itself opens the long description (a draft, else the published one),
+ * with no View button. Read once, when the sheet opens.
  */
-export function LongDescriptionRow({ target, onPublished }: { target: EditTarget; onPublished: () => void }) {
+export function DescriptionsRow({
+  target,
+  onPublished,
+  onShort,
+}: {
+  target: EditTarget;
+  onPublished: () => void;
+  onShort: (line: string) => void;
+}) {
   const [draft, setDraft] = useState<DraftSection[] | null>(null);
   const [drafting, setDrafting] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [published, setPublished] = useState(target.hasWriteUp);
+  // The published sections the row opens: the game's, until the owner publishes new ones here.
+  const [writeUp, setWriteUp] = useState<DraftSection[]>(() => target.writeUp.map((s) => ({ ...s, unsourced: [] })));
   const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
 
   useEffect(() => {
     const abort = new AbortController();
@@ -102,64 +128,101 @@ export function LongDescriptionRow({ target, onPublished }: { target: EditTarget
   const run = async () => {
     setDrafting(true);
     setError(null);
+    setNote(null);
     const result = await draftWriteUp(target.id);
     setDrafting(false);
     if (!result.ok) return setError(result.error);
-    setDraft(result.data);
+    setDraft(result.data.sections);
+    if (result.data.short) onShort(result.data.short);
+    else if (result.data.shortNote) setNote(`${result.data.shortNote}, so the short description is as it was`);
     setReviewing(true);
   };
 
+  // What opens: the waiting draft, else the published write-up (the sheet edits and publishes it again).
+  const opens = draft ?? (published && writeUp.length > 0 ? writeUp : null);
+  const openLong: { name: string; onClick: () => void } | null =
+    opens && !drafting
+      ? { name: `Open the long description for ${target.name}`, onClick: () => setReviewing(true) }
+      : null;
   let state: ReactNode = 'Not written';
   if (drafting) state = 'Drafting…';
   else if (draft) state = 'Draft ready';
   else if (published) state = <>{check}Written</>;
   return (
     <>
-      <div className={rowClass}>
+      <div
+        role="presentation"
+        className={`${rowClass}${openLong ? `${openRowClass}` : ''}`}
+        onClick={openLong?.onClick}
+      >
         {docIcon}
         <div className="min-w-0 flex-1">
-          <span className={labelClass}>Long description</span>
+          <span className={labelClass}>Descriptions</span>
           <span className={stateClass} role="status">
             {state}
           </span>
         </div>
-        {draft && !drafting ? (
-          <button type="button" className={pillClass} aria-haspopup="dialog" onClick={() => setReviewing(true)}>
-            Review
-          </button>
-        ) : drafting ? (
+        {drafting ? (
           // A button still, aria-disabled and not removed or disabled: a button that goes drops focus to the
           // page, so the review that opens when the draft arrives would hand focus back to nothing on close.
           <button
             type="button"
             className={`flex size-8 flex-none cursor-wait items-center justify-center text-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass}`}
             aria-disabled="true"
-            aria-label="Drafting"
+            aria-label="Generating"
           >
             {bigSpinner}
           </button>
         ) : (
-          <button type="button" className={`${pillClass} pt-[1.5px] pr-3.5`} onClick={() => void run()}>
+          <button
+            type="button"
+            className={pillClass}
+            onClick={(e) => {
+              e.stopPropagation();
+              void run();
+            }}
+          >
             {sparkle}
-            {published ? 'Redraft' : 'Draft'}
+            {draft || published ? 'Regenerate' : 'Generate'}
+          </button>
+        )}
+        {openLong && (
+          <button
+            type="button"
+            className={chevronClass}
+            aria-haspopup="dialog"
+            aria-label={openLong.name}
+            onClick={(e) => {
+              e.stopPropagation();
+              openLong.onClick();
+            }}
+          >
+            {chevron}
           </button>
         )}
       </div>
+      {note && (
+        <div className="px-3 pb-3">
+          <Notice tone="info">{note}</Notice>
+        </div>
+      )}
       {error && (
         <div className="px-3 pb-3">
           <Notice tone="error">{error}</Notice>
         </div>
       )}
-      {reviewing && draft && (
+      {reviewing && opens && (
         <WriteUpSheet
           gameId={target.id}
           name={target.name}
           img={target.img}
-          draft={draft}
+          draft={opens}
+          published={draft === null}
           toolsNote={null}
           hasToolIdeas={target.place !== 'wanted'}
-          onPublished={() => {
+          onPublished={(sections) => {
             setDraft(null);
+            setWriteUp(sections);
             setPublished(true);
             setReviewing(false);
             onPublished();
@@ -176,15 +239,18 @@ export function LongDescriptionRow({ target, onPublished }: { target: EditTarget
   );
 }
 
+/** How long a running search waits before the sheet asks the site how it is getting on. */
+const RUN_LOOK_MS = 10_000;
+
 /** What the Find row knows of a run it couldn't read. */
 const NO_RUN: FillInRun = { available: true, state: 'none', jobs: [], url: null };
 
 /**
  * The Rulebook row of the edit sheet (#456): Find has Claude search the web
- * for the game's rulebook (a run on GitHub, about 6¢), and what it found
+ * for the game's rulebook (a run on the site's own function, about 6¢), and what it found
  * opens as a review to Approve (which publishes it) or Turn down (which only
- * closes it). The owner's tap starts each; nothing runs on its own. Read once,
- * when the sheet opens. A game that has a rulebook shows its size.
+ * closes it). The owner's tap starts each; nothing runs on its own. Read when
+ * the sheet opens, then again every RUN_LOOK_MS while a search is running. A game that has a rulebook shows its size.
  */
 export function RulebookRow({ target }: { target: EditTarget }) {
   const [run, setRun] = useState<FillInRun | null>(null);
@@ -194,7 +260,7 @@ export function RulebookRow({ target }: { target: EditTarget }) {
   const [error, setError] = useState<string | null>(null);
   const [published, setPublished] = useState(false);
 
-  // The run is read when the sheet opens: nothing polls.
+  // The run is read when the sheet opens, and again every RUN_LOOK_MS while one is working.
   useEffect(() => {
     const abort = new AbortController();
     void loadRun(target.id, abort.signal).then((result) => {
@@ -207,6 +273,26 @@ export function RulebookRow({ target }: { target: EditTarget }) {
     });
     return () => abort.abort();
   }, [target.id]);
+
+  // A run takes a few minutes and ends on the site's side, so while one is going the sheet asks again: it
+  // shows the result when it lands, never a spinner that waits for the sheet to be reopened.
+  const [looks, setLooks] = useState(0);
+  const running = run?.state === 'running';
+  useEffect(() => {
+    if (!running) return;
+    const abort = new AbortController();
+    const timer = setTimeout(() => {
+      void loadRun(target.id, abort.signal).then((result) => {
+        if (abort.signal.aborted) return;
+        if (result.ok) setRun(result.data);
+        setLooks((n) => n + 1);
+      });
+    }, RUN_LOOK_MS);
+    return () => {
+      abort.abort();
+      clearTimeout(timer);
+    };
+  }, [running, looks, target.id]);
 
   const previewed = run?.state === 'succeeded' && run.jobs.some((j) => j.name === 'preview' && j.state === 'succeeded');
   useEffect(() => {
@@ -254,6 +340,15 @@ export function RulebookRow({ target }: { target: EditTarget }) {
   const size = target.rulesBytes === undefined ? '' : ` · ${(target.rulesBytes / 1048576).toFixed(1)} MB`;
   // Why a search failed, in the job's own words, when it left any.
   const why = run?.state === 'failed' ? run.jobs.find((j) => j.state === 'failed')?.summary : null;
+  const rulesHref = target.rules;
+  const openBook =
+    rulesHref && !going
+      ? {
+          name: `Open the rulebook for ${target.name}`,
+          href: rulesHref,
+          open: () => window.open(rulesHref, '_blank', 'noopener,noreferrer'),
+        }
+      : null;
   let state: ReactNode = 'None';
   if (published) state = 'Publishing…';
   else if (going) state = <span className="sr-only">Searching…</span>;
@@ -268,7 +363,7 @@ export function RulebookRow({ target }: { target: EditTarget }) {
     );
   return (
     <>
-      <div className={rowClass}>
+      <div role="presentation" className={`${rowClass}${openBook ? `${openRowClass}` : ''}`} onClick={openBook?.open}>
         {bookIcon}
         <div className="min-w-0 flex-1">
           <span className={labelClass}>Rulebook</span>
@@ -277,36 +372,46 @@ export function RulebookRow({ target }: { target: EditTarget }) {
           </span>
         </div>
         {review && !going ? (
-          <button type="button" className={pillClass} aria-haspopup="dialog" onClick={() => setReviewing(true)}>
+          <button
+            type="button"
+            className={pillClass}
+            aria-haspopup="dialog"
+            onClick={(e) => {
+              e.stopPropagation();
+              setReviewing(true);
+            }}
+          >
             Review
           </button>
         ) : going ? (
           <span className="flex size-8 flex-none items-center justify-center text-blue">{bigSpinner}</span>
         ) : (
           !published && (
-            <>
-              {target.rules && (
-                <a
-                  className={pillClass}
-                  href={target.rules}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label={`View the rulebook for ${target.name}`}
-                >
-                  View
-                </a>
-              )}
-              <button
-                type="button"
-                className={`${pillClass} pr-3.5`}
-                disabled={run === null || !run.available}
-                onClick={() => void find()}
-              >
-                {magnifier}
-                {target.rules ? 'Find again' : 'Find'}
-              </button>
-            </>
+            <button
+              type="button"
+              className={pillClass}
+              disabled={run === null || !run.available}
+              onClick={(e) => {
+                e.stopPropagation();
+                void find();
+              }}
+            >
+              {magnifier}
+              {target.rules ? 'Find again' : 'Find'}
+            </button>
           )
+        )}
+        {openBook && (
+          <a
+            className={chevronClass}
+            href={openBook.href}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={openBook.name}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {chevron}
+          </a>
         )}
       </div>
       {run?.available === false && (
@@ -329,6 +434,138 @@ export function RulebookRow({ target }: { target: EditTarget }) {
             onTurnDown={() => void settle(turnDownRulebook, review.hash, false)}
           />
         </PickerSheet>
+      )}
+    </>
+  );
+}
+
+const trophyIcon = (
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={iconClass}>
+    <path
+      d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H5v2a3 3 0 0 0 3 3M16 6h3v2a3 3 0 0 1-3 3M12 14v4M8.5 20h7"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+/**
+ * The Awards row of the edit sheet: how many honours the game has, and Generate,
+ * which has Claude (with web search, a few cents a tap) look for ones
+ * BoardGameGeek lacks, on the owner's tap only. The row opens AwardsSheet, which
+ * lists every honour: the owner's own (removable, and Add award) and
+ * BoardGameGeek's (read-only). What Generate finds waits there, ticked, to add;
+ * nothing is saved until the edit sheet's Save. Generate needs the game's
+ * BoardGameGeek match saved first, as the search runs on the saved game.
+ */
+export function AwardsRow({
+  target,
+  own,
+  onChange,
+  matched,
+  canGenerate,
+  thisYear,
+}: {
+  target: EditTarget;
+  /** The owner's awards as the sheet holds them (unsaved edits included). */
+  own: readonly OwnAward[];
+  onChange: (own: OwnAward[]) => void;
+  /** Whether the game has a BoardGameGeek match (saved or just picked): awards are kept under its id. */
+  matched: boolean;
+  /** Whether Generate can run: it searches the saved game, so a match picked in this sheet has to be saved first. */
+  canGenerate: boolean;
+  thisYear: number;
+}) {
+  const [open, setOpen] = useState(false);
+  const [found, setFound] = useState<FoundAward[] | null>(null);
+  const [generating, setGenerating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // BoardGameGeek's honours, newest first, with the owner's edited list in place of the saved one.
+  const bgg = (target.awards ?? []).filter((a) => !a.own).sort((a, b) => (b.year ?? 0) - (a.year ?? 0));
+  const all = [...bgg, ...own];
+
+  const run = async () => {
+    setGenerating(true);
+    setError(null);
+    const result = await findAwards(target.id);
+    setGenerating(false);
+    if (!result.ok) return setError(result.error);
+    setFound(result.data);
+    setOpen(true);
+  };
+
+  const state: ReactNode = generating ? 'Looking…' : matched ? awardsSummary(all) : 'Match on BoardGameGeek first';
+  return (
+    <>
+      <div
+        role="presentation"
+        className={`${rowClass}${matched ? `${openRowClass}` : ''}`}
+        onClick={() => !generating && matched && setOpen(true)}
+      >
+        {trophyIcon}
+        <div className="min-w-0 flex-1">
+          <span className={labelClass}>Awards</span>
+          <span className={stateClass} role="status">
+            {state}
+          </span>
+        </div>
+        {generating ? (
+          <button
+            type="button"
+            className={`flex size-8 flex-none cursor-wait items-center justify-center text-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass}`}
+            aria-disabled="true"
+            aria-label="Generating"
+          >
+            {bigSpinner}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={pillClass}
+            aria-label="Generate awards"
+            disabled={!canGenerate}
+            onClick={(e) => {
+              e.stopPropagation();
+              void run();
+            }}
+          >
+            {sparkle}
+            Generate
+          </button>
+        )}
+        <button
+          type="button"
+          className={chevronClass}
+          aria-haspopup="dialog"
+          aria-label={`Open the awards for ${target.name}`}
+          disabled={generating || !matched}
+          onClick={(e) => {
+            e.stopPropagation();
+            setOpen(true);
+          }}
+        >
+          {chevron}
+        </button>
+      </div>
+      {error && (
+        <div className="px-3 pb-3">
+          <Notice tone="error">{error}</Notice>
+        </div>
+      )}
+      {open && (
+        <AwardsSheet
+          name={target.name}
+          own={own}
+          bgg={bgg}
+          found={found}
+          thisYear={thisYear}
+          onChange={onChange}
+          onDismissFound={() => setFound(null)}
+          onClose={() => setOpen(false)}
+        />
       )}
     </>
   );

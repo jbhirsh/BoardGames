@@ -17,9 +17,11 @@ describe('findGame', () => {
 });
 
 describe('opensRulesPage', () => {
-  it('opens every game with a rulebook, and none without', () => {
+  it('opens every game with a rulebook or on its way, and none else', () => {
     for (const game of COLLECTION) {
-      expect(opensRulesPage(game.slug, LOADED), game.slug).toBe(rulebooks(game).length > 0);
+      expect(opensRulesPage(game.slug, LOADED), game.slug).toBe(
+        rulebooks(game).length > 0 || game.arriving !== undefined,
+      );
     }
   });
 

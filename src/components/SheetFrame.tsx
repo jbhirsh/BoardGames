@@ -1,37 +1,126 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { useModalSheet } from '../hooks/useModalSheet';
+import { useSheetDismiss } from '../hooks/useSheetDismiss';
 import Backdrop from './Backdrop';
+import { tapTargetClass } from './sharedClasses';
+
+interface Props {
+  /** Names the dialog for assistive tech when the heading alone is not the name ("Edit Root" under a title "Edit game"). */
+  label?: string;
+  /** The heading: Title case, 22px, with the ✕ on its right. Left out, the sheet draws its own header and `bare` is set. */
+  title?: string;
+  onClose: () => void;
+  /** Pinned under the scrolling body (Done, Save and the like). */
+  footer?: ReactNode;
+  /** `md` (480px) or `lg` (640px) from `sm` up; a phone's sheet is always full width. */
+  size?: 'md' | 'lg';
+  /** The sheet draws its own header and padding inside; only the shell, backdrop and keyboard handling are shared. */
+  bare?: boolean;
+  /** A call is running: the dialog says so to assistive tech. */
+  busy?: boolean;
+  /** A dialog in the middle of the screen on a phone too (the players pop-up), not a sheet rising from the bottom. */
+  centered?: boolean;
+  /** Extra classes on the panel (a bare sheet's own padding and gap). */
+  className?: string;
+  children: ReactNode;
+}
+
+const panelClass =
+  'relative flex max-h-[88dvh] w-full flex-col overflow-hidden border border-border bg-surface shadow-(--shadow-dialog)';
+
+/** The ✕ every sheet closes with: 24px, a 44px tap area, top right. */
+function SheetClose({ label, onClick, className = '' }: { label: string; onClick: () => void; className?: string }) {
+  return (
+    <button
+      type="button"
+      className={`flex size-6 flex-none cursor-pointer items-center justify-center rounded-full bg-bg2 text-text2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass} ${className}`}
+      aria-label={label}
+      onClick={onClick}
+    >
+      <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="size-3.5">
+        <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      </svg>
+    </button>
+  );
+}
 
 /**
- * The frame the poll's sheets share (Start a poll, Who's voting, Add a game):
- * a sheet rising from the bottom of a phone and a centred dialog from `sm`
- * up, over a backdrop, as BggMatchSheet is, with the same
- * keyboard handling (Escape and focus, useModalSheet); focus goes back to what
- * opened it when it closes.
+ * The one shell every sheet and pop-up shares: a sheet rising from the bottom
+ * of a phone and a centred dialog from `sm` up, over a backdrop, with the
+ * keyboard handling (Escape, focus held and returned, useModalSheet). Given a
+ * `title` it draws the header (22px heading, ✕), scrolls the body and pins a
+ * `footer`; a `bare` sheet draws its own inside the same shell.
  */
 export default function SheetFrame({
   label,
+  title,
   onClose,
+  footer,
+  size = 'md',
+  bare = false,
+  busy,
+  centered = false,
+  className = '',
   children,
-}: {
-  label: string;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  const ref = useModalSheet(onClose);
+}: Props) {
+  // A tap on ✕, the backdrop or Escape closes at once; a swipe, drag or wheel pull slides the sheet away first.
+  const { modalRef, panelRef, scrollRef, mouseDrag, onTransitionEnd } = useSheetDismiss(onClose, {
+    animated: false,
+    drag: !bare,
+  });
+  const titleId = useId();
+  const width = centered
+    ? 'max-w-90 rounded-panel'
+    : `rounded-t-panel sm:rounded-panel ${size === 'lg' ? 'sm:max-w-160' : 'sm:max-w-120'}`;
   return createPortal(
-    <div className="fixed inset-0 z-1000 flex items-end justify-center sm:items-center sm:p-6">
+    <div
+      className={`fixed inset-0 z-1000 flex justify-center ${centered ? 'items-center p-6' : 'items-end sm:items-center sm:p-6'}`}
+    >
       <Backdrop onClick={onClose} />
       <div
-        ref={ref}
+        ref={(el) => {
+          modalRef.current = el;
+          panelRef.current = el;
+        }}
+        {...mouseDrag}
+        onTransitionEnd={onTransitionEnd}
         role="dialog"
         aria-modal="true"
         aria-label={label}
+        aria-labelledby={label === undefined && title !== undefined ? titleId : undefined}
+        aria-busy={busy}
         tabIndex={-1}
-        className="relative flex max-h-[85dvh] w-full flex-col gap-4 overflow-y-auto overscroll-contain rounded-t-panel border border-border bg-surface p-5 pb-7 shadow-(--shadow-dialog) sm:max-w-120 sm:rounded-panel"
+        className={`${panelClass} ${width} ${bare ? `overflow-y-auto overscroll-contain ${className}` : ''}`}
       >
-        {children}
+        {bare ? (
+          children
+        ) : (
+          <>
+            {!centered && (
+              <span
+                data-sheet-grab
+                className="mx-auto mt-2 h-1 w-9 flex-none rounded-full bg-border2 sm:hidden"
+                aria-hidden="true"
+              />
+            )}
+            {title !== undefined && (
+              <div data-sheet-grab className="flex h-12 flex-none items-center justify-between px-5 pt-1">
+                <h3 id={titleId} className="text-[22px] leading-[1.2] font-bold text-dark">
+                  {title}
+                </h3>
+                <SheetClose label={`Close ${title}`} onClick={onClose} />
+              </div>
+            )}
+            <div
+              ref={scrollRef}
+              data-sheet-scroll
+              className={`flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 pt-2 pb-5 ${className}`}
+            >
+              {children}
+            </div>
+            {footer !== undefined && <div className="flex-none border-t border-border px-5 pt-3 pb-6">{footer}</div>}
+          </>
+        )}
       </div>
     </div>,
     document.body,

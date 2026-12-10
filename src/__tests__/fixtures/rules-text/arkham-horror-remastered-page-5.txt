@@ -1,0 +1,222 @@
+5
+11. Gain Fixed Possessions
+Each player gains the possessions listed under the “Fixed
+Possessions” header on the back of their investigator sheet,
+searching the relevant decks for specific cards. Then,
+shuffle all decks that contain randomized cards.
+12. Gain Random Possessions
+Each player draws cards from the decks indicated under
+the “Random Possessions” header on the back of their
+investigator sheet and gains them; if an investigator has an
+ability that can be used during setup, they can use it here.
+13. Place Investigators
+Each player finds the investigator stand that matches
+their investigator and places it on the game board location
+listed under the “Home” header on the back of their
+investigator sheet.
+14. Set Up Investigator Dashboards
+Each player slides their investigator
+sheet into their investigator dashboard.
+They place their sanity and stamina
+cubes into the starting notches of the
+sanity and stamina track, respectively.
+These notches are also indicated by a
+diamond shape in their background.
+Place the black maximum sanity and
+maximum stamina cubes one notch
+above the sanity and stamina cubes. If
+an investigator begins the game with
+a card that increases their maximum
+sanity or stamina, make additional
+adjustments the initial setup.
+Each player determines their starting attributes by placing
+one attribute cube into a notch of their choice in each of
+the three attribute columns. Each cube determines the
+value of the attribute to its left and its right, with higher
+numbers indicating a greater number of dice rolled—and
+thus a greater chance of success—and lower numbers
+indicated a lesser number of dice rolled.
+15. Resolve Starting Mythos Card
+The lead investigator draws the top
+card of the mythos deck and resolves it
+as detailed in the “Phase IV: Mythos”
+section on page 21; if the drawn
+Mythos card has the Rumor trait or there
+is not a gate pictured in its upper-left
+corner, discard it and draw again.
+16. Begin The Game
+The players are now ready to begin the
+game.
+Mythos Card
+1
+2
+3
+4
+6
+5
+4
+3
+5
+4
+3
+25
+4
+3
+2
+6
+5
+4
+33
+2
+1
+0
+S
+P
+E
+E
+D
+S
+N
+E
+A
+K
+F
+I
+G
+H
+T
+W
+I
+L
+L
+L
+O
+R
+E
+L
+U
+C
+K
+F
+O
+C
+U
+S
+1
+You can look at the bottom card of
+the common item, unique item, or
+spell deck.
+When you gain a random common
+item, unique item, or spell, you may
+draw from either the top or bottom
+of the deck; this ability can be used
+during setup.
+Scrounge
+the Drifter
+“Ashcan” Pete
+Investigator Sheet Back11x3x3
+x1x1 x1x1
+x1x1
+FIXED
+POSSESSIONS
+RANDOM
+POSSESSIONS
+HOME
+Duke
+THE STORY SO FAR…
+When you’ve lived on the streets as long as
+Pete has, you see things. Things that would
+drive braver men screaming into the night.
+But you also learn to be quiet, to stay hidden,
+and to play stupid if all else fails. It also helps
+to have a good dog, like Duke, to scare away
+the meaner elements of the street.
+Unfortunately, this time, Pete can’t hide,
+and there’s nothing Duke can do to protect
+him. His nightmares have been growing
+steadily worse over the last month, driving
+him all the way here...to Arkham. Even
+the whiskey isn’t helping much anymore.
+Soon, he won’t be able to sleep at all. Still,
+there are always opportunities for a man who knows how to stay
+quiet...as long as he isn’t too picky.
+River Docks
+the Drifter
+“Ashcan” Pete
+1
+2
+3
+4
+6
+5
+4
+3
+5
+4
+3
+25
+4
+3
+2
+6
+5
+4
+33
+2
+1
+0
+S
+P
+E
+E
+D
+S
+N
+E
+A
+K
+F
+I
+G
+H
+T
+W
+I
+L
+L
+L
+O
+R
+E
+L
+U
+C
+K
+F
+O
+C
+U
+S
+1
+You can look at the bottom card of
+the common item, unique item, or
+spell deck.
+When you gain a random common
+item, unique item, or spell, you may
+draw from either the top or bottom
+of the deck; this ability can be used
+during setup.
+Scrounge
+the Drifter
+“Ashcan” Pete
+Max
+Sanity
+Cube
+Sanity
+Cube
+Max
+Stamina
+Cube
+Attribute Cubes
+Stamina
+CubeWORK IN PROGRESS

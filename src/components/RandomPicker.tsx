@@ -204,7 +204,7 @@ export default function RandomPicker({
               ) : (
                 <span className="mx-auto mb-3.5 block size-30 rounded-[14px] bg-bg2" aria-hidden="true" />
               )}
-              <div className="mb-1.5 font-display text-[22px] font-bold tracking-[-0.3px] text-dark">
+              <div className="pick-name mb-1.5 text-[22px] font-bold tracking-[-0.3px] text-dark">
                 {spinning ? current.name : playName}
               </div>
               {sub && (
@@ -251,7 +251,7 @@ export default function RandomPicker({
                   ) : (
                     // A game with no rulebook of its own (one the owner moved
                     // on the site) has no rules page to open: the web search
-                    // its Rules button makes, as RulesLink does.
+                    // the picker's View rules makes instead.
                     <ExternalLink className={viewRulesClass} href={rulesURL(current.name)}>
                       View rules
                     </ExternalLink>

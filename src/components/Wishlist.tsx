@@ -19,17 +19,14 @@ import { useWishlistItems } from '../context/useWishlistItems';
 import { useWishlistVotes } from '../hooks/useWishlistVotes';
 import { useKeepSectionInView } from '../hooks/useKeepSectionInView';
 import { useIsPhone } from '../hooks/useIsPhone';
-import { useCopyLink } from '../hooks/useCopyLink';
 import { groupItems, isGrouped, type WishlistGroup } from '../utils/filterGames';
-import { buildShareUrl } from '../utils/filterUrl';
-import { initialFilterState } from '../data/initialFilterState';
+import { collapseWith, indexFamilies, type FamilyIndex } from '../utils/wishFamilies';
+import { wishFamilies } from '../hooks/useWishPager';
 import { goToSuggest } from '../client/suggest';
-import { DoneIcon, ShareIcon } from './Icons';
 import {
   cardGridClass,
   wishGroupClass,
   groupHeadingClass,
-  iconButtonClass,
   pickButtonClass,
   pickHeaderClass,
   sectionCountClass,
@@ -40,7 +37,7 @@ import {
 } from './sharedClasses';
 
 /**
- * The "We want" view: the static wishlist plus approved friend suggestions,
+ * The "Wishlist" view: the static wishlist plus approved friend suggestions,
  * run through the same filter bar as the collection. The body mounts once
  * the suggestions have loaded, because the votes hook needs its id set
  * fixed for life; until then only the header shows, with the
@@ -53,56 +50,21 @@ import {
  * wishlist's alone; the filter orders it A→Z and this puts the most voted
  * first, and the other list, or a s=votes link without c=want, falls back
  * to the default sort), a line under the heading saying what a vote does,
- * and on the heading's line Share wishlist (/?c=want, through useCopyLink)
- * and Suggest a game, which jumps to the form at the bottom. On a phone the
- * heading's line ends in two quiet icon buttons, Share and the rows-or-cards
- * switch (ViewFlip), and Suggest a game and Own/Want are in the bar along
- * the bottom (PhoneNav).
+ * and on the heading's line Suggest a game, which jumps to the form at the
+ * bottom. On a phone the heading's line ends in the rows-or-cards switch
+ * (ViewFlip), and Suggest a game and Own/Want are in the bar along the bottom
+ * (PhoneNav). The wishlist's link is the address bar's (/?c=want).
  */
 export default function Wishlist({ hidden = false }: { hidden?: boolean }) {
   const { items, loaded, failed, reload } = useWishlistItems();
   const isPhone = useIsPhone();
-  const filtered = useFilteredWishlist();
+  // One entry a family: Wyrmspan and Dragon Academy are pages of Wingspan's.
+  const filteredGames = useFilteredWishlist();
+  // The index holds whatever the filters or the sort do, so the families' props stay the same and a card they leave alone is not redrawn.
+  const index = useMemo(() => indexFamilies(items), [items]);
+  const filtered = useMemo(() => collapseWith(filteredGames, index).items, [filteredGames, index]);
   const sectionRef = useRef<HTMLElement>(null);
   useKeepSectionInView(sectionRef, !hidden);
-  // The Share link's copy, with the wishlist's own URL: /?c=want, none of
-  // the filters, so a friend sees every entry.
-  const { copied, copy } = useCopyLink();
-  const shareLink = () => copy(buildShareUrl({ ...initialFilterState, collection: 'want' }, window.location.origin));
-  // data-label sizes the button to its longer label, so "Copied!" doesn't
-  // shrink it (an invisible ::before holding it, in the label's grid cell).
-  // On a phone, an icon, which turns to a tick and "Copied" for a moment.
-  const share = isPhone ? (
-    <button
-      type="button"
-      className={iconButtonClass}
-      aria-label="Share wishlist"
-      title="Share wishlist"
-      onClick={shareLink}
-    >
-      {copied ? (
-        <>
-          <DoneIcon />
-          <span className="text-ok-fg">Copied</span>
-        </>
-      ) : (
-        <ShareIcon />
-      )}
-    </button>
-  ) : (
-    // The longer label, invisible, in the same cell as the one showing, so
-    // "Copied!" keeps the button's width. The "/ ''" keeps it out of the
-    // button's accessible name.
-    <button
-      type="button"
-      className="inline-grid h-8.5 cursor-pointer place-items-center rounded-control border border-border2 bg-surface px-3.5 text-[14px] font-semibold whitespace-nowrap text-text [transition:background_0.15s,border-color_0.15s] before:invisible before:content-[attr(data-label)/''] before:[grid-area:1/1] can-hover:hover:border-border-hover can-hover:hover:bg-bg2"
-      data-label="Share wishlist"
-      onClick={shareLink}
-    >
-      <span className="[grid-area:1/1]">{copied ? 'Copied!' : 'Share wishlist'}</span>
-    </button>
-  );
-
   return (
     <section
       className="wishlist scroll-mt-(--thead-top,91px)"
@@ -127,26 +89,15 @@ export default function Wishlist({ hidden = false }: { hidden?: boolean }) {
         {/* The wishlist's counterpart to the collection's Pick for us, on
             the heading's line: the form sits below every entry. */}
         {loaded && !isPhone && (
-          <div className="flex items-center gap-2">
-            {share}
-            <button type="button" className={`pick-btn ${pickButtonClass} ${pickHeaderClass}`} onClick={goToSuggest}>
-              Suggest a game
-            </button>
-          </div>
+          <button type="button" className={`pick-btn ${pickButtonClass} ${pickHeaderClass}`} onClick={goToSuggest}>
+            Suggest a game
+          </button>
         )}
-        <span className="sr-only" aria-live="polite" aria-atomic="true">
-          {copied ? 'Link copied to clipboard' : ''}
-        </span>
         <div className={sectionSwitchClass}>
           {!isPhone && <CollectionToggle />}
-          {loaded && isPhone && share}
           {isPhone ? <ViewFlip /> : <ViewToggle />}
         </div>
       </div>
-      {/* What a vote does, for the friend a shared link brought here. */}
-      <p className="-mt-1 mb-4 text-[14px] leading-normal text-pretty text-text2 sm:-mt-3.5 sm:mb-6">
-        Heart the games you'd play. The top pick is what we buy next.
-      </p>
       {failed ? (
         // No answer and none saved: say so, rather than an empty list that
         // reads as no games, or as none matching the filters.
@@ -154,7 +105,7 @@ export default function Wishlist({ hidden = false }: { hidden?: boolean }) {
           The wishlist didn't load. Check the connection, then try again.
         </Notice>
       ) : loaded ? (
-        <WishlistBody items={items} filtered={filtered} isPhone={isPhone} />
+        <WishlistBody items={items} filtered={filtered} pagesOf={index.pagesOf} isPhone={isPhone} />
       ) : (
         // A first visit's, while the games query is out: grey cards.
         <LoadingCards label="Loading the wishlist" />
@@ -166,16 +117,20 @@ export default function Wishlist({ hidden = false }: { hidden?: boolean }) {
 function WishlistBody({
   items,
   filtered,
+  pagesOf,
   isPhone,
 }: {
   items: WishlistItem[];
   filtered: WishlistItem[];
+  pagesOf: FamilyIndex['pagesOf'];
   isPhone: boolean;
 }) {
   const { state } = useFilterResults();
   const { admin } = useAuth();
   const ids = useMemo(() => items.map((w) => w.id), [items]);
   const { counts, myVotes, toggle, loaded } = useWishlistVotes(ids);
+  // Built once a vote, so an entry a sort only moves is not redrawn.
+  const families = useMemo(() => wishFamilies(pagesOf, counts, myVotes), [pagesOf, counts, myVotes]);
 
   // The order by votes is taken once and held: when the counts first load,
   // the sort changes or the filtered list does, but not on a vote, so the
@@ -217,6 +172,7 @@ function WishlistBody({
             <WishlistCard
               key={item.id}
               item={item}
+              family={families.get(item.id)}
               headingLevel={grouped ? 4 : 3}
               voteCount={counts[item.id] ?? 0}
               voted={myVotes.has(item.id)}
@@ -236,9 +192,23 @@ function WishlistBody({
       ) : state.view === 'grid' ? (
         renderGrid()
       ) : isPhone ? (
-        <WishlistPhoneListView groups={groups} counts={counts} myVotes={myVotes} onVote={toggle} disabled={!loaded} />
+        <WishlistPhoneListView
+          groups={groups}
+          families={families}
+          counts={counts}
+          myVotes={myVotes}
+          onVote={toggle}
+          disabled={!loaded}
+        />
       ) : (
-        <WishlistListView groups={groups} counts={counts} myVotes={myVotes} onVote={toggle} disabled={!loaded} />
+        <WishlistListView
+          groups={groups}
+          families={families}
+          counts={counts}
+          myVotes={myVotes}
+          onVote={toggle}
+          disabled={!loaded}
+        />
       )}
       <SuggestForm />
     </>

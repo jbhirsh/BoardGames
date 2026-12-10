@@ -28,14 +28,8 @@ describe('poll.html', () => {
     expect(meta(poll, 'name', 'referrer')).toBe('no-referrer');
   });
 
-  it("is the app's own page otherwise: the same body, theme script, manifest and fonts", () => {
+  it("is the app's own page otherwise: the same body and manifest", () => {
     expect(body(poll)).toBe(body(index));
-    for (const shared of [
-      'rel="manifest"',
-      'name="theme-color"',
-      "localStorage.getItem('gameroom:theme')",
-      'playfair-display-latin.woff2',
-    ])
-      expect(poll).toContain(shared);
+    for (const shared of ['rel="manifest"', 'name="theme-color"']) expect(poll).toContain(shared);
   });
 });

@@ -36,18 +36,19 @@ describe('KeywordsDropdown', () => {
     expect(within(pill).getByText('Keywords')).toHaveClass('font-semibold', 'text-text');
   });
 
-  it('counts one keyword in the singular and several in the plural, set apart from the word', () => {
+  it('counts one keyword in the singular and several in the plural, as a light circle', () => {
     const one = renderPill({}, '/?k=word');
     expect(one.pill).toHaveAccessibleName('Keywords 1 keyword');
-    const value = within(one.pill).getByText('1 keyword');
-    expect(value).toHaveClass('ml-3', 'text-blue');
+    const circle = one.pill.querySelector('[aria-hidden="true"].rounded-full')!;
+    expect(circle).toHaveTextContent('1');
+    expect(circle.parentElement).toHaveClass('text-blue');
     expect(within(one.pill).queryByText('Any')).toBeNull();
   });
 
   it('counts several keywords in the plural', () => {
     const { pill } = renderPill({}, '/?k=word,party,team');
     expect(pill).toHaveAccessibleName('Keywords 3 keywords');
-    expect(within(pill).getByText('3 keywords')).toHaveClass('ml-3');
+    expect(pill.querySelector('[aria-hidden="true"].rounded-full')).toHaveTextContent('3');
   });
 
   it('shows its caret as a chosen value and is never styled active', () => {

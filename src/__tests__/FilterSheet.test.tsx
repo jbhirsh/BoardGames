@@ -69,11 +69,16 @@ describe('the filter bar on a phone', () => {
       within(sheet())
         .getAllByRole('heading', { level: 3 })
         .map((h) => h.textContent),
-    ).toEqual(['Keywords']);
+    ).toEqual(['Filters', 'Keywords']);
     // Sort and length are two pills, the player count a box, the keywords three open groups.
     expect(within(sheet()).getByRole('button', { name: /^Sort/ })).toBeInTheDocument();
     expect(within(sheet()).getByRole('button', { name: /^Time/ })).toBeInTheDocument();
-    expect(within(sheet()).getByRole('textbox', { name: 'Number of players' })).toBeInTheDocument();
+    const box = within(sheet()).getByRole('textbox', { name: 'Number of players' });
+    // iOS's own number keypad types it: no pad of ours opens, as on the desktop.
+    expect(box).toHaveAttribute('inputmode', 'numeric');
+    expect(box).toHaveAttribute('pattern', '[0-9]*');
+    fireEvent.focus(box);
+    expect(within(sheet()).queryByRole('group', { name: 'Number of players pad' })).not.toBeInTheDocument();
     expect(within(sheet()).getAllByRole('button', { expanded: true })).toHaveLength(3);
     expect(within(sheet()).getByRole('button', { name: `Show ${SHELF.length} games` })).toBeInTheDocument();
     // Nothing to clear yet.
@@ -82,7 +87,7 @@ describe('the filter bar on a phone', () => {
     fireEvent.click(within(sheet()).getByRole('button', { name: /^Time/ }));
     fireEvent.click(within(sheet()).getByRole('radio', { name: 'Up to 15 min' }));
     fireEvent.change(within(sheet()).getByRole('textbox', { name: 'Number of players' }), { target: { value: '1' } });
-    fireEvent.click(within(sheet()).getByRole('button', { name: 'Card Game' }));
+    fireEvent.click(within(sheet()).getByRole('button', { name: 'Cards' }));
     fireEvent.click(within(sheet()).getByRole('button', { name: /^Sort/ }));
     fireEvent.click(within(sheet()).getByRole('radio', { name: 'Quickest First' }));
     expect(screen.getByRole('status')).toHaveTextContent('15|1|card-game|quick|or|');
@@ -130,7 +135,7 @@ describe('the filter bar on a phone', () => {
     expect(filtersButton()).toHaveFocus();
 
     fireEvent.click(filtersButton());
-    fireEvent.click(within(sheet()).getByRole('button', { name: 'Close filters' }));
+    fireEvent.click(within(sheet()).getByRole('button', { name: 'Close Filters' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     fireEvent.click(filtersButton());
@@ -178,16 +183,16 @@ describe('the filter bar on a phone', () => {
       expect(players()).toHaveFocus();
       fireEvent.pointerDown(players());
       expect(players()).toHaveFocus();
-      fireEvent.pointerDown(within(sheet()).getByRole('heading', { level: 2, name: 'Filters' }));
+      fireEvent.pointerDown(within(sheet()).getByRole('heading', { level: 3, name: 'Filters' }));
       expect(players()).not.toHaveFocus();
     });
 
     it('leaves focus on a button or the sheet itself, which are not typing', () => {
       renderBar();
       fireEvent.click(filtersButton());
-      const close = within(sheet()).getByRole('button', { name: 'Close filters' });
+      const close = within(sheet()).getByRole('button', { name: 'Close Filters' });
       close.focus();
-      fireEvent.pointerDown(within(sheet()).getByRole('heading', { level: 2, name: 'Filters' }));
+      fireEvent.pointerDown(within(sheet()).getByRole('heading', { level: 3, name: 'Filters' }));
       expect(close).toHaveFocus();
       expect(sheet().ownerDocument.activeElement).toBe(close);
     });
@@ -196,7 +201,7 @@ describe('the filter bar on a phone', () => {
   it('keeps Tab inside the sheet', () => {
     renderBar('/?p=4');
     fireEvent.click(filtersButton());
-    const close = within(sheet()).getByRole('button', { name: 'Close filters' });
+    const close = within(sheet()).getByRole('button', { name: 'Close Filters' });
     const done = within(sheet()).getByRole('button', { name: /^Show / });
     // From the sheet itself, Tab goes in at the top and Shift+Tab at the bottom.
     fireEvent.keyDown(window, { key: 'Tab' });

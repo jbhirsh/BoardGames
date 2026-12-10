@@ -1,0 +1,272 @@
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { render, screen, fireEvent, within, cleanup } from '@testing-library/react';
+import { RouterProvider, createMemoryRouter, type InitialEntry } from 'react-router';
+import RulesPage from '../components/RulesPage';
+import { FilterProvider } from '../context/FilterContext';
+import { FROM_LIST } from '../utils/fromList';
+import { headerActionsClass } from '../components/sharedClasses';
+import { CollectionFixture } from './helpers/GamesFixture';
+import { SHELF, COMING_SOON } from './helpers/collection';
+import type { Game } from '../data/types';
+
+// pdf.js needs a real browser; PdfReader.test.tsx covers the reader itself.
+vi.mock('../components/PdfReader', () => ({
+  default: ({ src, title }: { src: string; title: string }) => <section aria-label={title} data-src={src} />,
+}));
+
+function renderRules(entry: InitialEntry, collection: Game[] = SHELF, comingSoon?: Game[]) {
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/rules/:slug/:part?',
+        element: (
+          <FilterProvider>
+            <RulesPage />
+          </FilterProvider>
+        ),
+      },
+      { path: '*', element: null },
+    ],
+    { initialEntries: [entry] },
+  );
+  const view = render(
+    <CollectionFixture collection={collection} {...(comingSoon ? { comingSoon } : {})}>
+      <RouterProvider router={router} />
+    </CollectionFixture>,
+  );
+  return { router, ...view };
+}
+
+const pop = () => screen.queryByRole('dialog', { name: 'How many are playing?' });
+const saveCount = (key: string, players: number) =>
+  localStorage.setItem(`gameroom:players:${key}`, JSON.stringify({ players, part: null }));
+
+beforeEach(() => localStorage.clear());
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  vi.restoreAllMocks();
+});
+
+const stateOf = (l: { state: unknown }) => l.state;
+
+describe('RulesPage, a game inside the deck', () => {
+  it('asks again for each game, since each game starts its page afresh', async () => {
+    const { router } = renderRules('/rules/card-deck/hearts');
+    expect(pop()).not.toBeNull();
+    fireEvent.keyDown(pop()!, { key: 'Escape' });
+    expect(pop()).toBeNull();
+    await router.navigate('/rules/card-deck/euchre');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Euchre' })).toBeInTheDocument();
+    expect(pop()).not.toBeNull();
+  });
+
+  it('stays closed once closed unchosen, until the pencil asks again', () => {
+    renderRules('/rules/card-deck/hearts');
+    fireEvent.keyDown(pop()!, { key: 'Escape' });
+    expect(pop()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Change: Choose players' }));
+    expect(pop()).not.toBeNull();
+  });
+
+  it('takes a saved count only inside the range the game seats, ends included', () => {
+    for (const [count, shown] of [
+      [3, true],
+      [5, true],
+      [4, true],
+      [2, false],
+      [6, false],
+    ] as const) {
+      saveCount('card-deck.hearts', count);
+      const { unmount } = renderRules('/rules/card-deck/hearts');
+      if (shown) {
+        expect(screen.getByRole('button', { name: `Change: ${count} players` }), `${count}`).toBeInTheDocument();
+        expect(pop(), `${count}`).toBeNull();
+      } else {
+        expect(screen.getByRole('button', { name: 'Change: Choose players' }), `${count}`).toBeInTheDocument();
+        expect(pop(), `${count}`).not.toBeNull();
+      }
+      unmount();
+      localStorage.clear();
+    }
+  });
+
+  it('opens its pop-up from the pencil, and closes it once a count is saved', () => {
+    saveCount('card-deck.hearts', 4);
+    renderRules('/rules/card-deck/hearts');
+    expect(pop()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Change: 4 players' }));
+    expect(pop()).not.toBeNull();
+    fireEvent.click(within(pop()!).getByRole('button', { name: '5' }));
+    fireEvent.click(within(pop()!).getByRole('button', { name: 'Save' }));
+    expect(pop()).toBeNull();
+    expect(screen.getByRole('button', { name: 'Change: 5 players' })).toBeInTheDocument();
+  });
+
+  it('sets up for the count it was saved with, never for a count to choose again', () => {
+    saveCount('card-deck.hearts', 4);
+    renderRules('/rules/card-deck/hearts');
+    fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+    expect(screen.queryByText('How many are playing?')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Players' })).toBeNull();
+  });
+
+  it('sets up for its own count, so the steps change with it', () => {
+    const steps = (count: number) => {
+      saveCount('card-deck.hearts', count);
+      const { unmount } = renderRules('/rules/card-deck/hearts');
+      fireEvent.click(screen.getByRole('button', { name: /^Setup$/ }));
+      const text = screen.getByRole('region', { name: 'Setup for Card Deck' }).textContent;
+      unmount();
+      return text;
+    };
+    expect(steps(3)).not.toBe(steps(5));
+    expect(steps(3)).not.toBe('');
+  });
+
+  it('draws the game’s own art, players and name in its header', () => {
+    saveCount('card-deck.hearts', 4);
+    renderRules('/rules/card-deck/hearts');
+    expect(screen.getByRole('img', { name: 'Hearts box art' })).toBeInTheDocument();
+    const header = screen.getByRole('banner');
+    expect(within(header).getByText('3–5')).toBeInTheDocument();
+    expect(within(header).getByText('30 min')).toBeInTheDocument();
+  });
+});
+
+describe('RulesPage, a game with versions', () => {
+  it('has no count to ask for on a version’s own page, which is no deck game', () => {
+    renderRules('/rules/catan/cities-and-knights');
+    expect(pop()).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Change: / })).toBeNull();
+  });
+
+  it('keeps the base game’s title, tutorial and setup on an extension of it', () => {
+    renderRules('/rules/catan/5-6-player-extension');
+    expect(screen.getByRole('heading', { level: 1, name: 'Catan' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Tutorial/ })).toHaveAttribute('href', expect.stringContaining('Settlers'));
+    expect(screen.getByRole('button', { name: /setup/i })).toBeInTheDocument();
+  });
+
+  it('shows the facts of the version it is turned to', () => {
+    renderRules('/rules/catan/cities-and-knights');
+    const header = screen.getByRole('banner');
+    expect(within(header).getByText('3–4')).toBeInTheDocument();
+    expect(within(header).queryByText('3–6')).toBeNull();
+  });
+
+  it('pages between versions in place, keeping the way back, with the pager', async () => {
+    const { router } = renderRules({ pathname: '/rules/catan', state: FROM_LIST });
+    const dots = within(screen.getByRole('group', { name: 'Versions' }));
+    fireEvent.click(dots.getByRole('button', { name: 'Cities & Knights' }));
+    expect(router.state.historyAction).toBe('REPLACE');
+    expect(router.state.location.pathname).toBe('/rules/catan/cities-and-knights');
+    expect(stateOf(router.state.location)).toEqual(FROM_LIST);
+    expect(router.state.navigation.state).toBe('idle');
+  });
+
+  it('gives a version with no setup card of its own no setup, not the base game’s', () => {
+    const ttr = SHELF.find((g) => g.slug === 'ticket-to-ride')!;
+    const bare: Game = {
+      ...ttr,
+      subgames: ttr.subgames?.map((s) => ({ ...s, slug: 'europe-plain' })),
+    };
+    renderRules('/rules/ticket-to-ride/europe-plain', [bare]);
+    expect(screen.getByRole('heading', { level: 1, name: 'Europe' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /setup/i })).toBeNull();
+  });
+});
+
+describe('RulesPage, a game on box after box', () => {
+  it('names each page of the header pager, and turns in place with the way back kept', async () => {
+    const { router } = renderRules({ pathname: '/rules/hogwarts-battle', state: FROM_LIST });
+    const dots = within(screen.getByRole('group', { name: 'Versions' })).getAllByRole('button');
+    const labels = dots.map((d) => d.getAttribute('aria-label'));
+    expect(labels[0]).toBe('Hogwarts Battle');
+    expect(labels[1]).not.toBe('Hogwarts Battle');
+    fireEvent.click(dots[1]!);
+    expect(router.state.historyAction).toBe('REPLACE');
+    expect(stateOf(router.state.location)).toEqual(FROM_LIST);
+    expect(router.state.location.pathname).not.toBe('/rules/hogwarts-battle');
+  });
+
+  it('switches game from the setup card in place, with the way back kept', () => {
+    const { router } = renderRules({ pathname: '/rules/hogwarts-battle', state: FROM_LIST });
+    fireEvent.click(screen.getByRole('button', { name: /^Setup/ }));
+    const games = within(screen.getByRole('group', { name: 'Which game are you playing?' }));
+    fireEvent.click(games.getAllByRole('button')[3]!);
+    expect(router.state.historyAction).toBe('REPLACE');
+    expect(router.state.location.pathname).toBe('/rules/hogwarts-battle/game-4');
+    expect(stateOf(router.state.location)).toEqual(FROM_LIST);
+  });
+
+  it('keeps the setup card on a game’s own page though its tab has no card of its own', () => {
+    renderRules('/rules/hogwarts-battle/game-4');
+    expect(screen.getByRole('button', { name: /^Setup/ })).toBeInTheDocument();
+  });
+
+  it('sends a tab it does not have to the game’s own rulebook', () => {
+    const { router } = renderRules('/rules/hogwarts-battle/not-a-box');
+    expect(router.state.location.pathname).toBe('/rules/hogwarts-battle');
+  });
+});
+
+describe('RulesPage, pages with no rulebook', () => {
+  it('says there is no rulebook yet for a game not on its way', () => {
+    const azul = SHELF.find((g) => g.slug === 'azul')!;
+    const bare: Game = { ...azul };
+    delete bare.rules;
+    delete bare.moreRules;
+    delete bare.subgames;
+    renderRules('/rules/azul', [bare]);
+    expect(screen.getByText('No rulebook yet')).toBeInTheDocument();
+    expect(screen.queryByText(/It will be here once we do\.$/)).not.toBeNull();
+  });
+
+  it('draws a game on its way with the pill saying when, and an owned one with none', () => {
+    const soon = COMING_SOON.find((g) => g.rules)!;
+    renderRules(`/rules/${soon.slug}`, [], COMING_SOON);
+    expect(screen.getByRole('button', { name: new RegExp(`^${soon.name}: arriving`) })).toBeInTheDocument();
+    cleanup();
+    renderRules('/rules/azul');
+    expect(screen.queryByRole('button', { name: /: arriving/ })).toBeNull();
+  });
+});
+
+describe('RulesPage, the header’s buttons', () => {
+  it.each(['bananagrams', 'catan', 'dominion', 'analyze-me', '7-wonders'])(
+    'lays out one button more than the controls it draws, for %s',
+    (slug) => {
+      renderRules(`/rules/${slug}`);
+      const toggle = screen.getByRole('button', { name: 'Rule Helper' });
+      const actions = toggle.parentElement as HTMLElement;
+      expect(actions.className).toBe(headerActionsClass(actions.children.length));
+    },
+  );
+
+  it('offers Pick a player in the header only to a game with neither a setup card nor a fixed first player', () => {
+    const azul = SHELF.find((g) => g.slug === 'azul')!;
+    const plain: Game = { ...azul, slug: 'azul-plain' };
+    renderRules('/rules/azul-plain', [plain]);
+    expect(screen.getByRole('link', { name: /Pick a player/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /setup/i })).toBeNull();
+    cleanup();
+    renderRules('/rules/azul');
+    expect(screen.queryByRole('link', { name: /Pick a player/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /setup/i })).toBeInTheDocument();
+  });
+
+  it('closes the Rule Helper when the setup opens, and the setup when the Rule Helper opens', () => {
+    renderRules('/rules/azul');
+    const setup = () => screen.getByRole('button', { name: /^(Close )?setup$/i });
+    fireEvent.click(screen.getByRole('button', { name: 'Rule Helper' }));
+    expect(screen.getByRole('button', { name: 'Close Rule Helper' })).toBeInTheDocument();
+    expect(setup()).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(setup());
+    expect(screen.getByRole('button', { name: 'Rule Helper' })).toBeInTheDocument();
+    expect(setup()).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Rule Helper' }));
+    expect(screen.getByRole('button', { name: 'Close Rule Helper' })).toBeInTheDocument();
+    expect(setup()).toHaveAttribute('aria-expanded', 'false');
+  });
+});

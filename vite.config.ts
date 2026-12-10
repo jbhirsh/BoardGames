@@ -88,7 +88,7 @@ function e2eFiles(): Plugin {
 }
 
 // public/ files saved at install, beside the build's own: the word
-// checker's lists, the headings' font, the favicons and the manifest (the
+// checker's lists, the favicons and the manifest (the
 // home-screen icons are copied on install). Rulebooks and box art are in
 // Vercel Blob (#384), not here, and are saved by the worker from what the
 // games answer names (src/sw/sw.ts): the art once the answer is saved, a
@@ -97,7 +97,6 @@ function e2eFiles(): Plugin {
 const PRECACHE_PUBLIC: Record<string, (file: string) => boolean> = {
   '': (file) => /^(favicon-|apple-touch-icon).*\.png$|\.webmanifest$/.test(file),
   words: (file) => file.endsWith('.txt'),
-  fonts: (file) => file.endsWith('.woff2'),
 };
 
 // Session replay's chunk (src/instrument.ts, itself fetched once the page is

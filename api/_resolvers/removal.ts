@@ -93,13 +93,16 @@ export async function removeGame(deps: Pick<SuggestionsDeps, 'db' | 'files' | 'n
   const { own, lent } = await bggIdsOf(db, game);
   const still = sql`EXISTS (SELECT 1 FROM ${games} WHERE ${games.id} = ${game.id} AND ${games.status} = ${game.status})`;
   const books = db.select({ key: rulebooks.key }).from(rulebooks).where(eq(rulebooks.gameId, game.id));
-  const [, removedBooks, , , , , removedRuns, , , removed] = await db.batch([
+  const [, removedBooks, removedSubs, , , , removedRuns, , , removed] = await db.batch([
     db.delete(rulebookText).where(and(inArray(rulebookText.key, books), still)),
     db
       .delete(rulebooks)
       .where(and(eq(rulebooks.gameId, game.id), still))
       .returning({ key: rulebooks.key, inSite: rulebooks.inSite }),
-    db.delete(subGames).where(and(eq(subGames.gameId, game.id), still)),
+    db
+      .delete(subGames)
+      .where(and(eq(subGames.gameId, game.id), still))
+      .returning({ slug: subGames.slug, artPath: subGames.artPath }),
     db.delete(votes).where(and(eq(votes.gameId, game.id), still)),
     db.delete(writeUpDrafts).where(and(eq(writeUpDrafts.gameId, game.id), still)),
     db.delete(toolIdeas).where(and(eq(toolIdeas.gameId, game.id), still)),
@@ -134,20 +137,34 @@ export async function removeGame(deps: Pick<SuggestionsDeps, 'db' | 'files' | 'n
   }
   // A search's PDF waiting for a decision is the game's file too.
   const waiting = removedRuns[0]?.pdfPath ?? null;
-  const known = [
-    ...(removed[0].artPath === null ? [] : [removed[0].artPath]),
-    ...removedBooks.map(storedRulebookPath),
-    ...(waiting === null ? [] : [waiting]),
-  ];
-  if (deps.files) await deleteFiles(deps.files, game, known);
+  const arts = [removed[0].artPath, ...removedSubs.map((s) => s.artPath)].filter(
+    (path): path is string => path !== null,
+  );
+  const known = [...arts, ...removedBooks.map(storedRulebookPath), ...(waiting === null ? [] : [waiting])];
+  if (deps.files)
+    await deleteFiles(
+      deps.files,
+      game,
+      known,
+      removedSubs.map((s) => s.slug),
+    );
 }
+
+/** Whether a picture's id is the game's own or one of its sub-games' (`<game>--<slug>`). */
+const ownsArt = (gameId: string, subSlugs: string[], artId: string | undefined) =>
+  artId === gameId || subSlugs.some((slug) => artId === `${gameId}--${slug}`);
 
 /**
  * Deletes a removed game's files: `known`, the paths its rows named, and
  * every other picture under its id. Never throws: what fails is reported,
  * naming the files left, as the game is gone already.
  */
-async function deleteFiles(files: FileStoreDeps, game: { id: string; name: string }, known: string[]) {
+async function deleteFiles(
+  files: FileStoreDeps,
+  game: { id: string; name: string },
+  known: string[],
+  subSlugs: string[],
+) {
   // What the game's id names in the store: its pictures, and a PDF a Find cut off before its row learned the path.
   const listed = async (prefix: string, what: string) =>
     files.list(prefix).catch(async (err: unknown) => {
@@ -163,7 +180,11 @@ async function deleteFiles(files: FileStoreDeps, game: { id: string; name: strin
   const pictures = await listed(artPrefix(game.id), 'pictures');
   const previews = await listed(`fill-in/${game.id}/`, 'review PDFs');
   const paths = [
-    ...new Set([...known, ...pictures.filter((path) => parseArtPath(path)?.gameId === game.id), ...previews]),
+    ...new Set([
+      ...known,
+      ...pictures.filter((path) => ownsArt(game.id, subSlugs, parseArtPath(path)?.gameId)),
+      ...previews,
+    ]),
   ];
   if (paths.length === 0) return;
   await files.del(paths).catch((err: unknown) =>

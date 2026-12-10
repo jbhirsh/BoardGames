@@ -105,11 +105,11 @@ describe('the wheel drawn at rest', () => {
     });
   });
 
-  it('lists the teams, each with its colour, in a legend in the corner of a team game only', () => {
+  it('lists the teams, each with its colour, as coloured name tiles above the wheel of a team game only', () => {
     const { container, rerender } = render(<WheelPanel players={6} teams={3} sound random={() => 0.3} />);
     const items = screen.getAllByRole('listitem');
     expect(items.map((li) => li.textContent)).toEqual(['Team A', 'Team B', 'Team C']);
-    items.forEach((li, i) => expect(li.querySelector('span')).toHaveClass(`bg-team-${i + 1}`));
+    items.forEach((li, i) => expect(li).toHaveClass(`bg-team-${i + 1}`));
     rerender(<WheelPanel players={6} teams={0} sound random={() => 0.3} />);
     expect(container.querySelector('li')).toBeNull();
   });
@@ -225,8 +225,7 @@ describe('a spin frame by frame', () => {
     const pick = spin(4, random);
     const { container } = render(<WheelPanel players={4} teams={0} sound random={random} />);
     fireEvent.click(screen.getByRole('button', { name: 'Spin' }));
-    expect(screen.getByRole('button', { name: 'Spin' })).toBeDisabled();
-    expect(screen.getByRole('status')).toHaveTextContent('Spinning…');
+    expect(screen.getByRole('button', { name: 'Spinning…' })).toBeDisabled();
     expect(frames).toHaveLength(1);
 
     frame(0);
@@ -246,7 +245,7 @@ describe('a spin frame by frame', () => {
     frame(2101);
     expect(sounds.playTick).toHaveBeenCalledTimes(1);
     expect(sounds.playFanfare).not.toHaveBeenCalled();
-    expect(screen.getByRole('status')).toHaveTextContent('Spinning…');
+    expect(screen.getByRole('button', { name: 'Spinning…' })).toBeDisabled();
 
     frame(9999);
     expect(frames).toHaveLength(0);
@@ -276,7 +275,7 @@ describe('a spin frame by frame', () => {
     const stopped = rotor(container);
     expect(stopped).not.toBe('rotate(0 170 170)');
     fireEvent.click(screen.getByRole('button', { name: 'Spin' }));
-    expect(screen.getByRole('status')).toHaveTextContent('Spinning…');
+    expect(screen.getByRole('button', { name: 'Spinning…' })).toBeDisabled();
     expect(slices(container).some((p) => p.getAttribute('class')!.includes('/35'))).toBe(false);
     frame(0);
     expect(rotor(container)).toBe(stopped);

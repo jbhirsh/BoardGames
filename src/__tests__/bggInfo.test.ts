@@ -158,6 +158,29 @@ describe('a wishlist game, field by field', () => {
     });
   });
 
+  it('keeps a version relation, and takes any other value for an expansion', () => {
+    const listed = {
+      id: 'v',
+      name: 'V',
+      note: '',
+      source: 'CURATED' as const,
+      players: '2',
+      minPlayers: 2,
+      maxPlayers: 2,
+      dur: '10 min',
+      minutes: 10,
+      description: 'd',
+      keywords: ['strategy'],
+      expands: 'Base',
+    };
+    expect(toWishlistItem({ ...listed, expandsKind: 'version' }, new Map())).toMatchObject({
+      expands: 'Base',
+      expandsKind: 'version',
+    });
+    expect(toWishlistItem({ ...listed, expandsKind: 'expansion' }, new Map())).not.toHaveProperty('expandsKind');
+    expect(toWishlistItem(listed, new Map())).not.toHaveProperty('expandsKind');
+  });
+
   it('leaves the year out of an honour that has none', () => {
     const entry = {
       bggId: 5,

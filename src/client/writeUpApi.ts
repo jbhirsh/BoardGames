@@ -42,10 +42,26 @@ export async function loadDraft(id: string, signal?: AbortSignal): Promise<Write
   return { ok: true, data: draft ? sectionsOf(draft) : null };
 }
 
-/** Has Claude draft the game's write-up, replacing any earlier draft; answers the new one. */
-export async function draftWriteUp(id: string): Promise<WriteUpResult<DraftSection[]>> {
+/** A new draft: its sections, and the one-line description Claude wrote with it (or why there is none). */
+export interface NewDraft {
+  sections: DraftSection[];
+  short: string | null;
+  shortNote: string | null;
+}
+
+/** Has Claude draft the game's write-up and one-line description, replacing any earlier draft; answers the new one. */
+export async function draftWriteUp(id: string): Promise<WriteUpResult<NewDraft>> {
   const result = await request(DraftWriteUpDocument, { id });
-  return result.ok ? { ok: true, data: sectionsOf(result.data.draftWriteUp) } : failed(result);
+  if (!result.ok) return failed(result);
+  const { sections, short, shortNote } = result.data.draftWriteUp;
+  return {
+    ok: true,
+    data: {
+      sections: sections.map(({ heading, body, unsourced }) => ({ heading, body, unsourced })),
+      short: short ?? null,
+      shortNote: shortNote ?? null,
+    },
+  };
 }
 
 /** Publishes `sections` as the game's write-up, which deletes its draft. */

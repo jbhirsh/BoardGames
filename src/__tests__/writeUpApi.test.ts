@@ -27,7 +27,7 @@ const COLLECTION = seed.collection as CollectionGame[];
 const ARRIVING = COLLECTION.find((g) => g.status === 'ARRIVING')!;
 
 const DRAFT = `query($id: String!) { writeUpDraft(id: $id) { gameId createdAt sections { heading body unsourced } } }`;
-const MAKE = `mutation($id: String!) { draftWriteUp(id: $id) { gameId createdAt sections { heading body unsourced } } }`;
+const MAKE = `mutation($id: String!) { draftWriteUp(id: $id) { gameId createdAt short shortNote sections { heading body unsourced } } }`;
 const PUBLISH = `mutation($id: String!, $sections: [SectionInput!]!) { publishWriteUp(id: $id, sections: $sections) { heading body } }`;
 const DISCARD = `mutation($id: String!) { discardWriteUp(id: $id) }`;
 const GAMES = `{ games { collection { id detail { heading body } } } }`;
@@ -88,7 +88,10 @@ describe('draftWriteUp', () => {
         { ...SECTIONS[1], unsourced: [] },
       ],
     };
-    expect(res.data).toEqual({ draftWriteUp: saved });
+    // The one-line description is not stored: the saved draft carries only the sections.
+    expect(res.data).toEqual({
+      draftWriteUp: { ...saved, short: null, shortNote: 'Claude gave no one-line description' },
+    });
     expect((await asOwner(DRAFT, { id: 'azul' })).data).toEqual({ writeUpDraft: saved });
   });
 
@@ -101,6 +104,17 @@ describe('draftWriteUp', () => {
     const res = await asOwner(MAKE, { id: 'catan' });
     expect(res.errors).toEqual([]);
     expect(draft.mock.calls[0][0].rulebooks).toEqual(['Catan base rules.']);
+  });
+
+  it('answers the one-line description Claude wrote with the draft', async () => {
+    const line = 'Draft coloured tiles from factories to build a palace wall, row by row.';
+    const draft = await withCollection(
+      vi.fn(async () => ({ ...answer(), text: JSON.stringify({ short: line, sections: SECTIONS }) })),
+    );
+    const res = await asOwner(MAKE, { id: 'azul' });
+    expect(res.errors).toEqual([]);
+    expect(res.data).toMatchObject({ draftWriteUp: { short: line, shortNote: null } });
+    expect(draft).toHaveBeenCalledTimes(1);
   });
 
   it('drafts a game on its way from its description alone, and replaces an earlier draft', async () => {

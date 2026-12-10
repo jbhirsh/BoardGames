@@ -49,12 +49,13 @@
 
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { open, recordedEnvironment, type Env } from '../api/_db/connection.ts';
 import { checkEnvironment, type DbEnvironment } from '../api/_db/environment.ts';
-import { games, rulebooks, rulebookText } from '../api/_db/schema.ts';
-import { contentHash, parseArtPath, parseRulebookPath, storedRulebookPath } from '../api/_lib/blobFiles.ts';
+import { games, rulebooks, rulebookText, subGames } from '../api/_db/schema.ts';
+import { edgeColour } from '../api/_lib/coverArt.ts';
+import { contentHash, parseArtPath, parseRulebookPath, storedRulebookPath, subArtId } from '../api/_lib/blobFiles.ts';
 import { SLUG_RE } from '../api/_lib/slug.ts';
 import { vercelStore, type BlobFile, type BlobStore } from './blob-store.ts';
 import { databaseFor } from './db.ts';
@@ -70,6 +71,8 @@ export interface IndexDeps {
   dictionary: ReadonlySet<string>;
   /** A rulebook's text from its PDF's bytes, as extract-rules-text.mjs's rulesTextOf. */
   extract: (bytes: Uint8Array, key: string) => Promise<string>;
+  /** A box art's edge colour from its bytes, as coverArt.ts's edgeColour. */
+  edge: (bytes: Uint8Array) => Promise<string>;
   log?: (line: string) => void;
 }
 
@@ -160,11 +163,16 @@ function strayPdfs(
 async function artToWrite(
   store: BlobStore,
   shelf: ReadonlyArray<{ id: string; name: string; status: string }>,
+  inside: ReadonlyArray<{ gameId: string; slug: string }>,
   pictures: BlobFile[],
   expected: DbEnvironment | undefined,
   problems: string[],
+  edgeOf: IndexDeps['edge'],
 ) {
-  const { newest, problems: orphans } = artOf(pictures, new Set(shelf.map((g) => g.id)));
+  const { newest, problems: orphans } = artOf(
+    pictures,
+    new Set([...shelf.map((g) => g.id), ...inside.map((s) => subArtId(s.gameId, s.slug))]),
+  );
   problems.push(...orphans);
   const boxArt = ['npm run box-art --', expected, '<game id>'].filter(Boolean).join(' ');
   for (const g of shelf) {
@@ -174,9 +182,10 @@ async function artToWrite(
       );
     }
   }
-  const art: Array<{ id: string; path: string; hash: string }> = [];
+  const art: Array<{ id: string; path: string; hash: string; edge: string }> = [];
   for (const [id, { file, hash }] of newest) {
-    if (contentHash(await store.read(file)) === hash) art.push({ id, path: file.path, hash });
+    const bytes = await store.read(file);
+    if (contentHash(bytes) === hash) art.push({ id, path: file.path, hash, edge: await edgeOf(bytes) });
     else problems.push(`${file.path}: its contents don't hash to the hash in its name`);
   }
   return art;
@@ -197,12 +206,14 @@ export async function indexFiles(deps: IndexDeps, { game }: { game?: string } = 
   const problems: string[] = [];
 
   let books: Book[];
-  let art: Array<{ id: string; path: string; hash: string }> = [];
+  let art: Array<{ id: string; path: string; hash: string; edge: string }> = [];
+  let insideSubs: Array<{ gameId: string; slug: string }> = [];
   let others: Array<readonly [string, string]> = [];
   if (game === undefined) {
-    const [rows, shelf, pdfs, sitePdfs, pictures] = await Promise.all([
+    const [rows, shelf, inside, pdfs, sitePdfs, pictures] = await Promise.all([
       db.select({ key: rulebooks.key, inSite: rulebooks.inSite }).from(rulebooks),
       db.select({ id: games.id, name: games.name, status: games.status }).from(games),
+      db.select({ gameId: subGames.gameId, slug: subGames.slug }).from(subGames),
       store.list('rules/'),
       store.list('site/rules/'),
       store.list('art/'),
@@ -210,7 +221,8 @@ export async function indexFiles(deps: IndexDeps, { game }: { game?: string } = 
     const keyAt = pathsOf(rows);
     strayPdfs(pdfs, sitePdfs, keyAt, deps.expected === 'production', problems, log);
     books = booksAt(keyAt, [...pdfs, ...sitePdfs], problems);
-    art = await artToWrite(store, shelf, pictures, deps.expected, problems);
+    insideSubs = inside;
+    art = await artToWrite(store, shelf, inside, pictures, deps.expected, problems, deps.edge);
   } else {
     const [found, rows, stored] = await Promise.all([
       db.select({ id: games.id }).from(games).where(eq(games.id, game)),
@@ -253,12 +265,22 @@ export async function indexFiles(deps: IndexDeps, { game }: { game?: string } = 
         .onConflictDoUpdate({ target: rulebookText.key, set: { text: sql`excluded.text` } }),
     ]);
   }
-  for (const { id, path, hash } of art) {
-    await db.update(games).set({ artPath: path, artHash: hash }).where(eq(games.id, id));
+  for (const { id, path, hash, edge } of art) {
+    const set = { artPath: path, artHash: hash, artEdge: edge };
+    const sub = insideSubs.find((s) => subArtId(s.gameId, s.slug) === id);
+    if (sub)
+      await db
+        .update(subGames)
+        .set(set)
+        .where(and(eq(subGames.gameId, sub.gameId), eq(subGames.slug, sub.slug)));
+    else await db.update(games).set(set).where(eq(games.id, id));
   }
   log(`${files.length} rulebook(s) and ${art.length} picture(s) recorded.`);
   return { rulebooks: files.length, art: art.length };
 }
+
+/** A box art's edge colour, reading it with sharp (a native library, loaded when a run needs it). */
+export const edgeOfBytes: IndexDeps['edge'] = async (bytes) => edgeColour(bytes, (await import('sharp')).default);
 
 /** The command's environment and game, from its arguments: `[preview|production] [--game <id>]`. */
 export function parseArgs(args: readonly string[]): { name?: string; game?: string } {
@@ -291,6 +313,7 @@ export async function run(env: Env, args: string[], log: (line: string) => void 
         store: vercelStore(env.BLOB_READ_WRITE_TOKEN),
         dictionary: loadDictionary(join(import.meta.dirname, '..', 'public', 'words')),
         extract: rulesTextOf,
+        edge: edgeOfBytes,
         log,
       },
       { game },

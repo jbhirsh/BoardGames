@@ -107,6 +107,8 @@ export const games = sqliteTable(
     section: text('section'),
     /** The game it expands, by name. */
     expands: text('expands'),
+    /** How it relates to that game: an `expansion` (the default) or another `version` of it. No CHECK, as the group's: validation.ts holds it. */
+    expandsKind: text('expands_kind'),
     /** What the video link searches YouTube for. */
     video: text('video'),
     /**
@@ -124,6 +126,8 @@ export const games = sqliteTable(
      */
     artPath: text('art_path'),
     artHash: text('art_hash'),
+    /** The colour of the art's outer edge, `#rrggbb`, which a pop-up's cover band takes; set with the hash by the indexing run. */
+    artEdge: text('art_edge'),
     bggId: integer('bgg_id'),
     year: integer('year'),
     /** When it was added on the site, in ms; none for a hand-written entry. */
@@ -191,7 +195,13 @@ export const subGames = sqliteTable(
     bggId: integer('bgg_id'),
     /** The owner's researched difficulty where BGG has none, as `games.weight`. */
     weight: real('weight'),
+    /** Its own keywords where it has them, as `games.keywords`; none shows the parent's. */
+    keywords: text('keywords', { mode: 'json' }).$type<string[]>().default([]).notNull(),
     detail: text('detail', { mode: 'json' }).$type<StoredSection[]>().default([]).notNull(),
+    /** Its own box art in Blob, as `games.art_path`; none shows its game's (a deck's games draw theirs in code). */
+    artPath: text('art_path'),
+    artHash: text('art_hash'),
+    artEdge: text('art_edge'),
   },
   (t) => [primaryKey({ columns: [t.gameId, t.slug] }), oneOf('sub_games_kind_known', t.kind, SUB_GAME_KINDS)],
 );
@@ -455,9 +465,9 @@ export const bggInfo = sqliteTable('bgg_info', {
 });
 
 /**
- * Wins the owner confirmed by hand that BoardGameGeek doesn't list (the Dice
+ * Honours the owner confirmed by hand that BoardGameGeek doesn't list (the Dice
  * Tower Awards, most Origins Awards), by BGG id so the collection's games keep
- * theirs before they have rows. They count as wins beside BGG's.
+ * theirs before they have rows. Each has a result (a row from before the column is a win); the owner edits them in the edit sheet.
  */
 export const ownerAwards = sqliteTable(
   'owner_awards',
@@ -465,6 +475,8 @@ export const ownerAwards = sqliteTable(
     bggId: integer('bgg_id').notNull(),
     name: text('name').notNull(),
     year: integer('year').notNull(),
+    /** How it went, as BoardGameGeek words it: Winner, Nominee, Finalist, Inductee. */
+    result: text('result').notNull().default('Winner'),
   },
   (t) => [primaryKey({ columns: [t.bggId, t.name, t.year] })],
 );

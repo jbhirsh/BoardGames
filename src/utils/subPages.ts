@@ -18,15 +18,15 @@ export function findGame(games: CollectionAnswer, slug: string | undefined): Gam
 }
 
 /**
- * /rules/:slug: a game in the collection with a rulebook (a game on its way
- * may have none yet). Until the collection is in, any slug may be one, so
+ * /rules/:slug: a game in the collection with a rulebook, or a game on its way
+ * (which may have none yet, and whose page says so). Until the collection is in, any slug may be one, so
  * the page opens and waits for it (or says it didn't load): a link to a
  * game's rules never flashes "not found".
  */
 export function opensRulesPage(slug: string | undefined, games: CollectionAnswer): boolean {
   if (games.collectionStatus !== 'loaded') return true;
   const game = findGame(games, slug);
-  return game !== undefined && rulebooks(game).length > 0;
+  return game !== undefined && (rulebooks(game).length > 0 || game.arriving !== undefined);
 }
 
 /**

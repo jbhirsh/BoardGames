@@ -1,16 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import Hero from '../components/Hero';
 import GameCard from '../components/GameCard';
 import RulesLink from '../components/RulesLink';
 import { FilterProvider } from '../context/FilterContext';
 import { SCORE_CALCULATORS } from '../data/scoreCalculators';
 import type { Game } from '../data/types';
 import { readCollection, type UncheckedGame } from '../utils/collectionAnswer';
-import { collectionSpan } from '../utils/collectionStats';
 import { ownCovers } from '../utils/heroCovers';
-import { rulesURL } from '../utils/urls';
 import { ANSWERED, SHELF } from './helpers/collection';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { WISHLIST } from './helpers/wishlist';
@@ -70,11 +67,13 @@ function renderInRouter(ui: React.ReactElement, over: Partial<React.ComponentPro
 }
 
 describe('a moved game on the page', () => {
-  it('says only "Arriving" on its card when it has no due label, and the date when it has one', () => {
+  it('says arriving soon on its card when it has no due label, and the date when it has one', () => {
     const { unmount } = renderInRouter(<GameCard game={movedArriving({ arriving: null })} />);
-    expect(screen.getByText('Arriving')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /arriving soon/ }));
+    expect(screen.getByText('Arriving soon')).toBeInTheDocument();
     unmount();
     renderInRouter(<GameCard game={movedArriving({ arriving: 'December 2' })} />);
+    fireEvent.click(screen.getByRole('button', { name: /arriving December 2/ }));
     expect(screen.getByText('Arriving December 2')).toBeInTheDocument();
   });
 
@@ -83,10 +82,10 @@ describe('a moved game on the page', () => {
     expect(screen.queryByText(/Arriving/)).not.toBeInTheDocument();
   });
 
-  it('has a Rules button that searches the web, and no Score button', () => {
+  it('has a Play link like any collection game, and no Score button', () => {
     const game = movedOwned();
     renderInRouter(<RulesLink game={game} className="r" />);
-    expect(screen.getByRole('link', { name: 'Rules for Sprawl' })).toHaveAttribute('href', rulesURL('Sprawl'));
+    expect(screen.getByRole('link', { name: 'Play Sprawl' })).toHaveAttribute('href', '/rules/sprawl');
     expect(SCORE_CALCULATORS.has(game.slug)).toBe(false);
   });
 
@@ -95,21 +94,8 @@ describe('a moved game on the page', () => {
   });
 });
 
-describe("the hero's span and covers, with a game of unknown length and none of its art", () => {
+describe("the hero's covers, with a game of unknown length and none of its art", () => {
   const unknownLength: Game = { ...movedOwned(), mins: 0, dur: '' };
-
-  it('leave a game of unknown length out of the span', () => {
-    expect(collectionSpan([...SHELF, unknownLength])).toEqual(collectionSpan(SHELF));
-    expect(collectionSpan([unknownLength])).toBeNull();
-  });
-
-  it('count the game in the hero all the same', () => {
-    renderInRouter(<Hero want={false} />, { collection: [...SHELF, unknownLength] });
-    const { shortest, longest } = collectionSpan(SHELF)!;
-    expect(
-      screen.getByText(`${SHELF.length + 1} games, ${shortest} to ${longest}. What fits tonight?`),
-    ).toBeInTheDocument();
-  });
 
   it('keep a game with no bundled art off the covers, art from another server included', () => {
     const elsewhere: Game = { ...movedOwned(), img: 'https://cf.geekdo-images.com/sprawl.jpg' };

@@ -1,0 +1,88 @@
+33
+You use the development flip-charts to track the city
+improvements that you purchase. Each page of the flip-chart
+shows the building costs of each piece. Each section also shows
+the cost of the next level of improvement. When you buy a
+city improvement, you flip the page section matching the
+improvement you purchased.
+Each page section depicts an illustration of the improvements
+that you’ve purchased, and a number of red dice. These red
+dice tell you if you acquire progress cards. The third level of
+improvement in each category describes the special ability
+you’ve just earned for that development track.
+City Walls
+City walls are low, square wooden
+blocks that you can place beneath your
+cities. To build a city wall, you pay 2
+brick resources to the bank. Each city wall you have on the board
+increases the maximum number of cards you can safely hold in
+your hand when a “7” is rolled on the production dice. Each city
+wall adds 2 cards to your “safe” hand limit.
+You may only build a city wall under a city. You can not
+place a city wall under a settlement. If one of your cities with
+a city wall is reduced to a settlement (by the barbarians), you
+must also remove that city wall from the board. Also, you may
+only build 1 city wall under a given city, and you can have a
+maximum of 3 city walls on the board at any given time.
+settinG up the island oF Catan
+Normally, you play Cities & Knights on a random, variable
+game board, just like the Catan base game. However, we
+recommend that you use the prepared board set-up shown
+in Illustration D (see page 4), it’s ideal for your first game of
+Cities & Knights. This layout provides a balanced production of
+resources (most especially grain) and commodities that may
+prove scarce during the game.
+Hexagon Tiles and the Barbarian Tile
+After constructing the frame, place the hexagonal tiles (hexes)
+within the frame as shown in the Game Overview.
+If you are constructing a random
+board, place the land hexes in the
+center of the framed area as you
+would normally.
+Next, place the “barbarian tile”
+as noted. The barbarian ship will
+move along this track toward
+Catan. Again, if using a random
+board, shuffle the harbor tokens
+and place them normally.
+neW Game pieCes
+Progress Cards
+In Cities & Knights, these
+three card decks replace the
+development card deck from
+Catan.
+Knights
+Before you play Cities & Knights for the first time, you need to
+label all 24 knight tokens (the round wooden “disks”). There are
+6 tokens of each color.
+There are 6 knights per player (color):
+• 2 basic knights
+(1 ring, open helmet)
+• 2 strong knights
+(2 rings, full helmet)
+• 2 mighty knights (3 rings,
+great-helm with crest)
+You need to attach 2 labels to
+each knight token. Label each
+tokes as shown in illustration
+C. The front side of each token
+gets the “inactive” symbol
+(a black & white image), the
+reverse side of each token gets
+the “active” symbol (a full-
+color head).
+Important: Make sure to affix the correct stickers to each token.
+The “inactive” front and “active” back of each token must be
+a knight of matching level. For example, inactive basic on the
+front, active basic on the back, etc.
+Development Flip-chart
+Before playing your first game, you must separate the spiral-
+bound pages of the development flip-charts. Each page of the
+flip-charts is perforated, so there are 3 parts to each page. Gently
+pull the sections of each page apart. When finished, you should
+have 5 pages, each divided into 3 separate sections.
+Illustration B
+Illustration C
+KniGhts
+Inactive Active
+

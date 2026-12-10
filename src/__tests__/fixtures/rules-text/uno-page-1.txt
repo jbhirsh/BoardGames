@@ -1,0 +1,38 @@
+Contents
+108 Cards as follows:
+19 Blue Cards – 0 to 9
+19 Green Cards – 0 to 9
+19 Red Cards – 0 to 9
+19 Yellow Cards – 0 to 9
+8 Draw Two Cards – 2 each in blue, green, red and yellow
+8 Reverse Cards – 2 each in blue, green, red and yellow
+8 Skip Cards – 2 each in blue, green, red and yellow
+4 Wild Cards
+4 Wild Draw Four Cards
+Object of the Game
+Be the first player to get rid of all of your cards in each round and score points for the cards your
+opponents are left holding. Points in rounds accumulate and the first player to reach 500 points wins.
+Setup
+1. Each player draws a card; the player that draws the highest number deals (count any card with a
+symbol as zero).
+2. The dealer shuffles and deals each player 7 cards.
+3. Place the remainder of the deck facedown to form a DRAW pile.
+4. The top card of the DRAW pile is turned over to begin a DISCARD pile. NOTE: If any of the Action
+Cards (symbols) are turned over to start the DISCARD pile, see FUNCTIONS OF ACTION CARDS for
+special instructions.
+Let’s Play
+The person to the left of the dealer starts play.
+On your turn, you must match a card from your hand to the card on the top of the DISCARD pile,
+either by number, colour or symbol (symbols represent Action Cards; see FUNCTIONS OF ACTION
+CARDS).
+EXAMPLE: If the card on the DISCARD pile is a red 7, the player must put down a red card OR any
+colour 7. Alternatively, the player can put down a Wild card (See FUNCTIONS OF ACTION CARDS).
+If you don’t have a card that matches the one on the DISCARD pile, you must take a card from the
+DRAW pile. If the card you picked up can be played, you are free to put it down in the same turn.
+Otherwise, play moves on to the next person in turn.
+You may also choose NOT to play a playable card from your hand. If so, you must draw a card from the
+DRAW pile. If playable, that card can be put down in the same turn, however you may not play any
+other card from your hand after the draw.
+®
+Card Game
+7+ 2-10

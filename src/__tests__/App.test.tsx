@@ -112,26 +112,14 @@ describe('App', () => {
     // Role queries over the whole page get slower with every game and wishlist
     // entry; look in the visible Own/Want group rather than every button.
     const toggle = () => within(screen.getByRole('group', { name: 'Which games to show' }));
-    fireEvent.click(toggle().getByRole('button', { name: 'We want' }));
+    fireEvent.click(toggle().getByRole('button', { name: 'Wishlist' }));
     expect(screen.getByText('Lost Cities')).toBeVisible();
     expect(screen.getByText(/Our Collection/)).not.toBeVisible();
-    fireEvent.click(toggle().getByRole('button', { name: 'We own' }));
+    fireEvent.click(toggle().getByRole('button', { name: 'Collection' }));
     expect(screen.getByText(/Our Collection/)).toBeVisible();
     expect(screen.getByText('Lost Cities')).not.toBeVisible();
 
     expect(fetchSpy.mock.calls.length).toBe(requestsAfterLoad);
-  });
-
-  it("the hero's subtitle follows the Own/Want toggle", () => {
-    renderApp('/?c=want');
-    const want = 'Help us pick our next game from the wishlist below.';
-    expect(screen.getByText(want)).toBeVisible();
-    expect(screen.queryByText(/What fits tonight\?/)).not.toBeInTheDocument();
-    fireEvent.click(
-      within(screen.getByRole('group', { name: 'Which games to show' })).getByRole('button', { name: 'We own' }),
-    );
-    expect(screen.getByText(/What fits tonight\?/)).toBeVisible();
-    expect(screen.queryByText(want)).not.toBeInTheDocument();
   });
 
   it('toggling keeps the scroll position and hands focus to the twin control', async () => {
@@ -141,14 +129,14 @@ describe('App', () => {
     await screen.findByText('Lost Cities');
     scrollTo.mockClear();
 
-    const wantInCollectionHeader = screen.getByRole('button', { name: 'We want' });
+    const wantInCollectionHeader = screen.getByRole('button', { name: 'Wishlist' });
     wantInCollectionHeader.focus();
     fireEvent.click(wantInCollectionHeader);
 
     // The clicked control is now inside a hidden section; its twin in the
-    // wishlist header (the only visible "We want") takes focus.
-    await waitFor(() => expect(screen.getByRole('button', { name: 'We want' })).toHaveFocus());
-    expect(screen.getByRole('button', { name: 'We want' })).not.toBe(wantInCollectionHeader);
+    // wishlist header (the only visible "Wishlist") takes focus.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Wishlist' })).toHaveFocus());
+    expect(screen.getByRole('button', { name: 'Wishlist' })).not.toBe(wantInCollectionHeader);
     // The URL update that mirrors the mode is not a page change:
     // ScrollRestoration must not reset the window to the top.
     expect(scrollTo).not.toHaveBeenCalled();
@@ -183,8 +171,8 @@ describe('App on a phone', () => {
       const { container } = renderApp();
       const bar = screen.getByRole('navigation', { name: 'Which games to show' });
       expect(container.querySelector('.clip-wrap')!.lastElementChild).toBe(bar);
-      const own = within(bar).getByRole('button', { name: 'We own' });
-      const want = within(bar).getByRole('button', { name: 'We want' });
+      const own = within(bar).getByRole('button', { name: 'Collection' });
+      const want = within(bar).getByRole('button', { name: 'Wishlist' });
       expect(own).toHaveAttribute('aria-pressed', 'true');
       expect(within(bar).getByRole('button', { name: 'Pick for us' })).toBeVisible();
       expect(within(bar).queryByRole('button', { name: 'Suggest a game' })).not.toBeInTheDocument();

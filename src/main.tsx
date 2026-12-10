@@ -12,11 +12,13 @@ import {
   SignInPage,
   EmailedDecisionPage,
   PollPage,
+  WishPage,
 } from './lazyPages';
 import NotFoundPage, { RouteError } from './components/NotFoundPage';
 import PageFrame from './components/PageFrame';
 import RouteFallback, { RulesFallback } from './components/RouteFallback';
 import { AuthProvider } from './context/AuthContext';
+import { WishlistProvider } from './context/WishlistContext';
 import { SIGN_IN_INTRO, SIGN_IN_TITLE } from './data/signIn';
 import { appRoutes } from './routes';
 import { askGamesEarly } from './client/gamesQuery';
@@ -27,7 +29,7 @@ import { opensFirstPlayer, opensRulesPage, opensScorePad, opensTimer } from './u
 // route list in routes.ts (which also names the traces). Its pages:
 //   /                    HomePage (App.tsx): the hero, the filter bar, then the
 //                        collection or the wishlist
-//   /rules/:slug/:part?  a game's rulebooks and the AI rules assistant
+//   /rules/:slug/:part?  a game's rulebooks and the Rule Helper
 //                        (components/RulesPage.tsx)
 //   /timer/:slug         a game's table timer, data/timers.ts
 //                        (components/TimerPage.tsx)
@@ -41,6 +43,7 @@ import { opensFirstPlayer, opensRulesPage, opensScorePad, opensTimer } from './u
 //                        site links to: the owner keeps it bookmarked
 //   /approve, /deny      where a suggestion email's links lead
 //                        (components/EmailedDecisionPage.tsx)
+//   /wish/:id            a wishlist game's own page (components/WishPage.tsx)
 //   /poll/:id            a game night poll (components/PollPage.tsx): its id is
 //                        the link, so it is no-referrer, noindex and scrubbed
 //                        from analytics and Sentry (see vercel.json, routes.ts)
@@ -115,6 +118,15 @@ const router = createBrowserRouter(
         <PageFrame fallback={<RouteFallback title="Game night" art={false} />}>
           <PollPage />
         </PageFrame>
+      ),
+      wish: (
+        <AuthProvider>
+          <WishlistProvider>
+            <PageFrame fallback={<RouteFallback />}>
+              <WishPage />
+            </PageFrame>
+          </WishlistProvider>
+        </AuthProvider>
       ),
       notFound: <NotFoundPage />,
     },

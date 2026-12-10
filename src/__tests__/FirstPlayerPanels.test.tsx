@@ -202,12 +202,11 @@ describe('hot potato', () => {
   it('waits to be started, beats as it starts, and shows nothing of its length', () => {
     potato();
     expect(screen.getByRole('status')).toHaveTextContent('Ready when you are');
-    expect(screen.getByText('Pass it on')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start' })).toBeEnabled();
     start();
     expect(sounds.unlockSound).toHaveBeenCalledTimes(1);
     expect(sounds.playPotatoBeat).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: 'Start' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'The potato is baking…' })).toBeDisabled();
     expect(screen.getByRole('status')).toHaveTextContent('Timer is running…');
     expect(screen.getByText('Whoever holds the phone when it ends goes first.')).toBeInTheDocument();
   });
@@ -238,7 +237,7 @@ describe('hot potato', () => {
 
   it('shows its disc as ready, beating, then ended: only the beating one pulses, only the others carry a halo', () => {
     potato();
-    const disc = () => screen.getByText(/^(Pass it on|Boom!)$/);
+    const disc = () => screen.getByText(/^(Start|The potato is baking…|Boom!)$/);
     expect(disc()).toHaveClass('bg-blue-fill', 'shadow-blue-fill/25');
     expect(disc()).not.toHaveClass('animate-potato-ring', 'bg-danger-fill');
     start();
@@ -321,7 +320,7 @@ describe('hot potato', () => {
     expect(isMain(button('Start'))).toBe(true);
     expect(screen.queryByRole('link', { name: /Start the timer/ })).not.toBeInTheDocument();
     start();
-    expect(isMain(button('Start'))).toBe(true);
+    expect(isMain(button('The potato is baking…'))).toBe(true);
     act(() => vi.advanceTimersByTime(10_000));
     expect(isQuiet(button('Play again'))).toBe(quiet);
     expect(isMain(button('Play again'))).toBe(!quiet);
@@ -896,7 +895,7 @@ describe('the Who goes first page', () => {
     expect(wakeRequest).toHaveBeenCalledWith('screen');
     expect(container.querySelector('.rules-box-art')).toBeNull();
     // The window's 900px less the 46px at the bottom, from the top of a page that jsdom lays out at 0.
-    expect(container.querySelector<HTMLElement>('.flex-col')!.style.height).toBe('854px');
+    expect(container.querySelector<HTMLElement>('.flex-col')!.style.minHeight).toBe('854px');
   });
 
   it("fills the screen the same on a game's own page", () => {
@@ -907,6 +906,6 @@ describe('the Who goes first page', () => {
         </Routes>
       </MemoryRouter>,
     );
-    expect(container.querySelector<HTMLElement>('.flex-col.gap-4[style]')!.style.height).toBe('854px');
+    expect(container.querySelector<HTMLElement>('.flex-col.gap-4[style]')!.style.minHeight).toBe('854px');
   });
 });

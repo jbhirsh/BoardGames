@@ -29,6 +29,7 @@ export function focusTarget(container: ParentNode, target: FocusTarget, options?
 export function focusSection(target: FocusTarget = 'title'): void {
   requestAnimationFrame(() => {
     const section = document.getElementById('collection');
-    if (section) focusTarget(section, target);
+    // preventScroll: the page keeps its place (the heading is usually in view already), instead of jumping to it.
+    if (section) focusTarget(section, target, { preventScroll: true });
   });
 }

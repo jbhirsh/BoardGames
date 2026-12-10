@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import {
+  subArtId,
   artPath,
   artPrefix,
   blobBaseUrl,
@@ -70,6 +71,13 @@ describe('HASH_RE', () => {
 });
 
 describe('paths', () => {
+  it("a game inside another's box art is named <game>--<slug> and reads back as its own game id", () => {
+    expect(subArtId('one-night-werewolf', 'vampire')).toBe('one-night-werewolf--vampire');
+    expect(parseArtPath(artPath(subArtId('one-night-werewolf', 'vampire'), '0123456789ab'))?.gameId).toBe(
+      'one-night-werewolf--vampire',
+    );
+  });
+
   it('a rulebook keeps the path its key gives it', () => {
     expect(rulebookPath('catan.cities-and-knights')).toBe('rules/catan.cities-and-knights.pdf');
     expect(parseRulebookPath('rules/catan.cities-and-knights.pdf')).toBe('catan.cities-and-knights');

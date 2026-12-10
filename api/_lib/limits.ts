@@ -21,6 +21,9 @@ export const GAME_MAX = 80;
 export const NOTE_MAX = 200;
 /** The one line a card shows (a game's short description), in characters. */
 export const SHORT_MAX = 160;
+/** The band a generated one-line description keeps so it wraps to two lines everywhere (writeUp.ts's SHORT_LINE_*). */
+export const SHORT_LINE_MIN = 60;
+export const SHORT_LINE_MAX = 78;
 /** A game on its way's due label ("December 2"), in characters. */
 export const ARRIVING_MAX = 40;
 
@@ -48,6 +51,6 @@ export const KEYWORD_IDS = [
   'family',
   'classic',
   'thematic',
-  'portable',
+  'hidden-roles',
   'quick-play',
 ] as const;

@@ -33,6 +33,7 @@ import { dismissToolIdea, toolIdeas } from './toolIdeas.js';
 import * as suggestions from './suggestions.js';
 import { castVote, readVotes } from './votes.js';
 import * as polls from './polls.js';
+import { findAwards } from './awards.js';
 import { discardWriteUp, draftWriteUp, publishWriteUp, writeUpDraft } from './writeUps.js';
 
 // From the working directory, as the rules text is (rulesAssistant.ts), not
@@ -48,6 +49,7 @@ const AUTH = ['auth api error:', 15_000] as const;
 // function's 60 s (vercel.json); the rest is the database's.
 const POLLS = ['polls api error:', 15_000] as const;
 const WRITE_UP = ['write-up api error:', 50_000] as const;
+const AWARDS = ['awards api error:', 50_000] as const;
 // Two or three requests to GitHub, each ending within 8 s.
 const FILL_IN = ['fill-in api error:', 25_000] as const;
 
@@ -250,6 +252,12 @@ const Mutation = {
       await requireAdmin(ctx);
       await discardWriteUp(ctx.deps.writeUp, args.id);
       return true;
+    }),
+
+  findAwards: (_: unknown, args: { id: string }, ctx: ApiContext) =>
+    guarded(...AWARDS, async () => {
+      await requireAdmin(ctx);
+      return findAwards(ctx.deps.awards, args.id);
     }),
 
   dismissToolIdea: (_: unknown, args: { id: string; ideaId: number }, ctx: ApiContext) =>

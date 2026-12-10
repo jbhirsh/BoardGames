@@ -402,7 +402,7 @@ describe('CoverCarousel', () => {
 
     // The ends fade over 12% of the row's width: 96px of 800, leaving
     // 96 to 704 in plain view.
-    const middle = 0.55 * 72000;
+    const middle = 0.45 * 72000;
 
     it('winds the row to put it in the middle', () => {
       // Its middle is 1950px along a 1000px-wide copy: centred, the row
@@ -424,7 +424,7 @@ describe('CoverCarousel', () => {
       // 150px along: centring it would slide the row 250px right, which it
       // can't, so its twin, a copy further on, comes to the middle instead.
       const anim = setUp(1200, true, 100);
-      expect(anim.currentTime).toBeCloseTo(0.75 * 72000);
+      expect(anim.currentTime).toBeCloseTo(0.25 * 72000);
       expect(ringed()).toHaveLength(1);
       expect(twin()).toHaveAttribute('data-twin-focused');
       // By its label: a query by role reads matches(), which setUp stubbed.
@@ -478,20 +478,20 @@ describe('CoverCarousel', () => {
       const { anim, down, to } = setUp();
       down(500);
       to(600);
-      expect(anim.currentTime).toBeCloseTo(10000 - 100 * 72);
-      to(400);
       expect(anim.currentTime).toBeCloseTo(10000 + 100 * 72);
+      to(400);
+      expect(anim.currentTime).toBeCloseTo(10000 - 100 * 72);
     });
 
     it('comes round the loop past either end of a lap rather than jumping', () => {
       const back = setUp(1000);
       back.down(500);
-      back.to(550);
+      back.to(450);
       expect(back.anim.currentTime).toBeCloseTo(72000 - 2600);
       cleanup();
       const on = setUp(70000);
       on.down(500);
-      on.to(450);
+      on.to(550);
       expect(on.anim.currentTime).toBeCloseTo(1600);
     });
 
@@ -517,23 +517,23 @@ describe('CoverCarousel', () => {
       down(500);
       to(600);
       up();
-      expect(anim.currentTime).toBeCloseTo(10000 - 100 * 72);
+      expect(anim.currentTime).toBeCloseTo(10000 + 100 * 72);
       expect(reel).toHaveClass('is-paused');
       expect(screen.getByRole('button', { name: 'Play cover carousel' })).toBeInTheDocument();
     });
 
-    it('glides on the way it was last pulled: right turns it round, left turns it back', () => {
+    it('glides on the way it was last pulled: right sends it right, left sends it left', () => {
       const { anim, down, to, up } = setUp();
       const played = anim as typeof anim & { playbackRate?: number };
       down(500);
       to(600);
       up();
-      expect(played.playbackRate).toBe(-1);
+      expect(played.playbackRate).toBe(1);
       down(600);
       to(650);
       to(560);
       up();
-      expect(played.playbackRate).toBe(1);
+      expect(played.playbackRate).toBe(-1);
     });
 
     it('turns with a drag a scroll takes over, and not with a press that hardly moves', () => {
@@ -542,17 +542,17 @@ describe('CoverCarousel', () => {
       down(500);
       to(600);
       fireEvent.pointerCancel(cover, { pointerId: 1 });
-      expect(played.playbackRate).toBe(-1);
+      expect(played.playbackRate).toBe(1);
       down(500);
       to(497);
       up();
-      expect(played.playbackRate).toBe(-1);
+      expect(played.playbackRate).toBe(1);
       // Pulled out and back to where it began: no way to go, so no turn.
       down(500);
       to(400);
       to(500);
       up();
-      expect(played.playbackRate).toBe(-1);
+      expect(played.playbackRate).toBe(1);
     });
 
     it('comes round to the end of the lap, rather than stopping, when played backwards to its start', () => {
@@ -577,7 +577,7 @@ describe('CoverCarousel', () => {
       track.getAnimations = between;
       to(600);
       expect(reel).toHaveClass('is-dragging');
-      expect(anim.currentTime).toBeCloseTo(10000 - 100 * 72);
+      expect(anim.currentTime).toBeCloseTo(10000 + 100 * 72);
     });
 
     it('leaves a press that hardly moves alone', () => {
@@ -710,7 +710,7 @@ describe('a cover in the home page', () => {
     // the page's own scroll, not a second one from focus.
     expect(scrolled).toHaveBeenCalledWith(row);
     expect(scrolledHow).toHaveBeenCalledWith({ block: 'start' });
-    expect(screen.getByRole('button', { name: 'Show details for Azul' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'More about Azul' })).toHaveFocus();
     expect(focus).toHaveBeenCalledWith({ preventScroll: true });
     focus.mockRestore();
     expect(row).toHaveClass('jump-arrive');
@@ -747,7 +747,7 @@ describe('a cover in the home page', () => {
     await collectionIn();
     fireEvent.click(screen.getByRole('button', { name: 'Show Azul in the list' }));
     expect(router.state.location.search).toBe('?p=2');
-    expect(screen.getByRole('button', { name: 'Show details for Azul' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'More about Azul' })).toHaveFocus();
   });
 
   describe('dragged', () => {
@@ -818,25 +818,25 @@ describe('a cover in the home page', () => {
     const entry = wantCovers(WISHLIST)[0];
     const router = renderHome('/?c=want&q=zzzz');
     // The entries mount once the games query answers.
-    await screen.findByRole('button', { name: 'Share wishlist' });
+    await screen.findByRole('button', { name: 'Suggest a game' });
     fireEvent.click(screen.getByRole('button', { name: `Show ${entry.name} in the list` }));
     expect(router.state.location.search).toBe('?c=want');
     const row = document.getElementById(`wish-${entry.id}`)!;
     expect(row).not.toBeNull();
     expect(scrolled).toHaveBeenCalledWith(row);
-    expect(screen.getByRole('button', { name: `Show details for ${entry.name}` })).toHaveFocus();
+    expect(screen.getByRole('button', { name: `More about ${entry.name}` })).toHaveFocus();
   });
 
   it('keeps a filter that still lists the wishlist entry', async () => {
     const [entry, other] = wantCovers(WISHLIST);
     const router = renderHome(`/?c=want&q=${encodeURIComponent(entry.name)}`);
-    await screen.findByRole('button', { name: 'Share wishlist' });
+    await screen.findByRole('button', { name: 'Suggest a game' });
     fireEvent.click(screen.getByRole('button', { name: `Show ${entry.name} in the list` }));
     expect(new URLSearchParams(router.state.location.search).get('q')).toBe(entry.name);
     // Another entry, hidden by that search, clears it.
     fireEvent.click(screen.getByRole('button', { name: `Show ${other.name} in the list` }));
     expect(router.state.location.search).toBe('?c=want');
-    expect(screen.getByRole('button', { name: `Show details for ${other.name}` })).toHaveFocus();
+    expect(screen.getByRole('button', { name: `More about ${other.name}` })).toHaveFocus();
   });
 
   it("offers no wishlist cover while the games query is out, the wishlist's heading and its loading cards on the page", () => {

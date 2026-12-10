@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { setupCardFor, supportedCount, type SetupCard, type SetupLine } from '../data/setup';
+import { countMatters, setupCardFor, supportedCount, type SetupCard, type SetupLine } from '../data/setup';
 import { useSavedState } from './useSavedState';
 
 /** What a game's setup card shows, and what its button and card do (#424). */
@@ -23,10 +23,10 @@ export interface SetupCardState {
   done: boolean;
   /** The Setup button: opens or closes the card, or, once done, unticks everything and reopens it. */
   toggle: () => void;
-  /** The button's count: swaps the list for the count picker. */
-  pick: () => void;
-  /** A count tapped on the picker: the card's alone, never the filter's. */
-  choose: (players: number) => void;
+  /** Close the card (the assistant opening). */
+  close: () => void;
+  /** A count tapped on the picker: the card's alone, never the filter's. It opens the card unless `reveal` is false (the rules page's table picker sets the count and leaves the card as it is). */
+  choose: (players: number, reveal?: boolean) => void;
   /** A line ticked or unticked; the last tick closes the card. */
   tick: (id: string) => void;
 }
@@ -63,8 +63,8 @@ function useTicks(slug: string, card: SetupCard | undefined) {
 export function useSetupCard(slug: string, filterPlayers: number): SetupCardState | null {
   const card = setupCardFor(slug);
   const [saved, setSaved] = useTicks(slug, card);
-  const [open, setOpen] = useState(false);
-  const [asked, setAsked] = useState(false);
+  // null until the visitor opens or closes the card: a card that asks (Catan's) then opens by itself while no count is known.
+  const [openChoice, setOpen] = useState<boolean | null>(null);
   const [chosen, setChosen] = useState<number | null>(null);
   const [level, setLevel] = useSavedState<boolean>(`gameroom:setup:${slug}:experienced`, false, (stored) =>
     typeof stored === 'boolean' ? stored : null,
@@ -75,7 +75,9 @@ export function useSetupCard(slug: string, filterPlayers: number): SetupCardStat
 
   if (!card) return null;
 
-  const players = chosen ?? supportedCount(card, filterPlayers) ?? lastUsed;
+  // A card whose steps are the same at every count has none to ask for.
+  const players = countMatters(card) ? (chosen ?? supportedCount(card, filterPlayers) ?? lastUsed) : card.counts[0]!;
+  const open = openChoice ?? (card.asks === true && players === null);
   const hasLevels = card.levels === true;
   const experienced = hasLevels && level;
   const lines = players === null ? [] : card.lines(players, experienced);
@@ -86,13 +88,14 @@ export function useSetupCard(slug: string, filterPlayers: number): SetupCardStat
     card,
     open,
     players,
-    picking: open && (players === null || asked),
+    picking: open && players === null,
     hasLevels,
     experienced,
     setExperienced: setLevel,
     lines,
     ticked,
     done,
+    close: () => setOpen(false),
     toggle: () => {
       if (done) {
         // Done: the button unticks this count's lines and opens the card again.
@@ -102,16 +105,11 @@ export function useSetupCard(slug: string, filterPlayers: number): SetupCardStat
         return;
       }
       setOpen(!open);
-      setAsked(false);
     },
-    pick: () => {
-      setOpen(true);
-      setAsked(!(open && asked));
-    },
-    choose: (n) => {
+    choose: (n, reveal = true) => {
       setChosen(n);
+      if (reveal) setOpen(true);
       setLastUsed(n);
-      setAsked(false);
     },
     tick: (id) => {
       const next = ticked.has(id) ? saved.filter((t) => t !== id) : [...saved, id];

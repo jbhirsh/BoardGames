@@ -12,16 +12,22 @@ export default function Stepper({
   label,
   onLess,
   onMore,
+  large = false,
+  less = 'Fewer',
 }: {
   value: string;
   /** What is counted, for the buttons' names: "players". */
   label: string;
   onLess?: () => void;
   onMore?: () => void;
+  /** The number at 30px, for a sheet that is only about it. */
+  large?: boolean;
+  /** The minus button's first word, "Fewer" for things counted. */
+  less?: string;
 }) {
   return (
     <span className="flex items-center gap-3">
-      <button type="button" className={roundClass} disabled={!onLess} onClick={onLess} aria-label={`Fewer ${label}`}>
+      <button type="button" className={roundClass} disabled={!onLess} onClick={onLess} aria-label={`${less} ${label}`}>
         <svg
           viewBox="0 0 16 16"
           className="size-4"
@@ -34,9 +40,13 @@ export default function Stepper({
           <path d="M3 8h10" />
         </svg>
       </button>
-      <b className="min-w-9 text-center text-[16px] font-semibold" aria-live="polite">
+      <output
+        className={`text-center font-semibold ${large ? 'min-w-10 text-[30px] leading-none text-dark tabular-nums' : 'min-w-9 text-[16px]'}`}
+        aria-live={large ? 'polite' : undefined}
+        role={large ? 'status' : 'none'}
+      >
         {value}
-      </b>
+      </output>
       <button type="button" className={roundClass} disabled={!onMore} onClick={onMore} aria-label={`More ${label}`}>
         <svg
           viewBox="0 0 16 16"
