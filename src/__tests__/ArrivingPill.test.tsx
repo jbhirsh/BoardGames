@@ -10,12 +10,27 @@ import { CollectionFixture } from './helpers/GamesFixture';
 
 describe('ArrivingPill', () => {
   it.each([
-    ['December 2', 'Arriving December 2'],
-    ['late December 2027, if the printer allows', 'Arriving late December 2027, if the printer allows'],
-    ['', 'Arriving'],
-  ])('says what the owner typed after "Arriving" (%j)', (arriving, shown) => {
-    render(<ArrivingPill arriving={arriving} />);
-    expect(screen.getByText(shown, { exact: true })).toBeInTheDocument();
+    ['December 2', 'Catan: arriving December 2'],
+    ['late December 2027, if the printer allows', 'Catan: arriving late December 2027, if the printer allows'],
+    ['', 'Catan: arriving soon'],
+  ])('is a calendar button that names what the owner typed (%j)', (arriving, label) => {
+    render(<ArrivingPill name="Catan" arriving={arriving} />);
+    expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
+    expect(screen.queryByText(/^Arriving/)).not.toBeInTheDocument();
+  });
+
+  it('stands alone by default, and sits as a small round badge on a corner when asked', () => {
+    const alone = render(<ArrivingPill name="Catan" arriving="" />);
+    const standing = alone.getByRole('button');
+    expect(standing).toHaveClass('after:-inset-3', 'inline-flex');
+    expect(standing).not.toHaveClass('size-4');
+    expect(standing.parentElement).toHaveClass('relative');
+    alone.unmount();
+    const corner = render(<ArrivingPill corner name="Catan" arriving="" />);
+    const badge = corner.getByRole('button');
+    expect(badge).toHaveClass('size-4', 'rounded-full');
+    expect(badge).not.toHaveClass('after:-inset-3');
+    expect(badge.parentElement).toHaveClass('absolute');
   });
 });
 
@@ -33,7 +48,7 @@ describe('a game on its way in the list', () => {
   const coming = COMING_SOON[0]!;
   const owned = SHELF[0]!;
 
-  it('wears the pill under its name in a table row, and an owned game does not', () => {
+  it('has the calendar in the actions cell of a table row, and an owned game does not', () => {
     const { container } = renderIn(
       <table>
         <tbody>
@@ -43,11 +58,14 @@ describe('a game on its way in the list', () => {
       </table>,
     );
     const rows = container.querySelectorAll('tr.game-row');
-    expect(within(rows[0] as HTMLElement).getByText(`Arriving ${coming.arriving}`)).toBeInTheDocument();
-    expect(within(rows[1] as HTMLElement).queryByText(/^Arriving/)).not.toBeInTheDocument();
+    const calendar = within(rows[0] as HTMLElement).getByRole('button', {
+      name: `${coming.name}: arriving ${coming.arriving}`,
+    });
+    expect(calendar.closest('td.col-actions')).not.toBeNull();
+    expect(within(rows[1] as HTMLElement).queryByRole('button', { name: /: arriving/ })).not.toBeInTheDocument();
   });
 
-  it('wears it between the name and the meta line of a phone line', () => {
+  it("wears it in the action column of a phone line, beside the line's text", () => {
     const { container } = renderIn(
       <ul>
         <GameLine game={coming} isOpen={false} onToggle={() => {}} />
@@ -56,8 +74,8 @@ describe('a game on its way in the list', () => {
     );
     const lines = container.querySelectorAll('li.line');
     const first = lines[0] as HTMLElement;
-    const pill = within(first).getByText(`Arriving ${coming.arriving}`);
-    expect(pill.compareDocumentPosition(first.querySelector('.line-meta')!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(within(lines[1] as HTMLElement).queryByText(/^Arriving/)).not.toBeInTheDocument();
+    const pill = within(first).getByRole('button', { name: `${coming.name}: arriving ${coming.arriving}` });
+    expect(pill.closest('.flex-none.flex-col')).not.toBeNull();
+    expect(within(lines[1] as HTMLElement).queryByRole('button', { name: /: arriving/ })).not.toBeInTheDocument();
   });
 });

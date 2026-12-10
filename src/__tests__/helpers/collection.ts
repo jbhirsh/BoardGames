@@ -90,6 +90,8 @@ export const answeredWithFiles = (games: AnsweredGame[]): AnsweredGame[] =>
   games.map((g) => ({
     ...g,
     art: { url: `/art/${g.id}.webp`, hash: hashOf(`art ${g.id}`) },
+    // The seed's games inside one have no keywords of their own: they take their game's.
+    subgames: g.subgames.map((s) => ({ ...s, keywords: s.keywords ?? [] })),
     rulebooks: g.rulebooks.map((r) => ({
       ...r,
       url: `/rules/${r.key}.pdf`,

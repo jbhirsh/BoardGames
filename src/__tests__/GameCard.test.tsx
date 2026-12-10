@@ -1,14 +1,13 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
-import { stubResizeObserver } from './helpers/stubResizeObserver';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import GameCard from '../components/GameCard';
 import { SHELF } from './helpers/collection';
 import { FilterProvider } from '../context/FilterContext';
-import { useFilter } from '../context/useFilter';
-import { quickGame, mediumGame, bananagramsGame, sevenWondersGame, deckGame, addonGame } from './testData';
+import { quickGame, mediumGame, sevenWondersGame, deckGame, addonGame, speedSub } from './testData';
 import type { Game } from '../data/types';
 import { renderRouted } from './routed';
+import { stubMatchMedia } from './helpers/stubMatchMedia';
 
 function renderWithContext(ui: React.ReactElement, url = '/') {
   return render(
@@ -28,7 +27,8 @@ describe('GameCard', () => {
 
   it('shows how hard it is to learn beside the players and time', () => {
     renderWithContext(<GameCard game={{ ...quickGame, weight: 2.31 }} />);
-    expect(screen.getByText(/Medium · 2\.3/)).toHaveTextContent('Difficulty: Medium · 2.3');
+    expect(screen.getByText('Difficulty: Medium')).toBeInTheDocument();
+    expect(screen.getByText('Medium')).toBeInTheDocument();
   });
 
   it("shows a deck's difficulty as the span of its games", () => {
@@ -40,7 +40,7 @@ describe('GameCard', () => {
       ],
     };
     renderWithContext(<GameCard game={deck} />);
-    expect(screen.getByText(/Light · 1\.1–1\.2/)).toBeInTheDocument();
+    expect(screen.getByText(/^Difficulty: Light/)).toBeInTheDocument();
   });
 
   it('shows no difficulty when none is known', () => {
@@ -54,11 +54,11 @@ describe('GameCard', () => {
     expect(screen.getByText('10 min')).toBeInTheDocument();
   });
 
-  it('renders an award badge that lists the wins when opened', () => {
+  it('renders an award badge that counts the wins when opened', () => {
     const game: Game = { ...quickGame, awards: [{ name: 'Spiel des Jahres', year: 2016, result: 'Winner' }] };
     renderWithContext(<GameCard game={game} />);
     fireEvent.click(screen.getByRole('button', { name: `${game.name}: 1 award, show which` }));
-    expect(screen.getByRole('listitem')).toHaveTextContent('Spiel des Jahres');
+    expect(screen.getByRole('group', { name: `${game.name}: 1 award` })).toHaveTextContent('1 win');
   });
 
   it('shows no award pill at all when the game has no wins', () => {
@@ -69,13 +69,13 @@ describe('GameCard', () => {
 
   it('renders keyword pills', () => {
     renderWithContext(<GameCard game={quickGame} />);
-    expect(screen.getByText('Card Game')).toBeInTheDocument();
+    expect(screen.getByText('Cards')).toBeInTheDocument();
     expect(screen.getByText('Family')).toBeInTheDocument();
   });
 
   it('renders the short description', () => {
     renderWithContext(<GameCard game={quickGame} />);
-    expect(screen.getByText('A quick card game.')).toBeInTheDocument();
+    expect(document.querySelector('.card-desc')).toHaveTextContent('A quick card game.');
   });
 
   it('renders Play link pointing to /rules/slug when game has rules', () => {
@@ -83,15 +83,15 @@ describe('GameCard', () => {
     const rulesLink = screen.getByTitle('Play Quick Game');
     expect(rulesLink).toBeInTheDocument();
     expect(rulesLink.closest('a')).toHaveAttribute('href', '/rules/quick-game');
-    // Rules is the card's primary action.
-    expect(rulesLink.closest('a')).toHaveClass('rules-btn--primary');
   });
 
-  it('names Play for its game, as a list row does, starting with the word it shows', () => {
+  it('names Play for its game on a small arrow, with no other action on the card', () => {
     renderWithContext(<GameCard game={quickGame} />);
-    const link = screen.getByRole('link', { name: 'Play Quick Game' });
-    expect(link).toHaveTextContent(/^Play$/);
+    expect(screen.getByRole('link', { name: 'Play Quick Game' })).toHaveTextContent('');
     expect(screen.queryByRole('link', { name: 'Rules' })).not.toBeInTheDocument();
+    expect(screen.queryByTitle('Watch Tutorial')).not.toBeInTheDocument();
+    expect(screen.queryByTitle('Word Checker')).not.toBeInTheDocument();
+    expect(screen.queryByTitle('Score Calculator')).not.toBeInTheDocument();
   });
 
   it('points Rules at the add-on the players filter admits the game through', () => {
@@ -100,63 +100,30 @@ describe('GameCard', () => {
     expect(screen.getByTitle('Play Catan').closest('a')).toHaveAttribute('href', '/rules/catan/5-6-player-extension');
   });
 
-  it('renders fallback rules link when game has no rules field', () => {
-    const noRulesGame: Game = { ...quickGame, rules: '' };
-
-    renderWithContext(<GameCard game={noRulesGame} />);
-    const rulesLink = screen.getByTitle('Rules for Quick Game');
-
-    expect(rulesLink).toHaveAttribute('href', expect.stringContaining('google.com/search'));
-    expect(rulesLink).toHaveAttribute('target', '_blank');
-    expect(rulesLink).toHaveAttribute('rel', 'noopener noreferrer');
+  it('keeps the Play arrow under the description for a game with add-ons, and no footer', () => {
+    const { container } = renderWithContext(<GameCard game={{ ...deckGame, rules: 'card-deck' }} />);
+    expect(screen.getByRole('link', { name: `Play ${deckGame.name}` })).toBeInTheDocument();
+    expect(container.querySelector('.card-foot')).toBeNull();
   });
 
-  it('renders YouTube link that opens in new window', () => {
-    renderWithContext(<GameCard game={quickGame} />);
-    const ytLink = screen.getByTitle('Watch Tutorial');
-
-    expect(ytLink).toHaveAttribute('href', expect.stringContaining('youtube.com'));
-    expect(ytLink).toHaveAttribute('target', '_blank');
-    expect(ytLink).toHaveAttribute('rel', 'noopener noreferrer');
+  it('shows no Play arrow, and no Rules search, for a game with no rulebook', () => {
+    renderWithContext(<GameCard game={{ ...quickGame, rules: '' }} />);
+    expect(screen.queryByTitle('Play Quick Game')).not.toBeInTheDocument();
+    expect(screen.queryByTitle('Rules for Quick Game')).not.toBeInTheDocument();
   });
 
-  it('renders Word Checker link for bananagrams', () => {
-    renderWithContext(<GameCard game={bananagramsGame} />);
-    const link = screen.getByTitle('Word Checker');
-    expect(link).toBeInTheDocument();
-    expect(link.closest('a')).toHaveAttribute('href', '/word-checker');
-  });
-
-  it('does not render Word Checker link for non-bananagrams games', () => {
-    renderWithContext(<GameCard game={quickGame} />);
-    expect(screen.queryByTitle('Word Checker')).not.toBeInTheDocument();
-  });
-
-  it('renders Score Calculator link for 7-wonders', () => {
-    renderWithContext(<GameCard game={sevenWondersGame} />);
-    const link = screen.getByTitle('Score Calculator');
-    expect(link).toBeInTheDocument();
-    expect(link.closest('a')).toHaveAttribute('href', '/score/7-wonders');
-  });
-
-  it.each([
-    ['Play 7 Wonders', sevenWondersGame, '/rules/7-wonders'],
-    ['Score Calculator', sevenWondersGame, '/score/7-wonders'],
-    ['Word Checker', bananagramsGame, '/word-checker'],
-  ])("marks its %s link as leaving the list, so the page's Back returns to it", (title, game, pathname) => {
-    const router = renderRouted(
-      <FilterProvider>
-        <GameCard game={game} />
-      </FilterProvider>,
-    );
-    fireEvent.click(screen.getByTitle(title));
-    expect(router.state.location).toMatchObject({ pathname, state: { fromList: true } });
-  });
-
-  it('does not render Score Calculator link for non-7-wonders games', () => {
-    renderWithContext(<GameCard game={quickGame} />);
-    expect(screen.queryByTitle('Score Calculator')).not.toBeInTheDocument();
-  });
+  it.each([['Play 7 Wonders', sevenWondersGame, '/rules/7-wonders']])(
+    "marks its %s link as leaving the list, so the page's Back returns to it",
+    (title, game, pathname) => {
+      const router = renderRouted(
+        <FilterProvider>
+          <GameCard game={game} />
+        </FilterProvider>,
+      );
+      fireEvent.click(screen.getByTitle(title));
+      expect(router.state.location).toMatchObject({ pathname, state: { fromList: true } });
+    },
+  );
 
   it('clicking a keyword pill dispatches TOGGLE_KEYWORD', () => {
     renderWithContext(<GameCard game={mediumGame} />);
@@ -166,7 +133,7 @@ describe('GameCard', () => {
     expect(pill).toHaveClass('lit');
   });
 
-  it('puts the award pill on the box art, last in the head so the name reads first, in a head tall enough for it', () => {
+  it('puts the award trophy on the box art, last in the head so the name reads first, and frames the cover in gold', () => {
     renderWithContext(
       <GameCard game={{ ...quickGame, awards: [{ name: 'Mensa Select', year: 2009, result: 'Winner' }] }} />,
     );
@@ -176,7 +143,9 @@ describe('GameCard', () => {
     // The art and the award share the corner, which follows the name and tags.
     expect(art.parentElement).toContainElement(award);
     expect(head.lastElementChild).toBe(art.parentElement);
-    expect(head).toHaveClass('min-h-[calc(var(--corner-art)+40px)]');
+    expect(art).toHaveClass('ring-gold');
+    // Just the trophy: the count is in its name, not shown.
+    expect(award).not.toHaveTextContent('1');
     expect(document.querySelector('.card-foot .awards')).toBeNull();
   });
 
@@ -188,200 +157,148 @@ describe('GameCard', () => {
   });
 
   describe('games inside a game', () => {
-    it('has no games button when nothing is inside', () => {
+    const next = () => screen.getByRole('button', { name: /^Next: / });
+    const sub = (n: number) => ({ ...speedSub, name: `Game ${n}`, slug: `game-${n}` });
+
+    it('has no pager when nothing is inside', () => {
       renderWithContext(<GameCard game={quickGame} />);
-      // The games button is named "<game>: +N games"; More is the card's other toggle.
-      expect(screen.queryByRole('button', { name: /^Quick Game: /, expanded: false })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Next: / })).not.toBeInTheDocument();
     });
 
-    it('sits bottom left as a footer button, the award on the art, so the footer is one row', () => {
+    it('pages between the game and each game inside it, with dots named by them', () => {
+      renderWithContext(<GameCard game={deckGame} />);
+      expect(screen.getByRole('heading', { name: 'Deck' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Deck' })).toHaveAttribute('aria-current', 'true');
+      fireEvent.click(next());
+      expect(screen.getByRole('heading', { name: /Speed/ })).toBeInTheDocument();
+      expect(screen.getByText('5 min')).toBeInTheDocument();
+      expect(document.querySelector('.card-desc')).toHaveTextContent('Race to empty your hand.');
+      expect(screen.getByRole('button', { name: 'Speed' })).toHaveAttribute('aria-current', 'true');
+      fireEvent.click(screen.getByRole('button', { name: 'President' }));
+      expect(screen.getByRole('heading', { name: /President/ })).toBeInTheDocument();
+    });
+
+    it('wraps round from the last page to the first and back from the first to the last', () => {
+      renderWithContext(<GameCard game={deckGame} />);
+      fireEvent.click(screen.getByRole('button', { name: /^Previous: / }));
+      expect(screen.getByRole('heading', { name: /President/ })).toBeInTheDocument();
+      fireEvent.click(next());
+      expect(screen.getByRole('heading', { name: 'Deck' })).toBeInTheDocument();
+    });
+
+    it('names the page a half of the cover leads to', () => {
+      renderWithContext(<GameCard game={deckGame} />);
+      expect(next()).toHaveAccessibleName('Next: Speed');
+      expect(screen.getByRole('button', { name: /^Previous: / })).toHaveAccessibleName('Previous: President');
+    });
+
+    it('swipes or drags the picture between pages, and ignores a short drag', () => {
+      const { container } = renderWithContext(<GameCard game={deckGame} />);
+      const art = container.querySelector('.card-corner-img')!.parentElement!;
+      const drag = (from: number, to: number) => {
+        fireEvent.pointerDown(art, { clientX: from, button: 0 });
+        fireEvent.pointerUp(art, { clientX: to, button: 0 });
+      };
+      drag(200, 190);
+      expect(screen.getByRole('heading', { name: 'Deck' })).toBeInTheDocument();
+      drag(200, 100);
+      expect(screen.getByRole('heading', { name: /Speed/ })).toBeInTheDocument();
+      drag(100, 200);
+      expect(screen.getByRole('heading', { name: 'Deck' })).toBeInTheDocument();
+    });
+
+    it('counts a drag let go outside the picture, and keeps the browser from dragging the image', () => {
+      const { container } = renderWithContext(<GameCard game={deckGame} />);
+      const art = container.querySelector('.card-corner-img')!.parentElement!;
+      expect(fireEvent.dragStart(art)).toBe(false);
+      expect(art).toHaveClass('touch-pan-y');
+      fireEvent.pointerDown(art, { clientX: 200, button: 0 });
+      fireEvent.pointerUp(document.body, { clientX: 100, button: 0 });
+      expect(screen.getByRole('heading', { name: /Speed/ })).toBeInTheDocument();
+    });
+
+    it('shows a counter instead of dots past four pages', () => {
+      const many = { ...deckGame, subgames: [1, 2, 3, 4].map(sub) };
+      renderWithContext(<GameCard game={many} />);
+      expect(screen.getByText('1/5')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Game 1' })).not.toBeInTheDocument();
+      fireEvent.click(next());
+      expect(screen.getByText('2/5')).toBeInTheDocument();
+    });
+
+    it("keeps Play for the game itself on an add-on's page, which has no art, awards or difficulty of its own", () => {
       renderWithContext(
-        <GameCard game={{ ...deckGame, awards: [{ name: 'Mensa Select', year: 2009, result: 'Winner' }] }} />,
+        <GameCard game={{ ...deckGame, weight: 2.4, awards: [{ name: 'A', year: 2000, result: 'Winner' }] }} />,
       );
-      const start = document.querySelector('.card-foot .card-foot-start')!;
-      const pill = screen.getByRole('button', { name: 'Deck: +2 games' });
-      expect(start).toContainElement(pill);
-      // The actions' size and shape (actionButtonClass), not a tag's.
-      expect(pill).toHaveClass('h-8', 'rounded-lg');
-      expect(document.querySelector('.card-foot .awards')).toBeNull();
-      expect(document.querySelector('.card-foot-end')).toContainElement(screen.getByRole('link', { name: /Play/ }));
-      // The full label for a wide card, and only that.
-      expect(document.querySelector('.sub-pill-full')).toHaveTextContent('+2 games');
-      expect(document.querySelector('.sub-pill-short')).toBeNull();
+      fireEvent.click(next());
+      expect(screen.getByRole('link', { name: 'Play Deck' })).toBeInTheDocument();
+      expect(screen.queryByText(/Difficulty/)).not.toBeInTheDocument();
+      // A card game inside a deck is an option to play, not an expansion, so it carries no tag.
+      expect(screen.queryByText(/expansion/i)).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /award/ })).not.toBeInTheDocument();
     });
 
-    it('shows just the count on a footer 323px wide or less, still named with the full label', () => {
-      const { resize } = stubResizeObserver();
-      renderWithContext(<GameCard game={deckGame} />);
-      act(() => resize(323));
-      const pill = screen.getByRole('button', { name: 'Deck: +2 games' });
-      expect(pill.querySelector('.sub-pill-short')).toHaveTextContent('+2');
-      expect(pill.querySelector('.sub-pill-full')).toBeNull();
-      act(() => resize(324));
-      expect(pill.querySelector('.sub-pill-full')).toHaveTextContent('+2 games');
-      expect(pill.querySelector('.sub-pill-short')).toBeNull();
-    });
-
-    it('shows "N of M" under a filter whatever the width, its words starting the full name', () => {
-      // Two players: Speed (2) fits, President (4–8) doesn't.
-      renderWithContext(<GameCard game={deckGame} />, '/?p=2');
-      const pill = screen.getByRole('button', { name: 'Deck: 1 of 2 games fit' });
-      expect(pill.querySelector('.sub-pill-short')).toHaveTextContent('1 of 2');
-      expect(pill.querySelector('.sub-pill-full')).toBeNull();
-    });
-
-    it('shows Score as its icon on a narrow footer that has the button, its word kept for screen readers', () => {
-      const { resize } = stubResizeObserver();
-      const { unmount } = renderWithContext(<GameCard game={{ ...sevenWondersGame, subgames: deckGame.subgames }} />);
-      const score = screen.getByRole('link', { name: 'Score' });
-      expect(score.querySelector('.sr-only')).toBeNull();
-      act(() => resize(323));
-      expect(score.querySelector('.sr-only')).toHaveTextContent('Score');
-      unmount();
-      // Without the button, a narrow footer keeps the word.
-      renderWithContext(<GameCard game={sevenWondersGame} />);
-      act(() => resize(300));
-      expect(screen.getByRole('link', { name: 'Score' }).querySelector('.sr-only')).toBeNull();
-    });
-
-    it('previews the names on hover, gone once the pointer leaves, like the award count', () => {
-      renderWithContext(<GameCard game={deckGame} />);
-      const pill = screen.getByRole('button', { name: 'Deck: +2 games' });
-      fireEvent.mouseEnter(pill);
-      const preview = screen.getByRole('tooltip');
-      expect(Array.from(preview.querySelectorAll('li')).map((li) => li.textContent)).toEqual(['Speed', 'President']);
-      expect(pill).toHaveAttribute('aria-describedby', preview.id);
-      // The preview is no disclosure of its own: the button still says
-      // whether the full list is open.
-      expect(pill).toHaveAttribute('aria-expanded', 'false');
-      fireEvent.mouseLeave(pill);
-      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
-      expect(pill).not.toHaveAttribute('aria-describedby');
-    });
-
-    it('swaps the preview for the full list on click, and previews nothing while that is open', () => {
-      renderWithContext(<GameCard game={deckGame} />);
-      const pill = screen.getByRole('button', { name: 'Deck: +2 games' });
-      fireEvent.mouseEnter(pill);
-      fireEvent.click(pill);
-      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
-      expect(screen.getByRole('list', { name: 'Deck games' })).toBeInTheDocument();
-      fireEvent.mouseLeave(pill);
-      fireEvent.mouseEnter(pill);
-      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
-      expect(screen.getByRole('list', { name: 'Deck games' })).toBeInTheDocument();
-      fireEvent.click(pill);
-      expect(screen.queryByRole('list', { name: 'Deck games' })).not.toBeInTheDocument();
-    });
-
-    it('opens and closes the list of games from the button', () => {
-      renderWithContext(<GameCard game={deckGame} />);
-      const pill = screen.getByRole('button', { name: 'Deck: +2 games' });
-      expect(pill).toHaveAttribute('aria-expanded', 'false');
-      expect(screen.queryByRole('list', { name: 'Deck games' })).not.toBeInTheDocument();
-
-      fireEvent.click(pill);
-      expect(pill).toHaveAttribute('aria-expanded', 'true');
-      const list = screen.getByRole('list', { name: 'Deck games' });
-      expect(pill).toHaveAttribute('aria-controls', list.parentElement!.id);
-      expect(list.parentElement!.id).not.toBe('');
-
-      fireEvent.click(pill);
-      expect(screen.queryByRole('list', { name: 'Deck games' })).not.toBeInTheDocument();
-    });
-
-    it('calls expansions expansions', () => {
-      renderWithContext(<GameCard game={addonGame} />);
-      fireEvent.click(screen.getByRole('button', { name: 'Island: +1 expansion' }));
-      expect(screen.getByRole('list', { name: 'Island expansions' })).toBeInTheDocument();
-    });
-
-    it('says how many fit once players are chosen, and lists only those', () => {
-      renderWithContext(<GameCard game={deckGame} />, '/?p=2');
-      fireEvent.click(screen.getByRole('button', { name: 'Deck: 1 of 2 games fit' }));
-      expect(screen.getAllByRole('listitem').map((li) => li.querySelector('.sub-name')!.textContent)).toEqual([
-        'Speed',
-      ]);
-    });
-
-    it('closes the list when a filter leaves nothing in it', () => {
-      function NinePlayers() {
-        const { dispatch } = useFilter();
-        return (
-          <button type="button" onClick={() => dispatch({ type: 'SET_PLAYERS', payload: 9 })}>
-            Nine players
-          </button>
-        );
-      }
-      renderWithContext(
-        <>
-          <NinePlayers />
-          <GameCard game={deckGame} />
-        </>,
-      );
-      fireEvent.click(screen.getByRole('button', { name: 'Deck: +2 games' }));
-      expect(screen.getByRole('list', { name: 'Deck games' })).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: 'Nine players' }));
-      expect(screen.queryByRole('list', { name: 'Deck games' })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /Deck:/ })).not.toBeInTheDocument();
-    });
-
-    it('has no expansions button when the base game fits but none of its add-ons do', () => {
-      // Island fits an hour on its own; its 90-minute expansion doesn't, and
-      // the button would open an empty list.
+    it('pages only through the games that fit the filters, and has no pager when none do', () => {
+      // Island fits an hour on its own; its 90-minute expansion doesn't.
       renderWithContext(<GameCard game={addonGame} />, '/?d=60');
       expect(screen.getByRole('heading', { name: 'Island' })).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /expansion/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Next: / })).not.toBeInTheDocument();
     });
+  });
+
+  it('shows Arriving in a calendar button beside the name, opened on a tap or a hover', () => {
+    renderWithContext(<GameCard game={{ ...quickGame, arriving: '2027-12' }} />);
+    const cal = screen.getByRole('button', { name: /Quick Game: arriving/ });
+    expect(screen.queryByText(/^Arriving /)).not.toBeInTheDocument();
+    fireEvent.click(cal);
+    expect(screen.getByText(/^Arriving /)).toBeInTheDocument();
+  });
+
+  it('says soon for a game with no date', () => {
+    renderWithContext(<GameCard game={{ ...quickGame, arriving: '' }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Quick Game: arriving soon' }));
+    expect(screen.getByText('Arriving soon')).toBeInTheDocument();
   });
 });
 
-describe('GameCard add-ons layout', () => {
-  it('keeps its column and always spans the same four rows, so the add-ons row opens under its neighbours as well', () => {
+describe('GameCard layout', () => {
+  it('keeps its column and spans the same four rows, so the cards beside it keep their height', () => {
     const { container } = renderWithContext(<GameCard game={deckGame} />);
     const card = container.querySelector('.game-card')!;
-    expect(card).not.toHaveClass('card-open');
     expect(card).toHaveClass('row-span-4');
-    fireEvent.click(screen.getByRole('button', { name: 'Deck: +2 games' }));
-    expect(card).toHaveClass('card-open', 'row-span-4');
-    expect(card).not.toHaveClass('col-span-full');
-    fireEvent.click(screen.getByRole('button', { name: 'Deck: +2 games' }));
-    expect(card).not.toHaveClass('card-open');
+    fireEvent.click(screen.getByRole('button', { name: /^More about/ }));
+    // The pop-up is a dialog on the page, so the card keeps its place.
     expect(card).toHaveClass('row-span-4');
   });
 });
 
 describe('GameCard More', () => {
-  it('sits at the end of the description and opens the long write-up and awards in place', () => {
+  it('sits in the description and opens the pop-up with the long write-up and awards, and closes it', () => {
+    stubMatchMedia(false);
     const game: Game = {
       ...quickGame,
       detail: [{ heading: 'How it plays', body: 'Full rules story.' }],
       awards: [{ name: 'Mensa Select', year: 2009, result: 'Winner' }],
     };
-    const { container } = renderWithContext(<GameCard game={game} />);
+    renderWithContext(<GameCard game={game} />);
     const more = screen.getByRole('button', { name: 'More about Quick Game' });
-    expect(more.closest('.card-desc')).toHaveTextContent(`${quickGame.short} More`);
-    expect(more).toHaveAttribute('aria-expanded', 'false');
+    expect(more.closest('.card-desc')).toHaveTextContent(quickGame.short);
+    expect(more).toHaveAttribute('aria-haspopup', 'dialog');
     expect(screen.queryByText('Full rules story.')).not.toBeInTheDocument();
 
     fireEvent.click(more);
-    const less = screen.getByRole('button', { name: 'Less about Quick Game' });
-    expect(less).toHaveAttribute('aria-expanded', 'true');
-    const panel = document.getElementById(less.getAttribute('aria-controls')!)!;
-    expect(panel).toHaveTextContent('Full rules story.');
-    expect(panel.querySelector('.awards-list')).toHaveTextContent('Mensa Select');
-    // The open card grows in its own column.
-    expect(container.querySelector('.game-card')).toHaveClass('card-open');
-    expect(container.querySelector('.game-card')).not.toHaveClass('col-span-full');
+    const popup = screen.getByRole('dialog', { name: 'About Quick Game' });
+    expect(popup).toHaveTextContent('Full rules story.');
+    expect(popup.querySelector('.awards-list')).toHaveTextContent('Mensa Select');
 
-    fireEvent.click(less);
-    expect(screen.queryByText('Full rules story.')).not.toBeInTheDocument();
-    expect(container.querySelector('.game-card')).not.toHaveClass('card-open');
+    fireEvent.click(within(popup).getByRole('button', { name: 'Close' }));
+    fireEvent.transitionEnd(popup);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('leaves out the Awards section for a game with none', () => {
     renderWithContext(<GameCard game={quickGame} />);
     fireEvent.click(screen.getByRole('button', { name: 'More about Quick Game' }));
-    expect(screen.queryByRole('heading', { name: 'Awards' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /^Awards/u })).not.toBeInTheDocument();
   });
 });

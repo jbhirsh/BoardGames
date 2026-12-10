@@ -14,9 +14,23 @@ export default function KeywordsDropdown({ isOpen, onToggle, fill, className, pa
       label={
         <span className="inline-flex items-center">
           <span className="font-semibold text-text">Keywords</span>{' '}
-          <b className={`font-semibold text-blue ${n === 0 ? '' : 'ml-3'}`}>
-            {n === 0 ? <span className="sr-only">Any</span> : `${n} ${n === 1 ? 'keyword' : 'keywords'}`}
-          </b>
+          {n === 0 ? (
+            <b className="font-semibold text-blue">
+              <span className="sr-only">Any</span>
+            </b>
+          ) : (
+            <b className="ml-2 font-semibold text-blue">
+              <span
+                aria-hidden="true"
+                className="inline-grid size-5 place-items-center rounded-full bg-blue-bg text-[12px]"
+              >
+                {n}
+              </span>
+              <span className="sr-only">
+                {n} {n === 1 ? 'keyword' : 'keywords'}
+              </span>
+            </b>
+          )}
         </span>
       }
       isActive={false}

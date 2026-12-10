@@ -1,9 +1,7 @@
-import { createPortal } from 'react-dom';
+import SheetFrame from './SheetFrame';
 import type { PreviewDetails } from '../utils/lookupNotice';
-import { useModalSheet } from '../hooks/useModalSheet';
-import Backdrop from './Backdrop';
 import PreviewCard from './PreviewCard';
-import { adminButtonClass, adminGhostClass, adminMutedClass } from './formClasses';
+import { adminButtonClass, adminMutedClass } from './formClasses';
 
 interface Props {
   /** What was searched for, as the heading names it. */
@@ -26,50 +24,32 @@ interface Props {
  * what opened it when it closes.
  */
 export default function BggMatchSheet({ name, matches, current, onPick, onClose }: Props) {
-  const ref = useModalSheet(onClose);
   const sorted = [...matches].sort((a, b) => (b.year ?? 0) - (a.year ?? 0) || a.bggId - b.bggId);
   const count = sorted.length === 1 ? 'one game' : `${sorted.length} games`;
-  return createPortal(
-    <div className="fixed inset-0 z-1000 flex items-end justify-center sm:items-center sm:p-6">
-      <Backdrop onClick={onClose} />
-      <div
-        ref={ref}
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Which ${name}?`}
-        tabIndex={-1}
-        className="relative flex max-h-[85dvh] w-full flex-col gap-3 overflow-y-auto overscroll-contain rounded-t-panel border border-border bg-surface p-4 pb-6 shadow-(--shadow-dialog) sm:max-w-120 sm:rounded-panel"
-      >
-        <div className="flex items-center gap-3">
-          <h3 className="mr-auto font-display text-[22px] font-bold text-dark">Which {name}?</h3>
-          <button type="button" className={adminGhostClass} onClick={onClose}>
-            Close
-          </button>
-        </div>
-        <p className={adminMutedClass}>
-          BoardGameGeek has {count} called {name}.
-        </p>
-        {sorted.map((m) => (
-          <div key={m.bggId} className="flex flex-col gap-2">
-            <PreviewCard details={m} className="mt-0" />
-            <div className="flex items-center gap-2">
-              <span className={`${adminMutedClass} mr-auto`}>
-                BGG {m.bggId}
-                {m.bggId === current ? ' · current' : ''}
-              </span>
-              <button
-                type="button"
-                className={adminButtonClass}
-                aria-label={`Use ${m.name}${m.year === undefined ? '' : ` (${m.year})`}, BGG ${m.bggId}`}
-                onClick={() => onPick(m)}
-              >
-                Use this one
-              </button>
-            </div>
+  return (
+    <SheetFrame title={`Which ${name}?`} onClose={onClose}>
+      <p className={adminMutedClass}>
+        BoardGameGeek has {count} called {name}.
+      </p>
+      {sorted.map((m) => (
+        <div key={m.bggId} className="flex flex-col gap-2">
+          <PreviewCard details={m} className="mt-0" />
+          <div className="flex items-center gap-2">
+            <span className={`${adminMutedClass} mr-auto`}>
+              BGG {m.bggId}
+              {m.bggId === current ? ' · current' : ''}
+            </span>
+            <button
+              type="button"
+              className={adminButtonClass}
+              aria-label={`Use ${m.name}${m.year === undefined ? '' : ` (${m.year})`}, BGG ${m.bggId}`}
+              onClick={() => onPick(m)}
+            >
+              Use this one
+            </button>
           </div>
-        ))}
-      </div>
-    </div>,
-    document.body,
+        </div>
+      ))}
+    </SheetFrame>
   );
 }

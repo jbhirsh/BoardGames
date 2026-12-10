@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Page, Route } from '@playwright/test';
 import setup, { LIVE, LIVE_READS, operation, stubApi } from './gif-setup.ts';
@@ -55,8 +56,8 @@ function fakeRoute(url: string, request: Partial<FakeRequest>, fetched?: unknown
 }
 
 const op = (operationName: string, variables?: unknown) => ({ body: { operationName, variables } });
-const body = (r: ReturnType<typeof fakeRoute>) =>
-  JSON.parse((r.fulfill.mock.calls[0] as unknown as [{ body: string }])[0].body) as unknown;
+const text = (r: ReturnType<typeof fakeRoute>) => (r.fulfill.mock.calls[0] as unknown as [{ body: string }])[0].body;
+const body = (r: ReturnType<typeof fakeRoute>) => JSON.parse(text(r)) as unknown;
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -107,9 +108,17 @@ describe('stubApi', () => {
   it('answers as signed out, with nothing on the wishlist, and refuses the rest of the API', async () => {
     const stub = await routes(true);
     expect(body(await stub(`${ORIGIN}/api/graphql`, op('Session')))).toEqual({ data: { session: { admin: false } } });
-    expect(body(await stub(`${ORIGIN}/api/graphql`, op('Games')))).toEqual({
-      data: { games: { wishlist: [], bgg: [], collection: seed.collection } },
-    });
+    const games = body(await stub(`${ORIGIN}/api/graphql`, op('Games'))) as {
+      data: { games: { wishlist: Array<{ id: string; source: string }>; bgg: unknown[]; collection: unknown[] } };
+    };
+    expect(games.data.games.wishlist.map((w) => w.id)).toEqual(seed.wishlist.map((w) => w.id));
+    expect(games.data.games.wishlist[0]?.source).toBe('CURATED');
+    expect(games.data.games.bgg.length).toBeGreaterThan(0);
+    const deck = (
+      games.data.games.collection as Array<{ id: string; subgames: Array<{ slug: string; keywords: string[] }> }>
+    ).find((g) => g.id === 'card-deck');
+    expect(deck?.subgames.find((s) => s.slug === 'euchre')?.keywords).toEqual(['card-game', 'team', 'classic']);
+    expect(games.data.games.collection).toHaveLength(seed.collection.length);
     expect(body(await stub(`${ORIGIN}/api/graphql`, op('WishlistVotes', { ids: ['a', 'b'] })))).toEqual({
       data: {
         wishlistVotes: {
@@ -125,35 +134,36 @@ describe('stubApi', () => {
       data: { wishlistVotes: { counts: [], myVotes: [] } },
     });
     expect((await stub(`${ORIGIN}/api/graphql`, op('Vote'))).fulfill).toHaveBeenCalledWith({ status: 501 });
+    const book = await stub(`${ORIGIN}/rules/catan.pdf`);
+    expect(book.fulfill).toHaveBeenCalledWith(expect.objectContaining({ status: 200, contentType: 'application/pdf' }));
+    const picture = await stub(`${ORIGIN}/art/catan.svg`);
+    expect(picture.fulfill).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 200, contentType: 'image/svg+xml' }),
+    );
+    expect(text(picture)).toContain('<svg');
+    expect(games.data.games.collection[0]).toBeDefined();
     expect((await stub(`${ORIGIN}/api/other`)).fulfill).toHaveBeenCalledWith({ status: 501 });
     expect((await stub(`${ORIGIN}/_vercel/insights/script.js`)).fulfill).toHaveBeenCalledWith(
       expect.objectContaining({ status: 200, body: '' }),
     );
   });
 
-  it("reads the wishlist from the live site, falling back to the stub's, saying so once", async () => {
+  it("reads the votes from the live site, falling back to the stub's, saying so once", async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const live = await routes(false);
-    expect([...LIVE_READS]).toEqual(['Games', 'WishlistVotes']);
-    const answer = { ok: () => true, json: () => Promise.resolve({ data: { games: { wishlist: [] } } }) };
-    const read = await live(`${ORIGIN}/api/graphql`, op('Games'), answer);
+    expect([...LIVE_READS]).toEqual(['WishlistVotes']);
+    const answer = { ok: () => true, json: () => Promise.resolve({ data: { wishlistVotes: { counts: [] } } }) };
+    const read = await live(`${ORIGIN}/api/graphql`, op('WishlistVotes'), answer);
     expect(read.fetch).toHaveBeenCalledWith({ url: `${LIVE}/api/graphql` });
     expect(read.fulfill).toHaveBeenCalledWith({ response: answer });
-    const refused = await live(`${ORIGIN}/api/graphql`, op('Games'), { ok: () => false });
-    expect(body(refused)).toEqual({ data: { games: { wishlist: [], bgg: [], collection: seed.collection } } });
-    // A live site on an older version answers a field it lacks with a 200 and GraphQL's error.
-    const older = {
-      ok: () => true,
-      json: () => Promise.resolve({ errors: [{ message: 'Cannot query field "collection" on type "Games".' }] }),
-    };
-    const stubbed = await live(`${ORIGIN}/api/graphql`, op('Games'), older);
-    expect(stubbed.fulfill).toHaveBeenCalledTimes(1);
-    expect(body(stubbed)).toEqual({ data: { games: { wishlist: [], bgg: [], collection: seed.collection } } });
+    const refused = await live(`${ORIGIN}/api/graphql`, op('WishlistVotes'), { ok: () => false });
+    expect(body(refused)).toEqual({ data: { wishlistVotes: { counts: [], myVotes: [] } } });
     await live(`${ORIGIN}/api/graphql`, op('WishlistVotes'), new Error('offline'));
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn).toHaveBeenCalledWith(
-      `pr-gif: ${LIVE} didn't answer Games, so this recording shows the stub's empty wishlist`,
-    );
+    expect(warn).toHaveBeenCalledWith(`pr-gif: ${LIVE} didn't answer WishlistVotes, so this recording shows no votes`);
+    // The games are never read from the live site.
+    const games = await live(`${ORIGIN}/api/graphql`, op('Games'));
+    expect(games.fetch).not.toHaveBeenCalled();
     const session = await live(`${ORIGIN}/api/graphql`, op('Session'));
     expect(session.fetch).not.toHaveBeenCalled();
   });
@@ -165,8 +175,8 @@ describe('the setup module', () => {
     const page = { route: vi.fn(() => Promise.resolve()) };
     const ctx = { side: 'after' as const, origin: ORIGIN, root: '/app' };
     await setup.beforeSetup(page as unknown as Page, { ...ctx, options: { fixtures: true } });
-    expect(page.route).toHaveBeenCalledTimes(4);
+    expect(page.route).toHaveBeenCalledTimes(6);
     await setup.beforeSetup(page as unknown as Page, { ...ctx, options: {} });
-    expect(page.route).toHaveBeenCalledTimes(9);
+    expect(page.route).toHaveBeenCalledTimes(13);
   });
 });

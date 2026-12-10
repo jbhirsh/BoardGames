@@ -21,8 +21,6 @@ export default {
     await card.waitFor();
     await page.waitForTimeout(1200);
     // Another count, for the card alone.
-    await gif.click(page, page.getByRole('button', { name: 'Players: 5. Change' }));
-    await page.waitForTimeout(800);
     await gif.click(page, page.getByRole('group', { name: 'Players' }).getByRole('button', { name: '4', exact: true }));
     await page.waitForTimeout(1200);
     // The other way to set up: the board laid out at random.
@@ -30,6 +28,7 @@ export default {
     await page.waitForTimeout(1200);
     // Tick every line: the last one closes the card.
     for (const box of await card.getByRole('checkbox').all()) {
+      await box.scrollIntoViewIfNeeded();
       await gif.click(page, box);
       await page.waitForTimeout(300);
     }

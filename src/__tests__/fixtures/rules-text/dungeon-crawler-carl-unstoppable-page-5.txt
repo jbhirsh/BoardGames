@@ -1,0 +1,31 @@
+5
+1. Floor Mat: Find the floor mat that matches the current floor and is labeled for Arcade/Campaign
+Mode in the top right corner. This has the Setup instructions for this floor. Place it on the table.
+It will be referenced later.
+2. Dungeon Deck: Find either the boss cards (Floors 1–2) or quest cards (Floor 3) for the current
+floor. Set these cards next to the floor mat for now.
+3. Threat Deck: Find the threat cards for the current floor and the additional threat cards. Shuffle
+both sets separately, then stack them, with the additional threats at the bottom. Place this threat
+deck next to the core decks, threat side down.
+4. Floor Mat Setup: Read and follow the floor specific Setup directions on the floor mat from step 1.
+5. Flip Floor Mat: Turn the floor mat from step 1 to the other side. This should say “Campaign Mode”
+in the top corner and have a Danger Level track.
+6. Danger Marker: Find the danger marker. Place it on the topmost space of the danger track on the
+floor mat.
+7. Difficulty Level: Choose a difficulty level: NORMAL, HARD, or EXPERT. For a near-impossible
+challenge, there is also UNBEATABLE difficulty. This will determine how quickly the danger
+marker advances during play.
+8. The Stairs: Place 1 stairs card per player next to the floor mat.
+9. Floor Mat Achievements: Find the other Floor Mat for the current floor. Place it on the table
+with the Campaign Mode side face up, showing the list of possible Achievements for this floor.
+Familiarize yourself with these achievements before playing and try to earn them!
+B - Floor Setup
+1. Core Decks: Divide the 100 unsleeved core cards into 6 decks by level number, shown in the bottom
+right corner. Shuffle each deck individually. Place these decks in a face-up row on the table,
+arranged left to right in ascending order.
+2. Upgrade Deck: Shuffle the 36 unsleeved upgrade cards into a single deck. Place this deck face down
+on the table. Reveal the top 6 cards of the deck and place them in a face-up row next to the deck.
+Note: These cards have 2 different cutouts, but they should still be shuffled together.
+3. Token Supply: Create a supply with the gold tokens and damage tokens, sorted by type and
+denomination.
+A - Supply Setup

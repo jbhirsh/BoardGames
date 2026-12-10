@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
-import { LongDescriptionRow, RulebookRow } from '../components/EditSheetRows';
+import { DescriptionsRow, RulebookRow } from '../components/EditSheetRows';
 import { fromWishlist, type EditTarget } from '../utils/editTarget';
 import type { WishlistItem } from '../data/types';
 import { gqlError, operations, stubGraphql } from './helpers/graphqlFetch';
 
-// The Long description and Rulebook rows of the edit sheet (#456): what each
-// says, and that only a tap of Draft or Find sets Claude going.
+// The Descriptions and Rulebook rows of the edit sheet (#456, #516): what each
+// says, that only a tap of Generate or Find sets Claude going, and that the row
+// itself opens what it holds.
 
 // The pages are drawn by the browser's pdf.js (hooks/useRulebookPages.ts, tested on its own).
 const drawn = vi.hoisted(() => ({ pictures: ['data:image/webp;base64,AA==', 'data:image/webp;base64,AA=='] }));
@@ -66,18 +67,18 @@ const review = {
   ],
 };
 
-describe('LongDescriptionRow', () => {
-  it('says not written, and drafts only on a tap', async () => {
+describe('DescriptionsRow', () => {
+  it('says not written, and generates only on a tap', async () => {
     const spy = stubGraphql({
       WriteUpDraft: () => ({ writeUpDraft: null }),
       DraftWriteUp: () => ({ draftWriteUp: { gameId: 'azul', createdAt: 1, sections } }),
       ToolIdeas: () => ({ toolIdeas: [] }),
     });
-    render(<LongDescriptionRow target={target()} onPublished={vi.fn()} />);
+    render(<DescriptionsRow target={target()} onPublished={vi.fn()} onShort={vi.fn()} />);
     expect(screen.getByRole('status')).toHaveTextContent('Not written');
     await waitFor(() => expect(operations(spy).some((o) => o.operationName === 'WriteUpDraft')).toBe(true));
     expect(operations(spy).some((o) => o.operationName === 'DraftWriteUp')).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Draft' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
     expect(await screen.findByRole('dialog', { name: 'Write-up: Azul' })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Draft ready');
   });
@@ -85,8 +86,10 @@ describe('LongDescriptionRow', () => {
   it('shows tool ideas only for a game on Coming soon or the shelf, never a wishlist game', async () => {
     const shown = async (place: EditTarget['place']) => {
       stubGraphql({ WriteUpDraft: () => draftAnswer, ToolIdeas: () => ({ toolIdeas: [] }) });
-      const { unmount } = render(<LongDescriptionRow target={target({ place })} onPublished={vi.fn()} />);
-      fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+      const { unmount } = render(
+        <DescriptionsRow target={target({ place })} onPublished={vi.fn()} onShort={vi.fn()} />,
+      );
+      fireEvent.click(await screen.findByRole('button', { name: 'Open the long description for Azul' }));
       const sheet = await screen.findByRole('dialog', { name: 'Write-up: Azul' });
       // The ideas sit under the sections, which Edit opens; the section is there before its data arrives.
       fireEvent.click(within(sheet).getByRole('button', { name: 'Edit' }));
@@ -99,44 +102,44 @@ describe('LongDescriptionRow', () => {
     expect(await shown('owned')).toBe(true);
   });
 
-  it('keeps focus on the Draft button while Claude writes, so the review hands it back when it closes', async () => {
+  it('keeps focus on the Generate button while Claude writes, so the review hands it back when it closes', async () => {
     let finish: (answer: unknown) => void = () => undefined;
     stubGraphql({
       WriteUpDraft: () => ({ writeUpDraft: null }),
       DraftWriteUp: () => new Promise((resolve) => (finish = resolve)),
       ToolIdeas: () => ({ toolIdeas: [] }),
     });
-    render(<LongDescriptionRow target={target()} onPublished={vi.fn()} />);
-    const draft = await screen.findByRole('button', { name: 'Draft' });
+    render(<DescriptionsRow target={target()} onPublished={vi.fn()} onShort={vi.fn()} />);
+    const draft = await screen.findByRole('button', { name: 'Generate' });
     draft.focus();
     fireEvent.click(draft);
-    const drafting = await screen.findByRole('button', { name: 'Drafting' });
-    expect(drafting).toBe(draft);
-    expect(drafting).toHaveAttribute('aria-disabled', 'true');
-    expect(drafting).toHaveFocus();
+    const generating = await screen.findByRole('button', { name: 'Generating' });
+    expect(generating).toBe(draft);
+    expect(generating).toHaveAttribute('aria-disabled', 'true');
+    expect(generating).toHaveFocus();
     finish({ draftWriteUp: { gameId: 'azul', createdAt: 1, sections } });
     await screen.findByRole('dialog', { name: 'Write-up: Azul' });
     fireEvent.keyDown(window, { key: 'Escape' });
-    const review = await screen.findByRole('button', { name: 'Review' });
-    expect(review).toBe(draft);
-    expect(review).toHaveFocus();
+    const regenerate = await screen.findByRole('button', { name: 'Regenerate' });
+    expect(regenerate).toBe(draft);
+    expect(regenerate).toHaveFocus();
   });
 
   it('shows a draft waiting as ready to review, and closes the review without losing it', async () => {
     stubGraphql({ WriteUpDraft: () => draftAnswer, ToolIdeas: () => ({ toolIdeas: [] }) });
-    render(<LongDescriptionRow target={target()} onPublished={vi.fn()} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    render(<DescriptionsRow target={target()} onPublished={vi.fn()} onShort={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open the long description for Azul' }));
     await screen.findByRole('dialog', { name: 'Write-up: Azul' });
     fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Write-up: Azul' })).not.toBeInTheDocument());
     expect(screen.getByRole('status')).toHaveTextContent('Draft ready');
   });
 
-  it('says Written with Redraft once the long description is on the site', () => {
+  it('says Written with Regenerate once the long description is on the site', () => {
     stubGraphql({ WriteUpDraft: () => ({ writeUpDraft: null }) });
-    render(<LongDescriptionRow target={target({ hasWriteUp: true })} onPublished={vi.fn()} />);
+    render(<DescriptionsRow target={target({ hasWriteUp: true })} onPublished={vi.fn()} onShort={vi.fn()} />);
     expect(screen.getByRole('status')).toHaveTextContent('Written');
-    expect(screen.getByRole('button', { name: 'Redraft' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Regenerate' })).toBeInTheDocument();
   });
 
   it('shows a drafting spinner while Claude writes, then the API’s words when it fails', async () => {
@@ -148,18 +151,18 @@ describe('LongDescriptionRow', () => {
           fail = () => resolve(gqlError('Claude is busy', 'UPSTREAM', 502));
         }),
     });
-    render(<LongDescriptionRow target={target()} onPublished={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Draft' }));
+    render(<DescriptionsRow target={target()} onPublished={vi.fn()} onShort={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Drafting…'));
-    expect(screen.queryByRole('button', { name: 'Draft' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Generate' })).not.toBeInTheDocument();
     fail?.();
     expect(await screen.findByText('Claude is busy')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Draft' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Generate' })).toBeInTheDocument();
   });
 
   it('shows why a waiting draft could not be read', async () => {
     stubGraphql({ WriteUpDraft: () => gqlError('No draft for you', 'FORBIDDEN', 403) });
-    render(<LongDescriptionRow target={target()} onPublished={vi.fn()} />);
+    render(<DescriptionsRow target={target()} onPublished={vi.fn()} onShort={vi.fn()} />);
     expect(await screen.findByText('No draft for you')).toBeInTheDocument();
   });
 
@@ -170,8 +173,8 @@ describe('LongDescriptionRow', () => {
       PublishWriteUp: () => ({ publishWriteUp: true }),
       ToolIdeas: () => ({ toolIdeas: [] }),
     });
-    render(<LongDescriptionRow target={target()} onPublished={onPublished} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    render(<DescriptionsRow target={target()} onPublished={onPublished} onShort={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open the long description for Azul' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Publish' }));
     await waitFor(() => expect(onPublished).toHaveBeenCalled());
     expect(screen.getByRole('status')).toHaveTextContent('Written');
@@ -183,10 +186,110 @@ describe('LongDescriptionRow', () => {
       DiscardWriteUp: () => ({ discardWriteUp: true }),
       ToolIdeas: () => ({ toolIdeas: [] }),
     });
-    render(<LongDescriptionRow target={target()} onPublished={vi.fn()} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    render(<DescriptionsRow target={target()} onPublished={vi.fn()} onShort={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open the long description for Azul' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Discard draft' }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Not written'));
+  });
+});
+
+describe('DescriptionsRow, Generate', () => {
+  const generated = (over: Record<string, unknown> = {}) => ({
+    draftWriteUp: { gameId: 'azul', createdAt: 1, sections, short: null, shortNote: null, ...over },
+  });
+
+  it('hands the one-line description to the sheet, and opens the long one for review', async () => {
+    const onShort = vi.fn();
+    stubGraphql({
+      WriteUpDraft: () => ({ writeUpDraft: null }),
+      DraftWriteUp: () => generated({ short: 'Pick tiles from factories and build a wall, scoring as you go.' }),
+      ToolIdeas: () => ({ toolIdeas: [] }),
+    });
+    render(<DescriptionsRow target={target()} onPublished={vi.fn()} onShort={onShort} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
+    await screen.findByRole('dialog', { name: 'Write-up: Azul' });
+    expect(onShort).toHaveBeenCalledExactlyOnceWith('Pick tiles from factories and build a wall, scoring as you go.');
+  });
+
+  it('leaves the short description alone, and says why, when Claude’s line was refused', async () => {
+    const onShort = vi.fn();
+    stubGraphql({
+      WriteUpDraft: () => ({ writeUpDraft: null }),
+      DraftWriteUp: () => generated({ shortNote: 'the one-line description is more than one sentence' }),
+      ToolIdeas: () => ({ toolIdeas: [] }),
+    });
+    render(<DescriptionsRow target={target()} onPublished={vi.fn()} onShort={onShort} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
+    await screen.findByRole('dialog', { name: 'Write-up: Azul' });
+    expect(onShort).not.toHaveBeenCalled();
+    expect(
+      screen.getByText('the one-line description is more than one sentence, so the short description is as it was'),
+    ).toBeInTheDocument();
+  });
+
+  it('opens the published long description when the row is tapped, and nothing when none is written', async () => {
+    stubGraphql({ WriteUpDraft: () => ({ writeUpDraft: null }), ToolIdeas: () => ({ toolIdeas: [] }) });
+    const { unmount } = render(<DescriptionsRow target={target()} onPublished={vi.fn()} onShort={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Open the long description for Azul' })).not.toBeInTheDocument();
+    unmount();
+    render(
+      <DescriptionsRow
+        target={target({ hasWriteUp: true, writeUp: [{ heading: 'The Idea', body: 'Tiles.' }] })}
+        onPublished={vi.fn()}
+        onShort={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Open the long description for Azul' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Write-up: Azul' });
+    // A published write-up is not a draft: there is nothing to discard.
+    expect(within(sheet).queryByRole('button', { name: /Discard/ })).not.toBeInTheDocument();
+  });
+
+  it('opens what the owner just published, not the sections the game had when the sheet opened', async () => {
+    stubGraphql({
+      WriteUpDraft: () => draftAnswer,
+      PublishWriteUp: () => ({ publishWriteUp: true }),
+      ToolIdeas: () => ({ toolIdeas: [] }),
+    });
+    render(
+      <DescriptionsRow
+        target={target({ hasWriteUp: true, writeUp: [{ heading: 'Old', body: 'Old text.' }] })}
+        onPublished={vi.fn()}
+        onShort={vi.fn()}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Open the long description for Azul' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Publish' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Open the long description for Azul' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Write-up: Azul' });
+    expect(within(sheet).getByRole('heading', { level: 4, name: 'The Idea' })).toBeInTheDocument();
+    expect(within(sheet).queryByText('Old')).not.toBeInTheDocument();
+  });
+});
+
+describe('the row pills', () => {
+  const size = (button: HTMLElement) => ['h-8', 'w-30'].every((c) => button.classList.contains(c));
+
+  it('are one size whatever their words: Generate, Regenerate, Find and Find again', async () => {
+    stubGraphql({ WriteUpDraft: () => ({ writeUpDraft: null }), FillInRun: () => ({ fillInRun: run('NONE') }) });
+    const fresh = render(
+      <>
+        <DescriptionsRow target={target()} onPublished={vi.fn()} onShort={vi.fn()} />
+        <RulebookRow target={target()} />
+      </>,
+    );
+    expect(size(screen.getByRole('button', { name: 'Generate' }))).toBe(true);
+    expect(size(await screen.findByRole('button', { name: 'Find' }))).toBe(true);
+    fresh.unmount();
+    render(
+      <>
+        <DescriptionsRow target={target({ hasWriteUp: true })} onPublished={vi.fn()} onShort={vi.fn()} />
+        <RulebookRow target={target({ rules: { href: '/rules/azul.pdf', bytes: 1000 } as never })} />
+      </>,
+    );
+    expect(size(screen.getByRole('button', { name: 'Regenerate' }))).toBe(true);
+    expect(size(await screen.findByRole('button', { name: 'Find again' }))).toBe(true);
   });
 });
 
@@ -306,9 +409,10 @@ describe('RulebookRow', () => {
     stubGraphql({ FillInRun: () => ({ fillInRun: run('NONE') }) });
     render(<RulebookRow target={target({ rules: 'https://x/rules/azul.pdf', rulesBytes: 2097152 })} />);
     expect(screen.getByRole('status')).toHaveTextContent('On the site · 2.0 MB');
-    const view = screen.getByRole('link', { name: 'View the rulebook for Azul' });
+    const view = screen.getByRole('link', { name: 'Open the rulebook for Azul' });
     expect(view).toHaveAttribute('href', 'https://x/rules/azul.pdf');
     expect(screen.queryByRole('button', { name: 'Find' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'View the rulebook for Azul' })).not.toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Find again' })).toBeEnabled();
   });
 
@@ -335,23 +439,23 @@ const gate = <T,>() => {
   return { promise, resolve };
 };
 
-describe('LongDescriptionRow, reads and resets', () => {
-  it('opens no review until Review is tapped, and closes it again once published or discarded', async () => {
+describe('DescriptionsRow, reads and resets', () => {
+  it('opens no review until the row is tapped, and closes it again once published or discarded', async () => {
     stubGraphql({
       WriteUpDraft: () => draftAnswer,
       PublishWriteUp: () => ({ publishWriteUp: true }),
       DiscardWriteUp: () => ({ discardWriteUp: true }),
       ToolIdeas: () => ({ toolIdeas: [] }),
     });
-    const { unmount } = render(<LongDescriptionRow target={target()} onPublished={vi.fn()} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    const { unmount } = render(<DescriptionsRow target={target()} onPublished={vi.fn()} onShort={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open the long description for Azul' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Publish' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     unmount();
-    render(<LongDescriptionRow target={target()} onPublished={vi.fn()} />);
-    expect(await screen.findByRole('button', { name: 'Review' })).toBeInTheDocument();
+    render(<DescriptionsRow target={target()} onPublished={vi.fn()} onShort={vi.fn()} />);
+    expect(await screen.findByRole('button', { name: 'Open the long description for Azul' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open the long description for Azul' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Discard draft' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
@@ -364,9 +468,9 @@ describe('LongDescriptionRow, reads and resets', () => {
         return { writeUpDraft: null };
       },
     });
-    const { rerender, unmount } = render(<LongDescriptionRow target={target()} onPublished={vi.fn()} />);
+    const { rerender, unmount } = render(<DescriptionsRow target={target()} onPublished={vi.fn()} onShort={vi.fn()} />);
     await waitFor(() => expect(operations(spy)).toHaveLength(1));
-    rerender(<LongDescriptionRow target={target({ id: 'root' })} onPublished={vi.fn()} />);
+    rerender(<DescriptionsRow target={target({ id: 'root' })} onPublished={vi.fn()} onShort={vi.fn()} />);
     await waitFor(() => expect(operations(spy).map((o) => o.variables)).toEqual([{ id: 'azul' }, { id: 'root' }]));
     expect(signals[0].aborted).toBe(true);
     expect(signals[1].aborted).toBe(false);
@@ -384,10 +488,10 @@ describe('LongDescriptionRow, reads and resets', () => {
         return calls === 1 ? gqlError('Claude is busy', 'UPSTREAM', 502) : second.promise;
       },
     });
-    render(<LongDescriptionRow target={target()} onPublished={vi.fn()} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Draft' }));
+    render(<DescriptionsRow target={target()} onPublished={vi.fn()} onShort={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Generate' }));
     expect(await screen.findByText('Claude is busy')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Draft' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
     await waitFor(() => expect(calls).toBe(2));
     expect(screen.queryByText('Claude is busy')).not.toBeInTheDocument();
   });

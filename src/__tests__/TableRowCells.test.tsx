@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import type { ComponentProps } from 'react';
-import TableRowCells, { TableRowExpand } from '../components/TableRowCells';
+import TableRowCells from '../components/TableRowCells';
 import { FilterProvider } from '../context/FilterContext';
 import { useFilter } from '../context/useFilter';
 
@@ -44,50 +44,18 @@ function renderCells(overrides: Partial<Props> = {}, onRowClick = vi.fn()) {
 }
 
 describe('TableRowCells', () => {
-  it('takes no focus when it draws, however many keywords it has', () => {
-    renderCells({ kw: ['strategy', 'abstract', 'family', 'party'] });
-    expect(screen.getAllByRole('button', { pressed: false })).toHaveLength(4);
-    expect(document.body).toHaveFocus();
+  it('shows its keywords as tiny pills on one line, shortest first, each a button that filters', () => {
+    const { row } = renderCells({ kw: ['strategy', 'abstract', 'family'] });
+    const tags = row.querySelector('.col-kw > div > div')!;
+    expect(tags).toHaveClass('flex-nowrap');
+    expect(tags.querySelectorAll('.kw-pill')).toHaveLength(3);
+    expect(row.querySelectorAll('.col-kw [role=button]')).toHaveLength(3);
   });
 
-  it('says "Arriving" under the name only for a game on its way, with its date when it has one', () => {
-    const { unmount } = renderCells();
-    expect(screen.queryByText(/^Arriving/)).not.toBeInTheDocument();
-    unmount();
-    const bare = renderCells({ arriving: '' });
-    expect(screen.getByText(/^Arriving/)).toHaveTextContent(/^Arriving$/);
-    bare.unmount();
-    renderCells({ arriving: '2026-12-02' });
-    expect(screen.getByText(/^Arriving /)).toHaveTextContent(/^Arriving \S+/);
-  });
-
-  it('shows at most four keyword tiles: three and a "+N" that opens the rest and moves focus onto them', () => {
-    renderCells({ kw: ['strategy', 'abstract', 'family', 'party', 'word'] });
-    const tags = () => screen.getAllByRole('button', { pressed: false });
-    expect(tags()).toHaveLength(3);
-    const more = screen.getByRole('button', { name: 'Show 2 more keywords' });
-    expect(more).toHaveTextContent('+2');
-    expect(more).not.toHaveAttribute('aria-pressed');
-
-    fireEvent.click(more);
-
-    expect(screen.queryByRole('button', { name: /more keywords/ })).not.toBeInTheDocument();
-    expect(tags()).toHaveLength(5);
-    expect(tags()[2]).not.toHaveFocus();
-    expect(tags()[3]).toHaveFocus();
-  });
-
-  it('opens the rest from "+N" without toggling the row', () => {
-    const { onRowClick } = renderCells({ kw: ['strategy', 'abstract', 'family', 'party', 'word'] });
-    fireEvent.click(screen.getByRole('button', { name: 'Show 2 more keywords' }));
+  it('keeps a tap on a keyword from opening the row', () => {
+    const { row, onRowClick } = renderCells();
+    fireEvent.click(within(row).getByText('Strategy'));
     expect(onRowClick).not.toHaveBeenCalled();
-    expect(screen.getAllByRole('button', { pressed: false })).toHaveLength(5);
-  });
-
-  it('shows every keyword when there are four or fewer, with no "+N"', () => {
-    renderCells({ kw: ['strategy', 'abstract', 'family', 'party'] });
-    expect(screen.getAllByRole('button', { pressed: false })).toHaveLength(4);
-    expect(screen.queryByRole('button', { name: /more keywords/ })).not.toBeInTheDocument();
   });
 
   it("shows the game's own time on the duration pill and names the budget it filters to", () => {
@@ -130,10 +98,10 @@ describe('TableRowCells', () => {
     expect(row.querySelector('.row-dur')).toHaveTextContent('90 min');
     expect(row.querySelector('td.col-short')).toHaveTextContent('A game of cells.');
     expect(Array.from(row.querySelectorAll('.col-kw .kw-pill')).map((p) => p.textContent)).toEqual([
-      'Abstract',
       'Strategy',
+      'Abstract',
     ]);
-    expect(row.querySelector('.col-actions .row-toggle .row-chevron')).toBeInTheDocument();
+    expect(row.querySelector('.col-actions')).toBeEmptyDOMElement();
   });
 
   it('leaves the duration cell empty when the play time is unknown', () => {
@@ -153,17 +121,17 @@ describe('TableRowCells', () => {
     expect(row.querySelector('.col-vote')).toHaveTextContent('7');
   });
 
-  it('holds only the chevron in the actions cell', () => {
-    const { row } = renderCells();
+  it('holds the given Play, and nothing else, in the actions cell', () => {
+    const { row } = renderCells({ play: <a href="/rules/x">Play</a> });
     const cell = row.querySelector('td.col-actions')!;
-    expect(Array.from(cell.children).map((el) => el.tagName)).toEqual(['BUTTON']);
-    expect(within(row).queryAllByRole('link')).toHaveLength(0);
+    expect(Array.from(cell.children).map((el) => el.tagName)).toEqual(['A']);
   });
 
   it('reads out a rated difficulty and shows no dash', () => {
     const { row } = renderCells({ difficulty: { weight: 2.3 } });
     const cell = row.querySelector('td.col-diff')!;
-    expect(cell).toHaveTextContent(/^Medium · 2\.3$/);
+    expect(cell).toHaveTextContent('Difficulty: Medium');
+    expect(cell.querySelectorAll('svg rect')).toHaveLength(3);
     expect(cell.querySelector('.diff-none')).toBeNull();
     expect(screen.queryByText('Not rated on BoardGameGeek')).not.toBeInTheDocument();
   });
@@ -178,10 +146,10 @@ describe('TableRowCells', () => {
     expect(cell).toHaveTextContent(/^–Not rated on BoardGameGeek$/);
   });
 
-  it('labels the chevron for the open state and toggles once without bubbling to the row', () => {
+  it('opens with the name button once, without bubbling to the row, and says when it is open', () => {
     const onToggle = vi.fn();
     const { row, onRowClick, unmount } = renderCells({ onToggle });
-    const chevron = screen.getByRole('button', { name: 'Show details for Cell Game' });
+    const chevron = screen.getByRole('button', { name: 'More about Cell Game' });
     expect(chevron).toHaveAttribute('type', 'button');
     expect(chevron).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(chevron);
@@ -193,51 +161,14 @@ describe('TableRowCells', () => {
     unmount();
 
     renderCells({ isOpen: true });
-    expect(screen.getByRole('button', { name: 'Hide details for Cell Game' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'More about Cell Game' })).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('filters by duration and keyword from the pills without toggling the row', () => {
+  it('filters by duration from the pill without toggling the row', () => {
     const { onRowClick } = renderCells({ dur: '45 min', mins: 45 });
     expect(screen.getByRole('status')).toHaveTextContent('all|');
     fireEvent.click(screen.getByText('45 min'));
     expect(screen.getByRole('status')).toHaveTextContent('60|');
-    const strategy = screen.getByText('Strategy');
-    expect(strategy).not.toHaveClass('lit');
-    fireEvent.click(strategy);
-    expect(screen.getByRole('status')).toHaveTextContent('60|strategy');
-    expect(screen.getByText('Strategy')).toHaveClass('lit');
-    expect(screen.getByText('Abstract')).not.toHaveClass('lit');
     expect(onRowClick).not.toHaveBeenCalled();
-  });
-});
-
-describe('TableRowExpand', () => {
-  function renderExpand(isOpen: boolean, colSpan = 6) {
-    return render(
-      <table>
-        <tbody>
-          <TableRowExpand colSpan={colSpan} isOpen={isOpen}>
-            <p>Details</p>
-          </TableRowExpand>
-        </tbody>
-      </table>,
-    );
-  }
-
-  it('spans the given columns and nests the content in the expand wrappers', () => {
-    const { container } = renderExpand(true, 7);
-    const row = container.querySelector('tr.row-expand')!;
-    const cell = row.querySelector('td')!;
-    expect(cell).toHaveAttribute('colspan', '7');
-    expect(cell).toHaveStyle({ padding: '0' });
-    expect(cell.querySelector('.row-expand-inner > .row-expand-content > p')).toHaveTextContent('Details');
-  });
-
-  it('is inert while closed and live once open', () => {
-    const { container, unmount } = renderExpand(false);
-    expect(container.querySelector('.row-expand-inner')).toHaveAttribute('inert');
-    unmount();
-    const open = renderExpand(true);
-    expect(open.container.querySelector('.row-expand-inner')).not.toHaveAttribute('inert');
   });
 });

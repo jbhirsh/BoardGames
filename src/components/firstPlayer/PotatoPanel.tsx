@@ -43,11 +43,15 @@ export default function PotatoPanel({ sound, random, timerHref }: PanelProps) {
       <div className={`${panelClass} justify-center gap-4`}>
         <div className="relative flex-1">
           {ended && <Confetti y="calc(50% - 40.75px)" />}
-          <div
-            className={`absolute top-[calc(50%-40.75px)] left-1/2 grid size-50 -translate-1/2 place-items-center rounded-full pb-0.5 font-display text-[30px] font-bold text-on-fill ${ended ? 'bg-danger-fill shadow-[0_0_0_12px] shadow-danger-fill/25' : state === 'running' ? 'animate-potato-ring bg-blue-fill' : 'bg-blue-fill shadow-[0_0_0_12px] shadow-blue-fill/25'}`}
+          {/* The disc is the Start button: tapped to begin, it says the potato is baking while it runs, and Boom! at the end. */}
+          <button
+            type="button"
+            onClick={go}
+            disabled={state !== 'idle'}
+            className={`absolute top-[calc(50%-40.75px)] left-1/2 grid size-50 -translate-1/2 place-items-center rounded-full px-8 pb-0.5 text-center font-bold text-on-fill focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue ${state === 'idle' ? 'cursor-pointer text-[30px]' : 'text-[22px]'} ${ended ? 'bg-danger-fill shadow-[0_0_0_12px] shadow-danger-fill/25' : state === 'running' ? 'animate-potato-ring bg-blue-fill' : 'bg-blue-fill shadow-[0_0_0_12px] shadow-blue-fill/25'}`}
           >
-            {ended ? 'Boom!' : 'Pass it on'}
-          </div>
+            {ended ? 'Boom!' : state === 'running' ? 'The potato is baking…' : 'Start'}
+          </button>
           <div className="absolute inset-x-0 top-[calc(50%+112px)] bottom-0 flex flex-col items-center justify-center gap-1 pt-[14.5px] text-center">
             <b className="text-[16px]" role="status">
               {state === 'idle' ? 'Ready when you are' : ended ? 'Time’s up' : 'Timer is running…'}
@@ -58,16 +62,13 @@ export default function PotatoPanel({ sound, random, timerHref }: PanelProps) {
           </div>
         </div>
       </div>
-      <ActionRow timerHref={ended ? timerHref : undefined}>
-        <button
-          type="button"
-          className={ended && timerHref ? timerQuietClass : timerMainClass}
-          onClick={go}
-          disabled={state === 'running'}
-        >
-          {ended ? 'Play again' : 'Start'}
-        </button>
-      </ActionRow>
+      {ended && (
+        <ActionRow timerHref={timerHref}>
+          <button type="button" className={timerHref ? timerQuietClass : timerMainClass} onClick={go}>
+            Play again
+          </button>
+        </ActionRow>
+      )}
     </>
   );
 }

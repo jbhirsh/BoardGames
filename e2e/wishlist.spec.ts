@@ -28,24 +28,21 @@ test('voting on a wishlist game posts the vote and shows the new count', async (
   );
 });
 
-test('the wishlist sorts by most votes, marks expansions and jumps to the suggest form', async ({ page }) => {
+test('the wishlist sorts by most votes and jumps to the suggest form', async ({ page }) => {
   await page.goto('/?c=want');
   // The stubbed counts: Splendor 3, the friend's suggestion 1, the rest 0.
   await expect(page.getByRole('button', { name: 'Vote for Splendor (3 votes)' })).toBeEnabled();
   await page.getByRole('button', { name: /^Sort/ }).click();
   await page.getByRole('radio', { name: 'Most votes' }).click();
   await expect(page).toHaveURL(/[?&]s=votes/);
-  const rows = page.getByRole('button', { name: /^Show details for / });
-  await expect(rows.nth(0)).toHaveAccessibleName('Show details for Splendor');
-  await expect(rows.nth(1)).toHaveAccessibleName(`Show details for ${SUGGESTION.game}`);
+  const rows = page.getByRole('button', { name: /^More about / });
+  await expect(rows.nth(0)).toHaveAccessibleName('More about Splendor');
+  await expect(rows.nth(1)).toHaveAccessibleName(`More about ${SUGGESTION.game}`);
 
   // Back to the collection, which has no votes to sort by.
-  await page.getByRole('button', { name: 'We own' }).click();
+  await page.getByRole('button', { name: 'Collection' }).click();
   await expect(page.getByRole('button', { name: /^Sort/ })).toBeVisible();
-  await page.getByRole('button', { name: 'We want' }).click();
-
-  // A list row carries its tags twice, one copy for narrow widths; CSS shows one.
-  await expect(page.getByText('Expansion for Catan (owned)').filter({ visible: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Wishlist' }).click();
 
   await page.getByRole('button', { name: 'Suggest a game' }).click();
   const field = page.getByRole('form', { name: 'Suggest a game' }).getByLabel('Game');
@@ -53,39 +50,30 @@ test('the wishlist sorts by most votes, marks expansions and jumps to the sugges
   await expect(field).toBeInViewport();
 });
 
-test('a friend opening the wishlist link is asked to vote, and sees the vote land', async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  // To read back what Share wishlist copied; the click is all writing needs
-  // (and WebKit has no clipboard-write permission to grant).
-  await context.grantPermissions(['clipboard-read'], { origin: new URL(baseURL!).origin });
+test('a friend opening the wishlist link is asked to vote, and sees the vote land', async ({ page }) => {
   await page.goto('/?c=want&v=grid');
-  await expect(page.getByText('Help us pick our next game from the wishlist below.')).toBeVisible();
-  await expect(page.getByText("Heart the games you'd play. The top pick is what we buy next.")).toBeVisible();
 
-  // The button keeps its verb beside the count, and says Voted once cast.
+  // The heart shows the count beside it once there is one, and the label says Voted once cast.
   const vote = page.getByRole('button', { name: 'Vote for Splendor (3 votes)' });
   await expect(vote).toBeEnabled();
-  await expect(vote).toHaveText('♡Vote · 3');
+  await expect(vote).toHaveText('3');
   const voteWidth = (await vote.boundingBox())!.width;
   const cast = nextOperation(page, 'Vote');
   await vote.click();
   await cast;
   const voted = page.getByRole('button', { name: 'Voted for Splendor (4 votes)' });
-  await expect(voted).toHaveText('♥Voted · 4');
+  await expect(voted).toHaveText('4');
   await expect(voted).toHaveAttribute('aria-pressed', 'true');
   // A vote landing doesn't change the button's width.
   expect((await voted.boundingBox())!.width).toBe(voteWidth);
+});
 
-  // Share wishlist copies the plain wishlist link.
-  const share = page.getByRole('button', { name: 'Share wishlist' });
-  const shareWidth = (await share.boundingBox())!.width;
-  await share.click();
-  const copied = page.getByRole('button', { name: 'Copied!' });
-  await expect(copied).toBeVisible();
-  // Nor does "Copied!" change Share wishlist's.
-  expect((await copied.boundingBox())!.width).toBe(shareWidth);
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${new URL(baseURL!).origin}/?c=want`);
+test("a wishlist game's arrow opens its own page, with Vote, Buy and Tutorial only there", async ({ page }) => {
+  await page.goto('/?c=want&v=grid');
+  await expect(page.getByRole('link', { name: /^Watch .* tutorial on YouTube$/ })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Open page for Splendor' }).click();
+  await expect(page).toHaveURL(/\/wish\/splendor$/);
+  await expect(page.getByRole('heading', { name: 'Splendor' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Vote for Splendor (3 votes)' })).toBeEnabled();
+  await expect(page.getByRole('link', { name: 'Watch Splendor tutorial on YouTube' })).toBeVisible();
 });

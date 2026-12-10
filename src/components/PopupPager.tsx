@@ -1,0 +1,96 @@
+import { useRef } from 'react';
+import { usePageSwipe } from '../hooks/usePageSwipe';
+import type { PagerControls } from '../hooks/useVersionPager';
+import { HEADER_PILLS, tapTargetClass } from './sharedClasses';
+
+/** Most dots shown at once: 7 of 44px is 308px, inside the 402px phone's hero. */
+const DOTS_SHOWN = 7;
+
+const label = (p: PagerControls, i: number) => (i === 0 ? p.name : (p.fitting[i - 1]?.name ?? ''));
+
+const arrowClass = `${tapTargetClass} absolute! bottom-0.5 z-5 grid size-8 cursor-pointer place-items-center rounded-full border border-on-fill/30 bg-black/30 text-on-fill backdrop-blur-[6px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-fill max-sm:hidden`;
+
+/**
+ * The pop-up's version controls over its hero (CardPopup's `heroControls`):
+ * an arrow on each side, the first page having no Previous, and the dots in
+ * a faded pill, like the keyword chips', at the hero's foot. Each dot is
+ * 8px inside a 44px-wide tap area. On a phone the arrows go: a swipe across the header, or a dot, turns the page. With more pages than fit, the dots are a
+ * window that follows the page, so the chosen one never leaves the hero.
+ * White over the art in both themes.
+ */
+export default function PopupPager({ pager }: { pager: PagerControls }) {
+  const { pages, at, go } = pager;
+  const marker = useRef<HTMLSpanElement>(null);
+  usePageSwipe(marker, pages, at, go);
+  if (pages < 2) return null;
+  const first = Math.min(Math.max(at - Math.floor(DOTS_SHOWN / 2), 0), Math.max(pages - DOTS_SHOWN, 0));
+  const shown = Math.min(pages, DOTS_SHOWN);
+  return (
+    <>
+      <span ref={marker} hidden />
+      {at > 0 && (
+        <button
+          type="button"
+          className={`${arrowClass} left-3`}
+          aria-label={`Previous: ${label(pager, at - 1)}`}
+          onClick={() => go(at - 1)}
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="m15 5-7 7 7 7" />
+          </svg>
+        </button>
+      )}
+      {at < pages - 1 && (
+        <button
+          type="button"
+          className={`${arrowClass} right-3`}
+          aria-label={`Next: ${label(pager, at + 1)}`}
+          onClick={() => go(at + 1)}
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="m9 5 7 7-7 7" />
+          </svg>
+        </button>
+      )}
+      <div
+        role="group"
+        aria-label="Versions"
+        className="absolute bottom-1.5 left-1/2 flex h-6 -translate-x-1/2 items-center rounded-full border border-border bg-bg2"
+        style={HEADER_PILLS}
+      >
+        {Array.from({ length: shown }, (_, k) => first + k).map((i) => (
+          <button
+            key={i}
+            type="button"
+            aria-label={label(pager, i)}
+            aria-current={i === at ? 'true' : undefined}
+            onClick={() => go(i)}
+            className="group/dot grid h-6 w-11 cursor-pointer place-items-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-on-fill"
+          >
+            <span className={`size-2 rounded-full ${i === at ? 'bg-on-fill' : 'bg-on-fill/60'}`} />
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}

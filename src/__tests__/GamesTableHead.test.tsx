@@ -46,7 +46,7 @@ describe('GamesTableHead', () => {
       'Players ▲',
       'Duration ▲',
       'Description',
-      'Tags',
+      'Keywords',
       'Actions',
     ]);
     expect(headers()).toHaveLength(TABLE_COLUMNS);
@@ -60,7 +60,7 @@ describe('GamesTableHead', () => {
       'Duration ▲',
       'Difficulty ▲',
       'Description',
-      'Tags',
+      'Keywords',
       'Votes',
       'Actions',
     ]);
@@ -72,7 +72,7 @@ describe('GamesTableHead', () => {
     for (const name of [/^Name/, /^Players/, /^Duration/, /^Difficulty/]) {
       expect(header(name)).toHaveClass('sortable', 'cursor-pointer', 'select-none');
     }
-    for (const name of [/^Description/, /^Tags/, /^Actions/]) {
+    for (const name of [/^Description/, /^Keywords/, /^Actions/]) {
       expect(header(name)).not.toHaveClass('sortable');
       expect(header(name)).not.toHaveClass('cursor-pointer');
     }
@@ -80,13 +80,13 @@ describe('GamesTableHead', () => {
 
   it('lays each column out by width and breakpoint', () => {
     renderHead({ difficulty: true });
-    expect(header(/^Name/)).toHaveClass('xl:w-65');
+    expect(header(/^Name/)).toHaveClass('xl:w-64', 'min-[1250px]:w-72');
     expect(header(/^Players/)).toHaveClass('hidden', 'lg:table-cell', 'lg:max-xl:w-18');
     expect(header(/^Duration/)).toHaveClass('w-[1%]', 'sm:w-26', 'xl:w-auto');
     expect(header(/^Difficulty/)).toHaveClass('hidden', '2xl:table-cell');
     expect(header(/^Description/)).toHaveClass('hidden', 'xl:table-cell');
-    expect(header(/^Tags/)).toHaveClass('hidden', 'xl:table-cell');
-    expect(header(/^Actions/)).toHaveClass('w-[1%]', 'sm:w-13', 'xl:w-auto');
+    expect(header(/^Keywords/)).toHaveClass('hidden', 'sm:table-cell');
+    expect(header(/^Actions/)).toHaveClass('w-[1%]', 'sm:w-13', 'xl:w-[1%]');
     expect(header(/^Actions/)).not.toHaveClass('hidden');
     expect(screen.getByText('Actions')).toHaveClass('sr-only');
   });

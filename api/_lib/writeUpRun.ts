@@ -60,6 +60,9 @@ export class DraftRefused extends Error {
 /** A draft: its sections, and for each what in it is in none of its sources. */
 export interface Drafted {
   sections: Section[];
+  /** The one-line description, when Claude's keeps the rules; else null, and `shortNote` says why. */
+  short: string | null;
+  shortNote: string | null;
   unsourced: string[][];
 }
 
@@ -103,8 +106,8 @@ async function askClaude(
   }
 }
 
-/** The sections of Claude's reply, or the refusal it gets. */
-function sectionsOf(reply: DraftReply, name: string): Section[] {
+/** The sections of Claude's reply, with its one-line description, or the refusal it gets. */
+function sectionsOf(reply: DraftReply, name: string) {
   if (reply.stop === 'refusal') {
     throw new DraftRefused(
       'MODEL_REFUSED',
@@ -125,7 +128,7 @@ function sectionsOf(reply: DraftReply, name: string): Section[] {
       { cause: new Error(parsed.refused) },
     );
   }
-  return parsed.sections;
+  return parsed;
 }
 
 /**
@@ -143,6 +146,6 @@ export async function draftFrom(ask: Ask, source: WriteUpSource, options: RunOpt
       'No draft: the game has neither a rulebook nor a description.',
     );
   }
-  const sections = sectionsOf(await askClaude(ask, source, options), source.name);
-  return { sections, unsourced: ungrounded(sections, source) };
+  const { sections, short, shortNote } = sectionsOf(await askClaude(ask, source, options), source.name);
+  return { sections, short, shortNote, unsourced: ungrounded(sections, source) };
 }

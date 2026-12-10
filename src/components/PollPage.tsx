@@ -1,20 +1,25 @@
 import { useMemo, useState } from 'react';
 import { useParams } from 'react-router';
 import { getDisplayName, setDisplayName } from '../client/displayName';
+import { useIsPhone } from '../hooks/useIsPhone';
 import { useGames } from '../context/useGames';
-import { useCopyLink } from '../hooks/useCopyLink';
 import { usePoll } from '../hooks/usePoll';
 import { allBallots, leaders, orderKeys, pollEntries, votersByKey } from '../utils/poll';
 import AddGameSheet from './AddGameSheet';
-import { ShareIcon } from './Icons';
+import { PlusIcon } from './Icons';
 import { LoadingRows } from './LoadingList';
 import Notice from './Notice';
 import PollGameCard from './PollGameCard';
+import PollGameRow from './PollGameRow';
 import VoterNameSheet from './VoterNameSheet';
-import { sheetQuietClass } from './formClasses';
-import { pageDescClass, pageHeaderClass, pageTitleClass, tapTargetClass } from './sharedClasses';
-
-const chipClass = 'inline-flex h-7 items-center rounded-full bg-surface2 px-3 text-[12px] font-medium text-text2';
+import {
+  cardGridClass,
+  linesClass,
+  pageDescClass,
+  pageHeaderClass,
+  pageTitleClass,
+  tapTargetClass,
+} from './sharedClasses';
 
 /**
  * A game night poll (#291), at /poll/:id: the games the owner picked and any a
@@ -29,9 +34,9 @@ export default function PollPage() {
   const { id = '' } = useParams();
   const { collection, collectionStatus, reload } = useGames();
   const { poll, status, message, mine, failed, toggle, rename, retry, addGame, reload: reloadPoll } = usePoll(id);
-  const { copied, copy } = useCopyLink();
   const [asking, setAsking] = useState<{ key: string } | 'change' | null>(null);
   const [adding, setAdding] = useState(false);
+  const isPhone = useIsPhone();
 
   const entries = useMemo(() => (poll ? pollEntries(poll, collection) : []), [poll, collection]);
   const ballots = poll ? allBallots(poll, mine) : [];
@@ -42,13 +47,11 @@ export default function PollPage() {
   const position = new Map(order?.map((key, i) => [key, i]));
   const shown = [...entries].sort((a, b) => (position.get(a.key) ?? 9999) - (position.get(b.key) ?? 9999));
   const lead = leaders(entries, voters);
-  const link = `${window.location.origin}/poll/${id}`;
 
   const tick = (key: string) => {
     if (mine) toggle(key);
     else setAsking({ key });
   };
-  const nameFor = asking && asking !== 'change' ? entries.find((e) => e.key === asking.key)?.name : undefined;
 
   if (status === 'closed') {
     return (
@@ -70,43 +73,55 @@ export default function PollPage() {
       <meta name="robots" content="noindex" />
       <meta name="referrer" content="no-referrer" />
       <main className="flex flex-col gap-5 pb-8">
-        <header className="flex flex-col gap-3">
-          <div className="flex items-start justify-between gap-3">
+        <header className="-mt-2 flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-3">
             <h1 className={`${pageTitleClass} mb-0!`}>{poll?.title ?? 'Game night'}</h1>
             {poll && collectionStatus === 'loaded' && (
               <button
                 type="button"
-                className={`${sheetQuietClass} flex h-8! w-auto! flex-none items-center gap-1.5 px-3 ${tapTargetClass}`}
-                onClick={() => void copy(link)}
+                className={`inline-flex h-8 flex-none cursor-pointer items-center gap-1 rounded-full bg-blue-bg px-3 text-[14px] font-semibold text-blue ${tapTargetClass}`}
+                onClick={() => setAdding(true)}
               >
-                <ShareIcon /> {copied ? 'Link copied' : 'Copy link'}
+                <PlusIcon /> Add Game
               </button>
             )}
           </div>
           {poll && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className={chipClass}>{ballots.length} voted</span>
-              <span className={chipClass}>
+            <p className="mt-2.25 flex flex-wrap items-center justify-center gap-x-2 text-[12px] text-text2 sm:justify-start">
+              <span>{ballots.length} voted</span>
+              <span aria-hidden="true">·</span>
+              <span>
                 Closes {new Date(poll.closesAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
               </span>
               {mine && (
-                <span className={`${chipClass} bg-blue-bg text-blue`}>
-                  Voting as {mine.name} ·&nbsp;
-                  <button type="button" className="cursor-pointer underline" onClick={() => setAsking('change')}>
-                    Change
-                  </button>
-                </span>
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    Voting as{' '}
+                    <button
+                      type="button"
+                      className={`cursor-pointer font-semibold text-blue ${tapTargetClass}`}
+                      aria-label={`Voting as ${mine.name}. Change name`}
+                      onClick={() => setAsking('change')}
+                    >
+                      {mine.name}
+                    </button>
+                  </span>
+                </>
               )}
-              {collectionStatus === 'loaded' && (
-                <button
-                  type="button"
-                  className={`${sheetQuietClass} ml-auto h-8! w-auto! flex-none px-3 ${tapTargetClass}`}
-                  onClick={() => setAdding(true)}
-                >
-                  + Add a game
-                </button>
+              {ballots.length > 0 && (
+                <>
+                  <span aria-hidden="true" className="max-sm:hidden">
+                    ·
+                  </span>
+                  <span className="text-award-fg max-sm:hidden">
+                    🏆 <b className="font-semibold text-dark">{lead.names.join(' · ')}</b>{' '}
+                    {lead.names.length > 1 ? 'tied with' : 'leads with'} {lead.votes}{' '}
+                    {lead.votes === 1 ? 'vote' : 'votes'}
+                  </span>
+                </>
               )}
-            </div>
+            </p>
           )}
         </header>
 
@@ -138,45 +153,59 @@ export default function PollPage() {
         {poll && collectionStatus === 'loaded' && (
           <>
             {ballots.length === 0 ? (
-              <div className="rounded-panel border border-border bg-surface2 p-4 text-[14px] leading-normal text-text2">
-                No votes yet — share the link, or tick a game to vote first.
+              <div className="flex min-h-11 items-center justify-center rounded-panel border border-border bg-surface2 px-4 pt-1.5 pb-2.5 text-center text-[14px] leading-normal text-text2">
+                No votes yet. Tick a game to vote first.
               </div>
             ) : (
               <div
-                className="flex items-center gap-3 rounded-panel border border-gold/40 bg-gold/12 px-4 py-3.5"
+                className="flex min-h-11 flex-wrap items-center justify-center gap-x-2 rounded-panel border border-gold/40 bg-gold/12 px-4 py-2 text-[14px] text-award-fg sm:hidden"
                 role="status"
               >
-                <span className="text-[22px] leading-none" aria-hidden="true">
-                  🏆
+                <span aria-hidden="true">🏆</span>
+                <span>
+                  <b className="font-semibold text-dark">{lead.names.join(' · ')}</b>{' '}
+                  {lead.names.length > 1 ? 'tied with' : 'leads with'} {lead.votes}{' '}
+                  {lead.votes === 1 ? 'vote' : 'votes'}
                 </span>
-                <div className="min-w-0">
-                  <div className="text-[12px] font-semibold tracking-[1.5px] text-award-fg uppercase">
-                    {lead.names.length > 1 ? 'Tied for the lead' : 'Leading'}
-                  </div>
-                  <div className="font-display text-[16px] leading-tight font-bold text-dark">
-                    {lead.names.join(' · ')}
-                  </div>
-                  <div className="text-[12px] text-award-fg">
-                    {lead.votes} {lead.votes === 1 ? 'vote' : 'votes'}
-                  </div>
-                </div>
               </div>
             )}
-            <p className="-mb-2 text-[14px] text-text2">Tick every game you'd play.</p>
-            <ul className="divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface shadow-(--shadow-sm)">
-              {shown.map((entry) => (
-                <PollGameCard
-                  key={entry.key}
-                  entry={entry}
-                  voters={voters.get(entry.key) ?? []}
-                  ticked={mine?.picks.includes(entry.key) ?? false}
-                  onTick={() => tick(entry.key)}
-                />
-              ))}
-            </ul>
-            <p className="text-center text-[12px] text-text3 select-all">
-              <span className="wrap-anywhere">{link.replace(/^https?:\/\//, '')}</span>
-            </p>
+            {isPhone ? (
+              <ul className={linesClass}>
+                {shown.map((entry) => (
+                  <PollGameRow
+                    key={entry.key}
+                    entry={entry}
+                    voters={voters.get(entry.key) ?? []}
+                    ticked={mine?.picks.includes(entry.key) ?? false}
+                    onTick={() => tick(entry.key)}
+                  />
+                ))}
+              </ul>
+            ) : (
+              <div className={`games-grid ${cardGridClass}`}>
+                {shown.map((entry) =>
+                  entry.game ? (
+                    <PollGameCard
+                      key={entry.key}
+                      game={entry.game}
+                      entry={entry}
+                      voters={voters.get(entry.key) ?? []}
+                      ticked={mine?.picks.includes(entry.key) ?? false}
+                      onTick={() => tick(entry.key)}
+                    />
+                  ) : (
+                    <ul key={entry.key} className={linesClass}>
+                      <PollGameRow
+                        entry={entry}
+                        voters={voters.get(entry.key) ?? []}
+                        ticked={mine?.picks.includes(entry.key) ?? false}
+                        onTick={() => tick(entry.key)}
+                      />
+                    </ul>
+                  ),
+                )}
+              </div>
+            )}
           </>
         )}
       </main>
@@ -184,7 +213,6 @@ export default function PollPage() {
       {asking && (
         <VoterNameSheet
           initial={mine?.name ?? getDisplayName() ?? ''}
-          subject={asking === 'change' ? 'Your name on this poll' : `Your first tick: ${nameFor ?? 'a game'}`}
           action={asking === 'change' ? 'Save' : 'Vote'}
           onName={(name) => {
             setDisplayName(name);

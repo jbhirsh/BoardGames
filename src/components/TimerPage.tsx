@@ -1,5 +1,6 @@
 import { useParams } from 'react-router';
 import { useGames } from '../context/useGames';
+import { TEAM_GAMES } from '../data/scoreCalculators';
 import { timerPreset } from '../data/timers';
 import { useFillHeight } from '../hooks/useFillHeight';
 import { useSavedState } from '../hooks/useSavedState';
@@ -41,7 +42,9 @@ function GameTimer({ slug, seconds }: { slug: string; seconds: number }) {
   const [team, setTeam] = useSavedState(`timer:${slug}:team`, 1, readCount);
   const { ref, height } = useFillHeight();
   const game = findGame(games, slug);
-  const count = clampTeams(teams);
+  // A team game always has two teams, which its rulebook names: no Teams setting.
+  const teamGame = slug in TEAM_GAMES ? TEAM_GAMES[slug as keyof typeof TEAM_GAMES] : undefined;
+  const count = teamGame ? 2 : clampTeams(teams);
   const current = clampTeam(team, count);
   return (
     <ScorePadFrame
@@ -50,16 +53,21 @@ function GameTimer({ slug, seconds }: { slug: string; seconds: number }) {
       loading={!game && games.collectionStatus === 'loading'}
       title="Table Timer"
     >
-      <div ref={ref} className="flex flex-col gap-4" style={{ height }}>
+      <div ref={ref} className="flex flex-col gap-4" style={{ minHeight: height }}>
         <TableTimer
           seconds={seconds}
           storageKey={`timer:${slug}`}
           team={current}
           teams={count}
-          onTeams={(n) => {
-            setTeams(clampTeams(n));
-            setTeam(clampTeam(current, clampTeams(n)));
-          }}
+          teamNames={teamGame?.teamNames}
+          onTeams={
+            teamGame
+              ? undefined
+              : (n) => {
+                  setTeams(clampTeams(n));
+                  setTeam(clampTeam(current, clampTeams(n)));
+                }
+          }
           onNextTeam={() => setTeam(nextTeam(current, count))}
         />
       </div>

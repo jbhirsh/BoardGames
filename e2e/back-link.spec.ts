@@ -1,8 +1,8 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 
 /** Every game row in the visible list carries a "Show (or Hide) details for <name>" toggle. */
-const rowToggles = /^(Show|Hide) details for /;
+const rowToggles = /^More about /;
 
 const scrollY = (page: Page) => page.evaluate(() => window.scrollY);
 
@@ -17,16 +17,6 @@ async function noteScrolling(page: Page) {
 const scrolledThrough = (page: Page) =>
   page.evaluate(() => (window as unknown as { scrolledThrough: number[] }).scrolledThrough);
 
-/**
- * Waits for an opened row to finish growing (its panel eases open over a
- * third of a second). An offset read before then is taken while the row's
- * Rules is still moving, and Playwright's click, which waits for its target
- * to be still, may scroll the page again before the page is left, so the
- * list comes back somewhere else.
- */
-const opened = (inPanel: Locator) =>
-  expect.poll(() => inPanel.evaluate((el) => el.closest('.row-expand-inner')!.getAnimations().length)).toBe(0);
-
 test('Back from a rules page returns to the filtered list where it was left', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('textbox', { name: 'Number of players' }).fill('2');
@@ -38,24 +28,17 @@ test('Back from a rules page returns to the filtered list where it was left', as
   await expect(page.getByText(`${count} games`, { exact: true })).toBeVisible();
 
   // Dominion sits well down the list, so coming back at the top would hide it.
-  const dominion = page.getByRole('button', { name: /^(Show|Hide) details for Dominion$/ });
+  const dominion = page.getByRole('button', { name: /^More about Dominion$/ });
   await dominion.click();
-  // Scrolled by hand until its add-on's link shows with the game still in
-  // view, as a visitor would, so the click needn't scroll the page itself.
-  const intrigue = page.getByRole('link', { name: 'Intrigue rules' });
-  await opened(intrigue);
-  await page.mouse.wheel(0, 200);
-  await expect(intrigue).toBeInViewport();
-  await expect(dominion).toBeInViewport();
-  await intrigue.click();
-  await expect(page).toHaveURL(/\/rules\/dominion\/intrigue$/);
-
-  // Reading another tab doesn't add a step between the page and the list.
-  await page.getByRole('navigation', { name: 'Rulebooks' }).getByRole('link', { name: 'Base game' }).click();
+  await page.getByRole('dialog').getByRole('link', { name: 'Play Dominion' }).click();
   await expect(page).toHaveURL(/\/rules\/dominion$/);
 
+  // Saving a table on another version doesn't add a step between the page and the list.
+  await page.getByRole('group', { name: 'Version' }).getByRole('button', { name: 'Intrigue' }).click();
+  await expect(page).toHaveURL(/\/rules\/dominion\/intrigue$/);
+
   await noteScrolling(page);
-  await page.getByRole('link', { name: /Back to The Game Room/ }).click();
+  await page.getByRole('link', { name: /Back/ }).click();
 
   await expect(page).toHaveURL(/\/\?p=2$/);
   await expect(page.getByRole('button', { name: /^2 players/ })).toBeVisible();
@@ -64,7 +47,8 @@ test('Back from a rules page returns to the filtered list where it was left', as
     page.getByRole('region', { name: 'Our Collection' }).getByRole('button', { name: rowToggles }),
   ).toHaveCount(count);
   await expect(dominion).toBeInViewport();
-  await expect(dominion).toHaveAttribute('aria-expanded', 'true');
+  await expect(dominion).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1, name: 'Our Game Room' })).not.toBeInViewport();
   // Put back in one jump, not a glide down from the top past the rows above.
   const at = await scrollY(page);
@@ -90,7 +74,7 @@ test("Back from the picked game's rules returns to the list where it was", async
   await page.getByRole('dialog').getByRole('button', { name: 'View rules' }).click();
   await expect(page).toHaveURL(/\/rules\//);
 
-  await page.getByRole('link', { name: /Back to The Game Room/ }).click();
+  await page.getByRole('link', { name: /Back/ }).click();
 
   await expect(page).toHaveURL(/\/\?p=2$/);
   // Not the top of the list, which is where the open picker's pinned page
@@ -115,7 +99,7 @@ test('a press on Back that the page arrives during still goes back', async ({ pa
 
   // Pressed on the loading page's Back, let go once the page is in: one
   // link throughout (PageFrame), so the click reaches it.
-  const back = (await page.getByRole('link', { name: /Back to The Game Room/ }).boundingBox())!;
+  const back = (await page.getByRole('link', { name: /Back/ }).boundingBox())!;
   await page.mouse.move(back.x + back.width / 2, back.y + back.height / 2);
   await page.mouse.down();
   arrive();
@@ -127,102 +111,87 @@ test('a press on Back that the page arrives during still goes back', async ({ pa
   await expect(page).toHaveURL(/\/\?p=2$/);
 });
 
-test('a collapsed list row carries no Rules link, on a desktop or the narrow list', async ({ page }) => {
-  for (const width of [1280, 640]) {
+test('a list row carries one small Play link, on a desktop and on the narrow list', async ({ page }) => {
+  for (const [width, links] of [
+    [1280, 1],
+    [640, 1],
+  ] as const) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
-    const row = page.getByRole('row').filter({ has: page.getByRole('button', { name: 'Show details for Pandemic' }) });
+    const row = page
+      .getByRole(width >= 769 ? 'row' : 'listitem')
+      .filter({ has: page.getByRole('button', { name: 'More about Pandemic' }) });
     await expect(row).toBeVisible();
-    // Only the chevron: Rules lives at the end of the open row.
-    await expect(row.getByRole('link')).toHaveCount(0);
+    await expect(row.getByRole('link')).toHaveCount(links);
   }
 });
 
-test("the open row's Rules, at the end of its write-up on the right, opens the rules page, and Back returns to the list", async ({
+test("the pop-up's Play opens the rules page, and Back returns to the list where it was left, the pop-up closed", async ({
   page,
 }) => {
   await page.goto('/');
-  const toggle = page.getByRole('button', { name: /^(Show|Hide) details for Pandemic$/ });
+  const toggle = page.getByRole('button', { name: /^More about Pandemic$/ });
   await toggle.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  // The panel is the cell spanning the table under the row; its Rules is the
-  // filled one, after the write-up and over on the right.
-  const panel = page
-    .getByRole('cell')
-    .filter({ has: page.getByRole('link', { name: 'Watch Pandemic tutorial on YouTube' }) });
-  const rules = panel.getByRole('link', { name: 'Play Pandemic' });
-  await opened(rules);
-  await rules.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
-  await expect(rules).toBeInViewport();
-  const lastHeading = await panel.getByRole('heading', { name: 'Difficulty and Legacy' }).boundingBox();
-  const rulesBox = await rules.boundingBox();
-  const panelBox = await panel.boundingBox();
-  expect(rulesBox!.y).toBeGreaterThan(lastHeading!.y + lastHeading!.height);
-  expect(rulesBox!.x).toBeGreaterThan(panelBox!.x + panelBox!.width / 2);
   const left = await scrollY(page);
   expect(left).toBeGreaterThan(0);
-  await rules.click();
+  await toggle.click();
+  const popup = page.getByRole('dialog', { name: 'About Pandemic' });
+  await expect(popup).toBeVisible();
+  await popup.getByRole('link', { name: 'Play Pandemic' }).click();
   await expect(page).toHaveURL(/\/rules\/pandemic$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Pandemic' })).toBeVisible();
 
-  await page.getByRole('link', { name: /Back to The Game Room/ }).click();
+  await page.getByRole('link', { name: /Back/ }).click();
 
   await expect(page).toHaveURL(/\/$/);
-  // Where the list was left, not its top, with the row still open.
+  // Where the list was left, not its top.
   await expect.poll(() => scrollY(page)).toBe(left);
-  await expect(page.getByRole('heading', { level: 1, name: 'Our Game Room' })).not.toBeInViewport();
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test("the open row comes back open, its Rules in view, by the browser's Back and the page's", async ({ page }) => {
+test("the list comes back where it was left by the browser's Back and the page's", async ({ page }) => {
   await page.goto('/');
-  const toggle = page.getByRole('button', { name: /^(Show|Hide) details for Catan$/ });
+  const toggle = page.getByRole('button', { name: /^More about Catan$/ });
   await toggle.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  // Down to the end of the open row, where its Rules sits.
-  const rules = page.getByRole('link', { name: 'Play Catan' });
-  await opened(rules);
-  await rules.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
-  await expect(rules).toBeInViewport();
   const left = await scrollY(page);
   expect(left).toBeGreaterThan(0);
+  await toggle.click();
+  const popup = page.getByRole('dialog', { name: 'About Catan' });
+  await expect(popup).toBeVisible();
 
   const goBacks: [string, () => Promise<unknown>][] = [
     ['browser', () => page.goBack()],
-    ['page', () => page.getByRole('link', { name: /Back to The Game Room/ }).click()],
+    ['page', () => page.getByRole('link', { name: /Back/ }).click()],
   ];
   for (const [by, goBack] of goBacks) {
     await test.step(`by the ${by}'s Back`, async () => {
-      await rules.click();
+      await popup.getByRole('link', { name: 'Play Catan' }).click();
       await expect(page).toHaveURL(/\/rules\/catan$/);
       await expect(page.getByRole('heading', { level: 1, name: 'Catan' })).toBeVisible();
 
       await goBack();
 
       await expect(page).toHaveURL(/\/$/);
-      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-      // Restored with the row open, so the offset lands on its Rules again.
       await expect.poll(() => scrollY(page)).toBe(left);
-      await expect(rules).toBeInViewport();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await toggle.click();
+      await expect(popup).toBeVisible();
     });
   }
 });
 
-test('a fresh visit to the list opens no row, even after one was left open', async ({ page }) => {
+test('a fresh visit to the list opens no pop-up, even after one was left open', async ({ page }) => {
   await page.goto('/');
-  const toggle = page.getByRole('button', { name: /^(Show|Hide) details for Catan$/ });
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await page.getByRole('button', { name: /^More about Catan$/ }).click();
+  await expect(page.getByRole('dialog', { name: 'About Catan' })).toBeVisible();
 
   // Away, then to the list by a new entry, as a link or the address bar would.
   await page.goto('/rules/catan');
   await expect(page.getByRole('heading', { level: 1, name: 'Catan' })).toBeVisible();
   await page.goto('/');
 
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.getByRole('button', { name: /^Hide details for / })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^More about Catan$/ })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('Back from a rules page opened directly goes to the whole collection', async ({ page }) => {
@@ -230,7 +199,7 @@ test('Back from a rules page opened directly goes to the whole collection', asyn
   await page.goto('/?p=2');
   await page.goto('/rules/dominion');
 
-  await page.getByRole('link', { name: /Back to The Game Room/ }).click();
+  await page.getByRole('link', { name: /Back/ }).click();
 
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Our Game Room' })).toBeInViewport();

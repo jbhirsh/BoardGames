@@ -435,7 +435,7 @@ describe('RandomPicker picks something playable', () => {
 
   it('names an add-on with its game, and says so on the card', () => {
     const catan = SHELF.find((g) => g.slug === 'catan')!;
-    const addon = catan.subgames!.find((s) => s.kind !== 'card-game')!;
+    const addon = catan.subgames!.find((s) => s.kind === 'expansion')!;
     renderAt(`/?q=${encodeURIComponent(addon.name)}`);
     spin();
     expect(screen.getByRole('dialog')).toHaveAccessibleName(`Tonight, play — Catan with the ${addon.name}`);
@@ -502,7 +502,7 @@ describe('RandomPicker spins, settles and starts over', () => {
   const pick = () => act(() => fireEvent.click(trigger()));
   const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms));
   /** The name the card shows right now, spinning or settled. */
-  const shownName = () => document.querySelector('.pick-card .font-display')!.textContent;
+  const shownName = () => document.querySelector('.pick-card .pick-name')!.textContent;
   const liveRegion = () => document.querySelector('[aria-live="polite"][aria-atomic="true"]')!.textContent;
 
   it('flips through the games while it spins, never showing the same one twice running', () => {

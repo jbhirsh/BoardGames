@@ -75,6 +75,8 @@ export interface TeamGameRules {
   turnsLabel: string;
   kinds: readonly PointKind[];
   rules: readonly RuleLine[];
+  /** Only Poetry: its two teams' own names (Team Glad and Team Mad); the others' are Team 1 and Team 2. */
+  teamNames?: readonly [string, string];
   /** Only Poetry: its two-player way to play (p. 2), one team on one slate. */
   twoPlayer?: { kinds: readonly PointKind[]; rules: readonly RuleLine[]; turnsLabel: string };
   /** Only Poetry: the ratings by total (p. 2), for two players and for the winning team. */
@@ -117,6 +119,7 @@ export const TEAM_GAMES: Record<TeamGameId, TeamGameRules> = {
     seconds: 90,
     turns: 3,
     turnsLabel: 'Turns each',
+    teamNames: ['Team Glad', 'Team Mad'],
     kinds: [
       { id: 'words', label: '1-point words', note: '1 point each', points: 1, to: 'self' },
       { id: 'phrases', label: '3-point phrases', note: '3 points each', points: 3, to: 'self' },

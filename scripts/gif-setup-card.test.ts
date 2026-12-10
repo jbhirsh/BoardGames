@@ -15,6 +15,7 @@ function locator(log: unknown[][], name: string): Record<string, unknown> {
       log.push(['waitFor', name]);
       return Promise.resolve();
     },
+    scrollIntoViewIfNeeded: () => Promise.resolve(),
     all: () => Promise.resolve([locator(log, `${name} #1`), locator(log, `${name} #2`)]),
     getByRole: (role: string, options?: { name: string | RegExp }) =>
       locator(log, options ? `${name} > ${role} ${options.name}` : `${name} > ${role}`),
@@ -53,7 +54,6 @@ describe('the setup card scenario', () => {
     await setupCard.play(page, gif);
     expect(log.filter(([what]) => what === 'click').map(([, name]) => name)).toEqual([
       'button Setup',
-      'button Players: 5. Change',
       'group Players > button 4',
       'region Setup for Catan > button Experienced',
       'region Setup for Catan > checkbox #1',

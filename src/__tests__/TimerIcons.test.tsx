@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
 import {
+  ArrowRightIcon,
   CheckIcon,
   ClockIcon,
   DiceIcon,
@@ -21,6 +22,7 @@ const svg = (size: number, inner: string) =>
   `stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
 
 const cases: [string, () => React.JSX.Element, number, string][] = [
+  ['ArrowRightIcon', ArrowRightIcon, 15, '<path d="M3 8h10M9 4l4 4-4 4"></path>'],
   ['ResetIcon', ResetIcon, 15, '<path d="M3 8a5 5 0 1 0 1.6-3.7"></path><path d="M3 2.5v3h3"></path>'],
   ['NextIcon', NextIcon, 15, '<path d="M3 3v10l7-5z" fill="currentColor"></path><path d="M13 3v10"></path>'],
   [

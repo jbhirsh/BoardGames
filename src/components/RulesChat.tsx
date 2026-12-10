@@ -65,7 +65,7 @@ export function RulesChatToggle() {
   return (
     <button className={`${headerButtonClass} ${headerButtonLiveClass}`} onClick={toggle}>
       <AiRulesIcon size={16} />
-      {isOpen ? 'Close AI Chat' : 'AI Rules Assistant'}
+      {isOpen ? 'Close Rule Helper' : 'Rule Helper'}
     </button>
   );
 }
@@ -567,7 +567,20 @@ export function RulesChatPanel({
   );
 }
 
-export default function RulesChatProvider({ children }: { children: ReactNode }) {
-  const [isOpen, setIsOpen] = useState(false);
-  return <ChatContext.Provider value={{ isOpen, toggle: () => setIsOpen((o) => !o) }}>{children}</ChatContext.Provider>;
+/**
+ * Holds the chat's open state, or, given `isOpen` and `toggle`, lets the page
+ * own it, which keeps the chat and the setup card from being open together.
+ */
+export default function RulesChatProvider({
+  children,
+  isOpen,
+  toggle,
+}: {
+  children: ReactNode;
+  isOpen?: boolean;
+  toggle?: () => void;
+}) {
+  const [own, setOwn] = useState(false);
+  const value = { isOpen: isOpen ?? own, toggle: toggle ?? (() => setOwn((o) => !o)) };
+  return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;
 }

@@ -38,6 +38,19 @@ describe('draftFrom', () => {
     const drafted = await draftFrom(async () => reply(), SOURCE);
     expect(drafted.sections).toEqual([{ heading: 'The Palace', body: 'Draft tiles and build the palace wall.' }]);
     expect(drafted.unsourced).toEqual([[]]);
+    // The test's answer has no one-line description: none, and the reason.
+    expect([drafted.short, drafted.shortNote]).toEqual([null, 'Claude gave no one-line description']);
+  });
+
+  it('answers the one-line description too, and drops one that breaks the rules without refusing the draft', async () => {
+    const line = 'Draft coloured tiles to build a palace wall, scoring as you place them.';
+    const text = (short: string) =>
+      JSON.stringify({ short, sections: (JSON.parse(ANSWER) as { sections: unknown }).sections });
+    const good = await draftFrom(async () => reply({ text: text(line) }), SOURCE);
+    expect([good.short, good.shortNote]).toEqual([line, null]);
+    const bad = await draftFrom(async () => reply({ text: text('Too short.') }), SOURCE);
+    expect(bad.sections).toHaveLength(1);
+    expect([bad.short, bad.shortNote]).toEqual([null, 'the one-line description is not 60 to 78 characters']);
   });
 
   it('gives Claude what is left of one budget, the retry included', async () => {

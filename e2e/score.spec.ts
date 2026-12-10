@@ -1,8 +1,21 @@
 import type { Locator } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 
-test('the 7 Wonders calculator totals a player and ranks the table', async ({ page }) => {
+/** Gets to the results the way a table does: the last player's See results. */
+async function showResults(page: Page) {
+  await page.getByRole('list', { name: 'Players' }).getByRole('button').last().click();
+  await page.getByRole('button', { name: 'See results' }).click();
+}
+
+/** Opens the 7 Wonders calculator and presses Start, which locks the names in. */
+async function openStarted(page: Page) {
   await page.goto('/score/7-wonders');
+  await page.getByRole('button', { name: 'Start' }).click();
+}
+
+test('the 7 Wonders calculator totals a player and ranks the table', async ({ page }) => {
+  await openStarted(page);
   await expect(page.getByRole('heading', { level: 1, name: 'Score Calculator', exact: true })).toBeVisible();
 
   const field = (name: string | RegExp) => page.getByRole('spinbutton', { name });
@@ -22,7 +35,7 @@ test('the 7 Wonders calculator totals a player and ranks the table', async ({ pa
   // 5 + 2 + 3 + 10 + 4 + 6 + 13
   await expect(page.getByText('43 VP', { exact: true })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Results', exact: true }).click();
+  await showResults(page);
   const sheet = page.getByRole('table', { name: 'Scores by category' });
   const row = (name: string) =>
     sheet.getByRole('row').filter({ has: page.getByRole('rowheader', { name, exact: true }) });
@@ -34,8 +47,9 @@ test('the 7 Wonders calculator totals a player and ranks the table', async ({ pa
 test('on a phone the score sheet scrolls sideways with the categories pinned', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/score/7-wonders');
-  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Add player' }).click();
-  await page.getByRole('button', { name: 'Results', exact: true }).click();
+  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'More players' }).click();
+  await page.getByRole('button', { name: 'Start' }).click();
+  await showResults(page);
 
   const sheet = page.getByRole('table', { name: 'Scores by category' });
   const military = sheet.getByRole('rowheader', { name: 'Military' });
@@ -54,11 +68,12 @@ test('on a phone the score sheet scrolls sideways with the categories pinned', a
 });
 
 test('Next passes the phone round the table and ends on the results', async ({ page }) => {
-  await page.goto('/score/7-wonders');
+  await openStarted(page);
   await page.getByRole('spinbutton', { name: /Civilian/ }).fill('6');
   await page.getByRole('button', { name: 'Next: Player 2' }).click();
-  await expect(page.getByLabel('Player Name')).toBeFocused();
-  await expect(page.getByLabel('Player Name')).toHaveValue('Player 2');
+  // The next player's form takes focus, and their card lights.
+  await expect(page.getByRole('button', { name: /^Player 2 / })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('spinbutton', { name: /Civilian/ })).toHaveValue('');
   await page.getByRole('spinbutton', { name: /Civilian/ }).fill('9');
   await page.getByRole('button', { name: 'See results' }).click();
   const total = page
@@ -80,7 +95,7 @@ test('a game with no score calculator shows the not-found page', async ({ page }
 });
 
 test('a negative military score can be typed and the game survives a reload', async ({ page }) => {
-  await page.goto('/score/7-wonders');
+  await openStarted(page);
   const field = (name: string | RegExp) => page.getByRole('spinbutton', { name });
 
   await field(/Military/).click();
@@ -100,7 +115,7 @@ test('a negative military score can be typed and the game survives a reload', as
 // dead centre up and down in the box, and digits and unit together are
 // centred across it. A science box holds only its digits.
 test('a score sits dead centre in its box', async ({ page }) => {
-  await page.goto('/score/7-wonders');
+  await openStarted(page);
   // 7, 1 and 0 have no lopsided curve past the cap line or the baseline.
   const fields: [Locator, string][] = [
     [page.getByRole('spinbutton', { name: 'Treasury' }), '17'],
@@ -197,7 +212,7 @@ for (const [width, height] of [
     page,
   }) => {
     await page.setViewportSize({ width, height });
-    await page.goto('/score/7-wonders');
+    await openStarted(page);
     const field = (name: string) => page.getByRole('spinbutton', { name, exact: true });
 
     await expect(field('Wonder')).toHaveAccessibleDescription('VP');
@@ -319,7 +334,7 @@ async function scoreBox(field: Locator) {
 for (const width of [1280, 390, 375, 320]) {
   test(`at ${width}px each box shows a long score and its unit as one centred line`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto('/score/7-wonders');
+    await openStarted(page);
     const field = (name: string) => page.getByRole('spinbutton', { name, exact: true });
     const widths = new Set<number>();
     for (const [name, value] of LONG_SCORES) {

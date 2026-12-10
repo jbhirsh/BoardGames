@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, act, within } from '@testing-library/react';
+import { render, screen, fireEvent, act, within, cleanup } from '@testing-library/react';
 import { useState } from 'react';
 import TableTimer from '../components/TableTimer';
 
@@ -43,7 +43,7 @@ describe('TableTimer', () => {
     render(<TableTimer seconds={90} storageKey="t" />);
     expect(screen.getByRole('timer')).toHaveAccessibleName('1:30');
     expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Reset' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument();
   });
 
   it('counts down once started, unlocking the sound from the tap', () => {
@@ -142,6 +142,7 @@ describe('TableTimer', () => {
   it('moves to the next team from the timer and from Time’s up, and the turn order shows who played', () => {
     render(<Teams />);
     expect(screen.getByRole('button', { name: /Team 1's turn/ })).toBeInTheDocument();
+    press(/Team 1's turn/);
     press('Next team');
     expect(screen.getByRole('button', { name: /Team 2's turn/ })).toBeInTheDocument();
     press('Start');
@@ -306,14 +307,14 @@ describe('TableTimer', () => {
   });
 
   describe('the teams', () => {
-    it('shows the team in its own colour, the sixth team included', () => {
-      const dot = () => screen.getByRole('button', { name: /turn\. Show the turn order/ }).querySelector('span')!;
+    it('fills the team chip in the colour the pickers give that team, the sixth team included', () => {
+      const chip = () => screen.getByRole('button', { name: /turn\. Show the turn order/ });
       const { rerender } = render(<TableTimer seconds={60} storageKey="t" team={1} teams={6} />);
-      expect(dot()).toHaveClass('size-2', 'rounded-full', 'bg-team-1');
+      expect(chip()).toHaveClass('bg-team-1', 'text-team-1-ink');
       rerender(<TableTimer seconds={60} storageKey="t" team={2} teams={6} />);
-      expect(dot().className).toBe('size-2 rounded-full bg-team-2');
+      expect(chip()).toHaveClass('bg-team-2', 'text-black');
       rerender(<TableTimer seconds={60} storageKey="t" team={6} teams={6} />);
-      expect(dot().className).toBe('size-2 rounded-full bg-team-6');
+      expect(chip()).toHaveClass('bg-team-6', 'text-black');
     });
 
     it('needs both the team and the count to show teams', () => {
@@ -327,16 +328,26 @@ describe('TableTimer', () => {
       expect(screen.queryByRole('button', { name: /teams\./ })).not.toBeInTheDocument();
     });
 
-    it('lays the buttons in two columns without teams and three with them', () => {
-      const { rerender } = render(<TableTimer seconds={60} storageKey="t" />);
-      const grid = () => screen.getByRole('button', { name: 'Start' }).parentElement!;
-      expect(grid()).toHaveClass('grid-cols-2');
-      expect(grid()).not.toHaveClass('grid-cols-3');
-      expect(grid().children).toHaveLength(2);
-      rerender(<TableTimer seconds={60} storageKey="t" team={1} teams={3} />);
-      expect(grid()).toHaveClass('grid-cols-3');
-      expect(grid()).not.toHaveClass('grid-cols-2');
-      expect(grid().children).toHaveLength(3);
+    it('keeps Start inside the dial panel, with a labelled Reset beside it once the clock has started', () => {
+      render(<TableTimer seconds={60} storageKey="t" team={1} teams={3} />);
+      const row = screen.getByRole('button', { name: 'Start' }).parentElement!;
+      expect(row.children).toHaveLength(1);
+      expect(row.parentElement).toContainElement(screen.getByRole('timer'));
+      press('Start');
+      expect(row.children).toHaveLength(2);
+      expect(row.children[1]).toBe(screen.getByRole('button', { name: 'Reset' }));
+      expect(screen.getByRole('button', { name: 'Pause' })).toBe(row.children[0]);
+    });
+
+    it('names the teams when the game gives them, in the turn button, the order and the time’s-up screen', () => {
+      render(<TableTimer seconds={5} storageKey="t" team={2} teams={2} teamNames={['Team Glad', 'Team Mad']} />);
+      fireEvent.click(screen.getByRole('button', { name: /Team Mad's turn/ }));
+      expect(within(screen.getByRole('dialog', { name: 'Turn order' })).getByText('Team Glad')).toBeInTheDocument();
+      cleanup();
+      render(<TableTimer seconds={5} storageKey="t" team={2} teams={2} teamNames={['Team Glad', 'Team Mad']} />);
+      press('Start');
+      advance(5_100);
+      expect(screen.getByText('Team Mad is done')).toBeInTheDocument();
     });
 
     it('does nothing more than reset when no one listens for the next team', () => {
@@ -345,6 +356,7 @@ describe('TableTimer', () => {
       render(<TableTimer seconds={60} storageKey="t" team={1} teams={3} />);
       press('Start');
       advance(10_000);
+      press(/Team 1's turn/);
       press('Next team');
       expect(errors).not.toHaveBeenCalled();
       window.removeEventListener('error', errors);
@@ -410,11 +422,27 @@ describe('TableTimer', () => {
       render(<Teams />);
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       press('3 teams. Change settings');
-      expect(screen.getAllByRole('dialog').map((d) => d.getAttribute('aria-label'))).toEqual(['Timer settings']);
+      expect(
+        screen
+          .getAllByRole('dialog')
+          .map(
+            (d) =>
+              d.getAttribute('aria-labelledby') &&
+              document.getElementById(d.getAttribute('aria-labelledby')!)?.textContent,
+          ),
+      ).toEqual(['Timer settings']);
       fireEvent.keyDown(document, { key: 'Escape' });
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       press(/Turn length 1:00/);
-      expect(screen.getAllByRole('dialog').map((d) => d.getAttribute('aria-label'))).toEqual(['Timer settings']);
+      expect(
+        screen
+          .getAllByRole('dialog')
+          .map(
+            (d) =>
+              d.getAttribute('aria-labelledby') &&
+              document.getElementById(d.getAttribute('aria-labelledby')!)?.textContent,
+          ),
+      ).toEqual(['Timer settings']);
     });
 
     it('steps the length down by 5 seconds and up by 5, within 0:05 and 10:00', () => {

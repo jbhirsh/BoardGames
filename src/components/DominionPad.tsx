@@ -155,7 +155,7 @@ export default function DominionPad() {
       setup={
         <section className={setupClass} aria-labelledby="sc-kingdom-title">
           <h2 className={setupTitleClass} id="sc-kingdom-title">
-            Kingdom cards that score
+            Kingdom Cards
           </h2>
           <p className={hintClass}>Tick the ones in this game&apos;s Supply.</p>
           {/* Two to a row on a phone, so the chips line up in columns. */}

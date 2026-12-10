@@ -1,4 +1,5 @@
 import { KW } from './keywords';
+import { deckIconEdge, deckIconUrl } from './deckIcons';
 import type { DetailSection, ExtraRulebook, Game, GroupId, KeywordId, SubGame, SubGameKind } from './types';
 
 // The collection as the games query answers it (Query.games's `collection`,
@@ -31,6 +32,7 @@ export interface AnsweredRulebook {
 interface AnsweredArt {
   url: string;
   hash: string;
+  edge?: string | null;
 }
 
 /** What a game and a game inside one both carry, as the answer gives it. */
@@ -53,6 +55,9 @@ export interface AnsweredSubGame extends AnsweredTable {
   slug: string;
   kind: SubGameKind;
   description: string | null;
+  keywords: string[];
+  /** Its own box art in storage; null or absent shows its game's. */
+  art?: AnsweredArt | null;
 }
 
 /** A collection game as the games query answers it. */
@@ -116,6 +121,11 @@ function subGame(s: AnsweredSubGame, books: AnsweredRulebook[]): SubGame {
     slug: s.slug,
     kind: s.kind,
     ...(s.description === null ? {} : { desc: s.description }),
+    ...(s.art ? { img: s.art.url } : {}),
+    ...(s.art?.edge ? { imgEdge: s.art.edge } : {}),
+    ...(s.keywords.some((k) => Object.hasOwn(KW, k))
+      ? { kw: s.keywords.filter((k): k is KeywordId => Object.hasOwn(KW, k)) }
+      : {}),
     ...(s.detail.length > 0 ? { detail: s.detail } : {}),
     ...rulesOf(books, s.slug),
   };
@@ -128,7 +138,12 @@ export function collectionGame(g: AnsweredGame): Game {
     slug: g.id,
     desc: g.description,
     kw: g.keywords.filter((k): k is KeywordId => Object.hasOwn(KW, k)),
-    ...(g.art ? { img: g.art.url } : {}),
+    ...(g.id === 'card-deck'
+      ? { img: deckIconUrl('card-deck')!, imgEdge: deckIconEdge('card-deck')! }
+      : {
+          ...(g.art ? { img: g.art.url } : {}),
+          ...(g.art?.edge ? { imgEdge: g.art.edge } : {}),
+        }),
     group: g.group,
     detail: g.detail,
     ...(g.bggSummary ? { bggSummary: true } : {}),

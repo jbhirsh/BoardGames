@@ -1,6 +1,7 @@
 import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { test, expect, operationOf } from './fixtures';
-import { GAMES, GAMES_ANSWER, movedAnswer } from './games';
+import { GAMES, GAMES_ANSWER, movedAnswer, wishEntries } from './games';
+import { saveTable } from './table';
 
 /** Where each game's box art is served, by the game's id: every one the games answer names. */
 const ART_URLS = Object.fromEntries(
@@ -230,6 +231,7 @@ test('after a first visit, the installed site lists the collection, checks words
   // page's) loads when it is opened, saved at install all the same.
   await page.goto('/score/7-wonders');
   await expect(page.getByRole('heading', { level: 1, name: 'Score Calculator', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Start' }).click();
   await page.getByRole('spinbutton', { name: /Military/ }).fill('5');
   await page.getByRole('spinbutton', { name: /Civilian/ }).fill('10');
   await expect(page.getByText('15 VP', { exact: true })).toBeVisible();
@@ -260,7 +262,7 @@ test('a first visit has the collection saved once the service worker takes contr
 
   await page.reload();
   await expect(page.getByText(`${GAMES.length} games`, { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: `Show details for ${GAMES[0].name}` })).toBeVisible();
+  await expect(page.getByRole('button', { name: `More about ${GAMES[0].name}` })).toBeVisible();
   await expect(page.getByText("The collection didn't load", { exact: false })).toHaveCount(0);
   await goOnline(context);
 });
@@ -273,14 +275,12 @@ test("the wishlist, seen once online, lists its games offline from the games que
   await controlled(page);
   await page.reload();
   await expect(page.getByRole('heading', { level: 2, name: 'Wishlist' })).toBeVisible();
-  await expect(page.getByText(`${GAMES_ANSWER.games.wishlist.length} games`, { exact: true })).toBeVisible();
+  await expect(page.getByText(`${wishEntries(GAMES_ANSWER.games.wishlist)} games`, { exact: true })).toBeVisible();
   await goOffline(context);
 
   await page.reload();
-  await expect(page.getByText(`${GAMES_ANSWER.games.wishlist.length} games`, { exact: true })).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: `Show details for ${GAMES_ANSWER.games.wishlist[0].name}` }),
-  ).toBeVisible();
+  await expect(page.getByText(`${wishEntries(GAMES_ANSWER.games.wishlist)} games`, { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: `More about ${GAMES_ANSWER.games.wishlist[0].name}` })).toBeVisible();
   await goOnline(context);
 });
 
@@ -413,7 +413,7 @@ test("a large rulebook isn't saved by opening it, and offline says to tap Save f
   expect(await notice.evaluate((el) => (el as HTMLElement).innerText)).toBe(
     'Not saved on this device yet. Tap Save for offline next time you have signal.',
   );
-  await expect(page.getByRole('button', { name: /^Save/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Save (for )?offline/ })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Download PDF' })).toHaveCount(0);
 });
 
@@ -476,6 +476,7 @@ test('offline on a rules page, the chat says the assistant needs a connection an
 }) => {
   await page.goto('/');
   await controlled(page);
+  await saveTable(page, 'catan', 4);
   await page.goto('/rules/catan');
   // The rulebook drawn and saved first, so it still works offline, as the
   // chat says (one not saved couldn't draw the pages it hasn't fetched).
@@ -484,7 +485,7 @@ test('offline on a rules page, the chat says the assistant needs a connection an
   ).toBeEnabled();
   await saveForOffline(page);
   await saved(page, '/rules/catan.pdf');
-  await page.getByRole('button', { name: 'AI Rules Assistant' }).click();
+  await page.getByRole('button', { name: 'Rule Helper' }).click();
   const send = page.getByRole('button', { name: 'Send' });
   const starter = page.getByRole('group', { name: 'Try asking' }).getByRole('button').first();
   await expect(starter).toBeEnabled();
@@ -601,7 +602,7 @@ test('games the owner moved, one on its way and one on the shelf, come back from
   await expect(comingSoon.getByRole('heading', { level: 3, name: 'Lost Cities' })).toBeVisible();
   // Filtered to the game: other games on their way carry the same sort of pill.
   await page.goto('/?v=grid&q=lost%20cities');
-  await expect(comingSoon.getByText('Arriving December 2')).toBeVisible();
+  await expect(comingSoon.getByRole('button', { name: 'Lost Cities: arriving December 2' })).toBeVisible();
   // Neither is on the wishlist any more.
   await page.goto('/?c=want&v=grid&q=lost%20cities');
   await expect(page.getByRole('heading', { name: 'Lost Cities' })).toHaveCount(0);

@@ -81,7 +81,7 @@ export default function Dropdown({
       >
         {label}
         <span
-          className={`${fill ? 'absolute inset-y-0 right-3.5 my-auto' : ''} inline-flex size-3 shrink-0 items-center [transition:transform_0.2s,opacity_0.18s] ${isOpen ? 'transform-[rotate(180deg)] opacity-[0.7]' : 'opacity-[0.4]'}`}
+          className={`${fill ? 'absolute inset-y-0 right-3.5 my-auto max-xl:hidden' : ''} inline-flex size-3 shrink-0 items-center [transition:transform_0.2s,opacity_0.18s] ${isOpen ? 'transform-[rotate(180deg)] opacity-[0.7]' : 'opacity-[0.4]'}`}
         >
           <svg
             className={`size-3 align-middle ${valued ? 'text-blue' : 'text-text3'} [transition:transform_0.22s_cubic-bezier(0.16,1,0.3,1),color_0.15s]`}

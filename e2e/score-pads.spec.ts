@@ -6,11 +6,16 @@ test.use({ viewport: { width: 390, height: 844 } });
 
 test("a deck's Hearts is scored hand by hand from its rules page, to the end", async ({ page }) => {
   await page.goto('/rules/card-deck/hearts');
-  await page.getByRole('link', { name: 'Score calculator' }).click();
+  // Hearts asks how many are playing first: a count is picked, and Save keeps it.
+  const count = page.getByRole('dialog', { name: 'How many are playing?' });
+  await count.getByRole('button', { name: '4', exact: true }).click();
+  await count.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('link', { name: 'Score', exact: true }).click();
   await expect(page).toHaveURL(/\/score\/card-deck\/hearts$/);
   await expect(page.getByText('Hearts', { exact: true })).toBeVisible();
 
   for (const [i, name] of ['Ana', 'Ben', 'Cy'].entries()) await page.getByLabel(`Player ${i + 1} name`).fill(name);
+  await page.getByRole('button', { name: 'Start' }).click();
   const add = page.getByRole('button', { name: /^Add hand/ });
   await expect(add).toBeDisabled();
   await page.getByRole('spinbutton', { name: 'Ana' }).fill('13');
@@ -39,17 +44,16 @@ test("a deck's Hearts is scored hand by hand from its rules page, to the end", a
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
-test("Uno's Score button opens its pad, and the first to 500 wins", async ({ page }) => {
+test("Uno's Score Calculator opens its pad, and the first to 500 wins", async ({ page }) => {
   await page.goto('/');
   await page.getByPlaceholder('Search games...').fill('Uno');
-  // A phone lists a line a game; Score is in the line, opened. Each step
-  // waits for the last to land (the list down to Uno, the line open), so a
-  // tap never meets a list still changing under it.
-  await expect(page.getByRole('button', { name: /^Show details for / })).toHaveCount(1);
-  await page.getByRole('button', { name: 'Show details for Uno' }).click();
-  await expect(page.getByRole('button', { name: 'Hide details for Uno' })).toHaveAttribute('aria-expanded', 'true');
+  // A phone lists a line a game, its Play in the line, and the pad is a button on the game's page. The step
+  // waits for the list to land on Uno, so a tap never meets a list still changing under it.
+  await expect(page.getByRole('button', { name: /^More about / })).toHaveCount(1);
+  await page.getByRole('link', { name: 'Play Uno' }).click();
   await page.getByRole('link', { name: 'Score', exact: true }).click();
   await expect(page).toHaveURL(/\/score\/uno$/);
+  await page.getByRole('button', { name: 'Start' }).click();
   const out = page.getByRole('group', { name: 'Who went out?' });
   for (let round = 1; round <= 3; round++) {
     await out.getByRole('button', { name: 'Player 1' }).click();
@@ -58,13 +62,17 @@ test("Uno's Score button opens its pad, and the first to 500 wins", async ({ pag
   }
   await expect(page.getByRole('status').filter({ hasText: 'Player 1 wins.540' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Round 4' })).toHaveCount(0);
-  page.once('dialog', (d) => d.accept());
-  await page.getByRole('region', { name: 'Standings' }).getByRole('button', { name: 'New game' }).click();
+  await page.getByRole('button', { name: 'New game' }).click();
+  await page.getByRole('dialog', { name: 'Start a new game?' }).getByRole('button', { name: 'Start over' }).click();
+  // Back to the names, kept, and Start begins again from round 1.
+  await expect(page.getByLabel('Player 1 name')).toHaveValue('Player 1');
+  await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByRole('heading', { name: 'Round 1' })).toBeVisible();
 });
 
 test('Spades scores partnerships, and Euchre the makers', async ({ page }) => {
   await page.goto('/score/card-deck/spades');
+  await page.getByRole('button', { name: 'Start' }).click();
   const bids = [3, 4, 2, 2];
   const tricks = [4, 4, 2, 3];
   for (const [i, bid] of bids.entries()) {
@@ -76,6 +84,7 @@ test('Spades scores partnerships, and Euchre the makers', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Standings' }).getByText('1 bag')).toHaveCount(2);
 
   await page.goto('/score/card-deck/euchre');
+  await page.getByRole('button', { name: 'Start' }).click();
   await page.getByRole('group', { name: 'Who chose trump?' }).getByRole('button', { name: 'Team 2' }).click();
   await page.getByRole('group', { name: 'Tricks they took' }).getByRole('button', { name: '5', exact: true }).click();
   await page.getByRole('checkbox', { name: 'One of them went alone' }).check();
@@ -88,8 +97,8 @@ test('Spades scores partnerships, and Euchre the makers', async ({ page }) => {
 });
 
 test("Ticket to Ride scores each player's routes and tickets on the map played", async ({ page }) => {
-  await page.goto('/score/ticket-to-ride');
-  await page.getByRole('button', { name: 'Europe' }).click();
+  await page.goto('/score/ticket-to-ride?map=europe');
+  await page.getByRole('button', { name: 'Start' }).click();
   await page.getByRole('spinbutton', { name: '8-train routes' }).fill('1');
   await page.getByRole('spinbutton', { name: '4-train routes' }).fill('2');
   await page.getByRole('button', { name: '+ Add ticket' }).click();
@@ -112,6 +121,7 @@ test("Ticket to Ride scores each player's routes and tickets on the map played",
 
 test('Dominion counts only the Kingdom cards ticked', async ({ page }) => {
   await page.goto('/score/dominion');
+  await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByRole('spinbutton', { name: 'Gardens' })).toHaveCount(0);
   await page.getByRole('checkbox', { name: 'Gardens' }).check();
   await page.getByRole('spinbutton', { name: 'Provinces' }).fill('5');
@@ -127,16 +137,17 @@ test('Love Letter sets the players, saves them, counts favor tokens and ends the
   await page.goto('/score/love-letter');
   await page.getByLabel('Player 1 name').fill('Ana');
   await page.getByLabel('Player 2 name').fill('Ben');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Start' }).click();
   // Two players need 6 tokens; once saved the players are text and can't change.
   await expect(page.getByRole('group', { name: 'Ana has 0 of 6 tokens' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Add a player' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'More players' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Set Ana to 6 tokens' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Ana wins.' })).toContainText('6 tokens');
   await page.reload();
   await expect(page.getByRole('status').filter({ hasText: 'Ana wins.' })).toBeVisible();
-  // New game goes back to the setup with the players kept.
+  // New game asks first, then goes back to the setup with the players kept.
   await page.getByRole('button', { name: 'New game' }).click();
+  await page.getByRole('dialog', { name: 'Start a new game?' }).getByRole('button', { name: 'Start over' }).click();
   await expect(page.getByLabel('Player 1 name')).toHaveValue('Ana');
 });
 

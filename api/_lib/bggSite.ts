@@ -181,6 +181,8 @@ export interface Honour {
   name: string;
   year: number | null;
   result: string;
+  /** True for one the owner added by hand (`owner_awards`), the only kind the owner edits. */
+  own?: boolean;
 }
 
 /** The results BGG ends an honour's name with, longest first so "Special Mention" isn't read as "Mention". */

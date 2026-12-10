@@ -5,7 +5,7 @@ import { fingerTeams, pickFinger } from '../../utils/firstPlayer';
 import ActionRow from './ActionRow';
 import { panelClass, timerQuietClass } from '../timerClasses';
 import Confetti from './Confetti';
-import { teamClass, teamInkClass, type PanelProps } from './panelTypes';
+import { teamClass, teamInkClass, teamName, type PanelProps } from './panelTypes';
 
 interface Finger {
   id: number;
@@ -31,7 +31,7 @@ const COLOURS = ['bg-team-1', 'bg-team-2', 'bg-team-3', 'bg-team-4', 'bg-team-5'
  * teams. More than 5 won't fit on a phone, so the picker offers this way
  * only up to 5 players.
  */
-export default function FingersPanel({ players, teams, sound, random, timerHref }: PanelProps) {
+export default function FingersPanel({ players, teams, sound, random, timerHref, teamNames }: PanelProps) {
   const [fingers, setFingers] = useState<Finger[]>([]);
   const [winner, setWinner] = useState<number | null>(null);
   // The finger the highlight is on while it runs round, until the pick lands.
@@ -123,7 +123,7 @@ export default function FingersPanel({ players, teams, sound, random, timerHref 
   let words = 'Put a finger down';
   if (picked) {
     const n = fingers.indexOf(picked) + 1;
-    words = teams > 0 ? `Finger ${n} (Team ${'ABCDEF'[picked.team]}) goes first` : `Finger ${n} goes first`;
+    words = teams > 0 ? `Finger ${n} (${teamName(teamNames, picked.team)}) goes first` : `Finger ${n} goes first`;
   } else if (cursor !== null) words = 'Picking…';
   else if (fingers.length === players) words = 'Hold still…';
   else if (fingers.length > 0) words = `Waiting for ${players - fingers.length} more`;

@@ -14,15 +14,27 @@ import { useGames } from '../context/useGames';
 import { useItemFilter } from '../context/useFilter';
 import { focusTarget } from '../client/focus';
 import { useSetupCard } from '../hooks/useSetupCard';
-import type { SetupLine } from '../data/setup';
+import { useTableCount } from '../hooks/useTableCount';
+import { isDeck } from '../utils/filterGames';
+import { pageArt } from '../data/deckIcons';
+import DeckOverview from './DeckOverview';
+import PlayersPopup, { PlayersChange } from './PlayersPopup';
+import { bookGroups, hasVersionPager } from '../utils/versions';
+import TutorialButton from './TutorialButton';
+import PopupPager from './PopupPager';
+import { FactPills, KeywordsLine } from './HeaderFacts';
+import DifficultyMeta from './DifficultyMeta';
+import { setupCardFor, type SetupLine } from '../data/setup';
 import { findGame } from '../utils/subPages';
 import { rulebooks, rulebookPath, chatParts, chatScope, citedPageParam, starterQuestions } from '../utils/rulebooks';
 import { citationsIn, citedPage, linkCitations, mentionedRulebooks } from '../utils/citations';
 import { scorePadLink } from '../data/scoreCalculators';
 import { WORD_CHECKER_GAME } from '../data/wordChecker';
 import { CalculatorIcon } from './Icons';
+import { ytURL } from '../utils/urls';
 import { ClockIcon, DiceIcon } from './TimerIcons';
 import { timerPreset } from '../data/timers';
+import { fixedFirstPlayer } from '../data/firstPlayerRules';
 import { shownKind } from '../utils/subgames';
 import RulesChatProvider, { RulesChatToggle, RulesChatPanel } from './RulesChat';
 import WordChecker from './WordChecker';
@@ -31,11 +43,12 @@ import SetupCard from './SetupCard';
 import Notice from './Notice';
 import NotFoundPage from './NotFoundPage';
 import { RulesFallback } from './RouteFallback';
+import ArrivingPill from './ArrivingPill';
 import PageHeader from './PageHeader';
 import { revealInStrip } from '../client/revealInStrip';
 import { useScrollEdges } from '../hooks/useScrollEdges';
 import { formatSize } from '../utils/fileSize';
-import { cameFromList, FROM_LIST } from '../utils/fromList';
+import { cameFromList, cameFromPage, FROM_LIST } from '../utils/fromList';
 import { head, outOfReach, savedCopy, waitsForSave } from '../pdfjs/saved';
 import { useOnline } from '../hooks/useOnline';
 import { useOfflineSave } from '../hooks/useOfflineSave';
@@ -43,6 +56,7 @@ import { CANT_SHOW } from './cantShow';
 import SaveOffline from './SaveOffline';
 import { DownloadIcon, OpenIcon } from './RulebookIcons';
 import {
+  headerActionsClass,
   headerButtonClass,
   headerButtonLiveClass,
   kindChipClass,
@@ -169,12 +183,14 @@ function scrollToChosenTab(strip: HTMLElement) {
 
 /** The page, kept per game: the setup card's saved state is read once, so another game's page starts it afresh. */
 export default function RulesPage() {
-  const { slug } = useParams<{ slug: string }>();
-  return <RulesPageFor key={slug} />;
+  const { slug, part } = useParams<{ slug: string; part?: string }>();
+  // A deck's games are pages of their own (each with its own count and setup), the deck's overview another.
+  const deck = isDeck(findGame(useGames(), slug)?.subgames);
+  return <RulesPageFor key={deck ? `${slug}/${part ?? ''}` : slug} />;
 }
 
 /**
- * /rules/:slug/:part?: a game's rulebooks and the AI rules assistant. A
+ * /rules/:slug/:part?: a game's rulebooks and the Rule Helper. A
  * game with more than one rulebook (rulebooks(): its own, its further
  * `moreRules`, then each game inside it with one, `rulesLabel` naming a
  * tab) gets a tab per rulebook, in a strip that fades at an end with more
@@ -185,10 +201,10 @@ export default function RulesPage() {
  *
  * Under the header (with the score calculator or word checker beside the
  * assistant's button, for a game that has one) and the tab strip, if any,
- * come the house rules, folded,
- * on every tab; the chat (RulesChat), which says what it reads for the tab
- * on screen (chatScope) and offers three starters shaped by it
- * (starterQuestions); then the reader (PdfReader), whose toolbar holds the
+ * come the setup card, when the game has one; the chat (RulesChat), which
+ * says what it reads for the tab on screen (chatScope) and offers three
+ * starters shaped by it (starterQuestions); then the house rules, folded, on
+ * every tab, always right above the rulebook; then the reader (PdfReader), whose toolbar holds the
  * search and, at its right, the tab's Save for offline item (SaveOffline,
  * useOfflineSave), Download PDF with its size (from the build) and Open PDF
  * in the browser's own viewer. A printout gets a note in the reader's place.
@@ -205,7 +221,7 @@ function RulesPageFor() {
   // than push: a game's rules page is one step in history however many tabs
   // are read, so Back (ours, or the browser's) lands where the visitor came
   // from. A citation's state also carries the words it closes (showCited).
-  const { state, search, key }: Location<unknown> = useLocation();
+  const { state, search, key, pathname }: Location<unknown> = useLocation();
   const arrival = cameFromList(state) ? FROM_LIST : undefined;
   const quote = (state as { quote?: unknown } | null)?.quote;
   const navigate = useNavigate();
@@ -216,8 +232,26 @@ function RulesPageFor() {
   const games = useGames();
   const game = findGame(games, slug);
   const [wordCheckerOpen, setWordCheckerOpen] = useState(false);
-  // The game's setup card, for the player filter's count (null for a game with none).
-  const setup = useSetupCard(slug ?? '', useItemFilter().players);
+  // A game with a base and add-ons is set once (players, version) instead of
+  // paged with dots and arrows (PopupPager) instead of tabs.
+  const versioned = game !== undefined && hasVersionPager(game);
+  const filterPlayers = useItemFilter().players;
+  // A game inside a deck is set by its own count, kept here (the deck's overview chooses it for the game, or it is asked for in a pop-up).
+  const deck = game !== undefined && isDeck(game.subgames);
+  const deckGame = deck && part !== undefined ? game.subgames?.find((s) => s.slug === part) : undefined;
+  const [deckCount, setDeckCount] = useTableCount(deckGame ? `${slug}.${part}` : null);
+  const gameCount =
+    deckGame && deckCount !== null && deckCount >= deckGame.min && deckCount <= deckGame.max ? deckCount : null;
+  const [popup, setPopup] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const closePopup = () => {
+    setPopup(false);
+    setDismissed(true);
+  };
+  // The game's setup card, for the saved table's count, else the player filter's (null for a game with none). A version with a card of its own has it on its tab (Cities & Knights).
+  const ownCard = part !== undefined && setupCardFor(`${slug}.${part}`) !== undefined;
+  const [chatOpen, setChatOpen] = useState(false);
+  const setup = useSetupCard(ownCard ? `${slug}.${part}` : (slug ?? ''), deckGame ? (gameCount ?? 0) : filterPlayers);
   // The count picker swapping for the list, or the card closing, unmounts the
   // control that had focus: the Setup button takes it then, if nothing else has.
   const setupShape = setup ? `${setup.picking}${setup.done}` : null;
@@ -239,6 +273,9 @@ function RulesPageFor() {
   const [warm, setWarm] = useState<readonly { src: string; page: number }[]>([]);
   const books = game ? rulebooks(game) : [];
   const book = books.find((b) => b.part === part);
+  // A game that plays on box after box (Hogwarts Battle): its header's pager turns between the game and its add-ons, and the setup card asks which game or box, so it has no tab strip.
+  const groups = game ? bookGroups(game) : null;
+  const group = groups?.find((g) => g.books.some((b) => b.pdf === book?.pdf));
   if (failure !== null && failure.pdf !== book?.pdf) setFailure(null);
   const reached = usePdfHead(book?.pdf ?? '', attempt, book !== undefined);
   const size = book?.bytes ?? null;
@@ -305,14 +342,30 @@ function RulesPageFor() {
       />
     );
   }
-  // A game on its way may have no rulebook yet; sending it to its own first
-  // tab, as below, would only come back here.
+  if (deck && part === undefined) return <DeckOverview game={game} arrival={arrival} />;
+
+  // A game on its way may have no rulebook yet: its page is its header and a line saying so (sending it to its own first
+  // tab, as below, would only come back here). Anything else with no rulebook has no page.
   if (books.length === 0) {
+    if (game.arriving === undefined) {
+      return (
+        <NotFoundPage
+          title="No rulebook yet"
+          message={`We don't have the rulebook for ${game.name} yet. It will be here once we do.`}
+        />
+      );
+    }
     return (
-      <NotFoundPage
-        title="No rulebook yet"
-        message={`We don't have the rulebook for ${game.name} yet. It will be here once we do.`}
-      />
+      <>
+        <title>{`${game.name} · The Game Room`}</title>
+        <PageHeader
+          title={game.name}
+          desc={game.short}
+          art={game}
+          afterTitle={<ArrivingPill name={game.name} arriving={game.arriving} />}
+        />
+        <Notice tone="info">{`No rulebook for ${game.name} yet. It will be here once we do.`}</Notice>
+      </>
     );
   }
 
@@ -343,7 +396,7 @@ function RulesPageFor() {
   // a row of their own while it loads or if it can't be shown, when they
   // are all there is.
   const fileLinks = unreachable ? undefined : (
-    <span className={`flex items-center gap-1 ${fewerWordsClass}`}>
+    <span className={`flex items-center gap-3 ${fewerWordsClass}`}>
       {offline.state !== null && (
         <SaveOffline
           pdf={book.pdf}
@@ -409,10 +462,43 @@ function RulesPageFor() {
     setWarm(other ? [{ src: other.book.pdf, page: other.page }] : []);
   };
 
+  // The tutorial, the tools the game has, and the AI assistant.
+  // A version with a rulebook of its own (Cities & Knights) is played with its
+  // own tutorial, and with its own setup card or none (never the base game's).
+  const aloneBook = versioned && book.kind !== undefined && book.kind !== 'extension';
+  const tutorial = aloneBook ? game.subgames?.find((s) => s.slug === book.part)?.yt || game.yt : game.yt;
+  // The setup card and the assistant are never open together: opening one closes the other, and the ticks stay saved.
+  const setupHere =
+    aloneBook && !ownCard
+      ? null
+      : setup && {
+          ...setup,
+          toggle: () => {
+            if (!setup.open) setChatOpen(false);
+            setup.toggle();
+          },
+        };
+  const toggleChat = () => {
+    if (!chatOpen) setup?.close();
+    setChatOpen(!chatOpen);
+  };
+  // The header's facts are the game's, or those of the game inside it the page is turned to.
+  const sub = part === undefined ? undefined : game.subgames?.find((s) => s.slug === part);
+  const facts = sub ?? game;
+  const headerButtonCount =
+    [
+      tutorial,
+      setupHere,
+      !fixedFirstPlayer(game.slug) && !setupHere,
+      timerPreset(game.slug),
+      scorePath,
+      game.slug === WORD_CHECKER_GAME,
+    ].filter(Boolean).length + 1;
+
   return (
-    <RulesChatProvider>
+    <RulesChatProvider isOpen={chatOpen} toggle={toggleChat}>
       <title>{`${book.name} rules · The Game Room`}</title>
-      {books.length > 1 && (
+      {books.length > 1 && !versioned && !deck && !group && (
         <nav
           ref={stripRef}
           // Faded at an end with more tabs past it, so a cut-off strip
@@ -436,7 +522,7 @@ function RulesPageFor() {
               // The open book's tab is drawn by its aria-current, so the look
               // and what a screen reader hears can't part.
               className="rules-book group/book inline-flex shrink-0 snap-start items-center gap-1.75 rounded-control border border-border bg-bg2 px-3.5 py-2 text-[14px] font-medium whitespace-nowrap text-text2 [transition:background_0.15s,color_0.15s,border-color_0.15s] hover:not-aria-[current=page]:border-blue-tint/30 hover:not-aria-[current=page]:bg-blue-bg hover:not-aria-[current=page]:text-blue aria-[current=page]:border-dark aria-[current=page]:bg-dark aria-[current=page]:text-surface"
-              aria-current={b === book ? 'page' : undefined}
+              aria-current={b.pdf === book.pdf ? 'page' : undefined}
             >
               {b.label}
               {b.kind && shownKind(b.label, b.kind) && (
@@ -450,58 +536,124 @@ function RulesPageFor() {
           ))}
         </nav>
       )}
-      <PageHeader title={game.name} desc={book.short} art={game}>
-        <RulesChatToggle />
-        {setup && <SetupButton setup={setup} />}
-        <Link className={`${headerButtonClass} ${headerButtonLiveClass}`} to={`/first/${game.slug}`}>
-          <DiceIcon /> Who starts?
-        </Link>
-        {timerPreset(game.slug) && (
-          <Link className={`${headerButtonClass} ${headerButtonLiveClass}`} to={`/timer/${game.slug}`}>
-            <ClockIcon /> Start the timer
-          </Link>
-        )}
-        {scorePath && (
-          <Link className={`${headerButtonClass} ${headerButtonLiveClass}`} to={scorePath}>
-            <CalculatorIcon /> Score calculator
-          </Link>
-        )}
-        {game.slug === WORD_CHECKER_GAME && (
-          <button
-            className={`${headerButtonClass} ${headerButtonLiveClass}`}
-            onClick={() => setWordCheckerOpen((o) => !o)}
-          >
-            {wordCheckerOpen ? 'Close Word Checker' : 'Word Checker'}
-          </button>
-        )}
+      <PageHeader
+        title={deckGame ? deckGame.name : aloneBook ? book.name : game.name}
+        desc={book.short}
+        art={deckGame ? { name: deckGame.name, img: pageArt(game, deckGame) } : game}
+        afterTitle={
+          deckGame ? (
+            <PlayersChange players={gameCount} onClick={() => setPopup(true)} />
+          ) : (
+            game.arriving !== undefined && <ArrivingPill name={game.name} arriving={game.arriving} />
+          )
+        }
+        pills={
+          <FactPills
+            players={facts.players}
+            dur={facts.dur}
+            difficulty={<DifficultyMeta item={sub ?? game} bars labelled />}
+          />
+        }
+        keywords={<KeywordsLine kw={sub?.kw ?? game.kw} />}
+        controls={
+          groups && groups.length > 1 && group ? (
+            <PopupPager
+              pager={{
+                name: groups[0]!.name,
+                fitting: groups.slice(1).map((g) => ({ name: g.name })),
+                pages: groups.length,
+                at: groups.indexOf(group),
+                go: (to) =>
+                  navigate(rulebookPath(game.slug, groups[(to + groups.length) % groups.length]!.books[0]!.part), {
+                    replace: true,
+                    state: arrival,
+                  }),
+              }}
+            />
+          ) : (
+            versioned && (
+              <PopupPager
+                pager={{
+                  name: books[0]!.label,
+                  fitting: books.slice(1).map((b) => ({ name: b.label })),
+                  pages: books.length,
+                  at: books.indexOf(book),
+                  go: (to) =>
+                    navigate(rulebookPath(game.slug, books[(to + books.length) % books.length]!.part), {
+                      replace: true,
+                      state: arrival,
+                    }),
+                }}
+              />
+            )
+          )
+        }
+      >
+        {/* The tutorial first, the game's tools, the AI assistant last. Two sit
+            side by side, top-aligned with the art and title; three or more
+            make a centred two-column block, the assistant alone on the last
+            row when the count is odd. */}
+        <div className={`${headerActionsClass(headerButtonCount)}`}>
+          {tutorial && <TutorialButton href={ytURL(tutorial)} />}
+          {setupHere && <SetupButton setup={setupHere} />}
+          {/* With a setup card, Pick a player is a button under its steps; only a game with none keeps it here. */}
+          {!fixedFirstPlayer(game.slug) && !setupHere && (
+            <Link
+              className={`${headerButtonClass} ${headerButtonLiveClass}`}
+              to={`/first/${game.slug}`}
+              state={cameFromPage(pathname)}
+            >
+              <DiceIcon /> Pick a player
+            </Link>
+          )}
+          {timerPreset(game.slug) && (
+            <Link
+              className={`${headerButtonClass} ${headerButtonLiveClass}`}
+              to={`/timer/${game.slug}`}
+              state={cameFromPage(pathname)}
+            >
+              <ClockIcon /> Start the timer
+            </Link>
+          )}
+          {scorePath && (
+            <Link
+              className={`${headerButtonClass} ${headerButtonLiveClass}`}
+              to={scorePath}
+              state={cameFromPage(pathname)}
+            >
+              <CalculatorIcon /> Score
+            </Link>
+          )}
+          {game.slug === WORD_CHECKER_GAME && (
+            <button
+              className={`${headerButtonClass} ${headerButtonLiveClass}`}
+              onClick={() => setWordCheckerOpen((o) => !o)}
+            >
+              {wordCheckerOpen ? 'Close Word Checker' : 'Word Checker'}
+            </button>
+          )}
+          <RulesChatToggle />
+        </div>
       </PageHeader>
-      {game.houseRules && (
-        // Folded so the rulebook stays in view; the count says it's there.
-        <details className="group/rules mb-4 rounded-control border border-border bg-surface">
-          {/* The browser's own triangle hidden (Safari draws it with its own
-                pseudo-element), and one drawn that turns when open. */}
-          <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-[14px] font-semibold text-text after:ml-auto after:size-1.75 after:flex-none after:transform-[rotate(45deg)] after:border-r-2 after:border-b-2 after:border-text3 after:content-[''] after:[transition:transform_0.15s] group-open/rules:after:transform-[rotate(-135deg)] hover:text-blue focus-visible:rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue [&::-webkit-details-marker]:hidden">
-            House rules{' '}
-            <span className="rounded-control bg-bg3 px-1.75 py-px text-[12px] font-bold text-text2">
-              {game.houseRules.length}
-              <span className="sr-only"> rules</span>
-            </span>
-          </summary>
-          <dl className="flex flex-col gap-3 px-4 pt-1 pb-4">
-            {game.houseRules.map((r) => (
-              <div key={r.name}>
-                <dt className="mb-0.5 text-[14px] font-semibold text-text">{r.name}</dt>
-                <dd className="text-[14px] leading-[1.6] text-text2">{r.text}</dd>
-              </div>
-            ))}
-          </dl>
-        </details>
-      )}
-      {setup && (
+      {setupHere && (
         <SetupCard
           game={game}
-          setup={setup}
+          setup={setupHere}
           readerFailed={failed}
+          fixedCount={deckGame !== undefined}
+          bookChoice={
+            group && group.ask
+              ? {
+                  ask: group.ask,
+                  items: group.books,
+                  current: book.part,
+                  onPick: (to) => navigate(rulebookPath(game.slug, to), { replace: true, state: arrival }),
+                }
+              : undefined
+          }
+          whoStarts={
+            fixedFirstPlayer(game.slug) ? undefined : { to: `/first/${game.slug}`, state: cameFromPage(pathname) }
+          }
           onOpen={(l: SetupLine) =>
             // The same jump as a rules chat citation: the line's rulebook at
             // its page, with the rulebook's own words marked (showCited).
@@ -535,6 +687,39 @@ function RulesPageFor() {
         rulebookSaved={saved}
       />
       {wordCheckerOpen && <WordChecker />}
+      {deckGame && (popup || (gameCount === null && !dismissed)) && (
+        <PlayersPopup
+          counts={Array.from({ length: deckGame.max - deckGame.min + 1 }, (_, i) => deckGame.min + i)}
+          players={gameCount}
+          onSave={(n) => {
+            setDeckCount(n);
+            closePopup();
+          }}
+          onClose={closePopup}
+        />
+      )}
+      {game.houseRules && (
+        // Folded so the rulebook stays in view; the count says it's there.
+        <details className="group/rules mb-4 rounded-control border border-border bg-surface">
+          {/* The browser's own triangle hidden (Safari draws it with its own
+                pseudo-element), and one drawn that turns when open. */}
+          <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-[14px] font-semibold text-text after:ml-auto after:size-1.75 after:flex-none after:transform-[rotate(45deg)] after:border-r-2 after:border-b-2 after:border-text3 after:content-[''] after:[transition:transform_0.15s] group-open/rules:after:transform-[rotate(-135deg)] hover:text-blue focus-visible:rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue [&::-webkit-details-marker]:hidden">
+            House rules{' '}
+            <span className="rounded-control bg-bg3 px-1.75 py-px text-[12px] font-bold text-text2">
+              {game.houseRules.length}
+              <span className="sr-only"> rules</span>
+            </span>
+          </summary>
+          <dl className="flex flex-col gap-3 px-4 pt-1 pb-4">
+            {game.houseRules.map((r) => (
+              <div key={r.name}>
+                <dt className="mb-0.5 text-[14px] font-semibold text-text">{r.name}</dt>
+                <dd className="text-[14px] leading-[1.6] text-text2">{r.text}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      )}
       {/* The file's own controls ride in the reader's toolbar (download and
             open as icons, named by what they do, with the size for the
             download, from the games answer, so nobody starts a big download

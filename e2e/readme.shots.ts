@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect, stubOperation, answerStream } from './fixtures';
 import { collectionIn, settle } from './visual';
+import { saveTable } from './table';
 
 /**
  * The README's screenshots (docs/screenshots/), taken by the "readme"
@@ -55,8 +56,9 @@ test('rules assistant', async ({ page }) => {
       ].join('\n'),
     ),
   );
+  await saveTable(page, 'catan', 4);
   await page.goto('/rules/catan');
-  await page.getByRole('button', { name: 'AI Rules Assistant' }).click();
+  await page.getByRole('button', { name: 'Rule Helper' }).click();
   await page.getByPlaceholder('Ask a rules question...').fill('What happens when a 7 is rolled?');
   await page.getByRole('button', { name: 'Send' }).click();
   await expect(page.getByText('The robber stays put until the next 7 is rolled')).toBeVisible();
@@ -95,6 +97,7 @@ test('word checker', async ({ page }) => {
 
 test('7 Wonders score calculator', async ({ page }) => {
   await page.goto('/score/7-wonders');
+  await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await shot(page, 'score-calculator');
 });

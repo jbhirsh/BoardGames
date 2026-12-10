@@ -559,7 +559,7 @@ export default function AdminPanel() {
       className="mb-7 rounded-panel border border-blue-tint/18 bg-blue-tint/4 px-6 py-5"
       aria-label="Owner tools"
     >
-      <h3 className="mb-3 font-display text-[22px] font-bold text-dark">Owner tools</h3>
+      <h3 className="mb-3 text-[22px] font-bold text-dark">Owner tools</h3>
       <PendingQueue />
       <AddGameForm />
     </section>

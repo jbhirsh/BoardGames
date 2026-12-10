@@ -13,11 +13,29 @@ export interface PanelProps {
   random: Random;
   /** The game's timer page, when it has one: after a pick, the panel offers "Start the timer" there. */
   timerHref?: string;
+  /** The players' names, by seat; a blank or missing one reads "Player 3". */
+  names?: readonly string[];
+  /** The teams' names, by team; a blank or missing one reads "Team A". */
+  teamNames?: readonly string[];
 }
 
+/** A player's name, or "Player 3" while it is blank. */
+export const playerName = (names: readonly string[] | undefined, player: number): string =>
+  names?.[player]?.trim() || `Player ${player + 1}`;
+
+/** A team's name, or "Team A" while it is blank. */
+export const teamName = (teamNames: readonly string[] | undefined, team: number): string =>
+  teamNames?.[team]?.trim() || `Team ${'ABCDEF'[team]}`;
+
 /** The result line: who goes first, with their team in a team game. */
-export function resultWords(player: number, team: number | null): string {
-  return team === null ? `Player ${player + 1} goes first` : `Player ${player + 1} (Team ${'ABCDEF'[team]}) goes first`;
+export function resultWords(
+  player: number,
+  team: number | null,
+  names?: readonly string[],
+  teamNames?: readonly string[],
+): string {
+  const who = playerName(names, player);
+  return team === null ? `${who} goes first` : `${who} (${teamName(teamNames, team)}) goes first`;
 }
 
 /** The background class of a team's colour. */

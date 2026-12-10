@@ -18,6 +18,25 @@ const shape = (header: HTMLElement) =>
     .map((el) => el.className);
 
 describe('PageHeader', () => {
+  it('stacks and centres the header for a wishlist game: the art large above the title, the children below', () => {
+    renderRouted(
+      <PageHeader stacked title="Splendor" desc={<span>2–4 · 30 min</span>} art={CATAN}>
+        <button type="button">Vote</button>
+      </PageHeader>,
+    );
+    const header = screen.getByRole('banner');
+    const row = header.querySelector('.rules-title-row')!;
+    expect(row).toHaveClass('flex-col', 'items-center', 'text-center');
+    expect(screen.getByAltText('Catan box art')).toHaveClass('size-40');
+    expect(header.querySelector('.rules-game-desc')).toHaveTextContent('2–4 · 30 min');
+    expect(screen.getByRole('button', { name: 'Vote' })).toBeInTheDocument();
+  });
+
+  it('keeps the art beside the title when not stacked', () => {
+    renderRouted(<PageHeader title="Score Calculator" desc="Catan" art={CATAN} />);
+    expect(screen.getByRole('banner').querySelector('.rules-title-row')).not.toHaveClass('flex-col');
+  });
+
   it("shows the game's box art, the page's heading and the line under it, leaving Back to the frame", () => {
     renderRouted(<PageHeader title="Score Calculator" desc="Catan" art={CATAN} />);
     const header = screen.getByRole('banner');
@@ -77,5 +96,11 @@ describe('PageHeader', () => {
     cleanup();
     renderRouted(<PageHeader title="Poll" desc="Closed" art={false} narrow />);
     expect(row()).toHaveClass('mx-auto', 'max-w-110');
+  });
+
+  it('places a game header’s line across both columns of the phone grid, keeping its own classes', () => {
+    renderRouted(<PageHeader title="Catan" desc="Trade and build" art={CATAN} pills={<span>2–4</span>} />);
+    const desc = screen.getByText('Trade and build');
+    expect(desc).toHaveClass('text-text2', 'max-sm:col-span-2', 'max-sm:row-start-4');
   });
 });

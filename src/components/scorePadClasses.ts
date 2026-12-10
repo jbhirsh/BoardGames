@@ -1,4 +1,5 @@
-import { tapTargetClass } from './sharedClasses';
+import { padNextClass } from './formClasses';
+import { choiceChipClass, tapTargetClass } from './sharedClasses';
 
 /**
  * What the score pads share (PlayerScorePad, RoundScorePad, ScoreInput and
@@ -21,6 +22,8 @@ export const formClass = 'flex flex-col gap-3';
 export const rowClass = 'flex items-center justify-between gap-3 [&>.sc-field]:flex-none';
 /** A row's label: an icon or not, then its text. */
 export const labelClass = 'flex items-center gap-2 text-[14px] font-medium text-text';
+/** labelClass for a player's own box: its colour comes from the player's TEAM_TEXT instead. */
+export const playerLabelClass = 'flex items-center gap-2 text-[14px] font-medium';
 /**
  * A label's text and its muted notes. On a phone the notes are a quiet
  * second line under the name, so every row's name starts on one edge and
@@ -88,33 +91,19 @@ export const totalClass =
  * end of its row, and on a phone the form's whole width, in reach of
  * either thumb.
  */
-export const nextClass = `cursor-pointer self-end rounded-control bg-blue-fill px-4.5 py-2.5 text-[16px] font-semibold text-on-fill hover:not-disabled:brightness-108 max-sm:w-full ${focusOutlineClass} ${tapTargetClass}`;
+export const nextClass = `${padNextClass} ${tapTargetClass}`;
 /** Save and a finished game's New game: nextClass, the full width of the pad on every screen. */
 export const wideNextClass = `${nextClass} sm:w-full`;
-/**
- * The row under a pad holding New game. On a phone it ends the page apart
- * from the pad (24px clear of it), as wide as the panels, and clear of
- * the home indicator.
- */
-export const actionsClass = 'mt-3 flex justify-end max-sm:mt-6 max-sm:pb-[env(safe-area-inset-bottom,0px)]';
 /** New game, and a round's Delete and Cancel: quiet. */
 export const quietButtonClass =
   'min-h-11 cursor-pointer rounded-control border border-border bg-bg2 px-4 py-2 text-[14px] font-semibold text-text2 hover:bg-bg3 hover:text-text';
 /** A finished game's New game beside Undo: filled like nextClass, sharing the row. */
 export const finishedNewGameClass = `min-h-11 flex-1 cursor-pointer rounded-control bg-blue-fill px-4.5 py-2.5 text-[16px] font-semibold text-on-fill hover:not-disabled:brightness-108 ${focusOutlineClass}`;
-/** New game, in actionsClass' row: the full width of the pad on every screen. */
-export const newGameClass = `${quietButtonClass} w-full`;
 
 /** What the whole table shares, above the players: the map played, the Kingdom, the players' names. */
 export const setupClass = 'mb-3 flex min-w-0 flex-col gap-3 rounded-panel border border-border bg-surface p-4';
-const setupTitleBaseClass = 'flex flex-wrap gap-x-2.5 gap-y-1 text-[14px] font-semibold text-text';
 /** The setup's heading. */
-export const setupTitleClass = `${setupTitleBaseClass} items-baseline`;
-/**
- * The setup's heading as the summary that folds it away (in a details with
- * group/setup), ending in the chevron House rules has, turned up while open.
- */
-export const setupSummaryClass = `${setupTitleBaseClass} min-h-11 cursor-pointer list-none items-center after:ml-auto after:size-1.75 after:flex-none after:transform-[rotate(45deg)] after:border-r-2 after:border-b-2 after:border-text3 after:content-[''] after:[transition:transform_0.15s] group-open/setup:after:transform-[rotate(-135deg)] [&::-webkit-details-marker]:hidden`;
+export const setupTitleClass = 'flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-[14px] font-semibold text-text';
 /** A line of help. */
 export const hintClass = 'text-[14px] leading-normal text-text2';
 /** A group of boxes (a fieldset), its legend groupTitleClass. */
@@ -123,7 +112,7 @@ export const groupTitleClass = 'mb-2 text-[14px] font-bold text-text';
 
 /** A row of choice buttons, one pressed at a time. */
 export const segClass = 'flex flex-wrap gap-1.5';
-const segButtonBaseClass = `min-h-11 min-w-11 cursor-pointer rounded-control border border-border bg-bg2 text-[14px] font-semibold text-text2 [transition:color_0.15s,background_0.15s,border-color_0.15s] aria-pressed:border-blue-tint/40 aria-pressed:bg-blue-bg aria-pressed:text-blue ${focusOutlineClass}`;
+const segButtonBaseClass = choiceChipClass;
 /** A choice button. */
 export const segButtonClass = `${segButtonBaseClass} px-3.5`;
 /** A choice button sharing its row out with the others (a ticket's Made and Missed). */
@@ -175,5 +164,3 @@ export const winClass = 'sc-win bg-win/10';
 export const sheetSubClass = 'block text-[12px] text-text3';
 /** How a tie was broken, under the sheet. */
 export const tieNoteClass = 'mt-3 text-[14px] text-text';
-/** The pad's rule, muted, at the foot. */
-export const ruleClass = 'text-[12px] text-text3';

@@ -240,7 +240,7 @@ describe('AdminPanel', () => {
       within(within(form).getByRole('list', { name: 'Keywords' }))
         .getAllByRole('listitem')
         .map((li) => li.textContent),
-    ).toEqual(['Card Game', 'Quick Play']);
+    ).toEqual(['Cards', 'Quick']);
     expect(within(form).getByRole('presentation')).toHaveAttribute('src', FARAWAY.img);
     expect(within(form).queryByLabelText('Section')).not.toBeInTheDocument();
     expect(within(form).queryByText(/^Goes under/)).not.toBeInTheDocument();
@@ -848,7 +848,7 @@ describe('AdminPanel: what each state of the queue and the form shows', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Choose which one' }));
       let sheet = await screen.findByRole('dialog', { name: 'Which Root?' });
-      fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+      fireEvent.click(within(sheet).getByRole('button', { name: /^Close Which/ }));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: 'Choose which one' }));
@@ -890,7 +890,7 @@ describe('AdminPanel: what each state of the queue and the form shows', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       fireEvent.click(within(form).getByRole('button', { name: 'Choose which one' }));
       const sheet = await screen.findByRole('dialog', { name: 'Which Faraway?' });
-      fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+      fireEvent.click(within(sheet).getByRole('button', { name: /^Close Which/ }));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
       fireEvent.click(within(form).getByRole('button', { name: 'Choose which one' }));

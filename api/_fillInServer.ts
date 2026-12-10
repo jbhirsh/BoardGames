@@ -106,7 +106,7 @@ export function pdfStore(store: BlobStore): PdfStore {
 
 /** Indexing for a published rulebook, its code loaded on first use. A scan is read in this process (api/_lib/ocrPdf.ts), a few pages at a time. */
 async function indexGame(services: FillInServices, store: BlobStore, game: string): Promise<void> {
-  const [{ indexFiles }, { rulesTextOf }, { loadDictionary }, db] = await Promise.all([
+  const [{ indexFiles, edgeOfBytes }, { rulesTextOf }, { loadDictionary }, db] = await Promise.all([
     import('../scripts/index-files.ts'),
     import('../scripts/extract-rules-text.mjs'),
     import('../scripts/rules-text-quality.ts'),
@@ -125,6 +125,7 @@ async function indexGame(services: FillInServices, store: BlobStore, game: strin
       // vercel.json's includeFiles puts the word lists beside the working directory.
       dictionary: loadDictionary(join(process.cwd(), 'public', 'words')),
       extract: (bytes, key) => rulesTextOf(bytes, key, ocr),
+      edge: edgeOfBytes,
       log: () => {},
     },
     { game },

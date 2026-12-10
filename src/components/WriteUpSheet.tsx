@@ -1,8 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import { discardWriteUp, draftWriteUp, publishWriteUp, type DraftSection } from '../client/writeUpApi';
 import { BODY_MAX, HEADING_MAX, SECTIONS_MAX, SECTIONS_MIN } from '../data/writeUpLimits';
-import { useModalSheet } from '../hooks/useModalSheet';
 import {
   checkMessage,
   flagsStillThere,
@@ -12,7 +10,7 @@ import {
   withoutSection,
   type EditSection,
 } from '../utils/writeUpEdit';
-import Backdrop from './Backdrop';
+import SheetFrame from './SheetFrame';
 import Notice from './Notice';
 import { PencilIcon, PlusIcon, WarningIcon } from './Icons';
 import { tapTargetClass } from './sharedClasses';
@@ -33,7 +31,6 @@ import {
   sectionNumberClass,
   sheetArtClass,
   sheetBodyClass,
-  sheetClass,
   sheetCloseClass,
   sheetEyebrowClass,
   sheetFootClass,
@@ -60,8 +57,10 @@ interface Props {
    * game has no score pad, and the tool-ideas path refuses it). Default: it has.
    */
   hasToolIdeas?: boolean;
-  /** Published: the draft is gone, and the game has a write-up. */
-  onPublished: () => void;
+  /** Whether `draft` is the game's published write-up (opened from its row), not a draft: nothing to discard. */
+  published?: boolean;
+  /** Published `sections`: the draft is gone, and the game has this write-up. */
+  onPublished: (sections: DraftSection[]) => void;
   /** Drafted again: this is the draft now. */
   onRedrafted: (draft: DraftSection[]) => void;
   /** Discarded: the draft is gone, and the game still has no write-up. */
@@ -156,6 +155,7 @@ export default function WriteUpSheet({
   toolsNote,
   hasToolIdeas = true,
   onPublished,
+  published = false,
   onRedrafted,
   onDiscarded,
   onClose,
@@ -170,7 +170,6 @@ export default function WriteUpSheet({
   const close = () => {
     if (busy === null) onClose();
   };
-  const ref = useModalSheet(close);
   const uid = useId();
   const [sections, setSections] = useState<EditSection[]>(draft);
   const [error, setError] = useState<string | null>(null);
@@ -216,127 +215,127 @@ export default function WriteUpSheet({
       setError(problem);
       return;
     }
-    void run('publishing', () => publishWriteUp(gameId, sections), onPublished);
+    void run(
+      'publishing',
+      () => publishWriteUp(gameId, sections),
+      () => onPublished(sections),
+    );
   };
 
   const flagged = [...new Set(sections.flatMap(flagsStillThere))];
 
-  return createPortal(
-    <div className="fixed inset-0 z-1000 flex items-end justify-center sm:items-center sm:p-6">
-      <Backdrop onClick={close} />
-      <div
-        ref={ref}
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Write-up: ${name}`}
-        aria-busy={busy !== null}
-        tabIndex={-1}
-        className={sheetClass}
-      >
-        {editing ? (
-          <>
-            <div className={sheetHeadClass}>
-              {img && !artFailed && (
-                <img src={img} alt="" className={sheetArtClass} onError={() => setArtFailed(true)} />
-              )}
-              {/* Named in one line, "Write-up: <name>", however its two parts are laid out. */}
-              <h3 className={sheetTitleClass} aria-label={`Write-up: ${name}`}>
-                <span className={sheetEyebrowClass}>Write-up</span> <span className={sheetNameClass}>{name}</span>
-              </h3>
-              <button type="button" className={sheetCloseClass} disabled={busy !== null} onClick={close}>
-                Close
-              </button>
-              <button
-                type="button"
-                className={sheetCloseClass}
-                disabled={busy !== null}
-                onClick={() => setEditing(false)}
-              >
-                Read
-              </button>
-            </div>
-            <div className={sheetBodyClass} role="region" aria-label="Sections">
-              <p className={sheetIntroClass}>
-                Drafted from the rulebook and the description. Only you see it: check every line, then publish it to
-                show it on the card.
-              </p>
-              {sections.map((section, i) => (
-                <fieldset key={i} className={sectionBoxClass} disabled={busy !== null}>
-                  {/* The legend names the group for a screen reader; the row under
+  return (
+    <SheetFrame
+      bare
+      busy={busy !== null}
+      size="lg"
+      label={`Write-up: ${name}`}
+      onClose={close}
+      className="overflow-hidden! p-0"
+    >
+      {editing ? (
+        <>
+          <div className={sheetHeadClass}>
+            {img && !artFailed && <img src={img} alt="" className={sheetArtClass} onError={() => setArtFailed(true)} />}
+            {/* Named in one line, "Write-up: <name>", however its two parts are laid out. */}
+            <h3 className={sheetTitleClass} aria-label={`Write-up: ${name}`}>
+              <span className={sheetEyebrowClass}>Write-up</span> <span className={sheetNameClass}>{name}</span>
+            </h3>
+            <button type="button" className={sheetCloseClass} disabled={busy !== null} onClick={close}>
+              Close
+            </button>
+            <button
+              type="button"
+              className={sheetCloseClass}
+              disabled={busy !== null}
+              onClick={() => setEditing(false)}
+            >
+              Read
+            </button>
+          </div>
+          <div className={sheetBodyClass} role="region" aria-label="Sections">
+            <p className={sheetIntroClass}>
+              Drafted from the rulebook and the description. Only you see it: check every line, then publish it to show
+              it on the card.
+            </p>
+            {sections.map((section, i) => (
+              <fieldset key={i} className={sectionBoxClass} disabled={busy !== null}>
+                {/* The legend names the group for a screen reader; the row under
                   it shows the name, and holds Remove, which the fieldset
                   disables with the rest while a call is in flight. */}
-                  <legend className="sr-only">Section {i + 1}</legend>
-                  <span className={writeUpSectionHeadClass}>
-                    <span className={writeUpSectionNameClass} aria-hidden="true">
-                      <span className={sectionNumberClass}>{i + 1}</span>
-                      Section {i + 1}
-                    </span>
-                    <button
-                      type="button"
-                      className={removeSectionClass}
-                      aria-label={`Remove section ${i + 1}`}
-                      disabled={sections.length <= SECTIONS_MIN}
-                      onClick={() => remove(i)}
-                    >
-                      Remove section
-                    </button>
+                <legend className="sr-only">Section {i + 1}</legend>
+                <span className={writeUpSectionHeadClass}>
+                  <span className={writeUpSectionNameClass} aria-hidden="true">
+                    <span className={sectionNumberClass}>{i + 1}</span>
+                    Section {i + 1}
                   </span>
-                  <span className={labelRowClass}>
-                    <label className={fieldLabelClass} htmlFor={`${uid}-h${i}`}>
-                      Heading
-                    </label>
-                    <span className={countClass}>
-                      {section.heading.length}/{HEADING_MAX}
-                    </span>
+                  <button
+                    type="button"
+                    className={removeSectionClass}
+                    aria-label={`Remove section ${i + 1}`}
+                    disabled={sections.length <= SECTIONS_MIN}
+                    onClick={() => remove(i)}
+                  >
+                    Remove section
+                  </button>
+                </span>
+                <span className={labelRowClass}>
+                  <label className={fieldLabelClass} htmlFor={`${uid}-h${i}`}>
+                    Heading
+                  </label>
+                  <span className={countClass}>
+                    {section.heading.length}/{HEADING_MAX}
                   </span>
-                  <input
-                    id={`${uid}-h${i}`}
-                    className={`${fieldClass} h-11 ${sectionFieldClass}`}
-                    maxLength={HEADING_MAX}
-                    value={section.heading}
-                    onChange={(e) => setSections((s) => withSection(s, i, { heading: e.target.value }))}
-                  />
-                  <span className={labelRowClass}>
-                    <label className={fieldLabelClass} htmlFor={`${uid}-b${i}`}>
-                      Text
-                    </label>
-                    <span className={countClass}>
-                      {section.body.length}/{BODY_MAX}
-                    </span>
+                </span>
+                <input
+                  id={`${uid}-h${i}`}
+                  className={`${fieldClass} h-11 ${sectionFieldClass}`}
+                  maxLength={HEADING_MAX}
+                  value={section.heading}
+                  onChange={(e) => setSections((s) => withSection(s, i, { heading: e.target.value }))}
+                />
+                <span className={labelRowClass}>
+                  <label className={fieldLabelClass} htmlFor={`${uid}-b${i}`}>
+                    Text
+                  </label>
+                  <span className={countClass}>
+                    {section.body.length}/{BODY_MAX}
                   </span>
-                  <textarea
-                    id={`${uid}-b${i}`}
-                    className={`${fieldClass} min-h-28 py-2 leading-normal ${sectionFieldClass}`}
-                    maxLength={BODY_MAX}
-                    value={section.body}
-                    onChange={(e) => setSections((s) => withSection(s, i, { body: e.target.value }))}
-                  />
-                  {flagsStillThere(section).length > 0 && (
-                    <Notice tone="warning" live={false}>
-                      {checkMessage(flagsStillThere(section))}
-                    </Notice>
-                  )}
-                </fieldset>
-              ))}
-              <button
-                type="button"
-                className={addSectionClass}
-                disabled={busy !== null || sections.length >= SECTIONS_MAX}
-                onClick={add}
-              >
-                <PlusIcon />
-                Add a section
-              </button>
-              {hasToolIdeas && <ToolIdeas gameId={gameId} name={name} note={toolsNote} />}
-            </div>
-            {/* Out of the scrolling sections, just above the footer, so what a
+                </span>
+                <textarea
+                  id={`${uid}-b${i}`}
+                  className={`${fieldClass} min-h-28 py-2 leading-normal ${sectionFieldClass}`}
+                  maxLength={BODY_MAX}
+                  value={section.body}
+                  onChange={(e) => setSections((s) => withSection(s, i, { body: e.target.value }))}
+                />
+                {flagsStillThere(section).length > 0 && (
+                  <Notice tone="warning" live={false}>
+                    {checkMessage(flagsStillThere(section))}
+                  </Notice>
+                )}
+              </fieldset>
+            ))}
+            <button
+              type="button"
+              className={addSectionClass}
+              disabled={busy !== null || sections.length >= SECTIONS_MAX}
+              onClick={add}
+            >
+              <PlusIcon />
+              Add a section
+            </button>
+            {hasToolIdeas && <ToolIdeas gameId={gameId} name={name} note={toolsNote} />}
+          </div>
+          {/* Out of the scrolling sections, just above the footer, so what a
             footer button started is in sight however far they scrolled. */}
-            {(error || busy === 'drafting') && (
-              <div className={sheetNoticeClass}>
-                {error ? <Notice tone="error">{error}</Notice> : <Notice tone="info">Writing a new draft…</Notice>}
-              </div>
-            )}
-            <div className={sheetFootClass}>
+          {(error || busy === 'drafting') && (
+            <div className={sheetNoticeClass}>
+              {error ? <Notice tone="error">{error}</Notice> : <Notice tone="info">Writing a new draft…</Notice>}
+            </div>
+          )}
+          <div className={sheetFootClass}>
+            {!published && (
               <button
                 type="button"
                 className={footDiscardClass}
@@ -345,84 +344,89 @@ export default function WriteUpSheet({
               >
                 {busy === 'discarding' ? 'Discarding…' : 'Discard'}
               </button>
+            )}
+            <button
+              type="button"
+              className={footSecondaryClass}
+              disabled={busy !== null}
+              onClick={() =>
+                void run(
+                  'drafting',
+                  async () => {
+                    const result = await draftWriteUp(gameId);
+                    return result.ok ? { ok: true, data: result.data.sections } : result;
+                  },
+                  (next) => {
+                    setSections(next);
+                    onRedrafted(next);
+                  },
+                )
+              }
+            >
+              {busy === 'drafting' ? 'Drafting…' : 'Draft again'}
+            </button>
+            <button type="button" className={footPrimaryClass} disabled={busy !== null} onClick={publish}>
+              {busy === 'publishing' ? 'Publishing…' : 'Publish'}
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-5 pt-2 pb-5">
+            <span className="mx-auto mb-4 h-1 w-9 flex-none rounded-full bg-border2" aria-hidden="true" />
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="text-[22px] font-bold text-dark" aria-label={`Write-up: ${name}`}>
+                Long description
+              </h3>
               <button
                 type="button"
-                className={footSecondaryClass}
-                disabled={busy !== null}
-                onClick={() =>
-                  void run(
-                    'drafting',
-                    () => draftWriteUp(gameId),
-                    (next) => {
-                      setSections(next);
-                      onRedrafted(next);
-                    },
-                  )
-                }
+                className={`flex cursor-pointer items-center gap-1 pb-[1.25px] text-[16px] text-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass}`}
+                onClick={() => setEditing(true)}
               >
-                {busy === 'drafting' ? 'Drafting…' : 'Draft again'}
-              </button>
-              <button type="button" className={footPrimaryClass} disabled={busy !== null} onClick={publish}>
-                {busy === 'publishing' ? 'Publishing…' : 'Publish'}
+                <PencilIcon />
+                Edit
               </button>
             </div>
-          </>
-        ) : (
-          <>
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-5 pt-2 pb-5">
-              <span className="mx-auto mb-4 h-1 w-9 flex-none rounded-full bg-border2" aria-hidden="true" />
-              <div className="mb-4 flex items-center justify-between">
-                <h3 className="text-[22px] font-bold text-dark" aria-label={`Write-up: ${name}`}>
-                  Long description
-                </h3>
-                <button
-                  type="button"
-                  className={`flex cursor-pointer items-center gap-1 pb-[1.25px] text-[16px] text-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass}`}
-                  onClick={() => setEditing(true)}
-                >
-                  <PencilIcon />
-                  Edit
-                </button>
+            {flagged.length > 0 && (
+              <p
+                className="mb-4 flex items-center gap-2 rounded-xl bg-warn-bg p-3 text-[14px] text-warn-fg"
+                role="status"
+              >
+                <WarningIcon />
+                <span>
+                  {flagged.length} {flagged.every((w) => /^\d+$/.test(w)) ? 'number' : 'word'}
+                  {flagged.length > 1 ? 's aren’t' : ' isn’t'} in the sources:{' '}
+                  {flagged.map((w) => (
+                    <mark key={w} className="mr-1 inline-block rounded-sm bg-surface px-1 text-warn-fg">
+                      {w}
+                    </mark>
+                  ))}
+                </span>
+              </p>
+            )}
+            <div className="flex flex-col gap-3">
+              {sections.map((section, i) => (
+                <section key={i} className="flex flex-col gap-2">
+                  <h4 className="mt-2 text-[22px] font-bold text-dark">{section.heading}</h4>
+                  <Rendered body={section.body} flags={flagsStillThere(section)} />
+                </section>
+              ))}
+            </div>
+            {error && (
+              <div className="mt-4">
+                <Notice tone="error">{error}</Notice>
               </div>
-              {flagged.length > 0 && (
-                <p
-                  className="mb-4 flex items-center gap-2 rounded-xl bg-warn-bg p-3 text-[14px] text-warn-fg"
-                  role="status"
-                >
-                  <WarningIcon />
-                  <span>
-                    {flagged.length} {flagged.every((w) => /^\d+$/.test(w)) ? 'number' : 'word'}
-                    {flagged.length > 1 ? 's aren’t' : ' isn’t'} in the sources:{' '}
-                    {flagged.map((w) => (
-                      <mark key={w} className="mr-1 inline-block rounded-sm bg-surface px-1 text-warn-fg">
-                        {w}
-                      </mark>
-                    ))}
-                  </span>
-                </p>
-              )}
-              <div className="flex flex-col gap-3">
-                {sections.map((section, i) => (
-                  <section key={i} className="flex flex-col gap-2">
-                    <h4 className="mt-2 text-[22px] font-bold text-dark">{section.heading}</h4>
-                    <Rendered body={section.body} flags={flagsStillThere(section)} />
-                  </section>
-                ))}
-              </div>
-              {error && (
-                <div className="mt-4">
-                  <Notice tone="error">{error}</Notice>
-                </div>
-              )}
-              <div className="mt-auto flex flex-col items-center gap-2 pt-6">
-                <button
-                  type="button"
-                  className={`${footPrimaryClass} h-12 w-full text-[16px]`}
-                  disabled={busy !== null}
-                  onClick={publish}
-                >
-                  {busy === 'publishing' ? 'Publishing…' : 'Publish'}
-                </button>
+            )}
+            <div className="mt-auto flex flex-col items-center gap-2 pt-6">
+              <button
+                type="button"
+                className={`${footPrimaryClass} h-12 w-full text-[16px]`}
+                disabled={busy !== null}
+                onClick={publish}
+              >
+                {busy === 'publishing' ? 'Publishing…' : 'Publish'}
+              </button>
+              {!published && (
                 <button
                   type="button"
                   className={`h-11 cursor-pointer pr-4.25 pl-4 text-[14px] text-error-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass}`}
@@ -431,12 +435,11 @@ export default function WriteUpSheet({
                 >
                   {busy === 'discarding' ? 'Discarding…' : 'Discard draft'}
                 </button>
-              </div>
+              )}
             </div>
-          </>
-        )}
-      </div>
-    </div>,
-    document.body,
+          </div>
+        </>
+      )}
+    </SheetFrame>
   );
 }

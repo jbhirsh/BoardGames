@@ -10,6 +10,8 @@ import type { Game, GroupId, SubGameKind } from '../data/types';
  *     the API holds them to the app's lists (api/_db/collectionRules.ts),
  *     and a game or a game inside one filed under a value this build doesn't
  *     know is left out, as an unknown keyword is (data/collection.ts).
+ *   - A game inside one in an answer saved before games inside had their own
+ *     keywords has none, and takes its game's.
  *   - A rulebook or box art the answer has no file for (a game the indexing
  *     run hasn't seen yet, #384, or an answer saved before the files moved to
  *     storage) comes through without one, so its Rules link searches the web
@@ -22,7 +24,7 @@ import type { Game, GroupId, SubGameKind } from '../data/types';
 /** A collection game as codegen types the answer: `group` and `kind` any string. */
 export type UncheckedGame = Omit<AnsweredGame, 'group' | 'subgames'> & {
   group: string;
-  subgames: ReadonlyArray<Omit<AnsweredSubGame, 'kind'> & { kind: string }>;
+  subgames: ReadonlyArray<Omit<AnsweredSubGame, 'kind' | 'keywords'> & { kind: string; keywords?: string[] }>;
 };
 
 const KINDS: Record<SubGameKind, null> = { expansion: null, extension: null, version: null, 'card-game': null };
@@ -33,7 +35,9 @@ const isKind = (kind: string): kind is SubGameKind => Object.hasOwn(KINDS, kind)
 /** The game as the adapter takes it, or null for a group this build doesn't know. */
 function checked(g: UncheckedGame): AnsweredGame | null {
   if (!isGroup(g.group)) return null;
-  const subgames = g.subgames.flatMap((s) => (isKind(s.kind) ? [{ ...s, kind: s.kind }] : []));
+  const subgames = g.subgames.flatMap((s) =>
+    isKind(s.kind) ? [{ ...s, kind: s.kind, keywords: s.keywords ?? [] }] : [],
+  );
   return { ...g, group: g.group, subgames };
 }
 

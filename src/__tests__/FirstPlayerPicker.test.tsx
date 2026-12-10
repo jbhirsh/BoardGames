@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import FirstPlayerPicker from '../components/FirstPlayerPicker';
@@ -112,9 +113,20 @@ describe('the three dropdown buttons', () => {
 
   it("shows the game's own rule with its page above the panel", () => {
     render(<FirstPlayerPicker rule={{ rule: 'The youngest goes first.', page: 3 }} />);
-    expect(screen.getByText(/The rulebook says · p\. 3/)).toBeInTheDocument();
+    expect(screen.getByText('p.3')).toBeInTheDocument();
+    expect(screen.queryByText(/The rulebook says/)).not.toBeInTheDocument();
     expect(screen.getByText('The youngest goes first.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Who: Individual/ })).toBeInTheDocument();
+  });
+
+  it('opens the rulebook at the rule’s page from a blue page chip, with no words about what says it', () => {
+    render(
+      <MemoryRouter>
+        <FirstPlayerPicker rule={{ rule: 'The youngest goes first.', page: 3 }} rulebookHref="/rules/azul?page=3" />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: 'Rulebook, page 3' })).toHaveAttribute('href', '/rules/azul?page=3');
+    expect(screen.getByText('p.3')).toBeInTheDocument();
   });
 
   it('picks only a player of the team the rule names, with no Individual or Team choice', () => {
@@ -122,6 +134,18 @@ describe('the three dropdown buttons', () => {
     expect(screen.queryByRole('button', { name: /Who:/ })).not.toBeInTheDocument();
     press(/4 players on the team\. Change/);
     expect(screen.getByText('Players on team')).toBeInTheDocument();
+    expect(screen.queryByText('Teams')).not.toBeInTheDocument();
+  });
+});
+
+describe('a game played one by one', () => {
+  it('offers no Team choice, even when Team was saved from another game', () => {
+    localStorage.setItem(
+      'first-player',
+      JSON.stringify({ way: 'wheel', team: true, players: 4, teams: 2, names: [], teamNames: [] }),
+    );
+    render(<FirstPlayerPicker teamPlay={false} />);
+    expect(screen.queryByRole('button', { name: /Who:/ })).not.toBeInTheDocument();
     expect(screen.queryByText('Teams')).not.toBeInTheDocument();
   });
 });
@@ -141,6 +165,31 @@ describe('the wheel', () => {
     choose(/Who: Individual/, 'Team');
     press('Spin');
     expect(screen.getByRole('status')).toHaveTextContent(/Player 1 \(Team [AB]\) goes first/);
+  });
+
+  it('uses the names typed in the players menu, and keeps them after a reload', () => {
+    const { unmount } = render(<FirstPlayerPicker random={rolls(0.6, 0)} />);
+    press(/players\. Change/);
+    fireEvent.change(screen.getByLabelText('Player 3 name'), { target: { value: 'Maya' } });
+    press('Spin');
+    expect(screen.getByText(/goes first/, { selector: '[role=status]' })).toHaveTextContent('Maya goes first');
+    unmount();
+    render(<FirstPlayerPicker random={rolls(0.6, 0)} />);
+    press(/players\. Change/);
+    expect(screen.getByLabelText('Player 3 name')).toHaveValue('Maya');
+  });
+
+  it('names a team, with its colour, beside the winner', () => {
+    render(<FirstPlayerPicker random={rolls(0, 0)} />);
+    choose(/Who: Individual/, 'Team');
+    press(/players, 2 teams\. Change/);
+    fireEvent.change(screen.getByLabelText('Team A name'), { target: { value: 'Owls' } });
+    fireEvent.change(screen.getByLabelText('Team B name'), { target: { value: 'Foxes' } });
+    press('Spin');
+    expect(screen.getByText(/goes first/, { selector: '[role=status]' })).toHaveTextContent(
+      /Player 1 \((Owls|Foxes)\) goes first/,
+    );
+    expect(screen.getByText('Owls')).toBeInTheDocument();
   });
 
   it('has no sound control, and chimes when it picks', () => {

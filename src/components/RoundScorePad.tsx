@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { useConfirm } from './ConfirmSheet';
 import { CARD_GAMES, ruleLines, type CardGameId, type CardGameRules } from '../data/scoreCalculators';
 import {
   EUCHRE_TRICKS,
@@ -14,32 +15,29 @@ import { cleanInput, num, showScore } from '../utils/scoreInput';
 import { safeStorage } from '../client/safeStorage';
 import { unlockSound } from '../client/tableSound';
 import ScoreInput, { SignButton } from './ScoreInput';
-import { ScoreIcon } from './ScoreIcons';
 import Notice from './Notice';
+import PlayerNames from './PlayerNames';
+import ScoreCards from './ScoreCards';
 import ScoringRules from './ScoringRules';
 import WinBanner from './WinBanner';
 import { useJustWon } from '../hooks/useWin';
+import { TEAM_TEXT } from './timerClasses';
 import {
-  actionsClass,
-  addRowClass,
   checkClass,
   checkboxClass,
   formClass,
+  finishedNewGameClass,
   hintClass,
   inputWrapClass,
   labelClass,
-  nameInputClass,
-  newGameClass,
+  playerLabelClass,
   nextClass,
   wideNextClass,
   panelClass,
   quietButtonClass,
-  removeClass,
   rowClass,
   segButtonClass,
   segClass,
-  setupClass,
-  setupSummaryClass,
   sheetCellClass,
   sheetClass,
   sheetCornerClass,
@@ -51,7 +49,6 @@ import {
   sheetTotalCellClass,
   sheetTotalHeadClass,
   sheetWrapClass,
-  titleNoteClass,
 } from './scorePadClasses';
 
 // Spades' rows: the player, then their bid and tricks under the column heads.
@@ -62,6 +59,8 @@ const colHeadClass = 'text-center text-[12px] font-semibold text-text2';
 interface Saved {
   names: string[];
   rounds: Round[];
+  /** Whether Start has locked the names in. */
+  started: boolean;
 }
 
 /** A round being entered, as typed. */
@@ -131,9 +130,7 @@ function roundOf(game: CardGameId, d: Draft): Round | string {
         : { game, out: d.out, hands: nums(d.boxes).map((h, i) => (i === d.out ? 0 : h)) };
     case 'hearts':
       if (d.moon !== null) return { game, moon: d.moon, taken: d.boxes.map(() => 0) };
-      return d.boxes.every((b) => b === '')
-        ? 'Enter the points each player took.'
-        : { game, moon: null, taken: nums(d.boxes) };
+      return d.boxes.every((b) => b === '') ? '' : { game, moon: null, taken: nums(d.boxes) };
     case 'golf':
       return d.boxes.some((b) => b === '')
         ? "Enter every player's score, 0 included."
@@ -151,10 +148,10 @@ function roundOf(game: CardGameId, d: Draft): Round | string {
 }
 
 function loadGame(game: CardGameId, rules: CardGameRules): Saved {
-  const fresh = { names: startingNames(game, rules), rounds: [] };
+  const fresh = { names: startingNames(game, rules), rounds: [], started: false };
   try {
     const saved: unknown = JSON.parse(safeStorage.get(`gameroom:score:${game}`) ?? 'null');
-    const { names, rounds } = saved as Record<string, unknown>;
+    const { names, rounds, started } = saved as Record<string, unknown>;
     const counts = game === 'euchre' ? [2, 2] : [rules.minPlayers, rules.maxPlayers];
     if (
       !Array.isArray(names) ||
@@ -165,7 +162,8 @@ function loadGame(game: CardGameId, rules: CardGameRules): Saved {
       return fresh;
     if (!Array.isArray(rounds) || !rounds.every((r: unknown): r is Round => isRound(game, names.length, r)))
       return fresh;
-    return { names, rounds };
+    // A game saved before Start existed is in play once it has a round.
+    return { names, rounds, started: typeof started === 'boolean' ? started : rounds.length > 0 };
   } catch {
     return fresh;
   }
@@ -174,6 +172,9 @@ function loadGame(game: CardGameId, rules: CardGameRules): Saved {
 const signed = (n: number) => (n > 0 ? `+${n}` : showScore(n));
 
 /** Two-way or many-way choice buttons, one pressed at a time. */
+/** A player's colour: the one their score card has. */
+const toneOf = (i: number) => TEAM_TEXT[i % TEAM_TEXT.length];
+
 function Choice<T extends string | number>({
   label,
   options,
@@ -181,7 +182,7 @@ function Choice<T extends string | number>({
   onChange,
 }: {
   label: string;
-  options: readonly { value: T; name: string }[];
+  options: readonly { value: T; name: string; tone?: string }[];
   value: T | null;
   onChange: (value: T) => void;
 }) {
@@ -200,7 +201,7 @@ function Choice<T extends string | number>({
             aria-pressed={value === o.value}
             onClick={() => onChange(o.value)}
           >
-            {o.name}
+            <span className={o.tone}>{o.name}</span>
           </button>
         ))}
       </div>
@@ -234,10 +235,12 @@ function Choice<T extends string | number>({
  * in progress is kept in localStorage.
  */
 export default function RoundScorePad({ game }: { game: CardGameId }) {
+  const { ask, dialog } = useConfirm();
   const rules = CARD_GAMES[game];
   const [initial] = useState(() => loadGame(game, rules));
   const [names, setNames] = useState(initial.names);
   const [rounds, setRounds] = useState(initial.rounds);
+  const [started, setStarted] = useState(initial.started);
   // A box a player, or for Spades the four players' bids and tricks.
   const players = names.length;
   const [draft, setDraft] = useState(() => emptyDraft(players));
@@ -248,8 +251,8 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
   const titleRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    safeStorage.set(`gameroom:score:${game}`, JSON.stringify({ names, rounds }));
-  }, [game, names, rounds]);
+    safeStorage.set(`gameroom:score:${game}`, JSON.stringify({ names, rounds, started }));
+  }, [game, names, rounds, started]);
 
   // A round to fix opens in the form, which may be a screen away from the
   // sheet it was chosen from (or, the game over, only now shown): take the
@@ -321,103 +324,98 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
 
   function remove() {
     if (editing === null) return;
-    if (!window.confirm(`Delete ${roundName(editing).toLowerCase()}?`)) return;
-    setRounds((prev) => prev.filter((_, i) => i !== editing));
-    setSaid(`${roundName(editing)} deleted.`);
-    setEditing(null);
-    setDraft(emptyDraft(players));
+    const at = editing;
+    ask({
+      title: `Delete ${roundName(at).toLowerCase()}?`,
+      yes: 'Delete',
+      run: () => {
+        setRounds((prev) => prev.filter((_, i) => i !== at));
+        setSaid(`${roundName(at)} deleted.`);
+        setEditing(null);
+        setDraft(emptyDraft(players));
+      },
+    });
   }
 
+  /** New game keeps the names, clears the rounds and asks for the names again. */
   function newGame() {
-    if (rounds.length > 0 && !window.confirm('Clear every round and start a new game? The players stay.')) return;
-    setRounds([]);
-    setEditing(null);
-    setDraft(emptyDraft(players));
-    setSaid('New game started.');
+    const start = () => {
+      setRounds([]);
+      setEditing(null);
+      setDraft(emptyDraft(players));
+      setStarted(false);
+      setSaid('');
+    };
+    if (rounds.length === 0) start();
+    else
+      ask({
+        title: 'Start a new game?',
+        body: 'Every round is cleared. The players stay.',
+        yes: 'Start over',
+        run: start,
+      });
+  }
+
+  /** Takes the last round back into the form, to change and add again. */
+  function undoRound() {
+    if (rounds.length === 0) return;
+    setDraft(draftOf(rounds[rounds.length - 1], players));
+    setRounds((prev) => prev.slice(0, -1));
+    setSaid(`${roundName(rounds.length - 1)} taken back.`);
   }
 
   const winners = result.leaders.map((i) => columnNames[i]);
   const celebrate = useJustWon(result.over && editing === null);
-  const goal =
-    'to' in rules.goal
-      ? `First to ${rules.goal.to}${rules.goal.low ? '; then the lowest score wins' : ' wins'}.`
-      : `${rules.goal.rounds} ${rules.round.toLowerCase()}s; the lowest total wins.`;
-  const status =
-    rounds.length === 0
-      ? goal
-      : result.over
-        ? `${winners.join(' and ')} ${winners.length > 1 ? 'tie for the win' : 'wins'} on ${showScore(totals[result.leaders[0]])}.`
-        : `${goal} ${'rounds' in rules.goal ? `${rounds.length} of ${rules.goal.rounds} played.` : ''}`.trim();
+  // How far a game of set rounds has got; how it's won is in the scoring rules.
+  // A won game whose round is being fixed has no banner: its winner is said in words, on the total.
+  const status = result.over
+    ? `${winners.join(' and ')} ${winners.length > 1 ? 'tie for the win' : 'wins'} on ${showScore(totals[result.leaders[0]])}.`
+    : 'rounds' in rules.goal && rounds.length > 0
+      ? `${rounds.length} of ${rules.goal.rounds} played.`
+      : '';
+
+  if (!started) {
+    return (
+      <>
+        {dialog}
+        <section className="flex flex-col gap-2" aria-label={game === 'euchre' ? 'Partnerships' : 'Players'}>
+          {game === 'spades' && <p className={hintClass}>Partners sit opposite: players 1 and 3 against 2 and 4.</p>}
+          <PlayerNames
+            names={names}
+            placeholder={(i) => (game === 'euchre' ? `Team ${i + 1}` : `Player ${i + 1}`)}
+            label={(i) => (game === 'euchre' ? `Partnership ${i + 1}` : `Player ${i + 1}`)}
+            onRename={rename}
+            onAdd={!rules.teams && names.length < rules.maxPlayers ? addPlayer : undefined}
+            onRemove={!rules.teams && names.length > rules.minPlayers ? removePlayer : undefined}
+          />
+          <button type="button" className={wideNextClass} onClick={() => setStarted(true)}>
+            Start
+          </button>
+        </section>
+        <ScoringRules lines={ruleLines(rules.rule)} />
+      </>
+    );
+  }
 
   return (
     <>
-      <details className={`group/setup ${setupClass} not-open:gap-0`} open={rounds.length === 0 || undefined}>
-        <summary className={setupSummaryClass}>
-          {game === 'euchre' ? 'Partnerships' : 'Players'}
-          <span className={titleNoteClass}>{shown.join(', ')}</span>
-        </summary>
-        {game === 'spades' && <p className={hintClass}>Partners sit opposite: players 1 and 3 against 2 and 4.</p>}
-        <div className="flex flex-col gap-2">
-          {names.map((name, i) => (
-            <div key={i} className="flex items-center gap-2">
-              <label className="sr-only" htmlFor={`rp-name-${i}`}>
-                {game === 'euchre' ? `Partnership ${i + 1}` : `Player ${i + 1}`} name
-              </label>
-              <input
-                id={`rp-name-${i}`}
-                className={`${nameInputClass} text-left`}
-                type="text"
-                value={name}
-                onChange={(e) => rename(i, e.target.value)}
-              />
-              {rounds.length === 0 && names.length > rules.minPlayers && !rules.teams && (
-                <button
-                  type="button"
-                  className={removeClass}
-                  aria-label={`Remove ${shown[i]}`}
-                  onClick={() => removePlayer(i)}
-                >
-                  &times;
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
-        {rounds.length === 0 && names.length < rules.maxPlayers && !rules.teams && (
-          <button type="button" className={addRowClass} onClick={addPlayer}>
-            + Add player
-          </button>
-        )}
-        {rounds.length > 0 && !rules.teams && (
-          <p className={hintClass}>Players can be added or removed before the first {rules.round.toLowerCase()}.</p>
-        )}
-      </details>
-
-      <section className={panelClass} aria-label="Standings">
-        <ul className="grid list-none grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-2">
-          {columnNames.map((name, i) => {
-            const leads = rounds.length > 0 && result.leaders.includes(i);
-            return (
-              <li
-                key={i}
-                className={`flex min-w-0 flex-col gap-0.5 rounded-control border px-3 py-2.5 ${leads ? 'sc-win border-award-fg/40 bg-award-fg/10' : 'border-border'}`}
-              >
-                <span className="flex items-center gap-1.5 text-[14px] font-semibold wrap-anywhere text-text2">
-                  {leads && <ScoreIcon kind="winner" className="size-4.5 text-award-fg" />}
-                  {name}
-                </span>
-                <span className="text-[22px] font-bold text-text tabular-nums">{showScore(totals[i])}</span>
-                {bags && (
-                  <span className={sheetSubClass}>
-                    {bags[i]} {bags[i] === 1 ? 'bag' : 'bags'}
-                  </span>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+      {dialog}
+      <section aria-label="Standings">
+        <ScoreCards
+          label="Standings"
+          cards={columnNames.map((name, i) => ({
+            name,
+            score: showScore(totals[i]),
+            leads: result.over && result.leaders.includes(i),
+            note: bags && (
+              <span className={sheetSubClass}>
+                {bags[i]} {bags[i] === 1 ? 'bag' : 'bags'}
+              </span>
+            ),
+          }))}
+        />
         {result.over && editing === null ? (
-          <div className="mt-3">
+          <div className="mb-3">
             <WinBanner
               celebrate={celebrate}
               headline={`${winners.join(' and ')} ${winners.length > 1 ? 'tie for the win' : 'wins'}.`}
@@ -425,14 +423,11 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
             />
           </div>
         ) : (
-          <p className="mt-3 text-[16px] text-text" role="status">
-            {status}
-          </p>
-        )}
-        {result.over && editing === null && (
-          <button type="button" className={`${wideNextClass} mt-3`} onClick={newGame}>
-            New game
-          </button>
+          status && (
+            <p className="mb-3 text-[16px] text-text" role="status">
+              {status}
+            </p>
+          )
         )}
       </section>
 
@@ -446,7 +441,7 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
               <>
                 <Choice
                   label="Who went out?"
-                  options={shown.map((n, i) => ({ value: i, name: n }))}
+                  options={shown.map((n, i) => ({ value: i, name: n, tone: toneOf(i) }))}
                   value={draft.out}
                   onChange={(out) => setDraft((d) => ({ ...d, out }))}
                 />
@@ -462,7 +457,7 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
                       (n, i) =>
                         i !== draft.out && (
                           <div key={i} className={rowClass}>
-                            <label className={labelClass} htmlFor={`rp-box-${i}`}>
+                            <label className={`${playerLabelClass} ${toneOf(i)}`} htmlFor={`rp-box-${i}`}>
                               {n}
                             </label>
                             <ScoreInput
@@ -483,14 +478,17 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
               <>
                 <Choice
                   label="Did anyone shoot the moon?"
-                  options={[{ value: -1, name: 'No' }, ...shown.map((n, i) => ({ value: i, name: n }))]}
+                  options={[
+                    { value: -1, name: 'No' },
+                    ...shown.map((n, i) => ({ value: i, name: n, tone: toneOf(i) })),
+                  ]}
                   value={draft.moon ?? -1}
                   onChange={(m) => setDraft((d) => ({ ...d, moon: m === -1 ? null : m }))}
                 />
                 {draft.moon === null ? (
                   shown.map((n, i) => (
                     <div key={i} className={rowClass}>
-                      <label className={labelClass} htmlFor={`rp-box-${i}`}>
+                      <label className={`${playerLabelClass} ${toneOf(i)}`} htmlFor={`rp-box-${i}`}>
                         {n}
                       </label>
                       <ScoreInput
@@ -512,7 +510,7 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
             {game === 'golf' &&
               shown.map((n, i) => (
                 <div key={i} className={rowClass}>
-                  <label className={labelClass} htmlFor={`rp-box-${i}`}>
+                  <label className={`${playerLabelClass} ${toneOf(i)}`} htmlFor={`rp-box-${i}`}>
                     {n}
                   </label>
                   <div className={inputWrapClass}>
@@ -566,7 +564,7 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
               <>
                 <Choice
                   label="Who chose trump?"
-                  options={shown.map((n, i) => ({ value: i as 0 | 1, name: n }))}
+                  options={shown.map((n, i) => ({ value: i as 0 | 1, name: n, tone: toneOf(i) }))}
                   value={draft.makers}
                   onChange={(makers) => setDraft((d) => ({ ...d, makers }))}
                 />
@@ -616,12 +614,12 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
                 className={`${nextClass} min-h-12 flex-[1_1_100%] disabled:cursor-default disabled:opacity-50 min-[600px]:flex-none`}
                 onClick={save}
                 disabled={typeof made === 'string'}
-                aria-describedby={typeof made === 'string' ? `${formId}-missing` : undefined}
+                aria-describedby={typeof made === 'string' && made ? `${formId}-missing` : undefined}
               >
                 {editing === null ? `Add ${roundName(rounds.length).toLowerCase()}` : 'Save'}
               </button>
             </div>
-            {typeof made === 'string' && (
+            {typeof made === 'string' && made && (
               <p className={`${hintClass} text-right`} id={`${formId}-missing`}>
                 {made}
               </p>
@@ -690,8 +688,17 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
       )}
 
       {!(result.over && editing === null) && <ScoringRules lines={ruleLines(rules.rule)} />}
-      <div className={actionsClass}>
-        <button type="button" className={newGameClass} onClick={newGame}>
+      <div className="mt-3 flex gap-3 max-sm:mt-6 max-sm:pb-[env(safe-area-inset-bottom,0px)]">
+        {rounds.length > 0 && editing === null && (
+          <button type="button" className={`${quietButtonClass} flex-1`} onClick={undoRound}>
+            Undo last {rules.round.toLowerCase()}
+          </button>
+        )}
+        <button
+          type="button"
+          className={result.over && editing === null ? finishedNewGameClass : `${quietButtonClass} flex-1`}
+          onClick={newGame}
+        >
           New game
         </button>
       </div>

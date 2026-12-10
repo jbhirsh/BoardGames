@@ -1,7 +1,7 @@
 import { pillShapeClass } from '../components/sharedClasses';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import AwardsBadge, { AwardsSection } from '../components/AwardsBadge';
+import AwardsBadge, { AwardsSection, ListBadge } from '../components/AwardsBadge';
 
 const awards = [
   { name: 'Spiel des Jahres', year: 2024, result: 'Winner' },
@@ -34,7 +34,7 @@ describe('AwardsBadge', () => {
     it('shows honours without wins as a rosette and their count, its name saying both', () => {
       render(<AwardsBadge itemName="Clocktower" awards={nominated} sticker />);
       const btn = screen.getByRole('button', {
-        name: 'Clocktower: 2 honours (Nominated once · Recommended once), show which',
+        name: 'Clocktower: 2 honors (Nominated once · Recommended once), show which',
       });
       expect(btn.querySelector('svg')).not.toBeNull();
       expect(btn).toHaveTextContent(/^2$/);
@@ -58,14 +58,14 @@ describe('AwardsBadge', () => {
     it("is the same rosette on a list row, without the sticker's tap area, so a row's badges stay short", () => {
       render(<AwardsBadge itemName="Clocktower" awards={nominated} />);
       const btn = screen.getByRole('button', {
-        name: 'Clocktower: 2 honours (Nominated once · Recommended once), show which',
+        name: 'Clocktower: 2 honors (Nominated once · Recommended once), show which',
       });
       expect(btn).toHaveTextContent(/^2$/);
       expect(btn.className).not.toContain('max-sm:after:inset-[min(0px,calc(50%-22px))]');
     });
   });
 
-  it('opens a floating list on click, positioned from the pill, and closes on a second click', () => {
+  it('opens a floating note on click, positioned from the pill, and closes on a second click', () => {
     render(<AwardsBadge itemName="Sky Team" awards={awards} />);
     const btn = screen.getByRole('button', { name: /Sky Team/ });
     vi.spyOn(btn, 'getBoundingClientRect').mockReturnValue({
@@ -85,11 +85,9 @@ describe('AwardsBadge', () => {
     expect(btn).toHaveAttribute('aria-controls', pop.id);
     expect(pop).toHaveStyle({ position: 'fixed', top: '126px', left: '40px' });
     expect(pop).toHaveTextContent('Sky Team: 2 awards');
-    const items = screen.getAllByRole('listitem');
-    expect(items).toHaveLength(2);
-    expect(items[0]).toHaveTextContent('Spiel des Jahres');
-    expect(items[0]).toHaveTextContent('2024');
-    expect(items[1]).toHaveTextContent('Golden Geek Best Two-Player Game');
+    // Only how many it has won: the pop-up lists them.
+    expect(pop).toHaveTextContent('2 wins');
+    expect(screen.queryAllByRole('listitem')).toHaveLength(0);
 
     fireEvent.click(btn);
     expect(screen.queryByRole('group')).not.toBeInTheDocument();
@@ -110,10 +108,17 @@ describe('AwardsBadge', () => {
       y: 10,
       toJSON: () => ({}),
     } as DOMRect);
-    fireEvent.click(btn);
-    const pop = screen.getByRole('group');
-    expect(pop.style.left).toBe(`${window.innerWidth - 260 - 8}px`);
-    expect(pop.style.width).toBe('260px');
+    // The panel is as wide as its text, which jsdom doesn't lay out: it is given 200px.
+    const desc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => 200 });
+    try {
+      fireEvent.click(btn);
+      const pop = screen.getByRole('group');
+      expect(pop.style.left).toBe(`${window.innerWidth - 200 - 8}px`);
+      expect(pop.style.maxWidth).toBe('260px');
+    } finally {
+      if (desc) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', desc);
+    }
   });
 
   it('opens above the pill when the list would run off the bottom of the screen', () => {
@@ -212,12 +217,12 @@ describe('AwardsBadge with honours other than wins', () => {
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Spirit Island: 2 awards, show which' }));
-    expect(screen.getByText('Nominated twice · Recommended once')).toBeInTheDocument();
+    expect(screen.getByText('3 nominations')).toBeInTheDocument();
   });
 
   it('shows a grey rosette and the count for a game with honours but no wins, named with what they are', () => {
     render(<AwardsBadge itemName="Clocktower" awards={[nominee(2020), nominee(2021), nominee(2022)]} />);
-    const pill = screen.getByRole('button', { name: 'Clocktower: 3 honours (Nominated 3 times), show which' });
+    const pill = screen.getByRole('button', { name: 'Clocktower: 3 honors (Nominated 3 times), show which' });
     expect(pill).toHaveTextContent(/^3$/);
     expect(pill).not.toHaveTextContent('🏆');
   });
@@ -235,12 +240,14 @@ describe('AwardsSection', () => {
     const { container } = render(<AwardsSection awards={awards} />);
     const section = container.firstElementChild!;
     expect(section).toHaveClass('detail-section', 'row-awards');
-    expect(screen.getByRole('heading', { level: 3, name: 'Awards' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: /^Awards · \d+$/u })).toBeInTheDocument();
     const items = screen.getAllByRole('listitem');
-    expect(items.map((li) => li.textContent)).toEqual([
-      'Spiel des Jahres, 2024',
-      'Golden Geek Best Two-Player Game, 2023',
-    ]);
+    expect(items.map((li) => li.textContent)).toEqual(['2024Spiel des Jahres', '2023Golden Geek Best Two-Player Game']);
+  });
+
+  it('puts a win with no year in a tile of its own name alone', () => {
+    render(<AwardsSection awards={[{ name: 'Spiel des Jahres', result: 'Winner' }]} />);
+    expect(screen.getByRole('listitem')).toHaveTextContent(/^Spiel des Jahres$/);
   });
 
   it('lists the other honours after the wins, three at first and the rest behind a button', () => {
@@ -250,11 +257,36 @@ describe('AwardsSection', () => {
       result: 'Nominee',
     }));
     render(<AwardsSection awards={[...awards, ...others]} />);
-    expect(screen.getByRole('heading', { level: 3, name: 'Other honours · 5' })).toBeInTheDocument();
-    expect(screen.getAllByRole('listitem')).toHaveLength(5);
-    expect(screen.getByText('Golden Geek Best Game, 2020 · Nominee')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '2 more' }));
+    expect(screen.getByRole('heading', { level: 3, name: 'Nominations · 5' })).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(6);
+    expect(screen.getAllByRole('listitem')[2]).toHaveTextContent('Golden Geek Best Game');
+    fireEvent.click(screen.getByRole('button', { name: '+2 more' }));
     expect(screen.getAllByRole('listitem')).toHaveLength(7);
+    expect(screen.queryByRole('button', { name: /more$/ })).not.toBeInTheDocument();
+  });
+
+  it('splits a season off the front of a name that has no year onto the year pill', () => {
+    render(
+      <AwardsSection
+        awards={[{ name: '2011/2012 Boardgames Australia Awards Best International Game', result: 'Nominee' }]}
+      />,
+    );
+    const tile = screen.getByRole('listitem');
+    expect(tile).toHaveTextContent('2011/12');
+    expect(tile).toHaveTextContent('Boardgames Australia Awards Best International Game');
+    expect(tile).not.toHaveTextContent('2011/2012');
+  });
+
+  it('shows the first five wins and the rest behind a +N more button', () => {
+    const wins = [2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017].map((year) => ({
+      name: 'Golden Geek Best Game',
+      year,
+      result: 'Winner',
+    }));
+    render(<AwardsSection awards={wins} />);
+    expect(screen.getAllByRole('listitem')).toHaveLength(6);
+    fireEvent.click(screen.getByRole('button', { name: '+3 more' }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(8);
     expect(screen.queryByRole('button', { name: /more$/ })).not.toBeInTheDocument();
   });
 
@@ -276,7 +308,7 @@ describe('AwardsBadge: defaults, wording and classes', () => {
 
   it('counts one honour in the singular, in the rosette pill', () => {
     render(<AwardsBadge itemName="Solo" awards={[nominee(1)]} />);
-    expect(screen.getByRole('button', { name: 'Solo: 1 honour (Nominated once), show which' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Solo: 1 honor (Nominated once), show which' })).toBeInTheDocument();
   });
 
   it('colours the gold pill deeper while open, and the grey one lighter', () => {
@@ -296,41 +328,63 @@ describe('AwardsBadge: defaults, wording and classes', () => {
     expect(grey).not.toHaveClass('bg-bg2');
   });
 
-  it("lists a pill's honours in a plain row, and says nothing under a win-only list", () => {
+  it('says only how many it has won, with no list, for a win-only game', () => {
     render(<AwardsBadge itemName="One Win" awards={[awards[0]]} />);
     fireEvent.click(screen.getByRole('button', { name: /One Win/ }));
-    const list = screen.getByRole('list');
-    expect(list).toHaveClass('flex', 'gap-0.75');
-    expect(list).not.toHaveClass('grid');
-    expect(screen.getByRole('group', { name: 'One Win: 1 award' }).querySelector('p')).toBeNull();
+    expect(screen.queryByRole('list')).toBeNull();
+    expect(screen.getByRole('group', { name: 'One Win: 1 award' })).toHaveTextContent('1 win');
   });
 
   it('says what the rest come to under the wins, when there are any', () => {
     render(<AwardsBadge itemName="Mixed" awards={[awards[0], nominee(1)]} />);
     fireEvent.click(screen.getByRole('button', { name: /Mixed/ }));
-    expect(screen.getByRole('group', { name: 'Mixed: 1 award' }).querySelector('p')).toHaveTextContent(
-      'Nominated once',
-    );
+    expect(screen.getByRole('group', { name: 'Mixed: 1 award' })).toHaveTextContent('1 win');
   });
 
   it('heads the wins and the other honours of an open card only when there are some', () => {
     const { unmount } = render(<AwardsSection awards={[awards[0]]} />);
-    expect(screen.getByRole('heading', { name: 'Awards' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: /Other honours/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Awards · 1' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Nominations/ })).not.toBeInTheDocument();
     expect(screen.getByRole('list')).toHaveClass('grid');
     unmount();
 
     render(<AwardsSection awards={[nominee(1), nominee(2)]} />);
-    expect(screen.queryByRole('heading', { name: 'Awards' })).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Other honours · 2' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /^Awards/u })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Nominations · 2' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /more$/ })).not.toBeInTheDocument();
   });
 
   it('shows three other honours and a button for the rest, which shows them all', () => {
     render(<AwardsSection awards={[1, 2, 3, 4, 5].map(nominee)} />);
-    expect(screen.getAllByRole('listitem')).toHaveLength(3);
-    fireEvent.click(screen.getByRole('button', { name: '2 more' }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(4);
+    fireEvent.click(screen.getByRole('button', { name: '+2 more' }));
     expect(screen.getAllByRole('listitem')).toHaveLength(5);
     expect(screen.queryByRole('button', { name: /more$/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('ListBadge', () => {
+  const win = [{ name: 'Spiel des Jahres', year: 2024, result: 'Winner' }];
+  const badge = (awards: typeof win, onOpen = vi.fn()) => <ListBadge itemName="Azul" awards={awards} onOpen={onOpen} />;
+
+  it('names a win and a nominee-only game, and is absent without honours', () => {
+    const { rerender } = render(badge(win));
+    expect(screen.getByRole('button', { name: 'Azul: 1 win' })).toBeInTheDocument();
+    rerender(badge([{ ...win[0]!, result: 'Nominee' }]));
+    expect(screen.getByRole('button', { name: 'Azul: 1 honor' })).toBeInTheDocument();
+    rerender(badge([]));
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('lists its honours while hovered, and a click opens the pop-up', () => {
+    const onOpen = vi.fn();
+    render(badge(win, onOpen));
+    const button = screen.getByRole('button', { name: 'Azul: 1 win' });
+    fireEvent.mouseEnter(button);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('1 win');
+    fireEvent.mouseLeave(button);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    fireEvent.click(button);
+    expect(onOpen).toHaveBeenCalledOnce();
   });
 });

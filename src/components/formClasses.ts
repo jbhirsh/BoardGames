@@ -2,7 +2,7 @@ import { tapTargetClass } from './sharedClasses';
 
 /**
  * The wishlist's forms (Suggest a game, and the owner's add and edit forms
- * in AdminPanel and AdminItemControls): labels beside their fields, stacked
+ * in AdminPanel and the edit sheet): labels beside their fields, stacked
  * on a phone, and one action row under them. The owner's small buttons and
  * muted lines are here too.
  */
@@ -36,10 +36,9 @@ const adminButtonBaseClass = `cursor-pointer rounded-lg border px-3 text-[12px] 
 /** A quiet button's look: outlined, blue on hover. */
 export const quietClass =
   'border-border2 bg-surface text-text2 hover:not-disabled:border-blue-tint/40 hover:not-disabled:text-blue';
-/** The owner's buttons: Approve and Save filled, the rest quiet, Remove's confirmation in red. */
+/** The owner's buttons: Approve and Save filled, the rest quiet. */
 export const adminButtonClass = `${adminButtonBaseClass} h-7.5 border-blue-fill bg-blue-fill text-on-fill`;
 export const adminGhostClass = `${adminButtonBaseClass} h-7.5 ${quietClass}`;
-export const adminDangerClass = `${adminButtonBaseClass} h-7.5 border-danger-fill bg-danger-fill text-on-fill`;
 /** A queued suggestion's Look up, as tall as the name field beside it. */
 export const adminLookUpClass = `${adminButtonBaseClass} h-8.5 ${quietClass}`;
 /** A row of the owner's buttons. */
@@ -51,11 +50,21 @@ export const adminErrorClass = 'mt-2 text-[12px] text-error-fg';
 /** A heading inside the owner's tools. */
 export const adminSubtitleClass = 'mt-4 mb-2.5 text-[12px] font-semibold tracking-[2px] text-text3 uppercase';
 
-// The two buttons that end a sheet (a poll's Start, Who's voting and Add a
-// game): one 44px height and, in a row of two, equal halves, so neither
-// looks the lesser. `sheetQuietClass` cancels, `sheetMainClass` does it.
-const sheetButtonClass = `h-11 w-full cursor-pointer rounded-xl border px-4 text-[14px] font-semibold [transition:background_0.15s,border-color_0.15s] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-wait disabled:opacity-60`;
-export const sheetQuietClass = `${sheetButtonClass} border-border2 bg-surface text-text2 can-hover:hover:not-disabled:bg-bg2`;
-export const sheetMainClass = `${sheetButtonClass} border-blue-fill bg-blue-fill text-on-fill can-hover:hover:not-disabled:bg-blue-fill-hover`;
+// The one big button: Done, Save, Create poll and Show games on a sheet, Spin and Start on the table timer and the first-player picker,
+// Next and New game on the score pads. They share this shape and its two tones (main does it, quiet cancels), so none looks the lesser;
+// only the height differs: 44px (`h-11`, a sheet's or pad's) or 64px (`h-16`, the timer's hero action).
+const buttonBase = `cursor-pointer rounded-xl border px-4 text-[16px] font-semibold [transition:background_0.15s,border-color_0.15s] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-wait disabled:opacity-60`;
+const buttonQuietTone = `border-border2 bg-surface text-text2 can-hover:hover:not-disabled:bg-bg2`;
+const buttonMainTone = `border-blue-fill bg-blue-fill text-on-fill can-hover:hover:not-disabled:bg-blue-fill-hover`;
+// A sheet's: 44px, the width of its row (equal halves in a row of two).
+export const sheetButtonBase = `h-11 w-full ${buttonBase}`;
+export const sheetQuietClass = `${sheetButtonBase} ${buttonQuietTone}`;
+export const sheetMainClass = `${sheetButtonBase} ${buttonMainTone}`;
+// The timer's hero action: the same button at 64px, which doesn't shrink in a flex panel.
+const heroButtonBase = `inline-flex h-16 w-full shrink-0 items-center justify-center gap-2 ${buttonBase}`;
+export const heroQuietClass = `${heroButtonBase} ${buttonQuietTone}`;
+export const heroMainClass = `${heroButtonBase} ${buttonMainTone}`;
+// A score pad's Next, at the end of its row and on a phone the form's whole width.
+export const padNextClass = `h-11 self-end max-sm:w-full ${buttonBase} ${buttonMainTone}`;
 /** A sheet's field: 44px tall, as the buttons under it. */
 export const sheetFieldClass = `${fieldClass} h-11`;

@@ -19,6 +19,8 @@ function icon(paths: ReactNode, size = 15, strokeWidth = 1.8) {
   );
 }
 
+/** A right arrow, the card's Play. */
+export const ArrowRightIcon = () => icon(<path d="M3 8h10M9 4l4 4-4 4" />);
 export const ResetIcon = ({ size }: { size?: number } = {}) =>
   icon(
     <>

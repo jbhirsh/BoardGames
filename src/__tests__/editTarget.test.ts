@@ -77,7 +77,9 @@ describe('fromWishlist', () => {
       year: 2019,
       img: '/art/w.webp',
       arriving: '',
+      awards: [],
       hasWriteUp: true,
+      writeUp: [{ heading: 'H', body: 'B' }],
       rules: '/rules/w.pdf',
       rulesBytes: 1234,
     });
@@ -86,7 +88,22 @@ describe('fromWishlist', () => {
   it('leaves out what the item lacks', () => {
     const target = fromWishlist(bareItem());
     expect(Object.keys(target).sort()).toEqual(
-      ['arriving', 'desc', 'from', 'hasWriteUp', 'id', 'kw', 'max', 'mins', 'min', 'name', 'place', 'short'].sort(),
+      [
+        'arriving',
+        'awards',
+        'desc',
+        'from',
+        'hasWriteUp',
+        'id',
+        'kw',
+        'max',
+        'mins',
+        'min',
+        'name',
+        'place',
+        'short',
+        'writeUp',
+      ].sort(),
     );
     expect(target.short).toBe('');
     expect(target.hasWriteUp).toBe(false);
@@ -130,7 +147,9 @@ describe('fromGame', () => {
       bgg: 9,
       img: '/art/g.webp',
       arriving: '',
+      awards: [],
       hasWriteUp: true,
+      writeUp: [{ heading: 'H', body: 'B' }],
       rules: '/rules/g.pdf',
       rulesBytes: 55,
     });
@@ -147,7 +166,22 @@ describe('fromGame', () => {
   it('leaves out what the game lacks', () => {
     const target = fromGame(bareGame());
     expect(Object.keys(target).sort()).toEqual(
-      ['arriving', 'desc', 'from', 'hasWriteUp', 'id', 'kw', 'max', 'mins', 'min', 'name', 'place', 'short'].sort(),
+      [
+        'arriving',
+        'awards',
+        'desc',
+        'from',
+        'hasWriteUp',
+        'id',
+        'kw',
+        'max',
+        'mins',
+        'min',
+        'name',
+        'place',
+        'short',
+        'writeUp',
+      ].sort(),
     );
     expect(target.hasWriteUp).toBe(false);
   });

@@ -3,6 +3,7 @@ import { expect, CHAT_ANSWER, authRefusal, operationOf, refusal, stubAuth, stubO
 import { artPath } from './fixtures/files';
 import { coverUrl, serveCovers } from './covers';
 import { GAMES, LOST_CITIES_DRAFT, LOST_CITIES_IDEAS, LOST_CITIES_REVIEW, movedAnswer } from './games';
+import { saveTable } from './table';
 
 /**
  * Visual regression's pages and states, and how each is shot, all in WebKit,
@@ -16,15 +17,23 @@ import { GAMES, LOST_CITIES_DRAFT, LOST_CITIES_IDEAS, LOST_CITIES_REVIEW, movedA
  * (visual-review.yml): nothing is committed, and merging accepts a change.
  */
 
+/** How many are playing at a Card Deck table (the deck's, or `card-deck.<game>`), saved before the page opens. */
+async function saveCount(page: Page, key: string, players: number): Promise<void> {
+  await page.addInitScript(
+    ([k, value]) => localStorage.setItem(k, value),
+    [`gameroom:players:${key}`, JSON.stringify({ players, part: null })],
+  );
+}
+
 /** Love Letter with four named players, saved, then the given taps. */
 async function openLoveLetter(page: Page, taps: string[]): Promise<void> {
   await page.goto('/score/love-letter');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await page.getByRole('button', { name: 'Add a player' }).click();
-  await page.getByRole('button', { name: 'Add a player' }).click();
+  await page.getByRole('button', { name: 'More players' }).click();
+  await page.getByRole('button', { name: 'More players' }).click();
   for (const [i, name] of ['Ana', 'Ben', 'Cy', 'Di'].entries())
     await page.getByLabel(`Player ${i + 1} name`).fill(name);
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Start' }).click();
   for (const tap of taps) await page.getByRole('button', { name: tap }).click();
 }
 
@@ -163,10 +172,29 @@ group('CORE', [
     },
   },
   {
+    // Its table saved on a version of its own: the title, line and rulebook are the version's, the picker gone for a Change line.
+    name: 'rules-version-saved',
+    open: async (page) => {
+      await saveTable(page, 'catan', 4);
+      await page.goto('/rules/catan/cities-and-knights');
+      await expect(page.getByRole('heading', { level: 1, name: 'Cities & Knights' })).toBeVisible();
+      await firstPageDrawn(page);
+    },
+  },
+  {
     name: 'score-7-wonders',
     open: async (page) => {
       await page.goto('/score/7-wonders');
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    },
+  },
+  {
+    // Start locks the names in: the coloured score cards, and the first player's form.
+    name: 'score-7-wonders-started',
+    open: async (page) => {
+      await page.goto('/score/7-wonders');
+      await page.getByRole('button', { name: 'Start' }).click();
+      await expect(page.getByRole('list', { name: 'Players' })).toBeVisible();
     },
   },
   {
@@ -205,15 +233,28 @@ group('GRID', [
     },
   },
   {
-    // A game's add-ons open in its card: the card keeps its column with the games
-    // inside it as a plain list, and the cards beside it don't move.
-    name: 'card-addons-open',
+    // A tap on a card opens its pop-up, and the cards behind it don't move.
+    name: 'card-more-open',
     open: async (page) => {
       await page.goto('/?v=grid');
       const soon = page.getByRole('region', { name: 'Coming Soon' });
       await soon.scrollIntoViewIfNeeded();
-      await soon.getByRole('button', { name: /^Arkham Horror: Remastered: \+1 expansion/ }).click();
-      await expect(soon.getByRole('list', { name: /Arkham Horror: Remastered expansion/ })).toBeVisible();
+      await soon.getByRole('heading', { level: 3, name: /Arkham Horror: Remastered/ }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+    },
+  },
+  {
+    // The right half of the cover pages the card to the game inside it.
+    name: 'card-pager-addon',
+    open: async (page) => {
+      await page.goto('/?v=grid');
+      const soon = page.getByRole('region', { name: 'Coming Soon' });
+      await soon.scrollIntoViewIfNeeded();
+      await soon
+        .getByRole('button', { name: /^Next: / })
+        .first()
+        .click();
+      await expect(soon.getByRole('heading', { level: 3, name: /Dunwich Horror/ })).toBeVisible();
     },
   },
 ]);
@@ -495,8 +536,7 @@ group('TOOLS', [
     name: 'timer-turn-order',
     open: async (page) => {
       await timerAt(page, null);
-      await page.getByRole('button', { name: 'Next team' }).click();
-      await page.getByRole('button', { name: /Team 2's turn/ }).click();
+      await page.getByRole('button', { name: /Team Glad's turn/ }).click();
       await expect(page.getByRole('dialog', { name: 'Turn order' })).toBeVisible();
     },
   },
@@ -639,7 +679,7 @@ group('POLL', [
     name: 'poll-add',
     open: async (page) => {
       await pollPage({ poll: pollOf() }, wingspanSearch)(page);
-      await page.getByRole('button', { name: '+ Add a game' }).click();
+      await page.getByRole('button', { name: 'Add Game' }).click();
       const sheet = page.getByRole('dialog', { name: 'Add a game' });
       await sheet.getByLabel('Your first name').fill('Dana');
       await sheet.getByLabel('Search').fill('wingspan');
@@ -924,7 +964,7 @@ group('GAMES_STATES', [
       await gamesNeverAnswer(page);
       await page.goto('/score/7-wonders');
       await expect(page.getByRole('banner')).toHaveAttribute('aria-busy', 'true');
-      await expect(page.getByRole('spinbutton').first()).toBeVisible();
+      await expect(page.getByRole('textbox').first()).toBeVisible();
     },
   },
   {
@@ -1092,11 +1132,11 @@ group('GAMES_STATES', [
     },
   },
   {
-    // The sheet's Long description and Rulebook rows on a game with neither: a Draft and a Find pill.
+    // The sheet's Descriptions and Rulebook rows on a game with neither: a Generate and a Find pill.
     name: 'fill-in-owner',
     open: async (page) => {
       const sheet = await fillingIn(page);
-      await expect(sheet.getByRole('button', { name: 'Draft' })).toBeVisible();
+      await expect(sheet.getByRole('button', { name: 'Generate', exact: true })).toBeVisible();
       await expect(sheet.getByRole('button', { name: 'Find' })).toBeVisible();
     },
   },
@@ -1106,7 +1146,7 @@ group('GAMES_STATES', [
     open: async (page) => {
       await answer(page, 'DraftWriteUp', { draftWriteUp: { sections: LOST_CITIES_DRAFT } });
       const sheet = await fillingIn(page);
-      await sheet.getByRole('button', { name: 'Draft' }).click();
+      await sheet.getByRole('button', { name: 'Generate', exact: true }).click();
       const check = page.getByRole('dialog', { name: 'Write-up: Lost Cities' }).getByText(/^Check:/);
       await page.getByRole('dialog', { name: 'Write-up: Lost Cities' }).getByRole('button', { name: 'Edit' }).click();
       await expect(check).toBeVisible();
@@ -1120,7 +1160,7 @@ group('GAMES_STATES', [
       await answer(page, 'DraftWriteUp', { draftWriteUp: { sections: LOST_CITIES_DRAFT } });
       await answer(page, 'ToolIdeas', { toolIdeas: LOST_CITIES_IDEAS });
       const sheet = await fillingIn(page);
-      await sheet.getByRole('button', { name: 'Draft' }).click();
+      await sheet.getByRole('button', { name: 'Generate', exact: true }).click();
       await page.getByRole('dialog', { name: 'Write-up: Lost Cities' }).getByRole('button', { name: 'Edit' }).click();
       const ideas = page.getByRole('dialog', { name: 'Write-up: Lost Cities' }).getByRole('region', {
         name: 'Ideas for tools',
@@ -1143,7 +1183,7 @@ group('GAMES_STATES', [
         refusal(429, 'SPEND_LIMIT', "Claude's spend cap is reached, so there are no drafts until it resets."),
       );
       const sheet = await fillingIn(page);
-      await sheet.getByRole('button', { name: 'Draft' }).click();
+      await sheet.getByRole('button', { name: 'Generate', exact: true }).click();
       await expect(sheet.getByRole('alert')).toBeVisible();
     },
   },
@@ -1153,7 +1193,7 @@ group('GAMES_STATES', [
     open: async (page) => {
       await answer(page, 'DraftWriteUp', { draftWriteUp: { sections: LOST_CITIES_DRAFT } });
       const sheet = await fillingIn(page);
-      await sheet.getByRole('button', { name: 'Draft' }).click();
+      await sheet.getByRole('button', { name: 'Generate', exact: true }).click();
       await expect(page.getByRole('button', { name: 'Discard draft' })).toBeVisible();
     },
   },
@@ -1273,7 +1313,16 @@ group('SETUP', [
     name: 'rules-setup-count',
     open: async (page) => {
       await page.goto('/rules/catan?p=4');
-      await page.getByRole('button', { name: 'Players: 4. Change' }).click();
+      await page.getByRole('button', { name: 'Setup', exact: true }).click();
+      await expect(page.getByRole('region', { name: 'Setup for Catan' })).toBeVisible();
+      await firstPageDrawn(page);
+    },
+  },
+  {
+    // Catan opened with no count anywhere: the card asks by itself.
+    name: 'rules-setup-asks',
+    open: async (page) => {
+      await page.goto('/rules/catan');
       await expect(page.getByRole('group', { name: 'Players' })).toBeVisible();
       await firstPageDrawn(page);
     },
@@ -1327,11 +1376,29 @@ group('MORE', [
     },
   },
   {
+    // The desktop's Players pill with its number pad open; the phone has no pad of ours (iOS's own keypad types the
+    // count), so its shot is the Filters sheet with the Players box focused.
+    name: 'players-pad',
+    open: async (page) => {
+      await page.goto('/');
+      await collectionIn(page);
+      const phone = (page.viewportSize()?.width ?? 0) <= 520;
+      if (phone) {
+        await page.getByRole('button', { name: /^Filters/ }).click();
+        await expect(page.getByRole('dialog', { name: 'Filters' })).toBeVisible();
+        await page.getByRole('textbox', { name: 'Number of players' }).focus();
+        return;
+      }
+      await page.getByRole('textbox', { name: 'Number of players' }).click();
+      await expect(page.getByRole('group', { name: 'Number of players pad' })).toBeVisible();
+    },
+  },
+  {
     name: 'details-open',
     open: async (page) => {
       await page.goto('/');
-      await page.getByRole('button', { name: 'Show details for Catan' }).click();
-      const rules = page.getByRole('link', { name: 'Play Catan' });
+      await page.getByRole('button', { name: 'More about Catan' }).click();
+      const rules = page.getByRole('dialog').getByRole('link', { name: 'Play Catan' });
       await expect(rules).toBeVisible();
       await rules.scrollIntoViewIfNeeded();
     },
@@ -1355,10 +1422,34 @@ group('MORE', [
     name: 'rules-chat',
     open: async (page) => {
       await page.goto('/rules/catan');
-      await page.getByRole('button', { name: 'AI Rules Assistant' }).click();
+      await page.getByRole('button', { name: 'Rule Helper' }).click();
       await page.getByPlaceholder('Ask a rules question...').fill('What happens when a 7 is rolled?');
       await page.getByRole('button', { name: 'Send' }).click();
       await expect(page.getByText(CHAT_ANSWER.replace(/\*\*/g, ''))).toBeVisible();
+      await firstPageDrawn(page);
+    },
+  },
+  {
+    name: 'card-deck-players-popup',
+    open: async (page) => {
+      await page.goto('/rules/card-deck');
+      await expect(page.getByRole('dialog', { name: 'How many are playing?' })).toBeVisible();
+    },
+  },
+  {
+    name: 'card-deck-overview',
+    open: async (page) => {
+      await saveCount(page, 'card-deck', 5);
+      await page.goto('/rules/card-deck');
+      await expect(page.getByRole('button', { name: 'Change: 5 players' })).toBeVisible();
+    },
+  },
+  {
+    name: 'card-deck-game',
+    open: async (page) => {
+      await saveCount(page, 'card-deck.hearts', 4);
+      await page.goto('/rules/card-deck/hearts');
+      await expect(page.getByRole('button', { name: 'Change: 4 players' })).toBeVisible();
       await firstPageDrawn(page);
     },
   },
@@ -1367,7 +1458,7 @@ group('MORE', [
     open: async (page) => {
       await page.goto('/rules/hogwarts-battle');
       await page.getByText('House rules').click();
-      await expect(page.getByRole('link', { name: /Monster Box 1/ })).toBeVisible();
+      await expect(page.getByRole('term').filter({ hasText: 'Altered villain setup' })).toBeVisible();
       await firstPageDrawn(page);
     },
   },
@@ -1375,6 +1466,7 @@ group('MORE', [
     name: 'score-ticket-to-ride',
     open: async (page) => {
       await page.goto('/score/ticket-to-ride');
+      await page.getByRole('button', { name: 'Start' }).click();
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     },
   },
@@ -1383,7 +1475,7 @@ group('MORE', [
     open: async (page) => {
       await page.goto('/score/love-letter');
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-      await page.getByRole('button', { name: 'Add a player' }).click();
+      await page.getByRole('button', { name: 'More players' }).click();
       await page.getByLabel('Player 1 name').fill('Ana');
     },
   },
@@ -1490,6 +1582,7 @@ group('MORE', [
       await page.goto('/score/card-deck/hearts');
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       for (const [i, name] of ['Ana', 'Ben', 'Cy'].entries()) await page.getByLabel(`Player ${i + 1} name`).fill(name);
+      await page.getByRole('button', { name: 'Start' }).click();
       await page.getByRole('spinbutton', { name: 'Ana' }).fill('13');
       await page.getByRole('spinbutton', { name: 'Ben' }).fill('9');
       await page.getByRole('spinbutton', { name: 'Cy' }).fill('4');

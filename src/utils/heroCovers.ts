@@ -37,18 +37,19 @@ export const STILL_COUNT = FAVOURITES.length;
 /**
  * Seconds each cover takes to pass, so the row moves at one calm speed
  * whatever its length: the lap is this times the number of covers. About
- * 50px a second at the desktop size; a 40-second lap of 30 covers was
- * twice that and read as busy.
+ * 38px a second at the desktop size (three quarters of the 50px a second
+ * it was, which still read as busy).
  */
-export const SECONDS_PER_COVER = 2.4;
+export const SECONDS_PER_COVER = 3.2;
 
 /**
  * Box art in the site's own storage (#384), which the service worker saves
  * once the games answer is in, so it shows offline (see wantCovers): a file
- * under art/, at the store or on this site. Not a link to another server.
+ * under art/, at the store or on this site, or an icon the site draws
+ * itself (the Card Deck's). Not a link to another server.
  */
 const bundled = (img: string | undefined): img is string =>
-  img !== undefined && /^(https:\/\/[^/]+)?\/art\/[^/]+\.webp$/.test(img);
+  img !== undefined && /^((https:\/\/[^/]+)?\/art\/[^/]+\.webp|\/deck-icons\/[^/]+\.svg)$/.test(img);
 
 /**
  * Every game in the collection with its art served from this site, the

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
-import { test, expect } from './fixtures';
-import { SCENARIOS, collectionIn, prepare, shoot } from './visual';
+import { test } from './fixtures';
+import { SCENARIOS, prepare, shoot } from './visual';
 
 // Every screen, in both themes (dark first), on the desktop and on the
 // iPhone: the visual-* projects in playwright.config.ts both run this one
@@ -21,12 +21,3 @@ for (const theme of ['dark', 'light'] as const) {
     }
   });
 }
-
-test("the toggle's dark theme", async ({ page }) => {
-  await prepare(page, 'light');
-  await page.goto('/');
-  await collectionIn(page);
-  await page.getByRole('radio', { name: 'Dark' }).click();
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
-  await shoot(page, 'home-toggled-dark');
-});

@@ -3,7 +3,7 @@
 // sheet reads them as an EditTarget and the server tells them apart by
 // status. Pure: nothing here touches the network or the clock.
 
-import type { Game, KeywordId, WishlistItem } from '../data/types';
+import type { Award, Game, KeywordId, WishlistItem } from '../data/types';
 
 /** Where a game lives, as the sheet's switch says it. */
 export type Place = 'wanted' | 'arriving' | 'owned';
@@ -37,9 +37,13 @@ export interface EditTarget {
   arriving: string;
   /** Whether it has a published write-up. */
   hasWriteUp: boolean;
+  /** The published write-up's sections, for the Descriptions row to open; empty for none. */
+  writeUp: { heading: string; body: string }[];
   /** Its rulebook's address, once it has one. */
   rules?: string;
   rulesBytes?: number;
+  /** Its honours, BoardGameGeek's and the owner's own (`own`), as the games query answers. */
+  awards: Award[];
 }
 
 /** The short end of a playing time label ("30–45 min" is 30), or the long end when it names one number. */
@@ -66,8 +70,10 @@ export function fromWishlist(item: WishlistItem): EditTarget {
     ...(item.img ? { img: item.img } : {}),
     arriving: '',
     hasWriteUp: (item.detail?.length ?? 0) > 0,
+    writeUp: item.detail ?? [],
     ...(item.rules ? { rules: item.rules } : {}),
     ...(item.rulesBytes === undefined ? {} : { rulesBytes: item.rulesBytes }),
+    awards: item.awards,
   };
 }
 
@@ -87,8 +93,10 @@ export function fromGame(game: Game): EditTarget {
     ...(game.img ? { img: game.img } : {}),
     arriving: game.arriving ?? '',
     hasWriteUp: game.detail.length > 0,
+    writeUp: game.detail,
     ...(game.rules ? { rules: game.rules } : {}),
     ...(game.rulesBytes === undefined ? {} : { rulesBytes: game.rulesBytes }),
+    awards: game.awards ?? [],
   };
 }
 

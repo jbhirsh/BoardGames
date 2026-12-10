@@ -1,7 +1,19 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { screen, fireEvent, within } from '@testing-library/react';
 import RoundScorePad from '../components/RoundScorePad';
+import { mountPad } from './helpers/startPad';
+import { TEAM_TEXT } from '../components/timerClasses';
 import type { CardGameId } from '../data/scoreCalculators';
+
+// The pads ask through useConfirm (a sheet); these tests are about what each pad asks and does with the answer, so the sheet is answered by window.confirm's spy. The sheet itself is ConfirmSheet.test.tsx's.
+vi.mock('../components/ConfirmSheet', () => ({
+  useConfirm: () => ({
+    ask: (a: { title: string; run: () => void }) => {
+      if (window.confirm(a.title)) a.run();
+    },
+    dialog: null,
+  }),
+}));
 
 // The pad's own behaviour, mounted on its own (ScoreCalculatorPage's tests
 // reach it through the router, scorePads.test.tsx through each game's flow).
@@ -10,7 +22,7 @@ const KEY = (game: CardGameId) => `gameroom:score:${game}`;
 const seed = (game: CardGameId, names: string[], rounds: unknown[]) =>
   localStorage.setItem(KEY(game), JSON.stringify({ names, rounds }));
 const saved = (game: CardGameId) =>
-  JSON.parse(localStorage.getItem(KEY(game))!) as { names: string[]; rounds: unknown[] };
+  JSON.parse(localStorage.getItem(KEY(game))!) as { names: string[]; rounds: unknown[]; started: boolean };
 
 const box = (name: string | RegExp) => screen.getByRole('spinbutton', { name }) as HTMLInputElement;
 const type = (name: string | RegExp, value: string) => fireEvent.change(box(name), { target: { value } });
@@ -23,7 +35,7 @@ const live = () => document.querySelector('[aria-live="polite"]')!.textContent;
 const heading = () => screen.getByRole('heading', { level: 2 }).textContent;
 const status = () => within(standings()).getByRole('status').textContent;
 const standings = () => screen.getByRole('region', { name: 'Standings' });
-const summary = () => document.querySelector('summary')!.textContent;
+const setup = { start: false };
 
 beforeEach(() => localStorage.clear());
 afterEach(() => vi.restoreAllMocks());
@@ -31,7 +43,7 @@ afterEach(() => vi.restoreAllMocks());
 describe('RoundScorePad: opening a round to fix loads it back into the form', () => {
   it('Uno: the one who went out is pressed and the others hold their points, the winner own box empty', () => {
     seed('uno', ['Ana', 'Ben', 'Cy'], [{ game: 'uno', out: 0, hands: [0, 30, 10] }]);
-    render(<RoundScorePad game="uno" />);
+    mountPad(<RoundScorePad game="uno" />);
     press('Fix round 1');
     expect(live()).toBe('Editing round 1.');
     expect(heading()).toBe('Fix round 1');
@@ -49,13 +61,13 @@ describe('RoundScorePad: opening a round to fix loads it back into the form', ()
   });
 
   it("Uno and Rummy each say how their cards count, and Rummy's isn't Uno's", () => {
-    const { unmount } = render(<RoundScorePad game="uno" />);
+    const { unmount } = mountPad(<RoundScorePad game="uno" />);
     press('Player 1', group('Who went out?'));
     expect(screen.getByText(/^Points left in each hand:/).textContent).toBe(
       'Points left in each hand: number cards their face value, Draw Two, Reverse and Skip 20, Wilds 50.',
     );
     unmount();
-    render(<RoundScorePad game="rummy" />);
+    mountPad(<RoundScorePad game="rummy" />);
     press('Player 1', group('Who went out?'));
     expect(screen.getByText(/^Points left in each hand:/).textContent).toBe(
       'Points left in each hand: face cards 10, aces 1, the rest their face value.',
@@ -63,7 +75,7 @@ describe('RoundScorePad: opening a round to fix loads it back into the form', ()
   });
 
   it('Uno: nothing to enter until someone has gone out, and the pad is not the other games', () => {
-    render(<RoundScorePad game="uno" />);
+    mountPad(<RoundScorePad game="uno" />);
     expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
     expect(screen.queryByText(/^Points left in each hand/)).not.toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Did anyone shoot the moon?' })).not.toBeInTheDocument();
@@ -79,7 +91,7 @@ describe('RoundScorePad: opening a round to fix loads it back into the form', ()
         { game: 'hearts', moon: 1, taken: [0, 0, 0] },
       ],
     );
-    render(<RoundScorePad game="hearts" />);
+    mountPad(<RoundScorePad game="hearts" />);
     press('Fix hand 1');
     expect([box('Ana').value, box('Ben').value, box('Cy').value]).toEqual(['10', '6', '10']);
     const moon = group('Did anyone shoot the moon?');
@@ -99,7 +111,7 @@ describe('RoundScorePad: opening a round to fix loads it back into the form', ()
 
   it("Golf: each hole's score comes back, minus included", () => {
     seed('golf', ['Ana', 'Ben'], [{ game: 'golf', scores: [3, -2] }]);
-    render(<RoundScorePad game="golf" />);
+    mountPad(<RoundScorePad game="golf" />);
     press('Fix hole 1');
     expect(heading()).toBe('Fix hole 1');
     expect([box('Ana').value, box('Ben').value]).toEqual(['3', '-2']);
@@ -107,7 +119,7 @@ describe('RoundScorePad: opening a round to fix loads it back into the form', ()
 
   it("Spades: each player's bid and tricks come back", () => {
     seed('spades', ['Ana', 'Ben', 'Cy', 'Di'], [{ game: 'spades', bids: [3, 2, 4, 1], tricks: [4, 3, 3, 3] }]);
-    render(<RoundScorePad game="spades" />);
+    mountPad(<RoundScorePad game="spades" />);
     press('Fix hand 1');
     expect(['Ana', 'Ben', 'Cy', 'Di'].map((n) => box(`${n} bid`).value)).toEqual(['3', '2', '4', '1']);
     expect(['Ana', 'Ben', 'Cy', 'Di'].map((n) => box(`${n} tricks`).value)).toEqual(['4', '3', '3', '3']);
@@ -115,7 +127,7 @@ describe('RoundScorePad: opening a round to fix loads it back into the form', ()
 
   it('Euchre: who chose trump, their tricks and the going alone come back', () => {
     seed('euchre', ['Us', 'Them'], [{ game: 'euchre', makers: 1, tricks: 4, alone: true }]);
-    render(<RoundScorePad game="euchre" />);
+    mountPad(<RoundScorePad game="euchre" />);
     press('Fix hand 1');
     expect(pressed('Them', group('Who chose trump?'))).toBe('true');
     expect(pressed('Us', group('Who chose trump?'))).toBe('false');
@@ -127,7 +139,7 @@ describe('RoundScorePad: opening a round to fix loads it back into the form', ()
 
 describe('RoundScorePad: what a round is saved as', () => {
   it('Uno stores the one out with a zero hand, whatever was typed for them first', () => {
-    render(<RoundScorePad game="uno" />);
+    mountPad(<RoundScorePad game="uno" />);
     const who = group('Who went out?');
     press('Player 1', who);
     type('Player 2', '15');
@@ -138,7 +150,7 @@ describe('RoundScorePad: what a round is saved as', () => {
   });
 
   it('Hearts stores a moon shot as zeros for everyone, whatever was typed', () => {
-    render(<RoundScorePad game="hearts" />);
+    mountPad(<RoundScorePad game="hearts" />);
     type('Player 1', '5');
     press('Player 2', group('Did anyone shoot the moon?'));
     press('Add hand 1');
@@ -146,7 +158,7 @@ describe('RoundScorePad: what a round is saved as', () => {
   });
 
   it('Golf waits for every score, zero included', () => {
-    render(<RoundScorePad game="golf" />);
+    mountPad(<RoundScorePad game="golf" />);
     type('Player 1', '4');
     expect(screen.getByRole('button', { name: 'Add hole 1' })).toBeDisabled();
     expect(screen.getByText("Enter every player's score, 0 included.")).toBeInTheDocument();
@@ -157,7 +169,7 @@ describe('RoundScorePad: what a round is saved as', () => {
 
   it('a first round says it was added, a later one its own number, a fixed one that it was saved', () => {
     seed('uno', ['Ana', 'Ben'], [{ game: 'uno', out: 0, hands: [0, 5] }]);
-    render(<RoundScorePad game="uno" />);
+    mountPad(<RoundScorePad game="uno" />);
     press('Ben', group('Who went out?'));
     type('Ana', '9');
     press('Add round 2');
@@ -182,7 +194,7 @@ describe('RoundScorePad: what a round is saved as', () => {
   });
 
   it('shows the form for the next round, emptied, after one is added', () => {
-    render(<RoundScorePad game="golf" />);
+    mountPad(<RoundScorePad game="golf" />);
     type('Player 1', '4');
     type('Player 2', '6');
     press('Add hole 1');
@@ -195,7 +207,7 @@ describe('RoundScorePad: what a round is saved as', () => {
 describe('RoundScorePad: leaving a fix', () => {
   const open = () => {
     seed('golf', ['Ana', 'Ben'], [{ game: 'golf', scores: [3, 5] }]);
-    render(<RoundScorePad game="golf" />);
+    mountPad(<RoundScorePad game="golf" />);
     press('Fix hole 1');
   };
 
@@ -229,20 +241,23 @@ describe('RoundScorePad: leaving a fix', () => {
     open();
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     press('New game');
-    expect(confirm).toHaveBeenCalledWith('Clear every round and start a new game? The players stay.');
-    expect(saved('golf').rounds).toEqual([]);
-    expect(live()).toBe('New game started.');
+    expect(confirm).toHaveBeenCalledWith('Start a new game?');
+    expect(saved('golf')).toEqual({ names: ['Ana', 'Ben'], rounds: [], started: false });
+    // Back to the setup: the names are kept, and Start begins the new game on an empty form.
+    expect(screen.getByRole('textbox', { name: 'Player 1 name' })).toHaveValue('Ana');
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+    press('Start');
     expect(heading()).toBe('Hole 1');
     expect(box('Ana').value).toBe('');
-    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+    expect(live()).toBe('');
   });
 
   it('a new game with no rounds asks nothing', () => {
     const confirm = vi.spyOn(window, 'confirm');
-    render(<RoundScorePad game="golf" />);
+    mountPad(<RoundScorePad game="golf" />);
     press('New game');
     expect(confirm).not.toHaveBeenCalled();
-    expect(live()).toBe('New game started.');
+    expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
   });
 
   it('opening a fix takes the reader to the form heading and focuses it, and nothing does so before', () => {
@@ -251,7 +266,7 @@ describe('RoundScorePad: leaving a fix', () => {
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { value: scrollIntoView, configurable: true });
     try {
       seed('golf', ['Ana', 'Ben'], [{ game: 'golf', scores: [3, 5] }]);
-      render(<RoundScorePad game="golf" />);
+      mountPad(<RoundScorePad game="golf" />);
       expect(scrollIntoView).not.toHaveBeenCalled();
       expect(focus).not.toHaveBeenCalled();
       press('Fix hole 1');
@@ -268,10 +283,11 @@ describe('RoundScorePad: leaving a fix', () => {
 
 describe('RoundScorePad: a saved game that is not one this pad could have written is ignored', () => {
   const fresh = (game: CardGameId) => JSON.parse(localStorage.getItem(KEY(game))!) as { names: string[] };
+  const freshUno = { names: ['Player 1', 'Player 2'], rounds: [], started: false };
 
   it('Euchre holds exactly two partnerships', () => {
     seed('euchre', ['A', 'B', 'C'], []);
-    render(<RoundScorePad game="euchre" />);
+    mountPad(<RoundScorePad game="euchre" />);
     expect(fresh('euchre').names).toEqual(['Team 1', 'Team 2']);
   });
 
@@ -281,7 +297,7 @@ describe('RoundScorePad: a saved game that is not one this pad could have writte
       Array.from({ length: 11 }, (_, i) => `P${i}`),
       [],
     );
-    render(<RoundScorePad game="uno" />);
+    mountPad(<RoundScorePad game="uno" />);
     expect(fresh('uno').names).toEqual(['Player 1', 'Player 2']);
   });
 
@@ -294,43 +310,59 @@ describe('RoundScorePad: a saved game that is not one this pad could have writte
         { game: 'uno', out: 7, hands: [0, 5] },
       ],
     );
-    render(<RoundScorePad game="uno" />);
-    expect(saved('uno')).toEqual({ names: ['Player 1', 'Player 2'], rounds: [] });
+    mountPad(<RoundScorePad game="uno" />, setup);
+    expect(saved('uno')).toEqual(freshUno);
   });
 
   it('a saved game that is valid is loaded, its players named and its rounds kept', () => {
     seed('hearts', ['Ana', 'Ben', 'Cy', 'Di'], [{ game: 'hearts', moon: null, taken: [10, 6, 10, 0] }]);
-    render(<RoundScorePad game="hearts" />);
-    expect(summary()).toBe('PlayersAna, Ben, Cy, Di');
+    mountPad(<RoundScorePad game="hearts" />);
+    expect(
+      within(standings())
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['Ana 10', 'Ben 6', 'Cy 10', 'Di 0']);
     expect(screen.getAllByRole('row')).toHaveLength(3);
+  });
+
+  it('a game saved before Start existed is in play once it has a round, and not before', () => {
+    seed('golf', ['Ana', 'Ben'], [{ game: 'golf', scores: [3, 5] }]);
+    const played = mountPad(<RoundScorePad game="golf" />, setup);
+    expect(screen.queryByRole('button', { name: 'Start' })).not.toBeInTheDocument();
+    played.unmount();
+    seed('golf', ['Ana', 'Ben'], []);
+    mountPad(<RoundScorePad game="golf" />, setup);
+    expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
   });
 });
 
 describe('RoundScorePad: the players', () => {
   it('names a player whose name is cleared by their seat, a partnership as a team', () => {
-    const { unmount } = render(<RoundScorePad game="hearts" />);
+    const { unmount } = mountPad(<RoundScorePad game="hearts" />, setup);
     fireEvent.change(screen.getByRole('textbox', { name: 'Player 2 name' }), { target: { value: '  ' } });
-    expect(summary()).toBe('PlayersPlayer 1, Player 2, Player 3');
+    press('Start');
+    expect(standing(1)).toHaveTextContent('Player 2 0');
     unmount();
-    render(<RoundScorePad game="euchre" />);
+    mountPad(<RoundScorePad game="euchre" />, setup);
     fireEvent.change(screen.getByRole('textbox', { name: 'Partnership 2 name' }), { target: { value: '' } });
-    expect(summary()).toBe('PartnershipsTeam 1, Team 2');
-    expect(within(standings()).getAllByRole('listitem')[1]).toHaveTextContent('Team 20');
+    press('Start');
+    expect(standing(1)).toHaveTextContent('Team 2 0');
   });
 
   it("calls Euchre's setup Partnerships, the others Players, and Spades' four by their seats", () => {
-    const { unmount } = render(<RoundScorePad game="euchre" />);
-    expect(summary()).toMatch(/^Partnerships/);
+    const { unmount } = mountPad(<RoundScorePad game="euchre" />, setup);
+    expect(screen.getByRole('region', { name: 'Partnerships' })).toBeInTheDocument();
     unmount();
-    render(<RoundScorePad game="spades" />);
-    expect(summary()).toMatch(/^Players/);
+    mountPad(<RoundScorePad game="spades" />, setup);
+    expect(screen.getByRole('region', { name: 'Players' })).toBeInTheDocument();
     expect(screen.getByText('Partners sit opposite: players 1 and 3 against 2 and 4.')).toBeInTheDocument();
   });
 
   it('adds a player named for their seat, and the form has a box for them', () => {
-    render(<RoundScorePad game="golf" />);
-    press('+ Add player');
+    mountPad(<RoundScorePad game="golf" />, setup);
+    press('More players');
     expect(screen.getByRole('textbox', { name: 'Player 3 name' })).toHaveValue('Player 3');
+    press('Start');
     type('Player 1', '1');
     type('Player 2', '2');
     type('Player 3', '5');
@@ -341,10 +373,11 @@ describe('RoundScorePad: the players', () => {
   });
 
   it('takes a player away, and the form has a box for each of those who are left', () => {
-    render(<RoundScorePad game="golf" />);
-    press('+ Add player');
-    press('Remove Player 3');
+    mountPad(<RoundScorePad game="golf" />, setup);
+    press('More players');
+    press('Fewer players');
     expect(screen.queryByRole('textbox', { name: 'Player 3 name' })).not.toBeInTheDocument();
+    press('Start');
     type('Player 1', '1');
     type('Player 2', '2');
     expect(screen.getByRole('button', { name: 'Add hole 1' })).toBeEnabled();
@@ -353,87 +386,86 @@ describe('RoundScorePad: the players', () => {
   });
 
   it('offers removal only above the fewest players, and adding only below the most', () => {
-    const { unmount } = render(<RoundScorePad game="hearts" />);
+    const { unmount } = mountPad(<RoundScorePad game="hearts" />, setup);
     // Hearts: 3 to 5. At 3 nobody can be removed, at 5 nobody can be added.
-    expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument();
-    press('+ Add player');
-    expect(screen.getAllByRole('button', { name: /^Remove / })).toHaveLength(4);
-    press('+ Add player');
-    expect(screen.getAllByRole('button', { name: /^Remove / })).toHaveLength(5);
-    expect(screen.queryByRole('button', { name: '+ Add player' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Fewer players' })).toBeDisabled();
+    press('More players');
+    expect(screen.getByRole('button', { name: 'Fewer players' })).toBeEnabled();
+    press('More players');
+    expect(screen.getByRole('button', { name: 'More players' })).toBeDisabled();
     unmount();
-    render(<RoundScorePad game="uno" />);
-    expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument();
+    mountPad(<RoundScorePad game="uno" />, setup);
+    expect(screen.getByRole('button', { name: 'Fewer players' })).toBeDisabled();
   });
 
-  it('takes neither away nor adds one once a round is in, saying so, and for teams never says it', () => {
-    seed('hearts', ['Ana', 'Ben', 'Cy', 'Di'], [{ game: 'hearts', moon: null, taken: [10, 6, 10, 0] }]);
-    const { unmount } = render(<RoundScorePad game="hearts" />);
-    expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '+ Add player' })).not.toBeInTheDocument();
-    expect(screen.getByText('Players can be added or removed before the first hand.')).toBeInTheDocument();
+  it('locks the names in at Start: no box, no removal, no adding, for teams as for players', () => {
+    const { unmount } = mountPad(<RoundScorePad game="hearts" />, setup);
+    press('More players');
+    press('Start');
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Fewer players/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'More players' })).not.toBeInTheDocument();
+    expect(within(standings()).getAllByRole('listitem')).toHaveLength(4);
     unmount();
-    localStorage.clear();
-    const spades = render(<RoundScorePad game="spades" />);
-    expect(screen.queryByText(/can be added or removed/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '+ Add player' })).not.toBeInTheDocument();
-    spades.unmount();
-    seed('spades', ['A', 'B', 'C', 'D'], [{ game: 'spades', bids: [3, 2, 4, 1], tricks: [4, 3, 3, 3] }]);
-    render(<RoundScorePad game="spades" />);
-    expect(screen.queryByText(/can be added or removed/)).not.toBeInTheDocument();
-  });
-
-  it('says nothing of adding players before a first round is in', () => {
-    render(<RoundScorePad game="hearts" />);
-    expect(screen.queryByText(/can be added or removed/)).not.toBeInTheDocument();
+    mountPad(<RoundScorePad game="spades" />, setup);
+    expect(screen.queryByRole('button', { name: /^Fewer players/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'More players' })).not.toBeInTheDocument();
   });
 });
 
 describe('RoundScorePad: the standings and how the game stands', () => {
-  it('crowns no one before a round is in, then the leader', () => {
-    const { unmount } = render(<RoundScorePad game="uno" />);
+  it('crowns no one while the game is on, only the winner once it is over', () => {
+    const { unmount } = mountPad(<RoundScorePad game="uno" />);
     expect(
       within(standings())
         .getAllByRole('listitem')
-        .some((li) => li.classList.contains('sc-win')),
+        .some((li) => li.firstElementChild!.classList.contains('sc-win')),
     ).toBe(false);
     unmount();
     seed('uno', ['Ana', 'Ben'], [{ game: 'uno', out: 1, hands: [8, 0] }]);
-    render(<RoundScorePad game="uno" />);
+    const ahead = mountPad(<RoundScorePad game="uno" />);
+    expect(
+      within(standings())
+        .getAllByRole('listitem')
+        .some((li) => li.firstElementChild!.classList.contains('sc-win')),
+    ).toBe(false);
+    ahead.unmount();
+    localStorage.clear();
+    seed('uno', ['Ana', 'Ben'], [{ game: 'uno', out: 1, hands: [500, 0] }]);
+    mountPad(<RoundScorePad game="uno" />);
     const [ana, ben] = within(standings()).getAllByRole('listitem');
-    expect(ana).not.toHaveClass('sc-win');
-    expect(ben).toHaveClass('sc-win');
+    expect(ana.firstElementChild).not.toHaveClass('sc-win');
+    expect(ben.firstElementChild).toHaveClass('sc-win');
   });
 
-  it('says how the game is won, then how far a game of rounds has got, with no stray space', () => {
-    const { unmount } = render(<RoundScorePad game="golf" />);
-    expect(status()).toBe('9 holes; the lowest total wins.');
+  it('says only how far a game of rounds has got, never how it is won (the scoring rules do)', () => {
+    const { unmount } = mountPad(<RoundScorePad game="golf" />);
+    expect(within(standings()).queryByRole('status')).not.toBeInTheDocument();
     unmount();
     seed('golf', ['Ana', 'Ben'], [{ game: 'golf', scores: [3, 5] }]);
-    const golf = render(<RoundScorePad game="golf" />);
-    expect(status()).toBe('9 holes; the lowest total wins. 1 of 9 played.');
+    const golf = mountPad(<RoundScorePad game="golf" />);
+    expect(status()).toBe('1 of 9 played.');
     golf.unmount();
     seed('hearts', ['Ana', 'Ben', 'Cy'], [{ game: 'hearts', moon: null, taken: [10, 6, 10] }]);
-    render(<RoundScorePad game="hearts" />);
-    expect(status()).toBe('First to 100; then the lowest score wins.');
+    mountPad(<RoundScorePad game="hearts" />);
+    expect(within(standings()).queryByRole('status')).not.toBeInTheDocument();
   });
 
-  it('says who won once the game is over, and offers a new game there only when not fixing a round', () => {
+  it('says who won once the game is over, with Undo and New game below, Undo gone while fixing a round', () => {
     seed('uno', ['Ana', 'Ben'], [{ game: 'uno', out: 0, hands: [0, 500] }]);
-    render(<RoundScorePad game="uno" />);
+    mountPad(<RoundScorePad game="uno" />);
     expect(status()).toBe('Ana wins.500');
-    expect(screen.getAllByRole('button', { name: 'New game' })).toHaveLength(2);
-    expect(within(standings()).getByRole('button', { name: 'New game' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'New game' })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Undo last round' })).toBeInTheDocument();
     press('Fix round 1');
     expect(screen.getAllByRole('button', { name: 'New game' })).toHaveLength(1);
-    expect(within(standings()).queryByRole('button', { name: 'New game' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Undo last round' })).not.toBeInTheDocument();
   });
 });
 
 describe('RoundScorePad: the form of each game', () => {
   it('Hearts: the moon choice starts on No, and No comes back to the boxes', () => {
-    render(<RoundScorePad game="hearts" />);
+    mountPad(<RoundScorePad game="hearts" />);
     const moon = group('Did anyone shoot the moon?');
     expect(pressed('No', moon)).toBe('true');
     expect(pressed('Player 1', moon)).toBe('false');
@@ -450,7 +482,7 @@ describe('RoundScorePad: the form of each game', () => {
 
   it('only Hearts asks about the moon, only Euchre who chose trump, and Golf and Spades neither', () => {
     for (const game of ['uno', 'golf', 'spades'] as const) {
-      const { unmount } = render(<RoundScorePad game={game} />);
+      const { unmount } = mountPad(<RoundScorePad game={game} />);
       expect(screen.queryByRole('group', { name: 'Did anyone shoot the moon?' })).not.toBeInTheDocument();
       expect(screen.queryByRole('group', { name: 'Who chose trump?' })).not.toBeInTheDocument();
       if (game !== 'uno') expect(screen.queryByRole('group', { name: 'Who went out?' })).not.toBeInTheDocument();
@@ -459,20 +491,20 @@ describe('RoundScorePad: the form of each game', () => {
   });
 
   it('keeps each box to what it can hold: no minus, and the most a hand can have', () => {
-    const uno = render(<RoundScorePad game="uno" />);
+    const uno = mountPad(<RoundScorePad game="uno" />);
     press('Player 1', group('Who went out?'));
     type('Player 2', '-5');
     expect(box('Player 2').value).toBe('0');
     type('Player 2', '5000');
     expect(box('Player 2').value).toBe('999');
     uno.unmount();
-    const hearts = render(<RoundScorePad game="hearts" />);
+    const hearts = mountPad(<RoundScorePad game="hearts" />);
     type('Player 1', '-4');
     expect(box('Player 1').value).toBe('0');
     type('Player 1', '40');
     expect(box('Player 1').value).toBe('26');
     hearts.unmount();
-    render(<RoundScorePad game="spades" />);
+    mountPad(<RoundScorePad game="spades" />);
     type('Player 1 bid', '-3');
     expect(box('Player 1 bid').value).toBe('0');
     type('Player 1 bid', '20');
@@ -486,9 +518,9 @@ describe('RoundScorePad: the form of each game', () => {
 
 describe('RoundScorePad: what is said while a Hearts hand is typed in', () => {
   it('shows nothing for the round until it can be scored', () => {
-    render(<RoundScorePad game="hearts" />);
+    mountPad(<RoundScorePad game="hearts" />);
     expect(screen.queryByText(/ · /)).not.toBeInTheDocument();
-    expect(screen.getByText('Enter the points each player took.')).toBeInTheDocument();
+    expect(screen.queryByText('Enter the points each player took.')).not.toBeInTheDocument();
     expect(screen.queryByText(/so far/)).not.toBeInTheDocument();
     type('Player 1', '0');
     expect(screen.queryByText(/so far/)).not.toBeInTheDocument();
@@ -498,7 +530,7 @@ describe('RoundScorePad: what is said while a Hearts hand is typed in', () => {
   });
 
   it('shows the score a round will make once it is complete', () => {
-    render(<RoundScorePad game="uno" />);
+    mountPad(<RoundScorePad game="uno" />);
     expect(screen.queryByText(/ · /)).not.toBeInTheDocument();
     press('Player 1', group('Who went out?'));
     type('Player 2', '12');
@@ -506,7 +538,7 @@ describe('RoundScorePad: what is said while a Hearts hand is typed in', () => {
   });
 
   it('is progress, not a warning, until the hand is 26 or the last box is in', () => {
-    render(<RoundScorePad game="hearts" />);
+    mountPad(<RoundScorePad game="hearts" />);
     type('Player 1', '10');
     expect(screen.queryByText(/These add up to/)).not.toBeInTheDocument();
     type('Player 2', '16');
@@ -517,14 +549,14 @@ describe('RoundScorePad: what is said while a Hearts hand is typed in', () => {
   });
 
   it('warns once one box holds the whole hand, with the others still empty', () => {
-    render(<RoundScorePad game="hearts" />);
+    mountPad(<RoundScorePad game="hearts" />);
     type('Player 1', '26');
     expect(screen.queryByText(/so far/)).not.toBeInTheDocument();
     expect(screen.getByText(/One player took all 26/)).toBeInTheDocument();
   });
 
   it('warns of a hand past 26 even with a box still empty', () => {
-    render(<RoundScorePad game="hearts" />);
+    mountPad(<RoundScorePad game="hearts" />);
     type('Player 1', '20');
     type('Player 2', '20');
     expect(screen.queryByText(/so far/)).not.toBeInTheDocument();
@@ -532,7 +564,7 @@ describe('RoundScorePad: what is said while a Hearts hand is typed in', () => {
   });
 
   it('says nothing of a hand so far once someone is said to have shot the moon', () => {
-    render(<RoundScorePad game="hearts" />);
+    mountPad(<RoundScorePad game="hearts" />);
     type('Player 1', '10');
     expect(screen.getByText(/so far/)).toBeInTheDocument();
     press('Player 2', group('Did anyone shoot the moon?'));
@@ -549,7 +581,7 @@ const standing = (i: number) => within(standings()).getAllByRole('listitem')[i];
 
 describe('RoundScorePad: Spades', () => {
   it('waits for every bid and every trick count, and says so until they are in', () => {
-    render(<RoundScorePad game="spades" />);
+    mountPad(<RoundScorePad game="spades" />);
     const add = () => screen.getByRole('button', { name: 'Add hand 1' });
     const missing = "Enter every bid (0 for nil) and every player's tricks.";
     expect(add()).toBeDisabled();
@@ -568,14 +600,14 @@ describe('RoundScorePad: Spades', () => {
   });
 
   it('scores the partnerships, seats 1 and 3 against 2 and 4, and keeps what it entered', () => {
-    render(<RoundScorePad game="spades" />);
+    mountPad(<RoundScorePad game="spades" />);
     fillSpades([3, 2, 4, 1], [4, 3, 3, 3]);
     expect(screen.getByText('Player 1 & Player 3 +70 · Player 2 & Player 4 +33')).toBeInTheDocument();
     expect(warnings()).toHaveLength(0);
     press('Add hand 1');
     expect(saved('spades').rounds).toEqual([{ game: 'spades', bids: [3, 2, 4, 1], tricks: [4, 3, 3, 3] }]);
-    expect(standing(0)).toHaveTextContent('Player 1 & Player 370');
-    expect(standing(1)).toHaveTextContent('Player 2 & Player 433');
+    expect(standing(0)).toHaveTextContent('Player 1 & Player 30 bags 70');
+    expect(standing(1)).toHaveTextContent('Player 2 & Player 43 bags 33');
     expect(within(standings()).getAllByRole('listitem')).toHaveLength(2);
     expect(standing(0)).toHaveTextContent('0 bags');
     expect(standing(1)).toHaveTextContent('3 bags');
@@ -587,7 +619,7 @@ describe('RoundScorePad: Spades', () => {
   });
 
   it('says 1 bag in the singular', () => {
-    render(<RoundScorePad game="spades" />);
+    mountPad(<RoundScorePad game="spades" />);
     fillSpades([3, 3, 3, 3], [4, 3, 3, 3]);
     press('Add hand 1');
     expect(standing(0)).toHaveTextContent('1 bag');
@@ -596,7 +628,7 @@ describe('RoundScorePad: Spades', () => {
   });
 
   it('warns of tricks that do not add up to 13, and still lets the hand in', () => {
-    render(<RoundScorePad game="spades" />);
+    mountPad(<RoundScorePad game="spades" />);
     fillSpades([3, 2, 4, 1], [4, 3, 3, 2]);
     expect(warnings()).toHaveLength(1);
     expect(warnings()[0]).toHaveTextContent('The tricks add up to 12. A hand has 13.');
@@ -605,7 +637,7 @@ describe('RoundScorePad: Spades', () => {
 
   it('says nothing of bags in the other games, and nothing of partners', () => {
     seed('hearts', ['Ana', 'Ben', 'Cy'], [{ game: 'hearts', moon: null, taken: [10, 6, 10] }]);
-    render(<RoundScorePad game="hearts" />);
+    mountPad(<RoundScorePad game="hearts" />);
     expect(screen.queryByText(/bag/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Partners sit opposite/)).not.toBeInTheDocument();
     expect(within(standings()).getAllByRole('listitem')).toHaveLength(3);
@@ -614,7 +646,7 @@ describe('RoundScorePad: Spades', () => {
 
 describe('RoundScorePad: Euchre', () => {
   it('asks who chose trump, then how many tricks, then enters the hand', () => {
-    render(<RoundScorePad game="euchre" />);
+    mountPad(<RoundScorePad game="euchre" />);
     const add = () => screen.getByRole('button', { name: 'Add hand 1' });
     expect(add()).toBeDisabled();
     expect(screen.getByText('Choose who chose trump.')).toBeInTheDocument();
@@ -645,12 +677,12 @@ describe('RoundScorePad: Euchre', () => {
     expect(pressed('Team 2', group('Who chose trump?'))).toBe('false');
     expect(pressed('5', group('Tricks they took'))).toBe('false');
     expect(screen.getByRole('checkbox', { name: 'One of them went alone' })).not.toBeChecked();
-    expect(standing(1)).toHaveTextContent('Team 24');
-    expect(standing(0)).toHaveTextContent('Team 10');
+    expect(standing(1)).toHaveTextContent('Team 2 4');
+    expect(standing(0)).toHaveTextContent('Team 1 0');
   });
 
   it('the makers who are euchred score nothing and the other team 2', () => {
-    render(<RoundScorePad game="euchre" />);
+    mountPad(<RoundScorePad game="euchre" />);
     press('Team 1', group('Who chose trump?'));
     press('2', group('Tricks they took'));
     expect(screen.getByText('Team 1 0 · Team 2 +2')).toBeInTheDocument();
@@ -658,50 +690,98 @@ describe('RoundScorePad: Euchre', () => {
 });
 
 describe('RoundScorePad: a saved game that cannot be read is ignored', () => {
-  const freshUno = { names: ['Player 1', 'Player 2'], rounds: [] };
+  const freshUno = { names: ['Player 1', 'Player 2'], rounds: [], started: false };
 
   it('too few players, or one that is not a name', () => {
     seed('uno', ['Ana'], []);
-    const first = render(<RoundScorePad game="uno" />);
+    const first = mountPad(<RoundScorePad game="uno" />, setup);
     expect(saved('uno')).toEqual(freshUno);
     first.unmount();
     localStorage.setItem(KEY('uno'), JSON.stringify({ names: ['Ana', 'Ben', 5], rounds: [] }));
-    render(<RoundScorePad game="uno" />);
+    mountPad(<RoundScorePad game="uno" />, setup);
     expect(saved('uno')).toEqual(freshUno);
   });
 
   it('text that is not JSON', () => {
     localStorage.setItem(KEY('uno'), '{not json');
-    render(<RoundScorePad game="uno" />);
+    mountPad(<RoundScorePad game="uno" />, setup);
     expect(saved('uno')).toEqual(freshUno);
   });
 });
 
 describe('RoundScorePad: the players, renamed', () => {
-  it('a name typed shows in the summary, the choices and the standings, for that player only', () => {
-    render(<RoundScorePad game="hearts" />);
+  it('a name typed shows in the choices and the standings, for that player only', () => {
+    mountPad(<RoundScorePad game="hearts" />, setup);
     fireEvent.change(screen.getByRole('textbox', { name: 'Player 2 name' }), { target: { value: 'Zed' } });
-    expect(summary()).toBe('PlayersPlayer 1, Zed, Player 3');
     expect(screen.getByRole('textbox', { name: 'Player 1 name' })).toHaveValue('Player 1');
     expect(screen.getByRole('textbox', { name: 'Player 2 name' })).toHaveValue('Zed');
     expect(screen.getByRole('textbox', { name: 'Player 3 name' })).toHaveValue('Player 3');
-    expect(standing(1)).toHaveTextContent('Zed0');
+    press('Start');
+    expect(standing(1)).toHaveTextContent('Zed 0');
     expect(screen.getByRole('button', { name: 'Zed', pressed: false })).toBeInTheDocument();
   });
 
-  it('is open to change before the first round, and folded away after', () => {
-    const { unmount } = render(<RoundScorePad game="golf" />);
-    expect(document.querySelector('details')!.open).toBe(true);
+  it('asks for the names before the first round, and not again once a round is in', () => {
+    const { unmount } = mountPad(<RoundScorePad game="golf" />, setup);
+    expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Standings' })).not.toBeInTheDocument();
     unmount();
     seed('golf', ['Ana', 'Ben'], [{ game: 'golf', scores: [3, 5] }]);
-    render(<RoundScorePad game="golf" />);
-    expect(document.querySelector('details')!.open).toBe(false);
+    mountPad(<RoundScorePad game="golf" />);
+    expect(screen.queryByRole('button', { name: 'Start' })).not.toBeInTheDocument();
+  });
+});
+
+describe('RoundScorePad: Undo and New game', () => {
+  it('Undo last hole takes the last round back into the form and is gone with none to take', () => {
+    mountPad(<RoundScorePad game="golf" />);
+    expect(screen.queryByRole('button', { name: 'Undo last hole' })).not.toBeInTheDocument();
+    type('Player 1', '4');
+    type('Player 2', '6');
+    press('Add hole 1');
+    type('Player 1', '1');
+    type('Player 2', '2');
+    press('Add hole 2');
+    press('Undo last hole');
+    expect(saved('golf').rounds).toEqual([{ game: 'golf', scores: [4, 6] }]);
+    expect(live()).toBe('Hole 2 taken back.');
+    expect(heading()).toBe('Hole 2');
+    expect([box('Player 1').value, box('Player 2').value]).toEqual(['1', '2']);
+    press('Undo last hole');
+    expect(saved('golf').rounds).toEqual([]);
+    expect(screen.queryByRole('button', { name: 'Undo last hole' })).not.toBeInTheDocument();
+  });
+
+  it('Undo is not offered while a round is being fixed', () => {
+    seed('golf', ['Ana', 'Ben'], [{ game: 'golf', scores: [3, 5] }]);
+    mountPad(<RoundScorePad game="golf" />);
+    expect(screen.getByRole('button', { name: 'Undo last hole' })).toBeInTheDocument();
+    press('Fix hole 1');
+    expect(screen.queryByRole('button', { name: 'Undo last hole' })).not.toBeInTheDocument();
+  });
+
+  it('Undo takes a Hearts moon shot back with its player pressed', () => {
+    seed('hearts', ['Ana', 'Ben', 'Cy'], [{ game: 'hearts', moon: 1, taken: [0, 0, 0] }]);
+    mountPad(<RoundScorePad game="hearts" />);
+    press('Undo last hand');
+    expect(pressed('Ben', group('Did anyone shoot the moon?'))).toBe('true');
+  });
+
+  it('New game keeps the names, clears the scores and asks for Start again', () => {
+    seed('golf', ['Ana', 'Ben'], [{ game: 'golf', scores: [3, 5] }]);
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    mountPad(<RoundScorePad game="golf" />);
+    press('New game');
+    expect(screen.getByRole('textbox', { name: 'Player 1 name' })).toHaveValue('Ana');
+    expect(screen.getByRole('textbox', { name: 'Player 2 name' })).toHaveValue('Ben');
+    press('Start');
+    expect(standing(0)).toHaveTextContent('Ana 0');
   });
 });
 
 describe('RoundScorePad: Golf', () => {
   it('flips a score to its minus and back from the ± button, and takes a minus where Uno does not', () => {
-    render(<RoundScorePad game="golf" />);
+    mountPad(<RoundScorePad game="golf" />);
     expect(box('Player 1')).not.toHaveAttribute('min');
     type('Player 1', '5');
     press("± Switch Player 1's sign");
@@ -716,7 +796,7 @@ describe('RoundScorePad: Golf', () => {
   });
 
   it('Uno boxes take no minus', () => {
-    render(<RoundScorePad game="uno" />);
+    mountPad(<RoundScorePad game="uno" />);
     press('Player 1', group('Who went out?'));
     expect(box('Player 2')).toHaveAttribute('min', '0');
   });
@@ -731,7 +811,7 @@ describe('RoundScorePad: Delete removes only the round being fixed', () => {
   it('the first of two leaves the second, and the second leaves the first', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     seed('golf', ['Ana', 'Ben'], rounds);
-    render(<RoundScorePad game="golf" />);
+    mountPad(<RoundScorePad game="golf" />);
     press('Fix hole 1');
     press('Delete');
     expect(saved('golf').rounds).toEqual([rounds[1]]);
@@ -743,7 +823,7 @@ describe('RoundScorePad: Delete removes only the round being fixed', () => {
   it('the second of two leaves the first', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     seed('golf', ['Ana', 'Ben'], rounds);
-    render(<RoundScorePad game="golf" />);
+    mountPad(<RoundScorePad game="golf" />);
     press('Fix hole 2');
     press('Delete');
     expect(saved('golf').rounds).toEqual([rounds[0]]);
@@ -758,11 +838,11 @@ describe('RoundScorePad: the sheet of rounds', () => {
   ];
 
   it('is not there before a round, and then names itself, its columns, its rows and its totals', () => {
-    const { unmount } = render(<RoundScorePad game="golf" />);
+    const { unmount } = mountPad(<RoundScorePad game="golf" />);
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     unmount();
     seed('golf', ['Ana', 'Ben'], rounds);
-    render(<RoundScorePad game="golf" />);
+    mountPad(<RoundScorePad game="golf" />);
     const table = screen.getByRole('table', { name: 'Scores by hole' });
     expect(
       within(table)
@@ -780,7 +860,7 @@ describe('RoundScorePad: the sheet of rounds', () => {
 
   it('marks the row being fixed, and only that one', () => {
     seed('golf', ['Ana', 'Ben'], rounds);
-    render(<RoundScorePad game="golf" />);
+    mountPad(<RoundScorePad game="golf" />);
     press('Fix hole 2');
     const rows = within(screen.getByRole('table')).getAllByRole('row');
     const marked = (row: HTMLElement) => Array.from(row.children).map((c) => c.classList.contains('bg-blue-bg'));
@@ -800,7 +880,7 @@ describe('RoundScorePad: a game that is over', () => {
         { game: 'uno', out: 1, hands: [500, 0] },
       ],
     );
-    render(<RoundScorePad game="uno" />);
+    mountPad(<RoundScorePad game="uno" />);
     expect(status()).toBe('Ana and Ben tie for the win.500');
     expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Add round/ })).not.toBeInTheDocument();
@@ -809,14 +889,19 @@ describe('RoundScorePad: a game that is over', () => {
     expect(screen.getByRole('heading', { level: 2 })).toHaveAttribute('tabindex', '-1');
   });
 
-  it('crowns the leaders with a crown, and no one before a round', () => {
+  it('shows a crown on the winner only once the game is over', () => {
     seed('uno', ['Ana', 'Ben'], [{ game: 'uno', out: 1, hands: [8, 0] }]);
-    const { unmount } = render(<RoundScorePad game="uno" />);
+    const ahead = mountPad(<RoundScorePad game="uno" />);
+    expect(standing(1).querySelector('svg')).toBeNull();
+    ahead.unmount();
+    localStorage.clear();
+    seed('uno', ['Ana', 'Ben'], [{ game: 'uno', out: 1, hands: [500, 0] }]);
+    const { unmount } = mountPad(<RoundScorePad game="uno" />);
     expect(standing(0).querySelector('svg')).toBeNull();
     expect(standing(1).querySelector('svg')).not.toBeNull();
     unmount();
     localStorage.clear();
-    render(<RoundScorePad game="uno" />);
+    mountPad(<RoundScorePad game="uno" />);
     expect(standing(0).querySelector('svg')).toBeNull();
     expect(standing(1).querySelector('svg')).toBeNull();
   });
@@ -824,16 +909,23 @@ describe('RoundScorePad: a game that is over', () => {
 
 describe('RoundScorePad: what the Add button points to', () => {
   it('names the missing line while the round cannot be added, and nothing once it can', () => {
-    render(<RoundScorePad game="hearts" />);
-    const add = screen.getByRole('button', { name: 'Add hand 1' });
+    mountPad(<RoundScorePad game="golf" />);
+    const add = screen.getByRole('button', { name: 'Add hole 1' });
     const id = add.getAttribute('aria-describedby')!;
-    expect(document.getElementById(id)).toHaveTextContent('Enter the points each player took.');
+    expect(document.getElementById(id)).toHaveTextContent("Enter every player's score, 0 included.");
     type('Player 1', '10');
+    type('Player 2', '4');
+    expect(screen.getByRole('button', { name: 'Add hole 1' })).not.toHaveAttribute('aria-describedby');
+  });
+
+  it('Hearts says nothing of what to enter: the boxes say it', () => {
+    mountPad(<RoundScorePad game="hearts" />);
+    expect(screen.getByRole('button', { name: 'Add hand 1' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Add hand 1' })).not.toHaveAttribute('aria-describedby');
   });
 
   it('a Hearts hand with every box in that falls short of 26 is warned, not called progress', () => {
-    render(<RoundScorePad game="hearts" />);
+    mountPad(<RoundScorePad game="hearts" />);
     type('Player 1', '10');
     type('Player 2', '6');
     type('Player 3', '5');
@@ -843,9 +935,22 @@ describe('RoundScorePad: what the Add button points to', () => {
   });
 
   it('a round with nothing to warn of has no notice, and a hand in progress has none either', () => {
-    render(<RoundScorePad game="hearts" />);
+    mountPad(<RoundScorePad game="hearts" />);
     expect(warnings()).toHaveLength(0);
     type('Player 1', '10');
     expect(warnings()).toHaveLength(0);
+  });
+});
+
+describe('RoundScorePad: each player in their own colour', () => {
+  it('Hearts: a box label and a moon choice carry the colour of that player card', () => {
+    mountPad(<RoundScorePad game="hearts" />);
+    const moon = group('Did anyone shoot the moon?');
+    for (const [i, n] of ['Player 1', 'Player 2', 'Player 3'].entries()) {
+      expect(screen.getByText(n, { selector: 'label' })).toHaveClass(TEAM_TEXT[i]);
+      expect(within(moon).getByText(n)).toHaveClass(TEAM_TEXT[i]);
+      expect(within(standings()).getByText(n)).toHaveClass(TEAM_TEXT[i]);
+    }
+    expect(within(moon).getByText('No')).not.toHaveClass(TEAM_TEXT[0]);
   });
 });

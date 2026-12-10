@@ -1,5 +1,5 @@
 import { useSearchParams } from 'react-router';
-import { useSavedState } from '../hooks/useSavedState';
+import { useState } from 'react';
 import {
   LONGEST_BONUS,
   ROUTE_LENGTHS,
@@ -27,10 +27,6 @@ import {
   hintClass,
   noteClass,
   removeClass,
-  segButtonClass,
-  segClass,
-  setupClass,
-  setupTitleClass,
   sharedSegButtonClass,
   tieNoteClass,
   titleNoteClass,
@@ -52,9 +48,9 @@ interface TtrPlayer extends PadPlayer {
   stations: string;
 }
 
-const MAPS: Record<TtrMap, { name: string; longest: string }> = {
-  usa: { name: 'United States', longest: 'Longest Continuous Path' },
-  europe: { name: 'Europe', longest: 'European Express' },
+const MAPS: Record<TtrMap, { longest: string }> = {
+  usa: { longest: 'Longest Continuous Path' },
+  europe: { longest: 'European Express' },
 };
 
 function blank() {
@@ -285,16 +281,9 @@ function Results({ map, players }: { map: TtrMap; players: TtrPlayer[] }) {
  * built. Results ranks the table with the rulebook's tie-breaks.
  */
 export default function TicketToRidePad() {
-  const isMap = (v: unknown): v is TtrMap => v === 'usa' || v === 'europe';
-  // ?map=europe, from Europe's rules tab, opens on that map.
+  // The US map, or Europe's with ?map=europe (from Europe's rulebook page).
   const [search] = useSearchParams();
-  const asked = search.get('map');
-  const [map, setMap] = useSavedState<TtrMap>(
-    'gameroom:score:ticket-to-ride:map',
-    'usa',
-    (v) => (isMap(v) ? v : null),
-    isMap(asked) ? asked : null,
-  );
+  const [map] = useState<TtrMap>(() => (search.get('map') === 'europe' ? 'europe' : 'usa'));
   return (
     <PlayerScorePad<TtrPlayer>
       storageKey="gameroom:score:ticket-to-ride"
@@ -303,26 +292,6 @@ export default function TicketToRidePad() {
       blank={blank}
       valid={valid}
       hasScores={hasScores}
-      setup={
-        <section className={setupClass} aria-labelledby="sc-map-title">
-          <h2 className={setupTitleClass} id="sc-map-title">
-            Map
-          </h2>
-          <div className={segClass} role="group" aria-labelledby="sc-map-title">
-            {(['usa', 'europe'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                className={segButtonClass}
-                aria-pressed={map === m}
-                onClick={() => setMap(m)}
-              >
-                {MAPS[m].name}
-              </button>
-            ))}
-          </div>
-        </section>
-      }
       form={(player, update) => <Form map={map} player={player} update={update} />}
       total={(p) => ttrBreakdown(map, tally(p)).total}
       unit="points"

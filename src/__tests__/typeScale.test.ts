@@ -13,12 +13,17 @@ import { describe, expect, it } from 'vitest';
 
 const SCALE = [12, 14, 16, 22, 30];
 
-/** The two display overrides Jess approved: a size outside the scale, in one named file only. */
+/** The display overrides Jess approved: a size outside the scale, in one named file only. */
 const DISPLAY_OVERRIDES = [
   {
     file: 'src/components/heroClasses.ts',
     size: 80,
     reason: "the desktop home hero's heading (phone keeps its 22 to 30 clamp)",
+  },
+  {
+    file: 'src/components/heroClasses.ts',
+    size: 40,
+    reason: "the home hero's heading from 721px to 1199px, where 80 would meet the theme picker",
   },
   { file: 'src/components/TableTimer.tsx', size: 96, reason: "the table timer's digits, read across a table" },
 ];

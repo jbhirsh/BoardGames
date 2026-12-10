@@ -206,7 +206,7 @@ describe('GameCollection on a phone', () => {
     renderWithFilter();
     expect(document.querySelector('table.games-list')).toBeNull();
     expect(document.querySelector('.games-grid')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Show details for Azul' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'More about Azul' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'Azul' }).closest('.line')).not.toBeNull();
 
     // One switch, named for where it goes.
@@ -223,7 +223,7 @@ describe('GameCollection on a phone', () => {
     const header = document.querySelector('.sec-hd') as HTMLElement;
     expect(header).toHaveTextContent(/games/);
     expect(screen.queryByRole('button', { name: 'Pick for us' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'We want' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Wishlist' })).not.toBeInTheDocument();
     expect(within(header).getByRole('button', { name: 'Show as cards' })).toBeInTheDocument();
   });
 });

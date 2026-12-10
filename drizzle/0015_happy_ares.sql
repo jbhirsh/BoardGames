@@ -1,0 +1,1 @@
+ALTER TABLE `sub_games` ADD `keywords` text DEFAULT '[]' NOT NULL;
