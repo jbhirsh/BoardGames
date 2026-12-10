@@ -88,7 +88,6 @@ interface Report {
   goldenFile: string;
   model: string;
   judge: string;
-  runsPerEntry: number;
   usage: { input: number; cacheWrite: number; cacheRead: number; output: number };
   summary: {
     total: number;
@@ -103,9 +102,7 @@ interface Report {
     id: string;
     answer: string;
     passed: boolean;
-    passes: number;
-    runs: number;
-    errors: number;
+    error: boolean;
     reason: string;
     game: string;
     matchType: string;
@@ -169,7 +166,7 @@ describe('formatUsage', () => {
 });
 
 describe('main', () => {
-  it('asks every entry three times as production asks it, grades each, and writes the report', async () => {
+  it('asks every entry once as production asks it, grades each, and writes the report', async () => {
     // 3 of 4 pass: 0.75 meets a 0.75 threshold.
     expect(await main(['--threshold', '0.75'])).toBe(0);
 
@@ -180,15 +177,15 @@ describe('main', () => {
       message: `question for ${id}?`,
       onUsage: expect.any(Function) as unknown,
     });
-    // Back to back, three of each, with no temperature.
+    // Back to back, once each, with no temperature.
     expect(vi.mocked(askRulesAssistant).mock.calls.map(([, options]) => options)).toEqual([
-      ...Array(3).fill(ask('azul', 'exact-one')),
-      ...Array(3).fill(ask('ticket-to-ride', 'contains-one', ['europe'])),
-      ...Array(3).fill(ask('azul', 'judge-one')),
-      ...Array(3).fill(ask('azul', 'regex-one')),
+      ask('azul', 'exact-one'),
+      ask('ticket-to-ride', 'contains-one', ['europe']),
+      ask('azul', 'judge-one'),
+      ask('azul', 'regex-one'),
     ]);
-    // Only the judge entry is judged, once a run, on the answer it got.
-    expect(judgeAnswer).toHaveBeenCalledTimes(3);
+    // Only the judge entry is judged, on the answer it got.
+    expect(judgeAnswer).toHaveBeenCalledTimes(1);
     const prompt = judgeAnswer.mock.calls[0][1];
     expect(prompt).toContain('Whoever went first.');
     expect(prompt).toContain('the first player');
@@ -203,7 +200,7 @@ describe('main', () => {
     expect(report.goldenFile).toBe('eval/golden-set.json');
     expect(report.model).toBe('test-model');
     expect(report.judge).toBe('judge-model');
-    expect(report.runsPerEntry).toBe(3);
+    expect(report).not.toHaveProperty('runsPerEntry');
     expect(Number.isNaN(Date.parse(report.generatedAt))).toBe(false);
     expect(report.summary).toEqual({
       total: 4,
@@ -214,38 +211,18 @@ describe('main', () => {
       threshold: 0.75,
       ok: true,
     });
-    expect(report.results.map(({ id, answer, passed, passes, runs }) => [id, answer, passed, passes, runs])).toEqual([
-      ['exact-one', 'five (p. 2)', true, 3, 3],
-      ['contains-one', 'You score seven points.', true, 3, 3],
-      ['judge-one', 'Whoever went first.', true, 3, 3],
-      ['regex-one', 'Four.', false, 0, 3],
+    expect(report.results.map(({ id, answer, passed }) => [id, answer, passed])).toEqual([
+      ['exact-one', 'five (p. 2)', true],
+      ['contains-one', 'You score seven points.', true],
+      ['judge-one', 'Whoever went first.', true],
+      ['regex-one', 'Four.', false],
     ]);
-    expect(report.results[2].reason).toBe(
-      'run 1: judge: same meaning; run 2: judge: same meaning; run 3: judge: same meaning',
-    );
+    expect(report.results[2].reason).toBe('judge: same meaning');
     expect(log).toHaveBeenCalledWith(`\nResults written to ${RESULTS_PATH}`);
     expect(report.usage).toEqual({ input: 0, cacheWrite: 0, cacheRead: 0, output: 0 });
     expect(log).toHaveBeenCalledWith(expect.stringContaining('3/4 passed (75.0%)'));
-    expect(log).toHaveBeenCalledWith('pass (3/3)');
-    expect(log).toHaveBeenCalledWith('FAIL (0/3)');
-  });
-
-  it('passes an entry on two runs of three, and fails it on one', async () => {
-    judgeAnswer
-      .mockResolvedValueOnce(PASS)
-      .mockResolvedValueOnce(JSON.stringify({ verdict: 'FAIL', reason: 'wrong' }))
-      .mockResolvedValueOnce(PASS);
-
-    await main(['--threshold', '0']);
-    expect(writtenReport().results[2]).toMatchObject({ passed: true, passes: 2, runs: 3 });
-
-    vi.mocked(writeFileSync).mockReset();
-    judgeAnswer
-      .mockResolvedValueOnce(PASS)
-      .mockResolvedValueOnce(JSON.stringify({ verdict: 'FAIL', reason: 'wrong' }))
-      .mockResolvedValueOnce(JSON.stringify({ verdict: 'FAIL', reason: 'wrong' }));
-    await main(['--threshold', '0']);
-    expect(writtenReport().results[2]).toMatchObject({ passed: false, passes: 1, runs: 3 });
+    expect(log).toHaveBeenCalledWith('pass');
+    expect(log).toHaveBeenCalledWith('FAIL');
   });
 
   it('checks the golden set quotes against the rules text first, and lets the connection go after', async () => {
@@ -306,10 +283,10 @@ describe('main', () => {
     expect(await main(['--threshold', '0'])).toBe(0);
 
     const report = writtenReport();
-    expect(report.results[0]).toMatchObject({ answer: '', passed: false, errors: 3 });
-    expect(report.results[0].reason).toContain('run 1: error: quota exceeded');
+    expect(report.results[0]).toMatchObject({ answer: '', passed: false, error: true });
+    expect(report.results[0].reason).toContain('error: quota exceeded');
     // The judge failing keeps the answer it was asked about.
-    expect(report.results[2]).toMatchObject({ answer: 'Whoever went first.', passed: false, errors: 3 });
+    expect(report.results[2]).toMatchObject({ answer: 'Whoever went first.', passed: false, error: true });
     expect(report.results[2].reason).toContain('judge error: the judge refused (cyber)');
     expect(report.results).toHaveLength(4);
     expect(report.summary).toMatchObject({ errored: 2 });
@@ -320,7 +297,7 @@ describe('main', () => {
 
     await main(['--threshold', '0']);
 
-    expect(writtenReport().results[2]).toMatchObject({ passed: false, errors: 3 });
+    expect(writtenReport().results[2]).toMatchObject({ passed: false, error: true });
     expect(writtenReport().results[2].reason).toContain('judge error: not a verdict: "PASS, probably"');
   });
 
@@ -330,7 +307,7 @@ describe('main', () => {
 
     expect(await main(['--file', 'tmp/smoke.json', '--threshold', '1'])).toBe(0);
 
-    expect(askRulesAssistant).toHaveBeenCalledTimes(3);
+    expect(askRulesAssistant).toHaveBeenCalledTimes(1);
     expect(writtenReport()).toMatchObject({ goldenFile: 'tmp/smoke.json', summary: { total: 1, threshold: 1 } });
   });
 

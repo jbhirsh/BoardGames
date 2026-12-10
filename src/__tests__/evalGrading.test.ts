@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   buildJudgePrompt,
   citations,
-  combineRuns,
   formatScorecard,
   gradeAnswer,
   gradeContains,
@@ -40,9 +39,7 @@ function makeResult(overrides: Partial<EntryResult> = {}): EntryResult {
     matchType: 'contains',
     answer: 'Each player is dealt 7 cards.',
     passed: true,
-    passes: 3,
-    runs: 3,
-    errors: 0,
+    error: false,
     reason: 'answer contains expected text',
     ...overrides,
   };
@@ -349,7 +346,7 @@ describe('summarize', () => {
   });
 
   it('counts the entries that had an error apart', () => {
-    const errored = makeResult({ id: 'x', passed: false, passes: 1, errors: 2 });
+    const errored = makeResult({ id: 'x', passed: false, error: true });
     expect(summarize([passing, errored], 0.9)).toMatchObject({ failed: 1, errored: 1 });
   });
 
@@ -405,7 +402,7 @@ describe('formatScorecard', () => {
     });
     const results = [makeResult(), failure];
     const card = formatScorecard(summarize(results, 0.9), results);
-    expect(card).toContain('FAIL uno-uno-penalty (contains, uno, 3/3 runs passed)');
+    expect(card).toContain('FAIL uno-uno-penalty (contains, uno)');
     expect(card).toContain('question: What is the penalty for not saying UNO?');
     expect(card).toContain('expected: draw 4 cards');
     expect(card).toContain('got:      You must draw two cards.');
@@ -417,19 +414,13 @@ describe('formatScorecard', () => {
     const results = [makeResult()];
     const card = formatScorecard(summarize(results, 0.9), results);
     expect(card).not.toContain('Failures:');
-    expect(card).not.toContain('Passed, not on every run:');
     expect(card).toContain('1/1 passed (100.0%)');
   });
 
-  it('names the entries that passed on most runs but not all, and counts errors in the headline', () => {
-    const results = [
-      makeResult({ id: 'shaky', passes: 2, reason: 'run 1: ok; run 2: ok; run 3: no' }),
-      makeResult({ id: 'broke', passed: false, passes: 0, errors: 3 }),
-    ];
+  it('counts errors in the headline', () => {
+    const results = [makeResult(), makeResult({ id: 'broke', passed: false, error: true })];
     const card = formatScorecard(summarize(results, 0.5), results);
     expect(card.split('\n')[0]).toContain('1 with errors');
-    expect(card).toContain('Passed, not on every run:');
-    expect(card).toContain('  shaky: 2/3 (run 1: ok; run 2: ok; run 3: no)');
   });
 });
 
@@ -463,45 +454,5 @@ describe('citations', () => {
       expect(withoutCitations(`Rule ${form}.`)).toBe('Rule .');
     }
     expect(citations('Roll (2 dice) and score (5 points).')).toEqual([]);
-  });
-});
-
-describe('combineRuns', () => {
-  const run = (passed: boolean, reason: string, error = false) => ({
-    answer: `${reason} answer`,
-    passed,
-    reason,
-    error,
-  });
-
-  it('passes an entry on more than half its runs, and shows the first answer', () => {
-    expect(combineRuns([run(true, 'a'), run(false, 'b'), run(true, 'c')])).toEqual({
-      answer: 'a answer',
-      passed: true,
-      passes: 2,
-      runs: 3,
-      errors: 0,
-      reason: 'run 1: a; run 2: b; run 3: c',
-    });
-    expect(combineRuns([run(true, 'a'), run(false, 'b'), run(false, 'c')]).passed).toBe(false);
-    expect(combineRuns([run(true, 'a'), run(false, 'b')]).passed).toBe(false);
-  });
-
-  it('never passes on errors, and counts them', () => {
-    expect(combineRuns([run(true, 'a'), run(false, 'x', true), run(false, 'y', true)])).toMatchObject({
-      passed: false,
-      passes: 1,
-      errors: 2,
-    });
-  });
-
-  it('shows the first answer its runs got, past a run that errored', () => {
-    expect(combineRuns([{ answer: '', passed: false, reason: 'x', error: true }, run(true, 'b')]).answer).toBe(
-      'b answer',
-    );
-  });
-
-  it('fails an entry with no runs', () => {
-    expect(combineRuns([])).toMatchObject({ answer: '', passed: false, passes: 0, runs: 0 });
   });
 });
