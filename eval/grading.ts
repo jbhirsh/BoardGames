@@ -167,14 +167,28 @@ export interface JudgeVerdict {
 
 /**
  * Strict rubric prompt for the judge (eval/judge.ts). The response is
- * graded against `reference` as a reference answer (factual agreement), not
- * as text it must recite. Optional `notes` are included as
- * accept-but-don't-require grading guidance.
+ * graded against `reference` as a reference answer, not as text it must
+ * recite, and against `rules`, the rulebook text the assistant was given
+ * (assembleRulesText's): a true detail the reference leaves out is fine, so
+ * only what the rulebook doesn't support or the reference rules out fails.
+ * Optional `notes` are included as accept-but-don't-require grading guidance.
  */
-export function buildJudgePrompt(question: string, reference: string, answer: string, notes?: string): string {
+export function buildJudgePrompt(
+  question: string,
+  reference: string,
+  answer: string,
+  rules: string,
+  notes?: string,
+): string {
   const lines = [
     "You are a strict grader for a board game rules assistant. Grade the assistant's " +
-      'response against the reference answer below.',
+      'response against the reference answer below, using the rulebook the assistant was given as the ' +
+      'source of truth for any detail the reference does not mention.',
+    '',
+    'Rulebook the assistant was given:',
+    '<rulebook>',
+    rules,
+    '</rulebook>',
     '',
     `Question asked to the assistant: ${question}`,
     '',
@@ -204,8 +218,11 @@ export function buildJudgePrompt(question: string, reference: string, answer: st
       'answer on the facts it does state. The response does not need to repeat every detail ' +
       'of the reference answer. Phrasing like "The assistant should..." in the reference ' +
       'answer describes required behavior, not text the response must recite.',
-    '- FAIL if the response contradicts the reference answer, asserts rules the reference ' +
-      'answer does not support, or fails to answer the question.',
+    '- A detail the reference does not mention is fine when the rulebook says it. Page ' +
+      'citations such as "(p. 5)" are links the site adds to every answer, never a claim: ignore them.',
+    '- FAIL if the response contradicts the reference answer, does what the reference says ' +
+      'the assistant must not do (such as stating a number the rulebook never gives), asserts ' +
+      'something the rulebook does not say or contradicts, or fails to answer the question.',
     '',
     'Give your verdict, PASS or FAIL, and a one-line reason.',
   );

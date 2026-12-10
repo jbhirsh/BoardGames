@@ -21,7 +21,8 @@ vi.mock('fs', async (importOriginal) => ({
   readFileSync: vi.fn(),
   writeFileSync: vi.fn(),
 }));
-vi.mock('../../api/_lib/rulesAssistant.ts', () => ({ RULES_ASSISTANT_MODEL: 'test-model' }));
+const assembleRulesText = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<string>>());
+vi.mock('../../api/_lib/rulesAssistant.ts', () => ({ RULES_ASSISTANT_MODEL: 'test-model', assembleRulesText }));
 vi.mock('../../eval/ask.ts', () => ({ askRulesAssistant: vi.fn() }));
 vi.mock('../../eval/quotes.ts', () => ({ quoteProblems: vi.fn() }));
 vi.mock('../../eval/rulesDb.ts', () => ({ openRulesText: vi.fn() }));
@@ -138,6 +139,7 @@ beforeEach(() => {
     return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
   });
   judgeAnswer.mockResolvedValue(PASS);
+  assembleRulesText.mockResolvedValue('the game rulebook');
   signIn.mockResolvedValue({ id: 'judge-model' });
   vi.mocked(openRulesText).mockResolvedValue({ reader: READER, close });
   vi.mocked(quoteProblems).mockResolvedValue([]);
@@ -189,6 +191,10 @@ describe('main', () => {
     const prompt = judgeAnswer.mock.calls[0][1];
     expect(prompt).toContain('Whoever went first.');
     expect(prompt).toContain('the first player');
+    // With the rulebook the assistant read, as its game and parts assembled it.
+    expect(prompt).toContain('<rulebook>\nthe game rulebook\n</rulebook>');
+    expect(assembleRulesText).toHaveBeenCalledOnce();
+    expect(assembleRulesText).toHaveBeenCalledWith(READER, 'azul', undefined);
     // One client for the run, answers and judge alike, signing in from the
     // environment with its retries off: a federated sign-in can't be repeated.
     expect(anthropicOptions).toEqual([{ maxRetries: 0 }]);
