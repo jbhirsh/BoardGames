@@ -23,24 +23,9 @@ const LARGE = 'https://cf.geekdo-images.com/abc__large/img/sig=/fit-in/1024x1024
 const URL_ = new URL(LARGE);
 
 describe('artSources', () => {
-  it("looks first at the image id a thumbnail's link names, then at the game's entry", () => {
-    expect(artSources({ image: THUMB, bggId: 418059 })).toEqual([{ picture: 123 }, { item: 418059 }]);
-    expect(artSources({ image: LARGE, bggId: null })).toEqual([{ picture: 123 }]);
-  });
-
-  it.each([
-    ['none', null],
-    ['a path the app used to serve', '/images/wishlist/seti.jpg'],
-    ['plain http', 'http://cf.geekdo-images.com/pic1.jpg'],
-    ['another host', 'https://example.com/pic1.jpg'],
-    ['a host that only starts like it', 'https://cf.geekdo-images.com.example.com/pic1.jpg'],
-    ['a user before the host', 'https://cf.geekdo-images.com@example.com/pic1.jpg'],
-    ['a port', 'https://cf.geekdo-images.com:8443/pic1.jpg'],
-    ['a link naming no picture', 'https://cf.geekdo-images.com/abc/img/x.jpg'],
-    ['a picture name that is not the last segment', 'https://cf.geekdo-images.com/pic1.jpg/extra'],
-  ])("looks only at the game's entry for %s, and nowhere without one", (_what, image) => {
-    expect(artSources({ image, bggId: 418059 })).toEqual([{ item: 418059 }]);
-    expect(artSources({ image, bggId: null })).toEqual([]);
+  it("looks only at the game's own entry's main image, and nowhere without one", () => {
+    expect(artSources({ bggId: 418059 })).toEqual([{ item: 418059 }]);
+    for (const bggId of [null, 0, -3, 1.5, Number.NaN]) expect(artSources({ bggId })).toEqual([]);
   });
 });
 
@@ -121,6 +106,42 @@ describe('downloadArt', () => {
       "BoardGameGeek's image server didn't answer",
       MOMENT,
     ]);
+  });
+
+  it.each([
+    ['a 503', () => new Response('busy', { status: 503 })],
+    ['a 429', () => new Response('slow down', { status: 429 })],
+    ['a 202 (queued)', () => new Response('', { status: 202 })],
+  ])('asks once more at once after %s, and takes the picture then', async (_what, first) => {
+    const answers = [first, () => new Response(bytes(5))];
+    const request = vi.fn<typeof fetch>(() => Promise.resolve(answers.shift()!()));
+    expect(await downloadArt(URL_, request, OPEN)).toEqual(bytes(5));
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks once more after a dropped connection, but only once', async () => {
+    const request = vi.fn<typeof fetch>(() => Promise.reject(new TypeError('fetch failed')));
+    expect(await failure(downloadArt(URL_, request, OPEN))).toEqual([
+      "BoardGameGeek's image server didn't answer",
+      MOMENT,
+    ]);
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not ask again for a picture that is gone or too large, or once the deadline has passed', async () => {
+    const gone = vi.fn<typeof fetch>(() => Promise.resolve(new Response('', { status: 404 })));
+    await failure(downloadArt(URL_, gone, OPEN));
+    expect(gone).toHaveBeenCalledTimes(1);
+    const big = vi.fn<typeof fetch>(() => Promise.resolve(new Response(bytes(10))));
+    await failure(downloadArt(URL_, big, OPEN, { maxBytes: 5 }));
+    expect(big).toHaveBeenCalledTimes(1);
+    const late = new AbortController();
+    const down = vi.fn<typeof fetch>(() => {
+      late.abort();
+      return Promise.resolve(new Response('', { status: 503 }));
+    });
+    await failure(downloadArt(URL_, down, late.signal));
+    expect(down).toHaveBeenCalledTimes(1);
   });
 
   it('tells a failure of the moment from a picture that is gone', async () => {
@@ -249,88 +270,78 @@ describe('downloadArt', () => {
 });
 
 describe('locateArt', () => {
-  const ITEM = 'https://api.geekdo.com/api/geekitems?objectid=418059&objecttype=thing&nosession=1';
-  const IMAGE = (id: number) => `https://api.geekdo.com/api/images/${id}`;
-  const json = (body: unknown) => new Response(JSON.stringify(body));
+  const ITEM = 'https://boardgamegeek.com/xmlapi2/thing?id=418059';
+  const xml = (image: string) =>
+    new Response(`<items><item id="418059"><thumbnail>${THUMB}</thumbnail>${image}</item></items>`);
 
-  /** A fetch answering each address from `answers`, failing on any other. */
-  const answering = (answers: Record<string, () => Response>) =>
-    vi.fn<typeof fetch>((input) => {
-      const answer = answers[String(input)];
-      return answer ? Promise.resolve(answer()) : Promise.reject(new Error(`unexpected fetch of ${String(input)}`));
-    });
-
-  it("finds a picture's large download by its id, following no redirect", async () => {
-    const request = answering({
-      [IMAGE(123)]: () => json({ images: { large: { url: LARGE }, small: { url: THUMB } } }),
-    });
-    expect((await locateArt({ picture: 123 }, request, OPEN)).href).toBe(URL_.href);
-    expect(request.mock.calls[0][1]).toMatchObject({ redirect: 'error' });
-  });
-
-  it("finds an entry's main picture, falling back to its original size", async () => {
-    const request = answering({
-      [ITEM]: () => json({ item: { imageid: '123' } }),
-      [IMAGE(123)]: () => json({ images: { original: { url: LARGE } } }),
-    });
-    expect((await locateArt({ item: 418059 }, request, OPEN)).href).toBe(URL_.href);
-  });
-
-  it('keeps the parse error as the cause of a page in place of JSON', async () => {
-    const err = await locateArt({ item: 418059 }, answering({ [ITEM]: () => new Response('<html>') }), OPEN).catch(
-      (e: unknown) => e,
+  /** A fetch answering the entry's address, failing on any other. */
+  const answering = (answer: () => Response) =>
+    vi.fn<typeof fetch>((input) =>
+      String(input) === ITEM
+        ? Promise.resolve(answer())
+        : Promise.reject(new Error(`unexpected fetch of ${String(input)}`)),
     );
-    expect((err as ArtFailure).cause).toBeInstanceOf(SyntaxError);
+
+  it("takes a picked cover's own address without asking BoardGameGeek", async () => {
+    const request = vi.fn<typeof fetch>();
+    expect((await locateArt({ image: LARGE }, request, OPEN)).href).toBe(URL_.href);
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it("refuses a cover's address that isn't on BoardGameGeek's image host, for good", async () => {
+    expect(await failure(locateArt({ image: 'https://evil.example/x.jpg' }, vi.fn<typeof fetch>(), OPEN))).toEqual([
+      'BoardGameGeek has no download for that cover',
+      LASTING,
+    ]);
+  });
+
+  it("finds an entry's main image in its XML answer, sending the key and following no redirect", async () => {
+    const request = answering(() => xml(`<image>${LARGE}</image>`));
+    expect((await locateArt({ item: 418059 }, request, OPEN, 'tok')).href).toBe(URL_.href);
+    expect(request.mock.calls[0][1]).toMatchObject({ redirect: 'error', headers: { Authorization: 'Bearer tok' } });
+  });
+
+  it('reads the address as text: its entities decoded', async () => {
+    const encoded = LARGE.replace('=/', '&#61;/');
+    expect(
+      (
+        await locateArt(
+          { item: 418059 },
+          answering(() => xml(`<image>\n ${encoded}\n</image>`)),
+          OPEN,
+          'tok',
+        )
+      ).href,
+    ).toBe(URL_.href);
+  });
+
+  it('asks for the key before it asks BoardGameGeek anything', async () => {
+    const request = vi.fn<typeof fetch>();
+    expect(await failure(locateArt({ item: 418059 }, request, OPEN))).toEqual([
+      "BoardGameGeek's key isn't set, so its picture can't be looked up",
+      MOMENT,
+    ]);
+    expect(request).not.toHaveBeenCalled();
   });
 
   it.each([
+    ['an entry with no image', () => xml(''), 'BoardGameGeek has no picture for entry 418059', LASTING],
+    ['an empty image', () => xml('<image></image>'), 'BoardGameGeek has no picture for entry 418059', LASTING],
     [
-      'an answer that is JSON null',
-      { [ITEM]: () => new Response('null') },
-      'BoardGameGeek has no picture for entry 418059',
-      LASTING,
-    ],
-    [
-      'an image answer that is JSON null',
-      { [ITEM]: () => json({ item: { imageid: 5 } }), [IMAGE(5)]: () => new Response('null') },
-      'BoardGameGeek has no download for picture 5',
-      LASTING,
-    ],
-    [
-      'an entry with no picture',
-      { [ITEM]: () => json({ item: { imageid: 0 } }) },
+      'an image on another host',
+      () => xml('<image>https://evil.example/x.jpg</image>'),
       'BoardGameGeek has no picture for entry 418059',
       LASTING,
     ],
     [
       'an entry that is gone',
-      { [ITEM]: () => new Response('', { status: 404 }) },
+      () => new Response('', { status: 404 }),
       'BoardGameGeek has no such picture (404)',
       LASTING,
     ],
-    [
-      'a download on another host',
-      {
-        [ITEM]: () => json({ item: { imageid: 5 } }),
-        [IMAGE(5)]: () => json({ images: { large: { url: 'https://evil.example/x.jpg' } } }),
-      },
-      'BoardGameGeek has no download for picture 5',
-      LASTING,
-    ],
-    [
-      'a page in place of JSON',
-      { [ITEM]: () => new Response('<html>challenge</html>') },
-      'BoardGameGeek sent a page in place of its data',
-      MOMENT,
-    ],
-    [
-      'an error answer',
-      { [ITEM]: () => new Response('', { status: 503 }) },
-      "BoardGameGeek's image server answered 503",
-      MOMENT,
-    ],
-  ])('says so for %s', async (_what, answers, message, lasting) => {
-    expect(await failure(locateArt({ item: 418059 }, answering(answers), OPEN))).toEqual([message, lasting]);
+    ['an error answer', () => new Response('', { status: 503 }), "BoardGameGeek's image server answered 503", MOMENT],
+  ])('says so for %s', async (_what, answer, message, lasting) => {
+    expect(await failure(locateArt({ item: 418059 }, answering(answer), OPEN, 'tok'))).toEqual([message, lasting]);
   });
 });
 

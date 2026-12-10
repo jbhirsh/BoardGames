@@ -35,12 +35,19 @@ beforeEach(async () => {
 });
 afterEach(() => db.close());
 
-const COVER: Cover = { imageId: 77, thumbnail: 'https://cf.geekdo-images.com/t/pic77.jpg', name: 'Skull', main: true };
+const COVER: Cover = {
+  imageId: 77,
+  thumbnail: 'https://cf.geekdo-images.com/t/pic77.jpg',
+  name: 'Skull',
+  main: true,
+  image: 'https://cf.geekdo-images.com/o/pic77.jpg',
+};
 const OTHER: Cover = {
   imageId: 88,
   thumbnail: 'https://cf.geekdo-images.com/t/pic88.jpg',
   name: 'Skull and Roses',
   main: false,
+  image: 'https://cf.geekdo-images.com/o/pic88.jpg',
 };
 const PICK = { imageId: 77, zoom: 0.6, x: 0.25, y: 0.75 };
 const WEBP = new Uint8Array([1, 2, 3, 4, 5]);
@@ -98,7 +105,7 @@ describe('addGame with a picked cover', () => {
     const f = fakes();
     await add(f);
     expect(f.covers).toHaveBeenCalledWith(92415, expect.any(AbortSignal));
-    expect(f.art.locate).toHaveBeenCalledWith({ picture: 77 }, expect.any(AbortSignal));
+    expect(f.art.locate).toHaveBeenCalledWith({ image: COVER.image }, expect.any(AbortSignal));
     expect(f.art.convert).toHaveBeenCalledWith(new Uint8Array([9, 9]), { zoom: 0.6, x: 0.25, y: 0.75 });
     const path = artPath('sug-bbbbbb', HASH);
     expect(f.art.put).toHaveBeenCalledWith(path, WEBP, expect.any(AbortSignal));
@@ -106,7 +113,7 @@ describe('addGame with a picked cover', () => {
     expect(f.files.del).not.toHaveBeenCalled();
   });
 
-  it('writes no art columns, and asks for nothing, when no cover was picked', async () => {
+  it("saves the entry's main picture, asking for no covers, when no cover was picked (also with art: null)", async () => {
     const f = fakes();
     await addGame(deps(f), { game: 'Skull', name: 'Jess', details: DETAILS });
     await addGame(deps(f, { randomId: () => 'sug-cccccc' }), {
@@ -116,8 +123,67 @@ describe('addGame with a picked cover', () => {
       art: null,
     });
     expect(f.covers).not.toHaveBeenCalled();
-    expect(f.art.put).not.toHaveBeenCalled();
-    expect(await rowOf('sug-bbbbbb')).toMatchObject({ artPath: null, artHash: null });
+    expect(f.art.locate).toHaveBeenCalledWith({ item: 92415 }, expect.any(AbortSignal));
+    const path = artPath('sug-bbbbbb', HASH);
+    expect(f.art.put).toHaveBeenCalledWith(path, WEBP, expect.any(AbortSignal));
+    expect(await rowOf('sug-bbbbbb')).toMatchObject({ artPath: path, artHash: HASH });
+    expect(await rowOf('sug-cccccc')).toMatchObject({ artPath: artPath('sug-cccccc', HASH), artHash: HASH });
+  });
+
+  it.each([
+    [
+      'found',
+      { locate: vi.fn(async () => Promise.reject(new ArtFailure('no picture (404)', { lasting: true }))) },
+      'no picture (404)',
+    ],
+    ['fetched', { download: vi.fn(async () => Promise.reject(new ArtFailure('no answer'))) }, 'no answer'],
+    ['saved', { put: vi.fn(async () => Promise.reject(new ArtFailure('the file store'))) }, 'the file store'],
+  ])('refuses the add, storing nothing, when its main picture can not be %s', async (what, over, why) => {
+    const f = fakes(over);
+    const [status, message] = await refusal(addGame(deps(f), { game: 'Skull', name: 'Jess', details: DETAILS }));
+    expect([status, message]).toEqual([
+      502,
+      `Skull wasn't saved: its box art couldn't be ${what} (${why}). Try again in a minute.`,
+    ]);
+    await nothingStored();
+  });
+
+  it('refuses the add, dropping the stored file, when the main picture ran past its deadline', async () => {
+    const controller = new AbortController();
+    const f = fakes({
+      deadline: () => controller.signal,
+      put: vi.fn(async () => {
+        controller.abort();
+      }),
+    });
+    const [status, message] = await refusal(addGame(deps(f), { game: 'Skull', name: 'Jess', details: DETAILS }));
+    expect([status, message]).toEqual([502, "Skull wasn't saved: its box art took too long. Try again in a minute."]);
+    await nothingStored();
+    expect(f.files.del).toHaveBeenCalledWith([artPath('sug-bbbbbb', HASH)]);
+  });
+
+  it('lets a fault of ours through, such as a refused store token, storing nothing', async () => {
+    const f = fakes({ put: vi.fn(async () => Promise.reject(new Error('refused'))) });
+    const thrown = await addGame(deps(f), { game: 'Skull', name: 'Jess', details: DETAILS }).catch((e: unknown) => e);
+    expect(thrown).toBeInstanceOf(Error);
+    expect(thrown).not.toBeInstanceOf(ApiError);
+    await nothingStored();
+  });
+
+  it('adds a game without art, asking for none, when it has no BoardGameGeek entry or there is no store', async () => {
+    const f = fakes();
+    await addGame(deps(f), { game: 'Skull', name: 'Jess', details: { ...DETAILS, bggId: undefined } });
+    await addGame(deps(null, { randomId: () => 'sug-cccccc' }), { game: 'Pandemic', name: 'Jess', details: DETAILS });
+    expect(f.art.locate).not.toHaveBeenCalled();
+    expect(await rowOf('sug-bbbbbb')).toMatchObject({ artPath: null });
+    expect(await rowOf('sug-cccccc')).toMatchObject({ artPath: null });
+  });
+
+  it("saves the entry's main picture too when an approval picks no cover", async () => {
+    const f = fakes();
+    await seed(db.db, { suggestionRows: [pendingRow({ id: 'sug-dddddd', gameName: 'Skull' })] });
+    await decideSuggestion(deps(f), { id: 'sug-dddddd', decision: 'approve', details: DETAILS });
+    expect(await rowOf('sug-dddddd')).toMatchObject({ artPath: artPath('sug-dddddd', HASH), artHash: HASH });
   });
 
   it.each([['a cover that is not one of its editions', { ...PICK, imageId: 99 }]])(
@@ -189,7 +255,7 @@ describe('addGame with a picked cover', () => {
     ]);
     await nothingStored();
     // Never BoardGameGeek's main image instead of the one picked.
-    expect(vi.mocked(f.art.locate).mock.calls.every(([source]) => 'picture' in source)).toBe(true);
+    expect(vi.mocked(f.art.locate).mock.calls.every(([source]) => 'image' in source)).toBe(true);
   });
 
   it('answers 502 and drops the file when the deadline passed before the write, in production', async () => {

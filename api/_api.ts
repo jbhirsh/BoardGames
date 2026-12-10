@@ -110,7 +110,8 @@ function boxArtDeps(token: string | undefined): ArtDeps | null {
   process.env.VERCEL_BLOB_RETRIES = '0';
   return {
     deadline: () => AbortSignal.timeout(ART_BUDGET_MS),
-    locate: (source, deadline) => phase('bgg.image', () => locateArt(source, fetch, deadline)),
+    locate: (source, deadline) =>
+      phase('bgg.image', () => locateArt(source, fetch, deadline, process.env.BGG_API_TOKEN)),
     download: (url, deadline) => phase('art.download', () => downloadArt(url, fetch, deadline)),
     convert: async (bytes, place) => {
       const sharp = await sharpCode();

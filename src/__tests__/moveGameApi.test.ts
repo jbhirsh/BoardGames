@@ -14,7 +14,7 @@ import { bggInfo, games, rulebooks, rulebookText, votes, writeUpDrafts } from '.
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { artPath, contentHash, type FileStoreDeps } from '../../api/_lib/blobFiles';
 import { reportError } from '../../api/_lib/sentry';
-import { ArtFailure, type ArtDeps, type ArtSource } from '../../api/_lib/boxArt';
+import { ArtFailure, type ArtDeps } from '../../api/_lib/boxArt';
 import { ApiError } from '../../api/_resolvers/errors';
 import { listGames } from '../../api/_resolvers/games';
 import { moveGame } from '../../api/_resolvers/moves';
@@ -564,7 +564,6 @@ describe("a moved game's box art", () => {
   // art is cut from the full-size picture the image id it names leads to.
   const THUMB = 'https://cf.geekdo-images.com/abc__thumb/img/sig=/fit-in/200x150/filters:strip_icc()/pic8160466.jpg';
   const LARGE = 'https://cf.geekdo-images.com/abc__large/img/sig=/fit-in/1024x1024/filters:no_upscale()/pic8160466.jpg';
-  const ENTRY_LARGE = 'https://cf.geekdo-images.com/def__large/img/sig=/fit-in/1024x1024/pic999.jpg';
   const picture = (b: Uint8Array) => new TextDecoder().decode(b);
   const webp = (text: string) => new TextEncoder().encode(text);
   const gone = () => Promise.reject(new ArtFailure('BoardGameGeek has no such picture (404)', { lasting: true }));
@@ -575,7 +574,7 @@ describe("a moved game's box art", () => {
     const stored = new Map<string, string>();
     const art = {
       deadline: vi.fn<ArtDeps['deadline']>(() => new AbortController().signal),
-      locate: vi.fn<ArtDeps['locate']>(async (source) => new URL('picture' in source ? LARGE : ENTRY_LARGE)),
+      locate: vi.fn<ArtDeps['locate']>(async () => new URL(LARGE)),
       download: vi.fn<ArtDeps['download']>(async (url) => webp(`picture at ${url.href}`)),
       convert: vi.fn<ArtDeps['convert']>(async (bytes) => webp(`webp of ${picture(bytes)}`)),
       put: vi.fn<ArtDeps['put']>(async (path, bytes) => {
@@ -605,7 +604,7 @@ describe("a moved game's box art", () => {
     const deadline = new AbortController().signal;
     const { art, stored } = fakeArt({ deadline: () => deadline });
     await moveGame(deps(art), { id: 'seti', to: 'arriving', group: 'strat' });
-    expect(art.locate).toHaveBeenCalledWith({ picture: 8160466 }, deadline);
+    expect(art.locate).toHaveBeenCalledWith({ item: 418059 }, deadline);
     expect(art.download).toHaveBeenCalledWith(new URL(LARGE), deadline);
     expect(art.download).not.toHaveBeenCalledWith(new URL(THUMB), deadline);
     expect(art.put).toHaveBeenCalledWith(CUT_PATH, CUT, deadline);
@@ -628,29 +627,7 @@ describe("a moved game's box art", () => {
     const { art } = fakeArt();
     await moveGame(deps(art), { id: 'seti', to: 'arriving', group: 'strat' });
     expect(art.locate.mock.calls.map(([source]) => source)).toEqual([{ item: 418059 }]);
-    expect((await rowOf('seti')).artHash).toBe(contentHash(cutOf(ENTRY_LARGE)));
-  });
-
-  it.each([
-    [
-      'deleted',
-      { locate: (source: ArtSource) => ('picture' in source ? gone() : Promise.resolve(new URL(ENTRY_LARGE))) },
-    ],
-    [
-      'no picture after all',
-      {
-        convert: vi.fn((b: Uint8Array) =>
-          picture(b).includes(LARGE)
-            ? Promise.reject(new ArtFailure("BoardGameGeek's answer isn't a picture", { lasting: true }))
-            : Promise.resolve(webp(`webp of ${picture(b)}`)),
-        ),
-      },
-    ],
-  ])("falls back to the entry's main picture when its image's is %s", async (_what, over) => {
-    await withCollection(bare({ bggId: 418059 }));
-    const { art } = fakeArt(over);
-    await moveGame(deps(art), { id: 'seti', to: 'arriving', group: 'strat' });
-    expect((await rowOf('seti')).artHash).toBe(contentHash(cutOf(ENTRY_LARGE)));
+    expect((await rowOf('seti')).artHash).toBe(contentHash(CUT));
   });
 
   it('is fetched when a game on its way without it arrives', async () => {
@@ -714,13 +691,13 @@ describe("a moved game's box art", () => {
     expect(art.locate).not.toHaveBeenCalled();
   });
 
-  it('refuses a wishlist game BoardGameGeek has no picture for, by its image or its entry, saying so', async () => {
+  it('refuses a wishlist game BoardGameGeek has no picture for, by its entry, saying so', async () => {
     const { art } = fakeArt({ locate: gone });
     expect(await refusedWith(art)).toEqual([
       409,
       `${NAME} has no box art in the store and none on BoardGameGeek to take (BoardGameGeek has no such picture (404)): give it its BoardGameGeek entry on the wishlist first`,
     ]);
-    expect(art.locate.mock.calls.map(([source]) => source)).toEqual([{ picture: 8160466 }, { item: 418059 }]);
+    expect(art.locate.mock.calls.map(([source]) => source)).toEqual([{ item: 418059 }]);
   });
 
   it('refuses, leaving the row, where there is no store to put it in', async () => {

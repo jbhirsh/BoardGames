@@ -1697,7 +1697,15 @@ describe('box art covers and picks, what is reported and what is refused', () =>
     expect(err.message).toBe("that cover is not one of Renamed's English editions on BoardGameGeek");
     const found = async () => ({
       outcome: 'found' as const,
-      covers: [{ imageId: 77, thumbnail: 'https://cf.geekdo-images.com/t/pic77.jpg', name: 'Skull', main: true }],
+      covers: [
+        {
+          imageId: 77,
+          thumbnail: 'https://cf.geekdo-images.com/t/pic77.jpg',
+          image: 'https://cf.geekdo-images.com/o/pic77.jpg',
+          name: 'Skull',
+          main: true,
+        },
+      ],
     });
     const broken = art();
     broken.locate = vi.fn(async () => {
@@ -1717,7 +1725,15 @@ describe('editGame, replacing the art it had', () => {
   const HASH = contentHash(WEBP);
   const covers = async () => ({
     outcome: 'found' as const,
-    covers: [{ imageId: 77, thumbnail: 'https://cf.geekdo-images.com/t/pic77.jpg', name: 'Skull', main: true }],
+    covers: [
+      {
+        imageId: 77,
+        thumbnail: 'https://cf.geekdo-images.com/t/pic77.jpg',
+        image: 'https://cf.geekdo-images.com/o/pic77.jpg',
+        name: 'Skull',
+        main: true,
+      },
+    ],
   });
   const art = () => ({
     deadline: () => new AbortController().signal,

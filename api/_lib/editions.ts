@@ -11,7 +11,7 @@
 // first, at most COVERS_MAX. The picker sends back only an `imageId`, and the
 // server asks this again and refuses one that isn't in the answer
 // (api/_resolvers/suggestions.ts), so the download address is always one the
-// server built from a listed id (boxArt.ts's locateArt).
+// answer itself listed (boxArt.ts's locateArt).
 //
 // Only the `<versions>` block is read (not parseThing's whole-item rules),
 // the answer is capped in bytes, and one request is made within the caller's
@@ -35,6 +35,8 @@ export interface Cover {
   imageId: number;
   /** The edition's thumbnail, on BoardGameGeek's image host. */
   thumbnail: string;
+  /** The edition's full-size picture, on BoardGameGeek's image host: where a pick's art is downloaded from. */
+  image: string;
   name: string;
   year?: number;
   /** The game's own main image, which comes first. */
@@ -103,6 +105,7 @@ export function selectCovers(xml: string): Cover[] {
     covers.push({
       imageId,
       thumbnail,
+      image: edition.image,
       name: edition.name,
       ...(edition.year === undefined ? {} : { year: edition.year }),
       main: imageId === main,
