@@ -83,7 +83,8 @@ describe('readCollection', () => {
     const { shelf, comingSoon } = readCollection(before);
     expect(shelf.length + comingSoon.length).toBe(before.length);
     for (const g of [...shelf, ...comingSoon]) {
-      expect(g.img).toBeUndefined();
+      // The Card Deck's picture is its own icon, which needs no file from storage.
+      expect(g.img).toBe(g.slug === 'card-deck' ? '/deck-icons/card-deck.svg' : undefined);
       expect(g.rules).toBeUndefined();
       expect(g.moreRules).toBeUndefined();
     }

@@ -24,17 +24,17 @@ function renderToggle(url = '/') {
 describe('CollectionToggle', () => {
   it('marks the owned games as selected by default', () => {
     renderToggle();
-    expect(screen.getByRole('button', { name: 'We own' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'We want' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Collection' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Wishlist' })).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('switches the filter state and reflects the URL mode', () => {
     renderToggle('/?c=want');
-    expect(screen.getByRole('button', { name: 'We want' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'We own' })).toHaveAttribute('aria-pressed', 'false');
-    fireEvent.click(screen.getByRole('button', { name: 'We own' }));
-    expect(screen.getByRole('button', { name: 'We own' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'We want' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Wishlist' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Collection' })).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(screen.getByRole('button', { name: 'Collection' }));
+    expect(screen.getByRole('button', { name: 'Collection' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Wishlist' })).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('status')).toHaveTextContent('own');
   });
 
@@ -61,10 +61,10 @@ describe('CollectionToggle', () => {
         </FilterProvider>
       </MemoryRouter>,
     );
-    fireEvent.click(within(screen.getByRole('region', { name: 'own' })).getByRole('button', { name: 'We want' }));
+    fireEvent.click(within(screen.getByRole('region', { name: 'own' })).getByRole('button', { name: 'Wishlist' }));
     await waitFor(() =>
       expect(
-        within(screen.getByRole('region', { name: 'want' })).getByRole('button', { name: 'We want' }),
+        within(screen.getByRole('region', { name: 'want' })).getByRole('button', { name: 'Wishlist' }),
       ).toHaveFocus(),
     );
   });
@@ -73,8 +73,8 @@ describe('CollectionToggle', () => {
 describe('CollectionToggle: the shown one', () => {
   it('raises only the shown one in its track, and moves the raise when the other is chosen', () => {
     renderToggle();
-    const own = screen.getByRole('button', { name: 'We own' });
-    const want = screen.getByRole('button', { name: 'We want' });
+    const own = screen.getByRole('button', { name: 'Collection' });
+    const want = screen.getByRole('button', { name: 'Wishlist' });
     expect(own).toHaveClass('active', 'bg-surface', 'text-dark');
     expect(own).not.toHaveClass('text-text3');
     expect(want).not.toHaveClass('active', 'bg-surface');
@@ -87,8 +87,8 @@ describe('CollectionToggle: the shown one', () => {
 
   it('marks each button as the target for focus, by its own name', () => {
     renderToggle();
-    expect(screen.getByRole('button', { name: 'We own' })).toHaveAttribute('data-focus-target', 'own-toggle');
-    expect(screen.getByRole('button', { name: 'We want' })).toHaveAttribute('data-focus-target', 'want-toggle');
+    expect(screen.getByRole('button', { name: 'Collection' })).toHaveAttribute('data-focus-target', 'own-toggle');
+    expect(screen.getByRole('button', { name: 'Wishlist' })).toHaveAttribute('data-focus-target', 'want-toggle');
     expect(screen.getByRole('group', { name: 'Which games to show' })).toBeInTheDocument();
   });
 });

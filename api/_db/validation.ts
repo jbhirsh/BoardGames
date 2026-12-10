@@ -92,6 +92,7 @@ export const gameRow = createInsertSchema(games, {
   bggId,
   year: (s) => s.int('A year is a whole number'),
   createdAt: when,
+  expandsKind: () => z.enum(['expansion', 'version'], 'A relation is an expansion or a version').nullish(),
   // The column has no CHECK (schema.ts says why), so its values are held here.
   collectionGroup: () => z.enum(COLLECTION_GROUPS, 'A group has to be one of the collection’s').nullish(),
   arriving: (s) =>
@@ -183,11 +184,12 @@ export const bggInfoRow = createInsertSchema(bggInfo, {
   fetchedAt: when,
 });
 
-/** A win the owner confirmed that BoardGameGeek doesn't list. */
+/** An honour the owner confirmed that BoardGameGeek doesn't list. */
 export const ownerAwardRow = createInsertSchema(ownerAwards, {
   bggId,
   name: awardName,
   year: (s) => s.int('An award’s year is a whole number').min(1900, 'An award’s year is 1900 or later'),
+  result: (s) => s.min(1, 'An award has a result').max(20, "An award's result can be at most 20 characters"),
 });
 
 /** A rate limit's counter for one key and window. */

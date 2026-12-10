@@ -1,15 +1,27 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, within, act } from '@testing-library/react';
+import { screen, fireEvent, within, act } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
+import { mountPad, showResults } from './helpers/startPad';
 
-function renderPage(path = '/score/7-wonders') {
-  return render(
+// The pads ask through useConfirm (a sheet); these tests are about what each pad asks and does with the answer, so the sheet is answered by window.confirm's spy. The sheet itself is ConfirmSheet.test.tsx's.
+vi.mock('../components/ConfirmSheet', () => ({
+  useConfirm: () => ({
+    ask: (a: { title: string; run: () => void }) => {
+      if (window.confirm(a.title)) a.run();
+    },
+    dialog: null,
+  }),
+}));
+
+function renderPage(path = '/score/7-wonders', start = true) {
+  return mountPad(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/score/:slug" element={<ScoreCalculatorPage />} />
       </Routes>
     </MemoryRouter>,
+    { start },
   );
 }
 
@@ -32,7 +44,7 @@ describe('ScoreCalculatorPage', () => {
   it('shows the not-found page for a slug that is no game at all', () => {
     renderPage('/score/not-a-game');
     expect(screen.getByRole('heading', { level: 1, name: 'No score calculator' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Player 1' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Player 1 / })).not.toBeInTheDocument();
   });
 
   /** The nudge the pad's box (ScorePadFrame) hands its score boxes. */
@@ -64,11 +76,11 @@ describe('ScoreCalculatorPage', () => {
     expect(screen.getByText('7 Wonders')).toBeInTheDocument();
   });
 
-  it('starts with two players and a Results tab', () => {
+  it('starts with two players, and no Results button', () => {
     renderPage();
-    expect(screen.getByRole('button', { name: 'Player 1' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Player 2' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Results' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Player 1 / })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Player 2 / })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Results' })).not.toBeInTheDocument();
   });
 
   it('updates total when civilian score is entered', () => {
@@ -77,29 +89,39 @@ describe('ScoreCalculatorPage', () => {
     expect(screen.getByText('12 VP')).toBeInTheDocument();
   });
 
-  it('adds a third player via the Add player button', () => {
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Add player' }));
-    expect(screen.getByRole('button', { name: 'Player 3' })).toBeInTheDocument();
+  it('adds a third player via the Add player button, before the game starts', () => {
+    renderPage('/score/7-wonders', false);
+    fireEvent.click(screen.getByRole('button', { name: 'More players' }));
+    expect(screen.getByRole('textbox', { name: 'Player 3 name' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    expect(screen.getByRole('button', { name: /^Player 3 / })).toBeInTheDocument();
   });
 
-  it('removes a player via the per-tab remove button', () => {
+  it('removes a player via their remove button, before the game starts', () => {
+    renderPage('/score/7-wonders', false);
+    fireEvent.click(screen.getByRole('button', { name: 'More players' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fewer players' }));
+    expect(screen.queryByRole('textbox', { name: 'Player 3 name' })).not.toBeInTheDocument();
+  });
+
+  it('has no way to add or remove a player once the game has started', () => {
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Add player' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Remove Player 3' }));
-    expect(screen.queryByRole('button', { name: 'Player 3' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'More players' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Fewer players/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: /name$/ })).not.toBeInTheDocument();
   });
 
   it('does not show remove buttons when only two players remain', () => {
-    renderPage();
+    renderPage('/score/7-wonders', false);
     expect(screen.queryByRole('button', { name: 'Remove Player 1' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Remove Player 2' })).not.toBeInTheDocument();
   });
 
-  it('renames a player via the name input', () => {
-    renderPage();
-    fireEvent.change(screen.getByLabelText('Player Name'), { target: { value: 'Alice' } });
-    expect(screen.getByRole('button', { name: 'Alice' })).toBeInTheDocument();
+  it('renames a player in the setup', () => {
+    renderPage('/score/7-wonders', false);
+    fireEvent.change(screen.getByLabelText('Player 1 name'), { target: { value: 'Alice' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    expect(screen.getByRole('button', { name: /^Alice / })).toBeInTheDocument();
   });
 
   it('computes science VP using the sets-plus-squares formula', () => {
@@ -146,10 +168,10 @@ describe('ScoreCalculatorPage', () => {
     renderPage();
     fireEvent.change(screen.getByLabelText(/Civilian/), { target: { value: '10' } });
     fireEvent.change(screen.getByLabelText(/Treasury/), { target: { value: '7' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Player 2' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Player 2 / }));
     fireEvent.change(screen.getByLabelText(/Civilian/), { target: { value: '25' } });
     fireEvent.change(screen.getByLabelText('tablets'), { target: { value: '2' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Results' }));
+    showResults();
 
     const sheet = screen.getByRole('table', { name: 'Scores by category' });
     const columns = within(sheet)
@@ -185,9 +207,9 @@ describe('ScoreCalculatorPage', () => {
   it('breaks a tie on points with coins, and says so', () => {
     renderPage();
     playerScores({ Civilian: '8', Treasury: '5' }); // 8 + 1 = 9
-    fireEvent.click(screen.getByRole('button', { name: 'Player 2' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Player 2 / }));
     playerScores({ Civilian: '8', Treasury: '3' }); // 8 + 1 = 9
-    fireEvent.click(screen.getByRole('button', { name: 'Results' }));
+    showResults();
 
     const sheet = screen.getByRole('table', { name: 'Scores by category' });
     const place = within(within(sheet).getByRole('rowheader', { name: 'Place' }).closest('tr')!).getAllByRole('cell');
@@ -200,9 +222,9 @@ describe('ScoreCalculatorPage', () => {
   it('lets players level on points and coins share the place', () => {
     renderPage();
     playerScores({ Civilian: '8', Treasury: '4' });
-    fireEvent.click(screen.getByRole('button', { name: 'Player 2' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Player 2 / }));
     playerScores({ Civilian: '8', Treasury: '4' });
-    fireEvent.click(screen.getByRole('button', { name: 'Results' }));
+    showResults();
 
     const sheet = screen.getByRole('table', { name: 'Scores by category' });
     const place = within(within(sheet).getByRole('rowheader', { name: 'Place' }).closest('tr')!).getAllByRole('cell');
@@ -218,30 +240,30 @@ describe('ScoreCalculatorPage', () => {
   });
 
   it('hands the phone to the next player, then shows the results', () => {
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Add player' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Player 1' }));
+    renderPage('/score/7-wonders', false);
+    fireEvent.click(screen.getByRole('button', { name: 'More players' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Player 1 / }));
     fireEvent.click(screen.getByRole('button', { name: 'Next: Player 2' }));
-    expect(screen.getByLabelText('Player Name')).toHaveValue('Player 2');
-    expect(screen.getByLabelText('Player Name')).toHaveFocus();
+    expect(screen.getByRole('button', { name: /^Player 2 / })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Next: Player 3' }));
-    expect(screen.getByLabelText('Player Name')).toHaveValue('Player 3');
+    expect(screen.getByRole('button', { name: /^Player 3 / })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'See results' }));
     expect(screen.getByRole('table', { name: 'Scores by category' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Results' })).toHaveFocus();
   });
 
   it('names an unnamed next player plainly', () => {
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Player 2' }));
-    fireEvent.change(screen.getByLabelText('Player Name'), { target: { value: '' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Player 1' }));
+    renderPage('/score/7-wonders', false);
+    fireEvent.change(screen.getByLabelText('Player 2 name'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
     expect(screen.getByRole('button', { name: 'Next: next player' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Player 2 / })).toBeInTheDocument();
   });
 
   it('crowns nobody before anyone has scored', () => {
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Results' }));
+    showResults();
     const sheet = screen.getByRole('table', { name: 'Scores by category' });
     const place = within(within(sheet).getByRole('rowheader', { name: 'Place' }).closest('tr')!).getAllByRole('cell');
     expect(place.map((td) => td.textContent)).toEqual(['–', '–']);
@@ -253,12 +275,12 @@ describe('ScoreCalculatorPage', () => {
     expect(screen.queryByText(/tie on \d+ VP/)).not.toBeInTheDocument();
   });
 
-  it('returns to a player tab from the results view', () => {
+  it('returns to a player card from the results view', () => {
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Results' }));
-    expect(screen.queryByLabelText('Player Name')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Player 1' }));
-    expect(screen.getByLabelText('Player Name')).toBeInTheDocument();
+    showResults();
+    expect(screen.queryByLabelText(/Civilian/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Player 1 / }));
+    expect(screen.getByLabelText(/Civilian/)).toBeInTheDocument();
   });
 
   // Typing "-" then "2" in a real browser is covered by e2e/score.spec.ts;
@@ -272,23 +294,9 @@ describe('ScoreCalculatorPage', () => {
     expect(screen.getByText('5 VP')).toBeInTheDocument();
   });
 
-  it('flips the military sign with the plus-minus button', () => {
+  it('has no plus-minus button: military takes a typed minus', () => {
     renderPage();
-    const military = screen.getByLabelText(/Military/) as HTMLInputElement;
-    fireEvent.change(military, { target: { value: '3' } });
-    const flip = screen.getByRole('button', { name: /Switch military sign/ });
-    fireEvent.click(flip);
-    expect(military.value).toBe('-3');
-    fireEvent.click(flip);
-    expect(military.value).toBe('3');
-  });
-
-  it('disables the sign toggle until there is a military score to flip', () => {
-    renderPage();
-    const flip = screen.getByRole('button', { name: /Switch military sign/ });
-    expect(flip).toBeDisabled();
-    fireEvent.change(screen.getByLabelText(/Military/), { target: { value: '4' } });
-    expect(flip).toBeEnabled();
+    expect(screen.queryByRole('button', { name: /Switch military sign/ })).toBeNull();
   });
 
   it('starts fields empty and drops a leading zero', () => {
@@ -309,24 +317,25 @@ describe('ScoreCalculatorPage', () => {
   });
 
   it('restores the game in progress after a reload', () => {
-    const { unmount } = renderPage();
-    fireEvent.change(screen.getByLabelText('Player Name'), { target: { value: 'Alice' } });
+    const { unmount } = renderPage('/score/7-wonders', false);
+    fireEvent.change(screen.getByLabelText('Player 1 name'), { target: { value: 'Alice' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
     fireEvent.change(screen.getByLabelText(/Military/), { target: { value: '-2' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Player 2' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Player 2 / }));
     fireEvent.change(screen.getByLabelText(/Civilian/), { target: { value: '9' } });
     unmount();
 
     renderPage();
     expect(screen.getByLabelText(/Civilian/)).toHaveValue(9);
-    fireEvent.click(screen.getByRole('button', { name: 'Alice' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Alice / }));
     expect(screen.getByLabelText(/Military/)).toHaveValue(-2);
   });
 
   it('starts fresh when the saved game is unreadable', () => {
     localStorage.setItem('gameroom:score:7-wonders', '{"players":[{"id":1}],"active":0}');
     renderPage();
-    expect(screen.getByRole('button', { name: 'Player 1' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Player 2' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Player 1 / })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Player 2 / })).toBeInTheDocument();
   });
 
   it('starts fresh when the saved game repeats a player id', () => {
@@ -348,46 +357,27 @@ describe('ScoreCalculatorPage', () => {
       JSON.stringify({ players: [player, { ...player, name: 'Bo' }], active: 0 }),
     );
     renderPage();
-    expect(screen.getByRole('button', { name: 'Player 1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Player 1 / })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Ann' })).not.toBeInTheDocument();
   });
 
   it('starts fresh when the saved game is not JSON', () => {
     localStorage.setItem('gameroom:score:7-wonders', 'not json');
     renderPage();
-    expect(screen.getByRole('button', { name: 'Player 1' })).toBeInTheDocument();
-  });
-
-  it('asks before removing a player who has scores', () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Add player' }));
-    fireEvent.change(screen.getByLabelText(/Civilian/), { target: { value: '4' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Remove Player 3' }));
-    expect(confirm).toHaveBeenCalledWith('Remove Player 3 and their scores?');
-    expect(screen.getByRole('button', { name: 'Player 3' })).toBeInTheDocument();
-
-    confirm.mockReturnValue(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Remove Player 3' }));
-    expect(screen.queryByRole('button', { name: 'Player 3' })).not.toBeInTheDocument();
-  });
-
-  it('removes a player with no scores without asking', () => {
-    const confirm = vi.spyOn(window, 'confirm');
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Add player' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Remove Player 3' }));
-    expect(confirm).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: /^Player 1 / })).toBeInTheDocument();
   });
 
   it('starts a new game after confirming', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Add player' }));
+    renderPage('/score/7-wonders', false);
+    fireEvent.click(screen.getByRole('button', { name: 'More players' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
     fireEvent.change(screen.getByLabelText(/Civilian/), { target: { value: '4' } });
     fireEvent.click(screen.getByRole('button', { name: 'New game' }));
     expect(confirm).toHaveBeenCalled();
-    expect(screen.queryByRole('button', { name: 'Player 3' })).not.toBeInTheDocument();
+    // The names stay, to confirm or change; the scores are gone.
+    expect(screen.getByLabelText('Player 3 name')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
     expect(screen.getByLabelText(/Civilian/)).toHaveValue(null);
   });
 
@@ -469,9 +459,10 @@ describe('ScoreCalculatorPage', () => {
     renderPage();
     const boxes = screen.getAllByRole('spinbutton');
     expect(boxes).toHaveLength(9);
-    for (const box of boxes) expect(box).toHaveAttribute('inputmode', 'numeric');
-    // Military can go below zero, which [0-9]* would call invalid; its
-    // minus comes from the ± button.
+    for (const box of boxes.filter((b) => b.id !== 'sc-military')) expect(box).toHaveAttribute('inputmode', 'numeric');
+    // Military can go below zero, which [0-9]* would call invalid and a number
+    // pad can't type: it asks for the keyboard with a minus key instead.
+    expect(screen.getByRole('spinbutton', { name: 'Military' })).not.toHaveAttribute('inputmode');
     for (const box of boxes.filter((b) => b.id !== 'sc-military')) expect(box).toHaveAttribute('pattern', '[0-9]*');
     expect(screen.getByRole('spinbutton', { name: 'Military' })).not.toHaveAttribute('pattern');
   });
@@ -498,18 +489,17 @@ describe('ScoreCalculatorPage', () => {
 
   it('highlights the player whose form is open, and only theirs', () => {
     renderPage();
-    expect(screen.getByRole('button', { name: 'Player 1' })).toHaveClass('active');
-    expect(screen.getByRole('button', { name: 'Player 2' })).not.toHaveClass('active');
-    fireEvent.click(screen.getByRole('button', { name: 'Player 2' }));
-    expect(screen.getByRole('button', { name: 'Player 2' })).toHaveClass('active');
-    expect(screen.getByRole('button', { name: 'Player 1' })).not.toHaveClass('active');
-    expect(screen.getByRole('button', { name: 'Results' })).not.toHaveClass('active');
+    expect(screen.getByRole('button', { name: /^Player 1 / })).toHaveClass('active');
+    expect(screen.getByRole('button', { name: /^Player 2 / })).not.toHaveClass('active');
+    fireEvent.click(screen.getByRole('button', { name: /^Player 2 / }));
+    expect(screen.getByRole('button', { name: /^Player 2 / })).toHaveClass('active');
+    expect(screen.getByRole('button', { name: /^Player 1 / })).not.toHaveClass('active');
   });
 
-  it('highlights only the Results tab while results are showing', () => {
+  it('highlights no player while results are showing', () => {
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Results' }));
-    expect(screen.getByRole('button', { name: 'Player 1' })).not.toHaveClass('active');
-    expect(screen.getByRole('button', { name: 'Results' })).toHaveClass('active');
+    showResults();
+    expect(screen.getByRole('button', { name: /^Player 1 / })).not.toHaveClass('active');
+    expect(screen.getByRole('region', { name: 'Results' })).toBeInTheDocument();
   });
 });

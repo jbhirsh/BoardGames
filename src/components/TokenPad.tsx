@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useConfirm } from './ConfirmSheet';
 import { TOKEN_GAMES, type TokenGameId } from '../data/scoreCalculators';
 import { isTokens, tokenStanding } from '../utils/loveLetter';
 import { safeStorage } from '../client/safeStorage';
@@ -7,8 +8,9 @@ import { ScoreIcon } from './ScoreIcons';
 import ScoringRules from './ScoringRules';
 import WinBanner from './WinBanner';
 import { useJustWon } from '../hooks/useWin';
-import { tapTargetClass } from './sharedClasses';
-import { actionsClass, nameInputClass, newGameClass, panelClass, wideNextClass } from './scorePadClasses';
+import PlayerNames from './PlayerNames';
+import { finishedNewGameClass, panelClass, quietButtonClass, wideNextClass } from './scorePadClasses';
+import { TEAM_TEXT } from './timerClasses';
 
 /** The game in progress: each player's name and favor tokens, and whether the players are saved. */
 interface Saved {
@@ -74,18 +76,21 @@ function Heart({ filled }: { filled: boolean }) {
  * progress is kept in localStorage.
  */
 export default function TokenPad({ game }: { game: TokenGameId }) {
+  const { ask, dialog } = useConfirm();
   const rules = TOKEN_GAMES[game];
   const [initial] = useState(() => loadGame(game));
   const [names, setNames] = useState(initial.names);
   const [tokens, setTokens] = useState(initial.tokens);
   const [saved, setSaved] = useState(initial.saved);
+  /** The token counts before each heart tapped this game, newest last, for Undo. */
+  const [history, setHistory] = useState<number[][]>([]);
 
   useEffect(() => {
     safeStorage.set(`gameroom:score:${game}`, JSON.stringify({ names, tokens, saved }));
   }, [game, names, tokens, saved]);
 
   const shown = names.map((n, i) => n.trim() || `Player ${i + 1}`);
-  const { target, winners, leaders, over } = tokenStanding(game, tokens);
+  const { target, winners, over } = tokenStanding(game, tokens);
   const started = tokens.some((t) => t > 0);
   const celebrate = useJustWon(over);
 
@@ -93,126 +98,99 @@ export default function TokenPad({ game }: { game: TokenGameId }) {
     setNames((prev) => [...prev, '']);
     setTokens((prev) => [...prev, 0]);
   };
-  const removePlayer = (i: number) => {
-    setNames((prev) => prev.filter((_, j) => j !== i));
-    setTokens((prev) => prev.filter((_, j) => j !== i));
+  const removeLast = () => {
+    setNames((prev) => prev.slice(0, -1));
+    setTokens((prev) => prev.slice(0, -1));
   };
   /** Tapping a heart sets the player's tokens to it (so heart 2 fills 1 and 2); the last filled heart again takes it off. */
   const setTo = (i: number, n: number) => {
     unlockSound();
+    setHistory((h) => [...h, tokens]);
     setTokens((prev) => prev.map((t, j) => (j === i ? n : t)));
+  };
+  const undo = () => {
+    setTokens(history[history.length - 1]);
+    setHistory((h) => h.slice(0, -1));
   };
 
   function newGame() {
-    if (started && !over && !window.confirm('Clear every token and start a new game? The players stay.')) return;
-    setTokens(Array<number>(names.length).fill(0));
-    setSaved(false);
+    const start = () => {
+      setTokens(Array<number>(names.length).fill(0));
+      setHistory([]);
+      setSaved(false);
+    };
+    if (!started) start();
+    else
+      ask({
+        title: 'Start a new game?',
+        body: 'Every token is cleared. The players stay.',
+        yes: 'Start over',
+        run: start,
+      });
   }
 
   const list = winners.map((i) => shown[i]).join(' and ');
   const wonWith = tokens[winners[0]];
 
+  if (!saved) {
+    return (
+      <>
+        {dialog}
+        <section className="flex flex-col gap-2" aria-label="Players">
+          <PlayerNames
+            names={names}
+            placeholder={(i) => `Player ${i + 1}`}
+            onRename={(i, name) => setNames((prev) => prev.map((n, j) => (j === i ? name : n)))}
+            onAdd={names.length < rules.maxPlayers ? addPlayer : undefined}
+            onRemove={names.length > rules.minPlayers ? removeLast : undefined}
+          />
+          <button type="button" className={wideNextClass} onClick={() => setSaved(true)}>
+            Start
+          </button>
+        </section>
+        <ScoringRules lines={rules.rules} slug={game} />
+      </>
+    );
+  }
+
   return (
     <>
+      {dialog}
       <section className={panelClass} aria-label="Tokens">
-        <ul className={saved ? 'flex list-none flex-col' : 'grid list-none grid-cols-2 gap-3'}>
-          {names.map((name, i) => {
-            const lead = over ? winners.includes(i) : started && leaders.includes(i);
+        <ul className="flex list-none flex-col">
+          {names.map((_, i) => {
+            const lead = over && winners.includes(i);
             return (
               <li key={i} className="flex items-center gap-2">
-                {saved ? (
-                  <span className="min-w-0 flex-1 translate-y-px text-[16px] font-semibold wrap-anywhere text-text">
-                    {shown[i]}
-                  </span>
-                ) : (
-                  <>
-                    <label className="sr-only" htmlFor={`tp-name-${i}`}>
-                      Player {i + 1} name
-                    </label>
-                    <input
-                      id={`tp-name-${i}`}
-                      className={`${nameInputClass} min-w-0 flex-1 text-left placeholder:text-text3`}
-                      type="text"
-                      value={name}
-                      placeholder={`Player ${i + 1}`}
-                      maxLength={24}
-                      onChange={(e) => setNames((prev) => prev.map((n, j) => (j === i ? e.target.value : n)))}
-                    />
-                    {names.length > rules.minPlayers && (
-                      <button
-                        type="button"
-                        aria-label={`Remove ${shown[i]}`}
-                        className={`inline-flex size-7 flex-none cursor-pointer items-center justify-center rounded-full border border-border2 text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass}`}
-                        onClick={() => removePlayer(i)}
-                      >
-                        <svg
-                          viewBox="0 0 16 16"
-                          className="size-4"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          aria-hidden="true"
-                        >
-                          <path d="M3 8h10" />
-                        </svg>
-                      </button>
-                    )}
-                  </>
-                )}
-                {saved && (
-                  <>
-                    <span className="inline-flex size-4.5 flex-none items-center justify-center">
-                      {lead && (
-                        <ScoreIcon kind="winner" className={`size-4.5 text-award-fg ${over ? '' : 'opacity-40'}`} />
-                      )}
-                    </span>
-                    <span
-                      className="flex flex-none -translate-y-px"
-                      role="group"
-                      aria-label={`${shown[i]} has ${tokens[i]} of ${target} tokens`}
+                <span
+                  className={`min-w-0 flex-1 translate-y-px text-[16px] font-semibold wrap-anywhere ${TEAM_TEXT[i % TEAM_TEXT.length]}`}
+                >
+                  {shown[i]}
+                </span>
+                <span className="inline-flex size-4.5 flex-none items-center justify-center">
+                  {lead && <ScoreIcon kind="winner" className="size-4.5 text-award-fg" />}
+                </span>
+                <span
+                  className="flex flex-none -translate-y-px"
+                  role="group"
+                  aria-label={`${shown[i]} has ${tokens[i]} of ${target} tokens`}
+                >
+                  {Array.from({ length: target }, (_, h) => (
+                    <button
+                      key={h}
+                      type="button"
+                      className="inline-flex h-11 w-6 flex-none cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue"
+                      aria-label={`Set ${shown[i]} to ${h + 1} ${h === 0 ? 'token' : 'tokens'}`}
+                      aria-pressed={h < tokens[i]}
+                      onClick={() => setTo(i, tokens[i] === h + 1 ? h : h + 1)}
                     >
-                      {Array.from({ length: target }, (_, h) => (
-                        <button
-                          key={h}
-                          type="button"
-                          className="inline-flex h-11 w-6 flex-none cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue"
-                          aria-label={`Set ${shown[i]} to ${h + 1} ${h === 0 ? 'token' : 'tokens'}`}
-                          aria-pressed={h < tokens[i]}
-                          onClick={() => setTo(i, tokens[i] === h + 1 ? h : h + 1)}
-                        >
-                          <Heart filled={h < tokens[i]} />
-                        </button>
-                      ))}
-                    </span>
-                  </>
-                )}
+                      <Heart filled={h < tokens[i]} />
+                    </button>
+                  ))}
+                </span>
               </li>
             );
           })}
-          {!saved && names.length < rules.maxPlayers && (
-            <li className="flex items-center gap-2">
-              <button
-                type="button"
-                aria-label="Add a player"
-                className="grid h-11 min-w-0 flex-1 cursor-pointer place-items-center rounded-control border border-dashed border-border2 text-text2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
-                onClick={addPlayer}
-              >
-                <svg
-                  viewBox="0 0 16 16"
-                  className="size-5"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  aria-hidden="true"
-                >
-                  <path d="M3 8h10M8 3v10" />
-                </svg>
-              </button>
-              {names.length > rules.minPlayers && <span className="size-7 flex-none" aria-hidden="true" />}
-            </li>
-          )}
         </ul>
         {over && (
           <div className="mt-3">
@@ -225,16 +203,14 @@ export default function TokenPad({ game }: { game: TokenGameId }) {
         )}
       </section>
 
-      {!saved && (
-        <div className="mt-3 flex justify-end">
-          <button type="button" className={wideNextClass} onClick={() => setSaved(true)}>
-            Save
-          </button>
-        </div>
-      )}
       {!over && <ScoringRules lines={rules.rules} slug={game} />}
-      <div className={actionsClass}>
-        <button type="button" className={over ? wideNextClass : newGameClass} onClick={newGame}>
+      <div className="mt-3 flex gap-3 max-sm:mt-6 max-sm:pb-[env(safe-area-inset-bottom,0px)]">
+        {history.length > 0 && (
+          <button type="button" className={`${quietButtonClass} flex-1`} onClick={undo}>
+            Undo
+          </button>
+        )}
+        <button type="button" className={over ? finishedNewGameClass : `${quietButtonClass} flex-1`} onClick={newGame}>
           New game
         </button>
       </div>

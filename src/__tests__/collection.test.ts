@@ -42,11 +42,55 @@ describe('collectionGame', () => {
       short: 's',
       video: 'v',
       bggId: null,
+      keywords: [],
       detail: [],
     };
     const game = collectionGame({ ...first, weight: 1.1, subgames: [{ ...sub, weight: 1.2 }, sub] });
     expect(game.weight).toBe(1.1);
     expect(game.subgames?.map((s) => s.weight)).toEqual([1.2, undefined]);
     expect(collectionGame({ ...first, weight: null }).weight).toBeUndefined();
+
+    const art = { url: 'https://store/art/x--sub-0123456789ab.webp', hash: '0123456789ab', edge: '#336699' };
+    const [own, edgeless, none] = collectionGame({
+      ...first,
+      subgames: [
+        { ...sub, art },
+        { ...sub, art: { ...art, edge: null } },
+        { ...sub, art: null },
+      ],
+    }).subgames!;
+    expect(own).toMatchObject({ img: art.url, imgEdge: '#336699' });
+    expect(edgeless.img).toBe(art.url);
+    expect(edgeless.imgEdge).toBeUndefined();
+    expect(none.img).toBeUndefined();
+  });
+
+  it('gives a game inside one its own keywords, known ones only, and none when it has none', () => {
+    const [first] = ANSWERED;
+    const sub = {
+      slug: 'hearts',
+      kind: 'card-game' as const,
+      description: null,
+      name: 'Hearts',
+      players: '3–5',
+      minPlayers: 3,
+      maxPlayers: 5,
+      dur: '30 min',
+      minutes: 30,
+      short: 's',
+      video: 'v',
+      bggId: null,
+      keywords: [],
+      detail: [],
+    };
+    const game = collectionGame({
+      ...first,
+      subgames: [
+        { ...sub, keywords: ['card-game', 'nonsense', 'classic'] },
+        { ...sub, slug: 'rummy', keywords: ['nonsense'] },
+        { ...sub, slug: 'golf' },
+      ],
+    });
+    expect(game.subgames?.map((s) => s.kw)).toEqual([['card-game', 'classic'], undefined, undefined]);
   });
 });

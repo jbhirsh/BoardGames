@@ -4,12 +4,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import TeamPad from '../components/TeamPad';
 import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
 import { CollectionFixture } from './helpers/GamesFixture';
+import { startPad } from './helpers/startPad';
 import { TEAM_GAMES, type TeamGameId } from '../data/scoreCalculators';
 import { TEAM_TEXT } from '../components/timerClasses';
 import { MAX_COUNT, emptyTurn, freshSave, type TeamSave } from '../utils/teamPad';
 
 // The team pad (components/TeamPad.tsx) on its own, with saved games put
 // straight into storage to reach the late turns, and the clock faked.
+
+// The pads ask through useConfirm (a sheet); these tests are about what each pad asks and does with the answer, so the sheet is answered by window.confirm's spy. The sheet itself is ConfirmSheet.test.tsx's.
+vi.mock('../components/ConfirmSheet', () => ({
+  useConfirm: () => ({
+    ask: (a: { title: string; run: () => void }) => {
+      if (window.confirm(a.title)) a.run();
+    },
+    dialog: null,
+  }),
+}));
 
 const sounds = vi.hoisted(() => ({ playEnd: vi.fn(), playFanfare: vi.fn(), unlockSound: vi.fn(() => true) }));
 vi.mock('../client/tableSound', () => sounds);
@@ -463,7 +474,7 @@ describe('New game', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     renderPad();
     press('New game');
-    expect(confirm).toHaveBeenCalledWith('Clear every score and start a new game?');
+    expect(confirm).toHaveBeenCalledWith('Start a new game?');
     expect(score('Team 1')).toHaveTextContent('2');
     expect(stored()).not.toBeNull();
     confirm.mockReturnValue(true);
@@ -471,8 +482,8 @@ describe('New game', () => {
     expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
   });
 
-  it('does not ask when nothing is scored yet, or when the game is over', () => {
-    const confirm = vi.spyOn(window, 'confirm');
+  it('does not ask when nothing is scored yet, and asks again for a game that is over', () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     renderPad();
     press('Start');
     press('New game');
@@ -488,7 +499,8 @@ describe('New game', () => {
     renderPad();
     press('New game');
     expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
-    expect(confirm).not.toHaveBeenCalled();
+    // A finished game's result is cleared as well, so it asks.
+    expect(confirm).toHaveBeenCalledTimes(1);
   });
 
   it('keeps a two-player slate two-player, with its turns', () => {
@@ -696,6 +708,7 @@ describe('the score page picks only its own pad', () => {
 
   it('draws 7 Wonders science on its own page and on no other', () => {
     const { unmount } = page('7-wonders');
+    startPad();
     expect(screen.getByText('Science (Green)')).toBeInTheDocument();
     unmount();
     page('taboo');

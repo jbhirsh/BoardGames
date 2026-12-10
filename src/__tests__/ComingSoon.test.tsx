@@ -52,7 +52,7 @@ describe('ComingSoon', () => {
     expect(document.querySelector('.game-card')).toBeNull();
     for (const game of COMING_SOON) {
       const row = screen.getByText(game.name, { selector: 'span.col-name.col-name' }).closest('tr') as HTMLElement;
-      expect(within(row).getByText(`Arriving ${game.arriving}`)).toBeInTheDocument();
+      expect(within(row).getByRole('button', { name: `${game.name}: arriving ${game.arriving}` })).toBeInTheDocument();
     }
   });
 
@@ -62,7 +62,11 @@ describe('ComingSoon', () => {
     expect(document.querySelector('table')).toBeNull();
     for (const game of COMING_SOON) {
       const card = screen.getByRole('heading', { level: 3, name: game.name }).closest('.game-card') as HTMLElement;
-      expect(within(card).getByText(`Arriving ${game.arriving}`)).toBeInTheDocument();
+      const calendar = within(card).getByRole('button', { name: new RegExp(`${game.name}: arriving`) });
+      fireEvent.click(calendar);
+      // The tip is in a portal, outside the card.
+      expect(screen.getByText(`Arriving ${game.arriving}`)).toBeInTheDocument();
+      fireEvent.click(calendar);
     }
   });
 
@@ -72,32 +76,34 @@ describe('ComingSoon', () => {
     expect(document.querySelector('table')).toBeNull();
     for (const game of COMING_SOON) {
       const line = screen.getByRole('heading', { level: 3, name: game.name }).closest('.line') as HTMLElement;
-      expect(within(line).getByText(`Arriving ${game.arriving}`)).toBeInTheDocument();
+      expect(within(line).getByRole('button', { name: `${game.name}: arriving ${game.arriving}` })).toBeInTheDocument();
     }
   });
 
   it('opens one line at a time on a phone, leaving the others closed', () => {
     stubMatchMedia(true);
     renderComingSoon();
-    const toggles = () => screen.getAllByRole('button', { name: /^(Show|Hide) details for / });
+    // A line's own button, not a button of the same name inside an open pop-up.
+    const toggles = () =>
+      screen.getAllByRole('button', { name: /^More about / }).filter((b) => b.hasAttribute('aria-haspopup'));
     const expanded = () => toggles().map((b) => b.getAttribute('aria-expanded'));
-    const names = toggles().map((b) => b.getAttribute('aria-label')!.replace(/^Show details for /, ''));
+    const names = toggles().map((b) => b.getAttribute('aria-label')!.replace(/^More about /, ''));
     expect(names).toHaveLength(COMING_SOON.length);
     expect(names.length).toBeGreaterThan(1);
     expect(expanded()).toEqual(names.map(() => 'false'));
-    fireEvent.click(screen.getByRole('button', { name: `Show details for ${names[0]}` }));
+    fireEvent.click(screen.getByRole('button', { name: `More about ${names[0]}` }));
     expect(expanded()).toEqual(names.map((_, i) => (i === 0 ? 'true' : 'false')));
-    fireEvent.click(screen.getByRole('button', { name: `Show details for ${names[1]}` }));
+    fireEvent.click(screen.getByRole('button', { name: `More about ${names[1]}` }));
     expect(expanded()).toEqual(names.map((_, i) => (i === 1 ? 'true' : 'false')));
   });
 
   it('opens a row on a click, as the collection does', () => {
     renderComingSoon();
     const first = COMING_SOON[0]!.name;
-    const toggle = screen.getByRole('button', { name: `Show details for ${first}` });
+    const toggle = screen.getByRole('button', { name: `More about ${first}` });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(toggle);
-    expect(screen.getByRole('button', { name: `Hide details for ${first}` })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: `More about ${first}` })).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('follows the search, and goes away when nothing on its way fits', () => {

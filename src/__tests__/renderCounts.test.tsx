@@ -9,30 +9,54 @@ import type { FilterState } from '../data/types';
 import { SHELF } from './helpers/collection';
 import { WISHLIST, gamesAnswer } from './helpers/wishlist';
 import { filterGames, filterWishlist } from '../utils/filterGames';
+import { collapseFamilies } from '../utils/wishFamilies';
 import { gameAnchor } from '../utils/heroCovers';
 import { stubGraphql } from './helpers/graphqlFetch';
 
-// Each game's actions and each wishlist entry's links render once per
-// render of the card or row they sit in, so counting them counts those.
+// Each row's cells, line, card edit pencil and wishlist entry's links render once per
+// render of the card, row or line they sit in, so counting them counts those.
 const seen = vi.hoisted(() => ({ renders: new Map<string, number>() }));
 const bump = (key: string) => seen.renders.set(key, (seen.renders.get(key) ?? 0) + 1);
 
-vi.mock('../components/GameActions', async (importOriginal) => {
-  const { default: GameActions } = await importOriginal<typeof import('../components/GameActions')>();
+// A row's cells and a line (each takes its game's name) render once per render of the row or line they sit in.
+vi.mock('../components/TableRowCells', async (importOriginal) => {
+  const { default: TableRowCells } = await importOriginal<typeof import('../components/TableRowCells')>();
   return {
-    default: (props: Parameters<typeof GameActions>[0]) => {
-      bump(`game:${props.game.name}`);
-      return <GameActions {...props} />;
+    default: (props: Parameters<typeof TableRowCells>[0]) => {
+      bump(`game:${props.name}`);
+      return <TableRowCells {...props} />;
     },
   };
 });
 
-vi.mock('../components/WishlistLinks', async (importOriginal) => {
-  const { default: WishlistLinks } = await importOriginal<typeof import('../components/WishlistLinks')>();
+vi.mock('../components/PhoneLine', async (importOriginal) => {
+  const { default: PhoneLine } = await importOriginal<typeof import('../components/PhoneLine')>();
   return {
-    default: (props: Parameters<typeof WishlistLinks>[0]) => {
-      bump(`wish:${props.item.id}`);
-      return <WishlistLinks {...props} />;
+    default: (props: Parameters<typeof PhoneLine>[0]) => {
+      bump(`game:${props.name}`);
+      return <PhoneLine {...props} />;
+    },
+  };
+});
+
+// A card has no actions of its own now (its Play is an arrow), so its edit
+// pencil, which takes the game, counts its renders.
+vi.mock('../components/CardEditButton', async (importOriginal) => {
+  const { default: Controls } = await importOriginal<typeof import('../components/CardEditButton')>();
+  return {
+    default: (props: Parameters<typeof Controls>[0]) => {
+      bump(`game:${props.name}`);
+      return <Controls {...props} />;
+    },
+  };
+});
+
+vi.mock('../components/WishPageLink', async (importOriginal) => {
+  const { default: WishPageLink } = await importOriginal<typeof import('../components/WishPageLink')>();
+  return {
+    default: (props: Parameters<typeof WishPageLink>[0]) => {
+      bump(`wish:${props.id}`);
+      return <WishPageLink {...props} />;
     },
   };
 });
@@ -166,8 +190,8 @@ describe('what a filter change re-renders', () => {
 describe('every filter change still reaches the visible list', () => {
   const shownGames = () =>
     within(document.getElementById('collection')!)
-      .getAllByRole('button', { name: /^Show details for / })
-      .map((b) => b.getAttribute('aria-label')!.replace('Show details for ', ''));
+      .getAllByRole('button', { name: /^More about / })
+      .map((b) => b.getAttribute('aria-label')!.replace('More about ', ''));
   const shownCards = () =>
     [...document.getElementById('collection')!.querySelectorAll('.card-name')].map((h) => h.textContent);
   const expectedGames = () => filterGames(SHELF, probe.state).map((g) => g.name);
@@ -205,7 +229,7 @@ describe('every filter change still reaches the visible list', () => {
     const wished = [...document.getElementById('collection')!.querySelectorAll('[data-item-id]')].map((el) =>
       el.getAttribute('data-item-id'),
     );
-    expect(wished).toEqual(filterWishlist(WISHLIST, probe.state).map((w) => w.id));
+    expect(wished).toEqual(collapseFamilies(filterWishlist(WISHLIST, probe.state), WISHLIST).items.map((w) => w.id));
     expect(screen.getByText(`${wished.length} games`)).toBeInTheDocument();
   });
 });

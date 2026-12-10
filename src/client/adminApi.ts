@@ -14,6 +14,7 @@ import {
   DecideSuggestionDocument,
   EmailedSuggestionDocument,
   EditGameDocument,
+  FindAwardsDocument,
   MoveGameDocument,
   PendingSuggestionsDocument,
   PreviewGameDocument,
@@ -24,6 +25,7 @@ import {
   type GameShownFragment,
   type SuggestionStatus,
 } from '../gql/graphql';
+import type { OwnAward } from '../utils/awards';
 import type { LookupOutcome, PreviewDetails } from '../utils/lookupNotice';
 import { request, type Result } from './graphql';
 
@@ -218,10 +220,22 @@ export interface EditGameInput {
   };
   /** The day a game on Coming Soon is due ("2026-12-24"); blank clears it. Left out, it stays. */
   arriving?: string;
+  /** The owner's own awards, replacing the stored ones. Left out, they stay. */
+  awards?: OwnAward[];
 }
 
-export const editGame = async ({ id, game, details, arriving }: EditGameInput): Promise<Outcome> =>
-  map(await request(EditGameDocument, { id, game, details, arriving }), done);
+/** What Generate found for the owner to tick. */
+export interface FoundAward extends OwnAward {
+  /** The host of the page that says so. */
+  source: string;
+}
+
+export const editGame = async ({ id, game, details, arriving, awards }: EditGameInput): Promise<Outcome> =>
+  map(await request(EditGameDocument, { id, game, details, arriving, awards }), done);
+
+/** Has Claude look the web over for honours the game doesn't show; saves nothing. */
+export const findAwards = async (id: string): Promise<Outcome<FoundAward[]>> =>
+  map(await request(FindAwardsDocument, { id }), ({ findAwards: found }) => found.awards.map((a) => ({ ...a })));
 
 export const removeGame = async (id: string): Promise<Outcome> => map(await request(RemoveGameDocument, { id }), done);
 

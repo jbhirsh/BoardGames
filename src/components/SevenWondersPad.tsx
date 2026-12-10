@@ -11,7 +11,7 @@ import {
 import { cleanInput, isBoxText, num } from '../utils/scoreInput';
 import ScoringRules from './ScoringRules';
 import PlayerScorePad, { ScoreSheet, type PadPlayer } from './PlayerScorePad';
-import ScoreInput, { SignButton } from './ScoreInput';
+import ScoreInput from './ScoreInput';
 import { ScoreIcon, type ScoreIconKind } from './ScoreIcons';
 import {
   inputWrapClass,
@@ -132,13 +132,6 @@ function Form({
             </span>
           </label>
           <div className={inputWrapClass}>
-            {key === 'military' && (
-              <SignButton
-                label="± Switch military sign"
-                value={num(player.military)}
-                onFlip={() => update({ military: String(-num(player.military)) })}
-              />
-            )}
             <ScoreInput
               id={`sc-${key}`}
               unit={unit}
@@ -257,8 +250,8 @@ function Results({ players }: { players: PlayerScores[] }) {
  * coins for Treasury, the science boxes showing none, since their icons
  * say which symbol: the Science line says "symbols" once beside its
  * "= N VP", as Treasury's line does its own, both always shown, "= 0 VP"
- * included. The boxes open a phone's number pad, so military's minus comes
- * from its ± button. Results is a sheet like the printed pad, a tie on
+ * included. The boxes open a phone's number pad, but military's asks for the
+ * keyboard with a minus key. Results is a sheet like the printed pad, a tie on
  * points going to the player with more coins.
  */
 export default function SevenWondersPad() {

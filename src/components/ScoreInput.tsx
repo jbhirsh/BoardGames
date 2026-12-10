@@ -30,8 +30,9 @@ interface Props {
 /**
  * A score pad's number box, with its unit inside in muted text that screen
  * readers get as the box's description. A phone opens its number pad for
- * it; a box that takes a minus gets it from a ± button beside it
- * (SignButton), since that pad has no minus key. With a unit, the box is a
+ * it; a box that takes a minus asks for the number-and-punctuation
+ * keyboard instead (no inputMode), whose minus key the number pad lacks, or a
+ * ± button beside it (SignButton). With a unit, the box is a
  * wrapper holding the score's input, as wide as its text, then a space and
  * the unit: "7 coins" reads as one line of text centred in the box. --chars
  * sizes the input where the browser can't size it to its text
@@ -53,7 +54,7 @@ export default function ScoreInput({
       id={id}
       className={unit ? fieldInputClass : `${numberInputClass} ${width}`}
       type="number"
-      inputMode="numeric"
+      inputMode={negative ? undefined : 'numeric'}
       pattern={negative ? undefined : '[0-9]*'}
       min={negative ? undefined : 0}
       placeholder="0"

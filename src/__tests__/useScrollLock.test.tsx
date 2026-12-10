@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { useScrollLock } from '../hooks/useScrollLock';
+import { releaseScrollLock, useScrollLock } from '../hooks/useScrollLock';
 
 let scrollY = 0;
 beforeEach(() => {
@@ -37,4 +37,19 @@ it('keeps the first lock when a sheet opens over a sheet, instead of re-reading 
   expect(document.body.style.position).toBe('');
   expect(window.scrollTo).toHaveBeenCalledTimes(1);
   expect(window.scrollTo).toHaveBeenCalledWith({ top: 300, behavior: 'instant' });
+});
+
+it('lets the page go at once for a link that leaves, and the close then puts nothing back twice', () => {
+  scrollY = 300;
+  const { unmount } = renderHook(() => useScrollLock(true));
+  releaseScrollLock();
+  expect(document.body.style.position).toBe('');
+  expect(window.scrollTo).toHaveBeenCalledWith({ top: 300, behavior: 'instant' });
+  unmount();
+  expect(window.scrollTo).toHaveBeenCalledTimes(1);
+});
+
+it('has nothing to let go when nothing is locked', () => {
+  releaseScrollLock();
+  expect(window.scrollTo).not.toHaveBeenCalled();
 });

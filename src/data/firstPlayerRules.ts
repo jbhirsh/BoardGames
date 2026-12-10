@@ -1,6 +1,6 @@
 /**
  * What a game's own rulebook says about who starts, shown above the picker
- * on that game's Who starts? page (/first/:slug, FirstPlayerPage). Filled only
+ * on that game's Pick a player page (/first/:slug, FirstPlayerPage). Filled only
  * from the rulebook's text, with its page; a game whose book says nothing has
  * no entry. An entry needs no timer. Read but not listed, for now:
  * Codenames (the key card's lights show the starting team, page 3),
@@ -30,4 +30,65 @@ export const FIRST_PLAYER_RULES: Record<string, FirstPlayerRule> = {
 /** The rule for a game, or undefined when its rulebook gives none. */
 export function firstPlayerRule(slug: string): FirstPlayerRule | undefined {
   return Object.hasOwn(FIRST_PLAYER_RULES, slug) ? FIRST_PLAYER_RULES[slug] : undefined;
+}
+
+/**
+ * Games whose rulebook fixes who goes first, so nothing is left to pick and
+ * their page has no Pick a player button; the rule goes on the game's setup
+ * card instead (`page` is the rulebook page, as for FIRST_PLAYER_RULES).
+ * A game whose book rolls, draws, lets the players choose, or fixes only the
+ * team (Poetry for Neanderthals) keeps its picker.
+ */
+export const FIXED_FIRST_PLAYER: Record<string, FirstPlayerRule> = {
+  'ticket-to-ride': { rule: 'The most experienced traveler goes first.', page: 2 },
+  azul: { rule: 'The player who most recently visited Portugal goes first.', page: 2 },
+  'love-letter': { rule: 'The player who most recently hand-wrote a letter goes first.', page: 3 },
+  pandemic: { rule: 'The player with the highest-population city in hand goes first.', page: 3 },
+  cranium: { rule: 'The team whose player has the next birthday goes first.', page: 6 },
+  'for-the-girls': { rule: 'Whoever has the most Instagram followers goes first.', page: 2 },
+  'cards-against-humanity': { rule: 'The person who most recently pooped is the first Card Czar.', page: 1 },
+  codenames: { rule: "The key card's lights show which team starts.", page: 3 },
+  'lost-cities': { rule: 'The oldest player begins.', page: 2 },
+  splendor: { rule: 'The youngest player begins.', page: 3 },
+  cascadia: { rule: 'The player who most recently saw one of the wildlife goes first.', page: 4 },
+  akropolis: { rule: 'The Architect who most recently climbed a hill takes the Chief Architect marker.', page: 3 },
+  everdell: { rule: 'The most humble player goes first.', page: 6 },
+  'quacks-of-quedlinburg': { rule: 'The last person to cook something goes first.', page: 2 },
+  seti: { rule: 'The player who last saw a UFO goes first.', page: 6 },
+  lovestruck: { rule: 'The player who most recently watched reality TV is the Main Character.', page: 5 },
+  'sug-2d8eb57ec9f9': { rule: 'Whoever most recently gave someone flowers (or a skull) goes first.', page: 3 },
+  'sug-ea60a201ff67': { rule: 'The player who last captained a seagoing vessel goes first.', page: 3 },
+  'sug-9b5761e56d72': { rule: 'The player who most recently encountered a cat goes first.', page: 3 },
+  'sug-7b4856a1358c': { rule: 'The player with the oldest Settler is the first Party Leader.', page: 2 },
+  'survive-the-island': { rule: 'The person who most recently returned safe from an island goes first.', page: 2 },
+  'sky-team': { rule: 'The game screen shows who plays first (the Pilot begins round 1).', page: 4 },
+};
+
+/** The fixed first-player rule for a game, or undefined when it has to be picked. */
+export function fixedFirstPlayer(slug: string): FirstPlayerRule | undefined {
+  return Object.hasOwn(FIXED_FIRST_PLAYER, slug) ? FIXED_FIRST_PLAYER[slug] : undefined;
+}
+
+/**
+ * Games whose rulebook can be played in teams or partnerships, so their Who
+ * starts? page offers Team beside Individual; every other game's page offers
+ * Individual only (a game is one by one unless its rulebook says teams, and
+ * a hidden side such as One Night Werewolf's village or Two Rooms' rooms is
+ * not a team that takes turns). Poetry for Neanderthals names its team
+ * (`within`) and picks a player of it. `page` is the rulebook page that says so.
+ */
+export const TEAM_GAMES: Record<string, number> = {
+  taboo: 2,
+  'caroling-charades': 1,
+  'card-deck': 1,
+  decrypto: 1,
+  wavelength: 2,
+  'star-realms': 8,
+  'zombie-burrito': 1,
+  glyphics: 3,
+};
+
+/** Whether a game can be played in teams, so its picker offers Team. */
+export function teamPlay(slug: string): boolean {
+  return Object.hasOwn(TEAM_GAMES, slug);
 }

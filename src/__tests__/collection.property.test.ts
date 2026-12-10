@@ -34,6 +34,9 @@ const sub = fc.record({
     slug,
     kind: fc.constantFrom<SubGameKind>('expansion', 'extension', 'version', 'card-game'),
     description: nullable(fc.string()),
+    keywords: fc.array(fc.oneof(fc.constantFrom(...KNOWN, 'constructor', 'toString', '__proto__'), fc.string()), {
+      maxLength: 4,
+    }),
   }),
   own: fc.boolean(),
   label: nullable(fc.string({ minLength: 1 })),
@@ -137,6 +140,17 @@ describe('collectionGame, for any answered game', () => {
     fc.assert(
       fc.property(game, (g) => {
         expect(collectionGame(g).kw).toEqual(g.keywords.filter((k) => KNOWN.includes(k)));
+      }),
+    );
+  });
+
+  it("keeps a game inside one's own known keywords, and none when it has no known one", () => {
+    fc.assert(
+      fc.property(game, (g) => {
+        (collectionGame(g).subgames ?? []).forEach((out, i) => {
+          const known = g.subgames[i]!.keywords.filter((k) => KNOWN.includes(k));
+          expect(out.kw).toEqual(known.length > 0 ? known : undefined);
+        });
       }),
     );
   });

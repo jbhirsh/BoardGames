@@ -3,6 +3,7 @@ import { cleanup, render, screen, fireEvent, within } from '@testing-library/rea
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import RulesPage from '../components/RulesPage';
 import { FilterProvider } from '../context/FilterContext';
+import { TABBED } from './helpers/tabbed';
 import { CollectionFixture } from './helpers/GamesFixture';
 
 // pdf.js needs a real browser (PdfReader.test.tsx covers the reader): a
@@ -51,39 +52,44 @@ function renderRules(path: string) {
     { initialEntries: [path] },
   );
   render(
-    <CollectionFixture>
+    <CollectionFixture collection={TABBED}>
       <RouterProvider router={router} />
     </CollectionFixture>,
   );
   return router;
 }
 
-const setupButton = () => screen.getByRole('button', { name: 'Setup' });
+const setupButton = () => screen.getByRole('button', { name: /^(Close setup|Setup)$/ });
 const card = () => screen.getByRole('region', { name: /^Setup for / });
 const boxes = () => within(card()).getAllByRole('checkbox');
 
 describe('the setup card on the rules page', () => {
   it('is on a game that has one and not on one that has none', () => {
-    renderRules('/rules/azul');
+    renderRules('/rules/splendor');
     expect(screen.queryByRole('button', { name: 'Setup' })).toBeNull();
   });
 
-  it('shows the Setup button with the filter’s count, and the card only once it is opened', () => {
+  it('shows the Setup button, and the card with the filter’s count only once it is opened', () => {
     renderRules('/rules/exploding-kittens?p=4');
-    expect(screen.getByRole('button', { name: 'Players: 4. Change' })).toHaveTextContent('4');
     expect(screen.queryByRole('region', { name: /^Setup for / })).toBeNull();
     expect(setupButton()).toHaveAttribute('aria-expanded', 'false');
+    expect(setupButton()).toHaveTextContent(/^Setup$/);
 
     fireEvent.click(setupButton());
+    expect(within(screen.getByRole('group', { name: 'Players' })).getByRole('button', { name: '4' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     expect(setupButton()).toHaveAttribute('aria-expanded', 'true');
-    expect(boxes().map((b) => b.textContent)).toEqual([
+    expect(setupButton()).toHaveTextContent(/^Close setup$/);
+    expect(boxes().map((b) => b.textContent || b.getAttribute('aria-label'))).toEqual([
       'Take out the 4 Exploding Kittens and set them aside.',
       'Take out the 6 Defuse cards and deal 1 to each player.',
       'Shuffle the deck and deal 7 cards each, so everyone holds 8.',
       'Put 2 of the extra Defuse cards back in the deck.',
       'Put 3 Exploding Kittens back in the deck; the rest leave the game.',
       'Shuffle the deck facedown as the Draw Pile, with room for a discard pile.',
-      'Pick the first player.',
+      'Pick a player to go first.',
     ]);
     fireEvent.click(setupButton());
     expect(screen.queryByRole('region', { name: /^Setup for / })).toBeNull();
@@ -94,17 +100,17 @@ describe('the setup card on the rules page', () => {
     fireEvent.click(setupButton());
     const switchTo = (name: string) => within(card()).getByRole('button', { name });
     expect(switchTo('New players')).toHaveAttribute('aria-pressed', 'true');
-    expect(switchTo('New players')).toHaveClass('bg-blue-fill', 'text-on-fill');
+    expect(switchTo('New players')).toHaveClass('bg-surface', 'text-dark');
     expect(switchTo('Experienced')).toHaveAttribute('aria-pressed', 'false');
-    expect(switchTo('Experienced')).toHaveClass('text-text2');
-    expect(switchTo('Experienced')).not.toHaveClass('bg-blue-fill');
+    expect(switchTo('Experienced')).toHaveClass('text-text3');
+    expect(switchTo('Experienced')).not.toHaveClass('bg-surface');
     expect(boxes().some((b) => /4 Epidemic cards/.test(b.textContent ?? ''))).toBe(true);
     fireEvent.click(switchTo('Experienced'));
     expect(switchTo('Experienced')).toHaveAttribute('aria-pressed', 'true');
-    expect(switchTo('Experienced')).toHaveClass('bg-blue-fill', 'text-on-fill');
+    expect(switchTo('Experienced')).toHaveClass('bg-surface', 'text-dark');
     expect(switchTo('New players')).toHaveAttribute('aria-pressed', 'false');
-    expect(switchTo('New players')).toHaveClass('text-text2');
-    expect(switchTo('New players')).not.toHaveClass('bg-blue-fill');
+    expect(switchTo('New players')).toHaveClass('text-text3');
+    expect(switchTo('New players')).not.toHaveClass('bg-surface');
     expect(boxes().some((b) => /5 Epidemic cards/.test(b.textContent ?? ''))).toBe(true);
     cleanup();
     renderRules('/rules/pandemic?p=3');
@@ -118,11 +124,19 @@ describe('the setup card on the rules page', () => {
     expect(within(card()).queryByRole('button', { name: 'Experienced' })).toBeNull();
   });
 
+  it("stays closed on Catan when the filter already has a count, and on a game that doesn't ask", () => {
+    renderRules('/rules/catan?p=4');
+    expect(screen.queryByText('How many are playing?')).toBeNull();
+    cleanup();
+    renderRules('/rules/love-letter?p=9');
+    expect(screen.queryByText('How many are playing?')).toBeNull();
+  });
+
   it('asks how many are playing when the filter has no count the card covers', () => {
     renderRules('/rules/catan?p=2');
     // Two can't play Catan, so the filter's count is no help.
     expect(screen.queryByRole('button', { name: /^Players:/ })).toBeNull();
-    fireEvent.click(setupButton());
+    // Catan's card asks by itself on opening, with no tap on Setup.
     expect(screen.getByText('How many are playing?')).toBeInTheDocument();
     const picker = screen.getByRole('group', { name: 'Players' });
     expect(
@@ -136,19 +150,19 @@ describe('the setup card on the rules page', () => {
     expect(boxes().map((b) => b.textContent)).toContain(
       "Three players on the beginners' map: nobody uses the red start position.",
     );
-    expect(screen.getByRole('button', { name: 'Players: 3. Change' })).toBeInTheDocument();
+    expect(within(screen.getByRole('group', { name: 'Players' })).getByRole('button', { name: '3' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 
   it('fills the picked count and leaves the others plain', () => {
     renderRules('/rules/catan?p=4');
     fireEvent.click(setupButton());
-    fireEvent.click(screen.getByRole('button', { name: 'Players: 4. Change' }));
     const picker = within(screen.getByRole('group', { name: 'Players' }));
-    expect(picker.getByRole('button', { name: '4' })).toHaveClass('bg-blue-fill', 'text-on-fill');
-    expect(picker.getByRole('button', { name: '4' })).not.toHaveClass('bg-bg3');
+    expect(picker.getByRole('button', { name: '4' })).toHaveAttribute('aria-pressed', 'true');
     for (const n of ['3', '5', '6']) {
-      expect(picker.getByRole('button', { name: n })).toHaveClass('bg-bg3', 'text-text');
-      expect(picker.getByRole('button', { name: n })).not.toHaveClass('bg-blue-fill');
+      expect(picker.getByRole('button', { name: n })).toHaveAttribute('aria-pressed', 'false');
     }
   });
 
@@ -160,22 +174,29 @@ describe('the setup card on the rules page', () => {
 
     // A reload that kept no filter: the same count, with the tick where it was.
     cleanupAndRender('/rules/catan');
-    expect(screen.getByRole('button', { name: 'Players: 5. Change' })).toBeInTheDocument();
     fireEvent.click(setupButton());
+    expect(within(screen.getByRole('group', { name: 'Players' })).getByRole('button', { name: '5' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     expect(boxes()[0]).toHaveAttribute('aria-checked', 'true');
 
     // The filter, when it has a count the card covers, wins over what was left.
     cleanupAndRender('/rules/catan?p=4');
-    expect(screen.getByRole('button', { name: 'Players: 4. Change' })).toBeInTheDocument();
+    fireEvent.click(setupButton());
+    expect(within(screen.getByRole('group', { name: 'Players' })).getByRole('button', { name: '4' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 
   it('asks again when what it remembered is no count the card covers', () => {
     window.localStorage.setItem('gameroom:setup:catan:players', '9');
     renderRules('/rules/catan');
-    expect(screen.queryByRole('button', { name: /^Players:/ })).toBeNull();
+    expect(screen.getByText('How many are playing?')).toBeInTheDocument();
   });
 
-  it('changes the count from the button, for the card only: the filter keeps its own', () => {
+  it('changes the count on the card, for the card only: the filter keeps its own', () => {
     const router = renderRules('/rules/catan?p=4');
     fireEvent.click(setupButton());
     expect(
@@ -184,7 +205,6 @@ describe('the setup card on the rules page', () => {
         .join(' '),
     ).not.toContain('sea frames');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Players: 4. Change' }));
     const picker = screen.getByRole('group', { name: 'Players' });
     expect(within(picker).getByRole('button', { name: '4' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(picker).getByRole('button', { name: '5' })).toHaveAttribute('aria-pressed', 'false');
@@ -194,7 +214,7 @@ describe('the setup card on the rules page', () => {
         .map((b) => b.textContent)
         .join(' '),
     ).toContain('Add the 4 small sea frames to the frame.');
-    expect(screen.getByRole('button', { name: 'Players: 5. Change' })).toBeInTheDocument();
+    expect(within(picker).getByRole('button', { name: '5' })).toHaveAttribute('aria-pressed', 'true');
     expect(router.state.location.search).toBe('?p=4');
   });
 
@@ -252,20 +272,14 @@ describe('the setup card on the rules page', () => {
     expect(done).toHaveTextContent('Set up');
 
     fireEvent.click(done);
-    expect(screen.getByRole('button', { name: 'Setup' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Close setup' })).toBeInTheDocument();
     expect(boxes().filter((b) => b.getAttribute('aria-checked') === 'true')).toHaveLength(0);
     expect(JSON.parse(window.localStorage.getItem('gameroom:setup:bananagrams')!)).toEqual([]);
   });
 
-  it('hands focus to the Setup button when a picked count or the last tick unmounts what had it', () => {
+  it('hands focus to the Done button when the last tick unmounts what had it', () => {
     renderRules('/rules/bananagrams?p=4');
     fireEvent.click(setupButton());
-    fireEvent.click(screen.getByRole('button', { name: 'Players: 4. Change' }));
-    const five = within(screen.getByRole('group', { name: 'Players' })).getByRole('button', { name: '5' });
-    five.focus();
-    fireEvent.click(five);
-    expect(setupButton()).toHaveFocus();
-
     const all = boxes();
     all.slice(0, -1).forEach((b) => fireEvent.click(b));
     const last = boxes().at(-1)!;
@@ -283,7 +297,6 @@ describe('the setup card on the rules page', () => {
   it('leaves focus alone when something else has it as the count is picked', () => {
     renderRules('/rules/bananagrams?p=4');
     fireEvent.click(setupButton());
-    fireEvent.click(screen.getByRole('button', { name: 'Players: 4. Change' }));
     const elsewhere = document.body.appendChild(document.createElement('button'));
     elsewhere.focus();
     fireEvent.click(within(screen.getByRole('group', { name: 'Players' })).getByRole('button', { name: '5' }));
@@ -379,6 +392,21 @@ describe('the setup card on the rules page', () => {
       tabs.compareDocumentPosition(screen.getByRole('heading', { name: 'Catan' })) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(tabs.compareDocumentPosition(setupButton()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('puts Pick a player inside the step where the group chooses someone, as its own link that does not tick the step', () => {
+    renderRules('/rules/bananagrams?p=4');
+    fireEvent.click(setupButton());
+    const link = within(screen.getByRole('region', { name: /^Setup for / })).getByRole('link', {
+      name: 'Pick a player',
+    });
+    expect(link).toHaveAttribute('href', '/first/bananagrams');
+    const step = boxes().find((b) => /Pick a player to call/.test(b.getAttribute('aria-label') ?? ''))!;
+    expect(step).toHaveAttribute('aria-checked', 'false');
+    // A step that has the link inside it needs no button of its own under the steps.
+    expect(screen.getAllByRole('link', { name: 'Pick a player' })).toHaveLength(1);
+    fireEvent.click(link);
+    expect(step).toHaveAttribute('aria-checked', 'false');
   });
 });
 

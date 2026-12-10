@@ -1,15 +1,26 @@
 import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
+import { mountPad, startPad, showResults } from './helpers/startPad';
 import PlayerScorePad, { ScoreSheet, type PadPlayer } from '../components/PlayerScorePad';
 
-// The score pads' shared frame (components/PlayerScorePad.tsx), driven with a
-// one-box pad of its own so the saved game, the player strip and the hand-on
-// are held without a game's rules in the way.
+// The pads ask through useConfirm (a sheet); these tests are about what each pad asks and does with the answer, so the sheet is answered by window.confirm's spy. The sheet itself is ConfirmSheet.test.tsx's.
+vi.mock('../components/ConfirmSheet', () => ({
+  useConfirm: () => ({
+    ask: (a: { title: string; run: () => void }) => {
+      if (window.confirm(a.title)) a.run();
+    },
+    dialog: null,
+  }),
+}));
 
 const reveal = vi.hoisted(() => vi.fn<(strip: HTMLElement, el: HTMLElement) => void>());
 vi.mock('../client/revealInStrip', () => ({ revealInStrip: reveal }));
 const fanfare = vi.hoisted(() => vi.fn<() => void>());
 vi.mock('../client/tableSound', () => ({ playFanfare: fanfare }));
+
+// The score pads' shared frame (components/PlayerScorePad.tsx), driven with a
+// one-box pad of its own so the saved game, the setup, the score cards and the
+// hand-on are held without a game's rules in the way.
 
 interface Pl extends PadPlayer {
   score: string;
@@ -50,49 +61,56 @@ function Pad({
 
 const save = (game: unknown) => localStorage.setItem(KEY, JSON.stringify(game));
 const player = (id: number, name: string, score = '') => ({ id, name, score });
-const saved = () => JSON.parse(localStorage.getItem(KEY)!) as { players: Pl[]; active: number };
-const tab = (name: string) => screen.getByRole('button', { name });
-const tabNames = () =>
-  screen
-    .getAllByRole('button', { name: /^(?!Remove|Add player|Results|New game|Next|See results)/ })
-    .map((b) => b.textContent);
-const lit = () => screen.getAllByRole('button').filter((b) => b.classList.contains('active'));
-const nameBox = () => screen.getByLabelText('Player Name') as HTMLInputElement;
+const saved = () => JSON.parse(localStorage.getItem(KEY)!) as { players: Pl[]; active: number; started: boolean };
+const card = (name: string) => screen.getByRole('button', { name: (label) => label.startsWith(`${name} `) });
+const cardNames = () =>
+  within(screen.getByRole('list', { name: 'Players' }))
+    .getAllByRole('button')
+    .map((b) => b.querySelector('span span')?.textContent);
+const lit = () =>
+  within(screen.getByRole('list', { name: 'Players' }))
+    .getAllByRole('button')
+    .filter((b) => b.getAttribute('aria-pressed') === 'true')
+    .map((b) => b.querySelector('span span')?.textContent);
+const nameBox = (n: number) => screen.getByLabelText(`Player ${n} name`) as HTMLInputElement;
+const nameValues = () => screen.getAllByRole('textbox').map((b) => (b as HTMLInputElement).value);
 const four = [player(1, 'A'), player(2, 'B'), player(3, 'C'), player(4, 'D')];
 
 const FRESH = ['Player 1', 'Player 2'];
-const freshNames = () => expect(tabNames()).toEqual(FRESH);
 
-beforeEach(() => {
-  localStorage.clear();
-  reveal.mockClear();
-});
+beforeEach(() => localStorage.clear());
 afterEach(() => vi.restoreAllMocks());
 
 describe('PlayerScorePad: the saved game', () => {
-  it('loads a saved game and opens the saved player', () => {
+  it('loads a game saved in play and opens the saved player', () => {
     save({ players: [player(5, 'Ann', '3'), player(6, 'Bo'), player(7, 'Cy')], active: 1 });
     render(<Pad />);
-    expect(tabNames()).toEqual(['Ann', 'Bo', 'Cy']);
-    expect(nameBox()).toHaveValue('Bo');
-    expect(lit().map((b) => b.textContent)).toEqual(['Bo']);
+    expect(cardNames()).toEqual(['Ann', 'Bo', 'Cy']);
+    expect(lit()).toEqual(['Bo']);
+  });
+
+  it('loads a game saved at the setup there', () => {
+    save({ players: [player(5, 'Ann'), player(6, 'Bo')], active: 0, started: false });
+    render(<Pad />);
+    expect(nameValues()).toEqual(['Ann', 'Bo']);
+    expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
   });
 
   it('accepts exactly the smallest and the largest table', () => {
     save({ players: [player(1, 'A'), player(2, 'B')], active: 0 });
     const small = render(<Pad />);
-    expect(tabNames()).toEqual(['A', 'B']);
+    expect(cardNames()).toEqual(['A', 'B']);
     small.unmount();
     save({ players: four, active: 3 });
     render(<Pad />);
-    expect(tabNames()).toEqual(['A', 'B', 'C', 'D']);
-    expect(lit().map((b) => b.textContent)).toEqual(['D']);
+    expect(cardNames()).toEqual(['A', 'B', 'C', 'D']);
+    expect(lit()).toEqual(['D']);
   });
 
   it('accepts a player with id 0', () => {
     save({ players: [player(0, 'Zed'), player(1, 'B')], active: 0 });
     render(<Pad />);
-    expect(tabNames()).toEqual(['Zed', 'B']);
+    expect(cardNames()).toEqual(['Zed', 'B']);
   });
 
   it.each([
@@ -117,26 +135,26 @@ describe('PlayerScorePad: the saved game', () => {
     ['a number', 7],
     ['a text', 'players'],
     ['nothing', null],
-  ])('starts fresh from a save with %s', (_what, game) => {
+  ])('starts fresh, at the setup, from a save with %s', (_what, game) => {
     save(game);
     render(<Pad />);
-    freshNames();
-    expect(nameBox()).toHaveValue('Player 1');
+    expect(nameValues()).toEqual(FRESH);
+    expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
   });
 
   it('starts fresh from a save that is not JSON', () => {
     localStorage.setItem(KEY, '{"players":');
     render(<Pad />);
-    freshNames();
+    expect(nameValues()).toEqual(FRESH);
   });
 
   it('takes a player that is not an object as no player when one is enough', () => {
     save({ players: [5], active: 0 });
     render(<Pad min={1} />);
-    freshNames();
+    expect(nameValues()).toEqual(FRESH);
     save({ players: [null], active: 0 });
     const again = render(<Pad min={1} />);
-    expect(within(again.container).getAllByRole('button', { name: /^Player/ })).toHaveLength(2);
+    expect(within(again.container).getAllByRole('textbox')).toHaveLength(2);
   });
 
   it.each([
@@ -149,142 +167,112 @@ describe('PlayerScorePad: the saved game', () => {
   ])('opens the first player for %s', (_what, active) => {
     save({ players: [player(1, 'A'), player(2, 'B')], active });
     render(<Pad />);
-    expect(tabNames()).toEqual(['A', 'B']);
-    expect(lit().map((b) => b.textContent)).toEqual(['A']);
-    expect(nameBox()).toHaveValue('A');
+    expect(cardNames()).toEqual(['A', 'B']);
+    expect(lit()).toEqual(['A']);
   });
 
   it('numbers the players it adds after the highest saved id', () => {
-    save({ players: [player(1000000, 'A'), player(1000001, 'B')], active: 0 });
+    save({ players: [player(1000000, 'A'), player(1000001, 'B')], active: 0, started: false });
     render(<Pad />);
-    fireEvent.click(screen.getByRole('button', { name: 'Add player' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More players' }));
     expect(saved().players.map((p) => p.id)).toEqual([1000000, 1000001, 1000002]);
   });
 
-  it('keeps the game as it changes', () => {
+  it('keeps the game as it changes, and whether it has started', () => {
     render(<Pad />);
+    expect(saved().started).toBe(false);
+    startPad();
+    expect(saved().started).toBe(true);
     fireEvent.change(screen.getByLabelText('Score'), { target: { value: '9' } });
-    fireEvent.click(tab('Player 2'));
+    fireEvent.click(card('Player 2'));
     expect(saved().active).toBe(1);
     expect(saved().players.map((p) => p.score)).toEqual(['9', '']);
   });
 });
 
-describe('PlayerScorePad: the players', () => {
-  it('adds a player named by their place and opens them, until the table is full', () => {
-    render(<Pad max={3} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Add player' }));
-    expect(tabNames()).toEqual([...FRESH, 'Player 3']);
-    expect(lit().map((b) => b.textContent)).toEqual(['Player 3']);
-    expect(nameBox()).toHaveValue('Player 3');
-    expect(screen.queryByRole('button', { name: 'Add player' })).not.toBeInTheDocument();
-  });
-
-  it('shows Add player one short of the most', () => {
-    save({ players: [player(1, 'A'), player(2, 'B'), player(3, 'C')], active: 0 });
-    render(<Pad max={4} />);
-    expect(screen.getByRole('button', { name: 'Add player' })).toBeInTheDocument();
-  });
-
-  it('renames the open player only', () => {
+describe('PlayerScorePad: the setup', () => {
+  it('asks for the names first, with no scores, cards or New game yet', () => {
     render(<Pad />);
-    fireEvent.click(tab('Player 2'));
-    fireEvent.change(nameBox(), { target: { value: 'Bo' } });
-    expect(tabNames()).toEqual(['Player 1', 'Bo']);
+    expect(nameValues()).toEqual(FRESH);
+    expect(screen.queryByLabelText('Score')).not.toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Players' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New game' })).not.toBeInTheDocument();
+  });
+
+  it('adds a player named by their place, until the table is full', () => {
+    render(<Pad max={3} />);
+    fireEvent.click(screen.getByRole('button', { name: 'More players' }));
+    expect(nameValues()).toEqual([...FRESH, 'Player 3']);
+    expect(screen.getByRole('button', { name: 'More players' })).toBeDisabled();
+  });
+
+  it('can add a player one short of the most', () => {
+    save({ players: [player(1, 'A'), player(2, 'B'), player(3, 'C')], active: 0, started: false });
+    render(<Pad max={4} />);
+    expect(screen.getByRole('button', { name: 'More players' })).toBeEnabled();
+  });
+
+  it('renames a player, and keeps the new name', () => {
+    render(<Pad />);
+    fireEvent.change(nameBox(2), { target: { value: 'Bo' } });
     expect(saved().players.map((p) => p.name)).toEqual(['Player 1', 'Bo']);
   });
 
-  it('puts the remove buttons on every tab once there are more than the least, and not before', () => {
+  it('counts the players with the stepper, fewer only above the least', () => {
     render(<Pad />);
-    expect(screen.queryByRole('button', { name: /^Remove/ })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Add player' }));
-    expect(screen.getAllByRole('button', { name: /^Remove/ })).toHaveLength(3);
+    expect(screen.getByRole('button', { name: 'Fewer players' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'More players' }));
+    expect(screen.getByRole('button', { name: 'Fewer players' })).toBeEnabled();
   });
 
-  it('shows the remove button of the open tab on a phone and hides the others', () => {
-    save({ players: four, active: 1 });
+  it('takes the last player away with Fewer players', () => {
+    save({ players: [player(1, 'A'), player(2, ''), player(3, 'C')], active: 0, started: false });
     render(<Pad />);
-    expect(screen.getByRole('button', { name: 'Remove B' })).not.toHaveClass('max-sm:hidden');
-    expect(screen.getByRole('button', { name: 'Remove A' })).toHaveClass('max-sm:hidden');
-    fireEvent.click(screen.getByRole('button', { name: 'Results' }));
-    expect(screen.getByRole('button', { name: 'Remove B' })).toHaveClass('max-sm:hidden');
+    fireEvent.click(screen.getByRole('button', { name: 'Fewer players' }));
+    expect(nameValues()).toEqual(['A', '']);
   });
 
-  it.each([
-    ['one before the open player, which keeps the open player', 2, 0, ['B', 'C', 'D'], 'C'],
-    ['the open player, which opens the one before', 2, 2, ['A', 'B', 'D'], 'B'],
-    ['the first player while open, which opens the next', 0, 0, ['B', 'C', 'D'], 'B'],
-    ['one after the open player, which leaves it open', 1, 3, ['A', 'B', 'C'], 'B'],
-    ['the first player while another is open', 3, 0, ['B', 'C', 'D'], 'D'],
-  ])('removing %s', (_what, active, removed, left, open) => {
-    save({ players: four, active });
+  it('Start opens the first player, and hides the names', () => {
+    save({ players: four, active: 2, started: false });
     render(<Pad />);
-    fireEvent.click(screen.getByRole('button', { name: `Remove ${'ABCD'[removed]}` }));
-    expect(tabNames()).toEqual(left);
-    expect(lit().map((b) => b.textContent)).toEqual([open]);
-    expect(nameBox()).toHaveValue(open);
+    startPad();
+    expect(lit()).toEqual(['A']);
+    expect(screen.queryByRole('textbox', { name: /name$/ })).not.toBeInTheDocument();
   });
 
-  it('removes a player without scores without asking', () => {
-    const confirm = vi.spyOn(window, 'confirm');
-    save({ players: four, active: 0 });
-    render(<Pad />);
-    fireEvent.click(screen.getByRole('button', { name: 'Remove C' }));
-    expect(confirm).not.toHaveBeenCalled();
-    expect(tabNames()).toEqual(['A', 'B', 'D']);
-  });
-
-  it('asks before removing a player with scores, by name, and keeps them if refused', () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    save({ players: [player(1, 'A'), player(2, 'B', '5'), player(3, 'C')], active: 0 });
-    render(<Pad />);
-    fireEvent.click(screen.getByRole('button', { name: 'Remove B' }));
-    expect(confirm).toHaveBeenCalledWith('Remove B and their scores?');
-    expect(tabNames()).toEqual(['A', 'B', 'C']);
-    confirm.mockReturnValue(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Remove B' }));
-    expect(tabNames()).toEqual(['A', 'C']);
-  });
-
-  it('opens a player from their tab, and the results from theirs', () => {
-    render(<Pad />);
-    fireEvent.click(screen.getByRole('button', { name: 'Results' }));
-    expect(screen.getByRole('region', { name: 'Results' })).toHaveTextContent('Player 1+Player 2');
-    expect(screen.getByRole('region', { name: 'Results' })).toHaveAttribute('tabindex', '-1');
-    expect(lit().map((b) => b.textContent)).toEqual(['Results']);
-    fireEvent.click(tab('Player 2'));
-    expect(screen.queryByRole('region', { name: 'Results' })).not.toBeInTheDocument();
-    expect(lit().map((b) => b.textContent)).toEqual(['Player 2']);
-    expect(nameBox()).toHaveValue('Player 2');
+  it('draws what the pad sets up above the names, and above the cards', () => {
+    render(<Pad setup={<h2>The table</h2>} />);
+    expect(screen.getByRole('heading', { name: 'The table' })).toBeInTheDocument();
+    startPad();
+    expect(screen.getByRole('heading', { name: 'The table' })).toBeInTheDocument();
   });
 });
 
-describe('PlayerScorePad: the strip', () => {
-  it('scrolls the strip to the open tab only', () => {
-    render(<Pad />);
-    const frame = (name: string) => tab(name).parentElement!;
-    expect(reveal).toHaveBeenCalledTimes(1);
-    expect(reveal).toHaveBeenLastCalledWith(frame('Player 1').parentElement, frame('Player 1'));
-    fireEvent.click(tab('Player 2'));
-    expect(reveal).toHaveBeenLastCalledWith(frame('Player 2').parentElement, frame('Player 2'));
-    expect(reveal.mock.calls.every(([, el]) => el === frame('Player 1') || el === frame('Player 2'))).toBe(true);
+describe('PlayerScorePad: the players in play', () => {
+  it('opens a player from their card, and the results from the Results button', () => {
+    mountPad(<Pad />);
+    showResults();
+    expect(screen.getByRole('region', { name: 'Results' })).toHaveTextContent('Player 1+Player 2');
+    expect(screen.getByRole('region', { name: 'Results' })).toHaveAttribute('tabindex', '-1');
+    expect(lit()).toEqual([]);
+    fireEvent.click(card('Player 2'));
+    expect(screen.queryByRole('region', { name: 'Results' })).not.toBeInTheDocument();
+    expect(lit()).toEqual(['Player 2']);
   });
 
-  it('lets go of a tab that leaves without scrolling', () => {
-    const { unmount } = render(<Pad />);
-    reveal.mockClear();
-    expect(() => unmount()).not.toThrow();
-    expect(reveal).not.toHaveBeenCalled();
+  it('names an unnamed player by their place, and shows each one running total', () => {
+    save({ players: [player(1, 'A', '12'), { id: 2, name: ' ', score: '' }], active: 0 });
+    render(<Pad />);
+    expect(cardNames()).toEqual(['A', 'Player 2']);
+    expect(card('A')).toHaveAccessibleName('A 12 pts');
+    expect(card('Player 2')).toHaveAccessibleName('Player 2 0 pts');
   });
 
-  it('colours the open tab and its frame, and the others quietly', () => {
-    render(<Pad />);
-    expect(tab('Player 1')).toHaveClass('active', 'text-blue');
-    expect(tab('Player 1').parentElement).toHaveClass('border-blue-tint/30', 'bg-blue-bg');
-    expect(tab('Player 2')).toHaveClass('text-text3');
-    expect(tab('Player 2')).not.toHaveClass('active');
-    expect(tab('Player 2').parentElement).toHaveClass('border-border', 'bg-bg2');
-    expect(tab('Player 2').parentElement).not.toHaveClass('bg-blue-bg');
+  it('colours the open card, and the others quietly', () => {
+    mountPad(<Pad />);
+    expect(card('Player 1')).toHaveClass('active', 'border-blue');
+    expect(card('Player 2')).not.toHaveClass('active');
+    expect(card('Player 2')).toHaveClass('border-border');
   });
 });
 
@@ -300,17 +288,16 @@ describe('PlayerScorePad: handing the phone on', () => {
     delete (Element.prototype as Partial<Element>).scrollIntoView;
   });
 
-  it('opens the next player at their name, then the results after the last', () => {
-    render(<Pad />);
+  it('opens the next player at the top of the form, then the results after the last', () => {
+    mountPad(<Pad />);
     expect(scroll).not.toHaveBeenCalled();
-    expect(focus).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Next: Player 2' }));
-    expect(nameBox()).toHaveValue('Player 2');
+    expect(lit()).toEqual(['Player 2']);
     expect(scroll).toHaveBeenCalledTimes(1);
     expect(scroll).toHaveBeenCalledWith({ block: 'start' });
     expect(focus).toHaveBeenCalledTimes(1);
     expect(focus).toHaveBeenCalledWith({ preventScroll: true });
-    expect(focus.mock.contexts[0]).toBe(nameBox());
+    expect(focus.mock.contexts[0]).toHaveAttribute('tabindex', '-1');
 
     fireEvent.click(screen.getByRole('button', { name: 'See results' }));
     const results = screen.getByRole('region', { name: 'Results' });
@@ -319,12 +306,11 @@ describe('PlayerScorePad: handing the phone on', () => {
     expect(focus.mock.contexts[1]).toBe(results);
   });
 
-  it('takes the phone on once, and leaves it alone when a tab is tapped', () => {
-    render(<Pad />);
+  it('takes the phone on once, and leaves it alone when a card is tapped', () => {
+    mountPad(<Pad />);
     fireEvent.click(screen.getByRole('button', { name: 'Next: Player 2' }));
-    fireEvent.click(tab('Player 1'));
-    fireEvent.click(screen.getByRole('button', { name: 'Results' }));
-    fireEvent.click(tab('Player 2'));
+    fireEvent.click(card('Player 1'));
+    fireEvent.click(card('Player 2'));
     expect(scroll).toHaveBeenCalledTimes(1);
     expect(focus).toHaveBeenCalledTimes(1);
   });
@@ -337,43 +323,71 @@ describe('PlayerScorePad: handing the phone on', () => {
   });
 });
 
+describe('PlayerScorePad: Undo', () => {
+  it('is not there at the first player, then takes the last Next back', () => {
+    mountPad(<Pad />);
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Next: Player 2' }));
+    expect(lit()).toEqual(['Player 2']);
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(lit()).toEqual(['Player 1']);
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+  });
+
+  it('goes back from the results to the last player, keeping every score', () => {
+    mountPad(<Pad />);
+    fireEvent.change(screen.getByLabelText('Score'), { target: { value: '4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Next: Player 2' }));
+    fireEvent.click(screen.getByRole('button', { name: 'See results' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.queryByRole('region', { name: 'Results' })).not.toBeInTheDocument();
+    expect(lit()).toEqual(['Player 2']);
+    expect(saved().players.map((p) => p.score)).toEqual(['4', '']);
+  });
+
+  it('from the results, goes back to the last player', () => {
+    mountPad(<Pad />);
+    fireEvent.click(card('Player 1'));
+    showResults();
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(lit()).toEqual(['Player 2']);
+  });
+});
+
 describe('PlayerScorePad: a new game', () => {
   it('asks when anyone has scored, even only one player, and keeps the game if refused', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     save({ players: [player(1, 'A', '3'), player(2, 'B')], active: 1 });
     render(<Pad />);
     fireEvent.click(screen.getByRole('button', { name: 'New game' }));
-    expect(confirm).toHaveBeenCalledWith('Clear every score and start a new game?');
-    expect(tabNames()).toEqual(['A', 'B']);
-    expect(nameBox()).toHaveValue('B');
+    expect(confirm).toHaveBeenCalledWith('Start a new game?');
+    expect(cardNames()).toEqual(['A', 'B']);
+    expect(lit()).toEqual(['B']);
   });
 
-  it('starts over with two fresh players, the first open and the table not on the results', () => {
+  it('keeps the names, clears the scores and asks for the names again', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     const onNewGame = vi.fn();
     save({ players: [...four.slice(0, 3).map((p) => ({ ...p, score: '2' }))], active: 2 });
     render(<Pad onNewGame={onNewGame} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Results' }));
+    showResults();
     fireEvent.click(screen.getByRole('button', { name: 'New game' }));
     expect(onNewGame).toHaveBeenCalledTimes(1);
-    freshNames();
-    expect(saved().players.map((p) => p.score)).toEqual(['', '']);
+    expect(nameValues()).toEqual(['A', 'B', 'C']);
+    expect(saved().players.map((p) => p.score)).toEqual(['', '', '']);
     expect(saved().active).toBe(0);
+    expect(saved().started).toBe(false);
     expect(screen.queryByRole('region', { name: 'Results' })).not.toBeInTheDocument();
-    expect(lit().map((b) => b.textContent)).toEqual(['Player 1']);
+    startPad();
+    expect(lit()).toEqual(['A']);
   });
 
   it('starts without asking when nothing is scored, and works with no one to tell', () => {
     const confirm = vi.spyOn(window, 'confirm');
-    render(<Pad />);
+    mountPad(<Pad />);
     fireEvent.click(screen.getByRole('button', { name: 'New game' }));
     expect(confirm).not.toHaveBeenCalled();
-    freshNames();
-  });
-
-  it('draws what the pad sets up above the players', () => {
-    render(<Pad setup={<h2>The table</h2>} />);
-    expect(screen.getByRole('heading', { name: 'The table' })).toBeInTheDocument();
+    expect(nameValues()).toEqual(FRESH);
   });
 });
 

@@ -15,6 +15,18 @@ import { useEffect } from 'react';
 let locks = 0;
 let restore: (() => void) | null = null;
 
+/**
+ * Lets the page go now, the lock's own release put forward: for a link inside
+ * the modal that navigates away while the modal stays open (its state is what
+ * Back finds again). The router reads the scroll offset as the link is
+ * followed, and a pinned page reads 0, so Back would come back to the top.
+ * A no-op when nothing is locked.
+ */
+export function releaseScrollLock() {
+  restore?.();
+  restore = null;
+}
+
 export function useScrollLock(open: boolean) {
   useEffect(() => {
     if (!open) return;

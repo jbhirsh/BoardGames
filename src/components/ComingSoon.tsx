@@ -26,7 +26,7 @@ export default function ComingSoon({ hidden = false }: { hidden?: boolean }) {
   const { state } = useFilterResults();
   const headingId = useId();
   const isPhone = useIsPhone();
-  const [openRow, toggleRow] = useOpenRow('openComingSoon');
+  const [openRow, toggleRow] = useOpenRow();
   // With BoardGameGeek's weights and awards once the games query answers.
   const { comingSoon } = useGames();
   const games = useMemo(() => filterGames(comingSoon, state), [comingSoon, state]);

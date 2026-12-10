@@ -21,35 +21,35 @@ export const KW: Record<KeywordId, string> = {
   team: 'Team',
   party: 'Party',
   adult: 'Adult',
-  active: 'Physical',
+  active: 'Active',
   creative: 'Creative',
-  'card-game': 'Card Game',
+  'card-game': 'Cards',
   word: 'Word',
   family: 'Family',
   classic: 'Classic',
   thematic: 'Thematic',
-  portable: 'Portable',
-  'quick-play': 'Quick Play',
+  'hidden-roles': 'Hidden Roles',
+  'quick-play': 'Quick',
 };
 
 /**
  * The keywords in the labelled groups every picker and filter shows them in:
  * each keyword is in exactly one (a test holds that). The order is the order
- * on screen.
+ * on screen: each group's keywords alphabetically by what they say (a test holds that).
  */
 export const KEYWORD_GROUPS: readonly { id: 'how' | 'kind' | 'who'; title: string; keywords: readonly KeywordId[] }[] =
   [
     {
       id: 'how',
       title: 'How it plays',
-      keywords: ['strategy', 'deduction', 'bluffing', 'negotiation', 'cooperative', 'social', 'creative', 'active'],
+      keywords: ['active', 'bluffing', 'cooperative', 'creative', 'deduction', 'negotiation', 'social', 'strategy'],
     },
     {
       id: 'kind',
       title: 'Kind of game',
-      keywords: ['card-game', 'deck-building', 'word', 'abstract', 'thematic', 'classic'],
+      keywords: ['abstract', 'card-game', 'classic', 'deck-building', 'hidden-roles', 'thematic', 'word'],
     },
-    { id: 'who', title: 'Good for', keywords: ['party', 'family', 'team', 'adult', 'quick-play', 'portable'] },
+    { id: 'who', title: 'Good for', keywords: ['adult', 'family', 'party', 'quick-play', 'team'] },
   ];
 
 export const GROUPS: Record<GroupId, string> = {

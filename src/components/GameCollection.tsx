@@ -23,7 +23,7 @@ import {
 } from './sharedClasses';
 
 /**
- * The "We own" view, with what's on its way listed under it (ComingSoon, a
+ * The "Collection" view, with what's on its way listed under it (ComingSoon, a
  * section of its own, so nothing that reads the collection reads those).
  * Stays mounted while the wishlist is showing (just hidden) so its expanded
  * row survives a toggle; only the visible section carries the `collection`

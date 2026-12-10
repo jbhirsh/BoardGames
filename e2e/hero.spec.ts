@@ -25,6 +25,19 @@ function atRest(row: Locator): Promise<boolean> {
   });
 }
 
+/**
+ * Wound to where the first copy of the covers is on screen (the reel glides
+ * right from one copy's width left of there) and held, so the covers stay
+ * where they are measured.
+ */
+function windToCovers(row: Locator): Promise<void> {
+  return row.evaluate((el) => {
+    const anim = el.parentElement!.getAnimations()[0];
+    anim.playbackRate = 0;
+    anim.currentTime = Number(anim.effect!.getComputedTiming().duration) - 1;
+  });
+}
+
 test("the hero's covers glide sideways, and stop when paused", async ({ page }) => {
   await page.goto('/');
   const row = track(page);
@@ -33,7 +46,7 @@ test("the hero's covers glide sideways, and stop when paused", async ({ page }) 
   await expect(page.getByRole('button', { name: 'Show Catan in the list' })).toHaveCount(1);
 
   const start = await slid(row);
-  await expect.poll(() => slid(row)).toBeLessThan(start - 1);
+  await expect.poll(() => slid(row)).toBeGreaterThan(start + 1);
   expect(await playState(row)).toBe('running');
 
   await page.getByRole('button', { name: 'Pause cover carousel' }).click();
@@ -47,12 +60,13 @@ test("the hero's covers glide sideways, and stop when paused", async ({ page }) 
   await page.getByRole('button', { name: 'Play cover carousel' }).click();
   await page.mouse.move(0, 0);
   await expect.poll(() => playState(row)).toBe('running');
-  await expect.poll(() => slid(row)).toBeLessThan(held - 1);
+  await expect.poll(() => slid(row)).toBeGreaterThan(held + 1);
 });
 
 test('the row holds still under the pointer', async ({ page }) => {
   await page.goto('/');
   const row = track(page);
+  await windToCovers(row);
   // The pointer moved over a cover by hand: hover() waits for it to stop
   // moving, which only the hover itself would do.
   const box = (await page.getByRole('button', { name: 'Show Azul in the list' }).boundingBox())!;
@@ -66,13 +80,9 @@ test('only a cover holds the row still, not the gaps or the room round it', asyn
   const covers = row.getByRole('button');
   // The row's animation starts once the covers are drawn, so wait for it.
   await expect.poll(() => row.evaluate((el) => el.parentElement!.getAnimations().length)).toBeGreaterThan(0);
-  // Wound to its start and slowed to a standstill, so the covers stay where
-  // they were measured; the play state still follows the stylesheet.
-  await row.evaluate((el) => {
-    const anim = el.parentElement!.getAnimations()[0];
-    anim.playbackRate = 0;
-    anim.currentTime = 0;
-  });
+  // Held in place, so the covers stay where they were measured; the play
+  // state still follows the stylesheet.
+  await windToCovers(row);
   const a = (await covers.nth(5).boundingBox())!;
   const b = (await covers.nth(6).boundingBox())!;
   const x = a.x + a.width / 2;
@@ -97,6 +107,7 @@ test('only a cover holds the row still, not the gaps or the room round it', asyn
 test("the row drags sideways, and the drag doesn't open a game", async ({ page }) => {
   await page.goto('/');
   const row = track(page);
+  await windToCovers(row);
   const cover = row.getByRole('button').nth(4);
   const name = (await cover.getAttribute('title'))!;
   const start = (await cover.boundingBox())!;
@@ -113,17 +124,17 @@ test("the row drags sideways, and the drag doesn't open a game", async ({ page }
   const to = (await cover.boundingBox())!;
   expect(to.x).toBeCloseTo(from.x - 150, 0);
   await page.mouse.up();
-  const listed = page.getByRole('button', { name: `Show details for ${name}` });
+  const listed = page.getByRole('button', { name: `More about ${name}` });
   await expect(listed).not.toBeInViewport();
   await expect(listed).not.toBeFocused();
 
-  // Let go and pointed away, it glides on from where it was left.
+  // Let go and pointed away, it glides on the way it was pulled.
   await page.mouse.move(0, 0);
   await expect.poll(() => playState(row)).toBe('running');
   await expect.poll(async () => (await cover.boundingBox())!.x).toBeLessThan(to.x - 1);
 });
 
-test('pulled right, the row turns to glide right, coming round its loop', async ({ page }) => {
+test('pulled left, the row turns to glide left, coming round its loop', async ({ page }) => {
   await page.goto('/');
   const row = track(page);
   const at = (ms: number) =>
@@ -160,8 +171,8 @@ test('pulled right, the row turns to glide right, coming round its loop', async 
     return left;
   };
 
-  const right = await pull(lap / 3, 150);
-  await expect.poll(() => slid(row)).toBeGreaterThan(right + 1);
+  const left = await pull(lap / 3, -150);
+  await expect.poll(() => slid(row)).toBeLessThan(left - 1);
 
   // Played back to the start of its first lap, it comes round to the end
   // of the lap and carries on, rather than finishing there.
@@ -169,16 +180,17 @@ test('pulled right, the row turns to glide right, coming round its loop', async 
   await expect.poll(time).toBeGreaterThan(lap / 2);
   expect(await playState(row)).toBe('running');
   const after = await slid(row);
-  await expect.poll(() => slid(row)).toBeGreaterThan(after + 1);
+  await expect.poll(() => slid(row)).toBeLessThan(after - 1);
 
-  // Pulled left again, it turns back.
-  const left = await pull(lap / 3, -150);
-  await expect.poll(() => slid(row)).toBeLessThan(left - 1);
+  // Pulled right again, it turns back.
+  const right = await pull(lap / 3, 150);
+  await expect.poll(() => slid(row)).toBeGreaterThan(right + 1);
 });
 
 test("a press on a cover that doesn't move still opens its game", async ({ page }) => {
   await page.goto('/');
   const row = track(page);
+  await windToCovers(row);
   const cover = row.getByRole('button').nth(4);
   const name = (await cover.getAttribute('title'))!;
   const box = (await cover.boundingBox())!;
@@ -187,14 +199,15 @@ test("a press on a cover that doesn't move still opens its game", async ({ page 
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2 + 2, box.y + box.height / 2);
   await page.mouse.up();
-  await expect(page.getByRole('button', { name: `Show details for ${name}` })).toBeFocused();
+  await expect(page.getByRole('button', { name: `More about ${name}` })).toBeFocused();
 });
 
 test("clicking a cover brings its game's row into view, ready for the keyboard", async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Pause cover carousel' }).click();
+  await windToCovers(track(page));
   await page.getByRole('button', { name: 'Show Azul in the list' }).click();
-  const toggle = page.getByRole('button', { name: 'Show details for Azul' });
+  const toggle = page.getByRole('button', { name: 'More about Azul' });
   await expect(toggle).toBeInViewport();
   await expect(toggle).toBeFocused();
 });
@@ -204,7 +217,17 @@ test("a cover Tabbed to and pressed brings its game's card into view", async ({ 
   const cover = page.getByRole('button', { name: 'Show Codenames in the list' });
   await cover.focus();
   await expect.poll(() => playState(track(page))).toBe('paused');
-  await expect(cover).toBeInViewport();
+  // The row glides right, so the cover's own copy can be the one off the left edge; its twin then shows.
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('.hero-reel-cover[title="Codenames"]')].some((c) => {
+          const r = c.getBoundingClientRect();
+          return r.right > 0 && r.left < innerWidth;
+        }),
+      ),
+    )
+    .toBe(true);
   await page.keyboard.press('Enter');
   const name = page.getByRole('heading', { level: 3, name: 'Codenames' });
   await expect(name).toBeInViewport();
@@ -267,9 +290,10 @@ test('the cover the keyboard is on shows its ring on screen, at the start of the
 test('a cover whose game the filters hide clears them to show it', async ({ page }) => {
   await page.goto('/?q=catan');
   await page.getByRole('button', { name: 'Pause cover carousel' }).click();
+  await windToCovers(track(page));
   await page.getByRole('button', { name: 'Show Azul in the list' }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('button', { name: 'Show details for Azul' })).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'More about Azul' })).toBeInViewport();
 });
 
 test.describe('with reduced motion', () => {

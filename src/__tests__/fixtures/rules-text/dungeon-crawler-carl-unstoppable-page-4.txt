@@ -1,0 +1,89 @@
+4
+This game features two different play modes: campaign mode and arcade mode.
+Campaign mode involves several linked sessions as you crawl the floors one at a time, and certain
+choices persist from one game to the next. Arcade mode, on the other hand, lets you crawl a single floor
+in a standalone session.
+The intention is for new players to experience campaign mode first. The main portion of this rulebook therefore
+treats campaign mode as the default. The changes for arcade mode can be found later on (see p. 22).
+Note: This section presents the game setup in several smaller stages. Campaign setup is only required for the
+first game of a new campaign, while supply setup, crawler setup, and floor setup must be done every time.
+PLAY MODES
+GAME SETUP
+You’ll use a campaign sheet to track information from
+session to session. Some of these details will change
+over time, so fill it out with pencil instead of pen.
+1. Party Name: Write a name for your adventuring
+party here.
+2. Crawler Name: Write the name of your chosen
+crawler here.
+3. Race & Class: Skip this section entirely for now.
+You’ll fill in these details after you complete Floor 2.
+4. Deck List: Write the names of your 3 Starting Character
+cards here. The 8 common cards are also listed here.
+Leave the section for signature cards blank for now.
+Gather the 11 cards that make up your starting deck:
+6x Strike, 1x New Achievement!, 1x Rest, and your chosen crawler’s 3x Starting Character cards.
+Now you’re ready to tackle Floor 1!
+Campaign Setup
+Party Name
+Race
+Strke
+Strke
+Strke
+Strke
+Strke
+Strke
+New Achevement
+Rest
+Character Card A
+Character Card B
+Character Card C
+
+Strke
+Strke
+Strke
+Strke
+Strke
+Strke
+New Achevement
+Rest
+Character Card A
+Character Card B
+Character Card C
+
+Class
+Startng
+Health
+Startng
+Mana
+Startng
+Gold
+Race
+Crawler Crawler
+Class
+Startng
+Health
+Startng
+Mana
+Startng
+Gold
+Campagn Score
+(Spendable XP)
+Player 1 Player 2
+Dfficulty
+Player 1 — Deck Lst Player 2 — Deck Lst
+Sgnature Card (level 1)
+Sgnature Card (level 2)
+Sgnature Card (level 1)
+Sgnature Card (level 2)
+CAMPAIGN SHEET SIDE A
+Floor Score
+1st 2nd 3rd 4th 5th 6th 7th 8th 9th
+Defeats
+(-3/defeat)
+Record your deck l st and update t aer each sess on If you el m nate a card, cross t out If you upgrade a card, wr te the name of the upgrade next to
+t If you add a card, wr te ts name n one of the blanks
+1
+2
+3
+4

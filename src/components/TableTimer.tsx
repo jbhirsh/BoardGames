@@ -6,7 +6,8 @@ import { LENGTH_STEP, MAX_LENGTH, MIN_LENGTH, announces, clock, fractionLeft, se
 import { MAX_TEAMS, MIN_TEAMS, turnOrder } from '../utils/turns';
 import SheetFrame from './SheetFrame';
 import { ClockIcon, ListIcon, NextIcon, PauseIcon, PeopleIcon, PlayIcon, ResetIcon } from './TimerIcons';
-import { TEAM_COLOURS, iconChipClass, panelClass, timerMainClass, timerQuietClass } from './timerClasses';
+import { iconChipClass, panelClass, timerMainClass, timerQuietClass } from './timerClasses';
+import { teamClass, teamInkClass } from './firstPlayer/panelTypes';
 import Stepper from './Stepper';
 
 export interface TableTimerProps {
@@ -17,6 +18,8 @@ export interface TableTimerProps {
   /** The team whose turn it is (from 1), with how many there are; none for a timer with no teams. */
   team?: number;
   teams?: number;
+  /** The teams' own names, for a game that has them; otherwise Team 1, Team 2 and so on. */
+  teamNames?: readonly string[];
   /** Called with the new count when the settings change the teams; the settings show no Teams row without it. */
   onTeams?: (teams: number) => void;
   /** Called by Next team, from the timer or from the time's-up screen. */
@@ -106,8 +109,9 @@ function Dial({
   );
 }
 
+/** A team's dot, in the colour the pickers and score pads give that team (team 1 is the blue one). */
 function TeamDot({ team }: { team: number }) {
-  return <span className={`size-2 rounded-full ${TEAM_COLOURS[(team - 1) % TEAM_COLOURS.length]}`} />;
+  return <span className={`size-2 rounded-full ${teamClass(team - 1)}`} />;
 }
 
 function Row({ label, note, children }: { label: string; note?: string; children: ReactNode }) {
@@ -135,7 +139,16 @@ function Row({ label, note, children }: { label: string; note?: string; children
  *   - A screen reader hears the time at 15-second steps and every second
  *     from 5, and "Time's up" at the end.
  */
-export default function TableTimer({ seconds, storageKey, team, teams, onTeams, onNextTeam, onEnd }: TableTimerProps) {
+export default function TableTimer({
+  seconds,
+  storageKey,
+  team,
+  teams,
+  teamNames,
+  onTeams,
+  onNextTeam,
+  onEnd,
+}: TableTimerProps) {
   const [sheet, setSheet] = useState<'settings' | 'order' | null>(null);
   const timer = useTableTimer(storageKey, seconds, () => {
     playEnd();
@@ -149,6 +162,7 @@ export default function TableTimer({ seconds, storageKey, team, teams, onTeams, 
   const isIdle = state.status === 'idle';
   const time = clock(done ? 0 : left);
   const hasTeams = team !== undefined && teams !== undefined;
+  const teamName = (n: number) => teamNames?.[n - 1] ?? `Team ${n}`;
 
   // The red screen is modal: the page behind it can't be reached by keyboard or screen reader.
   useEffect(() => {
@@ -186,14 +200,11 @@ export default function TableTimer({ seconds, storageKey, team, teams, onTeams, 
             <button
               type="button"
               onClick={() => setSheet('order')}
-              aria-label={`Team ${team}'s turn. Show the turn order`}
-              className="relative inline-flex h-8 cursor-pointer items-center gap-2 rounded-full bg-bg2 pr-2.5 pl-3 text-[14px] font-semibold text-text after:absolute after:-inset-1.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+              aria-label={`${teamName(team)}'s turn. Show the turn order`}
+              className={`relative inline-flex h-8 cursor-pointer items-center gap-2 rounded-full pr-2.5 pl-3.5 text-[14px] font-semibold shadow-(--shadow-sm) after:absolute after:-inset-1.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${teamClass(team - 1)} ${teamInkClass(team - 1, 'text')}`}
             >
-              <TeamDot team={team} />
-              Team {team}
-              <span className="text-text2">
-                <ListIcon />
-              </span>
+              {teamName(team)}
+              <ListIcon />
             </button>
           ) : (
             <span />
@@ -225,22 +236,18 @@ export default function TableTimer({ seconds, storageKey, team, teams, onTeams, 
         <div className="sr-only" aria-live="polite">
           {heard}
         </div>
-      </div>
-      <div className={`grid gap-3 ${hasTeams ? 'grid-cols-3' : 'grid-cols-2'}`}>
-        <button type="button" className={timerQuietClass} onClick={reset} disabled={isIdle}>
-          <ResetIcon />
-          Reset
-        </button>
-        <button type="button" className={timerMainClass} onClick={toggle}>
-          {running ? <PauseIcon /> : <PlayIcon />}
-          {running ? 'Pause' : state.status === 'paused' ? 'Resume' : 'Start'}
-        </button>
-        {hasTeams && (
-          <button type="button" className={timerQuietClass} onClick={nextTeam}>
-            <NextIcon />
-            Next team
+        <div className="mt-4 flex w-full items-center gap-3">
+          <button type="button" className={`${timerMainClass} w-auto! flex-1 shrink!`} onClick={toggle}>
+            {running ? <PauseIcon /> : <PlayIcon />}
+            {running ? 'Pause' : state.status === 'paused' ? 'Resume' : 'Start'}
           </button>
-        )}
+          {!isIdle && (
+            <button type="button" className={`${iconChipClass} shrink-0`} onClick={reset}>
+              <ResetIcon />
+              Reset
+            </button>
+          )}
+        </div>
       </div>
       {done &&
         createPortal(
@@ -253,7 +260,7 @@ export default function TableTimer({ seconds, storageKey, team, teams, onTeams, 
             {hasTeams && (
               <span className="inline-flex h-8 items-center gap-2 self-start rounded-full bg-black/25 px-3 text-[14px] font-semibold">
                 <TeamDot team={team} />
-                Team {team} is done
+                {teamName(team)} is done
               </span>
             )}
             <div className="flex flex-1 items-center justify-center rounded-panel border border-on-fill/30 p-4">
@@ -284,8 +291,7 @@ export default function TableTimer({ seconds, storageKey, team, teams, onTeams, 
           document.body,
         )}
       {sheet === 'settings' && (
-        <SheetFrame label="Timer settings" onClose={() => setSheet(null)}>
-          <b className="text-[16px]">Timer settings</b>
+        <SheetFrame title="Timer settings" onClose={() => setSheet(null)}>
           <Row label="Turn length" note={isIdle ? undefined : 'Reset to change it'}>
             <Stepper
               value={lengthWords(state.length)}
@@ -307,8 +313,7 @@ export default function TableTimer({ seconds, storageKey, team, teams, onTeams, 
         </SheetFrame>
       )}
       {sheet === 'order' && hasTeams && (
-        <SheetFrame label="Turn order" onClose={() => setSheet(null)}>
-          <b className="text-[16px]">Turn order</b>
+        <SheetFrame title="Turn order" onClose={() => setSheet(null)}>
           {turnOrder(team, teams).map((turn, i) => (
             <div
               key={i}
@@ -316,13 +321,24 @@ export default function TableTimer({ seconds, storageKey, team, teams, onTeams, 
             >
               <span className="flex items-center gap-3">
                 <TeamDot team={i + 1} />
-                <b>Team {i + 1}</b>
+                <b>{teamName(i + 1)}</b>
               </span>
               <span className="text-[14px] text-text2">
                 {turn === 'now' ? 'Playing now' : turn === 'next' ? 'Up next' : 'Played'}
               </span>
             </div>
           ))}
+          <button
+            type="button"
+            className={timerQuietClass}
+            onClick={() => {
+              setSheet(null);
+              nextTeam();
+            }}
+          >
+            <NextIcon />
+            Next team
+          </button>
           <button type="button" className={timerQuietClass} onClick={() => setSheet(null)}>
             Done
           </button>

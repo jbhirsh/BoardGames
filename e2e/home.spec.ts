@@ -1,8 +1,8 @@
-import { COMING_SOON, GAMES, WISHLIST } from './games';
+import { COMING_SOON, GAMES, WISHLIST, wishEntries } from './games';
 import { test, expect, SUGGESTION } from './fixtures';
 
-/** Every game row in the visible list carries a "Show details for <name>" toggle. */
-const rowToggles = /^Show details for /;
+/** Every game row in the visible list carries a "More about <name>" toggle. */
+const rowToggles = /^More about /;
 
 test('the home page lists the whole collection', async ({ page }) => {
   await page.goto('/');
@@ -14,8 +14,35 @@ test('the home page lists the whole collection', async ({ page }) => {
     page.getByRole('region', { name: 'Our Collection' }).getByRole('button', { name: rowToggles }),
   ).toHaveCount(GAMES.length);
   for (const name of ['Azul', 'Bananagrams', '7 Wonders']) {
-    await expect(page.getByRole('button', { name: `Show details for ${name}` })).toBeVisible();
+    await expect(page.getByRole('button', { name: `More about ${name}` })).toBeVisible();
   }
+});
+
+test('the Players pill opens a number pad that sets the count, and typing still works', async ({ page }) => {
+  await page.goto('/');
+  const box = page.getByRole('textbox', { name: 'Number of players' });
+  await box.click();
+  const pad = page.getByRole('group', { name: 'Number of players pad' });
+  await expect(pad).toBeVisible();
+  // Its three columns of 40px keys stay side by side: an unsized popup squeezed them into the pill's half width.
+  expect((await pad.boundingBox())?.width).toBe(146);
+  await pad.getByRole('button', { name: '2', exact: true }).click();
+  await expect(page).toHaveURL(/\/\?p=2$/);
+  await expect(box).toHaveValue('2');
+  await expect(box).toBeFocused();
+  await expect(pad).toBeVisible();
+  await box.press('Backspace');
+  await box.pressSequentially('3');
+  await expect(page).toHaveURL(/\/\?p=3$/);
+  await expect(pad.getByRole('button', { name: '3', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await box.press('Enter');
+  await expect(pad).toBeHidden();
+  await box.click();
+  await page.keyboard.press('Escape');
+  await expect(pad).toBeHidden();
+  await box.click();
+  await page.getByRole('heading', { level: 1 }).click();
+  await expect(pad).toBeHidden();
 });
 
 test('players and time filters narrow the list and survive a reload', async ({ page }) => {
@@ -33,8 +60,8 @@ test('players and time filters narrow the list and survive a reload', async ({ p
     await expect(page.getByRole('button', { name: /^Up to 15 min/ })).toBeVisible();
     await expect(page.getByRole('button', { name: /^2 players/ })).toBeVisible();
     // Bananagrams is 2–8 players in 15 minutes; Cranium needs four and an hour.
-    await expect(page.getByRole('button', { name: 'Show details for Bananagrams' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Show details for Cranium' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'More about Bananagrams' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'More about Cranium' })).toHaveCount(0);
   };
   await assertFiltered();
   const narrowed = await page
@@ -52,13 +79,9 @@ test('players and time filters narrow the list and survive a reload', async ({ p
   await expect(page).toHaveURL(/\/\?d=15&p=2$/);
 });
 
-test('a full reload scrolled down the list loads the collection again, keeping its filters and open row', async ({
-  page,
-}) => {
+test('a full reload scrolled down the list loads the collection again, keeping its filters', async ({ page }) => {
   await page.goto('/?p=4');
-  const toggle = page.getByRole('button', { name: 'Show details for Catan' });
-  await toggle.click();
-  await expect(page.getByRole('button', { name: 'Hide details for Catan' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'More about Catan' })).toBeVisible();
   // The root scrolls smoothly, so a plain scrollTo glides: reading scrollY at
   // once, or reloading, catches it part way (1784 of 7115 in WebKit), and the
   // reload then restores the position the glide had saved, below `before`.
@@ -74,7 +97,7 @@ test('a full reload scrolled down the list loads the collection again, keeping i
   // lands no lower (#376's plan accepts this for a reload; in-app Back keeps
   // its place). What the address and its history entry hold is kept.
   await expect(page).toHaveURL(/\/\?p=4$/);
-  await expect(page.getByRole('button', { name: 'Hide details for Catan' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'More about Catan' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^4 players/ })).toBeVisible();
   expect(await page.evaluate(() => window.scrollY)).toBeLessThanOrEqual(before);
 });
@@ -85,27 +108,27 @@ test('a time budget keeps the quick games, and an old bucket link opens one', as
   await expect(page.getByRole('button', { name: /^Up to 60 min/ })).toBeVisible();
   // Bananagrams takes 15 minutes, Cranium an hour; Cards Against Humanity
   // runs to 90.
-  await expect(page.getByRole('button', { name: 'Show details for Bananagrams' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Show details for Cranium' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Show details for Cards Against Humanity' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'More about Bananagrams' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'More about Cranium' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'More about Cards Against Humanity' })).toHaveCount(0);
 });
 
 test('the Own/Want toggle switches to the wishlist', async ({ page }) => {
   await page.goto('/');
 
-  await page.getByRole('button', { name: 'We want' }).click();
+  await page.getByRole('button', { name: 'Wishlist' }).click();
 
   await expect(page).toHaveURL(/\/\?c=want$/);
   await expect(page.getByRole('heading', { level: 2, name: 'Wishlist' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Our Collection' })).toBeHidden();
-  await expect(page.getByRole('button', { name: 'We want' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Wishlist', exact: true })).toHaveAttribute('aria-pressed', 'true');
   // The compiled-in list plus the approved suggestion from the stub.
-  const total = WISHLIST.length + 1;
+  const total = wishEntries([...WISHLIST, { name: SUGGESTION.game }]);
   await expect(page.getByText(`${total} games`, { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Vote for / })).toHaveCount(total);
-  await expect(page.getByRole('button', { name: `Show details for ${SUGGESTION.game}` })).toBeVisible();
+  await expect(page.getByRole('button', { name: `More about ${SUGGESTION.game}` })).toBeVisible();
 
-  await page.getByRole('button', { name: 'We own' }).click();
+  await page.getByRole('button', { name: 'Collection' }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', { level: 2, name: 'Our Collection' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Wishlist' })).toBeHidden();
@@ -138,12 +161,12 @@ test('games on their way are listed under the collection, never picked', async (
   // In the list view the collection has, as rows.
   const soon = page.getByRole('region', { name: 'Coming Soon' });
   for (const game of COMING_SOON) {
-    await expect(soon.getByRole('button', { name: `Show details for ${game.name}` })).toBeVisible();
+    await expect(soon.getByRole('button', { name: `More about ${game.name}` })).toBeVisible();
   }
   // Each date tags every game due then.
   for (const when of new Set(COMING_SOON.map((g) => g.arriving))) {
     const due = COMING_SOON.filter((g) => g.arriving === when).length;
-    await expect(page.getByText(`Arriving ${when}`, { exact: true })).toHaveCount(due);
+    await expect(page.getByRole('button', { name: new RegExp(`: arriving ${when}$`) })).toHaveCount(due);
   }
 
   // Searched for, it still shows below, but the collection (and so the
@@ -153,7 +176,7 @@ test('games on their way are listed under the collection, never picked', async (
     page.getByRole('region', { name: 'Our Collection' }).getByRole('button', { name: rowToggles }),
   ).toHaveCount(0);
   await expect(page.getByText('1 game on the way fits, under Coming Soon below.')).toBeVisible();
-  await expect(soon.getByRole('button', { name: 'Show details for Dungeon Crawler Carl: Unstoppable' })).toBeVisible();
+  await expect(soon.getByRole('button', { name: 'More about Dungeon Crawler Carl: Unstoppable' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Pick for us' })).toBeDisabled();
 });
 
@@ -161,11 +184,12 @@ test('Coming Soon follows the collection between the table and the cards', async
   await page.goto('/');
   const soon = page.getByRole('region', { name: 'Coming Soon' });
   await expect(soon.getByRole('table')).toBeVisible();
-  await expect(soon.getByRole('button', { name: /^Show details for / })).toHaveCount(COMING_SOON.length);
+  await expect(soon.getByRole('button', { name: /^More about / })).toHaveCount(COMING_SOON.length);
 
   await page.getByRole('button', { name: 'Grid view' }).click();
   await expect(soon.getByRole('table')).toHaveCount(0);
-  await expect(soon.getByRole('button', { name: /^Show details for / })).toHaveCount(0);
+  // A card's one control is the invisible button its whole face presses.
+  await expect(soon.getByRole('button', { name: /^More about / })).toHaveCount(COMING_SOON.length);
   for (const game of COMING_SOON) {
     await expect(soon.getByRole('heading', { level: 3, name: game.name })).toBeVisible();
   }
@@ -174,73 +198,34 @@ test('Coming Soon follows the collection between the table and the cards', async
   await expect(soon.getByRole('table')).toBeVisible();
 });
 
-test('an open card keeps its column, so the cards beside it stay where they were', async ({ page }) => {
+test('opening a card leaves the cards beside it where they were, and the pop-up closes on Escape', async ({ page }) => {
   await page.goto('/?v=grid');
   const soon = page.getByRole('region', { name: 'Coming Soon' });
   const heading = (name: string) => soon.getByRole('heading', { level: 3, name });
-  // Read as offsets from the first card's name, as opening one scrolls the page.
   const measure = async () => {
     const first = (await heading('Arkham Horror: Remastered').boundingBox())!;
-    const [second, third] = [
-      (await heading('Dungeon Crawler Carl RPG: Starter Set').boundingBox())!,
-      (await heading('Dungeon Crawler Carl: Unstoppable').boundingBox())!,
-    ];
-    return {
-      secondX: second.x - first.x,
-      secondY: second.y - first.y,
-      thirdX: third.x - first.x,
-      thirdY: third.y - first.y,
-    };
+    const second = (await heading('Dungeon Crawler Carl RPG: Starter Set').boundingBox())!;
+    return { x: second.x - first.x, y: second.y - first.y };
   };
   const before = await measure();
 
-  await soon.getByRole('button', { name: /^Arkham Horror: Remastered: \+1 expansion/ }).click();
-  await expect(soon.getByRole('list', { name: /Arkham Horror: Remastered expansion/ })).toBeVisible();
-  // Not a strip across the row: the other two cards are still beside it, within
-  // the 3px a card under the pointer lifts.
+  await soon.getByRole('button', { name: 'More about Arkham Horror: Remastered' }).dispatchEvent('click');
+  const popup = page.getByRole('dialog', { name: 'About Arkham Horror: Remastered' });
+  await expect(popup).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(popup).toHaveCount(0);
   const after = await measure();
-  for (const key of ['secondX', 'secondY', 'thirdX', 'thirdY'] as const) {
-    expect(Math.abs(after[key] - before[key]), key).toBeLessThanOrEqual(3);
-  }
+  expect(Math.abs(after.x - before.x)).toBeLessThanOrEqual(3);
+  expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(3);
 });
 
-test("opening a card's games on the grid keeps the card in its column and its row-mates where they were", async ({
-  page,
-}) => {
+test("on a desktop grid, a card opens the game's write-up in a pop-up", async ({ page }) => {
   await page.goto('/?v=grid');
-  // At desktop width Bananagrams, Card Deck and Cards Against Humanity share
-  // a row. Opening Card Deck's games grows it downward in its own column:
-  // its row-mates stay beside it, at their own height, and the games sit in
-  // it as a plain list.
-  const heading = (name: string) => page.getByRole('heading', { level: 3, name });
-  const [bananagrams, cardsAgainst] = ['Bananagrams', 'Cards Against Humanity'];
-  const before = {
-    beside: (await heading(bananagrams).boundingBox())!,
-    deck: (await heading('Card Deck').boundingBox())!,
-    next: (await heading(cardsAgainst).boundingBox())!,
-  };
-  await page.getByRole('button', { name: /^Card Deck: / }).click();
-  await expect(page.getByText(/^Partnership trick-taking/)).toBeVisible();
-  const after = {
-    beside: (await heading(bananagrams).boundingBox())!,
-    deck: (await heading('Card Deck').boundingBox())!,
-    next: (await heading(cardsAgainst).boundingBox())!,
-  };
-  // As offsets from Bananagrams, as opening a card scrolls the page, within the
-  // 3px the card under the pointer lifts.
-  const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThanOrEqual(3);
-  near(after.deck.y - after.beside.y, before.deck.y - before.beside.y);
-  near(after.deck.x - after.beside.x, before.deck.x - before.beside.x);
-  near(after.next.y - after.beside.y, before.next.y - before.beside.y);
-});
-
-test("on a desktop grid, More opens a game's write-up in its card", async ({ page }) => {
-  await page.goto('/?v=grid');
-  await page.getByRole('button', { name: 'More about Azul' }).click();
-  await expect(page.getByRole('button', { name: 'Less about Azul' })).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByRole('heading', { name: 'Awards' })).toBeVisible();
-  await page.getByRole('button', { name: 'Less about Azul' }).click();
-  await expect(page.getByRole('heading', { name: 'Awards' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'More about Azul' }).dispatchEvent('click');
+  const popup = page.getByRole('dialog', { name: 'About Azul' });
+  await expect(popup.getByRole('heading', { name: 'Awards' })).toBeVisible();
+  await popup.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('pages carry their own titles and the site has a link preview', async ({ page, request }) => {
@@ -309,12 +294,6 @@ function deckSpan(slug: string): string {
   return `${span(lo[0], hi[0])} · ${span(lo[1], hi[1])}`;
 }
 
-/** A game whose card label no other card shares, so the page shows it once. */
-function uniquelyLabelled() {
-  const labels = GAMES.flatMap((g) => (g.weight === undefined ? [] : [weightLabel(g.weight)]));
-  return GAMES.find((g) => g.weight !== undefined && labels.filter((l) => l === weightLabel(g.weight!)).length === 1)!;
-}
-
 /** Where the Difficulty sort puts a game: a deck by its lightest game going up, its heaviest going down. */
 function sortWeight(g: (typeof GAMES)[number], dir: 1 | -1): number {
   const known = [g.weight, ...(g.subgames ?? []).map((s) => s.weight)].flatMap((w) => (w === undefined ? [] : [w]));
@@ -324,12 +303,12 @@ function sortWeight(g: (typeof GAMES)[number], dir: 1 | -1): number {
 
 test("each card shows BoardGameGeek's difficulty, and a deck the span of its games'", async ({ page }) => {
   await page.goto('/?v=grid');
-  const game = uniquelyLabelled();
-  // Only the visible cards: the wishlist's grid stays mounted, hidden, and
-  // its cards carry difficulties too.
-  const shown = (label: string) => page.getByText(`Difficulty: ${label}`, { exact: true }).filter({ visible: true });
-  await expect(shown(weightLabel(game.weight!))).toBeVisible();
-  await expect(shown(deckSpan('card-deck'))).toBeVisible();
+  const game = GAMES.find((g) => g.weight !== undefined)!;
+  // The card says the level alone, without the score; a deck, the span of its games' levels.
+  const shown = (slug: string, label: string) =>
+    page.locator(`#game-${slug}`).getByText(`Difficulty: ${label.split(' · ')[0]}`, { exact: true });
+  await expect(shown(game.slug, weightLabel(game.weight!))).toBeAttached();
+  await expect(shown('card-deck', deckSpan('card-deck'))).toBeAttached();
 });
 
 test('the list sorts by difficulty from its column header', async ({ page }) => {
@@ -345,51 +324,37 @@ test('the list sorts by difficulty from its column header', async ({ page }) => 
   );
 });
 
-test('on a wider screen, add-ons sit side by side in the list, and one under the next on a card', async ({ page }) => {
-  // On a card the add-ons are one plain list in its column, one under the
-  // next; in the list's open row they sit side by side.
-  const measured = async () => {
-    const items = page.getByRole('list', { name: 'One Night Werewolf expansions' }).getByRole('listitem');
-    const [daybreak, vampire] = [items.filter({ hasText: 'Daybreak' }), items.filter({ hasText: 'Vampire' })];
-    const name = (await daybreak
-      .getByText(/^Daybreak/)
-      .first()
-      .boundingBox())!;
-    const pitch = (await daybreak.getByText(/^New roles/).boundingBox())!;
-    expect(Math.abs(name.x - pitch.x)).toBeLessThanOrEqual(1);
-    // The write-up runs under the buttons, the row's full width.
-    const watch = (await daybreak.getByRole('link', { name: /Watch Daybreak/ }).boundingBox())!;
-    expect(pitch.y).toBeGreaterThan(watch.y + watch.height - 1);
-    return { a: (await daybreak.boundingBox())!, b: (await vampire.boundingBox())! };
-  };
-  const sideBySide = async () => {
-    const { a, b } = await measured();
-    expect(b.y).toBe(a.y);
-    expect(b.x).toBeGreaterThan(a.x + a.width);
-  };
-  const oneUnderTheNext = async () => {
-    const { a, b } = await measured();
-    expect(b.x).toBe(a.x);
-    expect(b.y).toBeGreaterThan(a.y + a.height - 1);
-  };
+test("an open pop-up turns to a game's add-ons with dots and arrows on its art", async ({ page }) => {
   await page.goto('/');
-  // Measured once the opened details stop moving (in WebKit they were seen
-  // a pixel apart while still laying out).
-  await page.getByRole('button', { name: 'Show details for One Night Werewolf' }).click();
-  await expect(sideBySide).toPass();
+  await page.getByRole('button', { name: 'More about One Night Werewolf' }).click();
+  const popup = page.getByRole('dialog');
+  const dots = popup.getByRole('group', { name: 'Versions' }).getByRole('button');
+  await expect(dots).toHaveCount(3);
+  // The panel scales in on a wide screen, so the width settles to its full 44px.
+  await expect.poll(async () => (await dots.first().boundingBox())!.width).toBeGreaterThanOrEqual(44);
+  // The dots sit in a pill at the foot of the 176px hero (its art and the dots' strip), each with a 44px tap area; no list of add-ons below.
+  const top = (await popup.boundingBox())!.y;
+  const pill = (await popup.getByRole('group', { name: 'Versions' }).boundingBox())!;
+  expect(pill.y + pill.height).toBeLessThanOrEqual(top + 176);
+  expect(pill.y).toBeGreaterThan(top + 176 - 40);
+  await expect(popup.getByRole('list', { name: 'One Night Werewolf expansions' })).toHaveCount(0);
 
-  await page.goto('/?v=grid');
-  await page.getByRole('button', { name: /^One Night Werewolf: \+2/ }).click();
-  await expect(oneUnderTheNext).toPass();
+  await expect(popup.getByRole('button', { name: /^Previous/ })).toHaveCount(0);
+  await popup.getByRole('button', { name: /^Next: Daybreak/ }).click();
+  await expect(popup.getByRole('heading', { level: 2, name: /Daybreak/ })).toBeVisible();
+  await expect(popup.getByRole('button', { name: /^Previous/ })).toBeVisible();
+  await dots.first().click();
+  await expect(popup.getByRole('heading', { level: 2, name: 'One Night Werewolf' })).toBeVisible();
 });
 
 test("on a wider screen, an open game's awards sit side by side", async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Show details for Ticket to Ride' }).click();
-  // Ticket to Ride's wins (the stub's), in the list before its other honours'.
+  await page.getByRole('button', { name: 'More about Ticket to Ride' }).click();
+  // Ticket to Ride's wins (the stub's), as tiles two to a row in its pop-up.
   const wins = page
+    .getByRole('dialog', { name: 'About Ticket to Ride' })
     .getByRole('list')
-    .filter({ has: page.getByText('Spiel des Jahres, 2004', { exact: true }) })
+    .first()
     .getByRole('listitem');
   await expect(wins.nth(1)).toBeVisible();
   // Both boxes from one frame: the row is still opening, so two separate
@@ -423,21 +388,17 @@ test("the list's table fits its box at the narrowest width of each layout, a lon
   expect((await seti.boundingBox())!.height).toBeGreaterThan(30);
 });
 
-test("a card's footer stays one row on the grid's narrowest cards, and under a filter", async ({ page }) => {
-  /** The vertical centre of what `locator` finds. */
-  const middle = async (locator: ReturnType<typeof page.getByRole>) => {
-    const box = (await locator.boundingBox())!;
-    return box.y + box.height / 2;
-  };
-  // Four 290px cards: Dominion's add-ons button, Rules, Score and its video.
+test("a card's Play arrow and pager stay on the grid's narrowest cards, and under a filter", async ({ page }) => {
+  // Four 290px cards: Dominion's Play arrow ends its description, its cover
+  // pages to the add-on, and there is no other action.
   await page.setViewportSize({ width: 1304, height: 900 });
   for (const url of ['/?v=grid', '/?v=grid&p=2']) {
     await page.goto(url);
-    const addOns = page.getByRole('button', { name: /^Dominion: \+1 expansion$|^Dominion: \d+ of 1 expansion fit$/ });
-    const video = page.getByRole('link', { name: 'Watch Dominion tutorial on YouTube' });
-    await addOns.scrollIntoViewIfNeeded();
-    expect(Math.abs((await middle(addOns)) - (await middle(video)))).toBeLessThan(2);
+    const play = page.getByRole('link', { name: 'Play Dominion' });
+    await play.scrollIntoViewIfNeeded();
+    await expect(play).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Next: / }).first()).toBeAttached();
+    await expect(page.getByRole('link', { name: 'Watch Dominion tutorial on YouTube' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Score' })).toHaveCount(0);
   }
-  // Score keeps its name while it shows only its icon.
-  await expect(page.getByRole('link', { name: 'Score' }).first()).toBeVisible();
 });

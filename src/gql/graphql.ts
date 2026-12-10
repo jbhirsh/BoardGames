@@ -4,6 +4,13 @@ type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
 /** Internal type. DO NOT USE DIRECTLY. */
 export type Incremental<T> = T | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never };
 import type { DocumentTypeDecoration } from '@graphql-typed-document-node/core';
+/** One of the owner's own awards, as an edit sends it: the result is Winner, Nominee, Finalist or Inductee. */
+export type AwardInput = {
+  name: string;
+  result: string;
+  year: number;
+};
+
 /** A cover chosen from boxArtCovers and how it is framed in the square; every field is required. */
 export type BoxArtPick = {
   /** BoardGameGeek's image id of the cover, one of boxArtCovers' for the game. */
@@ -122,14 +129,14 @@ export type PreviewGameQueryVariables = Exact<{
 }>;
 
 
-export type PreviewGameQuery = { previewGame: { outcome: LookupOutcome, details: { bggId: number, name: string, year: number | null, min: number, max: number, mins: number, desc: string, kw: Array<string>, img: string | null, weight: number | null, section: string, summary: string | null, honours: Array<{ name: string, year: number | null, result: string }> } | null, matches: Array<{ bggId: number, name: string, year: number | null, min: number, max: number, mins: number, desc: string, kw: Array<string>, img: string | null, weight: number | null, section: string, summary: string | null, honours: Array<{ name: string, year: number | null, result: string }> }> | null } };
+export type PreviewGameQuery = { previewGame: { outcome: LookupOutcome, details: { bggId: number, name: string, year: number | null, min: number, max: number, mins: number, desc: string, kw: Array<string>, img: string | null, weight: number | null, section: string, summary: string | null, honours: Array<{ name: string, year: number | null, result: string, own: boolean | null }> } | null, matches: Array<{ bggId: number, name: string, year: number | null, min: number, max: number, mins: number, desc: string, kw: Array<string>, img: string | null, weight: number | null, section: string, summary: string | null, honours: Array<{ name: string, year: number | null, result: string, own: boolean | null }> }> | null } };
 
 export type PreviewBggIdQueryVariables = Exact<{
   id: string;
 }>;
 
 
-export type PreviewBggIdQuery = { previewBggId: { outcome: LookupOutcome, details: { bggId: number, name: string, year: number | null, min: number, max: number, mins: number, desc: string, kw: Array<string>, img: string | null, weight: number | null, section: string, summary: string | null, honours: Array<{ name: string, year: number | null, result: string }> } | null, matches: Array<{ bggId: number, name: string, year: number | null, min: number, max: number, mins: number, desc: string, kw: Array<string>, img: string | null, weight: number | null, section: string, summary: string | null, honours: Array<{ name: string, year: number | null, result: string }> }> | null } };
+export type PreviewBggIdQuery = { previewBggId: { outcome: LookupOutcome, details: { bggId: number, name: string, year: number | null, min: number, max: number, mins: number, desc: string, kw: Array<string>, img: string | null, weight: number | null, section: string, summary: string | null, honours: Array<{ name: string, year: number | null, result: string, own: boolean | null }> } | null, matches: Array<{ bggId: number, name: string, year: number | null, min: number, max: number, mins: number, desc: string, kw: Array<string>, img: string | null, weight: number | null, section: string, summary: string | null, honours: Array<{ name: string, year: number | null, result: string, own: boolean | null }> }> | null } };
 
 export type BoxArtCoversQueryVariables = Exact<{
   bggId: number;
@@ -165,6 +172,7 @@ export type EditGameMutationVariables = Exact<{
   game: string;
   details: DetailsEdit;
   arriving?: string | null | undefined;
+  awards?: Array<AwardInput> | AwardInput | null | undefined;
 }>;
 
 
@@ -187,9 +195,16 @@ export type MoveGameMutationVariables = Exact<{
 
 export type MoveGameMutation = { moveGame: { id: string, status: MoveTarget } };
 
-export type PreviewFragment = { outcome: LookupOutcome, details: { bggId: number, name: string, year: number | null, min: number, max: number, mins: number, desc: string, kw: Array<string>, img: string | null, weight: number | null, section: string, summary: string | null, honours: Array<{ name: string, year: number | null, result: string }> } | null, matches: Array<{ bggId: number, name: string, year: number | null, min: number, max: number, mins: number, desc: string, kw: Array<string>, img: string | null, weight: number | null, section: string, summary: string | null, honours: Array<{ name: string, year: number | null, result: string }> }> | null };
+export type PreviewFragment = { outcome: LookupOutcome, details: { bggId: number, name: string, year: number | null, min: number, max: number, mins: number, desc: string, kw: Array<string>, img: string | null, weight: number | null, section: string, summary: string | null, honours: Array<{ name: string, year: number | null, result: string, own: boolean | null }> } | null, matches: Array<{ bggId: number, name: string, year: number | null, min: number, max: number, mins: number, desc: string, kw: Array<string>, img: string | null, weight: number | null, section: string, summary: string | null, honours: Array<{ name: string, year: number | null, result: string, own: boolean | null }> }> | null };
 
-export type GameShownFragment = { bggId: number, name: string, year: number | null, min: number, max: number, mins: number, desc: string, kw: Array<string>, img: string | null, weight: number | null, section: string, summary: string | null, honours: Array<{ name: string, year: number | null, result: string }> };
+export type GameShownFragment = { bggId: number, name: string, year: number | null, min: number, max: number, mins: number, desc: string, kw: Array<string>, img: string | null, weight: number | null, section: string, summary: string | null, honours: Array<{ name: string, year: number | null, result: string, own: boolean | null }> };
+
+export type FindAwardsMutationVariables = Exact<{
+  id: string;
+}>;
+
+
+export type FindAwardsMutation = { findAwards: { awards: Array<{ name: string, year: number, result: string, source: string }> } };
 
 export type SessionQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -242,7 +257,7 @@ export type EmailedSuggestionQueryVariables = Exact<{
 }>;
 
 
-export type EmailedSuggestionQuery = { emailedSuggestion: { suggestion: { game: string, name: string, note: string, status: SuggestionStatus }, preview: { outcome: LookupOutcome, details: { bggId: number, name: string, year: number | null, min: number, max: number, mins: number, desc: string, kw: Array<string>, img: string | null, weight: number | null, section: string, summary: string | null, honours: Array<{ name: string, year: number | null, result: string }> } | null, matches: Array<{ bggId: number, name: string, year: number | null, min: number, max: number, mins: number, desc: string, kw: Array<string>, img: string | null, weight: number | null, section: string, summary: string | null, honours: Array<{ name: string, year: number | null, result: string }> }> | null } | null } };
+export type EmailedSuggestionQuery = { emailedSuggestion: { suggestion: { game: string, name: string, note: string, status: SuggestionStatus }, preview: { outcome: LookupOutcome, details: { bggId: number, name: string, year: number | null, min: number, max: number, mins: number, desc: string, kw: Array<string>, img: string | null, weight: number | null, section: string, summary: string | null, honours: Array<{ name: string, year: number | null, result: string, own: boolean | null }> } | null, matches: Array<{ bggId: number, name: string, year: number | null, min: number, max: number, mins: number, desc: string, kw: Array<string>, img: string | null, weight: number | null, section: string, summary: string | null, honours: Array<{ name: string, year: number | null, result: string, own: boolean | null }> }> | null } | null } };
 
 export type DecideByLinkMutationVariables = Exact<{
   id: string;
@@ -346,7 +361,7 @@ export type VoteMutation = { vote: { count: number } };
 export type GamesQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type GamesQuery = { games: { wishlist: Array<{ id: string, name: string, source: GameSource, suggestedBy: string | null, note: string, players: string | null, minPlayers: number, maxPlayers: number, dur: string | null, minutes: number, description: string, keywords: Array<string>, section: string | null, expands: string | null, video: string | null, image: string | null, bggId: number | null, year: number | null, short: string | null, art: { url: string, hash: string } | null, detail: Array<{ heading: string, body: string }>, rulebooks: Array<{ key: string, sub: string | null, slug: string | null, label: string | null, url: string | null, size: number | null, hash: string | null }> }>, bgg: Array<{ bggId: number, name: string, summary: string | null, weight: number | null, honours: Array<{ name: string, year: number | null, result: string }> }>, collection: Array<{ id: string, status: CollectionStatus, arriving: string | null, group: string, name: string, players: string, minPlayers: number, maxPlayers: number, dur: string, minutes: number, short: string, description: string, keywords: Array<string>, video: string, image: string, bggId: number | null, weight: number | null, bggSummary: boolean, art: { url: string, hash: string } | null, detail: Array<{ heading: string, body: string }>, houseRules: Array<{ name: string, text: string }>, rulebooks: Array<{ key: string, sub: string | null, slug: string | null, label: string | null, url: string | null, size: number | null, hash: string | null }>, subgames: Array<{ slug: string, kind: string, name: string, players: string, minPlayers: number, maxPlayers: number, dur: string, minutes: number, short: string, description: string | null, video: string, bggId: number | null, weight: number | null, detail: Array<{ heading: string, body: string }> }> }> } };
+export type GamesQuery = { games: { wishlist: Array<{ id: string, name: string, source: GameSource, suggestedBy: string | null, note: string, players: string | null, minPlayers: number, maxPlayers: number, dur: string | null, minutes: number, description: string, keywords: Array<string>, section: string | null, expands: string | null, expandsKind: string | null, video: string | null, image: string | null, bggId: number | null, year: number | null, short: string | null, art: { url: string, hash: string, edge: string | null } | null, detail: Array<{ heading: string, body: string }>, rulebooks: Array<{ key: string, sub: string | null, slug: string | null, label: string | null, url: string | null, size: number | null, hash: string | null }> }>, bgg: Array<{ bggId: number, name: string, summary: string | null, weight: number | null, honours: Array<{ name: string, year: number | null, result: string, own: boolean | null }> }>, collection: Array<{ id: string, status: CollectionStatus, arriving: string | null, group: string, name: string, players: string, minPlayers: number, maxPlayers: number, dur: string, minutes: number, short: string, description: string, keywords: Array<string>, video: string, image: string, bggId: number | null, weight: number | null, bggSummary: boolean, art: { url: string, hash: string, edge: string | null } | null, detail: Array<{ heading: string, body: string }>, houseRules: Array<{ name: string, text: string }>, rulebooks: Array<{ key: string, sub: string | null, slug: string | null, label: string | null, url: string | null, size: number | null, hash: string | null }>, subgames: Array<{ slug: string, kind: string, name: string, players: string, minPlayers: number, maxPlayers: number, dur: string, minutes: number, short: string, description: string | null, video: string, bggId: number | null, weight: number | null, keywords: Array<string>, detail: Array<{ heading: string, body: string }>, art: { url: string, hash: string, edge: string | null } | null }> }> } };
 
 export type SuggestGameMutationVariables = Exact<{
   game: string;
@@ -369,7 +384,7 @@ export type DraftWriteUpMutationVariables = Exact<{
 }>;
 
 
-export type DraftWriteUpMutation = { draftWriteUp: { sections: Array<{ heading: string, body: string, unsourced: Array<string> }> } };
+export type DraftWriteUpMutation = { draftWriteUp: { short: string | null, shortNote: string | null, sections: Array<{ heading: string, body: string, unsourced: Array<string> }> } };
 
 export type PublishWriteUpMutationVariables = Exact<{
   id: string;
@@ -387,6 +402,8 @@ export type DiscardWriteUpMutationVariables = Exact<{
 export type DiscardWriteUpMutation = { discardWriteUp: boolean };
 
 export type DraftFragment = { sections: Array<{ heading: string, body: string, unsourced: Array<string> }> };
+
+export type DraftedSectionFragment = { heading: string, body: string, unsourced: Array<string> };
 
 export class TypedDocumentString<TResult, TVariables>
   extends String
@@ -424,6 +441,7 @@ export const GameShownFragmentDoc = new TypedDocumentString(`
     name
     year
     result
+    own
   }
 }
     `, {"fragmentName":"GameShown"}) as unknown as TypedDocumentString<GameShownFragment, unknown>;
@@ -454,6 +472,7 @@ export const PreviewFragmentDoc = new TypedDocumentString(`
     name
     year
     result
+    own
   }
 }`, {"fragmentName":"Preview"}) as unknown as TypedDocumentString<PreviewFragment, unknown>;
 export const RunFragmentDoc = new TypedDocumentString(`
@@ -507,15 +526,24 @@ export const IdeaFragmentDoc = new TypedDocumentString(`
   why
 }
     `, {"fragmentName":"Idea"}) as unknown as TypedDocumentString<IdeaFragment, unknown>;
+export const DraftedSectionFragmentDoc = new TypedDocumentString(`
+    fragment DraftedSection on DraftSection {
+  heading
+  body
+  unsourced
+}
+    `, {"fragmentName":"DraftedSection"}) as unknown as TypedDocumentString<DraftedSectionFragment, unknown>;
 export const DraftFragmentDoc = new TypedDocumentString(`
     fragment Draft on WriteUpDraft {
   sections {
-    heading
-    body
-    unsourced
+    ...DraftedSection
   }
 }
-    `, {"fragmentName":"Draft"}) as unknown as TypedDocumentString<DraftFragment, unknown>;
+    fragment DraftedSection on DraftSection {
+  heading
+  body
+  unsourced
+}`, {"fragmentName":"Draft"}) as unknown as TypedDocumentString<DraftFragment, unknown>;
 export const PendingSuggestionsDocument = new TypedDocumentString(`
     query PendingSuggestions {
   pendingSuggestions {
@@ -558,6 +586,7 @@ fragment GameShown on GameDetails {
     name
     year
     result
+    own
   }
 }`) as unknown as TypedDocumentString<PreviewGameQuery, PreviewGameQueryVariables>;
 export const PreviewBggIdDocument = new TypedDocumentString(`
@@ -592,6 +621,7 @@ fragment GameShown on GameDetails {
     name
     year
     result
+    own
   }
 }`) as unknown as TypedDocumentString<PreviewBggIdQuery, PreviewBggIdQueryVariables>;
 export const BoxArtCoversDocument = new TypedDocumentString(`
@@ -629,8 +659,14 @@ export const AddGameDocument = new TypedDocumentString(`
 }
     `) as unknown as TypedDocumentString<AddGameMutation, AddGameMutationVariables>;
 export const EditGameDocument = new TypedDocumentString(`
-    mutation EditGame($id: String!, $game: String!, $details: DetailsEdit!, $arriving: String) {
-  editGame(id: $id, game: $game, details: $details, arriving: $arriving) {
+    mutation EditGame($id: String!, $game: String!, $details: DetailsEdit!, $arriving: String, $awards: [AwardInput!]) {
+  editGame(
+    id: $id
+    game: $game
+    details: $details
+    arriving: $arriving
+    awards: $awards
+  ) {
     id
   }
 }
@@ -648,6 +684,18 @@ export const MoveGameDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<MoveGameMutation, MoveGameMutationVariables>;
+export const FindAwardsDocument = new TypedDocumentString(`
+    mutation FindAwards($id: String!) {
+  findAwards(id: $id) {
+    awards {
+      name
+      year
+      result
+      source
+    }
+  }
+}
+    `) as unknown as TypedDocumentString<FindAwardsMutation, FindAwardsMutationVariables>;
 export const SessionDocument = new TypedDocumentString(`
     query Session {
   session {
@@ -778,6 +826,7 @@ fragment GameShown on GameDetails {
     name
     year
     result
+    own
   }
 }`) as unknown as TypedDocumentString<EmailedSuggestionQuery, EmailedSuggestionQueryVariables>;
 export const DecideByLinkDocument = new TypedDocumentString(`
@@ -969,11 +1018,13 @@ export const GamesDocument = new TypedDocumentString(`
       keywords
       section
       expands
+      expandsKind
       video
       image
       art {
         url
         hash
+        edge
       }
       bggId
       year
@@ -1001,6 +1052,7 @@ export const GamesDocument = new TypedDocumentString(`
         name
         year
         result
+        own
       }
     }
     collection {
@@ -1022,6 +1074,7 @@ export const GamesDocument = new TypedDocumentString(`
       art {
         url
         hash
+        edge
       }
       bggId
       weight
@@ -1057,9 +1110,15 @@ export const GamesDocument = new TypedDocumentString(`
         video
         bggId
         weight
+        keywords
         detail {
           heading
           body
+        }
+        art {
+          url
+          hash
+          edge
         }
       }
     }
@@ -1081,23 +1140,28 @@ export const WriteUpDraftDocument = new TypedDocumentString(`
 }
     fragment Draft on WriteUpDraft {
   sections {
-    heading
-    body
-    unsourced
+    ...DraftedSection
   }
+}
+fragment DraftedSection on DraftSection {
+  heading
+  body
+  unsourced
 }`) as unknown as TypedDocumentString<WriteUpDraftQuery, WriteUpDraftQueryVariables>;
 export const DraftWriteUpDocument = new TypedDocumentString(`
     mutation DraftWriteUp($id: String!) {
   draftWriteUp(id: $id) {
-    ...Draft
+    sections {
+      ...DraftedSection
+    }
+    short
+    shortNote
   }
 }
-    fragment Draft on WriteUpDraft {
-  sections {
-    heading
-    body
-    unsourced
-  }
+    fragment DraftedSection on DraftSection {
+  heading
+  body
+  unsourced
 }`) as unknown as TypedDocumentString<DraftWriteUpMutation, DraftWriteUpMutationVariables>;
 export const PublishWriteUpDocument = new TypedDocumentString(`
     mutation PublishWriteUp($id: String!, $sections: [SectionInput!]!) {

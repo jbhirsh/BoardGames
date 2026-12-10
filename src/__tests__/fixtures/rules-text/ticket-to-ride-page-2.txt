@@ -1,0 +1,46 @@
+Components
+u 1 Board map of North American train routes
+u 240 Colored Train Cars (45 each in Blue, Red, Green, Yellow and Black, plus some extra replacement cars in each color)
+u 144 Illustrated cards:
+- 1 Promotional card for additional maps
+- 1 Days of Wonder Promotional card
+u 5 Wooden Scoring Markers (1 for each player in Blue, Red, Green, Yellow
+and Black)
+u 1 Rules booklet
+u 1 Days of Wonder Online access number
+Setting up the Game
+Place the board map in the center of the table. Each player takes a set of 45 Colored
+Train Cars along with its matching Scoring Marker. Each player places his Scoring
+Marker on Start ∂ on the Scoring Track running along the map’s border. Throughout
+the game, each time a player scores points, he will advance his marker accordingly.
+Shuffle the Train Car cards and deal a starting hand of 4 cards to each player ∑.
+Place the remaining deck of Train Car cards near the board and turn the top five cards
+from the deck face-up ∏.
+Place the Longest Path Bonus card face up next to the board π.
+Shuffle the Destination Ticket cards and deal 3 cards to each player ∫. Each player
+looks at their Destination Tickets and decides which ones they wish to keep. A player
+must keep at least two, but may keep all three if he chooses. Any returned cards are
+placed on the bottom of the Destination Ticket deck. This deck is then placed next to the
+board ª. Players keep their Destination Tickets secret until the end of the game.
+You are now ready to begin.
+Object of the Game
+The object of the game is to score the highest number of total points. Points can be
+scored by:
+u Claiming a Route between two adjacent cities on the map;
+u Successfully completing a Continuous Path of routes between two cities listed on your Destination Ticket(s);
+u Completing the Longest Continuous Path of routes.
+Points are lost if you do not successfully complete the route given on the Destination Ticket(s) you kept.
+The Game Turn
+The player who is the most experienced traveler goes first. Play then proceeds clockwise around the table, each player taking one turn at a time until
+the game ends. On his turn, a player must perform one (and only one) of the following three actions:
+∂
+∑∫
+∑
+∫
+∑ ∫
+110 Train Car cards (12 each of Box, Passenger, Tanker, Reefer, Freight, Hopper, Coal, and Caboose cars, plus 14 Locomotives)
+30 Destination Ticket cards
+1 Summary
+card
+1 Longest Continuous Path
+Bonus card

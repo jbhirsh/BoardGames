@@ -2,15 +2,13 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 
 // index.css's theme blocks, for the token tests: the light theme (Tailwind's
-// @theme and the :root after it), the system dark theme and the toggle's dark
-// theme, which ends where the duplicate-code audit's skip does. A colour is
+// @theme and the :root after it) and the dark theme (the media query). A colour is
 // `--color-<name>` there; the r,g,b triples and shadows keep their own names,
 // so `name` is either.
 const css = readFileSync(join(process.cwd(), 'src/index.css'), 'utf8');
 export const BLOCKS = {
   light: css.slice(0, css.indexOf('/* ══ DARK THEME')),
-  'system dark': css.slice(css.indexOf('@media (prefers-color-scheme: dark)'), css.indexOf(':root[data-theme="dark"]')),
-  'toggled dark': css.slice(css.indexOf(':root[data-theme="dark"]'), css.indexOf('/* jscpd:ignore-end */')),
+  dark: css.slice(css.indexOf('@media (prefers-color-scheme: dark)'), css.indexOf('/* The gutter widens')),
 };
 
 /** What follows the first of these properties' declarations in the block that `value` reads, or null. */

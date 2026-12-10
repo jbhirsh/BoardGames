@@ -8,13 +8,13 @@ import { HeartIcon, PlusIcon, ShelfIcon } from './Icons';
 import { phoneActionClass, pickButtonClass } from './sharedClasses';
 
 const TABS: { mode: CollectionMode; label: string; Icon: ComponentType }[] = [
-  { mode: 'own', label: 'We own', Icon: ShelfIcon },
-  { mode: 'want', label: 'We want', Icon: HeartIcon },
+  { mode: 'own', label: 'Collection', Icon: ShelfIcon },
+  { mode: 'want', label: 'Wishlist', Icon: HeartIcon },
 ];
 
 /**
  * The phone's bar along the bottom of the screen, where a thumb rests:
- * We own and We want either side (the Own/Want toggle, which the section
+ * Collection and Wishlist either side (the Own/Want toggle, which the section
  * headings carry on a wider screen), and between them the list's own
  * action, Pick for us under the collection and Suggest a game under the
  * wishlist. It stays on screen down the list (sticky, last in the page, so

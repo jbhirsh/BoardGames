@@ -1,7 +1,7 @@
 import PickerSheet from './PickerSheet';
-import { tapTargetClass } from './sharedClasses';
+import Stepper from './Stepper';
 
-interface Stepper {
+interface StepperProps {
   /** What the number is ("Fewest"). */
   label: string;
   value: number;
@@ -15,48 +15,24 @@ interface Stepper {
 interface Props {
   title: string;
   /** The two numbers, side by side: the low end, then the high end. */
-  low: Stepper;
-  high: Stepper;
+  low: StepperProps;
+  high: StepperProps;
   onClose: () => void;
 }
 
-const roundClass = `flex size-7 flex-none cursor-pointer items-center justify-center rounded-full bg-bg text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-default disabled:opacity-40 ${tapTargetClass}`;
-
-function Column({ stepper }: { stepper: Stepper }) {
+function Column({ stepper }: { stepper: StepperProps }) {
   const { label, value, step, min, max, onChange } = stepper;
   return (
     <div className="flex flex-col items-center gap-3" role="group" aria-label={label}>
       <span className="text-[12px] font-medium text-text2">{label}</span>
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          className={roundClass}
-          aria-label={`Less ${label.toLowerCase()}`}
-          disabled={value <= min}
-          onClick={() => onChange(Math.max(min, value - step))}
-        >
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="size-4">
-            <path d="M3.5 8h9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-          </svg>
-        </button>
-        <output
-          className="w-10 text-center text-[30px] leading-none font-semibold text-dark tabular-nums"
-          aria-live="polite"
-        >
-          {value}
-        </output>
-        <button
-          type="button"
-          className={roundClass}
-          aria-label={`More ${label.toLowerCase()}`}
-          disabled={value >= max}
-          onClick={() => onChange(Math.min(max, value + step))}
-        >
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="size-4">
-            <path d="M3.5 8h9M8 3.5v9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-          </svg>
-        </button>
-      </div>
+      <Stepper
+        large
+        less="Less"
+        value={String(value)}
+        label={label.toLowerCase()}
+        onLess={value > min ? () => onChange(Math.max(min, value - step)) : undefined}
+        onMore={value < max ? () => onChange(Math.min(max, value + step)) : undefined}
+      />
     </div>
   );
 }

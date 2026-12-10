@@ -40,7 +40,7 @@ describe('RulesFallback', () => {
     const catan = SHELF.find((g) => g.slug === 'catan')!;
     render('/rules/catan');
     expect(bars(screen.getByRole('banner'))).toEqual(['Catan', catan.short]);
-    expect(buttons()).toEqual(['AI Rules Assistant']);
+    expect(buttons()).toEqual([' Tutorial', 'Rule Helper']);
   });
 
   it('takes the line of the rulebook the tab shows', () => {
@@ -51,17 +51,17 @@ describe('RulesFallback', () => {
 
   it("holds room for the score calculator's link and the word checker's button where the page has them", () => {
     render('/rules/7-wonders');
-    expect(buttons()).toEqual(['AI Rules Assistant', ' Score calculator']);
+    expect(buttons()).toEqual([' Tutorial', ' Score', 'Rule Helper']);
   });
 
   it("holds room for the score calculator's link on a deck's game with a pad of its own", () => {
     render('/rules/card-deck/hearts');
-    expect(buttons()).toEqual(['AI Rules Assistant', ' Score calculator']);
+    expect(buttons()).toEqual([' Tutorial', ' Score', 'Rule Helper']);
   });
 
   it("holds room for the word checker's button on Bananagrams", () => {
     render('/rules/bananagrams');
-    expect(buttons()).toEqual(['AI Rules Assistant', 'Word Checker']);
+    expect(buttons()).toEqual([' Tutorial', 'Word Checker', 'Rule Helper']);
   });
 
   it.each(['/rules/no-such-game', '/rules/catan/no-such-rulebook'])(

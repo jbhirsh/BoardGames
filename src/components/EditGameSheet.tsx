@@ -1,22 +1,23 @@
-import { useId, useState, type FormEvent } from 'react';
-import { createPortal } from 'react-dom';
-import { editGame, moveGame, type BoxArtPick } from '../client/adminApi';
+import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { editGame, moveGame, removeGame, type BoxArtPick } from '../client/adminApi';
 import { focusSection } from '../client/focus';
 import { GAME_MAX, GAME_MIN, MINS_MAX, PLAYERS_MAX, SHORT_MAX } from '../data/suggestionLimits';
 import type { KeywordId } from '../data/types';
 import { useGames } from '../context/useGames';
-import { useModalSheet } from '../hooks/useModalSheet';
+import { sameAwards, type OwnAward } from '../utils/awards';
 import { isIsoDate, minutesChip, PLACES, playersChip, type EditTarget, type Place } from '../utils/editTarget';
 import type { PreviewDetails } from '../utils/lookupNotice';
-import Backdrop from './Backdrop';
+import SheetFrame from './SheetFrame';
+import Segmented from './Segmented';
 import BggLinkSheet from './BggLinkSheet';
 import BoxArtPicker from './BoxArtPicker';
-import { LongDescriptionRow, RulebookRow } from './EditSheetRows';
+import ConfirmDeleteDialog from './ConfirmDeleteDialog';
+import { AwardsRow, DescriptionsRow, RulebookRow } from './EditSheetRows';
 import KeywordsPicker from './KeywordsPicker';
 import Notice from './Notice';
 import StepperSheet from './StepperSheet';
 import { PencilIcon } from './Icons';
-import { fieldClass } from './formClasses';
+import { fieldClass, sheetButtonBase, sheetMainClass } from './formClasses';
 import { tapTargetClass } from './sharedClasses';
 
 interface Props {
@@ -27,9 +28,7 @@ interface Props {
 /** The order places come in: a game only moves on. */
 const ORDER: Place[] = ['wanted', 'arriving', 'owned'];
 
-const footButtonClass =
-  'h-11 w-full cursor-pointer rounded-xl border px-4 text-[16px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-wait disabled:opacity-60';
-const chipClass = `h-8 cursor-pointer rounded-full border border-border2 bg-bg px-3 pt-[0.5px] text-[14px] leading-none text-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue can-hover:hover:bg-bg3 ${tapTargetClass}`;
+const chipClass = `h-8 cursor-pointer rounded-control border border-border2 bg-bg px-3 pt-[0.5px] text-[14px] leading-none text-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue can-hover:hover:bg-bg3 ${tapTargetClass}`;
 
 const LinkIcon = () => (
   <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="size-4.5">
@@ -42,28 +41,44 @@ const LinkIcon = () => (
   </svg>
 );
 
+/** An ISO date as the row shows it ("Dec 3"), in the viewer's locale. */
+function arrivesLabel(iso: string) {
+  return new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+/**
+ * Sizes a textarea to its text, line by line, as it is typed in: `field-sizing`
+ * does it only in the newest browsers, and an older Safari left the short
+ * description as one line that scrolled sideways.
+ */
+function useAutosize(value: string) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+  }, [value]);
+  return ref;
+}
+
 /**
  * The one edit sheet for any game (#456), on the wishlist, Coming Soon or in
  * the collection: the cover with its pencil, the name as the title with a
  * link icon after it for the BoardGameGeek match (green when matched, yellow
  * when not), a chip each for players and minutes (small stepper sheets), a
  * Where switch (Wishlist, Coming soon, Collection: a game only moves on),
- * Arrives under it for Coming soon, the card's one line, keywords, and two
- * rows with a button each: Long description (Draft) and Rulebook (Find).
+ * Arrives under it for Coming soon (a row that opens the phone's own date picker), the card's one line, keywords, and two
+ * rows with a button each: Descriptions (Generate) and Rulebook (Find),
+ * a row with a light Delete on the left (it asks first) and Save on the right (the ✕ is the way out) (ConfirmDeleteDialog).
  *
  * Nothing here saves until Save, which sends the edit and then, if Where
  * changed, the move; a refused move leaves the edit saved and says why. The
  * sheets the rows open only change what this sheet holds. Claude runs only on
- * a tap of Draft or Find.
+ * a tap of Generate or Find.
  */
-/** An ISO date as the row shows it ("Dec 3"), in the viewer's locale. */
-function arrivesLabel(iso: string) {
-  return new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-}
-
 export default function EditGameSheet({ target, onClose }: Props) {
   const { reload } = useGames();
-  const ref = useModalSheet(onClose);
   const uid = useId();
   const [name, setName] = useState(target.name);
   const [min, setMin] = useState(target.min);
@@ -80,8 +95,14 @@ export default function EditGameSheet({ target, onClose }: Props) {
   const [artSrc, setArtSrc] = useState<string | null>(null);
   const [open, setOpen] = useState<'art' | 'link' | 'players' | 'minutes' | null>(null);
   const [desc, setDesc] = useState(target.desc);
+  const savedAwards: OwnAward[] = target.awards
+    .filter((a) => a.own && a.year !== undefined)
+    .map((a) => ({ name: a.name, year: a.year ?? 0, result: a.result }));
+  const [awards, setAwards] = useState<OwnAward[]>(savedAwards);
   const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const shortRef = useAutosize(short);
   const bgg = picked?.bggId ?? target.bgg;
   const img = artSrc ?? picked?.img ?? target.img;
 
@@ -125,6 +146,7 @@ export default function EditGameSheet({ target, onClose }: Props) {
       },
       // A game already on its way keeps its date unless it was changed; one moving there takes it with the move.
       ...(target.place === 'arriving' && dateChanged ? { arriving } : {}),
+      ...(sameAwards(awards, savedAwards) ? {} : { awards }),
     });
     if (!edited.ok) {
       setBusy(false);
@@ -150,37 +172,56 @@ export default function EditGameSheet({ target, onClose }: Props) {
     onClose();
   };
 
+  const remove = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    const removed = await removeGame(target.id);
+    setBusy(false);
+    if (!removed.ok) {
+      setDeleting(false);
+      setError(removed.error);
+      return;
+    }
+    reload();
+    // The game is gone from where it was, taking focus with it: the list's heading gets it.
+    focusSection();
+    onClose();
+  };
+
   const rank = ORDER.indexOf(target.place);
   // What a game still needs before it can move on: the move's own checks, said before Save.
   const lacks = [max > 0 ? '' : 'players', mins > 0 ? '' : 'minutes', img || art ? '' : 'box art'].filter(Boolean);
   const matched = bgg !== undefined;
-  return createPortal(
-    <div className="fixed inset-0 z-1000 flex items-end justify-center sm:items-center sm:p-6">
-      <Backdrop onClick={onClose} />
-      <div
-        ref={ref}
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Edit ${target.name}`}
-        tabIndex={-1}
-        className="relative flex max-h-[92dvh] w-full flex-col gap-3 overflow-y-auto overscroll-contain rounded-t-panel border border-border bg-surface px-4 pb-8.5 shadow-(--shadow-dialog) sm:max-w-120 sm:rounded-panel"
+  return (
+    <>
+      <SheetFrame
+        title="Edit game"
+        label={`Edit ${target.name}`}
+        onClose={() => {
+          // A save or a delete in flight finishes first, so a refusal still has the sheet to show its reason in.
+          if (!busy) onClose();
+        }}
+        footer={
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              className={`${sheetButtonBase} border-danger-border bg-danger-bg text-danger-fg`}
+              disabled={busy}
+              aria-haspopup="dialog"
+              onClick={() => setDeleting(true)}
+            >
+              Delete game
+            </button>
+            <button type="submit" form={`${uid}-form`} className={sheetMainClass} disabled={busy}>
+              {busy ? 'Saving…' : 'Save'}
+            </button>
+          </div>
+        }
       >
-        <span className="absolute top-6 right-4 z-10 flex">
-          <button
-            type="button"
-            className={`flex size-6 cursor-pointer items-center justify-center rounded-full bg-bg2 text-text2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass}`}
-            aria-label="Close"
-            onClick={onClose}
-          >
-            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="size-3.5">
-              <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-            </svg>
-          </button>
-        </span>
-
-        <form className="contents" aria-label="Game details" onSubmit={(e) => void save(e)}>
-          <div className="mb-1 flex items-center gap-6 pt-19">
-            <div className="relative size-22 flex-none rounded-xl border border-border bg-art-matte">
+        <form id={`${uid}-form`} className="contents" aria-label="Game details" onSubmit={(e) => void save(e)}>
+          <div className="flex items-stretch gap-4">
+            <div className="relative size-28 flex-none rounded-xl border border-border bg-art-matte">
               {img && <img className="size-full rounded-xl object-contain filter-(--art-dim)" src={img} alt="" />}
               <button
                 type="button"
@@ -196,15 +237,15 @@ export default function EditGameSheet({ target, onClose }: Props) {
                 </span>
               </button>
             </div>
-            <div className="flex w-fit max-w-full min-w-0 flex-col gap-3.5">
-              <div className="flex items-center gap-2">
+            <div className="flex min-w-0 flex-1 flex-col justify-between">
+              <div className="-mt-1.5 flex">
                 <label className="sr-only" htmlFor={`${uid}-name`}>
                   Name
                 </label>
                 <textarea
                   id={`${uid}-name`}
                   rows={1}
-                  className="field-sizing-content min-w-0 flex-initial resize-none bg-transparent py-2 text-[22px] leading-7 font-bold text-dark focus:outline-none"
+                  className="-my-2 field-sizing-content min-w-0 flex-initial resize-none bg-transparent py-2 text-[22px] leading-7 font-bold text-dark focus:outline-none"
                   value={name}
                   onChange={(e) => setName(e.target.value.replace(/\n/g, ' '))}
                   onKeyDown={(e) => {
@@ -214,19 +255,8 @@ export default function EditGameSheet({ target, onClose }: Props) {
                   minLength={GAME_MIN}
                   maxLength={GAME_MAX}
                 />
-                <button
-                  type="button"
-                  className={`flex size-7 flex-none cursor-pointer items-center justify-center rounded-full border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass} ${
-                    matched ? 'border-border2 text-ok-fg' : 'border-warn-fg/40 bg-warn-bg text-warn-fg'
-                  }`}
-                  aria-label={matched ? `BoardGameGeek: matched (${bgg})` : 'BoardGameGeek: not matched yet'}
-                  aria-haspopup="dialog"
-                  onClick={() => setOpen('link')}
-                >
-                  <LinkIcon />
-                </button>
               </div>
-              <div className="flex gap-2">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   className={`${chipClass} flex-none`}
@@ -243,37 +273,32 @@ export default function EditGameSheet({ target, onClose }: Props) {
                 >
                   {minutesChip(from, mins)}
                 </button>
+                <button
+                  type="button"
+                  className={`flex size-8 flex-none cursor-pointer items-center justify-center rounded-full border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass} ${
+                    matched ? 'border-border2 text-ok-fg' : 'border-warn-fg/40 bg-warn-bg text-warn-fg'
+                  }`}
+                  aria-label={matched ? `BoardGameGeek: matched (${bgg})` : 'BoardGameGeek: not matched yet'}
+                  aria-haspopup="dialog"
+                  onClick={() => setOpen('link')}
+                >
+                  <LinkIcon />
+                </button>
               </div>
             </div>
           </div>
 
-          <div
-            role="radiogroup"
-            aria-label="Where"
-            className="mb-3 grid grid-cols-3 gap-1 rounded-xl border border-border bg-bg2 p-0.75"
-          >
-            {PLACES.map(({ place: p, label }) => {
-              const on = place === p;
-              return (
-                <button
-                  key={p}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  disabled={ORDER.indexOf(p) < rank}
-                  className={`relative h-9 cursor-pointer rounded-lg text-[14px] font-medium after:absolute after:inset-x-0 after:-inset-y-1 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-default disabled:opacity-40 ${
-                    on ? 'bg-bg3 text-dark shadow-(--shadow-sm)' : 'text-text2'
-                  }`}
-                  onClick={() => setPlace(p)}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
+          <Segmented
+            radio
+            fill
+            label="Where"
+            value={place}
+            onChange={setPlace}
+            items={PLACES.map(({ place: p, label }) => ({ key: p, label, disabled: ORDER.indexOf(p) < rank }))}
+          />
 
           {place !== target.place && lacks.length > 0 && (
-            <Notice tone="warning" className="mb-3">{`Needs ${lacks.join(', ')} first`}</Notice>
+            <Notice tone="warning">{`Needs ${lacks.join(', ')} first`}</Notice>
           )}
 
           {place === 'arriving' && (
@@ -303,20 +328,24 @@ export default function EditGameSheet({ target, onClose }: Props) {
                 aria-label="Arrives"
                 className="absolute inset-0 size-full cursor-pointer opacity-0"
                 value={arriving}
+                // Safari doesn't always open its picker for a tap on an invisible date input: ask for it.
+                onClick={(e) => e.currentTarget.showPicker?.()}
                 onChange={(e) => setArriving(e.target.value)}
               />
             </label>
           )}
 
           <div>
-            <label className="mb-1.5 block text-[12px] text-text2" htmlFor={`${uid}-short`}>
+            <label className="sr-only" htmlFor={`${uid}-short`}>
               Short description
             </label>
             <textarea
               id={`${uid}-short`}
               rows={1}
-              className={`${fieldClass} block field-sizing-content min-h-11 w-full resize-none rounded-xl py-2.5 text-[14px]! leading-5`}
+              ref={shortRef}
+              className={`${fieldClass} block min-h-11 w-full resize-none rounded-xl py-2.5 text-[14px]! leading-5`}
               value={short}
+              placeholder="Short description"
               maxLength={SHORT_MAX}
               onChange={(e) => setShort(e.target.value.replace(/\n/g, ' '))}
               onKeyDown={(e) => {
@@ -325,35 +354,36 @@ export default function EditGameSheet({ target, onClose }: Props) {
             />
           </div>
 
-          <div className="rounded-xl border border-border bg-surface">
-            <KeywordsPicker value={kw} onToggle={toggleKw} />
-          </div>
           <div className="divide-y divide-border rounded-xl border border-border bg-surface">
-            <LongDescriptionRow target={target} onPublished={reload} />
+            <KeywordsPicker value={kw} onToggle={toggleKw} />
+            <AwardsRow
+              target={target}
+              own={awards}
+              onChange={setAwards}
+              thisYear={new Date().getFullYear()}
+              matched={matched}
+              canGenerate={matched && bgg === target.bgg}
+            />
+            <DescriptionsRow
+              target={target}
+              onPublished={reload}
+              onShort={(line) => setShort((cur) => (cur.trim() === target.short ? line : cur))}
+            />
             <RulebookRow target={target} />
           </div>
 
-          <div className="mt-2 grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              className={`${footButtonClass} border-border bg-bg text-dark`}
-              disabled={busy}
-              onClick={onClose}
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className={`${footButtonClass} border-blue-fill bg-blue-fill text-on-fill`}
-              disabled={busy}
-            >
-              {busy ? 'Saving…' : 'Save'}
-            </button>
-          </div>
           {error && <Notice tone="error">{error}</Notice>}
         </form>
-      </div>
+      </SheetFrame>
 
+      {deleting && (
+        <ConfirmDeleteDialog
+          name={target.name}
+          busy={busy}
+          onDelete={() => void remove()}
+          onKeep={() => setDeleting(false)}
+        />
+      )}
       <BoxArtPicker
         bggId={bgg}
         name={name.trim() || target.name}
@@ -421,7 +451,6 @@ export default function EditGameSheet({ target, onClose }: Props) {
           onClose={() => setOpen(null)}
         />
       )}
-    </div>,
-    document.body,
+    </>
   );
 }

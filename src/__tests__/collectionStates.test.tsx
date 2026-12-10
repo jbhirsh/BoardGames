@@ -5,7 +5,6 @@ import type { ReactNode } from 'react';
 import Hero from '../components/Hero';
 import GameCollection from '../components/GameCollection';
 import FilterSheet from '../components/FilterBar/FilterSheet';
-import ExpansionTag from '../components/ExpansionTag';
 import RulesPage from '../components/RulesPage';
 import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
 import WordCheckerPage from '../components/WordCheckerPage';
@@ -62,18 +61,13 @@ const back = () => screen.queryByRole('link', { name: /Back to The Game Room/ })
 describe('the home page without the collection', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('asks its question without numbers in the hero, loading or failed, and with them once in', () => {
+  it('shows the covers row in the hero, loading or failed, empty until the games are in', () => {
     for (const games of [LOADING, FAILED]) {
       const { unmount } = home(games, <Hero want={false} />);
-      expect(screen.getByText('What fits tonight?')).toBeInTheDocument();
       // An empty row of covers, its list still there.
       expect(within(screen.getByRole('list', { name: 'Collection covers' })).queryAllByRole('button')).toEqual([]);
       unmount();
     }
-    home({}, <Hero want={false} />);
-    expect(
-      screen.getByText(new RegExp(`^${SHELF.length} games, .+ to .+\\. What fits tonight\\?$`)),
-    ).toBeInTheDocument();
   });
 
   it('shows grey cards in the grid and grey rows in the list while loading, with no count, Pick or Coming Soon', () => {
@@ -119,14 +113,6 @@ describe('the home page without the collection', () => {
     const sheet = screen.getByRole('dialog', { name: 'Filters' });
     expect(within(sheet).getByRole('button', { name: 'Show games' })).toBeInTheDocument();
   });
-
-  it('marks an expansion "(owned)" only once the collection says its base game is ours', () => {
-    const { unmount } = home(LOADING, <ExpansionTag base="Catan" />);
-    expect(screen.getByText('Expansion for Catan')).not.toHaveTextContent('(owned)');
-    unmount();
-    home({}, <ExpansionTag base="Catan" />);
-    expect(screen.getByText(/Expansion for Catan/)).toHaveTextContent('Expansion for Catan (owned)');
-  });
 });
 
 describe('the sub-pages without the collection', () => {
@@ -162,7 +148,7 @@ describe('the sub-pages without the collection', () => {
     const { unmount } = page(LOADING, '/score/7-wonders');
     expect(screen.getByRole('status')).toHaveTextContent('Loading…');
     expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('spinbutton').length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('textbox').length).toBeGreaterThan(0);
     unmount();
 
     page(FAILED, '/score/card-deck/hearts');

@@ -25,3 +25,4 @@ export const WordCheckerPage = page(() => import('./components/WordCheckerPage')
 export const SignInPage = page(() => import('./components/SignInPage'));
 export const EmailedDecisionPage = page(() => import('./components/EmailedDecisionPage'));
 export const PollPage = page(() => import('./components/PollPage'));
+export const WishPage = page(() => import('./components/WishPage'));

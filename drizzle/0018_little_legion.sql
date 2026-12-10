@@ -1,0 +1,1 @@
+ALTER TABLE `owner_awards` ADD `result` text DEFAULT 'Winner' NOT NULL;

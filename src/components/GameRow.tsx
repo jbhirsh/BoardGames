@@ -1,20 +1,17 @@
 import { memo } from 'react';
+import CardEditButton from './CardEditButton';
+import { fromGame } from '../utils/editTarget';
 import type { Game } from '../data/types';
-import { AwardsSection } from './AwardsBadge';
-import { COLLECTION_COLUMNS } from './GamesTableHead';
-import TableRowCells, { TableRowExpand } from './TableRowCells';
-import SubGameList from './SubGameList';
-import SubGamesTag from './SubGamesTag';
-import GameActions from './GameActions';
-import CollectionAdminControls from './CollectionAdminControls';
-import GameDetail from './GameDetail';
-import { fittingSubgames, hasSubgames, subgameTitle } from '../utils/subgames';
+import TableRowCells from './TableRowCells';
+import GamePopup from './GamePopup';
+import ArtPager from './ArtPager';
+import { useVersionPager } from '../hooks/useVersionPager';
 import { gameAnchor } from '../utils/heroCovers';
-import { useItemFilter } from '../context/useFilter';
-import { detailHeadingClass, detailSectionClass } from './sharedClasses';
+import PlayLink from './PlayLink';
 
 interface Props {
   game: Game;
+  /** Its pop-up is open. */
   isOpen: boolean;
   /**
    * Called with the game's name, so the list can pass one callback to every
@@ -24,20 +21,18 @@ interface Props {
 }
 
 /**
- * A collection game in the list. Collapsed, its actions column holds only
- * the chevron, on a desktop and on the narrow list alike, and its short line
- * closes with the tag for the games inside it and the award count, each
- * listing names on hover or tap. Open, it shows the write-up, the games
- * inside that fit the filters, the awards, and the actions on the right
- * (GameActions, the bar a card's footer ends with too). Memoized: a filter
- * change that leaves this game as it was doesn't redraw it.
+ * A collection game in the list: its art with the honours' mark, name,
+ * players, time, difficulty, one-line pitch and tiny keyword pills, and the
+ * small Play at the right. A tap on the row opens its pop-up (GamePopup),
+ * which shows the rest. Memoized: a filter change that leaves this game as it
+ * was doesn't redraw it.
  */
 export default memo(GameRow);
 
 function GameRow({ game, isOpen, onToggle: toggleRow }: Props) {
-  const filter = useItemFilter();
   const onToggle = () => toggleRow(game.name);
-  const hasFitting = game.subgames !== undefined && fittingSubgames(game.subgames, filter).length > 0;
+  const pager = useVersionPager(game);
+  const { shown, cur } = pager;
   return (
     <>
       <tr
@@ -46,34 +41,25 @@ function GameRow({ game, isOpen, onToggle: toggleRow }: Props) {
         onClick={onToggle}
       >
         <TableRowCells
-          name={game.name}
-          players={game.players}
-          dur={game.dur}
-          mins={game.mins}
-          short={game.short}
-          kw={game.kw}
+          name={shown.name}
+          img={game.img}
+          artOverlay={<ArtPager pager={pager} />}
+          edit={<CardEditButton name={game.name} target={() => fromGame(game)} />}
+          players={shown.players}
+          dur={shown.dur}
+          mins={shown.mins}
+          short={shown.short}
+          kw={cur?.kw ?? game.kw}
           awards={game.awards}
-          subTag={hasSubgames(game) && <SubGamesTag game={game} />}
-          difficulty={game}
+          difficulty={cur ? undefined : game}
           arriving={game.arriving}
           isOpen={isOpen}
           onToggle={onToggle}
+          play={<PlayLink game={game} />}
         />
       </tr>
-      <TableRowExpand colSpan={COLLECTION_COLUMNS} isOpen={isOpen}>
-        <GameDetail sections={game.detail} />
-        {isOpen && hasSubgames(game) && hasFitting && (
-          <div className={`${detailSectionClass} row-subgames`}>
-            <h3 className={detailHeadingClass}>{subgameTitle(game.subgames)}</h3>
-            <SubGameList game={game} inRow />
-          </div>
-        )}
-        <AwardsSection awards={game.awards} />
-        {/* The actions close the panel on the right, Rules filled as on a
-            card, then the game's own tools and its video. */}
-        <CollectionAdminControls game={game} className="mt-2" />
-        <GameActions game={game} variant="row" />
-      </TableRowExpand>
+      {/* Beside the row, not in it: a click in the pop-up would bubble to the row's own. */}
+      {isOpen && <GamePopup game={game} shown={shown} onClose={onToggle} />}
     </>
   );
 }

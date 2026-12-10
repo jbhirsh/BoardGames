@@ -19,7 +19,7 @@ export type KeywordId =
   | 'family'
   | 'classic'
   | 'thematic'
-  | 'portable'
+  | 'hidden-roles'
   | 'quick-play';
 
 /**
@@ -104,8 +104,13 @@ interface TableInfo extends Pick<Filterable, 'name' | 'min' | 'max' | 'dur' | 'm
  */
 export interface SubGame extends TableInfo {
   kind: SubGameKind;
+  /** Its own box art in storage, and the colour of its outer edge; absent shows its game's. */
+  img?: string;
+  imgEdge?: string;
   /** The fuller description its row opens to, after `short`. */
   desc?: string;
+  /** Its own keywords, in the vocabulary's order; none when it takes its game's. */
+  kw?: KeywordId[];
 }
 
 /**
@@ -146,6 +151,8 @@ export interface Game extends Filterable, TableInfo {
    * than a broken image.
    */
   img?: string;
+  /** The colour of the art's outer edge, `#rrggbb`, once the indexing run has read it. */
+  imgEdge?: string;
   /**
    * Its own rulebook's PDF. A game the owner moved from the wishlist on the
    * site has none, on its way or on the shelf, and its Rules link searches
@@ -196,9 +203,6 @@ export interface CollectionAnswer {
   collectionStatus: CollectionStatus;
 }
 
-/** A game with games inside it, as the add-ons tag and list take it. */
-export type GameWithSubgames = Game & { subgames: SubGame[] };
-
 export type WishlistType = 'two-player' | 'coop' | 'strategy' | 'heavy' | 'party' | 'suggested';
 /** The sections the owner can file a game under: every type but the friends' one. */
 export type WishlistSection = Exclude<WishlistType, 'suggested'>;
@@ -212,6 +216,8 @@ export interface Award {
   name: string;
   year?: number;
   result: string;
+  /** One the owner added by hand, which the edit sheet can change. */
+  own?: boolean;
 }
 
 /** Every wishlist entry, from the games query (context/GamesContext.tsx), whichever way it got there. */
@@ -225,6 +231,8 @@ export interface WishlistItem extends Filterable {
   short?: string;
   /** Box art: a file the site serves, or a BoardGameGeek thumbnail for a game added on the site. */
   img?: string;
+  /** The colour of the art's outer edge, `#rrggbb`, once the indexing run has read it. */
+  imgEdge?: string;
   /** Set on approved friend suggestions: the display name that suggested it. */
   suggestedBy?: string;
   /**
@@ -233,6 +241,8 @@ export interface WishlistItem extends Filterable {
    * plays on its own.
    */
   expands?: string;
+  /** `version` when it is another version of that game (Pandemic Legacy of Pandemic), else it is an expansion of it. */
+  expandsKind?: 'version';
   /** Written into the site, a friend's approved suggestion, or a game the owner added. */
   source: 'curated' | 'friend' | 'owner';
   /** The description on its own, without a friend's quoted note, for the owner's edit form. */

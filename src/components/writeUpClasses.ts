@@ -25,16 +25,13 @@ const primaryLookClass = 'border-blue-fill bg-blue-fill text-on-fill hover:not-d
  * 44px wide or more to tap.
  */
 const wordLookClass = 'border-transparent bg-transparent px-2 text-text2 hover:not-disabled:text-danger-fg';
-/** The sheet itself, the screen's width on a phone; it doesn't scroll, its middle does. */
-export const sheetClass =
-  'relative flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-panel border border-border bg-surface shadow-(--shadow-dialog) sm:max-w-140 sm:rounded-panel';
 /** Its header, a pale blue band: the game's art, the title and the one Close. */
 export const sheetHeadClass = 'flex items-center gap-3 border-b border-blue-tint/15 bg-blue-panel px-5 py-4';
 /** The game's box art, on the art's matte. */
 export const sheetArtClass =
   'size-12 shrink-0 rounded-lg border border-border bg-art-matte object-cover filter-(--art-dim)';
 /** The title: the game's name under a small "Write-up". */
-export const sheetTitleClass = 'mr-auto flex min-w-0 flex-col gap-0.5 font-display text-dark';
+export const sheetTitleClass = 'mr-auto flex min-w-0 flex-col gap-0.5 text-dark';
 /** The title's "Write-up". */
 export const sheetEyebrowClass = 'font-sans text-[12px] leading-4 font-semibold tracking-[1.5px] text-text2 uppercase';
 /** The game's name, two lines at most. */
@@ -118,7 +115,7 @@ export const reviewActionsClass = 'grid grid-cols-2 gap-3';
  */
 export const ideasClass = 'flex flex-col gap-3 border-t border-border pt-4';
 /** The ideas' heading, with a line saying what the ideas are for. */
-export const ideasHeadClass = 'font-display text-[14px] leading-5 font-bold text-dark focus-visible:outline-none';
+export const ideasHeadClass = 'text-[14px] leading-5 font-bold text-dark focus-visible:outline-none';
 /** The line under it. */
 export const ideasIntroClass = 'text-[14px] leading-normal text-text2';
 /** The list of cards. */
@@ -132,7 +129,7 @@ export const ideaRowHeadClass = 'flex flex-wrap items-center gap-x-2 gap-y-1';
 /** What a row opens to: how, why and the buttons. */
 export const ideaBodyClass = 'flex flex-col gap-2 pb-3.5';
 /** An idea's name over whether the site could build it. */
-export const ideaNameClass = 'font-display text-[14px] leading-5 font-bold text-text';
+export const ideaNameClass = 'text-[14px] leading-5 font-bold text-text';
 /** Whether it could be built, a small pill beside the name's line. */
 export const ideaPossibleClass =
   'inline-flex w-fit items-center justify-center rounded-full border border-blue-tint/25 bg-blue-panel px-2.5 py-0.5 text-[12px] leading-5 font-semibold text-blue';

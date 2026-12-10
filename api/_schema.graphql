@@ -127,7 +127,19 @@ type Mutation {
   clears it). The heading a game files under follows from its players,
   playing time and keywords; the owner chooses none.
   """
-  editGame(id: String!, game: String, note: String, details: DetailsEdit, arriving: String): EditedGame
+  editGame(
+    id: String!
+    game: String
+    note: String
+    details: DetailsEdit
+    arriving: String
+    awards: [AwardInput!]
+  ): EditedGame
+
+  """
+  Owner (JSON): asks Claude, with web search, for honours the game's BoardGameGeek id doesn't list, for the owner to tick; saves nothing.
+  """
+  findAwards(id: String!): FoundAwards!
 
   """
   Owner (JSON): removes a game from the wishlist, Coming Soon or the
@@ -161,7 +173,7 @@ type Mutation {
   Claude declined (MODEL_REFUSED) or one that can't be used (DRAFT_UNUSABLE),
   or one that took too long (MODEL_TIMEOUT).
   """
-  draftWriteUp(id: String!): WriteUpDraft!
+  draftWriteUp(id: String!): DraftedWriteUp!
 
   """
   Owner (JSON): makes `sections` the game's write-up and deletes its draft.
@@ -387,7 +399,11 @@ type SubGame {
   bggId: Int
   "The owner's researched difficulty where BoardGameGeek has none, as `CollectionGame.weight`."
   weight: Float
+  "Its own keywords; none when it takes its game's."
+  keywords: [String!]!
   detail: [DetailSection!]!
+  "Its own box art in storage; null shows its game's."
+  art: Art
 }
 
 "One section of a write-up: a heading over a paragraph of plain text."
@@ -402,6 +418,17 @@ type WriteUpDraft {
   sections: [DraftSection!]!
   "When it was drafted, in ms."
   createdAt: Float!
+}
+
+"A fresh draft: the write-up, and the one-line description Claude wrote with it (not stored, for the owner's sheet to show before Save)."
+type DraftedWriteUp {
+  gameId: String!
+  sections: [DraftSection!]!
+  createdAt: Float!
+  "The one-line description, when it kept the rules."
+  short: String
+  "Why there is none, when Claude's was refused."
+  shortNote: String
 }
 
 "A drafted section, with the numbers and names in it that are in none of its sources, for the owner to check."
@@ -517,6 +544,8 @@ so a new picture is a new address; the hash also marks a saved copy.
 type Art {
   url: String!
   hash: String!
+  "The colour of the picture's outer edge, `#rrggbb`; null until the indexing run has read it."
+  edge: String
 }
 
 enum GameSource {
@@ -551,6 +580,8 @@ type WishlistGame {
   asin: String @deprecated(reason: "The price-history link is gone; always null.")
   "The game it expands, by name."
   expands: String
+  "How it relates to that game: expansion (null counts as one) or version."
+  expandsKind: String
   "What its video link searches YouTube for."
   video: String
   "Box art as it was before the files moved to storage: a path this site no longer serves, or a BoardGameGeek image link (which still shows)."
@@ -567,6 +598,26 @@ type WishlistGame {
   rulebooks: [Rulebook!]!
 }
 
+"One of the owner's own awards, as an edit sends it: the result is Winner, Nominee, Finalist or Inductee."
+input AwardInput {
+  name: String!
+  year: Int!
+  result: String!
+}
+
+"An honour Generate found, with the host of the page that says so."
+type AwardCandidate {
+  name: String!
+  year: Int!
+  result: String!
+  source: String!
+}
+
+type FoundAwards {
+  gameId: String!
+  awards: [AwardCandidate!]!
+}
+
 "What BoardGameGeek says about a game, by its id."
 type BggInfo {
   bggId: Int!
@@ -575,7 +626,7 @@ type BggInfo {
   summary: String
   "1 (light) to 5 (heavy); null when nobody has rated it."
   weight: Float
-  "Its honours, the owner's own awards among them as wins."
+  "Its honours, the owner's own awards among them (each with its own result)."
   honours: [Honour!]!
 }
 
@@ -584,6 +635,8 @@ type Honour {
   year: Int
   "Winner, Nominee, Finalist, Recommended, 2nd Place, …"
   result: String!
+  "True for an honour the owner added by hand, which the edit sheet can change; BoardGameGeek's are not."
+  own: Boolean
 }
 
 "What BoardGameGeek has for a game."

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { DUR_LABELS, DUR_PILL_LABELS } from '../data/keywords';
 import type { DurationCategory, TimeBudget } from '../data/types';
 
@@ -9,9 +10,11 @@ interface Props {
   /** The time budget a click filters to, which the pill's name says. */
   budget?: TimeBudget;
   onClick?: () => void;
+  /** An icon before the text, as a card's time line has. */
+  icon?: ReactNode;
 }
 
-export default function DurationPill({ cat, className, label, budget, onClick }: Props) {
+export default function DurationPill({ cat, className, label, budget, onClick, icon }: Props) {
   // Every bucket looks alike; the dur-* hook names it. A caller's className gives its shape.
   const cls = `${className ?? 'shrink-0 rounded-[20px] px-2.25 py-0.75 text-[12px] font-medium tracking-[0.4px]'} dur-${cat} border border-border bg-bg2 text-text2`;
   const interactive = typeof onClick === 'function';
@@ -45,6 +48,7 @@ export default function DurationPill({ cat, className, label, budget, onClick }:
           : undefined
       }
     >
+      {icon}
       {label ?? DUR_PILL_LABELS[cat]}
     </span>
   );

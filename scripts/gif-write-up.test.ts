@@ -129,7 +129,7 @@ describe('the write-up scenario', () => {
       ['glide', 'button Edit Lost Cities'],
       ['click', 'button Edit Lost Cities'],
       ['waitFor', edit, undefined],
-      ['click', `${edit} > button Draft`],
+      ['click', `${edit} > button Generate`],
       ['waitFor', sheet, undefined],
       ['click', `${sheet} > button Edit`],
       ['click', `${sheet} > group Section 1 > label Heading`],

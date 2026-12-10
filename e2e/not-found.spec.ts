@@ -67,7 +67,7 @@ test('a page whose code is gone since the tab loaded reloads once and opens', as
     route.request().url().includes(GONE) ? route.fulfill({ status: 404, body: 'Not found' }) : route.fallback(),
   );
   await page.goto('/rules/7-wonders');
-  await page.getByRole('link', { name: 'Score calculator' }).click();
+  await page.getByRole('link', { name: 'Score', exact: true }).click();
 
   await expect(page.getByRole('heading', { level: 1, name: 'Score Calculator', exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/score\/7-wonders$/);
@@ -79,7 +79,7 @@ test('a page whose code never loads says so after one reload, not a loop', async
   const count = countLoads(page);
   await page.route(SCORE_CODE, (route) => route.fulfill({ status: 404, body: 'Not found' }));
   await page.goto('/rules/7-wonders');
-  await page.getByRole('link', { name: 'Score calculator' }).click();
+  await page.getByRole('link', { name: 'Score', exact: true }).click();
 
   await expect(page.getByRole('heading', { level: 1, name: 'Something went wrong' })).toBeVisible();
   expect(count.loads).toBe(2);

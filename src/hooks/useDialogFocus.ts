@@ -27,7 +27,9 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, open: boolean
     dialog?.focus({ preventScroll: true });
     // A sheet opened over another one (the edit sheet's rows) is the only one the keys act on.
     const topmost = () => {
-      const open = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+      const open = document.querySelectorAll(
+        '[role="dialog"][aria-modal="true"],[role="alertdialog"][aria-modal="true"]',
+      );
       return open[open.length - 1] === dialog;
     };
     function onKey(e: KeyboardEvent) {

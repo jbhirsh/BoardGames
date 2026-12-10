@@ -62,15 +62,15 @@ export default function SuggestForm() {
   return (
     <form
       id="suggest"
-      className="mt-9 scroll-mt-[calc(var(--thead-top,91px)+16px)] rounded-panel border border-border bg-surface px-4 py-4.5 shadow-(--shadow-sm) sm:p-6"
+      className="mx-auto mt-9 max-w-140 scroll-mt-[calc(var(--thead-top,91px)+16px)] rounded-panel border border-border bg-surface px-4 py-4.5 shadow-(--shadow-sm) sm:p-6"
       onSubmit={onSubmit}
       aria-labelledby={`${uid}-title`}
     >
-      <h3 id={`${uid}-title`} className="mb-1.5 font-display text-[22px] font-bold text-dark">
+      <h3 id={`${uid}-title`} className="mb-1.5 text-[22px] font-bold text-dark">
         Suggest a game
       </h3>
       <p className="mb-4 text-[12px] text-text2">
-        Know something we'd love? Jess gets an email and can add it with one click.
+        Know something we'd love? We get an email and can add it with one click.
       </p>
       <div className={fieldsClass}>
         <label className={fieldLabelClass} htmlFor={`${uid}-game`}>
