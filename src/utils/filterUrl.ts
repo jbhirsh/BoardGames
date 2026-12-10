@@ -16,38 +16,20 @@ import { filterOn, sortAllowed } from './filterState';
 // (d=quick|medium|long). Each opens the budget that still shows its games;
 // "long" (60+ min) had no upper end, so it opens with no time filter.
 const LEGACY_DURATIONS: Record<string, DurationFilter> = { quick: 15, medium: 60, long: 'all' };
-const KEYWORD_MODES: Exclude<KeywordMode, 'or'>[] = ['and'];
-const VIEWS: Exclude<ViewMode, 'list'>[] = ['grid'];
-const COLLECTIONS: Exclude<CollectionMode, 'own'>[] = ['want'];
+/**
+ * Every value of `K`, from an object naming each one by itself: one left
+ * out fails to typecheck, so a value added to the type and forgotten here
+ * can't slip into links unread.
+ */
+function every<K extends string>(all: { [V in K]: V }): K[] {
+  return Object.values(all) as K[];
+}
+
+const KEYWORD_MODES = every<Exclude<KeywordMode, 'or'>>({ and: 'and' });
+const VIEWS = every<Exclude<ViewMode, 'list'>>({ grid: 'grid' });
+const COLLECTIONS = every<Exclude<CollectionMode, 'own'>>({ want: 'want' });
 // Column sorts are a passing look at the list and never go in a link.
-const SORTS: BaseSort[] = ['az', 'group', 'quick', 'long', 'votes'];
-
-// Compile-time completeness checks: if a new non-default value is added to
-// the underlying type and forgotten in one of the whitelists above, the
-// matching assertion fails to typecheck.
-type _KeywordModesExhaustive =
-  Exclude<Exclude<KeywordMode, 'or'>, (typeof KEYWORD_MODES)[number]> extends never
-    ? true
-    : 'KEYWORD_MODES is missing a KeywordMode value';
-const _keywordModesExhaustive: _KeywordModesExhaustive = true;
-void _keywordModesExhaustive;
-
-type _ViewsExhaustive =
-  Exclude<Exclude<ViewMode, 'list'>, (typeof VIEWS)[number]> extends never ? true : 'VIEWS is missing a ViewMode value';
-const _viewsExhaustive: _ViewsExhaustive = true;
-void _viewsExhaustive;
-
-type _CollectionsExhaustive =
-  Exclude<Exclude<CollectionMode, 'own'>, (typeof COLLECTIONS)[number]> extends never
-    ? true
-    : 'COLLECTIONS is missing a CollectionMode value';
-const _collectionsExhaustive: _CollectionsExhaustive = true;
-void _collectionsExhaustive;
-
-type _SortsExhaustive =
-  Exclude<BaseSort, (typeof SORTS)[number]> extends never ? true : 'SORTS is missing a BaseSort value';
-const _sortsExhaustive: _SortsExhaustive = true;
-void _sortsExhaustive;
+const SORTS = every<BaseSort>({ az: 'az', group: 'group', quick: 'quick', long: 'long', votes: 'votes' });
 
 const VALID_KEYWORDS = new Set(Object.keys(KW) as KeywordId[]);
 const MAX_PLAYERS = 99;
@@ -71,9 +53,10 @@ export function filterToSearchParams(state: FilterState): URLSearchParams {
 }
 
 function parseDuration(d: string | null): DurationFilter {
-  if (!d) return initialFilterState.duration;
-  if (Object.hasOwn(LEGACY_DURATIONS, d)) return LEGACY_DURATIONS[d];
-  const mins = Number(d);
+  // A missing `d` reads as 0 minutes, no budget, as an empty one does.
+  const key = d ?? '';
+  if (Object.hasOwn(LEGACY_DURATIONS, key)) return LEGACY_DURATIONS[key];
+  const mins = Number(key);
   return TIME_BUDGETS.includes(mins as TimeBudget) ? (mins as TimeBudget) : initialFilterState.duration;
 }
 
@@ -83,7 +66,7 @@ export function searchParamsToFilter(params: URLSearchParams): FilterState {
   const p = params.get('p');
   const players = (() => {
     const n = Number(p);
-    return Number.isInteger(n) && n > 0 && n <= MAX_PLAYERS ? n : initialFilterState.players;
+    return Number.isInteger(n) && n >= 1 && n <= MAX_PLAYERS ? n : initialFilterState.players;
   })();
 
   const keywords = new Set<KeywordId>();
