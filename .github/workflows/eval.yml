@@ -67,12 +67,16 @@ jobs:
           # Full history so PR runs can diff against the base branch.
           fetch-depth: 0
 
+      # Each list below names only what changes what a model is asked or what
+      # it is given, so a change to plumbing (how a call retries or signs in,
+      # the report's writing, the database connection) pays for no run.
       # Only the rules assistant (api/_lib/rulesAssistant.ts, which the eval
-      # calls directly, and api/_lib/claude.ts, how its calls retry), what
-      # reads its text (api/_db/rulesText.ts) and the eval harness feed the
-      # graded answers; the rest of api/ (auth, votes, mail, rate limits)
-      # doesn't, nor does the write-up eval (eval/write-up/). The rules text
-      # itself is in the preview database (#384), where a change to it is no
+      # calls directly), what reads its text (api/_db/rulesText.ts), how the
+      # eval asks (eval/ask.ts), the golden set and its judge prompt
+      # (eval/golden-set.json, eval/grading.ts) and the judge's own settings
+      # (eval/judge.ts, shared by all three evals) feed the graded answers;
+      # the rest of api/ (auth, votes, mail, rate limits) doesn't, nor does
+      # the write-up eval (eval/write-up/). The rules text itself is in the preview database (#384), where a change to it is no
       # change to this PR: run the eval by hand (workflow_dispatch) after
       # indexing new text there.
       # The script decides from the event, the diff and this workflow's last
@@ -92,15 +96,15 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
           node .github/scripts/eval-should-grade.mjs
-          api/_lib/rulesAssistant.ts api/_lib/claude.ts api/_db/rulesText.ts eval ':(exclude)eval/write-up' ':(exclude)eval/tools' ':(exclude)eval/find-rulebook' ':(exclude)eval/shared.ts'
+          api/_lib/rulesAssistant.ts api/_db/rulesText.ts eval/ask.ts eval/grading.ts eval/golden-set.json eval/judge.ts
           >> "$GITHUB_OUTPUT"
 
       # The write-up drafts: the drafting module (api/_lib/writeUp.ts, its
-      # prompt, schema and checks), how its calls retry (api/_lib/claude.ts),
-      # and the prompt's inputs as the eval reads them: the rulebooks' text
-      # (api/_db/rulesText.ts, eval/rulesDb.ts), the games' rows and the
-      # collection's own write-ups (test-fixtures/game-room.fixture.json), and its harness
-      # (eval/write-up/, eval/cli.ts).
+      # prompt, schema and checks) and the prompt's inputs as the eval reads
+      # them: the rulebooks' text (api/_db/rulesText.ts), the games' rows and
+      # the collection's own write-ups (test-fixtures/game-room.fixture.json),
+      # which of a game's rulebooks it is given and its judge prompt
+      # (eval/write-up/), and the judge's settings (eval/judge.ts).
       - name: Decide whether the write-up eval is relevant
         id: writeup
         env:
@@ -116,16 +120,16 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
           node .github/scripts/eval-should-grade.mjs
-          eval/write-up eval/shared.ts api/_lib/writeUp.ts api/_lib/claude.ts api/_db/rulesText.ts
-          eval/rulesDb.ts eval/cli.ts test-fixtures/game-room.fixture.json
+          eval/write-up eval/judge.ts api/_lib/writeUp.ts api/_db/rulesText.ts
+          test-fixtures/game-room.fixture.json
           >> "$GITHUB_OUTPUT"
 
       # The tool suggestions: the module that asks (api/_lib/toolIdeas.ts, its
       # prompt, schema and checks), the write-up module whose source it builds
-      # on (api/_lib/writeUp.ts), how its calls retry (api/_lib/claude.ts), and
-      # the prompt's inputs as the eval reads them: the rulebooks' text
-      # (api/_db/rulesText.ts, eval/rulesDb.ts), the games' rows
-      # (test-fixtures/game-room.fixture.json), and its harness (eval/tools/, eval/cli.ts). The site's
+      # on (api/_lib/writeUp.ts), and the prompt's inputs as the eval reads
+      # them: the rulebooks' text (api/_db/rulesText.ts), the games' rows
+      # (test-fixtures/game-room.fixture.json), its judge prompt and what it
+      # is given (eval/tools/) and the judge's settings (eval/judge.ts). The site's
       # own tools it tells Claude about are written again in toolIdeas.ts, so
       # a change to them goes through that file.
       - name: Decide whether the tools eval is relevant
@@ -143,8 +147,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
           node .github/scripts/eval-should-grade.mjs
-          eval/tools eval/shared.ts api/_lib/toolIdeas.ts api/_lib/writeUp.ts api/_lib/claude.ts api/_db/rulesText.ts
-          eval/rulesDb.ts eval/cli.ts test-fixtures/game-room.fixture.json
+          eval/tools eval/judge.ts api/_lib/toolIdeas.ts api/_lib/writeUp.ts api/_db/rulesText.ts
+          test-fixtures/game-room.fixture.json
           >> "$GITHUB_OUTPUT"
 
       # The answers, the drafts and the judges are Claude's, signed in by the
