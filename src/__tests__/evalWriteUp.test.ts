@@ -169,15 +169,14 @@ describe('main', () => {
     await run();
     const catan = drafts.mock.calls.find(([params]) => JSON.stringify(params).includes('Game: Catan'))!;
     const prompt = catan[0].messages[0].content;
-    // As the site sends them: in the rulebooks' order, one with no text left out.
-    expect(prompt).toContain(
-      '<rulebook n="1" of="2">\nrules of catan\n</rulebook>\n\n<rulebook n="2" of="2">\nrules of catan.cities-and-knights\n</rulebook>',
-    );
-    // The scorecard says how much of each it had, a rulebook with no text as 0.
+    // As the site sends them: the game's own rulebooks only, never Cities and Knights' or the 5-6 player book's.
+    expect(prompt).toContain('<rulebook n="1" of="1">\nrules of catan\n</rulebook>');
+    expect(prompt).not.toContain('cities-and-knights');
+    // The scorecard says how much of each it had.
     const report = JSON.parse(written[0]) as { results: GameResult[] };
     const catanGame = seed.collection.find((g) => g.id === 'catan')!;
     expect(report.results.find((r) => r.game === 'catan')!.sourceChars).toEqual({
-      rulebooks: ['rules of catan'.length, 0, 'rules of catan.cities-and-knights'.length],
+      rulebooks: ['rules of catan'.length],
       description: catanGame.description.length,
     });
     const human = catanGame.detail[0].body;
