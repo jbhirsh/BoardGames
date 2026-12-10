@@ -30,10 +30,13 @@ const GAMES: Game[] = [
   game('lost-cities', 'Lost Cities', 50),
 ];
 
-const ITEM = (bgg: number) => `https://api.geekdo.com/api/geekitems?objectid=${bgg}&objecttype=thing&nosession=1`;
-const IMAGE = (id: number) => `https://api.geekdo.com/api/images/${id}`;
-const json = (body: unknown) => new Response(JSON.stringify(body));
-const sizes = (url: string) => json({ images: { large: { url } } });
+const THING = (bgg: number) => `https://boardgamegeek.com/xmlapi2/thing?id=${bgg}&versions=1`;
+/** The XML API's answer for a game: its main image, then each edition's, as `<image>` elements. */
+const thing = (...pics: number[]) =>
+  new Response(
+    `<items><item>${pics.map((id) => `<image>https://cf.geekdo-images.com/x/img/sig=/0x0/pic${id}.jpg</image>`).join('')}</item></items>`,
+  );
+const PIC = (id: number) => `https://cf.geekdo-images.com/x/img/sig=/0x0/pic${id}.jpg`;
 const status = (code: number) => new Response('', { status: code });
 
 /** A fetch answering each URL from `answers`, failing a test that asks for any other. */
@@ -118,8 +121,14 @@ describe('run', () => {
     out = mkdtempSync(join(tmpdir(), 'box-art-test-'));
   });
   afterEach(() => rmSync(out, { recursive: true, force: true }));
-  const go = (only: string[], deps: Omit<Parameters<typeof run>[2] & object, 'out'>) =>
-    run(GAMES, only, { out, ...deps });
+  const go = (only: string[], deps: Omit<NonNullable<Parameters<typeof run>[2]>, 'out'>) =>
+    run(GAMES, only, { out, token: 'tok', ...deps });
+
+  it("refuses to run without BoardGameGeek's key, before fetching anything", async () => {
+    const fetch = fakeFetch({});
+    await expect(go(['catan'], { fetch, token: '' })).rejects.toThrow('BGG_API_TOKEN is not set');
+    expect(fetch).not.toHaveBeenCalled();
+  });
 
   it('refuses a name no game has, before fetching anything', async () => {
     const fetch = fakeFetch({});
@@ -129,10 +138,10 @@ describe('run', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('cuts a pinned cover, downloading it once, and writes it as <id>.webp', async () => {
+  it("cuts a pinned cover found among the answer's pictures, and writes it as <id>.webp", async () => {
     const fetch = fakeFetch({
-      [IMAGE(9156909)]: () => sizes('https://cf.geekdo.com/catan.jpg'),
-      'https://cf.geekdo.com/catan.jpg': () => new Response('catan bytes'),
+      [THING(13)]: () => thing(1, 9156909),
+      [PIC(9156909)]: () => new Response('catan bytes'),
     });
     const { convert, cuts } = fakeConvert();
     expect(await go(['catan'], { fetch, convert })).toBe(1);
@@ -141,33 +150,35 @@ describe('run', () => {
     expect(readFileSync(file, 'utf8')).toBe('webp');
     expect(fetch.mock.calls[0][1]?.headers).toEqual({
       'User-Agent': 'TheGameRoom-art-script (personal collection site)',
+      Authorization: 'Bearer tok',
+    });
+    // The picture's own host gets no key.
+    expect(fetch.mock.calls[1][1]?.headers).toEqual({
+      'User-Agent': 'TheGameRoom-art-script (personal collection site)',
     });
     expect(console.log).toHaveBeenCalledWith(`Catan: image 9156909 (1000x800) -> ${file}`);
     expect(console.log).toHaveBeenLastCalledWith('1 cover written.');
   });
 
-  it('hands each pinned cut to the cutter, falling back to the original size', async () => {
+  it('hands each pinned cut to the cutter', async () => {
     const fetch = fakeFetch({
-      [IMAGE(6973671)]: () => sizes('https://cf.geekdo.com/azul.jpg'),
-      'https://cf.geekdo.com/azul.jpg': () => new Response('azul'),
-      [IMAGE(7416519)]: () => json({ images: { original: { url: 'https://cf.geekdo.com/7w.png' } } }),
-      'https://cf.geekdo.com/7w.png': () => new Response('7w'),
-      [IMAGE(2691976)]: () => sizes('https://cf.geekdo.com/ek.jpg'),
-      'https://cf.geekdo.com/ek.jpg': () => new Response('ek'),
-      [IMAGE(9629120)]: () => sizes('https://cf.geekdo.com/dcc.jpg'),
-      'https://cf.geekdo.com/dcc.jpg': () => new Response('dcc'),
+      [THING(230802)]: () => thing(6973671),
+      [PIC(6973671)]: () => new Response('azul'),
+      [THING(68448)]: () => thing(1, 7416519),
+      [PIC(7416519)]: () => new Response('7w'),
+      [THING(172225)]: () => thing(2691976),
+      [PIC(2691976)]: () => new Response('ek'),
     });
     const { convert, cuts } = fakeConvert();
-    const games = ['azul', '7-wonders', 'exploding-kittens', 'dungeon-crawler-carl-rpg-starter-set'];
-    expect(await go(games, { fetch, convert })).toBe(4);
+    const games = ['azul', '7-wonders', 'exploding-kittens'];
+    expect(await go(games, { fetch, convert })).toBe(3);
     // In GAMES' order.
     expect(cuts).toEqual([
       { bytes: 'azul', cut: {} },
       { bytes: '7w', cut: { box: [0.036, 0.032, 0.928, 0.936] } },
       { bytes: 'ek', cut: { fit: true } },
-      { bytes: 'dcc', cut: { box: [0, 0, 0.775, 1], fit: true, pad: '#ffffff' } },
     ]);
-    expect(console.log).toHaveBeenLastCalledWith('4 covers written.');
+    expect(console.log).toHaveBeenLastCalledWith('3 covers written.');
   });
 
   it('cuts with sharp when given no cutter: a 400 px square webp', async () => {
@@ -175,8 +186,8 @@ describe('run', () => {
       .png()
       .toBuffer();
     const fetch = fakeFetch({
-      [IMAGE(4597095)]: () => sizes('https://cf.geekdo.com/lc.png'),
-      'https://cf.geekdo.com/lc.png': () => new Response(new Uint8Array(png)),
+      [THING(50)]: () => thing(4597095),
+      [PIC(4597095)]: () => new Response(new Uint8Array(png)),
     });
     expect(await go(['lost-cities'], { fetch })).toBe(1);
     const meta = await sharp(readFileSync(join(out, 'lost-cities.webp'))).metadata();
@@ -184,25 +195,31 @@ describe('run', () => {
     expect(console.log).toHaveBeenCalledWith(`Lost Cities: image 4597095 (60x90) -> ${join(out, 'lost-cities.webp')}`);
   });
 
-  it('leaves a kept cover, and one with neither a pin nor an id, as they are', async () => {
+  it('leaves a kept cover, and one with no BoardGameGeek id, as they are', async () => {
     const fetch = fakeFetch({});
     const { convert, cuts } = fakeConvert();
-    expect(await go(['analyze-me', 'homemade'], { fetch, convert })).toBe(0);
+    expect(await go(['analyze-me', 'homemade', 'dungeon-crawler-carl-rpg-starter-set'], { fetch, convert })).toBe(0);
     expect(fetch).not.toHaveBeenCalled();
     expect(cuts).toEqual([]);
     expect(console.log).toHaveBeenCalledWith(
       "Analyze Me: keeping its picture (BGG only has the 2011 tin; this edition's box front, flattened from a product photo)",
     );
-    expect(console.warn).toHaveBeenCalledWith('Homemade: no bgg id and no entry in COVERS; keeping its picture');
+    expect(console.warn).toHaveBeenCalledWith('Homemade: no bgg id, so nothing to fetch from; keeping its picture');
     expect(console.log).toHaveBeenLastCalledWith('0 covers written.');
   });
 
+  it("keeps a pinned image the API doesn't list (a gallery one), saying how to fix it", async () => {
+    const fetch = fakeFetch({ [THING(13)]: () => thing(1, 2) });
+    const { convert, cuts } = fakeConvert();
+    expect(await go(['catan'], { fetch, convert })).toBe(0);
+    expect(cuts).toEqual([]);
+    expect(console.warn).toHaveBeenCalledWith(
+      "Catan: pinned image 9156909 isn't one the XML API lists (its gallery isn't there); keeping its picture",
+    );
+  });
+
   it("falls back to an unpinned game's main image, asking for it to be pinned", async () => {
-    const fetch = fakeFetch({
-      [ITEM(999)]: () => json({ item: { imageid: '4242' } }),
-      [IMAGE(4242)]: () => sizes('https://cf.geekdo.com/m.jpg'),
-      'https://cf.geekdo.com/m.jpg': () => new Response('m'),
-    });
+    const fetch = fakeFetch({ [THING(999)]: () => thing(4242, 7), [PIC(4242)]: () => new Response('m') });
     const { convert, cuts } = fakeConvert();
     expect(await go(['mystery'], { fetch, convert })).toBe(1);
     expect(cuts).toEqual([{ bytes: 'm', cut: {} }]);
@@ -214,26 +231,17 @@ describe('run', () => {
   it('keeps the art on disk where BGG has no image for it', async () => {
     const { convert, cuts } = fakeConvert();
     const cases: [Record<string, () => Response>, string][] = [
-      [{ [ITEM(999)]: () => json({ item: {} }) }, 'Mystery: item 999 has no main image (200); keeping its picture'],
       [
-        { [ITEM(999)]: () => new Response('<html>a challenge page</html>') },
+        { [THING(999)]: () => new Response('<items><item></item></items>') },
         'Mystery: item 999 has no main image (200); keeping its picture',
       ],
-      [{ [ITEM(999)]: () => status(404) }, 'Mystery: item 999 has no main image (404); keeping its picture'],
       [
-        { [ITEM(999)]: () => json({ item: { imageid: '1' } }), [IMAGE(1)]: () => status(500) },
-        'Mystery: image 1 answered 500; keeping its picture',
+        { [THING(999)]: () => new Response('<html>a challenge page</html>') },
+        'Mystery: item 999 has no main image (200); keeping its picture',
       ],
+      [{ [THING(999)]: () => status(404) }, 'Mystery: item 999 has no main image (404); keeping its picture'],
       [
-        { [ITEM(999)]: () => json({ item: { imageid: '1' } }), [IMAGE(1)]: () => json({ images: {} }) },
-        'Mystery: image 1 has no download; keeping its picture',
-      ],
-      [
-        {
-          [ITEM(999)]: () => json({ item: { imageid: '1' } }),
-          [IMAGE(1)]: () => sizes('https://cf.geekdo.com/1.jpg'),
-          'https://cf.geekdo.com/1.jpg': () => status(404),
-        },
+        { [THING(999)]: () => thing(1), [PIC(1)]: () => status(404) },
         'Mystery: download of image 1 answered 404; keeping its picture',
       ],
     ];
@@ -244,17 +252,30 @@ describe('run', () => {
     expect(cuts).toEqual([]);
   });
 
+  it("takes only pictures on BoardGameGeek's image host from the answer", async () => {
+    const xml =
+      '<items><item><image>https://evil.example/pic5.jpg</image><image>https://cf.geekdo-images.com/x/pic6.jpg</image></item></items>';
+    const fetch = fakeFetch({
+      [THING(999)]: () => new Response(xml),
+      'https://cf.geekdo-images.com/x/pic6.jpg': () => new Response('six'),
+    });
+    const { convert, cuts } = fakeConvert();
+    expect(await go(['mystery'], { fetch, convert })).toBe(1);
+    expect(cuts).toEqual([{ bytes: 'six', cut: {} }]);
+    expect(fetch).not.toHaveBeenCalledWith('https://evil.example/pic5.jpg', expect.anything());
+  });
+
   it('stops at a rate limit or a challenge page, keeping what it wrote', async () => {
     for (const code of [429, 403]) {
       const fetch = fakeFetch({
-        [IMAGE(9156909)]: () => sizes('https://cf.geekdo.com/catan.jpg'),
-        'https://cf.geekdo.com/catan.jpg': () => new Response('catan'),
-        [IMAGE(6973671)]: () => status(code),
+        [THING(13)]: () => thing(9156909),
+        [PIC(9156909)]: () => new Response('catan'),
+        [THING(230802)]: () => status(code),
       });
       expect(await go(['catan', 'azul', '7-wonders'], { fetch, convert: fakeConvert().convert })).toBe(1);
       expect(fetch).toHaveBeenCalledTimes(3);
       expect(console.error).toHaveBeenLastCalledWith(
-        `BoardGameGeek answered ${code} for ${IMAGE(6973671)}; stopping, re-run later for the rest.`,
+        `BoardGameGeek answered ${code} for ${THING(230802)}; stopping, re-run later for the rest.`,
       );
       expect(console.log).toHaveBeenLastCalledWith('1 cover written.');
     }
@@ -264,26 +285,23 @@ describe('run', () => {
     const fetch = vi.fn<Fetch>(() => Promise.reject(new DOMException('timed out', 'TimeoutError')));
     expect(await go(['catan'], { fetch, convert: fakeConvert().convert })).toBe(0);
     expect(console.error).toHaveBeenCalledWith(
-      `BoardGameGeek stopped answering for ${IMAGE(9156909)}; stopping, re-run later for the rest.`,
+      `BoardGameGeek stopped answering for ${THING(13)}; stopping, re-run later for the rest.`,
     );
     const stalled = new Response(
       new ReadableStream({ start: (c) => c.error(new DOMException('timed out', 'TimeoutError')) }),
     );
-    const partway = fakeFetch({
-      [IMAGE(9156909)]: () => sizes('https://cf.geekdo.com/catan.jpg'),
-      'https://cf.geekdo.com/catan.jpg': () => stalled,
-    });
+    const partway = fakeFetch({ [THING(13)]: () => thing(9156909), [PIC(9156909)]: () => stalled });
     expect(await go(['catan'], { fetch: partway, convert: fakeConvert().convert })).toBe(0);
     expect(console.error).toHaveBeenLastCalledWith(
-      'BoardGameGeek stopped answering for https://cf.geekdo.com/catan.jpg; stopping, re-run later for the rest.',
+      `BoardGameGeek stopped answering for ${PIC(9156909)}; stopping, re-run later for the rest.`,
     );
   });
 
   it('fails on any other error, keeping what it wrote', async () => {
     const fetch = fakeFetch({
-      [IMAGE(9156909)]: () => sizes('https://cf.geekdo.com/catan.jpg'),
-      'https://cf.geekdo.com/catan.jpg': () => new Response('catan'),
-      [IMAGE(6973671)]: () => Promise.reject(new TypeError('fetch failed')),
+      [THING(13)]: () => thing(9156909),
+      [PIC(9156909)]: () => new Response('catan'),
+      [THING(230802)]: () => Promise.reject(new TypeError('fetch failed')),
     });
     const { convert } = fakeConvert();
     await expect(go(['catan', 'azul'], { fetch, convert })).rejects.toThrow('fetch failed');
@@ -292,12 +310,9 @@ describe('run', () => {
 
   it("writes a game's cover as <id>.webp in the folder, making it where there is none", async () => {
     const into = join(out, 'covers', 'here');
-    const fetch = fakeFetch({
-      [IMAGE(4597095)]: () => sizes('https://cf.geekdo.com/lc.jpg'),
-      'https://cf.geekdo.com/lc.jpg': () => new Response('lc'),
-    });
+    const fetch = fakeFetch({ [THING(50)]: () => thing(4597095), [PIC(4597095)]: () => new Response('lc') });
     const { convert } = fakeConvert();
-    expect(await run(GAMES, ['lost-cities'], { out: into, fetch, convert })).toBe(1);
+    expect(await run(GAMES, ['lost-cities'], { out: into, token: 'tok', fetch, convert })).toBe(1);
     expect(readdirSync(into)).toEqual(['lost-cities.webp']);
   });
 
@@ -311,6 +326,6 @@ describe('run', () => {
     const fetch = vi.fn<Fetch>(() => Promise.resolve(status(429)));
     await go([], { fetch, convert: fakeConvert().convert });
     // Catan is first, and stops the run.
-    expect(fetch).toHaveBeenCalledWith(IMAGE(9156909), expect.anything());
+    expect(fetch).toHaveBeenCalledWith(THING(13), expect.anything());
   });
 });

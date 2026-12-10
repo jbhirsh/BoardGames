@@ -16,12 +16,14 @@
 //
 // Each cover is cut by api/_lib/coverArt.ts with sharp, as a game moved off
 // the wishlist is at its move, so every picture comes out the same.
-// It goes by id through the site's own endpoints, which need no token: an
-// image's sizes come from its id, and a game's main image from the game's
-// id (`bgg`). The main image is usually the front cover scan, but not
-// always, so COVERS below pins the image chosen for each game, picked by eye
-// from the item's gallery (its BoxFront tag lists the candidates), with how
-// to frame it: a square cut from it, or, where no square keeps the whole
+// It goes through BoardGameGeek's official XML API (`thing?id=…&versions=1`,
+// with BGG_API_TOKEN in the environment, as the site's lookups use): the
+// answer lists the game's main image and each edition's picture, and a
+// pinned image is found among them by its id (`pic<id>`). Its gallery isn't
+// in the API, so a pinned image that isn't one of those is not fetched (the
+// game keeps its picture, with a warning): pin an edition's picture instead.
+// The main image is usually the front cover scan, but not always, so COVERS
+// below pins the image chosen for each game, with how to frame it: a square cut from it, or, where no square keeps the whole
 // title, the whole cover on bands of its own colour. A game missing from
 // COVERS falls back to its main image; a game marked `keep` is left as it is
 // (its picture is already in the store). COVERS is keyed by game id, so a
@@ -37,8 +39,19 @@ import { cutCover, type CoverCut, type CutCover } from '../api/_lib/coverArt.ts'
 import { openFor } from './db.ts';
 
 const UA = 'TheGameRoom-art-script (personal collection site)';
-const ITEM_URL = (bgg: number) => `https://api.geekdo.com/api/geekitems?objectid=${bgg}&objecttype=thing&nosession=1`;
-const IMAGE_URL = (id: number) => `https://api.geekdo.com/api/images/${id}`;
+const THING_URL = (bgg: number) => `https://boardgamegeek.com/xmlapi2/thing?id=${bgg}&versions=1`;
+/** The pictures an XML answer lists, the game's own main image first, each by its `pic<id>`. */
+function listedImages(xml: string): { main: string | undefined; byId: Map<number, string> } {
+  const urls = [...xml.matchAll(/<image>\s*([^<]*?)\s*<\/image>/g)]
+    .map((m) => m[1]!.replaceAll('&amp;', '&'))
+    .filter((url) => url.startsWith('https://cf.geekdo-images.com/'));
+  const byId = new Map<number, string>();
+  for (const url of urls) {
+    const id = Number(/\/pic(\d+)\.[A-Za-z]{3,4}$/.exec(url)?.[1]);
+    if (id && !byId.has(id)) byId.set(id, url);
+  }
+  return { main: urls[0], byId };
+}
 
 /**
  * A pinned cover: the BoardGameGeek image id (the number in its pic<id> file
@@ -65,6 +78,8 @@ export type Convert = (bytes: Uint8Array, cut: CoverCut) => Promise<CutCover>;
 export interface Deps {
   /** The folder the covers are written to. */
   out?: string;
+  /** BoardGameGeek's key for its XML API (BGG_API_TOKEN). */
+  token?: string;
   fetch?: typeof fetch;
   convert?: Convert;
 }
@@ -161,8 +176,14 @@ class Stop extends Error {}
 export async function run(
   games: Game[],
   only: string[],
-  { out = 'box-art', fetch: request = fetch, convert = (bytes, cut) => cutCover(bytes, cut, sharp) }: Deps = {},
+  {
+    out = 'box-art',
+    token = process.env.BGG_API_TOKEN,
+    fetch: request = fetch,
+    convert = (bytes, cut) => cutCover(bytes, cut, sharp),
+  }: Deps = {},
 ): Promise<number> {
+  if (!token) throw new Error('BGG_API_TOKEN is not set: the XML API needs it');
   const unknown = only.filter((slug) => !games.some((g) => g.slug === slug));
   if (unknown.length) throw new Error(`not in the database: ${unknown.join(', ')}`);
 
@@ -174,21 +195,14 @@ export async function run(
         throw new Stop(`BoardGameGeek stopped answering for ${url}; stopping, re-run later for the rest.`);
       throw e;
     };
-    const r = await request(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(30_000) }).catch(stalled);
+    const headers: Record<string, string> = { 'User-Agent': UA };
+    if (url.startsWith('https://boardgamegeek.com/')) headers.Authorization = `Bearer ${token}`;
+    const r = await request(url, { headers, signal: AbortSignal.timeout(30_000) }).catch(stalled);
     if (r.status === 429 || r.status === 403)
       throw new Stop(`BoardGameGeek answered ${r.status} for ${url}; stopping, re-run later for the rest.`);
     const body = Buffer.from(await r.arrayBuffer().catch(stalled));
     return { ok: r.ok, status: r.status, body };
   };
-  // An answer's JSON, or nothing where it is not JSON (a page served in its place).
-  const json = <T>({ body }: { body: Buffer }): T | undefined => {
-    try {
-      return JSON.parse(body.toString('utf8')) as T;
-    } catch {
-      return undefined;
-    }
-  };
-
   await mkdir(out, { recursive: true });
   let written = 0;
   try {
@@ -199,34 +213,34 @@ export async function run(
         console.log(`${game.name}: keeping its picture (${entry.keep})`);
         continue;
       }
-      let cover: Cover | undefined = entry;
-      if (!cover) {
-        if (!game.bgg) {
-          console.warn(`${game.name}: no bgg id and no entry in COVERS; keeping its picture`);
+      if (!game.bgg) {
+        console.warn(`${game.name}: no bgg id, so nothing to fetch from; keeping its picture`);
+        continue;
+      }
+      const thing = await get(THING_URL(game.bgg));
+      const listed = thing.ok ? listedImages(thing.body.toString('utf8')) : undefined;
+      if (!listed?.main) {
+        console.warn(`${game.name}: item ${game.bgg} has no main image (${thing.status}); keeping its picture`);
+        continue;
+      }
+      let cover: Cover;
+      let url: string | undefined;
+      if (entry) {
+        cover = entry;
+        url = listed.byId.get(entry.image);
+        if (!url) {
+          console.warn(
+            `${game.name}: pinned image ${entry.image} isn't one the XML API lists (its gallery isn't there); keeping its picture`,
+          );
           continue;
         }
-        const r = await get(ITEM_URL(game.bgg));
-        const image = r.ok ? Number(json<{ item?: { imageid?: string } }>(r)?.item?.imageid) : NaN;
-        if (!image) {
-          console.warn(`${game.name}: item ${game.bgg} has no main image (${r.status}); keeping its picture`);
-          continue;
-        }
+      } else {
+        const id = Number(/\/pic(\d+)\./.exec(listed.main)?.[1]);
+        cover = { image: id };
+        url = listed.main;
         console.warn(
-          `${game.name}: not in COVERS, using its main image ${image}; check it is a flat front cover and pin it`,
+          `${game.name}: not in COVERS, using its main image ${id}; check it is a flat front cover and pin it`,
         );
-        cover = { image };
-      }
-      const info = await get(IMAGE_URL(cover.image));
-      if (!info.ok) {
-        console.warn(`${game.name}: image ${cover.image} answered ${info.status}; keeping its picture`);
-        continue;
-      }
-      const sizes = json<{ images?: Record<string, { url?: string }> }>(info)?.images;
-      // `large` fits in 1024 px without upscaling: plenty for a 400 px tile.
-      const url = sizes?.large?.url ?? sizes?.original?.url;
-      if (!url) {
-        console.warn(`${game.name}: image ${cover.image} has no download; keeping its picture`);
-        continue;
       }
       const file = await get(url);
       if (!file.ok) {
@@ -272,7 +286,7 @@ export async function main(env: Env, argv: string[]): Promise<number> {
   const { out, name, only } = parseArgs(argv);
   const { db, client } = await openFor(env, name);
   try {
-    return await run(await readGames(db), only, out === undefined ? {} : { out });
+    return await run(await readGames(db), only, { ...(out === undefined ? {} : { out }), token: env.BGG_API_TOKEN });
   } finally {
     client.close();
   }
