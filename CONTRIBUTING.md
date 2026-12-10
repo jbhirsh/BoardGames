@@ -77,6 +77,11 @@ tests a push can affect plus the build on push; both do nothing when `$CI` is se
 | `Visual changes` (`pr-screens.yml`'s `PR / Screens Check` and `visual-review.yml`) | visual review: this PR's screenshots against main's, with the before/after table in its description; a commit status from GitHub Actions, not a check run |
 | `Gitleaks` and `Semgrep` (`code-security.yml`, the rows `Code Security / Gitleaks` and `Code Security / Semgrep`), Vercel, API smoke test | secrets, static analysis (Semgrep's free CLI, no account), the deploy, and its live API (`smoke.yml`) |
 
+E2E and Visual Shots skip, and so pass, on a PR whose every changed file is one no browser loads
+(the API, migrations, scripts, unit tests, documents: jbhirsh/ci's `ui-scope/scope.ts` lists them,
+for every app); any other file, a push to main or a run by hand runs them. Visual review then reads
+the PR as "No screens taken".
+
 The CI tooling is shared with fog-and-frontier and sift from
 [jbhirsh/ci](https://github.com/jbhirsh/ci); this repo's settings for each tool are its key in
 `.github/ci.json`.
