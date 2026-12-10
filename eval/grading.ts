@@ -240,52 +240,21 @@ export function readJudgeVerdict(raw: string): JudgeVerdict | null {
   return { verdict: parsed.verdict, reason };
 }
 
-/**
- * How many times each entry is asked. The models take no temperature
- * (#339), so one answer can differ from the next; an entry passes on most
- * of its runs.
- */
-export const RUNS_PER_ENTRY = 3;
-
-/** One run of one entry: its answer and grade, or the error that stopped it. */
-export interface RunResult {
+/** One entry's answer and grade, or the error that stopped it. */
+export interface Graded {
   answer: string;
   passed: boolean;
   reason: string;
-  /** The run failed to produce a grade (the call or the judge failed), rather than being graded a fail. */
+  /** The entry failed to produce a grade (the call or the judge failed), rather than being graded a fail. */
   error: boolean;
 }
 
-export interface EntryResult {
+export interface EntryResult extends Graded {
   id: string;
   game: string;
   question: string;
   expected: string;
   matchType: MatchType;
-  /** The first answer its runs got, the one the scorecard shows. */
-  answer: string;
-  passed: boolean;
-  /** How many of its runs passed, and how many there were. */
-  passes: number;
-  runs: number;
-  /** How many runs ended in an error rather than a grade. */
-  errors: number;
-  reason: string;
-}
-
-/** An entry's runs as one result: it passes when more than half of them do, and an error never passes. */
-export function combineRuns(
-  runs: RunResult[],
-): Pick<EntryResult, 'answer' | 'passed' | 'passes' | 'runs' | 'errors' | 'reason'> {
-  const passes = runs.filter((run) => run.passed).length;
-  return {
-    answer: runs.find((run) => run.answer !== '')?.answer ?? '',
-    passed: passes * 2 > runs.length,
-    passes,
-    runs: runs.length,
-    errors: runs.filter((run) => run.error).length,
-    reason: runs.map((run, i) => `run ${i + 1}: ${run.reason}`).join('; '),
-  };
 }
 
 /** Grades one answer. Judge entries need the judge's raw reply (eval/judge.ts). */
@@ -339,7 +308,7 @@ export interface EvalSummary {
   total: number;
   passed: number;
   failed: number;
-  /** Entries with at least one run that ended in an error. */
+  /** Entries that ended in an error rather than a grade. */
   errored: number;
   passRate: number;
   threshold: number;
@@ -355,7 +324,7 @@ export function summarize(results: EntryResult[], threshold: number): EvalSummar
     total,
     passed,
     failed: total - passed,
-    errored: results.filter((result) => result.errors > 0).length,
+    errored: results.filter((result) => result.error).length,
     passRate,
     threshold,
     ok: total > 0 && passRate >= threshold,
@@ -379,19 +348,13 @@ export function formatScorecard(summary: EvalSummary, results: EntryResult[]): s
     lines.push('', 'Failures:');
     for (const failure of failures) {
       lines.push(
-        `  FAIL ${failure.id} (${failure.matchType}, ${failure.game}, ${failure.passes}/${failure.runs} runs passed)`,
+        `  FAIL ${failure.id} (${failure.matchType}, ${failure.game})`,
         `    question: ${failure.question}`,
         `    expected: ${failure.expected}`,
         `    got:      ${truncate(normalizeSingleLine(failure.answer), 400)}`,
         `    reason:   ${failure.reason}`,
       );
     }
-  }
-  // Passed, but not on every run: where a change in wording would show first.
-  const shaky = results.filter((result) => result.passed && result.passes < result.runs);
-  if (shaky.length > 0) {
-    lines.push('', 'Passed, not on every run:');
-    for (const result of shaky) lines.push(`  ${result.id}: ${result.passes}/${result.runs} (${result.reason})`);
   }
   return lines.join('\n');
 }

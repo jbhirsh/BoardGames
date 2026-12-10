@@ -1,12 +1,12 @@
 // RAG evaluation harness for the AI rules assistant (GitHub issue #23).
 //
 // Runs every entry of a golden set through the real ask-a-question pipeline
-// (eval/ask.ts, on api/_lib/rulesAssistant.ts) RUNS_PER_ENTRY times, back to back, as
-// production asks it (no temperature), grades each answer (judge entries by
-// Claude, eval/judge.ts), prints a scorecard, writes eval/results.json, and
-// exits nonzero when the pass rate falls below the threshold. An entry
-// passes on most of its runs; a run whose call or judge failed is an error,
-// counted apart from a fail.
+// (eval/ask.ts, on api/_lib/rulesAssistant.ts) once, as production asks it
+// (no temperature), grades each answer (judge entries by Claude,
+// eval/judge.ts), prints a scorecard, writes eval/results.json, and exits
+// nonzero when the pass rate falls below the threshold. An entry whose call
+// or judge failed is an error, counted apart from a fail. One run is the
+// owner's decision: an entry that fails by chance is a question to sharpen.
 //
 // Usage:
 //   npm run eval                                       # eval/golden-set.json, threshold 0.9
@@ -36,15 +36,13 @@ import type { RulesTextReader } from '../api/_lib/rulesAssistant.ts';
 import { askRulesAssistant } from './ask.ts';
 import {
   buildJudgePrompt,
-  combineRuns,
   formatScorecard,
   gradeAnswer,
   parseGoldenSet,
   readJudgeVerdict,
-  RUNS_PER_ENTRY,
   summarize,
 } from './grading.ts';
-import type { EntryResult, GoldenEntry, GoldenSet, RunResult } from './grading.ts';
+import type { EntryResult, GoldenEntry, GoldenSet, Graded } from './grading.ts';
 import { JUDGE_MODEL, judgeAnswer } from './judge.ts';
 import { claudeSignIn, parseCliArgs, parseEnvFile } from './cli.ts';
 import type { TokenUsage } from '../api/_lib/spend.ts';
@@ -88,12 +86,12 @@ function loadGoldenSet(path: string): GoldenSet | null {
 }
 
 /** One run of one entry: the assistant's answer, graded (by the judge for judge entries). */
-async function runOnce(
+async function gradeEntry(
   claude: Anthropic,
   entry: GoldenEntry,
   reader: RulesTextReader,
   onUsage: (usage: TokenUsage) => void,
-): Promise<RunResult> {
+): Promise<Graded> {
   let answer = '';
   try {
     answer = await askRulesAssistant(claude, {
@@ -173,7 +171,7 @@ async function grade(
 
   console.log(`Golden set: ${goldenPath} (status: ${golden.status}, ${golden.entries.length} entries)`);
   console.log(
-    `Model: ${RULES_ASSISTANT_MODEL}, judge ${JUDGE_MODEL} (signed in by ${signIn}), ${RUNS_PER_ENTRY} runs an entry, pass threshold ${options.threshold}`,
+    `Model: ${RULES_ASSISTANT_MODEL}, judge ${JUDGE_MODEL} (signed in by ${signIn}), pass threshold ${options.threshold}`,
   );
 
   // No key passed: the SDK signs in from the environment, by the key or by
@@ -201,18 +199,15 @@ async function grade(
 
   for (const [index, entry] of golden.entries.entries()) {
     process.stdout.write(`[${index + 1}/${golden.entries.length}] ${entry.id} (${entry.matchType}) ... `);
-    // Back to back, so the later runs read the first one's cached rules text.
-    const runs: RunResult[] = [];
-    for (let run = 0; run < RUNS_PER_ENTRY; run += 1) runs.push(await runOnce(claude, entry, reader, addUsage));
-    const combined = combineRuns(runs);
-    console.log(`${combined.passed ? 'pass' : 'FAIL'} (${combined.passes}/${combined.runs})`);
+    const graded = await gradeEntry(claude, entry, reader, addUsage);
+    console.log(graded.passed ? 'pass' : 'FAIL');
     results.push({
       id: entry.id,
       game: entry.game,
       question: entry.question,
       expected: entry.expected,
       matchType: entry.matchType,
-      ...combined,
+      ...graded,
     });
   }
 
@@ -225,7 +220,6 @@ async function grade(
     goldenFile: options.file,
     model: RULES_ASSISTANT_MODEL,
     judge: JUDGE_MODEL,
-    runsPerEntry: RUNS_PER_ENTRY,
     usage: used,
     summary,
     results,
