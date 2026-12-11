@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import WishLine from '../components/WishLine';
+import { AuthContext } from '../context/authContextValue';
 import { FilterProvider } from '../context/FilterContext';
 import type { WishlistItem } from '../data/types';
 import { WishlistFixture } from './helpers/WishlistFixture';
@@ -101,5 +102,34 @@ describe('WishLine, closed', () => {
     expect(arrow).toHaveAttribute('href', `/wish/${bare.id}`);
     fireEvent.click(arrow);
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('WishLine, to the owner', () => {
+  it('opens the edit sheet for this entry from the pencil', async () => {
+    render(
+      <MemoryRouter>
+        <AuthContext.Provider value={{ admin: true, loaded: true, refresh: async () => {} }}>
+          <FilterProvider>
+            <WishlistFixture>
+              <ul>
+                <WishLine
+                  item={bare}
+                  voteCount={0}
+                  voted={false}
+                  onVote={() => {}}
+                  isOpen={false}
+                  onToggle={() => {}}
+                  headingLevel={3}
+                />
+              </ul>
+            </WishlistFixture>
+          </FilterProvider>
+        </AuthContext.Provider>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: `Edit ${bare.name}` }));
+    const sheet = await screen.findByRole('dialog', { name: `Edit ${bare.name}` });
+    expect(within(sheet).getByRole('button', { name: `Change box art for ${bare.name}` })).toBeInTheDocument();
   });
 });
