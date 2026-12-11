@@ -17,6 +17,7 @@ export default function TintedHeader({
   children,
   grab,
   matte = true,
+  fadeInto,
   ...rest
 }: Omit<HTMLAttributes<HTMLDivElement>, 'style'> & {
   edge?: string;
@@ -24,6 +25,8 @@ export default function TintedHeader({
   children: ReactNode;
   /** Without an edge colour, the art-matte grey (the pop-up's band), or nothing (a page's header). */
   matte?: boolean;
+  /** What the band fades into at its foot: the sheet's surface by default, a page's background when it sits on the page. */
+  fadeInto?: string;
   /** The pop-up's swipe-down handle sits in this band. */
   grab?: boolean;
 }) {
@@ -34,7 +37,7 @@ export default function TintedHeader({
   // The cut-outs of an icon (the assistant's lines) show what the button is filled with: the band under the ink's wash.
   const cut = ink === 'dark' ? `color-mix(in srgb, ${band} 40%, white)` : `color-mix(in srgb, ${band} 78%, black)`;
   const style = (
-    ink ? { ...(edge ? { backgroundImage: bandFade(band) } : {}), ...INK[ink], '--icon-cut': cut } : undefined
+    ink ? { ...(edge ? { backgroundImage: bandFade(band, fadeInto) } : {}), ...INK[ink], '--icon-cut': cut } : undefined
   ) as CSSProperties | undefined;
   return (
     <div

@@ -39,8 +39,9 @@ export const bandColor = (edge: string, dark: boolean): string =>
     ? `color-mix(in srgb, ${shiftHue(edge, 180)} ${BAND_SHARE.dark * 100}%, var(--color-surface))`
     : `color-mix(in srgb, ${shiftHue(edge, 180)} ${BAND_SHARE.light * 100}%, white)`;
 
-/** The band as a background: its colour at the top, fading into the sheet's surface at the bottom. */
-export const bandFade = (band: string): string => `linear-gradient(to bottom, ${band}, var(--color-surface))`;
+/** The band as a background: its colour at the top, fading at the bottom into what the band sits on (the sheet's surface, or a page's own background). */
+export const bandFade = (band: string, into = 'var(--color-surface)'): string =>
+  `linear-gradient(to bottom, ${band}, ${into})`;
 
 /** The writing on a band: dark ink in the light theme, light ink in the dark one. */
 export const bandInk = (dark: boolean): 'dark' | 'light' => (dark ? 'light' : 'dark');
