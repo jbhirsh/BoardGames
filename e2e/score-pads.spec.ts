@@ -140,7 +140,7 @@ test('Love Letter sets the players, saves them, counts favor tokens and ends the
   await page.getByRole('button', { name: 'Start' }).click();
   // Two players need 6 tokens; once saved the players are text and can't change.
   await expect(page.getByRole('group', { name: 'Ana has 0 of 6 tokens' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'More players' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add player' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Set Ana to 6 tokens' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Ana wins.' })).toContainText('6 tokens');
   await page.reload();

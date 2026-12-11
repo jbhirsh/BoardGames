@@ -47,7 +47,7 @@ test('the 7 Wonders calculator totals a player and ranks the table', async ({ pa
 test('on a phone the score sheet scrolls sideways with the categories pinned', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/score/7-wonders');
-  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'More players' }).click();
+  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Add player' }).click();
   await page.getByRole('button', { name: 'Start' }).click();
   await showResults(page);
 

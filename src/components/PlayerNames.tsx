@@ -1,4 +1,4 @@
-import Stepper from './Stepper';
+import { tapTargetClass } from './sharedClasses';
 import { nameInputClass } from './scorePadClasses';
 
 interface Props {
@@ -13,45 +13,24 @@ interface Props {
   onRemove?: (index: number) => void;
   /** Absent when no one can be added. */
   onAdd?: () => void;
-  /** The count's label: "Players", or "Players on team". */
-  title?: string;
 }
 
 /**
- * Who's playing, the way every score pad asks before it starts: the same
- * − 4 + count the other pickers have, then a name box for each, two to a row. The team pads, the
- * card games and the player-at-a-time pads all draw this, so asking for
- * names looks the same on each. Once the game starts the pad hides it:
- * the names are locked in until New game.
+ * Who's playing, the way every score pad asks before it starts: a name box
+ * for each, two to a row, a small − on the last one while the table can
+ * shrink and a dashed + after it while it can grow. The team pads, the card
+ * games and the player-at-a-time pads all draw this, so asking for names
+ * looks the same on each. Once the game starts the pad hides it: the names
+ * are locked in until New game.
  */
-export default function PlayerNames({
-  names,
-  placeholder,
-  label = placeholder,
-  onRename,
-  onRemove,
-  onAdd,
-  title = 'Players',
-}: Props) {
-  const canCount = onAdd || onRemove;
+export default function PlayerNames({ names, placeholder, label = placeholder, onRename, onRemove, onAdd }: Props) {
+  const last = names.length - 1;
   return (
-    <div className="flex flex-col gap-3">
-      {canCount && (
-        <div className="flex min-h-8 items-center justify-between gap-3">
-          <span className="pb-px text-[16px] text-text">{title}</span>
-          <Stepper
-            value={String(names.length)}
-            label="players"
-            onLess={onRemove && (() => onRemove(names.length - 1))}
-            onMore={onAdd}
-          />
-        </div>
-      )}
-      <div className="grid grid-cols-2 gap-3">
-        {names.map((name, i) => (
+    <div className="grid grid-cols-2 gap-3">
+      {names.map((name, i) => (
+        <div key={i} className="relative">
           <input
-            key={i}
-            className={`${nameInputClass} w-full min-w-0 text-left placeholder:text-text3`}
+            className={`${nameInputClass} w-full min-w-0 text-left placeholder:text-text3 ${onRemove && i === last ? 'pr-10' : ''}`}
             type="text"
             aria-label={`${label(i)} name`}
             placeholder={placeholder(i)}
@@ -59,8 +38,28 @@ export default function PlayerNames({
             maxLength={24}
             onChange={(e) => onRename(i, e.target.value)}
           />
-        ))}
-      </div>
+          {onRemove && i === last && (
+            <button
+              type="button"
+              aria-label="Remove player"
+              onClick={() => onRemove(last)}
+              className={`${tapTargetClass} absolute top-1/2 right-2 flex size-6 -translate-y-1/2 items-center justify-center rounded-full bg-bg2 text-[16px] leading-none text-text2`}
+            >
+              −
+            </button>
+          )}
+        </div>
+      ))}
+      {onAdd && (
+        <button
+          type="button"
+          aria-label="Add player"
+          onClick={onAdd}
+          className={`${nameInputClass} flex w-full items-center justify-center border-dashed text-[16px] text-text2`}
+        >
+          +
+        </button>
+      )}
     </div>
   );
 }

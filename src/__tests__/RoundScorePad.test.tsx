@@ -360,7 +360,7 @@ describe('RoundScorePad: the players', () => {
 
   it('adds a player named for their seat, and the form has a box for them', () => {
     mountPad(<RoundScorePad game="golf" />, setup);
-    press('More players');
+    press('Add player');
     expect(screen.getByRole('textbox', { name: 'Player 3 name' })).toHaveValue('Player 3');
     press('Start');
     type('Player 1', '1');
@@ -374,8 +374,8 @@ describe('RoundScorePad: the players', () => {
 
   it('takes a player away, and the form has a box for each of those who are left', () => {
     mountPad(<RoundScorePad game="golf" />, setup);
-    press('More players');
-    press('Fewer players');
+    press('Add player');
+    press('Remove player');
     expect(screen.queryByRole('textbox', { name: 'Player 3 name' })).not.toBeInTheDocument();
     press('Start');
     type('Player 1', '1');
@@ -388,28 +388,28 @@ describe('RoundScorePad: the players', () => {
   it('offers removal only above the fewest players, and adding only below the most', () => {
     const { unmount } = mountPad(<RoundScorePad game="hearts" />, setup);
     // Hearts: 3 to 5. At 3 nobody can be removed, at 5 nobody can be added.
-    expect(screen.getByRole('button', { name: 'Fewer players' })).toBeDisabled();
-    press('More players');
-    expect(screen.getByRole('button', { name: 'Fewer players' })).toBeEnabled();
-    press('More players');
-    expect(screen.getByRole('button', { name: 'More players' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Remove player' })).not.toBeInTheDocument();
+    press('Add player');
+    expect(screen.getByRole('button', { name: 'Remove player' })).toBeEnabled();
+    press('Add player');
+    expect(screen.queryByRole('button', { name: 'Add player' })).not.toBeInTheDocument();
     unmount();
     mountPad(<RoundScorePad game="uno" />, setup);
-    expect(screen.getByRole('button', { name: 'Fewer players' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Remove player' })).not.toBeInTheDocument();
   });
 
   it('locks the names in at Start: no box, no removal, no adding, for teams as for players', () => {
     const { unmount } = mountPad(<RoundScorePad game="hearts" />, setup);
-    press('More players');
+    press('Add player');
     press('Start');
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Fewer players/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'More players' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Remove player/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add player' })).not.toBeInTheDocument();
     expect(within(standings()).getAllByRole('listitem')).toHaveLength(4);
     unmount();
     mountPad(<RoundScorePad game="spades" />, setup);
-    expect(screen.queryByRole('button', { name: /^Fewer players/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'More players' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Remove player/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add player' })).not.toBeInTheDocument();
   });
 });
 
