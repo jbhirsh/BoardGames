@@ -50,7 +50,7 @@ test('nothing runs until the owner taps: opening the sheet asks only what is the
     return { startFillIn: RUNNING };
   });
   await open(page);
-  await expect(sheet(page).getByRole('button', { name: 'Generate' })).toBeEnabled();
+  await expect(sheet(page).getByRole('button', { name: 'Generate', exact: true })).toBeEnabled();
   await expect(sheet(page).getByRole('button', { name: 'Find' })).toBeEnabled();
   expect(started).toEqual([]);
 });
@@ -69,7 +69,7 @@ test('the owner generates both descriptions: the short line fills its field, the
   });
   await open(page);
   const drafting = nextOperation(page, 'DraftWriteUp');
-  await sheet(page).getByRole('button', { name: 'Generate' }).click();
+  await sheet(page).getByRole('button', { name: 'Generate', exact: true }).click();
   expect(await drafting).toEqual({ id: ID });
   // The one-line description is in its field for review, and nothing is saved until Save.
   await expect(sheet(page).getByRole('textbox', { name: 'Short description' })).toHaveValue(line);
@@ -115,7 +115,7 @@ test('a draft waiting is reviewed, kept on Close, and discarded', async ({ page 
   await writeUp(page).getByRole('button', { name: 'Discard draft' }).click();
   expect(await discarding).toEqual({ id: ID });
   await expect(writeUp(page)).toBeHidden();
-  await expect(sheet(page).getByRole('button', { name: 'Generate' })).toBeVisible();
+  await expect(sheet(page).getByRole('button', { name: 'Generate', exact: true })).toBeVisible();
 });
 
 for (const [code, message] of [
@@ -125,9 +125,9 @@ for (const [code, message] of [
   test(`a ${code} refusal shows in the sheet in its own words, with Generate to try again`, async ({ page }) => {
     await stubOperation(page, 'DraftWriteUp', () => refusal(409, code, message));
     await open(page);
-    await sheet(page).getByRole('button', { name: 'Generate' }).click();
+    await sheet(page).getByRole('button', { name: 'Generate', exact: true }).click();
     await expect(sheet(page).getByRole('alert')).toHaveText(message);
-    await expect(sheet(page).getByRole('button', { name: 'Generate' })).toBeEnabled();
+    await expect(sheet(page).getByRole('button', { name: 'Generate', exact: true })).toBeEnabled();
   });
 }
 

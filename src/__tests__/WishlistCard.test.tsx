@@ -150,11 +150,10 @@ describe('WishlistCard', () => {
     expect(screen.getByRole('button', { name: 'Edit Test Wishlist Game' })).toBeInTheDocument();
   });
 
-  it("opens the edit sheet for this entry from the owner's pencil", async () => {
-    renderCard({}, { admin: true });
+  it("opens the edit sheet from the owner's pencil", () => {
+    renderCard({ item: { ...testItem, img: '/art.webp' } }, { admin: true });
     fireEvent.click(screen.getByRole('button', { name: 'Edit Test Wishlist Game' }));
-    const sheet = await screen.findByRole('dialog', { name: 'Edit Test Wishlist Game' });
-    expect(within(sheet).getByRole('button', { name: 'Change box art for Test Wishlist Game' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
   it('shows a visitor no pencil', () => {

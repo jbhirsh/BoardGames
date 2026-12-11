@@ -1136,7 +1136,7 @@ group('GAMES_STATES', [
     name: 'fill-in-owner',
     open: async (page) => {
       const sheet = await fillingIn(page);
-      await expect(sheet.getByRole('button', { name: 'Generate' })).toBeVisible();
+      await expect(sheet.getByRole('button', { name: 'Generate', exact: true })).toBeVisible();
       await expect(sheet.getByRole('button', { name: 'Find' })).toBeVisible();
     },
   },
@@ -1146,7 +1146,7 @@ group('GAMES_STATES', [
     open: async (page) => {
       await answer(page, 'DraftWriteUp', { draftWriteUp: { sections: LOST_CITIES_DRAFT } });
       const sheet = await fillingIn(page);
-      await sheet.getByRole('button', { name: 'Generate' }).click();
+      await sheet.getByRole('button', { name: 'Generate', exact: true }).click();
       const check = page.getByRole('dialog', { name: 'Write-up: Lost Cities' }).getByText(/^Check:/);
       await page.getByRole('dialog', { name: 'Write-up: Lost Cities' }).getByRole('button', { name: 'Edit' }).click();
       await expect(check).toBeVisible();
@@ -1160,7 +1160,7 @@ group('GAMES_STATES', [
       await answer(page, 'DraftWriteUp', { draftWriteUp: { sections: LOST_CITIES_DRAFT } });
       await answer(page, 'ToolIdeas', { toolIdeas: LOST_CITIES_IDEAS });
       const sheet = await fillingIn(page);
-      await sheet.getByRole('button', { name: 'Generate' }).click();
+      await sheet.getByRole('button', { name: 'Generate', exact: true }).click();
       await page.getByRole('dialog', { name: 'Write-up: Lost Cities' }).getByRole('button', { name: 'Edit' }).click();
       const ideas = page.getByRole('dialog', { name: 'Write-up: Lost Cities' }).getByRole('region', {
         name: 'Ideas for tools',
@@ -1183,7 +1183,7 @@ group('GAMES_STATES', [
         refusal(429, 'SPEND_LIMIT', "Claude's spend cap is reached, so there are no drafts until it resets."),
       );
       const sheet = await fillingIn(page);
-      await sheet.getByRole('button', { name: 'Generate' }).click();
+      await sheet.getByRole('button', { name: 'Generate', exact: true }).click();
       await expect(sheet.getByRole('alert')).toBeVisible();
     },
   },
@@ -1193,7 +1193,7 @@ group('GAMES_STATES', [
     open: async (page) => {
       await answer(page, 'DraftWriteUp', { draftWriteUp: { sections: LOST_CITIES_DRAFT } });
       const sheet = await fillingIn(page);
-      await sheet.getByRole('button', { name: 'Generate' }).click();
+      await sheet.getByRole('button', { name: 'Generate', exact: true }).click();
       await expect(page.getByRole('button', { name: 'Discard draft' })).toBeVisible();
     },
   },

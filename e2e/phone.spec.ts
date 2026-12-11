@@ -649,7 +649,7 @@ test("the owner's edit sheet rises from the bottom, and moving a wishlist game p
     sheet.getByRole('button', { name: 'Save' }),
     sheet.getByRole('button', { name: 'Close' }),
     sheet.getByRole('radio', { name: 'Coming soon' }),
-    sheet.getByRole('button', { name: 'Generate' }),
+    sheet.getByRole('button', { name: 'Generate', exact: true }),
     sheet.getByRole('button', { name: 'Find' }),
     sheet.getByRole('button', { name: /^BoardGameGeek/ }),
   ]);
@@ -694,7 +694,7 @@ test("the owner's write-up sheet rises from the bottom, its header and footer st
   page,
 }) => {
   const edit = await writeUpOwner(page, (sections) => ({ publishWriteUp: sections }));
-  await edit.getByRole('button', { name: 'Generate' }).click();
+  await edit.getByRole('button', { name: 'Generate', exact: true }).click();
 
   // A sheet along the bottom edge, the screen's width.
   const sheet = page.getByRole('dialog', { name: 'Write-up: Lost Cities' });
@@ -750,7 +750,7 @@ test('the sheet’s tool ideas sit under the sections, each Open in GitHub and D
   page,
 }) => {
   const edit = await writeUpOwner(page, (sections) => ({ publishWriteUp: sections }));
-  await edit.getByRole('button', { name: 'Generate' }).click();
+  await edit.getByRole('button', { name: 'Generate', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Write-up: Lost Cities' });
   await sheet.getByRole('button', { name: 'Edit' }).click();
   const ideas = sheet.getByRole('region', { name: 'Ideas for tools' });
@@ -772,7 +772,7 @@ test('the sheet’s tool ideas sit under the sections, each Open in GitHub and D
 
 test('the sheet’s Draft and Find pills are a thumb’s height each, in one column at the row’s end', async ({ page }) => {
   const edit = await writeUpOwner(page, (sections) => ({ publishWriteUp: sections }));
-  const draft = edit.getByRole('button', { name: 'Generate' });
+  const draft = edit.getByRole('button', { name: 'Generate', exact: true });
   const find = edit.getByRole('button', { name: 'Find' });
   await takesTaps44([draft, find]);
   const [a, b] = [(await draft.boundingBox())!, (await find.boundingBox())!];
@@ -815,7 +815,7 @@ test('a refused Publish shows in sight above the footer, however far the section
   const edit = await writeUpOwner(page, () =>
     refusal(400, 'INVALID_WRITE_UP', "The write-up can't be published: section 3's body holds a link."),
   );
-  await edit.getByRole('button', { name: 'Generate' }).click();
+  await edit.getByRole('button', { name: 'Generate', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Write-up: Lost Cities' });
   await sheet.getByRole('button', { name: 'Edit' }).click();
   // Four sections, more than the sheet shows at once, the first scrolled back into view.

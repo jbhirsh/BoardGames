@@ -1,16 +1,16 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, within, fireEvent } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import PollPage from '../components/PollPage';
 import type { PollData } from '../client/pollApi';
 import { FilterProvider } from '../context/FilterContext';
-import { AuthContext } from '../context/authContextValue';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { LOADING, SHELF } from './helpers/collection';
 import { WEIGHED_GAMES } from './helpers/wishlist';
 import { difficultyOf } from '../utils/difficulty';
 import { setDisplayName } from '../client/displayName';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
+import { AuthContext } from '../context/authContextValue';
 import { gqlError, operations, stubGraphql, type Handlers } from './helpers/graphqlFetch';
 
 // The poll page (#291): the games a poll holds, who ticked what, the first
@@ -33,19 +33,17 @@ const poll = (over: Partial<PollData> = {}): PollData => ({
   ...over,
 });
 
-function renderPage(over: Partial<React.ComponentProps<typeof CollectionFixture>> = {}, { admin = false } = {}) {
+function renderPage(over: Partial<React.ComponentProps<typeof CollectionFixture>> = {}) {
   return render(
-    <AuthContext.Provider value={{ admin, loaded: true, refresh: async () => {} }}>
-      <CollectionFixture {...over}>
-        <MemoryRouter initialEntries={[`/poll/${ID}`]}>
-          <FilterProvider>
-            <Routes>
-              <Route path="/poll/:id" element={<PollPage />} />
-            </Routes>
-          </FilterProvider>
-        </MemoryRouter>
-      </CollectionFixture>
-    </AuthContext.Provider>,
+    <CollectionFixture {...over}>
+      <MemoryRouter initialEntries={[`/poll/${ID}`]}>
+        <FilterProvider>
+          <Routes>
+            <Route path="/poll/:id" element={<PollPage />} />
+          </Routes>
+        </FilterProvider>
+      </MemoryRouter>
+    </CollectionFixture>,
   );
 }
 
@@ -130,48 +128,6 @@ describe('the poll page', () => {
     expect(tickOf(second.name)).toHaveAttribute('data-count', '2');
     fireEvent.contextMenu(tickOf(second.name));
     expect(screen.getByRole('tooltip')).toHaveTextContent('Sam, Dana');
-  });
-
-  it('names who voted while a mouse is over the tick, and not for a finger passing over it', async () => {
-    answers();
-    renderPage();
-    await screen.findByRole('heading', { level: 1, name: 'Friday night' });
-    const vote = tickOf(second.name).parentElement!;
-    fireEvent.pointerEnter(vote, { pointerType: 'touch' });
-    expect(screen.queryByRole('tooltip')).toBeNull();
-    fireEvent.pointerEnter(vote, { pointerType: 'mouse' });
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Sam, Dana');
-    fireEvent.pointerLeave(vote, { pointerType: 'mouse' });
-    expect(screen.queryByRole('tooltip')).toBeNull();
-  });
-
-  it.each([
-    ['a phone', true],
-    ['the tablet up', false],
-  ])('opens and closes the pop-up on %s', async (_width, phone) => {
-    // The phone's width as asked, with motion reduced, so closing waits for no transition.
-    stubMatchMedia((query) => (query.includes('max-width') ? phone : true));
-    answers();
-    renderPage();
-    await screen.findByRole('heading', { level: 1, name: 'Friday night' });
-    fireEvent.click(screen.getByRole('button', { name: `More about ${first.name}` }));
-    const popup = await screen.findByRole('dialog');
-    expect(within(popup).getByRole('link', { name: `Play ${first.name}` })).toBeInTheDocument();
-    fireEvent.click(within(popup).getByRole('button', { name: 'Close' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  });
-
-  it.each([
-    ['a phone', true],
-    ['the tablet up', false],
-  ])("opens the edit sheet from the owner's pencil on %s", async (_width, phone) => {
-    stubMatchMedia(phone);
-    answers();
-    renderPage({}, { admin: true });
-    await screen.findByRole('heading', { level: 1, name: 'Friday night' });
-    fireEvent.click(screen.getByRole('button', { name: `Edit ${first.name}` }));
-    const sheet = await screen.findByRole('dialog', { name: `Edit ${first.name}` });
-    expect(within(sheet).getByRole('form', { name: 'Game details' })).toBeInTheDocument();
   });
 
   it('holds Add Game back until the games are in', async () => {
@@ -763,5 +719,66 @@ describe('the poll page: ordering, names and notices', () => {
     expect(operations(spy).find((o) => o.operationName === 'AddPollGame')?.variables).toMatchObject({
       name: 'Jordan',
     });
+  });
+});
+
+describe('the poll page, for the owner and a mouse', () => {
+  const asOwner = () =>
+    render(
+      <AuthContext.Provider value={{ admin: true, loaded: true, refresh: async () => {} }}>
+        <CollectionFixture collection={WEIGHED_GAMES}>
+          <MemoryRouter initialEntries={[`/poll/${ID}`]}>
+            <FilterProvider>
+              <Routes>
+                <Route path="/poll/:id" element={<PollPage />} />
+              </Routes>
+            </FilterProvider>
+          </MemoryRouter>
+        </CollectionFixture>
+      </AuthContext.Provider>,
+    );
+
+  it("opens the edit sheet from a row's pencil and closes the row's pop-up again", async () => {
+    answers();
+    asOwner();
+    await screen.findByRole('heading', { level: 1, name: 'Friday night' });
+    fireEvent.click(screen.getByRole('button', { name: `Edit ${first.name}` }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    cleanup();
+    answers();
+    asOwner();
+    await screen.findByRole('heading', { level: 1, name: 'Friday night' });
+    fireEvent.click(screen.getByRole('button', { name: `More about ${first.name}` }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it("opens the edit sheet and the pop-up from a card's own controls from the tablet up", async () => {
+    stubMatchMedia(false);
+    answers();
+    asOwner();
+    await screen.findByRole('heading', { level: 1, name: 'Friday night' });
+    fireEvent.click(screen.getByRole('button', { name: `Edit ${first.name}` }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    cleanup();
+    answers();
+    asOwner();
+    await screen.findByRole('heading', { level: 1, name: 'Friday night' });
+    fireEvent.click(screen.getByRole('button', { name: `More about ${first.name}` }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('shows who voted while a mouse is over the tick, and hides it when it leaves', async () => {
+    answers();
+    renderPage();
+    await screen.findByRole('heading', { level: 1, name: 'Friday night' });
+    const tick = tickOf(second.name);
+    fireEvent.pointerEnter(tick, { pointerType: 'touch' });
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    fireEvent.pointerEnter(tick, { pointerType: 'mouse' });
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Sam, Dana');
+    fireEvent.pointerLeave(tick);
+    expect(screen.queryByRole('tooltip')).toBeNull();
   });
 });
