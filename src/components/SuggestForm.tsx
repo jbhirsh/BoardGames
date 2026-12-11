@@ -112,8 +112,8 @@ export default function SuggestForm() {
           placeholder="e.g. Great with six people"
         />
       </div>
-      <div className={`${formActionsClass} justify-center`}>
-        <button type="submit" className={submitClass} disabled={status.kind === 'sending'}>
+      <div className={formActionsClass}>
+        <button type="submit" className={`${submitClass} w-full`} disabled={status.kind === 'sending'}>
           {status.kind === 'sending' ? 'Sending…' : 'Send suggestion'}
         </button>
         <span className={formStatusClass} role="status" aria-live="polite">
