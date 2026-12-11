@@ -236,6 +236,10 @@ describe("an add-on's further rulebooks", () => {
 });
 
 describe('chatScope', () => {
+  it('names the game when it has one rulebook', () => {
+    expect(chatScope(quickGame, rulebooks(quickGame)[0])).toBe(`Reading: ${quickGame.name} Rulebook.`);
+  });
+
   it('lists unnumbered rulebooks by name', () => {
     const exp = sub({ name: 'Knights', slug: 'knights', kind: 'expansion', rules: '/rules/quick-game.knights.pdf' });
     const game: Game = { ...quickGame, subgames: [exp] };
