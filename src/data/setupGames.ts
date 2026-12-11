@@ -241,11 +241,13 @@ const sevenWonders: SetupCard = {
   lines: (n) => [
     line(
       'age-decks',
-      [
-        'Make a deck for each Age, with only the cards marked 3+ up to ',
-        { n: `${n}+` },
-        '; the rest go back in the box.',
-      ],
+      n === 3
+        ? ['Make a deck for each Age, with only the cards marked ', { n: '3+' }, '; the rest go back in the box.']
+        : [
+            'Make a deck for each Age, with only the cards marked 3+ up to ',
+            { n: `${n}+` },
+            '; the rest go back in the box.',
+          ],
       3,
       'return to the box all cards which are not used based on the number of players.',
     ),
