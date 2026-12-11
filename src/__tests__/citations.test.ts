@@ -185,8 +185,8 @@ describe('linkCitations', () => {
     ],
     ["the version's base game", europe, '(Ticket To Ride p. 3)', `(${cite(ttr, 3, 'Base game p. 3')})`],
     [
-      "a deck's game from its overview",
-      overview,
+      "a deck's game from its own tab",
+      euchre,
       'Deal five (Euchre p. 1).',
       `Deal five (${cite(euchre, 1, 'Euchre p. 1')}).`,
     ],
@@ -218,7 +218,7 @@ describe('linkCitations', () => {
     ],
     // Left as written.
     ['a bare page when more than one rulebook was read', ck, 'Knights (p. 7).', 'Knights (p. 7).'],
-    ['a bare page in a deck, whose games are all on page 1', overview, 'Deal five (p. 1).', 'Deal five (p. 1).'],
+    ["a deck game that the overview doesn't send", overview, 'Deal five (Euchre p. 1).', 'Deal five (Euchre p. 1).'],
     [
       'a rulebook that tab does not send',
       catan,
