@@ -143,7 +143,7 @@ describe('GameCard', () => {
     // The art and the award share the corner, which follows the name and tags.
     expect(art.parentElement).toContainElement(award);
     expect(head.lastElementChild).toBe(art.parentElement);
-    expect(art).toHaveClass('ring-gold');
+    expect(art).toHaveClass('outline-gold');
     // Just the trophy: the count is in its name, not shown.
     expect(award).not.toHaveTextContent('1');
     expect(document.querySelector('.card-foot .awards')).toBeNull();

@@ -19,7 +19,7 @@ export default function KeywordsDropdown({ isOpen, onToggle, fill, className, pa
               <span className="sr-only">Any</span>
             </b>
           ) : (
-            <b className="ml-2 font-semibold text-blue">
+            <b className="ml-3 font-semibold text-blue">
               <span
                 aria-hidden="true"
                 className="inline-grid size-5 place-items-center rounded-full bg-blue-bg text-[12px]"

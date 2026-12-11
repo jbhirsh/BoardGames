@@ -108,7 +108,7 @@ function MoreTile({ more, onClick }: { more: number; onClick: () => void }) {
     <li className="flex min-w-0">
       <button
         type="button"
-        className="flex min-h-full w-full cursor-pointer items-center justify-center rounded-lg border border-dashed border-border-hover px-3 py-2 text-[14px] font-bold text-blue hover:border-blue-tint/50 hover:bg-blue-bg focus-visible:outline-2 focus-visible:outline-blue"
+        className="flex min-h-full w-full cursor-pointer items-center justify-center rounded-lg border border-blue-tint/35 bg-blue-bg px-3 py-2 text-[14px] font-bold text-blue hover:border-blue-tint/60 focus-visible:outline-2 focus-visible:outline-blue"
         onClick={onClick}
       >
         +{more} more
