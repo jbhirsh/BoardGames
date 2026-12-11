@@ -69,13 +69,13 @@ describe('AwardsBadge shapes', () => {
   const two = [win('A', 2020)];
   it('is a round icon only on a card’s art with its count dropped', () => {
     render(<AwardsBadge itemName="G" awards={two} sticker iconOnly />);
-    expect(screen.getByRole('button').className).toContain('size-7');
+    expect(screen.getByRole('button').className).toContain('size-6');
     cleanup();
     render(<AwardsBadge itemName="G" awards={two} sticker />);
-    expect(screen.getByRole('button').className).not.toContain('size-7');
+    expect(screen.getByRole('button').className).not.toContain('size-6');
     cleanup();
     render(<AwardsBadge itemName="G" awards={two} iconOnly />);
-    expect(screen.getByRole('button').className).not.toContain('size-7');
+    expect(screen.getByRole('button').className).not.toContain('size-6');
   });
 });
 
