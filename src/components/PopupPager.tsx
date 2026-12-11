@@ -8,7 +8,7 @@ const DOTS_SHOWN = 7;
 
 const label = (p: PagerControls, i: number) => (i === 0 ? p.name : (p.fitting[i - 1]?.name ?? ''));
 
-const arrowClass = `${tapTargetClass} absolute! bottom-0.5 z-5 grid size-8 cursor-pointer place-items-center rounded-full border border-on-fill/30 bg-black/30 text-on-fill backdrop-blur-[6px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-fill max-sm:hidden`;
+const arrowClass = `${tapTargetClass} absolute! bottom-0.5 z-5 grid size-8 cursor-pointer place-items-center rounded-full border border-on-fill/30 bg-text/55 text-on-fill backdrop-blur-[6px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-fill max-sm:hidden`;
 
 /**
  * The pop-up's version controls over its hero (CardPopup's `heroControls`):
@@ -75,7 +75,7 @@ export default function PopupPager({ pager }: { pager: PagerControls }) {
       <div
         role="group"
         aria-label="Versions"
-        className="absolute bottom-1.5 left-1/2 flex h-6 -translate-x-1/2 items-center rounded-full border border-border bg-bg2"
+        className="absolute bottom-1.5 left-1/2 flex h-6 -translate-x-1/2 items-center rounded-full border border-on-fill/30 bg-text/55 backdrop-blur-[6px]"
         style={HEADER_PILLS}
       >
         {Array.from({ length: shown }, (_, k) => first + k).map((i) => (
@@ -87,7 +87,7 @@ export default function PopupPager({ pager }: { pager: PagerControls }) {
             onClick={() => go(i)}
             className="group/dot grid h-6 w-11 cursor-pointer place-items-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-on-fill"
           >
-            <span className={`size-2 rounded-full ${i === at ? 'bg-on-fill' : 'bg-on-fill/60'}`} />
+            <span className={`size-2 rounded-full ${i === at ? 'bg-on-fill' : 'bg-on-fill/50'}`} />
           </button>
         ))}
       </div>
