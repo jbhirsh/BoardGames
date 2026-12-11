@@ -161,7 +161,7 @@ export default function CollectionCard({
             <img
               src={art}
               alt={`${name} box art`}
-              className={`${cornerArtClass} ${awarded ? 'ring-2 ring-gold' : ''}`}
+              className={`${cornerArtClass} ${awarded ? 'outline-2 -outline-offset-2 outline-gold' : ''}`}
               loading="lazy"
             />
           ) : (
