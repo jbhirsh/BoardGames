@@ -60,6 +60,15 @@ export const NOISE_OK: Readonly<Record<string, string>> = {
   // the reason, or gets a hand transcription as Cranium has.
 };
 
+// Two different rulebooks that really restate most of the same sentences, by
+// their keys in sorted order joined with "|", with the reason. The check fails
+// for a pair that no longer needs it, as for the lists above.
+export const SHARED_OK: Readonly<Record<string, string>> = {
+  // Pandemic Legacy Season 1 is its own book (the campaign, with its own
+  // pages and rules) that restates Pandemic's base rules: 54% shared.
+  'pandemic|pandemic-legacy-season-1': "a campaign book that restates the base game's rules",
+};
+
 const PAGE_MARKER = /^\[Page \d+\]$/gm;
 
 const body = (text: string) => text.replace(PAGE_MARKER, '');
@@ -185,6 +194,7 @@ export function qualityProblems(
   texts: Iterable<readonly [string, string]>,
   dictionary: ReadonlySet<string>,
   others: Iterable<readonly [string, string]> = [],
+  sharedOk: Readonly<Record<string, string>> = SHARED_OK,
 ): string[] {
   const entries = [...texts];
   const problems = entries.flatMap(([key, text]) => textProblems(key, text, dictionary));
@@ -193,7 +203,10 @@ export function qualityProblems(
   for (let i = 0; i < sets.length; i++) {
     for (const other of [...sets.slice(i + 1), ...known]) {
       const share = shared(sets[i][1], other[1]);
-      if (share > MAX_SHARED) {
+      const pair = [sets[i][0], other[0]].sort().join('|');
+      if (pair in sharedOk) {
+        if (share <= MAX_SHARED) problems.push(`rulebooks ${pair} now pass: take the pair off SHARED_OK`);
+      } else if (share > MAX_SHARED) {
         problems.push(`rulebooks ${sets[i][0]} and ${other[0]} share ${(share * 100).toFixed(0)}% of their text`);
       }
     }

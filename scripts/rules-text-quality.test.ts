@@ -11,6 +11,7 @@ import {
   pageProblems,
   qualityProblems,
   shared,
+  SHARED_OK,
   shingles,
   textProblems,
 } from './rules-text-quality.ts';
@@ -125,6 +126,58 @@ describe('qualityProblems', () => {
         ['noise', garbled],
       ]),
     ).toEqual(['rulebooks a and old share 100% of their text']);
+  });
+});
+
+describe('a pair allowed to share text', () => {
+  const a = prose(3);
+  const b = prose(3, 120, 2);
+  const ok = { 'a|b': 'a campaign book that restates the base rules' };
+
+  it('passes a pair that shares most of its text, whichever order the keys come in', () => {
+    expect(
+      qualityProblems(
+        new Map([
+          ['b', a],
+          ['a', a],
+        ]),
+        dictionary,
+        [],
+        ok,
+      ),
+    ).toEqual([]);
+  });
+
+  it('still refuses another pair that shares', () => {
+    expect(
+      qualityProblems(
+        new Map([
+          ['a', a],
+          ['c', a],
+        ]),
+        dictionary,
+        [],
+        ok,
+      ),
+    ).toEqual(['rulebooks a and c share 100% of their text']);
+  });
+
+  it('fails a pair that no longer shares, so it comes off the list', () => {
+    expect(
+      qualityProblems(
+        new Map([
+          ['a', a],
+          ['b', b],
+        ]),
+        dictionary,
+        [],
+        ok,
+      ),
+    ).toEqual(['rulebooks a|b now pass: take the pair off SHARED_OK']);
+  });
+
+  it('holds the real list to two different books', () => {
+    expect(Object.keys(SHARED_OK)).toEqual(['pandemic|pandemic-legacy-season-1']);
   });
 });
 
