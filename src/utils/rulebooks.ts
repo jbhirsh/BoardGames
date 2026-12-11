@@ -79,19 +79,15 @@ export function rulebooks(game: Game): Rulebook[] {
  * screen needs. Further rulebooks (moreRules) build on each other a box at a
  * time, so a tab sends its own and the ones before it: Game 5 needs the house
  * dice from Game 4, Box 3 of an expansion needs Boxes 1 and 2. Of the games
- * inside it: every one for a deck, whose games are short and separate, so any
- * of them can be asked about from any tab; otherwise only the one on screen,
- * since an expansion changes the base game's rules and all of them at once
- * crowd out the answer. An add-on's tab also takes all of the game's further
+ * inside it: only the one on screen, for a deck's separate games as much as
+ * for an expansion, which changes the base game's rules and all of them at
+ * once crowd out the answer. An add-on's tab also takes all of the game's further
  * rulebooks: it is played on top of the finished game (the Monster Box
  * assumes Hogwarts Battle through Game 7).
  */
 export function chatParts(game: Game, shown: Rulebook): string[] {
   const own = (game.moreRules ?? []).map((r) => r.slug);
-  if (isDeck(game.subgames))
-    return rulebooks(game)
-      .filter((b) => b.kind !== undefined)
-      .map((b) => b.part!);
+  if (isDeck(game.subgames)) return shown.kind === undefined ? [] : [shown.part!];
   const upTo = own.indexOf(shown.part ?? '');
   if (upTo >= 0) return own.slice(0, upTo + 1);
   if (shown.kind === undefined) return [];
@@ -104,12 +100,12 @@ export function chatParts(game: Game, shown: Rulebook): string[] {
  * Says what the rules assistant is reading for the tab on screen, so a
  * question asked on Game 4 is plainly about Game 4: the tab's rulebook, then
  * the others sent with it by tab label, numbered tabs run together ("Game
- * 1–3"). A deck sends every game, so it says so.
+ * 1–3"). A deck's tab reads only that game, so it names just it.
  */
 export function chatScope(game: Game, shown: Rulebook): string {
   const books = rulebooks(game);
   const sent = [books[0], ...chatParts(game, shown).map((p) => books.find((b) => b.part === p)!)];
-  if (isDeck(game.subgames)) return `Reading: all ${sent.length - 1} games in the deck.`;
+  if (isDeck(game.subgames) && shown.kind !== undefined) return `Reading: ${shown.label}.`;
   const others = numberRuns(sent.filter((b) => b.part !== shown.part).map((b) => b.label));
   if (others.length === 0) return books.length === 1 ? `Reading: ${game.name} Rulebook.` : `Reading: ${shown.label}.`;
   const list = others.length === 1 ? others[0] : `${others.slice(0, -1).join(', ')} and ${others.at(-1)}`;
