@@ -478,6 +478,9 @@
     -webkit-tap-highlight-color: revert;
     -webkit-text-size-adjust: revert;
     tab-size: revert;
+    /* A pop-up pins the body, which drops the page's scrollbar: without a reserved gutter the page behind it
+       widens by the bar's width and its text re-wraps, then jumps back when the pop-up closes. */
+    scrollbar-gutter: stable;
   }
 }
 

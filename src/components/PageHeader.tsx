@@ -106,6 +106,7 @@ export default function PageHeader({
           under them, so the description isn't squeezed into a word a line. */}
       <TintedHeader
         edge={edge}
+        fadeInto="var(--color-bg)"
         matte={false}
         className={`rules-title-row relative ${gameHeader ? 'grid grid-cols-[88px_minmax(0,1fr)] gap-x-4 gap-y-3 sm:flex sm:flex-wrap sm:items-center sm:gap-5' : 'flex'} ${edge ? 'rounded-panel p-4 sm:p-5' : ''} ${stacked ? 'flex-col items-center gap-4 text-center' : gameHeader ? '' : 'flex-wrap items-start gap-3.5 sm:items-center sm:gap-5'} ${narrow ? 'mx-auto max-w-110' : ''}`}
         aria-hidden={loading || undefined}
