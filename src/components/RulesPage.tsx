@@ -667,7 +667,7 @@ function RulesPageFor() {
       )}
       <RulesChatPanel
         slug={game.slug}
-        gameName={game.name}
+        gameName={book.kind === undefined ? game.name : book.label}
         parts={chatParts(game, book)}
         scope={chatScope(game, book)}
         tab={book.part ?? ''}

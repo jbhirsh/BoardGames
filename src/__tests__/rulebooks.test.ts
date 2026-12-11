@@ -103,14 +103,14 @@ describe('chatParts', () => {
   const withRules = (slug: string, kind: SubGame['kind']) =>
     sub({ name: slug, slug, kind, rules: `/rules/quick-game.${slug}.pdf` });
 
-  it("reads every game's rulebook for a deck, whichever tab is open", () => {
+  it("reads only the open game's rulebook for a deck, and none on the overview", () => {
     const deck: Game = {
       ...quickGame,
       subgames: [withRules('euchre', 'card-game'), withRules('speed', 'card-game'), sub({ slug: 'none' })],
     };
     const [overview, euchre] = rulebooks(deck);
-    expect(chatParts(deck, overview)).toEqual(['euchre', 'speed']);
-    expect(chatParts(deck, euchre)).toEqual(['euchre', 'speed']);
+    expect(chatParts(deck, overview)).toEqual([]);
+    expect(chatParts(deck, euchre)).toEqual(['euchre']);
   });
 
   it("reads only the open add-on's rulebook, and none on the base game tab", () => {
@@ -163,7 +163,7 @@ describe("a game's further rulebooks", () => {
     expect(chatParts(game, box)).toEqual(['game-2', 'game-3', 'box']);
   });
 
-  it('leave a deck sending every game in it, whichever tab is open', () => {
+  it('sends a deck game only its own part', () => {
     const deck: Game = {
       ...quickGame,
       subgames: [
@@ -172,7 +172,7 @@ describe("a game's further rulebooks", () => {
       ],
     };
     const books = rulebooks(deck);
-    for (const shown of books) expect(chatParts(deck, shown)).toEqual(['speed', 'golf']);
+    expect(books.slice(1).map((b) => chatParts(deck, b))).toEqual([['speed'], ['golf']]);
   });
 });
 
@@ -246,7 +246,7 @@ describe('chatScope', () => {
     expect(chatScope(game, rulebooks(game)[1])).toBe('Reading: Knights, plus Base game.');
   });
 
-  it('says a deck reads every game in it', () => {
+  it('names the open game for a deck', () => {
     const deck: Game = {
       ...quickGame,
       subgames: [
@@ -254,7 +254,8 @@ describe('chatScope', () => {
         sub({ slug: 'b', rules: '/rules/quick-game.b.pdf' }),
       ],
     };
-    expect(chatScope(deck, rulebooks(deck)[0])).toBe('Reading: all 2 games in the deck.');
+    const books = rulebooks(deck);
+    expect(chatScope(deck, books[1])).toBe(`Reading: ${books[1].label}.`);
   });
 
   it('keeps a gap in the numbers as separate runs', () => {
