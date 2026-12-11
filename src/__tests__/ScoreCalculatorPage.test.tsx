@@ -91,7 +91,7 @@ describe('ScoreCalculatorPage', () => {
 
   it('adds a third player via the Add player button, before the game starts', () => {
     renderPage('/score/7-wonders', false);
-    fireEvent.click(screen.getByRole('button', { name: 'More players' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add player' }));
     expect(screen.getByRole('textbox', { name: 'Player 3 name' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Start' }));
     expect(screen.getByRole('button', { name: /^Player 3 / })).toBeInTheDocument();
@@ -99,15 +99,15 @@ describe('ScoreCalculatorPage', () => {
 
   it('removes a player via their remove button, before the game starts', () => {
     renderPage('/score/7-wonders', false);
-    fireEvent.click(screen.getByRole('button', { name: 'More players' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Fewer players' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add player' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove player' }));
     expect(screen.queryByRole('textbox', { name: 'Player 3 name' })).not.toBeInTheDocument();
   });
 
   it('has no way to add or remove a player once the game has started', () => {
     renderPage();
-    expect(screen.queryByRole('button', { name: 'More players' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Fewer players/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add player' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Remove player/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: /name$/ })).not.toBeInTheDocument();
   });
 
@@ -241,7 +241,7 @@ describe('ScoreCalculatorPage', () => {
 
   it('hands the phone to the next player, then shows the results', () => {
     renderPage('/score/7-wonders', false);
-    fireEvent.click(screen.getByRole('button', { name: 'More players' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add player' }));
     fireEvent.click(screen.getByRole('button', { name: 'Start' }));
     fireEvent.click(screen.getByRole('button', { name: /^Player 1 / }));
     fireEvent.click(screen.getByRole('button', { name: 'Next: Player 2' }));
@@ -370,7 +370,7 @@ describe('ScoreCalculatorPage', () => {
   it('starts a new game after confirming', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     renderPage('/score/7-wonders', false);
-    fireEvent.click(screen.getByRole('button', { name: 'More players' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add player' }));
     fireEvent.click(screen.getByRole('button', { name: 'Start' }));
     fireEvent.change(screen.getByLabelText(/Civilian/), { target: { value: '4' } });
     fireEvent.click(screen.getByRole('button', { name: 'New game' }));

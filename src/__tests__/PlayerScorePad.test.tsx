@@ -174,7 +174,7 @@ describe('PlayerScorePad: the saved game', () => {
   it('numbers the players it adds after the highest saved id', () => {
     save({ players: [player(1000000, 'A'), player(1000001, 'B')], active: 0, started: false });
     render(<Pad />);
-    fireEvent.click(screen.getByRole('button', { name: 'More players' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add player' }));
     expect(saved().players.map((p) => p.id)).toEqual([1000000, 1000001, 1000002]);
   });
 
@@ -201,15 +201,15 @@ describe('PlayerScorePad: the setup', () => {
 
   it('adds a player named by their place, until the table is full', () => {
     render(<Pad max={3} />);
-    fireEvent.click(screen.getByRole('button', { name: 'More players' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add player' }));
     expect(nameValues()).toEqual([...FRESH, 'Player 3']);
-    expect(screen.getByRole('button', { name: 'More players' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Add player' })).not.toBeInTheDocument();
   });
 
   it('can add a player one short of the most', () => {
     save({ players: [player(1, 'A'), player(2, 'B'), player(3, 'C')], active: 0, started: false });
     render(<Pad max={4} />);
-    expect(screen.getByRole('button', { name: 'More players' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Add player' })).toBeEnabled();
   });
 
   it('renames a player, and keeps the new name', () => {
@@ -220,15 +220,15 @@ describe('PlayerScorePad: the setup', () => {
 
   it('counts the players with the stepper, fewer only above the least', () => {
     render(<Pad />);
-    expect(screen.getByRole('button', { name: 'Fewer players' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'More players' }));
-    expect(screen.getByRole('button', { name: 'Fewer players' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Remove player' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Add player' }));
+    expect(screen.getByRole('button', { name: 'Remove player' })).toBeEnabled();
   });
 
-  it('takes the last player away with Fewer players', () => {
+  it('takes the last player away with Remove player', () => {
     save({ players: [player(1, 'A'), player(2, ''), player(3, 'C')], active: 0, started: false });
     render(<Pad />);
-    fireEvent.click(screen.getByRole('button', { name: 'Fewer players' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove player' }));
     expect(nameValues()).toEqual(['A', '']);
   });
 

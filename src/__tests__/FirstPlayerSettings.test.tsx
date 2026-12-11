@@ -96,24 +96,24 @@ describe('the players menu', () => {
     save({ ...GOOD, players: 3, team: false });
     render(<FirstPlayerPicker />);
     open();
-    press('Fewer players');
+    press('Remove player');
     expect(players()).toBe(2);
-    expect(screen.getByRole('button', { name: 'Fewer players' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'More players' })).toBeEnabled();
-    for (let i = 0; i < 18; i++) press('More players');
+    expect(screen.queryByRole('button', { name: 'Remove player' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add player' })).toBeEnabled();
+    for (let i = 0; i < 18; i++) press('Add player');
     expect(players()).toBe(20);
-    expect(screen.getByRole('button', { name: 'More players' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Fewer players' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Add player' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove player' })).toBeEnabled();
   });
 
   it('keeps Fingers when a player leaves a table of 5, and drops it to the wheel past 5', () => {
     save({ ...GOOD, way: 'fingers', team: false, players: 5 });
     render(<FirstPlayerPicker />);
     open();
-    press('Fewer players');
+    press('Remove player');
     expect(saved()).toMatchObject({ way: 'fingers', players: 4 });
-    press('More players');
-    press('More players');
+    press('Add player');
+    press('Add player');
     expect(saved()).toMatchObject({ way: 'wheel', players: 6 });
   });
 
@@ -121,7 +121,7 @@ describe('the players menu', () => {
     render(<FirstPlayerPicker />);
     open();
     expect(screen.queryByText('Teams')).not.toBeInTheDocument();
-    press('More players');
+    press('Add player');
     fireEvent.keyDown(document, { key: 'Escape' });
     press(/Who: Individual/);
     press('Team');

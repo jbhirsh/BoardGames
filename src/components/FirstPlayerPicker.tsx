@@ -215,7 +215,6 @@ export default function FirstPlayerPicker({
                   ))}
               </ul>
               <PlayerNames
-                title={within ? 'Players on team' : 'Players'}
                 names={Array.from({ length: players }, (_, i) => names[i] ?? '')}
                 placeholder={(i) => playerName([], i)}
                 onRename={(i, value) => rename('names', i, value)}

@@ -180,8 +180,8 @@ describe('TokenPad, taking a player away', () => {
         <TokenPad game="love-letter" />
       </MemoryRouter>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'More players' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Fewer players' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add player' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove player' }));
     fireEvent.click(screen.getByRole('button', { name: 'Start' }));
     expect(screen.getByRole('group', { name: 'Player 1 has 0 of 6 tokens' })).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: /Player 3/ })).toBeNull();

@@ -79,8 +79,8 @@ describe('the three dropdown buttons', () => {
     choose(/Way to pick/, 'Fingers');
     expect(screen.getByText(/Everyone puts a finger down/)).toBeInTheDocument();
     press(/players\. Change/);
-    press('More players');
-    press('More players');
+    press('Add player');
+    press('Add player');
     expect(screen.queryByText(/Everyone puts a finger down/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Spin' })).toBeInTheDocument();
     press(/Way to pick/);
@@ -133,7 +133,6 @@ describe('the three dropdown buttons', () => {
     render(<FirstPlayerPicker rule={{ rule: 'Team Glad goes first.', page: 1, within: 'Team Glad' }} />);
     expect(screen.queryByRole('button', { name: /Who:/ })).not.toBeInTheDocument();
     press(/4 players on the team\. Change/);
-    expect(screen.getByText('Players on team')).toBeInTheDocument();
     expect(screen.queryByText('Teams')).not.toBeInTheDocument();
   });
 });
