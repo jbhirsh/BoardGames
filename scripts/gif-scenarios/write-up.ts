@@ -51,7 +51,7 @@ export default {
     await edit.waitFor();
     // Holds the opened sheet in shot for the viewer; the next click waits for its button itself.
     await page.waitForTimeout(800);
-    await gif.click(page, edit.getByRole('button', { name: 'Generate' }));
+    await gif.click(page, edit.getByRole('button', { name: 'Generate', exact: true }));
     const sheet = page.getByRole('dialog', { name: `Write-up: ${GAME}` });
     await sheet.waitFor();
     // The draft, and its check under the second section; then the first one's heading, renamed.

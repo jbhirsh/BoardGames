@@ -86,7 +86,7 @@ test("a card's trophy sits on its art's top left corner, and the cover pages to 
   await expect(page.getByRole('link', { name: 'Play Ticket to Ride' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Watch Ticket to Ride tutorial on YouTube' })).toHaveCount(0);
 
-  // The owner's pencil sits on the art's bottom-right corner.
+  // The owner's pencil sits on the art's top-right corner, opposite the trophy.
   await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
   await stubOperation(page, 'PendingSuggestions', () => ({ pendingSuggestions: [] }));
   await page.goto('/?c=want&v=grid');
@@ -94,7 +94,9 @@ test("a card's trophy sits on its art's top left corner, and the cover pages to 
   await edit.scrollIntoViewIfNeeded();
   await expect(page.getByRole('button', { name: /^Blood on the Clocktower: \d+ honors \(/ })).toBeVisible();
   const entryArt = (await page.getByRole('img', { name: 'Blood on the Clocktower box art' }).boundingBox())!;
-  expect(await middle(edit)).toBeGreaterThan(entryArt.y + entryArt.height / 2);
+  const pencil = (await edit.boundingBox())!;
+  expect(await middle(edit)).toBeLessThan(entryArt.y + entryArt.height / 2);
+  expect(pencil.x + pencil.width / 2).toBeGreaterThan(entryArt.x + entryArt.width / 2);
 });
 
 test('the bar along the bottom stays on screen, its buttons centred in it, and switches the lists', async ({
@@ -242,9 +244,11 @@ const atRest = (page: Page) =>
     )
     .toBe(0);
 
-const takesTaps44 = async (controls: Locator[]) => {
+/** `centred` for controls in a sheet: one left at its scroller's edge is measured short, cut off by the footer. */
+const takesTaps44 = async (controls: Locator[], { centred = false } = {}) => {
   for (const control of controls) {
-    await control.scrollIntoViewIfNeeded();
+    if (centred) await control.evaluate((el: Element) => el.scrollIntoView({ block: 'center' }));
+    else await control.scrollIntoViewIfNeeded();
     await atRest(control.page());
     const area = await tapArea(control);
     const name = await control.evaluate((el: Element) => el.getAttribute('aria-label') ?? el.textContent ?? '');
@@ -644,15 +648,18 @@ test("the owner's edit sheet rises from the bottom, and moving a wishlist game p
   const box = (await sheet.boundingBox())!;
   expect(Math.round(box.y + box.height)).toBe(page.viewportSize()!.height);
   expect(Math.round(box.width)).toBe(page.viewportSize()!.width);
-  await takesTaps44([
-    sheet.getByRole('button', { name: 'Delete game' }),
-    sheet.getByRole('button', { name: 'Save' }),
-    sheet.getByRole('button', { name: 'Close' }),
-    sheet.getByRole('radio', { name: 'Coming soon' }),
-    sheet.getByRole('button', { name: 'Generate', exact: true }),
-    sheet.getByRole('button', { name: 'Find' }),
-    sheet.getByRole('button', { name: /^BoardGameGeek/ }),
-  ]);
+  await takesTaps44(
+    [
+      sheet.getByRole('button', { name: 'Delete game' }),
+      sheet.getByRole('button', { name: 'Save' }),
+      sheet.getByRole('button', { name: 'Close' }),
+      sheet.getByRole('radio', { name: 'Coming soon' }),
+      sheet.getByRole('button', { name: 'Generate', exact: true }),
+      sheet.getByRole('button', { name: 'Find' }),
+      sheet.getByRole('button', { name: /^BoardGameGeek/ }),
+    ],
+    { centred: true },
+  );
   await sheet.getByRole('radio', { name: 'Coming soon' }).click();
   await sheet.getByLabel('Arrives').fill('2026-12-02');
   await sheet.getByRole('button', { name: 'Save' }).click();
@@ -774,7 +781,7 @@ test('the sheet’s Draft and Find pills are a thumb’s height each, in one col
   const edit = await writeUpOwner(page, (sections) => ({ publishWriteUp: sections }));
   const draft = edit.getByRole('button', { name: 'Generate', exact: true });
   const find = edit.getByRole('button', { name: 'Find' });
-  await takesTaps44([draft, find]);
+  await takesTaps44([draft, find], { centred: true });
   const [a, b] = [(await draft.boundingBox())!, (await find.boundingBox())!];
   expect(Math.round(a.x + a.width)).toBe(Math.round(b.x + b.width));
   expect(a.y).toBeLessThan(b.y);
