@@ -130,7 +130,7 @@ export const cardTitleLayoutClass = 'col-start-2 row-start-1';
 export const cardInfoLayoutClass = 'col-start-2 row-start-2 flex min-w-0 flex-col justify-between self-stretch';
 export const cardArtLayoutClass = 'group/art relative col-start-1 row-span-2 row-start-1 w-(--corner-art) self-start';
 /** The award trophy, on the art's top-left corner. */
-export const cardAwardCornerClass = 'absolute -top-2.5 -left-2 z-20 rounded-full bg-surface empty:hidden';
+export const cardAwardCornerClass = 'absolute -top-2 -left-1.5 z-20 rounded-full bg-surface empty:hidden';
 
 export const cardBodyClass = 'row-2 px-4.5 pt-3 pb-2';
 /** A card's description. */

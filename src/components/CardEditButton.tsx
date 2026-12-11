@@ -18,7 +18,7 @@ export default function CardEditButton({ name, target }: { name: string; target:
     <>
       <button
         type="button"
-        className="absolute -top-2.5 -right-2 z-30 grid size-7 cursor-pointer place-items-center rounded-full border border-border bg-surface text-text2 shadow-(--shadow-md) after:absolute after:-inset-x-2.25 after:-top-2.25 after:-bottom-4.25 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue can-hover:hover:border-border-hover can-hover:hover:bg-bg2 can-hover:hover:text-text"
+        className="absolute -top-2 -right-1.5 z-30 grid size-6 cursor-pointer place-items-center rounded-full border border-border bg-surface text-text2 shadow-(--shadow-md) after:absolute after:-inset-x-2.25 after:-top-2.25 after:-bottom-4.25 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue can-hover:hover:border-border-hover can-hover:hover:bg-bg2 can-hover:hover:text-text"
         aria-label={`Edit ${name}`}
         title={`Edit ${name}`}
         aria-haspopup="dialog"
