@@ -166,9 +166,7 @@ export function AwardsSection({ awards = [] }: { awards?: Award[] }) {
 function Trophy({ count, iconOnly }: { count: number; iconOnly: boolean }) {
   return (
     <>
-      <span className="text-[12px] leading-none" aria-hidden="true">
-        🏆
-      </span>
+      <RosetteIcon />
       {!iconOnly && <span className="tabular-nums">{count}</span>}
     </>
   );

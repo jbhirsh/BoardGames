@@ -112,7 +112,7 @@ export default function SuggestForm() {
           placeholder="e.g. Great with six people"
         />
       </div>
-      <div className={formActionsClass}>
+      <div className={`${formActionsClass} justify-center`}>
         <button type="submit" className={submitClass} disabled={status.kind === 'sending'}>
           {status.kind === 'sending' ? 'Sending…' : 'Send suggestion'}
         </button>

@@ -19,7 +19,7 @@ describe('AwardsBadge', () => {
   it('shows just the trophy and the count, with the full wording for assistive tech', () => {
     render(<AwardsBadge itemName="One Win" awards={[awards[0]]} />);
     const btn = screen.getByRole('button', { name: 'One Win: 1 award, show which' });
-    expect(btn).toHaveTextContent(/🏆\s*1$/);
+    expect(btn).toHaveTextContent(/^1$/);
     expect(btn).not.toHaveTextContent('award');
     expect(btn).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('group')).not.toBeInTheDocument();
@@ -45,7 +45,7 @@ describe('AwardsBadge', () => {
 
     it('keeps the trophy for wins', () => {
       render(<AwardsBadge itemName="One Win" awards={[awards[0]]} sticker />);
-      expect(screen.getByRole('button', { name: 'One Win: 1 award, show which' })).toHaveTextContent(/🏆\s*1$/);
+      expect(screen.getByRole('button', { name: 'One Win: 1 award, show which' })).toHaveTextContent(/^1$/);
     });
 
     it("takes a 44px tap on a phone and the pills' own area from sm: up", () => {
