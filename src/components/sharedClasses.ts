@@ -240,9 +240,7 @@ export const toolButtonClass =
 export const HEADER_PILLS = {
   '--color-tag-border': 'color-mix(in srgb, var(--color-text) 16%, transparent)',
   '--color-bg2': 'transparent',
-  '--color-gold': '#f2c94c',
-  '--color-ok-fg': '#4ade80',
-  '--color-error-fg': '#ff6b6b',
+  '--color-gold': 'var(--pill-gold, #f2c94c)',
 } as CSSProperties;
 
 /** Accent colours turn to the ink too: the app's blue is about 1.7:1 on a light tint. */
@@ -263,6 +261,9 @@ export const INK: Record<'dark' | 'light', Record<string, string>> = {
     '--color-blue-fill': '#000000',
     '--color-blue-fill-hover': '#000000',
     '--color-gold': '#000000',
+    '--pill-gold': '#8a6500',
+    '--color-ok-fg': '#15803d',
+    '--color-error-fg': '#b91c1c',
     '--color-on-fill': '#ffffff',
   },
   light: {
@@ -281,6 +282,9 @@ export const INK: Record<'dark' | 'light', Record<string, string>> = {
     '--color-blue-fill': '#ffffff',
     '--color-blue-fill-hover': '#ffffff',
     '--color-gold': '#ffffff',
+    '--pill-gold': '#f2c94c',
+    '--color-ok-fg': '#4ade80',
+    '--color-error-fg': '#ff6b6b',
     '--color-on-fill': '#000000',
   },
 };

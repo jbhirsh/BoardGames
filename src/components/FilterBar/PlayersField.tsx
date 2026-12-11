@@ -21,7 +21,7 @@ export default function PlayersField({ className }: { className?: string }) {
         <PlayersInput
           id={id}
           onOpen={pad.onOpen}
-          className="ml-1 h-full w-8 bg-transparent p-0 text-center font-semibold text-blue outline-none placeholder:font-semibold placeholder:text-blue"
+          className="ml-2 h-full w-8 bg-transparent p-0 text-center font-semibold text-blue outline-none placeholder:font-semibold placeholder:text-blue"
         />
       </label>
       {pad.open && <NumberPad />}
