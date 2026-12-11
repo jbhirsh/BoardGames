@@ -297,7 +297,7 @@ test("a score pad's and the rules page's small controls take taps 44px each way"
   await page.goto('/score/7-wonders');
   await takesTaps44([
     page.getByRole('link', { name: /^← Back$/ }),
-    page.getByRole('button', { name: 'More players' }),
+    page.getByRole('button', { name: 'Add player' }),
     page.getByRole('button', { name: 'Start' }),
   ]);
   await page.getByRole('button', { name: 'Start' }).click();
@@ -305,7 +305,7 @@ test("a score pad's and the rules page's small controls take taps 44px each way"
   await takesTaps44([page.getByRole('button', { name: /^Player 1 / }), page.getByRole('button', { name: 'New game' })]);
   await page.goto('/score/love-letter');
   await takesTaps44([
-    page.getByRole('button', { name: 'More players' }),
+    page.getByRole('button', { name: 'Add player' }),
     page.getByRole('button', { name: 'Start' }),
     page.getByRole('button', { name: 'Scoring Rules' }),
   ]);

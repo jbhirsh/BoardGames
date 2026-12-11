@@ -35,7 +35,7 @@ describe('PlayerNames', () => {
     expect(onRename).toHaveBeenCalledWith(1, 'Ben');
   });
 
-  it('counts the players with a stepper only when the pad allows them', () => {
+  it('adds and removes a player only when the pad allows it', () => {
     const { rerender } = render(<PlayerNames names={names} placeholder={placeholder} onRename={vi.fn()} />);
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     const onAdd = vi.fn();
@@ -43,22 +43,21 @@ describe('PlayerNames', () => {
     rerender(
       <PlayerNames names={names} placeholder={placeholder} onRename={vi.fn()} onAdd={onAdd} onRemove={onRemove} />,
     );
-    expect(screen.getByText('3')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'More players' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add player' }));
     expect(onAdd).toHaveBeenCalledOnce();
-    // Fewer takes the last player, whoever they are.
-    fireEvent.click(screen.getByRole('button', { name: 'Fewer players' }));
+    // The − sits on the last name and takes that player away.
+    fireEvent.click(screen.getByRole('button', { name: 'Remove player' }));
     expect(onRemove).toHaveBeenCalledWith(2);
   });
 
-  it('disables the end of the range the table has reached', () => {
+  it('hides the end of the range the table has reached', () => {
     const { rerender } = render(
       <PlayerNames names={names} placeholder={placeholder} onRename={vi.fn()} onAdd={vi.fn()} />,
     );
-    expect(screen.getByRole('button', { name: 'Fewer players' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'More players' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Remove player' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add player' })).toBeEnabled();
     rerender(<PlayerNames names={names} placeholder={placeholder} onRename={vi.fn()} onRemove={vi.fn()} />);
-    expect(screen.getByRole('button', { name: 'More players' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Fewer players' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Add player' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove player' })).toBeEnabled();
   });
 });

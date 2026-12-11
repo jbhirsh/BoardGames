@@ -29,8 +29,8 @@ async function saveCount(page: Page, key: string, players: number): Promise<void
 async function openLoveLetter(page: Page, taps: string[]): Promise<void> {
   await page.goto('/score/love-letter');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await page.getByRole('button', { name: 'More players' }).click();
-  await page.getByRole('button', { name: 'More players' }).click();
+  await page.getByRole('button', { name: 'Add player' }).click();
+  await page.getByRole('button', { name: 'Add player' }).click();
   for (const [i, name] of ['Ana', 'Ben', 'Cy', 'Di'].entries())
     await page.getByLabel(`Player ${i + 1} name`).fill(name);
   await page.getByRole('button', { name: 'Start' }).click();
@@ -577,7 +577,7 @@ group('TOOLS', [
     open: async (page) => {
       await pickerWay(page);
       await page.getByRole('button', { name: /players.*Change/ }).click();
-      await expect(page.getByRole('button', { name: 'More players' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Add player' })).toBeVisible();
     },
   },
   { name: 'picker-potato', open: (page) => pickerWay(page, 'Hot potato') },
@@ -1475,7 +1475,7 @@ group('MORE', [
     open: async (page) => {
       await page.goto('/score/love-letter');
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-      await page.getByRole('button', { name: 'More players' }).click();
+      await page.getByRole('button', { name: 'Add player' }).click();
       await page.getByLabel('Player 1 name').fill('Ana');
     },
   },

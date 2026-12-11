@@ -738,13 +738,13 @@ describe('the round-by-round pad', () => {
 
   it('adds and removes players only at the setup, and names them', () => {
     renderPage('/score/card-deck/rummy', {}, { start: false });
-    click('More players');
+    click('Add player');
     fireEvent.change(screen.getByLabelText('Player 3 name'), { target: { value: 'Cy' } });
-    click('Fewer players');
+    click('Remove player');
     fireEvent.change(screen.getByLabelText('Player 2 name'), { target: { value: 'Cy' } });
     expect(screen.getAllByRole('textbox').map((t) => (t as HTMLInputElement).value)).toEqual(['Player 1', 'Cy']);
     click('Start');
-    expect(screen.queryByRole('button', { name: 'More players' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add player' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Remove/ })).not.toBeInTheDocument();
     click('Cy', group('Who went out?'));
     click('Add hand 1');
@@ -1065,24 +1065,24 @@ describe('Love Letter', () => {
     expect(screen.getByLabelText('Player 1 name')).toHaveValue('');
     expect(screen.getByLabelText('Player 1 name')).toHaveAttribute('placeholder', 'Player 1');
     expect(screen.queryByLabelText('Player 3 name')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Fewer players' })).toBeDisabled();
-    for (let n = 3; n <= 6; n++) click('More players');
+    expect(screen.queryByRole('button', { name: 'Remove player' })).not.toBeInTheDocument();
+    for (let n = 3; n <= 6; n++) click('Add player');
     expect(screen.getByLabelText('Player 6 name')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'More players' })).toBeDisabled();
-    click('Fewer players');
+    expect(screen.queryByRole('button', { name: 'Add player' })).not.toBeInTheDocument();
+    click('Remove player');
     expect(screen.queryByLabelText('Player 6 name')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'More players' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Add player' })).toBeEnabled();
   });
 
   it('sets the tokens to win by the players, locks the players on Start, and ends there', () => {
     renderPage('/score/love-letter');
-    click('More players');
-    click('More players');
+    click('Add player');
+    click('Add player');
     typeNames(['Dana', 'Sam']);
     save();
     // Saved: names are text, no way to add or remove, and a heart a token to win (4 players).
     expect(screen.queryByLabelText('Player 1 name')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'More players' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add player' })).not.toBeInTheDocument();
     expect(tokenOf('Dana')).toHaveAccessibleName('Dana has 0 of 4 tokens');
     give('Dana');
     give('Dana');
@@ -1142,13 +1142,13 @@ describe('Love Letter', () => {
 
   it('takes the last player away before Start, down to two', () => {
     renderPage('/score/love-letter');
-    click('More players');
+    click('Add player');
     typeNames(['Ana', 'Ben', 'Cy']);
-    click('Fewer players');
+    click('Remove player');
     expect(screen.getByLabelText('Player 1 name')).toHaveValue('Ana');
     expect(screen.getByLabelText('Player 2 name')).toHaveValue('Ben');
     expect(screen.queryByLabelText('Player 3 name')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Fewer players' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Remove player' })).not.toBeInTheDocument();
   });
 
   it('asks before New game once a game has begun, even one that is over, but not before it has begun', () => {
