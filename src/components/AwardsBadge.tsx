@@ -166,9 +166,7 @@ export function AwardsSection({ awards = [] }: { awards?: Award[] }) {
 function Trophy({ count, iconOnly }: { count: number; iconOnly: boolean }) {
   return (
     <>
-      <span className="text-[12px] leading-none" aria-hidden="true">
-        🏆
-      </span>
+      <RosetteIcon />
       {!iconOnly && <span className="tabular-nums">{count}</span>}
     </>
   );
@@ -215,8 +213,8 @@ export default function AwardsBadge({ itemName, awards = [], sticker = false, ic
   if (awards.length === 0) return null;
   const rest = honoursSummary(others);
   const tap = sticker ? stickerTapClass : pillTapClass;
-  // On a card's art the trophy or rosette alone is a 28px circle, the size of the owner's pencil beside it.
-  const shape = sticker && iconOnly ? 'size-7 justify-center rounded-full border p-0' : pillShapeClass;
+  // On a card's art the rosette alone is a 24px circle, the size of the owner's pencil beside it.
+  const shape = sticker && iconOnly ? 'size-6 justify-center rounded-full border p-0' : pillShapeClass;
   if (wins.length === 0) {
     // A rosette and the count, as small as the trophy, so a row's badges
     // keep to its description's width (#324); the name carries the count it
