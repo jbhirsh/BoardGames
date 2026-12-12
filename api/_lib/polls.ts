@@ -1,3 +1,5 @@
+import { timeLabel } from './timeLabel.js';
+
 // What a game night poll's (#291) inputs must look like, as pure functions
 // and patterns, so the resolver (api/_resolvers/polls.ts) and its tests
 // share one definition: the link's id, a game's key within a poll, a title,
@@ -32,14 +34,8 @@ export function cleanTitle(raw: string): string {
 /** "2–4", or "2" when the range is one number. */
 export const playersText = (min: number, max: number): string => (min === max ? `${min}` : `${min}–${max}`);
 
-/** "45 min", or "1 hr 30 min" past an hour, or "" when unknown (0). */
-export function timeText(mins: number): string {
-  if (mins <= 0) return '';
-  if (mins < 60) return `${mins} min`;
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return m === 0 ? `${h} hr` : `${h} hr ${m} min`;
-}
+/** A poll game's time as the collection's cards say it ("45 min", "1.5 hrs"), or "" when unknown (0). */
+export const timeText = (mins: number): string => timeLabel(0, mins);
 
 /** An added game's key from its BoardGameGeek id. */
 export const bggKey = (id: number): string => `bgg:${id}`;

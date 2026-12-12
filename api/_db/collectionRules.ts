@@ -91,7 +91,7 @@ export type CollectionGame = z.infer<typeof game>;
 type SubGame = z.infer<typeof subGame>;
 type Table = Pick<SubGame, 'players' | 'minPlayers' | 'maxPlayers' | 'dur' | 'minutes'>;
 
-const numbers = (s: string) => (s.match(/\d+/g) ?? []).map(Number);
+const numbers = (s: string) => (s.match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
 
 /** A check that adds `label: what` to `problems` when it fails, and answers whether it held. */
 const checker =
@@ -113,9 +113,17 @@ function tableProblems(t: Table, label: string): string[] {
   say(t.maxPlayers >= t.minPlayers, 'the most players is at least the fewest');
   say(t.minutes > 0, 'its minutes are above 0');
   // The card's time ends at `minutes`, the number the sorts and filters use.
-  if (say(/^\d+(–\d+)? (min|hrs?)$/.test(t.dur), `its time "${t.dur}" reads like "30–45 min" or "2–4 hrs"`)) {
-    const top = numbers(t.dur).at(-1)!;
-    say((t.dur.endsWith('min') ? top : top * 60) === t.minutes, `its time "${t.dur}" ends at its minutes`);
+  // Minutes under an hour, hours once the whole time is an hour or more (api/_lib/timeLabel.ts).
+  if (
+    say(
+      /^\d+(\.\d+)?(–\d+(\.\d+)?)? (min|hrs?)$/.test(t.dur),
+      `its time "${t.dur}" reads like "30–45 min" or "1.5 hrs"`,
+    )
+  ) {
+    const inHours = /hrs?$/.test(t.dur);
+    const nums = numbers(t.dur);
+    say(Math.round(nums.at(-1)! * (inHours ? 60 : 1)) === t.minutes, `its time "${t.dur}" ends at its minutes`);
+    say(inHours ? nums[0] >= 1 : nums[0] < 60, `its time "${t.dur}" is in hours from an hour up, and in minutes below`);
   }
   // The card's players start at the fewest; an open-ended count ("2+") is 99 at most.
   if (say(/^\d+(–\d+)?\+?$/.test(t.players), `its players "${t.players}" read like "2–4" or "2+"`)) {

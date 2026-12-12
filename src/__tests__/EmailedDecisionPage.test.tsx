@@ -86,7 +86,7 @@ describe('EmailedDecisionPage', () => {
     expect(screen.getByText('Robin', { selector: 'strong' }).parentElement).toHaveTextContent(/^Suggested by Robin$/);
     expect(screen.getByRole('blockquote')).toHaveTextContent('“Spooky”');
     expect(screen.getByText('Investigate Arkham.')).toBeInTheDocument();
-    expect(screen.getByText('1–8 players · 240 min')).toBeInTheDocument();
+    expect(screen.getByText('1–8 players · 4 hrs')).toBeInTheDocument();
     expect(
       within(screen.getByRole('list', { name: 'Keywords' }))
         .getAllByRole('listitem')

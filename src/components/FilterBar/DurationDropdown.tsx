@@ -4,6 +4,7 @@ import { DurationOptions } from './FilterOptions';
 import { TimeOptionIcon } from '../KeywordIcon';
 import type { PillProps } from './pillProps';
 import { parseSearch } from '../../utils/searchQuery';
+import { timeLabel } from '../../utils/timeLabel';
 
 export default function DurationDropdown({ isOpen, onToggle, fill, className, panelClass }: PillProps) {
   const { state } = useFilter();
@@ -17,13 +18,13 @@ export default function DurationDropdown({ isOpen, onToggle, fill, className, pa
         <span className="inline-flex items-center">
           <span className="font-semibold text-text">Time</span>
           {named > 0 ? (
-            <span className="ml-3 font-semibold text-blue">{`${named} min`}</span>
+            <span className="ml-3 font-semibold text-blue">{timeLabel(0, named)}</span>
           ) : state.duration === 'all' ? (
             <span className="ml-3 font-semibold text-blue">Any</span>
           ) : (
             <span className="ml-3 inline-flex items-center gap-1.5 font-semibold text-blue">
               <TimeOptionIcon value={state.duration} className="size-3.5 shrink-0 translate-y-px" />
-              {`${state.duration} min`}
+              {timeLabel(0, state.duration)}
             </span>
           )}
         </span>

@@ -3,6 +3,7 @@ import { KW } from '../data/keywords';
 import type { PreviewDetails } from '../utils/lookupNotice';
 import { adminMutedClass } from './formClasses';
 import { cardMoreClass } from './sharedClasses';
+import { timeLabel } from '../utils/timeLabel';
 
 const playersText = (min: number, max: number) => (min === max ? `${min}` : max >= 99 ? `${min}+` : `${min}–${max}`);
 
@@ -31,7 +32,7 @@ export default function PreviewCard({
   const [moreOpen, setMoreOpen] = useState(false);
   const descId = useId();
   const facts = [`${playersText(details.min, details.max)} ${details.max === 1 ? 'player' : 'players'}`];
-  if (details.mins > 0) facts.push(`${details.mins} min`);
+  if (details.mins > 0) facts.push(timeLabel(0, details.mins));
   return (
     <div
       className={`flex items-start gap-3 rounded-lg border border-border p-3 ${queued ? 'bg-bg2' : 'bg-surface'} ${className ?? (queued ? 'mt-0.5' : 'mt-3.5')}`}

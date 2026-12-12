@@ -17,6 +17,7 @@ import { useDialogFocus } from '../hooks/useDialogFocus';
 import { useScrollLock } from '../hooks/useScrollLock';
 import { DiceIcon } from './Icons';
 import { phoneActionClass, pickButtonClass, pickHeaderClass } from './sharedClasses';
+import { timeLabel } from '../utils/timeLabel';
 
 // The pick's filled button, View rules.
 const viewRulesClass =
@@ -33,7 +34,7 @@ function whyLine(state: FilterState, poolSize: number): string {
   const fits = [
     table.players > 0 ? playersLabel(table.players) : null,
     table.exactMins
-      ? `${table.exactMins} min`
+      ? timeLabel(0, table.exactMins)
       : table.duration !== 'all'
         ? DUR_LABELS[table.duration].toLowerCase()
         : null,
