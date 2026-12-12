@@ -709,10 +709,10 @@ describe('the score page picks only its own pad', () => {
   it('draws 7 Wonders science on its own page and on no other', () => {
     const { unmount } = page('7-wonders');
     startPad();
-    expect(screen.getByText('Science (Green)')).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Science (Green)' })).toBeInTheDocument();
     unmount();
     page('taboo');
-    expect(screen.queryByText('Science (Green)')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Science (Green)' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
   });
 });

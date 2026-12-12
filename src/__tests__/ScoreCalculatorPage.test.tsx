@@ -397,7 +397,7 @@ describe('ScoreCalculatorPage', () => {
     }
     expect(box('Treasury')).toHaveAccessibleDescription('coins = 0 VP');
     for (const name of ['tablets', 'compasses', 'gears']) {
-      expect(box(name)).toHaveAccessibleDescription('symbols = 0 VP');
+      expect(box(name)).toHaveAccessibleDescription('= 0 VP');
     }
 
     fireEvent.change(box('Treasury'), { target: { value: '11' } });
@@ -408,7 +408,7 @@ describe('ScoreCalculatorPage', () => {
     fireEvent.change(box('tablets'), { target: { value: '3' } });
     fireEvent.change(box('gears'), { target: { value: '1' } });
     // 3² + 1² = 10, and no full set.
-    expect(box('gears')).toHaveAccessibleDescription('symbols = 10 VP');
+    expect(box('gears')).toHaveAccessibleDescription('= 10 VP');
     expect(screen.getByText('= 10 VP')).toBeInTheDocument();
   });
 
@@ -420,12 +420,12 @@ describe('ScoreCalculatorPage', () => {
     expect(unitIn(box('Treasury'))).toHaveTextContent('coins');
     // Treasury's points sit in its label, beside the name, yet out of the box's name.
     expect((box('Treasury') as HTMLInputElement).labels![0]).toHaveTextContent('Treasury= 0 VP');
-    // The icons say which symbol; the unit is said once, on the label line.
+    // The icons say which symbol, so no unit is said; the points are at the row's right.
     for (const name of ['tablets', 'compasses', 'gears']) expect(unitIn(box(name))).toBeNull();
-    const scienceLabel = container.querySelector('.sc-science-section > .sc-label');
-    expect(scienceLabel).toHaveTextContent('Science (Green)symbols · = 0 VP');
+    const scienceVP = container.querySelector('.sc-science-section > #sc-science-vp');
+    expect(scienceVP).toHaveTextContent('= 0 VP');
     fireEvent.change(box('tablets'), { target: { value: '2' } });
-    expect(scienceLabel).toHaveTextContent('symbols · = 4 VP');
+    expect(scienceVP).toHaveTextContent('= 4 VP');
   });
 
   it("sets a box's score and unit as one line, the input as wide as the score", () => {

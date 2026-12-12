@@ -1,4 +1,3 @@
-import { tapTargetClass } from './sharedClasses';
 import { nameInputClass } from './scorePadClasses';
 
 interface Props {
@@ -43,7 +42,7 @@ export default function PlayerNames({ names, placeholder, label = placeholder, o
               type="button"
               aria-label="Remove player"
               onClick={() => onRemove(last)}
-              className={`${tapTargetClass} absolute top-1/2 right-2 flex size-6 -translate-y-1/2 items-center justify-center rounded-full bg-bg2 text-[16px] leading-none text-text2`}
+              className={`absolute top-1/2 right-2 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-bg2 text-[16px] leading-none text-text2 after:absolute after:inset-[min(0px,calc(50%-22px))] after:content-[''] can-hover:hover:bg-bg3 can-hover:hover:text-text`}
             >
               −
             </button>
@@ -55,7 +54,7 @@ export default function PlayerNames({ names, placeholder, label = placeholder, o
           type="button"
           aria-label="Add player"
           onClick={onAdd}
-          className={`${nameInputClass} flex w-full items-center justify-center border-dashed text-[16px] text-text2`}
+          className={`${nameInputClass} flex w-full cursor-pointer items-center justify-center border-dashed text-[16px] text-text2 can-hover:hover:border-blue can-hover:hover:text-blue`}
         >
           +
         </button>

@@ -217,7 +217,7 @@ for (const [width, height] of [
 
     await expect(field('Wonder')).toHaveAccessibleDescription('VP');
     await expect(field('Treasury')).toHaveAccessibleDescription('coins = 0 VP');
-    await expect(field('tablets')).toHaveAccessibleDescription('symbols = 0 VP');
+    await expect(field('tablets')).toHaveAccessibleDescription('= 0 VP');
     await expect(field('Treasury')).toHaveAttribute('inputmode', 'numeric');
     // Where the rows under each converted field sit on the page.
     const rows = async () =>
@@ -239,7 +239,7 @@ for (const [width, height] of [
     await expect(page.getByText('= 3 VP', { exact: true })).toBeVisible();
     await expect(page.getByText('= 21 VP', { exact: true })).toBeVisible();
     await expect(field('Treasury')).toHaveAccessibleDescription('coins = 3 VP');
-    await expect(field('gears')).toHaveAccessibleDescription('symbols = 21 VP');
+    await expect(field('gears')).toHaveAccessibleDescription('= 21 VP');
     // -1 + 3 + 7 + 14 + 21
     await expect(page.getByText('44 VP', { exact: true })).toBeVisible();
 
@@ -252,17 +252,12 @@ for (const [width, height] of [
     );
     expect(onOrUnder(coinsVP, treasury), "Treasury's points on its label line").toBe(true);
     expect(coinsVP.x + coinsVP.width).toBeLessThanOrEqual(coinsBox.x);
-    // Science says its unit once, with its points, on its label line, above the boxes.
-    const [science, unit, scienceVP, tablets] = await boxesOf(
-      page.getByText('Science (Green)', { exact: true }),
-      page.getByText('symbols', { exact: true }),
-      page.getByText('= 21 VP', { exact: true }),
-      field('tablets'),
+    // Science is its three symbols' boxes on the left and its points at the right edge, on their line.
+    const [scienceVP, gears] = await boxesOf(page.getByText('= 21 VP', { exact: true }), field('gears'));
+    // The points end at the boxes' right edge or beyond it: on the row's right, or on the narrowest phones under the boxes.
+    expect(scienceVP.x + scienceVP.width, 'the science points at the right edge').toBeGreaterThan(
+      gears.x + gears.width - 2,
     );
-    expect(onOrUnder(unit, science), 'the science unit on its label line').toBe(true);
-    expect(Math.abs(scienceVP.y - unit.y), 'the science points beside the unit').toBeLessThanOrEqual(1);
-    expect(scienceVP.x).toBeGreaterThan(unit.x + unit.width);
-    expect(scienceVP.y + scienceVP.height).toBeLessThanOrEqual(tablets.y);
     // Nothing moved as the points grew from 0.
     expect(await rows()).toEqual(before);
     // The page doesn't pan.

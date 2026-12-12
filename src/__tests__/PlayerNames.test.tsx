@@ -61,3 +61,12 @@ describe('PlayerNames', () => {
     expect(screen.getByRole('button', { name: 'Remove player' })).toBeEnabled();
   });
 });
+
+describe('PlayerNames: the − button', () => {
+  it('is a pointer with a 44px tap area at every width, not only a phone’s', () => {
+    render(<PlayerNames names={['A', 'B', 'C']} placeholder={placeholder} onRename={vi.fn()} onRemove={vi.fn()} />);
+    const remove = screen.getByRole('button', { name: 'Remove player' });
+    expect(remove).toHaveClass('cursor-pointer', 'after:absolute');
+    expect(remove.className).not.toContain('max-sm:after');
+  });
+});

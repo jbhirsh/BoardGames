@@ -52,7 +52,7 @@ export default function ScoreInput({
   const input = (
     <input
       id={id}
-      className={unit ? fieldInputClass : `${numberInputClass} ${width}`}
+      className={`${unit ? fieldInputClass : `${numberInputClass} ${width}`} focus:placeholder:opacity-0`}
       type="number"
       inputMode={negative ? undefined : 'numeric'}
       pattern={negative ? undefined : '[0-9]*'}
