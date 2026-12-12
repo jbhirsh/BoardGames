@@ -52,6 +52,7 @@ export function VoteCount({ count }: { count: number }) {
   return (
     <span className={`${metaClass} whitespace-nowrap text-vote`}>
       <VoteHeartIcon filled size={12} /> {count}
+      <span className="sr-only">{count === 1 ? 'vote' : 'votes'}</span>
     </span>
   );
 }

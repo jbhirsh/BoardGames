@@ -55,6 +55,13 @@ describe('searching by what the parser understood', () => {
     expect(names('classic strategy')).toEqual(['Medium Game']);
   });
 
+  it('also finds a game that says the keyword word, without carrying the keyword', () => {
+    // Quick Game's description says "fast-paced" and its name "Quick", but it has no quick-play keyword.
+    expect(names('quick')).toEqual(['Quick Game']);
+    expect(names('classic')).toEqual(['Medium Game']);
+    expect(names('cooperative')).toEqual(['Long Game']);
+  });
+
   it('finds games whose players range includes the count', () => {
     expect(names('5 players').sort()).toEqual(['Long Game', 'Medium Game']);
     expect(names('for 2')).toEqual(['Long Game', 'Quick Game']);

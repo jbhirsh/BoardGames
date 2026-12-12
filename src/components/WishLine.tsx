@@ -60,7 +60,7 @@ function WishLine({
       name={item.name}
       headingLevel={headingLevel}
       meta={
-        item.players || item.dur ? (
+        item.players || item.dur || voteCount > 0 ? (
           <LineMeta
             votes={voteCount}
             players={item.players}

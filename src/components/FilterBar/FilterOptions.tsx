@@ -79,9 +79,9 @@ export function PlayersInput({ className, id, onOpen }: { className: string; id?
       value={n === 0 ? '' : String(n)}
       onFocus={(e) => {
         e.currentTarget.select();
-        onOpen?.();
+        if (named === 0) onOpen?.();
       }}
-      onClick={onOpen}
+      onClick={named === 0 ? onOpen : undefined}
       onChange={(e) => {
         if (named > 0) return;
         const digits = e.target.value.replace(/\D/g, '');
