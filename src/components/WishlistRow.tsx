@@ -63,6 +63,7 @@ function WishlistRow({
           edit={<CardEditButton name={item.name} target={() => fromWishlist(item)} />}
           players={item.players}
           dur={item.dur}
+          votes={voteCount}
           mins={item.mins}
           short={withNeeds(item.short ?? shortDesc(item.desc), needsBase(item), owned)}
           kw={item.kw}

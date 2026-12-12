@@ -90,7 +90,8 @@ describe('WishLine, closed', () => {
     const onVote = vi.fn();
     closed(bare, onVote);
     const heart = screen.getByRole('button', { name: `Vote for ${bare.name} (2 votes)` });
-    expect(heart).toHaveTextContent('2');
+    expect(heart).toHaveTextContent(/^$/);
+    expect(screen.getByTestId('wishlist-item')).toHaveTextContent('2');
     fireEvent.click(heart);
     expect(onVote).toHaveBeenCalledWith(bare.id);
     expect(screen.queryByRole('dialog')).toBeNull();

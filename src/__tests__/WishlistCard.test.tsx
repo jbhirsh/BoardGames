@@ -111,7 +111,8 @@ describe('WishlistCard', () => {
     const onVote = vi.fn();
     const { unmount } = renderCard({ onVote, voteCount: 3 });
     const btn = screen.getByRole('button', { name: 'Vote for Test Wishlist Game (3 votes)' });
-    expect(btn).toHaveTextContent('3');
+    expect(btn).toHaveTextContent(/^$/);
+    expect(screen.getByTestId('wishlist-item')).toHaveTextContent('3');
     fireEvent.click(btn);
     expect(onVote).toHaveBeenCalledOnce();
     expect(onVote).toHaveBeenCalledWith('test-wishlist-game');

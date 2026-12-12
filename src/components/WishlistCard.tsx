@@ -53,6 +53,7 @@ function WishlistCard({
       dur={item.dur}
       difficulty={<DifficultyMeta item={item} bars />}
       keywords={item.kw}
+      votes={voteCount}
       art={item.img}
       awards={item.awards}
       pager={pager}

@@ -1,6 +1,6 @@
 import type { MouseEvent } from 'react';
 import { VoteHeartIcon } from './Icons';
-import { tapTargetClass } from './sharedClasses';
+import { metaClass, tapTargetClass } from './sharedClasses';
 
 interface Props {
   itemName: string;
@@ -14,7 +14,7 @@ interface Props {
 }
 
 const baseClass =
-  'inline-flex h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-full border px-1.5 text-[12px] font-bold tabular-nums [transition:background_0.15s,border-color_0.15s,color_0.15s] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex h-6 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border [transition:background_0.15s,border-color_0.15s,color_0.15s] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-not-allowed disabled:opacity-50';
 // Over the art the pill is backed with the card's surface so it reads on any cover.
 const placeClass = {
   art: 'bg-surface/90 backdrop-blur-[4px]',
@@ -22,9 +22,10 @@ const placeClass = {
 } as const;
 
 /**
- * A wishlist game's vote: a small empty heart, and the count once there is
- * one; filled once this viewer has voted. Drawn 24px, with a
- * 44px tap area on a phone (tapTargetClass). Named as the Vote button was
+ * A wishlist game's vote: a small empty heart, filled once this viewer has
+ * voted. Always 32 by 24, as the arrow beside it, so the column doesn't
+ * zigzag; the count is in the facts line (VoteCount). A 44px tap area on a
+ * phone (tapTargetClass). Named as the Vote button was
  * ("Vote for X (3 votes)"), so a voice-control user can say what they see.
  */
 export default function VoteHeart({ itemName, voteCount, voted, onClick, disabled, where, className = '' }: Props) {
@@ -38,8 +39,19 @@ export default function VoteHeart({ itemName, voteCount, voted, onClick, disable
       onClick={onClick}
       disabled={disabled}
     >
-      <VoteHeartIcon filled={voted} />
-      {voteCount > 0 && <span>{voteCount}</span>}
+      <span className="-translate-y-px">
+        <VoteHeartIcon filled={voted} />
+      </span>
     </button>
+  );
+}
+
+/** The votes among a game's facts, after its time: a small red heart and the count; nothing while there are none. */
+export function VoteCount({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <span className={`${metaClass} whitespace-nowrap text-vote`}>
+      <VoteHeartIcon filled size={12} /> {count}
+    </span>
   );
 }

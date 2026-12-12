@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import VoteHeart from '../components/VoteHeart';
+import VoteHeart, { VoteCount } from '../components/VoteHeart';
 
 const base = { itemName: 'Splendor', voteCount: 0, voted: false, onClick: () => {}, where: 'line' as const };
 
@@ -12,11 +12,18 @@ describe('VoteHeart', () => {
     expect(heart).toHaveTextContent(/^$/);
   });
 
-  it('shows the count, with the name in the singular for one vote', () => {
+  it('names the count, in the singular for one vote, and draws none inside the button', () => {
     const { rerender } = render(<VoteHeart {...base} voteCount={1} />);
-    expect(screen.getByRole('button', { name: 'Vote for Splendor (1 vote)' })).toHaveTextContent('1');
+    expect(screen.getByRole('button', { name: 'Vote for Splendor (1 vote)' })).toHaveTextContent(/^$/);
     rerender(<VoteHeart {...base} voteCount={12} />);
-    expect(screen.getByRole('button', { name: 'Vote for Splendor (12 votes)' })).toHaveTextContent('12');
+    expect(screen.getByRole('button', { name: 'Vote for Splendor (12 votes)' })).toHaveTextContent(/^$/);
+  });
+
+  it('shows the count among the facts only while there are votes', () => {
+    const { container, rerender } = render(<VoteCount count={0} />);
+    expect(container).toBeEmptyDOMElement();
+    rerender(<VoteCount count={12} />);
+    expect(container).toHaveTextContent('12');
   });
 
   it('reads as voted once this viewer has voted', () => {

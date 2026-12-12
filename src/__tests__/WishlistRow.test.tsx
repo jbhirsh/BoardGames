@@ -70,7 +70,8 @@ describe('WishlistRow', () => {
       'Party',
       'Bluffing',
     ]);
-    expect(row.querySelector('.col-vote button')).toHaveTextContent('4');
+    expect(row.querySelector('.col-vote button')).toHaveTextContent(/^$/);
+    expect(row).toHaveTextContent('4');
     expect(row.querySelector('.awards')).toBeNull();
   });
 

@@ -8,6 +8,7 @@ import { onBackgroundTap } from '../utils/backgroundTap';
 import ArtPager from './ArtPager';
 import CardEditButton from './CardEditButton';
 import { UserIcon, ClockIcon } from './Icons';
+import { VoteCount } from './VoteHeart';
 import type { EditTarget } from '../utils/editTarget';
 import {
   cardActionsClass,
@@ -38,6 +39,8 @@ interface Props {
   tag?: ReactNode;
   players?: string;
   dur?: string;
+  /** A wishlist game's votes, shown after its time. */
+  votes?: number;
   /** The difficulty meter, or nothing where the game has none to show. */
   difficulty?: ReactNode;
   keywords: readonly KeywordId[];
@@ -76,6 +79,7 @@ export default function CollectionCard({
   tag,
   players,
   dur,
+  votes = 0,
   difficulty,
   keywords,
   art,
@@ -152,6 +156,7 @@ export default function CollectionCard({
                 <ClockIcon /> {dur}
               </span>
             )}
+            <VoteCount count={votes} />
             {difficulty}
           </div>
           <KeywordRow spread keywords={keywords} className="relative z-10" />
