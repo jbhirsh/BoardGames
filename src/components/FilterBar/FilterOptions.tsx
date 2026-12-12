@@ -2,6 +2,7 @@ import { useFilter } from '../../context/useFilter';
 import { DUR_LABELS, KEYWORD_GROUPS, KW, SORT_OPTIONS, TIME_BUDGETS } from '../../data/keywords';
 import { sortAllowed } from '../../utils/filterState';
 import { MAX_PLAYERS } from '../../utils/playersPad';
+import { parseSearch } from '../../utils/searchQuery';
 import { KeywordIcon, TimeOptionIcon } from '../KeywordIcon';
 import { tapTargetClass } from '../sharedClasses';
 import RadioOptions from './RadioOptions';
@@ -61,10 +62,13 @@ export function SortOptions({ onPicked }: PickProps) {
 export function PlayersInput({ className, id, onOpen }: { className: string; id?: string; onOpen?: () => void }) {
   // With a pad of our own beside it (the desktop's), the system keypad stays away; the phone's sheet leaves it to iOS.
   const { state, dispatch } = useFilter();
-  const n = state.players;
+  // A player count typed in the search stands in for the pill's while it is there.
+  const named = parseSearch(state.search).players;
+  const n = named || state.players;
   return (
     <input
       id={id}
+      readOnly={named > 0}
       type="text"
       inputMode={onOpen ? 'none' : 'numeric'}
       pattern={onOpen ? undefined : '[0-9]*'}
@@ -79,6 +83,7 @@ export function PlayersInput({ className, id, onOpen }: { className: string; id?
       }}
       onClick={onOpen}
       onChange={(e) => {
+        if (named > 0) return;
         const digits = e.target.value.replace(/\D/g, '');
         dispatch({ type: 'SET_PLAYERS', payload: Math.min(MAX_PLAYERS, Number(digits)) });
       }}

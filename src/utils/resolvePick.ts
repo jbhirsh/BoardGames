@@ -1,5 +1,5 @@
 import type { FilterState, Game, SubGame } from '../data/types';
-import { fitsTable, isDeck, tableFiltered } from './filterGames';
+import { fitsTable, isDeck, tableFiltered, tableOf } from './filterGames';
 import { fittingSubgames } from './subgames';
 
 /** What "Pick for us" offers: a game, and the game inside it to play when that's what fits. */
@@ -18,12 +18,13 @@ export interface Pick {
 export function resolvePick(game: Game, state: FilterState, random: () => number = Math.random): Pick {
   const subs = game.subgames ?? [];
   if (subs.length === 0) return { game };
-  const fitting = fittingSubgames(subs, state);
+  const table = tableOf(state);
+  const fitting = fittingSubgames(subs, table);
   // A search that named games inside this one ("Euchre", "Seafarers") picks among those.
   const q = state.search.toLowerCase().trim();
   const named = q ? fitting.filter((s) => s.name.toLowerCase().includes(q)) : [];
   if (named.length > 0) return { game, sub: named[Math.floor(random() * named.length)] };
-  if (!isDeck(subs) && (!tableFiltered(state) || fitsTable(game, state))) return { game };
+  if (!isDeck(subs) && (!tableFiltered(table) || fitsTable(game, table))) return { game };
   if (fitting.length === 0) return { game };
   return { game, sub: fitting[Math.floor(random() * fitting.length)] };
 }

@@ -1,7 +1,7 @@
 import { useReducer, useMemo, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { filterReducer } from './filterReducer';
-import { filterGames, groupGames } from '../utils/filterGames';
+import { filterGames, groupGames, tableOf } from '../utils/filterGames';
 import { litKeywords } from '../utils/keywordLit';
 import {
   FilterDispatchContext,
@@ -43,9 +43,10 @@ export function FilterProvider({ children }: { children: ReactNode }) {
   const gameGroups = useMemo(() => groupGames(filteredGames, state), [filteredGames, state]);
   const results = useMemo(() => ({ state, filteredGames, gameGroups }), [state, filteredGames, gameGroups]);
 
-  const { players, duration, collection, view } = state;
+  const { collection, view } = state;
   const lit = useSameSet(litKeywords(state));
-  const item = useMemo(() => ({ players, duration, lit }), [players, duration, lit]);
+  const { players, duration, exactMins } = tableOf(state);
+  const item = useMemo(() => ({ players, duration, exactMins, lit }), [players, duration, exactMins, lit]);
   const layout = useMemo(() => ({ collection, view }), [collection, view]);
 
   return (

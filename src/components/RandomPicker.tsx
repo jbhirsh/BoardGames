@@ -6,7 +6,7 @@ import { useGames } from '../context/useGames';
 import type { FilterState, Game } from '../data/types';
 import { pickRandom } from '../utils/pickRandom';
 import { pickFresh, resolvePick, type Pick } from '../utils/resolvePick';
-import { tableFiltered } from '../utils/filterGames';
+import { tableFiltered, tableOf } from '../utils/filterGames';
 import { rulebookPath } from '../utils/rulebooks';
 import { rulesURL } from '../utils/urls';
 import { DUR_LABELS, playersLabel } from '../data/keywords';
@@ -28,10 +28,15 @@ const TICK_MS = 75;
 // Why this pick: the players and time it fits, and how many it was drawn from.
 function whyLine(state: FilterState, poolSize: number): string {
   const ofPool = poolSize === 1 ? 'the only match' : `one of ${poolSize} games`;
-  if (!tableFiltered(state)) return ofPool[0].toUpperCase() + ofPool.slice(1);
+  const table = tableOf(state);
+  if (!tableFiltered(table)) return ofPool[0].toUpperCase() + ofPool.slice(1);
   const fits = [
-    state.players > 0 ? playersLabel(state.players) : null,
-    state.duration !== 'all' ? DUR_LABELS[state.duration].toLowerCase() : null,
+    table.players > 0 ? playersLabel(table.players) : null,
+    table.exactMins
+      ? `${table.exactMins} min`
+      : table.duration !== 'all'
+        ? DUR_LABELS[table.duration].toLowerCase()
+        : null,
   ]
     .filter(Boolean)
     .join(' · ');

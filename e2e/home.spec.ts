@@ -402,3 +402,23 @@ test("a card's Play arrow and pager stay on the grid's narrowest cards, and unde
     await expect(page.getByRole('link', { name: 'Score' })).toHaveCount(0);
   }
 });
+
+test('the search understands a player count: a chip names it and it stands in for the Players pill', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const search = page.getByPlaceholder('Search games...');
+  const list = page.getByRole('region', { name: 'Our Collection' });
+
+  await search.fill('Azul 2 players');
+  await expect(page.getByRole('list', { name: 'Search understood as' }).getByText('2 players')).toBeVisible();
+  await expect(page.getByLabel('Number of players')).toHaveValue('2');
+  await expect(list.getByRole('button', { name: rowToggles })).toHaveCount(1);
+
+  // No game seats 99, so nothing is left; clearing the search brings the pill's own Any back.
+  await search.fill('Azul 99 players');
+  await expect(list.getByRole('button', { name: rowToggles })).toHaveCount(0);
+  await search.fill('');
+  await expect(page.getByLabel('Number of players')).toHaveValue('');
+  await expect(page.getByRole('list', { name: 'Search understood as' })).toBeHidden();
+});

@@ -135,9 +135,9 @@ describe('filterGames', () => {
 
   describe('search filter', () => {
     it('searches by name', () => {
-      const result = filterGames(testGames, makeState({ search: 'quick' }));
+      const result = filterGames(testGames, makeState({ search: 'Long Game' }));
       expect(result).toHaveLength(1);
-      expect(result[0].name).toBe('Quick Game');
+      expect(result[0].name).toBe('Long Game');
     });
 
     it('searches by description', () => {
@@ -153,8 +153,8 @@ describe('filterGames', () => {
 
     it('ignores whitespace around the search text', () => {
       // Guards the `.trim()`: a query pasted with stray spaces must still hit.
-      const result = filterGames(testGames, makeState({ search: '  quick  ' }));
-      expect(result.map((g) => g.name)).toEqual(['Quick Game']);
+      const result = filterGames(testGames, makeState({ search: '  long game  ' }));
+      expect(result.map((g) => g.name)).toEqual(['Long Game']);
     });
   });
 
