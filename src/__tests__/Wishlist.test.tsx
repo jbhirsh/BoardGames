@@ -129,7 +129,8 @@ describe('Wishlist', () => {
         const btn = within(row).getByRole('button', {
           name: `Vote for ${item.name} (${n} ${n === 1 ? 'vote' : 'votes'})`,
         });
-        expect(btn).toHaveTextContent(String(n));
+        expect(btn).toHaveTextContent(/^$/);
+        expect(row).toHaveTextContent(String(n));
       }
     });
   });

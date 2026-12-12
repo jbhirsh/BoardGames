@@ -477,9 +477,9 @@ export function OutArrowIcon() {
 }
 
 /** A wishlist vote not yet cast: an empty heart, filled once it is cast. */
-export function VoteHeartIcon({ filled }: { filled: boolean }) {
+export function VoteHeartIcon({ filled, size = 16 }: { filled: boolean; size?: number }) {
   return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
       <path
         d="M8 14.2S1.8 10.4 1.8 6.1A3.3 3.3 0 0 1 8 4.6a3.3 3.3 0 0 1 6.2 1.5C14.2 10.4 8 14.2 8 14.2z"
         fill={filled ? 'currentColor' : 'none'}

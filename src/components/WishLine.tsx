@@ -61,7 +61,12 @@ function WishLine({
       headingLevel={headingLevel}
       meta={
         item.players || item.dur ? (
-          <LineMeta players={item.players} dur={item.dur} difficulty={<DifficultyMeta item={item} bars />} />
+          <LineMeta
+            votes={voteCount}
+            players={item.players}
+            dur={item.dur}
+            difficulty={<DifficultyMeta item={item} bars />}
+          />
         ) : (
           (item.short ?? shortDesc(item.desc))
         )
