@@ -32,11 +32,14 @@ export function useScrollLock(open: boolean) {
     if (!open) return;
     if (locks++ === 0) {
       const scrollY = window.scrollY;
+      // The page's own scrollbar goes with the pin; the body keeps its width
+      // less the bar's, or the page behind widens and its text re-wraps.
+      const bar = window.innerWidth - document.documentElement.clientWidth;
       const { overflow, position, top, width } = document.body.style;
       Object.assign(document.body.style, {
         position: 'fixed',
         top: `-${scrollY}px`,
-        width: '100%',
+        width: bar > 0 ? `calc(100% - ${bar}px)` : '100%',
         overflow: 'hidden',
       });
       restore = () => {
