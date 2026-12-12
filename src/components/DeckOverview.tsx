@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigationType } from 'react-router';
 import { useItemFilter } from '../context/useFilter';
 import type { Game } from '../data/types';
 import { saveTableCount, useTableCount } from '../hooks/useTableCount';
@@ -16,7 +16,7 @@ const DECK_KEY = 'card-deck';
 /**
  * The Card Deck's page: not a rulebook but the games it plays, the ones
  * that seat the count chosen here. The count comes from the players filter
- * if one is on (and is saved), else what was saved for the deck, else it is
+ * if one is on (and is saved), else, coming back from a game, what was saved, else it is
  * asked for, in a pop-up that opens by itself over all of the games. A game
  * tapped is saved with the count it was chosen for (each game keeps its own),
  * and has its own page.
@@ -26,7 +26,9 @@ export default function DeckOverview({ game, arrival }: { game: Game; arrival: u
   const games = listedSubgames(game.subgames ?? []);
   const most = Math.max(...games.map((g) => g.max));
   const counts = Array.from({ length: most }, (_, i) => i + 1);
-  const [players, setPlayers] = useTableCount(DECK_KEY, filter >= 1 && filter <= most ? filter : null);
+  // Coming back from a game (history Back, or a reload) keeps the count; arriving afresh asks again.
+  const back = useNavigationType() === 'POP';
+  const [players, setPlayers] = useTableCount(DECK_KEY, filter >= 1 && filter <= most ? filter : null, back);
   const [popup, setPopup] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const asking = popup || (players === null && !dismissed);
@@ -48,13 +50,11 @@ export default function DeckOverview({ game, arrival }: { game: Game; arrival: u
         }
         keywords={<KeywordsLine kw={game.kw} />}
       />
-      <p className="mb-3 text-[14px] text-text2" aria-live="polite">
-        {players === null
-          ? `${games.length} games`
-          : fitting.length === 0
-            ? `No games for ${players} players`
-            : `${fitting.length} ${fitting.length === 1 ? 'game' : 'games'} for ${players} ${players === 1 ? 'player' : 'players'}`}
-      </p>
+      {players !== null && fitting.length === 0 && (
+        <p className="mb-3 text-[14px] text-text2" role="status">
+          No games for {players} {players === 1 ? 'player' : 'players'}
+        </p>
+      )}
       <ul className="overflow-hidden rounded-control border border-border bg-surface">
         {fitting.map((g) => (
           <li key={g.slug} className="border-t border-border first:border-t-0">

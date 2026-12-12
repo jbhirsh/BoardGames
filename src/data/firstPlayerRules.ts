@@ -88,9 +88,16 @@ export const TEAM_GAMES: Record<string, number> = {
   glyphics: 3,
 };
 
-/** Whether a game can be played in teams, so its picker offers Team. */
-export function teamPlay(slug: string): boolean {
-  return Object.hasOwn(TEAM_GAMES, slug);
+/** The Card Deck's games played in partnerships (Euchre, Spades); the others there are one by one. */
+const DECK_TEAM_GAMES = ['euchre', 'spades'];
+
+/**
+ * Whether a game can be played in teams, so its picker offers Team. In the
+ * Card Deck that is a game inside it (`part`), only Euchre and Spades.
+ */
+export function teamPlay(slug: string, part?: string): boolean {
+  if (!Object.hasOwn(TEAM_GAMES, slug)) return false;
+  return slug === 'card-deck' ? part !== undefined && DECK_TEAM_GAMES.includes(part) : true;
 }
 
 /**

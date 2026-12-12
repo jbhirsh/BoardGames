@@ -28,10 +28,13 @@ export function saveTableCount(key: string, n: number) {
  * where one is given (the players filter, which wins and is saved), else
  * null until one is chosen. A null `key` is no table. The count is read once,
  * when the page opens, so a page keyed by its table takes the next one
- * afresh.
+ * afresh. `remembered` false ignores what was saved, so the page asks again
+ * (the seed still wins).
  */
-export function useTableCount(key: string | null, seed: number | null = null) {
-  const [count, setCount] = useState<number | null>(() => (key === null ? null : (seed ?? readCount(key))));
+export function useTableCount(key: string | null, seed: number | null = null, remembered = true) {
+  const [count, setCount] = useState<number | null>(() =>
+    key === null ? null : (seed ?? (remembered ? readCount(key) : null)),
+  );
   useEffect(() => {
     if (key !== null && count !== null) saveTableCount(key, count);
   }, [key, count]);

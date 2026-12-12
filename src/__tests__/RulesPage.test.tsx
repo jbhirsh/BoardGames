@@ -1892,10 +1892,9 @@ describe("RulesPage's pieces", () => {
     it('opens by itself over every game when no count is saved, and a count shortens the list and closes it', () => {
       renderAt('/rules/card-deck');
       expect(within(pop()).getAllByRole('button', { name: /^\d$/ })).toHaveLength(8);
-      expect(screen.getByText('12 games')).toBeInTheDocument();
+      expect(games()).toHaveLength(12);
       pick(5);
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(screen.getByText(/^\d+ games for 5 players$/)).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Change: 5 players' })).toBeInTheDocument();
       expect(saved('card-deck')).toEqual({ players: 5, part: null });
       expect(games().some((g) => g?.startsWith('Euchre'))).toBe(false);
@@ -1906,7 +1905,7 @@ describe("RulesPage's pieces", () => {
       renderAt('/rules/card-deck');
       fireEvent.keyDown(pop(), { key: 'Escape' });
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(screen.getByText('12 games')).toBeInTheDocument();
+      expect(games()).toHaveLength(12);
       expect(saved('card-deck')).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Change: Choose players' }));
       expect(pop()).toBeInTheDocument();
@@ -1920,7 +1919,7 @@ describe("RulesPage's pieces", () => {
       fireEvent.click(screen.getByRole('button', { name: 'Change: 4 players' }));
       expect(within(pop()).getByRole('button', { name: '4' })).toHaveAttribute('aria-pressed', 'true');
       pick(1);
-      expect(screen.getByText('1 game for 1 player')).toBeInTheDocument();
+      expect(games()).toHaveLength(1);
     });
 
     it('saves the count for the game a row opens, and each game keeps its own', () => {

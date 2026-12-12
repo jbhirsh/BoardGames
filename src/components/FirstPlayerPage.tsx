@@ -1,4 +1,4 @@
-import { useParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 import { useGames } from '../context/useGames';
 import { firstPlayerRule, teamPlay } from '../data/firstPlayerRules';
 import { timerPreset } from '../data/timers';
@@ -38,6 +38,9 @@ function AnyGame() {
 }
 
 function GamesFirstPlayer({ slug }: { slug: string }) {
+  // A Card Deck game's own page links here with ?game=<its slug>, which decides whether Team is offered.
+  const [search] = useSearchParams();
+  const part = search.get('game');
   const games = useGames();
   const { ref, height } = useFillHeight();
   const game = findGame(games, slug);
@@ -53,7 +56,7 @@ function GamesFirstPlayer({ slug }: { slug: string }) {
         <FirstPlayerPicker
           rule={firstPlayerRule(slug)}
           rulebookHref={rulebookPath(slug, undefined, firstPlayerRule(slug)?.page)}
-          teamPlay={teamPlay(slug)}
+          teamPlay={teamPlay(slug, part ?? undefined)}
           timerHref={timerPreset(slug) ? `/timer/${slug}` : undefined}
         />
       </div>

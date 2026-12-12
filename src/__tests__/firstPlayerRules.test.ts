@@ -42,6 +42,13 @@ describe('teamPlay', () => {
     expect(teamPlay('constructor')).toBe(false);
   });
 
+  it('offers Team in the Card Deck only for Euchre and Spades', () => {
+    expect(teamPlay('card-deck', 'euchre')).toBe(true);
+    expect(teamPlay('card-deck', 'spades')).toBe(true);
+    expect(teamPlay('card-deck', 'hearts')).toBe(false);
+    expect(teamPlay('card-deck')).toBe(false);
+  });
+
   it('lists no game whose page offers no choice of team', () => {
     for (const slug of Object.keys(TEAM_GAMES)) {
       expect(fixedFirstPlayer(slug)).toBeUndefined();

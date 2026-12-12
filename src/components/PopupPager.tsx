@@ -87,9 +87,15 @@ export default function PopupPager({ pager }: { pager: PagerControls }) {
             onClick={() => go(i)}
             className="group/dot grid h-6 w-11 cursor-pointer place-items-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-on-fill"
           >
-            <span className={`size-2 rounded-full ${i === at ? 'bg-on-fill' : 'bg-on-fill/50'}`} />
+            <span className="size-2 rounded-full bg-on-fill/50" />
           </button>
         ))}
+        {/* The chosen page's dot is one marker that slides to the next, so a turn reads as a move. */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-2 left-0 size-2 rounded-full bg-on-fill transition-transform duration-200"
+          style={{ transform: `translateX(${(at - first) * 44 + 18}px)` }}
+        />
       </div>
     </>
   );

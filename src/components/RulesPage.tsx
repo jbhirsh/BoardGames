@@ -590,7 +590,7 @@ function RulesPageFor() {
           {!fixedFirstPlayer(game.slug) && !setupHere && (
             <Link
               className={`${headerButtonClass} ${headerButtonLiveClass}`}
-              to={`/first/${game.slug}`}
+              to={`/first/${game.slug}${deckGame ? `?game=${deckGame.slug}` : ''}`}
               state={cameFromPage(pathname)}
             >
               <DiceIcon /> Pick a player
@@ -644,7 +644,7 @@ function RulesPageFor() {
           whoStarts={
             fixedFirstPlayer(game.slug) || (deckGame && deckLeaderFixed(deckGame.slug))
               ? undefined
-              : { to: `/first/${game.slug}`, state: cameFromPage(pathname) }
+              : { to: `/first/${game.slug}${deckGame ? `?game=${deckGame.slug}` : ''}`, state: cameFromPage(pathname) }
           }
           onOpen={(l: SetupLine) =>
             // The same jump as a rules chat citation: the line's rulebook at

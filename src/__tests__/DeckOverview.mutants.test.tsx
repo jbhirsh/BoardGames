@@ -32,7 +32,8 @@ function renderDeck(url = '/rules/deck', game: Game = deckGame, arrival: unknown
     </MemoryRouter>,
   );
 }
-const count = () => document.querySelector('p[aria-live="polite"]')!.textContent;
+/** The games listed, or what the page says when none fits. */
+const count = () => (listed().length ? `${listed().length}` : (screen.queryByRole('status')?.textContent ?? '0'));
 const listed = () => screen.queryAllByRole('link').map((l) => l.textContent);
 const popup = () => screen.queryByRole('dialog', { name: 'How many are playing?' });
 
@@ -42,7 +43,7 @@ afterEach(cleanup);
 describe('DeckOverview, which games it lists', () => {
   it('lists every game and asks how many are playing, until a count is chosen', () => {
     renderDeck();
-    expect(count()).toBe('2 games');
+    expect(count()).toBe('2');
     expect(listed()).toHaveLength(2);
     expect(popup()).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Change: Choose players' })).toBeInTheDocument();
@@ -50,27 +51,27 @@ describe('DeckOverview, which games it lists', () => {
 
   it('says no games when the deck has none', () => {
     renderDeck('/rules/deck', { ...deckGame, subgames: undefined });
-    expect(count()).toBe('0 games');
+    expect(count()).toBe('0');
   });
 
   it('takes the players filter as the count when it names one the games seat, ends included', () => {
     renderDeck('/rules/deck?p=8');
-    expect(count()).toBe('1 game for 8 players');
+    expect(count()).toBe('1');
     expect(popup()).toBeNull();
     cleanup();
     localStorage.clear();
     renderDeck('/rules/deck?p=1');
-    expect(count()).toBe('No games for 1 players');
+    expect(count()).toBe('No games for 1 player');
     expect(screen.getByRole('button', { name: 'Change: 1 player' })).toBeInTheDocument();
     cleanup();
     localStorage.clear();
     renderDeck('/rules/deck?p=2');
-    expect(count()).toBe('1 game for 2 players');
+    expect(count()).toBe('1');
   });
 
   it('ignores a filter no game seats the table of, and says when no game seats the count', () => {
     renderDeck('/rules/deck?p=9');
-    expect(count()).toBe('2 games');
+    expect(count()).toBe('2');
     expect(popup()).not.toBeNull();
     cleanup();
     renderDeck('/rules/deck?p=3');
@@ -80,7 +81,7 @@ describe('DeckOverview, which games it lists', () => {
 
   it('counts the games for two players in the plural', () => {
     renderDeck('/rules/deck?p=5');
-    expect(count()).toBe('1 game for 5 players');
+    expect(count()).toBe('1');
     expect(listed()).toHaveLength(1);
   });
 });
@@ -114,7 +115,7 @@ describe('DeckOverview, the players pop-up', () => {
     fireEvent.click(within(popup()!).getByRole('button', { name: '4' }));
     fireEvent.click(within(popup()!).getByRole('button', { name: 'Save' }));
     expect(popup()).toBeNull();
-    expect(count()).toBe('1 game for 4 players');
+    expect(count()).toBe('1');
     expect(listed()).toHaveLength(1);
   });
 
@@ -128,6 +129,6 @@ describe('DeckOverview, the players pop-up', () => {
     ).toEqual(['1', '2', '3', '4', '5', '6', '7', '8']);
     fireEvent.click(within(popup()!).getByRole('button', { name: 'Close How many are playing?' }));
     expect(popup()).toBeNull();
-    expect(count()).toBe('2 games');
+    expect(count()).toBe('2');
   });
 });
