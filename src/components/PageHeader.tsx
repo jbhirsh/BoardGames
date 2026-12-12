@@ -144,12 +144,22 @@ export default function PageHeader({
           ) : (
             <>
               <div className={gameHeader ? 'max-sm:col-start-2 max-sm:row-start-1' : undefined}>
-                <h1 className={gameHeader ? `${pageTitleClass} mb-0!` : pageTitleClass}>
+                <h1
+                  className={
+                    gameHeader ? `${pageTitleClass} mb-0! sm:[text-box:trim-both_cap_alphabetic]` : pageTitleClass
+                  }
+                >
                   <NameWithTag name={title} tag={titleTag} />
                 </h1>
                 {afterTitle}
               </div>
-              <p className={gameHeader ? `${pageDescClass} max-sm:col-span-2 max-sm:row-start-4` : pageDescClass}>
+              <p
+                className={
+                  gameHeader
+                    ? `${pageDescClass} max-sm:col-span-2 max-sm:row-start-4 sm:[text-box:trim-both_cap_alphabetic]`
+                    : pageDescClass
+                }
+              >
                 {desc}
               </p>
               {pills && (
