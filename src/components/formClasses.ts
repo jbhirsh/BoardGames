@@ -64,6 +64,10 @@ export const sheetMainClass = `${sheetButtonBase} ${buttonMainTone}`;
 const heroButtonBase = `inline-flex h-16 w-full shrink-0 items-center justify-center gap-2 ${buttonBase}`;
 export const heroQuietClass = `${heroButtonBase} ${buttonQuietTone}`;
 export const heroMainClass = `${heroButtonBase} ${buttonMainTone}`;
+// The wheel's Spin and Spin again: the same two tones at 32px, a 48px tap area around, so the result line and the wheel carry the screen.
+const compactButton = `relative inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-5 text-[14px] font-semibold [transition:background_0.15s,border-color_0.15s] after:absolute after:-inset-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-wait disabled:opacity-60`;
+export const compactQuietClass = `${compactButton} ${buttonQuietTone}`;
+export const compactMainClass = `${compactButton} ${buttonMainTone}`;
 // A score pad's Next, at the end of its row and on a phone the form's whole width.
 export const padNextClass = `h-11 self-end max-sm:w-full ${buttonBase} ${buttonMainTone}`;
 /** A sheet's field: 44px tall, as the buttons under it. */

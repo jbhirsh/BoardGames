@@ -10,6 +10,8 @@ import {
   potatoBeatMs,
   potatoMs,
   spin,
+  spinEase,
+  spinMs,
   splitTeams,
   waysFor,
 } from '../utils/firstPlayer';
@@ -125,5 +127,21 @@ describe('teams', () => {
     expect(clampTeams(9)).toBe(6);
     expect(clampTeam(5, 3)).toBe(3);
     expect(clampTeam(0, 3)).toBe(1);
+  });
+});
+
+describe('spinMs and spinEase', () => {
+  it('lasts 3.5 to 7 seconds, from the random', () => {
+    expect(spinMs(() => 0)).toBe(3500);
+    expect(spinMs(() => 0.5)).toBe(5250);
+    expect(spinMs(() => 0.9999)).toBe(6999);
+  });
+  it('runs from 0 to 1 and slows to a stop', () => {
+    expect(spinEase(0)).toBe(0);
+    expect(spinEase(1)).toBe(1);
+    expect(spinEase(0.5)).toBeCloseTo(31 / 32);
+    // The last tenth of the time covers far less of the turn than the first tenth.
+    expect(spinEase(1) - spinEase(0.9)).toBeLessThan(0.0001 + 1e-5);
+    expect(spinEase(0.1)).toBeGreaterThan(0.4);
   });
 });

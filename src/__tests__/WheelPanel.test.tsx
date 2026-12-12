@@ -200,6 +200,16 @@ describe('the Start the timer link', () => {
   });
 });
 
+describe('the result line', () => {
+  it('is on screen before any spin, with its height, so a winner pushes nothing down', () => {
+    stubMatchMedia(() => false);
+    render(<WheelPanel players={4} teams={0} sound random={() => 0.6} />);
+    const line = screen.getByRole('status');
+    expect(line).toBeEmptyDOMElement();
+    expect(line).toHaveClass('h-6');
+  });
+});
+
 describe('a spin frame by frame', () => {
   let frames: Array<(now: number) => void>;
   let cancelled: number[];
@@ -221,7 +231,7 @@ describe('a spin frame by frame', () => {
   const frame = (ms: number) => act(() => frames.shift()!(1000 + ms));
   const random = () => 0.6;
 
-  it('eases out over 4.2 seconds, ticking once for each new slice and chiming at the end', () => {
+  it('eases out over its own 5.6 seconds, ticking once for each new slice and chiming at the end', () => {
     const pick = spin(4, random);
     const { container } = render(<WheelPanel players={4} teams={0} sound random={random} />);
     fireEvent.click(screen.getByRole('button', { name: 'Spin' }));
@@ -233,16 +243,16 @@ describe('a spin frame by frame', () => {
     expect(sounds.playTick).not.toHaveBeenCalled();
     expect(frames).toHaveLength(1);
 
-    // Half the time: seven eighths of the way.
-    frame(2100);
-    const half = pick.degrees * 0.875;
+    // Half the time (this random's spin lasts 5.6 seconds): 31/32 of the way, as the ease slows for the end.
+    frame(2800);
+    const half = pick.degrees * (31 / 32);
     expect(rotor(container)).toBe(`rotate(${half} 170 170)`);
     expect(sounds.playTick).toHaveBeenCalledTimes(1);
-    frame(2100);
+    frame(2800);
     expect(sounds.playTick).toHaveBeenCalledTimes(1);
 
     // A frame later in the same slice: no tick.
-    frame(2101);
+    frame(2801);
     expect(sounds.playTick).toHaveBeenCalledTimes(1);
     expect(sounds.playFanfare).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Spinning…' })).toBeDisabled();
@@ -262,7 +272,7 @@ describe('a spin frame by frame', () => {
   it('does not tick when sound is off', () => {
     render(<WheelPanel players={4} teams={0} sound={false} random={random} />);
     fireEvent.click(screen.getByRole('button', { name: 'Spin' }));
-    frame(2100);
+    frame(2800);
     frame(9999);
     expect(sounds.playTick).not.toHaveBeenCalled();
     expect(sounds.playFanfare).not.toHaveBeenCalled();
@@ -293,9 +303,9 @@ describe('a spin frame by frame', () => {
     // Still in the slice it rests in: nothing crossed, so no tick.
     frame(0);
     expect(sounds.playTick).not.toHaveBeenCalled();
-    // Seven eighths of the way from where it rests to where it lands.
-    frame(2100);
-    expect(rotor(container)).toBe(`rotate(${rest + (pick.degrees - rest) * 0.875} 170 170)`);
+    // 31/32 of the way from where it rests to where it lands.
+    frame(2800);
+    expect(rotor(container)).toBe(`rotate(${rest + (pick.degrees - rest) * (31 / 32)} 170 170)`);
   });
 
   it('shows the confetti only once a winner is picked, at the wheel under the pointer', () => {

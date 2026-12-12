@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { playFanfare, playTick, unlockSound } from '../../client/tableSound';
 import { REDUCED_MOTION, useMediaQuery } from '../../hooks/useMediaQuery';
-import { spin, splitTeams } from '../../utils/firstPlayer';
-import ActionRow from './ActionRow';
-import { timerMainClass, timerQuietClass, panelClass } from '../timerClasses';
+import { spin, spinEase, spinMs, splitTeams } from '../../utils/firstPlayer';
+import { Link } from 'react-router';
+import { compactMainClass, compactQuietClass } from '../formClasses';
+import { ClockIcon } from '../TimerIcons';
+import { panelClass } from '../timerClasses';
 import Confetti from './Confetti';
 import { resultWords, teamClass, teamInkClass, teamName, type PanelProps } from './panelTypes';
 
 const SIZE = 340;
 const R = 150;
 const C = SIZE / 2;
-const SPIN_MS = 4200;
 const TEAM_FILLS = ['fill-team-1', 'fill-team-2', 'fill-team-3', 'fill-team-4', 'fill-team-5', 'fill-team-6'];
 const TEAM_DIM = [
   'fill-team-1/35',
@@ -27,7 +28,7 @@ const point = (deg: number, radius: number) => {
 };
 
 /**
- * The wheel: one slice a player, turning a few seconds with a tick as each
+ * The wheel: one slice a player, turning 3.5 to 7 seconds (a different time each spin, slowing for the last stretch) with a tick as each
  * slice passes the pointer and a chime when it stops. In a team game the
  * slices take their team's colour, and as individuals each takes the next of six. Someone who asked for less motion sees
  * it jump to the result. The angle is driven by hand each frame (not a CSS
@@ -57,6 +58,7 @@ export default function WheelPanel({ players, teams, sound, random, timerHref, n
   function go() {
     if (sound) unlockSound();
     const pick = spin(players, random);
+    const duration = spinMs(random);
     const rest = angle.current % 360;
     setWinner(null);
     const finish = () => {
@@ -73,8 +75,8 @@ export default function WheelPanel({ players, teams, sound, random, timerHref, n
     const began = performance.now();
     let last = Math.floor(rest / slice);
     const step = (now: number) => {
-      const t = Math.min(1, (now - began) / SPIN_MS);
-      const eased = 1 - (1 - t) ** 3;
+      const t = Math.min(1, (now - began) / duration);
+      const eased = spinEase(t);
       const deg = rest + (pick.degrees - rest) * eased;
       turnTo(deg);
       const crossed = Math.floor(deg / slice);
@@ -147,19 +149,25 @@ export default function WheelPanel({ players, teams, sound, random, timerHref, n
             <path d={`M${C - 12} 4 L${C + 12} 4 L${C} 28 Z`} className="fill-text" />
           </svg>
         </div>
-        <b className="text-center text-[16px] empty:-mt-4" role="status">
+        {/* The result's line is always there, so a winner never pushes the buttons down. */}
+        <b className="flex h-6 items-center justify-center text-center text-[16px]" role="status">
           {words}
         </b>
-        <ActionRow timerHref={winner !== null ? timerHref : undefined}>
+        <div className="flex items-center justify-center gap-3">
           <button
             type="button"
-            className={winner !== null && timerHref ? timerQuietClass : timerMainClass}
+            className={winner !== null && timerHref ? compactQuietClass : compactMainClass}
             onClick={go}
             disabled={spinning}
           >
             {spinning ? 'Spinning…' : winner !== null && timerHref ? 'Spin again' : 'Spin'}
           </button>
-        </ActionRow>
+          {winner !== null && timerHref && (
+            <Link to={timerHref} className={compactMainClass}>
+              <ClockIcon /> Start the timer
+            </Link>
+          )}
+        </div>
       </div>
     </>
   );
