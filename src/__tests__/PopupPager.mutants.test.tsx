@@ -61,7 +61,7 @@ describe('PopupPager', () => {
     expect(dots().map((d) => d.getAttribute('aria-current'))).toEqual([null, 'true', null]);
     // One marker, not a recoloured dot, so it can slide: it sits over the second dot (44px a dot, centred).
     const marker = document.querySelector<HTMLElement>('[aria-hidden="true"].bg-on-fill')!;
-    expect(marker.style.transform).toBe('translateX(62px)');
+    expect(marker.style.transform).toBe('translate(62px, -50%)');
   });
 
   it('slides the window of dots with the page, up to the last seven', () => {
