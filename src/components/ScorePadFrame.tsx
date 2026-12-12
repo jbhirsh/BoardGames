@@ -58,7 +58,10 @@ export default function ScorePadFrame({
       <PageHeader title={title} desc={name} art={art ?? true} loading={loading} />
       {/* 720px at most: across the page's whole 960px a row's label sat
           some 870px from its box. A phone's pads are narrower anyway. */}
-      <div className={wide ? undefined : 'max-w-180'} style={{ '--digit-nudge': `${nudge}px` } as CSSProperties}>
+      <div
+        className={wide ? undefined : 'mx-auto max-w-180'}
+        style={{ '--digit-nudge': `${nudge}px` } as CSSProperties}
+      >
         {children}
       </div>
     </>

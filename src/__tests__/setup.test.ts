@@ -169,8 +169,10 @@ describe('the setup cards', () => {
       ),
     );
     expect([3, 4, 5, 6, 7].map((n) => said('7-wonders', n, 'age-decks'))).toEqual(
-      [3, 4, 5, 6, 7].map(
-        (n) => `Make a deck for each Age, with only the cards marked 3+ up to ${n}+; the rest go back in the box.`,
+      [3, 4, 5, 6, 7].map((n) =>
+        n === 3
+          ? 'Make a deck for each Age, with only the cards marked 3+; the rest go back in the box.'
+          : `Make a deck for each Age, with only the cards marked 3+ up to ${n}+; the rest go back in the box.`,
       ),
     );
     expect([2, 3, 4].map((n) => said('dominion', n, 'victory'))).toEqual([

@@ -45,35 +45,31 @@ export default function NoResults({ kind }: Props) {
 
   return (
     <div className="col-span-full rounded-panel border border-border bg-surface px-10 py-16 text-center">
+      {filters.length > 0 && (
+        <p className="mb-1 text-[14px] text-text2">Filtering for {listFilters(filters, state.keywordMode)}.</p>
+      )}
       <p className="mb-4 text-[14px] text-text2">No {noun} match your filters.</p>
       {arriving > 0 && (
         <p className="-mt-2.5 mb-4 text-[14px] text-text2">
           {plural(arriving)} on the way {fit(arriving)}, under Coming Soon below.
         </p>
       )}
-      {filters.length > 0 && (
-        <p className="-mt-2.5 mb-4 text-[14px] text-text2">Filtering for {listFilters(filters, state.keywordMode)}.</p>
-      )}
-      {options.length > 0 && (
-        <ul className="mb-4 flex flex-wrap justify-center gap-2" aria-label="Loosen the filters">
-          {options.map((r) => (
-            <li key={r.id}>
-              <button
-                type="button"
-                className="cursor-pointer rounded-[20px] border border-blue-tint/30 bg-blue-bg px-3.5 py-2 text-[14px] font-semibold text-blue hover:bg-blue-bg2"
-                aria-label={`Drop ${r.label}, ${plural(r.count)}`}
-                onClick={() => dispatch({ type: 'SET_FILTERS', payload: r.without })}
-              >
-                Drop {r.label} <span aria-hidden="true">→</span> {plural(r.count)}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="flex flex-wrap items-center justify-center gap-3.5">
+      {/* One column, so every button is as wide as the longest. */}
+      <div className="mx-auto flex w-fit max-w-full flex-col items-stretch gap-2.5">
+        {options.map((r) => (
+          <button
+            key={r.id}
+            type="button"
+            className="cursor-pointer rounded-[20px] border border-blue-tint/30 bg-blue-bg px-3.5 py-2 text-[14px] font-semibold text-blue hover:bg-blue-bg2"
+            aria-label={`Drop ${r.label}, ${plural(r.count)}`}
+            onClick={() => dispatch({ type: 'SET_FILTERS', payload: r.without })}
+          >
+            Drop {r.label} <span aria-hidden="true">→</span> {plural(r.count)}
+          </button>
+        ))}
         <button
           type="button"
-          className="inline-block cursor-pointer rounded-[20px] bg-blue-fill px-5.5 py-2.25 text-[14px] text-on-fill [transition:background_0.2s] hover:bg-blue-fill-hover"
+          className="cursor-pointer rounded-[20px] bg-blue-fill px-5.5 py-2.25 text-[14px] text-on-fill [transition:background_0.2s] hover:bg-blue-fill-hover"
           onClick={() => dispatch({ type: 'CLEAR_ALL' })}
         >
           Clear filters
