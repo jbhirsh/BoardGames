@@ -1889,49 +1889,19 @@ describe("RulesPage's pieces", () => {
       fireEvent.click(within(pop()).getByRole('button', { name: 'Save' }));
     };
 
-    it('opens by itself over every game when no count is saved, and a count shortens the list and closes it', () => {
+    it('lists every game and asks no count of its own: each game asks when it opens', () => {
       renderAt('/rules/card-deck');
-      expect(within(pop()).getAllByRole('button', { name: /^\d$/ })).toHaveLength(8);
-      expect(games()).toHaveLength(12);
-      pick(5);
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Change: 5 players' })).toBeInTheDocument();
-      expect(saved('card-deck')).toEqual({ players: 5, part: null });
-      expect(games().some((g) => g?.startsWith('Euchre'))).toBe(false);
-      expect(games().some((g) => g?.startsWith('Hearts'))).toBe(true);
-    });
-
-    it('keeps the deck with no count when the pop-up is closed unchosen, until the pencil asks again', () => {
-      renderAt('/rules/card-deck');
-      fireEvent.keyDown(pop(), { key: 'Escape' });
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Change:/ })).not.toBeInTheDocument();
       expect(games()).toHaveLength(12);
       expect(saved('card-deck')).toBeNull();
-      fireEvent.click(screen.getByRole('button', { name: 'Change: Choose players' }));
-      expect(pop()).toBeInTheDocument();
     });
 
-    it('opens on the saved count, and the pencil changes it', () => {
-      localStorage.setItem('gameroom:players:card-deck', JSON.stringify({ players: 4, part: null }));
-      renderAt('/rules/card-deck');
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(games().some((g) => g?.startsWith('Euchre'))).toBe(true);
-      fireEvent.click(screen.getByRole('button', { name: 'Change: 4 players' }));
-      expect(within(pop()).getByRole('button', { name: '4' })).toHaveAttribute('aria-pressed', 'true');
-      pick(1);
-      expect(games()).toHaveLength(1);
-    });
-
-    it('saves the count for the game a row opens, and each game keeps its own', () => {
-      localStorage.setItem('gameroom:players:card-deck', JSON.stringify({ players: 4, part: null }));
+    it('lets each game keep its own count', () => {
       localStorage.setItem('gameroom:players:card-deck.hearts', JSON.stringify({ players: 3, part: null }));
-      const { unmount } = renderAt('/rules/card-deck');
-      fireEvent.click(screen.getByRole('link', { name: /^Euchre/ }));
-      expect(saved('card-deck.euchre')).toEqual({ players: 4, part: null });
-      expect(saved('card-deck.hearts')).toEqual({ players: 3, part: null });
-      unmount();
       renderAt('/rules/card-deck/hearts');
       expect(screen.getByRole('button', { name: 'Change: 3 players' })).toBeInTheDocument();
+      expect(saved('card-deck.euchre')).toBeNull();
     });
 
     it('asks a game for its count in a pop-up of the counts it seats, and sets up for the one chosen', () => {
@@ -1947,28 +1917,6 @@ describe("RulesPage's pieces", () => {
       expect(saved('card-deck')).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
       expect(screen.getByRole('region', { name: 'Setup for Card Deck' })).toBeInTheDocument();
-    });
-
-    it('seeds the deck from the players filter and saves it', () => {
-      localStorage.setItem('gameroom:players:card-deck', JSON.stringify({ players: 2, part: null }));
-      render(
-        <CollectionFixture collection={SHELF}>
-          <MemoryRouter initialEntries={['/rules/card-deck?p=6']}>
-            <Routes>
-              <Route
-                path="/rules/:slug/:part?"
-                element={
-                  <FilterProvider>
-                    <RulesPage />
-                  </FilterProvider>
-                }
-              />
-            </Routes>
-          </MemoryRouter>
-        </CollectionFixture>,
-      );
-      expect(screen.getByRole('button', { name: 'Change: 6 players' })).toBeInTheDocument();
-      expect(saved('card-deck')).toEqual({ players: 6, part: null });
     });
 
     it("goes back from a deck game to the deck, and keeps the deck's own Back on the list", () => {

@@ -1432,16 +1432,16 @@ group('MORE', [
   {
     name: 'card-deck-players-popup',
     open: async (page) => {
-      await page.goto('/rules/card-deck');
+      await page.goto('/rules/card-deck/hearts');
       await expect(page.getByRole('dialog', { name: 'How many are playing?' })).toBeVisible();
     },
   },
   {
     name: 'card-deck-overview',
     open: async (page) => {
-      await saveCount(page, 'card-deck', 5);
       await page.goto('/rules/card-deck');
-      await expect(page.getByRole('button', { name: 'Change: 5 players' })).toBeVisible();
+      await expect(page.getByRole('link', { name: /^Euchre/ })).toBeVisible();
+      await firstPageDrawn(page);
     },
   },
   {
