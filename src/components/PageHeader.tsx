@@ -1,5 +1,5 @@
 import { NameWithTag } from './KindTag';
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Game } from '../data/types';
 import TintedHeader from './TintedHeader';
 import { pageDescClass, pageHeaderClass, pageTitleClass } from './sharedClasses';
@@ -90,6 +90,18 @@ export default function PageHeader({
   const edge = typeof art === 'object' ? art.imgEdge : undefined;
   // A game's header (pills given) is a grid on a phone, its art a square.
   const gameHeader = pills !== undefined;
+  // From sm: up the game's art is a square as tall as its text column, 128px at least: a title that wraps makes the column, and the art with it, taller.
+  const infoRef = useRef<HTMLDivElement>(null);
+  const [artSize, setArtSize] = useState(128);
+  useLayoutEffect(() => {
+    const info = infoRef.current;
+    if (!gameHeader || !info) return;
+    const fit = () => setArtSize(Math.max(128, Math.round(info.offsetHeight)));
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(info);
+    return () => ro.disconnect();
+  }, [gameHeader]);
   return (
     // Loading, it all pulses in grey, the header restyling its parts so they
     // are the very ones the page draws.
@@ -117,9 +129,10 @@ export default function PageHeader({
               stacked
                 ? 'group/art relative shrink-0'
                 : gameHeader
-                  ? 'group/art relative col-start-1 row-span-2 row-start-1 size-22 shrink-0 self-start sm:size-32 sm:self-center'
+                  ? 'group/art relative col-start-1 row-span-2 row-start-1 size-22 shrink-0 self-start sm:size-(--art) sm:self-center'
                   : artFrameClass
             }
+            style={gameHeader ? ({ '--art': `${artSize}px` } as CSSProperties) : undefined}
           >
             {loading || art === true || !art.img ? (
               <div className={stacked ? stackedArtClass : artClass} />
@@ -130,7 +143,8 @@ export default function PageHeader({
           </div>
         )}
         <div
-          className={`rules-title-info min-w-0 ${stacked ? 'w-full' : gameHeader ? 'max-sm:contents sm:flex sm:h-32 sm:min-w-48 sm:flex-[1_1_12rem] sm:flex-col sm:justify-between sm:*:m-0!' : 'flex-[1_1_calc(100%-78px)] sm:min-w-48 sm:flex-[1_1_12rem]'}`}
+          ref={infoRef}
+          className={`rules-title-info min-w-0 ${stacked ? 'w-full' : gameHeader ? 'max-sm:contents sm:flex sm:min-h-32 sm:min-w-48 sm:flex-[1_1_12rem] sm:flex-col sm:justify-between sm:*:m-0!' : 'flex-[1_1_calc(100%-78px)] sm:min-w-48 sm:flex-[1_1_12rem]'}`}
         >
           {loading ? (
             <>
