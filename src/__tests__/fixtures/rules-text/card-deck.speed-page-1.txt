@@ -1,12 +1,28 @@
 Speed
-Card Deck · 2 players · about 5 minutes
+CARD DECK
+2 players about 5 minutes
 House rules written for The Game Room. These are the common rules; plenty of tables play their own variations, so
 agree on any before you start.
-How to play
-Each player takes a 20-card draw pile and picks up 5 cards from it as a hand. Place two face-down piles
-of 5 cards in the middle as spares, and put the last two cards face down between them.
-Both players flip one of the two middle cards at the same time to start two centre piles. Then, as fast as
-you like and without taking turns, play a card from your hand onto either centre card if it is one rank
-higher or lower (ace connects to both king and 2). Keep your hand at 5 cards by drawing from your pile.
-If neither player can play, both flip a new card from the spares onto the centre piles. The first player to
-run out of cards in hand and pile wins.
+Goal
+Be the first to run out of cards in your hand and draw pile.
+Setup
+1 Each player takes a 20-card draw pile and picks up 5 cards from it as a hand.
+2 Place two face-down piles of 5 cards in the middle as spares, and put the last two cards face
+down between them.
+3 Both players flip one of the two middle cards at the same time to start two centre piles.
+On your turn
+1 There are no turns: both players play at the same time, as fast as they can. Play a card from
+your hand onto either centre pile if it is one rank higher or lower than the top card (so a 7 goes
+on a 6 or an 8; an ace goes on a king or a 2).
+2 Keep your hand at 5 cards by drawing from your pile.
+3 If neither player can play, both flip a new card from the spares onto the centre piles.
+Scoring and winning
+1 The first player to run out of cards in hand and pile wins.
+Popular variations
+Spit: a close cousin played from two face-up piles and a face-down stack each.
+Nertz (Pounce): a many-player race that works on the same idea.
+Card words
+Rank A card’s number or face, from 2 up to 10, then jack,
+queen, king and ace. The ace is usually high, above the
+king.
+
