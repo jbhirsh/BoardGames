@@ -606,7 +606,7 @@ describe('accessibility on a phone', () => {
       fireEvent.click(screen.getByRole('button', { name: `Vote for ${SHELF[0].name} (1 vote)` }));
       expect(await axe(document.body, bodyAxeOptions)).toHaveNoViolations();
       fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Add Game' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Add a game' }));
       fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'wing' } });
       fireEvent.click(screen.getByRole('button', { name: 'Search' }));
       await screen.findByRole('button', { name: 'Add Wingspan' });

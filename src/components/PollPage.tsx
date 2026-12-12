@@ -82,7 +82,7 @@ export default function PollPage() {
                 className={`inline-flex h-8 flex-none cursor-pointer items-center gap-1 rounded-full bg-blue-bg px-3 text-[14px] font-semibold text-blue ${tapTargetClass}`}
                 onClick={() => setAdding(true)}
               >
-                <PlusIcon /> Add Game
+                <PlusIcon /> Add a game
               </button>
             )}
           </div>
