@@ -120,14 +120,15 @@ describe('Keywords panel', () => {
   it('shows every keyword once, in its labelled group', () => {
     renderFilterBar();
     fireEvent.click(getDDButton('Keywords'));
-    for (const title of ['How it plays', 'Kind of game', 'Good for']) {
+    for (const title of ['Play style', 'Game type', 'Good for']) {
       expect(screen.getByRole('group', { name: title })).toBeInTheDocument();
     }
-    const how = screen.getByRole('group', { name: 'How it plays' });
+    const how = screen.getByRole('group', { name: 'Play style' });
     expect(within(how).getByRole('button', { name: 'Bluffing' })).toBeInTheDocument();
-    const kind = screen.getByRole('group', { name: 'Kind of game' });
-    expect(within(kind).getByRole('button', { name: 'Hidden Roles' })).toBeInTheDocument();
-    expect(within(how).queryByRole('button', { name: 'Hidden Roles' })).not.toBeInTheDocument();
+    const kind = screen.getByRole('group', { name: 'Game type' });
+    expect(within(kind).getByRole('button', { name: 'Social' })).toBeInTheDocument();
+    expect(within(how).getByRole('button', { name: 'Hidden Roles' })).toBeInTheDocument();
+    expect(within(how).queryByRole('button', { name: 'Social' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Portable' })).not.toBeInTheDocument();
     for (const name of ['Strategy', 'Bluffing', 'Active', 'Cards']) {
       expect(screen.getAllByRole('button', { name })).toHaveLength(1);
