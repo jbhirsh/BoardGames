@@ -236,6 +236,16 @@ describe("an add-on's further rulebooks", () => {
 });
 
 describe('chatScope', () => {
+  it('keeps "Base game" where an expansion has its own tab', () => {
+    const exp = sub({ name: 'Knights', slug: 'knights', kind: 'expansion', rules: '/rules/quick-game.knights.pdf' });
+    const game: Game = { ...quickGame, subgames: [exp] };
+    expect(chatScope(game, rulebooks(game)[0])).toBe('Reading: Base game.');
+  });
+
+  it('names the rulebook of a game that has only one', () => {
+    expect(chatScope(quickGame, rulebooks(quickGame)[0])).toBe(`Reading: ${quickGame.name} rulebook.`);
+  });
+
   it('lists unnumbered rulebooks by name', () => {
     const exp = sub({ name: 'Knights', slug: 'knights', kind: 'expansion', rules: '/rules/quick-game.knights.pdf' });
     const game: Game = { ...quickGame, subgames: [exp] };
