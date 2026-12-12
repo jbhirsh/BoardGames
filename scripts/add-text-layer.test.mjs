@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { createWorker } from 'tesseract.js';
-import { addTextLayer, baselineAt, run } from './add-text-layer.mjs';
+import { addTextLayer, baselineAt, run, shifted, strips, uprightTurn } from './add-text-layer.mjs';
 
 vi.mock('tesseract.js', () => ({ createWorker: vi.fn() }));
 // The real pdf.js reads the fixtures' text and coordinates; only drawing a
@@ -23,7 +23,10 @@ vi.mock('pdfjs-dist/legacy/build/pdf.mjs', async (importActual) => {
           return page;
         },
         canvasFactory: {
-          create: (width, height) => ({ canvas: { toBuffer: (type) => `${type} ${width}x${height}` } }),
+          create: (width, height) => ({
+            canvas: { width, height, toBuffer: (type) => `${type} ${width}x${height}` },
+            context: { drawImage: () => {} },
+          }),
         },
       })),
     })),
@@ -125,7 +128,9 @@ describe('addTextLayer', () => {
 
     await addTextLayer('scan.pdf', worker, dir);
 
-    expect(worker.recognize).toHaveBeenCalledTimes(2);
+    // Each page is read once for how it sits (the page has too few words to
+    // be sure, so at all four turns) and once to place its words.
+    expect(worker.recognize).toHaveBeenCalledTimes(10);
     expect(worker.recognize).toHaveBeenCalledWith('image/png 1800x2400', {}, { blocks: true });
     const written = readFileSync(join(dir, 'scan.pdf'));
     const pages = await textOf(written);
@@ -141,6 +146,87 @@ describe('addTextLayer', () => {
     expect(console.log).toHaveBeenLastCalledWith(
       expect.stringMatching(/^scan\.pdf: 4 words, .* MB -> .* MB, text now found$/),
     );
+  });
+});
+
+describe('strips', () => {
+  it('cuts a page into the columns between its cuts, or reads it whole', () => {
+    expect(strips(1000)).toEqual([[0, 1000]]);
+    expect(strips(1000, [0.3, 0.6])).toEqual([
+      [0, 300],
+      [300, 600],
+      [600, 1000],
+    ]);
+  });
+});
+
+describe('shifted', () => {
+  it('moves a line and its words right by the strip it was read in, leaving the original', () => {
+    const original = line({ top: 10, baseline: 30, words: [['Hi', 90, 5, 25]] });
+    const moved = shifted(original, 100);
+    expect(moved.bbox).toEqual({ x0: 160, y0: 10, x1: 1300, y1: 42 });
+    expect(moved.baseline).toEqual({ x0: 160, y0: 30, x1: 1300, y1: 30 });
+    expect(moved.words[0].bbox).toEqual({ x0: 105, x1: 125 });
+    expect(original.bbox.x0).toBe(60);
+  });
+});
+
+/** A worker that finds `counts[n]` confident words on its nth read. */
+const countingWorker = (counts) => {
+  let n = 0;
+  return {
+    recognize: vi.fn(async () => {
+      const count = counts[n++] ?? 0;
+      const words = Array.from({ length: count }, (_, k) => ['word' + k, 90, 10, 20]);
+      return { data: { blocks: [{ paragraphs: [{ lines: [line({ top: 10, baseline: 30, words })] }] }] } };
+    }),
+  };
+};
+const source = (rotate = 0) => ({
+  rotate,
+  getViewport: vi.fn(({ scale, rotation }) => ({ width: 100 * scale, height: 100 * scale, rotation })),
+  render: () => ({ promise: Promise.resolve() }),
+});
+const canvasFactory = {
+  create: (width, height) => ({
+    canvas: { width, height, toBuffer: () => 'png' },
+    context: { drawImage: () => {} },
+  }),
+};
+
+describe('uprightTurn', () => {
+  it('leaves a page that already reads, after one read', async () => {
+    const worker = countingWorker([120]);
+    expect(await uprightTurn(worker, source(), 2, canvasFactory)).toBe(0);
+    expect(worker.recognize).toHaveBeenCalledTimes(1);
+  });
+
+  it('turns a sideways scan by the turn that reads it, on top of its own rotation', async () => {
+    const worker = countingWorker([3, 5, 2, 90]);
+    const page = source(90);
+    expect(await uprightTurn(worker, page, 2, canvasFactory)).toBe(270);
+    expect(page.getViewport.mock.calls.map(([o]) => o.rotation)).toEqual([90, 180, 270, 0]);
+  });
+
+  it('leaves a page of pictures, where no turn finds clearly more words', async () => {
+    expect(await uprightTurn(countingWorker([4, 9, 5, 12]), source(), 2, canvasFactory)).toBe(0);
+  });
+});
+
+describe('addTextLayer on a sideways scan', () => {
+  it('turns the page upright and reads it column by column', async () => {
+    await writePdf('scan.pdf', ['']);
+    // Four reads for the turn (the fourth finds the words), then the two columns.
+    const worker = countingWorker([0, 0, 0, 90, 30, 20]);
+
+    await addTextLayer('scan.pdf', worker, dir, { 1: [0.5] });
+
+    const { PDFDocument: Pdf } = await vi.importActual('pdf-lib');
+    const written = await Pdf.load(readFileSync(join(dir, 'scan.pdf')));
+    expect(written.getPage(0).getRotation().angle).toBe(270);
+    expect(worker.recognize).toHaveBeenCalledTimes(6);
+    expect(console.log).toHaveBeenCalledWith('scan.pdf: page 1 turned 270 degrees to read upright');
+    expect(console.log).toHaveBeenCalledWith('scan.pdf: page 1/1, 50 words');
   });
 });
 
