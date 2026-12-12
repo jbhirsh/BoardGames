@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { awardKey, awardsSummary, isWin, mergeAwards, sameAwards, type OwnAward } from '../utils/awards';

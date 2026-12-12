@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { knownStatuses, readCollection, type UncheckedGame } from '../utils/collectionAnswer';
 import { answeredWithFiles, ANSWERED, COMING_SOON, SHELF } from './helpers/collection';

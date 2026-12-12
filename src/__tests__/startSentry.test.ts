@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect, vi } from 'vitest';
 
 const sentry = vi.hoisted(() => ({ startSentry: vi.fn() }));

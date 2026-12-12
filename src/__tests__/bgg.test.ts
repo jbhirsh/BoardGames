@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect, vi } from 'vitest';
 import { DESC_MAX, MINS_MAX, PLAYERS_MAX } from '../../api/_lib/limits';
 import {

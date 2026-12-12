@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { SHELF } from './helpers/collection';
 import { WISHLIST } from './helpers/wishlist';

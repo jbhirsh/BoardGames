@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { isPrivateAddress, safeFetch, UnsafeFetch, type SafeFetchDeps } from '../../api/_lib/safeFetch';
 

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { allBallots, leaders, orderKeys, pollEntries, toggled, votersByKey } from '../utils/poll';
 import type { PollData } from '../client/pollApi';

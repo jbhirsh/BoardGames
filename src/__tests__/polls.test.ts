@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { POLL_ID_RE, POLL_KEY_RE, bggKey, cleanTitle, playersText, timeText } from '../../api/_lib/polls';
 

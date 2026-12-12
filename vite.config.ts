@@ -584,6 +584,10 @@ const config: UserConfig = {
   },
 };
 
+// The workers vitest forks inherit this: each loads jsdom afresh, and a shared compile cache is about 19 s of a
+// 2 minute run. Under node_modules, so it is cleared with it and never committed.
+process.env.NODE_COMPILE_CACHE ??= fileURLToPath(new URL('./node_modules/.cache/node-compile', import.meta.url));
+
 export default defineConfig(({ command }) =>
   command === 'build'
     ? {

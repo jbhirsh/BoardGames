@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { TOKEN_GAMES } from '../data/scoreCalculators';
 import { isTokens, tokenStanding, tokensToWin } from '../utils/loveLetter';

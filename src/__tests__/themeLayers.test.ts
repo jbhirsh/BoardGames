@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { BLOCKS, token, rgbToken, mix, contrast, declarations } from './themeTokens';
 

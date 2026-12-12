@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { claudeSignIn, DEFAULT_GOLDEN_FILE, DEFAULT_THRESHOLD, parseCliArgs, parseEnvFile } from '../../eval/cli';
 

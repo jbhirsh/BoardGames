@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { DOES_MAX, HOW_MAX, IDEAS_MAX, NAME_MAX, parseIdeas, plainField, WHY_MAX } from '../../api/_lib/toolIdeas';
