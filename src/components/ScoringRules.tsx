@@ -11,6 +11,8 @@ import type { RuleLine } from '../data/scoreCalculators';
  * a rule the pad applies itself, has no chip). The chips are one
  * width and end where the chevron's visible edge does. The title is the
  * type scale's header size (16px, semibold) and the lines its body (16px).
+ * A **number** between stars in a line is drawn blue, as the setup card's
+ * numbers are, for the rules that change with the players.
  */
 export default function ScoringRules({
   lines,
@@ -52,7 +54,17 @@ export default function ScoringRules({
       <ul id={id} hidden={!open}>
         {lines.map((line) => (
           <li key={line.text} className="flex items-center border-t border-border first:border-t-0">
-            <span className="min-w-0 flex-1 py-3 pr-2 pl-4 text-[16px] leading-[1.4] text-text">{line.text}</span>
+            <span className="min-w-0 flex-1 py-3 pr-2 pl-4 text-[16px] leading-[1.4] text-text">
+              {line.text.split(/\*\*(.+?)\*\*/).map((part, i) =>
+                i % 2 ? (
+                  <b key={i} className="font-semibold text-blue">
+                    {part}
+                  </b>
+                ) : (
+                  part
+                ),
+              )}
+            </span>
             {line.page && slug && <RuleChip slug={slug} part={part} page={line.page} quote={line.quote} />}
           </li>
         ))}

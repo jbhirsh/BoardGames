@@ -40,6 +40,7 @@ describe('the score pads', () => {
   it("lists only whole games for a card's Score button", () => {
     expect([...SCORE_CALCULATORS].sort()).toEqual([
       '7-wonders',
+      'analyze-me',
       'caroling-charades',
       'dominion',
       'love-letter',

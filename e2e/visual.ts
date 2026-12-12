@@ -37,6 +37,15 @@ async function openLoveLetter(page: Page, taps: string[]): Promise<void> {
   for (const tap of taps) await page.getByRole('button', { name: tap }).click();
 }
 
+/** Analyze Me with Ana, Ben and Cy, saved, then the given taps. */
+async function openAnalyzeMe(page: Page, taps: string[]): Promise<void> {
+  await page.goto('/score/analyze-me');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  for (const [i, name] of ['Ana', 'Ben', 'Cy'].entries()) await page.getByLabel(`Player ${i + 1} name`).fill(name);
+  await page.getByRole('button', { name: 'Start' }).click();
+  for (const tap of taps) await page.getByRole('button', { name: tap }).click();
+}
+
 /** Taboo for Owls and Team 2: a turn each, then (`won`) the game's last, ending 7 to 3. */
 async function playTaboo(page: Page, won: boolean): Promise<void> {
   await page.goto('/score/taboo');
@@ -1497,6 +1506,36 @@ group('MORE', [
     name: 'score-love-letter-won',
     open: async (page) => {
       await openLoveLetter(page, ['Set Ana to 4 tokens']);
+      await expect(page.getByRole('status')).toContainText('Ana wins.');
+    },
+  },
+  {
+    name: 'score-analyze-me-setup',
+    open: async (page) => {
+      await page.goto('/score/analyze-me');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await page.getByLabel('Player 1 name').fill('Ana');
+    },
+  },
+  {
+    name: 'score-analyze-me',
+    open: async (page) => {
+      await openAnalyzeMe(page, ['Ana: Play', 'Ana: Work', 'Ben: Social', 'Cy: Play', 'Cy: Work', 'Cy: Private']);
+      await expect(page.getByRole('group', { name: 'Ana has 2 of 4 categories' })).toBeVisible();
+    },
+  },
+  {
+    name: 'score-analyze-me-rules',
+    open: async (page) => {
+      await openAnalyzeMe(page, ['Ana: Play']);
+      await page.getByRole('button', { name: 'Scoring Rules' }).click();
+      await expect(page.getByRole('link', { name: 'Rulebook, page 4' }).first()).toBeVisible();
+    },
+  },
+  {
+    name: 'score-analyze-me-won',
+    open: async (page) => {
+      await openAnalyzeMe(page, ['Ana: Play', 'Ana: Work', 'Ana: Social', 'Ana: Private']);
       await expect(page.getByRole('status')).toContainText('Ana wins.');
     },
   },
