@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import SheetFrame from './SheetFrame';
 import { sheetMainClass } from './formClasses';
-import { PencilIcon } from './Icons';
+import { ChevronIcon } from './Icons';
 import { choiceChipClass } from './sharedClasses';
 
 const focusClass = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue';
@@ -70,7 +70,7 @@ export function PlayersChange({ players, onClick }: { players: number | null; on
       className={`relative -ml-0.5 inline-flex h-5 cursor-pointer items-center gap-1.5 text-[14px] leading-5 font-semibold text-blue after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] ${focusClass}`}
     >
       {text}
-      <PencilIcon />
+      <ChevronIcon />
     </button>
   );
 }
