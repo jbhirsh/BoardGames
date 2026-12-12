@@ -1441,7 +1441,6 @@ group('MORE', [
     open: async (page) => {
       await page.goto('/rules/card-deck');
       await expect(page.getByRole('link', { name: /^Euchre/ })).toBeVisible();
-      await firstPageDrawn(page);
     },
   },
   {
