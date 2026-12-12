@@ -21,6 +21,13 @@
 //
 //   { "file.pdf": { "<page>": [{ "text": "[Health]", "x0": 0.5, "x1": 0.55, "y0": 0.2, "y1": 0.22 }] } }
 //
+// Words OCR can't read (a heading in a stylised face, text drawn on a card
+// picture) are put in by hand with `--words <json file>`, each placed after the
+// words it follows or, as a heading, above the line that starts with them. The
+// page is read at 4x or more, since small print is lost at less:
+//
+//   { "file.pdf": { "<page>": [{ "after": "place the", "text": "big" }, { "before": "as in box", "text": "OBJECT" }] } }
+//
 // Look at the result with `npm run rules-text -- <folder> <text folder>`.
 //
 //   npm run rules-text-layer -- <folder>                  # every PDF in the folder with no text
@@ -60,6 +67,10 @@ import {
 // Render each page about this many pixels on its long side: small pages (One
 // Night's are 342pt wide) need it for tesseract to read their print.
 const TARGET_PX = 3000;
+// Even a tall sheet (a fold-out, 612pt wide and 1700 tall) is drawn at least
+// this many pixels to the point (about 290 dpi), or its print is too small
+// for tesseract to read.
+const MIN_SCALE = 4;
 // Below this, a "word" is usually a smudge or a bit of artwork.
 const MIN_CONFIDENCE = 40;
 // Helvetica's cap height as a share of its size: turns a line's height above
@@ -120,11 +131,12 @@ export function withIcons(lines, found = [], viewport) {
     const y0 = icon.y0 * viewport.height;
     const y1 = icon.y1 * viewport.height;
     const middle = (y0 + y1) / 2;
-    const word = { text: icon.text, confidence: 100, bbox: { x0, x1 } };
+    const word = { text: icon.text, padded: true, confidence: 100, bbox: { x0, x1 } };
     const line = lines.find((l) => l.bbox.y0 <= middle && middle <= l.bbox.y1);
     if (!line) {
       const bbox = { x0, y0, x1, y1 };
-      lines.push({ bbox, baseline: { x0, y0: y1, x1, y1 }, words: [word] });
+      const below = lines.findIndex((l) => l.bbox.y0 > y0);
+      lines.splice(below < 0 ? lines.length : below, 0, { bbox, baseline: { x0, y0: y1, x1, y1 }, words: [word] });
       continue;
     }
     const centre = (w) => (w.bbox.x0 + w.bbox.x1) / 2;
@@ -133,6 +145,60 @@ export function withIcons(lines, found = [], viewport) {
     words.splice(at < 0 ? words.length : at, 0, word);
     line.words = words;
   }
+}
+
+const squash = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+
+/**
+ * Puts in the words OCR missed on a page, each placed by the words it follows
+ * (`{ after: 'place the game 6 lord', text: 'VOLDEMORT' }`) or, for a heading
+ * on a line of its own, by the first words of the line below it (`{ before:
+ * 'as in box', text: 'OBJECT' }`). The anchor's words are matched against the
+ * words of one line; one that matches no line is returned, so the caller can
+ * say so. Changes `lines`.
+ */
+export function withFixes(lines, fixes = []) {
+  const unplaced = [];
+  for (const fix of fixes) {
+    const anchor = (fix.after ?? fix.before).split(/\s+/).map(squash);
+    let placed = false;
+    for (const line of lines) {
+      const have = line.words.map((w) => squash(w.text));
+      const at = have.findIndex((_, i) => anchor.every((a, k) => have[i + k] === a));
+      if (at < 0) continue;
+      const first = line.words[at].bbox;
+      if (fix.after !== undefined) {
+        const last = line.words[at + anchor.length - 1].bbox;
+        const word = {
+          text: fix.text,
+          padded: true,
+          confidence: 100,
+          bbox: { x0: last.x1, x1: last.x1 + (last.x1 - last.x0) },
+        };
+        line.words.splice(at + anchor.length, 0, word);
+      } else {
+        const height = line.baseline.y0 - line.bbox.y0;
+        // A heading already put above this line moves up to make room, so
+        // two for one line keep their order, one above the other.
+        const above = lines[lines.indexOf(line) - 1];
+        if (above?.inserted) {
+          for (const b of [above.bbox, above.baseline]) {
+            b.y0 -= height * 1.3;
+            b.y1 -= height * 1.3;
+          }
+        }
+        const y1 = line.bbox.y0 - height * 0.3;
+        const bbox = { x0: first.x0, y0: y1 - height, x1: first.x0 + (line.bbox.x1 - line.bbox.x0) / 4, y1 };
+        const word = { text: fix.text, padded: true, confidence: 100, bbox: { x0: bbox.x0, x1: bbox.x1 } };
+        const heading = { bbox, baseline: { x0: bbox.x0, y0: y1, x1: bbox.x1, y1 }, words: [word], inserted: true };
+        lines.splice(lines.indexOf(line), 0, heading);
+      }
+      placed = true;
+      break;
+    }
+    if (!placed) unplaced.push(fix);
+  }
+  return unplaced;
 }
 
 /** A line read in a strip, moved back to where it is on the page. */
@@ -206,7 +272,7 @@ export function baselineAt(line, x) {
  * OCRs `file` in `rulesDir` with the tesseract `worker` and writes its words
  * back into it as invisible text, unless it already has text.
  */
-export async function addTextLayer(file, worker, rulesDir, columns = {}, icons = {}) {
+export async function addTextLayer(file, worker, rulesDir, columns = {}, icons = {}, fixes = {}) {
   const path = join(rulesDir, file);
   const bytes = await readFile(path);
   if (await hasText(bytes)) {
@@ -222,7 +288,7 @@ export async function addTextLayer(file, worker, rulesDir, columns = {}, icons =
   for (const [i, page] of out.getPages().entries()) {
     const source = await doc.getPage(i + 1);
     const base = source.getViewport({ scale: 1 });
-    const scale = Math.min(6, Math.max(2, TARGET_PX / Math.max(base.width, base.height)));
+    const scale = Math.min(6, Math.max(MIN_SCALE, TARGET_PX / Math.max(base.width, base.height)));
     // A scan can sit on its page sideways or upside down (Cranium's two
     // folded sheets): turn the page until its print reads upright, so the
     // reader shows it that way and the words found are in its reading order.
@@ -244,6 +310,8 @@ export async function addTextLayer(file, worker, rulesDir, columns = {}, icons =
         lines.push(shifted(line, x0));
     }
     withIcons(lines, icons[i + 1], viewport);
+    for (const fix of withFixes(lines, fixes[i + 1]))
+      console.log(`${file}: page ${i + 1}: no line to put "${fix.text}" in`);
     const key = page.node.newFontDictionary(font.name, font.ref);
     const ops = [pushGraphicsState(), beginText(), setTextRenderingMode(TextRenderingMode.Invisible)];
     let words = 0;
@@ -252,7 +320,10 @@ export async function addTextLayer(file, worker, rulesDir, columns = {}, icons =
       const lineHeight = baselineAt(line, line.bbox.x0) - line.bbox.y0;
       if (lineHeight <= 0) continue;
       for (const word of line.words) {
-        const text = encodable(font, word.text.trim());
+        // A word put in by hand has no gap round it in the scan's own spacing,
+        // so it carries its spaces, or the words either side run into it.
+        const spoken = encodable(font, word.text.trim());
+        const text = word.padded ? ` ${spoken} ` : spoken;
         if (word.confidence < MIN_CONFIDENCE || !/[\p{L}\p{N}]/u.test(text)) continue;
         const { x0, x1 } = word.bbox;
         // The word's baseline, start to end, and the line's height above it,
@@ -296,11 +367,11 @@ export async function addTextLayer(file, worker, rulesDir, columns = {}, icons =
 }
 
 /** Adds a text layer to each of `args` (names in `rulesDir`), or to every PDF there if none are given. */
-export async function run(args, rulesDir, columns = {}, icons = {}) {
+export async function run(args, rulesDir, columns = {}, icons = {}, fixes = {}) {
   const files = args.length > 0 ? args : (await readdir(rulesDir)).filter((f) => f.endsWith('.pdf')).sort();
 
   const worker = await createWorker('eng');
-  for (const file of files) await addTextLayer(file, worker, rulesDir, columns[file], icons[file]);
+  for (const file of files) await addTextLayer(file, worker, rulesDir, columns[file], icons[file], fixes[file]);
   await worker.terminate();
 }
 
@@ -313,6 +384,9 @@ if (import.meta.main) {
   // --icons <json file>: { "file.pdf": { "<page>": [{ text, x0, x1, y0, y1 }] } }
   const withAt = rest.indexOf('--icons');
   const icons = withAt >= 0 ? JSON.parse(await readFile(rest[withAt + 1], 'utf8')) : {};
-  const flags = [at, withAt].filter((k) => k >= 0);
-  await run(flags.length > 0 ? rest.slice(0, Math.min(...flags)) : rest, resolve(folder), columns, icons);
+  // --words <json file>: { "file.pdf": { "<page>": [{ after | before, text }] } }
+  const wordsAt = rest.indexOf('--words');
+  const fixes = wordsAt >= 0 ? JSON.parse(await readFile(rest[wordsAt + 1], 'utf8')) : {};
+  const flags = [at, withAt, wordsAt].filter((k) => k >= 0);
+  await run(flags.length > 0 ? rest.slice(0, Math.min(...flags)) : rest, resolve(folder), columns, icons, fixes);
 }

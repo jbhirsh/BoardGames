@@ -6,7 +6,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { createWorker } from 'tesseract.js';
-import { addTextLayer, baselineAt, run, shifted, strips, uprightTurn, withIcons } from './add-text-layer.mjs';
+import {
+  addTextLayer,
+  baselineAt,
+  run,
+  shifted,
+  strips,
+  uprightTurn,
+  withFixes,
+  withIcons,
+} from './add-text-layer.mjs';
 
 vi.mock('tesseract.js', () => ({ createWorker: vi.fn() }));
 // The real pdf.js reads the fixtures' text and coordinates; only drawing a
@@ -194,6 +203,66 @@ const canvasFactory = {
   }),
 };
 
+describe('withFixes', () => {
+  const words = (l) => l.words.map((w) => w.text);
+  const make = () => [
+    line({
+      top: 100,
+      baseline: 140,
+      words: [
+        ['place', 90, 100, 160],
+        ['the', 90, 170, 200],
+        ['Game', 90, 210, 260],
+      ],
+    }),
+    line({
+      top: 300,
+      baseline: 340,
+      words: [
+        ['as', 90, 100, 130],
+        ['in', 90, 140, 160],
+        ['box', 90, 170, 210],
+      ],
+    }),
+  ];
+
+  it('puts a word after the words it follows, ignoring case and punctuation', () => {
+    const lines = make();
+    expect(withFixes(lines, [{ after: 'Place THE', text: 'big' }])).toEqual([]);
+    expect(words(lines[0])).toEqual(['place', 'the', 'big', 'Game']);
+    expect(lines[0].words[2]).toMatchObject({ padded: true, confidence: 100, bbox: { x0: 200, x1: 230 } });
+  });
+
+  it('puts a heading on its own line above the line that starts with the anchor', () => {
+    const lines = make();
+    expect(withFixes(lines, [{ before: 'as in box', text: 'OBJECT' }])).toEqual([]);
+    expect(lines).toHaveLength(3);
+    expect(words(lines[1])).toEqual(['OBJECT']);
+    expect(lines[1].bbox.y1).toBeLessThan(lines[2].bbox.y0);
+  });
+
+  it('keeps two headings for one line in the order given, one above the other', () => {
+    const lines = make();
+    withFixes(lines, [
+      { before: 'as in box', text: 'FIRST' },
+      { before: 'as in box', text: 'SECOND' },
+    ]);
+    expect(lines.map(words)).toEqual([['place', 'the', 'Game'], ['FIRST'], ['SECOND'], ['as', 'in', 'box']]);
+    expect(lines[1].bbox.y1).toBeLessThan(lines[2].bbox.y0);
+    expect(lines[2].bbox.y1).toBeLessThan(lines[3].bbox.y0);
+  });
+
+  it('returns a fix whose anchor is on no line, and changes nothing for it', () => {
+    const lines = make();
+    const fix = { after: 'nowhere to be found', text: 'x' };
+    expect(withFixes(lines, [fix])).toEqual([fix]);
+    expect(lines.map(words)).toEqual([
+      ['place', 'the', 'Game'],
+      ['as', 'in', 'box'],
+    ]);
+  });
+});
+
 describe('withIcons', () => {
   const viewport = { width: 1000, height: 2000 };
   const icon = (text, x0, x1, y0, y1) => ({ text, x0, x1, y0, y1 });
@@ -212,7 +281,7 @@ describe('withIcons', () => {
     ];
     withIcons(lines, [icon('[Health]', 0.25, 0.3, 0.05, 0.07)], viewport);
     expect(words(lines[0])).toEqual(['roll', '[Health]', 'or']);
-    expect(lines[0].words[1]).toEqual({ text: '[Health]', confidence: 100, bbox: { x0: 250, x1: 300 } });
+    expect(lines[0].words[1]).toEqual({ text: '[Health]', padded: true, confidence: 100, bbox: { x0: 250, x1: 300 } });
   });
 
   it('drops a word OCR read over the icon, and puts one after the last word at the end', () => {
@@ -291,6 +360,31 @@ describe('addTextLayer with icons', () => {
 
     const [words] = await textOf(readFileSync(join(dir, 'scan.pdf')));
     expect(words.map((w) => w.str)).toEqual(['gain', '[Health]']);
+  });
+});
+
+describe('addTextLayer with fixes', () => {
+  it('writes a missing word in with spaces round it, and says when it has no line', async () => {
+    await writePdf('scan.pdf', ['']);
+    const worker = fakeWorker([line({ top: 600, baseline: 708, words: [['gain', 90, 60, 300]] })]);
+
+    await addTextLayer(
+      'scan.pdf',
+      worker,
+      dir,
+      {},
+      {},
+      {
+        1: [
+          { after: 'gain', text: 'two' },
+          { after: 'zzz', text: 'x' },
+        ],
+      },
+    );
+
+    const [words] = await textOf(readFileSync(join(dir, 'scan.pdf')));
+    expect(words.map((w) => w.str)).toEqual(['gain two']);
+    expect(vi.mocked(console.log).mock.calls.flat().join('\n')).toContain('no line to put "x" in');
   });
 });
 
