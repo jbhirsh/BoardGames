@@ -135,7 +135,7 @@ describe('RulesPage', () => {
     renderAt(`/rules/${game.slug}`);
     expect(screen.getByRole('heading', { name: game.name })).toBeInTheDocument();
     expect(screen.getByText(`No rulebook for ${game.name} yet. It will be here once we do.`)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: new RegExp(`^${game.name}: arriving`) })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: new RegExp(`^${game.name}: arriving`) })).toBeNull();
   });
 
   it('renders the game for a known slug and no Word Checker button for non-word games', () => {
