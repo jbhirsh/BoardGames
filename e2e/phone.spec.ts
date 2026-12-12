@@ -1165,12 +1165,17 @@ test("the owner's box art picker fits a phone: covers in a strip to swipe, a squ
   expect(await frame.evaluate((el) => getComputedStyle(el).touchAction)).toBe('none');
 });
 
-test('the Card Deck asks how many are playing in a pop-up, lists the games that seat them, and each game keeps its own count', async ({
+test('the Card Deck lists every game, and each game asks how many are playing in a pop-up and keeps its own count', async ({
   page,
 }) => {
   await page.goto('/rules/card-deck');
+  // The deck asks nothing: every game is listed.
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('button', { name: /^Change:/ })).toBeHidden();
+  await page.getByRole('link', { name: /^Euchre/ }).tap();
+  await expect(page).toHaveURL(/\/rules\/card-deck\/euchre$/);
   const popup = page.getByRole('dialog', { name: 'How many are playing?' });
-  // Nothing is chosen yet, so the pop-up opens by itself, in the middle of the screen.
+  // The game has no count yet, so its pop-up opens by itself, in the middle of the screen.
   await expect(popup).toBeVisible();
   const box = (await popup.boundingBox())!;
   const view = page.viewportSize()!;
@@ -1178,20 +1183,12 @@ test('the Card Deck asks how many are playing in a pop-up, lists the games that 
   await popup.getByRole('button', { name: '4', exact: true }).tap();
   await popup.getByRole('button', { name: 'Save' }).tap();
   await expect(popup).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Change: 4 players' })).toBeVisible();
-
-  await page.getByRole('link', { name: /^Euchre/ }).tap();
-  await expect(page).toHaveURL(/\/rules\/card-deck\/euchre$/);
   // The game keeps the count it was chosen with, shown under its title.
   await expect(page.getByRole('button', { name: 'Change: 4 players' })).toBeVisible();
-  await page.getByRole('button', { name: 'Change: 4 players' }).tap();
-  const again = page.getByRole('dialog', { name: 'How many are playing?' });
-  await again.getByRole('button', { name: '4', exact: true }).tap();
-  await again.getByRole('button', { name: 'Save' }).tap();
   await expect(page.getByRole('heading', { level: 1, name: 'Euchre' })).toBeVisible();
   await page.getByRole('link', { name: '← Card Deck' }).tap();
   await expect(page).toHaveURL(/\/rules\/card-deck$/);
-  await expect(page.getByRole('button', { name: 'Change: 4 players' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Change:/ })).toBeHidden();
   // The deck's Back goes home, not round again to the game it was left from.
   await page.getByRole('link', { name: /Back to The Game Room|^← Back$/ }).tap();
   await expect(page).toHaveURL(/\/rules\/card-deck$|\/$/);
