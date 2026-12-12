@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import App, { HomePage } from '../App';
 import { focusSection, focusTarget } from '../client/focus';
 import { collectionIn, SHELF } from './helpers/collection';
+import { gameAnchor } from '../utils/heroCovers';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -95,7 +96,9 @@ describe("the home page's focus targets", () => {
     marked(within(section).getByRole('button', { name: 'Collection' }), 'own-toggle');
     marked(within(section).getByRole('button', { name: 'Wishlist' }), 'want-toggle');
     for (const game of SHELF) {
-      marked(screen.getByRole('button', { name: `More about ${game.name}` }), 'item');
+      // Scoped to the game's own row: a role query over the whole page, once for each game, is what took the time.
+      const row = document.getElementById(gameAnchor(game.slug))!;
+      marked(within(row).getByRole('button', { name: `More about ${game.name}` }), 'item');
     }
   });
 

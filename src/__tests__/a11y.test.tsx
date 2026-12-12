@@ -14,7 +14,7 @@ import { Route, Routes } from 'react-router';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { SHELF } from './helpers/collection';
 import SaveOffline from '../components/SaveOffline';
-import { WISHLIST, gamesAnswer, suggested } from './helpers/wishlist';
+import { WISHLIST, fewGamesAnswer, gamesAnswer, suggested } from './helpers/wishlist';
 import { collectionIn } from './helpers/collection';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { FilterProvider } from '../context/FilterContext';
@@ -51,7 +51,16 @@ const TIMEOUT_MS = 30_000;
 // past 30 s while CI passes.
 const OWNER_TIMEOUT_MS = 60_000;
 
+/**
+ * The page's collection as 8 games rather than 30, for a scan whose subject is a control or a pop-up that
+ * every game shares: axe's time grows with the page, and the scan of the full collection is the home page's own.
+ */
+const fewGames = () =>
+  vi.spyOn(globalThis, 'fetch').mockImplementation(graphqlFetch({ Games: () => fewGamesAnswer() }));
+
 describe('accessibility', () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it(
     'home page (owned games) has no axe violations',
     async () => {
@@ -67,6 +76,7 @@ describe('accessibility', () => {
   it(
     'time, players and keywords controls have no axe violations while open',
     async () => {
+      fewGames();
       const router = createMemoryRouter([{ element: <App />, children: [{ path: '/', element: <HomePage /> }] }], {
         initialEntries: ['/?d=30'],
       });
@@ -87,6 +97,7 @@ describe('accessibility', () => {
   it(
     'phone filter sheet has no axe violations while open',
     async () => {
+      fewGames();
       stubMatchMedia(true);
       try {
         const router = createMemoryRouter([{ element: <App />, children: [{ path: '/', element: <HomePage /> }] }], {
@@ -107,6 +118,7 @@ describe('accessibility', () => {
   it(
     'home page with a card paged to a game inside it has no axe violations',
     async () => {
+      fewGames();
       const router = createMemoryRouter([{ element: <App />, children: [{ path: '/', element: <HomePage /> }] }], {
         initialEntries: ['/?p=2&v=grid'],
       });
@@ -399,6 +411,7 @@ describe('accessibility', () => {
   it(
     'award popover has no axe violations while open',
     async () => {
+      fewGames();
       const router = createMemoryRouter([{ element: <App />, children: [{ path: '/', element: <HomePage /> }] }]);
       render(<RouterProvider router={router} />);
       fireEvent.click(screen.getByRole('button', { name: 'Grid view' }));

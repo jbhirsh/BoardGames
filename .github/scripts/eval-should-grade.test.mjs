@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { decide, evaluate, lastRun } from './eval-should-grade.mjs';
@@ -150,7 +150,10 @@ describe('evaluate', () => {
   });
   afterAll(() => vi.unstubAllEnvs());
   afterEach(() => {
-    for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+    for (const d of dirs.splice(0)) if (d !== template) rmSync(d, { recursive: true, force: true });
+  });
+  afterAll(() => {
+    if (template) rmSync(template, { recursive: true, force: true });
   });
 
   const env = {
@@ -170,15 +173,43 @@ describe('evaluate', () => {
       stdio: ['ignore', 'pipe', 'ignore'],
     }).trim();
 
-  function repo() {
-    const root = mkdtempSync(path.join(tmpdir(), 'eval-grade-'));
+  const lines = 'a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\nl\n';
+
+  /** The base repository, built once with git: each test's own is a copy of it, pointed at its own origin. */
+  let template;
+  function baseRepo() {
+    const root = mkdtempSync(path.join(tmpdir(), 'eval-grade-base-'));
     dirs.push(root);
     const origin = path.join(root, 'origin.git');
     const cwd = path.join(root, 'w');
     sh(root, 'init', '-q', '--bare', origin);
     sh(root, 'init', '-q', '-b', 'main', cwd);
+    sh(cwd, 'remote', 'add', 'origin', origin);
+    for (const [file, text] of Object.entries({
+      'api/ai.ts': lines,
+      'eval/run.ts': 'x\n',
+      'README.md': 'r\n',
+      'src/app.ts': 's\n',
+    })) {
+      mkdirSync(path.dirname(path.join(cwd, file)), { recursive: true });
+      writeFileSync(path.join(cwd, file), text);
+    }
+    sh(cwd, 'add', '-A');
+    sh(cwd, 'commit', '-q', '-m', 'base');
+    sh(cwd, 'push', '-q', 'origin', 'main');
+    sh(cwd, 'fetch', '-q', 'origin');
+    return root;
+  }
+
+  function repo() {
+    template ??= baseRepo();
+    const root = mkdtempSync(path.join(tmpdir(), 'eval-grade-'));
+    dirs.push(root);
+    cpSync(template, root, { recursive: true });
+    const origin = path.join(root, 'origin.git');
+    const cwd = path.join(root, 'w');
     const git = (...args) => sh(cwd, ...args);
-    git('remote', 'add', 'origin', origin);
+    git('remote', 'set-url', 'origin', origin);
     const commit = (message, files) => {
       for (const [file, text] of Object.entries(files)) {
         mkdirSync(path.dirname(path.join(cwd, file)), { recursive: true });
@@ -188,15 +219,6 @@ describe('evaluate', () => {
       git('commit', '-q', '-m', message);
       return git('rev-parse', 'HEAD');
     };
-    const lines = 'a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\nl\n';
-    commit('base', {
-      'api/ai.ts': lines,
-      'eval/run.ts': 'x\n',
-      'README.md': 'r\n',
-      'src/app.ts': 's\n',
-    });
-    git('push', '-q', 'origin', 'main');
-    git('fetch', '-q', 'origin');
     return { root, origin, cwd, git, commit, lines };
   }
 

@@ -7,16 +7,17 @@ import { sortItems } from '../utils/filterGames';
 import { FilterProvider } from '../context/FilterContext';
 import { useFilter } from '../context/useFilter';
 import { GamesFixture } from './helpers/GamesFixture';
-import { WEIGHED_GAMES as GAMES } from './helpers/wishlist';
+import { FEW_GAMES, WEIGHED_GAMES as GAMES } from './helpers/wishlist';
 import { GROUPS } from '../data/keywords';
 
 /** The state the router's current history entry carries. */
 const entryState = (router: { state: { location: Location<unknown> } }): unknown => router.state.location.state;
 
-function renderListView() {
+/** `games` is FEW_GAMES where a test doesn't depend on how many games there are: 8 render faster than 30. */
+function renderListView(games = GAMES) {
   return render(
     <MemoryRouter>
-      <GamesFixture>
+      <GamesFixture games={games}>
         <FilterProvider>
           <ListView />
         </FilterProvider>
@@ -76,7 +77,7 @@ describe('ListView', () => {
   });
 
   it('renders sortable column headers', () => {
-    renderListView();
+    renderListView(FEW_GAMES);
     expect(screen.getByText('Name')).toBeInTheDocument();
     expect(screen.getByText('Players')).toBeInTheDocument();
     expect(screen.getByText('Duration')).toBeInTheDocument();
@@ -85,7 +86,7 @@ describe('ListView', () => {
   });
 
   it('clicking Name header toggles sort', () => {
-    renderListView();
+    renderListView(FEW_GAMES);
     const nameHeader = screen.getByText('Name').closest('th')!;
     fireEvent.click(nameHeader);
     // After first click, sort should be name-asc or name-desc
@@ -94,21 +95,21 @@ describe('ListView', () => {
   });
 
   it('clicking Duration header toggles sort', () => {
-    renderListView();
+    renderListView(FEW_GAMES);
     const header = screen.getByText('Duration').closest('th')!;
     fireEvent.click(header);
     fireEvent.click(header);
   });
 
   it('clicking Players header toggles sort', () => {
-    renderListView();
+    renderListView(FEW_GAMES);
     const header = screen.getByText('Players').closest('th')!;
     fireEvent.click(header);
   });
 
   it('toggling a row open and closed', () => {
-    renderListView();
-    const firstGame = GAMES[0];
+    renderListView(FEW_GAMES);
+    const firstGame = FEW_GAMES[0];
     const row = screen.getByText(firstGame.name).closest('tr')!;
 
     // Click to open

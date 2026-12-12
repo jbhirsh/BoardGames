@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { act, cleanup, render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
+import type { Game } from '../data/types';
 import GameCollection from '../components/GameCollection';
 import FilterBar from '../components/FilterBar/FilterBar';
 import { FilterProvider } from '../context/FilterContext';
@@ -8,11 +9,13 @@ import { useFilter } from '../context/useFilter';
 import type { FilterAction } from '../context/filterReducer';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { CollectionFixture } from './helpers/GamesFixture';
+import { FEW_GAMES } from './helpers/wishlist';
 
-function renderWithFilter(hidden = false) {
+/** `games` is FEW_GAMES where a test doesn't depend on how many games there are: 8 render faster than 30. */
+function renderWithFilter(hidden = false, games?: Game[]) {
   return render(
     <MemoryRouter>
-      <CollectionFixture>
+      <CollectionFixture {...(games && { collection: games })}>
         <FilterProvider>
           <div data-sticky-header />
           <FilterBar />
@@ -51,12 +54,12 @@ describe('GameCollection scroll behavior', () => {
   });
 
   it('does not scroll on initial render', () => {
-    renderWithFilter();
+    renderWithFilter(false, FEW_GAMES);
     expect(scrollToSpy).not.toHaveBeenCalled();
   });
 
   it('scrolls up when a filter changes and the collection header is hidden above the viewport', () => {
-    renderWithFilter();
+    renderWithFilter(false, FEW_GAMES);
     stubHeaderHeight(80);
     stubSectionTop(-200);
 
@@ -69,7 +72,7 @@ describe('GameCollection scroll behavior', () => {
   });
 
   it('does not scroll a hidden section, whose geometry is meaningless', () => {
-    renderWithFilter(true);
+    renderWithFilter(true, FEW_GAMES);
     stubHeaderHeight(80);
     stubSectionTop(-200);
 
@@ -81,7 +84,7 @@ describe('GameCollection scroll behavior', () => {
   });
 
   it('does not scroll when the collection header is already in view', () => {
-    renderWithFilter();
+    renderWithFilter(false, FEW_GAMES);
     stubHeaderHeight(80);
     stubSectionTop(200);
 
@@ -91,7 +94,7 @@ describe('GameCollection scroll behavior', () => {
   });
 
   it('does not scroll when only the view mode changes', () => {
-    renderWithFilter();
+    renderWithFilter(false, FEW_GAMES);
     stubSectionTop(-200);
 
     fireEvent.click(screen.getByRole('button', { name: /Grid view/i }));
@@ -101,7 +104,7 @@ describe('GameCollection scroll behavior', () => {
 
   it('clamps scroll target to 0 when computed position is negative', () => {
     Object.defineProperty(window, 'scrollY', { value: 10, writable: true, configurable: true });
-    renderWithFilter();
+    renderWithFilter(false, FEW_GAMES);
     stubHeaderHeight(80);
     stubSectionTop(-5);
 
@@ -125,7 +128,7 @@ describe('GameCollection scroll on a change of filters', () => {
   function renderScrolled() {
     render(
       <MemoryRouter>
-        <CollectionFixture>
+        <CollectionFixture collection={FEW_GAMES}>
           <FilterProvider>
             <div data-sticky-header />
             <Dispatcher />
@@ -175,7 +178,7 @@ describe('GameCollection view switch', () => {
     // Pins the conditional so it can't invert or collapse to a single branch.
     // The games on their way under it (ComingSoon) follow the same switch, so
     // the collection's own table is the one in its section.
-    renderWithFilter();
+    renderWithFilter(false, FEW_GAMES);
     const collection = () => within(document.getElementById('collection')!);
     expect(collection().getByRole('table')).toBeInTheDocument();
     expect(document.querySelector('.games-grid')).toBeNull();
