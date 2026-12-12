@@ -32,8 +32,8 @@ describe('KeywordsPicker', () => {
     fireEvent.click(row());
     const sheet = within(screen.getByRole('dialog', { name: 'Keywords' }));
     expect(sheet.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual([
-      'How it plays',
-      'Kind of game',
+      'Play style',
+      'Game type',
       'Good for',
     ]);
     expect(sheet.getAllByRole('button', { pressed: true }).map((b) => b.textContent)).toEqual(['Party']);
