@@ -131,7 +131,7 @@ test('the owner corrects a misspelt suggestion, sees what BoardGameGeek has for 
   await queue.getByRole('button', { name: "Look up the name for Robin's suggestion “Arkham Horry”" }).click();
   expect(await looked).toEqual({ game: 'Arkham Horror' });
   await expect(queue.getByText('Investigate the mysteries of Arkham.')).toBeVisible();
-  await expect(queue.getByText('1–8 players · 240 min')).toBeVisible();
+  await expect(queue.getByText('1–8 players · 4 hrs')).toBeVisible();
 
   const approved = nextOperation(page, 'DecideSuggestion');
   // Approve is named by the corrected name now.
