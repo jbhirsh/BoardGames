@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import type { Game, SubGame, WishlistItem } from '../data/types';
 import { bookGroups, hasVersionPager } from '../utils/versions';

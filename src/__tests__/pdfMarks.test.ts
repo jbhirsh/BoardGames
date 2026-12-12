@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { planMarks } from '../utils/pdfMarks';
 import { pageText, type Match } from '../utils/pdfSearch';

@@ -1,3 +1,4 @@
+// @vitest-environment node
 // Property tests (fast-check) for the score pads' arithmetic: places, the 7
 // Wonders sheet and the number boxes, over generated tables rather than
 // hand-picked ones. A failure prints the seed and the shrunk counterexample;

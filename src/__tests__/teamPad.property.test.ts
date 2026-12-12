@@ -1,3 +1,4 @@
+// @vitest-environment node
 // Property tests (fast-check) for the team pad's scoring and its loader, over
 // generated games rather than hand-picked ones. A failure prints the seed and
 // the shrunk counterexample.

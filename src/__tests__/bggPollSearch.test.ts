@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect, vi } from 'vitest';
 import { parseSearchItems, parseThings, searchGames, type FetchLike } from '../../api/_lib/bgg';
 

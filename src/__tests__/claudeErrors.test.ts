@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { CLAUDE_MAX_RETRIES, isSpentLimit, isTransient, onceMore } from '../../api/_lib/claude';
 

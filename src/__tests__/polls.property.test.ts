@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import { POLL_KEY_RE, bggKey, cleanTitle } from '../../api/_lib/polls';

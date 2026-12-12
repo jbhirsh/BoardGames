@@ -1,3 +1,4 @@
+// @vitest-environment node
 // Property tests (fast-check) for the share links: generated states and
 // arbitrary query strings rather than hand-picked ones. A failure prints the
 // seed and the shrunk counterexample; pass them to fc.assert to replay it.

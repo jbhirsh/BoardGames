@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { cleanInput, isBoxText, num, showScore } from '../utils/scoreInput';
 

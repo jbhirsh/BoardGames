@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { TEAM_GAMES, type TeamGameRules } from '../data/scoreCalculators';
 import { bandFor, emptyTurn, freshSave, readTeamSave, teamStanding, turnPoints } from '../utils/teamPad';

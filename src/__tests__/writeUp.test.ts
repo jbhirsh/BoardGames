@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import type Anthropic from '@anthropic-ai/sdk';
 import { SHORT_LINE_MAX as LIMIT_MAX, SHORT_LINE_MIN as LIMIT_MIN } from '../../api/_lib/limits';
