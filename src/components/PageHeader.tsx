@@ -144,7 +144,7 @@ export default function PageHeader({
           ) : (
             <>
               <div className={gameHeader ? 'max-sm:col-start-2 max-sm:row-start-1' : undefined}>
-                <h1 className={gameHeader ? `${pageTitleClass} max-sm:mb-0!` : pageTitleClass}>
+                <h1 className={gameHeader ? `${pageTitleClass} mb-0!` : pageTitleClass}>
                   <NameWithTag name={title} tag={titleTag} />
                 </h1>
                 {afterTitle}
