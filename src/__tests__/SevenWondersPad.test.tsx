@@ -85,6 +85,18 @@ describe('SevenWondersPad', () => {
     }
   });
 
+  it("lists the rulebook's scoring, a line for each count, with its page", () => {
+    renderPad();
+    showResults();
+    fireEvent.click(screen.getByRole('button', { name: 'Scoring Rules' }));
+    const rules = screen.getByRole('region', { name: 'Scoring rules' });
+    expect(within(rules).getAllByRole('listitem')).toHaveLength(8);
+    for (const word of ['Military', 'Treasury', 'Wonder', 'Civilian', 'Science', 'Commercial', 'Guilds']) {
+      expect(rules).toHaveTextContent(word);
+    }
+    expect(within(rules).getAllByRole('link', { name: 'Rulebook, page 6' })).toHaveLength(8);
+  });
+
   it('says nothing of ties, and crowns nobody, before anyone has scored', () => {
     renderPad();
     showResults();

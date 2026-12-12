@@ -240,10 +240,25 @@ function Results({ players }: { players: PlayerScores[] }) {
           {note}
         </p>
       ))}
-      <ScoringRules lines={[{ text: 'A tie on points goes to the player with more coins' }]} />
+      <ScoringRules slug="7-wonders" lines={SCORING_RULES} />
     </>
   );
 }
+
+/** How the game is scored, from the rulebook's "Totalling the points" and "End of the Game" (p. 6). */
+const SCORING_RULES = [
+  { text: 'Military: add up your Victory and Defeat tokens (the total can be negative)', page: 6 },
+  { text: 'Treasury: 1 point for every 3 coins; leftover coins score nothing', page: 6 },
+  { text: 'Wonder: the points on each stage you built', page: 6 },
+  { text: 'Civilian: the points printed on each blue card', page: 6 },
+  {
+    text: 'Science: each symbol scores its count squared, plus 7 for every set of 3 different symbols',
+    page: 6,
+  },
+  { text: 'Commercial: some Age III yellow cards score points', page: 6 },
+  { text: 'Guilds: points depend on your city and your two neighbours', page: 6 },
+  { text: 'A tie on points goes to the player with more coins', page: 6 },
+];
 
 /**
  * 7 Wonders' pad: a box for each category, VP for the pad's points and
