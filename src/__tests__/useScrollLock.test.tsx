@@ -53,3 +53,14 @@ it('has nothing to let go when nothing is locked', () => {
   releaseScrollLock();
   expect(window.scrollTo).not.toHaveBeenCalled();
 });
+
+it("keeps the page's width less its scrollbar's, so what is behind a pop-up doesn't widen and re-wrap", () => {
+  const client = vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(window.innerWidth - 6);
+  const { unmount } = renderHook(() => useScrollLock(true));
+  expect(document.body.style.width).toBe('calc(100% - 6px)');
+  unmount();
+  expect(document.body.style.width).toBe('');
+  client.mockReturnValue(window.innerWidth);
+  renderHook(() => useScrollLock(true));
+  expect(document.body.style.width).toBe('100%');
+});
