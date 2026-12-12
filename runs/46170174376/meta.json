@@ -1,0 +1,12 @@
+{
+  "id": 46170174376,
+  "number": 1122,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/gracious-gates-d1ccwf-chat-focus",
+  "sha": "222251abb0d5f6d414d0b6e9f235b22a8147859a",
+  "created": "2026-11-28T17:22:56Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46170174376",
+  "jobs": [
+    "performance-probe"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 46582274115,
+  "number": 1224,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/cross-spawn-advisory",
+  "sha": "a483eb3d1a34170700b04728b60428f56c928412",
+  "created": "2026-12-01T05:20:49Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46582274115",
+  "jobs": [
+    "performance-probe"
+  ]
+}

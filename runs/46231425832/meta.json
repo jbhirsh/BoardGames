@@ -1,0 +1,12 @@
+{
+  "id": 46231425832,
+  "number": 725,
+  "workflow": "CI",
+  "branch": "claude/container-awards-labels-y6p18l",
+  "sha": "c8e4a6b2d11a47ee3cadcc776424fc5865cbfade",
+  "created": "2026-11-29T05:58:51Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46231425832",
+  "jobs": [
+    "ci"
+  ]
+}

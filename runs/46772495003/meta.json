@@ -1,0 +1,12 @@
+{
+  "id": 46772495003,
+  "number": 876,
+  "workflow": "CI",
+  "branch": "claude/project-thread-ecnofl",
+  "sha": "abd403aeac246b3d0a0cdcf398878ea6e6d8f053",
+  "created": "2026-12-01T23:43:41Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46772495003",
+  "jobs": [
+    "ci"
+  ]
+}

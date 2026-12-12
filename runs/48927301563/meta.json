@@ -1,0 +1,12 @@
+{
+  "id": 48927301563,
+  "number": 355,
+  "workflow": "Cold-start bench",
+  "branch": "claude/test-speed-179704737925949",
+  "sha": "fb76d34771ca07989c4488f6746834e475ca9b9f",
+  "created": "2026-12-12T03:49:52Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/48927301563",
+  "jobs": [
+    "cold-start-bench"
+  ]
+}

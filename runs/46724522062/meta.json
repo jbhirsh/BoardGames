@@ -1,0 +1,12 @@
+{
+  "id": 46724522062,
+  "number": 559,
+  "workflow": "E2E",
+  "branch": "claude/compassionate-knuth-6rov64",
+  "sha": "718a3c8900f2b29b3d53dc1a53dd06ee12eaa4c1",
+  "created": "2026-12-01T19:17:02Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46724522062",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

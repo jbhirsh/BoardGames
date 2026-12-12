@@ -1,0 +1,12 @@
+{
+  "id": 46342177618,
+  "number": 480,
+  "workflow": "E2E",
+  "branch": "claude/wanted-to-owned-375",
+  "sha": "a99fd50e39d1ab76e5d47c71bdd74ebc5cf4c8e1",
+  "created": "2026-11-30T02:38:58Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46342177618",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

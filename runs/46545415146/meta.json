@@ -1,0 +1,12 @@
+{
+  "id": 46545415146,
+  "number": 511,
+  "workflow": "E2E",
+  "branch": "claude/chat-on-claude",
+  "sha": "e5818078cc018206aaeaf62c0b9ceebceebac02a",
+  "created": "2026-12-01T00:27:56Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46545415146",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

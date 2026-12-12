@@ -1,0 +1,12 @@
+{
+  "id": 48255925713,
+  "number": 956,
+  "workflow": "E2E",
+  "branch": "claude/hero-test-animation-wait",
+  "sha": "390f1c43da94f5c48c6e47e859e806ce9823822d",
+  "created": "2026-12-09T07:53:54Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/48255925713",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

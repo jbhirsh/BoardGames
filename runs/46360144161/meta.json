@@ -1,0 +1,12 @@
+{
+  "id": 46360144161,
+  "number": 1178,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/chat-on-claude",
+  "sha": "90a53cf73c67ed9f80585acc7e1c3e09a55bda40",
+  "created": "2026-11-30T05:31:19Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46360144161",
+  "jobs": [
+    "performance-probe"
+  ]
+}

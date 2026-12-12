@@ -1,0 +1,12 @@
+{
+  "id": 46727203478,
+  "number": 803,
+  "workflow": "CI",
+  "branch": "claude/modest-edison-6bjjy8",
+  "sha": "522869c54f0cbdf5d171074800da7f8667c96617",
+  "created": "2026-12-01T19:31:02Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46727203478",
+  "jobs": [
+    "ci"
+  ]
+}

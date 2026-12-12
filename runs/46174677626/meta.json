@@ -1,0 +1,12 @@
+{
+  "id": 46174677626,
+  "number": 1124,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/gracious-gates-d1ccwf-email-scrub",
+  "sha": "c0e24b20ca25021b494cbec36729035616523360",
+  "created": "2026-11-28T18:13:31Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46174677626",
+  "jobs": [
+    "performance-probe"
+  ]
+}

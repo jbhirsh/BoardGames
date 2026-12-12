@@ -1,0 +1,12 @@
+{
+  "id": 46540060293,
+  "number": 509,
+  "workflow": "E2E",
+  "branch": "claude/eval-federation",
+  "sha": "695ccd4606d610bf44dadb4dc5938b9ab15e9980",
+  "created": "2026-11-30T23:49:58Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46540060293",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 46566267410,
+  "number": 523,
+  "workflow": "E2E",
+  "branch": "claude/fill-in-391-pr2",
+  "sha": "fd7f012e6ac02a2397b1c041a5430682917a57d6",
+  "created": "2026-12-01T03:08:06Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46566267410",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

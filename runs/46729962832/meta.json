@@ -1,0 +1,12 @@
+{
+  "id": 46729962832,
+  "number": 805,
+  "workflow": "CI",
+  "branch": "claude/poll-291",
+  "sha": "28f1f9dd316dee2982c8578516b78590dee00a78",
+  "created": "2026-12-01T19:45:38Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46729962832",
+  "jobs": [
+    "ci"
+  ]
+}

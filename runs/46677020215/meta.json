@@ -1,0 +1,12 @@
+{
+  "id": 46677020215,
+  "number": 793,
+  "workflow": "CI",
+  "branch": "claude/fill-in-391-pr3",
+  "sha": "f2cd0cb4f982105d47d746cfc561e4468ebcd41f",
+  "created": "2026-12-01T15:16:03Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46677020215",
+  "jobs": [
+    "ci"
+  ]
+}

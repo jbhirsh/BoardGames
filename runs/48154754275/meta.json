@@ -1,0 +1,12 @@
+{
+  "id": 48154754275,
+  "number": 30,
+  "workflow": "Visual shots",
+  "branch": "claude/team-pad-feedback",
+  "sha": "3f7c4b2a9b12949f0c2671b8637e60d5445a11ea",
+  "created": "2026-12-08T20:31:33Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/48154754275",
+  "jobs": [
+    "visual-shots-playwright"
+  ]
+}
