@@ -50,7 +50,7 @@ export default function GamesTableHead({ extra, difficulty = false }: { extra?: 
         {sortable('dur', 'Duration', 'w-[1%] sm:w-26 xl:w-auto')}
         {difficulty && sortable('weight', 'Level', 'hidden 2xl:table-cell')}
         <th className={`${headCellClass} hidden xl:table-cell xl:min-w-36 2xl:min-w-40`}>Description</th>
-        <th className={`${headCellClass} hidden sm:table-cell sm:min-w-65`}>Keywords</th>
+        <th className={`${headCellClass} hidden sm:table-cell sm:min-w-48 xl:min-w-52 2xl:min-w-65`}>Keywords</th>
         {extra}
         <th className={`${headCellClass} w-[1%] sm:w-13 xl:w-[1%]`}>
           <span className="sr-only">Actions</span>

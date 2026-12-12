@@ -85,7 +85,7 @@ describe('GamesTableHead', () => {
     expect(header(/^Duration/)).toHaveClass('w-[1%]', 'sm:w-26', 'xl:w-auto');
     expect(header(/^Level/)).toHaveClass('hidden', '2xl:table-cell');
     expect(header(/^Description/)).toHaveClass('hidden', 'xl:table-cell');
-    expect(header(/^Keywords/)).toHaveClass('hidden', 'sm:table-cell', 'sm:min-w-65');
+    expect(header(/^Keywords/)).toHaveClass('hidden', 'sm:table-cell', 'sm:min-w-48', 'xl:min-w-52', '2xl:min-w-65');
     expect(header(/^Actions/)).toHaveClass('w-[1%]', 'sm:w-13', 'xl:w-[1%]');
     expect(header(/^Actions/)).not.toHaveClass('hidden');
     expect(screen.getByText('Actions')).toHaveClass('sr-only');
