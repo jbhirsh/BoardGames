@@ -116,7 +116,7 @@ interface Props<P extends PadPlayer> {
  * player is a score card (ScoreCards, as on the team pads) that opens
  * their form, the pad's boxes (`form`) and their total, then Next, which
  * hands on to the next player and after the last shows Results, the pad's
- * own sheet (ScoreSheet, mostly). Undo takes the last Next back. New game
+ * own sheet (ScoreSheet, mostly). Clear empties the player on screen. New game
  * keeps the names and asks before clearing any score. The game in progress
  * is kept in localStorage (safeStorage, so private mode just doesn't
  * remember), and a saved game only loads if it's one this pad could have
@@ -197,11 +197,15 @@ export default function PlayerScorePad<P extends PadPlayer>({
       });
   }
 
-  /** Takes the last Next back: on to the player before, or from Results to the last player. */
-  function undo() {
-    handedOn.current = true;
-    if (showSummary) setShowSummary(false);
-    else setActivePlayer((a) => Math.max(0, a - 1));
+  /** Clears the player on screen only, after asking: the others keep their scores. */
+  function askClear() {
+    const name = current.name.trim() || `Player ${activePlayer + 1}`;
+    ask({
+      title: `Clear ${name}'s scores?`,
+      body: 'The other players keep theirs.',
+      yes: 'Clear',
+      run: () => update(blank()),
+    });
   }
 
   // Passing the phone round the table: on to the next player, and after the
@@ -284,9 +288,9 @@ export default function PlayerScorePad<P extends PadPlayer>({
       )}
 
       <div className="mt-3 flex gap-3 max-sm:mt-6 max-sm:pb-[env(safe-area-inset-bottom,0px)]">
-        {(activePlayer > 0 || showSummary) && (
-          <button type="button" className={`${quietButtonClass} flex-1`} onClick={undo}>
-            Undo
+        {!showSummary && (
+          <button type="button" className={`${quietButtonClass} flex-1`} onClick={askClear}>
+            Clear {current.name.trim() || `Player ${activePlayer + 1}`}
           </button>
         )}
         <button type="button" className={`${quietButtonClass} flex-1`} onClick={startNewGame}>

@@ -323,34 +323,32 @@ describe('PlayerScorePad: handing the phone on', () => {
   });
 });
 
-describe('PlayerScorePad: Undo', () => {
-  it('is not there at the first player, then takes the last Next back', () => {
+describe('PlayerScorePad: Clear', () => {
+  it('names the player on screen, and is gone on the results', () => {
     mountPad(<Pad />);
-    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Clear Player 1' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Next: Player 2' }));
-    expect(lit()).toEqual(['Player 2']);
-    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(lit()).toEqual(['Player 1']);
-    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
-  });
-
-  it('goes back from the results to the last player, keeping every score', () => {
-    mountPad(<Pad />);
-    fireEvent.change(screen.getByLabelText('Score'), { target: { value: '4' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Next: Player 2' }));
-    fireEvent.click(screen.getByRole('button', { name: 'See results' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(screen.queryByRole('region', { name: 'Results' })).not.toBeInTheDocument();
-    expect(lit()).toEqual(['Player 2']);
-    expect(saved().players.map((p) => p.score)).toEqual(['4', '']);
-  });
-
-  it('from the results, goes back to the last player', () => {
-    mountPad(<Pad />);
-    fireEvent.click(card('Player 1'));
+    expect(screen.getByRole('button', { name: 'Clear Player 2' })).toBeInTheDocument();
     showResults();
-    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(lit()).toEqual(['Player 2']);
+    expect(screen.queryByRole('button', { name: /^Clear / })).not.toBeInTheDocument();
+  });
+
+  it("asks first, then empties only that player's scores and stays on them", () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    save({ players: [player(1, 'A', '3'), player(2, 'B', '5')], active: 1, started: true });
+    render(<Pad />);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear B' }));
+    expect(confirm).toHaveBeenCalledWith("Clear B's scores?");
+    expect(saved().players.map((p) => p.score)).toEqual(['3', '']);
+    expect(lit()).toEqual(['B']);
+  });
+
+  it('keeps every score when the question is refused', () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    save({ players: [player(1, 'A', '3'), player(2, 'B', '5')], active: 1, started: true });
+    render(<Pad />);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear B' }));
+    expect(saved().players.map((p) => p.score)).toEqual(['3', '5']);
   });
 });
 
