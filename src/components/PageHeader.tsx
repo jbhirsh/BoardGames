@@ -156,7 +156,7 @@ export default function PageHeader({
               <p
                 className={
                   gameHeader
-                    ? `${pageDescClass} max-sm:col-span-2 max-sm:row-start-4 sm:[text-box:trim-both_cap_alphabetic]`
+                    ? `${pageDescClass} leading-[1.3]! max-sm:col-span-2 max-sm:row-start-4 sm:[text-box:trim-both_cap_alphabetic]`
                     : pageDescClass
                 }
               >
