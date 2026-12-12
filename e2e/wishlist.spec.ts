@@ -53,16 +53,14 @@ test('the wishlist sorts by most votes and jumps to the suggest form', async ({ 
 test('a friend opening the wishlist link is asked to vote, and sees the vote land', async ({ page }) => {
   await page.goto('/?c=want&v=grid');
 
-  // The heart shows the count beside it once there is one, and the label says Voted once cast.
+  // The heart is a fixed-size button named with the count; the label says Voted once cast.
   const vote = page.getByRole('button', { name: 'Vote for Splendor (3 votes)' });
   await expect(vote).toBeEnabled();
-  await expect(vote).toHaveText('3');
   const voteWidth = (await vote.boundingBox())!.width;
   const cast = nextOperation(page, 'Vote');
   await vote.click();
   await cast;
   const voted = page.getByRole('button', { name: 'Voted for Splendor (4 votes)' });
-  await expect(voted).toHaveText('4');
   await expect(voted).toHaveAttribute('aria-pressed', 'true');
   // A vote landing doesn't change the button's width.
   expect((await voted.boundingBox())!.width).toBe(voteWidth);
