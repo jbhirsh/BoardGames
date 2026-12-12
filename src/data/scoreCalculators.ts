@@ -28,6 +28,7 @@ export type ScorePad =
   | { kind: 'dominion' }
   | { kind: 'rounds'; game: CardGameId }
   | { kind: 'tokens'; game: TokenGameId }
+  | { kind: 'categories'; game: CategoryGameId }
   | { kind: 'teams'; game: TeamGameId };
 
 /** The games the team pad scores: the game's slug in the collection. */
@@ -200,6 +201,49 @@ export const TOKEN_GAMES: Record<TokenGameId, TokenGameRules> = {
   },
 };
 
+/** The games a category pad scores. */
+export type CategoryGameId = 'analyze-me';
+
+/** A category game's pad: who plays, the categories to win one of each, and what the page says. */
+export interface CategoryGameRules {
+  name: string;
+  minPlayers: number;
+  maxPlayers: number;
+  /** The categories a player takes one card from; taking one from each wins. */
+  categories: readonly string[];
+  /**
+   * The scoring the pad applies for this many players, a line a rule with its
+   * rulebook page, in the Scoring Rules card. A **number** between stars is
+   * drawn blue, as the setup card's are.
+   */
+  rules: (players: number) => readonly RuleLine[];
+}
+
+/**
+ * The category games, scored as their rulebooks have them (the PDFs in
+ * Blob, #384; page numbers are the PDF's own). Analyze Me's rulebook covers
+ * 3 to 8 players, though the collection lists it for 3 to 10.
+ */
+export const CATEGORY_GAMES: Record<CategoryGameId, CategoryGameRules> = {
+  'analyze-me': {
+    name: 'Analyze Me',
+    minPlayers: 3,
+    maxPlayers: 8,
+    categories: ['Play', 'Work', 'Social', 'Private'],
+    rules: (players) => [
+      { text: 'Win by taking one Question Card from each of the **4** categories', page: 2 },
+      { text: 'The Shrink Apprentice guesses which Patient gave which Answer Card', page: 3 },
+      {
+        text:
+          players <= 5
+            ? `With **${players}** players, guess every answer right to win the card`
+            : `With **${players}** players, guess at least **${players === 6 ? 3 : 4}** right to win the card`,
+        page: 4,
+      },
+    ],
+  },
+};
+
 /**
  * How a card game is won: the first to reach `to` points ends it, or it
  * ends after `rounds` rounds; `low` when the lowest total wins.
@@ -302,6 +346,7 @@ const PADS: ReadonlyMap<string, ScorePad> = new Map<string, ScorePad>([
   ['card-deck/spades', { kind: 'rounds', game: 'spades' }],
   ['card-deck/euchre', { kind: 'rounds', game: 'euchre' }],
   ['love-letter', { kind: 'tokens', game: 'love-letter' }],
+  ['analyze-me', { kind: 'categories', game: 'analyze-me' }],
   ['taboo', { kind: 'teams', game: 'taboo' }],
   ['poetry-for-neanderthals', { kind: 'teams', game: 'poetry-for-neanderthals' }],
   ['caroling-charades', { kind: 'teams', game: 'caroling-charades' }],

@@ -1,6 +1,13 @@
 import { useParams } from 'react-router';
 import { useGames } from '../context/useGames';
-import { CARD_GAMES, TEAM_GAMES, TOKEN_GAMES, scorePadFor, type ScorePad } from '../data/scoreCalculators';
+import {
+  CARD_GAMES,
+  CATEGORY_GAMES,
+  TEAM_GAMES,
+  TOKEN_GAMES,
+  scorePadFor,
+  type ScorePad,
+} from '../data/scoreCalculators';
 import { findGame, opensScorePad } from '../utils/subPages';
 import NotFoundPage from './NotFoundPage';
 import ScorePadFrame from './ScorePadFrame';
@@ -10,9 +17,10 @@ import DominionPad from './DominionPad';
 import RoundScorePad from './RoundScorePad';
 import TeamPad from './TeamPad';
 import TokenPad from './TokenPad';
+import CategoryPad from './CategoryPad';
 
 /** The game a pad scores, as the pads themselves know it, for a header with no answer to name it. */
-const OWN_PADS: Record<Exclude<ScorePad['kind'], 'rounds' | 'tokens' | 'teams'>, string> = {
+const OWN_PADS: Record<Exclude<ScorePad['kind'], 'rounds' | 'tokens' | 'teams' | 'categories'>, string> = {
   'seven-wonders': '7 Wonders',
   'ticket-to-ride': 'Ticket to Ride',
   dominion: 'Dominion',
@@ -24,7 +32,9 @@ const padName = (pad: ScorePad) =>
       ? TOKEN_GAMES[pad.game].name
       : pad.kind === 'teams'
         ? TEAM_GAMES[pad.game].name
-        : OWN_PADS[pad.kind];
+        : pad.kind === 'categories'
+          ? CATEGORY_GAMES[pad.game].name
+          : OWN_PADS[pad.kind];
 
 /**
  * /score/:slug/:part?: the score pad for a game in data/scoreCalculators.ts,
@@ -40,6 +50,8 @@ const padName = (pad: ScorePad) =>
  *     to the game's target (RoundScorePad).
  *   - Love Letter keeps each player's favor tokens, to the count the
  *     players set (TokenPad).
+ *   - Analyze Me keeps which categories each player has won a card from
+ *     (CategoryPad).
  *   - Taboo, Poetry for Neanderthals and Caroling Charades keep two teams'
  *     scores a turn at a time, with the table timer (TeamPad).
  *
@@ -76,6 +88,7 @@ export default function ScoreCalculatorPage() {
           carry Golf's table (and save it as Hearts'). */}
       {pad.kind === 'rounds' && <RoundScorePad key={pad.game} game={pad.game} />}
       {pad.kind === 'tokens' && <TokenPad key={pad.game} game={pad.game} />}
+      {pad.kind === 'categories' && <CategoryPad key={pad.game} game={pad.game} />}
       {pad.kind === 'teams' && <TeamPad key={pad.game} game={pad.game} />}
     </ScorePadFrame>
   );

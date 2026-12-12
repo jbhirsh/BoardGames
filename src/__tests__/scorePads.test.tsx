@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, within, act } from '@testing-library/react';
+import { render, screen, fireEvent, within, act, cleanup } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, createMemoryRouter, RouterProvider } from 'react-router';
 import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
 import { CollectionFixture } from './helpers/GamesFixture';
@@ -18,7 +18,7 @@ vi.mock('../components/ConfirmSheet', () => ({
 }));
 
 // The team pads ask for their own setup and Start in the tests that drive them.
-const NAMES_FIRST = /taboo|poetry|caroling|love-letter/;
+const NAMES_FIRST = /taboo|poetry|caroling|love-letter|analyze-me/;
 
 function renderPage(
   path: string,
@@ -1593,5 +1593,103 @@ describe('the team pad', () => {
     localStorage.setItem('gameroom:score:taboo', JSON.stringify({ names: ['A', 'B'], turns: 3, log: [[1]] }));
     renderPage('/score/taboo');
     expect(screen.getByLabelText('Team 1 name')).toHaveValue('');
+  });
+});
+
+describe('the Analyze Me category pad', () => {
+  const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+  const chip = (player: string, category: string) => screen.getByRole('button', { name: `${player}: ${category}` });
+  const typeNames = (names: string[]) =>
+    names.forEach((n, i) => fireEvent.change(screen.getByLabelText(`Player ${i + 1} name`), { target: { value: n } }));
+  const start = (path = '/score/analyze-me') => {
+    localStorage.clear();
+    renderPage(path, {}, { start: false });
+    typeNames(['Ana', 'Ben', 'Cy']);
+    click('Start');
+  };
+
+  it('asks for three players to start, adds up to eight and takes one away', () => {
+    localStorage.clear();
+    renderPage('/score/analyze-me', {}, { start: false });
+    expect(screen.getByLabelText('Player 3 name')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Player 4 name')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove player' })).not.toBeInTheDocument();
+    for (let n = 4; n <= 8; n++) click('Add player');
+    expect(screen.getByLabelText('Player 8 name')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add player' })).not.toBeInTheDocument();
+    click('Remove player');
+    expect(screen.queryByLabelText('Player 8 name')).not.toBeInTheDocument();
+  });
+
+  it('marks a card a category, takes it off with another tap, and ends when a player has all four', () => {
+    start();
+    const ana = () => screen.getByRole('group', { name: /^Ana has/ });
+    expect(ana()).toHaveAccessibleName('Ana has 0 of 4 categories');
+    for (const c of ['Play', 'Work', 'Social']) click(`Ana: ${c}`);
+    expect(ana()).toHaveAccessibleName('Ana has 3 of 4 categories');
+    click('Ana: Work');
+    expect(chip('Ana', 'Work')).toHaveAttribute('aria-pressed', 'false');
+    click('Ana: Work');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    click('Ana: Private');
+    expect(screen.getByRole('status')).toHaveTextContent('Ana wins.A card from every category');
+    // The rules go once it is won, and the others can still be put right.
+    expect(screen.queryByRole('region', { name: 'Scoring rules' })).not.toBeInTheDocument();
+    click('Ben: Play');
+    expect(screen.getByRole('group', { name: /^Ben has/ })).toHaveAccessibleName('Ben has 1 of 4 categories');
+  });
+
+  it('shows the scoring rule for the players set, with the numbers in blue, before and after Start', () => {
+    localStorage.clear();
+    renderPage('/score/analyze-me', {}, { start: false });
+    const open = () => fireEvent.click(screen.getByRole('button', { name: 'Scoring Rules' }));
+    open();
+    expect(screen.getByText(/guess every answer right/)).toHaveTextContent(
+      'With 3 players, guess every answer right to win the card',
+    );
+    expect(screen.getByText('3', { selector: 'b' })).toHaveClass('text-blue');
+    for (let n = 4; n <= 6; n++) click('Add player');
+    expect(screen.getByText(/guess at least/)).toHaveTextContent(
+      'With 6 players, guess at least 3 right to win the card',
+    );
+    click('Add player');
+    expect(screen.getByText(/guess at least/)).toHaveTextContent(
+      'With 7 players, guess at least 4 right to win the card',
+    );
+    click('Start');
+    expect(screen.getByRole('link', { name: 'Rulebook, page 4' })).toBeInTheDocument();
+    expect(screen.queryByText(/guess every answer/)).not.toBeInTheDocument();
+  });
+
+  it('keeps the game over a reload, and New game clears the cards but not the players', () => {
+    start();
+    click('Cy: Social');
+    cleanup();
+    renderPage('/score/analyze-me', {}, { start: false });
+    expect(screen.getByRole('group', { name: /^Cy has/ })).toHaveAccessibleName('Cy has 1 of 4 categories');
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    click('New game');
+    click('Start');
+    expect(screen.getByRole('group', { name: /^Cy has/ })).toHaveAccessibleName('Cy has 0 of 4 categories');
+    expect(chip('Ana', 'Play')).toBeInTheDocument();
+  });
+
+  it('starts fresh from anything the pad could not have written', () => {
+    localStorage.setItem(
+      'gameroom:score:analyze-me',
+      JSON.stringify({ names: ['A', 'B', 'C'], won: [[true], [], []], saved: true }),
+    );
+    renderPage('/score/analyze-me', {}, { start: false });
+    expect(screen.getByLabelText('Player 1 name')).toHaveValue('');
+    localStorage.setItem('gameroom:score:analyze-me', '7');
+    cleanup();
+    renderPage('/score/analyze-me', {}, { start: false });
+    expect(screen.getByLabelText('Player 1 name')).toBeInTheDocument();
+  });
+
+  it('is named by its own header when the games query has nothing', () => {
+    localStorage.clear();
+    renderPage('/score/analyze-me', { collection: [] }, { start: false });
+    expect(document.title).toBe('Analyze Me score · The Game Room');
   });
 });

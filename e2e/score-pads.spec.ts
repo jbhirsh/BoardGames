@@ -151,6 +151,20 @@ test('Love Letter sets the players, saves them, counts favor tokens and ends the
   await expect(page.getByLabel('Player 1 name')).toHaveValue('Ana');
 });
 
+test('Analyze Me names three players, marks the categories won, and ends when one has all four', async ({ page }) => {
+  await page.goto('/score/analyze-me');
+  for (const [i, name] of ['Ana', 'Ben', 'Cy'].entries()) await page.getByLabel(`Player ${i + 1} name`).fill(name);
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(page.getByRole('group', { name: 'Ana has 0 of 4 categories' })).toBeVisible();
+  for (const c of ['Play', 'Work', 'Social']) await page.getByRole('button', { name: `Ana: ${c}` }).click();
+  await expect(page.getByRole('group', { name: 'Ana has 3 of 4 categories' })).toBeVisible();
+  await page.getByRole('button', { name: 'Ana: Private' }).click();
+  await expect(page.getByRole('status')).toContainText('Ana wins.');
+  await page.reload();
+  await expect(page.getByRole('status')).toContainText('Ana wins.');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
 test('the team pad scores a turn at a time with the timer, ends on equal turns, and keeps the game', async ({
   page,
 }) => {
