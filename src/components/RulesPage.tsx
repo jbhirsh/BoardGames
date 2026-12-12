@@ -34,7 +34,7 @@ import { CalculatorIcon } from './Icons';
 import { ytURL } from '../utils/urls';
 import { ClockIcon, DiceIcon } from './TimerIcons';
 import { timerPreset } from '../data/timers';
-import { fixedFirstPlayer } from '../data/firstPlayerRules';
+import { deckLeaderFixed, fixedFirstPlayer } from '../data/firstPlayerRules';
 import { shownKind } from '../utils/subgames';
 import RulesChatProvider, { RulesChatToggle, RulesChatPanel } from './RulesChat';
 import WordChecker from './WordChecker';
@@ -652,7 +652,9 @@ function RulesPageFor() {
               : undefined
           }
           whoStarts={
-            fixedFirstPlayer(game.slug) ? undefined : { to: `/first/${game.slug}`, state: cameFromPage(pathname) }
+            fixedFirstPlayer(game.slug) || (deckGame && deckLeaderFixed(deckGame.slug))
+              ? undefined
+              : { to: `/first/${game.slug}`, state: cameFromPage(pathname) }
           }
           onOpen={(l: SetupLine) =>
             // The same jump as a rules chat citation: the line's rulebook at

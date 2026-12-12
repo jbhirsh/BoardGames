@@ -92,3 +92,15 @@ export const TEAM_GAMES: Record<string, number> = {
 export function teamPlay(slug: string): boolean {
   return Object.hasOwn(TEAM_GAMES, slug);
 }
+
+/**
+ * Card Deck games whose rulebook names who leads (the player left of the
+ * dealer, or the holder of the 2 of clubs), so their setup card has no Pick
+ * a player button. The other deck games' rulebooks name no starter.
+ */
+const DECK_FIXED_LEADER: ReadonlySet<string> = new Set(['euchre', 'spades', 'hearts']);
+
+/** Whether a game inside the Card Deck has its leader fixed by its rulebook. */
+export function deckLeaderFixed(sub: string): boolean {
+  return DECK_FIXED_LEADER.has(sub);
+}

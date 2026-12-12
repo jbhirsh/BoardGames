@@ -1,5 +1,5 @@
 /** The most players the filter counts: any number up to it can be typed or keyed. */
-export const MAX_PLAYERS = 50;
+export const MAX_PLAYERS = 99;
 
 /**
  * The count after a pad key: a digit replaces it, except a 0 straight after a 1 to 5, which makes 10 to 50.

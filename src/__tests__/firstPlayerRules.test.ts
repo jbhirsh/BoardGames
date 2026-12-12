@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   FIRST_PLAYER_RULES,
   FIXED_FIRST_PLAYER,
+  deckLeaderFixed,
   TEAM_GAMES,
   fixedFirstPlayer,
   teamPlay,
@@ -45,5 +46,12 @@ describe('teamPlay', () => {
       expect(fixedFirstPlayer(slug)).toBeUndefined();
       expect(FIRST_PLAYER_RULES[slug]?.within).toBeUndefined();
     }
+  });
+});
+
+describe('deckLeaderFixed', () => {
+  it('is true for the card games whose rulebook names who leads, and false for the rest', () => {
+    for (const sub of ['euchre', 'spades', 'hearts']) expect(deckLeaderFixed(sub)).toBe(true);
+    for (const sub of ['crazy-eights', 'rummy', 'golf']) expect(deckLeaderFixed(sub)).toBe(false);
   });
 });
