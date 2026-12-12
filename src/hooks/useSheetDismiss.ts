@@ -1,4 +1,4 @@
-import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { useModalSheet } from './useModalSheet';
 
 /** A release past this many px, or a quick flick past 30, closes the sheet. */
@@ -7,6 +7,8 @@ const FLICK_SPEED = 0.5;
 /** A wheel pull past this many px closes the sheet; it settles this long (ms) after the last wheel event. */
 const WHEEL_CLOSE = 550;
 const WHEEL_SETTLE = 140;
+/** Only ends a hang: the exit takes .2s, so this is never the normal way out. */
+const LEAVE_GUARD = 600;
 
 /** The blurred backdrop fades as the sheet leaves, however it was sent away (a swipe, a wheel pull, a tap). */
 const sendAway = (el: HTMLElement, ease: 'ease-in' | 'ease-out') => {
@@ -47,6 +49,20 @@ export function useSheetDismiss(onClose: () => void, { animated = true, drag: dr
   const panelRef = useRef<HTMLDivElement | null>(null);
   const drag = useRef<{ y: number; t: number; dy: number } | null>(null);
   const leaving = useRef(false);
+  const guard = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(guard.current), []);
+  // The sheet is on its way out: closes on the panel's own transitionend, or, if
+  // that never comes (a transition cancelled by a late touch or wheel event
+  // leaves none), this hang guard, so the fade can't linger.
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
+  const leave = useCallback((el: HTMLElement, ease: 'ease-in' | 'ease-out') => {
+    leaving.current = true;
+    sendAway(el, ease);
+    guard.current = setTimeout(() => closeRef.current(), LEAVE_GUARD);
+  }, []);
   // Every way of closing slides the sheet away and fades the blurred backdrop
   // out first (onTransitionEnd then unmounts): taking a blurred layer off in
   // one frame made the page behind seem to reload in Safari.
@@ -57,17 +73,16 @@ export function useSheetDismiss(onClose: () => void, { animated = true, drag: dr
       onClose();
       return;
     }
-    leaving.current = true;
     for (const a of el.getAnimations()) a.cancel();
     el.style.animation = 'none';
-    sendAway(el, 'ease-in');
+    leave(el, 'ease-in');
   };
   const ref = useModalSheet(animated ? animClose : onClose);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const move = (dy: number) => {
     const el = panelRef.current;
-    if (!el) return;
+    if (!el || leaving.current) return;
     el.style.animation = 'none';
     el.style.transition = 'none';
     el.style.transform = `translateY(${Math.max(0, dy)}px)`;
@@ -76,11 +91,10 @@ export function useSheetDismiss(onClose: () => void, { animated = true, drag: dr
     const d = drag.current;
     drag.current = null;
     const el = panelRef.current;
-    if (!d || !el) return;
+    if (!d || !el || leaving.current) return;
     const fast = d.dy / Math.max(1, performance.now() - d.t) > FLICK_SPEED;
     if (d.dy > CLOSE_DISTANCE || (fast && d.dy > 30)) {
-      leaving.current = true;
-      sendAway(el, 'ease-out');
+      leave(el, 'ease-out');
     } else {
       el.style.transition = 'transform .2s ease-out';
       el.style.transform = '';
@@ -159,8 +173,7 @@ export function useSheetDismiss(onClose: () => void, { animated = true, drag: dr
     let timer: ReturnType<typeof setTimeout> | undefined;
     const settle = () => {
       if (pulled > WHEEL_CLOSE) {
-        leaving.current = true;
-        sendAway(el, 'ease-out');
+        leave(el, 'ease-out');
       } else {
         el.style.transition = 'transform .2s ease-out';
         el.style.transform = '';
@@ -168,6 +181,11 @@ export function useSheetDismiss(onClose: () => void, { animated = true, drag: dr
       pulled = 0;
     };
     const wheel = (e: WheelEvent) => {
+      // Momentum keeps sending wheel events after the sheet is sent away; they must not pull it back.
+      if (leaving.current) {
+        e.preventDefault();
+        return;
+      }
       const mag = Math.abs(e.deltaY);
       const fading = mag < prev;
       prev = mag;
@@ -186,7 +204,7 @@ export function useSheetDismiss(onClose: () => void, { animated = true, drag: dr
       el.removeEventListener('wheel', wheel);
       clearTimeout(timer);
     };
-  }, []);
+  }, [leave]);
 
   return {
     modalRef: ref,
@@ -195,6 +213,6 @@ export function useSheetDismiss(onClose: () => void, { animated = true, drag: dr
     animClose,
     mouseDrag,
     onTransitionEnd: (e: { target: EventTarget; currentTarget: EventTarget }) =>
-      leaving.current && e.target === e.currentTarget && onClose(),
+      leaving.current && e.target === e.currentTarget && (clearTimeout(guard.current), onClose()),
   };
 }
