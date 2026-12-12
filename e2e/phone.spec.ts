@@ -959,7 +959,7 @@ test('the owner starts a poll from a sheet, and a friend ticks, adds a game and 
   await expect(second).toHaveAttribute('aria-pressed', 'false');
 
   // Adding a game: a search, a result in full, and the game on the page with who added it.
-  await page.getByRole('button', { name: 'Add Game' }).click();
+  await page.getByRole('button', { name: 'Add a game' }).click();
   const add = page.getByRole('dialog', { name: 'Add a game' });
   await add.getByLabel('Search').fill('wingspan');
   await add.getByRole('button', { name: 'Search' }).click();

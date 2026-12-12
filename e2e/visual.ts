@@ -679,7 +679,7 @@ group('POLL', [
     name: 'poll-add',
     open: async (page) => {
       await pollPage({ poll: pollOf() }, wingspanSearch)(page);
-      await page.getByRole('button', { name: 'Add Game' }).click();
+      await page.getByRole('button', { name: 'Add a game' }).click();
       const sheet = page.getByRole('dialog', { name: 'Add a game' });
       await sheet.getByLabel('Your first name').fill('Dana');
       await sheet.getByLabel('Search').fill('wingspan');
