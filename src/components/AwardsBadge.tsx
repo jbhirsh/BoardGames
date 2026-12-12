@@ -215,8 +215,8 @@ export default function AwardsBadge({ itemName, awards = [], sticker = false, ic
   if (awards.length === 0) return null;
   const rest = honoursSummary(others);
   const tap = sticker ? stickerTapClass : pillTapClass;
-  // On a card's art the trophy or rosette alone is a 28px circle, the size of the owner's pencil beside it.
-  const shape = sticker && iconOnly ? 'size-7 justify-center rounded-full border p-0' : pillShapeClass;
+  // On a card's art the trophy or rosette alone is a 24px circle, the size of the owner's pencil beside it.
+  const shape = sticker && iconOnly ? 'size-6 justify-center rounded-full border p-0' : pillShapeClass;
   if (wins.length === 0) {
     // A rosette and the count, as small as the trophy, so a row's badges
     // keep to its description's width (#324); the name carries the count it
@@ -256,7 +256,7 @@ export default function AwardsBadge({ itemName, awards = [], sticker = false, ic
 }
 
 /**
- * The mark on a list row's art, top left: a gold rosette for a game with wins,
+ * The mark on a list row's art, top left: a gold trophy for a game with wins,
  * a grey rosette for one with only honours, no count. A picture with a name
  * ("2 wins", "6 honours"), as the row itself opens the list of them.
  */
@@ -288,7 +288,8 @@ export function ListBadge({
       trigger={
         won ? (
           <span aria-hidden="true" className="grid size-full place-items-center rounded-full bg-gold/12 text-award-fg">
-            <RosetteIcon />
+            {/* The same gold trophy as a card's badge, so a win reads alike in the grid and the list. */}
+            <span className="text-[12px] leading-none">🏆</span>
           </span>
         ) : (
           <RosetteIcon />
