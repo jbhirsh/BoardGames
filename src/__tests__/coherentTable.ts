@@ -25,9 +25,9 @@ export function expectCoherentTable(t: Table, label: string) {
   expect(t.mins, `${label}: mins`).toBeGreaterThan(0);
 
   // The card's time ends at `mins`, the number the sorts and filters use.
-  expect(t.dur, `${label}: dur`).toMatch(/^\d+(–\d+)? (min|hrs?)$/);
-  const top = numbers(t.dur).at(-1)!;
-  expect(t.dur.endsWith('min') ? top : top * 60, `${label}: dur vs mins`).toBe(t.mins);
+  expect(t.dur, `${label}: dur`).toMatch(/^\d+(\.\d+)?(–\d+(\.\d+)?)? (min|hrs?)$/);
+  const top = Number(t.dur.match(/\d+(?:\.\d+)?/g)!.at(-1));
+  expect(Math.round(t.dur.endsWith('min') ? top : top * 60), `${label}: dur vs mins`).toBe(t.mins);
 
   // The card's players start at `min`; an open-ended count ("2+") is max 99.
   expect(t.players, `${label}: players`).toMatch(/^\d+(–\d+)?\+?$/);

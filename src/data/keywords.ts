@@ -96,7 +96,7 @@ export const DUR_LABELS: Record<DurationFilter, string> = {
   all: 'Duration',
   15: 'Up to 15 min',
   30: 'Up to 30 min',
-  60: 'Up to 60 min',
+  60: 'Up to 1 hr',
 };
 
 export const DUR_PILL_LABELS: Record<DurationCategory, string> = {

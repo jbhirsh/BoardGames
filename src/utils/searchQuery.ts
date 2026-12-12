@@ -1,6 +1,7 @@
 import type { KeywordId } from '../data/types';
 import { KW } from '../data/keywords';
 import { MAX_PLAYERS } from './playersPad';
+import { timeLabel } from './timeLabel';
 
 /**
  * What the search box understands besides a game's name: a keyword's label
@@ -54,7 +55,7 @@ function readUnit(
     return { used, players: count, chip: { kind: 'players', label: `${count} ${count === 1 ? 'player' : 'players'}` } };
   }
   const mins = MIN_WORD.test(unit) ? count : HOUR_WORD.test(unit) ? count * 60 : 0;
-  return mins > 0 ? { used, mins, chip: { kind: 'time', label: `${mins} min` } } : null;
+  return mins > 0 ? { used, mins, chip: { kind: 'time', label: timeLabel(0, mins) } } : null;
 }
 
 export function parseSearch(text: string): ParsedSearch {

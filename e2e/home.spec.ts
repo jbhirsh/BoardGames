@@ -105,7 +105,7 @@ test('a full reload scrolled down the list loads the collection again, keeping i
 test('a time budget keeps the quick games, and an old bucket link opens one', async ({ page }) => {
   // "Medium" from before budgets opens as up to an hour.
   await page.goto('/?d=medium');
-  await expect(page.getByRole('button', { name: /^Up to 60 min/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Up to 1 hr/ })).toBeVisible();
   // Bananagrams takes 15 minutes, Cranium an hour; Cards Against Humanity
   // runs to 90.
   await expect(page.getByRole('button', { name: 'More about Bananagrams' })).toBeVisible();

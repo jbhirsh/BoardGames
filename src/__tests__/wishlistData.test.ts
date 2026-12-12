@@ -51,7 +51,7 @@ describe('the seed wishlist', () => {
     // The time filter reads `mins` as the long end of `dur`, as it does a
     // game's, so "Up to 60 min" would keep a 40–80 min game stored as 60.
     expectCoherentTable(w, id);
-    expect(w.dur).toMatch(/min$/);
+    expect(w.dur).toMatch(/(min|hrs?)$/);
     expect(w.kw.length).toBeGreaterThan(0);
     for (const k of w.kw) expect(Object.keys(KW)).toContain(k);
   });

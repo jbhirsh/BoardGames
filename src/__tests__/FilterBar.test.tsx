@@ -64,14 +64,14 @@ describe('Time menu', () => {
       within(group)
         .getAllByRole('radio')
         .map((r) => r.textContent),
-    ).toEqual(['Any', 'Up to 15 min', 'Up to 30 min', 'Up to 60 min']);
+    ).toEqual(['Any', 'Up to 15 min', 'Up to 30 min', 'Up to 1 hr']);
     expect(within(group).getByRole('radio', { name: 'Any' })).toHaveAttribute('aria-checked', 'true');
 
-    fireEvent.click(within(group).getByRole('radio', { name: 'Up to 60 min' }));
+    fireEvent.click(within(group).getByRole('radio', { name: 'Up to 1 hr' }));
     // The pick closes the menu and the pill names it.
     expect(screen.queryByRole('radiogroup')).toBeNull();
     fireEvent.click(getDDButton('Time'));
-    expect(screen.getByRole('radio', { name: 'Up to 60 min' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: 'Up to 1 hr' })).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(screen.getByRole('radio', { name: 'Any' }));
     expect(getDDButton('Time')).toBeInTheDocument();
   });

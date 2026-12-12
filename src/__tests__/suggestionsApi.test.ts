@@ -618,18 +618,18 @@ describe('addGame', () => {
 describe('editGame', () => {
   beforeEach(() => seed(db.db, { gameRows: [curated(), curated({ id: 'azul', name: 'Azul', bggId: 230802 })] }));
 
-  it('reads an hours label as its long end, not as minutes (#456)', async () => {
+  it('reads an hours label as its short end in minutes, and says the new time in hours (#456)', async () => {
     await seed(db.db, { gameRows: [curated({ id: 'long', name: 'Long', bggId: 1, dur: '1–8 hrs', minutes: 480 })] });
     expect(await editedRow(deps(), { id: 'long', details: { mins: 300 } })).toMatchObject({
       minutes: 300,
-      dur: '300 min',
+      dur: '1–5 hrs',
     });
   });
 
   it('keeps an hours label when the sheet sends the times it was opened with', async () => {
     await seed(db.db, { gameRows: [curated({ id: 'long', name: 'Long', bggId: 1, dur: '1–8 hrs', minutes: 480 })] });
     expect(
-      await editedRow(deps(), { id: 'long', details: { from: 480, mins: 480, short: 'A new line' } }),
+      await editedRow(deps(), { id: 'long', details: { from: 60, mins: 480, short: 'A new line' } }),
     ).toMatchObject({
       minutes: 480,
       dur: '1–8 hrs',
@@ -644,7 +644,7 @@ describe('editGame', () => {
     // Left out, the short end stays; a single time follows the long end.
     expect(await editedRow(deps(), { id: 'seti', details: { mins: 60 } })).toMatchObject({ dur: '30–60 min' });
     expect(await editedRow(deps(), { id: 'azul', details: { mins: 20 } })).toMatchObject({ minutes: 20 });
-    expect(await editedRow(deps(), { id: 'seti', details: { from: 60, mins: 60 } })).toMatchObject({ dur: '60 min' });
+    expect(await editedRow(deps(), { id: 'seti', details: { from: 60, mins: 60 } })).toMatchObject({ dur: '1 hr' });
     const err = await refusal(editGame(deps(), { id: 'seti', details: { from: 90, mins: 60 } }));
     expect([err.status, err.message]).toEqual([400, 'the shortest time can be at most the longest']);
   });
@@ -751,7 +751,7 @@ describe('editGame, moving a game to another BoardGameGeek entry', () => {
       maxPlayers: 5,
       players: '3–5',
       minutes: 90,
-      dur: '90 min',
+      dur: '1.5 hrs',
       description: 'Ports and ships.',
       keywords: ['party'],
       section: 'party',
@@ -1498,10 +1498,10 @@ describe('editGame, what it reads and what it leaves', () => {
     });
     await edit({ mins: 60 });
     await edit({ mins: 60 }, 'azul');
-    expect((await stored()).dur).toBe('60 min');
+    expect((await stored()).dur).toBe('1 hr');
     expect((await stored('azul')).dur).toBe('30–60 min');
     await edit({ from: 0, mins: 60 }, 'azul');
-    expect((await stored('azul')).dur).toBe('60 min');
+    expect((await stored('azul')).dur).toBe('1 hr');
   });
 
   it('refuses a shortest time that is not a whole number in range or is over the longest', async () => {
@@ -1517,7 +1517,7 @@ describe('editGame, what it reads and what it leaves', () => {
     ['40 – 160 min', '40–200 min'],
     ['40–160min', '40–200 min'],
     ['x 40–160 min', '200 min'],
-    ['1–8 hrs', '200 min'],
+    ['1–8 hrs', '60–200 min'],
   ])('reads the shortest time of the label %j as the edit starts', async (dur, expected) => {
     await seed(db.db, { gameRows: [curated({ dur, minutes: 160 })] });
     await edit({ mins: 200 });

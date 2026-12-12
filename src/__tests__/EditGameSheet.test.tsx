@@ -20,7 +20,7 @@ const item: WishlistItem = {
   players: '2–4',
   min: 2,
   max: 4,
-  dur: '60–90 min',
+  dur: '1–1.5 hrs',
   mins: 90,
   kw: ['strategy'],
   type: 'strategy',
@@ -74,8 +74,9 @@ describe('the edit helpers', () => {
     expect(minutesChip(0, 0)).toBe('Time');
     expect(minutesFrom('30–45 min', 45)).toBe(30);
     expect(minutesFrom('45 min', 45)).toBe(45);
-    expect(minutesFrom('1–8 hrs', 480)).toBe(480);
-    expect(minutesFrom('2–4 hrs', 240)).toBe(240);
+    expect(minutesChip(60, 90)).toBe('1–1.5 hrs');
+    expect(minutesFrom('1–8 hrs', 480)).toBe(60);
+    expect(minutesFrom('2–4 hrs', 240)).toBe(120);
   });
 });
 
@@ -87,7 +88,7 @@ describe('EditGameSheet', () => {
     const { sheet } = renderSheet();
     expect(within(sheet).getByRole('textbox', { name: 'Name' })).toHaveValue('Root');
     expect(within(sheet).getByRole('button', { name: '2–4 players' })).toBeInTheDocument();
-    expect(within(sheet).getByRole('button', { name: '60–90 min' })).toBeInTheDocument();
+    expect(within(sheet).getByRole('button', { name: '1–1.5 hrs' })).toBeInTheDocument();
     expect(within(sheet).getByRole('radio', { name: 'Wishlist' })).toBeChecked();
     expect(within(sheet).getByRole('textbox', { name: 'Short description' })).toHaveValue('A woodland war.');
     // Matched to BoardGameGeek: the link icon says so.
@@ -116,7 +117,7 @@ describe('EditGameSheet', () => {
     fireEvent.click(within(players).getByRole('button', { name: 'Close Players' }));
     expect(within(sheet).getByRole('button', { name: '1 player' })).toBeInTheDocument();
 
-    fireEvent.click(within(sheet).getByRole('button', { name: '60–90 min' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: '1–1.5 hrs' }));
     const minutes = screen.getByRole('dialog', { name: 'Minutes' });
     fireEvent.click(within(minutes).getByRole('button', { name: 'More shortest' }));
     expect(within(minutes).getByRole('group', { name: 'Shortest' })).toHaveTextContent('65');
@@ -317,7 +318,7 @@ describe('EditGameSheet', () => {
     expect(within(players).getByRole('group', { name: 'Fewest' })).toHaveTextContent('1');
     fireEvent.click(within(players).getByRole('button', { name: 'Done' }));
     expect(within(sheet).getByRole('button', { name: '1 player' })).toBeInTheDocument();
-    fireEvent.click(within(sheet).getByRole('button', { name: '60–90 min' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: '1–1.5 hrs' }));
     const minutes = screen.getByRole('dialog', { name: 'Minutes' });
     for (let i = 0; i < 7; i++) fireEvent.click(within(minutes).getByRole('button', { name: 'More shortest' }));
     expect(within(minutes).getByRole('group', { name: 'Longest' })).toHaveTextContent('95');
@@ -368,7 +369,7 @@ describe('EditGameSheet', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Use Root/ }));
     expect(screen.queryByRole('dialog', { name: 'BoardGameGeek' })).not.toBeInTheDocument();
     expect(within(sheet).getByRole('button', { name: '3–5 players' })).toBeInTheDocument();
-    expect(within(sheet).getByRole('button', { name: '60 min' })).toBeInTheDocument();
+    expect(within(sheet).getByRole('button', { name: '1 hr' })).toBeInTheDocument();
   });
 
   it('switches a keyword on and off in its sheet, and shows the ones on as pills', () => {
@@ -541,7 +542,7 @@ describe('EditGameSheet, what it sends and shows', () => {
       within(screen.getByRole('dialog', { name: 'BoardGameGeek' })).getByRole('button', { name: 'Done' }),
     );
     expect(screen.queryByRole('dialog', { name: 'BoardGameGeek' })).not.toBeInTheDocument();
-    fireEvent.click(within(sheet).getByRole('button', { name: '60–90 min' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: '1–1.5 hrs' }));
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Minutes' })).getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('dialog', { name: 'Minutes' })).not.toBeInTheDocument();
   });
@@ -559,7 +560,7 @@ describe('EditGameSheet, what it sends and shows', () => {
     fireEvent.click(players.getByRole('button', { name: 'Less fewest' }));
     expect(within(sheet).getByRole('button', { name: '2–4 players' })).toBeInTheDocument();
     fireEvent.click(players.getByRole('button', { name: 'Close Players' }));
-    fireEvent.click(within(sheet).getByRole('button', { name: '60–90 min' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: '1–1.5 hrs' }));
     const minutes = within(screen.getByRole('dialog', { name: 'Minutes' }));
     fireEvent.click(minutes.getByRole('button', { name: 'More shortest' }));
     expect(within(sheet).getByRole('button', { name: '65–90 min' })).toBeInTheDocument();

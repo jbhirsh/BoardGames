@@ -41,7 +41,8 @@ describe('minutesFrom', () => {
 
   it('falls back to the long end for anything else', () => {
     expect(minutesFrom('45 min', 45)).toBe(45);
-    expect(minutesFrom('1–8 hrs', 480)).toBe(480);
+    expect(minutesFrom('1–8 hrs', 480)).toBe(60);
+    expect(minutesFrom('1.5–2 hrs', 120)).toBe(90);
     expect(minutesFrom('about 30–45 min', 45)).toBe(45);
     expect(minutesFrom('30–45 min or so', 99)).toBe(30);
     expect(minutesFrom('30x–45 min', 45)).toBe(45);

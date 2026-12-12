@@ -83,6 +83,7 @@ import { bggInfo, games, suggestions } from '../_db/schema.js';
 import { bggInfoRow, checked as row, gameRow, suggestionRow } from '../_db/validation.js';
 import { ApiError } from './errors.js';
 import { awardStatements, bggHonours, checkedAwards, type OwnAward } from './awards.js';
+import { timeLabel } from '../_lib/timeLabel.js';
 
 const KW_MAX = 20;
 
@@ -292,18 +293,14 @@ const fromLookup = (d: GameDetails): Details => ({
   section: d.section,
 });
 
-/** The short end of a playing time label ("30–45 min" is 30), or the long end when it names one number. */
+/** The short end of a playing time label ("30–45 min" is 30, "1–2 hrs" is 60), or the long end when it names one number. */
 function minutesFrom(dur: string | null, mins: number): number {
-  // A label in hours ("1–8 hrs") isn't a count of minutes.
-  const m = /^(\d+)\s*[–-]\s*\d+\s*min/.exec(dur ?? '');
-  return m ? Number(m[1]) : mins;
+  const m = /^(\d+(?:\.\d+)?)\s*[–-]\s*\d+(?:\.\d+)?\s*(min|hrs?)/.exec(dur ?? '');
+  return m ? Math.round(Number(m[1]) * (m[2] === 'min' ? 1 : 60)) : mins;
 }
 
-/** A playing time as a card says it: "45 min", "30–45 min", none when unknown. */
-function durLabel(from: number, mins: number): string | null {
-  if (mins <= 0) return null;
-  return from > 0 && from < mins ? `${from}–${mins} min` : `${mins} min`;
-}
+/** A playing time as a card says it (timeLabel), none when unknown. */
+const durLabel = (from: number, mins: number): string | null => timeLabel(from, mins) || null;
 
 /** What a card shows for players: "2–4", "3+" for 99, none when unknown. */
 function playersLabel(min: number, max: number): string {
@@ -334,7 +331,7 @@ function gameFrom(
       players: known ? playersLabel(d.min, d.max) : null,
       minPlayers: d.min,
       maxPlayers: d.max,
-      dur: known && d.mins > 0 ? `${d.mins} min` : null,
+      dur: known ? durLabel(0, d.mins) : null,
       minutes: d.mins,
       description: d.desc,
       keywords: d.kw,

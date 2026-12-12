@@ -38,7 +38,7 @@ describe('players and time', () => {
     expect(playersText(2, 2)).toBe('2');
     expect(timeText(45)).toBe('45 min');
     expect(timeText(60)).toBe('1 hr');
-    expect(timeText(90)).toBe('1 hr 30 min');
+    expect(timeText(90)).toBe('1.5 hrs');
     expect(timeText(0)).toBe('');
   });
 });

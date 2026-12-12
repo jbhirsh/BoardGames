@@ -4,6 +4,7 @@
 // status. Pure: nothing here touches the network or the clock.
 
 import type { Award, Game, KeywordId, WishlistItem } from '../data/types';
+import { timeLabel } from './timeLabel';
 
 /** Where a game lives, as the sheet's switch says it. */
 export type Place = 'wanted' | 'arriving' | 'owned';
@@ -46,11 +47,10 @@ export interface EditTarget {
   awards: Award[];
 }
 
-/** The short end of a playing time label ("30–45 min" is 30), or the long end when it names one number. */
+/** The short end of a playing time label ("30–45 min" is 30, "1–2 hrs" is 60), or the long end when it names one number. */
 export function minutesFrom(dur: string, mins: number): number {
-  // A label in hours ("1–8 hrs") isn't a count of minutes.
-  const m = /^(\d+)\s*[–-]\s*\d+\s*min/.exec(dur);
-  return m ? Number(m[1]) : mins;
+  const m = /^(\d+(?:\.\d+)?)\s*[–-]\s*\d+(?:\.\d+)?\s*(min|hrs?)/.exec(dur);
+  return m ? Math.round(Number(m[1]) * (m[2] === 'min' ? 1 : 60)) : mins;
 }
 
 export function fromWishlist(item: WishlistItem): EditTarget {
@@ -107,11 +107,8 @@ export function playersChip(min: number, max: number): string {
   return `${range} ${max === 1 ? 'player' : 'players'}`;
 }
 
-/** "45 min", "30–45 min"; "Time" while unknown. */
-export function minutesChip(from: number, mins: number): string {
-  if (mins <= 0) return 'Time';
-  return from > 0 && from < mins ? `${from}–${mins} min` : `${mins} min`;
-}
+/** "45 min", "30–45 min", "1.5 hrs"; "Time" while unknown. */
+export const minutesChip = (from: number, mins: number): string => timeLabel(from, mins) || 'Time';
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 

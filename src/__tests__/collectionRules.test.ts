@@ -90,7 +90,7 @@ describe('the collection rules', () => {
     );
     expect(lines).toEqual(
       expect.arrayContaining([
-        'suspicion: its time "30–60 mins" reads like "30–45 min" or "2–4 hrs"',
+        'suspicion: its time "30–60 mins" reads like "30–45 min" or "1.5 hrs"',
         'suspicion: its players "3–6" start at the fewest',
         'love-letter: the fewest players is at least 1',
         'love-letter: its time "20 min" ends at its minutes',
@@ -223,7 +223,7 @@ describe('the collection rules, edge by edge', () => {
   it('reads a card time and a card player count whole, from their first character to their last', () => {
     const dur = (d: string) => problemsOf('love-letter', (g) => (g.dur = d));
     for (const bad of ['x20 min', '20 min!', ' 20 min', '20 mins']) {
-      expect(dur(bad), bad).toEqual([`love-letter: its time "${bad}" reads like "30–45 min" or "2–4 hrs"`]);
+      expect(dur(bad), bad).toEqual([`love-letter: its time "${bad}" reads like "30–45 min" or "1.5 hrs"`]);
     }
     const players = (p: string, min: number, max: number) =>
       problemsOf('love-letter', (g) => Object.assign(g, { players: p, minPlayers: min, maxPlayers: max }));
