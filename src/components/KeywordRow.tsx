@@ -46,7 +46,7 @@ export default function KeywordRow({
   const widths = useRef<Map<KeywordId, number>>(new Map());
   const [shown, setShown] = useState(ordered.length);
   const [open, setOpen] = useState(false);
-  // Until the row has had a width to fit to, its pills are kept out of sight: all of them showing for a frame, then folding into "+N", reads as a flash.
+  // Until the row has had a width to fit to, its pills are kept out of sight: all of them showing for a frame, then folding into "+N", reads as a flash. (Transparent and `inert` (out of the tab order and the accessibility tree), not `invisible`: a visibility change makes every svg, circle and path inside start its own transition, a frame apart under reduced motion, so the icons painted one frame at a time.)
   const [measured, setMeasured] = useState(false);
   // Other keywords: show them all again so they are measured, then fit.
   const [seen, setSeen] = useState(key);
@@ -62,6 +62,7 @@ export default function KeywordRow({
       // Where the pills share the row equally (from sm: up) each needs the widest label's room; below that each takes its own.
       const first = row.querySelector('[data-kw]');
       const equal = spread && first !== null && getComputedStyle(first).flexGrow === '1';
+      // The pills' widths never transition (`transition-none` below): under reduced motion every property gets a 0.01ms transition that still ends a frame late, so measured here (or shot) mid-transition they read as stretched, and the fit changed after first paint.
       row.setAttribute('data-natural', '');
       for (const el of row.querySelectorAll<HTMLElement>('[data-kw]')) {
         const w = el.offsetWidth;
@@ -132,13 +133,14 @@ export default function KeywordRow({
     <div
       ref={rowRef}
       data-open={open || undefined}
-      className={`card-kw group/kw group/pinned relative flex flex-nowrap items-start gap-1 data-open:z-30 can-hover:has-[button:hover]:z-30 ${measured ? '' : 'invisible'} ${className ?? ''}`}
+      inert={!measured}
+      className={`card-kw group/kw group/pinned relative flex flex-nowrap items-start gap-1 transition-none data-open:z-30 can-hover:has-[button:hover]:z-30 ${measured ? '' : 'opacity-0'} ${className ?? ''}`}
     >
       {ordered.slice(0, shown).map((kw) => (
         <span
           key={kw}
           data-kw={kw}
-          className={`inline-flex ${spread ? (plain ? 'flex-1 shrink-0 *:w-full *:max-w-none group-data-natural/kw:flex-none group-data-natural/kw:*:w-auto group-data-natural/kw:*:max-w-32' : 'shrink-0 sm:flex-1 sm:*:w-full sm:*:max-w-none sm:group-data-natural/kw:flex-none sm:group-data-natural/kw:*:w-auto sm:group-data-natural/kw:*:max-w-32') : 'shrink-0'}`}
+          className={`inline-flex ${spread ? (plain ? 'flex-1 shrink-0 transition-none *:w-full *:max-w-none *:transition-none group-data-natural/kw:flex-none group-data-natural/kw:*:w-auto group-data-natural/kw:*:max-w-32' : 'shrink-0 transition-none sm:flex-1 sm:*:w-full sm:*:max-w-none sm:group-data-natural/kw:flex-none sm:group-data-natural/kw:*:w-auto sm:group-data-natural/kw:*:max-w-32') : 'shrink-0'}`}
         >
           <KeywordPill
             keyword={kw}

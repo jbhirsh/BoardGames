@@ -101,11 +101,13 @@ describe('KeywordRow fitting', () => {
   it('keeps pills out of sight until there is room to measure, and while there is none', () => {
     stub({ client: 0 });
     row();
-    expect(rowEl().className).toContain('invisible');
+    expect(rowEl().className).toContain('opacity-0');
+    expect(rowEl().hasAttribute('inert')).toBe(true);
     cleanup();
     stub({ client: 1 });
     row();
-    expect(rowEl().className).not.toContain('invisible');
+    expect(rowEl().className).not.toContain('opacity-0');
+    expect(rowEl().hasAttribute('inert')).toBe(false);
   });
 
   it('carries its own class and the open state', () => {
