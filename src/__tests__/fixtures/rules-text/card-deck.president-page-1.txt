@@ -1,11 +1,33 @@
 President
-Card Deck · 4 to 8 players · about 30 minutes
+CARD DECK
+4 to 8 players about 30 minutes
 House rules written for The Game Room. These are the common rules; plenty of tables play their own variations, so
 agree on any before you start.
-How to play
-Deal out the whole deck. Cards rank 3 (low) up to A, with 2 the highest.
-The leader plays a single card, a pair, three or four of a kind. Each following player must play the same
-number of cards of a higher rank, or pass. When everyone passes, the last player to play clears the pile
-and leads again.
-The first player out becomes President and the last becomes Scum. At the start of the next hand, Scum
-gives the President their two best cards and the President gives back any two.
+Goal
+Be the first player out of cards, and rise to President.
+Setup
+1 Deal out the whole deck.
+2 Cards rank 3 (low) up to A, with 2 the highest.
+On your turn
+1 The player who starts (the leader) puts down a single card, or a pair, or three or four cards of
+the same rank (a kind), face up in the middle.
+2 Each following player must play the same number of cards of a higher rank than the ones
+before, or say “pass”.
+3 When everyone passes, the player who played last clears the pile away and leads again
+(starts a new round with any cards they choose).
+Scoring and winning
+1 The first player out becomes President and the last becomes Scum.
+2 At the start of the next hand, Scum hands the President their two best cards and the President
+gives back any two cards they choose.
+Popular variations
+Revolution: four of a kind flips the order, so 3 becomes highest and 2 lowest until the next
+revolution.
+Jokers: add two jokers that beat everything, or play with a Vice President and Vice Scum who
+trade one card.
+Skips and burns: playing a card equal to the one before makes the next player skip, and a 10
+clears the pile.
+Card words
+Rank A card’s number or face. Here 3 is lowest, then up
+through 10, jack, queen, king and ace, with 2 the highest.
+Lead To play the first card of a round.
+
