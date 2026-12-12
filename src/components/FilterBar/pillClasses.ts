@@ -13,7 +13,7 @@ const ringClass = 'shadow-[0_0_0_3px_var(--color-blue-bg2)]';
 const shadowClass = 'shadow-(--shadow-sm)';
 
 /** A dropdown or field pill's label sits a hair high in its capsule: this nudges its ink to the middle (the plain Filters button doesn't need it). */
-export const pillNudgeClass = 'pt-0.75 sm:pt-px';
+export const pillNudgeClass = 'pt-0.75 sm:pt-0';
 
 /** A pill's classes: `on` while its filter is set (with the `active` hook), `open` while its panel shows. */
 export function pillClass(on: boolean, open: boolean): string {
