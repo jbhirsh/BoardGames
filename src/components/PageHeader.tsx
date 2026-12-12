@@ -117,7 +117,7 @@ export default function PageHeader({
               stacked
                 ? 'group/art relative shrink-0'
                 : gameHeader
-                  ? 'group/art relative col-start-1 row-span-2 row-start-1 size-22 shrink-0 self-start sm:size-28 sm:self-center'
+                  ? 'group/art relative col-start-1 row-span-2 row-start-1 size-22 shrink-0 self-start sm:aspect-square sm:size-auto sm:self-stretch'
                   : artFrameClass
             }
           >
