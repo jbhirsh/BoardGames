@@ -117,7 +117,7 @@ export default function PageHeader({
               stacked
                 ? 'group/art relative shrink-0'
                 : gameHeader
-                  ? 'group/art relative col-start-1 row-span-2 row-start-1 size-22 shrink-0 self-start sm:size-auto sm:min-h-28 sm:w-28 sm:self-stretch'
+                  ? 'group/art relative col-start-1 row-span-2 row-start-1 size-22 shrink-0 self-start sm:size-32 sm:self-center'
                   : artFrameClass
             }
           >
@@ -130,7 +130,7 @@ export default function PageHeader({
           </div>
         )}
         <div
-          className={`rules-title-info min-w-0 ${stacked ? 'w-full' : gameHeader ? 'max-sm:contents sm:min-w-48 sm:flex-[1_1_12rem]' : 'flex-[1_1_calc(100%-78px)] sm:min-w-48 sm:flex-[1_1_12rem]'}`}
+          className={`rules-title-info min-w-0 ${stacked ? 'w-full' : gameHeader ? 'max-sm:contents sm:flex sm:h-32 sm:min-w-48 sm:flex-[1_1_12rem] sm:flex-col sm:justify-between sm:*:m-0!' : 'flex-[1_1_calc(100%-78px)] sm:min-w-48 sm:flex-[1_1_12rem]'}`}
         >
           {loading ? (
             <>
