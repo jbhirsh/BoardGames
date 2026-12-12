@@ -119,7 +119,7 @@ describe('the filter bar on a phone', () => {
     const who = within(sheet()).getByRole('button', { name: /^Good for/ });
     expect(who).toHaveTextContent('1');
     // A group with none chosen shows no count, not a 0.
-    expect(within(sheet()).getByRole('button', { name: /^How/ })).not.toHaveTextContent('0');
+    expect(within(sheet()).getByRole('button', { name: /^Play style/ })).not.toHaveTextContent('0');
     fireEvent.click(who);
     expect(who).toHaveAttribute('aria-expanded', 'false');
     expect(within(sheet()).queryByRole('button', { name: 'Party' })).not.toBeInTheDocument();
