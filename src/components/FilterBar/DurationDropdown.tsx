@@ -3,9 +3,12 @@ import Dropdown from './Dropdown';
 import { DurationOptions } from './FilterOptions';
 import { TimeOptionIcon } from '../KeywordIcon';
 import type { PillProps } from './pillProps';
+import { parseSearch } from '../../utils/searchQuery';
 
 export default function DurationDropdown({ isOpen, onToggle, fill, className, panelClass }: PillProps) {
   const { state } = useFilter();
+  // A time typed in the search stands in for the pill's while it is there.
+  const named = parseSearch(state.search).mins;
 
   return (
     <Dropdown
@@ -13,7 +16,9 @@ export default function DurationDropdown({ isOpen, onToggle, fill, className, pa
       label={
         <span className="inline-flex items-center">
           <span className="font-semibold text-text">Time</span>
-          {state.duration === 'all' ? (
+          {named > 0 ? (
+            <span className="ml-3 font-semibold text-blue">{`${named} min`}</span>
+          ) : state.duration === 'all' ? (
             <span className="ml-3 font-semibold text-blue">Any</span>
           ) : (
             <span className="ml-3 inline-flex items-center gap-1.5 font-semibold text-blue">

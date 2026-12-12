@@ -4,6 +4,7 @@ import PlayersField from './PlayersField';
 import KeywordsDropdown from './KeywordsDropdown';
 import SortDropdown from './SortDropdown';
 import SearchInput from './SearchInput';
+import SearchChips from './SearchChips';
 import FilterSheet from './FilterSheet';
 import { useIsPhone } from '../../hooks/useIsPhone';
 
@@ -21,6 +22,9 @@ function Bar({ children }: { children: ReactNode }) {
     <div className="filterbar relative border-b border-border bg-bg sm:static">
       <div className="mx-auto flex w-full max-w-340 flex-nowrap items-center gap-2 px-gutter py-2 sm:py-2.5">
         {children}
+      </div>
+      <div className="mx-auto w-full max-w-340 px-gutter empty:hidden has-[ul]:pb-2 sm:has-[ul]:pb-2.5">
+        <SearchChips />
       </div>
     </div>
   );

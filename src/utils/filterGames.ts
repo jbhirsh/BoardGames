@@ -13,6 +13,7 @@ import type {
 } from '../data/types';
 import { GROUP_ORDER, KW, TIME_BUDGETS, WISHLIST_TYPE_ORDER } from '../data/keywords';
 import { anyFilterOn } from './filterState';
+import { parseSearch } from './searchQuery';
 
 // The filter pipeline, generic over Filterable so one pipeline serves the
 // collection and the wishlist: filterItems, with filterGames and
@@ -27,12 +28,14 @@ import { anyFilterOn } from './filterState';
  * the "group" sort; each list decides what its groups are.
  */
 function filterItems<T extends Filterable>(items: T[], state: FilterState, groupIndex: (item: T) => number): T[] {
+  const parsed = parseSearch(state.search);
+  const table = tableOf(state);
   // Players and time are checked together per game: a card deck stays when
   // one of its games fits both, not when one fits the players and another
   // the time. A deck is never played on its own, so its own players and time
   // (a summary of its games) never keep it; a base game with add-ons is.
   let list = items.filter(
-    (g) => (!isDeck(g.subgames) && fitsTable(g, state)) || (g.subgames ?? []).some((s) => fitsTable(s, state)),
+    (g) => (!isDeck(g.subgames) && fitsTable(g, table)) || (g.subgames ?? []).some((s) => fitsTable(s, table)),
   );
 
   if (state.keywords.size > 0) {
@@ -40,8 +43,9 @@ function filterItems<T extends Filterable>(items: T[], state: FilterState, group
     list = list.filter((g) => [...state.keywords][match]((k) => g.kw.includes(k)));
   }
 
-  if (state.search) {
-    const q = state.search.toLowerCase().trim();
+  // Keywords named in the search must all fit; the words between the parts are searched as phrases.
+  list = list.filter((g) => parsed.keywords.every((k) => g.kw.includes(k)));
+  for (const q of parsed.phrases) {
     // A friend's suggestion is also found by who suggested it.
     list = list.filter(
       (g) =>
@@ -66,11 +70,23 @@ export function isDeck(subs: SubGame[] = []): boolean {
  * The players and time filters, the ones a game inside another is held to:
  * all a card or row needs of the state to say which of its games fit.
  */
-export type TableFilter = Pick<FilterState, 'players' | 'duration'>;
+export interface TableFilter extends Pick<FilterState, 'players' | 'duration'> {
+  /** A play time of exactly this many minutes, named in the search; it stands in for `duration`. */
+  exactMins?: number;
+}
+
+/**
+ * The players and time the lists are held to: the pills', unless the search
+ * names a player count or a time, which then stand in for the pill's.
+ */
+export function tableOf(state: Pick<FilterState, 'players' | 'duration' | 'search'>): TableFilter {
+  const { players, mins } = parseSearch(state.search);
+  return { players: players || state.players, duration: mins ? 'all' : state.duration, exactMins: mins || undefined };
+}
 
 /** Whether the players and time filters are narrowing anything. */
 export function tableFiltered(state: TableFilter): boolean {
-  return anyFilterOn(state, ['players', 'duration']);
+  return anyFilterOn(state, ['players', 'duration']) || !!state.exactMins;
 }
 
 /**
@@ -82,7 +98,9 @@ export function tableFiltered(state: TableFilter): boolean {
  * under every budget.
  */
 export function fitsTable(g: Table, state: TableFilter): boolean {
-  if (state.duration !== 'all' && g.mins > state.duration) return false;
+  if (state.exactMins !== undefined) {
+    if (g.mins !== state.exactMins) return false;
+  } else if (state.duration !== 'all' && g.mins > state.duration) return false;
   return state.players === 0 || (g.min <= state.players && g.max >= state.players);
 }
 
