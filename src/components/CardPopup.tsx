@@ -20,6 +20,8 @@ interface Props {
   imgEdge?: string;
   /** The hero's pager (PopupPager): it makes the band taller, and sits on it. */
   heroControls?: ReactNode;
+  /** Which way the page just turned (1 forward, -1 back, 0 none): the text slides in from that side. */
+  turn?: number;
   players: string;
   dur?: string;
   /** The difficulty's bars (DifficultyMeta), where the game has them. */
@@ -46,6 +48,9 @@ const closeClass = `${tapTargetClass} absolute! top-3 right-3 z-10 grid size-8 c
 /** The custom scroll indicator's gap from the sheet's top and bottom, and above the foot bar. */
 const SCROLL_INSET = 20;
 const SCROLL_GAP = 8;
+
+/** The slide a turned page comes in with (a class literal each, so Tailwind finds them). */
+const slideClass = (turn: number) => (turn > 0 ? 'animate-page-next' : turn < 0 ? 'animate-page-prev' : '');
 
 /** The name across the whole width, its tag on the end of its last line. */
 function TitleRow({ name, tag }: { name: string; tag?: ReactNode }) {
@@ -76,6 +81,7 @@ export default function CardPopup({
   img,
   imgEdge,
   heroControls,
+  turn = 0,
   players,
   dur,
   difficulty,
@@ -175,7 +181,10 @@ export default function CardPopup({
               className="absolute top-2 left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-black/25 sm:hidden"
               aria-hidden="true"
             />
-            <div className="grid grid-cols-[var(--corner-art)_minmax(0,1fr)] grid-rows-[auto_1fr_auto] gap-x-4 gap-y-3 [--corner-art:88px] sm:grid-rows-[auto_auto_auto] sm:items-start sm:gap-y-2 sm:[--corner-art:112px]">
+            <div
+              key={name}
+              className={`grid grid-cols-[var(--corner-art)_minmax(0,1fr)] grid-rows-[auto_1fr_auto] gap-x-4 gap-y-3 [--corner-art:88px] sm:grid-rows-[auto_auto_auto] sm:items-start sm:gap-y-2 sm:[--corner-art:112px] ${slideClass(turn)}`}
+            >
               {img && (
                 <img
                   src={img}
@@ -196,7 +205,7 @@ export default function CardPopup({
             </div>
             {heroControls}
           </TintedHeader>
-          <div className="flex flex-col gap-3 p-5">
+          <div key={name} className={`flex flex-col gap-3 p-5 ${slideClass(turn)}`}>
             <div className="empty:hidden">{extra}</div>
             <p className="text-[14px] leading-[1.56] text-text2">{short}</p>
             <div className="[&>.detail-section]:mb-3 [&>.detail-section:last-child]:mb-0">

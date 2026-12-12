@@ -221,6 +221,9 @@
   --animate-fallback-pulse: fallback-pulse 1.6s ease-in-out infinite;
   /* The phone's filter sheet rising from the bottom. */
   --animate-sheet-up: sheet-up 0.22s ease-out;
+  /* A pop-up's text turning to the next or previous version: it comes in from the side the page came from. */
+  --animate-page-next: page-slide 0.22s ease-out;
+  --animate-page-prev: page-slide-back 0.22s ease-out;
   /* The table timer's time's-up screen: a slow pulse, one every 2 seconds
      (under the 3 flashes a second that can trigger seizures); with reduced
      motion it holds steady, as the rule below ends every animation. */
@@ -324,6 +327,26 @@
   @keyframes time-up {
     50% {
       background-color: color-mix(in srgb, var(--color-danger-fill) 68%, black);
+    }
+  }
+  @keyframes page-slide {
+    from {
+      opacity: 0;
+      transform: translateX(24px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes page-slide-back {
+    from {
+      opacity: 0;
+      transform: translateX(-24px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
     }
   }
   @keyframes sheet-up {

@@ -7,6 +7,7 @@ import { PAGE_HUE, shiftHue } from '../utils/tint';
 import { useVersionPager } from '../hooks/useVersionPager';
 import { FROM_LIST } from '../utils/fromList';
 import { hasPlayPage, rulebookPath, rulesPathFor } from '../utils/rulebooks';
+import { useState } from 'react';
 import CardPopup from './CardPopup';
 import DifficultyMeta from './DifficultyMeta';
 import { deckIconEdge, pageArt } from '../data/deckIcons';
@@ -36,6 +37,10 @@ export default function GamePopup({ game, shown, onClose }: Props) {
   const pager = useVersionPager(game, shown?.name);
   const { cur, at } = pager;
   const page = pager.shown;
+  // Which way the page last turned, for the text's slide.
+  const [seen, setSeen] = useState({ at, turn: 0 });
+  if (seen.at !== at) setSeen({ at, turn: at > seen.at ? 1 : -1 });
+  const { turn } = seen;
   const art = pageArt(game, cur);
   const pageEdge = game.imgEdge && at > 0 ? shiftHue(game.imgEdge, at * PAGE_HUE) : game.imgEdge;
   const kind = cur && shownKind(cur.name, cur.kind);
@@ -45,6 +50,7 @@ export default function GamePopup({ game, shown, onClose }: Props) {
       name={cur && cur.kind !== 'card-game' ? `${game.name}: ${page.name}` : page.name}
       img={art}
       imgEdge={art === game.img ? pageEdge : (cur!.imgEdge ?? deckIconEdge(cur!.slug))}
+      turn={turn}
       heroControls={pager.pages > 1 && <PopupPager pager={pager} />}
       players={page.players}
       dur={page.dur}

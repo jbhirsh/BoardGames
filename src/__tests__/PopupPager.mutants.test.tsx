@@ -59,11 +59,9 @@ describe('PopupPager', () => {
   it('marks the page shown, and no other, by attribute and by fill', () => {
     render(<PopupPager pager={pager(3, 1)} />);
     expect(dots().map((d) => d.getAttribute('aria-current'))).toEqual([null, 'true', null]);
-    expect(dots().map((d) => d.querySelector('span')?.className)).toEqual([
-      'size-2 rounded-full bg-on-fill/50',
-      'size-2 rounded-full bg-on-fill',
-      'size-2 rounded-full bg-on-fill/50',
-    ]);
+    // One marker, not a recoloured dot, so it can slide: it sits over the second dot (44px a dot, centred).
+    const marker = document.querySelector<HTMLElement>('[aria-hidden="true"].bg-on-fill')!;
+    expect(marker.style.transform).toBe('translateX(62px)');
   });
 
   it('slides the window of dots with the page, up to the last seven', () => {
