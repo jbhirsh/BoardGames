@@ -21,10 +21,11 @@ describe('PopupPager dots', () => {
     expect(dots()).toHaveLength(5);
   });
 
-  it('shows no more than seven dots and keeps the chosen one among them', () => {
+  it('reaches no more than seven dots at once and keeps the chosen one among them', () => {
     for (const at of [0, 3, 6, 12]) {
       const { unmount } = render(<PopupPager pager={pager(13, at)} />);
-      expect(dots()).toHaveLength(7);
+      expect([...dots()].filter((d) => d.tabIndex !== -1)).toHaveLength(7);
+      expect([...dots()].find((d) => d.hasAttribute('aria-current'))!.tabIndex).not.toBe(-1);
       expect(screen.getByRole('group', { name: 'Versions' }).querySelector('[aria-current]')).not.toBeNull();
       unmount();
     }

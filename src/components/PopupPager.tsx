@@ -75,27 +75,34 @@ export default function PopupPager({ pager }: { pager: PagerControls }) {
       <div
         role="group"
         aria-label="Versions"
-        className="absolute bottom-1.5 left-1/2 flex h-6 -translate-x-1/2 items-center rounded-full border border-on-fill/30 bg-text/55 backdrop-blur-[6px]"
-        style={HEADER_PILLS}
+        className="absolute bottom-1.5 left-1/2 h-6 -translate-x-1/2 overflow-hidden rounded-full border border-on-fill/30 bg-text/55 backdrop-blur-[6px]"
+        style={{ ...HEADER_PILLS, width: shown * 44 + 2 }}
       >
-        {Array.from({ length: shown }, (_, k) => first + k).map((i) => (
-          <button
-            key={i}
-            type="button"
-            aria-label={label(pager, i)}
-            aria-current={i === at ? 'true' : undefined}
-            onClick={() => go(i)}
-            className="group/dot grid h-6 w-11 cursor-pointer place-items-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-on-fill"
-          >
-            <span className="size-2 rounded-full bg-on-fill/50" />
-          </button>
-        ))}
-        {/* The chosen page's dot is one marker that slides to the next, so a turn reads as a move. */}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-0 size-2 rounded-full bg-on-fill transition-transform duration-200"
-          style={{ transform: `translate(${(at - first) * 44 + 18}px, -50%)` }}
-        />
+        {/* Every dot sits on one track that glides under the pill, so a window of dots moves with the page rather than jumping. */}
+        <div
+          className="relative flex h-full transition-transform duration-350 ease-glide"
+          style={{ transform: `translateX(${-first * 44}px)` }}
+        >
+          {Array.from({ length: pages }, (_, i) => (
+            <button
+              key={i}
+              type="button"
+              aria-label={label(pager, i)}
+              aria-current={i === at ? 'true' : undefined}
+              tabIndex={i >= first && i < first + shown ? undefined : -1}
+              onClick={() => go(i)}
+              className="group/dot grid h-6 w-11 shrink-0 cursor-pointer place-items-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-on-fill"
+            >
+              <span className="size-2 rounded-full bg-on-fill/50" />
+            </button>
+          ))}
+          {/* The chosen page's dot is one marker that slides to the next, so a turn reads as a move. */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-0 size-2 rounded-full bg-on-fill transition-transform duration-350 ease-glide"
+            style={{ transform: `translate(${at * 44 + 18}px, -50%)` }}
+          />
+        </div>
       </div>
     </>
   );
