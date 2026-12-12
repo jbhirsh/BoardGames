@@ -2,7 +2,7 @@
 export const MAX_PLAYERS = 99;
 
 /**
- * The count after a pad key: a digit replaces it, except a 0 straight after a 1 to 5, which makes 10 to 50.
+ * The count after a pad key: a digit replaces it, except a 0 straight after a 1 to 9, which makes 10 to 90.
  * A 0 on its own means no count, i.e. Any.
  */
 export function padDigit(current: number, digit: number): number {

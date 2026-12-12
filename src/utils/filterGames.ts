@@ -43,20 +43,22 @@ function filterItems<T extends Filterable>(items: T[], state: FilterState, group
     list = list.filter((g) => [...state.keywords][match]((k) => g.kw.includes(k)));
   }
 
-  // Keywords named in the search must all fit; the words between the parts are searched as phrases.
-  list = list.filter((g) => parsed.keywords.every((k) => g.kw.includes(k)));
-  for (const q of parsed.phrases) {
-    // A friend's suggestion is also found by who suggested it.
-    list = list.filter(
-      (g) =>
-        g.name.toLowerCase().includes(q) ||
-        g.desc.toLowerCase().includes(q) ||
-        ('suggestedBy' in g && typeof g.suggestedBy === 'string' && g.suggestedBy.toLowerCase().includes(q)) ||
-        (g.subgames ?? []).some((s) => s.name.toLowerCase().includes(q)),
-    );
-  }
+  // A keyword named in the search fits a game that carries it or says the word itself ("cards" in a name or
+  // description); the words between the parts are searched as phrases, and every part must fit.
+  list = list.filter((g) => parsed.keywords.every((k) => g.kw.includes(k) || mentions(g, KW[k].toLowerCase())));
+  for (const q of parsed.phrases) list = list.filter((g) => mentions(g, q));
 
   return sortItems(list, state.sort, groupIndex);
+}
+
+/** Whether a game's name, description, suggester or a game inside it holds the lower-case text. A friend's suggestion is also found by who suggested it. */
+export function mentions(g: Filterable, q: string): boolean {
+  return (
+    g.name.toLowerCase().includes(q) ||
+    g.desc.toLowerCase().includes(q) ||
+    ('suggestedBy' in g && typeof g.suggestedBy === 'string' && g.suggestedBy.toLowerCase().includes(q)) ||
+    (g.subgames ?? []).some((s) => s.name.toLowerCase().includes(q))
+  );
 }
 
 type Table = Pick<Filterable, 'min' | 'max' | 'mins'>;

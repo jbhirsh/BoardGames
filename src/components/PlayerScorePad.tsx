@@ -289,7 +289,7 @@ export default function PlayerScorePad<P extends PadPlayer>({
 
       <div className="mt-3 flex gap-3 max-sm:mt-6 max-sm:pb-[env(safe-area-inset-bottom,0px)]">
         {!showSummary && (
-          <button type="button" className={`${quietButtonClass} flex-1`} onClick={askClear}>
+          <button type="button" className={`${quietButtonClass} min-w-0 flex-1 truncate`} onClick={askClear}>
             Clear {current.name.trim() || `Player ${activePlayer + 1}`}
           </button>
         )}
