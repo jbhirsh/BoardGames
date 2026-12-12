@@ -55,6 +55,18 @@ describe('FilterBar', () => {
   });
 });
 
+describe('the chips under the search', () => {
+  it('show what a typed search was understood as, and nothing for plain names', () => {
+    renderFilterBar();
+    const search = screen.getByPlaceholderText('Search games...');
+    fireEvent.change(search, { target: { value: 'catan' } });
+    expect(screen.queryByRole('list', { name: 'Search understood as' })).toBeNull();
+    fireEvent.change(search, { target: { value: 'party 4 players' } });
+    const chips = within(screen.getByRole('list', { name: 'Search understood as' })).getAllByRole('listitem');
+    expect(chips.map((c) => c.textContent)).toEqual(['Party', '4 players']);
+  });
+});
+
 describe('Time menu', () => {
   it('offers the budgets as one choice, picks one and shows it on the pill', () => {
     renderFilterBar();
