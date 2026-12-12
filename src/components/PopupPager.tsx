@@ -93,8 +93,8 @@ export default function PopupPager({ pager }: { pager: PagerControls }) {
         {/* The chosen page's dot is one marker that slides to the next, so a turn reads as a move. */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-2 left-0 size-2 rounded-full bg-on-fill transition-transform duration-200"
-          style={{ transform: `translateX(${(at - first) * 44 + 18}px)` }}
+          className="pointer-events-none absolute top-1/2 left-0 size-2 rounded-full bg-on-fill transition-transform duration-200"
+          style={{ transform: `translate(${(at - first) * 44 + 18}px, -50%)` }}
         />
       </div>
     </>
