@@ -103,7 +103,7 @@ describe('ListBadge', () => {
     const onOpen = vi.fn();
     render(<ListBadge itemName="G" awards={[win('A', 2020)]} onOpen={onOpen} />);
     const gold = screen.getByRole('button');
-    expect(gold.className).toContain('size-5');
+    expect(gold.className).toContain('size-6');
     expect(gold.className).toContain('border-gold/60');
     fireEvent.click(gold);
     expect(onOpen).toHaveBeenCalledTimes(1);
