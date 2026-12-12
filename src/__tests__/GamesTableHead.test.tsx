@@ -42,9 +42,9 @@ describe('GamesTableHead', () => {
   it('renders the shared columns in order, with the actions last', () => {
     renderHead();
     expect(headers().map((th) => th.textContent?.trim())).toEqual([
-      'Name ▲',
-      'Players ▲',
-      'Duration ▲',
+      'Name',
+      'Players',
+      'Duration',
       'Description',
       'Keywords',
       'Actions',
@@ -52,13 +52,13 @@ describe('GamesTableHead', () => {
     expect(headers()).toHaveLength(TABLE_COLUMNS);
   });
 
-  it('adds the difficulty column after duration, and the extra one before the actions', () => {
+  it('adds the level (difficulty) column after duration, and the extra one before the actions', () => {
     renderHead({ difficulty: true, extra: true });
     expect(headers().map((th) => th.textContent?.trim())).toEqual([
-      'Name ▲',
-      'Players ▲',
-      'Duration ▲',
-      'Difficulty ▲',
+      'Name',
+      'Players',
+      'Duration',
+      'Level',
       'Description',
       'Keywords',
       'Votes',
@@ -69,7 +69,7 @@ describe('GamesTableHead', () => {
 
   it('marks the sortable headers as clickable and the plain ones not', () => {
     renderHead({ difficulty: true });
-    for (const name of [/^Name/, /^Players/, /^Duration/, /^Difficulty/]) {
+    for (const name of [/^Name/, /^Players/, /^Duration/, /^Level/]) {
       expect(header(name)).toHaveClass('sortable', 'cursor-pointer', 'select-none');
     }
     for (const name of [/^Description/, /^Keywords/, /^Actions/]) {
@@ -83,9 +83,9 @@ describe('GamesTableHead', () => {
     expect(header(/^Name/)).toHaveClass('xl:w-64', 'min-[1250px]:w-72');
     expect(header(/^Players/)).toHaveClass('hidden', 'lg:table-cell', 'lg:max-xl:w-18');
     expect(header(/^Duration/)).toHaveClass('w-[1%]', 'sm:w-26', 'xl:w-auto');
-    expect(header(/^Difficulty/)).toHaveClass('hidden', '2xl:table-cell');
+    expect(header(/^Level/)).toHaveClass('hidden', '2xl:table-cell');
     expect(header(/^Description/)).toHaveClass('hidden', 'xl:table-cell');
-    expect(header(/^Keywords/)).toHaveClass('hidden', 'sm:table-cell');
+    expect(header(/^Keywords/)).toHaveClass('hidden', 'sm:table-cell', 'sm:min-w-65');
     expect(header(/^Actions/)).toHaveClass('w-[1%]', 'sm:w-13', 'xl:w-[1%]');
     expect(header(/^Actions/)).not.toHaveClass('hidden');
     expect(screen.getByText('Actions')).toHaveClass('sr-only');
@@ -97,7 +97,7 @@ describe('GamesTableHead', () => {
       [/^Name/, 'name'],
       [/^Players/, 'players'],
       [/^Duration/, 'dur'],
-      [/^Difficulty/, 'weight'],
+      [/^Level/, 'weight'],
     ] as const) {
       fireEvent.click(header(name));
       expect(screen.getByRole('status')).toHaveTextContent(`${col}-asc`);
@@ -106,7 +106,7 @@ describe('GamesTableHead', () => {
     }
   });
 
-  it('shows the sorted column ascending: its class, a blue up arrow, and no mark on the others', () => {
+  it('shows the sorted column ascending: its class and a blue up arrow, and no arrow on the others', () => {
     renderHead();
     fireEvent.click(header(/^Players/));
     const players = header(/^Players/);
@@ -118,9 +118,7 @@ describe('GamesTableHead', () => {
     const name = header(/^Name/);
     expect(name).not.toHaveClass('sort-asc');
     expect(name).not.toHaveClass('sort-desc');
-    expect(arrow(name)).toHaveClass('text-text3');
-    expect(arrow(name)).not.toHaveClass('text-blue');
-    expect(arrow(name)).not.toHaveClass('opacity-100');
+    expect(name.querySelector('span')).toBeNull();
   });
 
   it('shows the sorted column descending: its class and a blue down arrow', () => {
@@ -132,11 +130,13 @@ describe('GamesTableHead', () => {
     expect(dur).not.toHaveClass('sort-asc');
     expect(arrow(dur)).toHaveTextContent('▼');
     expect(arrow(dur)).toHaveClass('text-blue', 'opacity-100');
-    expect(arrow(header(/^Name/))).toHaveTextContent('▲');
+    expect(header(/^Name/).querySelector('span')).toBeNull();
   });
 
-  it('keeps the arrow geometry on every header', () => {
+  it('shows no arrow until a column is sorted, and keeps its geometry when one is', () => {
     renderHead();
+    for (const th of headers()) expect(th.textContent).not.toMatch(/[▲▼]/);
+    fireEvent.click(header(/^Name/));
     expect(arrow(header(/^Name/))).toHaveClass('ml-0.75', 'inline-block', 'text-[12px]');
   });
 });

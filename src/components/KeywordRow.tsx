@@ -3,6 +3,7 @@ import type { KeywordId } from '../data/types';
 import { KW } from '../data/keywords';
 import { useFilterDispatch, useItemFilter } from '../context/useFilter';
 import KeywordPill from './KeywordPill';
+import { gridLayout } from '../utils/keywordGrid';
 import { pillShapeClass } from './sharedClasses';
 
 /** The "+N" pill's room: its widest case, "+9". */
@@ -25,6 +26,7 @@ export default function KeywordRow({
   spread = false,
   tiny = false,
   plain = false,
+  grid = false,
 }: {
   keywords: readonly KeywordId[];
   className?: string;
@@ -34,6 +36,8 @@ export default function KeywordRow({
   tiny?: boolean;
   /** Full-size pills that do nothing when tapped (a tinted header's: the filter isn't theirs to change). */
   plain?: boolean;
+  /** A list row's keywords (with `tiny`): two equal columns over at most two rows (gridLayout), a pill too wide for half the row taking a whole one. */
+  grid?: boolean;
 }) {
   const filter = useItemFilter();
   const dispatch = useFilterDispatch();
@@ -46,6 +50,8 @@ export default function KeywordRow({
   const widths = useRef<Map<KeywordId, number>>(new Map());
   const [shown, setShown] = useState(ordered.length);
   const [open, setOpen] = useState(false);
+  // Grid: the pills that take a whole row.
+  const [full, setFull] = useState<ReadonlySet<KeywordId>>(new Set());
   // Until the row has had a width to fit to, its pills are kept out of sight: all of them showing for a frame, then folding into "+N", reads as a flash. (Transparent and `inert` (out of the tab order and the accessibility tree), not `invisible`: a visibility change makes every svg, circle and path inside start its own transition, a frame apart under reduced motion, so the icons painted one frame at a time.)
   const [measured, setMeasured] = useState(false);
   // Other keywords: show them all again so they are measured, then fit.
@@ -73,6 +79,14 @@ export default function KeywordRow({
       row.removeAttribute('data-natural');
       if (room > 0) setMeasured(true);
       if (room <= 0 || ordered.some((k) => !widths.current.has(k))) return setShown(ordered.length);
+      if (grid) {
+        const laid = gridLayout(
+          ordered.map((k) => widths.current.get(k)!),
+          (room - GAP) / 2,
+        );
+        setFull(new Set(ordered.filter((_, i) => laid.full.has(i))));
+        return setShown(laid.shown);
+      }
       const need = (k: number) => {
         const ws = ordered.slice(0, k).map((x) => widths.current.get(x)!);
         return (equal ? k * Math.max(...ws) : ws.reduce((sum, w) => sum + w, 0)) + Math.max(k - 1, 0) * GAP;
@@ -86,7 +100,7 @@ export default function KeywordRow({
     const ro = new ResizeObserver(fit);
     ro.observe(row);
     return () => ro.disconnect();
-  }, [ordered, spread]);
+  }, [ordered, spread, grid]);
 
   // The bubble hangs from "+N" but never past the card's edge, which clips it: it narrows to the card, and slides right until it fits.
   useLayoutEffect(() => {
@@ -127,20 +141,20 @@ export default function KeywordRow({
 
   const hidden = ordered.slice(shown);
   // The whole card or row opens a sheet through the title's overlay, so "+N" sits above it and keeps the tap.
-  const morePill = `group/more relative z-10 inline-flex shrink-0 cursor-pointer items-center before:absolute before:content-[''] max-sm:before:-inset-x-2.5 max-sm:before:-inset-y-[13px] ${tiny ? 'h-5.5 rounded-md border px-1.75' : pillShapeClass} border-tag-border bg-transparent text-[12px] text-text2 [transition:background_0.15s,color_0.15s,border-color_0.15s] can-hover:hover:border-blue-tint/30 can-hover:hover:bg-blue-bg can-hover:hover:text-blue`;
+  const morePill = `${grid ? 'w-full justify-center' : 'shrink-0'} group/more relative z-10 inline-flex cursor-pointer items-center before:absolute before:content-[''] max-sm:before:-inset-x-2.5 max-sm:before:-inset-y-[13px] ${tiny ? 'h-5.5 rounded-md border px-1.75' : pillShapeClass} border-tag-border bg-transparent text-[12px] text-text2 [transition:background_0.15s,color_0.15s,border-color_0.15s] can-hover:hover:border-blue-tint/30 can-hover:hover:bg-blue-bg can-hover:hover:text-blue`;
 
   return (
     <div
       ref={rowRef}
       data-open={open || undefined}
       inert={!measured}
-      className={`card-kw group/kw group/pinned relative flex flex-nowrap items-start gap-1 transition-none data-open:z-30 can-hover:has-[button:hover]:z-30 ${measured ? '' : 'opacity-0'} ${className ?? ''}`}
+      className={`card-kw group/kw group/pinned relative ${grid ? 'grid grid-cols-2' : 'flex flex-nowrap'} items-start gap-1 transition-none data-open:z-30 can-hover:has-[button:hover]:z-30 ${measured ? '' : 'opacity-0'} ${className ?? ''}`}
     >
       {ordered.slice(0, shown).map((kw) => (
         <span
           key={kw}
           data-kw={kw}
-          className={`inline-flex ${spread ? (plain ? 'flex-1 shrink-0 transition-none *:w-full *:max-w-none *:transition-none group-data-natural/kw:flex-none group-data-natural/kw:*:w-auto group-data-natural/kw:*:max-w-32' : 'shrink-0 transition-none sm:flex-1 sm:*:w-full sm:*:max-w-none sm:group-data-natural/kw:flex-none sm:group-data-natural/kw:*:w-auto sm:group-data-natural/kw:*:max-w-32') : 'shrink-0'}`}
+          className={`inline-flex ${grid ? `w-full *:w-full *:max-w-none group-data-natural/kw:w-auto group-data-natural/kw:justify-self-start group-data-natural/kw:*:w-auto ${full.has(kw) ? 'col-span-2 group-data-natural/kw:col-span-1' : ''}` : ''} ${spread ? (plain ? 'flex-1 shrink-0 transition-none *:w-full *:max-w-none *:transition-none group-data-natural/kw:flex-none group-data-natural/kw:*:w-auto group-data-natural/kw:*:max-w-32' : 'shrink-0 transition-none sm:flex-1 sm:*:w-full sm:*:max-w-none sm:group-data-natural/kw:flex-none sm:group-data-natural/kw:*:w-auto sm:group-data-natural/kw:*:max-w-32') : 'shrink-0'}`}
         >
           <KeywordPill
             keyword={kw}

@@ -182,7 +182,7 @@ export default function TableRowCells({
       <td className={`col-hide col-tags col-kw ${cellClass(isOpen)} hidden sm:table-cell`}>
         {/* w-0 with min-w-full: the row fills whatever width the Keywords column is given, and adds none of its own to it. */}
         <div className="w-0 min-w-full">
-          <KeywordRow tiny keywords={kw} className="w-full" />
+          <KeywordRow tiny grid keywords={kw} className="w-full" />
         </div>
       </td>
       {extra}
