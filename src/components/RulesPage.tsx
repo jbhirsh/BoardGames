@@ -43,7 +43,6 @@ import SetupCard from './SetupCard';
 import Notice from './Notice';
 import NotFoundPage from './NotFoundPage';
 import { RulesFallback } from './RouteFallback';
-import ArrivingPill from './ArrivingPill';
 import PageHeader from './PageHeader';
 import { revealInStrip } from '../client/revealInStrip';
 import { useScrollEdges } from '../hooks/useScrollEdges';
@@ -360,12 +359,7 @@ function RulesPageFor() {
     return (
       <>
         <title>{`${game.name} · The Game Room`}</title>
-        <PageHeader
-          title={game.name}
-          desc={game.short}
-          art={game}
-          afterTitle={<ArrivingPill name={game.name} arriving={game.arriving} />}
-        />
+        <PageHeader title={game.name} desc={game.short} art={game} />
         <Notice tone="info">{`No rulebook for ${game.name} yet. It will be here once we do.`}</Notice>
       </>
     );
@@ -542,13 +536,7 @@ function RulesPageFor() {
         title={deckGame ? deckGame.name : aloneBook ? book.name : game.name}
         desc={book.short}
         art={deckGame ? { name: deckGame.name, img: pageArt(game, deckGame) } : game}
-        afterTitle={
-          deckGame ? (
-            <PlayersChange players={gameCount} onClick={() => setPopup(true)} />
-          ) : (
-            game.arriving !== undefined && <ArrivingPill name={game.name} arriving={game.arriving} />
-          )
-        }
+        afterTitle={deckGame ? <PlayersChange players={gameCount} onClick={() => setPopup(true)} /> : undefined}
         pills={
           <FactPills
             players={facts.players}

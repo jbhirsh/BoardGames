@@ -223,10 +223,11 @@ describe('RulesPage, pages with no rulebook', () => {
     expect(screen.queryByText(/It will be here once we do\.$/)).not.toBeNull();
   });
 
-  it('draws a game on its way with the pill saying when, and an owned one with none', () => {
+  it('draws no arrival calendar in the header, for a game on its way or an owned one', () => {
     const soon = COMING_SOON.find((g) => g.rules)!;
     renderRules(`/rules/${soon.slug}`, [], COMING_SOON);
-    expect(screen.getByRole('button', { name: new RegExp(`^${soon.name}: arriving`) })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: soon.name })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /: arriving/ })).toBeNull();
     cleanup();
     renderRules('/rules/azul');
     expect(screen.queryByRole('button', { name: /: arriving/ })).toBeNull();
