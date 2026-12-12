@@ -34,9 +34,9 @@ describe('ListView', () => {
     }
   });
 
-  it('has a difficulty column that sorts lightest first, then heaviest', () => {
+  it('has a level (difficulty) column that sorts lightest first, then heaviest', () => {
     renderListView();
-    const header = screen.getByRole('columnheader', { name: /Difficulty/ });
+    const header = screen.getByRole('columnheader', { name: /Level/ });
     const firstRowName = () => screen.getAllByRole('row')[1].querySelector('span.col-name')!.textContent;
     fireEvent.click(header);
     // The order is sortItems' (tested on its own), a deck placed by its

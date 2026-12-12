@@ -314,10 +314,7 @@ test("each card shows BoardGameGeek's difficulty, and a deck the span of its gam
 test('the list sorts by difficulty from its column header', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/?v=list');
-  await page
-    .getByRole('region', { name: 'Our Collection' })
-    .getByRole('columnheader', { name: /Difficulty/ })
-    .click();
+  await page.getByRole('region', { name: 'Our Collection' }).getByRole('columnheader', { name: /Level/ }).click();
   const lightest = [...GAMES].sort((a, b) => sortWeight(a, 1) - sortWeight(b, 1) || a.name.localeCompare(b.name))[0];
   await expect(page.getByRole('region', { name: 'Our Collection' }).getByRole('row').nth(1)).toContainText(
     lightest.name,

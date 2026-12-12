@@ -44,10 +44,10 @@ function renderCells(overrides: Partial<Props> = {}, onRowClick = vi.fn()) {
 }
 
 describe('TableRowCells', () => {
-  it('shows its keywords as tiny pills on one line, shortest first, each a button that filters', () => {
+  it('shows its keywords as tiny pills in two columns, shortest first, each a button that filters', () => {
     const { row } = renderCells({ kw: ['strategy', 'abstract', 'family'] });
     const tags = row.querySelector('.col-kw > div > div')!;
-    expect(tags).toHaveClass('flex-nowrap');
+    expect(tags).toHaveClass('grid', 'grid-cols-2');
     expect(tags.querySelectorAll('.kw-pill')).toHaveLength(3);
     expect(row.querySelectorAll('.col-kw [role=button]')).toHaveLength(3);
   });
