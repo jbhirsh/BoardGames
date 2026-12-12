@@ -1,12 +1,39 @@
 Klondike Solitaire
-Card Deck · 1 player · about 10 minutes
-House rules written for The Game Room. These are the common rules; plenty of tables play their own variations, so
-agree on any before you start.
-How to play
-Deal seven piles left to right of 1 to 7 cards, with only the top card of each face up. The rest is the stock.
-Build the piles down in alternating colours (a red 9 on a black 10). You may move a whole face-up run,
-and turn up any face-down card that is uncovered. Only a king, or a run starting with a king, may fill an
-empty pile.
-Turn cards from the stock one at a time (or three, for a harder game) onto a waste pile; its top card is in
-play. Move aces to four foundation piles and build each up by suit to the king. You win when all 52 cards
-are on the foundations.
+CARD DECK
+1 player about 10 minutes
+House rules written for The Game Room. These are the common rules; plenty of tables play their own variations, so agree on
+any before you start.
+Goal
+Move all 52 cards onto the four foundation piles (one pile for each suit, built up from ace to king).
+Setup
+1 Deal seven piles left to right of 1 to 7 cards, with only the top card of each face up.
+2 The rest is the stock (the face-down draw pile).
+On your turn
+1 Build the piles down in alternating colours (a red 9 on a black 10). You may move a whole face-up run (cards
+already in order) as one, and turn up any face-down card that is uncovered.
+2 Only a king, or a run starting with a king, may fill an empty pile.
+3 Turn cards from the stock one at a time (or three, for a harder game) onto a waste pile (the face-up pile next to
+the stock); you may play its top card.
+4 Move aces to four foundation piles and build each up by suit to the king.
+Scoring and winning
+1 You win when all 52 cards are on the foundations.
+Popular variations
+Draw three with unlimited passes, or draw one with three passes through the stock.
+Vegas scoring: pay 52 and earn 5 for each card on a foundation.
+Thoughtful: play with every card face up from the start.
+Card words
+Suit One of the four kinds of card:
+spades , hearts , diamonds and
+clubs . Each suit has 13 cards.
+Rank A card’s number or face, from 2 up to
+10, then jack, queen, king and ace. The ace
+is usually high, above the king.
+Stock The face-down pile you draw from.
+Foundation One of the four piles you build
+up from ace to king, one per suit.
+Waste pile The face-up pile of cards
+turned over from the stock.
+Run Cards already in order on a pile, going
+down and alternating colours, such as a red
+9 on a black 10.
+

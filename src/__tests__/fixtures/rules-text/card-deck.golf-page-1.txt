@@ -1,12 +1,33 @@
 Golf
-Card Deck · 2 to 6 players · about 20 minutes
+CARD DECK
+2 to 6 players about 20 minutes
 House rules written for The Game Room. These are the common rules; plenty of tables play their own variations, so
 agree on any before you start.
-How to play
-Deal 6 cards face down to each player, laid out in two rows of three. Each player turns any two face up.
-Turn the next card face up to start the discard pile.
-On your turn, draw from the stock or take the top discard. Swap it for one of your six cards (the new card
-goes face up and the old one is discarded), or, if you drew from the stock, discard it unused.
-When one player has all six cards face up, everyone else gets one more turn. Score: ace 1, 2 counts
-minus 2, number cards face value, jacks and queens 10, kings 0, and a matching pair in the same
-column counts 0. Play nine hands; the lowest total wins.
+Goal
+Have the lowest total score after nine hands (rounds).
+Setup
+1 Deal 6 cards face down to each player, laid out in two rows of three.
+2 Each player turns any two face up.
+3 Turn the next card face up to start the discard pile. Put the rest face down next to it as the stock.
+On your turn
+1 Draw the top card of the stock (the face-down pile) or take the top card of the discard pile.
+2 Swap it for any one of your six cards: put the new card in that spot face up, and put the old card on
+the discard pile.
+3 If you drew from the stock, you may instead discard it unused.
+4 When one player has all six cards face up, everyone else gets one more turn.
+Scoring and winning
+1 Card values: ace 1, 2 counts minus 2, number cards 3 to 10 their face value, jacks and queens 10,
+kings 0. Add up the six cards in front of you.
+2 Two cards of the same rank in the same column cancel out and count 0 together.
+3 Play nine hands; the lowest total wins.
+Popular variations
+Four-card Golf: lay out a 2-by-2 grid of four cards instead of six.
+Number of holes: play nine holes, or eighteen for a longer game.
+Jokers: add jokers that score minus 2.
+Card words
+Rank A card’s number or face, from 2 up to 10, then jack,
+queen, king and ace. The ace is usually high, above the king.
+Stock The face-down pile you draw from.
+Discard pile The face-up pile of cards played or thrown
+away.
+

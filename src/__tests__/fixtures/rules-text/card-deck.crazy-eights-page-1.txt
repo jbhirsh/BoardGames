@@ -1,11 +1,34 @@
 Crazy Eights
-Card Deck · 2 to 7 players · about 15 minutes
+CARD DECK
+2 to 7 players about 15 minutes
 House rules written for The Game Room. These are the common rules; plenty of tables play their own variations, so
 agree on any before you start.
-How to play
-Deal 5 cards each (7 each with two players). Turn the top card of the stock face up to start the discard
-pile.
-On your turn, play a card that matches the top discard’s rank or suit. Eights are wild: play one at any
-time and name the suit to follow. If you cannot play, draw from the stock until you can.
-The first player out of cards wins the hand. To keep score, the winner collects points for everyone else’s
-cards: 50 per eight, 10 per face card, 1 per ace and face value for the rest.
+Goal
+Be the first player to get rid of every card in your hand.
+Setup
+1 Deal 5 cards each (7 each with two players).
+2 Turn the top card of the stock face up to start the discard pile. The stock is the rest of the deck,
+face down in the middle; the discard pile is where played cards go.
+On your turn
+1 Play a card from your hand onto the discard pile if it matches the top card’s rank (its number or
+face) or its suit.
+2 Eights are wild: you can play one on any card, then say out loud which suit the next player must
+play.
+3 If you have nothing to play, draw cards from the stock one at a time until you can play one.
+Scoring and winning
+1 The first player out of cards wins the hand.
+2 To keep score, the winner collects points for everyone else’s cards: 50 per eight, 10 per face card
+(jack, queen, king), 1 per ace and face value for the rest.
+Popular variations
+Special cards: a 2 makes the next player draw two, a queen skips the next player, and an ace reverses
+direction.
+Draw on a miss: the stock is drawn only until you can play, or just one card and then you pass.
+Stacking: a drawn-two can be answered with another 2, passing the total on.
+Card words
+Suit One of the four kinds of card: spades , hearts ,
+diamonds and clubs . Each suit has 13 cards.
+Rank A card’s number or face, from 2 up to 10, then jack,
+queen, king and ace. The ace is usually high, above the king.
+Stock The face-down pile you draw from. Discard pile The face-up pile of cards played or thrown
+away.
+

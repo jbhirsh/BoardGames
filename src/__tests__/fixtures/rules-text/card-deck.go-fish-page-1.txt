@@ -1,10 +1,29 @@
 Go Fish
-Card Deck · 2 to 6 players · about 15 minutes
+CARD DECK
+2 to 6 players about 15 minutes
 House rules written for The Game Room. These are the common rules; plenty of tables play their own variations, so
 agree on any before you start.
-How to play
-Deal 7 cards each (5 each with four or more players). The rest is the pond.
-On your turn, ask one player for a rank you already hold. If they have any, they hand them all over and
-you go again. If not, they say “go fish” and you draw from the pond; if you draw the rank you asked for,
+Goal
+Collect the most sets of four cards of the same rank (called books).
+Setup
+1 Deal 7 cards each (5 each with four or more players).
+2 The rest is the pond: put it face down in the middle as the draw pile.
+On your turn
+1 Ask any player for a rank (a number or face, such as 7s or queens) that you already hold
+in your hand.
+2 If they have any, they hand them all over and you go again.
+3 If not, they say “go fish” and you draw from the pond. If you draw the rank you asked for,
 show it and go again.
-Lay down every set of four (a book). When all thirteen books are made, the player with the most wins.
+4 Whenever you hold all four of one rank, lay them face up in front of you: that is a book.
+Scoring and winning
+1 When all thirteen books are made, the player with the most wins.
+Popular variations
+Ask for a specific card: name both the rank and the suit you want.
+Sets of two: play with pairs instead of books of four.
+Draw to fill: a player with no cards draws a fresh hand from the pond.
+Card words
+Rank A card’s number or face, from 2 up to 10, then
+jack, queen, king and ace. The ace is usually high,
+above the king.
+Book All four cards of one rank, laid down together.
+

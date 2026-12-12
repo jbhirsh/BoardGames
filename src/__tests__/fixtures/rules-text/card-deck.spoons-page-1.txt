@@ -1,11 +1,30 @@
 Spoons
-Card Deck · 3 to 8 players · about 10 minutes
+CARD DECK
+3 to 8 players about 10 minutes
 House rules written for The Game Room. These are the common rules; plenty of tables play their own variations, so
 agree on any before you start.
-How to play
-Put spoons in the middle of the table, one fewer than the number of players. Deal 4 cards each.
-The dealer draws from the deck, keeps 4 cards and passes one face down to the left. Everyone keeps
-passing a card left as fast as they can, and the last player discards. You are trying to collect four of a
-kind.
-Whoever gets four of a kind quietly takes a spoon, and then everyone grabs one. The player left without
-a spoon takes a letter of S-P-O-O-N; spell it and you are out.
+Goal
+Collect four of a kind and grab a spoon, without being the last one left without.
+Setup
+1 Put spoons in the middle of the table, one fewer than the number of players.
+2 Deal 4 cards each.
+On your turn
+1 Play starts with the dealer: draw the top card of the leftover deck, pick the card from your
+hand you want least, and pass it face down to the player on your left. That player does the
+same, and so on around the table.
+2 Keep passing one card at a time to the left as fast as you can; the last player in the line puts
+their unwanted cards on a discard pile.
+3 You are trying to collect four of a kind.
+4 As soon as you have four cards of the same rank (four of a kind), quietly take a spoon.
+Everyone who notices then grabs a spoon as fast as possible.
+Scoring and winning
+1 The player left without a spoon takes a letter of S-P-O-O-N.
+2 Spell it and you are out.
+Popular variations
+Pig: touch your nose instead of taking a spoon, and the last to notice loses.
+Other words: spell P-I-G or D-O-N-K-E-Y instead of S-P-O-O-N.
+Card words
+Rank A card’s number or face, from 2 up to 10, then jack,
+queen, king and ace. The ace is usually high, above the
+king.
+

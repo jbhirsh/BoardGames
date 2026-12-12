@@ -1,14 +1,32 @@
 Egyptian Ratscrew
-Card Deck · 2 to 6 players · about 15 minutes
+CARD DECK
+2 to 6 players about 15 minutes
 House rules written for The Game Room. These are the common rules; plenty of tables play their own variations, so
 agree on any before you start.
-How to play
-Deal out the whole deck face down; nobody looks at their cards. In turn, flip your top card onto the
-middle pile.
-When an ace or face card is played, the next player gets a limited number of flips to play another ace or
-face card: 4 for an ace, 3 for a king, 2 for a queen, 1 for a jack. If they turn up an ace or face card in time,
-the challenge passes to the next player; if they fail, whoever played the last ace or face card takes the
-pile.
-Anyone may slap the pile when the top two cards match in rank (a double) or when the top card
-matches the one two below it (a sandwich), and the first to slap takes the pile. A wrong slap costs a card
-under the pile. A player with no cards can still slap back in. Win by collecting every card.
+Goal
+Win every card in the deck.
+Setup
+1 Deal out the whole deck face down; nobody looks at their cards. Everyone keeps their cards in a
+face-down stack.
+On your turn
+1 Going clockwise, take turns flipping your top card onto the middle pile, turning it away from you so
+you do not see it first.
+2 If you flip an ace or a face card (jack, queen, king), the next player gets a few flips to answer with
+another ace or face card: 4 flips for an ace, 3 for a king, 2 for a queen, 1 for a jack.
+3 If they answer in time, the challenge passes to the next player. If they fail, whoever played the last
+ace or face card takes the whole middle pile and puts it face down under their stack.
+4 At any time, anyone may slap the middle pile with their hand when the top two cards have the same
+rank (a double, such as two 7s) or when the top card matches the one two below it (a sandwich,
+such as 7, 3, 7). The first hand down takes the pile.
+Scoring and winning
+1 A wrong slap costs you: put one of your cards face down under the pile.
+2 A player with no cards left is not out yet: a correct slap gets them back in.
+3 Win by collecting every card.
+Popular variations
+Marriage: a king and queen next to each other can be slapped.
+Top-bottom: the top card matching the bottom card of the pile can be slapped.
+Add to ten: two adjacent cards that add up to 10 can be slapped.
+Card words
+Rank A card’s number or face, from 2 up to 10, then jack,
+queen, king and ace. The ace is usually high, above the king.
+
