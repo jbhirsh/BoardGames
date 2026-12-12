@@ -222,8 +222,10 @@
   /* The phone's filter sheet rising from the bottom. */
   --animate-sheet-up: sheet-up 0.22s ease-out;
   /* A pop-up's text turning to the next or previous version: it comes in from the side the page came from. */
-  --animate-page-next: page-slide 0.22s ease-out;
-  --animate-page-prev: page-slide-back 0.22s ease-out;
+  /* A soft ease-out for a pop-up turning its page: quick to leave, slow to settle. */
+  --ease-glide: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-page-next: page-slide 0.35s var(--ease-glide);
+  --animate-page-prev: page-slide-back 0.35s var(--ease-glide);
   /* The table timer's time's-up screen: a slow pulse, one every 2 seconds
      (under the 3 flashes a second that can trigger seizures); with reduced
      motion it holds steady, as the rule below ends every animation. */
@@ -332,7 +334,7 @@
   @keyframes page-slide {
     from {
       opacity: 0;
-      transform: translateX(24px);
+      transform: translateX(16px);
     }
     to {
       opacity: 1;
@@ -342,7 +344,7 @@
   @keyframes page-slide-back {
     from {
       opacity: 0;
-      transform: translateX(-24px);
+      transform: translateX(-16px);
     }
     to {
       opacity: 1;

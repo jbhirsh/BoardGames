@@ -64,16 +64,26 @@ describe('PopupPager', () => {
     expect(marker.style.transform).toBe('translate(62px, -50%)');
   });
 
-  it('slides the window of dots with the page, up to the last seven', () => {
-    const firstLabel = (at: number) => {
+  it('glides a track of every dot under a window of seven that follows the page', () => {
+    const track = (at: number) => {
       const { unmount } = render(<PopupPager pager={pager(13, at)} />);
-      const labels = dots().map((d) => d.getAttribute('aria-label'));
+      const group = screen.getByRole('group', { name: 'Versions' });
+      const out = {
+        dots: dots().length,
+        width: group.style.width,
+        shift: (group.firstElementChild as HTMLElement).style.transform,
+        reachable: dots()
+          .filter((d) => d.tabIndex !== -1)
+          .map((d) => d.getAttribute('aria-label')),
+      };
       unmount();
-      return labels;
+      return out;
     };
-    expect(firstLabel(0)[0]).toBe('Deck');
-    expect(firstLabel(4)[0]).toBe('V1');
-    expect(firstLabel(12)).toEqual(['V6', 'V7', 'V8', 'V9', 'V10', 'V11', 'V12']);
+    expect(track(0)).toMatchObject({ dots: 13, width: '310px', shift: 'translateX(0px)' });
+    expect(track(0).reachable[0]).toBe('Deck');
+    expect(track(4).reachable[0]).toBe('V1');
+    expect(track(12).reachable).toEqual(['V6', 'V7', 'V8', 'V9', 'V10', 'V11', 'V12']);
+    expect(track(12).shift).toBe('translateX(-264px)');
   });
 
   it('labels a page with no name as empty', () => {
