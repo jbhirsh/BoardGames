@@ -98,7 +98,7 @@ describe('Players box', () => {
     expect(box).toHaveAttribute('inputmode', 'none');
   });
 
-  it('takes a typed count too, keeps it to numbers and 50, and clears to Any', () => {
+  it('takes a typed count too, keeps it to numbers and 99, and clears to Any', () => {
     renderFilterBar();
     const box = screen.getByRole('textbox', { name: 'Number of players' });
     expect(box).toHaveValue('');
@@ -109,8 +109,10 @@ describe('Players box', () => {
     expect(box).toHaveValue('4');
     fireEvent.change(box, { target: { value: '30' } });
     expect(box).toHaveValue('30');
-    fireEvent.change(box, { target: { value: '99' } });
-    expect(box).toHaveValue('50');
+    fireEvent.change(box, { target: { value: '60' } });
+    expect(box).toHaveValue('60');
+    fireEvent.change(box, { target: { value: '150' } });
+    expect(box).toHaveValue('99');
     fireEvent.change(box, { target: { value: '' } });
     expect(box).toHaveValue('');
   });

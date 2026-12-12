@@ -23,15 +23,17 @@ describe('PlayersField', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('puts the typed count in the box, any number to 50, and clears back to Any', () => {
+  it('puts the typed count in the box, any number to 99, and clears back to Any', () => {
     renderField();
     const input = screen.getByRole('textbox', { name: 'Number of players' });
     fireEvent.change(input, { target: { value: '4' } });
     expect(input).toHaveValue('4');
     fireEvent.change(input, { target: { value: '30' } });
     expect(input).toHaveValue('30');
-    fireEvent.change(input, { target: { value: '95' } });
-    expect(input).toHaveValue('50');
+    fireEvent.change(input, { target: { value: '60' } });
+    expect(input).toHaveValue('60');
+    fireEvent.change(input, { target: { value: '150' } });
+    expect(input).toHaveValue('99');
     fireEvent.change(input, { target: { value: 'x' } });
     expect(input).toHaveValue('');
   });
