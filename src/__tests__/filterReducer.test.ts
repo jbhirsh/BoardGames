@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { filterReducer } from '../context/filterReducer';
 import { initialFilterState } from '../data/initialFilterState';

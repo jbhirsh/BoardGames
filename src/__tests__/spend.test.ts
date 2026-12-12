@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { answerCost, NO_USAGE, spendBudget, spendWindows } from '../../api/_lib/spend';
 

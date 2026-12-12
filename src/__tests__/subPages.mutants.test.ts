@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { opensRulesPage } from '../utils/subPages';
 import type { CollectionAnswer, Game } from '../data/types';

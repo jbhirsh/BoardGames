@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Holds the app's type scale: every font size in `src/` is 12 (subtext), 14 (body), 16 (emphasis
  * and inputs), 22 (H2 and sheet titles) or 30 (H1), the scale Jess approved. A new size means a

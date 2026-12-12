@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { parseIdList, optionalAnonId, ANON_RE, MAX_IDS } from '../../api/_lib/ids';
 import { NAME_RE as CLIENT_NAME_RE } from '../utils/displayName';

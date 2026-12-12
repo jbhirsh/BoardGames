@@ -210,7 +210,7 @@ changing the module.
   child styled by where it sits takes a prop (`small`, `inRow`) or its parent's variant. A
   class name a test or script finds an element by stays on it, unstyled, listed in
   `eslint.config.js`'s `HOOK_CLASSES`.
-- **Unit tests live in `src/__tests__/`** (Vitest + React Testing Library, jsdom), a CI
+- **Unit tests live in `src/__tests__/`** (Vitest + React Testing Library, jsdom; a file that needs no DOM starts with `// @vitest-environment node`, which saves about 0.4 s of setup each), a CI
   helper's or a script's beside it (here instead when it needs the DOM's types, and the eval's,
   with its other tests), all in one suite and gate. They are pure logic or RTL: no real network,
   no real browser. Shared fakes are in `src/__tests__/helpers/` (`collection`, the seed's

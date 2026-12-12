@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { KEYWORD_GROUPS, KW } from '../data/keywords';
 

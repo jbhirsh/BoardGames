@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { baseUrl, button, escapeHtml, ownerEmail, resendMailer } from '../../api/_lib/mail';
 import { abortReason } from './helpers/abortReason';

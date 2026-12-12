@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { ordinal, places, tieNotes, type TieBreak } from '../utils/standings';
 import {

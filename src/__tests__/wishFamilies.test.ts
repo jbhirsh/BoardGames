@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import type { WishlistItem } from '../data/types';
 import { collapseFamilies, familyOf, versionLabel } from '../utils/wishFamilies';

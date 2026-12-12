@@ -1,3 +1,4 @@
+// @vitest-environment node
 // Property tests (fast-check) for Love Letter's token arithmetic and for the
 // pad's loader, over generated tables rather than hand-picked ones. A failure
 // prints the seed and the shrunk counterexample.

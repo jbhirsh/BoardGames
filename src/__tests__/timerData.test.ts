@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { COLLECTION } from './helpers/collection';
 import { FIRST_PLAYER_RULES, firstPlayerRule } from '../data/firstPlayerRules';

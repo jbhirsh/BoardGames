@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { placement as clientPlacement, zoomed, moved, canMove, maxZoom, nearSquare } from '../utils/boxArtPlacement';
 import { placement as serverPlacement } from '../../api/_lib/coverArt';

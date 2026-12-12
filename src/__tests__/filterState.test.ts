@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { anyFilterOn, clearFilters, FILTER_FIELDS, filterOn, sortAllowed, withFilters } from '../utils/filterState';
 import { initialFilterState } from '../data/initialFilterState';
