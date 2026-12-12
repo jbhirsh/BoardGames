@@ -13,7 +13,7 @@ export default function Hero({ want }: { want: boolean }) {
   return (
     <header className={`${homeHeroClass} border-b border-border`}>
       <h1 className={homeHeroTitleClass}>
-        Our <em className="text-blue italic">Game</em> Room
+        Our <span className="text-blue">Game</span> Room
       </h1>
       <CoverCarousel want={want} />
     </header>

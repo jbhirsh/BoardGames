@@ -139,7 +139,6 @@ describe('NoResults', () => {
 
   it('lists no way to loosen the filters when none is on', () => {
     renderAt('/');
-    expect(screen.queryByRole('list', { name: 'Loosen the filters' })).toBeNull();
     expect(screen.queryByRole('list')).toBeNull();
   });
 
