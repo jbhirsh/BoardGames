@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { COLLECTION } from './helpers/collection';
 import { collectionWithBgg, indexBgg, toWishlistItem, type ListedGame } from '../utils/bggInfo';

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { difficultyOf, difficultyWord, weightLabel, weightWord } from '../utils/difficulty';
 import type { SubGame } from '../data/types';

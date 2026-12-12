@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { approveRulebook, loadReview, loadRun, startRun, turnDownRulebook } from '../client/fillInApi';
 import { gqlError, operations, stubGraphql } from './helpers/graphqlFetch';

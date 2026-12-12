@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { INK } from '../components/sharedClasses';
 import { BAND_SHARE, bandInk, shiftHue } from '../utils/tint';

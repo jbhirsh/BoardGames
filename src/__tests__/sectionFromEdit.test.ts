@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { inferGroup, inferSectionFromEdit } from '../../api/_lib/section';
 

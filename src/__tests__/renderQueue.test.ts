@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { drawOrder, FIRST, OFF_SCREEN, renderQueue, type RenderJob } from '../pdfjs/renderQueue';
 

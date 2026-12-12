@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { citationsIn, citedPage, linkCitations, mentionedRulebooks } from '../utils/citations';
 import { rulebooks, type Rulebook } from '../utils/rulebooks';

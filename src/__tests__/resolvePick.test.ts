@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { resolvePick, pickFresh } from '../utils/resolvePick';
 import { initialFilterState } from '../data/initialFilterState';

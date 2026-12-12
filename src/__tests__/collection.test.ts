@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { collectionGame } from '../data/collection';
 import { ANSWERED } from './helpers/collection';

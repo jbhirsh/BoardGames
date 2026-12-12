@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { euchreHand, isRound, outcome, roundIssue, scoreRounds, spadesHand, type Round } from '../utils/cardGameScores';
 import { CARD_GAMES } from '../data/scoreCalculators';

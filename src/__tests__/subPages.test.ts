@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { COLLECTION, COMING_SOON, SHELF } from './helpers/collection';
 import type { CollectionAnswer } from '../data/types';

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { KEYWORD_GROUPS, KW } from '../data/keywords';
 import { KEYWORD_ICON_PATHS } from '../components/keywordIconPaths';

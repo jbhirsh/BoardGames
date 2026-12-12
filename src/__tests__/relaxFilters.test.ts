@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { activeFilters, relaxations, listFilters } from '../utils/relaxFilters';
 import { initialFilterState } from '../data/initialFilterState';

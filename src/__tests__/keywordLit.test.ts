@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import type { KeywordId } from '../data/types';
 import { initialFilterState } from '../data/initialFilterState';

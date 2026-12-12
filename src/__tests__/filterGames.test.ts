@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { filterWishlist } from '../utils/filterGames';
 import { WISHLIST } from './helpers/wishlist';
 import { GROUP_ORDER, WISHLIST_TYPE_ORDER } from '../data/keywords';

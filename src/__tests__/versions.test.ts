@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { SHELF } from './helpers/collection';
 import { bookGroups, hasVersionPager } from '../utils/versions';
