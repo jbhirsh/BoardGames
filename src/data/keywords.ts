@@ -41,15 +41,25 @@ export const KEYWORD_GROUPS: readonly { id: 'how' | 'kind' | 'who'; title: strin
   [
     {
       id: 'how',
-      title: 'How it plays',
-      keywords: ['active', 'bluffing', 'cooperative', 'creative', 'deduction', 'negotiation', 'social', 'strategy'],
+      title: 'Play style',
+      keywords: [
+        'active',
+        'bluffing',
+        'cooperative',
+        'creative',
+        'deduction',
+        'hidden-roles',
+        'negotiation',
+        'quick-play',
+        'strategy',
+      ],
     },
     {
       id: 'kind',
-      title: 'Kind of game',
-      keywords: ['abstract', 'card-game', 'classic', 'deck-building', 'hidden-roles', 'thematic', 'word'],
+      title: 'Game type',
+      keywords: ['abstract', 'card-game', 'classic', 'deck-building', 'social', 'thematic', 'word'],
     },
-    { id: 'who', title: 'Good for', keywords: ['adult', 'family', 'party', 'quick-play', 'team'] },
+    { id: 'who', title: 'Good for', keywords: ['adult', 'family', 'party', 'team'] },
   ];
 
 export const GROUPS: Record<GroupId, string> = {

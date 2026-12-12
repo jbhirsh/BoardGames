@@ -1371,7 +1371,7 @@ group('MORE', [
       }
       await page.getByRole('button', { name: /^Keywords/ }).click();
       await expect(
-        page.getByRole('group', { name: 'How it plays' }).getByRole('button', { name: 'Strategy', pressed: true }),
+        page.getByRole('group', { name: 'Play style' }).getByRole('button', { name: 'Strategy', pressed: true }),
       ).toBeVisible();
     },
   },

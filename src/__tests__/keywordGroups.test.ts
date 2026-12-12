@@ -10,7 +10,7 @@ describe('the keyword groups', () => {
   });
 
   it('are the three groups the pickers show, in order', () => {
-    expect(KEYWORD_GROUPS.map((g) => g.title)).toEqual(['How it plays', 'Kind of game', 'Good for']);
+    expect(KEYWORD_GROUPS.map((g) => g.title)).toEqual(['Play style', 'Game type', 'Good for']);
   });
 
   it('give every keyword its own icon', () => {

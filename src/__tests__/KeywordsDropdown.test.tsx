@@ -80,7 +80,7 @@ describe('KeywordsDropdown', () => {
     const panel = document.querySelector('[data-dd="keywords"]') as HTMLElement;
     expect(within(panel).getByText('Keywords', { selector: 'span.uppercase' })).toBeInTheDocument();
     expect(within(panel).getByRole('switch', { name: 'Match all filters' })).toBeInTheDocument();
-    for (const title of ['How it plays', 'Kind of game', 'Good for']) {
+    for (const title of ['Play style', 'Game type', 'Good for']) {
       expect(within(panel).getByRole('group', { name: title })).toBeInTheDocument();
     }
     expect(panel.firstElementChild).toHaveClass('p-4');
