@@ -24,7 +24,7 @@ describe('setup cards, for any player count', () => {
         const lines = card.lines(n!, false);
         expect(lines.length).toBeGreaterThan(0);
         expect(new Set(lines.map((l) => l.id)).size).toBe(lines.length);
-        expect(lines.every((l) => Number.isInteger(l.page) && l.page > 0)).toBe(true);
+        expect(lines.every((l) => l.id === 'pick-first' || (Number.isInteger(l.page) && l.page! > 0))).toBe(true);
       }),
     );
   });

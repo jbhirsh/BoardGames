@@ -4,9 +4,9 @@ import type { Game } from '../data/types';
 import type { SetupCardState } from '../hooks/useSetupCard';
 import { countMatters, type SetupLine } from '../data/setup';
 import { rulebooks } from '../utils/rulebooks';
-import { CheckIcon, DiceIcon } from './Icons';
+import { CheckIcon } from './Icons';
 import Segmented from './Segmented';
-import { choiceChipClass, headerButtonClass, headerButtonLiveClass } from './sharedClasses';
+import { choiceChipClass } from './sharedClasses';
 
 const boxClass = (on: boolean) =>
   `grid size-6 shrink-0 place-items-center rounded-control border-2 [transition:background_0.15s,border-color_0.15s] [&_svg]:size-2.75 [&_svg]:fill-none [&_svg]:stroke-current [&_svg]:stroke-2 ${on ? 'border-blue-fill bg-blue-fill text-on-fill' : 'border-text3 bg-surface text-transparent'}`;
@@ -34,7 +34,9 @@ export default function SetupCard({
   readerFailed: boolean;
   /** The count is the rules page's own table, set there: no count row here. */
   fixedCount?: boolean;
-  /** Where Pick a player goes, for a game that has the page: its button closes the card, under the steps. */
+  /**
+   * Where Pick a player goes, for a game that has the page: the link inside the step that says so.
+   */
   whoStarts?: { to: string; state: unknown };
   /** A game that plays on box after box asks which one, and the rulebook below follows. */
   bookChoice?: {
@@ -181,7 +183,7 @@ export default function SetupCard({
                       </span>
                     </button>
                   )}
-                  {book && (
+                  {book && l.page !== undefined && (
                     <a
                       href={`${book.pdf}#page=${l.page}`}
                       target={readerFailed ? '_blank' : undefined}
@@ -203,17 +205,6 @@ export default function SetupCard({
               );
             })}
           </ul>
-          {whoStarts && !setup.lines.some((l) => l.text.some((t) => typeof t !== 'string' && 'pick' in t)) && (
-            <div className="border-t border-border p-3">
-              <Link
-                to={whoStarts.to}
-                state={whoStarts.state}
-                className={`${headerButtonClass} ${headerButtonLiveClass} mx-auto w-full justify-center sm:max-w-80`}
-              >
-                <DiceIcon /> Pick a player
-              </Link>
-            </div>
-          )}
         </>
       )}
     </section>

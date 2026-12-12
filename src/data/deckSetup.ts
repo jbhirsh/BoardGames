@@ -7,6 +7,8 @@
  * page (setup.test.ts holds every one to it). Every game here uses one standard
  * 52-card deck with the jokers out, as the deck's own sheet says.
  */
+import { deckLeaderFixed } from './firstPlayerRules';
+import { withPickFirst } from './setupLines';
 import type { SetupCard, SetupLine } from './setupTypes';
 
 const line = (id: string, text: SetupLine['text'] | string, quote: string): SetupLine => ({
@@ -214,7 +216,7 @@ const klondike: SetupCard = {
 };
 
 /** A game inside the deck's setup card, by its slug. */
-const DECK_CARDS: Readonly<Record<string, SetupCard>> = {
+const SHEET_CARDS: Readonly<Record<string, SetupCard>> = {
   euchre,
   spades,
   hearts,
@@ -229,9 +231,14 @@ const DECK_CARDS: Readonly<Record<string, SetupCard>> = {
   klondike,
 };
 
+/** Each game's card, ending with Pick a player to go first where the rulebook sheet names no leader. */
+const DECK_CARDS: Readonly<Record<string, SetupCard>> = Object.fromEntries(
+  Object.entries(SHEET_CARDS).map(([sub, card]) => [sub, deckLeaderFixed(sub) ? card : withPickFirst(card)]),
+);
+
 /** The setup card of a game inside the Card Deck, or undefined. */
 export function deckSetupCardFor(sub: string): SetupCard | undefined {
-  return DECK_CARDS[sub];
+  return Object.hasOwn(DECK_CARDS, sub) ? DECK_CARDS[sub] : undefined;
 }
 
 /** The slugs of the Card Deck's games that have a setup card. */

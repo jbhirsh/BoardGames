@@ -8,9 +8,10 @@ export interface SetupLine {
   text: SetupText;
   /** The rulebook tab's slug; undefined for the game's own. */
   part?: string;
-  page: number;
+  /** The rulebook page the line comes from; none for a step the rulebook leaves out (Pick a player to go first). */
+  page?: number;
   /** The rulebook's own words on `page`, for the reader to mark. */
-  quote: string;
+  quote?: string;
 }
 
 /** A game's card: the counts it covers and the lines for one of them. */

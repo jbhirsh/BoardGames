@@ -661,12 +661,34 @@ describe("RulesPage's reader", () => {
     expect(download).toHaveAccessibleName('Download PDF 4.6 MB');
   });
 
-  it('has Pick a player under the setup steps, not in its header, opening the game’s own picker', () => {
+  it('ends the setup of a game whose rulebook names no starter with Pick a player to go first, not in its header', () => {
     headWith({});
-    renderAt('/rules/7-wonders?p=4');
+    renderAt('/rules/truth-or-dare-tower?p=4');
     expect(screen.queryByRole('link', { name: 'Pick a player' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
-    expect(screen.getByRole('link', { name: 'Pick a player' })).toHaveAttribute('href', '/first/7-wonders');
+    const link = screen.getByRole('link', { name: 'Pick a player' });
+    expect(link).toHaveAttribute('href', '/first/truth-or-dare-tower');
+    expect(link.closest('li')).toHaveTextContent('Pick a player to go first.');
+    expect(link.closest('li')?.querySelector('a[aria-label$="page 1"]')).toBeNull();
+  });
+
+  it('has no Pick a player where the setup steps already say who starts, or nobody does', () => {
+    headWith({});
+    for (const slug of ['analyze-me', '7-wonders', 'uno']) {
+      renderAt(`/rules/${slug}?p=4`);
+      fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+      expect(screen.queryByRole('link', { name: 'Pick a player' })).not.toBeInTheDocument();
+      cleanup();
+    }
+  });
+
+  it('keeps Pick a player inside the step where the rulebook leaves the choice to the players', () => {
+    headWith({});
+    renderAt('/rules/taboo?p=4');
+    fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+    const links = screen.getAllByRole('link', { name: 'Pick a player' });
+    expect(links).toHaveLength(1);
+    expect(links[0]!.closest('li')).toHaveTextContent('Pick a player to decide which team goes first.');
   });
 
   it('has no Pick a player where the rulebook fixes the first player', () => {

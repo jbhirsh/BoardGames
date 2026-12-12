@@ -26,7 +26,7 @@ import { boxGameCards } from './setupGames';
 import { moreCards } from './setupMore';
 import { monsterCards } from './setupMonsters';
 import { partyCards } from './setupParty';
-import { line, PICK, range } from './setupLines';
+import { line, PICK, range, withPickFirst } from './setupLines';
 import type { SetupCard } from './setupTypes';
 
 export type { SetupCard, SetupLine } from './setupTypes';
@@ -466,6 +466,20 @@ function perCount(card: SetupCard): SetupCard {
   };
 }
 
+/**
+ * The games whose rulebook says nothing about who starts but that are played
+ * in turns: their card ends with Pick a player to go first.
+ */
+const NO_STARTER: ReadonlySet<string> = new Set([
+  'truth-or-dare-tower',
+  'far-out-questions',
+  'these-cards-will-get-you-drunk',
+  'caroling-charades',
+  'suspicion',
+  'taco-vs-burrito',
+  'dungeon-crawler-carl-unstoppable',
+]);
+
 const CARDS: Readonly<Record<string, SetupCard>> = {
   'exploding-kittens': perCount(exploding),
   pandemic: perCount(pandemic),
@@ -476,7 +490,7 @@ const CARDS: Readonly<Record<string, SetupCard>> = {
   ...Object.fromEntries(
     Object.entries({ ...boxGameCards, ...moreCards, ...monsterCards, ...partyCards }).map(([slug, card]) => [
       slug,
-      perCount(card),
+      perCount(NO_STARTER.has(slug) ? withPickFirst(card) : card),
     ]),
   ),
 };

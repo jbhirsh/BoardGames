@@ -1,0 +1,7 @@
+®+
+SQUEAK
+PARENTS:
+Teams take turns playing, so decide which team goes first!
+ON YOUR TEAM’S TURN
+1 Pick someone to be the describer and give
+them a stack of cards. Everyone else will guess.

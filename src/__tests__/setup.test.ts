@@ -301,8 +301,10 @@ describe('the setup cards', () => {
           const lines = card.lines(n, experienced);
           expect(new Set(lines.map((l) => l.id)).size).toBe(lines.length);
           for (const l of lines) {
+            // Pick a player to go first is the game's own step, with no rulebook page.
+            if (l.id === 'pick-first') continue;
             expect(l.page).toBeGreaterThan(0);
-            expect(l.quote.length).toBeGreaterThan(20);
+            expect(l.quote!.length).toBeGreaterThan(20);
             expect(said(l).length).toBeGreaterThan(10);
             // A tab named is one the card has a chip name for, unless it is the card's own book.
             if (l.part !== undefined && !slug.endsWith(`.${l.part}`)) expect(card.tags[l.part]).toBeDefined();
@@ -344,7 +346,9 @@ describe('the quotes', () => {
     const seen = new Set<string>();
     return card.counts.flatMap((n) =>
       [false, true].flatMap((experienced) =>
-        card.lines(n, experienced).flatMap((l) => {
+        card.lines(n, experienced).flatMap((raw) => {
+          if (raw.id === 'pick-first') return [];
+          const l = raw as SetupLine & { page: number; quote: string };
           const key = `${slug}|${l.id}|${l.quote}`;
           if (seen.has(key)) return [];
           seen.add(key);
@@ -383,5 +387,34 @@ describe('One Night Ultimate Werewolf', () => {
       expect(countMatters(setupCardFor('arkham-horror-remastered')!)).toBe(false);
       expect(countMatters(setupCardFor('exploding-kittens')!)).toBe(true);
     });
+  });
+});
+
+describe('Pick a player to go first', () => {
+  const last = (slug: string, n: number) => setupCardFor(slug)!.lines(n, false).at(-1)!;
+
+  it('ends the card of a game whose rulebook names no starter, from two players on', () => {
+    for (const slug of [
+      'truth-or-dare-tower',
+      'far-out-questions',
+      'suspicion',
+      'taco-vs-burrito',
+      'card-deck.rummy',
+    ]) {
+      const l = last(slug, 2);
+      expect(said(l)).toBe('Pick a player to go first.');
+      expect(l.page).toBeUndefined();
+    }
+    expect(said(last('dungeon-crawler-carl-unstoppable', 1))).not.toBe('Pick a player to go first.');
+  });
+
+  it('is not on a card whose rulebook says who starts', () => {
+    for (const slug of ['analyze-me', 'risk', 'uno', 'card-deck.euchre']) {
+      expect(
+        setupCardFor(slug)!
+          .lines(slug === 'card-deck.euchre' ? 4 : 3, false)
+          .map(said),
+      ).not.toContain('Pick a player to go first.');
+    }
   });
 });

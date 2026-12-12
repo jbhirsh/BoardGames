@@ -38,6 +38,7 @@ const taboo: SetupCard = {
       1,
       'SPLIT INTO TWO EVEN TEAMS',
     ),
+    line('first-team', [PICK, ' to decide which team goes first.'], 2, 'decide which team goes first'),
     line(
       'cards',
       'Pick a colour to play, make sure the cards all face the same way, then put them in piles with that colour face down.',
