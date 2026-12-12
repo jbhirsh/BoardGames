@@ -13,6 +13,14 @@
 //
 //   { "cranium.pdf": { "1": [0.3, 0.57, 0.78], "2": [0.43] } }
 //
+// A sheet that prints some words as icons (the Monster Box sheets' heart,
+// lightning bolt and gold token) gets them written in as words, so search and
+// the rules chat keep what they mean: `--icons <json file>` lists where each
+// icon sits on a page (fractions of its width and height) and the words it
+// stands for, as found by matching the icon's picture over the scan:
+//
+//   { "file.pdf": { "<page>": [{ "text": "[Health]", "x0": 0.5, "x1": 0.55, "y0": 0.2, "y1": 0.22 }] } }
+//
 // Look at the result with `npm run rules-text -- <folder> <text folder>`.
 //
 //   npm run rules-text-layer -- <folder>                  # every PDF in the folder with no text
@@ -96,6 +104,37 @@ function strip(canvasFactory, canvas, x0, x1) {
   return out.toBuffer('image/png');
 }
 
+/**
+ * Writes pictures into the words OCR read. A rule sheet prints some words as
+ * icons (a heart for Health), which OCR reads as nothing or as stray marks,
+ * so the search and the rules chat lose them. `found` lists where each icon
+ * sits on the page, as fractions of its width and height, with the words it
+ * stands for (`{ text: '[Health]', x0, x1, y0, y1 }`); each goes into the
+ * line it sits on, in order, and a word OCR read over the icon is dropped.
+ * An icon on no line gets a line of its own. Changes `lines`.
+ */
+export function withIcons(lines, found = [], viewport) {
+  for (const icon of found) {
+    const x0 = icon.x0 * viewport.width;
+    const x1 = icon.x1 * viewport.width;
+    const y0 = icon.y0 * viewport.height;
+    const y1 = icon.y1 * viewport.height;
+    const middle = (y0 + y1) / 2;
+    const word = { text: icon.text, confidence: 100, bbox: { x0, x1 } };
+    const line = lines.find((l) => l.bbox.y0 <= middle && middle <= l.bbox.y1);
+    if (!line) {
+      const bbox = { x0, y0, x1, y1 };
+      lines.push({ bbox, baseline: { x0, y0: y1, x1, y1 }, words: [word] });
+      continue;
+    }
+    const centre = (w) => (w.bbox.x0 + w.bbox.x1) / 2;
+    const words = line.words.filter((w) => !(centre(w) > x0 && centre(w) < x1));
+    const at = words.findIndex((w) => centre(w) > (x0 + x1) / 2);
+    words.splice(at < 0 ? words.length : at, 0, word);
+    line.words = words;
+  }
+}
+
 /** A line read in a strip, moved back to where it is on the page. */
 export function shifted(line, dx) {
   const move = (b) => ({ ...b, x0: b.x0 + dx, x1: b.x1 + dx });
@@ -167,7 +206,7 @@ export function baselineAt(line, x) {
  * OCRs `file` in `rulesDir` with the tesseract `worker` and writes its words
  * back into it as invisible text, unless it already has text.
  */
-export async function addTextLayer(file, worker, rulesDir, columns = {}) {
+export async function addTextLayer(file, worker, rulesDir, columns = {}, icons = {}) {
   const path = join(rulesDir, file);
   const bytes = await readFile(path);
   if (await hasText(bytes)) {
@@ -204,6 +243,7 @@ export async function addTextLayer(file, worker, rulesDir, columns = {}) {
       for (const line of data.blocks.flatMap((b) => b.paragraphs.flatMap((p) => p.lines)))
         lines.push(shifted(line, x0));
     }
+    withIcons(lines, icons[i + 1], viewport);
     const key = page.node.newFontDictionary(font.name, font.ref);
     const ops = [pushGraphicsState(), beginText(), setTextRenderingMode(TextRenderingMode.Invisible)];
     let words = 0;
@@ -256,11 +296,11 @@ export async function addTextLayer(file, worker, rulesDir, columns = {}) {
 }
 
 /** Adds a text layer to each of `args` (names in `rulesDir`), or to every PDF there if none are given. */
-export async function run(args, rulesDir, columns = {}) {
+export async function run(args, rulesDir, columns = {}, icons = {}) {
   const files = args.length > 0 ? args : (await readdir(rulesDir)).filter((f) => f.endsWith('.pdf')).sort();
 
   const worker = await createWorker('eng');
-  for (const file of files) await addTextLayer(file, worker, rulesDir, columns[file]);
+  for (const file of files) await addTextLayer(file, worker, rulesDir, columns[file], icons[file]);
   await worker.terminate();
 }
 
@@ -270,5 +310,9 @@ if (import.meta.main) {
   // --columns <json file>: { "file.pdf": { "<page>": [cut fractions] } }
   const at = rest.indexOf('--columns');
   const columns = at >= 0 ? JSON.parse(await readFile(rest[at + 1], 'utf8')) : {};
-  await run(at >= 0 ? rest.slice(0, at) : rest, resolve(folder), columns);
+  // --icons <json file>: { "file.pdf": { "<page>": [{ text, x0, x1, y0, y1 }] } }
+  const withAt = rest.indexOf('--icons');
+  const icons = withAt >= 0 ? JSON.parse(await readFile(rest[withAt + 1], 'utf8')) : {};
+  const flags = [at, withAt].filter((k) => k >= 0);
+  await run(flags.length > 0 ? rest.slice(0, Math.min(...flags)) : rest, resolve(folder), columns, icons);
 }

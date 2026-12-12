@@ -12,11 +12,10 @@
 // ./add-text-layer.mjs), so it is searchable in the reader too: it turns a
 // sideways scan upright and reads a folded sheet's columns one at a time,
 // which is what keeps a scan's OCR from garbling (Cranium's did, once, and
-// was typed out by hand). A scan whose OCR is still too noisy to answer from
-// (the Monster Box sheets) carries a hand transcription as text pages after
-// its scanned ones, so this reads the transcription and never OCRs over it;
-// the Dominion books end with typed pages
-// of what they print only as pictures, card costs and coin amounts.
+// was typed out by hand), and writes a sheet's icons in as words
+// (`--icons`, the Monster Box sheets' hearts and bolts), so no typed pages
+// need to follow a scan. The Dominion books still end with typed pages of
+// what they print only as pictures, card costs and coin amounts.
 // ./rules-text-quality.mjs fails a text below a words-per-page or
 // dictionary-word floor, above a stray-letter ceiling, or sharing most of
 // its text with another.

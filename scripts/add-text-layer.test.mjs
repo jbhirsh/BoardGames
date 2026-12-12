@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { createWorker } from 'tesseract.js';
-import { addTextLayer, baselineAt, run, shifted, strips, uprightTurn } from './add-text-layer.mjs';
+import { addTextLayer, baselineAt, run, shifted, strips, uprightTurn, withIcons } from './add-text-layer.mjs';
 
 vi.mock('tesseract.js', () => ({ createWorker: vi.fn() }));
 // The real pdf.js reads the fixtures' text and coordinates; only drawing a
@@ -194,6 +194,58 @@ const canvasFactory = {
   }),
 };
 
+describe('withIcons', () => {
+  const viewport = { width: 1000, height: 2000 };
+  const icon = (text, x0, x1, y0, y1) => ({ text, x0, x1, y0, y1 });
+  const words = (l) => l.words.map((w) => w.text);
+
+  it('puts an icon into the line it sits on, between the words either side of it', () => {
+    const lines = [
+      line({
+        top: 100,
+        baseline: 140,
+        words: [
+          ['roll', 90, 100, 160],
+          ['or', 90, 400, 440],
+        ],
+      }),
+    ];
+    withIcons(lines, [icon('[Health]', 0.25, 0.3, 0.05, 0.07)], viewport);
+    expect(words(lines[0])).toEqual(['roll', '[Health]', 'or']);
+    expect(lines[0].words[1]).toEqual({ text: '[Health]', confidence: 100, bbox: { x0: 250, x1: 300 } });
+  });
+
+  it('drops a word OCR read over the icon, and puts one after the last word at the end', () => {
+    const lines = [
+      line({
+        top: 100,
+        baseline: 140,
+        words: [
+          ['roll', 90, 100, 160],
+          ['x', 60, 255, 285],
+        ],
+      }),
+    ];
+    withIcons(lines, [icon('[Attack]', 0.25, 0.3, 0.05, 0.07), icon('[Influence]', 0.9, 0.95, 0.05, 0.07)], viewport);
+    expect(words(lines[0])).toEqual(['roll', '[Attack]', '[Influence]']);
+  });
+
+  it('gives an icon on no line a line of its own, standing on its bottom edge', () => {
+    const lines = [line({ top: 100, baseline: 140, words: [['roll', 90, 100, 160]] })];
+    withIcons(lines, [icon('[Villain control token]', 0.1, 0.15, 0.5, 0.52)], viewport);
+    expect(lines).toHaveLength(2);
+    expect(lines[1].bbox).toEqual({ x0: 100, y0: 1000, x1: 150, y1: 1040 });
+    expect(lines[1].baseline).toEqual({ x0: 100, y0: 1040, x1: 150, y1: 1040 });
+    expect(words(lines[1])).toEqual(['[Villain control token]']);
+  });
+
+  it('changes nothing for a page with no icons', () => {
+    const lines = [line({ top: 100, baseline: 140, words: [['roll', 90, 100, 160]] })];
+    withIcons(lines, undefined, viewport);
+    expect(words(lines[0])).toEqual(['roll']);
+  });
+});
+
 describe('uprightTurn', () => {
   it('leaves a page that already reads, after one read', async () => {
     const worker = countingWorker([120]);
@@ -227,6 +279,18 @@ describe('addTextLayer on a sideways scan', () => {
     expect(worker.recognize).toHaveBeenCalledTimes(6);
     expect(console.log).toHaveBeenCalledWith('scan.pdf: page 1 turned 270 degrees to read upright');
     expect(console.log).toHaveBeenCalledWith('scan.pdf: page 1/1, 50 words');
+  });
+});
+
+describe('addTextLayer with icons', () => {
+  it('writes an icon as a word at its place on the page', async () => {
+    await writePdf('scan.pdf', ['']);
+    const worker = fakeWorker([line({ top: 600, baseline: 708, words: [['gain', 90, 60, 300]] })]);
+
+    await addTextLayer('scan.pdf', worker, dir, {}, { 1: [{ text: '[Health]', x0: 0.5, x1: 0.6, y0: 0.25, y1: 0.3 }] });
+
+    const [words] = await textOf(readFileSync(join(dir, 'scan.pdf')));
+    expect(words.map((w) => w.str)).toEqual(['gain', '[Health]']);
   });
 });
 
