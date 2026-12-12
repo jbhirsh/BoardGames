@@ -4,6 +4,17 @@
 // "searchable PDF" does; the page images are left as they are. Only PDFs with
 // no text at all are touched, so running it again changes nothing.
 //
+// A scan that sits sideways or upside down on its page is turned upright
+// first (the page's /Rotate is set, so the reader shows it that way and the
+// words come out in reading order). A page laid out in columns, such as a
+// folded brochure's panels, is read a column at a time, or a line would run
+// across them and the words interleave: give `--columns <json file>`, which
+// names the cuts as fractions of each page's width:
+//
+//   { "cranium.pdf": { "1": [0.3, 0.57, 0.78], "2": [0.43] } }
+//
+// Look at the result with `npm run rules-text -- <folder> <text folder>`.
+//
 //   npm run rules-text-layer -- <folder>                  # every PDF in the folder with no text
 //   npm run rules-text-layer -- <folder> suspicion.pdf    # just these
 //
@@ -29,6 +40,7 @@ import {
   TextRenderingMode,
   beginText,
   endText,
+  degrees,
   popGraphicsState,
   pushGraphicsState,
   setFontAndSize,
@@ -62,7 +74,37 @@ async function hasText(bytes) {
 async function renderPage(page, viewport, canvasFactory) {
   const { canvas } = canvasFactory.create(viewport.width, viewport.height);
   await page.render({ canvas, viewport }).promise;
-  return canvas.toBuffer('image/png');
+  return { canvas, png: canvas.toBuffer('image/png') };
+}
+
+/**
+ * The pixel ranges tesseract reads one at a time. A page laid out in columns
+ * (a folded brochure's panels) read whole comes out with a line running
+ * across them, so its words interleave and the text can't be searched or
+ * quoted. `cuts` are fractions of the page's width where a column ends; none
+ * reads the page whole.
+ */
+export function strips(width, cuts = []) {
+  const edges = [0, ...cuts.map((c) => Math.round(c * width)), width];
+  return edges.slice(0, -1).map((x, k) => [x, edges[k + 1]]);
+}
+
+/** The columns between x0 and x1 of a rendered page, as a PNG. */
+function strip(canvasFactory, canvas, x0, x1) {
+  const { canvas: out, context } = canvasFactory.create(x1 - x0, canvas.height);
+  context.drawImage(canvas, x0, 0, x1 - x0, canvas.height, 0, 0, x1 - x0, canvas.height);
+  return out.toBuffer('image/png');
+}
+
+/** A line read in a strip, moved back to where it is on the page. */
+export function shifted(line, dx) {
+  const move = (b) => ({ ...b, x0: b.x0 + dx, x1: b.x1 + dx });
+  return {
+    ...line,
+    bbox: move(line.bbox),
+    baseline: move(line.baseline),
+    words: line.words.map((w) => ({ ...w, bbox: move(w.bbox) })),
+  };
 }
 
 /** The word with any character Helvetica's encoding can't write dropped. */
@@ -79,6 +121,42 @@ function encodable(font, word) {
     .join('');
 }
 
+// A page whose print reads upright has this many real words; fewer, and the
+// other three turns are tried.
+const ENOUGH_WORDS = 40;
+// A turn must find this many times the words of the page as it is, to be
+// taken (pictures give a few false words in any direction).
+const BETTER_BY = 2;
+
+/** Words that look read, not noise: three letters or more, confidently. */
+function readWords(data) {
+  return data.blocks
+    .flatMap((b) => b.paragraphs.flatMap((p) => p.lines.flatMap((l) => l.words)))
+    .filter((w) => w.confidence >= 70 && w.text.replace(/[^\p{L}]/gu, '').length >= 3).length;
+}
+
+/**
+ * How far (0, 90, 180 or 270 degrees clockwise) `source` must turn to read
+ * upright: 0 unless another turn finds clearly more words. Only a page with
+ * few words as it is gets the other turns read, so a page of text costs no
+ * extra pass.
+ */
+export async function uprightTurn(worker, source, scale, canvasFactory) {
+  const wordsAt = async (turn) => {
+    const viewport = source.getViewport({ scale, rotation: (source.rotate + turn) % 360 });
+    const { png } = await renderPage(source, viewport, canvasFactory);
+    return readWords((await worker.recognize(png, {}, { blocks: true })).data);
+  };
+  const upright = await wordsAt(0);
+  if (upright >= ENOUGH_WORDS) return 0;
+  let best = { turn: 0, words: upright };
+  for (const turn of [90, 180, 270]) {
+    const words = await wordsAt(turn);
+    if (words > best.words) best = { turn, words };
+  }
+  return best.words >= BETTER_BY * Math.max(upright, 10) ? best.turn : 0;
+}
+
 /** Where a line's baseline sits at x, in image pixels. */
 export function baselineAt(line, x) {
   const { x0, y0, x1, y1 } = line.baseline;
@@ -89,7 +167,7 @@ export function baselineAt(line, x) {
  * OCRs `file` in `rulesDir` with the tesseract `worker` and writes its words
  * back into it as invisible text, unless it already has text.
  */
-export async function addTextLayer(file, worker, rulesDir) {
+export async function addTextLayer(file, worker, rulesDir, columns = {}) {
   const path = join(rulesDir, file);
   const bytes = await readFile(path);
   if (await hasText(bytes)) {
@@ -106,17 +184,31 @@ export async function addTextLayer(file, worker, rulesDir) {
     const source = await doc.getPage(i + 1);
     const base = source.getViewport({ scale: 1 });
     const scale = Math.min(6, Math.max(2, TARGET_PX / Math.max(base.width, base.height)));
+    // A scan can sit on its page sideways or upside down (Cranium's two
+    // folded sheets): turn the page until its print reads upright, so the
+    // reader shows it that way and the words found are in its reading order.
+    const turn = await uprightTurn(worker, source, scale, doc.canvasFactory);
+    if (turn !== 0) {
+      page.setRotation(degrees((source.rotate + turn) % 360));
+      console.log(`${file}: page ${i + 1} turned ${turn} degrees to read upright`);
+    }
     // The viewport the page is drawn with, page rotation included, also
     // takes the image's pixels back to PDF points.
-    const viewport = source.getViewport({ scale });
+    const viewport = source.getViewport({ scale, rotation: (source.rotate + turn) % 360 });
     const toPdf = (x, y) => viewport.convertToPdfPoint(x, y);
-    const image = await renderPage(source, viewport, doc.canvasFactory);
-    const { data } = await worker.recognize(image, {}, { blocks: true });
+    const full = await renderPage(source, viewport, doc.canvasFactory);
+    const lines = [];
+    for (const [x0, x1] of strips(viewport.width, columns[i + 1])) {
+      const image = x1 - x0 === viewport.width ? full.png : strip(doc.canvasFactory, full.canvas, x0, x1);
+      const { data } = await worker.recognize(image, {}, { blocks: true });
+      for (const line of data.blocks.flatMap((b) => b.paragraphs.flatMap((p) => p.lines)))
+        lines.push(shifted(line, x0));
+    }
     const key = page.node.newFontDictionary(font.name, font.ref);
     const ops = [pushGraphicsState(), beginText(), setTextRenderingMode(TextRenderingMode.Invisible)];
     let words = 0;
 
-    for (const line of data.blocks.flatMap((b) => b.paragraphs.flatMap((p) => p.lines))) {
+    for (const line of lines) {
       const lineHeight = baselineAt(line, line.bbox.x0) - line.bbox.y0;
       if (lineHeight <= 0) continue;
       for (const word of line.words) {
@@ -164,16 +256,19 @@ export async function addTextLayer(file, worker, rulesDir) {
 }
 
 /** Adds a text layer to each of `args` (names in `rulesDir`), or to every PDF there if none are given. */
-export async function run(args, rulesDir) {
+export async function run(args, rulesDir, columns = {}) {
   const files = args.length > 0 ? args : (await readdir(rulesDir)).filter((f) => f.endsWith('.pdf')).sort();
 
   const worker = await createWorker('eng');
-  for (const file of files) await addTextLayer(file, worker, rulesDir);
+  for (const file of files) await addTextLayer(file, worker, rulesDir, columns[file]);
   await worker.terminate();
 }
 
 if (import.meta.main) {
-  const [folder, ...files] = process.argv.slice(2);
+  const [folder, ...rest] = process.argv.slice(2);
   if (!folder) throw new Error('name the folder holding the PDFs: npm run rules-text-layer -- <folder> [file.pdf ...]');
-  await run(files, resolve(folder));
+  // --columns <json file>: { "file.pdf": { "<page>": [cut fractions] } }
+  const at = rest.indexOf('--columns');
+  const columns = at >= 0 ? JSON.parse(await readFile(rest[at + 1], 'utf8')) : {};
+  await run(at >= 0 ? rest.slice(0, at) : rest, resolve(folder), columns);
 }
