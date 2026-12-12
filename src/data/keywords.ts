@@ -16,7 +16,7 @@ export const KW: Record<KeywordId, string> = {
   strategy: 'Strategy',
   negotiation: 'Negotiation',
   abstract: 'Abstract',
-  'deck-building': 'Deck-Building',
+  'deck-building': 'Decks',
   cooperative: 'Cooperative',
   team: 'Team',
   party: 'Party',

@@ -23,7 +23,7 @@ describe('gridLayout', () => {
   });
 
   it('gives a pill too wide for half the row a whole row, and its lone neighbour one too', () => {
-    // Thematic and Cooperative share the first row, Deck-Building takes the second.
+    // Thematic and Cooperative share the first row, a long label takes the second.
     expect(gridLayout([83, 99, 110], CELL)).toEqual({ shown: 3, full: new Set([2]) });
     // A narrow pill before a wide one has no partner, so it fills its row.
     expect(gridLayout([60, 110], CELL)).toEqual({ shown: 2, full: new Set([0, 1]) });
