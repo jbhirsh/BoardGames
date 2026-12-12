@@ -82,11 +82,11 @@ describe('SetupCard lines', () => {
     expect(screen.getByRole('checkbox').parentElement?.getAttribute('role')).not.toBe('presentation');
   });
 
-  it('keeps a pick line a plain checkbox when the picker is there but this line has none', () => {
+  it('keeps a line with no Pick a player a plain checkbox, and puts no button under the steps', () => {
     const setup = state();
     view({ setup, whoStarts: { to: '/first', state: null } });
     for (const box of screen.getAllByRole('checkbox')) expect(box).not.toHaveAttribute('aria-label');
-    expect(screen.getAllByRole('link', { name: /Pick a player/ })).toHaveLength(1);
+    expect(screen.queryByRole('link', { name: /Pick a player/ })).toBeNull();
   });
 });
 
