@@ -58,8 +58,8 @@ describe('DifficultyMeta bars, closely', () => {
 
   it('draws three bars, lit up to the level, in its colour', () => {
     const rows = [
-      { weight: 1.2, word: 'Light', lit: [1, 0.28, 0.28], tone: 'text-ok-fg' },
-      { weight: 2.3, word: 'Medium', lit: [1, 1, 0.28], tone: 'text-gold' },
+      { weight: 1.2, word: 'Light', lit: [1, 0.55, 0.55], tone: 'text-ok-fg' },
+      { weight: 2.3, word: 'Medium', lit: [1, 1, 0.55], tone: 'text-gold' },
       { weight: 3.9, word: 'Heavy', lit: [1, 1, 1], tone: 'text-error-fg' },
     ];
     for (const r of rows) {

@@ -126,7 +126,7 @@ export default function DifficultyMeta({
                   width="3"
                   height={(b + 1) * 3.5}
                   rx="1"
-                  opacity={b <= LEVELS.indexOf(w) ? 1 : 0.28}
+                  opacity={b <= LEVELS.indexOf(w) ? 1 : 0.55}
                 />
               ))}
             </svg>
