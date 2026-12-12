@@ -48,7 +48,7 @@ import PageHeader from './PageHeader';
 import { revealInStrip } from '../client/revealInStrip';
 import { useScrollEdges } from '../hooks/useScrollEdges';
 import { formatSize } from '../utils/fileSize';
-import { cameFromList, cameFromPage, FROM_LIST } from '../utils/fromList';
+import { backToPage, cameFromList, cameFromPage, FROM_LIST } from '../utils/fromList';
 import { head, outOfReach, savedCopy, waitsForSave } from '../pdfjs/saved';
 import { useOnline } from '../hooks/useOnline';
 import { useOfflineSave } from '../hooks/useOfflineSave';
@@ -222,7 +222,9 @@ function RulesPageFor() {
   // are read, so Back (ours, or the browser's) lands where the visitor came
   // from. A citation's state also carries the words it closes (showCited).
   const { state, search, key, pathname }: Location<unknown> = useLocation();
-  const arrival = cameFromList(state) ? FROM_LIST : undefined;
+  // A tool's page the rules were opened from (backTo) is kept across the tabs too, so Back still lands there.
+  const backTo = backToPage(state);
+  const arrival = cameFromList(state) ? FROM_LIST : backTo === undefined ? undefined : cameFromPage(backTo);
   const quote = (state as { quote?: unknown } | null)?.quote;
   const navigate = useNavigate();
   // The page a citation asked the reader to show (see showCited). The

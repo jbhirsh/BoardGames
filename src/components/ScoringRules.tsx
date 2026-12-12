@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
+import { cameFromPage } from '../utils/fromList';
 import { rulebookPath } from '../utils/rulebooks';
 import type { RuleLine } from '../data/scoreCalculators';
 
@@ -52,20 +53,31 @@ export default function ScoringRules({
         {lines.map((line) => (
           <li key={line.text} className="flex items-center border-t border-border first:border-t-0">
             <span className="min-w-0 flex-1 py-3 pr-2 pl-4 text-[16px] leading-[1.4] text-text">{line.text}</span>
-            {line.page && slug && (
-              <Link
-                to={rulebookPath(slug, part, line.page)}
-                aria-label={`Rulebook, page ${line.page}`}
-                className="flex h-11 w-26 shrink-0 items-center justify-end pr-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue"
-              >
-                <span className="grid h-6 w-22 place-items-center rounded-control bg-blue-bg text-[12px] font-semibold text-blue">
-                  p.{line.page}
-                </span>
-              </Link>
-            )}
+            {line.page && slug && <RuleChip slug={slug} part={part} page={line.page} quote={line.quote} />}
           </li>
         ))}
       </ul>
     </section>
+  );
+}
+
+/**
+ * A rule's page chip. Back on the rules page comes home to the pad it was
+ * opened from, and the quote is what the reader marks there (a router
+ * hook, so only a pad that has a rulebook to link to renders it).
+ */
+function RuleChip({ slug, part, page, quote }: { slug: string; part?: string; page: number; quote?: string }) {
+  const { pathname } = useLocation();
+  return (
+    <Link
+      to={rulebookPath(slug, part, page)}
+      state={{ ...cameFromPage(pathname), quote }}
+      aria-label={`Rulebook, page ${page}`}
+      className="flex h-11 w-26 shrink-0 items-center justify-end pr-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue"
+    >
+      <span className="grid h-6 w-22 place-items-center rounded-control bg-blue-bg text-[12px] font-semibold text-blue">
+        p.{page}
+      </span>
+    </Link>
   );
 }

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { screen, fireEvent, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation, type Location } from 'react-router';
 import SevenWondersPad from '../components/SevenWondersPad';
 import { mountPad, showResults } from './helpers/startPad';
 
@@ -52,15 +52,48 @@ describe('SevenWondersPad', () => {
     expect(drawn.size).toBe(6);
   });
 
-  it('draws Science and its three symbols in the science green', () => {
+  it('draws Science as its three symbols in the science green, their VP on the right', () => {
     renderPad();
-    const science = screen.getByText('Science (Green)').closest('.sc-label')!;
-    const icon = science.querySelector('span.inline-flex') as HTMLElement;
-    expect(icon).toHaveStyle({ color: '#22c55e' });
-    expect(icon.querySelector('svg')!.children.length).toBeGreaterThan(0);
+    const science = screen.getByRole('group', { name: 'Science (Green)' });
+    expect(within(science).queryByText('symbols')).toBeNull();
     for (const id of ['sc-tablets', 'sc-compasses', 'sc-gears']) {
       expect(labelOf(id)).toHaveStyle({ color: '#22c55e' });
+      expect(labelOf(id).querySelector('svg')!.children.length).toBeGreaterThan(0);
     }
+    type('sc-tablets', '2');
+    const vp = within(science).getByText('= 4 VP');
+    expect(vp).toBe(document.getElementById('sc-science-vp'));
+    expect(science.lastElementChild).toBe(vp);
+  });
+
+  it('clears the 0 placeholder while a box has focus', () => {
+    renderPad();
+    expect(document.getElementById('sc-military')).toHaveClass('focus:placeholder:opacity-0');
+  });
+
+  it('sends a rule’s page chip to the rulebook with the pad to come back to and the words to mark', () => {
+    let seen: unknown;
+    const Spy = () => {
+      const location: Location<unknown> = useLocation();
+      seen = location.state;
+      return null;
+    };
+    mountPad(
+      <MemoryRouter initialEntries={['/score/7-wonders']}>
+        <Routes>
+          <Route path="/score/:slug" element={<SevenWondersPad />} />
+          <Route path="/rules/:slug" element={<Spy />} />
+        </Routes>
+      </MemoryRouter>,
+      { start: true },
+    );
+    showResults();
+    fireEvent.click(screen.getByRole('button', { name: 'Scoring Rules' }));
+    fireEvent.click(screen.getAllByRole('link', { name: 'Rulebook, page 6' })[0]!);
+    expect(seen).toEqual({
+      backTo: '/score/7-wonders',
+      quote: 'Each player adds their Victory and Defeat tokens (this total can be negative !).',
+    });
   });
 
   it('draws each row of the Results sheet with its category’s icon and colour', () => {

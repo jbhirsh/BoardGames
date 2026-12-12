@@ -145,44 +145,36 @@ function Form({
         </div>
       ))}
 
-      <div className="sc-science-section flex flex-wrap items-center gap-3 max-sm:flex-col max-sm:items-stretch">
-        <div className={`sc-label ${labelClass}`}>
-          <span className="inline-flex" style={{ color: COLORS.science }}>
-            <ScoreIcon kind="science" />
-          </span>
-          <span className={labelTextClass}>
-            <span>Science (Green)</span>
-            {/* The icons say which symbol; the unit is said once, here. */}
-            <span className={labelNoteClass}>
-              <span id="sc-science-unit">symbols</span>
-              <span aria-hidden="true"> · </span>
-              <span id="sc-science-vp" className={pointsClass}>
-                = {scienceVP} VP
-              </span>
-            </span>
-          </span>
-        </div>
-        <div className="ml-auto flex gap-3 max-sm:ml-0 max-sm:w-full max-sm:gap-2">
+      <div
+        role="group"
+        aria-label="Science (Green)"
+        className="sc-science-section flex items-center gap-3 max-sm:gap-2 max-[380px]:flex-wrap"
+      >
+        <div className="flex min-w-0 gap-3 max-sm:flex-1 max-sm:gap-2 max-[380px]:basis-full">
           {(['tablets', 'compasses', 'gears'] as const).map((field) => (
             <label
               key={field}
-              className="flex items-center gap-1 max-sm:min-w-0 max-sm:flex-1"
+              className="flex min-w-0 items-center gap-1 max-sm:flex-1"
               htmlFor={`sc-${field}`}
               style={{ color: COLORS.science }}
             >
-              <ScoreIcon kind={field} className="size-7.5" />
+              <ScoreIcon kind={field} className="size-7.5 shrink-0" />
               <ScoreInput
                 id={`sc-${field}`}
                 label={field}
-                width="w-[5.5em] max-sm:w-full"
+                width="w-[5.5em] max-sm:w-full max-sm:min-w-0"
                 value={player[field]}
                 color={COLORS.science}
-                describedBy="sc-science-unit sc-science-vp"
+                describedBy="sc-science-vp"
                 onChange={(e) => update({ [field]: cleanInput(e.target.value, false) })}
               />
             </label>
           ))}
         </div>
+        {/* The points sit at the right edge of the row, the boxes in thirds on a phone. */}
+        <span id="sc-science-vp" className={`${labelNoteClass} ${pointsClass} ml-auto shrink-0 text-right`}>
+          = {scienceVP} VP
+        </span>
       </div>
     </>
   );
@@ -247,17 +239,48 @@ function Results({ players }: { players: PlayerScores[] }) {
 
 /** How the game is scored, from the rulebook's "Totalling the points" and "End of the Game" (p. 6). */
 const SCORING_RULES = [
-  { text: 'Military: add up your Victory and Defeat tokens (the total can be negative)', page: 6 },
-  { text: 'Treasury: 1 point for every 3 coins; leftover coins score nothing', page: 6 },
-  { text: 'Wonder: the points on each stage you built', page: 6 },
-  { text: 'Civilian: the points printed on each blue card', page: 6 },
+  {
+    text: 'Military: add up your Victory and Defeat tokens (the total can be negative)',
+    page: 6,
+    quote: 'Each player adds their Victory and Defeat tokens (this total can be negative !).',
+  },
+  {
+    text: 'Treasury: 1 point for every 3 coins; leftover coins score nothing',
+    page: 6,
+    quote:
+      'For every 3 coins in their possession at the end of the game, players score 1 victory point. Leftover coins score no points.',
+  },
+  {
+    text: 'Wonder: the points on each stage you built',
+    page: 6,
+    quote: 'Each player then adds to their score the victory points from their wonder.',
+  },
+  {
+    text: 'Civilian: the points printed on each blue card',
+    page: 6,
+    quote:
+      'Each player adds the victory points of their Civilian structures. This amount is indicated on each Civilian structure.',
+  },
   {
     text: 'Science: each symbol scores its count squared, plus 7 for every set of 3 different symbols',
     page: 6,
+    quote: 'the number of points gained is equal to the number of symbols squared.',
   },
-  { text: 'Commercial: some Age III yellow cards score points', page: 6 },
-  { text: 'Guilds: points depend on your city and your two neighbours', page: 6 },
-  { text: 'A tie on points goes to the player with more coins', page: 6 },
+  {
+    text: 'Commercial: some Age III yellow cards score points',
+    page: 6,
+    quote: 'Some commercial structures from Age III grant victory points.',
+  },
+  {
+    text: 'Guilds: points depend on your city and your two neighbours',
+    page: 6,
+    quote: 'Each Guild is worth a number of victory points depending on the',
+  },
+  {
+    text: 'A tie on points goes to the player with more coins',
+    page: 6,
+    quote: 'In case of a tie, the player with the most coins in his or her treasury is the winner.',
+  },
 ];
 
 /**
