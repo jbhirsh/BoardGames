@@ -255,7 +255,7 @@ export default function AwardsBadge({ itemName, awards = [], sticker = false, ic
 
 /**
  * The mark on a list row's art, top left: a gold rosette for a game with wins,
- * a grey rosette for one with only honours, no count. A picture with a name
+ * a grey rosette for one with only honours, no count; 24px, the size of the owner's pencil beside it. A picture with a name
  * ("2 wins", "6 honours"), as the row itself opens the list of them.
  */
 export function ListBadge({
@@ -277,7 +277,7 @@ export function ListBadge({
     <Popover
       className="absolute -top-1.5 -left-1.5 z-10 font-sans text-[12px] font-normal text-text2"
       buttonClassName={() =>
-        `relative grid size-5 cursor-pointer place-items-center rounded-full border text-[12px] leading-none shadow-(--shadow-md) after:absolute after:-inset-3 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${won ? 'border-gold/60 bg-surface' : 'border-border-hover bg-surface text-text2'}`
+        `relative grid size-6 cursor-pointer place-items-center rounded-full border text-[12px] leading-none shadow-(--shadow-md) after:absolute after:-inset-2.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${won ? 'border-gold/60 bg-surface' : 'border-border-hover bg-surface text-text2'}`
       }
       label={`${itemName}: ${count}`}
       title={`${itemName}: ${count}`}
