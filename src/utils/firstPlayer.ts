@@ -64,6 +64,12 @@ export function spin(players: number, random: Random): Spin {
   return { index, degrees: turns * 360 + (360 - (index + 0.5) * slice) };
 }
 
+/** How long a wheel spin takes, in milliseconds: 3.5 to 7 seconds, so no two spins feel alike. */
+export const spinMs = (random: Random): number => 3500 + Math.floor(random() * 3500);
+
+/** The wheel's ease, from 0 to 1: quick off the line, then slowing for the last stretch (a quintic ease-out). */
+export const spinEase = (t: number): number => 1 - (1 - t) ** 5;
+
 /** How long a hot potato runs, in milliseconds: between `min` and `max`, not announced. */
 export const potatoMs = (random: Random, min = 10000, max = 40000): number => min + Math.floor(random() * (max - min));
 
