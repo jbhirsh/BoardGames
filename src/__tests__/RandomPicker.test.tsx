@@ -268,6 +268,8 @@ describe('RandomPicker', () => {
   it('pins the body while open and restores the scroll position on close', () => {
     const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
     Object.defineProperty(window, 'scrollY', { value: 420, configurable: true });
+    // jsdom has no layout; a page with no scrollbar is as wide as its window.
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(window.innerWidth);
 
     try {
       renderPicker();
