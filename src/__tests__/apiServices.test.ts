@@ -101,9 +101,10 @@ vi.mock('../../api/_auth.js', () => ({
   }),
 }));
 
-vi.mock('../../api/_resolvers/index.js', async (importActual) => ({
-  ...(await importActual<typeof import('../../api/_resolvers/index.js')>()),
+// Only createApi is looked at here: the real module would load the whole schema and its resolvers.
+vi.mock('../../api/_resolvers/index.js', () => ({
   createApi: fake.createApi,
+  notJson: () => new Response(null, { status: 415 }),
 }));
 
 import { ART_BUDGET_MS } from '../../api/_lib/boxArt.js';

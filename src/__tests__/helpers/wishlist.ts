@@ -81,7 +81,34 @@ export const COLLECTION_BGG: BggEntry[] = [
 export const WEIGHED_GAMES = collectionWithBgg(SHELF, indexBgg(COLLECTION_BGG));
 export const WEIGHED_COMING_SOON = collectionWithBgg(COMING_SOON, indexBgg(COLLECTION_BGG));
 
+/** The slugs of FEW_GAMES, a handful of the collection for a test that doesn't depend on how many games there are. */
+const FEW_SLUGS = [
+  'catan',
+  'uno',
+  'pandemic',
+  'one-night-werewolf',
+  'far-out-questions',
+  'azul',
+  'ticket-to-ride',
+  'hogwarts-battle',
+];
+
+/**
+ * A handful of the weighed collection: it renders 8 games rather than 30. It holds Catan (a weight and games
+ * inside it), Uno, Pandemic, Azul, a game of the Social group, Far Out Questions, which BoardGameGeek has not
+ * rated, and Ticket to Ride, which has the fixture's awards, and Hogwarts Battle, whose rulebook plays box after box.
+ */
+export const FEW_GAMES = WEIGHED_GAMES.filter((g) => FEW_SLUGS.includes(g.slug));
+
 /** The games query's answer: the seed's wishlist and `more` games after it, `bgg` (FIXTURE_BGG by default), and the seed's collection. */
 export const gamesAnswer = (more: ListedGame[] = [], bgg: BggEntry[] = FIXTURE_BGG) => ({
   games: { wishlist: [...LISTED, ...more], bgg, collection: ANSWERED },
 });
+
+/** The games query's answer with only FEW_GAMES' games in the collection, for a page whose test doesn't depend on how many there are. */
+export const fewGamesAnswer = () => {
+  const answer = gamesAnswer();
+  return {
+    games: { ...answer.games, collection: answer.games.collection.filter((g) => FEW_SLUGS.includes(g.id)) },
+  };
+};

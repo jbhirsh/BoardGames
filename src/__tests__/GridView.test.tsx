@@ -5,6 +5,7 @@ import GridView from '../components/GridView';
 import { FilterProvider } from '../context/FilterContext';
 import { useFilter } from '../context/useFilter';
 import { SHELF } from './helpers/collection';
+import { FEW_GAMES } from './helpers/wishlist';
 import { CollectionFixture } from './helpers/GamesFixture';
 
 function renderGridView() {
@@ -41,7 +42,7 @@ describe('GridView', () => {
 
     render(
       <MemoryRouter>
-        <CollectionFixture>
+        <CollectionFixture collection={FEW_GAMES}>
           <FilterProvider>
             <GroupGridTest />
           </FilterProvider>
@@ -66,7 +67,7 @@ describe('GridView', () => {
 
     render(
       <MemoryRouter>
-        <CollectionFixture>
+        <CollectionFixture collection={FEW_GAMES}>
           <FilterProvider>
             <EmptyTest />
           </FilterProvider>
@@ -91,7 +92,7 @@ describe('GridView', () => {
 
     render(
       <MemoryRouter>
-        <CollectionFixture>
+        <CollectionFixture collection={FEW_GAMES}>
           <FilterProvider>
             <EmptyTest />
           </FilterProvider>
@@ -104,6 +105,6 @@ describe('GridView', () => {
 
     fireEvent.click(screen.getByText('Clear filters'));
     expect(screen.queryByText('No games match your filters.')).not.toBeInTheDocument();
-    expect(screen.getByText(SHELF[0].name)).toBeInTheDocument();
+    expect(screen.getByText(FEW_GAMES[0].name)).toBeInTheDocument();
   });
 });
