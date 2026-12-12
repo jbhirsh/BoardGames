@@ -114,9 +114,9 @@ describe('the rows the database takes', () => {
       problems(bggInfoRow, { ...info, bggId: 0, weight: 0.5, honours: [{ name: '', year: 1.5, result: '' }] }),
     ).toEqual([
       '  bggId: A BoardGameGeek id is above 0',
-      '  honours.0.name: An honour has a name',
-      '  honours.0.year: An honour’s year is a whole number',
-      '  honours.0.result: An honour has a result',
+      '  honours.0.name: An honor has a name',
+      '  honours.0.year: An honor’s year is a whole number',
+      '  honours.0.result: An honor has a result',
       '  weight: A weight is from 1 (light)',
     ]);
     expect(problems(ownerAwardRow, { bggId: 13, name: 'Dice Tower Best Game', year: 1800 })).toEqual([

@@ -49,7 +49,7 @@ function renderPage(over: Partial<React.ComponentProps<typeof CollectionFixture>
 
 const card = (name: string) => screen.getByRole('button', { name: `More about ${name}` }).closest('li')!;
 const gameNames = () => screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-const addGame = () => screen.findByRole('button', { name: 'Add Game' });
+const addGame = () => screen.findByRole('button', { name: 'Add a game' });
 const tickOf = (name: string) => screen.getByRole('button', { name: (label) => label.startsWith(`Vote for ${name}`) });
 
 beforeEach(() => {
@@ -130,21 +130,21 @@ describe('the poll page', () => {
     expect(screen.getByRole('tooltip')).toHaveTextContent('Sam, Dana');
   });
 
-  it('holds Add Game back until the games are in', async () => {
+  it('holds Add a game back until the games are in', async () => {
     answers();
     const { unmount } = renderPage();
     // Before the poll has come, there is nothing to add to.
-    expect(screen.queryByRole('button', { name: 'Add Game' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add a game' })).toBeNull();
     await screen.findByRole('heading', { level: 1, name: 'Friday night' });
     expect(await addGame()).toBeInTheDocument();
     unmount();
     const loading = renderPage(LOADING);
     await screen.findByLabelText('Loading the poll');
-    expect(screen.queryByRole('button', { name: 'Add Game' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add a game' })).toBeNull();
     loading.unmount();
     renderPage({ ...LOADING, collectionStatus: 'failed' });
     await screen.findByText(/The games didn't load/);
-    expect(screen.queryByRole('button', { name: 'Add Game' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add a game' })).toBeNull();
   });
 
   it('puts Add Game on the title line, and the voted count, closing date and voter on a line of their own', async () => {

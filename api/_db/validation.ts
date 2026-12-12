@@ -173,18 +173,18 @@ export const bggInfoRow = createInsertSchema(bggInfo, {
   honours: z
     .array(
       z.object({
-        name: z.string().min(1, 'An honour has a name').max(200, "An honour's name can be at most 200 characters"),
-        year: z.number().int('An honour’s year is a whole number').nullable(),
-        result: z.string().min(1, 'An honour has a result').max(40, "An honour's result can be at most 40 characters"),
+        name: z.string().min(1, 'An honor has a name').max(200, "An honor's name can be at most 200 characters"),
+        year: z.number().int('An honor’s year is a whole number').nullable(),
+        result: z.string().min(1, 'An honor has a result').max(40, "An honor's result can be at most 40 characters"),
       }),
     )
-    .max(200, 'A game keeps at most 200 honours'),
+    .max(200, 'A game keeps at most 200 honors'),
   weight: (s) => s.min(1, 'A weight is from 1 (light)').max(5, 'A weight is up to 5 (heavy)'),
   honoursFrom: bggId,
   fetchedAt: when,
 });
 
-/** An honour the owner confirmed that BoardGameGeek doesn't list. */
+/** An honor the owner confirmed that BoardGameGeek doesn't list. */
 export const ownerAwardRow = createInsertSchema(ownerAwards, {
   bggId,
   name: awardName,
