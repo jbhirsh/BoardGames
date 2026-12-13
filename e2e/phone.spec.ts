@@ -49,7 +49,7 @@ test('the list is a line a game, which opens in a pop-up; Play inside opens the 
 
   await popup.getByRole('link', { name: 'Play Azul' }).click();
   await expect(page).toHaveURL(/\/rules\/azul$/);
-  await page.getByRole('link', { name: /Back to The Game Room/ }).click();
+  await page.getByRole('link', { name: /^← The Game Room$/ }).click();
   await expect(page.getByRole('button', { name: 'More about Azul' })).toBeInViewport();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
@@ -296,7 +296,7 @@ test("a score pad's and the rules page's small controls take taps 44px each way"
   // Each page's controls are measured once its code is in, past its grey header.
   await page.goto('/score/7-wonders');
   await takesTaps44([
-    page.getByRole('link', { name: /^← Back$/ }),
+    page.getByRole('link', { name: /^← 7 Wonders$/ }),
     page.getByRole('button', { name: 'Add player' }),
     page.getByRole('button', { name: 'Start' }),
   ]);
@@ -328,7 +328,7 @@ test("a score pad's and the rules page's small controls take taps 44px each way"
   await page.goto('/rules/azul');
   await expect(page.getByRole('button', { name: 'Search the rulebook' })).toBeVisible();
   await takesTaps44([
-    page.getByRole('link', { name: /Back to The Game Room/ }),
+    page.getByRole('link', { name: /^← The Game Room$/ }),
     page.getByRole('button', { name: /Rule Helper/ }),
     page.getByRole('link', { name: /Download PDF/ }),
     page.getByRole('link', { name: 'Open PDF' }),
@@ -495,7 +495,7 @@ test('sign-in starts with Google and comes back to the page, which says what wen
   await expect(
     page.getByText("These controls are the owner's: any other account signs in to nothing extra."),
   ).toBeVisible();
-  await takesTaps44([google, passkey, page.getByRole('link', { name: /Back to The Game Room/ })]);
+  await takesTaps44([google, passkey, page.getByRole('link', { name: /^← The Game Room$/ })]);
   // The two buttons fill the panel's width, a thumb's height each.
   expect((await google.boundingBox())!.height).toBe(44);
 
@@ -1192,7 +1192,7 @@ test('the Card Deck lists every game, and each game asks how many are playing in
   await expect(page).toHaveURL(/\/rules\/card-deck$/);
   await expect(page.getByRole('button', { name: /^Change:/ })).toBeHidden();
   // The deck's Back goes home, not round again to the game it was left from.
-  await page.getByRole('link', { name: /Back to The Game Room|^← Back$/ }).tap();
+  await page.getByRole('link', { name: /^← .+$/ }).tap();
   await expect(page).toHaveURL(/\/rules\/card-deck$|\/$/);
   await expect(page).not.toHaveURL(/hearts/);
 });

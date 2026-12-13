@@ -22,11 +22,11 @@ test("rules for an unknown game wait for the games query's answer before saying 
   await page.goto('/rules/nope');
   // Any slug may be a game until the collection is in: the page waits, in its frame.
   await expect(page.getByText('Loading…')).toBeAttached();
-  await expect(page.getByRole('link', { name: /Back to The Game Room/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^← The Game Room$/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Game not found' })).toHaveCount(0);
   release();
   await expect(page.getByRole('heading', { level: 1, name: 'Game not found' })).toBeVisible();
-  await expect(page.getByRole('link', { name: /Back to The Game Room/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /^← The Game Room$/ })).toHaveCount(0);
 });
 
 // A deploy since the tab loaded: the code the tab's entry names for the

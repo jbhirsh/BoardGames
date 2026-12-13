@@ -7,7 +7,7 @@ import { renderRouted } from './routed';
 describe('BackLink, exactly', () => {
   it('names a game’s tool page only from the start of the path', () => {
     renderRouted(<BackLink />, ['/rules/score/ticket'], '/rules/score/:slug');
-    expect(screen.getByRole('link', { name: '← Back to The Game Room' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: '← The Game Room' })).toHaveAttribute('href', '/');
   });
 
   it('keeps its own target when it has one, whatever page opened it', () => {
@@ -40,7 +40,7 @@ describe('BackLink, exactly', () => {
     );
     let notCancelled = true;
     act(() => {
-      notCancelled = fireEvent.click(screen.getByRole('link', { name: '← Back' }));
+      notCancelled = fireEvent.click(screen.getByRole('link', { name: '← Catan' }));
     });
     expect(notCancelled).toBe(false);
     expect(router.state.historyAction).toBe('POP');
@@ -51,7 +51,7 @@ describe('BackLink, exactly', () => {
     const router = renderRouted(<BackLink />, ['/first/catan'], '/first/:slug');
     let notCancelled = true;
     act(() => {
-      notCancelled = fireEvent.click(screen.getByRole('link', { name: '← Back' }));
+      notCancelled = fireEvent.click(screen.getByRole('link', { name: '← Catan' }));
     });
     expect(notCancelled).toBe(false);
     expect(router.state.historyAction).toBe('PUSH');

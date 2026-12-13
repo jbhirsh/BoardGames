@@ -5,7 +5,7 @@ import { backToPage, cameFromDeck, cameFromList, cameFromPage, FROM_LIST } from 
 import { renderRouted } from './routed';
 
 const LIST = '/?p=4&d=30';
-const back = () => screen.getByRole('link', { name: /Back to The Game Room/ });
+const back = () => screen.getByRole('link', { name: /^← The Game Room$/ });
 
 /** BackLink on a rules page, with the filtered list one step behind it. */
 function renderBackLink(state?: unknown) {
@@ -13,13 +13,27 @@ function renderBackLink(state?: unknown) {
 }
 
 describe("BackLink from a game's tool page", () => {
-  it('goes back to the rules page that opened it, and just says Back', () => {
+  it('just says Back when the page it came from is not a rules page', () => {
+    renderRouted(
+      <BackLink />,
+      ['/', { pathname: '/first/catan', state: cameFromPage('/elsewhere/rules/catan') }],
+      '/first/:slug',
+    );
+    expect(screen.getByRole('link', { name: '← Back' })).toHaveAttribute('href', '/elsewhere/rules/catan');
+  });
+
+  it('just says Back for a game the collection does not hold', () => {
+    renderRouted(<BackLink />, ['/', '/score/no-such-game'], '/score/:slug');
+    expect(screen.getByRole('link', { name: '← Back' })).toHaveAttribute('href', '/rules/no-such-game');
+  });
+
+  it('goes back to the rules page that opened it, and names the game', () => {
     const router = renderRouted(
       <BackLink />,
       ['/rules/catan', { pathname: '/first/catan', state: cameFromPage('/rules/catan') }],
       '/first/:slug',
     );
-    const link = screen.getByRole('link', { name: '← Back' });
+    const link = screen.getByRole('link', { name: '← Catan' });
     expect(link).toHaveAttribute('href', '/rules/catan');
     act(() => {
       fireEvent.click(link);
@@ -31,7 +45,7 @@ describe("BackLink from a game's tool page", () => {
     "goes back to the game's own page from its %s page, whatever opened it",
     (tool) => {
       renderRouted(<BackLink />, ['/', `/${tool}/ticket-to-ride`], `/${tool}/:slug`);
-      expect(screen.getByRole('link', { name: '← Back' })).toHaveAttribute('href', '/rules/ticket-to-ride');
+      expect(screen.getByRole('link', { name: '← Ticket to Ride' })).toHaveAttribute('href', '/rules/ticket-to-ride');
     },
   );
 

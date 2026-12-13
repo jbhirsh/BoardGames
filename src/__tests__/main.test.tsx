@@ -203,7 +203,7 @@ describe("a page's loading header", () => {
 });
 
 describe("a page's frame", () => {
-  const back = () => screen.queryByRole('link', { name: /Back( to The Game Room)?$/ });
+  const back = () => screen.queryByRole('link', { name: /^← .+$/ });
 
   it.each([
     ['/rules/catan', '/'],

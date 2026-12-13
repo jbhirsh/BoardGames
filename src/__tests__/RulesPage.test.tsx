@@ -428,7 +428,7 @@ describe('RulesPage', () => {
         state: { fromList: true },
       });
 
-      fireEvent.click(screen.getByRole('link', { name: /Back to The Game Room/ }));
+      fireEvent.click(screen.getByRole('link', { name: /^← The Game Room$/ }));
       expect(router.state.location).toMatchObject({ pathname: '/', search: '?p=5' });
     });
 
@@ -2016,7 +2016,7 @@ describe("RulesPage's pieces", () => {
       );
       expect(screen.getByRole('link', { name: '← Card Deck' })).toHaveAttribute('href', '/rules/card-deck');
       fireEvent.click(screen.getByRole('link', { name: '← Card Deck' }));
-      expect(screen.getByRole('link', { name: /Back to The Game Room/ })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /^← The Game Room$/ })).toBeInTheDocument();
     });
   });
 });
