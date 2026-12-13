@@ -39,7 +39,7 @@ export default function GamePopup({ game, shown, onClose }: Props) {
   const page = pager.shown;
   // Which way the page last turned, for the text's slide.
   const [seen, setSeen] = useState({ at, turn: 0 });
-  if (seen.at !== at) setSeen({ at, turn: at > seen.at ? 1 : -1 });
+  if (seen.at !== at) setSeen({ at, turn: Math.sign(at - seen.at) });
   const { turn } = seen;
   const art = pageArt(game, cur);
   const pageEdge = game.imgEdge && at > 0 ? shiftHue(game.imgEdge, at * PAGE_HUE) : game.imgEdge;

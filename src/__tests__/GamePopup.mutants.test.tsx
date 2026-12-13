@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { cleanup, render } from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import GamePopup from '../components/GamePopup';
 import { FilterProvider } from '../context/FilterContext';
@@ -11,10 +12,16 @@ const seen = vi.hoisted(() => ({ props: undefined as Record<string, unknown> | u
 vi.mock('../components/CardPopup', () => ({
   default: (props: Record<string, unknown>) => {
     seen.props = props;
+    return <>{props.heroControls as ReactNode}</>;
+  },
+}));
+const pagerSeen = vi.hoisted(() => ({ go: undefined as ((to: number) => void) | undefined }));
+vi.mock('../components/PopupPager', () => ({
+  default: ({ pager }: { pager: { go: (to: number) => void } }) => {
+    pagerSeen.go = pager.go;
     return null;
   },
 }));
-vi.mock('../components/PopupPager', () => ({ default: () => null }));
 
 afterEach(cleanup);
 
@@ -77,6 +84,11 @@ describe('GamePopup, on the game', () => {
 });
 
 describe('GamePopup, turned to a game inside it', () => {
+  it('hands over the game’s colour as it is on the first page, not turned by nothing', () => {
+    const p = open(game({ imgEdge: '#AA3366', subgames: [sub({ slug: 's1', name: 'One' })] }));
+    expect(p.imgEdge).toBe('#AA3366');
+  });
+
   it('turns the colour round for each page that shares the game’s art', () => {
     const p = open(game({ subgames: [sub({ slug: 's1', name: 'One' })] }), 'One');
     expect(p.imgEdge).toBe(shiftHue('#336699', PAGE_HUE));
@@ -104,5 +116,16 @@ describe('GamePopup, turned to a game inside it', () => {
   it('shows no tag for a card game inside a deck', () => {
     const p = open(game({ subgames: [sub({ slug: 'hearts', name: 'Hearts', kind: 'card-game' })] }), 'Hearts');
     expect(p.tag).toBeFalsy();
+  });
+});
+
+describe('GamePopup, turning its page', () => {
+  it('says which way the page turned: none on opening, forward to a later page, back to an earlier one', () => {
+    open(game({ subgames: [sub({ slug: 's1', name: 'One' }), sub({ slug: 's2', name: 'Two' })] }), 'One');
+    expect(seen.props!.turn).toBe(0);
+    act(() => pagerSeen.go!(2));
+    expect(seen.props!.turn).toBe(1);
+    act(() => pagerSeen.go!(1));
+    expect(seen.props!.turn).toBe(-1);
   });
 });
