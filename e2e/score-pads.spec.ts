@@ -159,9 +159,11 @@ test('Analyze Me names three players, marks the categories won, and ends when on
   for (const c of ['Play', 'Work', 'Social']) await page.getByRole('button', { name: `Ana: ${c}` }).click();
   await expect(page.getByRole('group', { name: 'Ana has 3 of 4 categories' })).toBeVisible();
   await page.getByRole('button', { name: 'Ana: Private' }).click();
-  await expect(page.getByRole('status')).toContainText('Ana wins.');
+  // The page header announces its own status too, so the result is found by its text, as Love Letter's is.
+  const result = page.getByRole('status').filter({ hasText: 'Ana wins.' });
+  await expect(result).toContainText('A card from every category');
   await page.reload();
-  await expect(page.getByRole('status')).toContainText('Ana wins.');
+  await expect(result).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
