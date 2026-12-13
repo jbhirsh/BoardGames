@@ -103,10 +103,15 @@ const ICON_FOR: Record<(typeof CATEGORIES)[number]['key'], ScoreIconKind> = {
   guilds: 'guilds',
 };
 
+/** A box's outline in its category's colour, softened toward the plain border: VP boxes at 60%, the coins and science entry boxes at 40%. */
+const mute = (color: string, pct: number) => `color-mix(in srgb, ${color} ${pct}%, var(--color-border))`;
+const VP_OUTLINE = 60;
+const ENTRY_OUTLINE = 40;
+
 /** A VP box the pad works out (Treasury's, Science's): drawn as the typed ones, but not a field. */
 function ComputedVP({ id, vp, color }: { id: string; vp: number; color: string }) {
   return (
-    <span id={id} className={fieldClass} style={{ '--box-color': color } as CSSProperties}>
+    <span id={id} className={fieldClass} style={{ '--box-color': mute(color, VP_OUTLINE) } as CSSProperties}>
       <span className="grid min-h-10 place-items-center tabular-nums">{vp} VP</span>
     </span>
   );
@@ -128,7 +133,7 @@ function Form({
         <div key={key} className={`sc-row ${rowClass}`}>
           <label className={labelClass} htmlFor={`sc-${key}`}>
             <span className="inline-flex" style={{ color }}>
-              <ScoreIcon kind={ICON_FOR[key]} />
+              <ScoreIcon kind={ICON_FOR[key]} className={key === 'coins' ? 'size-4' : undefined} />
             </span>
             <span className={labelTextClass}>
               <span>{label}</span>
@@ -139,7 +144,7 @@ function Form({
               id={`sc-${key}`}
               unit={unit}
               value={player[key]}
-              color={color}
+              color={mute(color, key === 'coins' ? ENTRY_OUTLINE : VP_OUTLINE)}
               negative={key === 'military'}
               describedBy={key === 'coins' ? 'sc-coins-vp' : undefined}
               onChange={(e) => update({ [key]: cleanInput(e.target.value, key === 'military') })}
@@ -163,13 +168,13 @@ function Form({
               htmlFor={`sc-${field}`}
               style={{ color: COLORS.science }}
             >
-              <ScoreIcon kind={field} className="size-7.5 shrink-0" />
+              <ScoreIcon kind={field} className="size-5 shrink-0" />
               <ScoreInput
                 id={`sc-${field}`}
                 label={field}
                 width="w-[5.5em] max-sm:w-full max-sm:min-w-0"
                 value={player[field]}
-                color={COLORS.science}
+                color={mute(COLORS.science, ENTRY_OUTLINE)}
                 describedBy="sc-science-vp"
                 onChange={(e) => update({ [field]: cleanInput(e.target.value, false) })}
               />

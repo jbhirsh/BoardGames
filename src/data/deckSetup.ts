@@ -75,16 +75,20 @@ const hearts: SetupCard = {
           ]),
     line(
       'pass',
-      n === 4
-        ? 'Before each hand, pass three cards: left, then right, then across, then no pass, and repeat.'
-        : 'Before each hand, pass three cards: left, then right, then no pass, and repeat.',
+      [
+        'Before each hand, pass three cards: left, then right, ',
+        ...(n === 4 ? [{ n: 'then across, ' }] : []),
+        'then no pass, and repeat.',
+      ],
       n === 4
         ? 'Before each hand, pass three cards: to the left, then to the right, then across, then no pass, and repeat.'
         : 'there is no across: pass three cards left, then right, then no pass, and repeat.',
     ),
     line(
       'first-lead',
-      n === 5 ? 'The 3 of clubs leads the first trick.' : 'The player holding the 2 of clubs leads it.',
+      n === 5
+        ? [{ n: 'The 3 of clubs' }, ' leads the first trick.']
+        : ['The player holding the ', { n: '2 of clubs' }, ' leads it.'],
       n === 5 ? 'the 3 of clubs leads the first trick.' : 'The player holding the 2 of clubs leads it.',
     ),
   ],
