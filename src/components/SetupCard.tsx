@@ -1,5 +1,4 @@
 import { onBackgroundTap } from '../utils/backgroundTap';
-import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { Game } from '../data/types';
 import type { SetupCardState } from '../hooks/useSetupCard';
@@ -12,6 +11,33 @@ import { choiceChipClass } from './sharedClasses';
 const boxClass = (on: boolean) =>
   `grid size-6 shrink-0 place-items-center rounded-control border-2 [transition:background_0.15s,border-color_0.15s] [&_svg]:size-2.75 [&_svg]:fill-none [&_svg]:stroke-current [&_svg]:stroke-2 ${on ? 'border-blue-fill bg-blue-fill text-on-fill' : 'border-text3 bg-surface text-transparent'}`;
 const textClass = (on: boolean) => `text-[14px] leading-[1.4] ${on ? 'text-text3 line-through' : 'text-text'}`;
+
+/** The row of player counts, one chip each: the card's own, or a Card Deck game's. */
+function CountChips({
+  counts,
+  players,
+  onChoose,
+}: {
+  counts: readonly number[];
+  players: number | null;
+  onChoose: (n: number) => void;
+}) {
+  return (
+    <div role="group" aria-label="Players" className="flex gap-2">
+      {counts.map((n) => (
+        <button
+          key={n}
+          type="button"
+          aria-pressed={n === players}
+          onClick={() => onChoose(n)}
+          className={`flex-1 ${choiceChipClass}`}
+        >
+          {n}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /**
  * The card under a game's header (#424): the setup lines for the player
@@ -26,7 +52,7 @@ export default function SetupCard({
   setup,
   readerFailed,
   fixedCount = false,
-  changeCount,
+  deckCount,
   whoStarts,
   bookChoice,
   onOpen,
@@ -36,8 +62,8 @@ export default function SetupCard({
   readerFailed: boolean;
   /** The count is the rules page's own table, set there: no count row here. */
   fixedCount?: boolean;
-  /** A Card Deck game's table count and the control that changes it (PlayersChange), the first thing in the card. */
-  changeCount?: ReactNode;
+  /** A Card Deck game's own counts and the one chosen: the same row of counts as any card's, the first thing in it, setting the table's count. */
+  deckCount?: { counts: readonly number[]; players: number | null; onChoose: (n: number) => void };
   /**
    * Where Pick a player goes, for a game that has the page: the link inside the step that says so.
    */
@@ -78,23 +104,15 @@ export default function SetupCard({
           </div>
         </div>
       )}
-      {changeCount && <div className="px-4 pt-3 pb-1">{changeCount}</div>}
+      {deckCount && (
+        <div className="px-4 pt-3 pb-2">
+          <CountChips counts={deckCount.counts} players={deckCount.players} onChoose={deckCount.onChoose} />
+        </div>
+      )}
       {!fixedCount && countMatters(setup.card) && (
         <div className="px-4 pt-3 pb-2">
           {setup.players === null && <p className="mb-2 text-[14px] text-text2">How many are playing?</p>}
-          <div role="group" aria-label="Players" className="flex gap-2">
-            {setup.card.counts.map((n) => (
-              <button
-                key={n}
-                type="button"
-                aria-pressed={n === setup.players}
-                onClick={() => setup.choose(n)}
-                className={`flex-1 ${choiceChipClass}`}
-              >
-                {n}
-              </button>
-            ))}
-          </div>
+          <CountChips counts={setup.card.counts} players={setup.players} onChoose={setup.choose} />
         </div>
       )}
       {setup.players !== null && (

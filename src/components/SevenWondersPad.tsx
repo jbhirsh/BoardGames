@@ -13,12 +13,12 @@ import ScoringRules from './ScoringRules';
 import PlayerScorePad, { ScoreSheet, type PadPlayer } from './PlayerScorePad';
 import ScoreInput from './ScoreInput';
 import { ScoreIcon, type ScoreIconKind } from './ScoreIcons';
+import type { CSSProperties } from 'react';
 import {
+  fieldClass,
   inputWrapClass,
   labelClass,
-  labelNoteClass,
   labelTextClass,
-  pointsClass,
   rowClass,
   sheetSubClass,
   tieNoteClass,
@@ -103,6 +103,15 @@ const ICON_FOR: Record<(typeof CATEGORIES)[number]['key'], ScoreIconKind> = {
   guilds: 'guilds',
 };
 
+/** A VP box the pad works out (Treasury's, Science's): drawn as the typed ones, but not a field. */
+function ComputedVP({ id, vp, color }: { id: string; vp: number; color: string }) {
+  return (
+    <span id={id} className={fieldClass} style={{ '--box-color': color } as CSSProperties}>
+      <span className="grid min-h-10 place-items-center tabular-nums">{vp} VP</span>
+    </span>
+  );
+}
+
 function Form({
   player,
   update,
@@ -126,12 +135,6 @@ function Form({
             </span>
           </label>
           <div className={inputWrapClass}>
-            {/* Treasury's coins come to points: shown at the right, beside the box, as Science's are. Out of the box's name: its description reads it. */}
-            {key === 'coins' && (
-              <span className={`${labelNoteClass} ${pointsClass} text-right`} id="sc-coins-vp" aria-hidden="true">
-                = {treasuryVP} VP
-              </span>
-            )}
             <ScoreInput
               id={`sc-${key}`}
               unit={unit}
@@ -141,6 +144,8 @@ function Form({
               describedBy={key === 'coins' ? 'sc-coins-vp' : undefined}
               onChange={(e) => update({ [key]: cleanInput(e.target.value, key === 'military') })}
             />
+            {/* Treasury's coins come to points: a box of its own, the same as every VP box but worked out, so it takes no typing. */}
+            {key === 'coins' && <ComputedVP id="sc-coins-vp" vp={treasuryVP} color={color} />}
           </div>
         </div>
       ))}
@@ -171,9 +176,9 @@ function Form({
             </label>
           ))}
         </div>
-        {/* The points sit at the right edge of the row, the boxes in thirds on a phone. */}
-        <span id="sc-science-vp" className={`${labelNoteClass} ${pointsClass} ml-auto shrink-0 text-right`}>
-          = {scienceVP} VP
+        {/* The points sit at the right edge of the row in a worked-out box, the boxes in thirds on a phone. */}
+        <span className="ml-auto flex-none">
+          <ComputedVP id="sc-science-vp" vp={scienceVP} color={COLORS.science} />
         </span>
       </div>
     </>

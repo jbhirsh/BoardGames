@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vite
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { mountPad, startPad, showResults } from './helpers/startPad';
 import PlayerScorePad, { ScoreSheet, type PadPlayer } from '../components/PlayerScorePad';
+import { removeLast, removeButtons } from './helpers/removeLast';
 
 // The pads ask through useConfirm (a sheet); these tests are about what each pad asks and does with the answer, so the sheet is answered by window.confirm's spy. The sheet itself is ConfirmSheet.test.tsx's.
 vi.mock('../components/ConfirmSheet', () => ({
@@ -220,15 +221,15 @@ describe('PlayerScorePad: the setup', () => {
 
   it('counts the players with the stepper, fewer only above the least', () => {
     render(<Pad />);
-    expect(screen.queryByRole('button', { name: 'Remove player' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Add player' }));
-    expect(screen.getByRole('button', { name: 'Remove player' })).toBeEnabled();
+    expect(removeButtons().at(-1)).toBeEnabled();
   });
 
   it('takes the last player away with Remove player', () => {
     save({ players: [player(1, 'A'), player(2, ''), player(3, 'C')], active: 0, started: false });
     render(<Pad />);
-    fireEvent.click(screen.getByRole('button', { name: 'Remove player' }));
+    removeLast();
     expect(nameValues()).toEqual(['A', '']);
   });
 

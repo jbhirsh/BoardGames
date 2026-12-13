@@ -3,6 +3,7 @@ import { render, screen, fireEvent, within } from '@testing-library/react';
 import FirstPlayerPicker from '../components/FirstPlayerPicker';
 import ScorePadFrame from '../components/ScorePadFrame';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
+import { removeLast, removeButtons } from './helpers/removeLast';
 
 // The picker's saved choices and its players menu (components/
 // FirstPlayerPicker.tsx), and the title the score-pad frame gives a page.
@@ -96,21 +97,29 @@ describe('the players menu', () => {
     save({ ...GOOD, players: 3, team: false });
     render(<FirstPlayerPicker />);
     open();
-    press('Remove player');
+    removeLast();
     expect(players()).toBe(2);
-    expect(screen.queryByRole('button', { name: 'Remove player' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add player' })).toBeEnabled();
     for (let i = 0; i < 18; i++) press('Add player');
     expect(players()).toBe(20);
     expect(screen.queryByRole('button', { name: 'Add player' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Remove player' })).toBeEnabled();
+    expect(removeButtons().at(-1)).toBeEnabled();
+  });
+
+  it('takes any player out with their name, keeping the others’ names in their seats', () => {
+    save({ ...GOOD, team: false, players: 4, names: ['Ana', 'Ben', 'Cy', 'Di'] });
+    render(<FirstPlayerPicker />);
+    open();
+    press('Remove Player 2');
+    expect(saved()).toMatchObject({ players: 3, names: ['Ana', 'Cy', 'Di'] });
   });
 
   it('keeps Fingers when a player leaves a table of 5, and drops it to the wheel past 5', () => {
     save({ ...GOOD, way: 'fingers', team: false, players: 5 });
     render(<FirstPlayerPicker />);
     open();
-    press('Remove player');
+    removeLast();
     expect(saved()).toMatchObject({ way: 'fingers', players: 4 });
     press('Add player');
     press('Add player');

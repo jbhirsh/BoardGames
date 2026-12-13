@@ -1,6 +1,6 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within, cleanup } from '@testing-library/react';
-import PlayersPopup, { PlayersChange } from '../components/PlayersPopup';
+import PlayersPopup from '../components/PlayersPopup';
 
 const open = (counts: number[], players: number | null = null) => {
   const onSave = vi.fn();
@@ -41,19 +41,5 @@ describe('PlayersPopup', () => {
       expect(group.className.match(/grid-cols-\d/g)).toEqual([cls]);
       cleanup();
     }
-  });
-});
-
-describe('PlayersChange', () => {
-  afterEach(cleanup);
-  it('names the count in the singular and the plural, or asks for one', () => {
-    const onClick = vi.fn();
-    const { rerender } = render(<PlayersChange players={null} onClick={onClick} />);
-    expect(screen.getByRole('button', { name: 'Change: Choose players' })).toBeInTheDocument();
-    rerender(<PlayersChange players={1} onClick={onClick} />);
-    expect(screen.getByRole('button', { name: 'Change: 1 player' })).toBeInTheDocument();
-    rerender(<PlayersChange players={4} onClick={onClick} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Change: 4 players' }));
-    expect(onClick).toHaveBeenCalledTimes(1);
   });
 });

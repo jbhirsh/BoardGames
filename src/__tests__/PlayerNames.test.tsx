@@ -45,39 +45,38 @@ describe('PlayerNames', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Add player' }));
     expect(onAdd).toHaveBeenCalledOnce();
-    // The − sits on the last name and takes that player away.
-    fireEvent.click(screen.getByRole('button', { name: 'Remove player' }));
-    expect(onRemove).toHaveBeenCalledWith(2);
+    // Each name has a − that takes that player away.
+    expect(screen.getAllByRole('button', { name: /^Remove / })).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Player 2' }));
+    expect(onRemove).toHaveBeenCalledWith(1);
   });
 
   it('hides the end of the range the table has reached', () => {
     const { rerender } = render(
       <PlayerNames names={names} placeholder={placeholder} onRename={vi.fn()} onAdd={vi.fn()} />,
     );
-    expect(screen.queryByRole('button', { name: 'Remove player' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add player' })).toBeEnabled();
     rerender(<PlayerNames names={names} placeholder={placeholder} onRename={vi.fn()} onRemove={vi.fn()} />);
     expect(screen.queryByRole('button', { name: 'Add player' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Remove player' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Remove Player 3' })).toBeEnabled();
   });
 });
 
 describe('PlayerNames: the − button', () => {
   it('is a pointer with a 44px tap area at every width, not only a phone’s', () => {
     render(<PlayerNames names={['A', 'B', 'C']} placeholder={placeholder} onRename={vi.fn()} onRemove={vi.fn()} />);
-    const remove = screen.getByRole('button', { name: 'Remove player' });
+    const remove = screen.getByRole('button', { name: 'Remove Player 1' });
     expect(remove).toHaveClass('cursor-pointer', 'after:absolute');
     expect(remove.className).not.toContain('max-sm:after');
   });
 
-  it('leaves room for the − on the last box only, and only while it is drawn', () => {
+  it('leaves room for the − on every box, and only while it is drawn', () => {
     const { rerender } = render(
       <PlayerNames names={names} placeholder={placeholder} onRename={vi.fn()} onRemove={vi.fn()} />,
     );
     const [first, second, third] = screen.getAllByRole('textbox');
-    expect(first).not.toHaveClass('pr-10');
-    expect(second).not.toHaveClass('pr-10');
-    expect(third).toHaveClass('pr-10');
+    for (const box of [first, second, third]) expect(box).toHaveClass('pr-10');
     rerender(<PlayerNames names={names} placeholder={placeholder} onRename={vi.fn()} />);
     for (const box of screen.getAllByRole('textbox')) expect(box).not.toHaveClass('pr-10');
   });

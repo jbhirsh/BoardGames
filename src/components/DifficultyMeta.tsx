@@ -46,10 +46,16 @@ export default function DifficultyMeta({
       setCompact(wraps);
     };
     fit();
-    const ro = new ResizeObserver(fit);
+    // Fitting reflows the row it watches, so it waits for the next frame: inside the observer it would end the frame with "ResizeObserver loop completed with undelivered notifications".
+    let frame = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    });
     ro.observe(row);
     document.fonts.addEventListener('loadingdone', fit);
     return () => {
+      cancelAnimationFrame(frame);
       ro.disconnect();
       document.fonts.removeEventListener('loadingdone', fit);
     };

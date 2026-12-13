@@ -15,6 +15,7 @@ import { headerActionsClass } from '../components/sharedClasses';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { addonGame, quickGame } from './testData';
 import { renderRouted } from './routed';
+import { removeLast } from './helpers/removeLast';
 
 afterEach(() => {
   cleanup();
@@ -181,7 +182,7 @@ describe('TokenPad, taking a player away', () => {
       </MemoryRouter>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Add player' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Remove player' }));
+    removeLast();
     fireEvent.click(screen.getByRole('button', { name: 'Start' }));
     expect(screen.getByRole('group', { name: 'Player 1 has 0 of 6 tokens' })).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: /Player 3/ })).toBeNull();

@@ -30,6 +30,35 @@ const labelOf = (id: string) => document.querySelector(`label[for="${id}"]`) as 
 beforeEach(() => localStorage.clear());
 
 describe('SevenWondersPad', () => {
+  it('softens the outlines: VP boxes to 60% of their colour, the coins and science entry boxes to 40%', () => {
+    renderPad();
+    // A box with a unit is drawn by the wrapper round its input; a bare one by the input itself.
+    const box = (id: string) => {
+      const el = document.getElementById(id)!;
+      return (el.closest('.sc-field') ?? el) as HTMLElement;
+    };
+    const mix = (id: string) => box(id).style.getPropertyValue('--box-color');
+    expect(mix('sc-military')).toBe('color-mix(in srgb, #d44 60%, var(--color-border))');
+    expect(mix('sc-coins')).toBe('color-mix(in srgb, #c90 40%, var(--color-border))');
+    expect(mix('sc-tablets')).toBe('color-mix(in srgb, #22c55e 40%, var(--color-border))');
+    expect(mix('sc-coins-vp')).toBe('color-mix(in srgb, #c90 60%, var(--color-border))');
+    expect(mix('sc-science-vp')).toBe('color-mix(in srgb, #22c55e 60%, var(--color-border))');
+  });
+
+  it('works out points in a box of its own for Treasury and Science only', () => {
+    renderPad();
+    expect(document.querySelectorAll('[id$="-vp"]').length).toBe(2);
+    expect(document.getElementById('sc-military-vp')).toBeNull();
+  });
+
+  it('draws the coins icon and the science icons smaller than the other categories’', () => {
+    renderPad();
+    const iconOf = (id: string) => labelOf(id).querySelector('svg')!;
+    expect(iconOf('sc-coins')).toHaveClass('size-4');
+    expect(iconOf('sc-military')).toHaveClass('size-5');
+    expect(iconOf('sc-tablets')).toHaveClass('size-5');
+  });
+
   it('draws each category with its own icon, in its own colour', () => {
     renderPad();
     const colours: Record<string, string> = {
@@ -61,9 +90,9 @@ describe('SevenWondersPad', () => {
       expect(labelOf(id).querySelector('svg')!.children.length).toBeGreaterThan(0);
     }
     type('sc-tablets', '2');
-    const vp = within(science).getByText('= 4 VP');
-    expect(vp).toBe(document.getElementById('sc-science-vp'));
-    expect(science.lastElementChild).toBe(vp);
+    const vp = within(science).getByText('4 VP');
+    expect(vp.parentElement).toBe(document.getElementById('sc-science-vp'));
+    expect(science.lastElementChild).toContainElement(vp);
   });
 
   it('clears the 0 placeholder while a box has focus', () => {

@@ -51,6 +51,23 @@ afterEach(() => {
 const stateOf = (l: { state: unknown }) => l.state;
 
 describe('RulesPage, a game inside the deck', () => {
+  it('asks no count of a game whose setup is the same at every count, and shows the count row for one that is not', () => {
+    renderRules('/rules/card-deck/golf');
+    expect(pop()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+    const card = screen.getByRole('region', { name: 'Setup for Card Deck' });
+    expect(within(card).queryByRole('group', { name: 'Players' })).toBeNull();
+    expect(within(card).getAllByRole('checkbox').length).toBeGreaterThan(0);
+    cleanup();
+    saveCount('card-deck.hearts', 4);
+    renderRules('/rules/card-deck/hearts');
+    expect(pop()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+    expect(
+      within(screen.getByRole('region', { name: 'Setup for Card Deck' })).getByRole('group', { name: 'Players' }),
+    ).toBeInTheDocument();
+  });
+
   it('asks again for each game, since each game starts its page afresh', async () => {
     const { router } = renderRules('/rules/card-deck/hearts');
     expect(pop()).not.toBeNull();
@@ -61,13 +78,20 @@ describe('RulesPage, a game inside the deck', () => {
     expect(pop()).not.toBeNull();
   });
 
-  it('stays closed once closed unchosen, until the pencil asks again', () => {
+  it('stays closed once closed unchosen; Setup’s own counts still choose', () => {
     renderRules('/rules/card-deck/hearts');
     fireEvent.keyDown(pop()!, { key: 'Escape' });
     expect(pop()).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Change: Choose players' }));
-    expect(pop()).not.toBeNull();
+    const counts = within(screen.getByRole('group', { name: 'Players' }));
+    expect(counts.getAllByRole('button').map((b) => b.getAttribute('aria-pressed'))).toEqual([
+      'false',
+      'false',
+      'false',
+    ]);
+    fireEvent.click(counts.getByRole('button', { name: '4' }));
+    expect(counts.getByRole('button', { name: '4' })).toHaveAttribute('aria-pressed', 'true');
+    expect(pop()).toBeNull();
   });
 
   it('takes a saved count only inside the range the game seats, ends included', () => {
@@ -81,11 +105,19 @@ describe('RulesPage, a game inside the deck', () => {
       saveCount('card-deck.hearts', count);
       const { unmount } = renderRules('/rules/card-deck/hearts');
       fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+      const chips = within(screen.getByRole('region', { name: 'Setup for Card Deck' }))
+        .getByRole('group', { name: 'Players' })
+        .querySelectorAll('button');
+      const list = [...chips];
+      expect(list.map((b) => b.textContent)).toEqual(['3', '4', '5']);
       if (shown) {
-        expect(screen.getByRole('button', { name: `Change: ${count} players` }), `${count}`).toBeInTheDocument();
+        expect(list.find((b) => b.getAttribute('aria-pressed') === 'true')?.textContent, `${count}`).toBe(`${count}`);
         expect(pop(), `${count}`).toBeNull();
       } else {
-        expect(screen.getByRole('button', { name: 'Change: Choose players' }), `${count}`).toBeInTheDocument();
+        expect(
+          list.some((b) => b.getAttribute('aria-pressed') === 'true'),
+          `${count}`,
+        ).toBe(false);
         expect(pop(), `${count}`).not.toBeNull();
       }
       unmount();
@@ -93,17 +125,17 @@ describe('RulesPage, a game inside the deck', () => {
     }
   });
 
-  it('opens its pop-up from the pencil, and closes it once a count is saved', () => {
+  it('changes the count from the same row of counts any setup card has', () => {
     saveCount('card-deck.hearts', 4);
     renderRules('/rules/card-deck/hearts');
     expect(pop()).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Change: 4 players' }));
-    expect(pop()).not.toBeNull();
-    fireEvent.click(within(pop()!).getByRole('button', { name: '5' }));
-    fireEvent.click(within(pop()!).getByRole('button', { name: 'Save' }));
+    const counts = within(screen.getByRole('group', { name: 'Players' }));
+    expect(counts.getByRole('button', { name: '4' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(counts.getByRole('button', { name: '5' }));
+    expect(counts.getByRole('button', { name: '5' })).toHaveAttribute('aria-pressed', 'true');
+    expect(counts.getByRole('button', { name: '4' })).toHaveAttribute('aria-pressed', 'false');
     expect(pop()).toBeNull();
-    expect(screen.getByRole('button', { name: 'Change: 5 players' })).toBeInTheDocument();
   });
 
   it('sets up for the count it was saved with, never for a count to choose again', () => {
@@ -111,7 +143,10 @@ describe('RulesPage, a game inside the deck', () => {
     renderRules('/rules/card-deck/hearts');
     fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
     expect(screen.queryByText('How many are playing?')).toBeNull();
-    expect(screen.queryByRole('group', { name: 'Players' })).toBeNull();
+    expect(within(screen.getByRole('group', { name: 'Players' })).getByRole('button', { name: '4' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 
   it('sets up for its own count, so the steps change with it', () => {

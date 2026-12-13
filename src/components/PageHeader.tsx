@@ -64,6 +64,9 @@ interface Props {
 const artFrameClass = 'group/art relative min-h-16 w-16 shrink-0 self-stretch sm:min-h-20 sm:w-20';
 const artClass =
   'rules-box-art absolute inset-0 size-full rounded-control border border-border bg-art-matte object-cover filter-(--art-dim)';
+/** A game header's art: on a phone a square from the top of its column, however tall the rows beside it grow; from 769px it fills its box. */
+const gameArtClass =
+  'rules-box-art absolute top-0 left-0 aspect-square w-full rounded-control border border-border bg-art-matte object-cover filter-(--art-dim) sm:inset-0 sm:aspect-auto sm:size-full';
 const stackedArtClass =
   'rules-box-art size-40 shrink-0 rounded-control border border-border bg-art-matte object-cover filter-(--art-dim)';
 // A loading page's words, in grey bars the length of the words to come.
@@ -95,14 +98,43 @@ export default function PageHeader({
     if (!gameHeader || !info) return;
     const fit = () => setArtSize(Math.max(128, Math.round(info.offsetHeight)));
     fit();
-    const ro = new ResizeObserver(fit);
+    // Resizing from inside the observer's own delivery is the loop the browser reports (the art's size changes the row it watches), so the next frame does it.
+    let frame = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    });
     ro.observe(info);
-    return () => ro.disconnect();
+    return () => {
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+    };
   }, [gameHeader]);
+  // On a phone the art is a square the height of the title, line and facts beside it (88px at least, 128px at most): its box stretches to those rows, and its width follows.
+  const artRef = useRef<HTMLDivElement>(null);
+  const [artCol, setArtCol] = useState(88);
+  useLayoutEffect(() => {
+    const box = artRef.current;
+    if (!gameHeader || !box) return;
+    const fit = () => setArtCol(Math.min(128, Math.max(88, Math.round(box.offsetHeight))));
+    fit();
+    // The column's width changes the rows' height, which this watches: the next frame again, as above.
+    let frame = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    });
+    ro.observe(box);
+    return () => {
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+    };
+  }, [gameHeader, art]);
   return (
     // Loading, it all pulses in grey, the header restyling its parts so they
     // are the very ones the page draws.
     <header
+      style={gameHeader ? ({ '--art-col': `${artCol}px` } as CSSProperties) : undefined}
       className={`${pageHeaderClass} ${loading ? '[&_.rules-box-art]:bg-bg3 [&_.rules-title-row]:animate-fallback-pulse' : ''}`}
       aria-busy={loading || undefined}
     >
@@ -117,7 +149,7 @@ export default function PageHeader({
         edge={edge}
         fadeInto="var(--color-bg)"
         matte={false}
-        className={`rules-title-row relative ${gameHeader ? 'grid grid-cols-[88px_minmax(0,1fr)] gap-x-4 gap-y-3 sm:flex sm:flex-wrap sm:items-center sm:gap-5' : 'flex'} ${edge ? 'rounded-panel p-4 sm:p-5' : ''} ${stacked ? 'flex-col items-center gap-4 text-center' : gameHeader ? '' : 'flex-wrap items-start gap-3.5 sm:items-center sm:gap-5'} ${narrow ? 'mx-auto max-w-110' : ''}`}
+        className={`rules-title-row relative ${gameHeader ? 'grid grid-cols-[var(--art-col,88px)_minmax(0,1fr)] gap-x-4 gap-y-3 sm:flex sm:flex-wrap sm:items-center sm:gap-5' : 'flex'} ${edge ? 'rounded-panel p-4 sm:p-5' : ''} ${stacked ? 'flex-col items-center gap-4 text-center' : gameHeader ? '' : 'flex-wrap items-start gap-3.5 sm:items-center sm:gap-5'} ${narrow ? 'mx-auto max-w-110' : ''}`}
         aria-hidden={loading || undefined}
       >
         {art && (
@@ -126,15 +158,20 @@ export default function PageHeader({
               stacked
                 ? 'group/art relative shrink-0'
                 : gameHeader
-                  ? 'group/art relative col-start-1 row-span-3 row-start-1 min-h-22 w-22 shrink-0 self-stretch sm:size-(--art) sm:self-center'
+                  ? 'group/art relative col-start-1 row-span-3 row-start-1 min-h-22 shrink-0 self-stretch sm:size-(--art) sm:self-center'
                   : artFrameClass
             }
+            ref={artRef}
             style={gameHeader ? ({ '--art': `${artSize}px` } as CSSProperties) : undefined}
           >
             {loading || art === true || !art.img ? (
-              <div className={stacked ? stackedArtClass : artClass} />
+              <div className={stacked ? stackedArtClass : gameHeader ? gameArtClass : artClass} />
             ) : (
-              <img src={art.img} alt={`${art.name} box art`} className={stacked ? stackedArtClass : artClass} />
+              <img
+                src={art.img}
+                alt={`${art.name} box art`}
+                className={stacked ? stackedArtClass : gameHeader ? gameArtClass : artClass}
+              />
             )}
             {artCorner}
           </div>

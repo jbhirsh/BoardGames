@@ -4,6 +4,7 @@ import RoundScorePad from '../components/RoundScorePad';
 import { mountPad } from './helpers/startPad';
 import { TEAM_TEXT } from '../components/timerClasses';
 import type { CardGameId } from '../data/scoreCalculators';
+import { removeLast, removeButtons } from './helpers/removeLast';
 
 // The pads ask through useConfirm (a sheet); these tests are about what each pad asks and does with the answer, so the sheet is answered by window.confirm's spy. The sheet itself is ConfirmSheet.test.tsx's.
 vi.mock('../components/ConfirmSheet', () => ({
@@ -375,7 +376,7 @@ describe('RoundScorePad: the players', () => {
   it('takes a player away, and the form has a box for each of those who are left', () => {
     mountPad(<RoundScorePad game="golf" />, setup);
     press('Add player');
-    press('Remove player');
+    removeLast();
     expect(screen.queryByRole('textbox', { name: 'Player 3 name' })).not.toBeInTheDocument();
     press('Start');
     type('Player 1', '1');
@@ -388,14 +389,14 @@ describe('RoundScorePad: the players', () => {
   it('offers removal only above the fewest players, and adding only below the most', () => {
     const { unmount } = mountPad(<RoundScorePad game="hearts" />, setup);
     // Hearts: 3 to 5. At 3 nobody can be removed, at 5 nobody can be added.
-    expect(screen.queryByRole('button', { name: 'Remove player' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument();
     press('Add player');
-    expect(screen.getByRole('button', { name: 'Remove player' })).toBeEnabled();
+    expect(removeButtons().at(-1)).toBeEnabled();
     press('Add player');
     expect(screen.queryByRole('button', { name: 'Add player' })).not.toBeInTheDocument();
     unmount();
     mountPad(<RoundScorePad game="uno" />, setup);
-    expect(screen.queryByRole('button', { name: 'Remove player' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument();
   });
 
   it('locks the names in at Start: no box, no removal, no adding, for teams as for players', () => {
@@ -403,12 +404,12 @@ describe('RoundScorePad: the players', () => {
     press('Add player');
     press('Start');
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Remove player/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add player' })).not.toBeInTheDocument();
     expect(within(standings()).getAllByRole('listitem')).toHaveLength(4);
     unmount();
     mountPad(<RoundScorePad game="spades" />, setup);
-    expect(screen.queryByRole('button', { name: /^Remove player/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add player' })).not.toBeInTheDocument();
   });
 });

@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { MemoryRouter } from 'react-router';
 import CategoryPad from '../components/CategoryPad';
 import { TEAM_TEXT } from '../components/timerClasses';
+import { removeLast } from './helpers/removeLast';
 
 const sounds = vi.hoisted(() => ({ unlockSound: vi.fn(() => true) }));
 vi.mock('../client/tableSound', async (importOriginal) => ({ ...(await importOriginal<object>()), ...sounds }));
@@ -69,9 +70,9 @@ describe('the Analyze Me setup', () => {
     click('Add player');
     click('Add player');
     expect(screen.getByLabelText('Player 5 name')).toBeInTheDocument();
-    click('Remove player');
+    removeLast();
     expect(screen.queryByLabelText('Player 5 name')).not.toBeInTheDocument();
-    click('Remove player');
+    removeLast();
     expect(screen.getByLabelText('Player 1 name')).toHaveValue('Ana');
     expect(screen.queryByLabelText('Player 4 name')).not.toBeInTheDocument();
     click('Start');
@@ -85,7 +86,7 @@ describe('the Analyze Me setup, kept as it is typed', () => {
     const { unmount } = mount();
     fireEvent.change(screen.getByLabelText('Player 1 name'), { target: { value: 'Ana' } });
     click('Add player');
-    click('Remove player');
+    removeLast();
     unmount();
     mount();
     expect(screen.getByLabelText('Player 1 name')).toHaveValue('Ana');

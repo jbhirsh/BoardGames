@@ -8,7 +8,7 @@ interface Props {
   /** What a name's box is called to a screen reader; the placeholder when absent. */
   label?: (index: number) => string;
   onRename: (index: number, name: string) => void;
-  /** Takes the last player away; absent at the fewest players or on a fixed table. */
+  /** Takes that player away; absent at the fewest players or on a fixed table. */
   onRemove?: (index: number) => void;
   /** Absent when no one can be added. */
   onAdd?: () => void;
@@ -16,20 +16,19 @@ interface Props {
 
 /**
  * Who's playing, the way every score pad asks before it starts: a name box
- * for each, two to a row, a small − on the last one while the table can
+ * for each, two to a row, a small − on each while the table can
  * shrink and a dashed + after it while it can grow. The team pads, the card
  * games and the player-at-a-time pads all draw this, so asking for names
  * looks the same on each. Once the game starts the pad hides it: the names
  * are locked in until New game.
  */
 export default function PlayerNames({ names, placeholder, label = placeholder, onRename, onRemove, onAdd }: Props) {
-  const last = names.length - 1;
   return (
     <div className="grid grid-cols-2 gap-3">
       {names.map((name, i) => (
         <div key={i} className="relative">
           <input
-            className={`${nameInputClass} w-full min-w-0 text-left placeholder:text-text3 ${onRemove && i === last ? 'pr-10' : ''}`}
+            className={`${nameInputClass} w-full min-w-0 text-left placeholder:text-text3 ${onRemove ? 'pr-10' : ''}`}
             type="text"
             aria-label={`${label(i)} name`}
             placeholder={placeholder(i)}
@@ -37,14 +36,16 @@ export default function PlayerNames({ names, placeholder, label = placeholder, o
             maxLength={24}
             onChange={(e) => onRename(i, e.target.value)}
           />
-          {onRemove && i === last && (
+          {onRemove && (
             <button
               type="button"
-              aria-label="Remove player"
-              onClick={() => onRemove(last)}
-              className={`absolute top-1/2 right-1.5 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-bg2 text-[16px] leading-none text-text2 after:absolute after:inset-[min(0px,calc(50%-22px))] after:content-[''] can-hover:hover:bg-bg3 can-hover:hover:text-text`}
+              aria-label={`Remove ${label(i)}`}
+              onClick={() => onRemove(i)}
+              className={`absolute top-1/2 right-2 grid size-6 -translate-y-1/2 cursor-pointer place-items-center rounded-full bg-bg2 text-text2 after:absolute after:inset-[min(0px,calc(50%-22px))] after:content-[''] can-hover:hover:bg-bg3 can-hover:hover:text-text`}
             >
-              −
+              <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+                <path d="M2 5h6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              </svg>
             </button>
           )}
         </div>
