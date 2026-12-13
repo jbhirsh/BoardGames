@@ -1,4 +1,5 @@
 import { onBackgroundTap } from '../utils/backgroundTap';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { Game } from '../data/types';
 import type { SetupCardState } from '../hooks/useSetupCard';
@@ -25,6 +26,7 @@ export default function SetupCard({
   setup,
   readerFailed,
   fixedCount = false,
+  changeCount,
   whoStarts,
   bookChoice,
   onOpen,
@@ -34,6 +36,8 @@ export default function SetupCard({
   readerFailed: boolean;
   /** The count is the rules page's own table, set there: no count row here. */
   fixedCount?: boolean;
+  /** A Card Deck game's table count and the control that changes it (PlayersChange), the first thing in the card. */
+  changeCount?: ReactNode;
   /**
    * Where Pick a player goes, for a game that has the page: the link inside the step that says so.
    */
@@ -74,6 +78,7 @@ export default function SetupCard({
           </div>
         </div>
       )}
+      {changeCount && <div className="px-4 pt-3 pb-1">{changeCount}</div>}
       {!fixedCount && countMatters(setup.card) && (
         <div className="px-4 pt-3 pb-2">
           {setup.players === null && <p className="mb-2 text-[14px] text-text2">How many are playing?</p>}

@@ -24,6 +24,7 @@ import TutorialButton from './TutorialButton';
 import PopupPager from './PopupPager';
 import { FactPills, KeywordsLine } from './HeaderFacts';
 import DifficultyMeta from './DifficultyMeta';
+import { difficultyOf } from '../utils/difficulty';
 import { setupCardFor, type SetupLine } from '../data/setup';
 import { findGame } from '../utils/subPages';
 import { rulebooks, rulebookPath, chatParts, chatScope, citedPageParam, starterQuestions } from '../utils/rulebooks';
@@ -539,16 +540,11 @@ function RulesPageFor() {
         title={deckGame ? deckGame.name : aloneBook ? book.name : game.name}
         desc={book.short}
         art={deckGame ? { name: deckGame.name, img: pageArt(game, deckGame) } : game}
-        afterTitle={
-          deckGame && onlyCount === null ? (
-            <PlayersChange players={gameCount} onClick={() => setPopup(true)} />
-          ) : undefined
-        }
         pills={
           <FactPills
             players={facts.players}
             dur={facts.dur}
-            difficulty={<DifficultyMeta item={sub ?? game} bars labelled />}
+            difficulty={<DifficultyMeta item={sub && difficultyOf(sub) !== null ? sub : game} bars labelled />}
           />
         }
         keywords={<KeywordsLine kw={sub?.kw ?? game.kw} />}
@@ -638,6 +634,11 @@ function RulesPageFor() {
           setup={setupHere}
           readerFailed={failed}
           fixedCount={deckGame !== undefined}
+          changeCount={
+            deckGame && onlyCount === null ? (
+              <PlayersChange players={gameCount} onClick={() => setPopup(true)} />
+            ) : undefined
+          }
           bookChoice={
             group && group.ask
               ? {

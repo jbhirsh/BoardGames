@@ -65,6 +65,7 @@ describe('RulesPage, a game inside the deck', () => {
     renderRules('/rules/card-deck/hearts');
     fireEvent.keyDown(pop()!, { key: 'Escape' });
     expect(pop()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
     fireEvent.click(screen.getByRole('button', { name: 'Change: Choose players' }));
     expect(pop()).not.toBeNull();
   });
@@ -79,6 +80,7 @@ describe('RulesPage, a game inside the deck', () => {
     ] as const) {
       saveCount('card-deck.hearts', count);
       const { unmount } = renderRules('/rules/card-deck/hearts');
+      fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
       if (shown) {
         expect(screen.getByRole('button', { name: `Change: ${count} players` }), `${count}`).toBeInTheDocument();
         expect(pop(), `${count}`).toBeNull();
@@ -95,6 +97,7 @@ describe('RulesPage, a game inside the deck', () => {
     saveCount('card-deck.hearts', 4);
     renderRules('/rules/card-deck/hearts');
     expect(pop()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
     fireEvent.click(screen.getByRole('button', { name: 'Change: 4 players' }));
     expect(pop()).not.toBeNull();
     fireEvent.click(within(pop()!).getByRole('button', { name: '5' }));

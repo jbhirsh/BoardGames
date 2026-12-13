@@ -123,15 +123,15 @@ function Form({
             </span>
             <span className={labelTextClass}>
               <span>{label}</span>
-              {/* Out of the box's name: its description reads it. */}
-              {key === 'coins' && (
-                <span className={`${labelNoteClass} ${pointsClass}`} id="sc-coins-vp" aria-hidden="true">
-                  = {treasuryVP} VP
-                </span>
-              )}
             </span>
           </label>
           <div className={inputWrapClass}>
+            {/* Treasury's coins come to points: shown at the right, beside the box, as Science's are. Out of the box's name: its description reads it. */}
+            {key === 'coins' && (
+              <span className={`${labelNoteClass} ${pointsClass} text-right`} id="sc-coins-vp" aria-hidden="true">
+                = {treasuryVP} VP
+              </span>
+            )}
             <ScoreInput
               id={`sc-${key}`}
               unit={unit}

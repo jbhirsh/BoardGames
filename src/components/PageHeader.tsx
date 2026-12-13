@@ -34,8 +34,6 @@ interface Props {
   stacked?: boolean;
   /** A control on the art's corner (the owner's pencil), which the art then wraps in a positioned box. */
   artCorner?: ReactNode;
-  /** A control right under the title, above its line (the saved table's Change). */
-  afterTitle?: ReactNode;
   /** A word to the right of the title (KindTag: expansion, version). */
   titleTag?: ReactNode;
   /**
@@ -79,7 +77,6 @@ export default function PageHeader({
   narrow = false,
   stacked = false,
   artCorner,
-  afterTitle,
   titleTag,
   between,
   pills,
@@ -165,7 +162,6 @@ export default function PageHeader({
                 >
                   <NameWithTag name={title} tag={titleTag} />
                 </h1>
-                {afterTitle}
               </div>
               <p
                 className={

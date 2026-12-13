@@ -10,14 +10,13 @@ const open = (counts: number[], players: number | null = null) => {
 };
 
 describe('PlayersPopup', () => {
-  it('saves nothing until a count is chosen, then saves the one marked', () => {
-    const { onSave } = open([2, 3, 4]);
-    const save = screen.getByRole('button', { name: 'Save' });
-    expect(save).toBeDisabled();
+  it('keeps a count the moment it is tapped, with no Save to press', () => {
+    const { onSave, onClose } = open([2, 3, 4]);
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(onSave).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: '3' }));
-    expect(save).toBeEnabled();
-    fireEvent.click(save);
-    expect(onSave).toHaveBeenCalledWith(3);
+    expect(onSave).toHaveBeenCalledExactlyOnceWith(3);
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('marks the count chosen now, and only that one, moving as another is picked', () => {
@@ -26,10 +25,6 @@ describe('PlayersPopup', () => {
     expect(chip(2)).toHaveAttribute('aria-pressed', 'false');
     expect(chip(3)).toHaveAttribute('aria-pressed', 'true');
     expect(chip(4)).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
-    fireEvent.click(chip(4));
-    expect(chip(3)).toHaveAttribute('aria-pressed', 'false');
-    expect(chip(4)).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('lays the counts out in as many columns as there are, up to four', () => {

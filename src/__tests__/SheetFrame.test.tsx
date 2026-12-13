@@ -16,6 +16,28 @@ describe('SheetFrame', () => {
     expect(dialog).toContainElement(screen.getByText('Inside'));
   });
 
+  it('lets a title that wraps push its header taller than 48px, with room above and below, rather than spill out of it', () => {
+    render(
+      <SheetFrame title="How many are playing?" onClose={() => {}}>
+        <p>Inside</p>
+      </SheetFrame>,
+    );
+    const header = screen.getByRole('heading', { name: 'How many are playing?' }).parentElement!;
+    expect(header).toHaveClass('min-h-12', 'py-1');
+    expect(header).not.toHaveClass('h-12');
+  });
+
+  it('gives a centred pop-up a header 5px taller with its title 5px lower, as it has no grab bar above it', () => {
+    render(
+      <SheetFrame title="How many are playing?" onClose={() => {}} centered>
+        <p>Inside</p>
+      </SheetFrame>,
+    );
+    const header = screen.getByRole('heading', { name: 'How many are playing?' }).parentElement!;
+    expect(header).toHaveClass('min-h-13.25', 'pt-2.25', 'pb-1');
+    expect(header).not.toHaveClass('min-h-12', 'py-1');
+  });
+
   it('closes on Escape', () => {
     const onClose = vi.fn();
     render(

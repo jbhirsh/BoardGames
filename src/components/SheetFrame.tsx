@@ -18,7 +18,7 @@ interface Props {
   bare?: boolean;
   /** A call is running: the dialog says so to assistive tech. */
   busy?: boolean;
-  /** A dialog in the middle of the screen on a phone too (the players pop-up), not a sheet rising from the bottom. */
+  /** A dialog in the middle of the screen on a phone too (the players pop-up), not a sheet rising from the bottom. With no grab bar above the title its header is 5px taller and the title 5px lower, so the title's top is as far from the edge as its left is. */
   centered?: boolean;
   /** Extra classes on the panel (a bare sheet's own padding and gap). */
   className?: string;
@@ -104,7 +104,10 @@ export default function SheetFrame({
               />
             )}
             {title !== undefined && (
-              <div data-sheet-grab className="flex h-12 flex-none items-center justify-between px-5 pt-1">
+              <div
+                data-sheet-grab
+                className={`flex flex-none items-center justify-between gap-3 px-5 ${centered ? 'min-h-13.25 pt-2.25 pb-1' : 'min-h-12 py-1'}`}
+              >
                 <h3 id={titleId} className="text-[22px] leading-[1.2] font-bold text-dark">
                   {title}
                 </h3>

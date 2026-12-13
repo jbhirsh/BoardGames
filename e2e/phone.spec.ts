@@ -1181,9 +1181,9 @@ test('the Card Deck lists every game, and each game asks how many are playing in
   const view = page.viewportSize()!;
   expect(Math.abs(box.y + box.height / 2 - view.height / 2)).toBeLessThan(2);
   await popup.getByRole('button', { name: '4', exact: true }).tap();
-  await popup.getByRole('button', { name: 'Save' }).tap();
   await expect(popup).toBeHidden();
-  // The game keeps the count it was chosen with, shown under its title.
+  // The game keeps the count it was chosen with, the first thing in its Setup.
+  await page.getByRole('button', { name: 'Setup' }).tap();
   await expect(page.getByRole('button', { name: 'Change: 4 players' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: 'Hearts' })).toBeVisible();
   await page.getByRole('link', { name: '← Card Deck' }).tap();
