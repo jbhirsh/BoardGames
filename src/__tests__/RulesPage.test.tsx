@@ -315,6 +315,29 @@ describe('RulesPage', () => {
     });
   });
 
+  describe('the difficulty under a version’s title', () => {
+    // Catan weighs 3.4 and Ticket to Ride 1.8; Cities & Knights has no weight of its own, Europe 2.6.
+    const weighed = SHELF.map((g) => {
+      if (g.slug === 'catan') return { ...g, weight: 3.4 };
+      if (g.slug !== 'ticket-to-ride') return g;
+      return { ...g, weight: 1.8, subgames: g.subgames?.map((s) => (s.slug === 'europe' ? { ...s, weight: 2.6 } : s)) };
+    });
+    const difficulty = (path: string) => {
+      renderAt(path, { collection: weighed });
+      return [...screen.getByRole('banner').querySelectorAll('.sr-only')]
+        .map((e) => e.textContent)
+        .find((t) => t?.startsWith('Difficulty'));
+    };
+
+    it('is the base game’s for an add-on with none of its own', () => {
+      expect(difficulty('/rules/catan/cities-and-knights')).toBe('Difficulty: Heavy to learn');
+    });
+
+    it('is the add-on’s own when it has one', () => {
+      expect(difficulty('/rules/ticket-to-ride/europe')).toBe('Difficulty: Medium to learn');
+    });
+  });
+
   describe('rulebook tabs', () => {
     beforeEach(() => localStorage.clear());
     afterEach(() => localStorage.clear());
@@ -1946,10 +1969,13 @@ describe("RulesPage's pieces", () => {
     it('lets each game keep its own count', () => {
       localStorage.setItem('gameroom:players:card-deck.hearts', JSON.stringify({ players: 3, part: null }));
       renderAt('/rules/card-deck/hearts');
-      // The count's control is the first thing in Setup, not in the header.
-      expect(screen.queryByRole('button', { name: /^Change:/ })).not.toBeInTheDocument();
+      // The count is the first row of Setup, not a line under the title.
+      expect(screen.queryByRole('group', { name: 'Players' })).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
-      expect(screen.getByRole('button', { name: 'Change: 3 players' })).toBeInTheDocument();
+      expect(within(screen.getByRole('group', { name: 'Players' })).getByRole('button', { name: '3' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
       expect(saved('card-deck.euchre')).toBeNull();
     });
 

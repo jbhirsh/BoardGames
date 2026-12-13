@@ -98,9 +98,9 @@ export default function TokenPad({ game }: { game: TokenGameId }) {
     setNames((prev) => [...prev, '']);
     setTokens((prev) => [...prev, 0]);
   };
-  const removeLast = () => {
-    setNames((prev) => prev.slice(0, -1));
-    setTokens((prev) => prev.slice(0, -1));
+  const removeAt = (i: number) => {
+    setNames((prev) => prev.filter((_, j) => j !== i));
+    setTokens((prev) => prev.filter((_, j) => j !== i));
   };
   /** Tapping a heart sets the player's tokens to it (so heart 2 fills 1 and 2); the last filled heart again takes it off. */
   const setTo = (i: number, n: number) => {
@@ -142,7 +142,7 @@ export default function TokenPad({ game }: { game: TokenGameId }) {
             placeholder={(i) => `Player ${i + 1}`}
             onRename={(i, name) => setNames((prev) => prev.map((n, j) => (j === i ? name : n)))}
             onAdd={names.length < rules.maxPlayers ? addPlayer : undefined}
-            onRemove={names.length > rules.minPlayers ? removeLast : undefined}
+            onRemove={names.length > rules.minPlayers ? removeAt : undefined}
           />
           <button type="button" className={wideNextClass} onClick={() => setSaved(true)}>
             Start

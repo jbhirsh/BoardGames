@@ -3,6 +3,7 @@ import { screen, fireEvent, within, act } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
 import { mountPad, showResults } from './helpers/startPad';
+import { removeLast } from './helpers/removeLast';
 
 // The pads ask through useConfirm (a sheet); these tests are about what each pad asks and does with the answer, so the sheet is answered by window.confirm's spy. The sheet itself is ConfirmSheet.test.tsx's.
 vi.mock('../components/ConfirmSheet', () => ({
@@ -100,14 +101,14 @@ describe('ScoreCalculatorPage', () => {
   it('removes a player via their remove button, before the game starts', () => {
     renderPage('/score/7-wonders', false);
     fireEvent.click(screen.getByRole('button', { name: 'Add player' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Remove player' }));
+    removeLast();
     expect(screen.queryByRole('textbox', { name: 'Player 3 name' })).not.toBeInTheDocument();
   });
 
   it('has no way to add or remove a player once the game has started', () => {
     renderPage();
     expect(screen.queryByRole('button', { name: 'Add player' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Remove player/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: /name$/ })).not.toBeInTheDocument();
   });
 
@@ -130,17 +131,17 @@ describe('ScoreCalculatorPage', () => {
     fireEvent.change(screen.getByLabelText('compasses'), { target: { value: '2' } });
     fireEvent.change(screen.getByLabelText('gears'), { target: { value: '2' } });
     // 2^2 + 2^2 + 2^2 + 7*min(2,2,2) = 4+4+4+14 = 26
-    expect(screen.getByText('= 26 VP')).toBeInTheDocument();
-    expect(screen.getByText('26 VP')).toBeInTheDocument();
+    expect(document.getElementById('sc-science-vp')).toHaveTextContent('26 VP');
   });
 
   it("shows treasury's VP note from the start, so the first coin moves nothing", () => {
     renderPage();
-    const treasuryLabel = screen.getByLabelText(/Treasury/).closest('.sc-row');
-    expect(treasuryLabel).not.toBeNull();
-    expect(within(treasuryLabel as HTMLElement).getByText('= 0 VP')).toBeInTheDocument();
+    const points = () => document.getElementById('sc-coins-vp')!;
+    expect(points()).toHaveTextContent('0 VP');
+    // Worked out, so a box to read and never one to type in.
+    expect(points().querySelector('input')).toBeNull();
     fireEvent.change(screen.getByLabelText(/Treasury/), { target: { value: '9' } });
-    expect(within(treasuryLabel as HTMLElement).getByText('= 3 VP')).toBeInTheDocument();
+    expect(points()).toHaveTextContent('3 VP');
   });
 
   it('clamps non-military fields to 0 minimum', () => {
@@ -313,7 +314,7 @@ describe('ScoreCalculatorPage', () => {
     fireEvent.change(civilian, { target: { value: '12' } });
     fireEvent.change(civilian, { target: { value: '' } });
     expect(civilian.value).toBe('');
-    expect(screen.getByText('0 VP')).toBeInTheDocument();
+    expect(screen.getByText('Total').parentElement).toHaveTextContent('0 VP');
   });
 
   it('restores the game in progress after a reload', () => {
@@ -395,21 +396,21 @@ describe('ScoreCalculatorPage', () => {
     for (const name of ['Military', 'Wonder', 'Civilian (Blue)', 'Commercial (Yellow)', 'Guilds (Purple)']) {
       expect(box(name)).toHaveAccessibleDescription('VP');
     }
-    expect(box('Treasury')).toHaveAccessibleDescription('coins = 0 VP');
+    expect(box('Treasury')).toHaveAccessibleDescription('coins 0 VP');
     for (const name of ['tablets', 'compasses', 'gears']) {
-      expect(box(name)).toHaveAccessibleDescription('= 0 VP');
+      expect(box(name)).toHaveAccessibleDescription('0 VP');
     }
 
     fireEvent.change(box('Treasury'), { target: { value: '11' } });
-    expect(box('Treasury')).toHaveAccessibleDescription('coins = 3 VP');
+    expect(box('Treasury')).toHaveAccessibleDescription('coins 3 VP');
     // The points are Treasury's alone: once, beside its label, and in no other box's description.
-    expect(screen.getAllByText('= 3 VP')).toHaveLength(1);
+    expect(document.getElementById('sc-coins-vp')).toHaveTextContent('3 VP');
     expect(box('Wonder')).toHaveAccessibleDescription('VP');
     fireEvent.change(box('tablets'), { target: { value: '3' } });
     fireEvent.change(box('gears'), { target: { value: '1' } });
     // 3² + 1² = 10, and no full set.
-    expect(box('gears')).toHaveAccessibleDescription('= 10 VP');
-    expect(screen.getByText('= 10 VP')).toBeInTheDocument();
+    expect(box('gears')).toHaveAccessibleDescription('10 VP');
+    expect(document.getElementById('sc-science-vp')).toHaveTextContent('10 VP');
   });
 
   it("puts a box's unit inside it, and a converted field's points beside its box", () => {
@@ -420,13 +421,13 @@ describe('ScoreCalculatorPage', () => {
     expect(unitIn(box('Treasury'))).toHaveTextContent('coins');
     // Treasury's points sit at the right, beside the box, as Science's do, yet out of the box's name.
     expect((box('Treasury') as HTMLInputElement).labels![0]).toHaveTextContent(/^Treasury$/);
-    expect(container.querySelector('#sc-coins-vp')).toHaveTextContent('= 0 VP');
+    expect(container.querySelector('#sc-coins-vp')).toHaveTextContent('0 VP');
     // The icons say which symbol, so no unit is said; the points are at the row's right.
     for (const name of ['tablets', 'compasses', 'gears']) expect(unitIn(box(name))).toBeNull();
-    const scienceVP = container.querySelector('.sc-science-section > #sc-science-vp');
-    expect(scienceVP).toHaveTextContent('= 0 VP');
+    const scienceVP = container.querySelector('.sc-science-section #sc-science-vp');
+    expect(scienceVP).toHaveTextContent('0 VP');
     fireEvent.change(box('tablets'), { target: { value: '2' } });
-    expect(scienceVP).toHaveTextContent('= 4 VP');
+    expect(scienceVP).toHaveTextContent('4 VP');
   });
 
   it("sets a box's score and unit as one line, the input as wide as the score", () => {

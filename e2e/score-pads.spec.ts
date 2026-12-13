@@ -6,10 +6,9 @@ test.use({ viewport: { width: 390, height: 844 } });
 
 test("a deck's Hearts is scored hand by hand from its rules page, to the end", async ({ page }) => {
   await page.goto('/rules/card-deck/hearts');
-  // Hearts asks how many are playing first: a count is picked, and Save keeps it.
+  // Hearts asks how many are playing first: tapping a count keeps it.
   const count = page.getByRole('dialog', { name: 'How many are playing?' });
   await count.getByRole('button', { name: '4', exact: true }).click();
-  await count.getByRole('button', { name: 'Save' }).click();
   await page.getByRole('link', { name: 'Score', exact: true }).click();
   await expect(page).toHaveURL(/\/score\/card-deck\/hearts$/);
   await expect(page.getByText('Hearts', { exact: true })).toBeVisible();

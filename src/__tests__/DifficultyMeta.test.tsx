@@ -236,6 +236,14 @@ describe('DifficultyMeta labelled, in a row', () => {
     setup();
     const add = vi.spyOn(document.fonts, 'addEventListener');
     const remove = vi.spyOn(document.fonts, 'removeEventListener');
+    // The observer's refit waits for the next frame (inside it the row's reflow ends the frame with a loop error).
+    let next = 0;
+    const cancelled: number[] = [];
+    vi.stubGlobal('requestAnimationFrame', (cb: () => void) => {
+      cb();
+      return ++next;
+    });
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => cancelled.push(id));
     tops.before = 0;
     tops.box = 0;
     const { container, rerender, unmount } = render(row(item));
@@ -256,7 +264,10 @@ describe('DifficultyMeta labelled, in a row', () => {
     rerender(row({ weight: 3.5 }));
     expect(word()).not.toHaveAttribute('hidden');
     expect(word()).toHaveTextContent('Heavy');
+    // Each resize cancels the frame before it, and a new level (cleanup) the one still waiting.
+    expect(cancelled).toEqual([0, 1, 2]);
     unmount();
+    expect(cancelled).toEqual([0, 1, 2, 0]);
     expect(disconnect).toHaveBeenCalled();
     expect(remove).toHaveBeenCalledWith('loadingdone', add.mock.calls[0]?.[1]);
   });

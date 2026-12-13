@@ -6,6 +6,7 @@ import { CollectionFixture } from './helpers/GamesFixture';
 import type { GamesData } from '../context/gamesContextValue';
 import { SHELF } from './helpers/collection';
 import { startPad, showResults } from './helpers/startPad';
+import { removeLast } from './helpers/removeLast';
 
 // The pads ask through useConfirm (a sheet); these tests are about what each pad asks and does with the answer, so the sheet is answered by window.confirm's spy. The sheet itself is ConfirmSheet.test.tsx's.
 vi.mock('../components/ConfirmSheet', () => ({
@@ -740,7 +741,7 @@ describe('the round-by-round pad', () => {
     renderPage('/score/card-deck/rummy', {}, { start: false });
     click('Add player');
     fireEvent.change(screen.getByLabelText('Player 3 name'), { target: { value: 'Cy' } });
-    click('Remove player');
+    removeLast();
     fireEvent.change(screen.getByLabelText('Player 2 name'), { target: { value: 'Cy' } });
     expect(screen.getAllByRole('textbox').map((t) => (t as HTMLInputElement).value)).toEqual(['Player 1', 'Cy']);
     click('Start');
@@ -1065,11 +1066,11 @@ describe('Love Letter', () => {
     expect(screen.getByLabelText('Player 1 name')).toHaveValue('');
     expect(screen.getByLabelText('Player 1 name')).toHaveAttribute('placeholder', 'Player 1');
     expect(screen.queryByLabelText('Player 3 name')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Remove player' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument();
     for (let n = 3; n <= 6; n++) click('Add player');
     expect(screen.getByLabelText('Player 6 name')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add player' })).not.toBeInTheDocument();
-    click('Remove player');
+    removeLast();
     expect(screen.queryByLabelText('Player 6 name')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add player' })).toBeEnabled();
   });
@@ -1144,11 +1145,11 @@ describe('Love Letter', () => {
     renderPage('/score/love-letter');
     click('Add player');
     typeNames(['Ana', 'Ben', 'Cy']);
-    click('Remove player');
+    removeLast();
     expect(screen.getByLabelText('Player 1 name')).toHaveValue('Ana');
     expect(screen.getByLabelText('Player 2 name')).toHaveValue('Ben');
     expect(screen.queryByLabelText('Player 3 name')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Remove player' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument();
   });
 
   it('asks before New game once a game has begun, even one that is over, but not before it has begun', () => {
@@ -1613,11 +1614,11 @@ describe('the Analyze Me category pad', () => {
     renderPage('/score/analyze-me', {}, { start: false });
     expect(screen.getByLabelText('Player 3 name')).toBeInTheDocument();
     expect(screen.queryByLabelText('Player 4 name')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Remove player' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument();
     for (let n = 4; n <= 8; n++) click('Add player');
     expect(screen.getByLabelText('Player 8 name')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add player' })).not.toBeInTheDocument();
-    click('Remove player');
+    removeLast();
     expect(screen.queryByLabelText('Player 8 name')).not.toBeInTheDocument();
   });
 

@@ -18,5 +18,5 @@ export default flow(
     },
     { tap: [(p) => p.getByRole('button', { name: 'Setup' })] },
   ],
-  [(p) => p.getByRole('button', { name: 'Change: 4 players' })],
+  [(p) => p.getByRole('group', { name: 'Players' }).getByRole('button', { name: '4', exact: true })],
 );

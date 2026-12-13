@@ -220,11 +220,18 @@ export default function FirstPlayerPicker({
                 onRename={(i, value) => rename('names', i, value)}
                 onRemove={
                   players > MIN_PLAYERS
-                    ? () =>
-                        set({
+                    ? (i) => {
+                        // Taking a player out takes their name with them.
+                        const kept = Array.from({ length: players }, (_, j) => names[j] ?? '').filter(
+                          (_, j) => j !== i,
+                        );
+                        setSettings({
+                          ...settings,
                           players: clampPlayers(players - 1),
+                          names: kept,
                           way: waysFor(players - 1).includes(way) ? way : 'wheel',
-                        })
+                        });
+                      }
                     : undefined
                 }
                 onAdd={players < MAX_PLAYERS ? () => set({ players: clampPlayers(players + 1) }) : undefined}

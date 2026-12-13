@@ -30,8 +30,8 @@ test('the 7 Wonders calculator totals a player and ranks the table', async ({ pa
   await field('compasses').fill('1');
   await field('gears').fill('1');
 
-  await expect(page.getByText('= 2 VP', { exact: true })).toBeVisible();
-  await expect(page.getByText('= 13 VP', { exact: true })).toBeVisible();
+  await expect(page.getByText('2 VP', { exact: true })).toBeVisible();
+  await expect(page.getByText('13 VP', { exact: true })).toBeVisible();
   // 5 + 2 + 3 + 10 + 4 + 6 + 13
   await expect(page.getByText('43 VP', { exact: true })).toBeVisible();
 
@@ -175,17 +175,6 @@ test('a score sits dead centre in its box', async ({ page }) => {
 });
 
 /**
- * Whether a sits on b's line (its middle inside b's line box) or wraps
- * under it, starting where b does. Smaller text shares b's baseline, so how
- * far the two middles sit apart depends on the font; CI's differs from ours.
- */
-function onOrUnder(a: { x: number; y: number; height: number }, b: { x: number; y: number; height: number }) {
-  const middle = a.y + a.height / 2;
-  const level = middle >= b.y && middle <= b.y + b.height;
-  return level ? a.x > b.x : a.y >= b.y + b.height - 1 && Math.abs(a.x - b.x) <= 1;
-}
-
-/**
  * The boxes of several elements read in one go. The page scrolls smoothly
  * after a fill, so boxes read one call apart can come from different scroll
  * positions. A score box with a unit is drawn by the wrapper round its
@@ -216,8 +205,8 @@ for (const [width, height] of [
     const field = (name: string) => page.getByRole('spinbutton', { name, exact: true });
 
     await expect(field('Wonder')).toHaveAccessibleDescription('VP');
-    await expect(field('Treasury')).toHaveAccessibleDescription('coins = 0 VP');
-    await expect(field('tablets')).toHaveAccessibleDescription('= 0 VP');
+    await expect(field('Treasury')).toHaveAccessibleDescription('coins 0 VP');
+    await expect(field('tablets')).toHaveAccessibleDescription('0 VP');
     await expect(field('Treasury')).toHaveAttribute('inputmode', 'numeric');
     // Where the rows under each converted field sit on the page.
     const rows = async () =>
@@ -236,24 +225,19 @@ for (const [width, height] of [
     await field('compasses').fill('2');
     await field('gears').fill('1'); // 9 + 4 + 1 + 7 = 21 VP
 
-    await expect(page.getByText('= 3 VP', { exact: true })).toBeVisible();
-    await expect(page.getByText('= 21 VP', { exact: true })).toBeVisible();
-    await expect(field('Treasury')).toHaveAccessibleDescription('coins = 3 VP');
-    await expect(field('gears')).toHaveAccessibleDescription('= 21 VP');
+    await expect(page.getByText('3 VP', { exact: true })).toBeVisible();
+    await expect(page.getByText('21 VP', { exact: true })).toBeVisible();
+    await expect(field('Treasury')).toHaveAccessibleDescription('coins 3 VP');
+    await expect(field('gears')).toHaveAccessibleDescription('21 VP');
     // -1 + 3 + 7 + 14 + 21
     await expect(page.getByText('44 VP', { exact: true })).toBeVisible();
 
-    // Treasury's points sit beside its label, or under it where the row is
-    // too narrow, and left of its box.
-    const [treasury, coinsVP, coinsBox] = await boxesOf(
-      page.getByText('Treasury', { exact: true }),
-      page.getByText('= 3 VP', { exact: true }),
-      field('Treasury'),
-    );
-    expect(onOrUnder(coinsVP, treasury), "Treasury's points on its label line").toBe(true);
-    expect(coinsVP.x + coinsVP.width).toBeLessThanOrEqual(coinsBox.x);
+    // Treasury's points sit in a box of their own on the coins box's line, to its right.
+    const [coinsVP, coinsBox] = await boxesOf(page.getByText('3 VP', { exact: true }), field('Treasury'));
+    expect(Math.abs(coinsVP.y - coinsBox.y), "Treasury's points on its box's line").toBeLessThan(2);
+    expect(coinsVP.x).toBeGreaterThanOrEqual(coinsBox.x + coinsBox.width);
     // Science is its three symbols' boxes on the left and its points at the right edge, on their line.
-    const [scienceVP, gears] = await boxesOf(page.getByText('= 21 VP', { exact: true }), field('gears'));
+    const [scienceVP, gears] = await boxesOf(page.getByText('21 VP', { exact: true }), field('gears'));
     // The points end at the boxes' right edge or beyond it: on the row's right, or on the narrowest phones under the boxes.
     expect(scienceVP.x + scienceVP.width, 'the science points at the right edge').toBeGreaterThan(
       gears.x + gears.width - 2,

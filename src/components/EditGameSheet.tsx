@@ -314,6 +314,15 @@ export default function EditGameSheet({ target, onClose }: Props) {
               </svg>
               <span className="flex-1">Arrives</span>
               {arriving && <span className="text-text2">{arrivesLabel(arriving)}</span>}
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="size-4 flex-none text-text3">
+                <path
+                  d="M6 3.5 10.5 8 6 12.5"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
               <input
                 type="date"
                 aria-label="Arrives"

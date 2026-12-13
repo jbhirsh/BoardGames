@@ -80,9 +80,9 @@ export default function CategoryPad({ game }: { game: CategoryGameId }) {
     setNames((prev) => [...prev, '']);
     setWon((prev) => [...prev, Array<boolean>(rules.categories.length).fill(false)]);
   };
-  const removeLast = () => {
-    setNames((prev) => prev.slice(0, -1));
-    setWon((prev) => prev.slice(0, -1));
+  const removeAt = (i: number) => {
+    setNames((prev) => prev.filter((_, j) => j !== i));
+    setWon((prev) => prev.filter((_, j) => j !== i));
   };
   const toggle = (player: number, category: number) => {
     unlockSound();
@@ -116,7 +116,7 @@ export default function CategoryPad({ game }: { game: CategoryGameId }) {
             placeholder={(i) => `Player ${i + 1}`}
             onRename={(i, name) => setNames((prev) => prev.map((n, j) => (j === i ? name : n)))}
             onAdd={names.length < rules.maxPlayers ? addPlayer : undefined}
-            onRemove={names.length > rules.minPlayers ? removeLast : undefined}
+            onRemove={names.length > rules.minPlayers ? removeAt : undefined}
           />
           <button type="button" className={wideNextClass} onClick={() => setSaved(true)}>
             Start

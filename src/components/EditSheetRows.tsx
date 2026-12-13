@@ -29,7 +29,7 @@ const bigSpinner = (
 /** The small pill a row ends in (Draft, Find); 28px drawn, 44px to tap. */
 const pillClass = `flex h-8 w-30 flex-none cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border bg-transparent px-3 text-[14px] text-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-default disabled:opacity-70 can-hover:hover:not-disabled:bg-bg3 ${tapTargetClass}`;
 const rowClass = 'flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left';
-// A row with something to open is tapped anywhere (the chevron is its keyboard and screen-reader way in).
+// A row with something to open is tapped anywhere (the chevron, or on Awards its name and state, is its keyboard and screen-reader way in).
 const openRowClass = 'cursor-pointer can-hover:hover:bg-bg3/50';
 const chevronClass = `-mr-2 flex size-8 flex-none items-center justify-center text-text3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass}`;
 const labelClass = 'text-[14px] text-text';
@@ -506,12 +506,23 @@ export function AwardsRow({
         onClick={() => !generating && matched && setOpen(true)}
       >
         {trophyIcon}
-        <div className="min-w-0 flex-1">
+        {/* The row's way in for a keyboard or a screen reader: its name and state are the button, so no arrow is needed. */}
+        <button
+          type="button"
+          className="min-w-0 flex-1 cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-default"
+          aria-haspopup="dialog"
+          aria-label={`Open the awards for ${target.name}`}
+          disabled={generating || !matched}
+          onClick={(e) => {
+            e.stopPropagation();
+            setOpen(true);
+          }}
+        >
           <span className={labelClass}>Awards</span>
           <span className={stateClass} role="status">
             {state}
           </span>
-        </div>
+        </button>
         {generating ? (
           <button
             type="button"
@@ -536,19 +547,6 @@ export function AwardsRow({
             Generate
           </button>
         )}
-        <button
-          type="button"
-          className={chevronClass}
-          aria-haspopup="dialog"
-          aria-label={`Open the awards for ${target.name}`}
-          disabled={generating || !matched}
-          onClick={(e) => {
-            e.stopPropagation();
-            setOpen(true);
-          }}
-        >
-          {chevron}
-        </button>
       </div>
       {error && (
         <div className="px-3 pb-3">

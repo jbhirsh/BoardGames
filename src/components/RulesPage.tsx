@@ -18,7 +18,7 @@ import { useTableCount } from '../hooks/useTableCount';
 import { isDeck } from '../utils/filterGames';
 import { pageArt } from '../data/deckIcons';
 import DeckOverview from './DeckOverview';
-import PlayersPopup, { PlayersChange } from './PlayersPopup';
+import PlayersPopup from './PlayersPopup';
 import { bookGroups, hasVersionPager } from '../utils/versions';
 import TutorialButton from './TutorialButton';
 import PopupPager from './PopupPager';
@@ -247,12 +247,8 @@ function RulesPageFor() {
   const gameCount =
     onlyCount ??
     (deckGame && deckCount !== null && deckCount >= deckGame.min && deckCount <= deckGame.max ? deckCount : null);
-  const [popup, setPopup] = useState(false);
   const [dismissed, setDismissed] = useState(false);
-  const closePopup = () => {
-    setPopup(false);
-    setDismissed(true);
-  };
+  const closePopup = () => setDismissed(true);
   // The game's setup card, for the saved table's count, else the player filter's (null for a game with none). A version with a card of its own has it on its tab (Cities & Knights).
   const ownCard = setupCardFor(`${slug}.${part}`) !== undefined;
   const [chatOpen, setChatOpen] = useState(false);
@@ -634,10 +630,14 @@ function RulesPageFor() {
           setup={setupHere}
           readerFailed={failed}
           fixedCount={deckGame !== undefined}
-          changeCount={
-            deckGame && onlyCount === null ? (
-              <PlayersChange players={gameCount} onClick={() => setPopup(true)} />
-            ) : undefined
+          deckCount={
+            deckGame && onlyCount === null
+              ? {
+                  counts: Array.from({ length: deckGame.max - deckGame.min + 1 }, (_, i) => deckGame.min + i),
+                  players: gameCount,
+                  onChoose: setDeckCount,
+                }
+              : undefined
           }
           bookChoice={
             group && group.ask
@@ -687,7 +687,7 @@ function RulesPageFor() {
         rulebookSaved={saved}
       />
       {wordCheckerOpen && <WordChecker />}
-      {deckGame && (popup || (gameCount === null && !dismissed)) && (
+      {deckGame && gameCount === null && !dismissed && (
         <PlayersPopup
           counts={Array.from({ length: deckGame.max - deckGame.min + 1 }, (_, i) => deckGame.min + i)}
           players={gameCount}
