@@ -113,7 +113,7 @@ function tableProblems(t: Table, label: string): string[] {
   say(t.maxPlayers >= t.minPlayers, 'the most players is at least the fewest');
   say(t.minutes > 0, 'its minutes are above 0');
   // The card's time ends at `minutes`, the number the sorts and filters use.
-  // Minutes under an hour, hours once the whole time is an hour or more (api/_lib/timeLabel.ts).
+  // Minutes under an hour or off the half hour, hours otherwise (api/_lib/timeLabel.ts).
   if (
     say(
       /^\d+(\.\d+)?(–\d+(\.\d+)?)? (min|hrs?)$/.test(t.dur),
@@ -123,7 +123,12 @@ function tableProblems(t: Table, label: string): string[] {
     const inHours = /hrs?$/.test(t.dur);
     const nums = numbers(t.dur);
     say(Math.round(nums.at(-1)! * (inHours ? 60 : 1)) === t.minutes, `its time "${t.dur}" ends at its minutes`);
-    say(inHours ? nums[0] >= 1 : nums[0] < 60, `its time "${t.dur}" is in hours from an hour up, and in minutes below`);
+    // Minutes stay for a short end under an hour and for a time that isn't a whole or half hour ("75 min").
+    const staysInMinutes = nums[0] < 60 || t.minutes % 30 !== 0 || (nums.length > 1 && nums[0] % 30 !== 0);
+    say(
+      inHours ? nums[0] >= 1 : staysInMinutes,
+      `its time "${t.dur}" is in hours from an hour up, and in minutes below`,
+    );
   }
   // The card's players start at the fewest; an open-ended count ("2+") is 99 at most.
   if (say(/^\d+(–\d+)?\+?$/.test(t.players), `its players "${t.players}" read like "2–4" or "2+"`)) {
