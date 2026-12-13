@@ -76,6 +76,7 @@ describe('the saved table', () => {
     expect(isCategoryTable('analyze-me', Array<boolean[]>(9).fill(four))).toBe(false);
     expect(isCategoryTable('analyze-me', [four, four, [false, false, false]])).toBe(false);
     expect(isCategoryTable('analyze-me', [four, four, [0, 1, 0, 1]])).toBe(false);
+    expect(isCategoryTable('analyze-me', [four, four, [false, 'x', false, false]])).toBe(false);
     expect(isCategoryTable('analyze-me', [four, four, 'nope'])).toBe(false);
     expect(isCategoryTable('analyze-me', null)).toBe(false);
   });
