@@ -91,7 +91,7 @@ export default function PopupPager({ pager }: { pager: PagerControls }) {
               aria-current={i === at ? 'true' : undefined}
               tabIndex={i >= first && i < first + shown ? undefined : -1}
               onClick={() => go(i)}
-              className="group/dot grid h-6 w-11 shrink-0 cursor-pointer place-items-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-on-fill"
+              className="group/dot grid h-full w-11 shrink-0 cursor-pointer place-items-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-on-fill"
             >
               <span className="size-2 rounded-full bg-on-fill/50" />
             </button>
