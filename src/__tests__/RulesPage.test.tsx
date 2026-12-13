@@ -322,6 +322,20 @@ describe('RulesPage', () => {
     // The reader loads lazily, so it is waited for.
     const viewer = () => screen.findByRole('region', { name: / rules$/ });
 
+    it('names the kind of a tab on the tab that has one, and only where the label does not say it', () => {
+      renderAt('/rules/one-night-werewolf');
+      const chips = [...tabs().querySelectorAll('.kind-chip')];
+      expect(chips.map((c) => c.textContent)).toEqual(['expansion']);
+      expect(chips[0]!.closest('a')).toHaveTextContent(/^Daybreak/);
+    });
+
+    it('draws a note of its own around the PDF links when the reader fails', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      renderAt('/rules/one-night-werewolf/vampire');
+      const download = await screen.findByRole('link', { name: /Download PDF/ });
+      expect(download.closest('div')).toHaveClass('mb-2', 'flex', 'justify-end', 'gap-1');
+    });
+
     it('shows no tabs for a game with one rulebook', () => {
       renderAt('/rules/7-wonders');
       expect(screen.queryByRole('navigation', { name: 'Rulebooks' })).not.toBeInTheDocument();
@@ -416,6 +430,32 @@ describe('RulesPage', () => {
         renderAt('/rules/catan/cities-and-knights');
         // 48px short of it, clear of the strip's faded edge.
         expect(scrolled).toEqual([[tabs(), 252]]);
+      } finally {
+        offset.mockRestore();
+        if (original) Object.defineProperty(Element.prototype, 'scrollLeft', original);
+        else delete (Element.prototype as Partial<Element>).scrollLeft;
+      }
+    });
+
+    it('scrolls to the chosen tab from where the strip itself starts', () => {
+      const offset = vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        if (this.textContent === 'Cities & Knights') return 300;
+        return this.classList.contains('rules-books') ? 10 : 0;
+      });
+      const scrolled: number[] = [];
+      const original = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollLeft');
+      Object.defineProperty(Element.prototype, 'scrollLeft', {
+        configurable: true,
+        get: () => 0,
+        set(v: number) {
+          scrolled.push(v);
+        },
+      });
+      try {
+        renderAt('/rules/catan/cities-and-knights');
+        expect(scrolled).toEqual([242]);
       } finally {
         offset.mockRestore();
         if (original) Object.defineProperty(Element.prototype, 'scrollLeft', original);
