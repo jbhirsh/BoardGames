@@ -324,13 +324,15 @@ describe('KeywordRow bubble', () => {
     row();
     expect((document.querySelector('[data-bubble]') as HTMLElement).style.maxWidth).toBe('');
     cleanup();
-    stub({ client: 10, clip: { left: 0, right: 0, width: 0 }, bubble: 120 });
+    stub({ client: 10, clip: { left: 0, right: 0, width: 0 }, bubble: 120, more: { right: 150 } });
     row({}, '/', true);
     expect((document.querySelector('[data-bubble]') as HTMLElement).style.maxWidth).toBe('');
+    expect((document.querySelector('[data-bubble]') as HTMLElement).style.right).toBe('');
     cleanup();
-    stub({ client: 10, clip: { left: 0, right: 5, width: -5 }, bubble: 120 });
+    stub({ client: 10, clip: { left: 0, right: 5, width: -5 }, bubble: 120, more: { right: 150 } });
     row({}, '/', true);
     expect((document.querySelector('[data-bubble]') as HTMLElement).style.maxWidth).toBe('');
+    expect((document.querySelector('[data-bubble]') as HTMLElement).style.right).toBe('');
   });
 
   it('is placed again as the card resizes, and when the folded pills change', () => {
@@ -340,5 +342,77 @@ describe('KeywordRow bubble', () => {
     layout.more = { right: 50 };
     act(() => observers.filter((o) => o.target).forEach((o) => o.cb()));
     expect(bubble.style.right).toBe('-68px');
+  });
+
+  describe('as a grid of two equal columns', () => {
+    const wrapper = (kw: string) => document.querySelector(`[data-kw="${kw}"]`)!;
+
+    it('gives a pill wider than half the row a whole row, and the others half each', () => {
+      // 100 - 4 gap = two cells of 48: quick (30) and card-game (40) share the first row, cooperative (50) needs its own
+      stub({ client: 100 });
+      row({ grid: true });
+      expect(rowEl().className).toContain('grid-cols-2');
+      expect(rowEl().className).not.toContain('flex-nowrap');
+      expect(pills()).toHaveLength(3);
+      expect(wrapper('cooperative').className).toContain('col-span-2');
+      expect(wrapper('quick-play').className).not.toContain(' col-span-2');
+      expect(wrapper('card-game').className).not.toContain(' col-span-2');
+    });
+
+    it('takes a pill that is exactly half the row as a half', () => {
+      stub({ client: 100, widths: { 'quick-play': 30, 'card-game': 40, cooperative: 48, family: 20 } });
+      row({ grid: true, keywords: [...KEYS, 'family'] });
+      expect(pills()).toHaveLength(4);
+      for (const kw of ['family', 'quick-play', 'card-game', 'cooperative'])
+        expect(wrapper(kw).className).not.toContain(' col-span-2');
+    });
+
+    it('folds what does not fit in two rows into a "+N" that fills a half', () => {
+      stub({ client: 60 });
+      row({ grid: true });
+      expect(pills()).toHaveLength(1);
+      const more = screen.getByRole('button', { name: /^2 more/ });
+      expect(more.className).toContain('w-full');
+      expect(more.className).toContain('justify-center');
+      expect(more.className).not.toContain('shrink-0');
+    });
+
+    it('measures a pill against half the row less the gap between the columns', () => {
+      // Drawn shortest label first: quick, cards, family, cooperative. Cell 48: the 50px family pill is too wide for a half,
+      // so it takes row two with nothing after it, and the last pill is left to "+2".
+      stub({ client: 100, widths: { 'quick-play': 30, 'card-game': 30, family: 50, cooperative: 30 } });
+      row({ grid: true, keywords: [...KEYS, 'family'] });
+      expect(pills()).toHaveLength(2);
+      expect(screen.getByRole('button', { name: /^2 more/ })).toBeInTheDocument();
+    });
+
+    it('lays out as a row of its own when it is not a grid', () => {
+      stub({ client: 100 });
+      row();
+      expect(rowEl().className).toContain('flex-nowrap');
+      expect(rowEl().className).not.toContain('grid-cols-2');
+      expect(wrapper('quick-play').className).not.toContain('col-span-2');
+      cleanup();
+      stub({ client: 10 });
+      row();
+      expect(screen.getByRole('button', { name: /more/ }).className).toContain('shrink-0');
+    });
+  });
+
+  describe('the open bubble', () => {
+    it('closes on a tap outside the row, not on one inside it, and listens only while open', () => {
+      stub({ client: 10 });
+      const add = vi.spyOn(document, 'addEventListener');
+      const remove = vi.spyOn(document, 'removeEventListener');
+      row();
+      expect(add).not.toHaveBeenCalledWith('pointerdown', expect.any(Function));
+      fireEvent.click(screen.getByRole('button', { name: /more/ }));
+      expect(add).toHaveBeenCalledWith('pointerdown', expect.any(Function));
+      fireEvent.pointerDown(rowEl());
+      expect(rowEl()).toHaveAttribute('data-open');
+      fireEvent.pointerDown(document.body);
+      expect(rowEl()).not.toHaveAttribute('data-open');
+      expect(remove).toHaveBeenCalledWith('pointerdown', expect.any(Function));
+    });
   });
 });

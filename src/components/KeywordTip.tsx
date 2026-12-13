@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { KW, KW_HINT } from '../data/keywords';
 import { KeywordIcon } from './KeywordIcon';
@@ -16,24 +16,20 @@ const EDGE = 12;
  */
 export default function KeywordTip({ id, anchor, tipId }: { id: KeywordId; anchor: HTMLElement; tipId: string }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<CSSProperties>({ visibility: 'hidden' });
   useLayoutEffect(() => {
+    const tip = ref.current!;
     const r = anchor.getBoundingClientRect();
     const width = Math.min(WIDTH, window.innerWidth - 2 * EDGE);
-    const height = ref.current!.offsetHeight;
-    const above = r.top - GAP - height;
-    setPos({
-      top: above >= EDGE ? above : r.bottom + GAP,
-      left: Math.max(EDGE, Math.min(r.left + r.width / 2 - width / 2, window.innerWidth - width - EDGE)),
-      width,
-    });
+    const above = r.top - GAP - tip.offsetHeight;
+    tip.style.top = `${above >= EDGE ? above : r.bottom + GAP}px`;
+    tip.style.left = `${Math.max(EDGE, Math.min(r.left + r.width / 2 - width / 2, window.innerWidth - width - EDGE))}px`;
+    tip.style.width = `${width}px`;
   }, [anchor]);
   return createPortal(
     <div
       ref={ref}
       id={tipId}
       role="tooltip"
-      style={pos}
       className="pointer-events-none fixed z-1100 flex animate-pop-in items-center gap-2.5 rounded-[20px] border border-border bg-surface px-3.5 py-3 shadow-(--shadow-md)"
     >
       <span className="flex size-8 shrink-0 items-center justify-center rounded-control bg-blue-bg text-blue">

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { KeywordGroups } from '../components/FilterBar/FilterOptions';
@@ -20,6 +20,8 @@ function tiles() {
     </MemoryRouter>,
   );
 }
+
+afterEach(() => vi.restoreAllMocks());
 
 describe('a keyword tile’s tip', () => {
   it('has a one-line meaning for every keyword in a group', () => {
@@ -50,6 +52,47 @@ describe('a keyword tile’s tip', () => {
   it('stays closed when a finger touches without a tap leaving it open', () => {
     tiles();
     fireEvent.pointerEnter(screen.getByRole('button', { name: KW.social }), { pointerType: 'touch' });
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('closes on a tap that lands on another tile, but not on its own', () => {
+    tiles();
+    const tile = screen.getByRole('button', { name: KW.social });
+    fireEvent.click(tile);
+    fireEvent.pointerDown(tile);
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+    fireEvent.pointerDown(screen.getByRole('button', { name: KW.classic }));
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('stops listening for taps once it is closed', () => {
+    tiles();
+    const remove = vi.spyOn(document, 'removeEventListener');
+    const tile = screen.getByRole('button', { name: KW.social });
+    fireEvent.click(tile);
+    fireEvent.pointerDown(document.body);
+    expect(remove).toHaveBeenCalledWith('pointerdown', expect.any(Function));
+  });
+
+  it('stays open when a finger lifts off its tile', () => {
+    tiles();
+    const tile = screen.getByRole('button', { name: KW.social });
+    fireEvent.click(tile);
+    fireEvent.pointerLeave(tile, { pointerType: 'touch' });
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+  });
+
+  it('opens for the keyboard, only when the focus shows, and closes when it leaves', () => {
+    tiles();
+    const tile = screen.getByRole('button', { name: KW.social });
+    const matches = vi.spyOn(tile, 'matches').mockReturnValue(false);
+    fireEvent.focus(tile);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    matches.mockReturnValue(true);
+    fireEvent.focus(tile);
+    expect(matches).toHaveBeenCalledWith(':focus-visible');
+    expect(screen.getByRole('tooltip')).toHaveTextContent(KW_HINT.social);
+    fireEvent.blur(tile);
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 });
