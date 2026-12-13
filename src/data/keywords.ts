@@ -32,6 +32,30 @@ export const KW: Record<KeywordId, string> = {
   'quick-play': 'Quick',
 };
 
+/** One short line saying what each keyword means, shown in a tip on its filter tile. */
+export const KW_HINT: Record<KeywordId, string> = {
+  social: 'Played by talking',
+  bluffing: 'Lie, and spot the liar',
+  deduction: 'Work out the hidden answer',
+  strategy: 'Think several moves ahead',
+  negotiation: 'Make deals and trades',
+  abstract: 'Pure strategy, no story',
+  'deck-building': 'Build your deck as you play',
+  cooperative: 'Win or lose together',
+  team: 'Pairs or teams',
+  party: 'Big, loud groups',
+  adult: 'Grown-ups only',
+  active: 'Get up and move',
+  creative: 'Draw, build or invent',
+  'card-game': 'Mostly played with cards',
+  word: 'Words and letters',
+  family: 'Fine for all ages',
+  classic: 'A long-time favorite',
+  thematic: 'A story-driven world',
+  'hidden-roles': 'Secret identities',
+  'quick-play': 'Wraps up fast',
+};
+
 /**
  * The keywords in the labelled groups every picker and filter shows them in:
  * each keyword is in exactly one (a test holds that). The order is the order

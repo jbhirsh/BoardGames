@@ -5,10 +5,11 @@ import { MAX_PLAYERS } from '../../utils/playersPad';
 import { parseSearch } from '../../utils/searchQuery';
 import { KeywordIcon, TimeOptionIcon } from '../KeywordIcon';
 import { tapTargetClass } from '../sharedClasses';
+import KeywordTip from '../KeywordTip';
 import RadioOptions from './RadioOptions';
 import type { DurationFilter, KeywordId } from '../../data/types';
 import type { ReactNode } from 'react';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 
 // The filter bar's choices, drawn once for both homes: the dropdowns on a
 // wide screen, which close on a pick, and the phone's filter sheet, which
@@ -107,20 +108,47 @@ export function PlayersBox() {
   );
 }
 
-/** One tile: the keyword's icon above its name. */
+/**
+ * One tile: the keyword's icon above its name. A tip says what the keyword
+ * means: hover shows it with a mouse, a tap shows it (as well as choosing the
+ * keyword) until a tap elsewhere.
+ */
 function KeywordTile({ id }: { id: KeywordId }) {
   const { state, dispatch } = useFilter();
   const sel = state.keywords.has(id);
+  const tipId = useId();
+  const [tile, setTile] = useState<HTMLButtonElement | null>(null);
+  const [tip, setTip] = useState(false);
+  useEffect(() => {
+    if (!tip) return;
+    const away = (e: PointerEvent) => {
+      if (!tile?.contains(e.target as Node)) setTip(false);
+    };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [tip, tile]);
   return (
-    <button
-      type="button"
-      className={`flex min-h-11 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border px-1 py-2 text-[12px] [transition:background_0.12s,color_0.12s,border-color_0.12s] ${sel ? 'border-blue-tint/35 bg-blue-bg font-medium text-blue' : 'border-border bg-bg2 text-text2 hover:text-text'}`}
-      aria-pressed={sel}
-      onClick={() => dispatch({ type: 'TOGGLE_KEYWORD', payload: id })}
-    >
-      <KeywordIcon keyword={id} />
-      {KW[id]}
-    </button>
+    <>
+      <button
+        ref={setTile}
+        type="button"
+        className={`flex min-h-11 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border px-1 py-2 text-[12px] [transition:background_0.12s,color_0.12s,border-color_0.12s] ${sel ? 'border-blue-tint/35 bg-blue-bg font-medium text-blue' : 'border-border bg-bg2 text-text2 hover:text-text'}`}
+        aria-pressed={sel}
+        aria-describedby={tip ? tipId : undefined}
+        onPointerEnter={(e) => e.pointerType === 'mouse' && setTip(true)}
+        onPointerLeave={(e) => e.pointerType === 'mouse' && setTip(false)}
+        onFocus={(e) => e.currentTarget.matches(':focus-visible') && setTip(true)}
+        onBlur={() => setTip(false)}
+        onClick={() => {
+          dispatch({ type: 'TOGGLE_KEYWORD', payload: id });
+          setTip(true);
+        }}
+      >
+        <KeywordIcon keyword={id} />
+        {KW[id]}
+      </button>
+      {tip && tile && <KeywordTip id={id} anchor={tile} tipId={tipId} />}
+    </>
   );
 }
 
