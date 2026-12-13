@@ -26,25 +26,22 @@ interface Saved {
 const freshWon = (game: CategoryGameId, players: number): boolean[][] =>
   Array.from({ length: players }, () => Array<boolean>(CATEGORY_GAMES[game].categories.length).fill(false));
 
+const isNames = (v: unknown): v is string[] => Array.isArray(v) && v.every((n) => typeof n === 'string');
+
 function loadGame(game: CategoryGameId): Saved {
   const { minPlayers } = CATEGORY_GAMES[game];
   const fresh = { names: Array<string>(minPlayers).fill(''), won: freshWon(game, minPlayers), saved: false };
+  let saved: unknown;
   try {
-    const saved: unknown = JSON.parse(safeStorage.get(`gameroom:score:${game}`) ?? 'null');
-    // Anything but an object (a number, null) has no names, or throws here: both start fresh.
-    const { names, won, saved: past } = saved as Record<string, unknown>;
-    if (
-      !Array.isArray(names) ||
-      !names.every((n: unknown): n is string => typeof n === 'string') ||
-      !isCategoryTable(game, won) ||
-      won.length !== names.length ||
-      typeof past !== 'boolean'
-    )
-      return fresh;
-    return { names, won, saved: past };
+    saved = JSON.parse(safeStorage.get(`gameroom:score:${game}`) ?? 'null');
   } catch {
     return fresh;
   }
+  // Anything but an object (a number, null) has no names: it starts fresh.
+  const { names, won, saved: past } = (saved ?? {}) as Record<string, unknown>;
+  if (!isNames(names) || !isCategoryTable(game, won) || won.length !== names.length || typeof past !== 'boolean')
+    return fresh;
+  return { names, won, saved: past };
 }
 
 /**
