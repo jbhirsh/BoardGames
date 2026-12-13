@@ -25,6 +25,7 @@ export function isCategoryTable(game: CategoryGameId, v: unknown): v is boolean[
   if (!Array.isArray(v) || v.length < minPlayers || v.length > maxPlayers) return false;
   const rows: unknown[] = v;
   return rows.every(
-    (row) => Array.isArray(row) && row.length === categories.length && row.every((c) => typeof c === 'boolean'),
+    (row) =>
+      Array.isArray(row) && row.length === categories.length && row.every((c: unknown) => typeof c === 'boolean'),
   );
 }
