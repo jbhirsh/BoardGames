@@ -139,6 +139,12 @@ function KeywordTile({ id }: { id: KeywordId }) {
         onPointerLeave={(e) => e.pointerType === 'mouse' && setTip(false)}
         onFocus={(e) => e.currentTarget.matches(':focus-visible') && setTip(true)}
         onBlur={() => setTip(false)}
+        onKeyDown={(e) => {
+          if (tip && e.key === 'Escape') {
+            e.stopPropagation();
+            setTip(false);
+          }
+        }}
         onClick={() => {
           dispatch({ type: 'TOGGLE_KEYWORD', payload: id });
           setTip(true);
