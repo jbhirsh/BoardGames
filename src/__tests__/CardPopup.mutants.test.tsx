@@ -159,3 +159,32 @@ describe('CardPopup content', () => {
     expect(releaseScrollLock).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('CardPopup, turning its page', () => {
+  const body = () => document.querySelector<HTMLElement>('p.text-text2')!.parentElement!;
+  const hero = () => document.querySelector<HTMLElement>('.rules-title-row, [class*="grid-cols-[var(--corner-art)"]')!;
+
+  it('slides the text in from the side the page turned from, and not at all on opening', () => {
+    popup({ turn: 1 });
+    expect(body()).toHaveClass('animate-page-next');
+    expect(body()).not.toHaveClass('animate-page-prev');
+    expect(hero()).toHaveClass('animate-page-next');
+    cleanup();
+    popup({ turn: -1 });
+    expect(body()).toHaveClass('animate-page-prev');
+    expect(body()).not.toHaveClass('animate-page-next');
+    expect(hero()).toHaveClass('animate-page-prev');
+    cleanup();
+    popup({ turn: 0 });
+    expect(body().className).not.toContain('animate-page');
+    expect(hero().className).not.toContain('animate-page');
+    cleanup();
+    popup();
+    expect(body().className).not.toContain('animate-page');
+  });
+
+  it('draws no detail section when it has none', () => {
+    popup();
+    expect(document.querySelector('.detail-section')).toBeNull();
+  });
+});

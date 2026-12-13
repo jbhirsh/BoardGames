@@ -908,4 +908,23 @@ describe('the Who goes first page', () => {
     );
     expect(container.querySelector<HTMLElement>('.flex-col.gap-4[style]')!.style.minHeight).toBe('854px');
   });
+
+  it("offers Team on a Card Deck game's page only for the games played in partnerships", () => {
+    const columns = (url: string) => {
+      const { container, unmount } = render(
+        <MemoryRouter initialEntries={[url]}>
+          <Routes>
+            <Route path="/first/:slug" element={<FirstPlayerPage />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+      const picker = container.querySelector('.grid.items-center.gap-2')!.className;
+      unmount();
+      return picker.includes('grid-cols-3') ? 3 : 2;
+    };
+    expect(columns('/first/card-deck?game=euchre')).toBe(3);
+    expect(columns('/first/card-deck?game=hearts')).toBe(2);
+    expect(columns('/first/card-deck')).toBe(2);
+    expect(columns('/first/taboo')).toBe(3);
+  });
 });
