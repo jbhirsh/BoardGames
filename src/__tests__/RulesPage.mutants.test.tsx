@@ -56,8 +56,8 @@ describe('RulesPage, a game inside the deck', () => {
     expect(pop()).not.toBeNull();
     fireEvent.keyDown(pop()!, { key: 'Escape' });
     expect(pop()).toBeNull();
-    await router.navigate('/rules/card-deck/euchre');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Euchre' })).toBeInTheDocument();
+    await router.navigate('/rules/card-deck/crazy-eights');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Crazy Eights' })).toBeInTheDocument();
     expect(pop()).not.toBeNull();
   });
 

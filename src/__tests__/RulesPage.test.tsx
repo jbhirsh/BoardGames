@@ -1897,6 +1897,13 @@ describe("RulesPage's pieces", () => {
       expect(saved('card-deck')).toBeNull();
     });
 
+    it('asks nothing of a game that seats one count only, and sets up for it', () => {
+      renderAt('/rules/card-deck/euchre');
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Change:/ })).not.toBeInTheDocument();
+      expect(saved('card-deck.euchre')).toBeNull();
+    });
+
     it('lets each game keep its own count', () => {
       localStorage.setItem('gameroom:players:card-deck.hearts', JSON.stringify({ players: 3, part: null }));
       renderAt('/rules/card-deck/hearts');

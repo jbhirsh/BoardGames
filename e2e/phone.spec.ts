@@ -1172,8 +1172,8 @@ test('the Card Deck lists every game, and each game asks how many are playing in
   // The deck asks nothing: every game is listed.
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(page.getByRole('button', { name: /^Change:/ })).toBeHidden();
-  await page.getByRole('link', { name: /^Euchre/ }).tap();
-  await expect(page).toHaveURL(/\/rules\/card-deck\/euchre$/);
+  await page.getByRole('link', { name: /^Hearts/ }).tap();
+  await expect(page).toHaveURL(/\/rules\/card-deck\/hearts$/);
   const popup = page.getByRole('dialog', { name: 'How many are playing?' });
   // The game has no count yet, so its pop-up opens by itself, in the middle of the screen.
   await expect(popup).toBeVisible();
@@ -1185,12 +1185,19 @@ test('the Card Deck lists every game, and each game asks how many are playing in
   await expect(popup).toBeHidden();
   // The game keeps the count it was chosen with, shown under its title.
   await expect(page.getByRole('button', { name: 'Change: 4 players' })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1, name: 'Euchre' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Hearts' })).toBeVisible();
   await page.getByRole('link', { name: '← Card Deck' }).tap();
   await expect(page).toHaveURL(/\/rules\/card-deck$/);
   await expect(page.getByRole('button', { name: /^Change:/ })).toBeHidden();
   // The deck's Back goes home, not round again to the game it was left from.
   await page.getByRole('link', { name: /Back to The Game Room|^← Back$/ }).tap();
   await expect(page).toHaveURL(/\/rules\/card-deck$|\/$/);
-  await expect(page).not.toHaveURL(/euchre/);
+  await expect(page).not.toHaveURL(/hearts/);
+});
+
+test('a Card Deck game that seats one count only (Euchre, 4) asks nothing', async ({ page }) => {
+  await page.goto('/rules/card-deck/euchre');
+  await expect(page.getByRole('heading', { level: 1, name: 'Euchre' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('button', { name: /^Change:/ })).toBeHidden();
 });

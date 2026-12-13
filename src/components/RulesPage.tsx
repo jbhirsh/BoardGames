@@ -241,8 +241,11 @@ function RulesPageFor() {
   const deck = game !== undefined && isDeck(game.subgames);
   const deckGame = deck && part !== undefined ? game.subgames?.find((s) => s.slug === part) : undefined;
   const [deckCount, setDeckCount] = useTableCount(deckGame ? `${slug}.${part}` : null);
+  // A game that seats one count only (Euchre: 4) has nothing to ask.
+  const onlyCount = deckGame && deckGame.min === deckGame.max ? deckGame.min : null;
   const gameCount =
-    deckGame && deckCount !== null && deckCount >= deckGame.min && deckCount <= deckGame.max ? deckCount : null;
+    onlyCount ??
+    (deckGame && deckCount !== null && deckCount >= deckGame.min && deckCount <= deckGame.max ? deckCount : null);
   const [popup, setPopup] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const closePopup = () => {
@@ -536,7 +539,11 @@ function RulesPageFor() {
         title={deckGame ? deckGame.name : aloneBook ? book.name : game.name}
         desc={book.short}
         art={deckGame ? { name: deckGame.name, img: pageArt(game, deckGame) } : game}
-        afterTitle={deckGame ? <PlayersChange players={gameCount} onClick={() => setPopup(true)} /> : undefined}
+        afterTitle={
+          deckGame && onlyCount === null ? (
+            <PlayersChange players={gameCount} onClick={() => setPopup(true)} />
+          ) : undefined
+        }
         pills={
           <FactPills
             players={facts.players}
@@ -679,7 +686,7 @@ function RulesPageFor() {
         rulebookSaved={saved}
       />
       {wordCheckerOpen && <WordChecker />}
-      {deckGame && (popup || (gameCount === null && !dismissed)) && (
+      {deckGame && onlyCount === null && (popup || (gameCount === null && !dismissed)) && (
         <PlayersPopup
           counts={Array.from({ length: deckGame.max - deckGame.min + 1 }, (_, i) => deckGame.min + i)}
           players={gameCount}
