@@ -343,6 +343,24 @@ describe('PlayerScorePad: Clear', () => {
     expect(lit()).toEqual(['B']);
   });
 
+  it('names a player with no name by their seat, and trims a name padded with spaces', () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    save({ players: [player(1, '  A  ', '3'), player(2, '   ', '5'), player(3, '', '7')], active: 0, started: true });
+    render(<Pad />);
+    const clear = () => screen.getByRole('button', { name: /^Clear / });
+    expect(clear().textContent).toBe('Clear A');
+    fireEvent.click(clear());
+    expect(confirm).toHaveBeenLastCalledWith("Clear A's scores?");
+    fireEvent.click(card('Player 2'));
+    expect(clear().textContent).toBe('Clear Player 2');
+    fireEvent.click(clear());
+    expect(confirm).toHaveBeenLastCalledWith("Clear Player 2's scores?");
+    fireEvent.click(card('Player 3'));
+    expect(clear().textContent).toBe('Clear Player 3');
+    fireEvent.click(clear());
+    expect(confirm).toHaveBeenLastCalledWith("Clear Player 3's scores?");
+  });
+
   it('keeps every score when the question is refused', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(false);
     save({ players: [player(1, 'A', '3'), player(2, 'B', '5')], active: 1, started: true });

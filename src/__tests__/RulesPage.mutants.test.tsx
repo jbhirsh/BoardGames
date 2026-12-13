@@ -271,3 +271,46 @@ describe('RulesPage, the header’s buttons', () => {
     expect(setup()).toHaveAttribute('aria-expanded', 'false');
   });
 });
+
+describe('RulesPage, the way back kept across a version', () => {
+  const toCitiesAndKnights = () => {
+    const dots = within(screen.getByRole('group', { name: 'Versions' }));
+    fireEvent.click(dots.getByRole('button', { name: 'Cities & Knights' }));
+  };
+
+  it('keeps the tool page the rules were opened from', () => {
+    const { router } = renderRules({ pathname: '/rules/catan', state: { backTo: '/score/catan' } });
+    toCitiesAndKnights();
+    expect(router.state.location.pathname).toBe('/rules/catan/cities-and-knights');
+    expect(stateOf(router.state.location)).toEqual({ backTo: '/score/catan' });
+  });
+
+  it('carries no way back when the page was reached without one', () => {
+    const { router } = renderRules('/rules/catan');
+    toCitiesAndKnights();
+    expect(router.state.location.pathname).toBe('/rules/catan/cities-and-knights');
+    expect(stateOf(router.state.location)).toBeNull();
+  });
+});
+
+describe('RulesPage, the rules chat names what it is reading', () => {
+  const greeting = (url: string) => {
+    renderRules(url);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Rule Helper' })[0]!);
+    return screen.getByText(/^Hi! Ask me anything about the rules for /).textContent;
+  };
+
+  it('names a game inside the deck by its own name, not the deck’s', () => {
+    expect(greeting('/rules/card-deck/hearts')).toBe('Hi! Ask me anything about the rules for Hearts.');
+  });
+
+  it('names a version by its own label', () => {
+    expect(greeting('/rules/catan/cities-and-knights')).toBe(
+      'Hi! Ask me anything about the rules for Cities & Knights.',
+    );
+  });
+
+  it('names a game with no version open by its own name', () => {
+    expect(greeting('/rules/catan')).toBe('Hi! Ask me anything about the rules for Catan.');
+  });
+});

@@ -242,6 +242,28 @@ describe('the collection rules, edge by edge', () => {
     expect(players('2+', 2, 99)).toEqual([]);
   });
 
+  it('reads a card time with decimals whole, at the start and the end, and holds it to its unit', () => {
+    const dur = (d: string, minutes: number) => problemsOf('love-letter', (g) => Object.assign(g, { dur: d, minutes }));
+    // More than one decimal place is still one number, not a number and a stray digit.
+    expect(dur('1.55 hrs', 93)).toEqual([]);
+    expect(dur('1–1.55 hrs', 93)).toEqual([]);
+    expect(dur('1.25–1.5 hrs', 90)).toEqual([]);
+    // Hours start at an hour, minutes end below it.
+    expect(dur('1 hr', 60)).toEqual([]);
+    expect(dur('0.5 hrs', 30)).toEqual([
+      'love-letter: its time "0.5 hrs" is in hours from an hour up, and in minutes below',
+    ]);
+    expect(dur('59 min', 59)).toEqual([]);
+    for (const [label, minutes] of [
+      ['60 min', 60],
+      ['90 min', 90],
+    ] as const) {
+      expect(dur(label, minutes), label).toEqual([
+        `love-letter: its time "${label}" is in hours from an hour up, and in minutes below`,
+      ]);
+    }
+  });
+
   it('holds a single-count card to its most', () => {
     expect(problemsOf('love-letter', (g) => Object.assign(g, { players: '4', minPlayers: 4, maxPlayers: 4 }))).toEqual(
       [],

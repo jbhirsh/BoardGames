@@ -69,4 +69,16 @@ describe('PlayerNames: the − button', () => {
     expect(remove).toHaveClass('cursor-pointer', 'after:absolute');
     expect(remove.className).not.toContain('max-sm:after');
   });
+
+  it('leaves room for the − on the last box only, and only while it is drawn', () => {
+    const { rerender } = render(
+      <PlayerNames names={names} placeholder={placeholder} onRename={vi.fn()} onRemove={vi.fn()} />,
+    );
+    const [first, second, third] = screen.getAllByRole('textbox');
+    expect(first).not.toHaveClass('pr-10');
+    expect(second).not.toHaveClass('pr-10');
+    expect(third).toHaveClass('pr-10');
+    rerender(<PlayerNames names={names} placeholder={placeholder} onRename={vi.fn()} />);
+    for (const box of screen.getAllByRole('textbox')) expect(box).not.toHaveClass('pr-10');
+  });
 });

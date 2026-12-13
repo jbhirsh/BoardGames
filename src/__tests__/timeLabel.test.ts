@@ -19,9 +19,15 @@ describe('timeLabel', () => {
     expect(timeLabel(30, 90)).toBe('30–90 min');
     expect(timeLabel(45, 75)).toBe('45–75 min');
     expect(timeLabel(60, 75)).toBe('60–75 min');
+    expect(timeLabel(45, 120)).toBe('45–120 min');
     expect(timeLabel(60, 120)).toBe('1–2 hrs');
     expect(timeLabel(90, 150)).toBe('1.5–2.5 hrs');
     expect(timeLabel(60, 480)).toBe('1–8 hrs');
+  });
+
+  it('says the same for the API', () => {
+    expect(apiTimeLabel(45, 120)).toBe('45–120 min');
+    expect(apiTimeLabel(60, 120)).toBe('1–2 hrs');
   });
 
   it('says nothing for an unknown time, and a range that is not one is a single time', () => {

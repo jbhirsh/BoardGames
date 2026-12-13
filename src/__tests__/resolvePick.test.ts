@@ -65,6 +65,16 @@ describe('resolvePick', () => {
   });
 });
 
+describe('resolvePick with several named phrases', () => {
+  it('needs a game to carry every phrase the search named', () => {
+    // "party" splits the search into two phrases; "e" is in both games, "president" in one.
+    expect(resolvePick(deckGame, at({ search: 'president party e' }), first)).toEqual({
+      game: deckGame,
+      sub: presidentSub,
+    });
+  });
+});
+
 describe('pickFresh', () => {
   it('throws on an empty pool', () => {
     expect(() => pickFresh([], new Set())).toThrow('pool empty');

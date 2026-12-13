@@ -44,6 +44,11 @@ describe('minutesFrom', () => {
     expect(minutesFrom('1–8 hrs', 480)).toBe(60);
     expect(minutesFrom('1.5–2 hrs', 120)).toBe(90);
     expect(minutesFrom('about 30–45 min', 45)).toBe(45);
+    // A number with more than one decimal place is one number, and "hr" is hours too.
+    expect(minutesFrom('1.55–2 hrs', 120)).toBe(93);
+    expect(minutesFrom('1–2.55 hrs', 150)).toBe(60);
+    expect(minutesFrom('1–2.5 hrs', 150)).toBe(60);
+    expect(minutesFrom('1–2 hr', 120)).toBe(60);
     expect(minutesFrom('30–45 min or so', 99)).toBe(30);
     expect(minutesFrom('30x–45 min', 45)).toBe(45);
     expect(minutesFrom('30–x45 min', 45)).toBe(45);

@@ -626,6 +626,19 @@ describe('editGame', () => {
     });
   });
 
+  it('reads the short end of a stored label whole, decimals and "hr" included', async () => {
+    let n = 0;
+    const edit = async (dur: string, minutes: number, mins: number) => {
+      const id = `long-${++n}`;
+      await seed(db.db, { gameRows: [curated({ id, name: `Long ${n}`, bggId: 100 + n, dur, minutes })] });
+      return editedRow(deps(), { id, details: { mins } });
+    };
+    expect(await edit('1.55–2 hrs', 120, 150)).toMatchObject({ minutes: 150, dur: '93–150 min' });
+    expect(await edit('1–2.55 hrs', 153, 200)).toMatchObject({ minutes: 200, dur: '60–200 min' });
+    expect(await edit('1.5–2.5 hrs', 150, 180)).toMatchObject({ minutes: 180, dur: '1.5–3 hrs' });
+    expect(await edit('1–2 hr', 120, 180)).toMatchObject({ minutes: 180, dur: '1–3 hrs' });
+  });
+
   it('keeps an hours label when the sheet sends the times it was opened with', async () => {
     await seed(db.db, { gameRows: [curated({ id: 'long', name: 'Long', bggId: 1, dur: '1–8 hrs', minutes: 480 })] });
     expect(

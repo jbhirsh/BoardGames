@@ -24,6 +24,9 @@ describe('VoteHeart', () => {
     expect(container).toBeEmptyDOMElement();
     rerender(<VoteCount count={12} />);
     expect(container).toHaveTextContent('12');
+    expect(screen.getByText('votes')).toHaveClass('sr-only');
+    rerender(<VoteCount count={1} />);
+    expect(screen.getByText('vote')).toHaveClass('sr-only');
   });
 
   it('reads as voted once this viewer has voted', () => {
