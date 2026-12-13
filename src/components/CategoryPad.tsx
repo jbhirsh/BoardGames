@@ -26,7 +26,7 @@ interface Saved {
 const freshWon = (game: CategoryGameId, players: number): boolean[][] =>
   Array.from({ length: players }, () => Array<boolean>(CATEGORY_GAMES[game].categories.length).fill(false));
 
-const isNames = (v: unknown): v is string[] => Array.isArray(v) && v.every((n) => typeof n === 'string');
+const isNames = (v: unknown): v is string[] => Array.isArray(v) && v.every((n: unknown) => typeof n === 'string');
 
 function loadGame(game: CategoryGameId): Saved {
   const { minPlayers } = CATEGORY_GAMES[game];
