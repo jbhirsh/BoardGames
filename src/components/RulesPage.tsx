@@ -686,7 +686,7 @@ function RulesPageFor() {
         rulebookSaved={saved}
       />
       {wordCheckerOpen && <WordChecker />}
-      {deckGame && onlyCount === null && (popup || (gameCount === null && !dismissed)) && (
+      {deckGame && (popup || (gameCount === null && !dismissed)) && (
         <PlayersPopup
           counts={Array.from({ length: deckGame.max - deckGame.min + 1 }, (_, i) => deckGame.min + i)}
           players={gameCount}
