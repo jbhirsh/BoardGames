@@ -254,6 +254,14 @@ describe('the collection rules, edge by edge', () => {
       'love-letter: its time "0.5 hrs" is in hours from an hour up, and in minutes below',
     ]);
     expect(dur('59 min', 59)).toEqual([]);
+    // A time off the half hour, or a range starting under an hour, stays in minutes.
+    expect(dur('75 min', 75)).toEqual([]);
+    expect(dur('200 min', 200)).toEqual([]);
+    expect(dur('60–75 min', 75)).toEqual([]);
+    expect(dur('45–75 min', 75)).toEqual([]);
+    expect(dur('90–120 min', 120)).toEqual([
+      'love-letter: its time "90–120 min" is in hours from an hour up, and in minutes below',
+    ]);
     for (const [label, minutes] of [
       ['60 min', 60],
       ['90 min', 90],
