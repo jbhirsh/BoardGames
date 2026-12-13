@@ -46,7 +46,7 @@ interface Props {
    */
   pills?: ReactNode;
   keywords?: ReactNode;
-  /** The version pager's dots and arrows (PopupPager), in a strip at the header's foot. */
+  /** The version pager's dots and arrows (PopupPager), in a strip of their own: above the buttons on a phone, at the header's foot wide. */
   controls?: ReactNode;
   /** A full-width panel between the title row and the buttons (the table picker). */
   between?: ReactNode;
@@ -129,7 +129,7 @@ export default function PageHeader({
               stacked
                 ? 'group/art relative shrink-0'
                 : gameHeader
-                  ? 'group/art relative col-start-1 row-span-2 row-start-1 size-22 shrink-0 self-start sm:size-(--art) sm:self-center'
+                  ? 'group/art relative col-start-1 row-span-3 row-start-1 min-h-22 w-22 shrink-0 self-stretch sm:size-(--art) sm:self-center'
                   : artFrameClass
             }
             style={gameHeader ? ({ '--art': `${artSize}px` } as CSSProperties) : undefined}
@@ -170,27 +170,24 @@ export default function PageHeader({
               <p
                 className={
                   gameHeader
-                    ? `${pageDescClass} leading-[1.3]! max-sm:col-span-2 max-sm:row-start-4 sm:[text-box:trim-both_cap_alphabetic]`
+                    ? `${pageDescClass} leading-[1.3]! max-sm:col-start-2 max-sm:row-start-2 sm:[text-box:trim-both_cap_alphabetic]`
                     : pageDescClass
                 }
               >
                 {desc}
               </p>
               {pills && (
-                <div className="mt-2 max-sm:col-start-2 max-sm:row-start-2 max-sm:mt-0 max-sm:self-end">{pills}</div>
+                <div className="mt-2 max-sm:col-start-2 max-sm:row-start-3 max-sm:mt-0 max-sm:self-end">{pills}</div>
               )}
-              {keywords && <div className="mt-1 max-sm:col-span-2 max-sm:row-start-3 max-sm:mt-0">{keywords}</div>}
+              {keywords && <div className="mt-1 max-sm:col-span-2 max-sm:row-start-4 max-sm:mt-0">{keywords}</div>}
             </>
           )}
         </div>
         {between}
-        {gameHeader ? <div className="max-sm:col-span-2 max-sm:row-start-5 sm:contents">{children}</div> : children}
+        {gameHeader ? <div className="max-sm:col-span-2 max-sm:row-start-6 sm:contents">{children}</div> : children}
         {controls && (
-          <>
-            {controls}
-            {/* The version dots hang in the header's bottom edge (PopupPager); this keeps whatever is above them clear. Wide, the header is a wrapping row, so the strip is its own last row (its margin takes back the row gap) and sits under the keywords, not beside the buttons. */}
-            <div aria-hidden="true" className="col-span-full h-7 sm:-mt-5 sm:h-4 sm:w-full" />
-          </>
+          // The version dots and arrows (PopupPager) sit in a strip of their own: on a phone above the buttons, wide under the keywords, so neither covers a chip.
+          <div className="relative col-span-full h-9 max-sm:row-start-5 sm:-mt-2 sm:w-full">{controls}</div>
         )}
       </TintedHeader>
     </header>

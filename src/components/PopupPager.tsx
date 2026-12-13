@@ -8,12 +8,12 @@ const DOTS_SHOWN = 7;
 
 const label = (p: PagerControls, i: number) => (i === 0 ? p.name : (p.fitting[i - 1]?.name ?? ''));
 
-const arrowClass = `${tapTargetClass} absolute! bottom-0.5 z-5 grid size-8 cursor-pointer place-items-center rounded-full border border-on-fill/30 bg-text/55 text-on-fill backdrop-blur-[6px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-fill max-sm:hidden`;
+const arrowClass = `${tapTargetClass} absolute! bottom-0.5 z-5 grid size-8 cursor-pointer place-items-center rounded-full border border-on-fill/30 bg-black/55 text-on-fill backdrop-blur-[6px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-fill max-sm:hidden`;
 
 /**
  * The pop-up's version controls over its hero (CardPopup's `heroControls`):
  * an arrow on each side, the first page having no Previous, and the dots in
- * a faded pill, like the keyword chips', at the hero's foot. Each dot is
+ * a dark pill (dark in both themes, so it never reads as a light blob on the dark page), at the hero's foot. Each dot is
  * 8px inside a 44px-wide tap area. On a phone the arrows go: a swipe across the header, or a dot, turns the page. With more pages than fit, the dots are a
  * window that follows the page, so the chosen one never leaves the hero.
  * White over the art in both themes.
@@ -75,7 +75,7 @@ export default function PopupPager({ pager }: { pager: PagerControls }) {
       <div
         role="group"
         aria-label="Versions"
-        className="absolute bottom-1.5 left-1/2 h-6 -translate-x-1/2 overflow-hidden rounded-full border border-on-fill/30 bg-text/55 backdrop-blur-[6px]"
+        className="absolute bottom-1.5 left-1/2 h-6 -translate-x-1/2 overflow-hidden rounded-full border border-on-fill/30 bg-black/55 backdrop-blur-[6px]"
         style={{ ...HEADER_PILLS, width: shown * 44 + 2 }}
       >
         {/* Every dot sits on one track that glides under the pill, so a window of dots moves with the page rather than jumping. */}
