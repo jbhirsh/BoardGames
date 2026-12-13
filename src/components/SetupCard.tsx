@@ -23,19 +23,13 @@ function CountChips({
   onChoose: (n: number) => void;
 }) {
   return (
-    <div role="group" aria-label="Players" className="flex gap-2">
-      {counts.map((n) => (
-        <button
-          key={n}
-          type="button"
-          aria-pressed={n === players}
-          onClick={() => onChoose(n)}
-          className={`flex-1 ${choiceChipClass}`}
-        >
-          {n}
-        </button>
-      ))}
-    </div>
+    <Segmented
+      fill
+      label="Players"
+      value={String(players)}
+      onChange={(k) => onChoose(Number(k))}
+      items={counts.map((n) => ({ key: String(n), label: n }))}
+    />
   );
 }
 
