@@ -257,6 +257,34 @@ describe('RulesPage, the header’s buttons', () => {
     expect(screen.getByRole('button', { name: /setup/i })).toBeInTheDocument();
   });
 
+  it('lays out every control a plain or fixed-first-player game draws, Pick a player included', () => {
+    const azul = SHELF.find((g) => g.slug === 'azul')!;
+    for (const slug of ['azul-plain', 'seti']) {
+      const g: Game = { ...azul, slug };
+      renderRules(`/rules/${slug}`, [g]);
+      const toggle = screen.getByRole('button', { name: 'Rule Helper' });
+      const actions = toggle.parentElement as HTMLElement;
+      expect(actions.className, slug).toBe(headerActionsClass(actions.children.length));
+      cleanup();
+    }
+  });
+
+  it('opens the Rule Helper on a game with no setup card to close', () => {
+    const azul = SHELF.find((g) => g.slug === 'azul')!;
+    renderRules('/rules/azul-plain', [{ ...azul, slug: 'azul-plain' }]);
+    fireEvent.click(screen.getByRole('button', { name: 'Rule Helper' }));
+    expect(screen.getByRole('button', { name: 'Close Rule Helper' })).toBeInTheDocument();
+  });
+
+  it('gives the Setup button the focus a closing picker leaves, and takes nothing from a control that has it', () => {
+    renderRules('/rules/azul');
+    fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+    const helper = screen.getByRole('button', { name: 'Rule Helper' });
+    helper.focus();
+    fireEvent.click(within(screen.getByRole('group', { name: 'Players' })).getByRole('button', { name: '4' }));
+    expect(helper).toHaveFocus();
+  });
+
   it('closes the Rule Helper when the setup opens, and the setup when the Rule Helper opens', () => {
     renderRules('/rules/azul');
     const setup = () => screen.getByRole('button', { name: /^(Close )?setup$/i });
@@ -312,5 +340,36 @@ describe('RulesPage, the rules chat names what it is reading', () => {
 
   it('names a game with no version open by its own name', () => {
     expect(greeting('/rules/catan')).toBe('Hi! Ask me anything about the rules for Catan.');
+  });
+});
+
+describe('RulesPage, who starts in a deck game’s setup', () => {
+  const pickLinks = (game: string) => {
+    saveCount(`card-deck.${game}`, 4);
+    renderRules(`/rules/card-deck/${game}`);
+    fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+    return screen.queryAllByRole('link', { name: 'Pick a player' });
+  };
+
+  it('offers Pick a player where the rulebook names no leader, and not where it does', () => {
+    expect(pickLinks('go-fish')).toHaveLength(1);
+    cleanup();
+    for (const game of ['euchre', 'hearts', 'spades']) {
+      expect(pickLinks(game), game).toHaveLength(0);
+      cleanup();
+    }
+  });
+});
+
+describe('RulesPage, a game with one group of rulebooks', () => {
+  it('has no pager to turn between groups', () => {
+    const azul = SHELF.find((g) => g.slug === 'azul')!;
+    const one: Game = {
+      ...azul,
+      slug: 'azul-one-group',
+      moreRules: [{ slug: 'extra', label: 'Extra', pdf: '/rules/azul-one-group.extra.pdf' }],
+    };
+    renderRules('/rules/azul-one-group', [one]);
+    expect(screen.queryByRole('group', { name: 'Versions' })).toBeNull();
   });
 });
