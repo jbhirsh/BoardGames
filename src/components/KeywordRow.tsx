@@ -62,8 +62,7 @@ export default function KeywordRow({
   }
 
   useLayoutEffect(() => {
-    const row = rowRef.current;
-    if (!row) return;
+    const row = rowRef.current!;
     const fit = () => {
       // Where the pills share the row equally (from sm: up) each needs the widest label's room; below that each takes its own.
       const first = row.querySelector('[data-kw]');
@@ -93,7 +92,7 @@ export default function KeywordRow({
       };
       if (need(ordered.length) <= room) return setShown(ordered.length);
       let n = 0;
-      for (let k = 1; k <= ordered.length && MORE_WIDTH + GAP + need(k) <= room; k++) n = k;
+      for (let k = 1; MORE_WIDTH + GAP + need(k) <= room; k++) n = k;
       setShown(Math.max(n, 0));
     };
     fit();
@@ -104,10 +103,10 @@ export default function KeywordRow({
 
   // The bubble hangs from "+N" but never past the card's edge, which clips it: it narrows to the card, and slides right until it fits.
   useLayoutEffect(() => {
-    const row = rowRef.current;
-    const more = row?.querySelector<HTMLElement>('[data-more]');
-    const bubble = more?.querySelector<HTMLElement>('[data-bubble]');
-    if (!row || !more || !bubble) return;
+    const row = rowRef.current!;
+    const more = row.querySelector<HTMLElement>('[data-more]');
+    if (!more) return;
+    const bubble = more.querySelector<HTMLElement>('[data-bubble]')!;
     const place = () => {
       let clip: HTMLElement | null = row;
       do clip = clip.parentElement;
@@ -133,7 +132,7 @@ export default function KeywordRow({
   useEffect(() => {
     if (!open) return;
     const away = (e: Event) => {
-      if (!rowRef.current?.contains(e.target as Node)) setOpen(false);
+      if (!rowRef.current!.contains(e.target as Node)) setOpen(false);
     };
     document.addEventListener('pointerdown', away);
     return () => document.removeEventListener('pointerdown', away);
