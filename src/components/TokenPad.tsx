@@ -161,9 +161,9 @@ export default function TokenPad({ game }: { game: TokenGameId }) {
           {names.map((_, i) => {
             const lead = over && winners.includes(i);
             return (
-              <li key={i} className="flex items-center gap-2">
+              <li key={i} className="flex flex-wrap items-center gap-x-2">
                 <span
-                  className={`min-w-0 flex-1 translate-y-px text-[16px] font-semibold wrap-anywhere ${TEAM_TEXT[i % TEAM_TEXT.length]}`}
+                  className={`min-w-24 flex-1 translate-y-px text-[16px] font-semibold wrap-anywhere ${TEAM_TEXT[i % TEAM_TEXT.length]}`}
                 >
                   {shown[i]}
                 </span>
@@ -171,7 +171,7 @@ export default function TokenPad({ game }: { game: TokenGameId }) {
                   {lead && <ScoreIcon kind="winner" className="size-4.5 text-award-fg" />}
                 </span>
                 <span
-                  className="flex flex-none -translate-y-px"
+                  className="ml-auto flex flex-none -translate-y-px"
                   role="group"
                   aria-label={`${shown[i]} has ${tokens[i]} of ${target} tokens`}
                 >
@@ -179,7 +179,7 @@ export default function TokenPad({ game }: { game: TokenGameId }) {
                     <button
                       key={h}
                       type="button"
-                      className="inline-flex h-11 w-6 flex-none cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue"
+                      className="inline-flex size-11 flex-none cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue"
                       aria-label={`Set ${shown[i]} to ${h + 1} ${h === 0 ? 'token' : 'tokens'}`}
                       aria-pressed={h < tokens[i]}
                       onClick={() => setTo(i, tokens[i] === h + 1 ? h : h + 1)}
