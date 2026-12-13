@@ -38,7 +38,7 @@ test('Back from a rules page returns to the filtered list where it was left', as
   await expect(page).toHaveURL(/\/rules\/dominion\/intrigue$/);
 
   await noteScrolling(page);
-  await page.getByRole('link', { name: /Back/ }).click();
+  await page.getByRole('link', { name: /^← The Game Room$/ }).click();
 
   await expect(page).toHaveURL(/\/\?p=2$/);
   await expect(page.getByRole('button', { name: /^2 players/ })).toBeVisible();
@@ -74,7 +74,7 @@ test("Back from the picked game's rules returns to the list where it was", async
   await page.getByRole('dialog').getByRole('button', { name: 'View rules' }).click();
   await expect(page).toHaveURL(/\/rules\//);
 
-  await page.getByRole('link', { name: /Back/ }).click();
+  await page.getByRole('link', { name: /^← The Game Room$/ }).click();
 
   await expect(page).toHaveURL(/\/\?p=2$/);
   // Not the top of the list, which is where the open picker's pinned page
@@ -99,7 +99,7 @@ test('a press on Back that the page arrives during still goes back', async ({ pa
 
   // Pressed on the loading page's Back, let go once the page is in: one
   // link throughout (PageFrame), so the click reaches it.
-  const back = (await page.getByRole('link', { name: /Back/ }).boundingBox())!;
+  const back = (await page.getByRole('link', { name: /^← The Game Room$/ }).boundingBox())!;
   await page.mouse.move(back.x + back.width / 2, back.y + back.height / 2);
   await page.mouse.down();
   arrive();
@@ -141,7 +141,7 @@ test("the pop-up's Play opens the rules page, and Back returns to the list where
   await expect(page).toHaveURL(/\/rules\/pandemic$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Pandemic' })).toBeVisible();
 
-  await page.getByRole('link', { name: /Back/ }).click();
+  await page.getByRole('link', { name: /^← The Game Room$/ }).click();
 
   await expect(page).toHaveURL(/\/$/);
   // Where the list was left, not its top.
@@ -161,7 +161,7 @@ test("the list comes back where it was left by the browser's Back and the page's
 
   const goBacks: [string, () => Promise<unknown>][] = [
     ['browser', () => page.goBack()],
-    ['page', () => page.getByRole('link', { name: /Back/ }).click()],
+    ['page', () => page.getByRole('link', { name: /^← The Game Room$/ }).click()],
   ];
   for (const [by, goBack] of goBacks) {
     await test.step(`by the ${by}'s Back`, async () => {
@@ -199,7 +199,7 @@ test('Back from a rules page opened directly goes to the whole collection', asyn
   await page.goto('/?p=2');
   await page.goto('/rules/dominion');
 
-  await page.getByRole('link', { name: /Back/ }).click();
+  await page.getByRole('link', { name: /^← The Game Room$/ }).click();
 
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Our Game Room' })).toBeInViewport();

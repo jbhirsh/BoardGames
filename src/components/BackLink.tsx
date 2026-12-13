@@ -1,9 +1,11 @@
 import { Link, useLocation, useNavigate, type Location } from 'react-router';
 import { backToPage, cameFromDeck, cameFromList } from '../utils/fromList';
+import { useGames } from '../context/useGames';
+import { findGame } from '../utils/subPages';
 import { tapTargetClass } from './sharedClasses';
 
 /**
- * "Back to The Game Room" on every sub-page. Reached from the list (a link
+ * "← The Game Room" on every sub-page (always the parent's name). Reached from the list (a link
  * there carries FROM_LIST), a plain click goes back in history, so the
  * filters (in the URL) and the scroll position (ScrollRestoration) come
  * back with it; the installed app has no browser Back to do that. Reached
@@ -28,6 +30,9 @@ export default function BackLink({ to = '/', label = 'The Game Room' }: { to?: s
   // A game's tool (who starts, the timer, the score pad) opened from its rules page goes back to that page.
   const backTo = to === '/' ? (backToPage(location.state) ?? toolGamePage(location.pathname)) : undefined;
   const navigate = useNavigate();
+  const games = useGames();
+  // A tool page names the game it goes back to; before the games are in, it just says Back.
+  const toolGame = findGame(games, backTo?.match(/^\/rules\/([^/]+)/)?.[1]);
 
   return (
     <Link
@@ -56,7 +61,7 @@ export default function BackLink({ to = '/', label = 'The Game Room' }: { to?: s
         navigate(-1);
       }}
     >
-      &larr; {to !== '/' ? label : backTo === undefined ? `Back to ${label}` : 'Back'}
+      &larr; {backTo === undefined ? label : (toolGame?.name ?? 'Back')}
     </Link>
   );
 }

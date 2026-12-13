@@ -245,7 +245,7 @@ const toggleFor = (name: string) =>
   screen.getByRole('button', {
     name: (label) => label === `More about ${name}` || label === `More about ${name}`,
   });
-const back = () => screen.getByRole('link', { name: /Back to The Game Room/ });
+const back = () => screen.getByRole('link', { name: /^← The Game Room$/ });
 
 describe('ListView open row through a round trip', () => {
   it('starts with no row open on a fresh visit', () => {

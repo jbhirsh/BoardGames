@@ -56,7 +56,7 @@ function page(games: Partial<GamesData>, path: string) {
   );
 }
 
-const back = () => screen.queryByRole('link', { name: /Back to The Game Room/ });
+const back = () => screen.queryByRole('link', { name: /^← The Game Room$/ });
 
 describe('the home page without the collection', () => {
   afterEach(() => vi.unstubAllGlobals());
