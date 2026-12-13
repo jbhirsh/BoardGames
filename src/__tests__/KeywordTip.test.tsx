@@ -40,6 +40,22 @@ describe('a keyword tile’s tip', () => {
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
+  it('closes on Escape without closing what is behind it', () => {
+    tiles();
+    const tile = screen.getByRole('button', { name: KW.social });
+    fireEvent.click(tile);
+    const behind = vi.fn();
+    document.addEventListener('keydown', behind);
+    fireEvent.keyDown(tile, { key: 'Enter' });
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+    fireEvent.keyDown(tile, { key: 'Escape' });
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    expect(behind).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(tile, { key: 'Escape' });
+    expect(behind).toHaveBeenCalledTimes(2);
+    document.removeEventListener('keydown', behind);
+  });
+
   it('opens on a mouse hover and closes when the mouse leaves', () => {
     tiles();
     const tile = screen.getByRole('button', { name: KW.social });

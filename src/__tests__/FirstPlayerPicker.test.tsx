@@ -133,6 +133,8 @@ describe('the three dropdown buttons', () => {
     render(<FirstPlayerPicker rule={{ rule: 'Team Glad goes first.', page: 1, within: 'Team Glad' }} />);
     expect(screen.queryByRole('button', { name: /Who:/ })).not.toBeInTheDocument();
     press(/4 players on the team\. Change/);
+    expect(screen.getByRole('list', { name: 'Names' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add player' })).toBeInTheDocument();
     expect(screen.queryByText('Teams')).not.toBeInTheDocument();
   });
 });
