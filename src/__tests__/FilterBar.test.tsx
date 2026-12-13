@@ -103,10 +103,10 @@ describe('Time menu', () => {
 });
 
 describe('Players box', () => {
-  it('hides its grey Any while focused, so the cursor is not drawn over it, and keeps the system keypad away, for the pad of its own', () => {
+  it('keeps its grey Any visible while focused, and keeps the system keypad away, for the pad of its own', () => {
     renderFilterBar();
     const box = screen.getByRole('textbox', { name: 'Number of players' });
-    expect(box.className).toContain('focus:placeholder:text-transparent');
+    expect(box.className).not.toContain('text-transparent');
     expect(box).toHaveAttribute('inputmode', 'none');
   });
 
