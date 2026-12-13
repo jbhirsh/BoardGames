@@ -177,6 +177,29 @@ describe("a game's further rulebooks", () => {
   });
 });
 
+describe('a deck, whatever else the game has', () => {
+  it("sends a deck game only its own part, never the game's further rulebooks", () => {
+    const deck: Game = {
+      ...quickGame,
+      moreRules: [{ slug: 'g2', label: 'Game 2', pdf: '/rules/quick-game.g2.pdf' }],
+      subgames: [
+        sub({ slug: 'speed', rules: '/rules/quick-game.speed.pdf' }),
+        sub({ slug: 'golf', rules: '/rules/quick-game.golf.pdf' }),
+      ],
+    };
+    const speed = rulebooks(deck).find((b) => b.part === 'speed')!;
+    expect(chatParts(deck, speed)).toEqual(['speed']);
+    expect(chatScope(deck, speed)).toBe(`Reading: ${speed.label}.`);
+  });
+
+  it("names the game's own rulebook for a deck overview when it is the only one", () => {
+    const deck: Game = { ...quickGame, subgames: [sub({ slug: 'speed' }), sub({ slug: 'golf' })] };
+    const books = rulebooks(deck);
+    expect(books).toHaveLength(1);
+    expect(chatScope(deck, books[0])).toBe('Reading: Quick Game Rulebook.');
+  });
+});
+
 describe("an add-on's further rulebooks", () => {
   const more = [{ slug: 'game-2', label: 'Game 2', pdf: '/rules/quick-game.game-2.pdf' }];
   const box = sub({

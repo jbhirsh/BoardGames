@@ -49,6 +49,36 @@ describe('parseSearch', () => {
   });
 });
 
+describe('parseSearch edges', () => {
+  it('ends the words before a count and unit as a phrase of their own', () => {
+    expect(parseSearch('catan 4 players dominion')).toMatchObject({ phrases: ['catan', 'dominion'], players: 4 });
+    expect(parseSearch('catan 30 min dominion')).toMatchObject({ phrases: ['catan', 'dominion'], mins: 30 });
+    expect(parseSearch('catan for 4 dominion')).toMatchObject({ phrases: ['catan', 'dominion'], players: 4 });
+    expect(parseSearch('catan party dominion')).toMatchObject({ phrases: ['catan', 'dominion'] });
+  });
+
+  it('sets only the part a unit names', () => {
+    expect(parseSearch('4 players').mins).toBe(0);
+    expect(parseSearch('30 min').players).toBe(0);
+    expect(parseSearch('for 4').mins).toBe(0);
+  });
+
+  it('reads "for" and a bare count as a player count from 1 to the most a pad seats', () => {
+    expect(parseSearch('for 1')).toMatchObject({ players: 1, chips: [{ kind: 'players', label: '1 player' }] });
+    expect(parseSearch('for 4').chips).toEqual([{ kind: 'players', label: '4 players' }]);
+    expect(parseSearch('for 99')).toMatchObject({ players: 99, chips: [{ kind: 'players', label: '99 players' }] });
+    for (const q of ['for 0', 'for 100']) {
+      expect(parseSearch(q), q).toMatchObject({ players: 0, phrases: [q], chips: [] });
+    }
+  });
+
+  it('lists a keyword typed twice once, with a chip for each', () => {
+    const p = parseSearch('party party');
+    expect(p.keywords).toEqual(['party']);
+    expect(p.chips).toHaveLength(2);
+  });
+});
+
 describe('searching by what the parser understood', () => {
   it('finds games by keyword', () => {
     expect(names('family')).toEqual(['Quick Game']);

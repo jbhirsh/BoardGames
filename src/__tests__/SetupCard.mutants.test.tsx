@@ -90,6 +90,20 @@ describe('SetupCard lines', () => {
   });
 });
 
+describe('SetupCard page chips', () => {
+  it('draws a page chip only for a line that has a page in a rulebook the game has', () => {
+    const noPage: SetupLine = { id: 'n', text: ['No page.'], quote: 'q' };
+    const strayBook = line('s', ['Stray book.'], 'nowhere');
+    const setup = state({ lines: [line('a', ['Paged.']), noPage, strayBook] });
+    view({ setup });
+    expect(screen.getAllByRole('checkbox')).toHaveLength(3);
+    const chips = screen.getAllByRole('link');
+    expect(chips).toHaveLength(1);
+    expect(chips[0]).toHaveAttribute('href', '/g.pdf#page=3');
+    expect(chips[0]).toHaveTextContent('p.3');
+  });
+});
+
 describe('SetupCard a line with Pick a player', () => {
   const picky = () =>
     state({ lines: [line('p', ['Then ', { pick: 'Pick a player' }, ' to start ', { n: '2' }, '.'])] });
