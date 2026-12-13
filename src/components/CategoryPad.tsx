@@ -35,9 +35,9 @@ function loadGame(game: CategoryGameId): Saved {
   try {
     saved = JSON.parse(safeStorage.get(`gameroom:score:${game}`) ?? 'null');
   } catch {
-    return fresh;
+    // Unreadable text is left as nothing, and nothing has no names, so the checks below start fresh.
   }
-  // Anything but an object (a number, null) has no names: it starts fresh.
+  // Anything but an object (nothing, a number, null) has no names: it starts fresh.
   const { names, won, saved: past } = (saved ?? {}) as Record<string, unknown>;
   if (!isNames(names) || !isCategoryTable(game, won) || won.length !== names.length || typeof past !== 'boolean')
     return fresh;
