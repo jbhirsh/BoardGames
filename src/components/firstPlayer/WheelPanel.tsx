@@ -5,7 +5,7 @@ import { spin, spinEase, spinMs, splitTeams } from '../../utils/firstPlayer';
 import { Link } from 'react-router';
 import { compactMainClass, compactQuietClass } from '../formClasses';
 import { ClockIcon } from '../TimerIcons';
-import { panelClass } from '../timerClasses';
+import { panelClass, timerMainClass } from '../timerClasses';
 import Confetti from './Confetti';
 import { resultWords, teamClass, teamInkClass, teamName, type PanelProps } from './panelTypes';
 
@@ -93,6 +93,7 @@ export default function WheelPanel({ players, teams, sound, random, timerHref, n
   const small = players > 12;
   let words = '';
   if (winner !== null) words = resultWords(winner, split ? split[winner]! : null, names, teamNames);
+  const afterPick = winner !== null && timerHref !== undefined;
   return (
     <>
       <div className={`${panelClass} justify-center gap-4`}>
@@ -153,16 +154,17 @@ export default function WheelPanel({ players, teams, sound, random, timerHref, n
         <b className="flex h-6 items-center justify-center text-center text-[16px]" role="status">
           {words}
         </b>
+        {/* Before a pick, Spin is the panel's one full-size button; after it, a game with a timer gets the compact pair. */}
         <div className="flex items-center justify-center gap-3">
           <button
             type="button"
-            className={winner !== null && timerHref ? compactQuietClass : compactMainClass}
+            className={afterPick ? compactQuietClass : timerMainClass}
             onClick={go}
             disabled={spinning}
           >
-            {spinning ? 'Spinning…' : winner !== null && timerHref ? 'Spin again' : 'Spin'}
+            {spinning ? 'Spinning…' : afterPick ? 'Spin again' : 'Spin'}
           </button>
-          {winner !== null && timerHref && (
+          {afterPick && (
             <Link to={timerHref} className={compactMainClass}>
               <ClockIcon /> Start the timer
             </Link>

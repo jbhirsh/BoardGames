@@ -98,9 +98,9 @@ describe('PageHeader', () => {
     expect(row()).toHaveClass('mx-auto', 'max-w-110');
   });
 
-  it('places a game header’s line across both columns of the phone grid, keeping its own classes', () => {
+  it('places a game header’s line beside the art on the phone grid, under the title, keeping its own classes', () => {
     renderRouted(<PageHeader title="Catan" desc="Trade and build" art={CATAN} pills={<span>2–4</span>} />);
     const desc = screen.getByText('Trade and build');
-    expect(desc).toHaveClass('text-text2', 'max-sm:col-span-2', 'max-sm:row-start-4');
+    expect(desc).toHaveClass('text-text2', 'max-sm:col-start-2', 'max-sm:row-start-2');
   });
 });

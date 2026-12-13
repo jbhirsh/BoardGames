@@ -181,9 +181,12 @@ describe('the Start the timer link', () => {
     );
     expect(screen.queryByRole('link', { name: /Start the timer/ })).not.toBeInTheDocument();
     expect(isMain(screen.getByRole('button', { name: 'Spin' }))).toBe(true);
+    // Before a pick Spin is the full-size button; the pair after it is compact.
+    expect(screen.getByRole('button', { name: 'Spin' })).toHaveClass('h-16', 'w-full');
     fireEvent.click(screen.getByRole('button', { name: 'Spin' }));
     expect(screen.getByRole('link', { name: /Start the timer/ })).toHaveAttribute('href', '/timer/mysterium');
     expect(isQuiet(screen.getByRole('button', { name: 'Spin again' }))).toBe(true);
+    expect(screen.getByRole('button', { name: 'Spin again' })).toHaveClass('h-8');
     expect(screen.queryByRole('button', { name: 'Spin' })).not.toBeInTheDocument();
   });
 

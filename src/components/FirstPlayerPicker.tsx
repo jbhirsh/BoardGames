@@ -183,7 +183,7 @@ export default function FirstPlayerPicker({
             </span>
           }
           align="right"
-          width="w-72 gap-2 p-3"
+          width="w-72 gap-2 p-3 sm:w-full"
           fill
         >
           {() => (
