@@ -103,10 +103,9 @@ export default function CardPopup({
   // The native scrollbar would meet the rounded corners, so it is hidden and
   // the sheet draws a thin one inset from them, ending above the foot bar.
   useEffect(() => {
-    const sc = scrollRef.current;
-    const th = thumbRef.current;
-    const tr = trackRef.current;
-    if (!sc || !th || !tr) return;
+    const sc = scrollRef.current!;
+    const th = thumbRef.current!;
+    const tr = trackRef.current!;
     const draw = () => {
       const { scrollTop, scrollHeight, clientHeight } = sc;
       const bar = sc.querySelector<HTMLElement>('[data-sheet-foot]')?.offsetHeight ?? 0;
@@ -140,7 +139,7 @@ export default function CardPopup({
       // The page behind is locked, so a wheel over the dimmed area scrolls the sheet.
       onWheel={(e) => {
         const sc = scrollRef.current;
-        if (sc && !panelRef.current?.contains(e.target as Node)) sc.scrollBy({ top: e.deltaY });
+        if (sc && !panelRef.current!.contains(e.target as Node)) sc.scrollBy({ top: e.deltaY });
       }}
     >
       <Backdrop onClick={animClose} />
