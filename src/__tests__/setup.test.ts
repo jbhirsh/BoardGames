@@ -266,9 +266,9 @@ describe('the setup cards', () => {
         expect.arrayContaining(['variable-board', 'starting-pieces-experienced']),
       );
     }
-    expect(said(linesOf('catan', 6, true).find((l) => l.id === 'special-cards')!)).toContain('(either desert)');
-    expect(said(linesOf('catan', 6).find((l) => l.id === 'special-cards')!)).not.toContain('either');
-    expect(said(linesOf('catan', 4, true).find((l) => l.id === 'special-cards')!)).not.toContain('either');
+    expect(said(linesOf('catan', 6, true).find((l) => l.id.startsWith('special-cards'))!)).toContain('(either desert)');
+    expect(said(linesOf('catan', 6).find((l) => l.id.startsWith('special-cards'))!)).not.toContain('either');
+    expect(said(linesOf('catan', 4, true).find((l) => l.id.startsWith('special-cards'))!)).not.toContain('either');
   });
 
   it('give Pandemic four Epidemic cards to new players, five or six to experienced ones', () => {

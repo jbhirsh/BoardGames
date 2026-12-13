@@ -323,7 +323,11 @@ const catan: SetupCard = {
     ),
     line(
       'special-cards',
-      `Put the Longest Road and Largest Army cards and the dice by the board; the robber goes on the desert${n >= 5 && experienced ? ' (either desert)' : ''}.`,
+      [
+        'Put the Longest Road and Largest Army cards and the dice by the board; the robber goes on the desert',
+        ...(n >= 5 && experienced ? [{ n: ' (either desert)' }] : []),
+        '.',
+      ],
       12,
       'Place the 2 special cards and the dice beside the board. Place the robber in the desert.',
     ),

@@ -25,7 +25,7 @@ import PopupPager from './PopupPager';
 import { FactPills, KeywordsLine } from './HeaderFacts';
 import DifficultyMeta from './DifficultyMeta';
 import { difficultyOf } from '../utils/difficulty';
-import { setupCardFor, type SetupLine } from '../data/setup';
+import { countMatters, setupCardFor, type SetupLine } from '../data/setup';
 import { findGame } from '../utils/subPages';
 import { rulebooks, rulebookPath, chatParts, chatScope, citedPageParam, starterQuestions } from '../utils/rulebooks';
 import { citationsIn, citedPage, linkCitations, mentionedRulebooks } from '../utils/citations';
@@ -631,7 +631,7 @@ function RulesPageFor() {
           readerFailed={failed}
           fixedCount={deckGame !== undefined}
           deckCount={
-            deckGame && onlyCount === null
+            deckGame && countMatters(setupHere.card)
               ? {
                   counts: Array.from({ length: deckGame.max - deckGame.min + 1 }, (_, i) => deckGame.min + i),
                   players: gameCount,
@@ -687,7 +687,7 @@ function RulesPageFor() {
         rulebookSaved={saved}
       />
       {wordCheckerOpen && <WordChecker />}
-      {deckGame && gameCount === null && !dismissed && (
+      {deckGame && gameCount === null && !dismissed && setup && countMatters(setup.card) && (
         <PlayersPopup
           counts={Array.from({ length: deckGame.max - deckGame.min + 1 }, (_, i) => deckGame.min + i)}
           players={gameCount}
