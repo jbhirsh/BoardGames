@@ -239,7 +239,7 @@ function RulesPageFor() {
   const filterPlayers = useItemFilter().players;
   // A game inside a deck is set by its own count, kept here (the deck's overview chooses it for the game, or it is asked for in a pop-up).
   const deck = game !== undefined && isDeck(game.subgames);
-  const deckGame = deck && part !== undefined ? game.subgames?.find((s) => s.slug === part) : undefined;
+  const deckGame = deck ? game.subgames!.find((s) => s.slug === part) : undefined;
   const [deckCount, setDeckCount] = useTableCount(deckGame ? `${slug}.${part}` : null);
   // A game that seats one count only (Euchre: 4) has nothing to ask.
   const onlyCount = deckGame && deckGame.min === deckGame.max ? deckGame.min : null;
@@ -253,7 +253,7 @@ function RulesPageFor() {
     setDismissed(true);
   };
   // The game's setup card, for the saved table's count, else the player filter's (null for a game with none). A version with a card of its own has it on its tab (Cities & Knights).
-  const ownCard = part !== undefined && setupCardFor(`${slug}.${part}`) !== undefined;
+  const ownCard = setupCardFor(`${slug}.${part}`) !== undefined;
   const [chatOpen, setChatOpen] = useState(false);
   const setup = useSetupCard(ownCard ? `${slug}.${part}` : (slug ?? ''), deckGame ? (gameCount ?? 0) : filterPlayers);
   // The count picker swapping for the list, or the card closing, unmounts the
@@ -465,7 +465,7 @@ function RulesPageFor() {
   // A version with a rulebook of its own (Cities & Knights) is played with its
   // own tutorial, and with its own setup card or none (never the base game's).
   const aloneBook = versioned && book.kind !== undefined && book.kind !== 'extension';
-  const tutorial = aloneBook ? game.subgames?.find((s) => s.slug === book.part)?.yt || game.yt : game.yt;
+  const tutorial = aloneBook ? game.subgames!.find((s) => s.slug === book.part)!.yt || game.yt : game.yt;
   // The setup card and the assistant are never open together: opening one closes the other, and the ticks stay saved.
   const setupHere =
     aloneBook && !ownCard
@@ -473,16 +473,16 @@ function RulesPageFor() {
       : setup && {
           ...setup,
           toggle: () => {
-            if (!setup.open) setChatOpen(false);
+            setChatOpen(false);
             setup.toggle();
           },
         };
   const toggleChat = () => {
-    if (!chatOpen) setup?.close();
+    setup?.close();
     setChatOpen(!chatOpen);
   };
   // The header's facts are the game's, or those of the game inside it the page is turned to.
-  const sub = part === undefined ? undefined : game.subgames?.find((s) => s.slug === part);
+  const sub = game.subgames?.find((s) => s.slug === part);
   const facts = sub ?? game;
   const headerButtonCount =
     [
