@@ -122,7 +122,7 @@ function KeywordTile({ id }: { id: KeywordId }) {
   useEffect(() => {
     if (!tip) return;
     const away = (e: PointerEvent) => {
-      if (!tile?.contains(e.target as Node)) setTip(false);
+      if (!tile!.contains(e.target as Node)) setTip(false);
     };
     document.addEventListener('pointerdown', away);
     return () => document.removeEventListener('pointerdown', away);
