@@ -412,14 +412,15 @@ describe('ScoreCalculatorPage', () => {
     expect(screen.getByText('= 10 VP')).toBeInTheDocument();
   });
 
-  it("puts a box's unit inside it, and a converted field's points on its label line", () => {
+  it("puts a box's unit inside it, and a converted field's points beside its box", () => {
     const { container } = renderPage();
     const box = (name: string) => screen.getByRole('spinbutton', { name });
     const unitIn = (input: HTMLElement) => input.parentElement!.querySelector('.sc-unit');
     expect(unitIn(box('Wonder'))).toHaveTextContent('VP');
     expect(unitIn(box('Treasury'))).toHaveTextContent('coins');
-    // Treasury's points sit in its label, beside the name, yet out of the box's name.
-    expect((box('Treasury') as HTMLInputElement).labels![0]).toHaveTextContent('Treasury= 0 VP');
+    // Treasury's points sit at the right, beside the box, as Science's do, yet out of the box's name.
+    expect((box('Treasury') as HTMLInputElement).labels![0]).toHaveTextContent(/^Treasury$/);
+    expect(container.querySelector('#sc-coins-vp')).toHaveTextContent('= 0 VP');
     // The icons say which symbol, so no unit is said; the points are at the row's right.
     for (const name of ['tablets', 'compasses', 'gears']) expect(unitIn(box(name))).toBeNull();
     const scienceVP = container.querySelector('.sc-science-section > #sc-science-vp');

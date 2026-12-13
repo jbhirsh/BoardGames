@@ -1926,7 +1926,6 @@ describe("RulesPage's pieces", () => {
     const saved = (key: string) => JSON.parse(localStorage.getItem(`gameroom:players:${key}`) ?? 'null') as unknown;
     const pick = (n: number) => {
       fireEvent.click(within(pop()).getByRole('button', { name: String(n) }));
-      fireEvent.click(within(pop()).getByRole('button', { name: 'Save' }));
     };
 
     it('lists every game and asks no count of its own: each game asks when it opens', () => {
@@ -1947,6 +1946,9 @@ describe("RulesPage's pieces", () => {
     it('lets each game keep its own count', () => {
       localStorage.setItem('gameroom:players:card-deck.hearts', JSON.stringify({ players: 3, part: null }));
       renderAt('/rules/card-deck/hearts');
+      // The count's control is the first thing in Setup, not in the header.
+      expect(screen.queryByRole('button', { name: /^Change:/ })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
       expect(screen.getByRole('button', { name: 'Change: 3 players' })).toBeInTheDocument();
       expect(saved('card-deck.euchre')).toBeNull();
     });

@@ -42,7 +42,7 @@ export default function PlayerNames({ names, placeholder, label = placeholder, o
               type="button"
               aria-label="Remove player"
               onClick={() => onRemove(last)}
-              className={`absolute top-1/2 right-2 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-bg2 text-[16px] leading-none text-text2 after:absolute after:inset-[min(0px,calc(50%-22px))] after:content-[''] can-hover:hover:bg-bg3 can-hover:hover:text-text`}
+              className={`absolute top-1/2 right-1.5 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-bg2 text-[16px] leading-none text-text2 after:absolute after:inset-[min(0px,calc(50%-22px))] after:content-[''] can-hover:hover:bg-bg3 can-hover:hover:text-text`}
             >
               −
             </button>

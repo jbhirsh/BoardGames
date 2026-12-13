@@ -1,4 +1,4 @@
-// How to get to the Card Deck's games, from the home page, on a phone: open it, say how many are playing, pick a game.
+// How to get to the Card Deck's games, from the home page, on a phone: open it, pick a game, say how many are playing, open its Setup.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/flow-card-deck-phone.ts
 //
@@ -10,13 +10,13 @@ export default flow(
   'phone',
   [
     ...toGame('Card Deck'),
+    { tap: [(p) => p.getByRole('link', { name: /^Hearts/ })] },
     {
       tap: [
         (p) => p.getByRole('dialog', { name: 'How many are playing?' }).getByRole('button', { name: '4', exact: true }),
       ],
     },
-    { tap: [(p) => p.getByRole('dialog', { name: 'How many are playing?' }).getByRole('button', { name: 'Save' })] },
-    { tap: [(p) => p.getByRole('link', { name: /^Hearts/ })] },
+    { tap: [(p) => p.getByRole('button', { name: 'Setup' })] },
   ],
   [(p) => p.getByRole('button', { name: 'Change: 4 players' })],
 );

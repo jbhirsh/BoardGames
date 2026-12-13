@@ -1457,6 +1457,7 @@ group('MORE', [
     open: async (page) => {
       await saveCount(page, 'card-deck.hearts', 4);
       await page.goto('/rules/card-deck/hearts');
+      await page.getByRole('button', { name: 'Setup' }).click();
       await expect(page.getByRole('button', { name: 'Change: 4 players' })).toBeVisible();
       await firstPageDrawn(page);
     },
