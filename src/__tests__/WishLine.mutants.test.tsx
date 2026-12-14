@@ -54,15 +54,8 @@ describe('WishLine, its facts column', () => {
   const unfinished: WishlistItem = { ...bare, players: '', dur: '', short: 'The pitch, in one line.' };
   const metaLine = () => document.querySelector('p.line-meta') as HTMLElement;
 
-  it('shows the votes in place of the pitch when they are all there is to say', () => {
+  it('shows the pitch when there are no players or time, whatever the votes', () => {
     renderLine(unfinished, 3);
-    expect(metaLine()).toHaveTextContent('3');
-    expect(screen.getByText('votes')).toBeInTheDocument();
-    expect(metaLine()).not.toHaveTextContent('The pitch, in one line.');
-  });
-
-  it('falls back to the pitch when there are no votes, players or time', () => {
-    renderLine(unfinished, 0);
     expect(metaLine()).toHaveTextContent('The pitch, in one line.');
   });
 });
