@@ -53,7 +53,7 @@ const done = () => undefined;
  * and honours the server asks BGG for itself.
  */
 const storedDetails = (d: PreviewDetails) => ({
-  bggId: d.bggId,
+  bggId: d.rpg ? undefined : d.bggId,
   year: d.year,
   min: d.min,
   max: d.max,
@@ -134,6 +134,7 @@ const shown = (details: GameShownFragment): PreviewDetails => ({
   img: details.img ?? undefined,
   weight: details.weight ?? undefined,
   summary: details.summary ?? undefined,
+  rpg: details.rpg ?? undefined,
   honours: details.honours.map((h) => ({ ...h, year: h.year ?? undefined })),
 });
 

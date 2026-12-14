@@ -394,7 +394,9 @@ describe('api/_api.ts', () => {
     await deps.suggestions.lookup!('Azul');
     expect(lookupGame).toHaveBeenCalledWith('Azul', 'bgg-token', fetch, 6000);
     await deps.suggestions.lookupById!(230802);
-    expect(lookupById).toHaveBeenCalledWith(230802, 'bgg-token', fetch, 6000);
+    expect(lookupById).toHaveBeenCalledWith(230802, 'bgg-token', fetch, 6000, undefined);
+    await deps.suggestions.lookupById!(472442, true);
+    expect(lookupById).toHaveBeenCalledWith(472442, 'bgg-token', fetch, 6000, true);
     await deps.suggestions.spelling!('Azull');
     expect(bggSpelling).toHaveBeenCalledWith('Azull', 'bgg-token', fetch, 3000);
     await deps.suggestions.item!(230802);
@@ -407,6 +409,7 @@ describe('api/_api.ts', () => {
     expect(assembleRulesText).toHaveBeenCalledWith(rules.reader, 'catan', ['seafarers']);
     expect(vi.mocked(phase).mock.calls.map(([name]) => name)).toEqual([
       'bgg.lookup',
+      'bgg.lookup-by-id',
       'bgg.lookup-by-id',
       'bgg.spelling',
       'bgg.item',

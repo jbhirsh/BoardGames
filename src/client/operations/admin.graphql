@@ -86,6 +86,7 @@ fragment GameShown on GameDetails {
   weight
   section
   summary
+  rpg
   honours {
     name
     year

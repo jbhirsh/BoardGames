@@ -103,7 +103,7 @@ export default function EditGameSheet({ target, onClose }: Props) {
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const shortRef = useAutosize(short);
-  const bgg = picked?.bggId ?? target.bgg;
+  const bgg = picked ? (picked.rpg ? undefined : picked.bggId) : target.bgg;
   const img = artSrc ?? picked?.img ?? target.img;
 
   // The picked game's players, time and description fill the sheet, as saving will store them.
@@ -141,7 +141,9 @@ export default function EditGameSheet({ target, onClose }: Props) {
         desc: desc.trim(),
         ...(short.trim() !== target.short ? { short: short.trim() } : {}),
         kw: [...kw],
-        ...(picked && picked.bggId !== target.bgg ? { bgg: String(picked.bggId) } : {}),
+        ...(picked && (picked.rpg || picked.bggId !== target.bgg)
+          ? { bgg: picked.rpg ? `https://boardgamegeek.com/rpgitem/${picked.bggId}` : String(picked.bggId) }
+          : {}),
         ...(art ? { art } : {}),
       },
       // A game already on its way keeps its date unless it was changed; one moving there takes it with the move.

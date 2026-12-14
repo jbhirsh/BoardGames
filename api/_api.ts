@@ -218,7 +218,8 @@ function buildDeps(): ApiDeps {
       mailer,
       baseUrl,
       lookup: (name) => phase('bgg.lookup', () => lookupGame(name, process.env.BGG_API_TOKEN, fetch, 6000)),
-      lookupById: (bggId) => phase('bgg.lookup-by-id', () => lookupById(bggId, process.env.BGG_API_TOKEN, fetch, 6000)),
+      lookupById: (bggId, rpg) =>
+        phase('bgg.lookup-by-id', () => lookupById(bggId, process.env.BGG_API_TOKEN, fetch, 6000, rpg)),
       spelling: (name) => phase('bgg.spelling', () => bggSpelling(name, process.env.BGG_API_TOKEN, fetch, 3000)),
       item: (bggId) => phase('bgg.item', () => fetchBggItem(bggId, fetch, 4000)),
       art: boxArtDeps(process.env.BLOB_READ_WRITE_TOKEN),

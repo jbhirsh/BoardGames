@@ -52,6 +52,11 @@ export interface GameDetails {
   summary?: string;
   /** Its honours (geekitems), absent when that didn't answer. */
   honours?: Honour[];
+  /**
+   * True for a role-playing game (BGG's `rpgitem`), whose id is numbered apart
+   * from board games': it is never stored, so no board game is mistaken for it.
+   */
+  rpg?: true;
 }
 
 /**
@@ -148,8 +153,10 @@ export function parseThing(xml: string): GameDetails | null {
     /<numweights\b[^>]*value="([^"]*)"/.exec(xml)?.[1],
   );
 
+  const rpg = /<item[^>]*\btype="rpgitem"/.test(xml);
   return {
     bggId: Number(idMatch[1]),
+    ...(rpg ? { rpg: true as const } : {}),
     name: primary ? decodeEntities(primary) : '',
     year,
     min,
@@ -259,13 +266,24 @@ async function get(fetchLike: FetchLike, url: string, deadline: number, token: s
 /** The most games a name can offer the owner to pick from. */
 const MATCHES_MAX = 5;
 
-/** One game's details by id, with its summary and honours from BGG's site beside them. */
-async function detailsOf(id: number, token: string, fetchLike: FetchLike, deadline: number): Promise<LookupResult> {
+/**
+ * One game's details by id, with its summary and honours from BGG's site
+ * beside them. A role-playing game (`rpg`) is another kind of entry: its
+ * id means nothing to the board games' site API, so it has no summary or
+ * honours.
+ */
+async function detailsOf(
+  id: number,
+  token: string,
+  fetchLike: FetchLike,
+  deadline: number,
+  rpg: boolean,
+): Promise<LookupResult> {
   // The summary and honours come from BGG's site API, alongside: a failure
   // there leaves them out, never the game.
   const [thing, item] = await Promise.all([
-    get(fetchLike, `${BASE}/thing?id=${id}&stats=1`, deadline, token),
-    fetchBggItem(id, fetchLike, deadline - Date.now()),
+    get(fetchLike, `${BASE}/thing?id=${id}${rpg ? '&type=rpgitem' : '&stats=1'}`, deadline, token),
+    rpg ? Promise.resolve(null) : fetchBggItem(id, fetchLike, deadline - Date.now()),
   ]);
   if (!thing.ok) return thing.result;
   const details = parseThing(thing.body);
@@ -307,13 +325,20 @@ export async function lookupGame(
     if (!loose.ok) return loose.result;
     hits = searchMatches(loose.body, name);
   }
-  const [first, ...rest] = hits;
-  if (!first) return { outcome: 'no-match' };
-  if (rest.length === 0) return detailsOf(first.id, token, fetchLike, deadline);
+  let rpg = false;
+  if (hits.length === 0) {
+    // No board game has the name: a role-playing game (BGG's rpgitem, which
+    // its board game search doesn't cover) may. Only asked then, so a name
+    // both have stays the board game.
+    const rpgs = await get(fetchLike, `${BASE}/search?type=rpgitem&query=${q}`, deadline, token);
+    if (!rpgs.ok) return rpgs.result;
+    hits = searchMatches(rpgs.body, name);
+    rpg = true;
+  }
   // The newest games are offered when there are more than fit; the rest can
   // still be reached by pasting their id.
   const newest = [...hits].sort((a, b) => (b.year ?? 0) - (a.year ?? 0)).slice(0, MATCHES_MAX);
-  const all = await Promise.all(newest.map((h) => detailsOf(h.id, token, fetchLike, deadline)));
+  const all = await Promise.all(newest.map((h) => detailsOf(h.id, token, fetchLike, deadline, rpg)));
   // A game that didn't answer is not "the one there is": offering the others
   // alone could attach the wrong edition, so the lookup fails as BGG's. One
   // BGG has nothing in (an empty item) is skipped: there is no such game.
@@ -326,15 +351,16 @@ export async function lookupGame(
   return { outcome: 'ambiguous', matches: found };
 }
 
-/** A game's details by BGG id, with the same outcomes as a lookup by name (never `ambiguous`). */
+/** A game's details by BGG id (`rpg`: a role-playing game's), with the same outcomes as a lookup by name (never `ambiguous`). */
 export async function lookupById(
   id: number,
   token: string | undefined,
   fetchLike: FetchLike = fetch,
   budgetMs = 6000,
+  rpg = false,
 ): Promise<LookupResult> {
   if (!token) return { outcome: 'no-token' };
-  return detailsOf(id, token, fetchLike, Date.now() + budgetMs);
+  return detailsOf(id, token, fetchLike, Date.now() + budgetMs, rpg);
 }
 
 /** One game in a poll's search: what BGG has, enough to pick it by. */
