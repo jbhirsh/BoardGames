@@ -377,6 +377,13 @@ describe('KeywordRow bubble', () => {
       expect(more.className).not.toContain('shrink-0');
     });
 
+    it('gives a "+N" alone on its row the whole of it', () => {
+      // Cell 48: family (60) is too wide for a half and the 2nd row is its own, so "+N" has nothing beside it.
+      stub({ client: 100, widths: { 'quick-play': 30, 'card-game': 30, family: 60, cooperative: 60 } });
+      row({ grid: true, keywords: [...KEYS, 'family'] });
+      expect(screen.getByRole('button', { name: /more/ }).className).toContain('col-span-2');
+    });
+
     it('measures a pill against half the row less the gap between the columns', () => {
       // Drawn shortest label first: quick, cards, family, cooperative. Cell 48: the 50px family pill is too wide for a half,
       // so it takes row two with nothing after it, and the last pill is left to "+2".
