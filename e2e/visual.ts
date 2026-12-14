@@ -1443,6 +1443,13 @@ group('MORE', [
     open: async (page) => {
       await page.goto('/rules/card-deck/hearts');
       await expect(page.getByRole('dialog', { name: 'How many are playing?' })).toBeVisible();
+      // The rulebook behind the pop-up is part of the shot: wait for its first page, which the pop-up hides from the accessibility tree.
+      await expect(
+        page
+          .getByRole('group', { name: /^Page 1 of \d+$/, includeHidden: true })
+          .getByText(/\S/)
+          .first(),
+      ).toBeAttached({ timeout: 30_000 });
     },
   },
   {
