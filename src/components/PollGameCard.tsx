@@ -34,7 +34,7 @@ export default function PollGameCard({
       name={shown.name}
       players={shown.players}
       dur={shown.dur}
-      difficulty={!cur && <DifficultyMeta item={game} bars />}
+      difficulty={<DifficultyMeta item={cur ?? game} bars />}
       keywords={cur?.kw ?? game.kw}
       art={pageArt(game, cur)}
       awards={cur ? undefined : game.awards}

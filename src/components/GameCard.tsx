@@ -38,7 +38,7 @@ function GameCard({ game }: Props) {
       tag={kind ? <KindTag>{kind}</KindTag> : undefined}
       players={shown.players}
       dur={shown.dur}
-      difficulty={!cur && <DifficultyMeta item={game} bars />}
+      difficulty={<DifficultyMeta item={cur ?? game} bars />}
       keywords={cur?.kw ?? game.kw}
       art={pageArt(game, cur)}
       awards={cur ? undefined : game.awards}

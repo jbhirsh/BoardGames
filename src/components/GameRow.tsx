@@ -1,4 +1,5 @@
 import { pageArt } from '../data/deckIcons';
+import { difficultyOf } from '../utils/difficulty';
 import { memo } from 'react';
 import CardEditButton from './CardEditButton';
 import { fromGame } from '../utils/editTarget';
@@ -52,7 +53,7 @@ function GameRow({ game, isOpen, onToggle: toggleRow }: Props) {
           short={shown.short}
           kw={cur?.kw ?? game.kw}
           awards={game.awards}
-          difficulty={cur ? null : game}
+          difficulty={cur ? (difficultyOf(cur) === null ? null : cur) : game}
           arriving={game.arriving}
           isOpen={isOpen}
           onToggle={onToggle}
