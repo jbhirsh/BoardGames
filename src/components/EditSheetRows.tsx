@@ -500,6 +500,8 @@ export function AwardsRow({
     setOpen(true);
   };
 
+  // Like Descriptions: Regenerate once the game has honours, Generate while it has none.
+  const verb = all.length > 0 ? 'Regenerate' : 'Generate';
   const state: ReactNode = generating ? 'Looking…' : matched ? awardsSummary(all) : 'Match on BoardGameGeek first';
   return (
     <>
@@ -539,7 +541,7 @@ export function AwardsRow({
           <button
             type="button"
             className={pillClass}
-            aria-label="Generate awards"
+            aria-label={`${verb} awards`}
             disabled={!canGenerate}
             onClick={(e) => {
               e.stopPropagation();
@@ -547,7 +549,7 @@ export function AwardsRow({
             }}
           >
             {sparkle}
-            Generate
+            {verb}
           </button>
         )}
       </div>
