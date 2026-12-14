@@ -344,4 +344,14 @@ describe('unshippedCode', () => {
     const code = `export const where = __filename; export const jimp = __require("jimp");`;
     expect(unshippedCode(code)).toEqual(['__filename', 'require("jimp")']);
   });
+
+  it('reads the bare helper newer Rolldowns write, __require()("path"), as a require of its argument', () => {
+    const code = `
+      const fs = /* @__PURE__ */ __require()("node:fs");
+      const jimp = /* @__PURE__ */ __require()("jimp");
+      const addon = /* @__PURE__ */ __require()(path.join("build", "addon.node"));
+      export { fs, jimp, addon };
+    `;
+    expect(unshippedCode(code)).toEqual(['a require of a computed path', 'require("jimp")']);
+  });
 });
