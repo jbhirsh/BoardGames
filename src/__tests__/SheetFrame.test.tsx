@@ -115,3 +115,28 @@ describe('SheetFrame leaving', () => {
     }
   });
 });
+
+describe('SheetFrame stacked over another sheet', () => {
+  it('closes only the upper sheet when a mouse click lands on its backdrop', () => {
+    stubMatchMedia(false);
+    const closeLower = vi.fn();
+    const closeUpper = vi.fn();
+    render(
+      <SheetFrame label="Lower" onClose={closeLower}>
+        <SheetFrame label="Upper" onClose={closeUpper}>
+          <p>Top</p>
+        </SheetFrame>
+      </SheetFrame>,
+    );
+    const lower = screen.getByRole('dialog', { name: 'Lower' });
+    const capture = vi.fn();
+    lower.setPointerCapture = capture;
+    const backdrop = screen.getByRole('dialog', { name: 'Upper' }).previousElementSibling!;
+    // The press bubbles through React to the lower sheet, which must not start a drag and capture the pointer.
+    fireEvent.pointerDown(backdrop, { pointerType: 'mouse', pointerId: 1, clientY: 10 });
+    expect(capture).not.toHaveBeenCalled();
+    fireEvent.click(backdrop);
+    expect(closeUpper).toHaveBeenCalledTimes(1);
+    expect(closeLower).not.toHaveBeenCalled();
+  });
+});
