@@ -127,6 +127,13 @@ describe('TableRowCells', () => {
     expect(Array.from(cell.children).map((el) => el.tagName)).toEqual(['A']);
   });
 
+  it('keeps an empty difficulty cell for a version shown in the row, so later columns stay put', () => {
+    const { row } = renderCells({ difficulty: null });
+    const cell = row.querySelector('td.col-diff')!;
+    expect(cell).toBeEmptyDOMElement();
+    expect(row.querySelectorAll('td')).toHaveLength(renderCells({ difficulty: {} }).row.querySelectorAll('td').length);
+  });
+
   it('reads out a rated difficulty and shows no dash', () => {
     const { row } = renderCells({ difficulty: { weight: 2.3 } });
     const cell = row.querySelector('td.col-diff')!;

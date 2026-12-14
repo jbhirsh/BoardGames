@@ -1,5 +1,5 @@
 import { COMING_SOON, GAMES, WISHLIST, wishEntries } from './games';
-import { test, expect, SUGGESTION } from './fixtures';
+import { test, expect, stubOperation, SUGGESTION } from './fixtures';
 
 /** Every game row in the visible list carries a "More about <name>" toggle. */
 const rowToggles = /^More about /;
@@ -418,4 +418,21 @@ test('the search understands a player count: a chip names it and it stands in fo
   await search.fill('');
   await expect(page.getByLabel('Number of players')).toHaveValue('');
   await expect(page.getByRole('list', { name: 'Search understood as' })).toBeHidden();
+});
+
+test("in the list the owner's pencil never covers the art pager's arrows", async ({ page }) => {
+  await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
+  await stubOperation(page, 'PendingSuggestions', () => ({ pendingSuggestions: [] }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'List view' }).click();
+  const row = page.getByRole('row').filter({ has: page.getByRole('button', { name: 'Edit One Night Werewolf' }) });
+  await row.scrollIntoViewIfNeeded();
+  const next = row.getByRole('button', { name: /^Next: Daybreak/ });
+  const box = (await next.boundingBox())!;
+  // A real click on the arrow's centre, as a mouse does it: the pencil's tap area must not be on top of it.
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(row.getByRole('button', { name: 'More about Daybreak' })).toBeVisible();
+  await expect(row.getByRole('button', { name: /^Previous: One Night Werewolf/ })).toBeVisible();
+  // The version's columns stay under their headers: the same cells as the game's own row.
+  await expect(row.getByRole('cell')).toHaveCount(7);
 });

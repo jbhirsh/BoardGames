@@ -35,9 +35,11 @@ interface CellsProps {
   awards?: Award[];
   /**
    * The collection's difficulty column, after duration (`GamesTableHead`'s
-   * `difficulty`); left out entirely when absent, as in the wishlist.
+   * `difficulty`); left out entirely when undefined, as in the wishlist. `null` keeps
+   * the cell but leaves it empty (a version shown in its game's row has no weight
+   * of its own), so the columns after it stay under their headers.
    */
-  difficulty?: Pick<Filterable, 'weight' | 'subgames'>;
+  difficulty?: Pick<Filterable, 'weight' | 'subgames'> | null;
   /** Any list-specific cell, slotted in before the actions cell to match `GamesTableHead`. */
   extra?: ReactNode;
   /** A game on its way: the owner's arrival text, shown as a pill under the name. */
@@ -76,7 +78,7 @@ export default function TableRowCells({
 }: CellsProps) {
   const dispatch = useFilterDispatch();
   const budget = budgetFor(mins);
-  const label = difficulty && difficultyOf(difficulty);
+  const label = difficulty ? difficultyOf(difficulty) : null;
   // The add-ons tag and, for a game with no art to carry its mark, the award count close the description, on its last
   // line when there is room, so the name column holds only names. They go
   // in the description column and again in the copy folded under the name
@@ -155,12 +157,12 @@ export default function TableRowCells({
           </span>
         )}
       </td>
-      {difficulty && (
+      {difficulty !== undefined && (
         <td
           className={`col-hide col-diff ${cellClass(isOpen)} hidden text-[12px] whitespace-nowrap text-text2 2xl:table-cell`}
         >
           {/* The column header names it, so the cell needn't. */}
-          {label ? (
+          {difficulty === null ? null : label ? (
             <DifficultyMeta item={difficulty} bars />
           ) : (
             // BoardGameGeek doesn't rate a few party games. A dash says so,
