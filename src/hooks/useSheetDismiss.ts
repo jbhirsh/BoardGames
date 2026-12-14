@@ -103,6 +103,8 @@ export function useSheetDismiss(onClose: () => void, { animated = true, drag: dr
   const mouseDrag = {
     onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
       if (!draggable || e.pointerType !== 'mouse') return;
+      // A sheet opened over this one is portalled out of it in the page but is still its React child, so its presses bubble here: they are its own, never a drag of this sheet (which would capture the pointer and swallow the click on the upper sheet's backdrop).
+      if (!e.currentTarget.contains(e.target as Node)) return;
       const scroller = e.currentTarget.querySelector<HTMLElement>('[data-sheet-scroll]');
       const inHead = !!(e.target as HTMLElement).closest('[data-sheet-grab]');
       if (!inHead && scroller && scroller.scrollTop > 0) return;
