@@ -18,7 +18,8 @@
 //   - cranium.pdf: its eight pages' sizes, tall, short and wide.
 //   - the Catan and Ticket to Ride books' further rulebooks and the Europe
 //     book: text pages at their sizes.
-//   - generic.pdf: three Letter pages, for every other rulebook.
+//   - generic.pdf: three Letter pages laid out like a real rulebook (header band, two columns, a
+//     callout and a figure), for every other rulebook.
 // Box art is one of eight little pictures in art/ (0.webp to 7.webp), each its own
 // colour and shape and chosen by the game's id, so a screenshot of the shelf shows
 // covers that differ.
