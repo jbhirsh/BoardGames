@@ -369,8 +369,26 @@ export function unshippedCode(code: string): string[] {
       if (declares) declared.add(name);
       else if (!named) used.add(name);
     }
+    // Rolldown 1.3.5 and later write `__require()("fs")`: the helper, called
+    // bare, returns `require`, and the outer call's argument is the path.
+    const isBareHelper = (call: unknown): boolean =>
+      isNode(call) &&
+      call.type === 'CallExpression' &&
+      isNode(call.callee) &&
+      REQUIRE.test(`${call.callee.name}`) &&
+      (call.arguments as unknown[]).length === 0;
     const callee = node.callee;
-    if (node.type === 'CallExpression' && isNode(callee) && REQUIRE.test(`${callee.name}`)) {
+    if (node.type === 'CallExpression' && isBareHelper(callee)) {
+      const [argument] = node.arguments as unknown[];
+      const literal = isNode(argument) && argument.type === 'Literal' ? argument.value : undefined;
+      if (typeof literal !== 'string') found.add('a require of a computed path');
+      else if (!isBuiltin(literal) && !API_EXTERNALS.includes(literal)) found.add(`require("${literal}")`);
+    } else if (
+      node.type === 'CallExpression' &&
+      !isBareHelper(node) &&
+      isNode(callee) &&
+      REQUIRE.test(`${callee.name}`)
+    ) {
       const [argument] = node.arguments as unknown[];
       const literal = isNode(argument) && argument.type === 'Literal' ? argument.value : undefined;
       if (typeof literal !== 'string') found.add('a require of a computed path');
