@@ -79,6 +79,19 @@ const UNSAVED = '/rules/bananagrams.pdf';
 async function goOffline(context: BrowserContext) {
   await context.setOffline(true);
   const [page] = context.pages();
+  // The switch reaches the worker's network a moment after setOffline returns:
+  // wait until a fetch of anything the worker doesn't answer fails, so the
+  // save below can't ride the old connection and store the file.
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        fetch('/offline-probe', { cache: 'no-store' }).then(
+          () => 'online',
+          () => 'offline',
+        ),
+      ),
+    )
+    .toBe('offline');
   const outcome = await page.evaluate(
     (path) =>
       navigator.serviceWorker.ready.then(
