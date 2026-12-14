@@ -1369,6 +1369,16 @@ group('MORE', [
     },
   },
   {
+    // A row with votes: its heart holds the count, as wide as the arrow below it.
+    name: 'wishlist-votes',
+    open: async (page) => {
+      await page.goto('/?c=want');
+      const heart = page.getByRole('button', { name: 'Vote for Splendor (3 votes)' });
+      await expect(heart).toBeEnabled();
+      await heart.scrollIntoViewIfNeeded();
+    },
+  },
+  {
     name: 'wishlist-grid',
     open: async (page) => {
       await page.goto('/?c=want&v=grid');
