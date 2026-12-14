@@ -142,7 +142,8 @@ export async function publishWriteUp(
   const db = await deps.db();
   const game = await writeUpGame(db, id);
   const sections = trimmed(sent);
-  const problem = writeUpRuleProblems(sections)[0] ?? sectionsProblem(sections);
+  // No sections is allowed here: publishing none clears the game's write-up.
+  const problem = writeUpRuleProblems(sections)[0] ?? (sections.length === 0 ? null : sectionsProblem(sections));
   if (problem) throw new ApiError(400, `The write-up can't be published: ${problem}.`, { code: 'INVALID_WRITE_UP' });
   await db.transaction(async (tx) => {
     const written = await tx

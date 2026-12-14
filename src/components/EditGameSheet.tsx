@@ -12,7 +12,7 @@ import Segmented from './Segmented';
 import BggLinkSheet from './BggLinkSheet';
 import BoxArtPicker from './BoxArtPicker';
 import ConfirmDeleteDialog from './ConfirmDeleteDialog';
-import { AwardsRow, DescriptionsRow, RulebookRow } from './EditSheetRows';
+import { AwardsRow, DescriptionsRow, RulebookRow, ToolIdeasRow } from './EditSheetRows';
 import KeywordsPicker from './KeywordsPicker';
 import Notice from './Notice';
 import StepperSheet from './StepperSheet';
@@ -363,6 +363,7 @@ export default function EditGameSheet({ target, onClose }: Props) {
               onShort={(line) => setShort((cur) => (cur.trim() === target.short ? line : cur))}
             />
             <RulebookRow target={target} />
+            {target.place !== 'wanted' && <ToolIdeasRow target={target} />}
           </div>
 
           {error && <Notice tone="error">{error}</Notice>}

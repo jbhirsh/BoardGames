@@ -8,7 +8,7 @@
 // hand (src/utils/toolIdeaIssue.ts); nothing here writes to GitHub.
 //
 //   - The model is Claude Haiku 5.5 at low effort, its answer held to a JSON
-//     schema ({ ideas: [{ name, does, how, possible, why }] }, structured
+//     schema ({ ideas: [{ name, does, how, why }] }, structured
 //     outputs).
 //   - It reads the game's rulebooks and description (the write-up's sources,
 //     as plain prose), the tools the site already has (SITE_TOOLS, and for this
@@ -18,7 +18,7 @@
 //   - It answers only in fields. parseIdeas() reads them as the owner's own
 //     input would be read: never trusted, never throwing. A URL, an @name,
 //     HTML or a code fence that a source planted is dropped from a field; an
-//     idea that is not possible, repeats another or a name already given,
+//     idea that repeats another or a name already given,
 //     or has a field left blank is dropped, and a field too long is cut at a word; at most IDEAS_MAX
 //     remain.
 //   - Everything the model reads goes inside tags the system prompt says hold
@@ -55,9 +55,6 @@ export const WHY_MAX = 300;
 /** The issues the prompt lists, at most, newest first: more is noise. */
 const ISSUES_MAX = 30;
 
-/** How possible an idea is, as the model says it: `no` ideas are never saved. */
-const POSSIBLE = ['yes', 'partly', 'no'] as const;
-
 /** One suggested tool, as it is saved and shown. */
 export interface ToolIdea {
   name: string;
@@ -65,7 +62,6 @@ export interface ToolIdea {
   does: string;
   /** How it might be built. */
   how: string;
-  possible: 'yes' | 'partly';
   /** Why it would help this game. */
   why: string;
 }
@@ -130,7 +126,7 @@ const TOOLS_SYSTEM =
   "You suggest tools a board game collection's site could add for one game, to help people play it at the table. " +
   `Suggest at most ${IDEAS_MAX} tools, the most useful first, and none at all when nothing would really help: most games need no tool, and a general feature every game would get is not a tool for this one. ` +
   'Each tool must help this game in particular, be something the site could build as described below, and not repeat a tool the site already has for it, an issue already filed, or an idea already given. ' +
-  'For each tool give: name (a few words), does (what it does at the table, one or two sentences), how (how it might be built, one or two sentences), possible (yes if the site could build all of it, partly if only part of what it does, no if it could not), and why (why it would help this game, one sentence). ' +
+  'For each tool give: name (a few words), does (what it does at the table, one or two sentences), how (how it might be built, one or two sentences), and why (why it would help this game, one sentence). ' +
   'Say only what the sources support about the game itself. ' +
   `Plain text only: no markup, no lists, no code, no links, addresses or @names. Keep name under ${NAME_MAX} characters, does and why under ${DOES_MAX}, how under ${HOW_MAX}. ` +
   'What the site can and cannot do:\n' +
@@ -149,10 +145,9 @@ const IDEAS_SCHEMA = {
           name: { type: 'string' },
           does: { type: 'string' },
           how: { type: 'string' },
-          possible: { type: 'string', enum: [...POSSIBLE] },
           why: { type: 'string' },
         },
-        required: ['name', 'does', 'how', 'possible', 'why'],
+        required: ['name', 'does', 'how', 'why'],
         additionalProperties: false,
       },
     },
@@ -271,7 +266,6 @@ const ideaShape = z.object({
   name: z.string(),
   does: z.string(),
   how: z.string(),
-  possible: z.enum(POSSIBLE),
   why: z.string(),
 });
 const answerShape = z.object({ ideas: z.array(ideaShape) });
@@ -300,14 +294,12 @@ function keep(raw: z.infer<typeof ideaShape>): ToolIdea | string {
   const name = plainField(raw.name);
   const idea = { name, does: plainField(raw.does), how: plainField(raw.how), why: plainField(raw.why) };
   const label = name === '' ? 'an idea with no name' : `"${name}"`;
-  if (raw.possible === 'no') return `${label}: not possible`;
   if (Object.values(idea).some((value) => value === '')) return `${label}: a field is blank`;
   return {
     name: clip(idea.name, NAME_MAX),
     does: clip(idea.does, DOES_MAX),
     how: clip(idea.how, HOW_MAX),
     why: clip(idea.why, WHY_MAX),
-    possible: raw.possible,
   };
 }
 

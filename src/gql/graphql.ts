@@ -329,7 +329,7 @@ export type ToolIdeasQueryVariables = Exact<{
 }>;
 
 
-export type ToolIdeasQuery = { toolIdeas: Array<{ id: number, name: string, does: string, how: string, possible: string, why: string }> };
+export type ToolIdeasQuery = { toolIdeas: Array<{ id: number, name: string, does: string, how: string, why: string }> };
 
 export type DismissToolIdeaMutationVariables = Exact<{
   id: string;
@@ -339,7 +339,7 @@ export type DismissToolIdeaMutationVariables = Exact<{
 
 export type DismissToolIdeaMutation = { dismissToolIdea: boolean };
 
-export type IdeaFragment = { id: number, name: string, does: string, how: string, possible: string, why: string };
+export type IdeaFragment = { id: number, name: string, does: string, how: string, why: string };
 
 export type WishlistVotesQueryVariables = Exact<{
   ids: Array<string> | string;
@@ -524,7 +524,6 @@ export const IdeaFragmentDoc = new TypedDocumentString(`
   name
   does
   how
-  possible
   why
 }
     `, {"fragmentName":"Idea"}) as unknown as TypedDocumentString<IdeaFragment, unknown>;
@@ -979,7 +978,6 @@ export const ToolIdeasDocument = new TypedDocumentString(`
   name
   does
   how
-  possible
   why
 }`) as unknown as TypedDocumentString<ToolIdeasQuery, ToolIdeasQueryVariables>;
 export const DismissToolIdeaDocument = new TypedDocumentString(`

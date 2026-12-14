@@ -1189,22 +1189,17 @@ group('GAMES_STATES', [
     },
   },
   {
-    // The tools Claude suggested, under the draft's sections in the sheet (#391): each with Open in GitHub and Dismiss.
+    // The tools Claude suggested, in their own sheet from the edit sheet's Ideas for tools row (#391): each with Open in GitHub and Dismiss.
     name: 'write-up-ideas',
     open: async (page) => {
       await answer(page, 'DraftWriteUp', { draftWriteUp: { sections: LOST_CITIES_DRAFT } });
       await answer(page, 'ToolIdeas', { toolIdeas: LOST_CITIES_IDEAS });
       const sheet = await fillingIn(page);
-      await sheet.getByRole('button', { name: 'Generate', exact: true }).click();
-      await page.getByRole('dialog', { name: 'Write-up: Lost Cities' }).getByRole('button', { name: 'Edit' }).click();
-      const ideas = page.getByRole('dialog', { name: 'Write-up: Lost Cities' }).getByRole('region', {
-        name: 'Ideas for tools',
-      });
+      await sheet.getByRole('button', { name: 'Open the tool ideas for Lost Cities' }).click();
+      const ideas = page
+        .getByRole('dialog', { name: 'Ideas for tools' })
+        .getByRole('region', { name: 'Ideas for tools' });
       await expect(ideas.getByRole('listitem')).toHaveCount(2);
-      await ideas.scrollIntoViewIfNeeded();
-      // The click on Edit leaves the pointer where that button was, and the sheet's layout then
-      // moves; WebKit hovers whatever lands under the pointer after a delay of its own, so the
-      // "Add a section" icon came out grey in one run and blue in the next. Move it clear.
       await page.mouse.move(0, 0);
     },
   },
@@ -1223,13 +1218,13 @@ group('GAMES_STATES', [
     },
   },
   {
-    // The draft as the card will show it: rendered text, a flagged word marked, Publish and a small Discard draft.
+    // The draft as the text will show it: rendered, a flagged word marked, with Publish.
     name: 'write-up-read',
     open: async (page) => {
       await answer(page, 'DraftWriteUp', { draftWriteUp: { sections: LOST_CITIES_DRAFT } });
       const sheet = await fillingIn(page);
       await sheet.getByRole('button', { name: 'Generate', exact: true }).click();
-      await expect(page.getByRole('button', { name: 'Discard draft' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Publish' })).toBeVisible();
     },
   },
   {

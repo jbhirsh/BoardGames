@@ -7,7 +7,7 @@ import { ideaIssueUrl } from '../utils/toolIdeaIssue';
 import { gqlError, operations, stubGraphql, type Handlers } from './helpers/graphqlFetch';
 
 // The owner's tool ideas under a draft (#391): each idea's name, what it does,
-// how it might be built, whether it is possible and why; Open in GitHub, a
+// how it might be built and why; Open in GitHub, a
 // link, and Dismiss, which hides it; and what shows when there are none.
 
 expect.extend(matchers);
@@ -17,10 +17,9 @@ const TRACKER = {
   name: 'Expedition tracker',
   does: 'Shows each expedition’s running total.',
   how: 'Five columns of counters kept on the device.',
-  possible: 'yes',
   why: 'Totals are hard to keep in your head.',
 };
-const TIMER = { ...TRACKER, id: 2, name: 'Turn timer', possible: 'partly' };
+const TIMER = { ...TRACKER, id: 2, name: 'Turn timer' };
 
 function renderIdeas(handlers: Handlers = {}, note: string | null = null) {
   const spy = stubGraphql({ ToolIdeas: () => ({ toolIdeas: [TRACKER, TIMER] }), ...handlers });
@@ -41,13 +40,11 @@ describe('ToolIdeas', () => {
     expect(operations(spy).map((op) => [op.operationName, op.variables])).toEqual([
       ['ToolIdeas', { id: 'lost-cities' }],
     ]);
-    const [first, second] = cards;
+    const [first] = cards;
     expect(within(first).getByRole('heading', { name: 'Expedition tracker' })).toBeInTheDocument();
-    expect(within(first).getByText('Possible')).toBeInTheDocument();
     expect(within(first).getByText('Shows each expedition’s running total.')).toBeInTheDocument();
     expect(first).toHaveTextContent('How it might be built: Five columns of counters kept on the device.');
     expect(first).toHaveTextContent('Why: Totals are hard to keep in your head.');
-    expect(within(second).getByText('Partly possible')).toBeInTheDocument();
   });
 
   it('opens each idea as a new issue in GitHub, in a new tab, with the title and body filled in', async () => {
@@ -91,7 +88,7 @@ describe('ToolIdeas', () => {
         }),
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Dismiss: Expedition tracker' }));
-    expect(screen.getByRole('button', { name: 'Dismiss: Expedition tracker' })).toHaveTextContent('Dismissing…');
+    expect(screen.getByRole('button', { name: 'Dismiss: Expedition tracker' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Dismiss: Turn timer' })).toBeDisabled();
     await waitFor(() => expect(answer).toBeDefined());
     answer!();

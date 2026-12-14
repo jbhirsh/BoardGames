@@ -5,7 +5,7 @@
 // (api/_lib/writeUp.ts's sectionsProblem, with the section rules), refusing
 // what this lets through (a link, markup) in its own words.
 
-import { BODY_MAX, HEADING_MAX, SECTIONS_MAX, SECTIONS_MIN } from '../data/writeUpLimits';
+import { BODY_MAX, HEADING_MAX, SECTIONS_MAX } from '../data/writeUpLimits';
 
 /** A section as the owner edits it: its heading and body, and what the draft's check flagged in it. */
 export interface EditSection {
@@ -29,12 +29,11 @@ export const withNewSection = (sections: readonly EditSection[]): EditSection[] 
 
 /**
  * What keeps `sections` from being published, in the owner's words, or
- * null: 1 to 5 sections, each heading and body filled in and within its
+ * null: up to 5 sections (none clears the write-up), each heading and body filled in and within its
  * length, each heading once. Compared as the API stores them, trimmed.
  */
 export function publishProblem(sections: readonly EditSection[]): string | null {
-  if (sections.length < SECTIONS_MIN || sections.length > SECTIONS_MAX)
-    return `A write-up has ${SECTIONS_MIN} to ${SECTIONS_MAX} sections.`;
+  if (sections.length > SECTIONS_MAX) return `A write-up has at most ${SECTIONS_MAX} sections.`;
   const headings = sections.map((s) => s.heading.trim());
   for (const [i, s] of sections.entries()) {
     const n = i + 1;

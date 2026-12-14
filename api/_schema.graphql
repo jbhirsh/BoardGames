@@ -438,7 +438,7 @@ type DraftSection {
   unsourced: [String!]!
 }
 
-"A tool Claude suggested for a game, for the owner alone: what it does at the table, how it might be built and whether the site could build it."
+"A tool Claude suggested for a game, for the owner alone: what it does at the table, how it might be built."
 type ToolIdea {
   id: Int!
   name: String!
@@ -446,8 +446,6 @@ type ToolIdea {
   does: String!
   "How it might be built."
   how: String!
-  "yes: all of it could be built; partly: only part of what it does."
-  possible: String!
   "Why it would help this game."
   why: String!
 }

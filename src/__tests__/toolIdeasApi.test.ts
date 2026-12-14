@@ -13,14 +13,13 @@ import { curated, seed as seedRows } from './helpers/rows';
 // the store the run's tools job saves them with.
 
 const COLLECTION = seed.collection as CollectionGame[];
-const LIST = `query($id: String!) { toolIdeas(id: $id) { id name does how possible why } }`;
+const LIST = `query($id: String!) { toolIdeas(id: $id) { id name does how why } }`;
 const DISMISS = `mutation($id: String!, $ideaId: Int!) { dismissToolIdea(id: $id, ideaId: $ideaId) }`;
 
-const idea = (name: string, possible: 'yes' | 'partly' = 'yes') => ({
+const idea = (name: string) => ({
   name,
   does: `${name} does something.`,
   how: 'Somehow.',
-  possible,
   why: 'It helps.',
 });
 
@@ -33,7 +32,7 @@ async function withIdeas() {
   const db = await api.db();
   await importCollection(db, COLLECTION);
   await seedRows(db, { gameRows: [curated()] });
-  await saveIdeas(db, 'azul', [idea('Tracker'), idea('Timer', 'partly')], 100);
+  await saveIdeas(db, 'azul', [idea('Tracker'), idea('Timer')], 100);
   return db;
 }
 const asOwner = (query: string, variables: Record<string, unknown>) =>
@@ -48,7 +47,7 @@ describe('Query.toolIdeas', () => {
     expect(res.data).toEqual({
       toolIdeas: [
         { id: 1, ...idea('Tracker') },
-        { id: 2, ...idea('Timer', 'partly') },
+        { id: 2, ...idea('Timer') },
       ],
     });
   });
@@ -75,7 +74,7 @@ describe('Mutation.dismissToolIdea', () => {
   it('hides the idea for good, keeping its name so no run suggests it again', async () => {
     const db = await withIdeas();
     expect((await asOwner(DISMISS, { id: 'azul', ideaId: 1 })).data).toEqual({ dismissToolIdea: true });
-    expect((await asOwner(LIST, { id: 'azul' })).data).toEqual({ toolIdeas: [{ id: 2, ...idea('Timer', 'partly') }] });
+    expect((await asOwner(LIST, { id: 'azul' })).data).toEqual({ toolIdeas: [{ id: 2, ...idea('Timer') }] });
     expect(await seenNames(db, 'azul')).toEqual(['Tracker', 'Timer']);
     expect((await db.select().from(toolIdeas)).map((r) => [r.id, r.dismissed])).toEqual([
       [1, true],

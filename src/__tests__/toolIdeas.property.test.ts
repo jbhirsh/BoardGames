@@ -25,7 +25,6 @@ const idea = fc.record({
   name: field,
   does: field,
   how: field,
-  possible: fc.constantFrom('yes', 'partly', 'no'),
   why: field,
 });
 const answers = fc.oneof(
@@ -38,7 +37,7 @@ const answers = fc.oneof(
 const CLEAN = [/[a-z][a-z0-9+.-]*:\/\//i, /\bwww\./i, /@/, /<\/?[a-z!]/i, /`/, /\]\(/];
 
 describe('parseIdeas, for any answer', () => {
-  it('never throws, keeps at most three ideas, each plain, possible and within its caps', () => {
+  it('never throws, keeps at most three ideas, each plain and within its caps', () => {
     fc.assert(
       fc.property(answers, fc.array(fc.string({ maxLength: 20 }), { maxLength: 4 }), (answer, seen) => {
         const parsed = parseIdeas(answer, seen);
@@ -48,7 +47,6 @@ describe('parseIdeas, for any answer', () => {
         }
         expect(parsed.ideas.length).toBeLessThanOrEqual(IDEAS_MAX);
         for (const kept of parsed.ideas) {
-          expect(['yes', 'partly']).toContain(kept.possible);
           expect(kept.name.length).toBeLessThanOrEqual(NAME_MAX);
           expect(kept.does.length).toBeLessThanOrEqual(DOES_MAX);
           expect(kept.how.length).toBeLessThanOrEqual(HOW_MAX);

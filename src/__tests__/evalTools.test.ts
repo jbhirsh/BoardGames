@@ -22,7 +22,6 @@ const IDEA = {
   name: 'Factory counter',
   does: 'Counts the tiles left in each factory.',
   how: 'A row of counters kept on the device.',
-  possible: 'yes' as const,
   why: 'Tracking what is left is the heart of the game.',
 };
 const result = (over: Partial<GameResult> = {}): GameResult => ({
@@ -73,7 +72,7 @@ describe('buildJudgePrompt', () => {
     expect(prompt).toContain(`<site>\n${SITE_TOOLS}`);
     expect(prompt).toContain('This game already has: a rules page; the rules chat, answering from its rulebook;');
     expect(prompt).toContain(
-      '1. Factory counter\n   Does: Counts the tiles left in each factory.\n   How: A row of counters kept on the device.\n   Possible: yes',
+      '1. Factory counter\n   Does: Counts the tiles left in each factory.\n   How: A row of counters kept on the device.',
     );
   });
 
@@ -158,8 +157,8 @@ describe('formatScorecard', () => {
     });
     const results = [result(), bad, none(false), result({ game: 'catan', error: 'boom', verdict: null })];
     const card = formatScorecard(summarize(results), results);
-    expect(card).toContain('azul: pass, "Factory counter" (yes) sound');
-    expect(card).toContain('7-wonders: FAIL, "Factory counter" (yes) UNSOUND "the site has a score pad"');
+    expect(card).toContain('azul: pass, "Factory counter" sound');
+    expect(card).toContain('7-wonders: FAIL, "Factory counter" UNSOUND "the site has a score pad"');
     expect(card).toContain('azul: FAIL, no tools (WRONGLY)');
     expect(card).toContain('catan: ERROR boom');
     expect(card).toContain('Items sound: 1/3 (the gate: 80%); games passing: 1/4 (1 errors)');

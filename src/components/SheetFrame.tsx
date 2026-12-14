@@ -32,17 +32,20 @@ const panelClass =
 export function SheetClose({
   label,
   onClick,
+  disabled,
   className = '',
 }: {
   label: string;
   onClick: () => void;
+  disabled?: boolean;
   className?: string;
 }) {
   return (
     <button
       type="button"
-      className={`flex size-6 flex-none cursor-pointer items-center justify-center rounded-full bg-bg2 text-text2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass} ${className}`}
+      className={`flex size-6 flex-none cursor-pointer items-center justify-center rounded-full bg-bg2 text-text2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-default disabled:opacity-50 ${tapTargetClass} ${className}`}
       aria-label={label}
+      disabled={disabled}
       onClick={onClick}
     >
       <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="size-3.5">

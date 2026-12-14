@@ -112,7 +112,12 @@ test('a draft waiting is reviewed, kept on Close, and discarded', async ({ page 
 
   await sheet(page).getByRole('button', { name: 'Open the long description for Lost Cities' }).click();
   const discarding = nextOperation(page, 'DiscardWriteUp');
-  await writeUp(page).getByRole('button', { name: 'Discard draft' }).click();
+  // Removing every section and publishing is how a draft is discarded.
+  await writeUp(page).getByRole('button', { name: 'Edit' }).click();
+  await writeUp(page).getByRole('button', { name: 'Remove section 1' }).click();
+  await writeUp(page).getByRole('button', { name: 'Remove section 1' }).click();
+  await expect(writeUp(page).getByRole('group', { name: 'Section 1' })).toBeHidden();
+  await writeUp(page).getByRole('button', { name: 'Publish' }).click();
   expect(await discarding).toEqual({ id: ID });
   await expect(writeUp(page)).toBeHidden();
   await expect(sheet(page).getByRole('button', { name: 'Generate', exact: true })).toBeVisible();

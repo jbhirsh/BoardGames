@@ -37,7 +37,6 @@ const idea = (over: Record<string, unknown> = {}) => ({
   name: 'Expedition tracker',
   does: 'Shows each expedition’s running total as cards are played.',
   how: 'A page with five columns of counters kept on the device.',
-  possible: 'yes',
   why: 'Totals are the hard part to keep in your head.',
   ...over,
 });
@@ -53,10 +52,7 @@ describe('parseIdeas', () => {
   it('reads each idea as it was given, in its order', () => {
     const parsed = parseIdeas(answer(idea(), idea({ name: 'Round log' })));
     expect(parsed).toEqual({
-      ideas: [
-        { ...idea(), possible: 'yes' },
-        { ...idea({ name: 'Round log' }), possible: 'yes' },
-      ],
+      ideas: [idea(), idea({ name: 'Round log' })],
       dropped: [],
     });
   });
@@ -68,25 +64,12 @@ describe('parseIdeas', () => {
   it('refuses an answer that is not a list of ideas', () => {
     expect(parseIdeas('not json')).toEqual({ refused: 'the answer is not JSON' });
     expect(parseIdeas('{"ideas": 3}')).toEqual({ refused: 'the answer is not a list of ideas' });
-    expect(parseIdeas(answer(idea({ possible: 'maybe' })))).toEqual({ refused: 'the answer is not a list of ideas' });
-  });
-
-  it('drops an idea that is not possible, and says why', () => {
-    expect(parseIdeas(answer(idea({ possible: 'no' })))).toEqual({
-      ideas: [],
-      dropped: ['"Expedition tracker": not possible'],
-    });
-  });
-
-  it('keeps an idea that is partly possible', () => {
-    const [kept] = (parseIdeas(answer(idea({ possible: 'partly' }))) as { ideas: unknown[] }).ideas;
-    expect(kept).toMatchObject({ possible: 'partly' });
   });
 
   it('drops an idea with a blank field, and repeats, and cuts a field that is too long at a word', () => {
     const parsed = parseIdeas(answer(idea({ why: '   ' }), idea({ name: 'Round log' }), idea({ name: 'ROUND-log' })));
     expect(parsed).toEqual({
-      ideas: [{ ...idea({ name: 'Round log' }), possible: 'yes' }],
+      ideas: [idea({ name: 'Round log' })],
       dropped: ['"Expedition tracker": a field is blank', '"ROUND-log": given before'],
     });
   });
@@ -114,7 +97,7 @@ describe('parseIdeas', () => {
 
   it('keeps a field exactly as long as it may be whole, and cuts one a character over', () => {
     const exact = idea({ name: 'n'.repeat(60), does: 'd'.repeat(300), how: 'h'.repeat(400), why: 'w'.repeat(300) });
-    expect(parseIdeas(answer(exact))).toEqual({ ideas: [{ ...exact, possible: 'yes' }], dropped: [] });
+    expect(parseIdeas(answer(exact))).toEqual({ ideas: [exact], dropped: [] });
     const cut = (over: Record<string, unknown>) =>
       parseIdeas(answer(idea(over))) as { ideas: ToolIdea[]; dropped: string[] };
     const how = cut({ how: 'h'.repeat(401) });
@@ -126,18 +109,18 @@ describe('parseIdeas', () => {
   });
 
   it('says an idea with no name has none, and compares names as lower case, not upper', () => {
-    expect(parseIdeas(answer(idea({ name: '' }), idea({ name: '@', possible: 'no' })))).toEqual({
+    expect(parseIdeas(answer(idea({ name: '' }), idea({ name: '@', does: '' })))).toEqual({
       ideas: [],
-      dropped: ['an idea with no name: a field is blank', 'an idea with no name: not possible'],
+      dropped: ['an idea with no name: a field is blank', 'an idea with no name: a field is blank'],
     });
     expect(parseIdeas(answer(idea({ name: 'Straße' })), ['Strasse'])).toMatchObject({ ideas: [{ name: 'Straße' }] });
   });
 
   it('compares a name with the ones seen only when told of some', () => {
     const given = answer(idea());
-    expect(parseIdeas(given)).toEqual({ ideas: [{ ...idea(), possible: 'yes' }], dropped: [] });
-    expect(parseIdeas(given, [])).toEqual({ ideas: [{ ...idea(), possible: 'yes' }], dropped: [] });
-    expect(parseIdeas(given, ['Round log'])).toEqual({ ideas: [{ ...idea(), possible: 'yes' }], dropped: [] });
+    expect(parseIdeas(given)).toEqual({ ideas: [idea()], dropped: [] });
+    expect(parseIdeas(given, [])).toEqual({ ideas: [idea()], dropped: [] });
+    expect(parseIdeas(given, ['Round log'])).toEqual({ ideas: [idea()], dropped: [] });
     expect(parseIdeas(given, ['expedition tracker'])).toEqual({
       ideas: [],
       dropped: ['"Expedition tracker": given before'],
@@ -162,7 +145,6 @@ describe('parseIdeas', () => {
           does: 'See the rules at and mail, now.',
           how: 'Ask, then it; visit today.',
           why: 'It keeps ownership of the score.',
-          possible: 'yes',
         },
       ],
       dropped: [],
@@ -342,10 +324,9 @@ describe('requestIdeas', () => {
               name: { type: 'string' },
               does: { type: 'string' },
               how: { type: 'string' },
-              possible: { type: 'string', enum: ['yes', 'partly', 'no'] },
               why: { type: 'string' },
             },
-            required: ['name', 'does', 'how', 'possible', 'why'],
+            required: ['name', 'does', 'how', 'why'],
             additionalProperties: false,
           },
         },
@@ -381,12 +362,9 @@ describe('suggestFrom', () => {
   }
 
   it('answers the ideas, and what was dropped', async () => {
-    const got = await suggestFrom(
-      async () => reply({ text: answer(idea(), idea({ name: 'Bad', possible: 'no' })) }),
-      SOURCE,
-    );
+    const got = await suggestFrom(async () => reply({ text: answer(idea(), idea({ name: 'Bad', how: '' })) }), SOURCE);
     expect(got.ideas.map((i) => i.name)).toEqual(['Expedition tracker']);
-    expect(got.dropped).toEqual(['"Bad": not possible']);
+    expect(got.dropped).toEqual(['"Bad": a field is blank']);
   });
 
   it('takes no ideas as a result, not a refusal', async () => {

@@ -37,10 +37,11 @@ describe('publishProblem', () => {
   });
 
   it('says what keeps one from being published', () => {
-    expect(publishProblem([])).toBe('A write-up has 1 to 5 sections.');
+    // No sections is how the owner clears a write-up.
+    expect(publishProblem([])).toBeNull();
     const many = (n: number) => Array.from({ length: n }, (_, i) => s(`Heading ${i}`));
     expect(publishProblem(many(SECTIONS_MAX))).toBeNull();
-    expect(publishProblem(many(SECTIONS_MAX + 1))).toBe('A write-up has 1 to 5 sections.');
+    expect(publishProblem(many(SECTIONS_MAX + 1))).toBe('A write-up has at most 5 sections.');
     expect(publishProblem(many(1))).toBeNull();
     expect(publishProblem([s('A'), s('  ')])).toBe('Section 2 needs a heading.');
     expect(publishProblem([s('A', ' ')])).toBe('Section 1 needs some text.');

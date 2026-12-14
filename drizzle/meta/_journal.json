@@ -134,6 +134,13 @@
       "when": 1796939312441,
       "tag": "0018_little_legion",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1797359418029,
+      "tag": "0019_high_mandrill",
+      "breakpoints": true
     }
   ]
 }
