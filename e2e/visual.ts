@@ -922,6 +922,16 @@ async function gamesFail(page: Page): Promise<void> {
  */
 export async function collectionIn(page: Page): Promise<void> {
   await expect(page.getByText(/^\d+ games?$/).first()).toBeAttached();
+  // A card's name is fitted to two lines a frame after its box changes (CollectionCard): the shot waits for every name to have been.
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('.game-card h3')].every(
+          (h) => h.scrollHeight <= parseFloat(getComputedStyle(h).lineHeight) * 2.5,
+        ),
+      ),
+    )
+    .toBe(true);
 }
 
 /** The games query's states: a first visit still waiting for it, and the owner's tools on every entry it brings. */
