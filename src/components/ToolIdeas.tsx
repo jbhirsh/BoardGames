@@ -5,8 +5,8 @@ import { ideaIssueUrl } from '../utils/toolIdeaIssue';
 import ExternalLink from './ExternalLink';
 import { GitHubIcon, OutArrowIcon } from './Icons';
 import Notice from './Notice';
+import { SheetClose } from './SheetFrame';
 import {
-  ideaActionsClass,
   ideaBodyClass,
   ideaCardClass,
   ideaDismissClass,
@@ -16,9 +16,7 @@ import {
   ideaMoreClass,
   ideaNameClass,
   ideaOpenClass,
-  ideaPossibleClass,
   ideaRowClass,
-  ideaRowHeadClass,
   ideaTextClass,
   ideasClass,
   ideasHeadClass,
@@ -32,6 +30,8 @@ interface Props {
   name: string;
   /** What the run's tools job said, "No tools worth suggesting" or why it couldn't; none when there was no run to say. */
   note: string | null;
+  /** Told how many ideas are left, once they are read and after each Dismiss. */
+  onCount?: (count: number) => void;
 }
 
 /** What shows where there are no ideas: what the job said, or that none were asked for yet. */
@@ -55,7 +55,7 @@ function nothing(note: string | null): string {
  * `tools_only`), whose ideas show when the game is opened again. Dismissing
  * one gives focus to the heading, its button being gone.
  */
-export default function ToolIdeas({ gameId, name, note }: Props) {
+export default function ToolIdeas({ gameId, name, note, onCount }: Props) {
   // None until read; a failed read leaves the list empty and says why.
   const [ideas, setIdeas] = useState<ToolIdea[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -69,14 +69,16 @@ export default function ToolIdeas({ gameId, name, note }: Props) {
     const abort = new AbortController();
     void loadIdeas(gameId, abort.signal).then((result) => {
       if (abort.signal.aborted) return;
-      if (result.ok) setIdeas(result.data);
-      else {
+      if (result.ok) {
+        setIdeas(result.data);
+        onCount?.(result.data.length);
+      } else {
         setIdeas([]);
         setError(result.error);
       }
     });
     return () => abort.abort();
-  }, [gameId]);
+  }, [gameId, onCount]);
 
   const dismiss = async (idea: ToolIdea) => {
     setDismissing(idea.id);
@@ -87,7 +89,9 @@ export default function ToolIdeas({ gameId, name, note }: Props) {
       setError(result.error);
       return;
     }
-    setIdeas((now) => now!.filter((i) => i.id !== idea.id));
+    const left = ideas!.filter((i) => i.id !== idea.id);
+    setIdeas(left);
+    onCount?.(left.length);
     headRef.current?.focus();
   };
 
@@ -107,10 +111,6 @@ export default function ToolIdeas({ gameId, name, note }: Props) {
       <h4 ref={headRef} className={ideasHeadClass} tabIndex={-1}>
         Ideas for tools
       </h4>
-      <p className={ideasIntroClass}>
-        Things that might help at the table. Open one in GitHub to read it, change it and create the ticket, or dismiss
-        it.
-      </p>
       {ideas === null && <p className={ideasIntroClass}>Looking for ideas…</p>}
       {ideas !== null && ideas.length === 0 && !error && <p className={ideasIntroClass}>{nothing(note)}</p>}
       {error && <Notice tone="error">{error}</Notice>}
@@ -120,12 +120,7 @@ export default function ToolIdeas({ gameId, name, note }: Props) {
             <li key={idea.id} className={ideaCardClass}>
               <details open={i === 0}>
                 <summary className={ideaRowClass}>
-                  <span className={ideaRowHeadClass}>
-                    <h5 className={ideaNameClass}>{idea.name}</h5>
-                    <span className={ideaPossibleClass}>
-                      {idea.possible === 'yes' ? 'Possible' : 'Partly possible'}
-                    </span>
-                  </span>
+                  <h5 className={ideaNameClass}>{idea.name}</h5>
                   <span className={ideaTextClass}>{idea.does}</span>
                 </summary>
                 <div className={ideaBodyClass}>
@@ -137,27 +132,23 @@ export default function ToolIdeas({ gameId, name, note }: Props) {
                     <span className={ideaFactLabelClass}>Why: </span>
                     {idea.why}
                   </p>
-                  <div className={ideaActionsClass}>
-                    <ExternalLink
-                      className={ideaOpenClass}
-                      href={ideaIssueUrl(name, idea)}
-                      aria-label={`Open in GitHub: ${idea.name}`}
-                    >
-                      <GitHubIcon />
-                      <OutArrowIcon />
-                    </ExternalLink>
-                    <button
-                      type="button"
-                      className={ideaDismissClass}
-                      disabled={dismissing !== null}
-                      aria-label={`Dismiss: ${idea.name}`}
-                      onClick={() => void dismiss(idea)}
-                    >
-                      {dismissing === idea.id ? 'Dismissing…' : 'Dismiss'}
-                    </button>
-                  </div>
+                  <ExternalLink
+                    className={ideaOpenClass}
+                    href={ideaIssueUrl(name, idea)}
+                    aria-label={`Open in GitHub: ${idea.name}`}
+                  >
+                    <GitHubIcon />
+                    <OutArrowIcon />
+                  </ExternalLink>
                 </div>
               </details>
+              <span className={ideaDismissClass}>
+                <SheetClose
+                  label={`Dismiss: ${idea.name}`}
+                  disabled={dismissing !== null}
+                  onClick={() => void dismiss(idea)}
+                />
+              </span>
             </li>
           ))}
         </ul>

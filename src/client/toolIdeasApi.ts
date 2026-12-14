@@ -17,8 +17,6 @@ export interface ToolIdea {
   does: string;
   /** How it might be built. */
   how: string;
-  /** Whether the site could build all of it, or only part. */
-  possible: 'yes' | 'partly';
   /** Why it would help this game. */
   why: string;
 }
@@ -29,12 +27,11 @@ export async function loadIdeas(id: string, signal?: AbortSignal): Promise<Write
   if (!result.ok) return failed(result);
   return {
     ok: true,
-    data: result.data.toolIdeas.map(({ id: ideaId, name, does, how, possible, why }) => ({
+    data: result.data.toolIdeas.map(({ id: ideaId, name, does, how, why }) => ({
       id: ideaId,
       name,
       does,
       how,
-      possible: possible === 'yes' ? 'yes' : 'partly',
       why,
     })),
   };

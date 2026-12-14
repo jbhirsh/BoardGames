@@ -9,6 +9,7 @@ import {
   type RulebookReview,
 } from '../client/fillInApi';
 import { findAwards, type FoundAward } from '../client/adminApi';
+import { loadIdeas } from '../client/toolIdeasApi';
 import { draftWriteUp, loadDraft, type DraftSection } from '../client/writeUpApi';
 import { awardsSummary, type OwnAward } from '../utils/awards';
 import type { EditTarget } from '../utils/editTarget';
@@ -16,6 +17,8 @@ import AwardsSheet from './AwardsSheet';
 import Notice from './Notice';
 import PickerSheet from './PickerSheet';
 import RulebookReviewPanel from './RulebookReviewPanel';
+import SheetFrame from './SheetFrame';
+import ToolIdeas from './ToolIdeas';
 import WriteUpSheet from './WriteUpSheet';
 import { tapTargetClass } from './sharedClasses';
 
@@ -217,8 +220,6 @@ export function DescriptionsRow({
           img={target.img}
           draft={opens}
           published={draft === null}
-          toolsNote={null}
-          hasToolIdeas={target.place !== 'wanted'}
           onPublished={(sections) => {
             setDraft(null);
             setWriteUp(sections);
@@ -569,6 +570,65 @@ export function AwardsRow({
           onDismissFound={() => setFound(null)}
           onClose={() => setOpen(false)}
         />
+      )}
+    </>
+  );
+}
+
+const wrenchIcon = (
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={iconClass}>
+    <path
+      d="M14.5 6.5a4 4 0 0 0 4.9 4.9L20 12l-8 8a2.1 2.1 0 0 1-3-3l8-8-.5-.6a4 4 0 0 1-2.9-4.9z"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+/**
+ * The Ideas for tools row of the edit sheet: how many tool ideas Claude has
+ * suggested for the game (a score pad, a setup checklist, a round tracker),
+ * and the whole row opens them in a sheet (ToolIdeas), where each is opened
+ * in GitHub or dismissed. A wishlist game has none and no row: it has no
+ * score pad, and the tool-ideas path refuses it.
+ */
+export function ToolIdeasRow({ target }: { target: EditTarget }) {
+  const [open, setOpen] = useState(false);
+  // None until read; a failed read leaves it unknown and the sheet says why.
+  const [count, setCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    const abort = new AbortController();
+    void loadIdeas(target.id, abort.signal).then((result) => {
+      if (!abort.signal.aborted && result.ok) setCount(result.data.length);
+    });
+    return () => abort.abort();
+  }, [target.id]);
+
+  const state = count === null ? 'Looking…' : count === 0 ? 'None yet' : `${count} ${count === 1 ? 'idea' : 'ideas'}`;
+  return (
+    <>
+      <button
+        type="button"
+        className={`${rowClass} ${openRowClass}`}
+        aria-haspopup="dialog"
+        aria-label={`Open the tool ideas for ${target.name}`}
+        onClick={() => setOpen(true)}
+      >
+        {wrenchIcon}
+        <span className="min-w-0 flex-1">
+          <span className={labelClass}>Ideas for tools</span>
+          <span className={stateClass} role="status">
+            {state}
+          </span>
+        </span>
+      </button>
+      {open && (
+        <SheetFrame title="Ideas for tools" onClose={() => setOpen(false)}>
+          <ToolIdeas gameId={target.id} name={target.name} note={null} onCount={setCount} />
+        </SheetFrame>
       )}
     </>
   );

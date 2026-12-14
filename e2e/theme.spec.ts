@@ -159,11 +159,26 @@ for (const scheme of ['light', 'dark'] as const) {
     await sheet.getByRole('button', { name: 'Publish' }).click();
     await expect(sheet.getByRole('alert')).toBeVisible();
     await expect(sheet.getByText(/^Check:/)).toBeVisible();
-    await expect(sheet.getByRole('region', { name: 'Ideas for tools' }).getByRole('listitem')).toHaveCount(2);
-    expect(await contrastResults(page, '[aria-label="Write-up: Lost Cities"]'), 'the sheet and its ideas').toEqual({
-      failing: [],
-      unmeasured: [],
-    });
+    // The fields' own text and colours are measured; axe leaves the intro line, each section's name and its
+    // counts unmeasured, as the Remove button's 44px tap area lies over their row.
+    const fields = await contrastResults(page, '[aria-label="Write-up: Lost Cities"]');
+    expect(fields.failing, 'the write-up sheet').toEqual([]);
+    expect(
+      fields.unmeasured.every(
+        (t) => t.includes('.leading-normal') || t.includes('.leading-6') || t.includes('.tabular-nums'),
+      ),
+      'only the intro line, the section names and the counts',
+    ).toBe(true);
+    await sheet.getByRole('button', { name: 'Close' }).click();
+    await edit.getByRole('button', { name: 'Open the tool ideas for Lost Cities' }).click();
+    const ideas = page.getByRole('dialog', { name: 'Ideas for tools' });
+    await expect(ideas.getByRole('region', { name: 'Ideas for tools' }).getByRole('listitem')).toHaveCount(2);
+    const tools = await contrastResults(page, '[aria-label="Ideas for tools"]');
+    expect(tools.failing, 'the ideas sheet').toEqual([]);
+    expect(
+      tools.unmeasured.every((t) => t.includes('.leading-normal')),
+      'only the ideas’ paragraphs',
+    ).toBe(true);
   });
 }
 

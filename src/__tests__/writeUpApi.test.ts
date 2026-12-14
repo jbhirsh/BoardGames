@@ -312,8 +312,18 @@ describe('publishWriteUp', () => {
     expect(await db.select().from(writeUpDrafts)).toEqual([]);
   });
 
+  it("clears the game's write-up when no section is sent, and deletes the draft", async () => {
+    await withCollection();
+    await asOwner(MAKE, { id: 'azul' });
+    const res = await asOwner(PUBLISH, { id: 'azul', sections: [] });
+    expect(res.data).toEqual({ publishWriteUp: [] });
+    const db = await api.db();
+    const [azul] = await db.select().from(games).where(eq(games.id, 'azul'));
+    expect(azul.detail).toEqual([]);
+    expect(await db.select().from(writeUpDrafts)).toEqual([]);
+  });
+
   it.each([
-    ['no section', []],
     ['a blank body', [{ heading: 'H', body: '  ' }]],
     ['markup', [{ heading: 'H', body: '<script>x</script>' }]],
     ['a heading twice', [SECTIONS[0], { heading: SECTIONS[0].heading, body: 'Other.' }]],

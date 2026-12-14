@@ -568,6 +568,19 @@ describe('EditGameSheet, what it sends and shows', () => {
     expect(within(sheet).getByRole('button', { name: '65–85 min' })).toBeInTheDocument();
   });
 
+  it('has an Ideas for tools row for a game coming soon or on the shelf, never a wishlist game', () => {
+    stubGraphql(stubs);
+    const row = (place: EditTarget['place']) =>
+      within(renderSheet({ ...fromWishlist(item), place }).sheet).queryByRole('button', {
+        name: /^Open the tool ideas for /,
+      });
+    expect(row('wanted')).toBeNull();
+    cleanup();
+    expect(row('arriving')).not.toBeNull();
+    cleanup();
+    expect(row('owned')).not.toBeNull();
+  });
+
   it('offers a game its own place and those after it, and no others', () => {
     stubGraphql(stubs);
     const { sheet } = renderSheet();

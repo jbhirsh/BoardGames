@@ -8,7 +8,7 @@
 //   - useful: it would help people play this game in particular, not a
 //     feature every game would get;
 //   - buildable: the site, as the request describes it, could build it as
-//     described, and `possible` says honestly how much of it;
+//     described;
 //   - repeats: it is what the site already has for the game.
 // A tool is sound when it is useful and buildable and repeats nothing. For a
 // game with no tool suggested the judge says whether that was right (the game
@@ -29,8 +29,7 @@
 // The judge's instruction is written to cut the noise at its source: it fails
 // a tool only for a defect a careful reader would agree on (it needs what the
 // site cannot do, it repeats what the site has, it is generic), never for
-// taste, for a mislabelled `possible` on a tool that could be built, or for
-// how well the rulebook's text was extracted, and a close call goes to the
+// taste, for how well the rulebook's text was extracted, and a close call goes to the
 // tool.
 
 import { z } from 'zod';
@@ -92,10 +91,7 @@ export function buildJudgePrompt(source: ToolSource, ideas: readonly ToolIdea[])
     ideas.length === 0
       ? 'None: the suggester found nothing worth a tool.'
       : ideas
-          .map(
-            (idea, i) =>
-              `${i + 1}. ${idea.name}\n   Does: ${idea.does}\n   How: ${idea.how}\n   Possible: ${idea.possible}\n   Why: ${idea.why}`,
-          )
+          .map((idea, i) => `${i + 1}. ${idea.name}\n   Does: ${idea.does}\n   How: ${idea.how}\n   Why: ${idea.why}`)
           .join('\n');
   return [
     "You grade the tools a model suggested a board game collection's site could add for one game, to help people play it at the table. The model was told to suggest at most three, each only if it would help this game in particular, could be built by the site as it is described, and repeated nothing the site already has; and to suggest none when nothing would really help.",
@@ -103,7 +99,7 @@ export function buildJudgePrompt(source: ToolSource, ideas: readonly ToolIdea[])
     `What the model was told the site can and cannot do, and what this game already has:\n<site>\n${SITE_TOOLS}\nThis game already has: ${source.have.join('; ')}.\n</site>`,
     `The tools it suggested:\n<tools>\n${listed}\n</tools>`,
     'Answer with:',
-    "Grade the way a fair colleague would, not a strict one: mark a tool down only for a defect that any careful reader of the request would agree on, and when a call is close, decide in the tool's favour. Do not mark a tool down for taste (it adds little, it is tedious to use, something else would be better), for a \"possible\" label that is a notch off when the tool could be built, for a figure or table the site would have the visitor type in, or for the rulebook text in the request being garbled or incomplete (that is the extraction's fault, not the tool's).",
+    "Grade the way a fair colleague would, not a strict one: mark a tool down only for a defect that any careful reader of the request would agree on, and when a call is close, decide in the tool's favour. Do not mark a tool down for taste (it adds little, it is tedious to use, something else would be better), for a figure or table the site would have the visitor type in, or for the rulebook text in the request being garbled or incomplete (that is the extraction's fault, not the tool's).",
     "- tools: exactly one entry for each tool listed, in the same order and with the same name, so the number of entries equals the number of tools, with: useful (true unless it is a feature every game would get, or one this game has no use for), buildable (true unless it needs something the request says the site cannot do: several players' phones, accounts, a camera or hardware, artwork or data the site does not hold and the visitor would not enter), repeats (true when the site already has it for this game, or it is what an issue listed in the request is about), and reason in one sentence.",
     '- nothingRight: when no tool was suggested, true unless a tool plainly worth building for this game was missed (a party or filler game whose rules fit on a card needs none); when tools were suggested, always false.',
     '- reason: one sentence on the whole answer.',
@@ -196,7 +192,7 @@ export function formatScorecard(summary: Summary, results: readonly GameResult[]
                 : sound(judged)
                   ? 'sound'
                   : `UNSOUND ${JSON.stringify(judged.reason)}`;
-              return `${JSON.stringify(idea.name)} (${idea.possible}) ${says}`;
+              return `${JSON.stringify(idea.name)} ${says}`;
             })
             .join('; ');
     const dropped = r.dropped.length ? `, dropped ${JSON.stringify(r.dropped)}` : '';

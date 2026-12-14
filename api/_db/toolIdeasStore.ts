@@ -21,7 +21,7 @@ export async function liveIdeas(db: LibSQLDatabase, gameId: string): Promise<Sto
     .from(toolIdeas)
     .where(and(eq(toolIdeas.gameId, gameId), eq(toolIdeas.dismissed, false)))
     .orderBy(asc(toolIdeas.id));
-  return rows.map(({ id, name, does, how, possible, why }) => ({ id, name, does, how, possible, why }));
+  return rows.map(({ id, name, does, how, why }) => ({ id, name, does, how, why }));
 }
 
 /** The name of every idea given for the game, dismissed or not: what a new request must not repeat. */
@@ -54,7 +54,6 @@ export async function saveIdeas(
             name: sql`${idea.name}`.as('name'),
             does: sql`${idea.does}`.as('does'),
             how: sql`${idea.how}`.as('how'),
-            possible: sql`${idea.possible}`.as('possible'),
             why: sql`${idea.why}`.as('why'),
             dismissed: sql`0`.as('dismissed'),
             createdAt: sql`${createdAt}`.as('created_at'),

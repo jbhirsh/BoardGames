@@ -16,6 +16,5 @@ fragment Idea on ToolIdea {
   name
   does
   how
-  possible
   why
 }

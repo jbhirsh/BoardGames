@@ -23,7 +23,6 @@ function renderSheet(img?: string) {
       name="Suspicion"
       img={img}
       draft={DRAFT}
-      toolsNote={null}
       onPublished={vi.fn()}
       onRedrafted={vi.fn()}
       onDiscarded={vi.fn()}

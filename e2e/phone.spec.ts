@@ -701,12 +701,8 @@ test("the owner's write-up sheet rises from the bottom, its header and footer st
 
   // A sheet along the bottom edge, the screen's width.
   const sheet = page.getByRole('dialog', { name: 'Write-up: Lost Cities' });
-  // It opens as the text, along the edge with Publish and Discard draft a thumb's height each; Edit opens the fields.
-  await takesTaps44([
-    sheet.getByRole('button', { name: 'Edit' }),
-    sheet.getByRole('button', { name: 'Publish' }),
-    sheet.getByRole('button', { name: 'Discard draft' }),
-  ]);
+  // It opens as the text, along the edge with Publish a thumb's height; Edit opens the fields.
+  await takesTaps44([sheet.getByRole('button', { name: 'Edit' }), sheet.getByRole('button', { name: 'Publish' })]);
   await sheet.getByRole('button', { name: 'Edit' }).click();
   await expect(sheet.getByRole('group', { name: 'Section 1' })).toBeVisible();
   const { width, height } = page.viewportSize()!;
@@ -720,12 +716,14 @@ test("the owner's write-up sheet rises from the bottom, its header and footer st
   expect(edge.y + edge.height - (foot.y + foot.height)).toBeLessThanOrEqual(24);
   await takesTaps44([
     sheet.getByRole('button', { name: 'Close' }),
-    sheet.getByRole('button', { name: 'Discard' }),
     sheet.getByRole('button', { name: 'Draft again' }),
     publish,
     sheet.getByRole('button', { name: 'Remove section 1' }),
   ]);
   expect((await sheet.getByRole('group', { name: 'Section 1' }).getByLabel('Heading').boundingBox())!.height).toBe(44);
+  // Draft again and Publish share the footer's width, half each.
+  const draftAgain = (await sheet.getByRole('button', { name: 'Draft again' }).boundingBox())!;
+  expect(Math.abs(draftAgain.width - foot.width)).toBeLessThanOrEqual(1);
 
   // The sections scroll between the header and the footer, which stay put.
   await sheet.getByRole('button', { name: 'Add a section' }).click();
@@ -749,15 +747,13 @@ test("the owner's write-up sheet rises from the bottom, its header and footer st
   await expect(edit.getByText('Written')).toBeVisible();
 });
 
-test('the sheet’s tool ideas sit under the sections, each Open in GitHub and Dismiss 44px to tap and in the sheet’s width', async ({
+test('the tool ideas have their own row and sheet, each Open in GitHub and Dismiss 44px to tap and in the sheet’s width', async ({
   page,
 }) => {
   const edit = await writeUpOwner(page, (sections) => ({ publishWriteUp: sections }));
-  await edit.getByRole('button', { name: 'Generate', exact: true }).click();
-  const sheet = page.getByRole('dialog', { name: 'Write-up: Lost Cities' });
-  await sheet.getByRole('button', { name: 'Edit' }).click();
+  await edit.getByRole('button', { name: 'Open the tool ideas for Lost Cities' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Ideas for tools' });
   const ideas = sheet.getByRole('region', { name: 'Ideas for tools' });
-  await ideas.scrollIntoViewIfNeeded();
   const first = ideas.getByRole('listitem').first();
   await first.scrollIntoViewIfNeeded();
   await takesTaps44([

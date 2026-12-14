@@ -27,7 +27,8 @@ describe('publishProblem, for anything typed', () => {
     fc.assert(
       fc.property(sections, (typedSections: EditSection[]) => {
         const sheet = publishProblem(typedSections);
-        const api = sectionsProblem(trimmed(typedSections));
+        // The API takes no sections at all as clearing the write-up (publishWriteUp), and judges the rest.
+        const api = typedSections.length === 0 ? null : sectionsProblem(trimmed(typedSections));
         expect(sheet === null).toBe(api === null);
       }),
       { numRuns: 500 },

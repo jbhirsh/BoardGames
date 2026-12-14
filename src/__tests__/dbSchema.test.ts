@@ -27,7 +27,6 @@ import {
   GAME_SOURCES,
   GAME_STATUSES,
   SUB_GAME_KINDS,
-  TOOL_POSSIBLE,
   SUGGESTION_SOURCES,
   SUGGESTION_STATUSES,
 } from '../../api/_db/schema';
@@ -288,7 +287,7 @@ describe('the committed migrations', () => {
     expect(shape(toolIdeas)).toEqual({
       indexes: ['tool_ideas_game_idx(game_id)'],
       keys: [],
-      checks: ['tool_ideas_possible_ok: "tool_ideas"."possible" IN (\'yes\', \'partly\')'],
+      checks: [],
     });
     expect(shape(suggestions).checks).toEqual([
       "suggestions_status_known: \"suggestions\".\"status\" IN ('pending', 'approved', 'denied', 'unsent', 'removed')",
@@ -318,7 +317,6 @@ describe('the committed migrations', () => {
     expect(games.status.enumValues).toEqual([...GAME_STATUSES]);
     expect(games.source.enumValues).toEqual([...GAME_SOURCES]);
     expect(subGames.kind.enumValues).toEqual([...SUB_GAME_KINDS]);
-    expect(toolIdeas.possible.enumValues).toEqual([...TOOL_POSSIBLE]);
   });
 
   it('start a sub-game’s write-up empty, a tool idea undismissed, and number tool ideas by the database', () => {

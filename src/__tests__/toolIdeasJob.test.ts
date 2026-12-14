@@ -20,7 +20,6 @@ const IDEA = {
   name: 'Factory counter',
   does: 'Counts the tiles left in each factory as they are drafted.',
   how: 'A page with a row of counters kept on the device.',
-  possible: 'yes',
   why: 'Tracking what is left is the heart of the game.',
 };
 const reply = (ideas: unknown[] = [IDEA], over: Partial<DraftReply> = {}): DraftReply => ({
@@ -51,7 +50,6 @@ describe('suggestTools', () => {
       name: 'Old idea',
       does: 'x',
       how: 'x',
-      possible: 'yes',
       why: 'x',
       dismissed: true,
       createdAt: 1,
@@ -86,11 +84,11 @@ describe('suggestTools', () => {
     expect(await saved()).toEqual([]);
   });
 
-  it('drops an idea that is not possible, or was given before, and counts only what is saved', async () => {
+  it('drops an idea that was given before, and counts only what is saved', async () => {
     const outcome = await suggestTools(
       {
         db: db.db,
-        ask: ask(async () => reply([IDEA, { ...IDEA, name: 'Not at all', possible: 'no' }])),
+        ask: ask(async () => reply([IDEA, { ...IDEA, name: 'factory COUNTER' }])),
         issues: issues(),
       },
       'azul',

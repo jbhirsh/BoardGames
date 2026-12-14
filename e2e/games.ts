@@ -199,7 +199,6 @@ export const LOST_CITIES_IDEAS = [
     name: 'Expedition tracker',
     does: 'Shows each expedition’s running total as cards are played, so the cost of starting one is never a surprise.',
     how: 'A page with five columns of counters, kept on the device, and a running total under each.',
-    possible: 'yes',
     why: 'Totals are the hard part of Lost Cities to keep in your head over a long game.',
   },
   {
@@ -207,7 +206,6 @@ export const LOST_CITIES_IDEAS = [
     name: 'Round scorer',
     does: 'Adds up a finished round for both players and keeps the three-round total.',
     how: 'A score pad like the round-by-round card game pads, with a bonus for eight or more cards.',
-    possible: 'partly',
     why: 'A full game is three rounds, and the scoring has a bonus that is easy to forget.',
   },
 ];

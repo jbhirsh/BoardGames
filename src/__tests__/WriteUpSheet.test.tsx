@@ -8,7 +8,7 @@ import { gqlError, operations, stubGraphql, type Handlers } from './helpers/grap
 
 // The owner's check of a drafted write-up (#391): editing it within the
 // API's limits, the draft's check under its section, and Publish, Draft
-// again, Discard and Close.
+// again and Close.
 
 expect.extend(matchers);
 
@@ -29,7 +29,7 @@ function renderSheet(handlers: Handlers = {}, { edit = true }: { edit?: boolean 
   render(
     <>
       <button type="button">Review the draft</button>
-      <WriteUpSheet gameId="suspicion" name="Suspicion" draft={DRAFT} toolsNote={null} {...props} />
+      <WriteUpSheet gameId="suspicion" name="Suspicion" draft={DRAFT} {...props} />
     </>,
   );
   // It opens as the card will show it; the fields are behind Edit.
@@ -48,14 +48,14 @@ const sent = (spy: ReturnType<typeof stubGraphql>) =>
 describe('WriteUpSheet', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('opens as the text the card will show, its flagged words marked, with Publish and a small Discard draft', () => {
+  it('opens as the text the card will show, its flagged words marked, with Publish and no Discard', () => {
     renderSheet({}, { edit: false });
     expect(within(sheet()).getByRole('heading', { name: 'Write-up: Suspicion' })).toHaveTextContent('Long description');
     expect(within(sheet()).getByRole('heading', { level: 4, name: 'How It Plays' })).toBeInTheDocument();
     expect(within(sheet()).getByRole('status')).toHaveTextContent('2 words aren’t in the sources');
     expect(within(sheet()).queryByLabelText('Heading')).toBeNull();
     expect(button('Publish')).toBeEnabled();
-    expect(button('Discard draft')).toBeEnabled();
+    expect(within(sheet()).queryByRole('button', { name: /discard/i })).toBeNull();
     fireEvent.click(button('Edit'));
     expect(within(sheet()).getAllByLabelText('Heading')).toHaveLength(2);
   });
@@ -159,23 +159,23 @@ describe('WriteUpSheet', () => {
 
   it('keeps every way out shut while a call is in flight, saying so with Close disabled', async () => {
     let finish: (() => void) | undefined;
-    const { onClose, onDiscarded } = renderSheet({
-      DiscardWriteUp: () =>
+    const { onClose, onPublished } = renderSheet({
+      PublishWriteUp: () =>
         new Promise((resolve) => {
-          finish = () => resolve({ discardWriteUp: true });
+          finish = () => resolve({ publishWriteUp: [] });
         }),
     });
-    fireEvent.click(button('Discard'));
+    fireEvent.click(button('Publish'));
     expect(button('Close')).toBeDisabled();
     fireEvent.keyDown(sheet(), { key: 'Escape' });
     fireEvent.click(document.querySelector('.pick-backdrop')!);
     expect(onClose).not.toHaveBeenCalled();
     await waitFor(() => expect(finish).toBeDefined());
     finish!();
-    await waitFor(() => expect(onDiscarded).toHaveBeenCalled());
+    await waitFor(() => expect(onPublished).toHaveBeenCalled());
   });
 
-  it('adds and removes sections, from one to five', () => {
+  it('adds and removes sections, from none to five', () => {
     renderSheet();
     const groups = () => within(sheet()).getAllByRole('group');
     fireEvent.click(button('Add a section'));
@@ -190,7 +190,11 @@ describe('WriteUpSheet', () => {
     expect(within(groups()[0]).getByText(/^Check:/)).toBeInTheDocument();
     for (let i = 0; i < 3; i += 1) fireEvent.click(button('Remove section 1'));
     expect(groups()).toHaveLength(1);
-    expect(button('Remove section 1')).toBeDisabled();
+    // The last one goes too: a line says what Publish does then, and Add a section has focus.
+    fireEvent.click(button('Remove section 1'));
+    expect(within(sheet()).queryAllByRole('group')).toHaveLength(0);
+    expect(within(sheet()).getByText('No sections. Publish to discard this draft.')).toBeInTheDocument();
+    expect(button('Add a section')).toHaveFocus();
   });
 
   it('drafts again in place, keeping the sheet open, and passes the new draft on', async () => {
@@ -220,11 +224,37 @@ describe('WriteUpSheet', () => {
     expect(within(sheet()).getAllByRole('group')).toHaveLength(2);
   });
 
-  it('discards the draft', async () => {
+  it('discards the draft when Publish is pressed with every section removed', async () => {
     const { spy, onDiscarded } = renderSheet({ DiscardWriteUp: () => ({ discardWriteUp: true }) });
-    fireEvent.click(button('Discard'));
+    fireEvent.click(button('Remove section 1'));
+    fireEvent.click(button('Remove section 1'));
+    fireEvent.click(button('Publish'));
     await waitFor(() => expect(onDiscarded).toHaveBeenCalled());
     expect(sent(spy)).toEqual([['DiscardWriteUp', { id: 'suspicion' }]]);
+  });
+
+  it('clears a published write-up when Publish is pressed with every section removed', async () => {
+    const spy = stubGraphql({ ToolIdeas: () => ({ toolIdeas: [] }), PublishWriteUp: () => ({ publishWriteUp: [] }) });
+    const onPublished = vi.fn();
+    render(
+      <WriteUpSheet
+        gameId="suspicion"
+        name="Suspicion"
+        draft={DRAFT}
+        published
+        onPublished={onPublished}
+        onRedrafted={vi.fn()}
+        onDiscarded={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.click(within(sheet()).getByRole('button', { name: 'Edit' }));
+    fireEvent.click(button('Remove section 1'));
+    fireEvent.click(button('Remove section 1'));
+    expect(within(sheet()).getByText('No sections. Publish to remove the write-up.')).toBeInTheDocument();
+    fireEvent.click(button('Publish'));
+    await waitFor(() => expect(onPublished).toHaveBeenCalledWith([]));
+    expect(sent(spy)).toEqual([['PublishWriteUp', { id: 'suspicion', sections: [] }]]);
   });
 
   it('has no axe violations, its check and a refusal showing', async () => {
@@ -264,7 +294,6 @@ describe('WriteUpSheet', () => {
 
   it.each([
     ['Publish', 'Publishing…', 'PublishWriteUp', { publishWriteUp: [] }],
-    ['Discard', 'Discarding…', 'DiscardWriteUp', { discardWriteUp: true }],
     ['Draft again', 'Drafting…', 'DraftWriteUp', { draftWriteUp: { sections: DRAFT } }],
   ])(
     'holds every control while %s runs, saying so, and frees them when it is answered',
@@ -273,7 +302,7 @@ describe('WriteUpSheet', () => {
       const { spy } = renderSheet({ [op]: () => new Promise((resolve) => (finish = resolve)) });
       fireEvent.click(button(name));
       expect(sheet()).toHaveAttribute('aria-busy', 'true');
-      const footer = ['Publish', 'Discard', 'Draft again'].map((n) => (n === name ? busy : n));
+      const footer = ['Publish', 'Draft again'].map((n) => (n === name ? busy : n));
       for (const label of [...footer, 'Close', 'Add a section']) expect(button(label)).toBeDisabled();
       for (const group of within(sheet()).getAllByRole('group')) expect(group).toBeDisabled();
       await waitFor(() => expect(finish).not.toBe(undefined));
@@ -312,12 +341,10 @@ describe('WriteUpSheet', () => {
 describe('WriteUpSheet, the text as the card shows it', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  function read(sections: DraftSection[], handlers: Handlers = {}, props: { hasToolIdeas?: boolean } = {}) {
+  function read(sections: DraftSection[], handlers: Handlers = {}, props: Record<string, never> = {}) {
     const spy = stubGraphql({ ToolIdeas: () => ({ toolIdeas: [] }), ...handlers });
     const callbacks = { onPublished: vi.fn(), onRedrafted: vi.fn(), onDiscarded: vi.fn(), onClose: vi.fn() };
-    render(
-      <WriteUpSheet gameId="suspicion" name="Suspicion" draft={sections} toolsNote={null} {...props} {...callbacks} />,
-    );
+    render(<WriteUpSheet gameId="suspicion" name="Suspicion" draft={sections} {...props} {...callbacks} />);
     return { spy, ...callbacks, body: within(sheet()).getByRole('heading', { level: 4 }).parentElement! };
   }
   const one = (body: string, unsourced: string[] = []): DraftSection[] => [{ heading: 'Rules', body, unsourced }];
@@ -420,50 +447,37 @@ describe('WriteUpSheet, the text as the card shows it', () => {
     expect(button('Publish')).toBeEnabled();
   });
 
-  it('holds Publish and Discard draft while either runs, and says which', async () => {
+  it('holds Publish while it runs, and says so', async () => {
     let finish: (value: unknown) => void = () => undefined;
     const { spy } = read(one('Text'), { PublishWriteUp: () => new Promise((resolve) => (finish = resolve)) });
     fireEvent.click(button('Publish'));
     expect(button('Publishing…')).toBeDisabled();
-    expect(button('Discard draft')).toBeDisabled();
     finish({ publishWriteUp: [] });
     await waitFor(() => expect(button('Publish')).toBeEnabled());
     expect(sent(spy)).toHaveLength(1);
   });
 
-  it('discards from the text, saying so while it does', async () => {
-    let finish: (value: unknown) => void = () => undefined;
-    const { spy, onDiscarded } = read(one('Text'), {
-      DiscardWriteUp: () => new Promise((resolve) => (finish = resolve)),
-    });
-    fireEvent.click(button('Discard draft'));
-    expect(button('Discarding…')).toBeDisabled();
-    expect(button('Publish')).toBeDisabled();
-    await waitFor(() => expect(sent(spy)).toEqual([['DiscardWriteUp', { id: 'suspicion' }]]));
-    finish({ discardWriteUp: true });
-    await waitFor(() => expect(onDiscarded).toHaveBeenCalled());
+  it('has no Discard in the text either: it is Edit, then remove every section, then Publish', () => {
+    read(one('Text'));
+    expect(within(sheet()).queryByRole('button', { name: /discard/i })).toBeNull();
   });
 
-  it('goes back to the text from the fields with Read, which a running call holds', async () => {
+  it('goes back to the text from the fields with Preview, which a running call holds', async () => {
     let finish: (value: unknown) => void = () => undefined;
     read(one('Text'), { DraftWriteUp: () => new Promise((resolve) => (finish = resolve)) });
     fireEvent.click(button('Edit'));
     fireEvent.click(button('Draft again'));
-    expect(button('Read')).toBeDisabled();
+    expect(button('Preview')).toBeDisabled();
     finish({ draftWriteUp: { sections: one('Newer') } });
-    await waitFor(() => expect(button('Read')).toBeEnabled());
-    fireEvent.click(button('Read'));
+    await waitFor(() => expect(button('Preview')).toBeEnabled());
+    fireEvent.click(button('Preview'));
     expect(within(sheet()).queryByLabelText('Heading')).toBeNull();
     expect(within(sheet()).getByText('Newer')).toBeInTheDocument();
   });
 
-  it('is a modal dialog, with the tool ideas under the sections unless the game has no pad', () => {
+  it('is a modal dialog, with no tool ideas in it (they have their own row)', () => {
     read(one('Text'));
     expect(sheet()).toHaveAttribute('aria-modal', 'true');
-    fireEvent.click(button('Edit'));
-    expect(within(sheet()).getByLabelText('Ideas for tools')).toBeInTheDocument();
-    cleanup();
-    read(one('Text'), {}, { hasToolIdeas: false });
     fireEvent.click(button('Edit'));
     expect(within(sheet()).queryByLabelText('Ideas for tools')).toBeNull();
   });
