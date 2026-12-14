@@ -51,6 +51,30 @@ describe('GameRow', () => {
     expect(container.querySelectorAll('td')).toHaveLength(cells);
   });
 
+  it("shows a version's own level when it has one, and leaves the cell empty when it has none", () => {
+    const sub = (weight?: number) => ({
+      slug: 'v',
+      kind: 'version' as const,
+      name: 'Ver Two',
+      players: '3',
+      min: 3,
+      max: 3,
+      mins: 10,
+      dur: '10 min',
+      short: 'v',
+      yt: '',
+      ...(weight === undefined ? {} : { weight }),
+    });
+    const flip = (weight?: number) => {
+      cleanup();
+      const { container } = renderRow({ ...quickGame, weight: 3.4, subgames: [sub(weight)] });
+      fireEvent.click(screen.getByRole('button', { name: /^Next: Ver Two/ }));
+      return container.querySelector('td.col-diff')!;
+    };
+    expect(flip(1.4).textContent).toContain('Light');
+    expect(flip(undefined)).toBeEmptyDOMElement();
+  });
+
   it('renders game name', () => {
     renderRow(quickGame);
     expect(screen.getByText('Quick Game')).toBeInTheDocument();
