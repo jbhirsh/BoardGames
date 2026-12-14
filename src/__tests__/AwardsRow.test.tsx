@@ -147,7 +147,7 @@ describe('the Awards row', () => {
     });
     const { sheet } = renderSheet();
     expect(operations(spy).some((o) => o.operationName === 'FindAwards')).toBe(false);
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Generate awards' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Regenerate awards' }));
     const dialog = await screen.findByRole('dialog', { name: 'Awards for Catan' });
     const found = within(within(dialog).getByRole('region', { name: 'Found' }));
     expect(found.getByText('ukgamesexpo.co.uk')).toBeInTheDocument();
@@ -167,11 +167,11 @@ describe('the Awards row', () => {
       FindAwards: () => ({ findAwards: { gameId: 'catan', awards: answer } }),
     });
     const { sheet } = renderSheet();
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Generate awards' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Regenerate awards' }));
     expect(await screen.findByText('Nothing new found')).toBeInTheDocument();
     fireEvent.click(within(awardsSheet()).getByRole('button', { name: 'Done' }));
     answer = [{ name: 'A', year: 2001, result: 'Nominee', source: 'a.example' }];
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Generate awards' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Regenerate awards' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Not these' }));
     expect(screen.queryByRole('region', { name: 'Found' })).not.toBeInTheDocument();
   });
@@ -179,7 +179,7 @@ describe('the Awards row', () => {
   it('shows a refused search as an error and leaves the list alone', async () => {
     stubGraphql({ ...stubs, FindAwards: () => gqlError('The Claude spend limit is reached', 'SPEND_LIMIT', 429) });
     const { sheet } = renderSheet();
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Generate awards' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Regenerate awards' }));
     expect(await within(sheet).findByRole('alert')).toBeInTheDocument();
   });
 
@@ -187,7 +187,7 @@ describe('the Awards row', () => {
     stubGraphql(stubs);
     const { sheet } = renderSheet(fromWishlist({ ...item, bgg: undefined }));
     expect(within(sheet).getByText('Match on BoardGameGeek first')).toBeInTheDocument();
-    expect(within(sheet).getByRole('button', { name: 'Generate awards' })).toBeDisabled();
+    expect(within(sheet).getByRole('button', { name: 'Regenerate awards' })).toBeDisabled();
     expect(within(sheet).getByRole('button', { name: 'Open the awards for Catan' })).toBeDisabled();
   });
 });
