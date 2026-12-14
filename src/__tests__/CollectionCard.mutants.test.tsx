@@ -153,6 +153,21 @@ describe('CollectionCard name fitting', () => {
     expect(sizes()).toEqual(['14']);
   });
 
+  it('fits again when the fonts finish loading, though its box kept its size, and stops listening when it goes', () => {
+    const add = vi.spyOn(document.fonts, 'addEventListener');
+    const remove = vi.spyOn(document.fonts, 'removeEventListener');
+    layout({ none: 30 });
+    const { unmount } = card();
+    expect(sizes()).toEqual([]);
+    expect(add).toHaveBeenCalledWith('loadingdone', expect.any(Function));
+    const refit = add.mock.calls.find(([type]) => type === 'loadingdone')![1] as () => void;
+    heights = { none: 70, '16': 60, '14': 45 };
+    act(() => refit());
+    expect(sizes()).toEqual(['14']);
+    unmount();
+    expect(remove).toHaveBeenCalledWith('loadingdone', refit);
+  });
+
   it('stops watching and drops a frame it was waiting for when it goes', () => {
     layout({ none: 30 });
     const { unmount } = card();

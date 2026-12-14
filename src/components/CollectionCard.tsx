@@ -116,9 +116,12 @@ export default function CollectionCard({
       frame = requestAnimationFrame(fit);
     });
     ro.observe(el);
+    // A name measured in the fallback font is measured again once the real one is in: its box may not change size (the card's rows are a subgrid), so the observer never sees it.
+    document.fonts.addEventListener('loadingdone', fit);
     return () => {
       cancelAnimationFrame(frame);
       ro.disconnect();
+      document.fonts.removeEventListener('loadingdone', fit);
     };
   }, [name]);
   const words = short.split(' ');
