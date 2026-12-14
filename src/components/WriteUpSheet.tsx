@@ -10,7 +10,7 @@ import {
   withoutSection,
   type EditSection,
 } from '../utils/writeUpEdit';
-import SheetFrame from './SheetFrame';
+import SheetFrame, { SheetClose } from './SheetFrame';
 import Notice from './Notice';
 import { PencilIcon, PlusIcon, WarningIcon } from './Icons';
 import { tapTargetClass } from './sharedClasses';
@@ -378,14 +378,17 @@ export default function WriteUpSheet({
               <h3 className="text-[22px] font-bold text-dark" aria-label={`Write-up: ${name}`}>
                 Long description
               </h3>
-              <button
-                type="button"
-                className={`flex cursor-pointer items-center gap-1 pb-[1.25px] text-[16px] text-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass}`}
-                onClick={() => setEditing(true)}
-              >
-                <PencilIcon />
-                Edit
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  className={`flex cursor-pointer items-center gap-1 pb-[1.25px] text-[16px] text-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass}`}
+                  onClick={() => setEditing(true)}
+                >
+                  <PencilIcon />
+                  Edit
+                </button>
+                <SheetClose label="Close Long description" onClick={close} />
+              </div>
             </div>
             {flagged.length > 0 && (
               <p
