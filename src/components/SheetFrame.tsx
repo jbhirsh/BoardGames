@@ -29,7 +29,15 @@ const panelClass =
   'relative flex max-h-[88dvh] w-full flex-col overflow-hidden border border-border bg-surface shadow-(--shadow-dialog)';
 
 /** The ✕ every sheet closes with: 24px, a 44px tap area, top right. */
-function SheetClose({ label, onClick, className = '' }: { label: string; onClick: () => void; className?: string }) {
+export function SheetClose({
+  label,
+  onClick,
+  className = '',
+}: {
+  label: string;
+  onClick: () => void;
+  className?: string;
+}) {
   return (
     <button
       type="button"

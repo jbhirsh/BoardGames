@@ -29,9 +29,10 @@ const bigSpinner = (
 /** The small pill a row ends in (Draft, Find); 28px drawn, 44px to tap. */
 const pillClass = `flex h-8 w-30 flex-none cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border bg-transparent px-3 text-[14px] text-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-default disabled:opacity-70 can-hover:hover:not-disabled:bg-bg3 ${tapTargetClass}`;
 const rowClass = 'flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left';
-// A row with something to open is tapped anywhere (the chevron, or on Awards its name and state, is its keyboard and screen-reader way in).
+// A row with something to open is tapped anywhere; its name and state are its keyboard and screen-reader way in, so no arrow is needed.
 const openRowClass = 'cursor-pointer can-hover:hover:bg-bg3/50';
-const chevronClass = `-mr-2 flex size-8 flex-none items-center justify-center text-text3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass}`;
+const wayInClass =
+  'min-w-0 flex-1 cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue';
 const labelClass = 'text-[14px] text-text';
 const stateClass = 'block truncate text-[12px] text-text2';
 
@@ -72,12 +73,6 @@ const magnifier = (
   <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className="size-4">
     <circle cx="11" cy="11" r="6" stroke="currentColor" strokeWidth="1.6" />
     <path d="m16 16 4 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-  </svg>
-);
-
-const chevron = (
-  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="size-4 flex-none text-text3">
-    <path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
   </svg>
 );
 
@@ -156,12 +151,30 @@ export function DescriptionsRow({
         onClick={openLong?.onClick}
       >
         {docIcon}
-        <div className="min-w-0 flex-1">
-          <span className={labelClass}>Descriptions</span>
-          <span className={stateClass} role="status">
-            {state}
-          </span>
-        </div>
+        {openLong ? (
+          <button
+            type="button"
+            className={wayInClass}
+            aria-haspopup="dialog"
+            aria-label={openLong.name}
+            onClick={(e) => {
+              e.stopPropagation();
+              openLong.onClick();
+            }}
+          >
+            <span className={labelClass}>Descriptions</span>
+            <span className={stateClass} role="status">
+              {state}
+            </span>
+          </button>
+        ) : (
+          <div className="min-w-0 flex-1">
+            <span className={labelClass}>Descriptions</span>
+            <span className={stateClass} role="status">
+              {state}
+            </span>
+          </div>
+        )}
         {drafting ? (
           // A button still, aria-disabled and not removed or disabled: a button that goes drops focus to the
           // page, so the review that opens when the draft arrives would hand focus back to nothing on close.
@@ -184,20 +197,6 @@ export function DescriptionsRow({
           >
             {sparkle}
             {draft || published ? 'Regenerate' : 'Generate'}
-          </button>
-        )}
-        {openLong && (
-          <button
-            type="button"
-            className={chevronClass}
-            aria-haspopup="dialog"
-            aria-label={openLong.name}
-            onClick={(e) => {
-              e.stopPropagation();
-              openLong.onClick();
-            }}
-          >
-            {chevron}
           </button>
         )}
       </div>
@@ -365,12 +364,28 @@ export function RulebookRow({ target }: { target: EditTarget }) {
     <>
       <div role="presentation" className={`${rowClass}${openBook ? `${openRowClass}` : ''}`} onClick={openBook?.open}>
         {bookIcon}
-        <div className="min-w-0 flex-1">
-          <span className={labelClass}>Rulebook</span>
-          <span className={stateClass} role="status">
-            {state}
-          </span>
-        </div>
+        {openBook ? (
+          <a
+            className={wayInClass}
+            href={openBook.href}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={openBook.name}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span className={labelClass}>Rulebook</span>
+            <span className={stateClass} role="status">
+              {state}
+            </span>
+          </a>
+        ) : (
+          <div className="min-w-0 flex-1">
+            <span className={labelClass}>Rulebook</span>
+            <span className={stateClass} role="status">
+              {state}
+            </span>
+          </div>
+        )}
         {review && !going ? (
           <button
             type="button"
@@ -400,18 +415,6 @@ export function RulebookRow({ target }: { target: EditTarget }) {
               {target.rules ? 'Find again' : 'Find'}
             </button>
           )
-        )}
-        {openBook && (
-          <a
-            className={chevronClass}
-            href={openBook.href}
-            target="_blank"
-            rel="noreferrer"
-            aria-label={openBook.name}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {chevron}
-          </a>
         )}
       </div>
       {run?.available === false && (
