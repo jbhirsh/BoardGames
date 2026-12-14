@@ -58,6 +58,7 @@ vi.mock('../../api/_lib/bgg.js', async (importActual) => ({
   ...(await importActual<typeof import('../../api/_lib/bgg.js')>()),
   lookupGame: vi.fn(async () => ({ found: false })),
   lookupById: vi.fn(async () => ({ found: false })),
+  lookupRpgFamily: vi.fn(async () => ({ found: false })),
   searchGames: vi.fn(async () => []),
   bggSpelling: vi.fn(async () => null),
   fetchBggItem: vi.fn(async () => null),
@@ -117,7 +118,7 @@ vi.mock('../../api/_resolvers/index.js', async (importActual) => ({
 
 import handler from '../../api/_api';
 import { getLimiter } from '../../api/_lib/rateLimit.js';
-import { bggSpelling, fetchBggItem, lookupById, lookupGame, searchGames } from '../../api/_lib/bgg.js';
+import { bggSpelling, fetchBggItem, lookupById, lookupGame, lookupRpgFamily, searchGames } from '../../api/_lib/bgg.js';
 import { fetchCovers } from '../../api/_lib/editions.js';
 import { assembleRulesText } from '../../api/_lib/rulesAssistant.js';
 import { rulesTextReader } from '../../api/_db/rulesText.js';
@@ -392,7 +393,11 @@ describe('api/_api.ts', () => {
     vi.mocked(phase).mockClear();
     vi.mocked(phaseSync).mockClear();
     await deps.suggestions.lookup!('Azul');
-    expect(lookupGame).toHaveBeenCalledWith('Azul', 'bgg-token', fetch, 6000);
+    expect(lookupGame).toHaveBeenCalledWith('Azul', 'bgg-token', fetch, 6000, undefined);
+    await deps.suggestions.lookup!('Azul', true);
+    expect(lookupGame).toHaveBeenCalledWith('Azul', 'bgg-token', fetch, 6000, true);
+    await deps.suggestions.lookupFamily!(118267);
+    expect(lookupRpgFamily).toHaveBeenCalledWith(118267, 'bgg-token', fetch, 6000);
     await deps.suggestions.lookupById!(230802);
     expect(lookupById).toHaveBeenCalledWith(230802, 'bgg-token', fetch, 6000, undefined);
     await deps.suggestions.lookupById!(472442, true);
@@ -409,6 +414,8 @@ describe('api/_api.ts', () => {
     expect(assembleRulesText).toHaveBeenCalledWith(rules.reader, 'catan', ['seafarers']);
     expect(vi.mocked(phase).mock.calls.map(([name]) => name)).toEqual([
       'bgg.lookup',
+      'bgg.lookup',
+      'bgg.lookup-family',
       'bgg.lookup-by-id',
       'bgg.lookup-by-id',
       'bgg.spelling',

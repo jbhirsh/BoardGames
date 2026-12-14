@@ -49,17 +49,20 @@ describe('parseBggId', () => {
 
 describe('parseBggRef', () => {
   it.each([
-    ['453740', { id: 453740, rpg: false }],
-    ['https://boardgamegeek.com/boardgame/453740/container', { id: 453740, rpg: false }],
-    ['https://boardgamegeek.com/rpg/118267/dungeon-crawler-carl-role-playing-game', { id: 118267, rpg: true }],
+    ['453740', { id: 453740, rpg: false, family: false }],
+    ['https://boardgamegeek.com/boardgame/453740/container', { id: 453740, rpg: false, family: false }],
+    [
+      'https://boardgamegeek.com/rpg/118267/dungeon-crawler-carl-role-playing-game',
+      { id: 118267, rpg: true, family: true },
+    ],
     [
       'https://boardgamegeek.com/rpgitem/472442/dungeon-crawler-carl-role-playing-game-starter-set',
-      { id: 472442, rpg: true },
+      { id: 472442, rpg: true, family: false },
     ],
-    ['boardgamegeek.com/RPGItem/472442', { id: 472442, rpg: true }],
-    ['  https://boardgamegeek.com/rpg/118267/x  ', { id: 118267, rpg: true }],
-    ['http://www.boardgamegeek.com/rpg/118267?x=1#y', { id: 118267, rpg: true }],
-    ['https://boardgamegeek.com/rpg/2147483647', { id: 2147483647, rpg: true }],
+    ['boardgamegeek.com/RPGItem/472442', { id: 472442, rpg: true, family: false }],
+    ['  https://boardgamegeek.com/rpg/118267/x  ', { id: 118267, rpg: true, family: true }],
+    ['http://www.boardgamegeek.com/rpg/118267?x=1#y', { id: 118267, rpg: true, family: true }],
+    ['https://boardgamegeek.com/rpg/2147483647', { id: 2147483647, rpg: true, family: true }],
   ])('reads %j', (text, ref) => {
     expect(parseBggRef(text)).toEqual(ref);
   });

@@ -287,6 +287,26 @@ export async function fetchBggItem(
 }
 
 /**
+ * The ids of the items in a role-playing line (BGG's `/rpg/<id>` page, a
+ * family), in the order BGG lists them, or null when it didn't answer or
+ * knows no such line.
+ */
+export async function fetchRpgFamilyItems(
+  familyId: number,
+  fetchLike: FetchLike = fetch,
+  budgetMs = 6000,
+): Promise<number[] | null> {
+  const body = await siteJson(
+    fetchLike,
+    `${SITE}/geekitems?objectid=${familyId}&objecttype=rpg&nosession=1`,
+    Date.now() + budgetMs,
+  );
+  const items = record(record(record(body)?.item)?.links)?.rpgitem;
+  if (!Array.isArray(items)) return null;
+  return (items as unknown[]).map((l) => Number(record(l)?.objectid)).filter((n) => Number.isInteger(n) && n > 0);
+}
+
+/**
  * A game's weight from BGG's `dynamicinfo`, for an id nobody looks up by
  * name (the collection's): a number, null when nobody has rated it, or
  * undefined when BGG didn't answer.

@@ -18,6 +18,7 @@ import {
   cleanText,
   decodeEntities,
   fetchBggItem,
+  fetchRpgFamilyItems,
   normName,
   weightOf,
   type FetchLike,
@@ -25,7 +26,7 @@ import {
 } from './bggSite.js';
 
 export type { BggItem, FetchLike, Honour } from './bggSite.js';
-export { bggSpelling, fetchBggItem, fetchBggWeight, parseHonour } from './bggSite.js';
+export { bggSpelling, fetchBggItem, fetchRpgFamilyItems, fetchBggWeight, parseHonour } from './bggSite.js';
 
 export interface GameDetails {
   bggId: number;
@@ -299,13 +300,17 @@ async function detailsOf(
  * serverless function with its own limit), saying why when it finds
  * nothing. BGG answers 401 to a request without a token, so with none set
  * this returns `no-token` without calling it at all. Several games with the
- * name come back as `ambiguous`, never as the first of them.
+ * name come back as `ambiguous`, never as the first of them. With `similar`
+ * (the owner's preview, where she picks), a long name nothing has exactly
+ * also offers the games whose names start with its first words, so a slip in
+ * the last ones ("Role Player Game" for "Role Playing Game") still finds them.
  */
 export async function lookupGame(
   name: string,
   token: string | undefined,
   fetchLike: FetchLike = fetch,
   budgetMs = 6000,
+  similar = false,
 ): Promise<LookupResult> {
   if (!token) return { outcome: 'no-token' };
   const deadline = Date.now() + budgetMs;
@@ -335,10 +340,27 @@ export async function lookupGame(
     hits = searchMatches(rpgs.body, name);
     rpg = true;
   }
+  let tagged = hits.map((h) => ({ ...h, rpg }));
+  const words = norm(name).split(' ');
+  if (tagged.length === 0 && similar && words.length >= 3) {
+    const prefix = words.slice(0, Math.max(2, Math.ceil(words.length / 2))).join(' ');
+    const q2 = encodeURIComponent(prefix);
+    const [boards, rpgs] = await Promise.all([
+      get(fetchLike, `${BASE}/search?type=boardgame,boardgameexpansion&query=${q2}`, deadline, token),
+      get(fetchLike, `${BASE}/search?type=rpgitem&query=${q2}`, deadline, token),
+    ]);
+    if (!boards.ok) return boards.result;
+    if (!rpgs.ok) return rpgs.result;
+    const starting = (xml: string, isRpg: boolean) =>
+      parseSearchItems(xml)
+        .filter((h) => norm(h.name).startsWith(prefix))
+        .map((h) => ({ ...h, rpg: isRpg }));
+    tagged = [...starting(boards.body, false), ...starting(rpgs.body, true)];
+  }
   // The newest games are offered when there are more than fit; the rest can
   // still be reached by pasting their id.
-  const newest = [...hits].sort((a, b) => (b.year ?? 0) - (a.year ?? 0)).slice(0, MATCHES_MAX);
-  const all = await Promise.all(newest.map((h) => detailsOf(h.id, token, fetchLike, deadline, rpg)));
+  const newest = tagged.sort((a, b) => (b.year ?? 0) - (a.year ?? 0)).slice(0, MATCHES_MAX);
+  const all = await Promise.all(newest.map((h) => detailsOf(h.id, token, fetchLike, deadline, h.rpg)));
   // A game that didn't answer is not "the one there is": offering the others
   // alone could attach the wrong edition, so the lookup fails as BGG's. One
   // BGG has nothing in (an empty item) is skipped: there is no such game.
@@ -361,6 +383,31 @@ export async function lookupById(
 ): Promise<LookupResult> {
   if (!token) return { outcome: 'no-token' };
   return detailsOf(id, token, fetchLike, Date.now() + budgetMs, rpg);
+}
+
+/**
+ * The items of a role-playing line (BGG's `/rpg/<id>` page, a family), offered
+ * to pick from: its first `MATCHES_MAX` in the order BGG's site API (which
+ * needs no token) lists them, each read as any role-playing item is.
+ */
+export async function lookupRpgFamily(
+  id: number,
+  token: string | undefined,
+  fetchLike: FetchLike = fetch,
+  budgetMs = 6000,
+): Promise<LookupResult> {
+  if (!token) return { outcome: 'no-token' };
+  const deadline = Date.now() + budgetMs;
+  const listed = await fetchRpgFamilyItems(id, fetchLike, budgetMs);
+  if (listed === null) return { outcome: 'unavailable' };
+  const ids = listed.slice(0, MATCHES_MAX);
+  const all = await Promise.all(ids.map((i) => detailsOf(i, token, fetchLike, deadline, true)));
+  const failed = all.find((r) => r.outcome !== 'found' && r.outcome !== 'no-match');
+  if (failed) return failed;
+  const found = all.flatMap((r) => (r.outcome === 'found' ? [r.details] : []));
+  const [only, ...others] = found;
+  if (!only) return { outcome: 'no-match' };
+  return others.length === 0 ? { outcome: 'found', details: only } : { outcome: 'ambiguous', matches: found };
 }
 
 /** One game in a poll's search: what BGG has, enough to pick it by. */

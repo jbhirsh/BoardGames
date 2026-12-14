@@ -917,6 +917,31 @@ describe('previewBggId', () => {
     expect(lookupById).toHaveBeenCalledWith(472442, true);
   });
 
+  it('offers the items of a pasted /rpg/ line, and the games a similar name finds', async () => {
+    const lookupFamily = vi.fn<(id: number) => Promise<LookupResult>>(async () => found({ ...WINGSPAN, rpg: true }));
+    const r = await previewBggId(deps({ lookupFamily }), 'https://boardgamegeek.com/rpg/118267/dungeon-crawler');
+    expect(r.outcome).toBe('found');
+    expect(lookupFamily).toHaveBeenCalledWith(118267);
+    expect(await previewBggId(deps({ lookupFamily: null }), 'https://boardgamegeek.com/rpg/118267')).toEqual({
+      outcome: 'unavailable',
+    });
+    const lookup = vi.fn<(name: string, similar?: boolean) => Promise<LookupResult>>(async () => found(WINGSPAN));
+    await previewGame(deps({ lookup }), 'Dungeon Crawler Carl Role Playing Game');
+    expect(lookup).toHaveBeenCalledWith('Dungeon Crawler Carl Role Playing Game', true);
+  });
+
+  it('asks for an item of a pasted /rpg/ line when saving an edit', async () => {
+    seed(db.db, { gameRows: [curated({ bggId: 7 })] });
+    const error = await refusal(
+      editGame(deps({ lookupById: async () => found(WINGSPAN) }), {
+        id: 'seti',
+        details: { bgg: 'https://boardgamegeek.com/rpg/118267/x' },
+      }),
+    );
+    expect(error.status).toBe(400);
+    expect(error.message).toContain('rpgitem');
+  });
+
   it('saves a role-playing game picked by link without its BGG id', async () => {
     seed(db.db, { gameRows: [curated({ bggId: 7 })] });
     const lookupById = vi.fn<(bggId: number, rpg?: boolean) => Promise<LookupResult>>(async () =>
