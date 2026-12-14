@@ -394,11 +394,22 @@ test("a large rulebook isn't saved by opening it, and offline says to tap Save f
     await expect(item).toBeVisible();
     await expect(download).toBeVisible();
     await expect(open).toBeVisible();
-    const [d, o, s] = await Promise.all([download.boundingBox(), open.boundingBox(), item.boundingBox()]);
-    expect(o!.y, `at ${width}px`).toEqual(d!.y);
-    expect(o!.x, `at ${width}px`).toBeGreaterThan(d!.x);
-    expect(s!.x, `at ${width}px`).toBeLessThan(d!.x);
-    expect(o!.x + o!.width, `at ${width}px`).toBeLessThanOrEqual(width);
+    // The toolbar reflows after the viewport change, so the three boxes are read until they agree on the end state
+    // (a single read caught Open and Download 18px apart mid-reflow at 375px).
+    await expect
+      .poll(
+        async () => {
+          const [d, o, s] = await Promise.all([download.boundingBox(), open.boundingBox(), item.boundingBox()]);
+          return {
+            sameRow: o!.y === d!.y,
+            openRightOfDownload: o!.x > d!.x,
+            saveLeftOfDownload: s!.x < d!.x,
+            openOnScreen: o!.x + o!.width <= width,
+          };
+        },
+        { message: `at ${width}px` },
+      )
+      .toEqual({ sameRow: true, openRightOfDownload: true, saveLeftOfDownload: true, openOnScreen: true });
   }
 
   await goOffline(context);
