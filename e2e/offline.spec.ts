@@ -394,11 +394,15 @@ test("a large rulebook isn't saved by opening it, and offline says to tap Save f
     await expect(item).toBeVisible();
     await expect(download).toBeVisible();
     await expect(open).toBeVisible();
-    const [d, o, s] = await Promise.all([download.boundingBox(), open.boundingBox(), item.boundingBox()]);
-    expect(o!.y, `at ${width}px`).toEqual(d!.y);
-    expect(o!.x, `at ${width}px`).toBeGreaterThan(d!.x);
-    expect(s!.x, `at ${width}px`).toBeLessThan(d!.x);
-    expect(o!.x + o!.width, `at ${width}px`).toBeLessThanOrEqual(width);
+    // The toolbar reflows after the resize: measure once it has settled into
+    // this width's layout, not on the frame the resize lands.
+    await expect(async () => {
+      const [d, o, s] = await Promise.all([download.boundingBox(), open.boundingBox(), item.boundingBox()]);
+      expect(o!.y, `at ${width}px`).toEqual(d!.y);
+      expect(o!.x, `at ${width}px`).toBeGreaterThan(d!.x);
+      expect(s!.x, `at ${width}px`).toBeLessThan(d!.x);
+      expect(o!.x + o!.width, `at ${width}px`).toBeLessThanOrEqual(width);
+    }).toPass();
   }
 
   await goOffline(context);
