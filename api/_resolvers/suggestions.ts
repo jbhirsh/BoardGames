@@ -112,9 +112,11 @@ export type WishlistGame = GameRowType & { note: string };
 export interface SuggestionsDeps {
   db: () => Promise<LibSQLDatabase>;
   /** Fills in a game's details on approval, or says why not; null skips it. */
-  lookup?: ((name: string) => Promise<LookupResult>) | null;
+  lookup?: ((name: string, similar?: boolean) => Promise<LookupResult>) | null;
   /** One game's details by BGG id (an edit moving a game to another entry, or a pasted id's preview); null skips it. */
   lookupById?: ((bggId: number, rpg?: boolean) => Promise<LookupResult>) | null;
+  /** The items of a role-playing line (a pasted `/rpg/` link) to pick from; null skips it. */
+  lookupFamily?: ((familyId: number) => Promise<LookupResult>) | null;
   /** BGG's spelling of a typed name, or null for none or any failure (bggSpelling, which never throws); null skips it. */
   spelling?: ((name: string) => Promise<string | null>) | null;
   /**
@@ -452,10 +454,10 @@ function alreadyListed(dup: GameRowType, where: 'list' | 'wishlist'): ApiError {
  * A failure with an exception behind it (network, timeout, a throwing
  * lookup) is captured too; a plain miss is not an error.
  */
-async function lookUp(deps: SuggestionsDeps, game: string): Promise<LookupResult | null> {
+async function lookUp(deps: SuggestionsDeps, game: string, similar = false): Promise<LookupResult | null> {
   const { lookup } = deps;
   if (!lookup) return null;
-  return reported(await attempt(() => lookup(game)));
+  return reported(await attempt(() => (similar ? lookup(game, true) : lookup(game))));
 }
 
 /** `lookUp`'s by-id twin, for an edit or a pasted id; the same reports. */
@@ -953,7 +955,8 @@ export async function decideSuggestion(
 export async function previewGame(deps: SuggestionsDeps, game: unknown): Promise<LookupResult> {
   const g = validateGame(game);
   if (!g.ok) throw new ApiError(400, g.error);
-  const result = await lookUp(deps, g.game);
+  // The owner picks from what a preview offers, so it may offer games with a similar name.
+  const result = await lookUp(deps, g.game, true);
   return result ?? { outcome: 'unavailable' };
 }
 
@@ -965,6 +968,11 @@ export async function previewGame(deps: SuggestionsDeps, game: unknown): Promise
 export async function previewBggId(deps: SuggestionsDeps, raw: unknown): Promise<LookupResult> {
   const ref = parseBggRef(raw);
   if (ref === null) throw new ApiError(400, BGG_ID_ERROR);
+  if (ref.family) {
+    const { lookupFamily } = deps;
+    if (!lookupFamily) return { outcome: 'unavailable' };
+    return reported(await attempt(() => lookupFamily(ref.id)));
+  }
   return (await lookUpId(deps, ref.id, ref.rpg)) ?? { outcome: 'unavailable' };
 }
 
@@ -1138,6 +1146,11 @@ async function moveTo(deps: SuggestionsDeps, game: GameRowType, raw: unknown) {
   const ref = parseBggRef(raw);
   if (ref === null) throw new ApiError(400, BGG_ID_ERROR);
   const { id, rpg } = ref;
+  if (ref.family)
+    throw new ApiError(
+      400,
+      'that is a line of games: paste the link of one of its items (boardgamegeek.com/rpgitem/…)',
+    );
   if (!rpg && id === game.bggId) return null;
   const result = await lookUpId(deps, id, rpg);
   if (result?.outcome !== 'found') {
