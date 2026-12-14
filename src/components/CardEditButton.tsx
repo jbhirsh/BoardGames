@@ -8,7 +8,7 @@ import { PencilIcon } from './Icons';
  * The owner's way into the edit sheet from a game card: a round pencil on the
  * art's top-right corner, opposite the trophy's corner badge on the left.
  * Remove is in the sheet. Renders nothing unless the owner is signed in. Its
- * 44px tap area reaches down over the art, away from the clipped edge.
+ * 44px tap area reaches down over the art, away from the clipped edge (the pager's arrows sit above it).
  */
 export default function CardEditButton({ name, target }: { name: string; target: () => EditTarget }) {
   const { admin } = useAuth();

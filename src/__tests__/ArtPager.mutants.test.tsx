@@ -49,12 +49,14 @@ describe('ArtPager', () => {
     view(pager());
     const prev = screen.getByRole('button', { name: /^Previous/ });
     const next = screen.getByRole('button', { name: /^Next/ });
-    expect(prev.className).toContain(' left-0 justify-start');
+    expect(prev.className).toContain(' left-0 ');
     expect(prev.className).not.toContain(' right-0');
-    expect(next.className).toContain(' right-0 justify-end');
+    expect(next.className).toContain(' right-0 ');
     expect(next.className).not.toContain(' left-0');
-    expect(prev.querySelector('path')?.getAttribute('d')).toBe('m15 5-7 7 7 7');
-    expect(next.querySelector('path')?.getAttribute('d')).toBe('m9 5 7 7-7 7');
+    const arrows = [...document.querySelectorAll('path')];
+    expect(arrows.map((a) => a.getAttribute('d'))).toEqual(['m15 5-7 7 7 7', 'm9 5 7 7-7 7']);
+    expect(arrows[0]?.closest('span')).toHaveClass('left-0.5');
+    expect(arrows[1]?.closest('span')).toHaveClass('right-0.5');
   });
 
   it('turns a page on a tap without reaching the picture behind', () => {
@@ -63,6 +65,17 @@ describe('ArtPager', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Previous/ }));
     expect(p.go).toHaveBeenLastCalledWith(0);
     fireEvent.click(screen.getByRole('button', { name: /^Next/ }));
+    expect(p.go).toHaveBeenLastCalledWith(2);
+    expect(behind).not.toHaveBeenCalled();
+  });
+
+  it('turns a page on a tap on its arrow too, without reaching the picture behind', () => {
+    const p = pager({ at: 1 });
+    const behind = view(p);
+    const [left, right] = [...document.querySelectorAll('path')].map((a) => a.closest('span')!);
+    fireEvent.click(left!);
+    expect(p.go).toHaveBeenLastCalledWith(0);
+    fireEvent.click(right!);
     expect(p.go).toHaveBeenLastCalledWith(2);
     expect(behind).not.toHaveBeenCalled();
   });

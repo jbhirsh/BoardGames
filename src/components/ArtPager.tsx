@@ -1,13 +1,21 @@
-import { useRef } from 'react';
+import { Fragment, useRef } from 'react';
 import { usePageSwipe } from '../hooks/usePageSwipe';
 import type { PagerControls } from '../hooks/useVersionPager';
 
-/** A small arrow on the art's side, shown while a pointer is over the picture; the half-button under it does the turning. */
-function PagerArrow({ dir }: { dir: 'left' | 'right' }) {
+/**
+ * A small arrow on the art's side, shown while a pointer is over the picture. It
+ * turns the page itself, above the half-button under it: the owner's pencil has a
+ * tap area over the art's middle (z-30) that would otherwise take the click.
+ */
+function PagerArrow({ dir, onTurn }: { dir: 'left' | 'right'; onTurn: () => void }) {
   return (
     <span
       aria-hidden="true"
-      className="grid size-4 place-items-center rounded-full bg-black/55 text-on-fill opacity-0 transition-opacity can-hover:group-hover/art:opacity-100"
+      className={`absolute top-1/2 z-40 grid size-4 -translate-y-1/2 cursor-pointer place-items-center rounded-full bg-black/55 text-on-fill opacity-0 transition-opacity can-hover:group-hover/art:opacity-100 ${dir === 'left' ? 'left-0.5' : 'right-0.5'}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        onTurn();
+      }}
     >
       <svg
         width="10"
@@ -51,18 +59,18 @@ export default function ArtPager({ pager }: { pager: PagerControls }) {
       {(['left', 'right'] as const).map((dir) => {
         const to = dir === 'left' ? at - 1 : at + 1;
         return (
-          <button
-            key={dir}
-            type="button"
-            aria-label={`${dir === 'left' ? 'Previous' : 'Next'}: ${pageLabel(pager, (to + pages) % pages)}`}
-            className={`absolute inset-y-0 z-5 w-1/2 cursor-pointer items-center ${dir === 'left' ? 'left-0 justify-start pl-0.5 after:right-0 after:-left-1' : 'right-0 justify-end pr-0.5 after:-right-1 after:left-0'} flex after:absolute after:inset-y-0 after:content-['']`}
-            onClick={(e) => {
-              e.stopPropagation();
-              go(to);
-            }}
-          >
-            <PagerArrow dir={dir} />
-          </button>
+          <Fragment key={dir}>
+            <button
+              type="button"
+              aria-label={`${dir === 'left' ? 'Previous' : 'Next'}: ${pageLabel(pager, (to + pages) % pages)}`}
+              className={`absolute inset-y-0 z-5 w-1/2 cursor-pointer ${dir === 'left' ? 'left-0 after:right-0 after:-left-1' : 'right-0 after:-right-1 after:left-0'} after:absolute after:inset-y-0 after:content-['']`}
+              onClick={(e) => {
+                e.stopPropagation();
+                go(to);
+              }}
+            />
+            <PagerArrow dir={dir} onTurn={() => go(to)} />
+          </Fragment>
         );
       })}
       <span className={`absolute inset-x-0 -bottom-0.5 z-10 flex justify-center`}>

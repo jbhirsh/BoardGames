@@ -23,6 +23,34 @@ function renderRow(game: Game, isOpen = false, onToggle = vi.fn()) {
 }
 
 describe('GameRow', () => {
+  it("shows a version's own box art and keeps the row's cells when it is turned to", () => {
+    const game: Game = {
+      ...quickGame,
+      img: '/art/base.webp',
+      subgames: [
+        {
+          slug: 'v',
+          kind: 'version',
+          name: 'Ver Two',
+          players: '3',
+          min: 3,
+          max: 3,
+          mins: 10,
+          dur: '10 min',
+          short: 'v',
+          yt: '',
+          img: '/art/ver.webp',
+        },
+      ],
+    };
+    const { container } = renderRow(game);
+    const cells = container.querySelectorAll('td').length;
+    expect(container.querySelector('td img')).toHaveAttribute('src', '/art/base.webp');
+    fireEvent.click(screen.getByRole('button', { name: /^Next: Ver Two/ }));
+    expect(container.querySelector('td img')).toHaveAttribute('src', '/art/ver.webp');
+    expect(container.querySelectorAll('td')).toHaveLength(cells);
+  });
+
   it('renders game name', () => {
     renderRow(quickGame);
     expect(screen.getByText('Quick Game')).toBeInTheDocument();
