@@ -10,7 +10,6 @@ import AwardsBadge, { ListBadge } from './AwardsBadge';
 import ArrivingPill from './ArrivingPill';
 import DifficultyMeta from './DifficultyMeta';
 import { ClockIcon, UserIcon } from './Icons';
-import { VoteCount } from './VoteHeart';
 import { cellClass, nameClass } from './tableClasses';
 import { metaClass, pillTapClass } from './sharedClasses';
 
@@ -25,8 +24,6 @@ interface CellsProps {
   players: string;
   /** The play time; the duration pill is left out when it is unknown (empty). */
   dur?: string;
-  /** A wishlist game's votes, after its time. */
-  votes?: number;
   /** The play time in minutes, which the pill's colour and time filter are chosen by. */
   mins: number;
   /** One-line description, shown in the description column and under the name on phones. */
@@ -64,7 +61,6 @@ export default function TableRowCells({
   edit,
   players,
   dur,
-  votes = 0,
   mins,
   short,
   kw,
@@ -150,11 +146,6 @@ export default function TableRowCells({
             // A game longer than every budget has none to filter to.
             onClick={budget ? () => dispatch({ type: 'SET_DURATION', payload: budget }) : undefined}
           />
-        )}
-        {votes > 0 && (
-          <span className="ml-2 inline-flex align-middle">
-            <VoteCount count={votes} />
-          </span>
         )}
       </td>
       {difficulty !== undefined && (
