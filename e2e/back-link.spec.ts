@@ -57,6 +57,10 @@ test('Back from a rules page returns to the filtered list where it was left', as
 });
 
 test("Back from the picked game's rules returns to the list where it was", async ({ page }) => {
+  // The pick is the first game: a random one could be a card game, whose Back goes to its deck, not the list.
+  await page.addInitScript(() => {
+    Math.random = () => 0;
+  });
   await page.goto('/?p=2');
   await expect(
     page.getByRole('region', { name: 'Our Collection' }).getByRole('button', { name: rowToggles }).first(),
@@ -91,6 +95,10 @@ test('a press on Back that the page arrives during still goes back', async ({ pa
   await page.route(RULES_CODE, async (route) => {
     await arrived;
     return route.fallback();
+  });
+  // The pick is the first game: a random one could be a card game, whose Back goes to its deck, not the list.
+  await page.addInitScript(() => {
+    Math.random = () => 0;
   });
   await page.goto('/?p=2');
   await page.getByRole('button', { name: 'Pick for us' }).click();
