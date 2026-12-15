@@ -88,7 +88,8 @@ describe('storedCard', () => {
         const paths: (string | number)[][] = [];
         const walk = (v: unknown, path: (string | number)[]) => {
           if (typeof v !== 'object' || v === null) return paths.push(path);
-          for (const [k, child] of Object.entries(v)) walk(child, [...path, Array.isArray(v) ? Number(k) : k]);
+          for (const [k, child] of Object.entries(v as Record<string, unknown>))
+            walk(child, [...path, Array.isArray(v) ? Number(k) : k]);
         };
         walk(card, []);
         const path = paths[at % paths.length]!;

@@ -7,6 +7,9 @@ import { OWNER_COOKIE, testApi, type TestApi } from './helpers/api';
 import { importCollection } from './helpers/importCollection';
 import { curated, seed as seedRows } from './helpers/rows';
 
+/** `expect.arrayContaining` answers `any`; this hands the matcher over as `unknown`. */
+const containing = (items: unknown[]): unknown => expect.arrayContaining(items);
+
 // A game's cards drafted from its rulebook (#517), through the whole API:
 // read, saved as a draft or approved, and discarded by the owner alone, as
 // JSON, one part at a time.
@@ -56,7 +59,7 @@ describe('saveGameCard and gameCards', () => {
     await save('calculator', json(NONE));
     const list = await asOwner(LIST, { id: 'dungeon-crawler-carl-rpg-starter-set' });
     expect(list.data).toMatchObject({
-      gameCards: expect.arrayContaining([
+      gameCards: containing([
         expect.objectContaining({ kind: 'setup', status: 'approved', body: json({ ...SETUP, counts: [2, 3, 4] }) }),
         expect.objectContaining({ kind: 'calculator', status: 'draft' }),
       ]),

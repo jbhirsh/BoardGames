@@ -10,6 +10,10 @@ import { OWNER_COOKIE, testApi, type TestApi } from './helpers/api';
 import { importCollection } from './helpers/importCollection';
 import { curated, seed as seedRows } from './helpers/rows';
 
+/** `expect.arrayContaining` and `expect.any` answer `any`; these hand matchers over as `unknown`. */
+const containing = (items: unknown[]): unknown => expect.arrayContaining(items);
+const anyString: unknown = expect.any(String);
+
 // Generate for a game's cards (#517), through the whole API over a fake
 // model: the owner's alone, as JSON, from the rulebook text, each part saved
 // as a draft, an approved part never overwritten, a line whose quote isn't on
@@ -127,7 +131,7 @@ describe('generateGameCards', () => {
     const none = { type: 'none', why: 'It has no points to add up.', source: null };
     expect(res.data).toEqual({
       generateGameCards: {
-        cards: expect.arrayContaining([
+        cards: containing([
           { kind: 'setup', status: 'draft', body: JSON.stringify(setup), updatedAt: 5000 },
           { kind: 'scoring', status: 'draft', body: JSON.stringify(scoring), updatedAt: 5000 },
           { kind: 'calculator', status: 'draft', body: JSON.stringify(none), updatedAt: 5000 },
@@ -231,9 +235,7 @@ describe('generateGameCards', () => {
     expect(res.data).toMatchObject({
       generateGameCards: {
         notStored: ['scoring'],
-        unsourced: expect.arrayContaining([
-          { kind: 'scoring', text: 'The game ends at **30** points.', reason: expect.any(String) },
-        ]),
+        unsourced: containing([{ kind: 'scoring', text: 'The game ends at **30** points.', reason: anyString }]),
       },
     });
     expect((await rows()).map((r) => r[0]).toSorted()).toEqual(['calculator', 'setup']);
