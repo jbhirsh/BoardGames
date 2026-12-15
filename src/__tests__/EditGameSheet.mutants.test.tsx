@@ -30,6 +30,7 @@ const stubs = {
   DraftWriteUpDraft: () => ({ writeUpDraft: null }),
   FillInRun: () => ({ fillInRun: { available: true, state: 'NONE', url: null, jobs: [] } }),
   WriteUpDraft: () => ({ writeUpDraft: null }),
+  GameCards: () => ({ gameCards: [] }),
 };
 
 function renderSheet(target: EditTarget = fromWishlist(item)) {

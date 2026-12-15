@@ -13,6 +13,7 @@ import BggLinkSheet from './BggLinkSheet';
 import BoxArtPicker from './BoxArtPicker';
 import ConfirmDeleteDialog from './ConfirmDeleteDialog';
 import { AwardsRow, DescriptionsRow, RulebookRow, ToolIdeasRow } from './EditSheetRows';
+import CardsRow from './CardsRow';
 import KeywordsPicker from './KeywordsPicker';
 import Notice from './Notice';
 import StepperSheet from './StepperSheet';
@@ -364,6 +365,7 @@ export default function EditGameSheet({ target, onClose }: Props) {
             />
             <RulebookRow target={target} />
             {target.place !== 'wanted' && <ToolIdeasRow target={target} />}
+            <CardsRow target={target} />
           </div>
 
           {error && <Notice tone="error">{error}</Notice>}

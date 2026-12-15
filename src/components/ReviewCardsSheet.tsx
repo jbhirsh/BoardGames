@@ -1,0 +1,319 @@
+import { useId, useState, type ReactNode } from 'react';
+import { discardCard, saveCard, type OwnerCard } from '../client/gameCardsApi';
+import {
+  ruleLinesOf,
+  type CalculatorJson,
+  type CardKind,
+  type ScoringJson,
+  type SetupCardJson,
+} from '../data/gameCards';
+import { PART_NAMES, partSummary, scoreboardFacts } from '../utils/cardsRow';
+import CalculatorNote from './CalculatorNote';
+import { ChevronIcon, CheckIcon } from './Icons';
+import Notice from './Notice';
+import SheetFrame from './SheetFrame';
+import { sheetIntroClass } from './writeUpClasses';
+import { rateNote } from '../utils/generatedPads';
+
+const PARTS: readonly CardKind[] = ['setup', 'scoring', 'calculator'];
+/** What the buttons of a part call it: "Approve rules". */
+const SHORT: Record<CardKind, string> = { setup: 'setup', scoring: 'rules', calculator: 'calculator' };
+
+const chipClass =
+  'inline-flex h-6 w-16 flex-none items-center justify-center gap-1 rounded-control bg-blue-bg text-[12px] font-semibold text-blue [&_svg]:size-3 [&_svg]:fill-none [&_svg]:stroke-current [&_svg]:stroke-2';
+const lineClass = 'flex items-center gap-3 border-t border-border px-4 py-3 text-[14px] leading-[1.4] text-text';
+const partButtonClass =
+  'h-10 min-w-0 flex-1 cursor-pointer rounded-lg border px-3 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-wait disabled:opacity-60';
+
+/** A line's page, the way the setup card and Scoring Rules draw it: the rulebook's own words were checked on that page. */
+function Chip({ page }: { page: number }) {
+  return (
+    <span className={chipClass}>
+      <CheckIcon />
+      <span>p.{page}</span>
+    </span>
+  );
+}
+
+/** Markup as words: `**4**` blue. */
+function Marked({ text }: { text: string }) {
+  return text.split(/\*\*(.+?)\*\*/).map((bit, i) =>
+    i % 2 ? (
+      <b key={i} className="font-semibold text-blue">
+        {bit}
+      </b>
+    ) : (
+      bit
+    ),
+  );
+}
+
+function SetupBody({ card }: { card: SetupCardJson }) {
+  return (
+    <ul>
+      {card.lines.map((l) => (
+        <li key={l.id} className={lineClass}>
+          <span className="min-w-0 flex-1">
+            {l.text.map((t, i) =>
+              typeof t === 'string' ? (
+                t
+              ) : (
+                <b key={i} className="font-semibold text-blue">
+                  {t.n}
+                </b>
+              ),
+            )}
+            {(l.counts || l.level) && (
+              <span className="block text-[12px] text-text2">
+                {[
+                  l.counts && `${l.counts.join(', ')} players`,
+                  l.level === 'new' ? 'New players' : l.level && 'Experienced',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            )}
+          </span>
+          <Chip page={l.page} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ScoringBody({ card }: { card: ScoringJson }) {
+  return (
+    <ul>
+      {card.rules.map((r) => (
+        <li key={r.id} className={lineClass}>
+          <span className="min-w-0 flex-1">
+            <Marked text={r.text} />
+            {r.end && <span className="block text-[12px] text-text2">When the game ends</span>}
+          </span>
+          <Chip page={r.page} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** What the Score Calculator would be, in a few lines (a preview, not the playable one: that keeps its own saved game). */
+function CalculatorBody({
+  card,
+  name,
+  ruleLines,
+}: {
+  card: CalculatorJson;
+  name: string;
+  ruleLines: ReturnType<typeof ruleLinesOf>;
+}) {
+  if (card.type === 'none' || card.type === 'needs-custom')
+    return (
+      <div className="flex flex-col px-4 py-3">
+        <CalculatorNote game={name} calculator={card} ruleLines={ruleLines} />
+      </div>
+    );
+  const facts =
+    card.type === 'scoreboard'
+      ? scoreboardFacts(card)
+      : card.type === 'teams'
+        ? [
+            'Two teams, a turn at a time, with the table timer',
+            ...(card.turnSeconds === null ? [] : [`A turn is ${card.turnSeconds} seconds`]),
+          ]
+        : [];
+  return (
+    <ul>
+      {facts.map((f) => (
+        <li key={f} className={lineClass}>
+          {f}
+        </li>
+      ))}
+      {card.type === 'sheet' &&
+        card.categories.map((c) => (
+          <li key={c.id} className={lineClass}>
+            <span className="min-w-0 flex-1">
+              {c.label}
+              <span className="block text-[12px] text-text2">
+                {c.rate ? `${rateNote({ ...c, rate: c.rate })}, worked out` : 'Typed in'}
+              </span>
+            </span>
+            <Chip page={c.page} />
+          </li>
+        ))}
+    </ul>
+  );
+}
+
+/**
+ * The review sheet (#517) the Setup and score row opens: the game's three
+ * parts folded to a name and one line each, a chevron to open one, and each
+ * part approved or discarded on its own (Approve all and Discard all stay
+ * pinned). Every line carries the page whose words the server checked; a
+ * line whose quote wasn't found was dropped before it got here (`unsourced`,
+ * said under its part). The Score Calculator row previews the type
+ * the card chose, and a game that needs a custom one says why and opens a
+ * prefilled GitHub issue. Nothing shows to visitors until a part is approved.
+ */
+export default function ReviewCardsSheet({
+  gameId,
+  name,
+  cards,
+  unsourced,
+  onChange,
+  onClose,
+}: {
+  gameId: string;
+  name: string;
+  cards: readonly OwnerCard[];
+  unsourced: readonly { kind: string; text: string; reason: string }[];
+  /** The parts as they stand after a save or a discard. */
+  onChange: (cards: OwnerCard[]) => void;
+  onClose: () => void;
+}) {
+  const [open, setOpen] = useState<CardKind | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const id = useId();
+  const byKind = new Map(cards.map((c) => [c.kind, c]));
+  const drafts = cards.filter((c) => c.status === 'draft');
+  const scoringLines = (() => {
+    const scoring = byKind.get('scoring')?.card;
+    return scoring && 'rules' in scoring ? ruleLinesOf(scoring) : [];
+  })();
+
+  /** One part approved, or the part discarded; stops at the first refusal and says it. */
+  async function settle(kinds: readonly CardKind[], approve: boolean) {
+    setBusy(true);
+    setError(null);
+    let now = [...cards];
+    for (const kind of kinds) {
+      const part = byKind.get(kind)!;
+      const result = approve ? await saveCard(gameId, kind, part.body, true) : await discardCard(gameId, kind);
+      if (!result.ok) {
+        setError(result.error);
+        break;
+      }
+      now = approve
+        ? now.map((c) => (c.kind === kind && result.data ? result.data : c))
+        : now.filter((c) => c.kind !== kind);
+    }
+    setBusy(false);
+    onChange(now);
+    if (now.length === 0) onClose();
+  }
+
+  const body = (kind: CardKind, part: OwnerCard): ReactNode => {
+    const card = part.card;
+    if (!card) return null;
+    if (kind === 'setup') return <SetupBody card={card as SetupCardJson} />;
+    if (kind === 'scoring') return <ScoringBody card={card as ScoringJson} />;
+    return <CalculatorBody card={card as CalculatorJson} name={name} ruleLines={scoringLines} />;
+  };
+
+  return (
+    <SheetFrame
+      title="Review cards"
+      label={`Review cards for ${name}`}
+      onClose={onClose}
+      busy={busy}
+      footer={
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className={`${partButtonClass} h-11 border-danger-border bg-danger-bg text-danger-fg`}
+            disabled={busy || cards.length === 0}
+            onClick={() =>
+              void settle(
+                cards.map((c) => c.kind),
+                false,
+              )
+            }
+          >
+            Discard all
+          </button>
+          <button
+            type="button"
+            className={`${partButtonClass} h-11 border-blue-fill bg-blue-fill text-on-fill`}
+            disabled={busy || drafts.length === 0}
+            onClick={() =>
+              void settle(
+                drafts.map((c) => c.kind),
+                true,
+              )
+            }
+          >
+            Approve all
+          </button>
+        </div>
+      }
+    >
+      <p className={sheetIntroClass}>
+        {drafts.length > 0 ? 'Draft. Only you see it until you approve.' : 'Approved. Visitors see these.'}
+      </p>
+      {error && <Notice tone="error">{error}</Notice>}
+      <div className="divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface">
+        {PARTS.map((kind) => {
+          const part = byKind.get(kind);
+          const left = unsourced.filter((u) => u.kind === kind);
+          const panel = `${id}-${kind}`;
+          const unfolded = open === kind && part !== undefined;
+          return (
+            <section key={kind} aria-label={PART_NAMES[kind]}>
+              <button
+                type="button"
+                aria-expanded={unfolded}
+                aria-controls={panel}
+                disabled={part === undefined}
+                onClick={() => setOpen(unfolded ? null : kind)}
+                className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 px-4 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue disabled:cursor-default"
+              >
+                <span className="min-w-0">
+                  <span className="block text-[16px] text-text">{PART_NAMES[kind]}</span>
+                  <span className="block text-[12px] text-text2">
+                    {part
+                      ? `${part.status === 'approved' ? 'Approved: ' : ''}${partSummary(kind, part.card)}${left.length > 0 ? `, ${left.length} left out` : ''}`
+                      : 'Nothing drafted'}
+                  </span>
+                </span>
+                {part && <ChevronIcon open={unfolded} />}
+              </button>
+              {part && (
+                <div id={panel} hidden={!unfolded}>
+                  {body(kind, part)}
+                  {left.length > 0 && (
+                    <div className="border-t border-border px-4 py-3">
+                      <Notice tone="warning">
+                        Left out, quote not found on its page: {left.map((u) => u.text).join('; ')}
+                      </Notice>
+                    </div>
+                  )}
+                  <div className="flex gap-3 border-t border-border px-4 py-3">
+                    <button
+                      type="button"
+                      className={`${partButtonClass} border-danger-border bg-danger-bg text-danger-fg`}
+                      disabled={busy}
+                      onClick={() => void settle([kind], false)}
+                    >
+                      Discard {SHORT[kind]}
+                    </button>
+                    {part.status === 'draft' && (
+                      <button
+                        type="button"
+                        className={`${partButtonClass} border-blue-fill bg-blue-fill text-on-fill`}
+                        disabled={busy}
+                        onClick={() => void settle([kind], true)}
+                      >
+                        Approve {SHORT[kind]}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </section>
+          );
+        })}
+      </div>
+    </SheetFrame>
+  );
+}

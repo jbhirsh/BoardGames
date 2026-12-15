@@ -217,6 +217,8 @@ async function stubBackend(page: Page, baseURL: string, unexpected: string[]): P
   // The owner's edit sheet asks whether a game with no write-up has a
   // draft waiting (#391): none, unless a spec says otherwise.
   await stubOperation(page, 'WriteUpDraft', () => ({ writeUpDraft: null }));
+  // And its drafted setup, Scoring Rules and Score Calculator (#517): none.
+  await stubOperation(page, 'GameCards', () => ({ gameCards: [] }));
   // And the tools suggested for a game, which its write-up sheet lists: none.
   await stubOperation(page, 'ToolIdeas', () => ({ toolIdeas: [] }));
   // And where its Fill in run stands: none, unless a spec says otherwise.
