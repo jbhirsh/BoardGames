@@ -75,8 +75,10 @@ export default function CardsRow({ target }: { target: EditTarget }) {
       kept.length > 0 && `Kept the approved ${kept.join(', ')}.`,
     ].filter(Boolean);
     if (said.length > 0) setNote(said.join(' '));
-    setCards(now.ok ? now.data : result.data.cards);
-    if (result.data.cards.length > 0) setReviewing(true);
+    const standing = now.ok ? now.data : result.data.cards;
+    setCards(standing);
+    // Only a new draft is worth opening: a run that kept every approved part has nothing to review, and says so in the row.
+    if (standing.some((c) => c.status === 'draft')) setReviewing(true);
   };
 
   const parts = cards ?? [];
