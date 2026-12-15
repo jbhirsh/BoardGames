@@ -186,6 +186,56 @@ describe('Generate and the review sheet', () => {
     expect(await screen.findByText('Not drafted')).toBeInTheDocument();
   });
 
+  it('asks before discarding an approved part, and keeps it when cancelled', async () => {
+    const spy = show(
+      [card('setup', 'approved', SETUP), card('scoring', 'draft', SCORING), card('calculator', 'draft', BOARD)],
+      { DiscardGameCard: () => ({ discardGameCard: true }) },
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /^Review the cards/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
+    fireEvent.click(within(sheet).getByRole('button', { name: /Setup/ }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Discard setup' }));
+    const ask = await screen.findByRole('dialog', { name: 'Discard the approved Setup?' });
+    fireEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
+    expect(operations(spy).some((o) => o.operationName === 'DiscardGameCard')).toBe(false);
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Discard setup' }));
+    fireEvent.click(
+      within(await screen.findByRole('dialog', { name: 'Discard the approved Setup?' })).getByRole('button', {
+        name: 'Discard',
+      }),
+    );
+    await waitFor(() =>
+      expect(operations(spy).find((o) => o.operationName === 'DiscardGameCard')!.variables).toEqual({
+        id: 'tiny-towns',
+        kind: 'setup',
+      }),
+    );
+  });
+
+  it('asks before Discard all when any part is approved, and not when every part is a draft', async () => {
+    const spy = show([card('setup', 'approved', SETUP), card('scoring', 'draft', SCORING)], {
+      DiscardGameCard: () => ({ discardGameCard: true }),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: /^Review the cards/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Discard all' }));
+    expect(await screen.findByRole('dialog', { name: 'Discard all the cards?' })).toBeInTheDocument();
+    expect(operations(spy).some((o) => o.operationName === 'DiscardGameCard')).toBe(false);
+  });
+
+  it('gives each part’s own buttons a 44px tap area around a smaller control', async () => {
+    show([card('setup', 'draft', SETUP)]);
+    fireEvent.click(await screen.findByRole('button', { name: /^Review the cards/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
+    fireEvent.click(within(sheet).getByRole('button', { name: /Setup/ }));
+    for (const name of ['Discard setup', 'Approve setup']) {
+      const button = within(sheet).getByRole('button', { name });
+      expect(button.className).toContain('h-8');
+      expect(button.className).toContain('max-sm:after:absolute');
+    }
+    expect(within(sheet).getByRole('button', { name: 'Approve all' }).className).toContain('h-11');
+  });
+
   it('offers no Approve for a part the page could not read, only Discard', async () => {
     show([card('setup', 'draft', '{"counts":[2],"lines":[]}')]);
     fireEvent.click(await screen.findByRole('button', { name: /^Review the cards/ }));

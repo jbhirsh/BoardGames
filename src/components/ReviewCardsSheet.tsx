@@ -8,11 +8,13 @@ import {
   type SetupCardJson,
 } from '../data/gameCards';
 import { codeHasPart } from '../data/codeCards';
+import { useConfirm } from './ConfirmSheet';
 import { PART_NAMES, partSummary, scoreboardFacts } from '../utils/cardsRow';
 import CalculatorNote from './CalculatorNote';
 import { ChevronIcon, CheckIcon } from './Icons';
 import Notice from './Notice';
 import SheetFrame from './SheetFrame';
+import { tapTargetClass } from './sharedClasses';
 import { sheetIntroClass } from './writeUpClasses';
 import { rateNote } from '../utils/generatedPads';
 
@@ -23,8 +25,12 @@ const SHORT: Record<CardKind, string> = { setup: 'setup', scoring: 'rules', calc
 const chipClass =
   'inline-flex h-6 w-22 flex-none items-center justify-center gap-1 rounded-control bg-blue-bg text-[12px] font-semibold text-blue [&_svg]:size-3 [&_svg]:fill-none [&_svg]:stroke-current [&_svg]:stroke-2 [&_svg]:text-ok-fg';
 const lineClass = 'flex items-center gap-3 border-t border-border px-4 py-3 text-[14px] leading-[1.4] text-text';
-const partButtonClass =
-  'h-11 min-w-0 flex-1 cursor-pointer rounded-lg border px-3 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-wait disabled:opacity-60';
+const buttonClass =
+  'min-w-0 flex-1 cursor-pointer rounded-lg border px-3 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-wait disabled:opacity-60';
+/** A part's own Discard and Approve: 32px to look at, with a 44px tap area around each. */
+const partButtonClass = `h-8 ${buttonClass} ${tapTargetClass}`;
+/** The pinned Discard all and Approve all: 44px. */
+const footButtonClass = `h-11 ${buttonClass}`;
 
 /** A line's page, the way the setup card and Scoring Rules draw it: the rulebook's own words were checked on that page. */
 function Chip({ page }: { page: number }) {
@@ -176,6 +182,7 @@ export default function ReviewCardsSheet({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const id = useId();
+  const { ask, dialog } = useConfirm();
   const byKind = new Map(cards.map((c) => [c.kind, c]));
   // A part the page can't read (card null) is only ever discarded: approving it would show visitors nothing.
   // A part the game has written in code is never approved either: code wins (data/codeCards.ts).
@@ -206,6 +213,19 @@ export default function ReviewCardsSheet({
     if (now.length === 0) onClose();
   }
 
+  /** Discards the parts, asking first where one is approved: visitors lose it at once. */
+  function discard(kinds: readonly CardKind[]) {
+    const shown = kinds.filter((k) => byKind.get(k)?.status === 'approved');
+    if (shown.length === 0) return void settle(kinds, false);
+    const names = shown.map((k) => PART_NAMES[k]).join(', ');
+    ask({
+      title: kinds.length > 1 ? 'Discard all the cards?' : `Discard the approved ${PART_NAMES[kinds[0]!]}?`,
+      body: `Visitors stop seeing ${names} as soon as it is gone, and it has to be generated again.`,
+      yes: 'Discard',
+      run: () => void settle(kinds, false),
+    });
+  }
+
   const body = (kind: CardKind, part: OwnerCard): ReactNode => {
     const card = part.card;
     if (!card) return null;
@@ -215,116 +235,114 @@ export default function ReviewCardsSheet({
   };
 
   return (
-    <SheetFrame
-      title="Review cards"
-      label={`Review cards for ${name}`}
-      onClose={onClose}
-      busy={busy}
-      footer={
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            className={`${partButtonClass} border-danger-border bg-danger-bg text-danger-fg`}
-            disabled={busy || cards.length === 0}
-            onClick={() =>
-              void settle(
-                cards.map((c) => c.kind),
-                false,
-              )
-            }
-          >
-            Discard all
-          </button>
-          <button
-            type="button"
-            className={`${partButtonClass} border-blue-fill bg-blue-fill text-on-fill`}
-            disabled={busy || drafts.length === 0}
-            onClick={() =>
-              void settle(
-                drafts.map((c) => c.kind),
-                true,
-              )
-            }
-          >
-            Approve all
-          </button>
-        </div>
-      }
-    >
-      <p className={sheetIntroClass}>
-        {cards.some((c) => c.status === 'draft')
-          ? 'Draft. Only you see it until you approve.'
-          : 'Approved. Visitors see these.'}
-      </p>
-      {error && <Notice tone="error">{error}</Notice>}
-      <div className="divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface">
-        {PARTS.map((kind) => {
-          const part = byKind.get(kind);
-          const left = unsourced.filter((u) => u.kind === kind);
-          const panel = `${id}-${kind}`;
-          const unfolded = open === kind && part !== undefined;
-          return (
-            <section key={kind} aria-label={PART_NAMES[kind]}>
-              <button
-                type="button"
-                aria-expanded={unfolded}
-                aria-controls={panel}
-                disabled={part === undefined}
-                onClick={() => setOpen(unfolded ? null : kind)}
-                className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 px-4 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue disabled:cursor-default"
-              >
-                <span className="min-w-0">
-                  <span className="block text-[16px] text-text">{PART_NAMES[kind]}</span>
-                  <span className="block text-[12px] text-text2">
-                    {part
-                      ? `${part.status === 'approved' ? 'Approved: ' : ''}${partSummary(kind, part.card)}${left.length > 0 ? `, ${left.length} left out` : ''}`
-                      : 'Nothing drafted'}
+    <>
+      <SheetFrame
+        title="Review cards"
+        label={`Review cards for ${name}`}
+        onClose={onClose}
+        busy={busy}
+        footer={
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className={`${footButtonClass} border-danger-border bg-danger-bg text-danger-fg`}
+              disabled={busy || cards.length === 0}
+              onClick={() => discard(cards.map((c) => c.kind))}
+            >
+              Discard all
+            </button>
+            <button
+              type="button"
+              className={`${footButtonClass} border-blue-fill bg-blue-fill text-on-fill`}
+              disabled={busy || drafts.length === 0}
+              onClick={() =>
+                void settle(
+                  drafts.map((c) => c.kind),
+                  true,
+                )
+              }
+            >
+              Approve all
+            </button>
+          </div>
+        }
+      >
+        <p className={sheetIntroClass}>
+          {cards.some((c) => c.status === 'draft')
+            ? 'Draft. Only you see it until you approve.'
+            : 'Approved. Visitors see these.'}
+        </p>
+        {error && <Notice tone="error">{error}</Notice>}
+        <div className="divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface">
+          {PARTS.map((kind) => {
+            const part = byKind.get(kind);
+            const left = unsourced.filter((u) => u.kind === kind);
+            const panel = `${id}-${kind}`;
+            const unfolded = open === kind && part !== undefined;
+            return (
+              <section key={kind} aria-label={PART_NAMES[kind]}>
+                <button
+                  type="button"
+                  aria-expanded={unfolded}
+                  aria-controls={panel}
+                  disabled={part === undefined}
+                  onClick={() => setOpen(unfolded ? null : kind)}
+                  className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 px-4 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue disabled:cursor-default"
+                >
+                  <span className="min-w-0">
+                    <span className="block text-[16px] text-text">{PART_NAMES[kind]}</span>
+                    <span className="block text-[12px] text-text2">
+                      {part
+                        ? `${part.status === 'approved' ? 'Approved: ' : ''}${partSummary(kind, part.card)}${left.length > 0 ? `, ${left.length} left out` : ''}`
+                        : 'Nothing drafted'}
+                    </span>
                   </span>
-                </span>
-                {part && <ChevronIcon open={unfolded} />}
-              </button>
-              {part && (
-                <div id={panel} hidden={!unfolded}>
-                  {body(kind, part)}
-                  {left.length > 0 && (
-                    <div className="border-t border-border px-4 py-3">
-                      <Notice tone="warning">
-                        Left out, quote not found on its page: {left.map((u) => u.text).join('; ')}
-                      </Notice>
-                    </div>
-                  )}
-                  <div className="flex gap-3 border-t border-border px-4 py-3">
-                    <button
-                      type="button"
-                      className={`${partButtonClass} border-danger-border bg-danger-bg text-danger-fg`}
-                      disabled={busy}
-                      onClick={() => void settle([kind], false)}
-                    >
-                      Discard {SHORT[kind]}
-                    </button>
-                    {part.status === 'draft' && part.card !== null && codeHasPart(gameId, kind) && (
-                      <p className="min-w-0 flex-1 self-center text-[12px] leading-[1.4] text-text2">
-                        This game already has its {PART_NAMES[kind]} written in code, which wins, so this one can't be
-                        approved.
-                      </p>
+                  {part && <ChevronIcon open={unfolded} />}
+                </button>
+                {part && (
+                  <div id={panel} hidden={!unfolded}>
+                    {body(kind, part)}
+                    {left.length > 0 && (
+                      <div className="border-t border-border px-4 py-3">
+                        <Notice tone="warning">
+                          Left out, quote not found on its page: {left.map((u) => u.text).join('; ')}
+                        </Notice>
+                      </div>
                     )}
-                    {part.status === 'draft' && part.card !== null && !codeHasPart(gameId, kind) && (
+                    <div className="flex gap-3 border-t border-border px-4 py-3">
                       <button
                         type="button"
-                        className={`${partButtonClass} border-blue-fill bg-blue-fill text-on-fill`}
+                        className={`${partButtonClass} border-danger-border bg-danger-bg text-danger-fg`}
                         disabled={busy}
-                        onClick={() => void settle([kind], true)}
+                        onClick={() => discard([kind])}
                       >
-                        Approve {SHORT[kind]}
+                        Discard {SHORT[kind]}
                       </button>
-                    )}
+                      {part.status === 'draft' && part.card !== null && codeHasPart(gameId, kind) && (
+                        <p className="min-w-0 flex-1 self-center text-[12px] leading-[1.4] text-text2">
+                          This game already has its {PART_NAMES[kind]} written in code, which wins, so this one can't be
+                          approved.
+                        </p>
+                      )}
+                      {part.status === 'draft' && part.card !== null && !codeHasPart(gameId, kind) && (
+                        <button
+                          type="button"
+                          className={`${partButtonClass} border-blue-fill bg-blue-fill text-on-fill`}
+                          disabled={busy}
+                          onClick={() => void settle([kind], true)}
+                        >
+                          Approve {SHORT[kind]}
+                        </button>
+                      )}
+                    </div>
                   </div>
-                </div>
-              )}
-            </section>
-          );
-        })}
-      </div>
-    </SheetFrame>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      </SheetFrame>
+      {dialog}
+    </>
   );
 }
