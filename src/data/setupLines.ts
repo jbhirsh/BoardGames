@@ -17,7 +17,7 @@ export const PICK = { pick: 'Pick a player' } as const;
  * The step a game whose rulebook names no starter ends with: the table picks
  * someone to go first. It is the game's own step, so it has no rulebook page.
  */
-export const PICK_FIRST: SetupLine = { id: 'pick-first', text: [PICK, ' to go first.'] };
+const PICK_FIRST: SetupLine = { id: 'pick-first', text: [PICK, ' to go first.'] };
 
 /** The card with `PICK_FIRST` last, from two players on (one player goes first by default). */
 export function withPickFirst(card: SetupCard): SetupCard {
