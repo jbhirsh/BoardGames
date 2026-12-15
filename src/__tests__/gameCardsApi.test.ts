@@ -43,12 +43,13 @@ async function start() {
 const asOwner = (query: string, variables: Record<string, unknown>) =>
   api.run(query, variables, { cookie: OWNER_COOKIE });
 const codeOf = (res: Awaited<ReturnType<TestApi['run']>>) => res.errors[0]?.extensions?.code;
-const save = (kind: string, body: string, approve = false, id = 'azul') => asOwner(SAVE, { id, kind, body, approve });
+const save = (kind: string, body: string, approve = false, id = 'dungeon-crawler-carl-rpg-starter-set') =>
+  asOwner(SAVE, { id, kind, body, approve });
 
 describe('saveGameCard and gameCards', () => {
   it('saves a draft, shows it back, and replaces it when saved again as approved', async () => {
     await start();
-    expect((await asOwner(LIST, { id: 'azul' })).data).toEqual({ gameCards: [] });
+    expect((await asOwner(LIST, { id: 'dungeon-crawler-carl-rpg-starter-set' })).data).toEqual({ gameCards: [] });
     const draft = await save('setup', json(SETUP));
     expect(draft.errors).toEqual([]);
     expect(draft.data).toMatchObject({ saveGameCard: { kind: 'setup', status: 'draft', body: json(SETUP) } });
@@ -56,7 +57,7 @@ describe('saveGameCard and gameCards', () => {
     const approved = await save('setup', json(more), true);
     expect(approved.data).toMatchObject({ saveGameCard: { status: 'approved', body: json(more) } });
     await save('calculator', json(NONE));
-    const list = await asOwner(LIST, { id: 'azul' });
+    const list = await asOwner(LIST, { id: 'dungeon-crawler-carl-rpg-starter-set' });
     expect(list.data).toMatchObject({
       gameCards: containing([
         expect.objectContaining({ kind: 'setup', status: 'approved', body: json({ ...SETUP, counts: [2, 3, 4] }) }),
@@ -64,6 +65,18 @@ describe('saveGameCard and gameCards', () => {
       ]),
     });
     expect((list.data as { gameCards: unknown[] }).gameCards).toHaveLength(2);
+  });
+
+  it('refuses to approve a part the game has written in code, and still saves it as a draft', async () => {
+    await start();
+    // Azul has its setup card in code, 7 Wonders its Scoring Rules and Score Calculator.
+    const refused = await save('setup', json(SETUP), true, 'azul');
+    expect([refused.status, codeOf(refused)]).toEqual([409, 'CODE_CARD']);
+    expect((await save('setup', json(SETUP), false, 'azul')).errors).toEqual([]);
+    expect(codeOf(await save('calculator', json(NONE), true, '7-wonders'))).toBe('CODE_CARD');
+    expect(codeOf(await save('scoring', json(SCORING), true, '7-wonders'))).toBe('CODE_CARD');
+    // A part the code lacks for the game is free: Azul has no pad in code.
+    expect((await save('scoring', json(SCORING), true, 'azul')).errors).toEqual([]);
   });
 
   it('stamps the time of the save from the API’s clock', async () => {
@@ -94,11 +107,20 @@ describe('saveGameCard and gameCards', () => {
 
   it('is the owner’s alone, and sent as JSON', async () => {
     await start();
-    const stranger = await api.run(SAVE, { id: 'azul', kind: 'setup', body: json(SETUP), approve: false });
+    const stranger = await api.run(SAVE, {
+      id: 'dungeon-crawler-carl-rpg-starter-set',
+      kind: 'setup',
+      body: json(SETUP),
+      approve: false,
+    });
     expect([stranger.status, codeOf(stranger)]).toEqual([403, 'FORBIDDEN']);
-    const read = await api.run(LIST, { id: 'azul' });
+    const read = await api.run(LIST, { id: 'dungeon-crawler-carl-rpg-starter-set' });
     expect([read.status, codeOf(read)]).toEqual([403, 'FORBIDDEN']);
-    const form = await api.run(LIST, { id: 'azul' }, { cookie: OWNER_COOKIE, contentType: 'text/plain' });
+    const form = await api.run(
+      LIST,
+      { id: 'dungeon-crawler-carl-rpg-starter-set' },
+      { cookie: OWNER_COOKIE, contentType: 'text/plain' },
+    );
     expect(form.status).toBe(415);
   });
 });
@@ -108,15 +130,19 @@ describe('discardGameCard', () => {
     await start();
     await save('setup', json(SETUP));
     await save('scoring', json(SCORING));
-    expect((await asOwner(DISCARD, { id: 'azul', kind: 'setup' })).data).toEqual({ discardGameCard: true });
-    const list = await asOwner(LIST, { id: 'azul' });
+    expect((await asOwner(DISCARD, { id: 'dungeon-crawler-carl-rpg-starter-set', kind: 'setup' })).data).toEqual({
+      discardGameCard: true,
+    });
+    const list = await asOwner(LIST, { id: 'dungeon-crawler-carl-rpg-starter-set' });
     expect((list.data as { gameCards: { kind: string }[] }).gameCards.map((c) => c.kind)).toEqual(['scoring']);
   });
 
   it('refuses a kind no part has, and is the owner’s alone', async () => {
     await start();
-    expect(codeOf(await asOwner(DISCARD, { id: 'azul', kind: 'lore' }))).toBe('INVALID_CARD');
-    const stranger = await api.run(DISCARD, { id: 'azul', kind: 'setup' });
+    expect(codeOf(await asOwner(DISCARD, { id: 'dungeon-crawler-carl-rpg-starter-set', kind: 'lore' }))).toBe(
+      'INVALID_CARD',
+    );
+    const stranger = await api.run(DISCARD, { id: 'dungeon-crawler-carl-rpg-starter-set', kind: 'setup' });
     expect(codeOf(stranger)).toBe('FORBIDDEN');
   });
 });
@@ -128,6 +154,8 @@ describe('the games answer', () => {
     await save('scoring', json(SCORING), false);
     const res = await api.run(`query { games { cards { gameId kind body } } }`, {});
     expect(res.errors).toEqual([]);
-    expect(res.data).toEqual({ games: { cards: [{ gameId: 'azul', kind: 'setup', body: json(SETUP) }] } });
+    expect(res.data).toEqual({
+      games: { cards: [{ gameId: 'dungeon-crawler-carl-rpg-starter-set', kind: 'setup', body: json(SETUP) }] },
+    });
   });
 });
