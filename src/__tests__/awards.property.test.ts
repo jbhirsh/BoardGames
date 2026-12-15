@@ -68,3 +68,12 @@ describe('keepAwards, for any report', () => {
     );
   });
 });
+
+describe('mergeAwards on equal results', () => {
+  it('keeps the same one whichever list comes first (a Winner and an Inductee count the same)', () => {
+    const winner = { name: ' ', year: 1903, result: 'Winner' };
+    const inductee = { name: ' ', year: 1903, result: 'Inductee' };
+    expect(mergeAwards([winner], [inductee])).toEqual(mergeAwards([inductee], [winner]));
+    expect(mergeAwards([winner], [inductee])).toEqual([inductee]);
+  });
+});
