@@ -50,6 +50,9 @@ type Query {
   "Owner, as JSON: the tools Claude suggested for a collection game that the owner hasn't dismissed, in the order suggested."
   toolIdeas(id: String!): [ToolIdea!]!
 
+  "Owner, as JSON: the parts of a game's setup, scoring and calculator card drafted from its rulebook (#517), draft or approved."
+  gameCards(id: String!): [GameCard!]!
+
   """
   Owner, as JSON: where a collection game's latest fill-in run stands, read
   from GitHub when it is asked (nothing polls). `available` is false where
@@ -184,6 +187,12 @@ type Mutation {
 
   "Owner (JSON): deletes a game's write-up draft, if it has one."
   discardWriteUp(id: String!): Boolean!
+
+  "Owner, as JSON: saves one part of a game's card (setup, scoring or calculator) as a draft, or approved to show visitors; replaces the earlier one."
+  saveGameCard(id: String!, kind: String!, body: String!, approve: Boolean!): GameCard!
+
+  "Owner, as JSON: deletes one part of a game's card."
+  discardGameCard(id: String!, kind: String!): Boolean!
 
   """
   Owner (JSON): hides one of a game's tool ideas for good (NO_SUCH_IDEA if the
@@ -436,6 +445,18 @@ type DraftSection {
   heading: String!
   body: String!
   unsourced: [String!]!
+}
+
+"One part of a game's card, as the owner's sheet reads it."
+type GameCard {
+  "setup, scoring or calculator."
+  kind: String!
+  "draft: waiting for the owner; approved: shown to visitors."
+  status: String!
+  "The card as JSON text."
+  body: String!
+  "When it was saved, in ms."
+  updatedAt: Float!
 }
 
 "A tool Claude suggested for a game, for the owner alone: what it does at the table, how it might be built."

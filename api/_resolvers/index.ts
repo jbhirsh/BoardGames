@@ -34,6 +34,7 @@ import * as suggestions from './suggestions.js';
 import { castVote, readVotes } from './votes.js';
 import * as polls from './polls.js';
 import { findAwards } from './awards.js';
+import { discardGameCard, gameCardsOf, saveGameCard } from './gameCards.js';
 import { discardWriteUp, draftWriteUp, publishWriteUp, writeUpDraft } from './writeUps.js';
 
 // From the working directory, as the rules text is (rulesAssistant.ts), not
@@ -145,6 +146,13 @@ const Query = {
       return toolIdeas(ctx.deps.writeUp, args.id);
     }),
 
+  // As above: the owner's alone, a JSON POST.
+  gameCards: (_: unknown, args: { id: string }, ctx: ApiContext) =>
+    guarded(...WRITE_UP, async () => {
+      await requireAdmin(ctx);
+      return gameCardsOf(ctx.deps.writeUp, args.id);
+    }),
+
   // As above: a JSON POST, the owner's alone.
   fillInRun: (_: unknown, args: { id: string }, ctx: ApiContext) =>
     guarded(...FILL_IN, async () => {
@@ -251,6 +259,19 @@ const Mutation = {
     guarded(...WRITE_UP, async () => {
       await requireAdmin(ctx);
       await discardWriteUp(ctx.deps.writeUp, args.id);
+      return true;
+    }),
+
+  saveGameCard: (_: unknown, args: { id: string; kind: string; body: string; approve: boolean }, ctx: ApiContext) =>
+    guarded(...WRITE_UP, async () => {
+      await requireAdmin(ctx);
+      return saveGameCard(ctx.deps.writeUp, args.id, args.kind, args.body, args.approve);
+    }),
+
+  discardGameCard: (_: unknown, args: { id: string; kind: string }, ctx: ApiContext) =>
+    guarded(...WRITE_UP, async () => {
+      await requireAdmin(ctx);
+      await discardGameCard(ctx.deps.writeUp, args.id, args.kind);
       return true;
     }),
 
