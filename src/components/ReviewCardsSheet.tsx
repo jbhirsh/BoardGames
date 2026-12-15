@@ -7,6 +7,7 @@ import {
   type ScoringJson,
   type SetupCardJson,
 } from '../data/gameCards';
+import { codeHasPart } from '../data/codeCards';
 import { PART_NAMES, partSummary, scoreboardFacts } from '../utils/cardsRow';
 import CalculatorNote from './CalculatorNote';
 import { ChevronIcon, CheckIcon } from './Icons';
@@ -177,7 +178,8 @@ export default function ReviewCardsSheet({
   const id = useId();
   const byKind = new Map(cards.map((c) => [c.kind, c]));
   // A part the page can't read (card null) is only ever discarded: approving it would show visitors nothing.
-  const drafts = cards.filter((c) => c.status === 'draft' && c.card !== null);
+  // A part the game has written in code is never approved either: code wins (data/codeCards.ts).
+  const drafts = cards.filter((c) => c.status === 'draft' && c.card !== null && !codeHasPart(gameId, c.kind));
   const scoringLines = (() => {
     const scoring = byKind.get('scoring')?.card;
     return scoring && 'rules' in scoring ? ruleLinesOf(scoring) : [];
@@ -300,7 +302,13 @@ export default function ReviewCardsSheet({
                     >
                       Discard {SHORT[kind]}
                     </button>
-                    {part.status === 'draft' && part.card !== null && (
+                    {part.status === 'draft' && part.card !== null && codeHasPart(gameId, kind) && (
+                      <p className="min-w-0 flex-1 self-center text-[12px] leading-[1.4] text-text2">
+                        This game already has its {PART_NAMES[kind]} written in code, which wins, so this one can't be
+                        approved.
+                      </p>
+                    )}
+                    {part.status === 'draft' && part.card !== null && !codeHasPart(gameId, kind) && (
                       <button
                         type="button"
                         className={`${partButtonClass} border-blue-fill bg-blue-fill text-on-fill`}

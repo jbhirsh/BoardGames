@@ -30,11 +30,6 @@ const GENERATE = `mutation($id: String!, $kinds: [String!]) {
 const AT = { book: 1, page: 1, quote: 'Each player takes a board' };
 const SCORING_BODY = { rules: [{ id: 'r1', text: 'A tile is **1** point.', end: false, ...AT }] };
 const SCORING_BODY2 = { rules: [{ id: 'r1', text: 'A tile is **2** points.', end: false, ...AT }] };
-const SETUP_BODY = {
-  counts: [2],
-  levels: false,
-  lines: [{ id: 's1', text: ['Take a board.'], counts: null, level: null, ...AT }],
-};
 const json = (card: object) => JSON.stringify(card);
 const SAVE = `mutation($id: String!, $kind: String!, $body: String!, $approve: Boolean!) {
   saveGameCard(id: $id, kind: $kind, body: $body, approve: $approve) { kind }
@@ -175,16 +170,20 @@ describe('generateGameCards', () => {
 
   it('does not ask the model at all when every part asked for is approved', async () => {
     const draftCards = await start();
-    await api.run(SAVE, { id: 'azul', kind: 'setup', body: json(SETUP_BODY), approve: true }, { cookie: OWNER_COOKIE });
-    const res = await asOwner({ id: 'azul', kinds: ['setup'] });
+    await api.run(
+      SAVE,
+      { id: 'azul', kind: 'scoring', body: json(SCORING_BODY), approve: true },
+      { cookie: OWNER_COOKIE },
+    );
+    const res = await asOwner({ id: 'azul', kinds: ['scoring'] });
     expect(res.errors).toEqual([]);
     expect(draftCards).not.toHaveBeenCalled();
     expect(res.data).toMatchObject({
       generateGameCards: {
-        kept: ['setup'],
+        kept: ['scoring'],
         notStored: [],
         unsourced: [],
-        cards: [{ kind: 'setup', status: 'approved' }],
+        cards: [{ kind: 'scoring', status: 'approved' }],
       },
     });
   });
