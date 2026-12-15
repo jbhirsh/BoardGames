@@ -162,6 +162,17 @@ describe('Generate and the review sheet', () => {
     expect(await screen.findByText('Not drafted')).toBeInTheDocument();
   });
 
+  it('offers no Approve for a part the page could not read, only Discard', async () => {
+    show([card('setup', 'draft', '{"counts":[2],"lines":[]}')]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
+    expect(within(sheet).getByText('Unreadable, discard it')).toBeInTheDocument();
+    expect(within(sheet).getByRole('button', { name: 'Approve all' })).toBeDisabled();
+    fireEvent.click(within(sheet).getByRole('button', { name: /Setup/ }));
+    expect(within(sheet).queryByRole('button', { name: 'Approve setup' })).not.toBeInTheDocument();
+    expect(within(sheet).getByRole('button', { name: 'Discard setup' })).toBeInTheDocument();
+  });
+
   it('says the refusal and keeps the part when a save is refused', async () => {
     show([card('setup', 'draft', SETUP)], {
       SaveGameCard: () => gqlError('A card is written in code for this game.', 'CODE_CARD'),

@@ -60,7 +60,27 @@ const QUOTE_MAX = 300;
 /** A quote shorter than this (as plain words) is too easy to find on any page. */
 const QUOTE_MIN_CHARS = 20;
 const QUOTE_MIN_WORDS = 4;
-const COUNT_MAX = 20;
+
+/**
+ * The bounds a card is verified against: the client reader's own
+ * (src/data/gameCards.ts's CARD_BOUNDS, written again as `api` and `src`
+ * can't import each other, and a test holds the two equal), so a card stored
+ * is a card the page can read.
+ */
+export const CARD_BOUNDS = {
+  intMax: 100000,
+  roundsMin: 1,
+  turnSecondsMin: 1,
+  rateCountMin: 1,
+  ratePointsMin: -100000,
+  tokenMax: 20,
+  segmentsMax: 60,
+  countsMax: 20,
+} as const;
+const COUNT_MAX = CARD_BOUNDS.countsMax;
+
+/** Whether `n` is a whole number from `min` to the greatest a card holds. */
+const inRange = (n: number, min: number) => n >= min && n <= CARD_BOUNDS.intMax;
 
 // ---------------------------------------------------------------------------
 // The cards as they are stored.
@@ -451,6 +471,15 @@ export function setupText(text: string): SetupText {
     .map((part) => (/^\{[^{}]+\}$/.test(part) ? { n: part.slice(1, -1).trim() } : part));
 }
 
+/** Why a setup line's segments can't be stored (a `{ }` with nothing in it or a long one, or too many pieces), or null. */
+export function setupTextProblem(text: SetupText): string | null {
+  if (text.length > CARD_BOUNDS.segmentsMax) return 'it has too many pieces';
+  const token = text.find((t) => typeof t !== 'string' && (t.n === '' || t.n.length > CARD_BOUNDS.tokenMax));
+  return token
+    ? `its {${(token as { n: string }).n}} is empty or longer than ${CARD_BOUNDS.tokenMax} characters`
+    : null;
+}
+
 const tidy = (src: Source): Source => ({ book: src.book, page: src.page, quote: src.quote.trim() });
 
 /** A line's text and source, or why it is dropped. */
@@ -467,7 +496,8 @@ function setupCard(
   const counts = [...new Set(answer.counts)].filter((n) => n >= 1 && n <= COUNT_MAX).sort((a, b) => a - b);
   const lines: SetupLineCard[] = [];
   for (const line of answer.lines) {
-    const { trimmed, problem } = checkedLine(books, line.text, line);
+    const { trimmed, problem: lineProblem } = checkedLine(books, line.text, line);
+    const problem = lineProblem ?? setupTextProblem(setupText(trimmed));
     const own =
       line.counts === null ? null : [...new Set(line.counts)].filter((n) => counts.includes(n)).sort((a, b) => a - b);
     const reason = problem ?? (own?.length === 0 ? 'it is for no player count the card covers' : null);
@@ -541,7 +571,10 @@ function calculatorCard(
       const label = c.label.trim();
       const problem =
         textProblem(label, 'the category', LABEL_MAX) ??
-        (c.count !== null && c.points !== null && c.count < 1 ? 'its rate counts fewer than one' : null) ??
+        (c.count !== null && !inRange(c.count, CARD_BOUNDS.rateCountMin) ? 'its rate counts fewer than one' : null) ??
+        (c.points !== null && !inRange(c.points, CARD_BOUNDS.ratePointsMin)
+          ? 'its rate has points out of range'
+          : null) ??
         ((c.count === null) !== (c.points === null) ? 'its rate is half given' : null) ??
         sourceProblem(books, c);
       if (problem) {
@@ -560,7 +593,12 @@ function calculatorCard(
   const problem = sourceProblem(books, a.source);
   if (problem) return drop(problem);
   const at = tidy(a.source);
-  if (a.type === 'teams') return { type: 'teams', target: a.target, turnSeconds: a.turnSeconds, source: at };
+  if (a.type === 'teams') {
+    if (a.turnSeconds !== null && !inRange(a.turnSeconds, CARD_BOUNDS.turnSecondsMin))
+      return drop('its turn is shorter than a second');
+    return { type: 'teams', target: a.target, turnSeconds: a.turnSeconds, source: at };
+  }
+  if (a.rounds !== null && !inRange(a.rounds, CARD_BOUNDS.roundsMin)) return drop('its rounds are fewer than one');
   if (a.direction === null || a.start === null || a.negatives === null)
     return drop('it leaves out who wins, the start or negatives');
   return {
