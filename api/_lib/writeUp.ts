@@ -299,7 +299,7 @@ export function isTimedOut(err: unknown): boolean {
 }
 
 /** The name the SDK gives its own timeout, which requestDraft also gives a request it had no time to send. */
-const TIMEOUT_ERROR = 'APIConnectionTimeoutError';
+export const TIMEOUT_ERROR = 'APIConnectionTimeoutError';
 
 // As collectionRules.ts's `plain`: rendered as text, so markup would show as written.
 const MARKUP_RE = /<\/?[a-z][^>]*>|&[a-z]+;/i;
@@ -317,7 +317,7 @@ const LINK_RES = [
 ];
 
 /** What is wrong with one heading or body, or null. */
-function textProblem(text: string, what: string, max: number): string | null {
+export function textProblem(text: string, what: string, max: number): string | null {
   if (text === '') return `${what} is blank`;
   if (text.length > max) return `${what} is longer than ${max} characters`;
   if (MARKUP_RE.test(text)) return `${what} holds markup`;

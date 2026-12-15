@@ -188,6 +188,20 @@ type Mutation {
   "Owner (JSON): deletes a game's write-up draft, if it has one."
   discardWriteUp(id: String!): Boolean!
 
+  """
+  Owner (JSON): has Claude draft the parts of a game's card asked for (setup,
+  scoring, calculator; all three when `kinds` is null) from its rulebook text
+  and saves each as a draft, replacing an earlier draft but never an approved
+  part (it comes back in `kept`, untouched). Every line carries its rulebook
+  page and a quote checked word for word against that page; a line whose
+  quote fails is left out and listed in `unsourced`. Refused, each with its own
+  code, for a game with no rulebook text (NO_SOURCES), a spent Claude spend cap
+  (SPEND_LIMIT), a draft Claude declined (MODEL_REFUSED) or one that can't be
+  used (DRAFT_UNUSABLE), one that took too long (MODEL_TIMEOUT), or a kind no
+  part has (INVALID_CARD).
+  """
+  generateGameCards(id: String!, kinds: [String!]): GeneratedCards!
+
   "Owner, as JSON: saves one part of a game's card (setup, scoring or calculator) as a draft, or approved to show visitors; replaces the earlier one."
   saveGameCard(id: String!, kind: String!, body: String!, approve: Boolean!): GameCard!
 
@@ -457,6 +471,26 @@ type GameCard {
   body: String!
   "When it was saved, in ms."
   updatedAt: Float!
+}
+
+"What Generate came to: the parts saved as drafts, and what it left out."
+type GeneratedCards {
+  "The parts asked for that are saved now: the new drafts, and any approved part as it was."
+  cards: [GameCard!]!
+  "The parts asked for that were already approved, and so left untouched."
+  kept: [String!]!
+  "The parts asked for with nothing sourced to save."
+  notStored: [String!]!
+  "Lines left out because their quote is not on the page they cite."
+  unsourced: [UnsourcedLine!]!
+}
+
+"A line of a draft that was left out, and why."
+type UnsourcedLine {
+  "setup, scoring or calculator."
+  kind: String!
+  text: String!
+  reason: String!
 }
 
 "A tool Claude suggested for a game, for the owner alone: what it does at the table, how it might be built."

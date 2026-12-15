@@ -34,7 +34,7 @@ import * as suggestions from './suggestions.js';
 import { castVote, readVotes } from './votes.js';
 import * as polls from './polls.js';
 import { findAwards } from './awards.js';
-import { discardGameCard, gameCardsOf, saveGameCard } from './gameCards.js';
+import { discardGameCard, gameCardsOf, generateGameCards, saveGameCard } from './gameCards.js';
 import { discardWriteUp, draftWriteUp, publishWriteUp, writeUpDraft } from './writeUps.js';
 
 // From the working directory, as the rules text is (rulesAssistant.ts), not
@@ -260,6 +260,12 @@ const Mutation = {
       await requireAdmin(ctx);
       await discardWriteUp(ctx.deps.writeUp, args.id);
       return true;
+    }),
+
+  generateGameCards: (_: unknown, args: { id: string; kinds?: string[] | null }, ctx: ApiContext) =>
+    guarded(...WRITE_UP, async () => {
+      await requireAdmin(ctx);
+      return generateGameCards(ctx.deps.writeUp, args.id, args.kinds);
     }),
 
   saveGameCard: (_: unknown, args: { id: string; kind: string; body: string; approve: boolean }, ctx: ApiContext) =>

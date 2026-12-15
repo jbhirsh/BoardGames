@@ -87,6 +87,7 @@ export function testApi(over: (deps: ApiDeps) => Partial<ApiDeps> = () => ({})):
     writeUp: {
       db,
       draft: async () => ({ text: '', stop: 'end_turn', refusal: null }),
+      draftCards: async () => ({ text: '', stop: 'end_turn', refusal: null }),
       now: () => 5000,
     },
     awards: { db, search: async () => null, now: () => Date.UTC(2026, 11, 10) },
