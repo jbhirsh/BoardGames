@@ -2039,6 +2039,7 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
               text: ['Deal ', { n: '7' }, ' cards each.'],
               counts: null,
               level: null,
+              starts: false,
               book: 1,
               page: 1,
               quote: 'Deal seven cards to each player',
