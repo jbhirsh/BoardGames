@@ -2,7 +2,6 @@ import type { CalculatorJson } from '../data/gameCards';
 import type { RuleLine } from '../data/scoreCalculators';
 import { customCalculatorIssueUrl } from '../utils/toolIdeaIssue';
 import ExternalLink from './ExternalLink';
-import { GitHubIcon, OutArrowIcon } from './Icons';
 import Notice from './Notice';
 import ScoringRules from './ScoringRules';
 import { tapTargetClass } from './sharedClasses';
@@ -38,9 +37,7 @@ export default function CalculatorNote({
           href={customCalculatorIssueUrl(game, calculator.reason, calculator.source?.page)}
           className={`mt-3 inline-flex h-8 w-30 cursor-pointer items-center justify-center gap-1.5 self-end rounded-full border border-border px-3 text-[14px] text-dark ${tapTargetClass} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue`}
         >
-          <GitHubIcon />
           Open issue
-          <OutArrowIcon />
         </ExternalLink>
       )}
       {ruleLines.length > 0 && <ScoringRules slug={slug} lines={ruleLines} />}
