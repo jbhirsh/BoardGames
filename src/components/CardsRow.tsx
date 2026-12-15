@@ -1,0 +1,185 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { generateCards, loadCards, type Generated, type OwnerCard } from '../client/gameCardsApi';
+import { customOf, rowState } from '../utils/cardsRow';
+import { customCalculatorIssueUrl } from '../utils/toolIdeaIssue';
+import type { EditTarget } from '../utils/editTarget';
+import {
+  bigSpinner,
+  check,
+  docIcon,
+  labelClass,
+  openRowClass,
+  pillClass,
+  rowClass,
+  sparkle,
+  stateClass,
+  wayInClass,
+} from './editRowParts';
+import ExternalLink from './ExternalLink';
+import { GitHubIcon, OutArrowIcon } from './Icons';
+import RowNotices from './RowNotices';
+import ReviewCardsSheet from './ReviewCardsSheet';
+import { tapTargetClass } from './sharedClasses';
+
+const dot = <span aria-hidden="true" className="mr-1.5 inline-block size-2 rounded-full bg-warn-fg align-middle" />;
+
+/**
+ * The Setup and score row of the edit sheet (#517): where the game's three
+ * cards (setup, Scoring Rules, Score Calculator) stand, and the tap that
+ * drafts them. Generate has Claude draft all three from the rulebook on the
+ * owner's tap, never on its own, each part saved as a draft; Review opens
+ * them (ReviewCardsSheet) to approve or discard part by part. Four states:
+ *   - nothing drafted: Generate;
+ *   - a draft waiting: Review;
+ *   - approved: Created, and Regenerate (which never overwrites an approved
+ *     part, the API says which it kept);
+ *   - a game that needs a custom calculator: says why in the review, and
+ *     Open issue opens a prefilled GitHub issue (no token).
+ * The row opens the review too, wherever there is something to see. Read
+ * once, when the sheet opens.
+ */
+export default function CardsRow({ target }: { target: EditTarget }) {
+  const [cards, setCards] = useState<OwnerCard[] | null>(null);
+  const [left, setLeft] = useState<Generated['unsourced']>([]);
+  const [generating, setGenerating] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    const abort = new AbortController();
+    void loadCards(target.id, abort.signal).then((result) => {
+      if (abort.signal.aborted) return;
+      if (result.ok) setCards(result.data);
+      else setError(result.error);
+    });
+    return () => abort.abort();
+  }, [target.id]);
+
+  const run = async () => {
+    setGenerating(true);
+    setError(null);
+    setNote(null);
+    const result = await generateCards(target.id);
+    if (!result.ok) {
+      setGenerating(false);
+      return setError(result.error);
+    }
+    // The answer holds the parts it saved and any approved one it kept: read them all as they stand.
+    const now = await loadCards(target.id);
+    setGenerating(false);
+    const { kept, notStored, unsourced } = result.data;
+    setLeft(unsourced);
+    const said = [
+      notStored.length > 0 && `Nothing sourced for ${notStored.join(', ')}.`,
+      kept.length > 0 && `Kept the approved ${kept.join(', ')}.`,
+    ].filter(Boolean);
+    if (said.length > 0) setNote(said.join(' '));
+    const standing = now.ok ? now.data : result.data.cards;
+    setCards(standing);
+    // Only a new draft is worth opening: a run that kept every approved part has nothing to review, and says so in the row.
+    if (standing.some((c) => c.status === 'draft')) setReviewing(true);
+  };
+
+  const parts = cards ?? [];
+  const state = rowState(parts);
+  const custom = customOf(parts);
+  let status: ReactNode = 'Not drafted';
+  if (generating) status = 'Drafting…';
+  else if (cards === null && error === null) status = 'Reading…';
+  else if (state === 'draft') status = <>{dot}Draft ready to review</>;
+  else if (state === 'custom') status = 'Needs custom score';
+  else if (state === 'approved') status = <>{check}Created</>;
+  const opens = state !== 'none' && !generating;
+
+  return (
+    <>
+      <div
+        role="presentation"
+        className={`${rowClass}${opens ? `${openRowClass}` : ''}`}
+        onClick={opens ? () => setReviewing(true) : undefined}
+      >
+        {docIcon}
+        {opens ? (
+          <button
+            type="button"
+            className={wayInClass}
+            aria-haspopup="dialog"
+            aria-label={`Review the cards for ${target.name}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              setReviewing(true);
+            }}
+          >
+            <span className={labelClass}>Setup and score</span>
+            <span className={stateClass} role="status">
+              {status}
+            </span>
+          </button>
+        ) : (
+          <div className="min-w-0 flex-1">
+            <span className={labelClass}>Setup and score</span>
+            <span className={stateClass} role="status">
+              {status}
+            </span>
+          </div>
+        )}
+        {generating ? (
+          <button
+            type="button"
+            className={`flex size-8 flex-none cursor-wait items-center justify-center text-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass}`}
+            aria-disabled="true"
+            aria-label="Generating"
+          >
+            {bigSpinner}
+          </button>
+        ) : state === 'custom' && custom ? (
+          <ExternalLink
+            href={customCalculatorIssueUrl(target.name, custom.reason, custom.source?.page)}
+            className={pillClass}
+            aria-label={`Open issue for a custom calculator for ${target.name}`}
+          >
+            <GitHubIcon />
+            Open issue
+            <OutArrowIcon />
+          </ExternalLink>
+        ) : state === 'draft' ? (
+          <button
+            type="button"
+            className={pillClass}
+            onClick={(e) => {
+              e.stopPropagation();
+              setReviewing(true);
+            }}
+          >
+            Review
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={pillClass}
+            aria-label={`${state === 'approved' ? 'Regenerate' : 'Generate'} setup and score`}
+            onClick={(e) => {
+              e.stopPropagation();
+              void run();
+            }}
+          >
+            {sparkle}
+            {state === 'approved' ? 'Regenerate' : 'Generate'}
+          </button>
+        )}
+      </div>
+      <RowNotices note={note} error={error} />
+      {reviewing && parts.length > 0 && (
+        <ReviewCardsSheet
+          gameId={target.id}
+          name={target.name}
+          cards={parts}
+          unsourced={left}
+          onChange={setCards}
+          onClose={() => setReviewing(false)}
+        />
+      )}
+    </>
+  );
+}

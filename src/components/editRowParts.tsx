@@ -1,0 +1,56 @@
+import { tapTargetClass } from './sharedClasses';
+
+// The pieces the edit sheet's rows share (EditSheetRows, CardsRow): the pill a row ends in, its row classes, and its icons.
+
+const iconClass = 'size-5 flex-none text-text3';
+
+export const bigSpinner = (
+  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="size-6 animate-spin">
+    <circle cx="8" cy="8" r="6" stroke="currentColor" strokeOpacity="0.3" strokeWidth="2" />
+    <path d="M14 8a6 6 0 0 0-6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+  </svg>
+);
+
+/** The small pill a row ends in (Draft, Find); 28px drawn, 44px to tap. */
+export const pillClass = `flex h-8 w-30 flex-none cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border bg-transparent px-3 text-[14px] text-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-default disabled:opacity-70 can-hover:hover:not-disabled:bg-bg3 ${tapTargetClass}`;
+
+export const rowClass = 'flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left';
+
+// A row with something to open is tapped anywhere; its name and state are its keyboard and screen-reader way in, so no arrow is needed.
+export const openRowClass = 'cursor-pointer can-hover:hover:bg-bg3/50';
+
+export const wayInClass =
+  'min-w-0 flex-1 cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue';
+
+export const labelClass = 'text-[14px] text-text';
+
+export const stateClass = 'block truncate text-[12px] text-text2';
+
+export const docIcon = (
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={iconClass}>
+    <path
+      d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+export const sparkle = (
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className="size-4">
+    <path
+      d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+export const check = (
+  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="mr-1 inline size-3.5 text-ok-fg">
+    <path d="M3.5 8.5 6.5 11.5 12.5 4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+  </svg>
+);
