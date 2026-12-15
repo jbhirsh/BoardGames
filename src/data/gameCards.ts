@@ -29,6 +29,31 @@ import type { RuleLine, TeamGameRules } from './scoreCalculators';
 import type { SetupCard, SetupLine, SetupText } from './setupTypes';
 
 export const CARD_KINDS = ['setup', 'scoring', 'calculator'] as const;
+
+/**
+ * The bounds a stored card is read within. The API keeps its own copy
+ * (api/_lib/cardDraft.ts's CARD_BOUNDS: `api` and `src` can't import each
+ * other) and verifies a draft and a save against it, so what the server
+ * stores is what these readers accept; a test holds the two equal.
+ */
+export const CARD_BOUNDS = {
+  /** The largest whole number any field holds. */
+  intMax: 100000,
+  /** A fixed number of rounds is at least one. */
+  roundsMin: 1,
+  /** A turn lasts at least a second. */
+  turnSecondsMin: 1,
+  /** A rate's count: at least one makes its points. */
+  rateCountMin: 1,
+  /** A rate's points may be negative (-1 for each unused item). */
+  ratePointsMin: -100000,
+  /** The longest `{ n }` a setup line holds, in characters. */
+  tokenMax: 20,
+  /** The most segments (text and `{ n }`) a setup line holds. */
+  segmentsMax: 60,
+  /** The most player counts a card lists, and the greatest count. */
+  countsMax: 20,
+} as const;
 export type CardKind = (typeof CARD_KINDS)[number];
 
 /** Where in the rulebook a line comes from: the book (1 is the game's own), the page and the rulebook's own words. */
@@ -111,7 +136,7 @@ type Obj = Record<string, unknown>;
 const obj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown, max = 600): v is string => typeof v === 'string' && v.length > 0 && v.length <= max;
 const int = (v: unknown, min = 0): v is number =>
-  Number.isInteger(v) && (v as number) >= min && (v as number) <= 100000;
+  Number.isInteger(v) && (v as number) >= min && (v as number) <= CARD_BOUNDS.intMax;
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const list = (v: unknown, ok: (x: unknown) => boolean, max = 200): boolean =>
   Array.isArray(v) && v.length <= max && v.every(ok);
@@ -124,14 +149,14 @@ const isLine = (v: unknown): boolean =>
   obj(v) &&
   str(v.id, 60) &&
   isSource(v) &&
-  list(v.text, (t) => typeof t === 'string' || (obj(t) && str(t.n, 20)), 60) &&
+  list(v.text, (t) => typeof t === 'string' || (obj(t) && str(t.n, CARD_BOUNDS.tokenMax)), CARD_BOUNDS.segmentsMax) &&
   (v.text as unknown[]).length > 0 &&
-  orNull(v.counts, (c) => list(c, (n) => int(n, 1), 20)) &&
+  orNull(v.counts, (c) => list(c, (n) => int(n, 1), CARD_BOUNDS.countsMax)) &&
   orNull(v.level, (l) => l === 'new' || l === 'experienced');
 
 export function readSetup(v: unknown): SetupCardJson | null {
   return obj(v) &&
-    list(v.counts, (n) => int(n, 1), 20) &&
+    list(v.counts, (n) => int(n, 1), CARD_BOUNDS.countsMax) &&
     (v.counts as unknown[]).length > 0 &&
     typeof v.levels === 'boolean' &&
     list(v.lines, isLine)
@@ -151,14 +176,14 @@ const isCategory = (v: unknown): boolean =>
   str(v.id, 60) &&
   str(v.label, 80) &&
   isSource(v) &&
-  orNull(v.rate, (r) => obj(r) && int(r.count, 1) && int(r.points, 1));
+  orNull(v.rate, (r) => obj(r) && int(r.count, CARD_BOUNDS.rateCountMin) && int(r.points, CARD_BOUNDS.ratePointsMin));
 
 export function readCalculator(v: unknown): CalculatorJson | null {
   if (!obj(v)) return null;
   switch (v.type) {
     case 'scoreboard':
       return orNull(v.target, num) &&
-        orNull(v.rounds, (r) => int(r, 1)) &&
+        orNull(v.rounds, (r) => int(r, CARD_BOUNDS.roundsMin)) &&
         direction(v.direction) &&
         num(v.start) &&
         typeof v.negatives === 'boolean' &&
@@ -170,7 +195,9 @@ export function readCalculator(v: unknown): CalculatorJson | null {
         ? (v as unknown as CalculatorJson)
         : null;
     case 'teams':
-      return orNull(v.target, num) && orNull(v.turnSeconds, (n) => int(n, 1)) && isSource(v.source)
+      return orNull(v.target, num) &&
+        orNull(v.turnSeconds, (n) => int(n, CARD_BOUNDS.turnSecondsMin)) &&
+        isSource(v.source)
         ? (v as unknown as CalculatorJson)
         : null;
     case 'none':

@@ -176,7 +176,8 @@ export default function ReviewCardsSheet({
   const [error, setError] = useState<string | null>(null);
   const id = useId();
   const byKind = new Map(cards.map((c) => [c.kind, c]));
-  const drafts = cards.filter((c) => c.status === 'draft');
+  // A part the page can't read (card null) is only ever discarded: approving it would show visitors nothing.
+  const drafts = cards.filter((c) => c.status === 'draft' && c.card !== null);
   const scoringLines = (() => {
     const scoring = byKind.get('scoring')?.card;
     return scoring && 'rules' in scoring ? ruleLinesOf(scoring) : [];
@@ -249,7 +250,9 @@ export default function ReviewCardsSheet({
       }
     >
       <p className={sheetIntroClass}>
-        {drafts.length > 0 ? 'Draft. Only you see it until you approve.' : 'Approved. Visitors see these.'}
+        {cards.some((c) => c.status === 'draft')
+          ? 'Draft. Only you see it until you approve.'
+          : 'Approved. Visitors see these.'}
       </p>
       {error && <Notice tone="error">{error}</Notice>}
       <div className="divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface">
@@ -297,7 +300,7 @@ export default function ReviewCardsSheet({
                     >
                       Discard {SHORT[kind]}
                     </button>
-                    {part.status === 'draft' && (
+                    {part.status === 'draft' && part.card !== null && (
                       <button
                         type="button"
                         className={`${partButtonClass} border-blue-fill bg-blue-fill text-on-fill`}
