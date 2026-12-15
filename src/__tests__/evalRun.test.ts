@@ -1,12 +1,12 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MockInstance } from 'vitest';
-import { existsSync, readFileSync, writeFileSync } from 'fs';
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'fs';
 import { resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { askRulesAssistant } from '../../eval/ask.ts';
 import type { GoldenEntry } from '../../eval/grading.ts';
-import { formatUsage, main, run } from '../../eval/run-eval.ts';
+import { formatUsage, main, run, usageSummary } from '../../eval/run-eval.ts';
 import { openRulesText } from '../../eval/rulesDb.ts';
 import { quoteProblems } from '../../eval/quotes.ts';
 
@@ -20,6 +20,7 @@ vi.mock('fs', async (importOriginal) => ({
   existsSync: vi.fn(),
   readFileSync: vi.fn(),
   writeFileSync: vi.fn(),
+  appendFileSync: vi.fn(),
 }));
 const assembleRulesText = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<string>>());
 vi.mock('../../api/_lib/rulesAssistant.ts', () => ({ RULES_ASSISTANT_MODEL: 'test-model', assembleRulesText }));
@@ -129,6 +130,7 @@ let error: MockInstance<typeof console.error>;
 
 beforeEach(() => {
   vi.stubEnv('ANTHROPIC_API_KEY', 'key-from-env');
+  vi.stubEnv('GITHUB_STEP_SUMMARY', '');
   answers = { ...ANSWERS };
   log = vi.spyOn(console, 'log').mockImplementation(() => {});
   error = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -167,10 +169,18 @@ describe('formatUsage', () => {
   });
 });
 
+describe('usageSummary', () => {
+  it("is the answers' total tokens and the usual line, for a job's summary page (#356)", () => {
+    const usage = { input: 100, cacheWrite: 300, cacheRead: 600, output: 50 };
+    expect(usageSummary(usage)).toBe(`### Rules eval tokens\n\n1,050 tokens in all. ${formatUsage(usage)}\n`);
+  });
+});
+
 describe('main', () => {
   it('asks every entry once as production asks it, grades each, and writes the report', async () => {
     // 3 of 4 pass: 0.75 meets a 0.75 threshold.
     expect(await main(['--threshold', '0.75'])).toBe(0);
+    expect(appendFileSync).not.toHaveBeenCalled();
 
     const ask = (slug: string, id: string, parts?: string[]) => ({
       slug,
@@ -427,5 +437,11 @@ describe('run', () => {
 
     expect(process.exitCode).toBe(1);
     expect(error).toHaveBeenCalledWith('disk full');
+  });
+
+  it("appends the run's tokens to the job summary when the runner names one", async () => {
+    vi.stubEnv('GITHUB_STEP_SUMMARY', '/tmp/summary.md');
+    expect(await main(['--threshold', '0.75'])).toBe(0);
+    expect(appendFileSync).toHaveBeenCalledExactlyOnceWith('/tmp/summary.md', expect.stringContaining('tokens in all'));
   });
 });

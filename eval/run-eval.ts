@@ -26,7 +26,7 @@
 // The run happens only when this file is executed (`node eval/run-eval.ts`);
 // importing it, as its test does, runs nothing.
 
-import { existsSync, readFileSync, writeFileSync } from 'fs';
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'fs';
 import { isAbsolute, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import Anthropic from '@anthropic-ai/sdk';
@@ -56,6 +56,12 @@ export function formatUsage(u: TokenUsage): string {
   const prompt = u.input + u.cacheWrite + u.cacheRead;
   const cached = prompt === 0 ? 0 : Math.round((u.cacheRead / prompt) * 100);
   return `Answers' tokens: ${u.input} input, ${u.cacheWrite} cache write, ${u.cacheRead} cache read (${cached}% of the prompt), ${u.output} output`;
+}
+
+/** The total tokens of the answers as a job-summary line, so a run's cost reads from the run's page (#356). */
+export function usageSummary(u: TokenUsage): string {
+  const total = u.input + u.cacheWrite + u.cacheRead + u.output;
+  return `### Rules eval tokens\n\n${total.toLocaleString('en-US')} tokens in all. ${formatUsage(u)}\n`;
 }
 
 function errorMessage(err: unknown): string {
@@ -230,6 +236,8 @@ async function grade(
   };
   writeFileSync(RESULTS_PATH, `${JSON.stringify(report, null, 2)}\n`);
   console.log(`\nResults written to ${RESULTS_PATH}`);
+  const summaryFile = process.env.GITHUB_STEP_SUMMARY;
+  if (summaryFile) appendFileSync(summaryFile, usageSummary(used));
 
   return summary.ok ? 0 : 1;
 }

@@ -104,7 +104,7 @@ export function requireJson(ctx: ApiContext): void {
 }
 
 /** Counts the request against a per-IP limiter, refusing with its 429 when spent. */
-export async function limit(ctx: ApiContext, limiter: RateLimiter | null): Promise<void> {
-  const refusal = await rateLimitRefusal(limiter, ctx.ip, { defer: ctx.defer });
+export async function limit(ctx: ApiContext, limiter: RateLimiter | null, name: string): Promise<void> {
+  const refusal = await rateLimitRefusal(limiter, ctx.ip, { defer: ctx.defer, name });
   if (refusal) throw new ApiError(refusal.status, refusal.error);
 }

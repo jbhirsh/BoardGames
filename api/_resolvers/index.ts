@@ -74,7 +74,7 @@ const Query = {
 
   wishlistVotes: (_: unknown, args: { ids: string[]; anonId?: Maybe<string> }, ctx: ApiContext) =>
     guarded(...VOTES, async () => {
-      await limit(ctx, ctx.deps.limiters.votes);
+      await limit(ctx, ctx.deps.limiters.votes, 'votes');
       return readVotes(await ctx.deps.db(), args.ids, args.anonId);
     }),
 
@@ -171,7 +171,7 @@ const EmailedSuggestion = {
 const Mutation = {
   vote: (_: unknown, args: { itemId: string; anonId: string; vote: number }, ctx: ApiContext) =>
     guarded(...VOTES, async () => {
-      await limit(ctx, ctx.deps.limiters.votes);
+      await limit(ctx, ctx.deps.limiters.votes, 'votes');
       return castVote(await ctx.deps.db(), args);
     }),
 
@@ -179,7 +179,7 @@ const Mutation = {
   // tightly per IP. Reads and the owner's decisions are unlimited.
   suggestGame: (_: unknown, args: suggestions.SuggestInput, ctx: ApiContext) =>
     guarded(...SUGGESTIONS, async () => {
-      await limit(ctx, ctx.deps.limiters.suggest);
+      await limit(ctx, ctx.deps.limiters.suggest, 'suggest');
       return suggestions.suggestGame(ctx.deps.suggestions, args);
     }),
 

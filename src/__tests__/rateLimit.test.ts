@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm';
 
 vi.mock('@sentry/node', () => ({
   captureException: vi.fn(),
+  logger: { info: vi.fn() },
   startSpan: (_options: unknown, callback: () => unknown) => callback(),
 }));
 
@@ -57,37 +58,47 @@ describe('rateLimitRefusal', () => {
   });
 
   it('allows when the limiter is null (fail open), even failing closed', async () => {
-    expect(await rateLimitRefusal(null, '1.1.1.1')).toBeNull();
-    expect(await rateLimitRefusal(null, '1.1.1.1', { failClosed: true })).toBeNull();
+    expect(await rateLimitRefusal(null, '1.1.1.1', { name: 'test' })).toBeNull();
+    expect(await rateLimitRefusal(null, '1.1.1.1', { name: 'test', failClosed: true })).toBeNull();
   });
 
   it('counts against the key it is given and allows when the limiter reports success', async () => {
     const limiter: RateLimiter = { limit: vi.fn(async () => ({ success: true })) };
-    expect(await rateLimitRefusal(limiter, '1.1.1.1')).toBeNull();
-    expect(await rateLimitRefusal(limiter, 'global', { failClosed: true })).toBeNull();
+    expect(await rateLimitRefusal(limiter, '1.1.1.1', { name: 'test' })).toBeNull();
+    expect(await rateLimitRefusal(limiter, 'global', { name: 'test', failClosed: true })).toBeNull();
     expect(limiter.limit).toHaveBeenNthCalledWith(1, '1.1.1.1', undefined);
     expect(limiter.limit).toHaveBeenNthCalledWith(2, 'global', undefined);
   });
 
   it('refuses with a 429 when the limiter reports failure, in its own words when given some', async () => {
     const limiter: RateLimiter = { limit: vi.fn(async () => ({ success: false })) };
-    expect(await rateLimitRefusal(limiter, 'k')).toEqual({
+    expect(await rateLimitRefusal(limiter, 'k', { name: 'test' })).toEqual({
       status: 429,
       error: 'Too many requests. Please slow down.',
     });
     const refusal = { error: 'Done for today.', code: 'DAILY_LIMIT' };
-    expect(await rateLimitRefusal(limiter, 'k', { refusal })).toEqual({ status: 429, ...refusal });
+    expect(await rateLimitRefusal(limiter, 'k', { name: 'test', refusal })).toEqual({ status: 429, ...refusal });
+  });
+
+  it("logs each 429 under its limiter's name, and nothing for a request let through (#356)", async () => {
+    vi.mocked(Sentry.logger.info).mockClear();
+    const open: RateLimiter = { limit: async () => ({ success: true }) };
+    const spent: RateLimiter = { limit: async () => ({ success: false }) };
+    await rateLimitRefusal(open, 'k', { name: 'votes' });
+    expect(Sentry.logger.info).not.toHaveBeenCalled();
+    await rateLimitRefusal(spent, 'k', { name: 'votes' });
+    expect(vi.mocked(Sentry.logger.info).mock.calls).toEqual([['rate limit refused', { limiter: 'votes' }]]);
   });
 
   it('fails open when the limiter throws, but reports it to Sentry', async () => {
     const boom = new Error('database down');
-    expect(await rateLimitRefusal(throwing(boom), 'k')).toBeNull();
+    expect(await rateLimitRefusal(throwing(boom), 'k', { name: 'test' })).toBeNull();
     expect(vi.mocked(Sentry.captureException)).toHaveBeenCalledWith(boom);
   });
 
   it('fails closed with a 503 when asked to and the limiter throws, still reporting it', async () => {
     const boom = new Error('database down');
-    expect(await rateLimitRefusal(throwing(boom), 'k', { failClosed: true })).toEqual({
+    expect(await rateLimitRefusal(throwing(boom), 'k', { name: 'test', failClosed: true })).toEqual({
       status: 503,
       error: 'Temporarily unavailable. Please try again later.',
     });
@@ -97,7 +108,7 @@ describe('rateLimitRefusal', () => {
   it("passes the request's defer on to the limiter, for its sweep", async () => {
     const limiter: RateLimiter = { limit: vi.fn(async () => ({ success: true })) };
     const defer = vi.fn();
-    await rateLimitRefusal(limiter, 'k', { defer });
+    await rateLimitRefusal(limiter, 'k', { name: 'test', defer });
     expect(limiter.limit).toHaveBeenCalledWith('k', defer);
   });
 });
@@ -158,7 +169,7 @@ describe('counterLimiter', () => {
   it('throws when the database does not answer in time, so a fail-closed caller refuses', async () => {
     vi.useFakeTimers();
     const limiter = counterLimiter(() => new Promise<never>(() => {}), 'chat-global', 5, 86_400, { timeoutMs: 2000 });
-    const refused = rateLimitRefusal(limiter, 'global', { failClosed: true });
+    const refused = rateLimitRefusal(limiter, 'global', { name: 'test', failClosed: true });
     await vi.advanceTimersByTimeAsync(2000);
     expect(await refused).toMatchObject({ status: 503 });
     vi.useRealTimers();
@@ -234,8 +245,8 @@ describe('counterLimiter', () => {
 
   it('throws what the database throws, which a fail-open caller lets through', async () => {
     const limiter = counterLimiter(() => Promise.reject(new Error('no database configured')), 'votes', 5, 60);
-    expect(await rateLimitRefusal(limiter, 'k')).toBeNull();
-    expect(await rateLimitRefusal(limiter, 'k', { failClosed: true })).toMatchObject({ status: 503 });
+    expect(await rateLimitRefusal(limiter, 'k', { name: 'test' })).toBeNull();
+    expect(await rateLimitRefusal(limiter, 'k', { name: 'test', failClosed: true })).toMatchObject({ status: 503 });
   });
 });
 

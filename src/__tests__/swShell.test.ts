@@ -622,6 +622,28 @@ describe('the worker’s answers about files, in the details', () => {
       expect(replies).toEqual([]);
     });
 
+    it('tells of a save that failed, but not one that ran out of room (#360)', async () => {
+      const fake = new FakeCaches();
+      online(fake, A);
+      const told: string[] = [];
+      const failing = (error: unknown) =>
+        saver(
+          A,
+          storage(fake),
+          () => Promise.reject(error),
+          async () => FILES,
+          ORIGIN,
+          undefined,
+          (path) => told.push(path),
+        );
+      expect(await failing(new TypeError('network')).save('/rules/catan.pdf')).toBe('failed');
+      expect(told).toEqual(['/rules/catan.pdf']);
+      expect(
+        await failing(Object.assign(new Error('full'), { name: 'QuotaExceededError' })).save('/rules/azul.pdf'),
+      ).toBe('full');
+      expect(told).toEqual(['/rules/catan.pdf']);
+    });
+
     it('fails a save whose error is nothing at all, rather than throwing from the handler', async () => {
       const { saving } = saverOver(files, () => Promise.reject(null));
       expect(await saving.save('/rules/catan.pdf')).toBe('failed');

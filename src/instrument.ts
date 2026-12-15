@@ -24,6 +24,11 @@ import { withoutToken, filterTokens } from './utils/emailedLinks';
 
 export { captureException, captureMessage } from '@sentry/react';
 
+/** Tags the visit: every event and trace after this carries it. */
+export function tagVisit(key: string, value: string): void {
+  Sentry.setTag(key, value);
+}
+
 type Replay = ReturnType<typeof import('./sentryReplay').replayIntegration>;
 
 type StartSpanOptions = Parameters<typeof Sentry.startSpan>[0];

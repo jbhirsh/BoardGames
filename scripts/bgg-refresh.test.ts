@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { bggInfo, games, ownerAwards, subGames } from '../api/_db/schema.ts';
 import { testDb, type TestDb } from '../src/__tests__/helpers/testDb.ts';
 import { recordEnvironment } from './db.ts';
-import { due, PER_BUILD, refresh, REFRESH_AFTER_MS } from './bgg-refresh.ts';
+import { checkInUrl, due, PER_BUILD, refresh, REFRESH_AFTER_MS } from './bgg-refresh.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = 100 * DAY;
@@ -176,4 +176,86 @@ describe('refresh', () => {
       other.close();
     }
   });
+
+  describe('telling Sentry how the build went (#359)', () => {
+    const DSN = 'https://abc123@o9.ingest.us.sentry.io/4511';
+    const checkIns = () => fetchLike.mock.calls.map(([url]) => url).filter((url) => url.includes('/cron/'));
+
+    it('checks in ok after a run that refreshed something', async () => {
+      await own(13);
+      await refresh({ ...env(), SENTRY_DSN: DSN }, undefined, deps());
+      expect(checkIns()).toEqual(['https://o9.ingest.us.sentry.io/api/4511/cron/bgg-refresh/abc123/?status=ok']);
+    });
+
+    it('reads the browser DSN when the server has none', async () => {
+      await refresh({ ...env(), VITE_SENTRY_DSN: DSN }, undefined, deps());
+      expect(checkIns()).toHaveLength(1);
+    });
+
+    it('checks in ok when nothing was due', async () => {
+      await refresh({ ...env(), SENTRY_DSN: DSN }, undefined, deps());
+      expect(checkIns()).toEqual([expect.stringContaining('status=ok')]);
+    });
+
+    it('checks in error when ids were due and none was refreshed', async () => {
+      await db.db.insert(games).values({
+        id: 'gone',
+        name: 'Gone',
+        status: 'wanted',
+        source: 'owner',
+        minPlayers: 1,
+        maxPlayers: 4,
+        minutes: 0,
+        description: '',
+        keywords: [],
+        bggId: 404,
+      });
+      await refresh({ ...env(), SENTRY_DSN: DSN }, undefined, deps());
+      expect(checkIns()).toEqual([expect.stringContaining('status=error')]);
+    });
+
+    it('checks in error when the run is skipped', async () => {
+      const other = await testDb();
+      try {
+        await recordEnvironment(other.db, 'preview');
+        await refresh({ ...env(), SENTRY_DSN: DSN, TURSO_DATABASE_URL: `file:${other.path}` }, undefined, deps());
+        expect(checkIns()).toEqual([expect.stringContaining('status=error')]);
+      } finally {
+        other.close();
+      }
+    });
+
+    it('checks in nowhere but a production build, or without a DSN', async () => {
+      await refresh({ ...env(), VERCEL_ENV: 'preview', SENTRY_DSN: DSN }, undefined, deps());
+      await refresh(env(), undefined, deps());
+      await refresh({ ...env(), SENTRY_DSN: 'not a dsn' }, undefined, deps());
+      expect(checkIns()).toEqual([]);
+    });
+
+    it('never fails or holds up the build when Sentry cannot be reached', async () => {
+      await own(13);
+      const failing = vi.fn(async (url: string) => {
+        if (url.includes('/cron/')) throw new Error('unreachable');
+        return fetchLike(url);
+      });
+      expect(await refresh({ ...env(), SENTRY_DSN: DSN }, undefined, { ...deps(), fetch: failing })).toBe(
+        'bgg-refresh: refreshed 1 of 1.',
+      );
+    });
+  });
+});
+
+describe('checkInUrl', () => {
+  it('is the monitor’s HTTP address, built from a DSN', () => {
+    expect(checkInUrl('https://key@o1.ingest.sentry.io/22', 'error')).toBe(
+      'https://o1.ingest.sentry.io/api/22/cron/bgg-refresh/key/?status=error',
+    );
+  });
+
+  it.each([undefined, '', 'nope', 'https://o1.ingest.sentry.io/22', 'https://key@o1.ingest.sentry.io/'])(
+    'is none for %j',
+    (dsn) => {
+      expect(checkInUrl(dsn, 'ok')).toBeUndefined();
+    },
+  );
 });

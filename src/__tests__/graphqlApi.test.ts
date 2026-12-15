@@ -561,12 +561,12 @@ describe('the request context', () => {
   it("counts a request under the caller's address, handing the limiter the request's way to defer work", async () => {
     const { ctx, defer } = contextFor({ remoteAddress: '203.0.113.9' });
     const limiter = { limit: vi.fn(async () => ({ success: true })) };
-    await limit(ctx, limiter);
+    await limit(ctx, limiter, 'votes');
     expect(limiter.limit).toHaveBeenCalledWith('203.0.113.9', defer);
-    await expect(limit(ctx, { limit: async () => ({ success: false }) })).rejects.toThrow(
+    await expect(limit(ctx, { limit: async () => ({ success: false }) }, 'votes')).rejects.toThrow(
       'Too many requests. Please slow down.',
     );
-    await expect(limit(ctx, null)).resolves.toBeUndefined();
+    await expect(limit(ctx, null, 'votes')).resolves.toBeUndefined();
   });
 });
 

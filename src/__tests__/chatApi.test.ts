@@ -7,6 +7,7 @@ vi.mock('@sentry/node', () => ({
   setContext: vi.fn(),
   captureException: vi.fn(),
   captureMessage: vi.fn(),
+  logger: { info: vi.fn() },
   flush: vi.fn(async () => true),
 }));
 
@@ -95,6 +96,7 @@ describe('askRules', () => {
       extensions: { code: 'RATE_LIMITED' },
     });
     expect(streamRulesAnswer).not.toHaveBeenCalled();
+    expect(Sentry.logger.info).toHaveBeenCalledExactlyOnceWith('rate limit refused', { limiter: 'chat-per-ip' });
   });
 
   it('rejects a slug that is not a clean identifier (path traversal guard), or none', async () => {
@@ -590,6 +592,7 @@ describe('the rules assistant spend budget', () => {
     expect(res.status).toBe(429);
     expect(res.error).toMatchObject({ extensions: { code: 'DAILY_LIMIT' } });
     expect(streamRulesAnswer).not.toHaveBeenCalled();
+    expect(Sentry.logger.info).toHaveBeenCalledExactlyOnceWith('rate limit refused', { limiter: 'chat-spend' });
   });
 
   it('fails closed when the meter cannot answer', async () => {

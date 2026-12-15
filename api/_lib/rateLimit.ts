@@ -29,13 +29,18 @@ export interface RateLimiter {
   limit(key: string, defer?: (work: Promise<void>) => void): Promise<{ success: boolean }>;
 }
 
-export interface RateLimitOptions {
+interface RateLimitOptions {
   /** The 429's message and code, for an operation that words its own refusal. */
   refusal?: { error: string; code?: string };
   /** Refuse with a 503 when the limiter can't answer, instead of allowing. */
   failClosed?: boolean;
   /** Keeps the limiter's sweep running after the answer (the request's waitUntil). */
   defer?: (work: Promise<void>) => void;
+}
+
+/** What a caller must say too: the limiter's name, in the log line each of its 429s writes (#356). */
+export interface NamedRateLimitOptions extends RateLimitOptions {
+  name: string;
 }
 
 interface MinimalReq {
@@ -74,6 +79,14 @@ export interface Refusal {
 }
 
 /**
+ * Writes the log line that counts a 429 (#356): its limiter's name and
+ * nothing of the request, so Sentry's logs can be counted by limiter.
+ */
+export function countRefusal(limiter: string): void {
+  Sentry.logger.info('rate limit refused', { limiter });
+}
+
+/**
  * Counts one request against `limiter` under `key` (the client IP, or a
  * fixed key for a shared budget). Returns null when it may proceed, or the
  * refusal: a 429, or, failing closed, a 503. A null limiter (env not
@@ -83,12 +96,15 @@ export interface Refusal {
 export async function rateLimitRefusal(
   limiter: RateLimiter | null,
   key: string,
-  options: RateLimitOptions = {},
+  options: NamedRateLimitOptions,
 ): Promise<Refusal | null> {
   if (!limiter) return null;
   try {
     const { success } = await limiter.limit(key, options.defer);
-    if (!success) return { status: 429, ...(options.refusal ?? { error: 'Too many requests. Please slow down.' }) };
+    if (!success) {
+      countRefusal(options.name);
+      return { status: 429, ...(options.refusal ?? { error: 'Too many requests. Please slow down.' }) };
+    }
     return null;
   } catch (err) {
     // The database out of reach, or slower than the limiter's timeout.
