@@ -38,6 +38,7 @@ import {
   GAMES,
   healReader,
   install,
+  FAILURE_MESSAGE,
   isReaderMessage,
   MATCH,
   pruneShells,
@@ -48,6 +49,7 @@ import {
   saver,
   SHELL_PREFIX,
   type Build,
+  type FailureKind,
   type Files,
   type SaveReply,
 } from './shell';
@@ -78,6 +80,20 @@ const SHELL_PATHS = new Set([...__PRECACHE__, ...__READER__]);
 let named: Promise<Files | null> | null = null;
 const files = () => (named ??= savedFiles(caches, self.location.origin));
 
+/**
+ * Tells the open pages that something the worker does failed, by its kind
+ * and the path it was for (#360): they report it to Sentry, which the worker
+ * can't load. Never more than that, and it never fails.
+ */
+function fail(kind: FailureKind, path?: string): Promise<void> {
+  return self.clients
+    .matchAll({ type: 'window', includeUncontrolled: true })
+    .then((pages) => {
+      for (const page of pages) page.postMessage({ type: FAILURE_MESSAGE, kind, path });
+    })
+    .catch(() => {});
+}
+
 // Rulebooks saved whole, once each however many range requests and pages
 // ask for one; a newer build on its way in is told of each (tellNewer).
 const saving = saver(
@@ -87,6 +103,7 @@ const saving = saver(
   files,
   self.location.origin,
   () => tellNewer(),
+  (path) => void fail('rulebook-save', path),
 );
 // Give a slow network this long before a page comes from the saved app.
 const PAGE_TIMEOUT_MS = 4000;
@@ -95,7 +112,12 @@ const PAGE_TIMEOUT_MS = 4000;
 // tab left open (an installed app on a phone, for days) keeps the code it
 // loaded, offline too.
 self.addEventListener('install', (event) => {
-  event.waitUntil(install(BUILD, caches));
+  event.waitUntil(
+    install(BUILD, caches).catch(async (error: unknown) => {
+      await fail('install');
+      throw error;
+    }),
+  );
 });
 
 self.addEventListener('activate', (event) => {
@@ -217,13 +239,25 @@ async function games(event: FetchEvent): Promise<Response> {
         timer = setTimeout(() => reject(new Error('slow')), PAGE_TIMEOUT_MS);
       }),
     ]);
-    return good ? response : ((await saved()) ?? response);
+    return good ? response : (fromCache(await saved()) ?? response);
   } catch {
     // Offline, fresh has failed and respondWith gets a network error.
-    return (await saved()) ?? (await fresh).response;
+    return fromCache(await saved()) ?? (await fresh).response;
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * The saved games answer, marked as the saved one (`X-From-Cache`) so the
+ * page can say its answer didn't come from the network; none when nothing
+ * is saved.
+ */
+function fromCache(copy: Response | undefined): Response | undefined {
+  if (!copy) return undefined;
+  const headers = new Headers(copy.headers);
+  headers.set('X-From-Cache', '1');
+  return new Response(copy.body, { status: copy.status, statusText: copy.statusText, headers });
 }
 
 /**
@@ -236,7 +270,9 @@ async function saveAnswer(answer: Response): Promise<void> {
   await (await caches.open(GAMES)).put(GAMES_KEY, answer);
   named = null;
   const now = await files();
-  if (now) await saveArt(now, caches, (url) => fetch(url, { mode: 'cors' })).catch(() => {});
+  if (now) {
+    await saveArt(now, caches, (url) => fetch(url, { mode: 'cors' })).catch(() => fail('art-save'));
+  }
 }
 
 /**
@@ -258,7 +294,10 @@ async function saved(event: FetchEvent, cacheName: string): Promise<Response> {
     if (elsewhere) return elsewhere;
     throw error;
   }
-  if (response.ok) event.waitUntil(cache.put(event.request, response.clone()).catch(() => {}));
+  if (response.ok) {
+    const url = new URL(event.request.url).pathname;
+    event.waitUntil(cache.put(event.request, response.clone()).catch(() => fail('cache-write', url)));
+  }
   return response;
 }
 
@@ -290,7 +329,7 @@ function heal(): Promise<void> {
   const newest = () => !self.registration.installing && !self.registration.waiting;
   healing ??= healReader(BUILD, caches)
     .then(() => (newest() ? pruneShells(BUILD, caches) : undefined))
-    .catch(() => {})
+    .catch(() => fail('heal'))
     .finally(() => {
       healing = null;
     });

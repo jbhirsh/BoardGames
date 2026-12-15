@@ -22,7 +22,9 @@
 //     fetch every frame. The queue keeps the first 20 reports, the ones most
 //     likely to say what went wrong, and drops any after.
 
-type Sdk = Pick<typeof import('../instrument'), 'captureException' | 'captureMessage'>;
+import { reportFailuresTo } from './graphql';
+
+type Sdk = Pick<typeof import('../instrument'), 'captureException' | 'captureMessage' | 'tagVisit'>;
 type Report = (sdk: Sdk) => void;
 
 // How long the SDK waits for the browser to be idle before loading anyway.
@@ -88,6 +90,7 @@ function report(send: Report): void {
 export function startSentry(dsn: string | undefined = import.meta.env.VITE_SENTRY_DSN): void {
   if (!dsn || started) return;
   started = true;
+  reportFailuresTo({ message: captureMessage, tagVisit });
   window.addEventListener('error', onError);
   window.addEventListener('unhandledrejection', onRejection);
   if ('requestIdleCallback' in window) window.requestIdleCallback(() => void load(), { timeout: IDLE_WAIT_MS });
@@ -102,4 +105,9 @@ export function captureException(error: unknown, context?: Parameters<Sdk['captu
 /** Reports something gone wrong that isn't an error thrown: Sentry's captureMessage. */
 export function captureMessage(message: string, context?: Parameters<Sdk['captureMessage']>[1]): void {
   report((s) => s.captureMessage(message, context));
+}
+
+/** Tags the visit, so every later event and trace carries it: Sentry's setTag. */
+export function tagVisit(key: string, value: string): void {
+  report((s) => s.tagVisit(key, value));
 }

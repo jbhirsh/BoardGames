@@ -155,6 +155,18 @@ The CI tooling is shared with fog-and-frontier and sift from
   checks list shows no row for it.
 - **The shared Claude rules:** sessions read them from jbhirsh/ci; on your own computer, link
   them once as its `CONTRIBUTING.md` says ("The shared Claude rules").
+- **Sentry monitors and alerts** (#568; they live in Sentry, not the repo, and Vercel's Hobby plan has
+  none of its own):
+  - Uptime monitor on `https://board-games-silk.vercel.app/api/auth/ok` (the function and the
+    database), every minute, production only.
+  - A metric monitor on production's 5xx rate (an alert when the share of failed API requests passes
+    a stated threshold).
+  - A cron monitor with the slug `bgg-refresh` (every build of `main` checks in, `scripts/bgg-refresh.ts`):
+    a margin of a week, an issue after 3 failed check-ins in a row.
+  - An alert on the log line `rate limit refused` (count by `limiter`) and on a day's chat spend passing
+    a share of its daily cap.
+  - Browser failures, the service worker's and React's recoverable errors arrive as issues in the
+    `game_room` project (tags `kind`, `operation`, `status`).
 - **Blame:** `git config blame.ignoreRevsFile .git-blame-ignore-revs`, so local blame skips the
   one-time reformat (GitHub's blame already does).
 

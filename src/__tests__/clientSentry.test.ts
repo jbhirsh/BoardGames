@@ -226,4 +226,16 @@ describe('client/sentry', () => {
     startSentry();
     expect(window.requestIdleCallback).toHaveBeenCalledOnce();
   });
+
+  it('has the API client tell it of a call that failed (#358)', async () => {
+    const { startSentry } = await fresh();
+    startSentry(DSN);
+    await settle();
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({}, { status: 500 }));
+    const graphql = await import('../client/graphql');
+    const { SessionDocument } = await import('../gql/graphql');
+    await graphql.request(SessionDocument, {});
+    await settle();
+    expect(sdk.captureMessage).toHaveBeenCalledWith('API call failed: Session 500', expect.anything());
+  });
 });

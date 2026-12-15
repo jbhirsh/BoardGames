@@ -317,6 +317,16 @@ interface SaveRequest {
  * completes it on hearing this (healReader), while there is a network.
  */
 export const READER_MESSAGE = 'gameroom-reader';
+
+/**
+ * What the worker tells the page when something it does fails (#360): the
+ * page reports it to Sentry, which the worker can't load. The page's
+ * src/client/swFailures.ts writes these words again, a test holding the
+ * two equal.
+ */
+export const FAILURE_MESSAGE = 'gameroom-failure';
+export const FAILURE_KINDS = ['install', 'cache-write', 'art-save', 'heal', 'rulebook-save'] as const;
+export type FailureKind = (typeof FAILURE_KINDS)[number];
 export function isReaderMessage(message: unknown): boolean {
   return (message as { type?: unknown } | null)?.type === READER_MESSAGE;
 }
@@ -354,6 +364,7 @@ export function saver(
   files: FilesSource,
   origin: string,
   saved: (path: string) => void = () => {},
+  failed: (path: string) => void = () => {},
 ): Saver {
   // One save per rulebook, however many requests and pages ask for it.
   const saving = new Map<string, Promise<SaveOutcome>>();
@@ -375,7 +386,11 @@ export function saver(
             saved(path);
             return 'saved';
           },
-          (error: unknown): SaveOutcome => (isFull(error) ? 'full' : 'failed'),
+          (error: unknown): SaveOutcome => {
+            if (isFull(error)) return 'full';
+            failed(path);
+            return 'failed';
+          },
         )
         .finally(() => saving.delete(path));
       saving.set(path, done);

@@ -140,11 +140,68 @@ function readAnswer<T>(json: unknown): Answer<T> {
   };
 }
 
+/**
+ * Where failures are told (#358), set by client/sentry.ts's startSentry:
+ * this module can't import it, as Sentry's SDK imports this one (the
+ * start-up trace). Without one, nothing is reported.
+ */
+export interface FailureReporter {
+  message(
+    text: string,
+    context: { level: 'info' | 'warning'; tags: Record<string, string>; fingerprint: string[] },
+  ): void;
+  tagVisit(key: string, value: string): void;
+}
+let reporter: FailureReporter | undefined;
+export function reportFailuresTo(next: FailureReporter): void {
+  reporter = next;
+}
+
+/** The API's codes for turning a request away on purpose: a rate limit, or a day's or a month's cap. */
+const REFUSALS = new Set<string | undefined>(['RATE_LIMITED', 'DAILY_LIMIT', 'SPEND_LIMIT']);
+
+/** Failures already reported this visit, by operation, HTTP status and kind: each is told to Sentry once. */
+const reportedFailures = new Set<string>();
+
+/**
+ * Tells Sentry that a call the visitor saw fail did (#358): the operation's
+ * name, the HTTP status (0 when no answer came) and whether the API refused
+ * it on purpose (`refused`, as a rate limit does) or it failed. Never the
+ * variables or the answer, and once for each operation, status and kind in
+ * a visit. An abort (the app's own cancel) and a failure while offline,
+ * where the service worker answers, aren't reported.
+ */
+function reportFailure(document: string, httpStatus: number, refused: boolean): void {
+  const operation = operationName(document) ?? 'unnamed';
+  const kind = refused ? 'refused' : 'failed';
+  const key = `${operation} ${httpStatus} ${kind}`;
+  if (reportedFailures.has(key)) return;
+  reportedFailures.add(key);
+  reporter?.message(`API call ${kind}: ${operation} ${httpStatus}`, {
+    level: refused ? 'info' : 'warning',
+    tags: { operation, status: String(httpStatus), kind },
+    fingerprint: ['api-call', operation, String(httpStatus), kind],
+  });
+}
+
+/** A fetch that threw: reported unless the app aborted it or the browser is offline. */
+function reportThrown(document: string, thrown: unknown): void {
+  if (thrown instanceof DOMException && thrown.name === 'AbortError') return;
+  if (!navigator.onLine) return;
+  reportFailure(document, 0, false);
+}
+
 /** An answer as a Result: the first error if there is one, the data if the request went through. */
-function settle<T>(answer: Answer<T>, ok: boolean): Result<T> {
+function settle<T>(answer: Answer<T>, response: Response, document: string): Result<T> {
   const [error] = answer.errors;
-  if (error) return { ok: false, error: error.message, code: error.code, status: error.status };
-  if (!ok || answer.data === null) return { ok: false, error: GENERIC_ERROR };
+  if (error) {
+    reportFailure(document, response.status, REFUSALS.has(error.code));
+    return { ok: false, error: error.message, code: error.code, status: error.status };
+  }
+  if (!response.ok || answer.data === null) {
+    reportFailure(document, response.status, false);
+    return { ok: false, error: GENERIC_ERROR };
+  }
   return { ok: true, data: answer.data };
 }
 
@@ -229,8 +286,9 @@ export async function request<TResult, TVariables>(
       ...(signal ? { signal } : {}),
     });
     const json: unknown = await response.json().catch(() => undefined);
-    return settle(readAnswer<TResult>(json), response.ok);
-  } catch {
+    return settle(readAnswer<TResult>(json), response, document.toString());
+  } catch (thrown) {
+    reportThrown(document.toString(), thrown);
     return { ok: false, error: GENERIC_ERROR };
   }
 }
@@ -266,9 +324,12 @@ export async function query<TResult, TVariables>(
       ...(signal ? { signal } : {}),
       ...(fresh ? { cache: 'reload' as const } : {}),
     });
+    // The service worker's saved answer, in place of the network's (#360).
+    if (response.headers.get('X-From-Cache')) reporter?.tagVisit('games_from_cache', 'true');
     const json: unknown = await response.json().catch(() => undefined);
-    return settle(readAnswer<TResult>(json), response.ok);
-  } catch {
+    return settle(readAnswer<TResult>(json), response, document.toString());
+  } catch (thrown) {
+    reportThrown(document.toString(), thrown);
     return { ok: false, error: GENERIC_ERROR };
   }
 }

@@ -37,7 +37,7 @@ import {
   type ChatHistoryEntry,
   type StreamRulesAnswerOptions,
 } from '../_lib/rulesAssistant.js';
-import { rateLimitRefusal, type RateLimiter, type SpendMeter } from '../_lib/rateLimit.js';
+import { countRefusal, rateLimitRefusal, type RateLimiter, type SpendMeter } from '../_lib/rateLimit.js';
 import { answerCost, NO_USAGE, type TokenUsage } from '../_lib/spend.js';
 import { SLUG_RE } from '../_lib/slug.js';
 import { reportError } from '../_lib/sentry.js';
@@ -156,7 +156,7 @@ export async function askRules(
   // The per-IP limit fails open like every other endpoint's: in an outage the
   // daily check below refuses anyway, and while the database is merely slow, failing
   // closed here too would only double the chance of a 503.
-  const perIp = await rateLimitRefusal(deps.limiter, ip, { defer });
+  const perIp = await rateLimitRefusal(deps.limiter, ip, { defer, name: 'chat-per-ip' });
   if (perIp) throw refuse(perIp);
 
   const { slug, message } = input;
@@ -194,6 +194,7 @@ export async function askRules(
     refusal: DAILY_LIMIT_REFUSAL,
     failClosed: true,
     defer,
+    name: 'chat-daily',
   });
   if (daily) throw refuse(daily);
   await checkSpend(deps.spend);
@@ -257,7 +258,10 @@ async function checkSpend(spend: SpendMeter | null): Promise<void> {
     Sentry.captureException(err);
     throw new ApiError(503, 'Temporarily unavailable. Please try again later.');
   }
-  if (!allowed) throw refuse({ status: 429, ...DAILY_LIMIT_REFUSAL });
+  if (!allowed) {
+    countRefusal('chat-spend');
+    throw refuse({ status: 429, ...DAILY_LIMIT_REFUSAL });
+  }
 }
 
 /**

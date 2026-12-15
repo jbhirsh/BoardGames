@@ -18,6 +18,8 @@ const state = vi.hoisted(() => ({
   /** A page that throws, for the router's error page. */
   broken: null as string | null,
   roots: [] as Root[],
+  /** What main.tsx gave createRoot (#358). */
+  rootOptions: undefined as Parameters<typeof import('react-dom/client').createRoot>[1],
   /** The owner session's context, as the fresh main.tsx's modules have it. */
   auth: null as Context<Auth> | null,
   /** The games query's context, likewise. */
@@ -25,7 +27,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('../startSentry', () => ({}));
-const sentry = vi.hoisted(() => ({ captureException: vi.fn() }));
+const sentry = vi.hoisted(() => ({ captureException: vi.fn(), captureMessage: vi.fn(), tagVisit: vi.fn() }));
 vi.mock('../client/sentry', () => sentry);
 // The roots main.tsx makes, to unmount after each test.
 vi.mock('react-dom/client', async (importOriginal) => {
@@ -33,6 +35,7 @@ vi.mock('react-dom/client', async (importOriginal) => {
   return {
     ...client,
     createRoot: (...args: Parameters<typeof client.createRoot>) => {
+      state.rootOptions = args[1];
       const root = client.createRoot(...args);
       state.roots.push(root);
       return root;
@@ -240,10 +243,19 @@ describe("a page's frame", () => {
   });
 });
 
+describe("React's recoverable errors", () => {
+  it('are reported to Sentry, tagged', async () => {
+    await open('/');
+    const error = new Error('hydration');
+    state.rootOptions!.onRecoverableError!(error, { componentStack: '' });
+    expect(sentry.captureException).toHaveBeenCalledExactlyOnceWith(error, { tags: { kind: 'recoverable' } });
+  });
+});
+
 describe('the service worker', () => {
   /** Stands in navigator.serviceWorker, and the page's load listener main.tsx adds. */
   function serviceWorker(register: () => Promise<unknown>) {
-    const container = { register: vi.fn(register) };
+    const container = { register: vi.fn(register), addEventListener: vi.fn() };
     Object.defineProperty(navigator, 'serviceWorker', { value: container, configurable: true });
     const listen = vi.spyOn(window, 'addEventListener');
     const loaded = () => {

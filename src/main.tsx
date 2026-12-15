@@ -22,6 +22,8 @@ import { WishlistProvider } from './context/WishlistContext';
 import { SIGN_IN_INTRO, SIGN_IN_TITLE } from './data/signIn';
 import { appRoutes } from './routes';
 import { askGamesEarly } from './client/gamesQuery';
+import { captureException } from './client/sentry';
+import { reportWorkerFailures } from './client/swFailures';
 import { opensFirstPlayer, opensRulesPage, opensScorePad, opensTimer } from './utils/subPages';
 
 // The app's entry: error reporting first (./startSentry; client/sentry.ts
@@ -136,12 +138,14 @@ const router = createBrowserRouter(
 // Offline support (src/sw/sw.ts), for game nights with no signal. Production
 // only: in dev it would serve yesterday's code over Vite's.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
-  });
+  window.addEventListener('load', reportWorkerFailures);
 }
 
-createRoot(document.getElementById('root')!).render(
+// React recovers from some errors by itself (a mismatch it re-renders past);
+// they reach Sentry through client/sentry.ts like any other (#358).
+createRoot(document.getElementById('root')!, {
+  onRecoverableError: (error) => captureException(error, { tags: { kind: 'recoverable' } }),
+}).render(
   <StrictMode>
     <RouterProvider router={router} />
   </StrictMode>,

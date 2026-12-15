@@ -13,6 +13,15 @@
 //
 // A weekly workflow would need a Turso token in GitHub, which #290 ruled out.
 //
+// Each production build also tells Sentry how it went (#359): a cron
+// monitor's check-in, `ok` for a run that refreshed something or had nothing
+// due, `error` for a skip, or a run that refreshed none of the ids due (BGG
+// down). Sentry opens an issue after the monitor's run of failures, which
+// alerts. Build scripts may not import Sentry's SDK, so the check-in is one
+// plain request to Sentry's HTTP address for it, built from the DSN
+// (docs.sentry.io/product/crons/getting-started/http); it never fails or
+// holds up the build.
+//
 // Imports only what Node loads as it stands (the schema, the connection,
 // BGG's site module).
 
@@ -47,6 +56,35 @@ export function due(
     .sort((a, b) => a.fetchedAt - b.fetchedAt)
     .map((r) => r.bggId);
   return [...missing, ...stale].slice(0, PER_BUILD);
+}
+
+/** The monitor's slug in Sentry: its check-ins name it. */
+export const MONITOR_SLUG = 'bgg-refresh';
+/** The most a check-in may hold the build up. */
+const CHECK_IN_TIMEOUT_MS = 5000;
+
+/** The HTTP address of a cron check-in, from a DSN: none for one that isn't a Sentry DSN. */
+export function checkInUrl(dsn: string | undefined, status: 'ok' | 'error'): string | undefined {
+  try {
+    const { protocol, host, username, pathname } = new URL(dsn ?? '');
+    const project = /^\/(\d+)$/.exec(pathname)?.[1];
+    if (!username || !project) return undefined;
+    return `${protocol}//${host}/api/${project}/cron/${MONITOR_SLUG}/${username}/?status=${status}`;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Tells Sentry how a production build's refresh went; never throws, never waits long. */
+async function checkIn(env: Env, status: 'ok' | 'error', request: FetchLike): Promise<void> {
+  if (env.VERCEL_ENV !== 'production') return;
+  const url = checkInUrl(env.SENTRY_DSN ?? env.VITE_SENTRY_DSN, status);
+  if (!url) return;
+  try {
+    await request(url, { signal: AbortSignal.timeout(CHECK_IN_TIMEOUT_MS) });
+  } catch {
+    // Sentry unreachable: the build goes on, and the monitor shows the miss.
+  }
 }
 
 export interface RefreshDeps {
@@ -121,11 +159,13 @@ export async function refresh(env: Env, arg: string | undefined, deps: RefreshDe
         if (await refreshOne(db, id, request, now)) refreshed++;
         else log(`bgg-refresh: BoardGameGeek didn't answer for ${id}; the next build tries again.`);
       }
+      await checkIn(env, ids.length > 0 && refreshed === 0 ? 'error' : 'ok', request);
       return `bgg-refresh: refreshed ${refreshed} of ${ids.length}.`;
     } finally {
       client.close();
     }
   } catch (err) {
+    await checkIn(env, 'error', request);
     return `bgg-refresh: skipped (${err instanceof Error ? err.message : String(err)}); the build goes on.`;
   }
 }

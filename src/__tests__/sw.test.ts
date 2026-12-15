@@ -1,6 +1,15 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { ASSETS, GAMES, READER_MESSAGE, RULEBOOK_VERSION, RULEBOOKS, SAVE_MESSAGE, SHELL_PREFIX } from '../sw/shell';
+import {
+  ASSETS,
+  FAILURE_MESSAGE,
+  GAMES,
+  READER_MESSAGE,
+  RULEBOOK_VERSION,
+  RULEBOOKS,
+  SAVE_MESSAGE,
+  SHELL_PREFIX,
+} from '../sw/shell';
 
 // sw.ts as the browser runs it: loaded into a worker's global scope, with the
 // three constants vite.config.ts writes, its handlers driven by the events the
@@ -143,7 +152,10 @@ interface Scope {
   addEventListener: (type: string, listener: (event: FakeEvent) => void) => void;
   location: { origin: string };
   registration: { installing: Worker | null; waiting: Worker | null };
-  clients: { claim: () => Promise<void> };
+  clients: {
+    claim: () => Promise<void>;
+    matchAll: (options?: unknown) => Promise<Array<{ postMessage: (message: unknown) => void }>>;
+  };
   navigator: { connection?: { saveData: boolean } };
 }
 
@@ -151,6 +163,8 @@ let network: Network;
 let caches: FakeCaches;
 let scope: Scope;
 let fetched: string[];
+/** What the worker told the open pages (#360). */
+let tellPages: ReturnType<typeof vi.fn<(message: unknown) => void>>;
 
 /** Serves `paths` (each answering its own path) beside what the network has. */
 function serve(...paths: string[]) {
@@ -167,13 +181,14 @@ beforeEach(() => {
   network = new Map();
   caches = new FakeCaches();
   fetched = [];
+  tellPages = vi.fn<(message: unknown) => void>();
   const listeners: Scope['listeners'] = new Map();
   scope = {
     listeners,
     addEventListener: (type, listener) => listeners.set(type, listener),
     location: { origin: ORIGIN },
     registration: { installing: null, waiting: null },
-    clients: { claim: vi.fn(async () => {}) },
+    clients: { claim: vi.fn(async () => {}), matchAll: vi.fn(async () => [{ postMessage: tellPages }]) },
     navigator: {},
   };
   vi.stubGlobal('self', scope);
@@ -244,6 +259,23 @@ describe('install', () => {
     const event = dispatch('install', new FakeEvent());
     await expect(event.waits[0]).rejects.toThrow('Failed to fetch');
     expect(caches.paths(SHELL)).toEqual([]);
+  });
+});
+
+describe('telling the pages what failed (#360)', () => {
+  it('tells them an install that failed, then fails as before', async () => {
+    await load();
+    const event = dispatch('install', new FakeEvent());
+    await expect(event.waits[0]).rejects.toThrow('Failed to fetch');
+    expect(tellPages).toHaveBeenCalledExactlyOnceWith({ type: FAILURE_MESSAGE, kind: 'install', path: undefined });
+    expect(scope.clients.matchAll).toHaveBeenCalledWith({ type: 'window', includeUncontrolled: true });
+  });
+
+  it('tells them nothing when the install works', async () => {
+    await load();
+    serve('/', ...PRECACHE);
+    await dispatch('install', new FakeEvent()).done();
+    expect(tellPages).not.toHaveBeenCalled();
   });
 });
 
@@ -419,6 +451,15 @@ describe('fetch', () => {
       expect(await response!.text()).toBe('saved');
       await event.done();
       expect(await savedAnswer()).toBe('saved');
+    });
+
+    it("marks the saved answer it serves, so the page can say so, and not the network's", async () => {
+      await (await caches.open(GAMES)).put('/api/graphql', new Response('saved'));
+      const offline = (await get(GAMES_URL)).response!;
+      expect(offline.headers.get('X-From-Cache')).toBe('1');
+      expect(await offline.text()).toBe('saved');
+      network.set('/api/graphql', () => new Response(JSON.stringify(ANSWER)));
+      expect((await get(GAMES_URL)).response!.headers.get('X-From-Cache')).toBeNull();
     });
 
     it("keeps the saved answer when the network answers 200 with GraphQL's error, or no JSON", async () => {
