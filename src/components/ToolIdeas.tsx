@@ -2,9 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { startRun } from '../client/fillInApi';
 import { dismissIdea, loadIdeas, type ToolIdea } from '../client/toolIdeasApi';
 import { ideaIssueUrl } from '../utils/toolIdeaIssue';
-import ExternalLink from './ExternalLink';
-import { GitHubIcon, OutArrowIcon } from './Icons';
 import Notice from './Notice';
+import OpenIssueLink from './OpenIssueLink';
 import { SheetClose } from './SheetFrame';
 import {
   ideaBodyClass,
@@ -132,14 +131,12 @@ export default function ToolIdeas({ gameId, name, note, onCount }: Props) {
                     <span className={ideaFactLabelClass}>Why: </span>
                     {idea.why}
                   </p>
-                  <ExternalLink
+                  <OpenIssueLink
                     className={ideaOpenClass}
                     href={ideaIssueUrl(name, idea)}
+                    label={null}
                     aria-label={`Open in GitHub: ${idea.name}`}
-                  >
-                    <GitHubIcon />
-                    <OutArrowIcon />
-                  </ExternalLink>
+                  />
                 </div>
               </details>
               <span className={ideaDismissClass}>
