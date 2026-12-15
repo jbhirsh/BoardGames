@@ -922,17 +922,32 @@ async function gamesFail(page: Page): Promise<void> {
  */
 export async function collectionIn(page: Page): Promise<void> {
   await expect(page.getByText(/^\d+ games?$/).first()).toBeAttached();
-  // A name is measured in the fallback font until the real one is in, and CollectionCard fits it again on the fonts' `loadingdone`: the shot waits for the fonts first, then for every name to be fitted to two lines.
-  await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  await expect
-    .poll(() =>
-      page.evaluate(() =>
-        [...document.querySelectorAll<HTMLElement>('.game-card h3')].every(
-          (h) => h.scrollHeight <= parseFloat(getComputedStyle(h).lineHeight) * 2.5,
-        ),
-      ),
-    )
-    .toBe(true);
+  await namesFitted(page);
+}
+
+/**
+ * Waits until every card name has been fitted to two lines and nothing about the names moves any more:
+ * the fonts are in, then two frames in a row show the same size and box for every name. CollectionCard
+ * fits a name a frame after its box changes and again on the fonts' `loadingdone`, so a name that fits
+ * for a moment is not yet a name that stays. Takes a frame to read, never a timer.
+ */
+export async function namesFitted(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    const look = () => {
+      const names = [...document.querySelectorAll<HTMLElement>('.game-card h3')];
+      const fits = names.every((h) => h.scrollHeight <= parseFloat(getComputedStyle(h).lineHeight) * 2.5);
+      return { fits, seen: names.map((h) => `${h.className}|${h.clientWidth}|${h.scrollHeight}`).join(',') };
+    };
+    let before = look();
+    for (;;) {
+      await frame();
+      const now = look();
+      if (now.fits && before.fits && now.seen === before.seen) return;
+      before = now;
+    }
+  });
 }
 
 /** The games query's states: a first visit still waiting for it, and the owner's tools on every entry it brings. */
@@ -1740,6 +1755,7 @@ group('PAGES', [
       await collectionIn(page);
       await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
       await page.waitForFunction(() => innerHeight + scrollY >= document.documentElement.scrollHeight - 1);
+      await namesFitted(page);
     },
   })),
   {
