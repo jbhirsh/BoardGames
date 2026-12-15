@@ -250,7 +250,9 @@ test('the review sheet previews a score calculator of each type the card can cho
   await calculator.click();
   // The inputs it is given, each from the scoring rules (with its page) or typed in by the players.
   const inputs = review(page).getByRole('list').filter({ hasText: 'Ends at 50' });
-  await expect(inputs.getByRole('listitem').filter({ hasText: 'Ends at 50' })).toContainText('From the scoring rules');
+  await expect(inputs.getByRole('listitem').filter({ hasText: 'Ends at 50' })).not.toContainText(
+    'From the scoring rules',
+  );
   await expect(inputs.getByRole('listitem').filter({ hasText: 'The highest total wins' })).toBeVisible();
   await expect(inputs.getByRole('listitem').filter({ hasText: 'Players’ names' })).toContainText(
     'Typed in by the players',
@@ -259,8 +261,8 @@ test('the review sheet previews a score calculator of each type the card can cho
   await page.reload();
 
   for (const [card, summary, line, said] of [
-    [SHEET, 'Score sheet, 2 categories', 'Unused food', '2 unused food = 1 pt, worked out from the rules'],
-    [TEAMS, 'Two teams, a turn at a time', 'A turn lasts 45 seconds', 'From the scoring rules'],
+    [SHEET, 'Score sheet, 2 categories', 'Unused food', '2 unused food = 1 pt'],
+    [TEAMS, 'Two teams, a turn at a time', 'A turn lasts 45 seconds', TEAMS.source.quote],
     [NONE, 'No calculator, rules card only', NONE.why, NONE.why],
   ] as const) {
     stored.cards = threeParts(card, 'draft');

@@ -487,10 +487,10 @@ const textOf = (text: string, what: string) => {
 
 /** `{5}` in a setup line as `{ n: '5' }` segments between its plain text. */
 export function setupText(text: string): SetupText {
+  // The capture group puts each `{ }` token at an odd place of the split.
   return text
     .split(/(\{[^{}]+\})/)
-    .filter((part) => part !== '')
-    .map((part) => (/^\{[^{}]+\}$/.test(part) ? { n: part.slice(1, -1).trim() } : part));
+    .flatMap((part, i): SetupText => (i % 2 === 1 ? [{ n: part.slice(1, -1).trim() }] : part === '' ? [] : [part]));
 }
 
 /** Why a setup line's segments can't be stored (a `{ }` with nothing in it or a long one, or too many pieces), or null. */

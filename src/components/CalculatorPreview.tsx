@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useState } from 'react';
 import { createMemoryStorage } from '../client/safeStorage';
 import { teamRulesOf, type PlayableCalculator } from '../data/gameCards';
 import { StorageContext } from '../context/storageContextValue';
@@ -19,7 +19,7 @@ const SEATS = { min: 2, max: 4 };
  * shows them in their own part.
  */
 export default function CalculatorPreview({ card, name }: { card: PlayableCalculator; name: string }) {
-  const memory = useMemo(() => createMemoryStorage(), []);
+  const [memory] = useState(createMemoryStorage);
   return (
     <StorageContext.Provider value={memory}>
       <div role="group" aria-label="Live preview" className="rounded-control border border-border bg-bg p-3">

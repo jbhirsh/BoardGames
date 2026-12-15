@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { boardStanding, categoryPoints, readBoardSave, sheetTotals } from '../utils/generatedPads';
+import { boardStanding, categoryPoints, rateNote, readBoardSave, sheetTotals } from '../utils/generatedPads';
 import type { CalculatorJson } from '../data/gameCards';
 import { opensScorePad } from '../utils/subPages';
 import { readCards } from '../data/gameCards';
@@ -82,6 +82,34 @@ describe('boardStanding', () => {
   });
 });
 
+describe('boardStanding, at its edges', () => {
+  it('crowns the lowest total where the card says low, and the highest otherwise', () => {
+    const rounds = [[4, 9, 6]];
+    expect(boardStanding(board({ direction: 'low' }), rounds, 3).leaders).toEqual([0]);
+    expect(boardStanding(board({ direction: 'high' }), rounds, 3).leaders).toEqual([1]);
+  });
+
+  it('is not over before a round is played, whatever the start and target', () => {
+    expect(boardStanding(board({ start: 20, target: 10 }), [], 2).over).toBe(false);
+    expect(boardStanding(board({ start: 10, target: 20 }), [], 2).over).toBe(false);
+    expect(boardStanding(board({ start: 10, target: 10 }), [], 2).over).toBe(false);
+    expect(boardStanding(board({ rounds: 1 }), [], 2).over).toBe(false);
+    expect(boardStanding(board({ rounds: 1 }), [[0, 0]], 2).over).toBe(true);
+  });
+
+  it('is over on reaching the target exactly, up or down', () => {
+    expect(boardStanding(board({ target: 10 }), [[10, 3]], 2).over).toBe(true);
+    expect(boardStanding(board({ target: 10 }), [[9, 3]], 2).over).toBe(false);
+    expect(boardStanding(board({ start: 20, target: 10 }), [[-10, -3]], 2).over).toBe(true);
+    expect(boardStanding(board({ start: 20, target: 10 }), [[-9, -3]], 2).over).toBe(false);
+  });
+
+  it('counts up when the start is the target itself', () => {
+    expect(boardStanding(board({ start: 10, target: 10 }), [[5, 5]], 2).over).toBe(true);
+    expect(boardStanding(board({ start: 10, target: 10 }), [[-5, -5]], 2).over).toBe(false);
+  });
+});
+
 describe('score sheet points', () => {
   const rate = { id: 'f', label: 'Food', rate: { count: 2, points: 1 }, ...SRC };
   it('turns a count into points by its rate, in whole groups', () => {
@@ -94,6 +122,13 @@ describe('score sheet points', () => {
       categories: [rate, { ...rate, id: 'b', rate: null }],
     };
     expect(sheetTotals(sheet, { f: '5', b: '30' })).toEqual({ points: [2, 30], total: 32 });
+  });
+
+  it('scores each whole group at the rate’s points, and says the rate in words', () => {
+    const dear = { ...rate, label: 'Gold', rate: { count: 3, points: 2 } };
+    expect(categoryPoints(dear, '7')).toBe(4);
+    expect(rateNote({ ...rate, label: 'Unused Food', rate: { count: 2, points: 1 } })).toBe('2 unused food = 1 pt');
+    expect(rateNote({ ...dear, rate: { count: 3, points: 2 } })).toBe('3 gold = 2 pts');
   });
 
   it('never gives negative points for a rate', () => {
@@ -111,7 +146,44 @@ describe('readBoardSave', () => {
     expect(readBoardSave({ names: ['a', 'b'], rounds: [[1, 2]], started: true }, seats)).not.toBeNull();
     expect(readBoardSave({ names: ['a'], rounds: [], started: true }, seats)).toBeNull();
     expect(readBoardSave({ names: ['a', 'b'], rounds: [[1]], started: true }, seats)).toBeNull();
+    expect(readBoardSave(null, seats)).toBeNull();
     fc.assert(fc.property(fc.anything(), (v) => void readBoardSave(v, seats)));
+  });
+
+  it('takes as many players as the game seats, and no more', () => {
+    const names = (n: number) => Array.from({ length: n }, (_, i) => `p${i}`);
+    const save = (n: number) => ({ names: names(n), rounds: [Array(n).fill(1)], started: false });
+    expect(readBoardSave(save(4), seats)).not.toBeNull();
+    expect(readBoardSave(save(5), seats)).toBeNull();
+  });
+
+  it('refuses a name that is no text, a started that is no boolean, and a round with one bad number', () => {
+    const ok = { names: ['a', 'b'], rounds: [[1, 2]], started: true };
+    expect(readBoardSave({ ...ok, names: ['a', 2] }, seats)).toBeNull();
+    expect(readBoardSave({ ...ok, names: [1, 'b'] }, seats)).toBeNull();
+    expect(readBoardSave({ ...ok, started: 'yes' }, seats)).toBeNull();
+    expect(readBoardSave({ ...ok, started: undefined }, seats)).toBeNull();
+    expect(readBoardSave({ ...ok, rounds: [[1, 2.5]] }, seats)).toBeNull();
+    expect(readBoardSave({ ...ok, rounds: [[1, 'x']] }, seats)).toBeNull();
+    expect(readBoardSave({ ...ok, rounds: [[1, 2], [1]] }, seats)).toBeNull();
+    expect(
+      readBoardSave(
+        {
+          ...ok,
+          rounds: [
+            [1, 2],
+            [3, 4],
+          ],
+        },
+        seats,
+      ),
+    ).toEqual({
+      ...ok,
+      rounds: [
+        [1, 2],
+        [3, 4],
+      ],
+    });
   });
 });
 

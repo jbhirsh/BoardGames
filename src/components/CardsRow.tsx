@@ -78,7 +78,7 @@ export default function CardsRow({ target }: { target: EditTarget }) {
       notStored.length > 0 && `Nothing sourced for ${notStored.join(', ')}.`,
       kept.length > 0 && `Kept the approved ${kept.join(', ')}.`,
     ].filter(Boolean);
-    if (said.length > 0) setNote(said.join(' '));
+    setNote(said.join(' '));
     setCards(now.ok ? now.data : result.data.cards);
     if (result.data.cards.some((card) => card.status === 'draft')) setReviewing(true);
   };
@@ -115,10 +115,6 @@ export default function CardsRow({ target }: { target: EditTarget }) {
             className={wayInClass}
             aria-haspopup="dialog"
             aria-label={`Review the cards for ${target.name}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              setReviewing(true);
-            }}
           >
             <span className={labelClass}>Setup and score</span>
             {stateLine}
@@ -157,14 +153,8 @@ export default function CardsRow({ target }: { target: EditTarget }) {
             aria-label={`Open issue for a custom calculator for ${target.name}`}
           />
         ) : (
-          <button
-            type="button"
-            className={pillClass}
-            onClick={(e) => {
-              e.stopPropagation();
-              setReviewing(true);
-            }}
-          >
+          // The row's own tap opens the review (the pill only names it).
+          <button type="button" className={pillClass}>
             Review
           </button>
         )}
@@ -176,7 +166,7 @@ export default function CardsRow({ target }: { target: EditTarget }) {
         </p>
       )}
       <RowNotices note={note} error={error} />
-      {reviewing && (parts.length > 0 || inCode) && (
+      {reviewing && (
         <ReviewCardsSheet
           gameId={target.id}
           name={target.name}

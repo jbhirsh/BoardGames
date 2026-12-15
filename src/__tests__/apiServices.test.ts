@@ -15,6 +15,7 @@ const fake = vi.hoisted(() => ({
   claudeOptions: [] as unknown[],
   instrument: vi.fn((client: unknown) => ({ instrumented: client })),
   requestDraft: vi.fn(async () => 'a draft'),
+  requestCards: vi.fn(async () => 'some cards'),
   streamRulesAnswer: vi.fn(async () => 'a stream'),
   reportError: vi.fn(async () => {}),
   locateArt: vi.fn(async () => new URL('https://cf.geekdo-images.com/p.jpg')),
@@ -73,6 +74,11 @@ vi.mock('../../api/_lib/sentry.js', async (importActual) => ({
 vi.mock('../../api/_lib/writeUp.js', async (importActual) => ({
   ...(await importActual<typeof import('../../api/_lib/writeUp.js')>()),
   requestDraft: fake.requestDraft,
+}));
+
+vi.mock('../../api/_lib/cardDraft.js', async (importActual) => ({
+  ...(await importActual<typeof import('../../api/_lib/cardDraft.js')>()),
+  requestCards: fake.requestCards,
 }));
 
 vi.mock('../../api/_lib/boxArt.js', async (importActual) => ({
@@ -167,6 +173,16 @@ describe('Claude', () => {
     const { value: client }: { value: unknown } = fake.instrument.mock.results[0];
     expect(fake.requestDraft).toHaveBeenCalledWith(client, 'the source', { timeoutMs: 5000 });
     expect(draft).toBe('a draft');
+  });
+
+  it('drafts cards on the same traced client, as a phase of its own', async () => {
+    const deps = await freshDeps();
+    const names = await phases(async () => {
+      expect(await deps.writeUp.draftCards('the source' as never, ['setup', 'scoring'], 7000)).toBe('some cards');
+    });
+    expect(names).toEqual(['claude.load', 'claude.cards']);
+    const { value: client }: { value: unknown } = fake.instrument.mock.results[0];
+    expect(fake.requestCards).toHaveBeenCalledWith(client, 'the source', ['setup', 'scoring'], { timeoutMs: 7000 });
   });
 
   it('has an empty key, not a missing one, when none is set', async () => {

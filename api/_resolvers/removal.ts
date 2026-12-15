@@ -70,18 +70,17 @@ const unused = (column: AnySQLiteColumn): SQL =>
     AND NOT EXISTS (SELECT 1 FROM ${subGames} WHERE ${subGames.bggId} = ${column})
     AND NOT EXISTS (SELECT 1 FROM ${bggInfo} AS lender WHERE lender.honours_from = ${column})`;
 
+/** The ids among `ids` that are set: SQLite's IN never matches a NULL, so this only narrows the type for `inArray`. */
+const present = (ids: (number | null)[]) => ids.filter((id): id is number => id !== null);
+
 /** The BGG ids a game's rows name: its own and its games inside it's, and those whose honours they borrow. */
 async function bggIdsOf(db: LibSQLDatabase, game: { id: string; bggId: number | null }) {
   const inside = await db.select({ bggId: subGames.bggId }).from(subGames).where(eq(subGames.gameId, game.id));
-  const own = [...new Set([game.bggId, ...inside.map((s) => s.bggId)].filter((id): id is number => id !== null))];
-  const lenders =
-    own.length === 0
-      ? []
-      : await db.select({ from: bggInfo.honoursFrom }).from(bggInfo).where(inArray(bggInfo.bggId, own));
+  const own = [...new Set(present([game.bggId, ...inside.map((s) => s.bggId)]))];
+  const lenders = await db.select({ from: bggInfo.honoursFrom }).from(bggInfo).where(inArray(bggInfo.bggId, own));
   // Own ids stay in: one an own row's honours came from (say, a game inside the game) is kept by that row
   // until the first of these DELETEs, and is free only for the third.
-  const lent = lenders.flatMap((r) => (r.from === null ? [] : [r.from]));
-  return { own, lent };
+  return { own, lent: present(lenders.map((r) => r.from)) };
 }
 
 /**

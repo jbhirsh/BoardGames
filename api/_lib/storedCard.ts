@@ -93,8 +93,9 @@ function wordsOf(kind: keyof typeof SHAPES, card: Record<string, unknown>): [str
     ]);
   if (kind === 'scoring') return (card.rules as { text: string }[]).map((r) => ['a rule', r.text]);
   if (card.type === 'sheet') return (card.categories as { label: string }[]).map((c) => ['a category', c.label]);
-  const why = card.type === 'none' ? card.why : card.type === 'needs-custom' ? card.reason : null;
-  return why === null ? [] : [['the reason', String(why)]];
+  if (card.type === 'none') return [['the reason', card.why as string]];
+  if (card.type === 'needs-custom') return [['the reason', card.reason as string]];
+  return [];
 }
 
 /**

@@ -25,6 +25,10 @@ describe('rateNote', () => {
     ['Bonus', '1 bonus = 1 pt'],
     ['Boss', '1 boss = 1 pt'],
     ['Basis', '1 basis = 1 pt'],
+    ['Dishes of fish', '1 dishes of fish = 1 pt'],
+    ['Cities and tiles', '1 cities and tile = 1 pt'],
+    ['Seats', '1 seat = 1 pt'],
+    ['Sixes and seats', '1 sixes and seat = 1 pt'],
   ])('says one of %s in the singular', (label, said) => {
     expect(note(label, 1, 1)).toBe(said);
   });

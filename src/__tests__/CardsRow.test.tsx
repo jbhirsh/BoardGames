@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import CardsRow from '../components/CardsRow';
 import { fromWishlist } from '../utils/editTarget';
 import { customOf, missingKinds, partSummary, rowState } from '../utils/cardsRow';
@@ -349,5 +349,210 @@ describe('a game with its cards in code', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Review the cards for Azul' }));
     expect(screen.getByRole('dialog', { name: 'Review cards for Azul' })).toBeInTheDocument();
     expect(operations(spy).map((o) => o.operationName)).toEqual(['GameCards']);
+  });
+});
+
+// Mutation tests (#517): what the row says while it reads, drafts and fails, and when a tap opens the review.
+
+const deferred = <T,>() => {
+  let resolve: (value: T) => void = () => undefined;
+  const promise = new Promise<T>((r) => (resolve = r));
+  return { promise, resolve };
+};
+const GENERATED = (cards: ReturnType<typeof card>[], more: object = {}) => ({
+  generateGameCards: { cards, kept: [], notStored: [], unsourced: [], ...more },
+});
+const drafts3 = [card('setup', 'draft', SETUP), card('scoring', 'draft', SCORING), card('calculator', 'draft', BOARD)];
+
+describe('reading the cards', () => {
+  it('says Reading while it reads, and Not drafted once the read is refused', async () => {
+    const gate = deferred<void>();
+    stubGraphql({
+      GameCards: async () => {
+        await gate.promise;
+        return gqlError('owner sign-in required', 'FORBIDDEN', 403);
+      },
+    });
+    render(<CardsRow target={target} />);
+    expect(screen.getByText('Reading…')).toBeInTheDocument();
+    gate.resolve();
+    expect(await screen.findByRole('alert')).toHaveTextContent('owner sign-in required');
+    expect(screen.getByText('Not drafted')).toBeInTheDocument();
+    expect(screen.queryByText('Reading…')).not.toBeInTheDocument();
+  });
+
+  it('ignores a read that finishes after the sheet moved to another game', async () => {
+    const gate = deferred<void>();
+    stubGraphql({
+      GameCards: async (variables) => {
+        if (variables.id !== 'tiny-towns') return { gameCards: [] };
+        await gate.promise;
+        return { gameCards: [card('setup', 'draft', SETUP)] };
+      },
+    });
+    const view = render(<CardsRow target={target} />);
+    view.rerender(<CardsRow target={{ ...target, id: 'other', name: 'Other' }} />);
+    expect(await screen.findByText('Not drafted')).toBeInTheDocument();
+    await act(async () => {
+      gate.resolve();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(screen.getByText('Not drafted')).toBeInTheDocument();
+    expect(screen.queryByText('Draft ready to review')).not.toBeInTheDocument();
+  });
+
+  it('opens the review of a game in code while its cards are still being read, with nothing to discard', async () => {
+    const gate = deferred<void>();
+    stubGraphql({
+      GameCards: async () => {
+        await gate.promise;
+        return { gameCards: [] };
+      },
+    });
+    render(<CardsRow target={{ ...target, id: 'azul' }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Review the cards for Azul' }));
+    const sheet = screen.getByRole('dialog', { name: 'Review cards for Azul' });
+    expect(within(sheet).getByRole('button', { name: 'Discard all' })).toBeDisabled();
+    gate.resolve();
+    await screen.findByText('Written in code');
+  });
+});
+
+describe('drafting', () => {
+  it('says Drafting while Generate runs, with no way in to the review, then goes back', async () => {
+    const gate = deferred<void>();
+    const spy = show([card('setup', 'draft', SETUP)], {
+      GenerateGameCards: async () => {
+        await gate.promise;
+        return GENERATED([card('setup', 'draft', SETUP), card('scoring', 'draft', SCORING)]);
+      },
+    });
+    expect(await screen.findByText('Draft ready to review')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Review the cards/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Generate setup and score' }));
+    expect(await screen.findByText('Drafting…')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Generating' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryByRole('button', { name: /^Review the cards/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('Setup and score'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    gate.resolve();
+    expect(await screen.findByRole('dialog', { name: 'Review cards for Azul' })).toBeInTheDocument();
+    expect(screen.queryByText('Drafting…')).not.toBeInTheDocument();
+    expect(operations(spy).filter((o) => o.operationName === 'GenerateGameCards')).toHaveLength(1);
+  });
+
+  it('shows the refusal of a draft and gives Generate back', async () => {
+    show([], { GenerateGameCards: () => gqlError('Claude is busy', 'BAD_REQUEST', 400) });
+    fireEvent.click(await screen.findByRole('button', { name: 'Generate setup and score' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Claude is busy');
+    expect(screen.queryByText('Drafting…')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Generate setup and score' })).toBeEnabled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('asks Claude for every part with no cards, and for the missing ones otherwise', async () => {
+    const spy = show([], { GenerateGameCards: () => GENERATED([], { notStored: ['setup'] }) });
+    fireEvent.click(await screen.findByRole('button', { name: 'Generate setup and score' }));
+    await screen.findByText('Nothing sourced for setup.');
+    expect(operations(spy).find((o) => o.operationName === 'GenerateGameCards')!.variables.kinds).toBeNull();
+  });
+
+  it('clears the last note and refusal when it drafts again', async () => {
+    const gate = deferred<void>();
+    let calls = 0;
+    show([], {
+      GenerateGameCards: async () => {
+        calls += 1;
+        if (calls === 1) return GENERATED([], { notStored: ['setup'] });
+        await gate.promise;
+        return GENERATED([]);
+      },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Generate setup and score' }));
+    await screen.findByText('Nothing sourced for setup.');
+    fireEvent.click(screen.getByRole('button', { name: 'Generate setup and score' }));
+    await screen.findByText('Drafting…');
+    expect(screen.queryByText('Nothing sourced for setup.')).not.toBeInTheDocument();
+    gate.resolve();
+    await waitFor(() => expect(screen.queryByText('Drafting…')).not.toBeInTheDocument());
+  });
+
+  it('clears a refusal when it drafts again', async () => {
+    const gate = deferred<void>();
+    let calls = 0;
+    show([], {
+      GenerateGameCards: async () => {
+        calls += 1;
+        if (calls === 1) return gqlError('Claude is busy', 'BAD_REQUEST', 400);
+        await gate.promise;
+        return GENERATED([]);
+      },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Generate setup and score' }));
+    await screen.findByRole('alert');
+    fireEvent.click(screen.getByRole('button', { name: 'Generate setup and score' }));
+    await screen.findByText('Drafting…');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    gate.resolve();
+    await waitFor(() => expect(screen.queryByText('Drafting…')).not.toBeInTheDocument());
+  });
+
+  it('opens the review when any part came back a draft, even beside an approved one', async () => {
+    const mixed = [card('setup', 'approved', SETUP), card('scoring', 'draft', SCORING)];
+    show([], { GenerateGameCards: () => GENERATED(mixed), GameCards: () => ({ gameCards: mixed }) });
+    fireEvent.click(await screen.findByRole('button', { name: 'Generate setup and score' }));
+    expect(await screen.findByRole('dialog', { name: 'Review cards for Azul' })).toBeInTheDocument();
+  });
+
+  it('does not open the review from the Generate pill of a row that could be opened', async () => {
+    const gate = deferred<void>();
+    show([card('setup', 'approved', SETUP)], {
+      GenerateGameCards: async () => {
+        await gate.promise;
+        return GENERATED([card('setup', 'approved', SETUP)], { kept: ['setup'] });
+      },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Generate setup and score' }));
+    await screen.findByText('Drafting…');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    gate.resolve();
+    await screen.findByText('Kept the approved setup.');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('when a tap opens the review', () => {
+  it('opens it from the row, from its button and from the Review pill, and shuts it on close', async () => {
+    show(drafts3);
+    await screen.findByText('Draft ready to review');
+    const row = screen.getByText('Setup and score').closest('[role="presentation"]')!;
+    fireEvent.click(row);
+    expect(screen.getByRole('dialog', { name: 'Review cards for Azul' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Close/ }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    expect(screen.getByRole('dialog', { name: 'Review cards for Azul' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Close/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Review the cards/ }));
+    expect(screen.getByRole('dialog', { name: 'Review cards for Azul' })).toBeInTheDocument();
+  });
+
+  it('has no way in to the review for a game with no cards and none in code', async () => {
+    show([]);
+    await screen.findByText('Not drafted');
+    expect(screen.queryByRole('button', { name: /^Review the cards/ })).not.toBeInTheDocument();
+    const row = screen.getByText('Setup and score').closest('[role="presentation"]')!;
+    expect(row.className).not.toContain('cursor-pointer');
+    fireEvent.click(row);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('keeps the Review pill and says no why for a custom score beside a draft', async () => {
+    show([card('setup', 'draft', SETUP), card('scoring', 'approved', SCORING), card('calculator', 'approved', CUSTOM)]);
+    expect(await screen.findByText('Draft ready to review')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Review' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Open issue/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Why:/)).not.toBeInTheDocument();
   });
 });

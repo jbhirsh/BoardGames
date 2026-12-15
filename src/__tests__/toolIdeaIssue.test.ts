@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { ideaBody, ideaIssueUrl, ideaTitle, ISSUES_NEW } from '../utils/toolIdeaIssue';
+import { customCalculatorIssueUrl, ideaBody, ideaIssueUrl, ideaTitle, ISSUES_NEW } from '../utils/toolIdeaIssue';
 
 // A tool idea as a new GitHub issue (utils/toolIdeaIssue.ts, #391): the
 // repository's ticket layout, never the approach, as a link the owner opens.
@@ -68,5 +68,25 @@ describe('the issue for an idea', () => {
     expect(`${link.origin}${link.pathname}`).toBe(ISSUES_NEW);
     expect(link.searchParams.get('title')).toBe('Lost Cities: Expedition tracker');
     expect(link.searchParams.get('body')).toBe(ideaBody('Lost Cities', IDEA));
+  });
+});
+
+describe('the issue for a game no generic calculator fits (#517)', () => {
+  const read = (url: string) => {
+    const link = new URL(url);
+    return { title: link.searchParams.get('title'), body: link.searchParams.get('body') ?? '' };
+  };
+
+  it('names the game, the reason and the rulebook page that says how it is scored', () => {
+    const { title, body } = read(customCalculatorIssueUrl('Lost Cities', 'It scores each expedition twice', 12));
+    expect(title).toBe('Lost Cities: Custom Score Calculator');
+    expect(body).toContain('- Score Lost Cities at the table. It scores each expedition twice.\n');
+    expect(body).toContain('- Its rulebook scores it on page 12, which no generic calculator fits.\n');
+  });
+
+  it('says only that none fits when the rulebook page is not known', () => {
+    const { body } = read(customCalculatorIssueUrl('Lost Cities', 'It scores each expedition twice.'));
+    expect(body).toContain('- No generic calculator fits how its rulebook scores.\n');
+    expect(body).not.toContain('page');
   });
 });

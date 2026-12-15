@@ -87,6 +87,48 @@ describe('storedCard', () => {
     }
   });
 
+  it('says which line of the card holds what, by what the line is', () => {
+    const setup = (text: (string | { n: string })[]) => ({
+      counts: [2],
+      levels: false,
+      lines: [{ id: 's', text, counts: null, level: null, starts: false, ...AT }],
+    });
+    const link = 'holds a link, an address or an @name';
+    expect(storedCard('setup', setup(['Deal ', { n: 'x.com' }]))).toEqual({ problem: `a setup line ${link}` });
+    expect(storedCard('setup', setup(['Deal ', { n: '5' }]))).toHaveProperty('card');
+    expect(storedCard('setup', setup(['<b>', { n: 'x' }, '</b>']))).toEqual({ problem: 'a setup line holds markup' });
+    expect(storedCard('scoring', { rules: [{ id: 'r', text: 'See x.com', end: false, ...AT }] })).toEqual({
+      problem: `a rule ${link}`,
+    });
+    const sheet = (label: string) => ({
+      type: 'sheet',
+      direction: 'high',
+      categories: [{ id: 'c', label, rate: null, ...AT }],
+    });
+    expect(storedCard('calculator', sheet('<b>Birds</b>'))).toEqual({ problem: 'a category holds markup' });
+    expect(storedCard('calculator', sheet('Birds'))).toHaveProperty('card');
+    expect(storedCard('calculator', { type: 'none', why: '<i>x</i>', source: null })).toEqual({
+      problem: 'the reason holds markup',
+    });
+    expect(storedCard('calculator', { type: 'needs-custom', reason: 'See x.com', source: AT })).toEqual({
+      problem: `the reason ${link}`,
+    });
+    // The parts with no words of their own have nothing to check.
+    expect(storedCard('calculator', VALID.calculator[0]!)).toEqual({ card: VALID.calculator[0] });
+    expect(storedCard('calculator', VALID.calculator[2]!)).toEqual({ card: VALID.calculator[2] });
+  });
+
+  it('says where a card went wrong: the field, or its body as a whole', () => {
+    expect(storedCard('scoring', null)).toHaveProperty(
+      'problem',
+      expect.stringMatching(/^the card is not a scoring card \(its body: .+\)$/) as string,
+    );
+    expect(storedCard('scoring', { rules: [{ id: 'r', text: '', end: false, ...AT }] })).toHaveProperty(
+      'problem',
+      expect.stringMatching(/^the card is not a scoring card \(rules\.0\.text: .+\)$/) as string,
+    );
+  });
+
   it('agrees with the page’s readers about a card with one value changed', () => {
     const value = fc.oneof(
       fc.integer({ min: -3, max: 200000 }),
