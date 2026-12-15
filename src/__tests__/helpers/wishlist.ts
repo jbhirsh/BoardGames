@@ -101,8 +101,12 @@ const FEW_SLUGS = [
 export const FEW_GAMES = WEIGHED_GAMES.filter((g) => FEW_SLUGS.includes(g.slug));
 
 /** The games query's answer: the seed's wishlist and `more` games after it, `bgg` (FIXTURE_BGG by default), and the seed's collection. */
-export const gamesAnswer = (more: ListedGame[] = [], bgg: BggEntry[] = FIXTURE_BGG) => ({
-  games: { wishlist: [...LISTED, ...more], bgg, collection: ANSWERED },
+export const gamesAnswer = (
+  more: ListedGame[] = [],
+  bgg: BggEntry[] = FIXTURE_BGG,
+  cards: { gameId: string; kind: string; body: string }[] = [],
+) => ({
+  games: { wishlist: [...LISTED, ...more], bgg, collection: ANSWERED, cards },
 });
 
 /** The games query's answer with only FEW_GAMES' games in the collection, for a page whose test doesn't depend on how many there are. */
