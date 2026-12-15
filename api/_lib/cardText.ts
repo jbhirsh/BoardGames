@@ -4,12 +4,12 @@
 // lives here and a property test keeps the two agreeing). Imports nothing, as
 // the scripts load it under plain Node.
 
+// jscpd:ignore-start: writeUp.ts's own, written again on purpose (it is on an eval path); cardText.property.test.ts holds the two equal.
 // As collectionRules.ts's `plain`: rendered as text, so markup would show as written.
 const MARKUP_RE = /<\/?[a-z][^>]*>|&[a-z]+;/i;
 
 // What a card never holds, as a rulebook's text could plant it: a link (a
 // URL, www., a bare domain or a Markdown link), an e-mail address or an @name.
-// jscpd:ignore-start: writeUp.ts's own, written again on purpose (it is on an eval path); cardText.property.test.ts holds the two equal.
 const LINK_RES = [
   /[a-z][a-z0-9+.-]*:\/\//i,
   /\bwww\./i,
@@ -18,7 +18,6 @@ const LINK_RES = [
   /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/,
   /(?:^|[^\w@])@\w/,
 ];
-// jscpd:ignore-end
 
 /** What is wrong with one line of text, or null. */
 export function textProblem(text: string, what: string, max: number): string | null {
@@ -28,6 +27,7 @@ export function textProblem(text: string, what: string, max: number): string | n
   if (LINK_RES.some((re) => re.test(text))) return `${what} holds a link, an address or an @name`;
   return null;
 }
+// jscpd:ignore-end
 
 /** The name the SDK gives its own timeout, which a request with no time left is also given. */
 export const TIMEOUT_ERROR = 'APIConnectionTimeoutError';

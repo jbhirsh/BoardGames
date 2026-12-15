@@ -28,7 +28,6 @@
 // MODEL_REFUSED, DRAFT_UNUSABLE, MODEL_TIMEOUT), and INVALID_CARD (400) for a
 // kind no part has.
 
-import * as Sentry from '@sentry/node';
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { CARD_KINDS, gameCards, games } from '../_db/schema.js';
@@ -36,9 +35,8 @@ import { WRITE_UP_PLACES, sourceOf } from '../_db/writeUpStore.js';
 import { cardsFrom, type DraftKind, type Dropped } from '../_lib/cardDraft.js';
 import { codeHasPart } from '../_lib/codeCards.js';
 import { storedCard } from '../_lib/storedCard.js';
-import { DraftRefused } from '../_lib/writeUpRun.js';
 import { ApiError } from './errors.js';
-import { writeUpGame, type WriteUpDeps } from './writeUps.js';
+import { asApiError, writeUpGame, type WriteUpDeps } from './writeUps.js';
 
 /** The most a card's JSON may hold: a setup card of 40 lines with quotes is about 10 000. */
 export const MAX_CARD_CHARS = 30_000;
@@ -165,19 +163,13 @@ async function isApproved(db: LibSQLDatabase, gameId: string, kind: string): Pro
   return row?.status === 'approved';
 }
 
-/** Claude's cards for the game, each refusal an ApiError with its code (and the two worth a look reported). */
+/** Claude's cards for the game, each refusal an ApiError with its code. */
 async function draftedCards(deps: WriteUpDeps, game: Parameters<typeof sourceOf>[1], kinds: DraftKind[]) {
   try {
     const source = await sourceOf(await deps.db(), game);
     return await cardsFrom((s, k, ms) => deps.draftCards(s, k, ms), source, kinds, deps);
   } catch (err) {
-    if (!(err instanceof DraftRefused)) throw err;
-    if (err.notice) {
-      const { message, tags } = err.notice;
-      if (tags) Sentry.captureMessage(message, { level: 'warning', tags });
-      else Sentry.captureMessage(message, 'warning');
-    }
-    throw new ApiError(err.status, err.message, { code: err.code }, err.cause);
+    return asApiError(err);
   }
 }
 
