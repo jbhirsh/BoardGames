@@ -7,10 +7,24 @@ const SETUP: SetupCardJson = {
   counts: [2, 3, 4],
   levels: true,
   lines: [
-    { id: 'tokens', text: ['Take ', { n: '4' }, ' gem tokens of each colour.'], counts: [2], level: null, ...SRC },
-    { id: 'tokens-more', text: ['Take ', { n: '5' }, ' gem tokens.'], counts: [3, 4], level: null, ...SRC },
-    { id: 'new', text: ['Skip the variants.'], counts: null, level: 'new', ...SRC },
-    { id: 'exp', text: ['Play the variants.'], counts: null, level: 'experienced', ...SRC },
+    {
+      id: 'tokens',
+      text: ['Take ', { n: '4' }, ' gem tokens of each colour.'],
+      counts: [2],
+      level: null,
+      starts: false,
+      ...SRC,
+    },
+    {
+      id: 'tokens-more',
+      text: ['Take ', { n: '5' }, ' gem tokens.'],
+      counts: [3, 4],
+      level: null,
+      starts: false,
+      ...SRC,
+    },
+    { id: 'new', text: ['Skip the variants.'], counts: null, level: 'new', starts: false, ...SRC },
+    { id: 'exp', text: ['Play the variants.'], counts: null, level: 'experienced', starts: false, ...SRC },
   ],
 };
 
@@ -30,8 +44,11 @@ describe('the setup card from data', () => {
     });
   });
 
-  it('has no picker step when a line says who starts', () => {
-    const lines = [...SETUP.lines, { ...SETUP.lines[2], id: 'first', text: ['The youngest player goes first.'] }];
+  it('has no picker step when a line is marked as naming who starts, whatever its words', () => {
+    const lines = [
+      ...SETUP.lines,
+      { ...SETUP.lines[2], id: 'first', text: ['The youngest player goes first.'], starts: true },
+    ];
     expect(
       setupCardOf({ ...SETUP, lines })
         .lines(2)
@@ -41,6 +58,15 @@ describe('the setup card from data', () => {
 });
 
 describe('reading the stored cards', () => {
+  it('counts a line as naming who starts only by its mark, never by its words', () => {
+    const lines = [...SETUP.lines, { ...SETUP.lines[2], id: 'first', text: ['The youngest player goes first.'] }];
+    expect(
+      setupCardOf({ ...SETUP, lines })
+        .lines(2)
+        .map((l) => l.id),
+    ).toContain('pick-first');
+  });
+
   it('keeps the parts that read and drops the rest', () => {
     const cards = readCards([
       { gameId: 'azul', kind: 'setup', body: JSON.stringify(SETUP) },

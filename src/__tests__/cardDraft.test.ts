@@ -47,8 +47,8 @@ const Q_END = 'The game ends when a player has 30 points';
 const SETUP = {
   counts: [4, 2, 3, 3],
   lines: [
-    { text: 'Give each player a board and {5} tiles.', counts: null, level: null, ...at(1, Q_SETUP) },
-    { text: 'The youngest goes first.', counts: [2, 9], level: 'new', ...at(1, Q_FIRST) },
+    { text: 'Give each player a board and {5} tiles.', counts: null, level: null, starts: false, ...at(1, Q_SETUP) },
+    { text: 'The youngest goes first.', counts: [2, 9], level: 'new', starts: true, ...at(1, Q_FIRST) },
   ],
 };
 const SCORING = {
@@ -163,6 +163,14 @@ describe('the prompt and the request', () => {
     expect(Object.keys(schema.properties)).toEqual(['scoring', 'setup']);
     expect(schema.required).toEqual(['scoring', 'setup']);
   });
+  it('asks every setup line whether it names who starts', () => {
+    const { setup } = cardSchema(['setup']).properties as unknown as {
+      setup: { properties: { lines: { items: { properties: Record<string, unknown>; required: string[] } } } };
+    };
+    const line = setup.properties.lines.items;
+    expect(line.properties.starts).toEqual({ type: 'boolean' });
+    expect(line.required).toContain('starts');
+  });
   it('asks Haiku at low effort and answers its text, why it stopped and a refusal', async () => {
     const create = vi.fn(async () => ({
       content: [{ type: 'text', text: '{"scoring":' }, { type: 'thinking' }, { type: 'text', text: '1}' }],
@@ -220,11 +228,21 @@ describe('verifyCards: the setup card', () => {
           text: ['Give each player a board and ', { n: '5' }, ' tiles.'],
           counts: null,
           level: null,
+          starts: false,
           book: 1,
           page: 1,
           quote: Q_SETUP,
         },
-        { id: 's2', text: ['The youngest goes first.'], counts: [2], level: 'new', book: 1, page: 1, quote: Q_FIRST },
+        {
+          id: 's2',
+          text: ['The youngest goes first.'],
+          counts: [2],
+          level: 'new',
+          starts: true,
+          book: 1,
+          page: 1,
+          quote: Q_FIRST,
+        },
       ],
     });
   });
@@ -237,6 +255,7 @@ describe('verifyCards: the setup card', () => {
       text: 'Each player gets 7 tiles.',
       counts: null,
       level: null,
+      starts: false,
       ...at(1, 'Each player gets 7 tiles at the start'),
     };
     const { cards, unsourced } = verify({ setup: { ...SETUP, lines: [bad, ...SETUP.lines] } }, ['setup']);

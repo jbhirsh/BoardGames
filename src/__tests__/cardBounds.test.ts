@@ -84,7 +84,15 @@ describe('the card bounds', () => {
         const card = stored('setup', {
           counts,
           lines: [
-            { text: line, counts: null, level: null, book: 1, page: 1, quote: 'Each player takes a board and 5 tiles' },
+            {
+              text: line,
+              counts: null,
+              level: null,
+              starts: false,
+              book: 1,
+              page: 1,
+              quote: 'Each player takes a board and 5 tiles',
+            },
           ],
         });
         expect(readsBack('setup', card)).toBe(true);

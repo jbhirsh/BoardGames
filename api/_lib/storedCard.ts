@@ -33,6 +33,7 @@ const setupLine = sourced({
     .max(CARD_BOUNDS.segmentsMax),
   counts: counts.nullable(),
   level: z.enum(['new', 'experienced']).nullable(),
+  starts: z.boolean(),
 });
 
 const SHAPES = {
