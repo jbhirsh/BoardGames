@@ -931,7 +931,7 @@ export async function collectionIn(page: Page): Promise<void> {
  * fits a name a frame after its box changes and again on the fonts' `loadingdone`, so a name that fits
  * for a moment is not yet a name that stays. Takes a frame to read, never a timer.
  */
-export async function namesFitted(page: Page): Promise<void> {
+async function namesFitted(page: Page): Promise<void> {
   await page.evaluate(async () => {
     await document.fonts.ready;
     const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
