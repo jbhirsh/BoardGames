@@ -96,7 +96,7 @@ export default function CardPopup({
   foot,
   onClose,
 }: Props) {
-  const { modalRef: ref, panelRef, scrollRef, animClose, mouseDrag, onTransitionEnd } = useSheetDismiss(onClose);
+  const { modalRef: ref, panelRef, scrollRef, animClose, onTransitionEnd } = useSheetDismiss(onClose);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const thumbRef = useRef<HTMLDivElement | null>(null);
 
@@ -148,7 +148,6 @@ export default function CardPopup({
           ref.current = el;
           panelRef.current = el;
         }}
-        {...mouseDrag}
         // A link that leaves the page (not one opening a new tab) lets the page go first, so Back finds the list's scroll.
         onClickCapture={(e) => {
           if ((e.target as HTMLElement).closest('a[href]:not([target="_blank"])')) releaseScrollLock();

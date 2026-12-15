@@ -88,9 +88,8 @@ describe('SheetFrame', () => {
   });
 });
 
-describe('SheetFrame leaving', () => {
-  it('is not pulled back by wheel momentum after it is sent away, and closes once', () => {
-    stubMatchMedia((q) => q.includes('max-width'));
+describe('SheetFrame wheel and mouse', () => {
+  it('is never pulled or closed by a wheel pull or a mouse drag', () => {
     const onClose = vi.fn();
     render(
       <SheetFrame title="Filters" onClose={onClose}>
@@ -98,21 +97,12 @@ describe('SheetFrame leaving', () => {
       </SheetFrame>,
     );
     const dialog = screen.getByRole('dialog', { name: 'Filters' });
-    vi.useFakeTimers();
-    try {
-      for (let i = 0; i < 4; i++) fireEvent.wheel(dialog, { deltaY: -400 });
-      vi.advanceTimersByTime(200); // settles past the close distance
-      expect(dialog.style.transform).toBe('translateY(110%)');
-      fireEvent.wheel(dialog, { deltaY: -30 }); // momentum
-      expect(dialog.style.transform).toBe('translateY(110%)');
-      expect(dialog.style.transition).toContain('.2s');
-      // transitionend never arrives: the hang guard still closes it, once
-      vi.advanceTimersByTime(700);
-      expect(onClose).toHaveBeenCalledTimes(1);
-      fireEvent.transitionEnd(dialog);
-    } finally {
-      vi.useRealTimers();
-    }
+    for (let i = 0; i < 4; i++) fireEvent.wheel(dialog, { deltaY: -400 });
+    fireEvent.pointerDown(dialog, { pointerType: 'mouse', pointerId: 1, clientY: 10 });
+    fireEvent.pointerMove(dialog, { pointerType: 'mouse', pointerId: 1, clientY: 400 });
+    fireEvent.pointerUp(dialog, { pointerType: 'mouse', pointerId: 1, clientY: 400 });
+    expect(dialog.style.transform).toBe('');
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
 
