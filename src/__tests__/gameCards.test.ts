@@ -1,6 +1,14 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { readCard, readCards, ruleLinesOf, seatsOf, setupCardOf, type SetupCardJson } from '../data/gameCards';
+import {
+  readCard,
+  plainRule,
+  readCards,
+  ruleLinesOf,
+  seatsOf,
+  setupCardOf,
+  type SetupCardJson,
+} from '../data/gameCards';
 
 const SRC = { book: 1, page: 2, quote: 'Take four tokens of each colour' };
 const SETUP: SetupCardJson = {
@@ -94,7 +102,7 @@ describe('reading the stored cards', () => {
     ]);
     expect([...cards.keys()]).toEqual(['azul']);
     expect(Object.keys(cards.get('azul')!)).toEqual(['setup', 'scoring', 'calculator']);
-    expect(ruleLinesOf(cards.get('azul')!.scoring!)).toEqual([{ text: 'Most **15** wins', page: 2, quote: SRC.quote }]);
+    expect(ruleLinesOf(cards.get('azul')!.scoring!)).toEqual([{ text: 'Most 15 wins', page: 2, quote: SRC.quote }]);
     expect(seatsOf(cards.get('azul')!.setup)).toEqual({ min: 2, max: 4 });
     expect(seatsOf(undefined)).toEqual({ min: 2, max: 6 });
   });
@@ -109,5 +117,12 @@ describe('reading the stored cards', () => {
     expect(
       readCard('calculator', '{"type":"none","why":"A co-op: you win or lose together.","source":null}'),
     ).not.toBeNull();
+  });
+});
+
+describe('plainRule', () => {
+  it('drops the stars an older draft marked a number with', () => {
+    expect(plainRule('Gain **2** points, **3** if tied')).toBe('Gain 2 points, 3 if tied');
+    expect(plainRule('No markup')).toBe('No markup');
   });
 });

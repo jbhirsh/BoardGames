@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { generateCards, loadCards, type Generated, type OwnerCard } from '../client/gameCardsApi';
-import type { CardKind } from '../data/gameCards';
+import { CARD_KINDS, type CardKind } from '../data/gameCards';
+import { codeHasPart } from '../data/codeCards';
 import { customOf, missingKinds, rowState } from '../utils/cardsRow';
 import { customCalculatorIssueUrl } from '../utils/toolIdeaIssue';
 import type { EditTarget } from '../utils/editTarget';
@@ -13,6 +14,8 @@ import {
   rowClass,
   sparkle,
   statusCheck,
+  statusDiamond,
+  statusDot,
   wayInClass,
 } from './editRowParts';
 import StatusLine from './StatusLine';
@@ -20,14 +23,6 @@ import OpenIssueLink from './OpenIssueLink';
 import RowNotices from './RowNotices';
 import ReviewCardsSheet from './ReviewCardsSheet';
 import { tapTargetClass } from './sharedClasses';
-
-const diamond = (
-  <svg viewBox="0 0 16 16" aria-hidden="true" className="-mx-px size-3 flex-none text-text3">
-    <path d="M8 1.5 14.5 8 8 14.5 1.5 8z" fill="currentColor" />
-  </svg>
-);
-
-const dot = <span aria-hidden="true" className="size-2 flex-none rounded-full bg-warn-fg" />;
 
 /**
  * The Setup and score row of the edit sheet (#517): where the game's three
@@ -89,6 +84,7 @@ export default function CardsRow({ target }: { target: EditTarget }) {
   };
 
   const parts = cards ?? [];
+  const inCode = CARD_KINDS.some((k) => codeHasPart(target.id, k));
   const state = rowState(parts);
   const custom = customOf(parts);
   // What Generate would ask Claude for: every part when none exists, else only the parts with no card, so it never
@@ -98,11 +94,12 @@ export default function CardsRow({ target }: { target: EditTarget }) {
   let status = 'Not drafted';
   if (generating) status = 'Drafting…';
   else if (cards === null && error === null) status = 'Reading…';
-  else if (state === 'draft') [icon, status] = [dot, 'Draft ready to review'];
-  else if (state === 'custom') [icon, status] = [diamond, 'Needs custom score'];
+  else if (state === 'draft') [icon, status] = [statusDot, 'Draft ready to review'];
+  else if (state === 'custom') [icon, status] = [statusDiamond, 'Needs custom score'];
   else if (state === 'approved') [icon, status] = [statusCheck, 'Created'];
+  else if (inCode) [icon, status] = [statusCheck, 'Written in code'];
   const stateLine = <StatusLine icon={icon}>{status}</StatusLine>;
-  const opens = state !== 'none' && !generating;
+  const opens = (state !== 'none' || inCode) && !generating;
 
   return (
     <>
@@ -179,7 +176,7 @@ export default function CardsRow({ target }: { target: EditTarget }) {
         </p>
       )}
       <RowNotices note={note} error={error} />
-      {reviewing && parts.length > 0 && (
+      {reviewing && (parts.length > 0 || inCode) && (
         <ReviewCardsSheet
           gameId={target.id}
           name={target.name}

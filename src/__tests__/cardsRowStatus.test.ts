@@ -1,0 +1,258 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest';
+import fc from 'fast-check';
+import { calculatorInputs, partStatus, type PartView } from '../utils/cardsRow';
+import type { CalculatorJson, PlayableCalculator, ScoringJson, SetupCardJson } from '../data/gameCards';
+
+// What the review sheet says under each part's name, and the inputs a calculator is given (#517).
+
+const SRC = { book: 1, page: 4, quote: 'q' };
+const SETUP: SetupCardJson = { counts: [2], levels: false, lines: [] };
+const setup = (steps: number): SetupCardJson => ({
+  ...SETUP,
+  lines: Array.from({ length: steps }, (_, i) => ({
+    id: `s${i}`,
+    text: ['x'],
+    counts: null,
+    level: null,
+    starts: false,
+    ...SRC,
+  })),
+});
+const scoring = (rules: number): ScoringJson => ({
+  rules: Array.from({ length: rules }, (_, i) => ({ id: `r${i}`, text: 'x', end: false, ...SRC })),
+});
+const part = (kind: PartView['kind'], status: PartView['status'], card: PartView['card']): PartView => ({
+  kind,
+  status,
+  card,
+});
+const BOARD: Extract<CalculatorJson, { type: 'scoreboard' }> = {
+  type: 'scoreboard',
+  target: 15,
+  rounds: null,
+  direction: 'high',
+  start: 0,
+  negatives: false,
+  source: SRC,
+};
+
+describe('partStatus', () => {
+  it('says a part nobody wrote is not written, in amber', () => {
+    expect(partStatus('setup', undefined, 0)).toEqual({ tone: 'warn', mark: 'alert', text: 'Not written' });
+  });
+
+  it('says a part the page cannot read is not written, and to discard it', () => {
+    expect(partStatus('scoring', part('scoring', 'draft', null), 0)).toEqual({
+      tone: 'warn',
+      mark: 'alert',
+      text: 'Not written: unreadable, discard it',
+    });
+  });
+
+  it('says a draft was written and every quote found, in green', () => {
+    expect(partStatus('setup', part('setup', 'draft', setup(7)), 0)).toEqual({
+      tone: 'ok',
+      mark: 'check',
+      text: 'Written: 7 steps, all quotes found',
+    });
+    expect(partStatus('scoring', part('scoring', 'draft', scoring(1)), 0).text).toBe(
+      'Written: 1 rule, all quotes found',
+    );
+  });
+
+  it('says how many lines were left out when the quote was not found, in amber', () => {
+    expect(partStatus('scoring', part('scoring', 'draft', scoring(4)), 1)).toEqual({
+      tone: 'warn',
+      mark: 'alert',
+      text: 'Written: 4 rules, 1 quote not found',
+    });
+    expect(partStatus('setup', part('setup', 'approved', setup(2)), 3).text).toBe(
+      'Approved: 2 steps, 3 quotes not found',
+    );
+  });
+
+  it('says an approved part is approved, in green', () => {
+    expect(partStatus('setup', part('setup', 'approved', setup(2)), 0)).toEqual({
+      tone: 'ok',
+      mark: 'check',
+      text: 'Approved: 2 steps',
+    });
+  });
+
+  it('says what a calculator is in green with a check, and that a custom one is needed with a diamond', () => {
+    expect(partStatus('calculator', part('calculator', 'draft', BOARD), 0)).toEqual({
+      tone: 'ok',
+      mark: 'check',
+      text: 'Written: Scoreboard, a total over rounds',
+    });
+    expect(partStatus('calculator', part('calculator', 'approved', BOARD), 0).text).toBe(
+      'Approved: Scoreboard, a total over rounds',
+    );
+    expect(
+      partStatus('calculator', part('calculator', 'draft', { type: 'needs-custom', reason: 'r', source: null }), 0),
+    ).toEqual({ tone: 'plain', mark: 'diamond', text: 'Needs a custom calculator' });
+  });
+
+  it('says a calculator that is a note is not a failure', () => {
+    const none: CalculatorJson = { type: 'none', why: 'A co-op.', source: null };
+    expect(partStatus('calculator', part('calculator', 'draft', none), 0)).toMatchObject({
+      tone: 'plain',
+      mark: null,
+      text: 'No calculator, rules card only',
+    });
+  });
+});
+
+describe('calculatorInputs', () => {
+  it('gives a scoreboard its end, winner, start and sign from the rules, with the page, and its names and scores from the players', () => {
+    expect(calculatorInputs(BOARD)).toEqual([
+      { text: 'Ends at 15', fromRules: true, note: 'From the scoring rules', page: 4 },
+      { text: 'The highest total wins', fromRules: true, note: 'From the scoring rules', page: 4 },
+      { text: 'Everyone starts at 0', fromRules: true, note: 'From the scoring rules', page: 4 },
+      { text: 'A round cannot score below zero', fromRules: true, note: 'From the scoring rules', page: 4 },
+      {
+        text: 'Number of players, 2 to 6',
+        fromRules: false,
+        note: 'Chosen by the players; no setup card, so 2 to 6',
+        page: null,
+      },
+      { text: 'Players’ names', fromRules: false, note: 'Typed in by the players', page: null },
+      { text: 'Each player’s score, every round', fromRules: false, note: 'Typed in by the players', page: null },
+    ]);
+  });
+
+  it('gives the seats of the setup card, else two to six, and none to a team game', () => {
+    const seats = calculatorInputs(BOARD, { min: 2, max: 4 }).find((i) => i.text.startsWith('Number of players'));
+    expect(seats).toEqual({
+      text: 'Number of players, 2 to 4',
+      fromRules: false,
+      note: 'Chosen by the players, within the setup card’s counts',
+      page: null,
+    });
+    const teams: PlayableCalculator = { type: 'teams', target: null, turnSeconds: 30, source: SRC };
+    expect(calculatorInputs(teams, { min: 2, max: 4 }).some((i) => i.text.startsWith('Number of players'))).toBe(false);
+  });
+
+  it('says rounds before a target, and the other direction, start and sign', () => {
+    const lines = calculatorInputs({
+      ...BOARD,
+      rounds: 1,
+      direction: 'low',
+      start: 50,
+      negatives: true,
+    }).map((i) => i.text);
+    expect(lines.slice(0, 4)).toEqual([
+      'Ends after 1 round',
+      'The lowest total wins',
+      'Everyone starts at 50',
+      'A round can score below zero',
+    ]);
+    expect(calculatorInputs({ ...BOARD, target: null })[0].text).toBe('Has no end of its own');
+    expect(calculatorInputs({ ...BOARD, target: 9, rounds: 3 })[0].text).toBe('Ends after 3 rounds');
+  });
+
+  it('gives a score sheet a line for each category: a rate worked out from the rules, the rest typed in', () => {
+    const sheet: PlayableCalculator = {
+      type: 'sheet',
+      direction: 'low',
+      categories: [
+        { id: 'a', label: 'Eggs', rate: { count: 1, points: 1 }, ...SRC, page: 8 },
+        { id: 'b', label: 'Unused food', rate: { count: 2, points: 1 }, ...SRC, page: 9 },
+        { id: 'c', label: 'Bonus cards', rate: null, ...SRC, page: 10 },
+      ],
+    };
+    expect(calculatorInputs(sheet)).toEqual([
+      { text: 'Eggs', fromRules: true, note: '1 egg = 1 pt, worked out from the rules', page: 8 },
+      { text: 'Unused food', fromRules: true, note: '2 unused food = 1 pt, worked out from the rules', page: 9 },
+      { text: 'Bonus cards', fromRules: false, note: 'Typed in by the players', page: 10 },
+      { text: 'The lowest total wins', fromRules: true, note: 'From the scoring rules', page: null },
+      {
+        text: 'Number of players, 2 to 6',
+        fromRules: false,
+        note: 'Chosen by the players; no setup card, so 2 to 6',
+        page: null,
+      },
+      { text: 'Players’ names', fromRules: false, note: 'Typed in by the players', page: null },
+    ]);
+  });
+
+  it('gives a team game its turn from the rules, or says a minute is used when the rules set none', () => {
+    const teams = (turnSeconds: number | null): PlayableCalculator => ({
+      type: 'teams',
+      target: null,
+      turnSeconds,
+      source: SRC,
+    });
+    expect(calculatorInputs(teams(45))[0]).toEqual({
+      text: 'A turn lasts 45 seconds',
+      fromRules: true,
+      note: 'From the scoring rules',
+      page: 4,
+    });
+    expect(calculatorInputs(teams(1))[0].text).toBe('A turn lasts 1 second');
+    expect(calculatorInputs(teams(null))[0]).toEqual({
+      text: 'A turn lasts a minute',
+      fromRules: false,
+      note: 'Not in the scoring rules, so a minute',
+      page: null,
+    });
+    expect(
+      calculatorInputs(teams(45))
+        .slice(1)
+        .map((i) => i.fromRules),
+    ).toEqual([false, false]);
+  });
+});
+
+describe('calculatorInputs, for any card', () => {
+  const source = fc.record({ book: fc.constant(1), page: fc.integer({ min: 1, max: 999 }), quote: fc.constant('q') });
+  const category = fc.record({
+    id: fc.uuid(),
+    label: fc.string({ minLength: 1, maxLength: 40 }),
+    rate: fc.option(fc.record({ count: fc.integer({ min: 1, max: 99 }), points: fc.integer({ min: -9, max: 99 }) }), {
+      nil: null,
+    }),
+    book: fc.constant(1),
+    page: fc.integer({ min: 1, max: 999 }),
+    quote: fc.constant('q'),
+  });
+  const card: fc.Arbitrary<PlayableCalculator> = fc.oneof(
+    fc.record({
+      type: fc.constant('scoreboard' as const),
+      target: fc.option(fc.integer({ min: 1, max: 999 }), { nil: null }),
+      rounds: fc.option(fc.integer({ min: 1, max: 99 }), { nil: null }),
+      direction: fc.constantFrom('high' as const, 'low' as const),
+      start: fc.integer({ min: -99, max: 99 }),
+      negatives: fc.boolean(),
+      source,
+    }),
+    fc.record({
+      type: fc.constant('sheet' as const),
+      direction: fc.constantFrom('high' as const, 'low' as const),
+      categories: fc.array(category, { maxLength: 12 }),
+    }),
+    fc.record({
+      type: fc.constant('teams' as const),
+      target: fc.option(fc.integer({ min: 1, max: 99 }), { nil: null }),
+      turnSeconds: fc.option(fc.integer({ min: 1, max: 600 }), { nil: null }),
+      source,
+    }),
+  );
+
+  it('never throws, names every line, and gives a chip only the page the card holds', () => {
+    fc.assert(
+      fc.property(card, (c) => {
+        const inputs = calculatorInputs(c);
+        expect(inputs.length).toBeGreaterThan(0);
+        for (const i of inputs) {
+          expect(i.text.length).toBeGreaterThan(0);
+          expect(i.note.length).toBeGreaterThan(0);
+          if (!i.fromRules)
+            expect(i.note).toMatch(/^(Typed in by the players|Not in the scoring rules|Chosen by the players)/);
+          if (i.page !== null) expect(Number.isInteger(i.page) && i.page >= 1).toBe(true);
+        }
+      }),
+    );
+  });
+});
