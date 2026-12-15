@@ -3,15 +3,19 @@ import { askGames, takeEarlyGames } from '../client/gamesQuery';
 import type { GamesQuery } from '../gql/graphql';
 import { collectionWithBgg, indexBgg, toWishlistItem } from '../utils/bggInfo';
 import { knownStatuses, readCollection } from '../utils/collectionAnswer';
+import { readCards } from '../data/gameCards';
 import type { CollectionStatus } from '../data/types';
 import { GamesContext } from './gamesContextValue';
 
 /**
  * The answer as it may come: the network's, or the service worker's saved
- * copy, which a client from before the query carried the collection saved
- * without it.
+ * copy, which a client from before the query carried the collection (or the
+ * approved cards, #517) saved without it: no cards then, as none were approved.
  */
-type Answer = Omit<GamesQuery['games'], 'collection'> & { collection?: GamesQuery['games']['collection'] };
+type Answer = Omit<GamesQuery['games'], 'collection' | 'cards'> & {
+  collection?: GamesQuery['games']['collection'];
+  cards?: GamesQuery['games']['cards'];
+};
 
 /** One ask: the first, a reload's (`fresh`), or one more once the service worker takes control. */
 interface Ask {
@@ -72,6 +76,7 @@ export function GamesProvider({ children }: { children: ReactNode }) {
       bgg,
       collection: collectionWithBgg(shelf, bgg),
       comingSoon: collectionWithBgg(comingSoon, bgg),
+      cards: readCards(answer.data?.cards ?? []),
       collectionStatus,
       loaded: answer.loaded,
       failed: answer.loaded && !answer.data,

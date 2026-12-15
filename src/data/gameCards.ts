@@ -1,0 +1,273 @@
+/**
+ * A game's cards stored in the database (#517, game_cards): the JSON each part
+ * holds, its readers and the adapters into what the page already draws. The
+ * cards are code for the games that have them (setup.ts, scoreCalculators.ts),
+ * and these are the same things as data, for every other game: Generate
+ * (api/_lib/cardDraft.ts, whose shapes these are) drafts them from the
+ * rulebook, the owner approves each part on its own, and the games answer
+ * carries the approved ones (GamesProvider), so they work offline like the
+ * code cards. A code card for the same game wins.
+ *
+ * Three parts, one row each (`kind`); `body` is one of:
+ *
+ *   setup      SetupCardJson: the steps, each for the player counts and the
+ *              level (new or experienced) it holds for.
+ *   scoring    ScoringJson: the Scoring Rules lines, each with its page.
+ *   calculator CalculatorJson: the Score Calculator's type and what the
+ *              rulebook sets for it (target, rounds, categories, ...).
+ *
+ * Every line cites its source: the rulebook (`book`, 1 the game's own; Generate
+ * takes nothing from another), the `page` and the `quote`, which the server
+ * checked word for word against that page before storing it. In a scoring
+ * rule `**4**` is a number drawn blue; in a setup step a number that changes
+ * with the count is `{ n }`. Every reader returns null for JSON that isn't the
+ * part's shape (stored data is read as data from outside), and the page then
+ * shows nothing of that part.
+ */
+import { withPickFirst } from './setupLines';
+import type { RuleLine, TeamGameRules } from './scoreCalculators';
+import type { SetupCard, SetupLine, SetupText } from './setupTypes';
+
+export const CARD_KINDS = ['setup', 'scoring', 'calculator'] as const;
+export type CardKind = (typeof CARD_KINDS)[number];
+
+/** Where in the rulebook a line comes from: the book (1 is the game's own), the page and the rulebook's own words. */
+export interface Source {
+  book: number;
+  page: number;
+  quote: string;
+}
+
+export interface SetupLineJson extends Source {
+  id: string;
+  text: (string | { n: string })[];
+  /** The player counts the line is for; null for every count. */
+  counts: number[] | null;
+  /** New players or Experienced only; null for both. */
+  level: 'new' | 'experienced' | null;
+}
+
+export interface SetupCardJson {
+  /** Every count the card has lines for. */
+  counts: number[];
+  /** Some line is for one level only: the card has a New players / Experienced choice. */
+  levels: boolean;
+  lines: SetupLineJson[];
+}
+
+export interface ScoringRuleJson extends Source {
+  id: string;
+  /** `**4**` draws the 4 blue. */
+  text: string;
+  /** The line that says when the game ends (at most one). */
+  end: boolean;
+}
+
+export interface ScoringJson {
+  rules: ScoringRuleJson[];
+}
+
+/** A box of a score sheet: a rate (`count` of it make `points`, so the points box is worked out and locked) or typed points. */
+export interface SheetCategoryJson extends Source {
+  id: string;
+  label: string;
+  rate: { count: number; points: number } | null;
+}
+
+export type CalculatorJson =
+  | {
+      type: 'scoreboard';
+      /** The score that ends the game (or wins it); null for none. */
+      target: number | null;
+      /** A fixed number of rounds; null for none. */
+      rounds: number | null;
+      /** high: the highest total wins; low: the lowest. */
+      direction: 'high' | 'low';
+      start: number;
+      negatives: boolean;
+      source: Source;
+    }
+  | { type: 'sheet'; direction: 'high' | 'low'; categories: SheetCategoryJson[] }
+  | { type: 'teams'; target: number | null; turnSeconds: number | null; source: Source }
+  | { type: 'none'; why: string; source: Source | null }
+  | { type: 'needs-custom'; reason: string; source: Source | null };
+
+/** The kinds of calculator a visitor can play; the others are a note and the rules. */
+export type PlayableCalculator = Extract<CalculatorJson, { type: 'scoreboard' | 'sheet' | 'teams' }>;
+
+export const isPlayable = (c: CalculatorJson | undefined): c is PlayableCalculator =>
+  c?.type === 'scoreboard' || c?.type === 'sheet' || c?.type === 'teams';
+
+/** A game's approved cards, each part read, or absent. */
+export interface GameCards {
+  setup?: SetupCardJson;
+  scoring?: ScoringJson;
+  calculator?: CalculatorJson;
+}
+
+// Readers: stored text is data from outside, so each checks its own shape.
+
+type Obj = Record<string, unknown>;
+const obj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
+const str = (v: unknown, max = 600): v is string => typeof v === 'string' && v.length > 0 && v.length <= max;
+const int = (v: unknown, min = 0): v is number =>
+  Number.isInteger(v) && (v as number) >= min && (v as number) <= 100000;
+const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const list = (v: unknown, ok: (x: unknown) => boolean, max = 200): boolean =>
+  Array.isArray(v) && v.length <= max && v.every(ok);
+const orNull = (v: unknown, ok: (x: unknown) => boolean): boolean => v === null || ok(v);
+
+const isSource = (v: unknown): boolean => obj(v) && int(v.book, 1) && int(v.page, 1) && str(v.quote, 1200);
+const direction = (v: unknown): boolean => v === 'high' || v === 'low';
+
+const isLine = (v: unknown): boolean =>
+  obj(v) &&
+  str(v.id, 60) &&
+  isSource(v) &&
+  list(v.text, (t) => typeof t === 'string' || (obj(t) && str(t.n, 20)), 60) &&
+  (v.text as unknown[]).length > 0 &&
+  orNull(v.counts, (c) => list(c, (n) => int(n, 1), 20)) &&
+  orNull(v.level, (l) => l === 'new' || l === 'experienced');
+
+export function readSetup(v: unknown): SetupCardJson | null {
+  return obj(v) &&
+    list(v.counts, (n) => int(n, 1), 20) &&
+    (v.counts as unknown[]).length > 0 &&
+    typeof v.levels === 'boolean' &&
+    list(v.lines, isLine)
+    ? (v as unknown as SetupCardJson)
+    : null;
+}
+
+export function readScoring(v: unknown): ScoringJson | null {
+  return obj(v) &&
+    list(v.rules, (r) => obj(r) && str(r.id, 60) && str(r.text) && typeof r.end === 'boolean' && isSource(r))
+    ? (v as unknown as ScoringJson)
+    : null;
+}
+
+const isCategory = (v: unknown): boolean =>
+  obj(v) &&
+  str(v.id, 60) &&
+  str(v.label, 80) &&
+  isSource(v) &&
+  orNull(v.rate, (r) => obj(r) && int(r.count, 1) && int(r.points, 1));
+
+export function readCalculator(v: unknown): CalculatorJson | null {
+  if (!obj(v)) return null;
+  switch (v.type) {
+    case 'scoreboard':
+      return orNull(v.target, num) &&
+        orNull(v.rounds, (r) => int(r, 1)) &&
+        direction(v.direction) &&
+        num(v.start) &&
+        typeof v.negatives === 'boolean' &&
+        isSource(v.source)
+        ? (v as unknown as CalculatorJson)
+        : null;
+    case 'sheet':
+      return direction(v.direction) && list(v.categories, isCategory, 60) && (v.categories as unknown[]).length > 0
+        ? (v as unknown as CalculatorJson)
+        : null;
+    case 'teams':
+      return orNull(v.target, num) && orNull(v.turnSeconds, (n) => int(n, 1)) && isSource(v.source)
+        ? (v as unknown as CalculatorJson)
+        : null;
+    case 'none':
+      return str(v.why) && orNull(v.source, isSource) ? (v as unknown as CalculatorJson) : null;
+    case 'needs-custom':
+      return str(v.reason) && orNull(v.source, isSource) ? (v as unknown as CalculatorJson) : null;
+    default:
+      return null;
+  }
+}
+
+/** The JSON text as a value, or undefined for text that isn't JSON. */
+function parse(body: string): unknown {
+  try {
+    return JSON.parse(body);
+  } catch {
+    return undefined;
+  }
+}
+
+/** One part's text read as its kind, or null when it isn't that part's shape. */
+export function readCard(kind: CardKind, body: string): SetupCardJson | ScoringJson | CalculatorJson | null {
+  const json = parse(body);
+  return kind === 'setup' ? readSetup(json) : kind === 'scoring' ? readScoring(json) : readCalculator(json);
+}
+
+/** What the games answer carries for each approved part. */
+export interface AnsweredCard {
+  gameId: string;
+  kind: string;
+  body: string;
+}
+
+/** The approved cards by game (its slug): each part that reads, and the games that have at least one. */
+export function readCards(answered: readonly AnsweredCard[]): ReadonlyMap<string, GameCards> {
+  const cards = new Map<string, GameCards>();
+  for (const { gameId, kind, body } of answered) {
+    if (kind !== 'setup' && kind !== 'scoring' && kind !== 'calculator') continue;
+    const card = readCard(kind, body);
+    if (card) cards.set(gameId, { ...cards.get(gameId), [kind]: card });
+  }
+  return cards;
+}
+
+// Adapters: the data as the components already read it.
+
+const STARTS = /\bfirst\b|\bstarts?\b|\bgoes\b/i;
+
+/**
+ * The setup card the page reads, from a stored one. The rulebook decides who
+ * starts: a line that says so has its page chip; for a card with none the
+ * game's own last step is the link to the first-player picker (withPickFirst).
+ */
+export function setupCardOf(json: SetupCardJson): SetupCard {
+  const card: SetupCard = {
+    counts: json.counts,
+    tags: {},
+    ...(json.levels ? { levels: true } : {}),
+    lines: (players, experienced = false) =>
+      json.lines
+        .filter(
+          (l) =>
+            (l.counts === null || l.counts.includes(players)) &&
+            (l.level === null || (l.level === 'experienced') === experienced),
+        )
+        .map((l): SetupLine => ({ id: l.id, text: l.text as SetupText, page: l.page, quote: l.quote })),
+  };
+  const says = json.lines.some((l) => STARTS.test(l.text.map((t) => (typeof t === 'string' ? t : t.n)).join('')));
+  return says ? card : withPickFirst(card);
+}
+
+/** The Scoring Rules lines the page reads, from a stored card. */
+export const ruleLinesOf = (json: ScoringJson): RuleLine[] =>
+  json.rules.map((r) => ({ text: r.text, page: r.page, quote: r.quote }));
+
+/** The players a calculator seats: the setup card's counts, else two to six. */
+export function seatsOf(setup: SetupCardJson | undefined): { min: number; max: number } {
+  return setup ? { min: Math.min(...setup.counts), max: Math.max(...setup.counts) } : { min: 2, max: 6 };
+}
+
+/**
+ * The teams calculator's rules as the team pad reads them: two teams, a turn
+ * on the table timer (the card's `turnSeconds`, else a minute), points one
+ * at a time, three turns each. The pad's own switches stay the table's.
+ */
+export function teamRulesOf(
+  json: Extract<CalculatorJson, { type: 'teams' }>,
+  name: string,
+  rules: readonly RuleLine[],
+): TeamGameRules {
+  return {
+    name,
+    unit: 'points',
+    seconds: json.turnSeconds ?? 60,
+    turns: 3,
+    turnsLabel: 'Turns each',
+    kinds: [{ id: 'points', label: 'Points', note: '1 point each', points: 1, to: 'self' }],
+    rules,
+  };
+}

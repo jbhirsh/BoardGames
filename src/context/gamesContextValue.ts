@@ -1,5 +1,6 @@
 import { createContext } from 'react';
 import type { CollectionStatus, Game, WishlistItem } from '../data/types';
+import type { GameCards } from '../data/gameCards';
 import type { BggIndex } from '../utils/bggInfo';
 
 /** The games query's answer as the page uses it (GamesProvider). */
@@ -14,6 +15,8 @@ export interface GamesData {
    */
   collection: Game[];
   comingSoon: Game[];
+  /** The cards the owner approved, by game (its slug), none when absent: the setup card, Scoring Rules and Score Calculator of a game with none in code (data/gameCards.ts). */
+  cards?: ReadonlyMap<string, GameCards>;
   /** Whether `collection` and `comingSoon` hold the collection yet. */
   collectionStatus: CollectionStatus;
   /** False until the query has settled (a failure settles it too). */
@@ -34,6 +37,7 @@ export const GamesContext = createContext<GamesData>({
   bgg: new Map(),
   collection: [],
   comingSoon: [],
+  cards: new Map(),
   collectionStatus: 'loaded',
   loaded: true,
   failed: false,
