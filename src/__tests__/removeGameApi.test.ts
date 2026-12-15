@@ -20,6 +20,7 @@ import {
   suggestions,
   votes,
   toolIdeas,
+  gameCards,
   writeUpDrafts,
 } from '../../api/_db/schema';
 import type { FileStoreDeps } from '../../api/_lib/blobFiles';
@@ -92,6 +93,7 @@ async function left() {
     awards: (await d.select({ id: ownerAwards.bggId }).from(ownerAwards)).map((r) => r.id).sort((a, b) => a - b),
     drafts: (await d.select({ id: writeUpDrafts.gameId }).from(writeUpDrafts)).map((r) => r.id).sort(),
     ideas: (await d.select({ id: toolIdeas.gameId }).from(toolIdeas)).map((r) => r.id).sort(),
+    cards: (await d.select().from(gameCards)).map((r) => `${r.gameId}/${r.kind}`).sort(),
     runs: (await d.select({ id: fillInRuns.gameId }).from(fillInRuns)).map((r) => r.id).sort(),
   };
 }
@@ -174,6 +176,19 @@ async function shelf(status: 'wanted' | 'arriving' | 'owned' = 'owned') {
   ]);
   await db.db.insert(writeUpDrafts).values([draftFor('seti'), draftFor('azul')]);
   await db.db.insert(toolIdeas).values([ideaFor('seti'), ideaFor('seti', true), ideaFor('azul')]);
+  await db.db.insert(gameCards).values(
+    [
+      ['seti', 'setup'],
+      ['seti', 'scoring'],
+      ['azul', 'setup'],
+    ].map(([gameId, kind]) => ({
+      gameId,
+      kind: kind as 'setup' | 'scoring',
+      status: 'approved' as const,
+      body: {},
+      updatedAt: 1,
+    })),
+  );
   await db.db.insert(fillInRuns).values([
     { gameId: 'seti', startedAt: 1, status: 'succeeded', pdfPath: SETI_PDF },
     { gameId: 'azul', startedAt: 1, status: 'succeeded', pdfPath: 'fill-in/azul/bbbb.pdf' },
@@ -195,6 +210,7 @@ describe('removeGame', () => {
       awards: [230802],
       drafts: ['azul'],
       ideas: ['azul'],
+      cards: ['azul/setup'],
       runs: ['azul'],
     });
   });
