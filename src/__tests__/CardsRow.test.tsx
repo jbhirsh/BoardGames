@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import CardsRow from '../components/CardsRow';
 import { fromWishlist } from '../utils/editTarget';
 import { customOf, missingKinds, partSummary, rowState, scoreboardFacts } from '../utils/cardsRow';
@@ -113,6 +113,7 @@ describe('the row states', () => {
     expect(marks).toHaveLength(2);
     expect(link.firstElementChild).toBe(marks[0]);
     expect(link.lastElementChild).toBe(marks[1]);
+    expect(link).toHaveTextContent('Open issue');
     expect(screen.getByText('Why: Sets are scored each round.')).toBeInTheDocument();
   });
 
@@ -120,6 +121,44 @@ describe('the row states', () => {
     stubGraphql({ GameCards: () => gqlError('owner sign-in required', 'FORBIDDEN', 403) });
     render(<CardsRow target={target} />);
     expect(await screen.findByRole('alert')).toHaveTextContent('owner sign-in required');
+  });
+});
+
+describe('the status line', () => {
+  const status = async (text: string) => (await screen.findByText(text)).closest('[role="status"]') as HTMLElement;
+
+  it('has no icon before "Not drafted"', async () => {
+    show([]);
+    const none = await status('Not drafted');
+    expect(none.querySelector('[aria-hidden]')).toBeNull();
+  });
+
+  it('puts an amber dot before a draft waiting', async () => {
+    show([card('setup', 'draft', SETUP)]);
+    const line = await status('Draft ready to review');
+    const icon = line.firstElementChild as HTMLElement;
+    expect(icon).toHaveAttribute('aria-hidden', 'true');
+    expect(icon).toHaveClass('bg-warn-fg', 'rounded-full');
+    expect(line).toHaveClass('flex', 'items-center');
+  });
+
+  it('puts a green check before Created and a diamond before a custom score', async () => {
+    show([
+      card('setup', 'approved', SETUP),
+      card('scoring', 'approved', SCORING),
+      card('calculator', 'approved', BOARD),
+    ]);
+    expect((await status('Created')).querySelector('svg')).toHaveClass('text-ok-fg');
+    cleanup();
+    show([card('calculator', 'approved', CUSTOM)]);
+    expect((await status('Needs custom score')).querySelector('svg')).toHaveClass('text-text3');
+  });
+
+  it('keeps the words in one truncating span so a long state never pushes the pill out', async () => {
+    show([card('setup', 'draft', SETUP)]);
+    const line = await status('Draft ready to review');
+    expect(screen.getByText('Draft ready to review')).toHaveClass('truncate', 'min-w-0');
+    expect(line).toHaveTextContent('Draft ready to review');
   });
 });
 

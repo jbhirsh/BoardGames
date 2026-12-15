@@ -52,8 +52,14 @@ export const sparkle = (
   </svg>
 );
 
-export const check = (
-  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="mr-1 inline size-3.5 text-ok-fg">
+const checkSvg = (className: string) => (
+  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className={className}>
     <path d="M3.5 8.5 6.5 11.5 12.5 4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
   </svg>
 );
+
+/** A green check inside a row's words (Written, On the site): lifted 1.25px, as an inline svg sits on the baseline, below the capitals' middle. */
+export const check = checkSvg('-ml-0.5 mr-1 relative -top-[1.25px] inline size-3.5 text-ok-fg');
+
+/** The state line's green check, the same mark as `check` but a flex item. */
+export const statusCheck = checkSvg('-mx-0.5 size-3.5 flex-none text-ok-fg');
