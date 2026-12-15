@@ -1,5 +1,5 @@
 import { useParams } from 'react-router';
-import { isPlayable, ruleLinesOf, seatsOf, teamRulesOf } from '../data/gameCards';
+import { isNote, isPlayable, ruleLinesOf, seatsOf, teamRulesOf } from '../data/gameCards';
 import { useGames } from '../context/useGames';
 import {
   CARD_GAMES,
@@ -21,6 +21,7 @@ import TeamPad from './TeamPad';
 import TokenPad from './TokenPad';
 import CampaignSheetPad from './CampaignSheetPad';
 import CategoryPad from './CategoryPad';
+import CalculatorNote from './CalculatorNote';
 import ScoreboardPad from './ScoreboardPad';
 import SheetPad from './SheetPad';
 
@@ -86,6 +87,7 @@ export default function ScoreCalculatorPage() {
   // No pad in code: the Score Calculator the owner approved for the game (waiting for the answer, while it is out).
   const cards = games.cards?.get(slug);
   const stored = pad === undefined && isPlayable(cards?.calculator) ? cards.calculator : undefined;
+  const note = pad === undefined && isNote(cards?.calculator) ? cards.calculator : undefined;
   const seats = seatsOf(cards?.setup);
   const ruleLines = cards?.scoring ? ruleLinesOf(cards.scoring) : [];
 
@@ -104,6 +106,7 @@ export default function ScoreCalculatorPage() {
       {stored?.type === 'teams' && (
         <TeamPad key={slug} game={slug} stored={teamRulesOf(stored, game?.name ?? slug, ruleLines)} />
       )}
+      {note && <CalculatorNote game={game?.name ?? slug} slug={slug} calculator={note} ruleLines={ruleLines} />}
       {pad?.kind === 'seven-wonders' && <SevenWondersPad />}
       {pad?.kind === 'ticket-to-ride' && <TicketToRidePad />}
       {pad?.kind === 'dominion' && <DominionPad />}

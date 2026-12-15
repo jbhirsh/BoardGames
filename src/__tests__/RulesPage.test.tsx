@@ -2103,4 +2103,18 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
     expect(screen.queryByRole('link', { name: /Score/ })).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Scoring rules' })).toBeInTheDocument();
   });
+
+  it('tells a visitor why there is no calculator', () => {
+    renderBare({ type: 'none', why: 'A co-op: you win or lose together.', source: null });
+    expect(screen.getByText('A co-op: you win or lose together.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Open issue/ })).not.toBeInTheDocument();
+  });
+
+  it('tells a visitor a custom calculator is wanted, with a link to open an issue', () => {
+    renderBare({ type: 'needs-custom', reason: 'Sets are scored each round.', source: null });
+    expect(screen.getByText('Sets are scored each round.')).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: /Open issue/ });
+    expect(link.getAttribute('href')).toContain('https://github.com/jbhirsh/BoardGames/issues/new?');
+    expect(screen.getByRole('region', { name: 'Scoring rules' })).toBeInTheDocument();
+  });
 });

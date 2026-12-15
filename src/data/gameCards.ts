@@ -125,6 +125,12 @@ export type PlayableCalculator = Extract<CalculatorJson, { type: 'scoreboard' | 
 export const isPlayable = (c: CalculatorJson | undefined): c is PlayableCalculator =>
   c?.type === 'scoreboard' || c?.type === 'sheet' || c?.type === 'teams';
 
+/** The kinds of calculator that are a note and the rules: why there is none, or that a custom one is wanted. */
+export type NoteCalculator = Extract<CalculatorJson, { type: 'none' | 'needs-custom' }>;
+
+export const isNote = (c: CalculatorJson | undefined): c is NoteCalculator =>
+  c?.type === 'none' || c?.type === 'needs-custom';
+
 /** A game's approved cards, each part read, or absent. */
 export interface GameCards {
   setup?: SetupCardJson;
