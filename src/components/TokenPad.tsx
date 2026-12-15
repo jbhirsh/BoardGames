@@ -8,8 +8,8 @@ import { ScoreIcon } from './ScoreIcons';
 import ScoringRules from './ScoringRules';
 import WinBanner from './WinBanner';
 import { useJustWon } from '../hooks/useWin';
-import PlayerNames from './PlayerNames';
-import { finishedNewGameClass, panelClass, quietButtonClass, wideNextClass } from './scorePadClasses';
+import PlayersSetup from './PlayersSetup';
+import { finishedNewGameClass, panelClass, quietButtonClass } from './scorePadClasses';
 import { TEAM_TEXT } from './timerClasses';
 
 /** The game in progress: each player's name and favor tokens, and whether the players are saved. */
@@ -136,19 +136,16 @@ export default function TokenPad({ game }: { game: TokenGameId }) {
     return (
       <>
         {dialog}
-        <section className="flex flex-col gap-2" aria-label="Players">
-          <PlayerNames
-            names={names}
-            placeholder={(i) => `Player ${i + 1}`}
-            onRename={(i, name) => setNames((prev) => prev.map((n, j) => (j === i ? name : n)))}
-            onAdd={names.length < rules.maxPlayers ? addPlayer : undefined}
-            onRemove={names.length > rules.minPlayers ? removeAt : undefined}
-          />
-          <button type="button" className={wideNextClass} onClick={() => setSaved(true)}>
-            Start
-          </button>
-        </section>
-        <ScoringRules lines={rules.rules} slug={game} />
+        <PlayersSetup
+          names={names}
+          setNames={setNames}
+          seats={{ min: rules.minPlayers, max: rules.maxPlayers }}
+          onAdd={addPlayer}
+          onRemove={removeAt}
+          onStart={() => setSaved(true)}
+          lines={rules.rules}
+          slug={game}
+        />
       </>
     );
   }

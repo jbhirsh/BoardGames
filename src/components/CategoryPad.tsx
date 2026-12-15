@@ -8,8 +8,8 @@ import { ScoreIcon } from './ScoreIcons';
 import ScoringRules from './ScoringRules';
 import WinBanner from './WinBanner';
 import { useJustWon } from '../hooks/useWin';
-import PlayerNames from './PlayerNames';
-import { finishedNewGameClass, panelClass, quietButtonClass, wideNextClass } from './scorePadClasses';
+import PlayersSetup from './PlayersSetup';
+import { finishedNewGameClass, panelClass, quietButtonClass } from './scorePadClasses';
 import { choiceChipClass } from './sharedClasses';
 import { TEAM_TEXT } from './timerClasses';
 
@@ -110,18 +110,14 @@ export default function CategoryPad({ game }: { game: CategoryGameId }) {
     return (
       <>
         {dialog}
-        <section className="flex flex-col gap-2" aria-label="Players">
-          <PlayerNames
-            names={names}
-            placeholder={(i) => `Player ${i + 1}`}
-            onRename={(i, name) => setNames((prev) => prev.map((n, j) => (j === i ? name : n)))}
-            onAdd={names.length < rules.maxPlayers ? addPlayer : undefined}
-            onRemove={names.length > rules.minPlayers ? removeAt : undefined}
-          />
-          <button type="button" className={wideNextClass} onClick={() => setSaved(true)}>
-            Start
-          </button>
-        </section>
+        <PlayersSetup
+          names={names}
+          setNames={setNames}
+          seats={{ min: rules.minPlayers, max: rules.maxPlayers }}
+          onAdd={addPlayer}
+          onRemove={removeAt}
+          onStart={() => setSaved(true)}
+        />
         <ScoringRules lines={rules.rules(names.length)} slug={game} />
       </>
     );
