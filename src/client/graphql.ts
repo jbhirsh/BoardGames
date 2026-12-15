@@ -278,6 +278,11 @@ export async function request<TResult, TVariables>(
   variables: TVariables,
   signal?: AbortSignal,
 ): Promise<Result<TResult>> {
+  const local =
+    import.meta.env.MODE === 'development'
+      ? (await import('./localOwner')).localOwnerAnswer(document, variables)
+      : undefined;
+  if (local !== undefined) return { ok: true, data: local as TResult };
   try {
     const response = await fetch(ENDPOINT, {
       method: 'POST',

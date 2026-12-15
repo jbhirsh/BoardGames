@@ -96,6 +96,7 @@
       "e2e/readme.shots.ts: Playwright support for the e2e suite, which unit coverage doesn't run",
       "e2e/visual.ts: Playwright support for the e2e suite, which unit coverage doesn't run",
       "e2e/cards.ts: Playwright support for the e2e suite (the stubbed setup, scoring and calculator cards), which unit coverage doesn't run",
+      "src/client/localOwner.ts: local review only, never on the PR branch",
       "e2e/table.ts: Playwright support for the e2e suite (a game's saved table, set before its page opens), which unit coverage doesn't run"
     ]
   },
