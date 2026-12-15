@@ -22,7 +22,25 @@ import { endStartupTrace, startupPath } from './client/graphql';
 import { routeName } from './routes';
 import { withoutToken, filterTokens } from './utils/emailedLinks';
 
-export { captureException, captureMessage } from '@sentry/react';
+export { captureException } from '@sentry/react';
+
+/** What a message report carries: its level, tags, extra data and the fingerprint that groups it. */
+export interface MessageContext {
+  level?: Sentry.SeverityLevel;
+  tags?: Record<string, string>;
+  extra?: Record<string, unknown>;
+  fingerprint?: string[];
+}
+
+/**
+ * Reports something gone wrong that isn't an error thrown. It sends the
+ * message as an event of its own, not Sentry's captureMessage, whose
+ * synthetic stack trace gives the issue the title "<anonymous>" in place of
+ * the message.
+ */
+export function captureMessage(message: string, context: MessageContext = {}): void {
+  Sentry.captureEvent({ message, ...context });
+}
 
 /** Tags the visit: every event and trace after this carries it. */
 export function tagVisit(key: string, value: string): void {

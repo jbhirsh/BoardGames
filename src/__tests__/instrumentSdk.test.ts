@@ -77,4 +77,25 @@ describe('the browser on the real SDK', () => {
     expect(logs.length).toBeGreaterThan(0);
     expect(bodies.join('\n')).not.toContain(TOKEN);
   });
+
+  it("sends a reported message as an event with the message as its title, not an '<anonymous>' exception", async () => {
+    bodies.splice(0);
+    const { captureMessage } = await import('../instrument');
+    captureMessage('API call failed: Games 500', {
+      level: 'warning',
+      tags: { operation: 'Games' },
+      fingerprint: ['api-call', 'Games'],
+    });
+    await Sentry.flush(5000);
+    const event = envelopes()
+      .flatMap(({ items }) => items.filter((item) => item.type === 'event'))
+      .map((item) => item.payload as unknown as Record<string, unknown>)[0];
+    expect(event).toMatchObject({
+      message: 'API call failed: Games 500',
+      level: 'warning',
+      tags: { operation: 'Games' },
+      fingerprint: ['api-call', 'Games'],
+    });
+    expect(event.exception).toBeUndefined();
+  });
 });
