@@ -1,0 +1,41 @@
+# The owner's cards for a game (client/gameCardsApi.ts, #517): each a JSON POST,
+# the owner's alone. A card is one row for each part (setup, scoring,
+# calculator), saved as a draft by Generate or approved to show visitors.
+
+query GameCards($id: String!) {
+  gameCards(id: $id) {
+    ...OwnerCard
+  }
+}
+
+mutation GenerateGameCards($id: String!, $kinds: [String!]) {
+  generateGameCards(id: $id, kinds: $kinds) {
+    cards {
+      ...OwnerCard
+    }
+    kept
+    notStored
+    unsourced {
+      kind
+      text
+      reason
+    }
+  }
+}
+
+mutation SaveGameCard($id: String!, $kind: String!, $body: String!, $approve: Boolean!) {
+  saveGameCard(id: $id, kind: $kind, body: $body, approve: $approve) {
+    ...OwnerCard
+  }
+}
+
+mutation DiscardGameCard($id: String!, $kind: String!) {
+  discardGameCard(id: $id, kind: $kind)
+}
+
+fragment OwnerCard on GameCard {
+  kind
+  status
+  body
+  updatedAt
+}

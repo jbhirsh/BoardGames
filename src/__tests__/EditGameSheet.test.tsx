@@ -61,6 +61,7 @@ const stubs = {
   DraftWriteUpDraft: () => ({ writeUpDraft: null }),
   FillInRun: () => ({ fillInRun: { available: true, state: 'NONE', url: null, jobs: [] } }),
   WriteUpDraft: () => ({ writeUpDraft: null }),
+  GameCards: () => ({ gameCards: [] }),
 };
 
 describe('the edit helpers', () => {

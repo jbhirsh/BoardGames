@@ -1,0 +1,186 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import CardsRow from '../components/CardsRow';
+import { fromWishlist } from '../utils/editTarget';
+import { customOf, partSummary, rowState, scoreboardFacts } from '../utils/cardsRow';
+import { gqlError, operations, stubGraphql } from './helpers/graphqlFetch';
+
+// The Setup and score row of the edit sheet and the review sheet it opens (#517): its four states, that
+// only a tap of Generate drafts anything, and that each part is approved or discarded on its own.
+
+afterEach(() => vi.restoreAllMocks());
+
+const SRC = { book: 1, page: 6, quote: 'Complete a horizontal row: 2 points' };
+const SETUP = JSON.stringify({
+  counts: [2, 3],
+  levels: false,
+  lines: [{ id: 'a', text: ['Deal ', { n: '5' }, ' tiles.'], counts: null, level: null, ...SRC }],
+});
+const SCORING = JSON.stringify({ rules: [{ id: 'r', text: 'A row is **2** points', end: false, ...SRC }] });
+const BOARD = JSON.stringify({
+  type: 'scoreboard',
+  target: 15,
+  rounds: null,
+  direction: 'high',
+  start: 0,
+  negatives: false,
+  source: SRC,
+});
+const CUSTOM = JSON.stringify({ type: 'needs-custom', reason: 'Sets are scored each round.', source: null });
+const card = (kind: string, status: 'draft' | 'approved', body: string) => ({ kind, status, body, updatedAt: 1 });
+
+const target = {
+  ...fromWishlist({
+    id: 'azul',
+    name: 'Azul',
+    desc: '',
+    blurb: '',
+    short: '',
+    yt: '',
+    players: '2–4',
+    min: 2,
+    max: 4,
+    dur: '30 min',
+    mins: 30,
+    kw: [],
+    type: 'strategy',
+    awards: [],
+    source: 'owner',
+    bgg: 1,
+    detail: [],
+  }),
+};
+
+const show = (cards: ReturnType<typeof card>[], more = {}) => {
+  const spy = stubGraphql({ GameCards: () => ({ gameCards: cards }), ...more });
+  render(<CardsRow target={target} />);
+  return spy;
+};
+
+describe('the row states', () => {
+  it('says nothing is drafted and has Generate, which asks nothing of Claude until it is tapped', async () => {
+    const spy = show([]);
+    expect(await screen.findByText('Not drafted')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Generate setup and score' })).toBeEnabled();
+    expect(operations(spy).map((o) => o.operationName)).toEqual(['GameCards']);
+  });
+
+  it('has Review for a draft waiting', async () => {
+    show([card('setup', 'draft', SETUP)]);
+    expect(await screen.findByText('Draft ready to review')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Review' })).toBeInTheDocument();
+  });
+
+  it('says Created and offers Regenerate once everything is approved', async () => {
+    show([card('setup', 'approved', SETUP)]);
+    expect(await screen.findByText('Created')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Regenerate setup and score' })).toBeInTheDocument();
+  });
+
+  it('says a game needs a custom score and opens a prefilled GitHub issue', async () => {
+    show([card('calculator', 'approved', CUSTOM)]);
+    expect(await screen.findByText('Needs custom score')).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: /Open issue/ });
+    expect(link).toHaveAttribute('href', expect.stringContaining('https://github.com/jbhirsh/BoardGames/issues/new?'));
+    expect(link.getAttribute('href')).toContain('Sets+are+scored+each+round');
+    expect(link).toHaveAttribute('target', '_blank');
+  });
+
+  it('shows the API’s refusal when the cards cannot be read', async () => {
+    stubGraphql({ GameCards: () => gqlError('owner sign-in required', 'FORBIDDEN', 403) });
+    render(<CardsRow target={target} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('owner sign-in required');
+  });
+});
+
+describe('Generate and the review sheet', () => {
+  it('drafts on the tap, opens the review, and approves one part on its own', async () => {
+    let stored: ReturnType<typeof card>[] = [];
+    const drafts = [
+      card('setup', 'draft', SETUP),
+      card('scoring', 'draft', SCORING),
+      card('calculator', 'draft', BOARD),
+    ];
+    const spy = show([], {
+      GameCards: () => ({ gameCards: stored }),
+      GenerateGameCards: () => ({
+        generateGameCards: {
+          cards: (stored = drafts),
+          kept: [],
+          notStored: [],
+          unsourced: [{ kind: 'scoring', text: 'A row', reason: 'no quote' }],
+        },
+      }),
+      SaveGameCard: (v: Record<string, unknown>) => {
+        stored = stored.map((c) => (c.kind === v.kind ? { ...c, status: 'approved' as const } : c));
+        return { saveGameCard: stored.find((c) => c.kind === v.kind) };
+      },
+    });
+    // After Generate the row reads the cards as they stand.
+    spy.mockClear();
+    fireEvent.click(await screen.findByRole('button', { name: 'Generate setup and score' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
+    expect(within(sheet).getByText('Draft. Only you see it until you approve.')).toBeInTheDocument();
+    // Folded: each part's name and what it holds.
+    expect(within(sheet).getByText('1 step')).toBeInTheDocument();
+    expect(within(sheet).getByText(/1 rule, 1 left out/)).toBeInTheDocument();
+    expect(within(sheet).getByText('Scoreboard, a total over rounds')).toBeInTheDocument();
+    const rules = within(sheet).getByRole('region', { name: 'Scoring Rules' });
+    fireEvent.click(within(rules).getByRole('button', { name: /Scoring Rules/ }));
+    expect(within(rules).getByText(/Left out, quote not found/)).toBeInTheDocument();
+    fireEvent.click(within(rules).getByRole('button', { name: 'Approve rules' }));
+    await waitFor(() => expect(within(sheet).getByText(/Approved: 1 rule/)).toBeInTheDocument());
+    const saved = operations(spy).find((o) => o.operationName === 'SaveGameCard')!;
+    expect(saved.variables).toEqual({ id: 'azul', kind: 'scoring', body: SCORING, approve: true });
+    // The others are still drafts.
+    expect(within(sheet).getByRole('button', { name: 'Approve all' })).toBeEnabled();
+  });
+
+  it('discards a part, and closes when none is left', async () => {
+    const spy = show([card('setup', 'draft', SETUP)], { DiscardGameCard: () => ({ discardGameCard: true }) });
+    fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Discard all' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(operations(spy).find((o) => o.operationName === 'DiscardGameCard')!.variables).toEqual({
+      id: 'azul',
+      kind: 'setup',
+    });
+    expect(await screen.findByText('Not drafted')).toBeInTheDocument();
+  });
+
+  it('says the refusal and keeps the part when a save is refused', async () => {
+    show([card('setup', 'draft', SETUP)], {
+      SaveGameCard: () => gqlError('A card is written in code for this game.', 'CODE_CARD'),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Approve all' }));
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent('A card is written in code for this game.');
+    expect(within(sheet).getByText('Draft. Only you see it until you approve.')).toBeInTheDocument();
+  });
+});
+
+describe('what the row and review say of the parts', () => {
+  const parts = (...kinds: [string, 'draft' | 'approved', string][]) =>
+    kinds.map(([kind, status, body]) => ({ kind: kind as 'setup', status, card: JSON.parse(body) as never }));
+  it('puts a waiting draft before custom before approved', () => {
+    expect(rowState([])).toBe('none');
+    expect(rowState(parts(['calculator', 'approved', CUSTOM]))).toBe('custom');
+    expect(rowState(parts(['calculator', 'approved', CUSTOM], ['setup', 'draft', SETUP]))).toBe('draft');
+    expect(customOf(parts(['setup', 'approved', SETUP]))).toBeNull();
+  });
+  it('summarises each calculator type and a scoreboard’s facts', () => {
+    expect(partSummary('calculator', JSON.parse(CUSTOM))).toBe('Needs a custom calculator');
+    expect(partSummary('setup', null)).toBe('Unreadable, discard it');
+    expect(scoreboardFacts(JSON.parse(BOARD))).toEqual(['Ends at 15', 'The highest total wins']);
+    expect(
+      scoreboardFacts({ ...JSON.parse(BOARD), target: null, rounds: 3, direction: 'low', start: 50, negatives: true }),
+    ).toEqual([
+      'Ends after 3 rounds',
+      'The lowest total wins',
+      'Everyone starts at 50',
+      'A round can score below zero',
+    ]);
+  });
+});

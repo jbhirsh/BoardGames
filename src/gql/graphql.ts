@@ -251,6 +251,41 @@ export type TurnDownRulebookMutation = { turnDownRulebook: { available: boolean,
 
 export type RunFragment = { available: boolean, state: FillInState, url: string | null, jobs: Array<{ name: string, state: FillInState, summary: string | null }> };
 
+export type GameCardsQueryVariables = Exact<{
+  id: string;
+}>;
+
+
+export type GameCardsQuery = { gameCards: Array<{ kind: string, status: string, body: string, updatedAt: number }> };
+
+export type GenerateGameCardsMutationVariables = Exact<{
+  id: string;
+  kinds?: Array<string> | string | null | undefined;
+}>;
+
+
+export type GenerateGameCardsMutation = { generateGameCards: { kept: Array<string>, notStored: Array<string>, cards: Array<{ kind: string, status: string, body: string, updatedAt: number }>, unsourced: Array<{ kind: string, text: string, reason: string }> } };
+
+export type SaveGameCardMutationVariables = Exact<{
+  id: string;
+  kind: string;
+  body: string;
+  approve: boolean;
+}>;
+
+
+export type SaveGameCardMutation = { saveGameCard: { kind: string, status: string, body: string, updatedAt: number } };
+
+export type DiscardGameCardMutationVariables = Exact<{
+  id: string;
+  kind: string;
+}>;
+
+
+export type DiscardGameCardMutation = { discardGameCard: boolean };
+
+export type OwnerCardFragment = { kind: string, status: string, body: string, updatedAt: number };
+
 export type EmailedSuggestionQueryVariables = Exact<{
   id: string;
   game?: string | null | undefined;
@@ -489,6 +524,14 @@ export const RunFragmentDoc = new TypedDocumentString(`
   }
 }
     `, {"fragmentName":"Run"}) as unknown as TypedDocumentString<RunFragment, unknown>;
+export const OwnerCardFragmentDoc = new TypedDocumentString(`
+    fragment OwnerCard on GameCard {
+  kind
+  status
+  body
+  updatedAt
+}
+    `, {"fragmentName":"OwnerCard"}) as unknown as TypedDocumentString<OwnerCardFragment, unknown>;
 export const PollShownFragmentDoc = new TypedDocumentString(`
     fragment PollShown on Poll {
   id
@@ -789,6 +832,56 @@ export const TurnDownRulebookDocument = new TypedDocumentString(`
     summary
   }
 }`) as unknown as TypedDocumentString<TurnDownRulebookMutation, TurnDownRulebookMutationVariables>;
+export const GameCardsDocument = new TypedDocumentString(`
+    query GameCards($id: String!) {
+  gameCards(id: $id) {
+    ...OwnerCard
+  }
+}
+    fragment OwnerCard on GameCard {
+  kind
+  status
+  body
+  updatedAt
+}`) as unknown as TypedDocumentString<GameCardsQuery, GameCardsQueryVariables>;
+export const GenerateGameCardsDocument = new TypedDocumentString(`
+    mutation GenerateGameCards($id: String!, $kinds: [String!]) {
+  generateGameCards(id: $id, kinds: $kinds) {
+    cards {
+      ...OwnerCard
+    }
+    kept
+    notStored
+    unsourced {
+      kind
+      text
+      reason
+    }
+  }
+}
+    fragment OwnerCard on GameCard {
+  kind
+  status
+  body
+  updatedAt
+}`) as unknown as TypedDocumentString<GenerateGameCardsMutation, GenerateGameCardsMutationVariables>;
+export const SaveGameCardDocument = new TypedDocumentString(`
+    mutation SaveGameCard($id: String!, $kind: String!, $body: String!, $approve: Boolean!) {
+  saveGameCard(id: $id, kind: $kind, body: $body, approve: $approve) {
+    ...OwnerCard
+  }
+}
+    fragment OwnerCard on GameCard {
+  kind
+  status
+  body
+  updatedAt
+}`) as unknown as TypedDocumentString<SaveGameCardMutation, SaveGameCardMutationVariables>;
+export const DiscardGameCardDocument = new TypedDocumentString(`
+    mutation DiscardGameCard($id: String!, $kind: String!) {
+  discardGameCard(id: $id, kind: $kind)
+}
+    `) as unknown as TypedDocumentString<DiscardGameCardMutation, DiscardGameCardMutationVariables>;
 export const EmailedSuggestionDocument = new TypedDocumentString(`
     query EmailedSuggestion($id: String!, $game: String) {
   emailedSuggestion(id: $id) {
