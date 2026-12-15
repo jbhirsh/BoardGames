@@ -476,7 +476,7 @@ export function setupText(text: string): SetupText {
 }
 
 /** Why a setup line's segments can't be stored (a `{ }` with nothing in it or a long one, or too many pieces), or null. */
-export function setupTextProblem(text: SetupText): string | null {
+function setupTextProblem(text: SetupText): string | null {
   if (text.length > CARD_BOUNDS.segmentsMax) return 'it has too many pieces';
   const token = text.find((t) => typeof t !== 'string' && (t.n === '' || t.n.length > CARD_BOUNDS.tokenMax));
   return token
