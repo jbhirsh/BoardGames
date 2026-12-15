@@ -30,6 +30,7 @@ import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { writeUpRuleProblems } from '../_db/collectionRules.js';
 import { games, writeUpDrafts } from '../_db/schema.js';
 import { WRITE_UP_PLACES, saveDraft, sourceOf } from '../_db/writeUpStore.js';
+import type { DraftKind } from '../_lib/cardDraft.js';
 import { SLUG_RE } from '../_lib/slug.js';
 import { sectionsProblem, trimmed, type DraftReply, type Section, type WriteUpSource } from '../_lib/writeUp.js';
 import { draftFrom, DraftRefused } from '../_lib/writeUpRun.js';
@@ -40,6 +41,8 @@ export interface WriteUpDeps {
   db: () => Promise<LibSQLDatabase>;
   /** One draft request, on a client the API builds (api/_api.ts), timing out after `timeoutMs`. */
   draft: (source: WriteUpSource, timeoutMs: number) => Promise<DraftReply>;
+  /** One request for a game's cards (api/_lib/cardDraft.ts), on a client the API builds, timing out after `timeoutMs`. */
+  draftCards: (source: WriteUpSource, kinds: readonly DraftKind[], timeoutMs: number) => Promise<DraftReply>;
   /** The clock, in ms: a draft's time, and the deadline its retry shares. */
   now?: () => number;
   /** Test seam for the time the model gets, its retry included. */

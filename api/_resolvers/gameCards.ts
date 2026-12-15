@@ -11,9 +11,23 @@
 // a JSON object within MAX_CARD_CHARS; NOT_LISTED (409) and the unknown or
 // invalid id of writeUps.ts's writeUpGame; FORBIDDEN (403, context.ts's
 // requireAdmin) for anyone else.
+//
+// Mutation.generateGameCards has Claude draft the parts asked for from the
+// game's rulebook text (api/_lib/cardDraft.ts says how, and what each card
+// holds) and saves each as a `draft`. A part already approved is never
+// overwritten: it comes back untouched, in `kept`, and when every part asked
+// for is approved Claude isn't asked at all. Its refusals are writeUps.ts's
+// (NO_SOURCES when the game has no rulebook text, SPEND_LIMIT,
+// MODEL_REFUSED, DRAFT_UNUSABLE, MODEL_TIMEOUT), and INVALID_CARD (400) for a
+// kind no part has.
 
-import { and, eq } from 'drizzle-orm';
-import { CARD_KINDS, gameCards } from '../_db/schema.js';
+import * as Sentry from '@sentry/node';
+import { and, eq, inArray, ne, sql } from 'drizzle-orm';
+import type { LibSQLDatabase } from 'drizzle-orm/libsql';
+import { CARD_KINDS, gameCards, games } from '../_db/schema.js';
+import { WRITE_UP_PLACES, sourceOf } from '../_db/writeUpStore.js';
+import { cardsFrom, type DraftKind, type Dropped } from '../_lib/cardDraft.js';
+import { DraftRefused } from '../_lib/writeUpRun.js';
 import { ApiError } from './errors.js';
 import { writeUpGame, type WriteUpDeps } from './writeUps.js';
 
@@ -98,4 +112,107 @@ export async function discardGameCard(deps: Pick<WriteUpDeps, 'db'>, id: unknown
   const db = await deps.db();
   const game = await writeUpGame(db, id);
   await db.delete(gameCards).where(and(eq(gameCards.gameId, game.id), eq(gameCards.kind, kindOf(kind))));
+}
+
+/** What Generate comes to, as the owner's sheet reads it. */
+export interface GeneratedCards {
+  /** The parts asked for that are saved now: the new drafts, and any already approved part as it was. */
+  cards: CardAnswer[];
+  /** The parts asked for that were already approved, and so left untouched. */
+  kept: string[];
+  /** The parts asked for with nothing sourced to save. */
+  notStored: string[];
+  /** The lines left out because their quote isn't on the page they cite. */
+  unsourced: Dropped[];
+}
+
+/** The kinds asked for (every kind when none), each once, in the order the parts have; INVALID_CARD for one no part has. */
+function kindsOf(asked: readonly string[] | null | undefined): DraftKind[] {
+  if (!asked) return [...CARD_KINDS];
+  const wanted = new Set(asked.map(kindOf));
+  return CARD_KINDS.filter((k) => wanted.has(k));
+}
+
+/** Whether the game's `kind` part is approved now (so a save that wrote nothing was refused for that, not for the game). */
+async function isApproved(db: LibSQLDatabase, gameId: string, kind: string): Promise<boolean> {
+  const [row] = await db
+    .select({ status: gameCards.status })
+    .from(gameCards)
+    .where(and(eq(gameCards.gameId, gameId), eq(gameCards.kind, kindOf(kind))));
+  return row?.status === 'approved';
+}
+
+/** Claude's cards for the game, each refusal an ApiError with its code (and the two worth a look reported). */
+async function draftedCards(deps: WriteUpDeps, game: Parameters<typeof sourceOf>[1], kinds: DraftKind[]) {
+  try {
+    const source = await sourceOf(await deps.db(), game);
+    return await cardsFrom((s, k, ms) => deps.draftCards(s, k, ms), source, kinds, deps);
+  } catch (err) {
+    if (!(err instanceof DraftRefused)) throw err;
+    if (err.notice) {
+      const { message, tags } = err.notice;
+      if (tags) Sentry.captureMessage(message, { level: 'warning', tags });
+      else Sentry.captureMessage(message, 'warning');
+    }
+    throw new ApiError(err.status, err.message, { code: err.code }, err.cause);
+  }
+}
+
+/**
+ * Drafts the parts of the game's card that are asked for (all three when
+ * `kinds` is null) from its rulebook and saves each as a draft, replacing an
+ * earlier draft but never an approved part.
+ */
+export async function generateGameCards(
+  deps: WriteUpDeps,
+  id: unknown,
+  asked: readonly string[] | null | undefined,
+): Promise<GeneratedCards> {
+  const db = await deps.db();
+  const game = await writeUpGame(db, id);
+  const kinds = kindsOf(asked);
+  const approved = (
+    await db
+      .select({ kind: gameCards.kind })
+      .from(gameCards)
+      .where(and(eq(gameCards.gameId, game.id), eq(gameCards.status, 'approved'), inArray(gameCards.kind, kinds)))
+  ).map((row) => row.kind);
+  const open = kinds.filter((k) => !approved.includes(k));
+  const { cards, unsourced, missing } =
+    open.length === 0 ? { cards: {}, unsourced: [], missing: [] } : await draftedCards(deps, game, open);
+  const updatedAt = (deps.now ?? Date.now)();
+  for (const [kind, body] of Object.entries(cards)) {
+    // Saved only if the game is still listed as the statement runs (it may have been removed
+    // or moved while Claude drafted), as saveDraft does for a write-up.
+    const stored = await db
+      .insert(gameCards)
+      .select(
+        db
+          .select({
+            gameId: games.id,
+            kind: sql`${kindOf(kind)}`.as('kind'),
+            status: sql`'draft'`.as('status'),
+            body: sql`${JSON.stringify(body)}`.as('body'),
+            updatedAt: sql`${updatedAt}`.as('updated_at'),
+          })
+          .from(games)
+          .where(and(eq(games.id, game.id), inArray(games.status, [...WRITE_UP_PLACES]))),
+      )
+      .onConflictDoUpdate({
+        target: [gameCards.gameId, gameCards.kind],
+        set: { status: 'draft', body: sql`excluded.body`, updatedAt: sql`excluded.updated_at` },
+        // An approval made while Claude drafted is kept.
+        setWhere: ne(gameCards.status, 'approved'),
+      })
+      .returning({ kind: gameCards.kind });
+    if (stored.length === 0 && !(await isApproved(db, game.id, kind))) {
+      throw new ApiError(409, `${game.name} was moved just now: look again`);
+    }
+  }
+  const saved = await db
+    .select()
+    .from(gameCards)
+    .where(and(eq(gameCards.gameId, game.id), inArray(gameCards.kind, kinds)));
+  const kept = saved.filter((row) => row.status === 'approved').map((row) => row.kind);
+  return { cards: saved.map(answerOf), kept, notStored: missing, unsourced };
 }
