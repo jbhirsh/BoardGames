@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { Filterable } from '../data/types';
 import { difficultyOf } from '../utils/difficulty';
 import { GaugeIcon } from './Icons';
@@ -23,14 +23,13 @@ export default function DifficultyMeta({
   /** With `bars`, for a pop-up with room: the level and score are written beside the bars, so nothing waits on a hover. */
   labelled?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
-  // A mouse over it shows the words whatever the page thinks the device can do (a phone-sized window with a mouse); a finger's tap pins them.
+  // A mouse over it shows the words whatever the page thinks the device can do (a phone-sized window with a mouse); a finger's tap shows nothing, so a tap on a phone goes to the card.
   const [hover, setHover] = useState(false);
   // Which edge the bubble hangs from: the icon's right one past the page's middle, so it never runs off the screen.
   const [end, setEnd] = useState(false);
   const box = useRef<HTMLSpanElement>(null);
   const word = useRef<HTMLSpanElement>(null);
-  // A labelled pill that would wrap onto a line of its own shrinks to its bars, the level then a hover or a tap away like a card's.
+  // A labelled pill that would wrap onto a line of its own shrinks to its bars, the level then a hover away like a card's.
   const [compact, setCompact] = useState(false);
   const full = difficultyOf(item);
   useLayoutEffect(() => {
@@ -61,15 +60,6 @@ export default function DifficultyMeta({
     };
   }, [labelled, full]);
   const still = labelled && !compact;
-  // A tap pins the words open (a hover needs a mouse); a tap elsewhere closes them.
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => {
-      if (!box.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', away);
-    return () => document.removeEventListener('pointerdown', away);
-  }, [open]);
   if (!full) return null;
   // The level alone: a score like 2.3 means little to most people, so it is left out of what is shown and read.
   const label = full.split(' · ')[0] ?? full;
@@ -83,30 +73,8 @@ export default function DifficultyMeta({
           if (e.pointerType === 'mouse') setHover(true);
           setEnd((box.current?.getBoundingClientRect().left ?? 0) > window.innerWidth / 2);
         }}
-        data-open={open || undefined}
         data-hover={hover || undefined}
-        role={still ? undefined : 'button'}
-        tabIndex={still ? undefined : 0}
-        onClick={
-          still
-            ? undefined
-            : (e) => {
-                e.stopPropagation();
-                setEnd((box.current?.getBoundingClientRect().left ?? 0) > window.innerWidth / 2);
-                setOpen(!open);
-              }
-        }
-        onKeyDown={
-          still
-            ? undefined
-            : (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  setOpen(!open);
-                }
-              }
-        }
-        className={`${metaClass} group/diff relative z-10 gap-0.5 data-open:z-30 can-hover:hover:z-30 ${still ? '' : "cursor-pointer max-sm:after:absolute max-sm:after:-inset-4 max-sm:after:content-['']"}`}
+        className={`${metaClass} group/diff relative z-10 gap-0.5 can-hover:hover:z-30`}
       >
         <span className="sr-only">
           Difficulty: {label}
@@ -115,7 +83,7 @@ export default function DifficultyMeta({
         {!still && (
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute top-full z-30 mt-1.5 ${end ? 'right-0' : 'left-0'} hidden rounded-control border border-border ${labelled ? 'bg-black/85 text-on-fill' : 'bg-surface text-text'} px-3 py-2.5 text-[14px] font-semibold whitespace-nowrap shadow-(--shadow-lg) group-data-hover/diff:block group-data-open/diff:block can-hover:group-hover/diff:block`}
+            className={`pointer-events-none absolute top-full z-30 mt-1.5 ${end ? 'right-0' : 'left-0'} hidden rounded-control border border-border ${labelled ? 'bg-black/85 text-on-fill' : 'bg-surface text-text'} px-3 py-2.5 text-[14px] font-semibold whitespace-nowrap shadow-(--shadow-lg) group-data-hover/diff:block can-hover:group-hover/diff:block`}
           >
             {label}
           </span>
