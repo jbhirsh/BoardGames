@@ -2,7 +2,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import seed from '../../test-fixtures/game-room.fixture.json';
 import type { CollectionGame } from '../../api/_db/collectionRules';
-import { gameCards, rulebookText } from '../../api/_db/schema';
+import { eq } from 'drizzle-orm';
+import { gameCards, games, rulebookText } from '../../api/_db/schema';
 import type { DraftKind } from '../../api/_lib/cardDraft';
 import type { DraftReply, WriteUpSource } from '../../api/_lib/writeUp';
 import { OWNER_COOKIE, testApi, type TestApi } from './helpers/api';
@@ -187,7 +188,19 @@ describe('generateGameCards', () => {
     });
     const res = await asOwner({ id: 'azul' });
     expect(res.errors).toEqual([]);
+    expect(res.data).toMatchObject({ generateGameCards: { kept: ['scoring'] } });
     expect((await rows()).find((r) => r[0] === 'scoring')).toEqual(['scoring', 'approved', { rules: [1] }]);
+  });
+
+  it('answers 409, saving nothing, when the game is taken off the list while Claude drafts', async () => {
+    const draftCards = await start();
+    draftCards.mockImplementation(async () => {
+      await (await api.db()).update(games).set({ status: 'removed' }).where(eq(games.id, 'azul'));
+      return reply(ANSWER);
+    });
+    const res = await asOwner({ id: 'azul' });
+    expect(res.status).toBe(409);
+    expect(await rows()).toEqual([]);
   });
 
   it('lists a part with nothing sourced in notStored and saves nothing for it', async () => {
