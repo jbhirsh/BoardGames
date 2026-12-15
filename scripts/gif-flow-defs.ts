@@ -1,0 +1,102 @@
+// The flows scripts/gif-scenarios/flow-*-{phone,desktop}.ts record: each is the same taps on both screens, so they
+// are written once here, and a scenario file names its flow and its screen (`flowFor('score', 'phone')`).
+import { flow, toGame, type Pick, type Step, SCREENS } from './gif-flow.ts';
+import type { Scenario } from './gif-types.ts';
+
+type Def = { steps: Step[]; end: Pick[] };
+
+/** The home page's cards view, which the old page calls the grid view. */
+const showCards: Step = {
+  tap: [(p) => p.getByRole('button', { name: 'Show as cards' }), (p) => p.getByRole('button', { name: 'Grid view' })],
+};
+
+/** A game's Setup, by the player count on the old page or the Setup button on the new one. */
+const openSetup: Step = {
+  tap: [
+    (p) => p.getByRole('button', { name: '4', exact: true }),
+    (p) => p.getByRole('button', { name: 'Setup', exact: true }),
+  ],
+};
+
+const comingSoon: Pick = (p) => p.getByRole('region', { name: 'Coming Soon' });
+
+const FLOWS = {
+  // Taboo's team score pad.
+  score: {
+    steps: [
+      ...toGame('Taboo'),
+      { tap: [(p) => p.getByRole('link', { name: 'Score', exact: true })] },
+      { tap: [(p) => p.getByRole('button', { name: 'Start', exact: true })] },
+    ],
+    end: [(p) => p.getByRole('button', { name: 'Start the timer' }), (p) => p.getByRole('heading', { name: /Team 1/ })],
+  },
+  // The table timer, through who goes first.
+  timer: {
+    steps: [
+      ...toGame('Poetry for Neanderthals'),
+      openSetup,
+      { tap: [(p) => p.getByRole('link', { name: /Pick a player/ })] },
+      { tap: [(p) => p.getByRole('button', { name: 'Spin' })] },
+      { tap: [(p) => p.getByRole('link', { name: 'Start the timer' })] },
+    ],
+    end: [(p) => p.getByRole('button', { name: 'Start' })],
+  },
+  // The Card Deck's games: open it, pick a game, say how many are playing, open its Setup.
+  'card-deck': {
+    steps: [
+      ...toGame('Card Deck'),
+      { tap: [(p) => p.getByRole('link', { name: /^Hearts/ })] },
+      {
+        tap: [
+          (p) =>
+            p.getByRole('dialog', { name: 'How many are playing?' }).getByRole('button', { name: '4', exact: true }),
+        ],
+      },
+      { tap: [(p) => p.getByRole('button', { name: 'Setup' })] },
+    ],
+    end: [(p) => p.getByRole('group', { name: 'Players' }).getByRole('button', { name: '4', exact: true })],
+  },
+  // Hogwarts Battle's game picker.
+  hogwarts: {
+    steps: [
+      ...toGame('Hogwarts Battle'),
+      {
+        tap: [
+          (p) => p.getByRole('button', { name: 'Setup', exact: true }),
+          (p) => p.getByRole('button', { name: '4', exact: true }),
+        ],
+      },
+      { tap: [(p) => p.getByRole('button', { name: /^Game 2/ })] },
+    ],
+    end: [(p) => p.getByRole('region', { name: /^Setup for / })],
+  },
+  // Paging a Coming Soon card to the game inside it.
+  addons: {
+    steps: [showCards, { tap: [(p) => comingSoon(p).getByRole('button', { name: /^Next: / })] }],
+    end: [(p) => comingSoon(p).getByRole('heading', { level: 3, name: /Dunwich Horror/ })],
+  },
+  // A game's awards.
+  awards: {
+    steps: [showCards, { tap: [(p) => p.getByRole('button', { name: /, show which$/ })] }],
+    end: [(p) => p.getByRole('group', { name: /: \d+ awards?$/ })],
+  },
+  // The cards, then a game opening.
+  collection: {
+    steps: [
+      showCards,
+      { tap: [(p) => p.getByRole('button', { name: /^More about / }), (p) => p.locator('.game-card p')] },
+    ],
+    end: [(p) => p.getByRole('dialog'), (p) => p.getByRole('button', { name: /^Less about / })],
+  },
+  // Catan's setup card.
+  setup: {
+    steps: [...toGame('Catan'), openSetup],
+    end: [(p) => p.getByRole('region', { name: 'Setup for Catan' })],
+  },
+} satisfies Record<string, Def>;
+
+/** The scenario for a flow on a screen. */
+export function flowFor(name: keyof typeof FLOWS, screen: keyof typeof SCREENS): Scenario {
+  const { steps, end } = FLOWS[name];
+  return flow(name, screen, steps, end);
+}
