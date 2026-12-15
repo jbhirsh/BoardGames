@@ -1776,7 +1776,15 @@ async function cardsReview(page: Page, calculator: unknown, open?: string) {
   await sheet.getByRole('button', { name: 'Review', exact: true }).click();
   const review = page.getByRole('dialog', { name: 'Review cards for Lost Cities' });
   await expect(review).toBeVisible();
-  if (open) await review.getByRole('button', { name: new RegExp(`^${open}`) }).click();
+  if (open) {
+    // The part's own heading button: the first whose words begin with `open` (Approve and Discard begin otherwise).
+    for (const button of await review.getByRole('button').all()) {
+      if ((await button.innerText()).trim().startsWith(open)) {
+        await button.click();
+        break;
+      }
+    }
+  }
   await settle(page);
 }
 
