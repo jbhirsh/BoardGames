@@ -340,6 +340,16 @@ const openArtSheet = async (page: Page, game = 'Faraway') => {
   await expect(page.getByRole('dialog', { name: 'Box art' })).toBeVisible();
 };
 
+/** Opens the Add picker on Faraway's editions, its Box art sheet, and the second printing; returns the framing preview. */
+const openFarawayPreview = async (page: Page) => {
+  await openAddPicker(page, EDITIONS);
+  await openArtSheet(page);
+  await page.getByRole('radio', { name: 'Faraway, second printing (2022)' }).check();
+  const preview = page.getByRole('slider', { name: 'Frame the box art for Faraway' });
+  await expect(preview.getByRole('presentation')).toBeVisible();
+  return preview;
+};
+
 /** The owner's box art picker in every state. */
 group('BOX_ART_PICKER', [
   {
@@ -363,11 +373,7 @@ group('BOX_ART_PICKER', [
   {
     name: 'box-art-picker-framing',
     open: async (page) => {
-      await openAddPicker(page, EDITIONS);
-      await openArtSheet(page);
-      await page.getByRole('radio', { name: 'Faraway, second printing (2022)' }).check();
-      const preview = page.getByRole('slider', { name: 'Frame the box art for Faraway' });
-      await expect(preview.getByRole('presentation')).toBeVisible();
+      const preview = await openFarawayPreview(page);
       await page.getByRole('button', { name: 'Zoom in' }).click();
       await preview.press('ArrowDown');
       await preview.scrollIntoViewIfNeeded();
@@ -377,11 +383,7 @@ group('BOX_ART_PICKER', [
     // Zoomed out past filling: the whole cover inside the square, its border showing.
     name: 'box-art-picker-whole-cover',
     open: async (page) => {
-      await openAddPicker(page, EDITIONS);
-      await openArtSheet(page);
-      await page.getByRole('radio', { name: 'Faraway, second printing (2022)' }).check();
-      const preview = page.getByRole('slider', { name: 'Frame the box art for Faraway' });
-      await expect(preview.getByRole('presentation')).toBeVisible();
+      const preview = await openFarawayPreview(page);
       const out = page.getByRole('button', { name: 'Zoom out' });
       while (await out.isEnabled()) await out.click();
       await preview.scrollIntoViewIfNeeded();
@@ -1060,14 +1062,7 @@ group('GAMES_STATES', [
     // The BoardGameGeek sheet with every game the name matches.
     name: 'wishlist-owner-edit-picker',
     open: async (page) => {
-      await answer(page, 'PreviewGame', {
-        previewGame: { outcome: 'AMBIGUOUS', details: null, matches: [MATCH(2007), MATCH(2026)] },
-      });
-      const sheet = await ownerEdit(page);
-      await sheet.getByRole('button', { name: /^BoardGameGeek/ }).click();
-      // The sheet searches the name as it opens.
-      const link = page.getByRole('dialog', { name: 'BoardGameGeek' });
-      await expect(link.getByRole('button', { name: /^Use / })).toHaveCount(2);
+      await openBggSheet(page);
     },
   },
   {
@@ -1075,16 +1070,10 @@ group('GAMES_STATES', [
     name: 'wishlist-owner-edit-link-error',
     open: async (page) => {
       // The name's own search, which the sheet makes as it opens, lists the game; the id typed over it has none.
-      await answer(page, 'PreviewGame', {
-        previewGame: { outcome: 'AMBIGUOUS', details: null, matches: [MATCH(2007), MATCH(2026)] },
-      });
       await answer(page, 'PreviewBggId', {
         previewBggId: { outcome: 'NO_MATCH', details: null, matches: null },
       });
-      const sheet = await ownerEdit(page);
-      await sheet.getByRole('button', { name: /^BoardGameGeek/ }).click();
-      const link = page.getByRole('dialog', { name: 'BoardGameGeek' });
-      await expect(link.getByRole('button', { name: /^Use / })).toHaveCount(2);
+      const link = await openBggSheet(page);
       await link.getByRole('searchbox').or(link.getByRole('textbox')).first().fill('999999999');
       await link.getByRole('searchbox').press('Enter');
       await expect(page.getByRole('alert')).toBeVisible();
@@ -1285,6 +1274,19 @@ const FILL_IN_RUN = {
   url: 'https://github.com/jbhirsh/BoardGames/actions/runs/101',
   jobs: [],
 };
+
+/** The owner's edit sheet's BoardGameGeek sheet, its name search listing two games; returns the sheet. */
+async function openBggSheet(page: Page) {
+  await answer(page, 'PreviewGame', {
+    previewGame: { outcome: 'AMBIGUOUS', details: null, matches: [MATCH(2007), MATCH(2026)] },
+  });
+  const sheet = await ownerEdit(page);
+  await sheet.getByRole('button', { name: /^BoardGameGeek/ }).click();
+  // The sheet searches the name as it opens.
+  const link = page.getByRole('dialog', { name: 'BoardGameGeek' });
+  await expect(link.getByRole('button', { name: /^Use / })).toHaveCount(2);
+  return link;
+}
 
 /** The owner, signed in, with the edit sheet open on the first wishlist game (#456). */
 async function ownerEdit(page: Page) {
