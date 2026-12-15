@@ -63,8 +63,12 @@ test('Generate drafts the cards, opens the review sheet, and the row then says a
   // The drafts are the review sheet's, folded to a name and one line each.
   await expect(review(page)).toBeVisible();
   await expect(review(page).getByText('Draft. Only you see it until you approve.')).toBeVisible();
-  await expect(review(page).getByRole('button', { name: /^Setup/ })).toContainText('3 steps');
-  await expect(review(page).getByRole('button', { name: /^Scoring Rules/ })).toContainText('2 rules, 1 left out');
+  await expect(review(page).getByRole('button', { name: /^Setup/ })).toContainText(
+    'Written: 3 steps, all quotes found',
+  );
+  await expect(review(page).getByRole('button', { name: /^Scoring Rules/ })).toContainText(
+    'Written: 2 rules, 1 quote not found',
+  );
   await expect(review(page).getByRole('button', { name: /^Score Calculator/ })).toContainText(
     'Score sheet, 2 categories',
   );
@@ -154,7 +158,7 @@ test('Discard drops one part, and Discard all the rest, which closes the sheet t
   const discarding = nextOperation(page, 'DiscardGameCard');
   await review(page).getByRole('button', { name: 'Discard setup' }).click();
   expect(await discarding).toEqual({ id: ID, kind: 'setup' });
-  await expect(review(page).getByRole('button', { name: /^Setup/ })).toContainText('Nothing drafted');
+  await expect(review(page).getByRole('button', { name: /^Setup/ })).toContainText('Not written');
   await expect(review(page).getByRole('button', { name: /^Setup/ })).toBeDisabled();
 
   await review(page).getByRole('button', { name: 'Discard all' }).click();
@@ -244,15 +248,20 @@ test('the review sheet previews a score calculator of each type the card can cho
   await sheet(page).getByRole('button', { name: 'Review', exact: true }).click();
   const calculator = review(page).getByRole('button', { name: /^Score Calculator/ });
   await calculator.click();
-  await expect(review(page).getByText('Ends at 50')).toBeVisible();
-  await expect(review(page).getByText('The highest total wins')).toBeVisible();
+  // The inputs it is given, each from the scoring rules (with its page) or typed in by the players.
+  const inputs = review(page).getByRole('list').filter({ hasText: 'Ends at 50' });
+  await expect(inputs.getByRole('listitem').filter({ hasText: 'Ends at 50' })).toContainText('From the scoring rules');
+  await expect(inputs.getByRole('listitem').filter({ hasText: 'The highest total wins' })).toBeVisible();
+  await expect(inputs.getByRole('listitem').filter({ hasText: 'Players’ names' })).toContainText(
+    'Typed in by the players',
+  );
   await expect(calculator).toContainText('Scoreboard, a total over rounds');
   await page.reload();
 
-  for (const [card, summary, line] of [
-    [SHEET, 'Score sheet, 2 categories', '2 unused food = 1 pt, worked out'],
-    [TEAMS, 'Two teams, a turn at a time', 'A turn is 45 seconds'],
-    [NONE, 'No calculator, rules card only', NONE.why],
+  for (const [card, summary, line, said] of [
+    [SHEET, 'Score sheet, 2 categories', 'Unused food', '2 unused food = 1 pt, worked out from the rules'],
+    [TEAMS, 'Two teams, a turn at a time', 'A turn lasts 45 seconds', 'From the scoring rules'],
+    [NONE, 'No calculator, rules card only', NONE.why, NONE.why],
   ] as const) {
     stored.cards = threeParts(card, 'draft');
     await page.getByRole('button', { name: `Edit ${GAME}` }).click();
@@ -261,8 +270,33 @@ test('the review sheet previews a score calculator of each type the card can cho
     await expect(part).toContainText(summary);
     await part.click();
     await expect(review(page).getByText(line)).toBeVisible();
+    await expect(review(page).getByText(said)).toBeVisible();
+    // Only a calculator the players can use is previewed live; a game with none says why.
+    await expect(review(page).getByRole('group', { name: 'Live preview' })).toHaveCount(card === NONE ? 0 : 1);
     await page.reload();
   }
+});
+
+test('the live preview plays the calculator on sample players and never touches the saved game', async ({ page }) => {
+  await open(page, { cards: threeParts(SCOREBOARD, 'draft') });
+  const saved = JSON.stringify({ names: ['Ana', 'Ben'], rounds: [[1, 2]], started: true });
+  await page.evaluate((value) => localStorage.setItem('gameroom:score:card:preview', value), saved);
+  await sheet(page).getByRole('button', { name: 'Review', exact: true }).click();
+  await review(page)
+    .getByRole('button', { name: /^Score Calculator/ })
+    .click();
+  const preview = review(page).getByRole('group', { name: 'Live preview' });
+  await expect(preview).toBeVisible();
+  await expect(preview.getByRole('textbox', { name: 'Player 1 name' })).toHaveValue('Player 1');
+  await preview.getByRole('button', { name: 'Start' }).click();
+  await preview.getByRole('spinbutton', { name: 'Player 1' }).fill('30');
+  await preview.getByRole('spinbutton', { name: 'Player 2' }).fill('20');
+  await preview.getByRole('button', { name: 'Add round 1' }).click();
+  await expect(preview.getByRole('table')).toBeVisible();
+  // It has a height of its own: it scrolls inside the sheet rather than growing past it.
+  expect((await preview.boundingBox())?.height).toBeLessThanOrEqual(384);
+  expect(await page.evaluate(() => localStorage.getItem('gameroom:score:card:preview'))).toBe(saved);
+  expect(await page.evaluate(() => localStorage.getItem('gameroom:score:card:lost-cities'))).toBeNull();
 });
 
 // A game with no card written in code, and no score pad: the pages draw it from what the owner approved.
