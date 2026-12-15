@@ -52,7 +52,7 @@ function filterItems<T extends Filterable>(items: T[], state: FilterState, group
 }
 
 /** Whether a game's name, description, suggester or a game inside it holds the lower-case text. A friend's suggestion is also found by who suggested it. */
-export function mentions(g: Filterable, q: string): boolean {
+function mentions(g: Filterable, q: string): boolean {
   return (
     g.name.toLowerCase().includes(q) ||
     g.desc.toLowerCase().includes(q) ||

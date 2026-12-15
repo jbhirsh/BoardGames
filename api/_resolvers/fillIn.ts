@@ -43,7 +43,7 @@ import { ApiError } from './errors.js';
 import { writeUpGame } from './writeUps.js';
 
 /** Where a run, or one of its jobs, stands. */
-export type RunState = 'running' | 'succeeded' | 'failed';
+type RunState = 'running' | 'succeeded' | 'failed';
 
 /** What the owner's tap asks for: a search (the default), the publish after Approve, or only Suggest more. */
 export interface RunOptions {

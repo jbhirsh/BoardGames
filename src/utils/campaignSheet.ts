@@ -112,7 +112,7 @@ export const earnedXp = (c: Campaign): number => c.floors.reduce((total, f, i) =
 
 export const spendableXp = (c: Campaign): number => earnedXp(c) - spentXp(c);
 
-export const defeatsTotal = (c: Campaign): number => c.floors.reduce((total, f) => total + f.defeats, 0);
+const defeatsTotal = (c: Campaign): number => c.floors.reduce((total, f) => total + f.defeats, 0);
 
 /** The campaign score so far: floor scores, minus 3 a defeat (p. 20), plus the difficulty's XP once every floor is done. */
 export function campaignScore(c: Campaign): number {
