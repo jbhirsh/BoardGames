@@ -28,6 +28,17 @@ const BOARD = {
   negatives: false,
   source: SRC,
 };
+const SHEET = {
+  type: 'sheet',
+  direction: 'high',
+  categories: [
+    { id: 'eggs', label: 'Eggs', rate: { count: 1, points: 1 }, ...SRC, page: 8 },
+    { id: 'tuck', label: 'Tucked cards', rate: { count: 1, points: 1 }, ...SRC, page: 8 },
+    { id: 'bonus', label: 'Bonus cards', rate: null, ...SRC, page: 9 },
+  ],
+};
+const TEAMS = { type: 'teams', target: null, turnSeconds: 45, source: SRC };
+const NONE = { type: 'none', why: 'A co-op: you win or lose together.', source: null };
 const CUSTOM = { type: 'needs-custom', reason: 'Scores multiply per color.', source: SRC };
 
 const owner = (kind: CardKind, status: 'draft' | 'approved', body: object | string): OwnerCard => {
@@ -132,6 +143,53 @@ describe('the line over the parts', () => {
 });
 
 describe('the Score Calculator part', () => {
+  it('previews a scoreboard live, then lists what it is given and where each value comes from', () => {
+    const sheet = review(all(BOARD));
+    open(sheet, 'Score Calculator');
+    const calc = part(sheet, 'Score Calculator');
+    expect(within(calc).getByRole('heading', { name: 'Live preview' })).toBeVisible();
+    const preview = within(calc).getByRole('group', { name: 'Live preview' });
+    fireEvent.click(within(preview).getByRole('button', { name: 'Start' }));
+    expect(within(preview).getAllByRole('spinbutton').length).toBe(2);
+    expect(within(calc).getByRole('heading', { name: 'Inputs' })).toBeVisible();
+    const item = within(calc).getByText('Ends at 15').closest('li')!;
+    expect(within(item).getByText('From the scoring rules')).toBeInTheDocument();
+    expect(within(item).getByText('p.6')).toBeInTheDocument();
+    const typed = within(calc).getByText('Players’ names').closest('li')!;
+    expect(within(typed).getByText('Typed in by the players')).toBeInTheDocument();
+    expect(within(typed).queryByText(/^p\./)).not.toBeInTheDocument();
+    expect(localStorage.length).toBe(0);
+  });
+
+  it('lists a score sheet’s categories, a rate worked out in the singular', () => {
+    const sheet = review(all(SHEET));
+    open(sheet, 'Score Calculator');
+    const calc = part(sheet, 'Score Calculator');
+    expect(within(calc).getByText('1 egg = 1 pt, worked out from the rules')).toBeInTheDocument();
+    expect(within(calc).getByText('1 tucked card = 1 pt, worked out from the rules')).toBeInTheDocument();
+    const bonus = within(calc).getByText('Bonus cards').closest('li')!;
+    expect(within(bonus).getByText('Typed in by the players')).toBeInTheDocument();
+    expect(within(bonus).getByText('p.9')).toBeInTheDocument();
+    expect(within(calc).getByRole('group', { name: 'Live preview' })).toBeVisible();
+  });
+
+  it('previews two teams and gives the turn from the rules', () => {
+    const sheet = review(all(TEAMS));
+    open(sheet, 'Score Calculator');
+    const calc = part(sheet, 'Score Calculator');
+    expect(within(calc).getByRole('button', { name: 'Start' })).toBeVisible();
+    expect(within(calc).getByText('A turn lasts 45 seconds')).toBeVisible();
+  });
+
+  it('has no preview or inputs for a game with no calculator, only why', () => {
+    const sheet = review(all(NONE));
+    open(sheet, 'Score Calculator');
+    const calc = part(sheet, 'Score Calculator');
+    expect(within(calc).getByText('A co-op: you win or lose together.')).toBeVisible();
+    expect(within(calc).queryByRole('group', { name: 'Live preview' })).not.toBeInTheDocument();
+    expect(within(calc).queryByRole('heading', { name: 'Inputs' })).not.toBeInTheDocument();
+  });
+
   it('says a custom calculator is needed in its line and gives the reason and the Open issue link beneath', () => {
     const sheet = review(all(CUSTOM));
     const calc = part(sheet, 'Score Calculator');

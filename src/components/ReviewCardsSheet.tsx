@@ -9,14 +9,14 @@ import {
 } from '../data/gameCards';
 import { codeHasPart } from '../data/codeCards';
 import { useConfirm } from './ConfirmSheet';
-import { PART_NAMES, partStatus, scoreboardFacts, type PartStatus } from '../utils/cardsRow';
+import { calculatorInputs, PART_NAMES, partStatus, type PartStatus } from '../utils/cardsRow';
 import CalculatorNote from './CalculatorNote';
+import CalculatorPreview from './CalculatorPreview';
 import { statusAlert, statusCheck, statusDiamond, statusDot } from './editRowParts';
 import { ChevronIcon, CheckIcon } from './Icons';
 import Notice from './Notice';
 import SheetFrame from './SheetFrame';
 import StatusLine from './StatusLine';
-import { rateNote } from '../utils/generatedPads';
 import { tapTargetClass } from './sharedClasses';
 
 const MARKS: Record<NonNullable<PartStatus['mark']>, ReactNode> = {
@@ -114,7 +114,15 @@ function ScoringBody({ card }: { card: ScoringJson }) {
   );
 }
 
-/** What the Score Calculator would be, in a few lines (a preview, not the playable one: that keeps its own saved game). */
+const headingClass = 'text-[14px] leading-5 font-semibold text-text';
+const hintClass = 'text-[12px] leading-4 text-text2';
+
+/**
+ * What the Score Calculator would be: for a playable type, the calculator
+ * itself running on sample players (a preview that keeps nothing) and the
+ * inputs it is given, each saying whether the scoring rules give its value or
+ * the players type it; for a game with none, why, as the page shows it.
+ */
 function CalculatorBody({
   card,
   name,
@@ -130,35 +138,33 @@ function CalculatorBody({
         <CalculatorNote game={name} calculator={card} ruleLines={ruleLines} />
       </div>
     );
-  const facts =
-    card.type === 'scoreboard'
-      ? scoreboardFacts(card)
-      : card.type === 'teams'
-        ? [
-            'Two teams, a turn at a time, with the table timer',
-            ...(card.turnSeconds === null ? [] : [`A turn is ${card.turnSeconds} seconds`]),
-          ]
-        : [];
   return (
-    <ul>
-      {facts.map((f) => (
-        <li key={f} className={lineClass}>
-          {f}
-        </li>
-      ))}
-      {card.type === 'sheet' &&
-        card.categories.map((c) => (
-          <li key={c.id} className={lineClass}>
-            <span className="min-w-0 flex-1">
-              {c.label}
-              <span className={noteClass}>
-                {c.rate ? `${rateNote({ ...c, rate: c.rate })}, worked out` : 'Typed in'}
+    <>
+      <div className="flex flex-col gap-3 px-4 py-3">
+        <div>
+          <h3 className={headingClass}>Live preview</h3>
+          <p className={hintClass}>Try it with sample players. Nothing here is saved.</p>
+        </div>
+        <CalculatorPreview card={card} name={name} />
+      </div>
+      <div className="border-t border-border">
+        <div className="px-4 py-3">
+          <h3 className={headingClass}>Inputs</h3>
+          <p className={hintClass}>What the calculator is given, and whether the scoring rules give each value.</p>
+        </div>
+        <ul>
+          {calculatorInputs(card).map((input) => (
+            <li key={input.text} className={lineClass}>
+              <span className="min-w-0 flex-1">
+                {input.text}
+                <span className={noteClass}>{input.note}</span>
               </span>
-            </span>
-            <Chip page={c.page} />
-          </li>
-        ))}
-    </ul>
+              {input.page !== null && <Chip page={input.page} />}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </>
   );
 }
 

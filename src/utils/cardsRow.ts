@@ -3,10 +3,12 @@
 import {
   CARD_KINDS,
   type CalculatorJson,
+  type PlayableCalculator,
   type CardKind,
   type ScoringJson,
   type SetupCardJson,
 } from '../data/gameCards';
+import { rateNote } from './generatedPads';
 
 /** One saved part, as these helpers need it. */
 export interface PartView {
@@ -111,17 +113,68 @@ export function partStatus(kind: CardKind, part: PartView | undefined, left: num
   };
 }
 
-/** What a scoreboard card sets, one fact a line, for its preview. */
-export function scoreboardFacts(card: Extract<CalculatorJson, { type: 'scoreboard' }>): string[] {
-  const facts = [
-    card.rounds !== null
-      ? `Ends after ${plural(card.rounds, 'round')}`
-      : card.target !== null
-        ? `Ends at ${card.target}`
-        : 'Has no end of its own',
-    card.direction === 'low' ? 'The lowest total wins' : 'The highest total wins',
+/** One value a calculator is given: what it is, where it comes from, and the rulebook page that says so. */
+export interface CalcInput {
+  text: string;
+  /** Whether the scoring rules give the value, or the players type it. */
+  fromRules: boolean;
+  note: string;
+  /** The page the rulebook says it on, for a value the card holds. */
+  page: number | null;
+}
+
+const FROM_RULES = 'From the scoring rules';
+const TYPED = 'Typed in by the players';
+
+const given = (text: string, page: number | null, note = FROM_RULES): CalcInput => ({
+  text,
+  fromRules: true,
+  note,
+  page,
+});
+const typed = (text: string): CalcInput => ({ text, fromRules: false, note: TYPED, page: null });
+
+/**
+ * What a playable calculator is given, a line each, for the review sheet's
+ * Inputs: the values the card holds from the scoring rules (a scoreboard's
+ * end, who wins and start, a score sheet's categories, a team game's turn)
+ * and what the players type in, so the owner sees what is worked out and what
+ * is left to the table.
+ */
+export function calculatorInputs(card: PlayableCalculator): CalcInput[] {
+  if (card.type === 'scoreboard') {
+    const { page } = card.source;
+    return [
+      given(
+        card.rounds !== null
+          ? `Ends after ${plural(card.rounds, 'round')}`
+          : card.target !== null
+            ? `Ends at ${card.target}`
+            : 'Has no end of its own',
+        page,
+      ),
+      given(card.direction === 'low' ? 'The lowest total wins' : 'The highest total wins', page),
+      given(`Everyone starts at ${card.start}`, page),
+      given(card.negatives ? 'A round can score below zero' : 'A round cannot score below zero', page),
+      typed('Players’ names'),
+      typed('Each player’s score, every round'),
+    ];
+  }
+  if (card.type === 'sheet')
+    return [
+      ...card.categories.map((c): CalcInput =>
+        c.rate
+          ? given(c.label, c.page, `${rateNote({ ...c, rate: c.rate })}, worked out from the rules`)
+          : { text: c.label, fromRules: false, note: TYPED, page: c.page },
+      ),
+      given(card.direction === 'low' ? 'The lowest total wins' : 'The highest total wins', null),
+      typed('Players’ names'),
+    ];
+  return [
+    card.turnSeconds === null
+      ? { text: 'A turn lasts a minute', fromRules: false, note: 'Not in the scoring rules, so a minute', page: null }
+      : given(`A turn lasts ${plural(card.turnSeconds, 'second')}`, card.source.page),
+    typed('Teams’ names'),
+    typed('Points each turn'),
   ];
-  if (card.start !== 0) facts.push(`Everyone starts at ${card.start}`);
-  if (card.negatives) facts.push('A round can score below zero');
-  return facts;
 }
