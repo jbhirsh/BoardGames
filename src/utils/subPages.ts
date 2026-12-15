@@ -1,3 +1,4 @@
+import { isPlayable, type GameCards } from '../data/gameCards';
 import type { CollectionAnswer, Game } from '../data/types';
 import { scorePadFor } from '../data/scoreCalculators';
 import { timerPreset } from '../data/timers';
@@ -31,11 +32,21 @@ export function opensRulesPage(slug: string | undefined, games: CollectionAnswer
 
 /**
  * /score/:slug/:part?: a game with a pad, or a game inside it with one of
- * its own. Decided from the pads alone (data/scoreCalculators.ts, by slug),
- * so a pad opens with no games query answer at all.
+ * its own. A pad written in code (data/scoreCalculators.ts, by slug) opens
+ * with no games query answer at all. Given the answer (`games`), a game with
+ * no pad in code opens too when the owner approved a playable Score
+ * Calculator for it (data/gameCards.ts), and, until the collection is in,
+ * any slug may be one, so the page opens and waits for it, as /rules does.
  */
-export function opensScorePad(slug: string | undefined, part: string | undefined): boolean {
-  return scorePadFor(slug, part) !== undefined;
+export function opensScorePad(
+  slug: string | undefined,
+  part: string | undefined,
+  games?: Pick<CollectionAnswer, 'collectionStatus'> & { cards?: ReadonlyMap<string, GameCards> },
+): boolean {
+  if (scorePadFor(slug, part) !== undefined) return true;
+  if (!games || part !== undefined || slug === undefined) return false;
+  if (games.collectionStatus !== 'loaded') return true;
+  return isPlayable(games.cards?.get(slug)?.calculator);
 }
 
 /**

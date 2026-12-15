@@ -1,4 +1,5 @@
 import { useParams } from 'react-router';
+import { isPlayable, ruleLinesOf, seatsOf, teamRulesOf } from '../data/gameCards';
 import { useGames } from '../context/useGames';
 import {
   CARD_GAMES,
@@ -20,6 +21,8 @@ import TeamPad from './TeamPad';
 import TokenPad from './TokenPad';
 import CampaignSheetPad from './CampaignSheetPad';
 import CategoryPad from './CategoryPad';
+import ScoreboardPad from './ScoreboardPad';
+import SheetPad from './SheetPad';
 
 /** The game a pad scores, as the pads themselves know it, for a header with no answer to name it. */
 const OWN_PADS: Record<Exclude<ScorePad['kind'], 'rounds' | 'tokens' | 'teams' | 'categories' | 'campaign'>, string> = {
@@ -69,7 +72,7 @@ export default function ScoreCalculatorPage() {
   const { slug = '', part } = useParams<{ slug: string; part?: string }>();
   const games = useGames();
   // Asked as PageFrame asks it, so a not-found page is never drawn in its frame.
-  if (!opensScorePad(slug, part)) {
+  if (!opensScorePad(slug, part, games)) {
     return (
       <NotFoundPage
         title="No score calculator"
@@ -79,24 +82,38 @@ export default function ScoreCalculatorPage() {
   }
   const game = findGame(games, slug);
   const sub = game?.subgames?.find((s) => s.slug === part);
-  const pad = scorePadFor(slug, part)!;
+  const pad = scorePadFor(slug, part);
+  // No pad in code: the Score Calculator the owner approved for the game (waiting for the answer, while it is out).
+  const cards = games.cards?.get(slug);
+  const stored = pad === undefined && isPlayable(cards?.calculator) ? cards.calculator : undefined;
+  const seats = seatsOf(cards?.setup);
+  const ruleLines = cards?.scoring ? ruleLinesOf(cards.scoring) : [];
 
   return (
     <ScorePadFrame
-      name={sub?.name ?? game?.name ?? padName(pad)}
+      name={sub?.name ?? game?.name ?? (pad ? padName(pad) : '')}
       art={game}
       loading={!game && games.collectionStatus === 'loading'}
     >
-      {pad.kind === 'seven-wonders' && <SevenWondersPad />}
-      {pad.kind === 'ticket-to-ride' && <TicketToRidePad />}
-      {pad.kind === 'dominion' && <DominionPad />}
+      {stored?.type === 'scoreboard' && (
+        <ScoreboardPad key={slug} slug={slug} rules={stored} seats={seats} ruleLines={ruleLines} />
+      )}
+      {stored?.type === 'sheet' && (
+        <SheetPad key={slug} slug={slug} rules={stored} seats={seats} ruleLines={ruleLines} />
+      )}
+      {stored?.type === 'teams' && (
+        <TeamPad key={slug} game={slug} stored={teamRulesOf(stored, game?.name ?? slug, ruleLines)} />
+      )}
+      {pad?.kind === 'seven-wonders' && <SevenWondersPad />}
+      {pad?.kind === 'ticket-to-ride' && <TicketToRidePad />}
+      {pad?.kind === 'dominion' && <DominionPad />}
       {/* Keyed: Back from Golf to Hearts is the same route, and must not
           carry Golf's table (and save it as Hearts'). */}
-      {pad.kind === 'rounds' && <RoundScorePad key={pad.game} game={pad.game} />}
-      {pad.kind === 'tokens' && <TokenPad key={pad.game} game={pad.game} />}
-      {pad.kind === 'categories' && <CategoryPad key={pad.game} game={pad.game} />}
-      {pad.kind === 'campaign' && <CampaignSheetPad key={pad.game} game={pad.game} />}
-      {pad.kind === 'teams' && <TeamPad key={pad.game} game={pad.game} />}
+      {pad?.kind === 'rounds' && <RoundScorePad key={pad.game} game={pad.game} />}
+      {pad?.kind === 'tokens' && <TokenPad key={pad.game} game={pad.game} />}
+      {pad?.kind === 'categories' && <CategoryPad key={pad.game} game={pad.game} />}
+      {pad?.kind === 'campaign' && <CampaignSheetPad key={pad.game} game={pad.game} />}
+      {pad?.kind === 'teams' && <TeamPad key={pad.game} game={pad.game} />}
     </ScorePadFrame>
   );
 }

@@ -60,8 +60,9 @@ function useTicks(slug: string, card: SetupCard | undefined) {
  * is the card's alone: the filter keeps its own. Every hook is called
  * whether or not the game has a card.
  */
-export function useSetupCard(slug: string, filterPlayers: number): SetupCardState | null {
-  const card = setupCardFor(slug);
+export function useSetupCard(slug: string, filterPlayers: number, stored?: SetupCard): SetupCardState | null {
+  // A card written in code wins over the one the owner approved (data/gameCards.ts).
+  const card = setupCardFor(slug) ?? stored;
   const [saved, setSaved] = useTicks(slug, card);
   // null until the visitor opens or closes the card: a card that asks (Catan's) then opens by itself while no count is known.
   const [openChoice, setOpen] = useState<boolean | null>(null);

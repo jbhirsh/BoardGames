@@ -1,0 +1,138 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest';
+import fc from 'fast-check';
+import { boardStanding, categoryPoints, readBoardSave, sheetTotals } from '../utils/generatedPads';
+import type { CalculatorJson } from '../data/gameCards';
+import { opensScorePad } from '../utils/subPages';
+import { readCards } from '../data/gameCards';
+
+const SRC = { book: 1, page: 1, quote: 'q' };
+type Board = Extract<CalculatorJson, { type: 'scoreboard' }>;
+const board = (over: Partial<Board> = {}): Board => ({
+  type: 'scoreboard',
+  target: null,
+  rounds: null,
+  direction: 'high',
+  start: 0,
+  negatives: false,
+  source: SRC,
+  ...over,
+});
+
+describe('boardStanding', () => {
+  it('ends at the target, crowning the best total', () => {
+    const s = boardStanding(
+      board({ target: 10 }),
+      [
+        [4, 3],
+        [7, 2],
+      ],
+      2,
+    );
+    expect(s).toEqual({ totals: [11, 5], over: true, leaders: [0] });
+    expect(boardStanding(board({ target: 10 }), [[4, 3]], 2).over).toBe(false);
+  });
+
+  it('ends after its set rounds, and the lowest wins where the card says low', () => {
+    const rules = board({ rounds: 2, direction: 'low' });
+    expect(boardStanding(rules, [[4, 3]], 2).over).toBe(false);
+    expect(
+      boardStanding(
+        rules,
+        [
+          [4, 3],
+          [1, 2],
+        ],
+        2,
+      ),
+    ).toEqual({ totals: [5, 5], over: true, leaders: [0, 1] });
+  });
+
+  it('counts down from the start to the target', () => {
+    const rules = board({ start: 50, target: 0 });
+    expect(boardStanding(rules, [[-20, -10]], 2)).toEqual({ totals: [30, 40], over: false, leaders: [1] });
+    expect(
+      boardStanding(
+        rules,
+        [
+          [-20, -10],
+          [-30, 0],
+        ],
+        2,
+      ).over,
+    ).toBe(true);
+  });
+
+  it('never ends by itself with no target and no rounds', () => {
+    expect(boardStanding(board(), [[1, 2]], 2).over).toBe(false);
+  });
+
+  it('has totals of the start plus the rounds, for any rounds', () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.array(fc.integer({ min: -50, max: 50 }), { minLength: 3, maxLength: 3 })),
+        fc.integer({ min: -9, max: 9 }),
+        (rounds, start) => {
+          const { totals, leaders } = boardStanding(board({ start }), rounds, 3);
+          totals.forEach((t, i) => expect(t).toBe(start + rounds.reduce((a, r) => a + r[i], 0)));
+          for (const i of leaders) expect(totals[i]).toBe(Math.max(...totals));
+        },
+      ),
+    );
+  });
+});
+
+describe('score sheet points', () => {
+  const rate = { id: 'f', label: 'Food', rate: { count: 2, points: 1 }, ...SRC };
+  it('turns a count into points by its rate, in whole groups', () => {
+    expect(categoryPoints(rate, '5')).toBe(2);
+    expect(categoryPoints(rate, '')).toBe(0);
+    expect(categoryPoints({ ...rate, rate: null }, '7')).toBe(7);
+    const sheet = {
+      type: 'sheet' as const,
+      direction: 'high' as const,
+      categories: [rate, { ...rate, id: 'b', rate: null }],
+    };
+    expect(sheetTotals(sheet, { f: '5', b: '30' })).toEqual({ points: [2, 30], total: 32 });
+  });
+
+  it('never gives negative points for a rate', () => {
+    fc.assert(
+      fc.property(fc.integer(), (n) => {
+        expect(categoryPoints(rate, String(n))).toBeGreaterThanOrEqual(0);
+      }),
+    );
+  });
+});
+
+describe('readBoardSave', () => {
+  const seats = { min: 2, max: 4 };
+  it('reads what the pad writes and nothing else, never throwing', () => {
+    expect(readBoardSave({ names: ['a', 'b'], rounds: [[1, 2]], started: true }, seats)).not.toBeNull();
+    expect(readBoardSave({ names: ['a'], rounds: [], started: true }, seats)).toBeNull();
+    expect(readBoardSave({ names: ['a', 'b'], rounds: [[1]], started: true }, seats)).toBeNull();
+    fc.assert(fc.property(fc.anything(), (v) => void readBoardSave(v, seats)));
+  });
+});
+
+describe('opensScorePad with the approved cards', () => {
+  const cards = readCards([
+    {
+      gameId: 'azul',
+      kind: 'calculator',
+      body: JSON.stringify({
+        type: 'sheet',
+        direction: 'high',
+        categories: [{ id: 'a', label: 'A', rate: null, ...SRC }],
+      }),
+    },
+    { gameId: 'risk', kind: 'calculator', body: JSON.stringify({ type: 'none', why: 'No score', source: null }) },
+  ]);
+  it('opens a playable one, waits for the collection, and refuses the rest', () => {
+    expect(opensScorePad('azul', undefined, { collectionStatus: 'loaded', cards })).toBe(true);
+    expect(opensScorePad('risk', undefined, { collectionStatus: 'loaded', cards })).toBe(false);
+    expect(opensScorePad('risk', undefined, { collectionStatus: 'loading', cards })).toBe(true);
+    expect(opensScorePad('azul', 'part', { collectionStatus: 'loaded', cards })).toBe(false);
+    expect(opensScorePad('azul', undefined)).toBe(false);
+  });
+});
