@@ -47,7 +47,10 @@ const padName = (pad: ScorePad) =>
 /**
  * /score/:slug/:part?: the score pad for a game in data/scoreCalculators.ts,
  * or (`part`) for a game inside one, a deck's Hearts at
- * /score/card-deck/hearts; anything else gets the not-found page. Each pad
+ * /score/card-deck/hearts; else the Score Calculator the owner approved for
+ * the game (data/gameCards.ts: a scoreboard, a score sheet or teams, or the
+ * note of a game with none, CalculatorNote); anything else gets the
+ * not-found page. Each pad
  * sits in the same frame (ScorePadFrame: the header, the screen kept on)
  * and keeps the game in progress in localStorage, so it survives a reload.
  * The pads:
@@ -65,9 +68,10 @@ const padName = (pad: ScorePad) =>
  *   - Taboo, Poetry for Neanderthals and Caroling Charades keep two teams'
  *     scores a turn at a time, with the table timer (TeamPad).
  *
- * A pad is code, by slug, so it works with no games query answer at all:
+ * A pad in code is by slug, so it works with no games query answer at all:
  * only its header waits for the game (its name and box art), grey while the
- * answer is out, and named from the pad itself if none comes.
+ * answer is out, and named from the pad itself if none comes. One from an
+ * approved card needs the answer, which carries the cards.
  */
 export default function ScoreCalculatorPage() {
   const { slug = '', part } = useParams<{ slug: string; part?: string }>();

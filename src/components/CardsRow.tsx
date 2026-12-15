@@ -16,7 +16,7 @@ import {
   stateClass,
   wayInClass,
 } from './editRowParts';
-import ExternalLink from './ExternalLink';
+import OpenIssueLink from './OpenIssueLink';
 import RowNotices from './RowNotices';
 import ReviewCardsSheet from './ReviewCardsSheet';
 import { tapTargetClass } from './sharedClasses';
@@ -159,13 +159,10 @@ export default function CardsRow({ target }: { target: EditTarget }) {
             Generate
           </button>
         ) : state === 'custom' && custom ? (
-          <ExternalLink
+          <OpenIssueLink
             href={customCalculatorIssueUrl(target.name, custom.reason, custom.source?.page)}
-            className={pillClass}
             aria-label={`Open issue for a custom calculator for ${target.name}`}
-          >
-            Open issue
-          </ExternalLink>
+          />
         ) : (
           <button
             type="button"
