@@ -97,18 +97,23 @@ const answerOf = (row: typeof writeUpDrafts.$inferSelect): DraftAnswer => ({
   createdAt: row.createdAt,
 });
 
-/** Claude's draft for `source`, each refusal an ApiError with its code (and the two worth a look reported). */
+/** `err` as the ApiError a draft's refusal comes to, with its code (and the two worth a look reported); any other failure is thrown as it is. */
+export function asApiError(err: unknown): never {
+  if (!(err instanceof DraftRefused)) throw err;
+  if (err.notice) {
+    const { message, tags } = err.notice;
+    if (tags) Sentry.captureMessage(message, { level: 'warning', tags });
+    else Sentry.captureMessage(message, 'warning');
+  }
+  throw new ApiError(err.status, err.message, { code: err.code }, err.cause);
+}
+
+/** Claude's draft for `source`, each refusal an ApiError with its code. */
 async function draftOf(deps: WriteUpDeps, source: WriteUpSource) {
   try {
     return await draftFrom(deps.draft, source, deps);
   } catch (err) {
-    if (!(err instanceof DraftRefused)) throw err;
-    if (err.notice) {
-      const { message, tags } = err.notice;
-      if (tags) Sentry.captureMessage(message, { level: 'warning', tags });
-      else Sentry.captureMessage(message, 'warning');
-    }
-    throw new ApiError(err.status, err.message, { code: err.code }, err.cause);
+    return asApiError(err);
   }
 }
 
