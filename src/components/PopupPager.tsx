@@ -8,7 +8,7 @@ const DOTS_SHOWN = 7;
 
 const label = (p: PagerControls, i: number) => (i === 0 ? p.name : (p.fitting[i - 1]?.name ?? ''));
 
-const arrowClass = `${tapTargetClass} absolute! bottom-0.5 z-5 grid size-8 cursor-pointer place-items-center rounded-full border border-on-fill/30 bg-black/55 text-on-fill backdrop-blur-[6px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-fill max-sm:hidden`;
+const arrowClass = `${tapTargetClass} absolute! bottom-0.5 z-5 grid size-8 cursor-pointer place-items-center rounded-full border border-white/30 bg-black/55 text-white backdrop-blur-[6px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white max-sm:hidden`;
 
 /**
  * The pop-up's version controls over its hero (CardPopup's `heroControls`):
@@ -16,7 +16,7 @@ const arrowClass = `${tapTargetClass} absolute! bottom-0.5 z-5 grid size-8 curso
  * a dark pill (dark in both themes, so it never reads as a light blob on the dark page), at the hero's foot. Each dot is
  * 8px inside a 44px-wide tap area. On a phone the arrows go: a swipe across the header, or a dot, turns the page. With more pages than fit, the dots are a
  * window that follows the page, so the chosen one never leaves the hero.
- * White over the art in both themes.
+ * White over the art in both themes: the pill is black, so its marks are the fixed `white` token, never `on-fill`, which the header's ink turns black on a dark tint.
  */
 export default function PopupPager({ pager }: { pager: PagerControls }) {
   const { pages, at, go } = pager;
@@ -75,7 +75,7 @@ export default function PopupPager({ pager }: { pager: PagerControls }) {
       <div
         role="group"
         aria-label="Versions"
-        className="absolute bottom-1.5 left-1/2 h-6 -translate-x-1/2 overflow-hidden rounded-full border border-on-fill/30 bg-black/55 backdrop-blur-[6px]"
+        className="absolute bottom-1.5 left-1/2 h-6 -translate-x-1/2 overflow-hidden rounded-full border border-white/30 bg-black/55 backdrop-blur-[6px]"
         style={{ ...HEADER_PILLS, width: shown * 44 + 2 }}
       >
         {/* Every dot sits on one track that glides under the pill, so a window of dots moves with the page rather than jumping. */}
@@ -91,15 +91,15 @@ export default function PopupPager({ pager }: { pager: PagerControls }) {
               aria-current={i === at ? 'true' : undefined}
               tabIndex={i >= first && i < first + shown ? undefined : -1}
               onClick={() => go(i)}
-              className="group/dot grid h-full w-11 shrink-0 cursor-pointer place-items-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-on-fill"
+              className="group/dot grid h-full w-11 shrink-0 cursor-pointer place-items-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white"
             >
-              <span className="size-2 rounded-full bg-on-fill/50" />
+              <span className="size-2 rounded-full bg-white/60" />
             </button>
           ))}
           {/* The chosen page's dot is one marker that slides to the next, so a turn reads as a move. */}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-0 size-2 rounded-full bg-on-fill transition-transform duration-350 ease-glide"
+            className="pointer-events-none absolute top-1/2 left-0 size-2 rounded-full bg-white transition-transform duration-350 ease-glide"
             style={{ transform: `translate(${at * 44 + 18}px, -50%)` }}
           />
         </div>

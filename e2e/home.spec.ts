@@ -336,6 +336,14 @@ test("an open pop-up turns to a game's add-ons with dots and arrows on its art",
   expect(pill.y).toBeGreaterThan(top + 176 - 40);
   await expect(popup.getByRole('list', { name: 'One Night Werewolf expansions' })).toHaveCount(0);
 
+  // A dark art tint turns the header's ink light and --color-on-fill black: the dots stay white on their black pill (rgb 255 at 60% and 100%).
+  const dotColours = await popup.getByRole('group', { name: 'Versions' }).evaluate((el) => {
+    el.parentElement!.style.setProperty('--color-on-fill', '#000000');
+    const spans = [...el.querySelectorAll('span')];
+    return spans.map((s) => getComputedStyle(s).backgroundColor);
+  });
+  expect(dotColours).toEqual(['oklab(1 0 0 / 0.6)', 'oklab(1 0 0 / 0.6)', 'oklab(1 0 0 / 0.6)', 'rgb(255, 255, 255)']);
+
   await expect(popup.getByRole('button', { name: /^Previous/ })).toHaveCount(0);
   await popup.getByRole('button', { name: /^Next: Daybreak/ }).click();
   await expect(popup.getByRole('heading', { level: 2, name: /Daybreak/ })).toBeVisible();
