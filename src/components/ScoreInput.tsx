@@ -1,4 +1,5 @@
 import type { ChangeEvent, CSSProperties } from 'react';
+import { LockIcon } from './Icons';
 import {
   fieldClass,
   fieldInputClass,
@@ -143,5 +144,24 @@ export function SignButton({ label, value, onFlip }: { label: string; value: num
     >
       &plusmn;
     </button>
+  );
+}
+
+/**
+ * A box the pad works out (a rate's points): drawn as a score box but grey,
+ * dashed and with a padlock, so it never reads as a field to type in.
+ * Its text is the box's whole name to a screen reader.
+ */
+export function LockedField({ id, text, label }: { id: string; text: string; label: string }) {
+  return (
+    <span
+      id={id}
+      role="img"
+      aria-label={`${label}: ${text}, worked out`}
+      className={`${fieldClass} flex min-h-11 items-center justify-center gap-1.5 border-dashed bg-bg2 text-text2`}
+    >
+      <LockIcon className="size-3.5 flex-none" />
+      <span className="tabular-nums">{text}</span>
+    </span>
   );
 }

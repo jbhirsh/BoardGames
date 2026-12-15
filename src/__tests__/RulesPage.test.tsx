@@ -15,6 +15,7 @@ import { CollectionFixture } from './helpers/GamesFixture';
 import { SHELF } from './helpers/collection';
 import { TABBED } from './helpers/tabbed';
 import { createMemoryRouter, RouterProvider } from 'react-router';
+import { readCards } from '../data/gameCards';
 
 /** The Download PDF link's name: its words, then its size once known. */
 const DOWNLOAD = /^Download PDF( \d+(\.\d)? [KM]B)?$/;
@@ -2018,5 +2019,87 @@ describe("RulesPage's pieces", () => {
       fireEvent.click(screen.getByRole('link', { name: '← Card Deck' }));
       expect(screen.getByRole('link', { name: /^← The Game Room$/ })).toBeInTheDocument();
     });
+  });
+});
+
+describe('a game with no card in code, from the cards the owner approved (#517)', () => {
+  // Catan's rulebook under a slug no card is written for.
+  const bare = { ...SHELF.find((g) => g.slug === 'catan')!, slug: 'no-card-game', name: 'No Card Game' };
+  const cards = (calculator: object) =>
+    readCards([
+      {
+        gameId: bare.slug,
+        kind: 'setup',
+        body: JSON.stringify({
+          counts: [2, 3],
+          levels: false,
+          lines: [
+            {
+              id: 'a',
+              text: ['Deal ', { n: '7' }, ' cards each.'],
+              counts: null,
+              level: null,
+              book: 1,
+              page: 1,
+              quote: 'Deal seven cards to each player',
+            },
+          ],
+        }),
+      },
+      {
+        gameId: bare.slug,
+        kind: 'scoring',
+        body: JSON.stringify({
+          rules: [
+            {
+              id: 'r',
+              text: 'Most points wins',
+              end: true,
+              book: 1,
+              page: 2,
+              quote: 'The player with the most points wins',
+            },
+          ],
+        }),
+      },
+      { gameId: bare.slug, kind: 'calculator', body: JSON.stringify(calculator) },
+    ]);
+  const renderBare = (calculator: object) =>
+    render(
+      <CollectionFixture collection={[...SHELF, bare]} cards={cards(calculator)}>
+        <MemoryRouter initialEntries={[`/rules/${bare.slug}`]}>
+          <Routes>
+            <Route
+              path="/rules/:slug/:part?"
+              element={
+                <FilterProvider>
+                  <RulesPage />
+                </FilterProvider>
+              }
+            />
+          </Routes>
+        </MemoryRouter>
+      </CollectionFixture>,
+    );
+
+  it('shows its setup card, and a Score link where the calculator can be played', () => {
+    renderBare({
+      type: 'scoreboard',
+      target: null,
+      rounds: null,
+      direction: 'high',
+      start: 0,
+      negatives: false,
+      source: { book: 1, page: 1, quote: 'q' },
+    });
+    expect(screen.getByRole('link', { name: /Score/ })).toHaveAttribute('href', `/score/${bare.slug}`);
+    fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+    expect(screen.getByRole('checkbox', { name: /Deal 7 cards each/ })).toBeInTheDocument();
+  });
+
+  it('shows its Scoring Rules on the page, with no Score link, where there is no calculator to play', () => {
+    renderBare({ type: 'none', why: 'A co-op.', source: null });
+    expect(screen.queryByRole('link', { name: /Score/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Scoring rules' })).toBeInTheDocument();
   });
 });
