@@ -118,17 +118,17 @@ test("Ticket to Ride scores each player's routes and tickets on the map played",
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
-test('Dominion counts only the Kingdom cards ticked', async ({ page }) => {
+test('Dominion counts only the Kingdom cards picked', async ({ page }) => {
   await page.goto('/score/dominion');
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByRole('spinbutton', { name: 'Gardens' })).toHaveCount(0);
-  await page.getByRole('checkbox', { name: 'Gardens' }).check();
+  await page.getByRole('button', { name: /^Gardens/ }).click();
   await page.getByRole('spinbutton', { name: 'Provinces' }).fill('5');
   await page.getByRole('spinbutton', { name: 'Gardens' }).fill('2');
   await page.getByRole('spinbutton', { name: 'Cards in your deck' }).fill('35');
   await expect(page.getByText('36 VP', { exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('checkbox', { name: 'Gardens' })).toBeChecked();
+  await expect(page.getByRole('button', { name: /^Gardens/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('36 VP', { exact: true })).toBeVisible();
 });
 
