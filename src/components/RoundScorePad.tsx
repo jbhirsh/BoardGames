@@ -14,7 +14,6 @@ import {
 } from '../utils/cardGameScores';
 import { cleanInput, num, showScore } from '../utils/scoreInput';
 import { safeStorage } from '../client/safeStorage';
-import { unlockSound } from '../client/tableSound';
 import ScoreInput, { SignButton } from './ScoreInput';
 import Notice from './Notice';
 import PlayerNames from './PlayerNames';
@@ -247,11 +246,24 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
   const result = outcome(rules.goal, totals, rounds.length);
   const roundName = (i: number) => `${rules.round} ${i + 1}`;
   // The round being fixed, or null when the form enters the next.
-  const { editing, setEditing, said, setSaid, cancel, remove } = useRoundEditing({
+  const {
+    editing,
+    said,
+    cancel,
+    remove,
+    save: saveRound,
+    edit,
+    newGame,
+    undoRound,
+  } = useRoundEditing({
     ask,
     roundName,
+    rounds,
     setRounds,
-    clearDraft: () => setDraft(emptyDraft(players)),
+    setStarted,
+    setDraft,
+    emptyDraft: () => emptyDraft(players),
+    draftOf: (round) => draftOf(round, players),
   });
 
   // A round to fix opens in the form, which may be a screen away from the
@@ -292,45 +304,7 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
   }
 
   function save() {
-    if (typeof made === 'string') return;
-    unlockSound();
-    const index = editing ?? rounds.length;
-    setRounds((prev) => (editing === null ? [...prev, made] : prev.map((r, i) => (i === editing ? made : r))));
-    setDraft(emptyDraft(players));
-    setEditing(null);
-    setSaid(`${roundName(index)} ${editing === null ? 'added' : 'saved'}.`);
-  }
-
-  function edit(i: number) {
-    setEditing(i);
-    setDraft(draftOf(rounds[i], players));
-    setSaid(`Editing ${roundName(i).toLowerCase()}.`);
-  }
-
-  /** New game keeps the names, clears the rounds and asks for the names again. */
-  function newGame() {
-    const start = () => {
-      setRounds([]);
-      setEditing(null);
-      setDraft(emptyDraft(players));
-      setStarted(false);
-      setSaid('');
-    };
-    if (rounds.length === 0) start();
-    else
-      ask({
-        title: 'Start a new game?',
-        body: 'Every round is cleared. The players stay.',
-        yes: 'Start over',
-        run: start,
-      });
-  }
-
-  /** Takes the last round back into the form, to change and add again. */
-  function undoRound() {
-    setDraft(draftOf(rounds[rounds.length - 1], players));
-    setRounds((prev) => prev.slice(0, -1));
-    setSaid(`${roundName(rounds.length - 1)} taken back.`);
+    if (typeof made !== 'string') saveRound(made);
   }
 
   const winners = result.leaders.map((i) => columnNames[i]);
