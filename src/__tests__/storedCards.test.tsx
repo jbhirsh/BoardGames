@@ -31,10 +31,10 @@ const calculator = (body: object, scoring = true) =>
       : []),
   ]);
 
-function renderCard(cards: ReturnType<typeof calculator>) {
+function renderCard(cards: ReturnType<typeof calculator>, at = '/score/azul') {
   return render(
     <CollectionFixture cards={cards}>
-      <MemoryRouter initialEntries={['/score/azul']}>
+      <MemoryRouter initialEntries={[at]}>
         <Routes>
           <Route path="/score/:slug" element={<ScoreCalculatorPage />} />
         </Routes>
@@ -126,9 +126,25 @@ describe('a score sheet from a stored card', () => {
   });
 });
 
-describe('a calculator that is not playable', () => {
-  it('is not found, for a game whose card is a note', () => {
+describe('a calculator that is a note, not a pad', () => {
+  it('says why there is none, with the rules, on the game’s score address', () => {
     renderCard(calculator({ type: 'none', why: 'A co-op: you win or lose together.', source: null }));
+    expect(screen.queryByRole('heading', { name: 'No score calculator' })).not.toBeInTheDocument();
+    expect(screen.getByText('A co-op: you win or lose together.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Open issue/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Scoring rules' })).toBeInTheDocument();
+  });
+
+  it('says what a custom calculator needs, with a link to open an issue for it', () => {
+    renderCard(calculator({ type: 'needs-custom', reason: 'Sets are scored each round.', source: SRC }));
+    expect(screen.getByText('Sets are scored each round.')).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: /Open issue/ });
+    expect(link.getAttribute('href')).toContain('https://github.com/jbhirsh/BoardGames/issues/new?');
+    expect(link).toHaveAttribute('target', '_blank');
+  });
+
+  it('is not found for a game with no card at all', () => {
+    renderCard(calculator({ type: 'none', why: 'No score.', source: null }, false), '/score/risk');
     expect(screen.getByRole('heading', { level: 1, name: 'No score calculator' })).toBeInTheDocument();
   });
 });

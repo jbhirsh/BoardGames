@@ -26,7 +26,8 @@ import { FactPills, KeywordsLine } from './HeaderFacts';
 import DifficultyMeta from './DifficultyMeta';
 import { difficultyOf } from '../utils/difficulty';
 import { countMatters, setupCardFor, type SetupLine } from '../data/setup';
-import { isPlayable, ruleLinesOf, setupCardOf } from '../data/gameCards';
+import { isNote, isPlayable, ruleLinesOf, setupCardOf } from '../data/gameCards';
+import CalculatorNote from './CalculatorNote';
 import ScoringRules from './ScoringRules';
 import { findGame } from '../utils/subPages';
 import { rulebooks, rulebookPath, chatParts, chatScope, citedPageParam, starterQuestions } from '../utils/rulebooks';
@@ -389,8 +390,10 @@ function RulesPageFor() {
   // set for the tab where it can be (Europe's map).
   const scorePath =
     scorePadLink(game.slug, book.part) ?? (isPlayable(stored?.calculator) ? `/score/${game.slug}` : null);
-  // A game with no playable calculator shows its Scoring Rules here, since no pad has them (a co-op's, a game that keeps its own score).
-  const rulesHere = scorePath === null && stored?.scoring ? ruleLinesOf(stored.scoring) : [];
+  // A game with no playable calculator shows its Scoring Rules here, since no pad has them (a co-op's, a game that keeps its own score), under the note of why it has no calculator.
+  const noCalculator = scorePath === null;
+  const rulesHere = noCalculator && stored?.scoring ? ruleLinesOf(stored.scoring) : [];
+  const calculatorNote = noCalculator && isNote(stored?.calculator) ? stored.calculator : undefined;
 
   // This tab's rulebook, if it couldn't be shown (failure is only ever this
   // tab's): nothing said until it is known why, so one note doesn't give
@@ -677,10 +680,16 @@ function RulesPageFor() {
           }
         />
       )}
-      {rulesHere.length > 0 && (
-        <div className="mb-4 [&>section]:mt-0">
-          <ScoringRules slug={game.slug} part={book.part} lines={rulesHere} />
+      {calculatorNote ? (
+        <div className="mb-4 flex flex-col [&>section]:mt-3">
+          <CalculatorNote game={game.name} slug={game.slug} calculator={calculatorNote} ruleLines={rulesHere} />
         </div>
+      ) : (
+        rulesHere.length > 0 && (
+          <div className="mb-4 [&>section]:mt-0">
+            <ScoringRules slug={game.slug} part={book.part} lines={rulesHere} />
+          </div>
+        )
       )}
       <RulesChatPanel
         slug={game.slug}

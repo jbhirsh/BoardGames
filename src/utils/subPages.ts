@@ -1,4 +1,4 @@
-import { isPlayable, type GameCards } from '../data/gameCards';
+import { isNote, isPlayable, type GameCards } from '../data/gameCards';
 import type { CollectionAnswer, Game } from '../data/types';
 import { scorePadFor } from '../data/scoreCalculators';
 import { timerPreset } from '../data/timers';
@@ -46,7 +46,8 @@ export function opensScorePad(
   if (scorePadFor(slug, part) !== undefined) return true;
   if (!games || part !== undefined || slug === undefined) return false;
   if (games.collectionStatus !== 'loaded') return true;
-  return isPlayable(games.cards?.get(slug)?.calculator);
+  const calculator = games.cards?.get(slug)?.calculator;
+  return isPlayable(calculator) || isNote(calculator);
 }
 
 /**
