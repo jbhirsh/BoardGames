@@ -161,14 +161,14 @@ describe('Generate and the review sheet', () => {
     expect(within(sheet).getByRole('button', { name: 'Approve all' })).toBeEnabled();
   });
 
-  it('opens no review when Regenerate kept every approved part and drafted nothing', async () => {
+  it('opens no review when Generate kept the approved part and drafted nothing', async () => {
     const approved = [card('setup', 'approved', SETUP)];
     show(approved, {
       GenerateGameCards: () => ({
         generateGameCards: { cards: approved, kept: ['setup'], notStored: [], unsourced: [] },
       }),
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Regenerate setup and score' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Generate setup and score' }));
     expect(await screen.findByText('Kept the approved setup.')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });

@@ -1,10 +1,10 @@
 import type { CalculatorJson } from '../data/gameCards';
 import type { RuleLine } from '../data/scoreCalculators';
 import { customCalculatorIssueUrl } from '../utils/toolIdeaIssue';
-import ExternalLink from './ExternalLink';
+import { pillClass } from './editRowParts';
+import OpenIssueLink from './OpenIssueLink';
 import Notice from './Notice';
 import ScoringRules from './ScoringRules';
-import { tapTargetClass } from './sharedClasses';
 
 type Note = Extract<CalculatorJson, { type: 'none' | 'needs-custom' }>;
 
@@ -33,12 +33,11 @@ export default function CalculatorNote({
         <span className="block">{calculator.type === 'none' ? calculator.why : calculator.reason}</span>
       </Notice>
       {calculator.type === 'needs-custom' && (
-        <ExternalLink
+        <OpenIssueLink
+          icons={false}
           href={customCalculatorIssueUrl(game, calculator.reason, calculator.source?.page)}
-          className={`mt-3 inline-flex h-8 w-30 cursor-pointer items-center justify-center gap-1.5 self-end rounded-full border border-border px-3 text-[14px] text-dark ${tapTargetClass} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue`}
-        >
-          Open issue
-        </ExternalLink>
+          className={`${pillClass} mt-3 self-end`}
+        />
       )}
       {ruleLines.length > 0 && <ScoringRules slug={slug} lines={ruleLines} />}
     </>
