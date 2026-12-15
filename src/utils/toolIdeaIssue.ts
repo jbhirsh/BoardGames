@@ -56,3 +56,19 @@ export function ideaIssueUrl(game: string, idea: IdeaFields): string {
   const query = new URLSearchParams({ title: ideaTitle(game, idea), body: ideaBody(game, idea) });
   return `${ISSUES_NEW}?${query.toString()}`;
 }
+
+/**
+ * The link to GitHub's new-issue page for a game whose rulebook no generic
+ * Score Calculator fits (#517), through the tool idea's own ticket layout:
+ * why it doesn't fit, and the rulebook page that says how it is scored.
+ */
+export function customCalculatorIssueUrl(game: string, reason: string, page?: number): string {
+  return ideaIssueUrl(game, {
+    name: 'Custom Score Calculator',
+    does: `Score ${game} at the table. ${sentence(reason)}`,
+    why:
+      page === undefined
+        ? 'No generic calculator fits how its rulebook scores.'
+        : `Its rulebook scores it on page ${page}, which no generic calculator fits.`,
+  });
+}

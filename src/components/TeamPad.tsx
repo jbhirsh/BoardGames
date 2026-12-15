@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useConfirm } from './ConfirmSheet';
 import { playEnd, unlockSound } from '../client/tableSound';
 import { safeStorage } from '../client/safeStorage';
-import { TEAM_GAMES, type TeamGameId } from '../data/scoreCalculators';
+import { TEAM_GAMES, type TeamGameId, type TeamGameRules } from '../data/scoreCalculators';
 import { useTableTimer } from '../hooks/useTableTimer';
 import { clock, secondsLeft } from '../utils/tableTimer';
 import {
@@ -32,9 +32,9 @@ const WARN_SECONDS = 10;
 const pillClass = 'relative flex h-8 w-29 items-stretch rounded-full text-[16px] font-semibold tabular-nums';
 const pillPartClass =
   "relative flex cursor-pointer items-center justify-center after:absolute after:-inset-y-1.5 after:content-[''] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue";
-function load(game: TeamGameId): TeamSave | null {
+function load(game: string, rules: TeamGameRules): TeamSave | null {
   try {
-    return readTeamSave(game, JSON.parse(safeStorage.get(`gameroom:score:${game}`) ?? 'null'));
+    return readTeamSave(rules, JSON.parse(safeStorage.get(`gameroom:score:${game}`) ?? 'null'));
   } catch {
     return null;
   }
@@ -58,10 +58,11 @@ function load(game: TeamGameId): TeamSave | null {
  * Equal turns end it: most points wins and a tie is one more turn each.
  * The game in progress is kept in localStorage.
  */
-export default function TeamPad({ game }: { game: TeamGameId }) {
+export default function TeamPad({ game, stored }: { game: TeamGameId | string; stored?: TeamGameRules }) {
   const { ask, dialog } = useConfirm();
-  const rules = TEAM_GAMES[game];
-  const [save, setSave] = useState<TeamSave | null>(() => load(game));
+  // A game of the stored cards (data/gameCards.ts) brings its own rules; a code game's are TEAM_GAMES'.
+  const rules = stored ?? TEAM_GAMES[game as TeamGameId];
+  const [save, setSave] = useState<TeamSave | null>(() => load(game, rules));
   // The setup's own fields, until Start.
   const [draftSetup, setDraftSetup] = useState<TeamSave>(() => freshSave(rules));
   const timer = useTableTimer(`gameroom:timer:${game}`, rules.seconds, playEnd);

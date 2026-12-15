@@ -109,8 +109,8 @@ export const freshSave = (rules: TeamGameRules): TeamSave => ({
 const isCount = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= MAX_COUNT;
 
 /** What a saved game must be to be read back: the shape the pad writes, or null. */
-export function readTeamSave(game: TeamGameId, v: unknown): TeamSave | null {
-  const rules = TEAM_GAMES[game];
+export function readTeamSave(game: TeamGameId | TeamGameRules, v: unknown): TeamSave | null {
+  const rules = typeof game === 'string' ? TEAM_GAMES[game] : game;
   if (typeof v !== 'object' || v === null) return null;
   const { names, two, turns, log, draft } = v as Record<string, unknown>;
   const pair: unknown = names;

@@ -499,3 +499,12 @@ export function VoteHeartIcon({ filled, size = 16 }: { filled: boolean; size?: n
     </svg>
   );
 }
+
+/** A padlock: a field the pad works out and the player can't type in. */
+export function LockIcon({ className = 'size-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" className={className}>
+      <path d="M5 7V5.5a3 3 0 0 1 6 0V7h.5A1.5 1.5 0 0 1 13 8.5v4a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 3 12.5v-4A1.5 1.5 0 0 1 4.5 7zm1.5 0h3V5.5a1.5 1.5 0 0 0-3 0z" />
+    </svg>
+  );
+}

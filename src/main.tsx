@@ -84,7 +84,7 @@ const router = createBrowserRouter(
       score: (
         <PageFrame
           fallback={<RouteFallback title="Score Calculator" />}
-          opens={({ slug, part }) => opensScorePad(slug, part)}
+          opens={({ slug, part }, games) => opensScorePad(slug, part, games)}
         >
           <ScoreCalculatorPage />
         </PageFrame>

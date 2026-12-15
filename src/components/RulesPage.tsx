@@ -26,6 +26,8 @@ import { FactPills, KeywordsLine } from './HeaderFacts';
 import DifficultyMeta from './DifficultyMeta';
 import { difficultyOf } from '../utils/difficulty';
 import { countMatters, setupCardFor, type SetupLine } from '../data/setup';
+import { isPlayable, ruleLinesOf, setupCardOf } from '../data/gameCards';
+import ScoringRules from './ScoringRules';
 import { findGame } from '../utils/subPages';
 import { rulebooks, rulebookPath, chatParts, chatScope, citedPageParam, starterQuestions } from '../utils/rulebooks';
 import { citationsIn, citedPage, linkCitations, mentionedRulebooks } from '../utils/citations';
@@ -268,7 +270,14 @@ function RulesPageFor() {
   const [kingdomStep, setKingdomStep] = useState<string | null>(null);
   const cardKey = `${slug}${part === undefined ? '' : `.${part}`}`;
   const [kingdomPicked, setKingdomPicked] = useKingdomPicks();
-  const setup = useSetupCard(ownCard ? `${slug}.${part}` : (slug ?? ''), deckGame ? (gameCount ?? 0) : filterPlayers);
+  // The cards the owner approved for the game (#517): its setup card where none is written in code.
+  const stored = games.cards?.get(slug ?? '');
+  const storedSetup = stored?.setup ? setupCardOf(stored.setup) : undefined;
+  const setup = useSetupCard(
+    ownCard ? `${slug}.${part}` : (slug ?? ''),
+    deckGame ? (gameCount ?? 0) : filterPlayers,
+    storedSetup,
+  );
   // The count picker swapping for the list, or the card closing, unmounts the
   // control that had focus: the Setup button takes it then, if nothing else has.
   const setupShape = setup ? `${setup.picking}${setup.done}` : null;
@@ -394,7 +403,10 @@ function RulesPageFor() {
   // The pad for this tab's game, a deck's Hearts having its own; else the
   // game's, which every tab shares (Dominion's Intrigue scores on Dominion's),
   // set for the tab where it can be (Europe's map).
-  const scorePath = scorePadLink(game.slug, book.part);
+  const scorePath =
+    scorePadLink(game.slug, book.part) ?? (isPlayable(stored?.calculator) ? `/score/${game.slug}` : null);
+  // A game with no playable calculator shows its Scoring Rules here, since no pad has them (a co-op's, a game that keeps its own score).
+  const rulesHere = scorePath === null && stored?.scoring ? ruleLinesOf(stored.scoring) : [];
 
   // This tab's rulebook, if it couldn't be shown (failure is only ever this
   // tab's): nothing said until it is known why, so one note doesn't give
@@ -691,6 +703,11 @@ function RulesPageFor() {
             })
           }
         />
+      )}
+      {rulesHere.length > 0 && (
+        <div className="mb-4 [&>section]:mt-0">
+          <ScoringRules slug={game.slug} part={book.part} lines={rulesHere} />
+        </div>
       )}
       <RulesChatPanel
         slug={game.slug}
