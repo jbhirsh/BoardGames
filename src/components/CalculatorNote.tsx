@@ -1,12 +1,10 @@
-import type { CalculatorJson } from '../data/gameCards';
+import type { NoteCalculator } from '../data/gameCards';
 import type { RuleLine } from '../data/scoreCalculators';
 import { customCalculatorIssueUrl } from '../utils/toolIdeaIssue';
 import { pillClass } from './editRowParts';
 import OpenIssueLink from './OpenIssueLink';
 import Notice from './Notice';
 import ScoringRules from './ScoringRules';
-
-type Note = Extract<CalculatorJson, { type: 'none' | 'needs-custom' }>;
 
 /**
  * What a game with no playable Score Calculator shows in its place (#517):
@@ -24,7 +22,7 @@ export default function CalculatorNote({
 }: {
   game: string;
   slug?: string;
-  calculator: Note;
+  calculator: NoteCalculator;
   ruleLines: readonly RuleLine[];
 }) {
   return (
