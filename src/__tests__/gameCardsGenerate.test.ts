@@ -40,8 +40,8 @@ const SAVE = `mutation($id: String!, $kind: String!, $body: String!, $approve: B
 }`;
 
 const BOOK = '[Page 3]\nEach player takes a board and 5 tiles.\n[Page 4]\nThe game ends when a player has 30 points.';
-const SETUP_QUOTE = 'takes a board and 5 tiles';
-const END_QUOTE = 'The game ends when a player has 30 points';
+const SETUP_QUOTE = 'Each player takes a board and 5 tiles.';
+const END_QUOTE = 'The game ends when a player has 30 points.';
 const SETUP = {
   counts: [2, 3, 4],
   lines: [

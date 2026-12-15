@@ -1,22 +1,35 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import { discardCard, saveCard, type OwnerCard } from '../client/gameCardsApi';
 import {
+  plainRule,
   ruleLinesOf,
+  seatsOf,
   type CalculatorJson,
   type CardKind,
   type ScoringJson,
   type SetupCardJson,
 } from '../data/gameCards';
+import { Link } from 'react-router';
 import { codeHasPart } from '../data/codeCards';
+import { scorePadPath } from '../data/scoreCalculators';
+import { setupCardFor } from '../data/setup';
 import { useConfirm } from './ConfirmSheet';
-import { PART_NAMES, partSummary, scoreboardFacts } from '../utils/cardsRow';
+import { calculatorInputs, PART_NAMES, partStatus, type PartStatus } from '../utils/cardsRow';
 import CalculatorNote from './CalculatorNote';
+import CalculatorPreview from './CalculatorPreview';
+import { statusAlert, statusCheck, statusDiamond, statusDot } from './editRowParts';
 import { ChevronIcon, CheckIcon } from './Icons';
 import Notice from './Notice';
+import Segmented from './Segmented';
 import SheetFrame from './SheetFrame';
+import StatusLine from './StatusLine';
 import { tapTargetClass } from './sharedClasses';
-import { sheetIntroClass } from './writeUpClasses';
-import { rateNote } from '../utils/generatedPads';
+
+const MARKS: Record<NonNullable<PartStatus['mark']>, ReactNode> = {
+  check: statusCheck,
+  alert: statusAlert,
+  diamond: statusDiamond,
+};
 
 const PARTS: readonly CardKind[] = ['setup', 'scoring', 'calculator'];
 /** What the buttons of a part call it: "Approve rules". */
@@ -24,9 +37,14 @@ const SHORT: Record<CardKind, string> = { setup: 'setup', scoring: 'rules', calc
 
 const chipClass =
   'inline-flex h-6 w-22 flex-none items-center justify-center gap-1 rounded-control bg-blue-bg text-[12px] font-semibold text-blue [&_svg]:size-3 [&_svg]:fill-none [&_svg]:stroke-current [&_svg]:stroke-2 [&_svg]:text-ok-fg';
-const lineClass = 'flex items-center gap-3 border-t border-border px-4 py-3 text-[14px] leading-[1.4] text-text';
+/** A line of a part, on the 4px scale: 12px above and below its 20px line (and its 16px note). */
+const lineClass = 'flex items-center gap-3 border-t border-border px-4 py-3 text-[14px] leading-5 text-text';
+/** The rulebook's own words under a line, in italics so a quote reads as one. */
+const quoteClass = 'mt-1 block border-l-2 border-border2 pl-2 text-[12px] leading-4 text-text2 italic';
+const noteClass = 'block text-[12px] leading-4 text-text2';
+const introClass = 'flex items-center gap-1.5 text-[14px] leading-5 text-text2';
 const buttonClass =
-  'min-w-0 flex-1 cursor-pointer rounded-lg border px-3 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-wait disabled:opacity-60';
+  'min-w-0 flex-1 cursor-pointer rounded-lg border px-3 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:opacity-60';
 /** A part's own Discard and Approve: 32px to look at, with a 44px tap area around each. */
 const partButtonClass = `h-8 ${buttonClass} ${tapTargetClass}`;
 /** The pinned Discard all and Approve all: 44px. */
@@ -42,49 +60,68 @@ function Chip({ page }: { page: number }) {
   );
 }
 
-/** Markup as words: `**4**` blue. */
-function Marked({ text }: { text: string }) {
-  return text.split(/\*\*(.+?)\*\*/).map((bit, i) =>
-    i % 2 ? (
-      <b key={i} className="font-semibold text-blue">
-        {bit}
-      </b>
-    ) : (
-      bit
-    ),
-  );
-}
-
 function SetupBody({ card }: { card: SetupCardJson }) {
+  // The picker the setup card has in the app: the player count, and New players or Experienced where a line differs.
+  const counts = useMemo(() => [...card.counts].sort((x, y) => x - y), [card.counts]);
+  // Lines for some counts only are what the picker changes; with none, it would change nothing.
+  const byCount = card.lines.some((l) => l.counts !== null);
+  const [players, setPlayers] = useState(counts[0]!);
+  const [experienced, setExperienced] = useState(false);
+  const shown = card.lines.filter(
+    (l) =>
+      (l.counts === null || l.counts.includes(players)) &&
+      (l.level === null || (l.level === 'experienced') === experienced),
+  );
   return (
-    <ul>
-      {card.lines.map((l) => (
-        <li key={l.id} className={lineClass}>
-          <span className="min-w-0 flex-1">
-            {l.text.map((t, i) =>
-              typeof t === 'string' ? (
-                t
-              ) : (
-                <b key={i} className="font-semibold text-blue">
-                  {t.n}
-                </b>
-              ),
-            )}
-            {(l.counts || l.level) && (
-              <span className="block text-[12px] text-text2">
-                {[
-                  l.counts && `${l.counts.join(', ')} players`,
-                  l.level === 'new' ? 'New players' : l.level && 'Experienced',
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </span>
-            )}
-          </span>
-          <Chip page={l.page} />
-        </li>
-      ))}
-    </ul>
+    <>
+      {((byCount && counts.length > 1) || card.levels) && (
+        <div className="flex flex-col gap-2 px-4 py-3">
+          {byCount && counts.length > 1 && (
+            <Segmented
+              fill
+              label="Players"
+              value={String(players)}
+              onChange={(k) => setPlayers(Number(k))}
+              items={counts.map((n) => ({ key: String(n), label: n }))}
+            />
+          )}
+          {card.levels && (
+            <Segmented
+              fill
+              label="Setup for"
+              value={experienced ? 'experienced' : 'new'}
+              onChange={(v) => setExperienced(v === 'experienced')}
+              items={[
+                { key: 'new', label: 'New players' },
+                { key: 'experienced', label: 'Experienced' },
+              ]}
+            />
+          )}
+        </div>
+      )}
+      <ul>
+        {shown.map((l) => (
+          <li key={l.id} className={lineClass}>
+            <span className="min-w-0 flex-1">
+              {l.text.map((t, i) =>
+                typeof t === 'string' ? (
+                  t
+                ) : l.counts !== null ? (
+                  // Blue marks what the player picker changes: a number in a line for some counts only.
+                  <b key={i} className="font-semibold text-blue">
+                    {t.n}
+                  </b>
+                ) : (
+                  t.n
+                ),
+              )}
+              <q className={quoteClass}>{l.quote}</q>
+            </span>
+            <Chip page={l.page} />
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -94,8 +131,9 @@ function ScoringBody({ card }: { card: ScoringJson }) {
       {card.rules.map((r) => (
         <li key={r.id} className={lineClass}>
           <span className="min-w-0 flex-1">
-            <Marked text={r.text} />
-            {r.end && <span className="block text-[12px] text-text2">When the game ends</span>}
+            {plainRule(r.text)}
+            {r.end && <span className={noteClass}>When the game ends</span>}
+            <q className={quoteClass}>{r.quote}</q>
           </span>
           <Chip page={r.page} />
         </li>
@@ -104,15 +142,99 @@ function ScoringBody({ card }: { card: ScoringJson }) {
   );
 }
 
-/** What the Score Calculator would be, in a few lines (a preview, not the playable one: that keeps its own saved game). */
+const IN_CODE = 'Written in code. This is what visitors see.';
+
+/**
+ * A part the game already has in code, read-only: its setup lines (the
+ * card's first player count), or a link to its live pad for the Scoring
+ * Rules and calculator. Code wins over a database card, so this is what
+ * visitors see whatever the draft below says.
+ */
+function CodeBody({ gameId, kind }: { gameId: string; kind: CardKind }) {
+  const card = kind === 'setup' ? setupCardFor(gameId) : undefined;
+  const [chosen, setChosen] = useState<number | null>(null);
+  const [experienced, setExperienced] = useState(false);
+  const players = chosen ?? card?.counts[0];
+  const pad = scorePadPath(gameId);
+  return (
+    <>
+      <p className="px-4 py-3 text-[12px] leading-4 text-text2">{IN_CODE}</p>
+      {card && (card.counts.length > 1 || card.levels) && (
+        <div className="flex flex-col gap-2 px-4 pb-3">
+          {card.counts.length > 1 && (
+            <Segmented
+              fill
+              label="Players"
+              value={String(players)}
+              onChange={(k) => setChosen(Number(k))}
+              items={card.counts.map((n) => ({ key: String(n), label: n }))}
+            />
+          )}
+          {card.levels && (
+            <Segmented
+              fill
+              label="Setup for"
+              value={experienced ? 'experienced' : 'new'}
+              onChange={(v) => setExperienced(v === 'experienced')}
+              items={[
+                { key: 'new', label: 'New players' },
+                { key: 'experienced', label: 'Experienced' },
+              ]}
+            />
+          )}
+        </div>
+      )}
+      {card && players !== undefined && (
+        <ul>
+          {card.lines(players, experienced).map((l) => (
+            <li key={l.id} className={lineClass}>
+              <span className="min-w-0 flex-1">
+                {l.text.map((t, i) =>
+                  typeof t === 'string' ? (
+                    t
+                  ) : (
+                    <b key={i} className="font-semibold text-blue">
+                      {'n' in t ? t.n : t.pick}
+                    </b>
+                  ),
+                )}
+              </span>
+              {l.page !== undefined && <Chip page={l.page} />}
+            </li>
+          ))}
+        </ul>
+      )}
+      {kind !== 'setup' && pad && (
+        <div className="border-t border-border px-4 py-3 text-[14px] leading-5">
+          <Link to={pad} className="font-semibold text-blue">
+            Open the live pad
+          </Link>
+        </div>
+      )}
+    </>
+  );
+}
+
+const headingClass = 'text-[14px] leading-5 font-semibold text-text';
+const hintClass = 'text-[12px] leading-4 text-text2';
+
+/**
+ * What the Score Calculator would be: for a playable type, the calculator
+ * itself running on sample players (a preview that keeps nothing) and the
+ * inputs it is given, each saying whether the scoring rules give its value or
+ * the players type it; for a game with none, why, as the page shows it.
+ */
 function CalculatorBody({
   card,
   name,
   ruleLines,
+  seats,
 }: {
   card: CalculatorJson;
   name: string;
   ruleLines: ReturnType<typeof ruleLinesOf>;
+  /** The setup card's counts, when the game has one. */
+  seats: { min: number; max: number } | undefined;
 }) {
   if (card.type === 'none' || card.type === 'needs-custom')
     return (
@@ -120,35 +242,33 @@ function CalculatorBody({
         <CalculatorNote game={name} calculator={card} ruleLines={ruleLines} />
       </div>
     );
-  const facts =
-    card.type === 'scoreboard'
-      ? scoreboardFacts(card)
-      : card.type === 'teams'
-        ? [
-            'Two teams, a turn at a time, with the table timer',
-            ...(card.turnSeconds === null ? [] : [`A turn is ${card.turnSeconds} seconds`]),
-          ]
-        : [];
   return (
-    <ul>
-      {facts.map((f) => (
-        <li key={f} className={lineClass}>
-          {f}
-        </li>
-      ))}
-      {card.type === 'sheet' &&
-        card.categories.map((c) => (
-          <li key={c.id} className={lineClass}>
-            <span className="min-w-0 flex-1">
-              {c.label}
-              <span className="block text-[12px] text-text2">
-                {c.rate ? `${rateNote({ ...c, rate: c.rate })}, worked out` : 'Typed in'}
+    <>
+      <div className="flex flex-col gap-3 px-4 py-3">
+        <div>
+          <h3 className={headingClass}>Live preview</h3>
+          <p className={hintClass}>Try it with sample players. Nothing here is saved.</p>
+        </div>
+        <CalculatorPreview card={card} name={name} />
+      </div>
+      <div className="border-t border-border">
+        <div className="px-4 py-3">
+          <h3 className={headingClass}>Inputs</h3>
+          <p className={hintClass}>What the calculator is given, and whether the scoring rules give each value.</p>
+        </div>
+        <ul>
+          {calculatorInputs(card, seats).map((input) => (
+            <li key={input.text} className={lineClass}>
+              <span className="min-w-0 flex-1">
+                {input.text}
+                <span className={noteClass}>{input.note}</span>
               </span>
-            </span>
-            <Chip page={c.page} />
-          </li>
-        ))}
-    </ul>
+              {input.page !== null && <Chip page={input.page} />}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </>
   );
 }
 
@@ -180,13 +300,19 @@ export default function ReviewCardsSheet({
 }) {
   const [open, setOpen] = useState<CardKind | null>(null);
   const [busy, setBusy] = useState(false);
+  // The wait cursor only while a save runs; a button disabled for want of anything to do keeps the ordinary one.
+  const cursor = busy ? 'disabled:cursor-wait' : 'disabled:cursor-default';
   const [error, setError] = useState<string | null>(null);
+  /** What the sheet is doing, or has just done: "Saving 2 of 3…", then "Saved…". */
+  const [status, setStatus] = useState<string | null>(null);
   const id = useId();
   const { ask, dialog } = useConfirm();
   const byKind = new Map(cards.map((c) => [c.kind, c]));
   // A part the page can't read (card null) is only ever discarded: approving it would show visitors nothing.
   // A part the game has written in code is never approved either: code wins (data/codeCards.ts).
   const drafts = cards.filter((c) => c.status === 'draft' && c.card !== null && !codeHasPart(gameId, c.kind));
+  const setupCard = byKind.get('setup')?.card;
+  const seats = setupCard && 'levels' in setupCard ? seatsOf(setupCard) : undefined;
   const scoringLines = (() => {
     const scoring = byKind.get('scoring')?.card;
     return scoring && 'rules' in scoring ? ruleLinesOf(scoring) : [];
@@ -197,18 +323,29 @@ export default function ReviewCardsSheet({
     setBusy(true);
     setError(null);
     let now = [...cards];
+    let done = 0;
     for (const kind of kinds) {
+      setStatus(`${approve ? 'Saving' : 'Discarding'} ${done + 1} of ${kinds.length}…`);
       const part = byKind.get(kind)!;
       const result = approve ? await saveCard(gameId, kind, part.body, true) : await discardCard(gameId, kind);
       if (!result.ok) {
         setError(result.error);
         break;
       }
+      done += 1;
       now = approve
         ? now.map((c) => (c.kind === kind && result.data ? result.data : c))
         : now.filter((c) => c.kind !== kind);
     }
     setBusy(false);
+    setStatus(
+      done === 0
+        ? null
+        : `${approve ? 'Saved. Visitors now see' : 'Discarded'} ${kinds
+            .slice(0, done)
+            .map((k) => PART_NAMES[k])
+            .join(', ')}.`,
+    );
     onChange(now);
     if (now.length === 0) onClose();
   }
@@ -231,7 +368,7 @@ export default function ReviewCardsSheet({
     if (!card) return null;
     if (kind === 'setup') return <SetupBody card={card as SetupCardJson} />;
     if (kind === 'scoring') return <ScoringBody card={card as ScoringJson} />;
-    return <CalculatorBody card={card as CalculatorJson} name={name} ruleLines={scoringLines} />;
+    return <CalculatorBody card={card as CalculatorJson} name={name} ruleLines={scoringLines} seats={seats} />;
   };
 
   return (
@@ -245,7 +382,7 @@ export default function ReviewCardsSheet({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              className={`${footButtonClass} border-danger-border bg-danger-bg text-danger-fg`}
+              className={`${footButtonClass} ${cursor} border-danger-border bg-danger-bg text-danger-fg`}
               disabled={busy || cards.length === 0}
               onClick={() => discard(cards.map((c) => c.kind))}
             >
@@ -253,7 +390,7 @@ export default function ReviewCardsSheet({
             </button>
             <button
               type="button"
-              className={`${footButtonClass} border-blue-fill bg-blue-fill text-on-fill`}
+              className={`${footButtonClass} ${cursor} border-blue-fill bg-blue-fill text-on-fill`}
               disabled={busy || drafts.length === 0}
               onClick={() =>
                 void settle(
@@ -267,40 +404,57 @@ export default function ReviewCardsSheet({
           </div>
         }
       >
-        <p className={sheetIntroClass}>
-          {cards.some((c) => c.status === 'draft')
-            ? 'Draft. Only you see it until you approve.'
-            : 'Approved. Visitors see these.'}
-        </p>
+        {cards.some((c) => c.status === 'draft') ? (
+          <p className={introClass}>
+            {statusDot}
+            Draft. Only you see it until you approve.
+          </p>
+        ) : (
+          <p className={introClass}>Approved. Visitors see these.</p>
+        )}
         {error && <Notice tone="error">{error}</Notice>}
-        <div className="divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface">
+        {status && !error && <Notice tone="info">{status}</Notice>}
+        <div className="shrink-0 divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface">
           {PARTS.map((kind) => {
             const part = byKind.get(kind);
             const left = unsourced.filter((u) => u.kind === kind);
             const panel = `${id}-${kind}`;
-            const unfolded = open === kind && part !== undefined;
+            const inCode = codeHasPart(gameId, kind);
+            const status: PartStatus = inCode
+              ? { tone: 'ok', mark: 'check', text: 'Written in code' }
+              : partStatus(kind, part, left.length);
+            const unfolded = open === kind && (part !== undefined || inCode);
             return (
               <section key={kind} aria-label={PART_NAMES[kind]}>
                 <button
                   type="button"
                   aria-expanded={unfolded}
                   aria-controls={panel}
-                  disabled={part === undefined}
+                  disabled={part === undefined && !inCode}
                   onClick={() => setOpen(unfolded ? null : kind)}
                   className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 px-4 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue disabled:cursor-default"
                 >
-                  <span className="min-w-0">
-                    <span className="block text-[16px] text-text">{PART_NAMES[kind]}</span>
-                    <span className="block text-[12px] text-text2">
-                      {part
-                        ? `${part.status === 'approved' ? 'Approved: ' : ''}${partSummary(kind, part.card)}${left.length > 0 ? `, ${left.length} left out` : ''}`
-                        : 'Nothing drafted'}
-                    </span>
+                  <span className="min-w-0 leading-4">
+                    <span className="block text-[16px] leading-5 text-text">{PART_NAMES[kind]}</span>
+                    <StatusLine live={false} tone={status.tone} icon={status.mark ? MARKS[status.mark] : null}>
+                      {status.text}
+                    </StatusLine>
                   </span>
-                  {part && <ChevronIcon open={unfolded} />}
+                  {(part || inCode) && <ChevronIcon open={unfolded} />}
                 </button>
+                {inCode && !part && (
+                  <div id={panel} hidden={!unfolded}>
+                    <CodeBody gameId={gameId} kind={kind} />
+                  </div>
+                )}
                 {part && (
                   <div id={panel} hidden={!unfolded}>
+                    {inCode && <CodeBody gameId={gameId} kind={kind} />}
+                    {inCode && (
+                      <p className="border-t border-border px-4 py-3 text-[12px] leading-4 text-text2">
+                        The generated draft below is not shown to visitors.
+                      </p>
+                    )}
                     {body(kind, part)}
                     {left.length > 0 && (
                       <div className="border-t border-border px-4 py-3">
@@ -312,14 +466,14 @@ export default function ReviewCardsSheet({
                     <div className="flex gap-3 border-t border-border px-4 py-3">
                       <button
                         type="button"
-                        className={`${partButtonClass} border-danger-border bg-danger-bg text-danger-fg`}
+                        className={`${partButtonClass} ${cursor} border-danger-border bg-danger-bg text-danger-fg`}
                         disabled={busy}
                         onClick={() => discard([kind])}
                       >
                         Discard {SHORT[kind]}
                       </button>
                       {part.status === 'draft' && part.card !== null && codeHasPart(gameId, kind) && (
-                        <p className="min-w-0 flex-1 self-center text-[12px] leading-[1.4] text-text2">
+                        <p className="min-w-0 flex-1 self-center text-[12px] leading-4 text-text2">
                           This game already has its {PART_NAMES[kind]} written in code, which wins, so this one can't be
                           approved.
                         </p>
@@ -327,7 +481,7 @@ export default function ReviewCardsSheet({
                       {part.status === 'draft' && part.card !== null && !codeHasPart(gameId, kind) && (
                         <button
                           type="button"
-                          className={`${partButtonClass} border-blue-fill bg-blue-fill text-on-fill`}
+                          className={`${partButtonClass} ${cursor} border-blue-fill bg-blue-fill text-on-fill`}
                           disabled={busy}
                           onClick={() => void settle([kind], true)}
                         >

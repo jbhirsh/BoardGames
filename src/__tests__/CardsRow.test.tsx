@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import CardsRow from '../components/CardsRow';
 import { fromWishlist } from '../utils/editTarget';
-import { customOf, missingKinds, partSummary, rowState, scoreboardFacts } from '../utils/cardsRow';
+import { customOf, missingKinds, partSummary, rowState } from '../utils/cardsRow';
 import { gqlError, operations, stubGraphql } from './helpers/graphqlFetch';
 
 // The Setup and score row of the edit sheet and the review sheet it opens (#517): its four states, that
@@ -191,9 +191,9 @@ describe('Generate and the review sheet', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
     expect(within(sheet).getByText('Draft. Only you see it until you approve.')).toBeInTheDocument();
     // Folded: each part's name and what it holds.
-    expect(within(sheet).getByText('1 step')).toBeInTheDocument();
-    expect(within(sheet).getByText(/1 rule, 1 left out/)).toBeInTheDocument();
-    expect(within(sheet).getByText('Scoreboard, a total over rounds')).toBeInTheDocument();
+    expect(within(sheet).getByText('Written: 1 step, all quotes found')).toBeInTheDocument();
+    expect(within(sheet).getByText('Written: 1 rule, 1 quote not found')).toBeInTheDocument();
+    expect(within(sheet).getByText('Written: Scoreboard, a total over rounds')).toBeInTheDocument();
     const rules = within(sheet).getByRole('region', { name: 'Scoring Rules' });
     fireEvent.click(within(rules).getByRole('button', { name: /Scoring Rules/ }));
     expect(within(rules).getByText(/Left out, quote not found/)).toBeInTheDocument();
@@ -284,7 +284,7 @@ describe('Generate and the review sheet', () => {
     show([card('setup', 'draft', '{"counts":[2],"lines":[]}')]);
     fireEvent.click(await screen.findByRole('button', { name: /^Review the cards/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
-    expect(within(sheet).getByText('Unreadable, discard it')).toBeInTheDocument();
+    expect(within(sheet).getByText('Not written: unreadable, discard it')).toBeInTheDocument();
     expect(within(sheet).getByRole('button', { name: 'Approve all' })).toBeDisabled();
     fireEvent.click(within(sheet).getByRole('button', { name: /Setup/ }));
     expect(within(sheet).queryByRole('button', { name: 'Approve setup' })).not.toBeInTheDocument();
@@ -335,17 +335,19 @@ describe('what the row and review say of the parts', () => {
       missingKinds(parts(['setup', 'draft', SETUP], ['scoring', 'draft', SCORING], ['calculator', 'draft', BOARD])),
     ).toEqual([]);
   });
-  it('summarises each calculator type and a scoreboard’s facts', () => {
+  it('summarises each calculator type', () => {
     expect(partSummary('calculator', JSON.parse(CUSTOM))).toBe('Needs a custom calculator');
-    expect(partSummary('setup', null)).toBe('Unreadable, discard it');
-    expect(scoreboardFacts(JSON.parse(BOARD))).toEqual(['Ends at 15', 'The highest total wins']);
-    expect(
-      scoreboardFacts({ ...JSON.parse(BOARD), target: null, rounds: 3, direction: 'low', start: 50, negatives: true }),
-    ).toEqual([
-      'Ends after 3 rounds',
-      'The lowest total wins',
-      'Everyone starts at 50',
-      'A round can score below zero',
-    ]);
+    expect(partSummary('calculator', JSON.parse(BOARD))).toBe('Scoreboard, a total over rounds');
+  });
+});
+
+describe('a game with its cards in code', () => {
+  it('says so and opens the review with no card saved', async () => {
+    const spy = stubGraphql({ GameCards: () => ({ gameCards: [] }) });
+    render(<CardsRow target={{ ...target, id: 'azul' }} />);
+    expect(await screen.findByText('Written in code')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Review the cards for Azul' }));
+    expect(screen.getByRole('dialog', { name: 'Review cards for Azul' })).toBeInTheDocument();
+    expect(operations(spy).map((o) => o.operationName)).toEqual(['GameCards']);
   });
 });

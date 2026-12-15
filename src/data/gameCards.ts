@@ -19,7 +19,7 @@
  * Every line cites its source: the rulebook (`book`, 1 the game's own; Generate
  * takes nothing from another), the `page` and the `quote`, which the server
  * checked word for word against that page before storing it. In a scoring
- * rule `**4**` is a number drawn blue; in a setup step a number that changes
+ * rule is plain words (blue marks only what changes with the player picker), and in a setup step a number that changes
  * with the count is `{ n }`. Every reader returns null for JSON that isn't the
  * part's shape (stored data is read as data from outside), and the page then
  * shows nothing of that part.
@@ -275,9 +275,16 @@ export function setupCardOf(json: SetupCardJson): SetupCard {
   return json.lines.some((l) => l.starts) ? card : withPickFirst(card);
 }
 
+/**
+ * A stored rule as plain words. Blue marks only a number that changes with
+ * the player picker, and a stored rule has none that does, so an older draft's
+ * `**4**` stars are dropped.
+ */
+export const plainRule = (text: string): string => text.replaceAll('**', '');
+
 /** The Scoring Rules lines the page reads, from a stored card. */
 export const ruleLinesOf = (json: ScoringJson): RuleLine[] =>
-  json.rules.map((r) => ({ text: r.text, page: r.page, quote: r.quote }));
+  json.rules.map((r) => ({ text: plainRule(r.text), page: r.page, quote: r.quote }));
 
 /** The players a calculator seats: the setup card's counts, else two to six. */
 export function seatsOf(setup: SetupCardJson | undefined): { min: number; max: number } {
