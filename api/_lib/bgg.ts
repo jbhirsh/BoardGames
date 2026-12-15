@@ -360,10 +360,16 @@ export async function lookupGame(
   // The newest games are offered when there are more than fit; the rest can
   // still be reached by pasting their id.
   const newest = tagged.sort((a, b) => (b.year ?? 0) - (a.year ?? 0)).slice(0, MATCHES_MAX);
-  const all = await Promise.all(newest.map((h) => detailsOf(h.id, token, fetchLike, deadline, h.rpg)));
-  // A game that didn't answer is not "the one there is": offering the others
-  // alone could attach the wrong edition, so the lookup fails as BGG's. One
-  // BGG has nothing in (an empty item) is skipped: there is no such game.
+  return pickFrom(await Promise.all(newest.map((h) => detailsOf(h.id, token, fetchLike, deadline, h.rpg))));
+}
+
+/**
+ * One lookup's outcome from its items' answers. A game that didn't answer is
+ * not "the one there is": offering the others alone could attach the wrong
+ * edition, so the lookup fails as BGG's. One BGG has nothing in (an empty
+ * item) is skipped: there is no such game.
+ */
+function pickFrom(all: LookupResult[]): LookupResult {
   const failed = all.find((r) => r.outcome !== 'found' && r.outcome !== 'no-match');
   if (failed) return failed;
   const found = all.flatMap((r) => (r.outcome === 'found' ? [r.details] : []));
@@ -401,13 +407,7 @@ export async function lookupRpgFamily(
   const listed = await fetchRpgFamilyItems(id, fetchLike, budgetMs);
   if (listed === null) return { outcome: 'unavailable' };
   const ids = listed.slice(0, MATCHES_MAX);
-  const all = await Promise.all(ids.map((i) => detailsOf(i, token, fetchLike, deadline, true)));
-  const failed = all.find((r) => r.outcome !== 'found' && r.outcome !== 'no-match');
-  if (failed) return failed;
-  const found = all.flatMap((r) => (r.outcome === 'found' ? [r.details] : []));
-  const [only, ...others] = found;
-  if (!only) return { outcome: 'no-match' };
-  return others.length === 0 ? { outcome: 'found', details: only } : { outcome: 'ambiguous', matches: found };
+  return pickFrom(await Promise.all(ids.map((i) => detailsOf(i, token, fetchLike, deadline, true))));
 }
 
 /** One game in a poll's search: what BGG has, enough to pick it by. */
