@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
 import { readCards } from '../data/gameCards';
 import { CollectionFixture } from './helpers/GamesFixture';
+import { showResults } from './helpers/startPad';
 
 // The Score Calculators drawn from a game's approved cards (#517), through the page as a visitor opens it.
 
@@ -123,6 +124,51 @@ describe('a score sheet from a stored card', () => {
     expect(screen.getByText('36 pts')).toBeInTheDocument();
     // A locked box is no field to type in.
     expect(screen.getAllByRole('spinbutton')).toHaveLength(2);
+  });
+
+  const second = () => fireEvent.click(within(screen.getByRole('list', { name: 'Players' })).getAllByRole('button')[1]);
+  const results = () => screen.getByRole('region', { name: 'Results' });
+
+  it('shows each player a place and a row for each category, the highest total first', () => {
+    renderCard(calculator(sheet));
+    press('Start');
+    type('Birds', '10');
+    second();
+    type('Birds', '20');
+    type('Unused food', '4');
+    showResults();
+    expect(results()).toHaveTextContent('1st');
+    expect(results()).toHaveTextContent('2nd');
+    expect(within(results()).getAllByRole('row').length).toBeGreaterThanOrEqual(3);
+    expect(results()).toHaveTextContent('22');
+  });
+
+  it('puts the lowest total first on a sheet where fewer points win', () => {
+    renderCard(calculator({ ...sheet, direction: 'low' }));
+    press('Start');
+    type('Birds', '10');
+    second();
+    type('Birds', '20');
+    showResults();
+    const rows = within(results()).getAllByRole('row');
+    expect(rows.some((row) => row.textContent?.includes('1st'))).toBe(true);
+    expect(results().textContent!.indexOf('1st')).toBeLessThan(results().textContent!.indexOf('2nd'));
+  });
+
+  it('shows no places before anything is scored', () => {
+    renderCard(calculator(sheet));
+    press('Start');
+    showResults();
+    expect(results()).not.toHaveTextContent('1st');
+  });
+
+  it('starts over when the saved game is not a list of players with text boxes', () => {
+    localStorage.setItem(
+      'gameroom:score:card:azul',
+      JSON.stringify({ players: [{ id: 1, name: 'A', values: { birds: 7 } }], active: 0 }),
+    );
+    renderCard(calculator(sheet));
+    expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
   });
 });
 

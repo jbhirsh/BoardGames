@@ -1,0 +1,375 @@
+import type { Page } from '@playwright/test';
+import { test, expect, nextOperation, refusal, stubOperation } from './fixtures';
+import { movedAnswer } from './games';
+import { CUSTOM, NONE, SCOREBOARD, SCORING, SETUP, SHEET, TEAMS, owned, threeParts, QUEST, withCards } from './cards';
+
+// A game's cards (#517): the edit sheet's Setup and score row in each of its
+// states, the review sheet's Approve and Discard, and a game with only
+// approved database cards showing its setup card, Scoring Rules and Score
+// Calculator, whatever type the card chose. The API is stubbed by operation;
+// nothing here is the paid Generate.
+
+const GAME = 'Lost Cities';
+const ID = 'lost-cities';
+const SHELF = movedAnswer(ID, { status: 'OWNED', group: 'strat' });
+
+const sheet = (page: Page) => page.getByRole('dialog', { name: `Edit ${GAME}` });
+const review = (page: Page) => page.getByRole('dialog', { name: `Review cards for ${GAME}` });
+const row = (page: Page) =>
+  sheet(page)
+    .getByRole('status')
+    .filter({ hasText: /Not drafted|Draft ready|Created|Needs custom/ });
+
+/** Signed in as the owner with the edit sheet open on Lost Cities; `stored` is what GameCards answers, read live so a save shows. */
+async function open(page: Page, stored: { cards: ReturnType<typeof owned>[] }) {
+  await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
+  await stubOperation(page, 'PendingSuggestions', () => ({ pendingSuggestions: [] }));
+  await stubOperation(page, 'Games', () => SHELF);
+  await stubOperation(page, 'GameCards', () => ({ gameCards: stored.cards }));
+  await page.goto('/?v=grid&q=lost%20cities');
+  await page.getByRole('button', { name: `Edit ${GAME}` }).click();
+  await expect(sheet(page)).toBeVisible();
+}
+
+test('Setup and score, nothing drafted: it says so and nothing runs until Generate is tapped', async ({ page }) => {
+  const asked: string[] = [];
+  await stubOperation(page, 'GenerateGameCards', () => {
+    asked.push('generate');
+    return refusal(500, 'INTERNAL', 'must not run');
+  });
+  await open(page, { cards: [] });
+  await expect(row(page)).toHaveText('Not drafted');
+  await expect(sheet(page).getByRole('button', { name: 'Generate setup and score' })).toBeEnabled();
+  expect(asked).toEqual([]);
+});
+
+test('Generate drafts the cards, opens the review sheet, and the row then says a draft is ready', async ({ page }) => {
+  const stored = { cards: [] as ReturnType<typeof owned>[] };
+  await open(page, stored);
+  await stubOperation(page, 'GenerateGameCards', () => {
+    stored.cards = threeParts(SHEET, 'draft');
+    return {
+      generateGameCards: {
+        cards: stored.cards,
+        kept: [],
+        notStored: [],
+        unsourced: [{ kind: 'scoring', text: 'Bonus for a long road', reason: 'quote not on page 5' }],
+      },
+    };
+  });
+  const generating = nextOperation(page, 'GenerateGameCards');
+  await sheet(page).getByRole('button', { name: 'Generate setup and score' }).click();
+  expect(await generating).toEqual({ id: ID, kinds: null });
+  // The drafts are the review sheet's, folded to a name and one line each.
+  await expect(review(page)).toBeVisible();
+  await expect(review(page).getByText('Draft. Only you see it until you approve.')).toBeVisible();
+  await expect(review(page).getByRole('button', { name: /^Setup/ })).toContainText('3 steps');
+  await expect(review(page).getByRole('button', { name: /^Scoring Rules/ })).toContainText('2 rules, 1 left out');
+  await expect(review(page).getByRole('button', { name: /^Score Calculator/ })).toContainText(
+    'Score sheet, 2 categories',
+  );
+  await review(page)
+    .getByRole('button', { name: /^Scoring Rules/ })
+    .click();
+  await expect(review(page).getByText('Left out, quote not found on its page: Bonus for a long road')).toBeVisible();
+  await review(page).getByRole('button', { name: 'Close' }).click();
+  await expect(review(page)).toBeHidden();
+  await expect(row(page)).toContainText('Draft ready to review');
+  await expect(sheet(page).getByRole('button', { name: 'Review', exact: true })).toBeVisible();
+});
+
+test('Generate says in the API words why it could not, and the row stays as it was', async ({ page }) => {
+  await open(page, { cards: [] });
+  await stubOperation(page, 'GenerateGameCards', () =>
+    refusal(409, 'NO_SOURCES', 'Lost Cities has no rulebook text to draft from.'),
+  );
+  await sheet(page).getByRole('button', { name: 'Generate setup and score' }).click();
+  await expect(sheet(page).getByText('Lost Cities has no rulebook text to draft from.')).toBeVisible();
+  await expect(row(page)).toHaveText('Not drafted');
+});
+
+test('the review sheet approves one part on its own, then the rest with Approve all', async ({ page }) => {
+  const stored = { cards: threeParts(SCOREBOARD, 'draft') };
+  await open(page, stored);
+  await stubOperation(page, 'SaveGameCard', ({ kind, body, approve }) => {
+    const saved = owned(kind as 'setup', JSON.parse(String(body)), approve ? 'approved' : 'draft');
+    stored.cards = stored.cards.map((c) => (c.kind === kind ? saved : c));
+    return { saveGameCard: saved };
+  });
+  await expect(row(page)).toContainText('Draft ready to review');
+  await sheet(page).getByRole('button', { name: 'Review', exact: true }).click();
+  await expect(review(page)).toBeVisible();
+
+  // Each part is folded until its chevron is tapped.
+  const scoring = review(page).getByRole('button', { name: /^Scoring Rules/ });
+  await expect(scoring).toHaveAttribute('aria-expanded', 'false');
+  await scoring.click();
+  await expect(scoring).toHaveAttribute('aria-expanded', 'true');
+  await expect(review(page).getByText('Hold a continent: 3 points a turn')).toBeVisible();
+  await expect(review(page).getByText('p.5')).toBeVisible();
+  const saving = nextOperation(page, 'SaveGameCard');
+  await review(page).getByRole('button', { name: 'Approve rules' }).click();
+  expect(await saving).toMatchObject({ id: ID, kind: 'scoring', approve: true });
+  await expect(review(page).getByRole('button', { name: /^Scoring Rules/ })).toContainText('Approved: 2 rules');
+  await expect(review(page).getByRole('button', { name: 'Approve rules' })).toHaveCount(0);
+  // The rest are still drafts, so the page still says so.
+  await expect(review(page).getByText('Draft. Only you see it until you approve.')).toBeVisible();
+
+  await review(page).getByRole('button', { name: 'Approve all' }).click();
+  await expect(review(page).getByText('Approved. Visitors see these.')).toBeVisible();
+  await expect(review(page).getByRole('button', { name: 'Approve all' })).toBeDisabled();
+  expect(stored.cards.map((c) => c.status)).toEqual(['approved', 'approved', 'approved']);
+  await review(page).getByRole('button', { name: 'Close' }).click();
+  await expect(row(page)).toContainText('Created');
+  // Every part has a card, so nothing is left to generate: the pill reviews.
+  await expect(sheet(page).getByRole('button', { name: /generate setup and score/i })).toHaveCount(0);
+  await expect(sheet(page).getByRole('button', { name: 'Review', exact: true })).toBeVisible();
+});
+
+test('the review sheet says why when Approve is refused, and keeps the part a draft', async ({ page }) => {
+  await open(page, { cards: threeParts(SCOREBOARD, 'draft') });
+  await stubOperation(page, 'SaveGameCard', () =>
+    refusal(409, 'CODE_CARD', 'Lost Cities already has a setup card written in code.'),
+  );
+  await sheet(page).getByRole('button', { name: 'Review', exact: true }).click();
+  await review(page)
+    .getByRole('button', { name: /^Setup/ })
+    .click();
+  await review(page).getByRole('button', { name: 'Approve setup' }).click();
+  await expect(review(page).getByText('Lost Cities already has a setup card written in code.')).toBeVisible();
+  await expect(review(page).getByRole('button', { name: 'Approve setup' })).toBeVisible();
+});
+
+test('Discard drops one part, and Discard all the rest, which closes the sheet to Not drafted', async ({ page }) => {
+  const stored = { cards: threeParts(SCOREBOARD, 'draft') };
+  await open(page, stored);
+  await stubOperation(page, 'DiscardGameCard', ({ kind }) => {
+    stored.cards = stored.cards.filter((c) => c.kind !== kind);
+    return { discardGameCard: true };
+  });
+  await sheet(page).getByRole('button', { name: 'Review', exact: true }).click();
+  await review(page)
+    .getByRole('button', { name: /^Setup/ })
+    .click();
+  const discarding = nextOperation(page, 'DiscardGameCard');
+  await review(page).getByRole('button', { name: 'Discard setup' }).click();
+  expect(await discarding).toEqual({ id: ID, kind: 'setup' });
+  await expect(review(page).getByRole('button', { name: /^Setup/ })).toContainText('Nothing drafted');
+  await expect(review(page).getByRole('button', { name: /^Setup/ })).toBeDisabled();
+
+  await review(page).getByRole('button', { name: 'Discard all' }).click();
+  await expect(review(page)).toBeHidden();
+  await expect(row(page)).toHaveText('Not drafted');
+  await expect(sheet(page).getByRole('button', { name: 'Generate setup and score' })).toBeVisible();
+});
+
+test('approved: the row says Created with no Generate; a missing part is asked for alone and the approved ones kept', async ({
+  page,
+}) => {
+  const stored = { cards: threeParts(SCOREBOARD, 'approved') };
+  await open(page, stored);
+  await expect(row(page)).toContainText('Created');
+  await expect(sheet(page).getByRole('button', { name: /generate setup and score/i })).toHaveCount(0);
+  await sheet(page).getByRole('button', { name: 'Review', exact: true }).click();
+  await expect(review(page).getByText('Approved. Visitors see these.')).toBeVisible();
+  await expect(review(page).getByRole('button', { name: 'Approve all' })).toBeDisabled();
+  await review(page).getByRole('button', { name: 'Close' }).click();
+  await expect(review(page)).toBeHidden();
+
+  // The calculator is gone (discarded elsewhere): Generate, never Regenerate, asks for it alone.
+  stored.cards = stored.cards.filter((c) => c.kind !== 'calculator');
+  await page.reload();
+  await page.getByRole('button', { name: `Edit ${GAME}` }).click();
+  await expect(sheet(page).getByRole('button', { name: /^Regenerate/ })).toHaveCount(0);
+  await stubOperation(page, 'GenerateGameCards', () => ({
+    generateGameCards: { cards: stored.cards, kept: ['setup', 'scoring'], notStored: [], unsourced: [] },
+  }));
+  const again = nextOperation(page, 'GenerateGameCards');
+  await sheet(page).getByRole('button', { name: 'Generate setup and score' }).click();
+  expect(await again).toEqual({ id: ID, kinds: ['calculator'] });
+  await expect(sheet(page).getByText('Kept the approved setup, scoring.')).toBeVisible();
+  // Nothing new was drafted, so no review opens over the note.
+  await expect(review(page)).toBeHidden();
+});
+
+test('Discard of an approved part asks first, and keeps it on No', async ({ page }) => {
+  const stored = { cards: threeParts(SCOREBOARD, 'approved') };
+  await open(page, stored);
+  await stubOperation(page, 'DiscardGameCard', ({ kind }) => {
+    stored.cards = stored.cards.filter((c) => c.kind !== kind);
+    return { discardGameCard: true };
+  });
+  await sheet(page).getByRole('button', { name: 'Review', exact: true }).click();
+  await review(page)
+    .getByRole('button', { name: /^Setup/ })
+    .click();
+  await review(page).getByRole('button', { name: 'Discard setup' }).click();
+  const ask = page.getByRole('dialog', { name: 'Discard the approved setup?' });
+  await expect(ask).toBeVisible();
+  await ask.getByRole('button', { name: 'Cancel' }).click();
+  await expect(ask).toBeHidden();
+  expect(stored.cards).toHaveLength(3);
+  const discarding = nextOperation(page, 'DiscardGameCard');
+  await review(page).getByRole('button', { name: 'Discard setup' }).click();
+  await page
+    .getByRole('dialog', { name: 'Discard the approved setup?' })
+    .getByRole('button', { name: 'Discard', exact: true })
+    .click();
+  expect(await discarding).toEqual({ id: ID, kind: 'setup' });
+});
+
+test('a game that needs a custom calculator says so, and Open issue opens GitHub prefilled', async ({ page }) => {
+  await open(page, { cards: threeParts(CUSTOM, 'approved') });
+  await expect(row(page)).toHaveText('Needs custom score');
+  const issue = sheet(page).getByRole('link', { name: `Open issue for a custom calculator for ${GAME}` });
+  const href = (await issue.getAttribute('href')) ?? '';
+  const url = new URL(href);
+  expect(`${url.origin}${url.pathname}`).toBe('https://github.com/jbhirsh/BoardGames/issues/new');
+  expect(href).toContain(encodeURIComponent(GAME).replace(/%20/g, '+'));
+  // The reason is in the review sheet, whose Score Calculator row previews it.
+  await sheet(page)
+    .getByRole('button', { name: `Review the cards for ${GAME}` })
+    .click();
+  await review(page)
+    .getByRole('button', { name: /^Score Calculator/ })
+    .click();
+  await expect(review(page).getByText(CUSTOM.reason)).toBeVisible();
+  await expect(review(page).getByRole('link', { name: 'Open issue' })).toBeVisible();
+});
+
+test('the review sheet previews a score calculator of each type the card can choose', async ({ page }) => {
+  const stored = { cards: threeParts(SCOREBOARD, 'draft') };
+  await open(page, stored);
+  await sheet(page).getByRole('button', { name: 'Review', exact: true }).click();
+  const calculator = review(page).getByRole('button', { name: /^Score Calculator/ });
+  await calculator.click();
+  await expect(review(page).getByText('Ends at 50')).toBeVisible();
+  await expect(review(page).getByText('The highest total wins')).toBeVisible();
+  await expect(calculator).toContainText('Scoreboard, a total over rounds');
+  await page.reload();
+
+  for (const [card, summary, line] of [
+    [SHEET, 'Score sheet, 2 categories', '2 unused food = 1 pt, worked out'],
+    [TEAMS, 'Two teams, a turn at a time', 'A turn is 45 seconds'],
+    [NONE, 'No calculator, rules card only', NONE.why],
+  ] as const) {
+    stored.cards = threeParts(card, 'draft');
+    await page.getByRole('button', { name: `Edit ${GAME}` }).click();
+    await sheet(page).getByRole('button', { name: 'Review', exact: true }).click();
+    const part = review(page).getByRole('button', { name: /^Score Calculator/ });
+    await expect(part).toContainText(summary);
+    await part.click();
+    await expect(review(page).getByText(line)).toBeVisible();
+    await page.reload();
+  }
+});
+
+// A game with no card written in code, and no score pad: the pages draw it from what the owner approved.
+
+test('a game with only approved cards shows its setup card and Scoring Rules, and a Score link to its scoreboard', async ({
+  page,
+}) => {
+  await stubOperation(page, 'Games', () =>
+    withCards(['setup', SETUP], ['scoring', SCORING], ['calculator', SCOREBOARD]),
+  );
+  await page.goto(`/rules/${QUEST}?p=3`);
+  await page.getByRole('button', { name: 'Setup', exact: true }).click();
+  const card = page.getByRole('region', { name: 'Setup for Fixture Quest' });
+  // Three players: the steps for everyone, and the one for three.
+  await expect(card.getByRole('checkbox', { name: /Each player takes 35 armies/ })).toBeVisible();
+  await expect(card.getByRole('checkbox', { name: /Put the board in the middle/ })).toBeVisible();
+  await expect(card.getByRole('link', { name: /page 2/ }).first()).toBeVisible();
+  await page.getByRole('link', { name: 'Score', exact: true }).click();
+  await expect(page).toHaveURL(/\/score\/fixture-quest$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Score Calculator', exact: true })).toBeVisible();
+});
+
+test('a scoreboard card: players and Start, no setup controls, rounds to the target in Scoring Rules, a winner', async ({
+  page,
+}) => {
+  await stubOperation(page, 'Games', () =>
+    withCards(['setup', SETUP], ['scoring', SCORING], ['calculator', SCOREBOARD]),
+  );
+  await page.goto(`/score/${QUEST}`);
+  // Nothing the rulebook knows is asked: no target, direction or start to set.
+  await expect(page.getByRole('spinbutton')).toHaveCount(0);
+  await expect(page.getByRole('radio')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Players' }).getByRole('textbox')).toHaveCount(2);
+  const rules = page.getByRole('region', { name: 'Scoring rules' });
+  await rules.getByRole('button', { name: 'Scoring Rules' }).click();
+  await expect(rules.getByText('Hold a continent: 3 points a turn')).toBeVisible();
+  await expect(rules.getByRole('link', { name: /page 5/ })).toBeVisible();
+  await page.getByLabel('Player 1 name').fill('Ana');
+  await page.getByLabel('Player 2 name').fill('Ben');
+  await page.getByRole('button', { name: 'Start' }).click();
+
+  await page.getByRole('spinbutton', { name: 'Ana' }).fill('30');
+  await page.getByRole('spinbutton', { name: 'Ben' }).fill('20');
+  await page.getByRole('button', { name: 'Add round 1' }).click();
+  const table = page.getByRole('table');
+  const total = table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Total' }) });
+  await expect(total.getByRole('cell')).toHaveText(['30', '20']);
+  await page.getByRole('spinbutton', { name: 'Ana' }).fill('25');
+  await page.getByRole('spinbutton', { name: 'Ben' }).fill('0');
+  await page.getByRole('button', { name: 'Add round 2' }).click();
+  await expect(total.getByRole('cell')).toHaveText(['55', '20']);
+  await expect(page.getByText('Ana wins.')).toBeVisible();
+  // The game survives a reload.
+  await page.reload();
+  await expect(page.getByText('Ana wins.')).toBeVisible();
+});
+
+test('a score sheet card: one box a category, a rate worked out in a locked box, Results ranked', async ({ page }) => {
+  await stubOperation(page, 'Games', () => withCards(['setup', SETUP], ['scoring', SCORING], ['calculator', SHEET]));
+  await page.goto(`/score/${QUEST}`);
+  await page.getByRole('button', { name: 'Start' }).click();
+  await page.getByRole('spinbutton', { name: 'Eggs' }).fill('4');
+  await page.getByRole('spinbutton', { name: /^Unused food/ }).fill('5');
+  // Five unused food at two a point: two points, in a box the player cannot type in.
+  await expect(page.getByRole('img', { name: 'Unused food points: 2 pts, worked out' })).toBeVisible();
+  await expect(page.getByRole('spinbutton')).toHaveCount(2);
+  await page.getByRole('list', { name: 'Players' }).getByRole('button').last().click();
+  await page.getByRole('button', { name: 'See results' }).click();
+  const results = page.getByRole('table', { name: 'Scores by category' });
+  const total = results.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Total' }) });
+  await expect(total.getByRole('cell')).toHaveText(['6', '0']);
+});
+
+test('a teams card opens the team calculator, and a none card shows its Scoring Rules on the rules page', async ({
+  page,
+}) => {
+  await stubOperation(page, 'Games', () => withCards(['scoring', SCORING], ['calculator', TEAMS]));
+  await page.goto(`/score/${QUEST}`);
+  await expect(page.getByLabel('Team 1 name')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeVisible();
+
+  // None: no Score link, and the page holds the Scoring Rules, which no pad does.
+  await stubOperation(page, 'Games', () => withCards(['scoring', SCORING], ['calculator', NONE]));
+  await page.goto(`/rules/${QUEST}`);
+  await expect(page.getByRole('link', { name: 'Score', exact: true })).toHaveCount(0);
+  const rules = page.getByRole('region', { name: 'Scoring rules' });
+  await rules.getByRole('button', { name: 'Scoring Rules' }).click();
+  await expect(rules.getByText('The game ends when a player holds every territory')).toBeVisible();
+  // Its own page says why, with the rules, rather than a not-found page.
+  await expect(page.getByText(NONE.why)).toBeVisible();
+  await page.goto(`/score/${QUEST}`);
+  await expect(page.getByRole('heading', { name: 'No score calculator' })).toHaveCount(0);
+  await expect(page.getByText(NONE.why)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Scoring Rules' }).click();
+  await expect(page.getByText('The game ends when a player holds every territory')).toBeVisible();
+});
+
+test('needs-custom approved: visitors get the Scoring Rules and no calculator', async ({ page }) => {
+  await stubOperation(page, 'Games', () => withCards(['scoring', SCORING], ['calculator', CUSTOM]));
+  await page.goto(`/rules/${QUEST}`);
+  await expect(page.getByRole('link', { name: 'Score', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Scoring rules' })).toBeVisible();
+  await expect(page.getByText(CUSTOM.reason)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open issue' })).toBeVisible();
+  // Its score page says the same, not NotFound.
+  await page.goto(`/score/${QUEST}`);
+  await expect(page.getByRole('heading', { name: 'No score calculator' })).toHaveCount(0);
+  await expect(page.getByText(CUSTOM.reason)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open issue' })).toBeVisible();
+});
