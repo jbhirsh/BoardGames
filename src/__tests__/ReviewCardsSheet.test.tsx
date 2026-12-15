@@ -1,0 +1,146 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import ReviewCardsSheet from '../components/ReviewCardsSheet';
+import type { OwnerCard } from '../client/gameCardsApi';
+import { readCard, type CardKind } from '../data/gameCards';
+
+// The review sheet's parts (#517): what each says under its name, the calculator's live preview and Inputs.
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
+
+const SRC = { book: 1, page: 6, quote: 'Complete a horizontal row' };
+const SETUP = {
+  counts: [2, 3],
+  levels: false,
+  lines: [{ id: 'a', text: ['Deal ', { n: '5' }, ' tiles.'], counts: null, level: null, starts: false, ...SRC }],
+};
+const SCORING = { rules: [{ id: 'r', text: 'A row is **2** points', end: false, ...SRC }] };
+const BOARD = {
+  type: 'scoreboard',
+  target: 15,
+  rounds: null,
+  direction: 'high',
+  start: 0,
+  negatives: false,
+  source: SRC,
+};
+const CUSTOM = { type: 'needs-custom', reason: 'Scores multiply per color.', source: SRC };
+
+const owner = (kind: CardKind, status: 'draft' | 'approved', body: object | string): OwnerCard => {
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  return { kind, status, body: text, card: readCard(kind, text) };
+};
+const all = (calculator: object, status: 'draft' | 'approved' = 'draft') => [
+  owner('setup', status, SETUP),
+  owner('scoring', status, SCORING),
+  owner('calculator', status, calculator),
+];
+
+function review(cards: OwnerCard[], unsourced: { kind: string; text: string; reason: string }[] = []) {
+  render(
+    <MemoryRouter>
+      <ReviewCardsSheet
+        gameId="azul-test"
+        name="Azul"
+        cards={cards}
+        unsourced={unsourced}
+        onChange={vi.fn()}
+        onClose={vi.fn()}
+      />
+    </MemoryRouter>,
+  );
+  return screen.getByRole('dialog', { name: 'Review cards for Azul' });
+}
+const part = (sheet: HTMLElement, name: string) => within(sheet).getByRole('region', { name });
+const open = (sheet: HTMLElement, name: string) =>
+  fireEvent.click(within(part(sheet, name)).getByRole('button', { name: new RegExp(name) }));
+
+describe('what each part says under its name', () => {
+  it('says the setup and the rules were written, with every quote found', () => {
+    const sheet = review(all(BOARD));
+    expect(within(part(sheet, 'Setup')).getByText('Written: 1 step, all quotes found')).toBeInTheDocument();
+    expect(within(part(sheet, 'Scoring Rules')).getByText('Written: 1 rule, all quotes found')).toBeInTheDocument();
+    expect(within(part(sheet, 'Score Calculator')).getByText('Scoreboard, a total over rounds')).toBeInTheDocument();
+  });
+
+  it('colors the written lines green with a check, and the calculator’s plain', () => {
+    const sheet = review(all(BOARD));
+    const written = within(part(sheet, 'Setup')).getByText('Written: 1 step, all quotes found').closest('span.flex')!;
+    expect(written).toHaveClass('text-ok-fg');
+    expect(written.firstElementChild).toHaveClass('text-ok-fg');
+    const calculator = within(part(sheet, 'Score Calculator')).getByText('Scoreboard, a total over rounds');
+    expect(calculator.closest('span.flex')).toHaveClass('text-text2');
+    expect(calculator.closest('span.flex')!.children).toHaveLength(1);
+  });
+
+  it('does not make the line a live region inside the button that opens the part', () => {
+    const sheet = review(all(BOARD));
+    expect(within(sheet).queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('says in amber how many lines were left out when the quote was not found, and lists them', () => {
+    const sheet = review(all(BOARD), [{ kind: 'scoring', text: 'The game ends after a row', reason: 'no quote' }]);
+    const line = within(part(sheet, 'Scoring Rules')).getByText('Written: 1 rule, 1 quote not found');
+    expect(line.closest('span.flex')).toHaveClass('text-warn-fg');
+    expect(within(part(sheet, 'Setup')).getByText('Written: 1 step, all quotes found')).toBeInTheDocument();
+    open(sheet, 'Scoring Rules');
+    expect(within(sheet).getByText(/Left out, quote not found on its page: The game ends after a row/)).toBeVisible();
+  });
+
+  it('says a part with no card is not written, in amber, and cannot be opened', () => {
+    const sheet = review([owner('setup', 'draft', SETUP), owner('calculator', 'draft', BOARD)]);
+    const rules = part(sheet, 'Scoring Rules');
+    const line = within(rules).getByText('Not written');
+    expect(line.closest('span.flex')).toHaveClass('text-warn-fg');
+    expect(within(rules).getByRole('button', { name: /Scoring Rules/ })).toBeDisabled();
+  });
+
+  it('says a part the page cannot read is not written, and offers only Discard', () => {
+    const sheet = review([owner('setup', 'draft', '{"nope":1}'), owner('calculator', 'draft', BOARD)]);
+    expect(within(part(sheet, 'Setup')).getByText('Not written: unreadable, discard it')).toBeInTheDocument();
+    open(sheet, 'Setup');
+    expect(within(sheet).queryByRole('button', { name: 'Approve setup' })).not.toBeInTheDocument();
+  });
+
+  it('says Approved for an approved part, still green', () => {
+    const sheet = review(all(BOARD, 'approved'));
+    const line = within(part(sheet, 'Setup')).getByText('Approved: 1 step');
+    expect(line.closest('span.flex')).toHaveClass('text-ok-fg');
+    expect(
+      within(part(sheet, 'Score Calculator')).getByText('Approved: Scoreboard, a total over rounds'),
+    ).toBeVisible();
+  });
+});
+
+describe('the line over the parts', () => {
+  it('has the amber dot before the draft line', () => {
+    const sheet = review(all(BOARD));
+    const intro = within(sheet).getByText('Draft. Only you see it until you approve.');
+    expect(intro.firstElementChild).toHaveClass('bg-warn-fg', 'rounded-full');
+    expect(intro).toHaveClass('flex', 'items-center');
+  });
+
+  it('has no dot once everything is approved', () => {
+    const sheet = review(all(BOARD, 'approved'));
+    const intro = within(sheet).getByText('Approved. Visitors see these.');
+    expect(intro.querySelector('[aria-hidden]')).toBeNull();
+  });
+});
+
+describe('the Score Calculator part', () => {
+  it('says a custom calculator is needed in its line and gives the reason and the Open issue link beneath', () => {
+    const sheet = review(all(CUSTOM));
+    const calc = part(sheet, 'Score Calculator');
+    const line = within(calc).getByText('Needs a custom calculator');
+    expect(line.closest('span.flex')!.firstElementChild).toHaveClass('text-text3');
+    open(sheet, 'Score Calculator');
+    expect(within(calc).getByText('Scores multiply per color.')).toBeVisible();
+    const link = within(calc).getByRole('link', { name: 'Open issue' });
+    expect(link.querySelectorAll('svg')).toHaveLength(2);
+    expect(link.getAttribute('href')).toContain('Scores+multiply+per+color');
+  });
+});

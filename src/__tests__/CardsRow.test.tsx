@@ -191,8 +191,8 @@ describe('Generate and the review sheet', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
     expect(within(sheet).getByText('Draft. Only you see it until you approve.')).toBeInTheDocument();
     // Folded: each part's name and what it holds.
-    expect(within(sheet).getByText('1 step')).toBeInTheDocument();
-    expect(within(sheet).getByText(/1 rule, 1 left out/)).toBeInTheDocument();
+    expect(within(sheet).getByText('Written: 1 step, all quotes found')).toBeInTheDocument();
+    expect(within(sheet).getByText('Written: 1 rule, 1 quote not found')).toBeInTheDocument();
     expect(within(sheet).getByText('Scoreboard, a total over rounds')).toBeInTheDocument();
     const rules = within(sheet).getByRole('region', { name: 'Scoring Rules' });
     fireEvent.click(within(rules).getByRole('button', { name: /Scoring Rules/ }));
@@ -284,7 +284,7 @@ describe('Generate and the review sheet', () => {
     show([card('setup', 'draft', '{"counts":[2],"lines":[]}')]);
     fireEvent.click(await screen.findByRole('button', { name: /^Review the cards/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
-    expect(within(sheet).getByText('Unreadable, discard it')).toBeInTheDocument();
+    expect(within(sheet).getByText('Not written: unreadable, discard it')).toBeInTheDocument();
     expect(within(sheet).getByRole('button', { name: 'Approve all' })).toBeDisabled();
     fireEvent.click(within(sheet).getByRole('button', { name: /Setup/ }));
     expect(within(sheet).queryByRole('button', { name: 'Approve setup' })).not.toBeInTheDocument();
@@ -337,7 +337,6 @@ describe('what the row and review say of the parts', () => {
   });
   it('summarises each calculator type and a scoreboard’s facts', () => {
     expect(partSummary('calculator', JSON.parse(CUSTOM))).toBe('Needs a custom calculator');
-    expect(partSummary('setup', null)).toBe('Unreadable, discard it');
     expect(scoreboardFacts(JSON.parse(BOARD))).toEqual(['Ends at 15', 'The highest total wins']);
     expect(
       scoreboardFacts({ ...JSON.parse(BOARD), target: null, rounds: 3, direction: 'low', start: 50, negatives: true }),

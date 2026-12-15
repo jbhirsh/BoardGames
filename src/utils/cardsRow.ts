@@ -55,9 +55,8 @@ export const PART_NAMES: Record<CardKind, string> = {
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** The line under a part's name in the review sheet, folded. */
-export function partSummary(kind: CardKind, card: PartView['card']): string {
-  if (!card) return 'Unreadable, discard it';
+/** What a part holds, in a few words (a readable part: a card the page can't read has none). */
+export function partSummary(kind: CardKind, card: NonNullable<PartView['card']>): string {
   if (kind === 'setup') return plural((card as SetupCardJson).lines.length, 'step');
   if (kind === 'scoring') return plural((card as ScoringJson).rules.length, 'rule');
   const calc = card as CalculatorJson;
@@ -73,6 +72,43 @@ export function partSummary(kind: CardKind, card: PartView['card']): string {
     case 'needs-custom':
       return 'Needs a custom calculator';
   }
+}
+
+/** How a part stands in the review sheet: its colour, the mark before its words and the words. */
+export interface PartStatus {
+  tone: 'plain' | 'ok' | 'warn';
+  mark: 'check' | 'alert' | 'diamond' | null;
+  text: string;
+}
+
+/**
+ * The line under a part's name in the review sheet, folded: whether the part
+ * was written (a part with no card, or one the page can't read, was not), how
+ * much is in it and how many lines were dropped for a quote not found on its
+ * page (`left`, known only for the run that drafted them: a stored line has
+ * always been checked). A game that needs a custom calculator says so, in
+ * the same line.
+ */
+export function partStatus(kind: CardKind, part: PartView | undefined, left: number): PartStatus {
+  if (!part) return { tone: 'warn', mark: 'alert', text: 'Not written' };
+  if (!part.card) return { tone: 'warn', mark: 'alert', text: 'Not written: unreadable, discard it' };
+  const summary = partSummary(kind, part.card);
+  const approved = part.status === 'approved';
+  if (kind === 'calculator')
+    return (part.card as CalculatorJson).type === 'needs-custom'
+      ? { tone: 'plain', mark: 'diamond', text: summary }
+      : { tone: 'plain', mark: null, text: `${approved ? 'Approved: ' : ''}${summary}` };
+  if (left > 0)
+    return {
+      tone: 'warn',
+      mark: 'alert',
+      text: `${approved ? 'Approved: ' : 'Written: '}${summary}, ${plural(left, 'quote')} not found`,
+    };
+  return {
+    tone: 'ok',
+    mark: 'check',
+    text: approved ? `Approved: ${summary}` : `Written: ${summary}, all quotes found`,
+  };
 }
 
 /** What a scoreboard card sets, one fact a line, for its preview. */

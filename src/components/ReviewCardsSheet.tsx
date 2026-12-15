@@ -9,14 +9,21 @@ import {
 } from '../data/gameCards';
 import { codeHasPart } from '../data/codeCards';
 import { useConfirm } from './ConfirmSheet';
-import { PART_NAMES, partSummary, scoreboardFacts } from '../utils/cardsRow';
+import { PART_NAMES, partStatus, scoreboardFacts, type PartStatus } from '../utils/cardsRow';
 import CalculatorNote from './CalculatorNote';
+import { statusAlert, statusCheck, statusDiamond, statusDot } from './editRowParts';
 import { ChevronIcon, CheckIcon } from './Icons';
 import Notice from './Notice';
 import SheetFrame from './SheetFrame';
-import { tapTargetClass } from './sharedClasses';
-import { sheetIntroClass } from './writeUpClasses';
+import StatusLine from './StatusLine';
 import { rateNote } from '../utils/generatedPads';
+import { tapTargetClass } from './sharedClasses';
+
+const MARKS: Record<NonNullable<PartStatus['mark']>, ReactNode> = {
+  check: statusCheck,
+  alert: statusAlert,
+  diamond: statusDiamond,
+};
 
 const PARTS: readonly CardKind[] = ['setup', 'scoring', 'calculator'];
 /** What the buttons of a part call it: "Approve rules". */
@@ -24,7 +31,10 @@ const SHORT: Record<CardKind, string> = { setup: 'setup', scoring: 'rules', calc
 
 const chipClass =
   'inline-flex h-6 w-22 flex-none items-center justify-center gap-1 rounded-control bg-blue-bg text-[12px] font-semibold text-blue [&_svg]:size-3 [&_svg]:fill-none [&_svg]:stroke-current [&_svg]:stroke-2 [&_svg]:text-ok-fg';
-const lineClass = 'flex items-center gap-3 border-t border-border px-4 py-3 text-[14px] leading-[1.4] text-text';
+/** A line of a part, on the 4px scale: 12px above and below its 20px line (and its 16px note). */
+const lineClass = 'flex items-center gap-3 border-t border-border px-4 py-3 text-[14px] leading-5 text-text';
+const noteClass = 'block text-[12px] leading-4 text-text2';
+const introClass = 'flex items-center gap-1.5 text-[14px] leading-5 text-text2';
 const buttonClass =
   'min-w-0 flex-1 cursor-pointer rounded-lg border px-3 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-wait disabled:opacity-60';
 /** A part's own Discard and Approve: 32px to look at, with a 44px tap area around each. */
@@ -71,7 +81,7 @@ function SetupBody({ card }: { card: SetupCardJson }) {
               ),
             )}
             {(l.counts || l.level) && (
-              <span className="block text-[12px] text-text2">
+              <span className={noteClass}>
                 {[
                   l.counts && `${l.counts.join(', ')} players`,
                   l.level === 'new' ? 'New players' : l.level && 'Experienced',
@@ -95,7 +105,7 @@ function ScoringBody({ card }: { card: ScoringJson }) {
         <li key={r.id} className={lineClass}>
           <span className="min-w-0 flex-1">
             <Marked text={r.text} />
-            {r.end && <span className="block text-[12px] text-text2">When the game ends</span>}
+            {r.end && <span className={noteClass}>When the game ends</span>}
           </span>
           <Chip page={r.page} />
         </li>
@@ -141,7 +151,7 @@ function CalculatorBody({
           <li key={c.id} className={lineClass}>
             <span className="min-w-0 flex-1">
               {c.label}
-              <span className="block text-[12px] text-text2">
+              <span className={noteClass}>
                 {c.rate ? `${rateNote({ ...c, rate: c.rate })}, worked out` : 'Typed in'}
               </span>
             </span>
@@ -267,17 +277,21 @@ export default function ReviewCardsSheet({
           </div>
         }
       >
-        <p className={sheetIntroClass}>
-          {cards.some((c) => c.status === 'draft')
-            ? 'Draft. Only you see it until you approve.'
-            : 'Approved. Visitors see these.'}
-        </p>
+        {cards.some((c) => c.status === 'draft') ? (
+          <p className={introClass}>
+            {statusDot}
+            Draft. Only you see it until you approve.
+          </p>
+        ) : (
+          <p className={introClass}>Approved. Visitors see these.</p>
+        )}
         {error && <Notice tone="error">{error}</Notice>}
         <div className="divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface">
           {PARTS.map((kind) => {
             const part = byKind.get(kind);
             const left = unsourced.filter((u) => u.kind === kind);
             const panel = `${id}-${kind}`;
+            const status = partStatus(kind, part, left.length);
             const unfolded = open === kind && part !== undefined;
             return (
               <section key={kind} aria-label={PART_NAMES[kind]}>
@@ -289,13 +303,11 @@ export default function ReviewCardsSheet({
                   onClick={() => setOpen(unfolded ? null : kind)}
                   className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 px-4 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue disabled:cursor-default"
                 >
-                  <span className="min-w-0">
-                    <span className="block text-[16px] text-text">{PART_NAMES[kind]}</span>
-                    <span className="block text-[12px] text-text2">
-                      {part
-                        ? `${part.status === 'approved' ? 'Approved: ' : ''}${partSummary(kind, part.card)}${left.length > 0 ? `, ${left.length} left out` : ''}`
-                        : 'Nothing drafted'}
-                    </span>
+                  <span className="min-w-0 leading-4">
+                    <span className="block text-[16px] leading-5 text-text">{PART_NAMES[kind]}</span>
+                    <StatusLine live={false} tone={status.tone} icon={status.mark ? MARKS[status.mark] : null}>
+                      {status.text}
+                    </StatusLine>
                   </span>
                   {part && <ChevronIcon open={unfolded} />}
                 </button>
@@ -319,7 +331,7 @@ export default function ReviewCardsSheet({
                         Discard {SHORT[kind]}
                       </button>
                       {part.status === 'draft' && part.card !== null && codeHasPart(gameId, kind) && (
-                        <p className="min-w-0 flex-1 self-center text-[12px] leading-[1.4] text-text2">
+                        <p className="min-w-0 flex-1 self-center text-[12px] leading-4 text-text2">
                           This game already has its {PART_NAMES[kind]} written in code, which wins, so this one can't be
                           approved.
                         </p>
