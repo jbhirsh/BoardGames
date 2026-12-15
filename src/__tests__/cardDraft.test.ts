@@ -451,7 +451,7 @@ describe('cardsFrom', () => {
 
   it('answers the checked cards for the kinds it asked for', async () => {
     const model = ask(reply(ALL));
-    const out = await cardsFrom(model, SRC, ['setup', 'scoring', 'calculator']);
+    const out = await cardsFrom(model, SRC, ['setup', 'scoring', 'calculator'], { now: () => 1000 });
     expect(Object.keys(out.cards)).toEqual(['setup', 'scoring', 'calculator']);
     expect(model).toHaveBeenCalledWith(SRC, ['setup', 'scoring', 'calculator'], 40_000);
   });
