@@ -31,11 +31,10 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import { isSpentLimit, onceMore } from './claude.ts';
+import { textProblem, TIMEOUT_ERROR } from './cardText.ts';
 import {
   isTimedOut,
   replyOf,
-  textProblem,
-  TIMEOUT_ERROR,
   WRITE_UP_MODEL,
   WRITE_UP_TIMEOUT_MS,
   type DraftReply,
