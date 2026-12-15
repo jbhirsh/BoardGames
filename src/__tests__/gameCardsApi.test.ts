@@ -7,11 +7,24 @@ import { OWNER_COOKIE, testApi, type TestApi } from './helpers/api';
 import { importCollection } from './helpers/importCollection';
 import { curated, seed as seedRows } from './helpers/rows';
 
+/** `expect.arrayContaining` answers `any`; this hands the matcher over as `unknown`. */
+const containing = (items: unknown[]): unknown => expect.arrayContaining(items);
+
 // A game's cards drafted from its rulebook (#517), through the whole API:
 // read, saved as a draft or approved, and discarded by the owner alone, as
 // JSON, one part at a time.
 
 const COLLECTION = seed.collection as CollectionGame[];
+const AT = { book: 1, page: 2, quote: 'You score 1 point for every 3 coins' };
+// Cards as the API keeps them: the part's shape, its fields in the order the shape has them.
+const SETUP = {
+  counts: [2, 3],
+  levels: false,
+  lines: [{ id: 's1', text: ['Deal ', { n: '5' }], counts: null, level: null, ...AT }],
+};
+const SCORING = { rules: [{ id: 'r1', text: 'A coin is **1** point.', end: false, ...AT }] };
+const NONE = { type: 'none', why: 'It has no score.', source: null };
+const json = (card: object) => JSON.stringify(card);
 const LIST = `query($id: String!) { gameCards(id: $id) { kind status body updatedAt } }`;
 const SAVE = `mutation($id: String!, $kind: String!, $body: String!, $approve: Boolean!) {
   saveGameCard(id: $id, kind: $kind, body: $body, approve: $approve) { kind status body updatedAt }
@@ -36,16 +49,17 @@ describe('saveGameCard and gameCards', () => {
   it('saves a draft, shows it back, and replaces it when saved again as approved', async () => {
     await start();
     expect((await asOwner(LIST, { id: 'azul' })).data).toEqual({ gameCards: [] });
-    const draft = await save('setup', '{"lines":[1]}');
+    const draft = await save('setup', json(SETUP));
     expect(draft.errors).toEqual([]);
-    expect(draft.data).toMatchObject({ saveGameCard: { kind: 'setup', status: 'draft', body: '{"lines":[1]}' } });
-    const approved = await save('setup', '{"lines":[2]}', true);
-    expect(approved.data).toMatchObject({ saveGameCard: { status: 'approved', body: '{"lines":[2]}' } });
-    await save('calculator', '{"type":"none"}');
+    expect(draft.data).toMatchObject({ saveGameCard: { kind: 'setup', status: 'draft', body: json(SETUP) } });
+    const more = { ...SETUP, counts: [2, 3, 4] };
+    const approved = await save('setup', json(more), true);
+    expect(approved.data).toMatchObject({ saveGameCard: { status: 'approved', body: json(more) } });
+    await save('calculator', json(NONE));
     const list = await asOwner(LIST, { id: 'azul' });
     expect(list.data).toMatchObject({
-      gameCards: expect.arrayContaining([
-        expect.objectContaining({ kind: 'setup', status: 'approved', body: '{"lines":[2]}' }),
+      gameCards: containing([
+        expect.objectContaining({ kind: 'setup', status: 'approved', body: json({ ...SETUP, counts: [2, 3, 4] }) }),
         expect.objectContaining({ kind: 'calculator', status: 'draft' }),
       ]),
     });
@@ -54,7 +68,7 @@ describe('saveGameCard and gameCards', () => {
 
   it('stamps the time of the save from the API’s clock', async () => {
     await start();
-    const res = await save('scoring', '{}');
+    const res = await save('scoring', json(SCORING));
     expect(res.data).toMatchObject({ saveGameCard: { updatedAt: 5000 } });
   });
 
@@ -65,21 +79,22 @@ describe('saveGameCard and gameCards', () => {
       const res = await save('setup', body);
       expect([res.status, codeOf(res)]).toEqual([400, 'INVALID_CARD']);
     }
+    // Within the limit, a body still has to be the part's card.
     const edge = `{"a":"${'x'.repeat(MAX_CARD_CHARS - 8)}"}`;
     expect(edge).toHaveLength(MAX_CARD_CHARS);
-    expect((await save('setup', edge)).errors).toEqual([]);
+    expect(codeOf(await save('setup', edge))).toBe('INVALID_CARD');
   });
 
   it('works for a wishlist game, and refuses an unknown one and a bad id', async () => {
     await start();
-    expect((await save('setup', '{}', false, 'seti')).errors).toEqual([]);
-    expect((await save('setup', '{}', false, 'no-such')).status).toBe(404);
-    expect((await save('setup', '{}', false, 'Not A Slug')).status).toBe(400);
+    expect((await save('setup', json(SETUP), false, 'seti')).errors).toEqual([]);
+    expect((await save('setup', json(SETUP), false, 'no-such')).status).toBe(404);
+    expect((await save('setup', json(SETUP), false, 'Not A Slug')).status).toBe(400);
   });
 
   it('is the owner’s alone, and sent as JSON', async () => {
     await start();
-    const stranger = await api.run(SAVE, { id: 'azul', kind: 'setup', body: '{}', approve: false });
+    const stranger = await api.run(SAVE, { id: 'azul', kind: 'setup', body: json(SETUP), approve: false });
     expect([stranger.status, codeOf(stranger)]).toEqual([403, 'FORBIDDEN']);
     const read = await api.run(LIST, { id: 'azul' });
     expect([read.status, codeOf(read)]).toEqual([403, 'FORBIDDEN']);
@@ -91,8 +106,8 @@ describe('saveGameCard and gameCards', () => {
 describe('discardGameCard', () => {
   it('deletes only the part named', async () => {
     await start();
-    await save('setup', '{}');
-    await save('scoring', '{}');
+    await save('setup', json(SETUP));
+    await save('scoring', json(SCORING));
     expect((await asOwner(DISCARD, { id: 'azul', kind: 'setup' })).data).toEqual({ discardGameCard: true });
     const list = await asOwner(LIST, { id: 'azul' });
     expect((list.data as { gameCards: { kind: string }[] }).gameCards.map((c) => c.kind)).toEqual(['scoring']);
@@ -109,10 +124,10 @@ describe('discardGameCard', () => {
 describe('the games answer', () => {
   it('carries the approved cards to everyone and never a draft', async () => {
     await start();
-    await save('setup', '{"steps":[]}', true);
-    await save('scoring', '{"lines":[]}', false);
+    await save('setup', json(SETUP), true);
+    await save('scoring', json(SCORING), false);
     const res = await api.run(`query { games { cards { gameId kind body } } }`, {});
     expect(res.errors).toEqual([]);
-    expect(res.data).toEqual({ games: { cards: [{ gameId: 'azul', kind: 'setup', body: '{"steps":[]}' }] } });
+    expect(res.data).toEqual({ games: { cards: [{ gameId: 'azul', kind: 'setup', body: json(SETUP) }] } });
   });
 });
