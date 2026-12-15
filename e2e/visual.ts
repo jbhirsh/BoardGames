@@ -1571,6 +1571,41 @@ group('MORE', [
     },
   },
   {
+    name: 'score-campaign',
+    open: async (page) => {
+      await page.goto('/score/dungeon-crawler-carl-unstoppable');
+      await expect(page.getByText('Floor 1 is next')).toBeVisible();
+    },
+  },
+  {
+    name: 'score-campaign-floor',
+    open: async (page) => {
+      await page.goto('/score/dungeon-crawler-carl-unstoppable');
+      await page.getByRole('button', { name: /Floor 1\s*Record/ }).click();
+      const sheet = page.getByRole('dialog');
+      await sheet.getByRole('button', { name: 'Yes' }).click();
+      await sheet.getByRole('button', { name: 'HI ZEV!, 1 XP' }).click();
+      await expect(sheet.getByRole('button', { name: 'Save floor' })).toBeVisible();
+    },
+  },
+  {
+    name: 'score-campaign-defeat',
+    open: async (page) => {
+      await page.goto('/score/dungeon-crawler-carl-unstoppable');
+      await page.getByRole('button', { name: /Floor 1\s*Record/ }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'No' }).click();
+      await expect(page.getByRole('button', { name: 'Repeat Floor 1' })).toBeVisible();
+    },
+  },
+  {
+    name: 'score-campaign-benefits',
+    open: async (page) => {
+      await page.goto('/score/dungeon-crawler-carl-unstoppable');
+      await page.getByRole('button', { name: /^Benefits/ }).click();
+      await expect(page.getByRole('dialog').getByText('Spendable XP')).toBeVisible();
+    },
+  },
+  {
     name: 'score-taboo-setup',
     open: async (page) => {
       await page.goto('/score/taboo');
