@@ -104,6 +104,23 @@ describe('EditGameSheet', () => {
     expect(within(sheet).getByRole('button', { name: 'BoardGameGeek: not matched yet' })).toBeInTheDocument();
   });
 
+  it('puts the BoardGameGeek link right after the title, on the title’s line, and not among the chips', () => {
+    stubGraphql(stubs);
+    const { sheet } = renderSheet();
+    const title = within(sheet).getByRole('textbox', { name: 'Name' });
+    const link = within(sheet).getByRole('button', { name: /^BoardGameGeek/ });
+    expect(title.nextElementSibling).toBe(link);
+    expect(link.parentElement).toBe(title.parentElement);
+    const chips = within(sheet).getByRole('button', { name: '2–4 players' }).parentElement!;
+    expect(chips).not.toContainElement(link);
+    expect(chips.children).toHaveLength(2);
+    // Still a 32px circle with a 44px tap area, opening the link sheet.
+    expect(link).toHaveClass('size-8', 'rounded-full');
+    expect(link).toHaveAttribute('aria-haspopup', 'dialog');
+    fireEvent.click(link);
+    expect(screen.getByRole('dialog', { name: 'BoardGameGeek' })).toBeInTheDocument();
+  });
+
   it('steps players and minutes in small sheets, the low end never over the high one', () => {
     stubGraphql(stubs);
     const { sheet } = renderSheet();

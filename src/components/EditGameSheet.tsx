@@ -66,7 +66,7 @@ function useAutosize(value: string) {
 /**
  * The one edit sheet for any game (#456), on the wishlist, Coming Soon or in
  * the collection: the cover with its pencil, the name as the title with a
- * link icon after it for the BoardGameGeek match (green when matched, yellow
+ * link icon right after it, on its line, for the BoardGameGeek match (green when matched, yellow
  * when not), a chip each for players and minutes (small stepper sheets), a
  * Where switch (Wishlist, Coming soon, Collection: a game only moves on),
  * Arrives under it for Coming soon (a row that opens the phone's own date picker), the card's one line, keywords, and two
@@ -223,7 +223,7 @@ export default function EditGameSheet({ target, onClose }: Props) {
         }
       >
         <form id={`${uid}-form`} className="contents" aria-label="Game details" onSubmit={(e) => void save(e)}>
-          <div className="flex items-stretch gap-4">
+          <div className="mt-1.5 flex items-stretch gap-4">
             <div className="relative size-28 flex-none rounded-xl border border-border bg-art-matte">
               {img && <img className="size-full rounded-xl object-contain filter-(--art-dim)" src={img} alt="" />}
               <button
@@ -240,8 +240,8 @@ export default function EditGameSheet({ target, onClose }: Props) {
                 </span>
               </button>
             </div>
-            <div className="flex min-w-0 flex-1 flex-col justify-between">
-              <div className="-mt-1.5 flex">
+            <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
+              <div className="-mt-1.5 flex items-start gap-2">
                 <label className="sr-only" htmlFor={`${uid}-name`}>
                   Name
                 </label>
@@ -258,6 +258,17 @@ export default function EditGameSheet({ target, onClose }: Props) {
                   minLength={GAME_MIN}
                   maxLength={GAME_MAX}
                 />
+                <button
+                  type="button"
+                  className={`-mt-px flex size-8 flex-none cursor-pointer items-center justify-center rounded-full border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass} ${
+                    matched ? 'border-border2 text-ok-fg' : 'border-warn-fg/40 bg-warn-bg text-warn-fg'
+                  }`}
+                  aria-label={matched ? `BoardGameGeek: matched (${bgg})` : 'BoardGameGeek: not matched yet'}
+                  aria-haspopup="dialog"
+                  onClick={() => setOpen('link')}
+                >
+                  <LinkIcon />
+                </button>
               </div>
               <div className="flex items-center gap-2">
                 <button
@@ -275,17 +286,6 @@ export default function EditGameSheet({ target, onClose }: Props) {
                   onClick={() => setOpen('minutes')}
                 >
                   {minutesChip(from, mins)}
-                </button>
-                <button
-                  type="button"
-                  className={`flex size-8 flex-none cursor-pointer items-center justify-center rounded-full border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass} ${
-                    matched ? 'border-border2 text-ok-fg' : 'border-warn-fg/40 bg-warn-bg text-warn-fg'
-                  }`}
-                  aria-label={matched ? `BoardGameGeek: matched (${bgg})` : 'BoardGameGeek: not matched yet'}
-                  aria-haspopup="dialog"
-                  onClick={() => setOpen('link')}
-                >
-                  <LinkIcon />
                 </button>
               </div>
             </div>
