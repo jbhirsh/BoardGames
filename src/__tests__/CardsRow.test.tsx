@@ -84,6 +84,7 @@ describe('the row states', () => {
     expect(link).toHaveAttribute('href', expect.stringContaining('https://github.com/jbhirsh/BoardGames/issues/new?'));
     expect(link.getAttribute('href')).toContain('Sets+are+scored+each+round');
     expect(link).toHaveAttribute('target', '_blank');
+    expect(screen.getByText('Why: Sets are scored each round.')).toBeInTheDocument();
   });
 
   it('shows the API’s refusal when the cards cannot be read', async () => {

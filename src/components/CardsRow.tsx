@@ -16,10 +16,15 @@ import {
   wayInClass,
 } from './editRowParts';
 import ExternalLink from './ExternalLink';
-import { GitHubIcon, OutArrowIcon } from './Icons';
 import RowNotices from './RowNotices';
 import ReviewCardsSheet from './ReviewCardsSheet';
 import { tapTargetClass } from './sharedClasses';
+
+const diamond = (
+  <svg viewBox="0 0 16 16" aria-hidden="true" className="mr-1.5 inline size-3 align-middle text-text3">
+    <path d="M8 1.5 14.5 8 8 14.5 1.5 8z" fill="currentColor" />
+  </svg>
+);
 
 const dot = <span aria-hidden="true" className="mr-1.5 inline-block size-2 rounded-full bg-warn-fg align-middle" />;
 
@@ -88,7 +93,7 @@ export default function CardsRow({ target }: { target: EditTarget }) {
   if (generating) status = 'Drafting…';
   else if (cards === null && error === null) status = 'Reading…';
   else if (state === 'draft') status = <>{dot}Draft ready to review</>;
-  else if (state === 'custom') status = 'Needs custom score';
+  else if (state === 'custom') status = <>{diamond}Needs custom score</>;
   else if (state === 'approved') status = <>{check}Created</>;
   const opens = state !== 'none' && !generating;
 
@@ -139,9 +144,7 @@ export default function CardsRow({ target }: { target: EditTarget }) {
             className={pillClass}
             aria-label={`Open issue for a custom calculator for ${target.name}`}
           >
-            <GitHubIcon />
             Open issue
-            <OutArrowIcon />
           </ExternalLink>
         ) : state === 'draft' ? (
           <button
@@ -169,6 +172,12 @@ export default function CardsRow({ target }: { target: EditTarget }) {
           </button>
         )}
       </div>
+      {state === 'custom' && custom && (
+        <p className="pr-3 pb-3 pl-16.5 text-[12px] text-text2">
+          Why: {custom.reason}
+          {custom.source ? ` (p.${custom.source.page})` : ''}
+        </p>
+      )}
       <RowNotices note={note} error={error} />
       {reviewing && parts.length > 0 && (
         <ReviewCardsSheet

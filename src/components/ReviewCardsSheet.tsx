@@ -20,10 +20,10 @@ const PARTS: readonly CardKind[] = ['setup', 'scoring', 'calculator'];
 const SHORT: Record<CardKind, string> = { setup: 'setup', scoring: 'rules', calculator: 'calculator' };
 
 const chipClass =
-  'inline-flex h-6 w-16 flex-none items-center justify-center gap-1 rounded-control bg-blue-bg text-[12px] font-semibold text-blue [&_svg]:size-3 [&_svg]:fill-none [&_svg]:stroke-current [&_svg]:stroke-2';
+  'inline-flex h-6 w-22 flex-none items-center justify-center gap-1 rounded-control bg-blue-bg text-[12px] font-semibold text-blue [&_svg]:size-3 [&_svg]:fill-none [&_svg]:stroke-current [&_svg]:stroke-2 [&_svg]:text-ok-fg';
 const lineClass = 'flex items-center gap-3 border-t border-border px-4 py-3 text-[14px] leading-[1.4] text-text';
 const partButtonClass =
-  'h-10 min-w-0 flex-1 cursor-pointer rounded-lg border px-3 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-wait disabled:opacity-60';
+  'h-11 min-w-0 flex-1 cursor-pointer rounded-lg border px-3 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-wait disabled:opacity-60';
 
 /** A line's page, the way the setup card and Scoring Rules draw it: the rulebook's own words were checked on that page. */
 function Chip({ page }: { page: number }) {
@@ -221,7 +221,7 @@ export default function ReviewCardsSheet({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            className={`${partButtonClass} h-11 border-danger-border bg-danger-bg text-danger-fg`}
+            className={`${partButtonClass} border-danger-border bg-danger-bg text-danger-fg`}
             disabled={busy || cards.length === 0}
             onClick={() =>
               void settle(
@@ -234,7 +234,7 @@ export default function ReviewCardsSheet({
           </button>
           <button
             type="button"
-            className={`${partButtonClass} h-11 border-blue-fill bg-blue-fill text-on-fill`}
+            className={`${partButtonClass} border-blue-fill bg-blue-fill text-on-fill`}
             disabled={busy || drafts.length === 0}
             onClick={() =>
               void settle(

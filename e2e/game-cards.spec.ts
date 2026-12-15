@@ -221,6 +221,7 @@ test('Discard of an approved part asks first, and keeps it on No', async ({ page
 test('a game that needs a custom calculator says so, and Open issue opens GitHub prefilled', async ({ page }) => {
   await open(page, { cards: threeParts(CUSTOM, 'approved') });
   await expect(row(page)).toHaveText('Needs custom score');
+  await expect(sheet(page).getByText(`Why: ${CUSTOM.reason} (p.9)`)).toBeVisible();
   const issue = sheet(page).getByRole('link', { name: `Open issue for a custom calculator for ${GAME}` });
   const href = (await issue.getAttribute('href')) ?? '';
   const url = new URL(href);
