@@ -128,9 +128,10 @@ describe('opensScorePad with the approved cards', () => {
     },
     { gameId: 'risk', kind: 'calculator', body: JSON.stringify({ type: 'none', why: 'No score', source: null }) },
   ]);
-  it('opens a playable one, waits for the collection, and refuses the rest', () => {
+  it('opens a playable one or a note saying why there is none, waits for the collection, and refuses the rest', () => {
     expect(opensScorePad('azul', undefined, { collectionStatus: 'loaded', cards })).toBe(true);
-    expect(opensScorePad('risk', undefined, { collectionStatus: 'loaded', cards })).toBe(false);
+    expect(opensScorePad('risk', undefined, { collectionStatus: 'loaded', cards })).toBe(true);
+    expect(opensScorePad('pandemic', undefined, { collectionStatus: 'loaded', cards })).toBe(false);
     expect(opensScorePad('risk', undefined, { collectionStatus: 'loading', cards })).toBe(true);
     expect(opensScorePad('azul', 'part', { collectionStatus: 'loaded', cards })).toBe(false);
     expect(opensScorePad('azul', undefined)).toBe(false);
