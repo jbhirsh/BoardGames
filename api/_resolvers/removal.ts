@@ -5,6 +5,7 @@
 // In the database, one batch, which libSQL runs as one transaction: the
 // game's rulebooks and their text, its games inside it, its votes, its
 // write-up draft (`write_up_drafts`, #391), its tool ideas (`tool_ideas`),
+// its cards drafted from the rulebook (`game_cards`, #517),
 // its fill-in run's row (`fill_in_runs`) and its `games` row. A
 // suggestion it came from keeps its row, its game cleared and its status
 // `removed`, so an emailed approve or deny link still answers that the game
@@ -44,6 +45,7 @@ import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 import {
   bggInfo,
   fillInRuns,
+  gameCards,
   games,
   ownerAwards,
   rulebooks,
@@ -93,7 +95,7 @@ export async function removeGame(deps: Pick<SuggestionsDeps, 'db' | 'files' | 'n
   const { own, lent } = await bggIdsOf(db, game);
   const still = sql`EXISTS (SELECT 1 FROM ${games} WHERE ${games.id} = ${game.id} AND ${games.status} = ${game.status})`;
   const books = db.select({ key: rulebooks.key }).from(rulebooks).where(eq(rulebooks.gameId, game.id));
-  const [, removedBooks, removedSubs, , , , removedRuns, , , removed] = await db.batch([
+  const [, removedBooks, removedSubs, , , , , removedRuns, , , removed] = await db.batch([
     db.delete(rulebookText).where(and(inArray(rulebookText.key, books), still)),
     db
       .delete(rulebooks)
@@ -106,6 +108,7 @@ export async function removeGame(deps: Pick<SuggestionsDeps, 'db' | 'files' | 'n
     db.delete(votes).where(and(eq(votes.gameId, game.id), still)),
     db.delete(writeUpDrafts).where(and(eq(writeUpDrafts.gameId, game.id), still)),
     db.delete(toolIdeas).where(and(eq(toolIdeas.gameId, game.id), still)),
+    db.delete(gameCards).where(and(eq(gameCards.gameId, game.id), still)),
     db
       .delete(fillInRuns)
       .where(and(eq(fillInRuns.gameId, game.id), still))

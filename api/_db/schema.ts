@@ -273,6 +273,39 @@ export const writeUpDrafts = sqliteTable('write_up_drafts', {
   createdAt: integer('created_at').notNull(),
 });
 
+/** The parts of a game's card the owner approves one by one (#517). */
+export const CARD_KINDS = ['setup', 'scoring', 'calculator'] as const;
+
+/** Where a card is: drafted by Generate and waiting for the owner, or approved and shown. */
+export const CARD_STATUSES = ['draft', 'approved'] as const;
+
+/**
+ * A game's setup card, scoring rules or Score Calculator drafted from its
+ * rulebook (#517): one row for each kind, so the owner approves each part on
+ * its own. `body` is the card as JSON (its lines with their pages and quotes,
+ * or the calculator's type and categories); only an `approved` row reaches
+ * the games answer, and a card written in code for the same game wins over
+ * it. Removing a game deletes its cards (api/_resolvers/removal.ts).
+ */
+export const gameCards = sqliteTable(
+  'game_cards',
+  {
+    gameId: text('game_id')
+      .notNull()
+      .references(() => games.id),
+    kind: text('kind', { enum: CARD_KINDS }).notNull(),
+    status: text('status', { enum: CARD_STATUSES }).notNull(),
+    body: text('body', { mode: 'json' }).$type<unknown>().notNull(),
+    /** When it was drafted or last edited, in ms. */
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.gameId, t.kind] }),
+    oneOf('game_cards_kind_ok', t.kind, CARD_KINDS),
+    oneOf('game_cards_status_ok', t.status, CARD_STATUSES),
+  ],
+);
+
 /**
  * A tool Claude suggests for a collection game (api/_lib/toolIdeas.ts,
  * #391): what would help at the table (a score pad, a setup checklist, a
