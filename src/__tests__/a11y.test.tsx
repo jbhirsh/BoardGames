@@ -473,7 +473,7 @@ describe('accessibility', () => {
       if (path.includes('ticket-to-ride')) {
         fireEvent.click(screen.getByRole('button', { name: '+ Add ticket' }));
       } else {
-        fireEvent.click(screen.getByRole('checkbox', { name: 'Gardens' }));
+        fireEvent.click(screen.getByRole('button', { name: /^Gardens/ }));
       }
       expect(await axe(container, axeOptions)).toHaveNoViolations();
       showResults();

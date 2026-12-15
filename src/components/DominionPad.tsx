@@ -1,15 +1,13 @@
 import { useSavedState } from '../hooks/useSavedState';
 import { BASE_CARDS, KINGDOM_CARDS, dominionBreakdown, type DominionTally, type KingdomCard } from '../utils/dominion';
+import { KINGDOM_LIST } from '../utils/kingdomCards';
 import { cleanInput, isBoxText, num, showScore } from '../utils/scoreInput';
 import { ordinal, places, tieNotes } from '../utils/standings';
 import ScoringRules from './ScoringRules';
 import PlayerScorePad, { ScoreSheet, type PadPlayer } from './PlayerScorePad';
 import { CountRow } from './ScoreInput';
-import { checkboxClass, hintClass, setupClass, setupTitleClass, tieNoteClass } from './scorePadClasses';
-
-/** A Kingdom card's chip: a checkbox and its name, blue while ticked. */
-const chipClass =
-  'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-control border border-border bg-bg2 px-3.5 text-[14px] font-medium text-text has-checked:border-blue-tint/40 has-checked:bg-blue-bg has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-blue';
+import KingdomPicker from './KingdomPicker';
+import { tieNoteClass } from './scorePadClasses';
 
 const FIELDS = [
   'estates',
@@ -27,8 +25,6 @@ type Field = (typeof FIELDS)[number];
 
 /** A player's boxes, as typed. */
 type DominionPlayer = PadPlayer & Record<Field, string>;
-
-const KINGDOM_KEYS: readonly KingdomCard[] = KINGDOM_CARDS.map((c) => c.key);
 
 function blank(): Record<Field, string> {
   return Object.fromEntries(FIELDS.map((f) => [f, ''])) as Record<Field, string>;
@@ -125,25 +121,25 @@ function Results({ kingdom, players }: { kingdom: ReadonlySet<KingdomCard>; play
   );
 }
 
+const KNOWN = new Set(KINGDOM_LIST.map((c) => c.name));
+
 /**
- * Dominion's pad. The table first ticks the Kingdom cards in its Supply
+ * Dominion's pad. The table first picks the ten Kingdom cards in its
+ * Supply (tapping them, or dealt at random), kept with the game; the ones
  * that score (Gardens from the base game; Duke, Harem, Mill and Nobles
- * from Intrigue), kept with the game, and only those get a box. Each
- * player then counts their Estates, Duchies, Provinces and Curses and
- * those Kingdom cards, with the size of their deck where Gardens is in
- * play; the pad does the arithmetic, Dukes counting the player's Duchies.
- * Turns aren't counted, so a tie on points is left to the table, as the
- * rulebook settles it on turns taken.
+ * from Intrigue) get a box. Each player then counts their Estates,
+ * Duchies, Provinces and Curses and those Kingdom cards, with the size of
+ * their deck where Gardens is in play; the pad does the arithmetic, Dukes
+ * counting the player's Duchies. Turns aren't counted, so a tie on points
+ * is left to the table, as the rulebook settles it on turns taken.
  */
 export default function DominionPad() {
-  const [kingdom, setKingdom] = useSavedState<KingdomCard[]>('gameroom:score:dominion:kingdom', [], (v) =>
-    Array.isArray(v) && v.every((c: unknown): c is KingdomCard => (KINGDOM_KEYS as readonly unknown[]).includes(c))
-      ? v
-      : null,
+  const [picked, setPicked] = useSavedState<string[]>('gameroom:score:dominion:deal', [], (v) =>
+    Array.isArray(v) && v.every((n: unknown) => typeof n === 'string' && KNOWN.has(n)) ? v : null,
   );
-  const inPlay = new Set(kingdom);
-  const toggle = (card: KingdomCard, on: boolean) =>
-    setKingdom(KINGDOM_KEYS.filter((c) => (c === card ? on : inPlay.has(c))));
+  const inPlay = new Set<KingdomCard>(
+    KINGDOM_LIST.flatMap((c) => (c.scores && picked.includes(c.name) ? [c.scores] : [])),
+  );
   return (
     <PlayerScorePad<DominionPlayer>
       storageKey="gameroom:score:dominion"
@@ -152,29 +148,8 @@ export default function DominionPad() {
       blank={blank}
       valid={(r) => FIELDS.every((f) => isBoxText(r[f]))}
       hasScores={hasScores}
-      setup={
-        <section className={setupClass} aria-labelledby="sc-kingdom-title">
-          <h2 className={setupTitleClass} id="sc-kingdom-title">
-            Kingdom cards
-          </h2>
-          <p className={hintClass}>Tick the ones in this game&apos;s Supply.</p>
-          {/* Two to a row on a phone, so the chips line up in columns. */}
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-            {KINGDOM_CARDS.map((c) => (
-              <label key={c.key} className={chipClass}>
-                <input
-                  type="checkbox"
-                  className={checkboxClass}
-                  checked={inPlay.has(c.key)}
-                  onChange={(e) => toggle(c.key, e.target.checked)}
-                />
-                {c.name}
-              </label>
-            ))}
-          </div>
-        </section>
-      }
-      onNewGame={() => setKingdom([])}
+      setup={<KingdomPicker picked={picked} onChange={setPicked} />}
+      onNewGame={() => setPicked([])}
       form={(player, update) => <Form kingdom={inPlay} player={player} update={update} />}
       total={(p) => dominionBreakdown(tally(p), inPlay).total}
       unit="VP"
