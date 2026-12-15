@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { createSafeStorage, safeSessionStorage, safeStorage } from '../client/safeStorage';
+import { createMemoryStorage, createSafeStorage, safeSessionStorage, safeStorage } from '../client/safeStorage';
 
 const denied = () => {
   throw new DOMException('The operation is insecure.', 'SecurityError');
@@ -62,5 +62,27 @@ describe('safeStorage', () => {
     expect(store.get('k')).toBeNull();
     expect(store.set('k', 'v')).toBe(false);
     expect(() => store.remove('k')).not.toThrow();
+  });
+});
+
+describe('createMemoryStorage', () => {
+  it('keeps what it is given, reads it back, and removes it', () => {
+    const memory = createMemoryStorage();
+    expect(memory.get('k')).toBeNull();
+    expect(memory.set('k', 'v')).toBe(true);
+    expect(memory.get('k')).toBe('v');
+    memory.set('k', 'w');
+    expect(memory.get('k')).toBe('w');
+    memory.remove('k');
+    expect(memory.get('k')).toBeNull();
+    expect(() => memory.remove('never set')).not.toThrow();
+  });
+
+  it('is its own store each time, and never touches localStorage', () => {
+    localStorage.clear();
+    const [a, b] = [createMemoryStorage(), createMemoryStorage()];
+    a.set('k', 'a');
+    expect(b.get('k')).toBeNull();
+    expect(localStorage.length).toBe(0);
   });
 });
