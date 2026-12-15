@@ -166,6 +166,29 @@ test('Analyze Me names three players, marks the categories won, and ends when on
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
+test('the Dungeon Crawler Carl sheet records a floor, keeps it across a reload, and starts over only after asking', async ({
+  page,
+}) => {
+  await page.goto('/score/dungeon-crawler-carl-unstoppable');
+  await expect(page.getByText('Floor 1 is next')).toBeVisible();
+  await page.getByRole('button', { name: /Floor 1\s*Record/ }).click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByRole('button', { name: 'Yes' }).click();
+  await sheet.getByRole('button', { name: 'HI ZEV!, 1 XP' }).click();
+  await sheet.getByRole('button', { name: 'Medusadon, 2 XP' }).click();
+  await sheet.getByRole('button', { name: 'Save floor' }).click();
+  await expect(page.getByText('Floor 2 is next')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Where you are' })).toContainText(/Score so far\s*3/);
+  await page.reload();
+  await expect(page.getByText('Floor 2 is next')).toBeVisible();
+  // Races and classes open once Floor 2 is cleared, never before.
+  await expect(page.getByRole('button', { name: /^Carl/ })).not.toContainText('Choose race and class');
+  await page.getByRole('button', { name: 'New campaign' }).click();
+  await page.getByRole('dialog', { name: 'Start a new campaign?' }).getByRole('button').last().click();
+  await expect(page.getByText('Floor 1 is next')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
 test('the team pad scores a turn at a time with the timer, ends on equal turns, and keeps the game', async ({
   page,
 }) => {
