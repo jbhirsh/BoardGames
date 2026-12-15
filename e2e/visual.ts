@@ -922,7 +922,8 @@ async function gamesFail(page: Page): Promise<void> {
  */
 export async function collectionIn(page: Page): Promise<void> {
   await expect(page.getByText(/^\d+ games?$/).first()).toBeAttached();
-  // A card's name is fitted to two lines a frame after its box changes (CollectionCard): the shot waits for every name to have been.
+  // A name is measured in the fallback font until the real one is in, and CollectionCard fits it again on the fonts' `loadingdone`: the shot waits for the fonts first, then for every name to be fitted to two lines.
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await expect
     .poll(() =>
       page.evaluate(() =>
