@@ -158,7 +158,6 @@ export default function CardsRow({ target }: { target: EditTarget }) {
           </button>
         ) : state === 'custom' && custom ? (
           <OpenIssueLink
-            icons={false}
             href={customCalculatorIssueUrl(target.name, custom.reason, custom.source?.page)}
             aria-label={`Open issue for a custom calculator for ${target.name}`}
           />

@@ -108,6 +108,11 @@ describe('the row states', () => {
     expect(link).toHaveAttribute('href', expect.stringContaining('https://github.com/jbhirsh/BoardGames/issues/new?'));
     expect(link.getAttribute('href')).toContain('Sets+are+scored+each+round');
     expect(link).toHaveAttribute('target', '_blank');
+    // The GitHub mark before the words and the out arrow after them, as a tool idea's link has them.
+    const marks = link.querySelectorAll('svg');
+    expect(marks).toHaveLength(2);
+    expect(link.firstElementChild).toBe(marks[0]);
+    expect(link.lastElementChild).toBe(marks[1]);
     expect(screen.getByText('Why: Sets are scored each round.')).toBeInTheDocument();
   });
 

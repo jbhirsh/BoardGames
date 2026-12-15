@@ -11,8 +11,11 @@ export const bigSpinner = (
   </svg>
 );
 
-/** The small pill a row ends in (Draft, Find); 28px drawn, 44px to tap. */
-export const pillClass = `flex h-8 w-30 flex-none cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border bg-transparent px-3 text-[14px] text-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-default disabled:opacity-70 can-hover:hover:not-disabled:bg-bg3 ${tapTargetClass}`;
+/** A pill's look at the width its words make: 32px drawn, 44px to tap, its words and icons centred on the pill (the 1px under them lifts the capitals' middle onto its middle). */
+export const pillBaseClass = `flex h-8 flex-none cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border bg-transparent px-3 pb-px text-[14px] text-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-default disabled:opacity-70 can-hover:hover:not-disabled:bg-bg3 ${tapTargetClass}`;
+
+/** The small pill a row ends in (Draft, Find): one width, so the rows' pills line up. */
+export const pillClass = `${pillBaseClass} w-30`;
 
 export const rowClass = 'flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left';
 

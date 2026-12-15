@@ -1,7 +1,7 @@
 import type { NoteCalculator } from '../data/gameCards';
 import type { RuleLine } from '../data/scoreCalculators';
 import { customCalculatorIssueUrl } from '../utils/toolIdeaIssue';
-import { pillClass } from './editRowParts';
+import { pillBaseClass } from './editRowParts';
 import OpenIssueLink from './OpenIssueLink';
 import Notice from './Notice';
 import ScoringRules from './ScoringRules';
@@ -32,9 +32,8 @@ export default function CalculatorNote({
       </Notice>
       {calculator.type === 'needs-custom' && (
         <OpenIssueLink
-          icons={false}
           href={customCalculatorIssueUrl(game, calculator.reason, calculator.source?.page)}
-          className={`${pillClass} mt-3 self-end`}
+          className={`${pillBaseClass} mt-3 self-end`}
         />
       )}
       {ruleLines.length > 0 && <ScoringRules slug={slug} lines={ruleLines} />}
