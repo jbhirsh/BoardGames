@@ -485,21 +485,21 @@ describe('Dominion', () => {
     type(/Curses/, '2');
     expect(screen.getByText('31 VP')).toBeInTheDocument();
     expect(screen.queryByRole('spinbutton', { name: /Duke/ })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Duke' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Duke/ }));
     type(/Duke/, '2');
     expect(screen.getByText('37 VP')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Gardens' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Gardens/ }));
     type(/^Gardens/, '1');
     type(/Cards in your deck/, '42');
     expect(screen.getByText('41 VP')).toBeInTheDocument();
     // Unticked, a card scores nothing again, though its count stays.
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Duke' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Duke/ }));
     expect(screen.getByText('35 VP')).toBeInTheDocument();
   });
 
   it('lists the ticked Kingdom cards on the sheet, and says how a tie is settled', () => {
     renderPage('/score/dominion');
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Nobles' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Nobles/ }));
     type(/Nobles/, '1');
     click('Next: Player 2');
     type(/Estates/, '2');
@@ -518,22 +518,22 @@ describe('Dominion', () => {
   it('clears the Kingdom with the scores on New game', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     renderPage('/score/dominion');
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Mill' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Mill/ }));
     type(/Mill/, '3');
     click('New game');
-    expect(screen.getByRole('checkbox', { name: 'Mill' })).not.toBeChecked();
+    expect(screen.getByRole('button', { name: /^Mill/ })).toHaveAttribute('aria-pressed', 'false');
     click('Start');
     expect(screen.getByText('0 VP')).toBeInTheDocument();
   });
 
-  it("keeps the Kingdom across a reload, but not one it doesn't know", () => {
-    localStorage.setItem('gameroom:score:dominion:kingdom', '["mill","witch"]');
+  it("keeps the Kingdom across a reload, but not a card it doesn't know", () => {
+    localStorage.setItem('gameroom:score:dominion:deal', '["Mill","Witchy"]');
     const { unmount } = renderPage('/score/dominion');
-    expect(screen.getByRole('checkbox', { name: 'Mill' })).not.toBeChecked();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Harem (Farm)' }));
+    expect(screen.getByRole('button', { name: /^Mill/ })).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(screen.getByRole('button', { name: /^Harem/ }));
     unmount();
     renderPage('/score/dominion');
-    expect(screen.getByRole('checkbox', { name: 'Harem (Farm)' })).toBeChecked();
+    expect(screen.getByRole('button', { name: /^Harem/ })).toHaveAttribute('aria-pressed', 'true');
   });
 });
 
@@ -575,14 +575,14 @@ describe('Dominion, the details', () => {
     expect(tabs()).toEqual(['Player 1', 'Player 2']);
   });
 
-  it('keeps no Kingdom of its own until one is ticked, and empties it for a new game', () => {
+  it('keeps no Kingdom of its own until one is picked, and empties it for a new game', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     renderPage('/score/dominion');
-    expect(localStorage.getItem(`${DOM}:kingdom`)).toBe('[]');
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Mill' }));
-    expect(localStorage.getItem(`${DOM}:kingdom`)).toBe('["mill"]');
+    expect(localStorage.getItem(`${DOM}:deal`)).toBe('[]');
+    fireEvent.click(screen.getByRole('button', { name: /^Mill/ }));
+    expect(localStorage.getItem(`${DOM}:deal`)).toBe('["Mill"]');
     click('New game');
-    expect(localStorage.getItem(`${DOM}:kingdom`)).toBe('[]');
+    expect(localStorage.getItem(`${DOM}:deal`)).toBe('[]');
   });
 
   it.each([
@@ -601,7 +601,7 @@ describe('Dominion, the details', () => {
   it('asks before a new game for the size of a deck alone', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     renderPage('/score/dominion');
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Gardens' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Gardens/ }));
     type(/Cards in your deck/, '20');
     click('New game');
     expect(confirm).toHaveBeenCalledTimes(1);
@@ -624,7 +624,7 @@ describe('Dominion, the details', () => {
 
   it('counts the cards in the deck by tens for each Gardens, in the singular for one', () => {
     renderPage('/score/dominion');
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Gardens' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Gardens/ }));
     expect(text('sc-deck-unit')).toBe('cards');
     type(/Cards in your deck/, '1');
     expect(text('sc-deck-unit')).toBe('card');
@@ -640,7 +640,7 @@ describe('Dominion, the details', () => {
     expect(box(/Estates/)).toHaveValue(0);
     type(/Estates/, '400');
     expect(box(/Estates/)).toHaveValue(99);
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Gardens' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Gardens/ }));
     type(/Cards in your deck/, '-4');
     expect(box(/Cards in your deck/)).toHaveValue(0);
     type(/Cards in your deck/, '5000');

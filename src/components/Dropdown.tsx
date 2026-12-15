@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { useMenu } from '../hooks/useMenu';
 import { DownIcon } from './TimerIcons';
 import { dropdownClass } from './timerClasses';
 
@@ -28,35 +29,7 @@ export default function Dropdown({
   fill?: boolean;
   children: (close: () => void) => ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
-  const wrap = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  const id = useId();
-  // Focus goes back to the button when the menu closes, as a chosen row has just gone.
-  const wasOpen = useRef(false);
-  useEffect(() => {
-    if (wasOpen.current && !open) button.current!.focus();
-    wasOpen.current = open;
-  }, [open]);
-  useEffect(() => {
-    if (!open) return;
-    const outside = (e: PointerEvent) => {
-      if (!wrap.current!.contains(e.target as Node)) {
-        // Pressing elsewhere leaves focus where it went.
-        wasOpen.current = false;
-        setOpen(false);
-      }
-    };
-    const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('pointerdown', outside);
-    document.addEventListener('keydown', key);
-    return () => {
-      document.removeEventListener('pointerdown', outside);
-      document.removeEventListener('keydown', key);
-    };
-  }, [open]);
+  const { open, setOpen, wrap, button, id } = useMenu();
   return (
     <div ref={wrap} className="relative">
       <button
