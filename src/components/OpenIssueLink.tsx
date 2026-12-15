@@ -13,19 +13,22 @@ export default function OpenIssueLink({
   href,
   label = 'Open issue',
   className = pillClass,
+  icons = true,
   'aria-label': ariaLabel,
 }: {
   href: string;
   /** The words beside the mark; null for the icons alone. */
   label?: string | null;
   className?: string;
+  /** The GitHub mark and out arrow around the words; the edit sheet's rows show the words alone. */
+  icons?: boolean;
   'aria-label'?: string;
 }) {
   return (
     <ExternalLink href={href} className={className} aria-label={ariaLabel}>
-      <GitHubIcon />
+      {icons && <GitHubIcon />}
       {label}
-      <OutArrowIcon />
+      {icons && <OutArrowIcon />}
     </ExternalLink>
   );
 }
