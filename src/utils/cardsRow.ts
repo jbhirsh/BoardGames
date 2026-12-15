@@ -1,6 +1,12 @@
 // What the edit sheet's "Setup and score" row and the review sheet say of a
 // game's cards (#517), from the parts as the owner has them. Pure.
-import type { CalculatorJson, CardKind, ScoringJson, SetupCardJson } from '../data/gameCards';
+import {
+  CARD_KINDS,
+  type CalculatorJson,
+  type CardKind,
+  type ScoringJson,
+  type SetupCardJson,
+} from '../data/gameCards';
 
 /** One saved part, as these helpers need it. */
 export interface PartView {
@@ -29,6 +35,15 @@ export function rowState(parts: readonly PartView[]): RowState {
   if (parts.some((p) => p.status === 'draft')) return 'draft';
   if (customOf(parts)) return 'custom';
   return parts.length > 0 ? 'approved' : 'none';
+}
+
+/**
+ * The parts with no card at all (nothing was sourced for them, or the owner
+ * discarded them): what Generate can still ask Claude for without replacing
+ * a draft the owner is reviewing or touching an approved part.
+ */
+export function missingKinds(parts: readonly PartView[]): CardKind[] {
+  return CARD_KINDS.filter((kind) => !parts.some((p) => p.kind === kind));
 }
 
 /** The part's name as the app calls it. */
