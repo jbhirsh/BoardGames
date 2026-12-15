@@ -14,7 +14,7 @@ const SRC = { book: 1, page: 6, quote: 'Complete a horizontal row: 2 points' };
 const SETUP = JSON.stringify({
   counts: [2, 3],
   levels: false,
-  lines: [{ id: 'a', text: ['Deal ', { n: '5' }, ' tiles.'], counts: null, level: null, ...SRC }],
+  lines: [{ id: 'a', text: ['Deal ', { n: '5' }, ' tiles.'], counts: null, level: null, starts: false, ...SRC }],
 });
 const SCORING = JSON.stringify({ rules: [{ id: 'r', text: 'A row is **2** points', end: false, ...SRC }] });
 const BOARD = JSON.stringify({

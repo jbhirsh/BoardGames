@@ -27,11 +27,12 @@ describe('stored cards, for any input', () => {
           text: fc.constant<string[]>(['A step']),
           counts: fc.option(fc.array(fc.integer({ min: 1, max: 6 }), { maxLength: 3 }), { nil: null }),
           level: fc.constantFrom('new', 'experienced', null),
+          starts: fc.boolean(),
           book: fc.constant(1),
           page: fc.constant(1),
           quote: fc.constant('q'),
         },
-        { requiredKeys: ['id', 'text', 'counts', 'level', 'book', 'page', 'quote'] },
+        { requiredKeys: ['id', 'text', 'counts', 'level', 'starts', 'book', 'page', 'quote'] },
       ),
       { maxLength: 10 },
     );

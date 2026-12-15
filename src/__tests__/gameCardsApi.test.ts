@@ -20,7 +20,7 @@ const AT = { book: 1, page: 2, quote: 'You score 1 point for every 3 coins' };
 const SETUP = {
   counts: [2, 3],
   levels: false,
-  lines: [{ id: 's1', text: ['Deal ', { n: '5' }], counts: null, level: null, ...AT }],
+  lines: [{ id: 's1', text: ['Deal ', { n: '5' }], counts: null, level: null, starts: false, ...AT }],
 };
 const SCORING = { rules: [{ id: 'r1', text: 'A coin is **1** point.', end: false, ...AT }] };
 const NONE = { type: 'none', why: 'It has no score.', source: null };

@@ -70,6 +70,8 @@ export interface SetupLineJson extends Source {
   counts: number[] | null;
   /** New players or Experienced only; null for both. */
   level: 'new' | 'experienced' | null;
+  /** The line that names who starts, as the rulebook says (none when it doesn't), drawn with its page chip. */
+  starts: boolean;
 }
 
 export interface SetupCardJson {
@@ -152,7 +154,8 @@ const isLine = (v: unknown): boolean =>
   list(v.text, (t) => typeof t === 'string' || (obj(t) && str(t.n, CARD_BOUNDS.tokenMax)), CARD_BOUNDS.segmentsMax) &&
   (v.text as unknown[]).length > 0 &&
   orNull(v.counts, (c) => list(c, (n) => int(n, 1), CARD_BOUNDS.countsMax)) &&
-  orNull(v.level, (l) => l === 'new' || l === 'experienced');
+  orNull(v.level, (l) => l === 'new' || l === 'experienced') &&
+  typeof v.starts === 'boolean';
 
 export function readSetup(v: unknown): SetupCardJson | null {
   return obj(v) &&
@@ -244,8 +247,6 @@ export function readCards(answered: readonly AnsweredCard[]): ReadonlyMap<string
 
 // Adapters: the data as the components already read it.
 
-const STARTS = /\bfirst\b|\bstarts?\b|\bgoes\b/i;
-
 /**
  * The setup card the page reads, from a stored one. The rulebook decides who
  * starts: a line that says so has its page chip; for a card with none the
@@ -265,8 +266,7 @@ export function setupCardOf(json: SetupCardJson): SetupCard {
         )
         .map((l): SetupLine => ({ id: l.id, text: l.text as SetupText, page: l.page, quote: l.quote })),
   };
-  const says = json.lines.some((l) => STARTS.test(l.text.map((t) => (typeof t === 'string' ? t : t.n)).join('')));
-  return says ? card : withPickFirst(card);
+  return json.lines.some((l) => l.starts) ? card : withPickFirst(card);
 }
 
 /** The Scoring Rules lines the page reads, from a stored card. */

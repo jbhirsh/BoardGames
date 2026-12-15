@@ -14,8 +14,8 @@ const VALID: Record<CardKind, object[]> = {
       counts: [2, 3],
       levels: true,
       lines: [
-        { id: 's1', text: ['Deal ', { n: '5' }, ' tiles.'], counts: [2], level: 'new', ...AT },
-        { id: 's2', text: ['Shuffle.'], counts: null, level: null, ...AT },
+        { id: 's1', text: ['Deal ', { n: '5' }, ' tiles.'], counts: [2], level: 'new', starts: false, ...AT },
+        { id: 's2', text: ['Shuffle.'], counts: null, level: null, starts: false, ...AT },
       ],
     },
   ],
@@ -71,7 +71,7 @@ describe('storedCard', () => {
         storedCard('setup', {
           counts: [2],
           levels: false,
-          lines: [{ id: 's', text: [words], counts: null, level: null, ...AT }],
+          lines: [{ id: 's', text: [words], counts: null, level: null, starts: false, ...AT }],
         }),
       ).toHaveProperty('problem');
     }
@@ -98,9 +98,11 @@ describe('storedCard', () => {
         for (const key of path.slice(0, -1)) node = node[key] as Record<string | number, unknown>;
         node[path.at(-1)!] = replacement;
         const text = JSON.stringify(copy);
-        const server = 'card' in storedCard(kind, copy);
-        // The server also holds text to plain words, which the page doesn't: only plain replacements are compared.
-        expect(server).toBe(readCard(kind, text) !== null);
+        const server = storedCard(kind, copy);
+        const reads = readCard(kind, text) !== null;
+        // Whatever the server stores the page reads; what it refuses the page would too, bar plain-text rules (a blank line, markup) which only the server holds.
+        if ('card' in server) expect(reads).toBe(true);
+        else if (reads) expect(server.problem).toMatch(/is blank|is longer|holds/);
       }),
       { numRuns: 400 },
     );
