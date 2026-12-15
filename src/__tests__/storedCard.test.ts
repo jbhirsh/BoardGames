@@ -1,0 +1,107 @@
+// @vitest-environment node
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { storedCard } from '../../api/_lib/storedCard';
+import { readCard, type CardKind } from '../data/gameCards';
+
+// What a save may keep (api/_lib/storedCard.ts): the part's shape, which is
+// the shape the page's readers accept, with plain text in every line.
+
+const AT = { book: 1, page: 3, quote: 'You score 1 point for every 3 coins' };
+const VALID: Record<CardKind, object[]> = {
+  setup: [
+    {
+      counts: [2, 3],
+      levels: true,
+      lines: [
+        { id: 's1', text: ['Deal ', { n: '5' }, ' tiles.'], counts: [2], level: 'new', ...AT },
+        { id: 's2', text: ['Shuffle.'], counts: null, level: null, ...AT },
+      ],
+    },
+  ],
+  scoring: [{ rules: [{ id: 'r1', text: 'A coin is **1** point.', end: true, ...AT }] }],
+  calculator: [
+    { type: 'scoreboard', target: 100, rounds: null, direction: 'low', start: 0, negatives: true, source: AT },
+    {
+      type: 'sheet',
+      direction: 'high',
+      categories: [
+        { id: 'c1', label: 'Unused food', rate: { count: 1, points: -1 }, ...AT },
+        { id: 'c2', label: 'Buildings', rate: null, ...AT },
+      ],
+    },
+    { type: 'teams', target: 30, turnSeconds: 60, source: AT },
+    { type: 'none', why: 'A co-op with no points.', source: null },
+    { type: 'needs-custom', reason: 'A campaign sheet.', source: AT },
+  ],
+};
+const cases = (Object.keys(VALID) as CardKind[]).flatMap((kind) => VALID[kind].map((card) => [kind, card] as const));
+
+describe('storedCard', () => {
+  it.each(cases)('keeps a %s card the page reads, unchanged', (kind, card) => {
+    expect(storedCard(kind, card)).toEqual({ card });
+    expect(readCard(kind, JSON.stringify(card))).not.toBeNull();
+  });
+
+  it('keeps only the fields of the part', () => {
+    expect(storedCard('scoring', { ...VALID.scoring[0], extra: 1 })).toEqual({ card: VALID.scoring[0] });
+  });
+
+  it('refuses a card that is not its part, or has a piece the page would refuse', () => {
+    const [setup] = VALID.setup as [{ lines: object[] }];
+    for (const [kind, body] of [
+      ['setup', {}],
+      ['setup', { ...setup, counts: [] }],
+      ['setup', { ...setup, lines: [{ ...setup.lines[0], text: [{ n: 'x'.repeat(21) }] }] }],
+      ['scoring', VALID.setup[0]],
+      ['calculator', { type: 'scoreboard' }],
+      ['calculator', { ...(VALID.calculator[0] as object), rounds: 0 }],
+      ['calculator', { type: 'teams', target: null, turnSeconds: 0, source: AT }],
+      ['calculator', { type: 'sheet', direction: 'high', categories: [] }],
+      ['calculator', { type: 'mystery' }],
+    ] as const)
+      expect(storedCard(kind, body), JSON.stringify(body)).toHaveProperty('problem');
+  });
+
+  it('refuses markup, a link or an @name in a line of a card', () => {
+    for (const words of ['<b>bold</b>', 'See www.example.com', 'Ask @someone', 'mail me@x.io']) {
+      expect(storedCard('scoring', { rules: [{ id: 'r', text: words, end: false, ...AT }] })).toHaveProperty('problem');
+      expect(storedCard('calculator', { type: 'none', why: words, source: null })).toHaveProperty('problem');
+      expect(
+        storedCard('setup', {
+          counts: [2],
+          levels: false,
+          lines: [{ id: 's', text: [words], counts: null, level: null, ...AT }],
+        }),
+      ).toHaveProperty('problem');
+    }
+  });
+
+  it('agrees with the page’s readers about a card with one value changed', () => {
+    const value = fc.oneof(
+      fc.integer({ min: -3, max: 200000 }),
+      fc.constantFrom(null, true, false, 'x', '', [], {}, 'high', 'low', 'new'),
+    );
+    fc.assert(
+      fc.property(fc.constantFrom(...cases), fc.nat(), value, ([kind, card], at, replacement) => {
+        // Change the value at one path of the card, found by walking its keys.
+        const paths: (string | number)[][] = [];
+        const walk = (v: unknown, path: (string | number)[]) => {
+          if (typeof v !== 'object' || v === null) return paths.push(path);
+          for (const [k, child] of Object.entries(v)) walk(child, [...path, Array.isArray(v) ? Number(k) : k]);
+        };
+        walk(card, []);
+        const path = paths[at % paths.length]!;
+        const copy = structuredClone(card) as Record<string | number, unknown>;
+        let node = copy;
+        for (const key of path.slice(0, -1)) node = node[key] as Record<string | number, unknown>;
+        node[path.at(-1)!] = replacement;
+        const text = JSON.stringify(copy);
+        const server = 'card' in storedCard(kind, copy);
+        // The server also holds text to plain words, which the page doesn't: only plain replacements are compared.
+        expect(server).toBe(readCard(kind, text) !== null);
+      }),
+      { numRuns: 400 },
+    );
+  });
+});

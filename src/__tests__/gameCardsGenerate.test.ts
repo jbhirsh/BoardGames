@@ -27,6 +27,15 @@ const GENERATE = `mutation($id: String!, $kinds: [String!]) {
     cards { kind status body updatedAt } kept notStored unsourced { kind text reason }
   }
 }`;
+const AT = { book: 1, page: 1, quote: 'Each player takes a board' };
+const SCORING_BODY = { rules: [{ id: 'r1', text: 'A tile is **1** point.', end: false, ...AT }] };
+const SCORING_BODY2 = { rules: [{ id: 'r1', text: 'A tile is **2** points.', end: false, ...AT }] };
+const SETUP_BODY = {
+  counts: [2],
+  levels: false,
+  lines: [{ id: 's1', text: ['Take a board.'], counts: null, level: null, ...AT }],
+};
+const json = (card: object) => JSON.stringify(card);
 const SAVE = `mutation($id: String!, $kind: String!, $body: String!, $approve: Boolean!) {
   saveGameCard(id: $id, kind: $kind, body: $body, approve: $approve) { kind }
 }`;
@@ -147,7 +156,11 @@ describe('generateGameCards', () => {
   it('replaces an earlier draft, and never an approved part: that comes back untouched, in kept', async () => {
     const draftCards = await start();
     await asOwner({ id: 'azul' });
-    await api.run(SAVE, { id: 'azul', kind: 'scoring', body: '{"rules":[]}', approve: true }, { cookie: OWNER_COOKIE });
+    await api.run(
+      SAVE,
+      { id: 'azul', kind: 'scoring', body: json(SCORING_BODY), approve: true },
+      { cookie: OWNER_COOKIE },
+    );
     const res = await asOwner({ id: 'azul' });
     expect(res.errors).toEqual([]);
     const out = (
@@ -155,14 +168,14 @@ describe('generateGameCards', () => {
     ).generateGameCards;
     expect(out.kept).toEqual(['scoring']);
     expect(draftCards.mock.calls[1][1]).toEqual(['setup', 'calculator']);
-    expect(out.cards.find((c) => c.kind === 'scoring')).toMatchObject({ status: 'approved', body: '{"rules":[]}' });
+    expect(out.cards.find((c) => c.kind === 'scoring')).toMatchObject({ status: 'approved', body: json(SCORING_BODY) });
     expect(out.cards.map((c) => c.kind).toSorted()).toEqual(['calculator', 'scoring', 'setup']);
-    expect((await rows()).find((r) => r[0] === 'scoring')).toEqual(['scoring', 'approved', { rules: [] }]);
+    expect((await rows()).find((r) => r[0] === 'scoring')).toEqual(['scoring', 'approved', SCORING_BODY]);
   });
 
   it('does not ask the model at all when every part asked for is approved', async () => {
     const draftCards = await start();
-    await api.run(SAVE, { id: 'azul', kind: 'setup', body: '{"lines":[]}', approve: true }, { cookie: OWNER_COOKIE });
+    await api.run(SAVE, { id: 'azul', kind: 'setup', body: json(SETUP_BODY), approve: true }, { cookie: OWNER_COOKIE });
     const res = await asOwner({ id: 'azul', kinds: ['setup'] });
     expect(res.errors).toEqual([]);
     expect(draftCards).not.toHaveBeenCalled();
@@ -181,7 +194,7 @@ describe('generateGameCards', () => {
     draftCards.mockImplementation(async () => {
       await api.run(
         SAVE,
-        { id: 'azul', kind: 'scoring', body: '{"rules":[1]}', approve: true },
+        { id: 'azul', kind: 'scoring', body: json(SCORING_BODY2), approve: true },
         { cookie: OWNER_COOKIE },
       );
       return reply(ANSWER);
@@ -189,7 +202,7 @@ describe('generateGameCards', () => {
     const res = await asOwner({ id: 'azul' });
     expect(res.errors).toEqual([]);
     expect(res.data).toMatchObject({ generateGameCards: { kept: ['scoring'] } });
-    expect((await rows()).find((r) => r[0] === 'scoring')).toEqual(['scoring', 'approved', { rules: [1] }]);
+    expect((await rows()).find((r) => r[0] === 'scoring')).toEqual(['scoring', 'approved', SCORING_BODY2]);
   });
 
   it('answers 409, saving nothing, when the game is taken off the list while Claude drafts', async () => {
