@@ -18,6 +18,35 @@ const openSetup: Step = {
   ],
 };
 
+/** Poetry for Neanderthals' Setup, then Pick a player: who goes first. */
+export const toFirstPlayer: Step[] = [
+  ...toGame('Poetry for Neanderthals'),
+  {
+    tap: [
+      (p) => p.getByRole('button', { name: 'Setup', exact: true }),
+      (p) => p.getByRole('button', { name: '4', exact: true }),
+    ],
+  },
+  {
+    tap: [
+      (p) => p.getByRole('link', { name: /Pick a player/ }),
+      (p) => p.getByRole('button', { name: /Pick a player/ }),
+    ],
+  },
+];
+
+/** Who goes first's wheel, waiting to be spun. */
+export const firstPlayerEnd: Pick[] = [(p) => p.getByRole('button', { name: 'Spin' })];
+
+/** Searching Catan, then opening its pop-up from "More about". */
+export const toCatanPopup: Step[] = [
+  { fill: [(p) => p.getByPlaceholder('Search games...')], text: 'Catan' },
+  { tap: [(p) => p.getByRole('button', { name: /^More about Catan/ }).first()] },
+];
+
+/** The pop-up, open. */
+export const popupEnd: Pick[] = [(p) => p.getByRole('dialog')];
+
 const comingSoon: Pick = (p) => p.getByRole('region', { name: 'Coming Soon' });
 
 const FLOWS = {
@@ -70,6 +99,8 @@ const FLOWS = {
     ],
     end: [(p) => p.getByRole('region', { name: /^Setup for / })],
   },
+  // The way to who goes first.
+  'first-player': { steps: toFirstPlayer, end: firstPlayerEnd },
   // Paging a Coming Soon card to the game inside it.
   addons: {
     steps: [showCards, { tap: [(p) => comingSoon(p).getByRole('button', { name: /^Next: / })] }],

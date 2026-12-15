@@ -3,25 +3,6 @@
 //   npm run pr-gif -- scripts/gif-scenarios/flow-first-player-desktop.ts
 //
 // main's recording ("before") plays it on the old page where it can.
-import { flow, toGame } from '../gif-flow.ts';
+import { flowFor } from '../gif-flow-defs.ts';
 
-export default flow(
-  'first-player',
-  'desktop',
-  [
-    ...toGame('Poetry for Neanderthals'),
-    {
-      tap: [
-        (p) => p.getByRole('button', { name: 'Setup', exact: true }),
-        (p) => p.getByRole('button', { name: '4', exact: true }),
-      ],
-    },
-    {
-      tap: [
-        (p) => p.getByRole('link', { name: /Pick a player/ }),
-        (p) => p.getByRole('button', { name: /Pick a player/ }),
-      ],
-    },
-  ],
-  [(p) => p.getByRole('button', { name: 'Spin' })],
-);
+export default flowFor('first-player', 'desktop');

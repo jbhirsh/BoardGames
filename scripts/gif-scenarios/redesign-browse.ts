@@ -5,6 +5,7 @@
 //   npm run pr-gif -- scripts/gif-scenarios/redesign-browse.ts
 //
 // It needs this change's cards, so main's recording ("before") may fail and PR GIFs leaves it out.
+import { showCardsView } from '../gif-steps.ts';
 import type { Scenario } from '../gif-types.ts';
 
 export default {
@@ -16,11 +17,7 @@ export default {
     await page.getByRole('button', { name: 'Show as cards' }).waitFor();
   },
   play: async (page, gif) => {
-    await page.waitForTimeout(1200);
-    await gif.click(page, page.getByRole('button', { name: 'Show as cards' }));
-    const card = page.locator('.game-card').first();
-    await card.waitFor();
-    await page.waitForTimeout(1500);
+    const card = await showCardsView(page, gif, '.game-card');
     // A swipe across the picture turns to the next page of the game, where it has one.
     const art = (await card.locator('.card-corner-img').boundingBox())!;
     await gif.drag(
