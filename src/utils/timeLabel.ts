@@ -8,6 +8,7 @@
  * while the time is unknown. api/_lib/timeLabel.ts says it the same way, and
  * a test holds the two together (the API and the app can't import each other).
  */
+// jscpd:ignore-start (written twice on purpose: `api` and `src` can't import each other; a test keeps them in step)
 export function timeLabel(from: number, mins: number): string {
   if (mins <= 0) return '';
   const low = from > 0 && from < mins ? from : 0;
@@ -17,3 +18,4 @@ export function timeLabel(from: number, mins: number): string {
   const top = hours(mins);
   return `${low ? `${hours(low)}–` : ''}${top} ${top === '1' ? 'hr' : 'hrs'}`;
 }
+// jscpd:ignore-end
