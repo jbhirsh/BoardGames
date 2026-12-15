@@ -12,7 +12,7 @@ import ScoringRules from './ScoringRules';
  * for `needs-custom` the reason no generic calculator fits and an Open issue link,
  * which opens GitHub's new-issue page with the game and the reason already
  * filled in (the site never writes to GitHub, and needs no token); then the
- * game's Scoring Rules, open, since they are all there is.
+ * game's Scoring Rules, folded as on every pad.
  */
 export default function CalculatorNote({
   game,

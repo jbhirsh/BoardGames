@@ -21,6 +21,7 @@ export const SETUP = {
       text: ['Put the board in the middle of the table'],
       counts: null,
       level: null,
+      starts: false,
       ...source(2, 'Put the board in the middle of the table.'),
     },
     {
@@ -28,6 +29,7 @@ export const SETUP = {
       text: ['Each player takes ', { n: '35' }, ' armies'],
       counts: [3],
       level: null,
+      starts: false,
       ...source(2, 'Each player takes 35 armies.'),
     },
     {
@@ -35,6 +37,7 @@ export const SETUP = {
       text: ['The youngest player goes first'],
       counts: null,
       level: null,
+      starts: true,
       ...source(3, 'The youngest player goes first.'),
     },
   ],
