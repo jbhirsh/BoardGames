@@ -3,25 +3,31 @@ import { fireEvent, render, screen, cleanup, act } from '@testing-library/react'
 import DifficultyMeta from '../components/DifficultyMeta';
 
 const item = { weight: 2.3 };
+const meterOf = () => screen.getByText(/^Difficulty: /).parentElement as HTMLElement;
 
 describe('DifficultyMeta bars', () => {
-  it('keeps the words in a tooltip on a card, which a tap pins open and a tap elsewhere closes', () => {
-    const { container } = render(<DifficultyMeta item={item} bars />);
-    const meter = screen.getByRole('button', { name: /Difficulty: Medium/ });
+  it('keeps the words in a hover tooltip on a card, and a tap does nothing', () => {
+    const outer = vi.fn();
+    const { container } = render(
+      <div role="button" aria-label="Card" tabIndex={-1} onClick={outer} onKeyDown={outer}>
+        <DifficultyMeta item={item} bars />
+      </div>,
+    );
+    const meter = meterOf();
+    expect(meter).not.toHaveAttribute('role');
+    expect(meter).not.toHaveAttribute('tabindex');
     expect(container.querySelector('.cursor-help')).toBeNull();
     expect(screen.getByText('Medium', { selector: '[aria-hidden="true"].pointer-events-none' })).toBeInTheDocument();
-    expect(meter).not.toHaveAttribute('data-open');
     fireEvent.click(meter);
-    expect(meter).toHaveAttribute('data-open');
-    fireEvent.pointerDown(document.body);
-    expect(meter).not.toHaveAttribute('data-open');
-    fireEvent.keyDown(meter, { key: 'Enter' });
-    expect(meter).toHaveAttribute('data-open');
+    fireEvent.pointerDown(meter);
+    expect(meter).not.toHaveAttribute('data-hover');
+    expect(meter.className).not.toContain('data-open');
+    expect(outer).toHaveBeenCalledTimes(1);
   });
 
   it('shows the words while a mouse is over it, and not for a finger', () => {
     render(<DifficultyMeta item={item} bars />);
-    const meter = screen.getByRole('button', { name: /Difficulty: Medium/ });
+    const meter = meterOf();
     fireEvent.pointerEnter(meter, { pointerType: 'touch' });
     expect(meter).not.toHaveAttribute('data-hover');
     fireEvent.pointerEnter(meter, { pointerType: 'mouse' });
@@ -53,7 +59,7 @@ describe('DifficultyMeta bars, closely', () => {
     plain.unmount();
     const bars = render(<DifficultyMeta item={item} bars />);
     expect(bars.container.querySelector('rect')).not.toBeNull();
-    expect(screen.getByRole('button', { name: 'Difficulty: Medium' })).toBeInTheDocument();
+    expect(screen.getByText('Difficulty: Medium')).toBeInTheDocument();
   });
 
   it('draws three bars, lit up to the level, in its colour', () => {
@@ -89,7 +95,7 @@ describe('DifficultyMeta bars, closely', () => {
   it('hangs the words from the right edge past the middle of the page, and the left before it', () => {
     const left = vi.spyOn(Element.prototype, 'getBoundingClientRect');
     const { container } = render(<DifficultyMeta item={item} bars />);
-    const meter = screen.getByRole('button', { name: /Difficulty/ });
+    const meter = meterOf();
     const at = (x: number) => left.mockReturnValue({ left: x } as DOMRect);
     at(600);
     fireEvent.pointerEnter(meter, { pointerType: 'mouse' });
@@ -99,56 +105,22 @@ describe('DifficultyMeta bars, closely', () => {
     expect(tooltip(container).className).toContain('left-0');
     expect(tooltip(container).className).not.toContain('right-0');
     at(window.innerWidth / 2);
-    fireEvent.click(meter);
+    fireEvent.pointerEnter(meter, { pointerType: 'mouse' });
     expect(tooltip(container).className).toContain('left-0');
     at(window.innerWidth / 2 + 1);
-    fireEvent.click(meter);
+    fireEvent.pointerEnter(meter, { pointerType: 'mouse' });
     expect(tooltip(container).className).toContain('right-0');
     at(400);
-    fireEvent.click(meter);
+    fireEvent.pointerEnter(meter, { pointerType: 'mouse' });
     expect(tooltip(container).className).toContain('left-0');
   });
 
-  it('keeps the words when a finger leaves, and a click stays on the meter', () => {
-    const outer = vi.fn();
-    render(
-      <div role="button" aria-label="Card" tabIndex={-1} onClick={outer} onKeyDown={outer}>
-        <DifficultyMeta item={item} bars />
-      </div>,
-    );
-    const meter = screen.getByRole('button', { name: /Difficulty/ });
+  it('keeps the words when a finger leaves', () => {
+    render(<DifficultyMeta item={item} bars />);
+    const meter = meterOf();
     fireEvent.pointerEnter(meter, { pointerType: 'mouse' });
     fireEvent.pointerLeave(meter, { pointerType: 'touch' });
     expect(meter).toHaveAttribute('data-hover');
-    fireEvent.click(meter);
-    expect(outer).not.toHaveBeenCalled();
-  });
-
-  it('opens on Enter or Space, and only those', () => {
-    render(<DifficultyMeta item={item} bars />);
-    const meter = screen.getByRole('button', { name: /Difficulty/ });
-    expect(fireEvent.keyDown(meter, { key: 'a' })).toBe(true);
-    expect(meter).not.toHaveAttribute('data-open');
-    expect(fireEvent.keyDown(meter, { key: ' ' })).toBe(false);
-    expect(meter).toHaveAttribute('data-open');
-    expect(fireEvent.keyDown(meter, { key: 'Enter' })).toBe(false);
-    expect(meter).not.toHaveAttribute('data-open');
-  });
-
-  it('listens for a tap elsewhere only while open, and not for one on itself', () => {
-    const add = vi.spyOn(document, 'addEventListener');
-    const remove = vi.spyOn(document, 'removeEventListener');
-    render(<DifficultyMeta item={item} bars />);
-    const meter = screen.getByRole('button', { name: /Difficulty/ });
-    const taps = () => add.mock.calls.filter((c) => c[0] === 'pointerdown').length;
-    expect(taps()).toBe(0);
-    fireEvent.click(meter);
-    expect(taps()).toBe(1);
-    fireEvent.pointerDown(meter);
-    expect(meter).toHaveAttribute('data-open');
-    fireEvent.pointerDown(document.body);
-    expect(meter).not.toHaveAttribute('data-open');
-    expect(remove.mock.calls.some((c) => c[0] === 'pointerdown')).toBe(true);
   });
 });
 
@@ -199,16 +171,15 @@ describe('DifficultyMeta labelled, in a row', () => {
     render(row(item));
     const word = screen.getByText('Medium');
     expect(word).not.toHaveAttribute('hidden');
-    expect(screen.queryByRole('button', { name: /Difficulty/ })).toBeNull();
   });
 
-  it('shrinks to its bars when it would wrap, a tap away from the words', () => {
+  it('shrinks to its bars when it would wrap, a hover away from the words', () => {
     setup();
     tops.before = 0;
     tops.box = 4;
     render(row(item));
     expect(screen.getByText('Medium', { selector: 'span.ml-1' })).toHaveAttribute('hidden');
-    expect(screen.getByRole('button', { name: /Difficulty/ })).toBeInTheDocument();
+    expect(meterOf()).toBeInTheDocument();
   });
 
   it('weighs the drop against the line before it, not the sum', () => {
