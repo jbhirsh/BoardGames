@@ -7,8 +7,12 @@
 // card as JSON text, whose shape is the part's (setup lines, scoring rules,
 // the calculator's type). Removing a game deletes its cards (removal.ts).
 //
-// Refusals: INVALID_CARD (400) for a kind no part has, or a body that isn't
-// a JSON object within MAX_CARD_CHARS; NOT_LISTED (409) and the unknown or
+// A save is checked at this boundary (api/_lib/storedCard.ts): the body must
+// be the shape the part has, the shape the page reads, with plain text in
+// every line, and only that shape's fields are stored.
+//
+// Refusals: INVALID_CARD (400) for a kind no part has, a body that isn't
+// a JSON object within MAX_CARD_CHARS, or one that isn't its part's card; NOT_LISTED (409) and the unknown or
 // invalid id of writeUps.ts's writeUpGame; FORBIDDEN (403, context.ts's
 // requireAdmin) for anyone else.
 //
@@ -27,6 +31,7 @@ import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { CARD_KINDS, gameCards, games } from '../_db/schema.js';
 import { WRITE_UP_PLACES, sourceOf } from '../_db/writeUpStore.js';
 import { cardsFrom, type DraftKind, type Dropped } from '../_lib/cardDraft.js';
+import { storedCard } from '../_lib/storedCard.js';
 import { DraftRefused } from '../_lib/writeUpRun.js';
 import { ApiError } from './errors.js';
 import { writeUpGame, type WriteUpDeps } from './writeUps.js';
@@ -90,11 +95,14 @@ export async function saveGameCard(
 ): Promise<CardAnswer> {
   const db = await deps.db();
   const game = await writeUpGame(db, id);
+  const part = kindOf(kind);
+  const checked = storedCard(part, bodyOf(text));
+  if ('problem' in checked) throw new ApiError(400, `Not saved: ${checked.problem}.`, { code: 'INVALID_CARD' });
   const row = {
     gameId: game.id,
-    kind: kindOf(kind),
+    kind: part,
     status: approve ? ('approved' as const) : ('draft' as const),
-    body: bodyOf(text),
+    body: checked.card,
     updatedAt: (deps.now ?? Date.now)(),
   };
   await db
