@@ -18,16 +18,19 @@ export default function ScoringRules({
   lines,
   slug,
   part,
+  title = 'Scoring Rules',
 }: {
   lines: readonly RuleLine[];
   slug?: string;
   part?: string;
+  /** The card's name, Title Case: "Win or lose" beside a pad's scoring. */
+  title?: string;
 }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   return (
     <section
-      aria-label="Scoring rules"
+      aria-label={title.charAt(0) + title.slice(1).toLowerCase()}
       className="mt-3 overflow-hidden rounded-control border border-border bg-surface"
     >
       <button
@@ -37,7 +40,7 @@ export default function ScoringRules({
         onClick={() => setOpen(!open)}
         className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 px-4 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue"
       >
-        <span className="text-[16px] font-semibold text-text">Scoring Rules</span>
+        <span className="text-[16px] font-semibold text-text">{title}</span>
         <svg
           className={`-mr-1 size-5 text-text2 ${open ? 'rotate-180' : ''}`}
           viewBox="0 0 16 16"
