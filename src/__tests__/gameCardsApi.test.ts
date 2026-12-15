@@ -98,6 +98,19 @@ describe('saveGameCard and gameCards', () => {
     expect(codeOf(await save('setup', edge))).toBe('INVALID_CARD');
   });
 
+  it('says the JSON rule for text that is too long or no object, and the part’s own rule for an object that fits', async () => {
+    await start();
+    const message = async (body: string) => (await save('setup', body)).errors[0]?.message;
+    const JSON_RULE = 'The card must be a JSON object of at most 30 000 characters.';
+    const wrapped = (n: number) => `{"a":"${'x'.repeat(n - 8)}"}`;
+    for (const body of ['nope', '[1]', '3', '"text"', 'null', wrapped(MAX_CARD_CHARS + 1)])
+      expect(await message(body), body.slice(0, 20)).toBe(JSON_RULE);
+    // Exactly the limit is a JSON object: it is the part's shape that it fails.
+    const fits = await message(wrapped(MAX_CARD_CHARS));
+    expect(fits).toMatch(/is not a setup card/);
+    expect(fits).not.toBe(JSON_RULE);
+  });
+
   it('works for a wishlist game, and refuses an unknown one and a bad id', async () => {
     await start();
     expect((await save('setup', json(SETUP), false, 'seti')).errors).toEqual([]);

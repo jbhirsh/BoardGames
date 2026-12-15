@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -8,6 +9,20 @@ import type { PlayableCalculator } from '../data/gameCards';
 
 const sounds = vi.hoisted(() => ({ playEnd: vi.fn(), playFanfare: vi.fn(), unlockSound: vi.fn(() => true) }));
 vi.mock('../client/tableSound', () => sounds);
+
+// The team pad as it is, beside a record of the rules it was handed.
+const teams = vi.hoisted(() => ({ rules: vi.fn() }));
+vi.mock('../components/TeamPad', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../components/TeamPad')>();
+  const Real = real.default;
+  return {
+    ...real,
+    default: (props: ComponentProps<typeof Real>) => {
+      teams.rules(props.stored?.rules);
+      return <Real {...props} />;
+    },
+  };
+});
 
 const SRC = { book: 1, page: 4, quote: 'q' };
 const BOARD: PlayableCalculator = {
@@ -82,6 +97,11 @@ describe('CalculatorPreview', () => {
     expect(sounds.unlockSound).not.toHaveBeenCalled();
     expect(sounds.playEnd).not.toHaveBeenCalled();
     expect(localStorage.length).toBe(0);
+  });
+
+  it('hands the team pad no rules of its own, for the review sheet shows them', () => {
+    show(TEAMS);
+    expect(teams.rules).toHaveBeenCalledWith([]);
   });
 
   it('ignores the game saved for the page, and leaves it as it was', () => {

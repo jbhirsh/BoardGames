@@ -121,21 +121,26 @@ export interface CalcInput {
   text: string;
   /** Whether the scoring rules give the value, or the players type it. */
   fromRules: boolean;
-  note: string;
+  /** A line under it where the rulebook's words don't say it all: a rate worked out, or who types it. */
+  note: string | null;
   /** The page the rulebook says it on, for a value the card holds. */
   page: number | null;
+  /** The rulebook's own words for it, as the card holds them. */
+  quote: string | null;
 }
 
 const FROM_RULES = 'From the scoring rules';
 const TYPED = 'Typed in by the players';
 
-const given = (text: string, page: number | null, note = FROM_RULES): CalcInput => ({
+/** A value the rules give, with the rulebook's words for it; with none (a score sheet's winner), the note says it is the rules'. */
+const given = (text: string, page: number | null, quote: string | null, note: string | null = null): CalcInput => ({
   text,
   fromRules: true,
-  note,
+  note: note ?? (quote === null ? FROM_RULES : null),
   page,
+  quote,
 });
-const typed = (text: string): CalcInput => ({ text, fromRules: false, note: TYPED, page: null });
+const typed = (text: string): CalcInput => ({ text, fromRules: false, note: TYPED, page: null, quote: null });
 
 /**
  * What a playable calculator is given, a line each, for the review sheet's
@@ -153,9 +158,10 @@ export function calculatorInputs(card: PlayableCalculator, seats?: { min: number
       ? 'Chosen by the players, within the setup card’s counts'
       : 'Chosen by the players; no setup card, so 2 to 6',
     page: null,
+    quote: null,
   };
   if (card.type === 'scoreboard') {
-    const { page } = card.source;
+    const { page, quote } = card.source;
     return [
       given(
         card.rounds !== null
@@ -164,10 +170,11 @@ export function calculatorInputs(card: PlayableCalculator, seats?: { min: number
             ? `Ends at ${card.target}`
             : 'Has no end of its own',
         page,
+        quote,
       ),
-      given(card.direction === 'low' ? 'The lowest total wins' : 'The highest total wins', page),
-      given(`Everyone starts at ${card.start}`, page),
-      given(card.negatives ? 'A round can score below zero' : 'A round cannot score below zero', page),
+      given(card.direction === 'low' ? 'The lowest total wins' : 'The highest total wins', page, quote),
+      given(`Everyone starts at ${card.start}`, page, quote),
+      given(card.negatives ? 'A round can score below zero' : 'A round cannot score below zero', page, quote),
       players,
       typed('Players’ names'),
       typed('Each player’s score, every round'),
@@ -177,17 +184,23 @@ export function calculatorInputs(card: PlayableCalculator, seats?: { min: number
     return [
       ...card.categories.map((c): CalcInput =>
         c.rate
-          ? given(c.label, c.page, `${rateNote({ ...c, rate: c.rate })}, worked out from the rules`)
-          : { text: c.label, fromRules: false, note: TYPED, page: c.page },
+          ? given(c.label, c.page, c.quote, rateNote({ ...c, rate: c.rate }))
+          : { text: c.label, fromRules: false, note: TYPED, page: c.page, quote: c.quote },
       ),
-      given(card.direction === 'low' ? 'The lowest total wins' : 'The highest total wins', null),
+      given(card.direction === 'low' ? 'The lowest total wins' : 'The highest total wins', null, null),
       players,
       typed('Players’ names'),
     ];
   return [
     card.turnSeconds === null
-      ? { text: 'A turn lasts a minute', fromRules: false, note: 'Not in the scoring rules, so a minute', page: null }
-      : given(`A turn lasts ${plural(card.turnSeconds, 'second')}`, card.source.page),
+      ? {
+          text: 'A turn lasts a minute',
+          fromRules: false,
+          note: 'Not in the scoring rules, so a minute',
+          page: null,
+          quote: null,
+        }
+      : given(`A turn lasts ${plural(card.turnSeconds, 'second')}`, card.source.page, card.source.quote),
     typed('Teams’ names'),
     typed('Points each turn'),
   ];

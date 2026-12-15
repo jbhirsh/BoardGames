@@ -72,11 +72,11 @@ function bodyOf(text: string): object {
     code: 'INVALID_CARD',
   });
   if (text.length > MAX_CARD_CHARS) throw refused;
-  let body: unknown;
+  let body: unknown = null;
   try {
     body = JSON.parse(text);
   } catch {
-    throw refused;
+    // Not JSON: the body stays null, refused below with every other body that is no object.
   }
   if (typeof body !== 'object' || body === null || Array.isArray(body)) throw refused;
   return body;

@@ -17,10 +17,9 @@ interface SheetPlayer extends PadPlayer {
 }
 
 const blank = (): Fields<SheetPlayer> => ({ values: {} });
+// A saved `values` of null or nothing throws in Object.values, which the pad's loader reads as no saved game.
 const valid = (p: Record<string, unknown>) =>
-  typeof p.values === 'object' &&
-  p.values !== null &&
-  Object.values(p.values).every((v: unknown) => typeof v === 'string');
+  typeof p.values === 'object' && Object.values(p.values as object).every((v: unknown) => typeof v === 'string');
 
 /**
  * The Score Calculator of a game whose stored card (data/gameCards.ts) is a

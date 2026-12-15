@@ -119,9 +119,8 @@ export default function ScoreboardPad({
     setDraft(Array<string>(players - 1).fill(''));
   };
 
-  const save = () => {
-    if (complete) saveRound(draft.map(num));
-  };
+  // Only the Add button calls this, and it is disabled until every box is filled in.
+  const save = () => saveRound(draft.map(num));
 
   if (!started) {
     return (
@@ -210,7 +209,8 @@ export default function ScoreboardPad({
             onCancel={cancel}
             onSave={save}
             addLabel={`Add ${roundName(rounds.length).toLowerCase()}`}
-            missing={!complete && "Enter every player's score, 0 included."}
+            // Add waits for every box, which needs no words here: the empty boxes are on screen.
+            missing={!complete && ''}
             formId={formId}
           />
         </RoundForm>

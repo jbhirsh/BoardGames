@@ -13,6 +13,7 @@ import { Link } from 'react-router';
 import { codeHasPart } from '../data/codeCards';
 import { scorePadPath } from '../data/scoreCalculators';
 import { setupCardFor } from '../data/setup';
+import type { SetupCard } from '../data/setupTypes';
 import { useConfirm } from './ConfirmSheet';
 import { calculatorInputs, PART_NAMES, partStatus, type PartStatus } from '../utils/cardsRow';
 import CalculatorNote from './CalculatorNote';
@@ -114,7 +115,7 @@ function SetupBody({ card }: { card: SetupCardJson }) {
   // The picker the setup card has in the app: the player count, and New players or Experienced where a line differs.
   const counts = useMemo(() => [...card.counts].sort((x, y) => x - y), [card.counts]);
   // Lines for some counts only are what the picker changes; with none, it would change nothing.
-  const byCount = card.lines.some((l) => l.counts !== null);
+  const byCount = card.lines.some((l) => l.counts !== null) && counts.length > 1;
   const [players, setPlayers] = useState(counts[0]!);
   const [experienced, setExperienced] = useState(false);
   const shown = card.lines.filter(
@@ -124,9 +125,9 @@ function SetupBody({ card }: { card: SetupCardJson }) {
   );
   return (
     <>
-      {((byCount && counts.length > 1) || card.levels) && (
+      {(byCount || card.levels) && (
         <div className="flex flex-col gap-2 px-4 py-3">
-          {byCount && counts.length > 1 && <CountPicker counts={counts} value={players} onChange={setPlayers} />}
+          {byCount && <CountPicker counts={counts} value={players} onChange={setPlayers} />}
           {card.levels && <LevelPicker experienced={experienced} onChange={setExperienced} />}
         </div>
       )}
@@ -167,7 +168,7 @@ function ScoringBody({ card, setupCounts }: { card: ScoringJson; setupCounts: re
     [setupCounts, card.rules],
   );
   const byCount = card.rules.some((r) => r.counts !== null);
-  const [players, setPlayers] = useState(counts[0] ?? 2);
+  const [players, setPlayers] = useState(counts[0]!);
   const shown = card.rules.filter((r) => r.counts === null || r.counts.includes(players));
   return (
     <>
@@ -202,39 +203,11 @@ const IN_CODE = 'Written in code. This is what visitors see.';
  */
 function CodeBody({ gameId, kind }: { gameId: string; kind: CardKind }) {
   const card = kind === 'setup' ? setupCardFor(gameId) : undefined;
-  const [chosen, setChosen] = useState<number | null>(null);
-  const [experienced, setExperienced] = useState(false);
-  const players = chosen ?? card?.counts[0];
   const pad = scorePadPath(gameId);
   return (
     <>
       <p className="px-4 py-3 text-[12px] leading-4 text-text2">{IN_CODE}</p>
-      {card && (card.counts.length > 1 || card.levels) && (
-        <div className="flex flex-col gap-2 px-4 pb-3">
-          {card.counts.length > 1 && <CountPicker counts={card.counts} value={players!} onChange={setChosen} />}
-          {card.levels && <LevelPicker experienced={experienced} onChange={setExperienced} />}
-        </div>
-      )}
-      {card && players !== undefined && (
-        <ul>
-          {card.lines(players, experienced).map((l) => (
-            <li key={l.id} className={lineClass}>
-              <span className="min-w-0 flex-1">
-                {l.text.map((t, i) =>
-                  typeof t === 'string' ? (
-                    t
-                  ) : (
-                    <b key={i} className="font-semibold text-blue">
-                      {'n' in t ? t.n : t.pick}
-                    </b>
-                  ),
-                )}
-              </span>
-              {l.page !== undefined && <Chip page={l.page} />}
-            </li>
-          ))}
-        </ul>
-      )}
+      {card && <CodeSetup card={card} />}
       {kind !== 'setup' && pad && (
         <div className="border-t border-border px-4 py-3 text-[14px] leading-5">
           <Link to={pad} className="font-semibold text-blue">
@@ -242,6 +215,41 @@ function CodeBody({ gameId, kind }: { gameId: string; kind: CardKind }) {
           </Link>
         </div>
       )}
+    </>
+  );
+}
+
+/** A code setup card's pickers and its lines, at the chosen count (the first one to start). */
+function CodeSetup({ card }: { card: SetupCard }) {
+  const [chosen, setChosen] = useState<number | null>(null);
+  const [experienced, setExperienced] = useState(false);
+  const players = chosen ?? card.counts[0]!;
+  return (
+    <>
+      {(card.counts.length > 1 || card.levels) && (
+        <div className="flex flex-col gap-2 px-4 pb-3">
+          {card.counts.length > 1 && <CountPicker counts={card.counts} value={players} onChange={setChosen} />}
+          {card.levels && <LevelPicker experienced={experienced} onChange={setExperienced} />}
+        </div>
+      )}
+      <ul>
+        {card.lines(players, experienced).map((l) => (
+          <li key={l.id} className={lineClass}>
+            <span className="min-w-0 flex-1">
+              {l.text.map((t, i) =>
+                typeof t === 'string' ? (
+                  t
+                ) : (
+                  <b key={i} className="font-semibold text-blue">
+                    {'n' in t ? t.n : t.pick}
+                  </b>
+                ),
+              )}
+            </span>
+            {l.page !== undefined && <Chip page={l.page} />}
+          </li>
+        ))}
+      </ul>
     </>
   );
 }
@@ -292,7 +300,8 @@ function CalculatorBody({
             <li key={input.text} className={lineClass}>
               <span className="min-w-0 flex-1">
                 {input.text}
-                <span className={noteClass}>{input.note}</span>
+                {input.note !== null && <span className={noteClass}>{input.note}</span>}
+                {input.quote !== null && <q className={quoteClass}>{input.quote}</q>}
               </span>
               {input.page !== null && <Chip page={input.page} />}
             </li>
@@ -342,13 +351,11 @@ export default function ReviewCardsSheet({
   // A part the page can't read (card null) is only ever discarded: approving it would show visitors nothing.
   // A part the game has written in code is never approved either: code wins (data/codeCards.ts).
   const drafts = cards.filter((c) => c.status === 'draft' && c.card !== null && !codeHasPart(gameId, c.kind));
-  const setupCard = byKind.get('setup')?.card;
-  const setupCounts = setupCard && 'levels' in setupCard ? setupCard.counts : [];
-  const seats = setupCard && 'levels' in setupCard ? seatsOf(setupCard) : undefined;
-  const scoringLines = (() => {
-    const scoring = byKind.get('scoring')?.card;
-    return scoring && 'rules' in scoring ? ruleLinesOf(scoring) : [];
-  })();
+  const setupCard = byKind.get('setup')?.card as SetupCardJson | null | undefined;
+  const scoringCard = byKind.get('scoring')?.card as ScoringJson | null | undefined;
+  const setupCounts = setupCard?.counts ?? [];
+  const seats = setupCard ? seatsOf(setupCard) : undefined;
+  const scoringLines = scoringCard ? ruleLinesOf(scoringCard) : [];
 
   /** One part approved, or the part discarded; stops at the first refusal and says it. */
   async function settle(kinds: readonly CardKind[], approve: boolean) {
@@ -370,13 +377,11 @@ export default function ReviewCardsSheet({
         : now.filter((c) => c.kind !== kind);
     }
     setBusy(false);
+    // After a refusal only the error shows (the parts saved before it are in `onChange`'s cards).
     setStatus(
-      done === 0
+      done < kinds.length
         ? null
-        : `${approve ? 'Saved. Visitors now see' : 'Discarded'} ${kinds
-            .slice(0, done)
-            .map((k) => PART_NAMES[k])
-            .join(', ')}.`,
+        : `${approve ? 'Saved. Visitors now see' : 'Discarded'} ${kinds.map((k) => PART_NAMES[k]).join(', ')}.`,
     );
     onChange(now);
     if (now.length === 0) onClose();
@@ -384,7 +389,7 @@ export default function ReviewCardsSheet({
 
   /** Discards the parts, asking first where one is approved: visitors lose it at once. */
   function discard(kinds: readonly CardKind[]) {
-    const shown = kinds.filter((k) => byKind.get(k)?.status === 'approved');
+    const shown = kinds.filter((k) => byKind.get(k)!.status === 'approved');
     if (shown.length === 0) return void settle(kinds, false);
     const names = shown.map((k) => PART_NAMES[k]).join(', ');
     ask({
@@ -445,7 +450,7 @@ export default function ReviewCardsSheet({
           <p className={introClass}>Approved. Visitors see these.</p>
         )}
         {error && <Notice tone="error">{error}</Notice>}
-        {status && !error && <Notice tone="info">{status}</Notice>}
+        {status && <Notice tone="info">{status}</Notice>}
         <div className="shrink-0 divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface">
           {PARTS.map((kind) => {
             const part = byKind.get(kind);

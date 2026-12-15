@@ -18,13 +18,13 @@ vi.mock('../components/ConfirmSheet', () => ({
 }));
 
 const SRC = { book: 1, page: 3, quote: 'first to 15 points wins the game' };
-const calculator = (body: object, scoring = true) =>
+const calculator = (body: object, scoring = true, gameId = 'azul') =>
   readCards([
-    { gameId: 'azul', kind: 'calculator', body: JSON.stringify(body) },
+    { gameId, kind: 'calculator', body: JSON.stringify(body) },
     ...(scoring
       ? [
           {
-            gameId: 'azul',
+            gameId,
             kind: 'scoring',
             body: JSON.stringify({ rules: [{ id: 'end', text: 'First to **15** wins', end: true, ...SRC }] }),
           },
@@ -192,5 +192,100 @@ describe('a calculator that is a note, not a pad', () => {
   it('is not found for a game with no card at all', () => {
     renderCard(calculator({ type: 'none', why: 'No score.', source: null }, false), '/score/risk');
     expect(screen.getByRole('heading', { level: 1, name: 'No score calculator' })).toBeInTheDocument();
+  });
+});
+
+describe('a teams pad from a stored card', () => {
+  const teams = { type: 'teams', target: null, turnSeconds: 90, source: SRC };
+
+  it('is the team pad on the card’s own turn, with the card’s rules', () => {
+    renderCard(calculator(teams));
+    expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
+    expect(screen.getByText('Turns each')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Scoring rules' })).toBeInTheDocument();
+  });
+
+  it('opens for a game that is no longer in the collection, under its slug', () => {
+    renderCard(calculator(teams, true, 'gone-game'), '/score/gone-game');
+    expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
+  });
+});
+
+describe('what a stored card leaves to the page', () => {
+  const board = {
+    type: 'scoreboard',
+    target: 10,
+    rounds: null,
+    direction: 'high',
+    start: 0,
+    negatives: false,
+    source: SRC,
+  };
+
+  it('has no Scoring Rules to show when the game has no scoring card', () => {
+    renderCard(calculator(board, false));
+    expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Scoring rules' })).not.toBeInTheDocument();
+  });
+
+  it('shows a game written in code only its own pad, whatever cards are stored for it', () => {
+    renderCard(calculator(board, true, '7-wonders'), '/score/7-wonders');
+    expect(screen.getAllByRole('button', { name: 'Start' })).toHaveLength(1);
+  });
+
+  it('shows a game written in code none of the note a stored card would give it', () => {
+    renderCard(
+      calculator({ type: 'needs-custom', reason: 'Sets are scored each round.', source: SRC }, true, '7-wonders'),
+      '/score/7-wonders',
+    );
+    expect(screen.queryByText('Sets are scored each round.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Open issue/ })).not.toBeInTheDocument();
+  });
+
+  it('waits for the collection, with no cards yet, and opens no pad', () => {
+    render(
+      <CollectionFixture collectionStatus="loading" cards={undefined}>
+        <MemoryRouter initialEntries={['/score/azul']}>
+          <Routes>
+            <Route path="/score/:slug" element={<ScoreCalculatorPage />} />
+          </Routes>
+        </MemoryRouter>
+      </CollectionFixture>,
+    );
+    expect(screen.queryByRole('button', { name: 'Start' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'No score calculator' })).not.toBeInTheDocument();
+  });
+});
+
+describe('the page of a stored card, named for its game', () => {
+  const board = {
+    type: 'scoreboard',
+    target: 10,
+    rounds: null,
+    direction: 'high',
+    start: 0,
+    negatives: false,
+    source: SRC,
+  };
+  const issue = () => new URL(screen.getByRole('link', { name: /Open issue/ }).getAttribute('href') ?? '');
+
+  it('is headed by the game’s name', () => {
+    renderCard(calculator(board));
+    expect(screen.getByText('Azul')).toBeInTheDocument();
+  });
+
+  it('asks for an issue in the game’s name, or its slug when the collection no longer has it', () => {
+    const custom = { type: 'needs-custom', reason: 'Sets are scored each round.', source: SRC };
+    const { unmount } = renderCard(calculator(custom));
+    expect(issue().searchParams.get('title')).toBe('Azul: Custom Score Calculator');
+    unmount();
+    renderCard(calculator(custom, true, 'gone-game'), '/score/gone-game');
+    expect(issue().searchParams.get('title')).toBe('gone-game: Custom Score Calculator');
+  });
+
+  it('still opens the pad written in code for a category game', () => {
+    renderCard(calculator(board, true, 'analyze-me'), '/score/analyze-me');
+    expect(screen.getAllByRole('button', { name: 'Start' })).toHaveLength(1);
+    expect(screen.getByText(/Question Card/)).toBeInTheDocument();
   });
 });

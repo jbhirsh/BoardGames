@@ -304,7 +304,8 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
   }
 
   function save() {
-    if (typeof made !== 'string') saveRound(made);
+    // Add is disabled while `made` is a message, so a press always has a round.
+    saveRound(made as Exclude<typeof made, string>);
   }
 
   const winners = result.leaders.map((i) => columnNames[i]);

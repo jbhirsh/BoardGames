@@ -15,7 +15,8 @@ const LINK_RES = [
   /\bwww\./i,
   /\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|co|uk|de|fr|info|biz|app|dev|gg|me|us|ca|au|ly|tv|xyz|games?|shop|site|online)\b/i,
   /\[[^\]]*\]\([^)]*\)/,
-  /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/,
+  // One character either side of each repeat is enough: a test finds a match anywhere in the line.
+  /[\w.+-]@[\w-]+\.[\w-]/,
   /(?:^|[^\w@])@\w/,
 ];
 

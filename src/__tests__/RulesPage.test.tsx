@@ -2025,7 +2025,7 @@ describe("RulesPage's pieces", () => {
 describe('a game with no card in code, from the cards the owner approved (#517)', () => {
   // Catan's rulebook under a slug no card is written for.
   const bare = { ...SHELF.find((g) => g.slug === 'catan')!, slug: 'no-card-game', name: 'No Card Game' };
-  const cards = (calculator: object) =>
+  const cards = (calculator?: object, scoring = true) =>
     readCards([
       {
         gameId: bare.slug,
@@ -2047,27 +2047,31 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
           ],
         }),
       },
-      {
-        gameId: bare.slug,
-        kind: 'scoring',
-        body: JSON.stringify({
-          rules: [
+      ...(scoring
+        ? [
             {
-              id: 'r',
-              text: 'Most points wins',
-              end: true,
-              book: 1,
-              page: 2,
-              quote: 'The player with the most points wins',
+              gameId: bare.slug,
+              kind: 'scoring',
+              body: JSON.stringify({
+                rules: [
+                  {
+                    id: 'r',
+                    text: 'Most points wins',
+                    end: true,
+                    book: 1,
+                    page: 2,
+                    quote: 'The player with the most points wins',
+                  },
+                ],
+              }),
             },
-          ],
-        }),
-      },
-      { gameId: bare.slug, kind: 'calculator', body: JSON.stringify(calculator) },
+          ]
+        : []),
+      ...(calculator ? [{ gameId: bare.slug, kind: 'calculator', body: JSON.stringify(calculator) }] : []),
     ]);
-  const renderBare = (calculator: object) =>
+  const renderBare = (calculator?: object, scoring = true) =>
     render(
-      <CollectionFixture collection={[...SHELF, bare]} cards={cards(calculator)}>
+      <CollectionFixture collection={[...SHELF, bare]} cards={cards(calculator, scoring)}>
         <MemoryRouter initialEntries={[`/rules/${bare.slug}`]}>
           <Routes>
             <Route
@@ -2094,6 +2098,8 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
       source: { book: 1, page: 1, quote: 'q' },
     });
     expect(screen.getByRole('link', { name: /Score/ })).toHaveAttribute('href', `/score/${bare.slug}`);
+    // The pad has the Scoring Rules, so the page doesn't show them as well.
+    expect(screen.queryByRole('region', { name: 'Scoring rules' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
     expect(screen.getByRole('checkbox', { name: /Deal 7 cards each/ })).toBeInTheDocument();
   });
@@ -2102,6 +2108,15 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
     renderBare({ type: 'none', why: 'A co-op.', source: null });
     expect(screen.queryByRole('link', { name: /Score/ })).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Scoring rules' })).toBeInTheDocument();
+  });
+
+  it('shows its Scoring Rules with no note when it has no calculator card at all, and nothing when it has no rules either', () => {
+    const { unmount } = renderBare(undefined);
+    expect(screen.getByRole('region', { name: 'Scoring rules' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Open issue/ })).not.toBeInTheDocument();
+    unmount();
+    renderBare(undefined, false);
+    expect(screen.queryByRole('region', { name: 'Scoring rules' })).not.toBeInTheDocument();
   });
 
   it('tells a visitor why there is no calculator', () => {

@@ -334,6 +334,15 @@ describe('removeGame', () => {
     ]);
   });
 
+  it('removes a game with no BoardGameGeek id, leaving every BoardGameGeek row alone', async () => {
+    await shelf();
+    await db.db.update(games).set({ bggId: null }).where(eq(games.id, 'seti'));
+    await db.db.delete(subGames).where(eq(subGames.gameId, 'seti'));
+    await removeGame(deps(), 'seti');
+    const after = await left();
+    expect([after.games, after.bgg, after.awards]).toEqual([['azul'], [999, 5001, 230802, 418059], [230802, 418059]]);
+  });
+
   it('deletes the rows of an id its own game borrowed honours from, when a game inside it has that id too', async () => {
     await shelf();
     // SETI's row borrows its inside game's honours: both ids are its own, and nothing else uses either.

@@ -246,4 +246,13 @@ describe('Icons', () => {
       `"<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 14.2S1.8 10.4 1.8 6.1A3.3 3.3 0 0 1 8 4.6a3.3 3.3 0 0 1 6.2 1.5C14.2 10.4 8 14.2 8 14.2z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"></path></svg>"`,
     );
   });
+
+  it('LockIcon, at its own size and at another', () => {
+    expect(markup(<Icons.LockIcon />)).toMatchInlineSnapshot(
+      `"<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" class="size-4"><path d="M5 7V5.5a3 3 0 0 1 6 0V7h.5A1.5 1.5 0 0 1 13 8.5v4a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 3 12.5v-4A1.5 1.5 0 0 1 4.5 7zm1.5 0h3V5.5a1.5 1.5 0 0 0-3 0z"></path></svg>"`,
+    );
+    expect(markup(<Icons.LockIcon className="size-3.5" />)).toMatchInlineSnapshot(
+      `"<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" class="size-3.5"><path d="M5 7V5.5a3 3 0 0 1 6 0V7h.5A1.5 1.5 0 0 1 13 8.5v4a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 3 12.5v-4A1.5 1.5 0 0 1 4.5 7zm1.5 0h3V5.5a1.5 1.5 0 0 0-3 0z"></path></svg>"`,
+    );
+  });
 });
