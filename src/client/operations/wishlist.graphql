@@ -77,6 +77,11 @@ query Games {
         own
       }
     }
+    cards {
+      gameId
+      kind
+      body
+    }
     collection {
       id
       status

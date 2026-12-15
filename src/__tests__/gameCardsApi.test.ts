@@ -105,3 +105,14 @@ describe('discardGameCard', () => {
     expect(codeOf(stranger)).toBe('FORBIDDEN');
   });
 });
+
+describe('the games answer', () => {
+  it('carries the approved cards to everyone and never a draft', async () => {
+    await start();
+    await save('setup', '{"steps":[]}', true);
+    await save('scoring', '{"lines":[]}', false);
+    const res = await api.run(`query { games { cards { gameId kind body } } }`, {});
+    expect(res.errors).toEqual([]);
+    expect(res.data).toEqual({ games: { cards: [{ gameId: 'azul', kind: 'setup', body: '{"steps":[]}' }] } });
+  });
+});

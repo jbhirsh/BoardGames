@@ -19,6 +19,7 @@ function Probe() {
       <p>
         collection {games.collectionStatus}: {games.collection.length} on the shelf, {games.comingSoon.length} coming
       </p>
+      <p>cards for {[...(games.cards?.keys() ?? [])].join(',') || 'none'}</p>
       <button onClick={games.reload}>reload</button>
     </>
   );
@@ -54,6 +55,22 @@ describe('GamesProvider', () => {
     expect(await screen.findByText(`loaded ${WISHLIST.length} wishlist, Catan 2.3`)).toBeInTheDocument();
     expect(spy).toHaveBeenCalledTimes(1);
     expect(String(spy.mock.calls[0][0])).toMatch(/^\/api\/graphql\?query=/);
+  });
+
+  it('reads the approved cards by game, leaving out one that is not a card of its kind', async () => {
+    stubGraphql({
+      Games: () =>
+        gamesAnswer([], undefined, [
+          {
+            gameId: 'azul',
+            kind: 'scoring',
+            body: '{"rules":[{"id":"r","text":"Most points wins","end":true,"book":1,"page":6,"quote":"The most points wins"}]}',
+          },
+          { gameId: 'risk', kind: 'calculator', body: '{"type":"sheet"}' },
+        ]),
+    });
+    renderProbe();
+    expect(await screen.findByText('cards for azul')).toBeInTheDocument();
   });
 
   it('holds the collection loading until the answer, then splits it into the shelf and Coming Soon', async () => {

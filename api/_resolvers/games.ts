@@ -22,14 +22,18 @@
 // the site found itself (`rulebooks.in_site`), else `rules/<key>.pdf`. A rulebook's text is never in the
 // answer: the rules assistant reads it from its own table.
 //
+// The cards the owner approved (#517, game_cards) ride along, so a game with
+// no card written in code gets its setup card, Scoring Rules and Score
+// Calculator from them, offline too; a draft never leaves the table.
+//
 // The answer is the same for every caller, signed in or not, so it can be
 // served over GET and kept by the service worker; it reads no session.
 // Deliberately no rate limit: it's one read with no write, and a per-IP
 // counter would add a database write to every page load.
 
-import { asc, inArray } from 'drizzle-orm';
+import { asc, eq, inArray } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
-import { bggInfo, games, ownerAwards, rulebooks, subGames } from '../_db/schema.js';
+import { bggInfo, gameCards, games, ownerAwards, rulebooks, subGames } from '../_db/schema.js';
 import type { CollectionGame } from '../_db/collectionRules.js';
 import type { Honour } from '../_lib/bgg.js';
 import { blobUrl, storedRulebookPath, type BlobBase } from '../_lib/blobFiles.js';
@@ -77,10 +81,18 @@ function artOf(base: BlobBase | null, g: Pick<GameRow, 'artPath' | 'artHash' | '
   return base && g.artPath && g.artHash ? { url: blobUrl(base, g.artPath), hash: g.artHash, edge: g.artEdge } : null;
 }
 
+/** An approved card as the answer gives it: a game's part, the card as JSON text. */
+interface ApprovedCard {
+  gameId: string;
+  kind: string;
+  body: string;
+}
+
 export interface GamesAnswer {
   wishlist: Array<WishlistGame & { art: Art | null; rulebooks: Array<ReturnType<typeof rulebookView>> }>;
   bgg: BggView[];
   collection: CollectionView[];
+  cards: ApprovedCard[];
 }
 
 /** Rows grouped by their game's id, in the order they came. */
@@ -163,11 +175,12 @@ async function collection(
 
 export async function listGames(deps: Pick<SuggestionsDeps, 'db'>, base: BlobBase | null): Promise<GamesAnswer> {
   const db = await deps.db();
-  const [wanted, books, infos, awards] = await Promise.all([
+  const [wanted, books, infos, awards, approved] = await Promise.all([
     wishlist(deps),
     db.select().from(rulebooks).orderBy(asc(rulebooks.position)),
     db.select().from(bggInfo),
     db.select().from(ownerAwards),
+    db.select().from(gameCards).where(eq(gameCards.status, 'approved')),
   ]);
   const booksOf = byGame(books);
   const shelf = await collection(db, base, booksOf);
@@ -203,5 +216,7 @@ export async function listGames(deps: Pick<SuggestionsDeps, 'db'>, base: BlobBas
     })),
     bgg,
     collection: shelf,
+    // Only an approved card: a draft is the owner's alone (gameCards.ts).
+    cards: approved.map((c) => ({ gameId: c.gameId, kind: c.kind, body: JSON.stringify(c.body) })),
   };
 }
