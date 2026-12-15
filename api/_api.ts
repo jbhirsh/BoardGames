@@ -12,6 +12,7 @@ import { getLimiter, getSpendMeter, type RateLimiter, type SpendMeter } from './
 import { database } from './_db/client.js';
 import { rulesTextReader } from './_db/rulesText.js';
 import { assembleRulesText, loadClaude, streamRulesAnswer } from './_lib/rulesAssistant.js';
+import { requestCards } from './_lib/cardDraft.js';
 import { requestDraft } from './_lib/writeUp.js';
 import { fillInWork } from './_fillInServer.js';
 import { realAwardSearch } from './_lib/awardSearch.js';
@@ -255,6 +256,11 @@ function buildDeps(): ApiDeps {
       draft: async (source, timeoutMs) => {
         const client = await claudeClient();
         return phase('claude.write-up', () => requestDraft(client, source, { timeoutMs }));
+      },
+      // gameCards.ts retries at once, within the same budget.
+      draftCards: async (source, kinds, timeoutMs) => {
+        const client = await claudeClient();
+        return phase('claude.cards', () => requestCards(client, source, kinds, { timeoutMs }));
       },
     },
     awards: {
