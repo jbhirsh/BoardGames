@@ -2,6 +2,7 @@
 // pop-up.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/redesign-wishlist.ts
+import { showCardsView } from '../gif-steps.ts';
 import type { Scenario } from '../gif-types.ts';
 
 export default {
@@ -13,11 +14,7 @@ export default {
     await page.getByRole('button', { name: 'Show as cards' }).waitFor();
   },
   play: async (page, gif) => {
-    await page.waitForTimeout(1200);
-    await gif.click(page, page.getByRole('button', { name: 'Show as cards' }));
-    const card = page.locator('.wish-card').first();
-    await card.waitFor();
-    await page.waitForTimeout(1500);
+    const card = await showCardsView(page, gif, '.wish-card');
     await gif.click(page, card.locator('p').first());
     const popup = page.getByRole('dialog');
     await popup.waitFor();

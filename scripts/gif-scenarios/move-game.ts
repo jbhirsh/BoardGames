@@ -11,6 +11,7 @@
 // main's recording ("before") fails and PR GIFs leaves it out.
 import { GAMES_ANSWER, movedAnswer } from '../../e2e/games.ts';
 import { asOwner, clickInShot } from '../gif-shots.ts';
+import { openEditSheet, waitForEditButton } from '../gif-steps.ts';
 import type { Scenario } from '../gif-types.ts';
 
 const GAME = 'Lost Cities';
@@ -41,13 +42,10 @@ export default {
     });
   },
   ready: async (page) => {
-    await page.getByRole('button', { name: `Edit ${GAME}` }).waitFor();
+    await waitForEditButton(page, GAME);
   },
   play: async (page, gif) => {
-    await page.waitForTimeout(800);
-    await clickInShot(page, gif, page.getByRole('button', { name: `Edit ${GAME}` }));
-    const sheet = page.getByRole('dialog', { name: `Edit ${GAME}` });
-    await sheet.waitFor();
+    const sheet = await openEditSheet(page, gif, GAME);
     await page.waitForTimeout(1200);
     // Where, then the date it arrives, set on the date field behind the Arrives row (a tap on it opens the system's date picker, which would cover Save).
     await gif.click(page, sheet.getByRole('radio', { name: 'Coming soon' }));

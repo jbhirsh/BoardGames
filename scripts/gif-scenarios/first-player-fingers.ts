@@ -3,7 +3,7 @@
 // pick. The touches are sent as pointer events, as a touch screen sends them.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/first-player-fingers.ts
-import { clickInShot } from '../gif-shots.ts';
+import { pickWay } from '../gif-steps.ts';
 import type { Scenario } from '../gif-types.ts';
 
 export default {
@@ -15,10 +15,7 @@ export default {
     await page.getByRole('button', { name: 'Spin' }).waitFor();
   },
   play: async (page, gif) => {
-    await page.waitForTimeout(800);
-    await clickInShot(page, gif, page.getByRole('button', { name: /Way to pick/ }));
-    await page.waitForTimeout(800);
-    await clickInShot(page, gif, page.getByRole('button', { name: 'Fingers' }));
+    await pickWay(page, gif, 'Fingers');
     await page.waitForTimeout(1200);
     const pad = page.getByRole('group', { name: 'Touch area' });
     const touches = [

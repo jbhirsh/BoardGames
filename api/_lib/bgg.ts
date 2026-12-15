@@ -360,17 +360,32 @@ export async function lookupGame(
   // The newest games are offered when there are more than fit; the rest can
   // still be reached by pasting their id.
   const newest = tagged.sort((a, b) => (b.year ?? 0) - (a.year ?? 0)).slice(0, MATCHES_MAX);
-  const all = await Promise.all(newest.map((h) => detailsOf(h.id, token, fetchLike, deadline, h.rpg)));
-  // A game that didn't answer is not "the one there is": offering the others
-  // alone could attach the wrong edition, so the lookup fails as BGG's. One
-  // BGG has nothing in (an empty item) is skipped: there is no such game.
+  return offerEach(
+    newest.map((h) => ({ id: h.id, rpg: h.rpg })),
+    token,
+    fetchLike,
+    deadline,
+  );
+}
+
+/**
+ * Reads each item and answers as a lookup by name does. A game that didn't answer is not "the one there is":
+ * offering the others alone could attach the wrong edition, so the lookup fails as BGG's. One BGG has nothing in
+ * (an empty item) is skipped: there is no such game.
+ */
+async function offerEach(
+  items: { id: number; rpg: boolean }[],
+  token: string,
+  fetchLike: FetchLike,
+  deadline: number,
+): Promise<LookupResult> {
+  const all = await Promise.all(items.map((i) => detailsOf(i.id, token, fetchLike, deadline, i.rpg)));
   const failed = all.find((r) => r.outcome !== 'found' && r.outcome !== 'no-match');
   if (failed) return failed;
   const found = all.flatMap((r) => (r.outcome === 'found' ? [r.details] : []));
   const [only, ...others] = found;
   if (!only) return { outcome: 'no-match' };
-  if (others.length === 0) return { outcome: 'found', details: only };
-  return { outcome: 'ambiguous', matches: found };
+  return others.length === 0 ? { outcome: 'found', details: only } : { outcome: 'ambiguous', matches: found };
 }
 
 /** A game's details by BGG id (`rpg`: a role-playing game's), with the same outcomes as a lookup by name (never `ambiguous`). */
@@ -400,14 +415,12 @@ export async function lookupRpgFamily(
   const deadline = Date.now() + budgetMs;
   const listed = await fetchRpgFamilyItems(id, fetchLike, budgetMs);
   if (listed === null) return { outcome: 'unavailable' };
-  const ids = listed.slice(0, MATCHES_MAX);
-  const all = await Promise.all(ids.map((i) => detailsOf(i, token, fetchLike, deadline, true)));
-  const failed = all.find((r) => r.outcome !== 'found' && r.outcome !== 'no-match');
-  if (failed) return failed;
-  const found = all.flatMap((r) => (r.outcome === 'found' ? [r.details] : []));
-  const [only, ...others] = found;
-  if (!only) return { outcome: 'no-match' };
-  return others.length === 0 ? { outcome: 'found', details: only } : { outcome: 'ambiguous', matches: found };
+  return offerEach(
+    listed.slice(0, MATCHES_MAX).map((i) => ({ id: i, rpg: true })),
+    token,
+    fetchLike,
+    deadline,
+  );
 }
 
 /** One game in a poll's search: what BGG has, enough to pick it by. */

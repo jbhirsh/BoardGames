@@ -12,6 +12,7 @@
 // sheet, so main's recording ("before") fails and PR GIFs leaves it out.
 import { LOST_CITIES_DRAFT, LOST_CITIES_IDEAS, movedAnswer, withWriteUp } from '../../e2e/games.ts';
 import { asOwner, clickInShot } from '../gif-shots.ts';
+import { openEditSheet, waitForEditButton } from '../gif-steps.ts';
 import type { Scenario } from '../gif-types.ts';
 
 const GAME = 'Lost Cities';
@@ -41,14 +42,11 @@ export default {
     });
   },
   ready: async (page) => {
-    await page.getByRole('button', { name: `Edit ${GAME}` }).waitFor();
+    await waitForEditButton(page, GAME);
   },
   play: async (page, gif) => {
     // A pause holds the first frame for whoever watches; the click below waits for its own target.
-    await page.waitForTimeout(800);
-    await clickInShot(page, gif, page.getByRole('button', { name: `Edit ${GAME}` }));
-    const edit = page.getByRole('dialog', { name: `Edit ${GAME}` });
-    await edit.waitFor();
+    const edit = await openEditSheet(page, gif, GAME);
     // Holds the opened sheet in shot for the viewer; the next click waits for its button itself.
     await page.waitForTimeout(800);
     await gif.click(page, edit.getByRole('button', { name: 'Generate', exact: true }));
