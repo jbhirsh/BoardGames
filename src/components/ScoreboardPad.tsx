@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { safeStorage } from '../client/safeStorage';
-import { unlockSound } from '../client/tableSound';
 import type { CalculatorJson } from '../data/gameCards';
 import type { RuleLine } from '../data/scoreCalculators';
 import { useJustWon } from '../hooks/useWin';
@@ -78,11 +77,24 @@ export default function ScoreboardPad({
   const { totals, over, leaders } = boardStanding(rules, rounds, players);
   const roundName = (i: number) => `${round} ${i + 1}`;
   const empty = () => Array<string>(players).fill('');
-  const { editing, setEditing, said, setSaid, cancel, remove } = useRoundEditing({
+  const {
+    editing,
+    said,
+    cancel,
+    remove,
+    save: saveRound,
+    edit,
+    newGame,
+    undoRound,
+  } = useRoundEditing({
     ask,
     roundName,
+    rounds,
     setRounds,
-    clearDraft: () => setDraft(empty()),
+    setStarted,
+    setDraft,
+    emptyDraft: empty,
+    draftOf: (round) => round.map(String),
   });
 
   useEffect(() => {
@@ -106,46 +118,9 @@ export default function ScoreboardPad({
     setDraft(Array<string>(players - 1).fill(''));
   };
 
-  function save() {
-    if (!complete) return;
-    unlockSound();
-    const made = draft.map(num);
-    const at = editing ?? rounds.length;
-    setRounds((prev) => (editing === null ? [...prev, made] : prev.map((r, i) => (i === editing ? made : r))));
-    setDraft(empty());
-    setEditing(null);
-    setSaid(`${roundName(at)} ${editing === null ? 'added' : 'saved'}.`);
-  }
-
-  function edit(i: number) {
-    setEditing(i);
-    setDraft(rounds[i].map(String));
-    setSaid(`Editing ${roundName(i).toLowerCase()}.`);
-  }
-
-  function newGame() {
-    const start = () => {
-      setRounds([]);
-      setEditing(null);
-      setDraft(empty());
-      setStarted(false);
-      setSaid('');
-    };
-    if (rounds.length === 0) start();
-    else
-      ask({
-        title: 'Start a new game?',
-        body: 'Every round is cleared. The players stay.',
-        yes: 'Start over',
-        run: start,
-      });
-  }
-
-  function undoRound() {
-    setDraft(rounds[rounds.length - 1].map(String));
-    setRounds((prev) => prev.slice(0, -1));
-    setSaid(`${roundName(rounds.length - 1)} taken back.`);
-  }
+  const save = () => {
+    if (complete) saveRound(draft.map(num));
+  };
 
   if (!started) {
     return (
