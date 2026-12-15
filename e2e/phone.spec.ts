@@ -1199,3 +1199,40 @@ test('a Card Deck game that seats one count only (Euchre, 4) asks nothing', asyn
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(page.getByRole('button', { name: /^Change:/ })).toBeHidden();
 });
+
+test("Dominion's Kingdom: cards two across, Random 10 asks, Sort and Long description fit the screen, picks are kept", async ({
+  page,
+}) => {
+  await page.goto('/score/dominion');
+  const panel = page.getByRole('region', { name: 'Kingdom cards' });
+  const cards = panel.getByRole('group', { name: 'Cards' }).getByRole('button');
+  await expect(cards).toHaveCount(52);
+  // Two to a row on a phone, each in half the panel.
+  const [first, second] = [await cards.nth(0).boundingBox(), await cards.nth(1).boundingBox()];
+  expect(second!.y).toBe(first!.y);
+  expect(second!.x).toBeGreaterThan(first!.x + first!.width - 1);
+  await cards.filter({ hasText: 'Smithy' }).tap();
+  await expect(panel.getByText('1 of 10', { exact: true })).toBeVisible();
+  // Every tap of Random 10 asks which way, and a choice deals ten.
+  await panel.getByRole('button', { name: 'Random 10' }).tap();
+  const menu = panel.getByRole('menu', { name: 'Random 10' });
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  await menu.getByRole('menuitem', { name: /^Even costs/ }).tap();
+  await expect(panel.getByText('10 of 10', { exact: true })).toBeVisible();
+  // Sort, from the menu, whose rows are a thumb's size.
+  await panel.getByRole('button', { name: 'Sort' }).tap();
+  const sort = panel.getByRole('menu', { name: 'Sort by' });
+  for (const row of await sort.getByRole('menuitemradio').all())
+    expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await sort.getByRole('menuitemradio', { name: 'Cost, low to high' }).tap();
+  await expect(cards.first()).toContainText('Cellar');
+  // The long descriptions stay one to a row on a phone, inside the screen.
+  await panel.getByRole('button', { name: 'Long description' }).tap();
+  await expect(panel.getByText('Draw until you have 7 cards')).toBeAttached();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(402);
+  // The picks stay with the game across a reload.
+  await page.reload();
+  await expect(panel.getByText('10 of 10', { exact: true })).toBeVisible();
+  await panel.getByRole('button', { name: 'Clear choices' }).tap();
+  await expect(panel.getByText('0 of 10', { exact: true })).toBeVisible();
+});

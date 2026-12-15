@@ -25,6 +25,32 @@ async function saveCount(page: Page, key: string, players: number): Promise<void
   );
 }
 
+/** Dominion's Kingdom panel at the top of the window, with ten cards picked. */
+async function openKingdom(page: Page, long: boolean): Promise<void> {
+  await page.goto('/score/dominion');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  const panel = page.getByRole('region', { name: 'Kingdom cards' });
+  if (long) await panel.getByRole('button', { name: 'Long description' }).click();
+  for (const name of [
+    'Cellar',
+    'Militia',
+    'Market',
+    'Gardens',
+    'Mill',
+    'Nobles',
+    'Bandit',
+    'Duke',
+    'Village Costs 3 coins',
+    'Smithy',
+  ])
+    await panel.getByRole('button', { name, exact: false }).click();
+  await panel.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  await page.waitForFunction(() => {
+    const top = document.querySelector('[aria-labelledby="sc-kingdom-title"]')!.getBoundingClientRect().top;
+    return Math.abs(top) < 1;
+  });
+}
+
 /** Love Letter with four named players, saved, then the given taps. */
 async function openLoveLetter(page: Page, taps: string[]): Promise<void> {
   await page.goto('/score/love-letter');
@@ -1692,6 +1718,8 @@ group('MORE', [
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     },
   },
+  { name: 'score-dominion-kingdom', open: (page) => openKingdom(page, false) },
+  { name: 'score-dominion-kingdom-long', open: (page) => openKingdom(page, true) },
   {
     name: 'score-hearts',
     open: async (page) => {
