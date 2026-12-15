@@ -57,13 +57,13 @@ export const CARD_BOUNDS = {
 export type CardKind = (typeof CARD_KINDS)[number];
 
 /** Where in the rulebook a line comes from: the book (1 is the game's own), the page and the rulebook's own words. */
-export interface Source {
+interface Source {
   book: number;
   page: number;
   quote: string;
 }
 
-export interface SetupLineJson extends Source {
+interface SetupLineJson extends Source {
   id: string;
   text: (string | { n: string })[];
   /** The player counts the line is for; null for every count. */
@@ -82,7 +82,7 @@ export interface SetupCardJson {
   lines: SetupLineJson[];
 }
 
-export interface ScoringRuleJson extends Source {
+interface ScoringRuleJson extends Source {
   id: string;
   /** `**4**` draws the 4 blue. */
   text: string;
@@ -163,7 +163,7 @@ const isLine = (v: unknown): boolean =>
   orNull(v.level, (l) => l === 'new' || l === 'experienced') &&
   typeof v.starts === 'boolean';
 
-export function readSetup(v: unknown): SetupCardJson | null {
+function readSetup(v: unknown): SetupCardJson | null {
   return obj(v) &&
     list(v.counts, (n) => int(n, 1), CARD_BOUNDS.countsMax) &&
     (v.counts as unknown[]).length > 0 &&
@@ -173,7 +173,7 @@ export function readSetup(v: unknown): SetupCardJson | null {
     : null;
 }
 
-export function readScoring(v: unknown): ScoringJson | null {
+function readScoring(v: unknown): ScoringJson | null {
   return obj(v) &&
     list(v.rules, (r) => obj(r) && str(r.id, 60) && str(r.text) && typeof r.end === 'boolean' && isSource(r))
     ? (v as unknown as ScoringJson)
@@ -187,7 +187,7 @@ const isCategory = (v: unknown): boolean =>
   isSource(v) &&
   orNull(v.rate, (r) => obj(r) && int(r.count, CARD_BOUNDS.rateCountMin) && int(r.points, CARD_BOUNDS.ratePointsMin));
 
-export function readCalculator(v: unknown): CalculatorJson | null {
+function readCalculator(v: unknown): CalculatorJson | null {
   if (!obj(v)) return null;
   switch (v.type) {
     case 'scoreboard':
