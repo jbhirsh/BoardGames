@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import CardsRow from '../components/CardsRow';
 import { fromWishlist } from '../utils/editTarget';
-import { customOf, partSummary, rowState, scoreboardFacts } from '../utils/cardsRow';
+import { customOf, missingKinds, partSummary, rowState, scoreboardFacts } from '../utils/cardsRow';
 import { gqlError, operations, stubGraphql } from './helpers/graphqlFetch';
 
 // The Setup and score row of the edit sheet and the review sheet it opens (#517): its four states, that
@@ -66,19 +66,43 @@ describe('the row states', () => {
   });
 
   it('has Review for a draft waiting', async () => {
-    show([card('setup', 'draft', SETUP)]);
+    show([card('setup', 'draft', SETUP), card('scoring', 'approved', SCORING), card('calculator', 'approved', BOARD)]);
     expect(await screen.findByText('Draft ready to review')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Review' })).toBeInTheDocument();
   });
 
-  it('says Created and offers Regenerate once everything is approved', async () => {
-    show([card('setup', 'approved', SETUP)]);
+  it('says Created and offers no Generate or Regenerate once every part is approved', async () => {
+    show([
+      card('setup', 'approved', SETUP),
+      card('scoring', 'approved', SCORING),
+      card('calculator', 'approved', BOARD),
+    ]);
     expect(await screen.findByText('Created')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Regenerate setup and score' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Review' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Generate|Regenerate/ })).not.toBeInTheDocument();
+  });
+
+  it('lets a part with nothing sourced be generated again while the others stay as they are', async () => {
+    const spy = show([card('setup', 'draft', SETUP), card('scoring', 'approved', SCORING)], {
+      GenerateGameCards: () => ({
+        generateGameCards: { cards: [], kept: [], notStored: ['calculator'], unsourced: [] },
+      }),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Generate setup and score' }));
+    await waitFor(() => expect(operations(spy).some((o) => o.operationName === 'GenerateGameCards')).toBe(true));
+    expect(operations(spy).find((o) => o.operationName === 'GenerateGameCards')!.variables).toEqual({
+      id: 'tiny-towns',
+      kinds: ['calculator'],
+    });
+    expect(await screen.findByText('Nothing sourced for calculator.')).toBeInTheDocument();
   });
 
   it('says a game needs a custom score and opens a prefilled GitHub issue', async () => {
-    show([card('calculator', 'approved', CUSTOM)]);
+    show([
+      card('setup', 'approved', SETUP),
+      card('scoring', 'approved', SCORING),
+      card('calculator', 'approved', CUSTOM),
+    ]);
     expect(await screen.findByText('Needs custom score')).toBeInTheDocument();
     const link = screen.getByRole('link', { name: /Open issue/ });
     expect(link).toHaveAttribute('href', expect.stringContaining('https://github.com/jbhirsh/BoardGames/issues/new?'));
@@ -151,7 +175,7 @@ describe('Generate and the review sheet', () => {
 
   it('discards a part, and closes when none is left', async () => {
     const spy = show([card('setup', 'draft', SETUP)], { DiscardGameCard: () => ({ discardGameCard: true }) });
-    fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Review the cards/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Discard all' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -164,7 +188,7 @@ describe('Generate and the review sheet', () => {
 
   it('offers no Approve for a part the page could not read, only Discard', async () => {
     show([card('setup', 'draft', '{"counts":[2],"lines":[]}')]);
-    fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Review the cards/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
     expect(within(sheet).getByText('Unreadable, discard it')).toBeInTheDocument();
     expect(within(sheet).getByRole('button', { name: 'Approve all' })).toBeDisabled();
@@ -179,7 +203,7 @@ describe('Generate and the review sheet', () => {
     });
     // Azul's setup card is written in code; its Scoring Rules are not.
     render(<CardsRow target={{ ...target, id: 'azul', name: 'Azul' }} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Review the cards/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
     fireEvent.click(within(sheet).getByRole('button', { name: /Setup/ }));
     expect(within(sheet).getByText(/already has its Setup written in code/)).toBeInTheDocument();
@@ -193,7 +217,7 @@ describe('Generate and the review sheet', () => {
     show([card('setup', 'draft', SETUP)], {
       SaveGameCard: () => gqlError('A card is written in code for this game.', 'CODE_CARD'),
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Review the cards/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Approve all' }));
     expect(await within(sheet).findByRole('alert')).toHaveTextContent('A card is written in code for this game.');
@@ -209,6 +233,13 @@ describe('what the row and review say of the parts', () => {
     expect(rowState(parts(['calculator', 'approved', CUSTOM]))).toBe('custom');
     expect(rowState(parts(['calculator', 'approved', CUSTOM], ['setup', 'draft', SETUP]))).toBe('draft');
     expect(customOf(parts(['setup', 'approved', SETUP]))).toBeNull();
+  });
+  it('names the parts with no card, which is all of them when nothing is drafted', () => {
+    expect(missingKinds([])).toEqual(['setup', 'scoring', 'calculator']);
+    expect(missingKinds(parts(['setup', 'draft', SETUP], ['calculator', 'approved', BOARD]))).toEqual(['scoring']);
+    expect(
+      missingKinds(parts(['setup', 'draft', SETUP], ['scoring', 'draft', SCORING], ['calculator', 'draft', BOARD])),
+    ).toEqual([]);
   });
   it('summarises each calculator type and a scoreboard’s facts', () => {
     expect(partSummary('calculator', JSON.parse(CUSTOM))).toBe('Needs a custom calculator');
