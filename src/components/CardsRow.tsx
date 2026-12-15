@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { generateCards, loadCards, type Generated, type OwnerCard } from '../client/gameCardsApi';
-import { customOf, rowState } from '../utils/cardsRow';
+import type { CardKind } from '../data/gameCards';
+import { customOf, missingKinds, rowState } from '../utils/cardsRow';
 import { customCalculatorIssueUrl } from '../utils/toolIdeaIssue';
 import type { EditTarget } from '../utils/editTarget';
 import {
@@ -35,11 +36,14 @@ const dot = <span aria-hidden="true" className="mr-1.5 inline-block size-2 round
  * owner's tap, never on its own, each part saved as a draft; Review opens
  * them (ReviewCardsSheet) to approve or discard part by part. Four states:
  *   - nothing drafted: Generate;
- *   - a draft waiting: Review;
- *   - approved: Created, and Regenerate (which never overwrites an approved
- *     part, the API says which it kept);
+ *   - a draft waiting, or everything approved: Review;
  *   - a game that needs a custom calculator: says why in the review, and
  *     Open issue opens a prefilled GitHub issue (no token).
+ * A part with no card (nothing sourced for it, or discarded) can be asked
+ * for again while the others are drafts or approved: the pill is Generate
+ * then, asking Claude for only those parts. Nothing replaces a draft under
+ * review or an approved part, and with every part there Claude is never
+ * asked (to draft a part again, discard it in the review, then Generate).
  * The row opens the review too, wherever there is something to see. Read
  * once, when the sheet opens.
  */
@@ -61,11 +65,11 @@ export default function CardsRow({ target }: { target: EditTarget }) {
     return () => abort.abort();
   }, [target.id]);
 
-  const run = async () => {
+  const run = async (kinds?: readonly CardKind[]) => {
     setGenerating(true);
     setError(null);
     setNote(null);
-    const result = await generateCards(target.id);
+    const result = await generateCards(target.id, kinds);
     if (!result.ok) {
       setGenerating(false);
       return setError(result.error);
@@ -89,6 +93,9 @@ export default function CardsRow({ target }: { target: EditTarget }) {
   const parts = cards ?? [];
   const state = rowState(parts);
   const custom = customOf(parts);
+  // What Generate would ask Claude for: every part when none exists, else only the parts with no card, so it never
+  // replaces a draft under review and never runs (or says Regenerate) when every part is approved.
+  const missing = missingKinds(parts);
   let status: ReactNode = 'Not drafted';
   if (generating) status = 'Drafting…';
   else if (cards === null && error === null) status = 'Reading…';
@@ -138,6 +145,19 @@ export default function CardsRow({ target }: { target: EditTarget }) {
           >
             {bigSpinner}
           </button>
+        ) : missing.length > 0 ? (
+          <button
+            type="button"
+            className={pillClass}
+            aria-label="Generate setup and score"
+            onClick={(e) => {
+              e.stopPropagation();
+              void run(state === 'none' ? undefined : missing);
+            }}
+          >
+            {sparkle}
+            Generate
+          </button>
         ) : state === 'custom' && custom ? (
           <ExternalLink
             href={customCalculatorIssueUrl(target.name, custom.reason, custom.source?.page)}
@@ -146,7 +166,7 @@ export default function CardsRow({ target }: { target: EditTarget }) {
           >
             Open issue
           </ExternalLink>
-        ) : state === 'draft' ? (
+        ) : (
           <button
             type="button"
             className={pillClass}
@@ -156,19 +176,6 @@ export default function CardsRow({ target }: { target: EditTarget }) {
             }}
           >
             Review
-          </button>
-        ) : (
-          <button
-            type="button"
-            className={pillClass}
-            aria-label={`${state === 'approved' ? 'Regenerate' : 'Generate'} setup and score`}
-            onClick={(e) => {
-              e.stopPropagation();
-              void run();
-            }}
-          >
-            {sparkle}
-            {state === 'approved' ? 'Regenerate' : 'Generate'}
           </button>
         )}
       </div>
