@@ -657,6 +657,8 @@ type GameDetails {
   section: String!
   "BoardGameGeek's one-line summary."
   summary: String
+  "True for a role-playing game, which BoardGameGeek numbers apart from board games: it is saved without an id."
+  rpg: Boolean
   "Its honours; empty when BoardGameGeek's site didn't answer."
   honours: [Honour!]!
 }

@@ -1,6 +1,6 @@
 import type { MouseEvent } from 'react';
 import { VoteHeartIcon } from './Icons';
-import { metaClass, tapTargetClass } from './sharedClasses';
+import { tapTargetClass } from './sharedClasses';
 
 interface Props {
   itemName: string;
@@ -24,7 +24,8 @@ const placeClass = {
 /**
  * A wishlist game's vote: a small empty heart, filled once this viewer has
  * voted. Always 32 by 24, as the arrow beside it, so the column doesn't
- * zigzag; the count is in the facts line (VoteCount). A 44px tap area on a
+ * zigzag; the count (capped at 99 so two digits fit) sits inside beside a
+ * 12px heart. A 44px tap area on a
  * phone (tapTargetClass). Named as the Vote button was
  * ("Vote for X (3 votes)"), so a voice-control user can say what they see.
  */
@@ -39,20 +40,16 @@ export default function VoteHeart({ itemName, voteCount, voted, onClick, disable
       onClick={onClick}
       disabled={disabled}
     >
-      <span className="-translate-y-px">
-        <VoteHeartIcon filled={voted} />
-      </span>
+      {voteCount > 0 ? (
+        <span className="flex items-center gap-0.5 text-[12px] leading-none font-medium tabular-nums">
+          <VoteHeartIcon filled={voted} size={12} />
+          {Math.min(voteCount, 99)}
+        </span>
+      ) : (
+        <span className="-translate-y-px">
+          <VoteHeartIcon filled={voted} />
+        </span>
+      )}
     </button>
-  );
-}
-
-/** The votes among a game's facts, after its time: a small red heart and the count; nothing while there are none. */
-export function VoteCount({ count }: { count: number }) {
-  if (count <= 0) return null;
-  return (
-    <span className={`${metaClass} whitespace-nowrap text-vote`}>
-      <VoteHeartIcon filled size={12} /> {count}
-      <span className="sr-only">{count === 1 ? 'vote' : 'votes'}</span>
-    </span>
   );
 }

@@ -384,6 +384,49 @@ describe('the poll page', () => {
     expect(screen.getByText('Added by Dana')).toBeInTheDocument();
   });
 
+  it('draws a friend-added game as the same card as the others from the tablet up', async () => {
+    stubMatchMedia(false);
+    answers({
+      Poll: () => ({
+        poll: poll({
+          games: [first.slug],
+          addedGames: [
+            {
+              key: 'bgg:266192',
+              name: 'Wingspan',
+              players: '1–5',
+              dur: '1 hr',
+              img: null,
+              addedBy: 'Dana',
+              awards: [],
+            },
+            { key: 'bgg:13', name: 'Catan', players: '3–4', dur: '1 hr', img: null, addedBy: 'Sam', awards: [] },
+          ],
+          ballots: [{ name: 'Dana', picks: ['bgg:266192'] }],
+        }),
+      }),
+    });
+    renderPage();
+    await screen.findByRole('heading', { level: 1 });
+    const card = screen.getByText('Added by Dana').closest('.game-card');
+    expect(card).toHaveClass('row-span-4', 'mt-4');
+    expect(card).toContainElement(screen.getByRole('heading', { level: 2, name: 'Wingspan' }));
+    // Nothing on it but the vote tick: no keyword pills, pager, pencil or "More" button, and a tap on it opens nothing.
+    const buttons = within(card as HTMLElement).getAllByRole('button');
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]).toHaveAccessibleName(/^Vote for Wingspan/);
+    // A game with a vote and one with none, and neither ticked by the one voting here.
+    expect(tickOf('Wingspan')).toHaveAttribute('aria-label', 'Vote for Wingspan (1 vote)');
+    expect(tickOf('Wingspan')).toHaveAttribute('aria-pressed', 'false');
+    expect(tickOf('Catan')).toHaveAttribute('aria-label', 'Vote for Catan (0 votes)');
+    expect(tickOf('Catan')).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.contextMenu(tickOf('Wingspan'));
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Dana');
+    fireEvent.click(card as HTMLElement);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect((card as HTMLElement).className).not.toContain('cursor-pointer');
+  });
+
   it('asks not to be indexed or to send a referrer', async () => {
     answers();
     renderPage();

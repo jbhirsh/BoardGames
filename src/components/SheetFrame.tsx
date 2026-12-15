@@ -63,8 +63,8 @@ export default function SheetFrame({
   className = '',
   children,
 }: Props) {
-  // A tap on ✕, the backdrop or Escape closes at once; a swipe, drag or wheel pull slides the sheet away first.
-  const { modalRef, panelRef, scrollRef, mouseDrag, onTransitionEnd } = useSheetDismiss(onClose, {
+  // A tap on ✕, the backdrop or Escape closes at once; a swipe slides the sheet away first.
+  const { modalRef, panelRef, scrollRef, onTransitionEnd } = useSheetDismiss(onClose, {
     animated: false,
     drag: !bare,
   });
@@ -82,7 +82,6 @@ export default function SheetFrame({
           modalRef.current = el;
           panelRef.current = el;
         }}
-        {...mouseDrag}
         onTransitionEnd={onTransitionEnd}
         role="dialog"
         aria-modal="true"

@@ -10,7 +10,6 @@ import AwardsBadge, { ListBadge } from './AwardsBadge';
 import ArrivingPill from './ArrivingPill';
 import DifficultyMeta from './DifficultyMeta';
 import { ClockIcon, UserIcon } from './Icons';
-import { VoteCount } from './VoteHeart';
 import { cellClass, nameClass } from './tableClasses';
 import { metaClass, pillTapClass } from './sharedClasses';
 
@@ -25,8 +24,6 @@ interface CellsProps {
   players: string;
   /** The play time; the duration pill is left out when it is unknown (empty). */
   dur?: string;
-  /** A wishlist game's votes, after its time. */
-  votes?: number;
   /** The play time in minutes, which the pill's colour and time filter are chosen by. */
   mins: number;
   /** One-line description, shown in the description column and under the name on phones. */
@@ -35,9 +32,11 @@ interface CellsProps {
   awards?: Award[];
   /**
    * The collection's difficulty column, after duration (`GamesTableHead`'s
-   * `difficulty`); left out entirely when absent, as in the wishlist.
+   * `difficulty`); left out entirely when undefined, as in the wishlist. `null` keeps
+   * the cell but leaves it empty (a version shown in its game's row has no weight
+   * of its own), so the columns after it stay under their headers.
    */
-  difficulty?: Pick<Filterable, 'weight' | 'subgames'>;
+  difficulty?: Pick<Filterable, 'weight' | 'subgames'> | null;
   /** Any list-specific cell, slotted in before the actions cell to match `GamesTableHead`. */
   extra?: ReactNode;
   /** A game on its way: the owner's arrival text, shown as a pill under the name. */
@@ -62,7 +61,6 @@ export default function TableRowCells({
   edit,
   players,
   dur,
-  votes = 0,
   mins,
   short,
   kw,
@@ -76,7 +74,7 @@ export default function TableRowCells({
 }: CellsProps) {
   const dispatch = useFilterDispatch();
   const budget = budgetFor(mins);
-  const label = difficulty && difficultyOf(difficulty);
+  const label = difficulty ? difficultyOf(difficulty) : null;
   // The add-ons tag and, for a game with no art to carry its mark, the award count close the description, on its last
   // line when there is room, so the name column holds only names. They go
   // in the description column and again in the copy folded under the name
@@ -149,18 +147,13 @@ export default function TableRowCells({
             onClick={budget ? () => dispatch({ type: 'SET_DURATION', payload: budget }) : undefined}
           />
         )}
-        {votes > 0 && (
-          <span className="ml-2 inline-flex align-middle">
-            <VoteCount count={votes} />
-          </span>
-        )}
       </td>
-      {difficulty && (
+      {difficulty !== undefined && (
         <td
           className={`col-hide col-diff ${cellClass(isOpen)} hidden text-[12px] whitespace-nowrap text-text2 2xl:table-cell`}
         >
           {/* The column header names it, so the cell needn't. */}
-          {label ? (
+          {difficulty === null ? null : label ? (
             <DifficultyMeta item={difficulty} bars />
           ) : (
             // BoardGameGeek doesn't rate a few party games. A dash says so,

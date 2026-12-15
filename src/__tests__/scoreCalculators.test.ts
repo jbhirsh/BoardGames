@@ -43,6 +43,7 @@ describe('the score pads', () => {
       'analyze-me',
       'caroling-charades',
       'dominion',
+      'dungeon-crawler-carl-unstoppable',
       'love-letter',
       'poetry-for-neanderthals',
       'taboo',

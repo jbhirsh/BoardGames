@@ -1,3 +1,5 @@
+import { pageArt } from '../data/deckIcons';
+import { difficultyOf } from '../utils/difficulty';
 import { memo } from 'react';
 import CardEditButton from './CardEditButton';
 import { fromGame } from '../utils/editTarget';
@@ -42,7 +44,7 @@ function GameRow({ game, isOpen, onToggle: toggleRow }: Props) {
       >
         <TableRowCells
           name={shown.name}
-          img={game.img}
+          img={pageArt(game, cur)}
           artOverlay={<ArtPager pager={pager} />}
           edit={<CardEditButton name={game.name} target={() => fromGame(game)} />}
           players={shown.players}
@@ -51,7 +53,7 @@ function GameRow({ game, isOpen, onToggle: toggleRow }: Props) {
           short={shown.short}
           kw={cur?.kw ?? game.kw}
           awards={game.awards}
-          difficulty={cur ? undefined : game}
+          difficulty={cur ? (difficultyOf(cur) === null ? null : cur) : game}
           arriving={game.arriving}
           isOpen={isOpen}
           onToggle={onToggle}

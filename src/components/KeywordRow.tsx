@@ -52,6 +52,8 @@ export default function KeywordRow({
   const [open, setOpen] = useState(false);
   // Grid: the pills that take a whole row.
   const [full, setFull] = useState<ReadonlySet<KeywordId>>(new Set());
+  // Grid: the "+N" alone on its row takes the whole of it.
+  const [moreFull, setMoreFull] = useState<boolean>();
   // Until the row has had a width to fit to, its pills are kept out of sight: all of them showing for a frame, then folding into "+N", reads as a flash. (Transparent and `inert` (out of the tab order and the accessibility tree), not `invisible`: a visibility change makes every svg, circle and path inside start its own transition, a frame apart under reduced motion, so the icons painted one frame at a time.)
   const [measured, setMeasured] = useState(false);
   // Other keywords: show them all again so they are measured, then fit.
@@ -84,6 +86,7 @@ export default function KeywordRow({
           (room - GAP) / 2,
         );
         setFull(new Set(ordered.filter((_, i) => laid.full.has(i))));
+        setMoreFull(laid.moreFull);
         return setShown(laid.shown);
       }
       const need = (k: number) => {
@@ -140,7 +143,7 @@ export default function KeywordRow({
 
   const hidden = ordered.slice(shown);
   // The whole card or row opens a sheet through the title's overlay, so "+N" sits above it and keeps the tap.
-  const morePill = `${grid ? 'w-full justify-center' : 'shrink-0'} group/more relative z-10 inline-flex cursor-pointer items-center before:absolute before:content-[''] max-sm:before:-inset-x-2.5 max-sm:before:-inset-y-[13px] ${tiny ? 'h-5.5 rounded-md border px-1.75' : pillShapeClass} border-tag-border bg-transparent text-[12px] text-text2 [transition:background_0.15s,color_0.15s,border-color_0.15s] can-hover:hover:border-blue-tint/30 can-hover:hover:bg-blue-bg can-hover:hover:text-blue`;
+  const morePill = `${grid ? `w-full justify-center ${moreFull ? 'col-span-2' : ''}` : 'shrink-0'} group/more relative z-10 inline-flex cursor-pointer items-center before:absolute before:content-[''] max-sm:before:-inset-x-2.5 max-sm:before:-inset-y-[13px] ${tiny ? 'h-5.5 rounded-md border px-1.75' : pillShapeClass} border-tag-border bg-transparent text-[12px] text-text2 [transition:background_0.15s,color_0.15s,border-color_0.15s] can-hover:hover:border-blue-tint/30 can-hover:hover:bg-blue-bg can-hover:hover:text-blue`;
 
   return (
     <div

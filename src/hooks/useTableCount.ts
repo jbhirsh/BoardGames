@@ -19,7 +19,7 @@ function readCount(key: string): number | null {
 }
 
 /** Keeps `n` as the count for `key`, before the page that reads it is open. */
-export function saveTableCount(key: string, n: number) {
+function saveTableCount(key: string, n: number) {
   safeStorage.set(storageKey(key), JSON.stringify({ players: n, part: null }));
 }
 

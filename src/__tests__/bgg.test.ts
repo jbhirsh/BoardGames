@@ -10,6 +10,8 @@ import {
   searchMatches,
   lookupGame,
   lookupById,
+  lookupRpgFamily,
+  fetchRpgFamilyItems,
   parseSearchItems,
   parseThings,
   searchGames,
@@ -849,5 +851,269 @@ describe('searchGames, for the shape of its answers', () => {
       [3, undefined],
     ]);
     expect(r.outcome === 'found' && 'year' in r.hits[2]).toBe(false);
+  });
+});
+
+describe('role-playing games (BGG rpgitem)', () => {
+  const respond = (status: number, body = '') => Promise.resolve({ status, text: async () => body });
+  const RPG_SEARCH =
+    '<items total="1"><item type="rpgitem" id="118267"><name type="primary" value="Dungeon Crawler Carl Role Playing Game"/><yearpublished value="2024"/></item></items>';
+  const RPG_THING =
+    '<items><item type="rpgitem" id="118267"><thumbnail>https://cf.geekdo-images.com/abc__thumb/pic1.jpg</thumbnail><name type="primary" value="Dungeon Crawler Carl Role Playing Game"/><description>A dungeon crawl.</description><yearpublished value="2024"/></item></items>';
+  const EMPTY_SEARCH = '<items total="0"></items>';
+
+  it('reads an rpgitem as a role-playing game', () => {
+    const d = parseThing(RPG_THING);
+    expect([d?.rpg, d?.bggId, d?.name, d?.year]).toEqual([
+      true,
+      118267,
+      'Dungeon Crawler Carl Role Playing Game',
+      2024,
+    ]);
+    expect(parseThing(thingOf(453740, 2026))?.rpg).toBeUndefined();
+  });
+
+  it('searches RPG items when no board game has the name, and asks for the rpgitem', async () => {
+    const calls: string[] = [];
+    const fetchLike: FetchLike = async (url) => {
+      calls.push(url);
+      if (url.includes('type=rpgitem&query=')) return respond(200, RPG_SEARCH);
+      if (url.includes('/search?')) return respond(200, EMPTY_SEARCH);
+      if (url.includes('/geekitems?')) throw new Error('an RPG is never asked of the board games site');
+      return respond(200, RPG_THING);
+    };
+    const r = await lookupGame('Dungeon Crawler Carl Role Playing Game', 'bgg-test-token', fetchLike);
+    expect(r.outcome === 'found' && [r.details.rpg, r.details.bggId]).toEqual([true, 118267]);
+    expect(calls.some((u) => u.includes('/thing?id=118267&type=rpgitem'))).toBe(true);
+    expect(calls.some((u) => u.includes('/geekitems?'))).toBe(false);
+  });
+
+  it('keeps a name both have as the board game, and says no match when neither has it', async () => {
+    const calls: string[] = [];
+    const fetchLike: FetchLike = async (url) => {
+      calls.push(url);
+      return url.includes('/search?') ? respond(200, EMPTY_SEARCH) : respond(200, '');
+    };
+    expect(await lookupGame('Nothing Here', 'bgg-test-token', fetchLike)).toEqual({ outcome: 'no-match' });
+    expect(calls.filter((u) => u.includes('type=rpgitem'))).toHaveLength(1);
+    const seen: string[] = [];
+    await lookupGame('Wingspan', 'bgg-test-token', async (url) => {
+      seen.push(url);
+      return url.includes('/search?') ? respond(200, SEARCH) : respond(200, THING);
+    });
+    expect(seen.some((u) => u.includes('rpgitem'))).toBe(false);
+  });
+
+  const ITEM_SEARCH = (ids: [number, string][]) =>
+    `<items>${ids.map(([id, n]) => `<item type="rpgitem" id="${id}"><name type="primary" value="${n}"/><yearpublished value="2025"/></item>`).join('')}</items>`;
+
+  it('offers items whose names start with a long name when asked for similar ones', async () => {
+    const calls: string[] = [];
+    const fetchLike: FetchLike = async (url) => {
+      calls.push(url);
+      if (url.includes('type=rpgitem&query=dungeon%20crawler%20carl')) {
+        return respond(
+          200,
+          ITEM_SEARCH([
+            [472442, 'Dungeon Crawler Carl Role Playing Game Starter Set: World Dungeon Floors 1-2'],
+            [999, 'Dungeon Crawler Cats'],
+          ]),
+        );
+      }
+      if (url.includes('/search?')) return respond(200, EMPTY_SEARCH);
+      return respond(200, RPG_THING);
+    };
+    const r = await lookupGame('Dungeon Crawler Carl Role Player Game', 'bgg-test-token', fetchLike, 6000, true);
+    expect(r.outcome === 'found' && r.details.rpg).toBe(true);
+    expect(calls.some((u) => u.includes('/thing?id=472442&type=rpgitem'))).toBe(true);
+    expect(calls.some((u) => u.includes('/thing?id=999'))).toBe(false);
+    expect(calls.some((u) => u.includes('type=boardgame,boardgameexpansion&query=dungeon%20crawler%20carl'))).toBe(
+      true,
+    );
+  });
+
+  it('offers a similar board game and an RPG item together, and never without being asked', async () => {
+    const fetchLike: FetchLike = async (url) => {
+      if (url.includes('type=boardgame,boardgameexpansion&query=dungeon%20crawler%20carl')) {
+        return respond(200, SEARCH.replace(/Wingspan/g, 'Dungeon Crawler Carl Card Game'));
+      }
+      if (url.includes('type=rpgitem&query=dungeon%20crawler%20carl')) {
+        return respond(200, ITEM_SEARCH([[472442, 'Dungeon Crawler Carl RPG']]));
+      }
+      if (url.includes('/search?')) return respond(200, EMPTY_SEARCH);
+      return respond(200, url.includes('rpgitem') ? RPG_THING : THING);
+    };
+    const similar = await lookupGame('Dungeon Crawler Carl Role Player Game', 'bgg-test-token', fetchLike, 6000, true);
+    expect(similar.outcome).toBe('ambiguous');
+    expect(await lookupGame('Dungeon Crawler Carl Role Player Game', 'bgg-test-token', fetchLike)).toEqual({
+      outcome: 'no-match',
+    });
+    expect(await lookupGame('Dungeon Crawler', 'bgg-test-token', fetchLike, 6000, true)).toEqual({
+      outcome: 'no-match',
+    });
+  });
+
+  it('searches for similar names only when nothing has the name, and only for three words or more', async () => {
+    const calls: string[] = [];
+    const fetchLike: FetchLike = async (url) => {
+      calls.push(url);
+      if (url.toLowerCase().includes('type=rpgitem&query=dungeon%20crawler%20carl%20role'))
+        return respond(200, RPG_SEARCH);
+      if (url.includes('/search?')) return respond(200, EMPTY_SEARCH);
+      return respond(200, RPG_THING);
+    };
+    // The exact name finds it: no second search.
+    await lookupGame('Dungeon Crawler Carl Role Playing Game', 'bgg-test-token', fetchLike, 6000, true);
+    expect(calls.filter((u) => u.includes('/search?'))).toHaveLength(3);
+    // Two words never search by prefix.
+    calls.length = 0;
+    await lookupGame('Nothing Here', 'bgg-test-token', fetchLike, 6000, true);
+    expect(calls.filter((u) => u.includes('/search?'))).toHaveLength(3);
+    // Three words do.
+    calls.length = 0;
+    await lookupGame('Dungeon Crawler Carl', 'bgg-test-token', fetchLike, 6000, true);
+    expect(calls.filter((u) => u.includes('/search?'))).toHaveLength(5);
+  });
+
+  it('keeps a similar board game a board game and a similar RPG item an RPG', async () => {
+    const calls: string[] = [];
+    const fetchLike: FetchLike = async (url) => {
+      calls.push(url);
+      if (url.includes('type=boardgame,boardgameexpansion&query=dungeon%20crawler%20carl')) {
+        return respond(200, SEARCH.replace(/Wingspan/g, 'Dungeon Crawler Carl Card Game'));
+      }
+      if (url.includes('type=rpgitem&query=dungeon%20crawler%20carl')) {
+        return respond(200, ITEM_SEARCH([[472442, 'Dungeon Crawler Carl RPG']]));
+      }
+      if (url.includes('/search?')) return respond(200, EMPTY_SEARCH);
+      return respond(200, url.includes('type=rpgitem') ? RPG_THING : THING);
+    };
+    await lookupGame('Dungeon Crawler Carl Role Player Game', 'bgg-test-token', fetchLike, 6000, true);
+    expect(calls.some((u) => u.includes('/thing?id=472442&type=rpgitem'))).toBe(true);
+    const boardThings = calls.filter((u) => u.includes('/thing?') && !u.includes('rpgitem'));
+    expect(boardThings.length).toBeGreaterThan(0);
+  });
+
+  it('says a similar search that BGG refused or failed', async () => {
+    const answer =
+      (bad: 'boardgame' | 'rpgitem'): FetchLike =>
+      async (url) => {
+        if (
+          url.includes(
+            `type=${bad === 'boardgame' ? 'boardgame,boardgameexpansion' : 'rpgitem'}&query=dungeon%20crawler%20carl`,
+          )
+        ) {
+          return respond(500);
+        }
+        return respond(200, EMPTY_SEARCH);
+      };
+    for (const bad of ['boardgame', 'rpgitem'] as const) {
+      const r = await lookupGame('Dungeon Crawler Carl Role Player Game', 'bgg-test-token', answer(bad), 6000, true);
+      expect(r.outcome).toBe('unavailable');
+    }
+  });
+
+  const FAMILY = JSON.stringify({
+    item: { links: { rpgitem: [{ objectid: '472443' }, { objectid: '472442' }, { objectid: 'x' }] } },
+  });
+
+  it('reads the item ids of a role-playing line from the site API, which needs no token', async () => {
+    const urls: string[] = [];
+    const ids = await fetchRpgFamilyItems(118267, async (url) => {
+      urls.push(url);
+      return respond(200, FAMILY);
+    });
+    expect(ids).toEqual([472443, 472442]);
+    expect(urls).toEqual(['https://api.geekdo.com/api/geekitems?objectid=118267&objecttype=rpg&nosession=1']);
+    const odd =
+      '{"item":{"links":{"rpgitem":[null,{"objectid":"0"},{"objectid":"-3"},{"objectid":"1.5"},{"objectid":"x"},{"objectid":"7"}]}}}';
+    expect(await fetchRpgFamilyItems(1, async () => respond(200, odd))).toEqual([7]);
+    expect(await fetchRpgFamilyItems(1, async () => respond(404))).toBeNull();
+    expect(await fetchRpgFamilyItems(1, async () => respond(200, '{"item":{"links":{}}}'))).toBeNull();
+  });
+
+  it('offers the items of a role-playing line, as rpgitems', async () => {
+    const calls: string[] = [];
+    const fetchLike: FetchLike = async (url) => {
+      calls.push(url);
+      return url.includes('/geekitems?') ? respond(200, FAMILY) : respond(200, RPG_THING);
+    };
+    const r = await lookupRpgFamily(118267, 'bgg-test-token', fetchLike);
+    expect(r.outcome).toBe('ambiguous');
+    expect(calls.filter((u) => u.includes('/thing?id=47244') && u.includes('&type=rpgitem'))).toHaveLength(2);
+    expect(await lookupRpgFamily(1, undefined, fetchLike)).toEqual({ outcome: 'no-token' });
+  });
+
+  it('says what a role-playing line with no items, one item, or a failing item gives', async () => {
+    const line = (items: string) => async (url: string) =>
+      url.includes('/geekitems?') ? respond(200, `{"item":{"links":{"rpgitem":${items}}}}`) : respond(200, RPG_THING);
+    expect(await lookupRpgFamily(1, 't', line('[]'))).toEqual({ outcome: 'no-match' });
+    expect(await lookupRpgFamily(1, 't', async () => respond(404))).toEqual({ outcome: 'unavailable' });
+    const one = await lookupRpgFamily(1, 't', line('[{"objectid":"5"}]'));
+    expect(one.outcome === 'found' && one.details.rpg).toBe(true);
+    const mixed = async (url: string) => {
+      if (url.includes('/geekitems?')) return respond(200, FAMILY);
+      return respond(200, url.includes('id=472443') ? '<items></items>' : RPG_THING);
+    };
+    const kept = await lookupRpgFamily(1, 't', mixed);
+    expect(kept.outcome === 'found' && kept.details.name).toBe('Dungeon Crawler Carl Role Playing Game');
+    const many = `{"item":{"links":{"rpgitem":[${[1, 2, 3, 4, 5, 6, 7].map((n) => `{"objectid":"${n}"}`).join(',')}]}}}`;
+    const asked: string[] = [];
+    await lookupRpgFamily(1, 't', async (url) => {
+      if (url.includes('/geekitems?')) return respond(200, many);
+      asked.push(url);
+      return respond(200, RPG_THING);
+    });
+    expect(asked).toHaveLength(5);
+    const empty = async (url: string) =>
+      url.includes('/geekitems?') ? respond(200, FAMILY) : respond(200, '<items></items>');
+    expect(await lookupRpgFamily(1, 't', empty)).toEqual({ outcome: 'no-match' });
+    const down = async (url: string) => (url.includes('/geekitems?') ? respond(200, FAMILY) : respond(500));
+    expect((await lookupRpgFamily(1, 't', down)).outcome).toBe('unavailable');
+  });
+
+  it('looks an RPG up by id as an rpgitem', async () => {
+    const calls: string[] = [];
+    const r = await lookupById(
+      472442,
+      'bgg-test-token',
+      async (url) => {
+        calls.push(url);
+        return respond(200, RPG_THING);
+      },
+      6000,
+      true,
+    );
+    expect(r.outcome).toBe('found');
+    expect(calls).toEqual(['https://boardgamegeek.com/xmlapi2/thing?id=472442&type=rpgitem']);
+  });
+
+  it('reads an rpgitem whatever order its attributes come in', () => {
+    expect(
+      parseThing('<items><item id="118267" type="rpgitem"><name type="primary" value="X"/></item></items>')?.rpg,
+    ).toBe(true);
+  });
+
+  it('says why when the RPG search fails, and looks up one hit by its own id', async () => {
+    const searchOf =
+      (rpgStatus: number): FetchLike =>
+      async (url) =>
+        url.includes('type=rpgitem&query=') ? respond(rpgStatus) : respond(200, EMPTY_SEARCH);
+    expect((await lookupGame('X Game', 'bgg-test-token', searchOf(500))).outcome).toBe('unavailable');
+    expect(await lookupGame('X Game', 'bgg-test-token', searchOf(401))).toEqual({ outcome: 'refused', status: 401 });
+  });
+
+  it('offers the RPGs that share a name, each looked up as an rpgitem', async () => {
+    const two =
+      '<items><item type="rpgitem" id="1"><name type="primary" value="Twin"/></item><item type="rpgitem" id="2"><name type="primary" value="Twin"/></item></items>';
+    const calls: string[] = [];
+    const r = await lookupGame('Twin', 'bgg-test-token', async (url) => {
+      calls.push(url);
+      if (url.includes('type=rpgitem&query=')) return respond(200, two);
+      if (url.includes('/search?')) return respond(200, EMPTY_SEARCH);
+      return respond(200, RPG_THING);
+    });
+    expect(r.outcome).toBe('ambiguous');
+    expect(calls.filter((u) => u.includes('type=rpgitem') && u.includes('/thing?'))).toHaveLength(2);
   });
 });

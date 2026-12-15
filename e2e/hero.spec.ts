@@ -17,6 +17,25 @@ function playState(row: Locator): Promise<string | undefined> {
   return row.evaluate((el) => el.parentElement!.getAnimations()[0]?.playState);
 }
 
+/** What could be holding the reel still, for a failure message: its animation, the pointer, focus and the track's classes. */
+function whatHolds(row: Locator): Promise<string> {
+  return row.evaluate((el) => {
+    const track = el.parentElement!;
+    const anim = track.getAnimations()[0];
+    return JSON.stringify({
+      playState: anim?.playState,
+      pending: anim?.pending,
+      rate: anim?.playbackRate,
+      hovered: el.querySelectorAll('li:hover').length,
+      focusWithin: !!track.closest('.group\\/view')?.matches(':focus-within'),
+      active: document.activeElement?.tagName,
+      cssPlayState: getComputedStyle(track).animationPlayState,
+      hidden: document.hidden,
+      cls: track.className.replace(/\s+/g, ' ').slice(0, 160),
+    });
+  });
+}
+
 /** Whether the reel has come to rest: paused, and no longer waiting for a frame to stop on. */
 function atRest(row: Locator): Promise<boolean> {
   return row.evaluate((el) => {
@@ -167,7 +186,10 @@ test('pulled left, the row turns to glide left, coming round its loop', async ({
     const left = await slid(row);
     await page.mouse.up();
     await page.mouse.move(0, 0);
-    await expect.poll(() => playState(row)).toBe('running');
+    // On failure the received value says what held the row still.
+    await expect
+      .poll(async () => ((await playState(row)) === 'running' ? 'running' : await whatHolds(row)))
+      .toBe('running');
     return left;
   };
 

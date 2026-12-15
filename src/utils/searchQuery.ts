@@ -10,7 +10,7 @@ import { timeLabel } from './timeLabel';
  * games' names and descriptions as before. A number alone is never read as
  * either, so "7 wonders" and "5 minutes" in a title stay searchable.
  */
-export interface SearchChip {
+interface SearchChip {
   kind: 'keyword' | 'players' | 'time';
   label: string;
 }

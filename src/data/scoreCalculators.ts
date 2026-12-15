@@ -11,6 +11,8 @@
  *     below).
  *   - Love Letter: favor tokens won a round at a time, to a count set by the
  *     players (utils/loveLetter.ts, with TOKEN_GAMES below).
+ *   - Dungeon Crawler Carl: a campaign sheet, kept from session to session
+ *     (utils/campaignSheet.ts, with data/campaignSheet.ts).
  *   - Taboo, Poetry for Neanderthals and Caroling Charades: two teams, a
  *     turn at a time, each with the table timer (utils/teamPad.ts, with
  *     TEAM_GAMES below).
@@ -29,7 +31,11 @@ export type ScorePad =
   | { kind: 'rounds'; game: CardGameId }
   | { kind: 'tokens'; game: TokenGameId }
   | { kind: 'categories'; game: CategoryGameId }
+  | { kind: 'campaign'; game: CampaignGameId }
   | { kind: 'teams'; game: TeamGameId };
+
+/** The games a campaign sheet is kept for: the game's slug in the collection (data/campaignSheet.ts). */
+export type CampaignGameId = 'dungeon-crawler-carl-unstoppable';
 
 /** The games the team pad scores: the game's slug in the collection. */
 export type TeamGameId = 'taboo' | 'poetry-for-neanderthals' | 'caroling-charades';
@@ -347,6 +353,7 @@ const PADS: ReadonlyMap<string, ScorePad> = new Map<string, ScorePad>([
   ['card-deck/euchre', { kind: 'rounds', game: 'euchre' }],
   ['love-letter', { kind: 'tokens', game: 'love-letter' }],
   ['analyze-me', { kind: 'categories', game: 'analyze-me' }],
+  ['dungeon-crawler-carl-unstoppable', { kind: 'campaign', game: 'dungeon-crawler-carl-unstoppable' }],
   ['taboo', { kind: 'teams', game: 'taboo' }],
   ['poetry-for-neanderthals', { kind: 'teams', game: 'poetry-for-neanderthals' }],
   ['caroling-charades', { kind: 'teams', game: 'caroling-charades' }],

@@ -8,7 +8,6 @@ import { onBackgroundTap } from '../utils/backgroundTap';
 import ArtPager from './ArtPager';
 import CardEditButton from './CardEditButton';
 import { UserIcon, ClockIcon } from './Icons';
-import { VoteCount } from './VoteHeart';
 import type { EditTarget } from '../utils/editTarget';
 import {
   cardActionsClass,
@@ -39,22 +38,22 @@ interface Props {
   tag?: ReactNode;
   players?: string;
   dur?: string;
-  /** A wishlist game's votes, shown after its time. */
-  votes?: number;
   /** The difficulty meter, or nothing where the game has none to show. */
   difficulty?: ReactNode;
   keywords: readonly KeywordId[];
   /** The picture's address; none leaves its place empty rather than a broken image. */
   art?: string;
   awards?: Award[];
-  pager: PagerControls;
-  editTarget: () => EditTarget;
+  /** The picture's pages; none for a card with one (a friend's added game). */
+  pager?: PagerControls;
+  /** Where the owner's pencil leads; none for a game that isn't the shelf's own (a friend's added one), which has no pencil. */
+  editTarget?: () => EditTarget;
   /** The short description, whose last word shares a line with the card's tap button. */
   short: string;
   /** The row under the description at the right (Play, the vote heart, the calendar); none for a card with no actions. */
   actions?: ReactNode;
-  /** The card's pop-up, drawn while it is open. */
-  popup: (close: () => void) => ReactNode;
+  /** The card's pop-up, drawn while it is open; none for a game with nothing more to say (a friend's added one), whose card then opens nothing. */
+  popup?: (close: () => void) => ReactNode;
   /** Extra attributes of the root (a test id). */
   rootProps?: Record<string, string>;
 }
@@ -79,7 +78,6 @@ export default function CollectionCard({
   tag,
   players,
   dur,
-  votes = 0,
   difficulty,
   keywords,
   art,
@@ -116,9 +114,12 @@ export default function CollectionCard({
       frame = requestAnimationFrame(fit);
     });
     ro.observe(el);
+    // A name measured in the fallback font is measured again once the real one is in: its box may not change size (the card's rows are a subgrid), so the observer never sees it.
+    document.fonts.addEventListener('loadingdone', fit);
     return () => {
       cancelAnimationFrame(frame);
       ro.disconnect();
+      document.fonts.removeEventListener('loadingdone', fit);
     };
   }, [name]);
   const words = short.split(' ');
@@ -129,9 +130,9 @@ export default function CollectionCard({
   return (
     <div
       id={anchor}
-      className={`game-card relative cursor-pointer ${className} ${cardClass}`}
+      className={`game-card relative ${popup ? 'cursor-pointer' : ''} ${className} ${cardClass}`}
       role="presentation"
-      onClick={onBackgroundTap(() => setMoreOpen(true))}
+      onClick={popup ? onBackgroundTap(() => setMoreOpen(true)) : undefined}
       {...rootProps}
     >
       <div className={`${cardHeadClass} ${cardHeadLayoutClass}`}>
@@ -156,7 +157,6 @@ export default function CollectionCard({
                 <ClockIcon /> {dur}
               </span>
             )}
-            <VoteCount count={votes} />
             {difficulty}
           </div>
           <KeywordRow spread keywords={keywords} className="relative z-10" />
@@ -173,29 +173,31 @@ export default function CollectionCard({
             <span className={`${cornerArtClass} block`} aria-hidden="true" />
           )}
           {/* The picture is the pager: its right and left halves, its dots and a swipe move between the game and what is inside it. */}
-          <ArtPager pager={pager} />
+          {pager && <ArtPager pager={pager} />}
           <div className={cardAwardCornerClass}>
             <AwardsBadge itemName={name} awards={awarded ? awards : undefined} sticker iconOnly />
           </div>
-          <CardEditButton name={name} target={editTarget} />
+          {editTarget && <CardEditButton name={name} target={editTarget} />}
         </div>
       </div>
       <div className={cardBodyClass}>
         <p className={cardDescClass}>
           {shortLead} {shortTail}
           {/* The one control a keyboard and a screen reader meet; a tap anywhere else on the card opens it too (onBackgroundTap). */}
-          <button
-            type="button"
-            className="cursor-pointer focus-visible:outline-2 focus-visible:outline-blue"
-            aria-haspopup="dialog"
-            onClick={() => setMoreOpen(true)}
-          >
-            <span className="sr-only">More about {name}</span>
-          </button>
+          {popup && (
+            <button
+              type="button"
+              className="cursor-pointer focus-visible:outline-2 focus-visible:outline-blue"
+              aria-haspopup="dialog"
+              onClick={() => setMoreOpen(true)}
+            >
+              <span className="sr-only">More about {name}</span>
+            </button>
+          )}
         </p>
         {actions && <span className={cardActionsClass}>{actions}</span>}
       </div>
-      {moreOpen && popup(() => setMoreOpen(false))}
+      {popup && moreOpen && popup(() => setMoreOpen(false))}
     </div>
   );
 }

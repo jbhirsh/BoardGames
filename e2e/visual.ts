@@ -922,6 +922,32 @@ async function gamesFail(page: Page): Promise<void> {
  */
 export async function collectionIn(page: Page): Promise<void> {
   await expect(page.getByText(/^\d+ games?$/).first()).toBeAttached();
+  await namesFitted(page);
+}
+
+/**
+ * Waits until every card name has been fitted to two lines and nothing about the names moves any more:
+ * the fonts are in, then two frames in a row show the same size and box for every name. CollectionCard
+ * fits a name a frame after its box changes and again on the fonts' `loadingdone`, so a name that fits
+ * for a moment is not yet a name that stays. Takes a frame to read, never a timer.
+ */
+export async function namesFitted(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    const look = () => {
+      const names = [...document.querySelectorAll<HTMLElement>('.game-card h3')];
+      const fits = names.every((h) => h.scrollHeight <= parseFloat(getComputedStyle(h).lineHeight) * 2.5);
+      return { fits, seen: names.map((h) => `${h.className}|${h.clientWidth}|${h.scrollHeight}`).join(',') };
+    };
+    let before = look();
+    for (;;) {
+      await frame();
+      const now = look();
+      if (now.fits && before.fits && now.seen === before.seen) return;
+      before = now;
+    }
+  });
 }
 
 /** The games query's states: a first visit still waiting for it, and the owner's tools on every entry it brings. */
@@ -1359,6 +1385,16 @@ group('MORE', [
     },
   },
   {
+    // A row with votes: its heart holds the count, as wide as the arrow below it.
+    name: 'wishlist-votes',
+    open: async (page) => {
+      await page.goto('/?c=want');
+      const heart = page.getByRole('button', { name: 'Vote for Splendor (3 votes)' });
+      await expect(heart).toBeEnabled();
+      await heart.scrollIntoViewIfNeeded();
+    },
+  },
+  {
     name: 'wishlist-grid',
     open: async (page) => {
       await page.goto('/?c=want&v=grid');
@@ -1443,6 +1479,13 @@ group('MORE', [
     open: async (page) => {
       await page.goto('/rules/card-deck/hearts');
       await expect(page.getByRole('dialog', { name: 'How many are playing?' })).toBeVisible();
+      // The rulebook behind the pop-up is part of the shot: wait for its first page, which the pop-up hides from the accessibility tree.
+      await expect(
+        page
+          .getByRole('group', { name: /^Page 1 of \d+$/, includeHidden: true })
+          .getByText(/\S/)
+          .first(),
+      ).toBeAttached({ timeout: 30_000 });
     },
   },
   {
@@ -1540,6 +1583,41 @@ group('MORE', [
     open: async (page) => {
       await openAnalyzeMe(page, ['Ana: Play', 'Ana: Work', 'Ana: Social', 'Ana: Private']);
       await expect(page.getByRole('status')).toContainText('Ana wins.');
+    },
+  },
+  {
+    name: 'score-campaign',
+    open: async (page) => {
+      await page.goto('/score/dungeon-crawler-carl-unstoppable');
+      await expect(page.getByText('Floor 1 is next')).toBeVisible();
+    },
+  },
+  {
+    name: 'score-campaign-floor',
+    open: async (page) => {
+      await page.goto('/score/dungeon-crawler-carl-unstoppable');
+      await page.getByRole('button', { name: /Floor 1\s*Record/ }).click();
+      const sheet = page.getByRole('dialog');
+      await sheet.getByRole('button', { name: 'Yes' }).click();
+      await sheet.getByRole('button', { name: 'HI ZEV!, 1 XP' }).click();
+      await expect(sheet.getByRole('button', { name: 'Save floor' })).toBeVisible();
+    },
+  },
+  {
+    name: 'score-campaign-defeat',
+    open: async (page) => {
+      await page.goto('/score/dungeon-crawler-carl-unstoppable');
+      await page.getByRole('button', { name: /Floor 1\s*Record/ }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'No' }).click();
+      await expect(page.getByRole('button', { name: 'Repeat Floor 1' })).toBeVisible();
+    },
+  },
+  {
+    name: 'score-campaign-benefits',
+    open: async (page) => {
+      await page.goto('/score/dungeon-crawler-carl-unstoppable');
+      await page.getByRole('button', { name: /^Benefits/ }).click();
+      await expect(page.getByRole('dialog').getByText('Spendable XP')).toBeVisible();
     },
   },
   {
@@ -1677,6 +1755,7 @@ group('PAGES', [
       await collectionIn(page);
       await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
       await page.waitForFunction(() => innerHeight + scrollY >= document.documentElement.scrollHeight - 1);
+      await namesFitted(page);
     },
   })),
   {

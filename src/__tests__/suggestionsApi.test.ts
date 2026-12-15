@@ -788,7 +788,7 @@ describe('editGame, moving a game to another BoardGameGeek entry', () => {
   it('stores an empty row for the next refresh when BGG gave no honours', async () => {
     const bare = Object.fromEntries(
       Object.entries(CONTAINER).filter(([key]) => key !== 'honours' && key !== 'summary'),
-    ) as Found;
+    ) as unknown as Found;
     await editedRow(deps({ lookupById: lookupById(found(bare)) }), { id: 'seti', details: { bgg: '453740' } });
     expect((await rows()).info).toMatchObject([{ bggId: 453740, honours: [], weight: 3.1, fetchedAt: 0 }]);
   });
@@ -826,7 +826,7 @@ describe('editGame, moving a game to another BoardGameGeek entry', () => {
   it("replaces the art and year with nothing when the new entry has none, not the old edition's", async () => {
     const bare = Object.fromEntries(
       Object.entries(CONTAINER).filter(([key]) => key !== 'img' && key !== 'year'),
-    ) as Found;
+    ) as unknown as Found;
     const edited = await editedRow(deps({ lookupById: lookupById(found(bare)) }), {
       id: 'seti',
       details: { bgg: '453740' },
@@ -906,6 +906,72 @@ describe('previewBggId', () => {
     expect(r.outcome === 'found' && r.details.name).toBe('Wingspan');
     expect(lookupById).toHaveBeenCalledWith(266192);
     expect(await rows()).toEqual({ games: [], suggestions: [], info: [] });
+  });
+
+  it('looks a pasted /rpg/ or /rpgitem/ link up as a role-playing game', async () => {
+    const lookupById = vi.fn<(bggId: number, rpg?: boolean) => Promise<LookupResult>>(async () =>
+      found({ ...WINGSPAN, rpg: true }),
+    );
+    const r = await previewBggId(deps({ lookupById }), 'https://boardgamegeek.com/rpgitem/472442/starter-set');
+    expect(r.outcome).toBe('found');
+    expect(lookupById).toHaveBeenCalledWith(472442, true);
+  });
+
+  it('offers the items of a pasted /rpg/ line, and the games a similar name finds', async () => {
+    const lookupFamily = vi.fn<(id: number) => Promise<LookupResult>>(async () => found({ ...WINGSPAN, rpg: true }));
+    const r = await previewBggId(deps({ lookupFamily }), 'https://boardgamegeek.com/rpg/118267/dungeon-crawler');
+    expect(r.outcome).toBe('found');
+    expect(lookupFamily).toHaveBeenCalledWith(118267);
+    expect(await previewBggId(deps({ lookupFamily: null }), 'https://boardgamegeek.com/rpg/118267')).toEqual({
+      outcome: 'unavailable',
+    });
+    const lookup = vi.fn<(name: string, similar?: boolean) => Promise<LookupResult>>(async () => found(WINGSPAN));
+    await previewGame(deps({ lookup }), 'Dungeon Crawler Carl Role Playing Game');
+    expect(lookup).toHaveBeenCalledWith('Dungeon Crawler Carl Role Playing Game', true);
+  });
+
+  it('asks for an item of a pasted /rpg/ line when saving an edit', async () => {
+    seed(db.db, { gameRows: [curated({ bggId: 7 })] });
+    const error = await refusal(
+      editGame(deps({ lookupById: async () => found(WINGSPAN) }), {
+        id: 'seti',
+        details: { bgg: 'https://boardgamegeek.com/rpg/118267/x' },
+      }),
+    );
+    expect(error.status).toBe(400);
+    expect(error.message).toContain('rpgitem');
+  });
+
+  it('saves a role-playing game picked by link without its BGG id', async () => {
+    seed(db.db, { gameRows: [curated({ bggId: 7 })] });
+    const lookupById = vi.fn<(bggId: number, rpg?: boolean) => Promise<LookupResult>>(async () =>
+      found({ ...WINGSPAN, bggId: 118267, rpg: true }),
+    );
+    const edited = await editedRow(deps({ lookupById }), {
+      id: 'seti',
+      details: { bgg: 'https://boardgamegeek.com/rpgitem/118267/x' },
+    });
+    expect(lookupById).toHaveBeenCalledWith(118267, true);
+    expect(edited.bggId).toBeNull();
+  });
+
+  it("never reads the old board game's id for awards saved with a move to a role-playing game", async () => {
+    seed(db.db, { gameRows: [curated({ bggId: 7 })] });
+    const lookupById = vi.fn<(bggId: number, rpg?: boolean) => Promise<LookupResult>>(async () =>
+      found({ ...WINGSPAN, bggId: 118267, rpg: true }),
+    );
+    const error = await refusal(
+      editGame(deps({ lookupById }), {
+        id: 'seti',
+        details: { bgg: 'https://boardgamegeek.com/rpgitem/118267/x' },
+        awards: [{ name: 'Prize', year: 2020, result: 'Winner' }],
+      }),
+    );
+    expect([error.status, error.message]).toEqual([
+      400,
+      'SETI: Search for Extraterrestrial Intelligence has no BoardGameGeek match yet: match it first',
+    ]);
+    expect((await db.db.select().from(games).where(eq(games.id, 'seti')))[0].bggId).toBe(7);
   });
 
   it('refuses a value that is no id or link with a 400, and says unavailable with no lookup configured', async () => {

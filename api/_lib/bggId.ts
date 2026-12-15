@@ -21,3 +21,21 @@ export function parseBggId(raw: unknown): number | null {
   const id = Number(digits);
   return Number.isSafeInteger(id) && id > 0 && id <= ID_MAX ? id : null;
 }
+
+/**
+ * What a pasted BGG link or number names: a board game (a link or a bare
+ * number) or a role-playing game (an /rpg/ or /rpgitem/ link). BGG numbers
+ * the two apart, so an RPG's id alone could be another game's.
+ */
+export function parseBggRef(raw: unknown): { id: number; rpg: boolean; family: boolean } | null {
+  const id = parseBggId(raw);
+  if (id !== null) return { id, rpg: false, family: false };
+  if (typeof raw !== 'string') return null;
+  // `boardgamegeek.com/rpg/118267/slug` or `/rpgitem/472442/slug`; no link makes NaN, which is no safe integer.
+  const match = /^(?:https?:\/\/)?(?:www\.)?boardgamegeek\.com\/(?:rpg|rpgitem)\/(\d+)(?:[/?#].*)?$/i.exec(raw.trim());
+  const rpgId = Number(match?.[1]);
+  // `/rpg/` is a line of games (a family) holding many items, `/rpgitem/` one book or product.
+  return Number.isSafeInteger(rpgId) && rpgId > 0 && rpgId <= ID_MAX
+    ? { id: rpgId, rpg: true, family: /boardgamegeek\.com\/rpg\//i.test(raw) }
+    : null;
+}

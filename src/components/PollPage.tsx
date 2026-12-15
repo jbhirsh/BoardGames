@@ -9,6 +9,7 @@ import AddGameSheet from './AddGameSheet';
 import { PlusIcon } from './Icons';
 import { LoadingRows } from './LoadingList';
 import Notice from './Notice';
+import PollAddedCard from './PollAddedCard';
 import PollGameCard from './PollGameCard';
 import PollGameRow from './PollGameRow';
 import VoterNameSheet from './VoterNameSheet';
@@ -194,14 +195,13 @@ export default function PollPage() {
                       onTick={() => tick(entry.key)}
                     />
                   ) : (
-                    <ul key={entry.key} className={linesClass}>
-                      <PollGameRow
-                        entry={entry}
-                        voters={voters.get(entry.key) ?? []}
-                        ticked={mine?.picks.includes(entry.key) ?? false}
-                        onTick={() => tick(entry.key)}
-                      />
-                    </ul>
+                    <PollAddedCard
+                      key={entry.key}
+                      entry={entry}
+                      voters={voters.get(entry.key) ?? []}
+                      ticked={mine?.picks.includes(entry.key) ?? false}
+                      onTick={() => tick(entry.key)}
+                    />
                   ),
                 )}
               </div>

@@ -1,3 +1,4 @@
+import { pageArt } from '../data/deckIcons';
 import { memo } from 'react';
 import CardEditButton from './CardEditButton';
 import { fromGame } from '../utils/editTarget';
@@ -38,14 +39,14 @@ function GameLine({ game, isOpen, onToggle }: Props) {
   return (
     <PhoneLine
       id={gameAnchor(game.slug)}
-      img={game.img}
+      img={pageArt(game, cur)}
       edit={<CardEditButton name={game.name} target={() => fromGame(game)} />}
       artOverlay={<ArtPager pager={pager} />}
       name={shown.name}
       headingLevel={3}
       badge={game.arriving !== undefined && <ArrivingPill corner name={game.name} arriving={game.arriving} />}
       meta={
-        <LineMeta players={shown.players} dur={shown.dur} difficulty={!cur && <DifficultyMeta item={game} bars />} />
+        <LineMeta players={shown.players} dur={shown.dur} difficulty={<DifficultyMeta item={cur ?? game} bars />} />
       }
       awards={game.awards}
       tags={<KeywordRow tiny keywords={cur?.kw ?? game.kw} className="mt-1.5" />}

@@ -4,7 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { ART_MAX_AGE, blobBaseUrl, type FileStoreDeps } from './_lib/blobFiles.js';
 import { fetchCovers } from './_lib/editions.js';
 import { ART_BUDGET_MS, downloadArt, locateArt, storeFailure, toBoxArt, type ArtDeps } from './_lib/boxArt.js';
-import { bggSpelling, fetchBggItem, lookupById, lookupGame, searchGames } from './_lib/bgg.js';
+import { bggSpelling, fetchBggItem, lookupById, lookupGame, lookupRpgFamily, searchGames } from './_lib/bgg.js';
 import { isJsonRequest } from './_lib/json.js';
 import { ownerEmail, baseUrl, resendMailer, type Mailer } from './_lib/mail.js';
 import { CLAUDE_MAX_RETRIES } from './_lib/claude.js';
@@ -217,8 +217,12 @@ function buildDeps(): ApiDeps {
       db,
       mailer,
       baseUrl,
-      lookup: (name) => phase('bgg.lookup', () => lookupGame(name, process.env.BGG_API_TOKEN, fetch, 6000)),
-      lookupById: (bggId) => phase('bgg.lookup-by-id', () => lookupById(bggId, process.env.BGG_API_TOKEN, fetch, 6000)),
+      lookup: (name, similar) =>
+        phase('bgg.lookup', () => lookupGame(name, process.env.BGG_API_TOKEN, fetch, 6000, similar)),
+      lookupById: (bggId, rpg) =>
+        phase('bgg.lookup-by-id', () => lookupById(bggId, process.env.BGG_API_TOKEN, fetch, 6000, rpg)),
+      lookupFamily: (id) =>
+        phase('bgg.lookup-family', () => lookupRpgFamily(id, process.env.BGG_API_TOKEN, fetch, 6000)),
       spelling: (name) => phase('bgg.spelling', () => bggSpelling(name, process.env.BGG_API_TOKEN, fetch, 3000)),
       item: (bggId) => phase('bgg.item', () => fetchBggItem(bggId, fetch, 4000)),
       art: boxArtDeps(process.env.BLOB_READ_WRITE_TOKEN),

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import VoteHeart, { VoteCount } from '../components/VoteHeart';
+import VoteHeart from '../components/VoteHeart';
 
 const base = { itemName: 'Splendor', voteCount: 0, voted: false, onClick: () => {}, where: 'line' as const };
 
@@ -12,21 +12,13 @@ describe('VoteHeart', () => {
     expect(heart).toHaveTextContent(/^$/);
   });
 
-  it('names the count, in the singular for one vote, and draws none inside the button', () => {
+  it('draws the count inside the button, capped at 99, and names it in full', () => {
     const { rerender } = render(<VoteHeart {...base} voteCount={1} />);
-    expect(screen.getByRole('button', { name: 'Vote for Splendor (1 vote)' })).toHaveTextContent(/^$/);
+    expect(screen.getByRole('button', { name: 'Vote for Splendor (1 vote)' })).toHaveTextContent('1');
     rerender(<VoteHeart {...base} voteCount={12} />);
-    expect(screen.getByRole('button', { name: 'Vote for Splendor (12 votes)' })).toHaveTextContent(/^$/);
-  });
-
-  it('shows the count among the facts only while there are votes', () => {
-    const { container, rerender } = render(<VoteCount count={0} />);
-    expect(container).toBeEmptyDOMElement();
-    rerender(<VoteCount count={12} />);
-    expect(container).toHaveTextContent('12');
-    expect(screen.getByText('votes')).toHaveClass('sr-only');
-    rerender(<VoteCount count={1} />);
-    expect(screen.getByText('vote')).toHaveClass('sr-only');
+    expect(screen.getByRole('button', { name: 'Vote for Splendor (12 votes)' })).toHaveTextContent('12');
+    rerender(<VoteHeart {...base} voteCount={150} />);
+    expect(screen.getByRole('button', { name: 'Vote for Splendor (150 votes)' })).toHaveTextContent('99');
   });
 
   it('reads as voted once this viewer has voted', () => {

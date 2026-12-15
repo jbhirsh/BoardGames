@@ -26,7 +26,13 @@ export function mergeAwards(own: readonly OwnAward[], added: readonly OwnAward[]
   for (const a of [...own, ...added]) {
     const key = awardKey(a.name, a.year);
     const had = byKey.get(key);
-    if (!had || weight(a.result) > weight(had.result)) byKey.set(key, a);
+    // A tie (a Winner and an Inductee count the same) keeps the result that sorts first, so the order given never changes the answer.
+    if (
+      !had ||
+      weight(a.result) > weight(had.result) ||
+      (weight(a.result) === weight(had.result) && a.result < had.result)
+    )
+      byKey.set(key, a);
   }
   return [...byKey.values()].sort((a, b) => b.year - a.year || a.name.localeCompare(b.name));
 }

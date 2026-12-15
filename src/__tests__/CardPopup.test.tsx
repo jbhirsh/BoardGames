@@ -23,24 +23,14 @@ describe('CardPopup', () => {
     );
   });
 
-  it('follows a wheel pulled further up at the top, and closes past the distance', () => {
+  it('is never pulled or closed by a wheel or a mouse drag', () => {
     const { onClose, panel } = open();
-    for (const deltaY of [-40, -60, -80, -100, -120]) fireEvent.wheel(panel, { deltaY });
-    expect(panel.style.transform).toBe('translateY(180px)');
+    for (const deltaY of [-80, -160, -240, -320, -400, -480]) fireEvent.wheel(panel, { deltaY });
+    fireEvent.pointerDown(panel, { pointerType: 'mouse', pointerId: 1, clientY: 10 });
+    fireEvent.pointerMove(panel, { pointerType: 'mouse', pointerId: 1, clientY: 300 });
+    fireEvent.pointerUp(panel, { pointerType: 'mouse', pointerId: 1, clientY: 300 });
+    expect(panel.style.transform).toBe('');
     expect(onClose).not.toHaveBeenCalled();
-  });
-
-  it('fades the backdrop as a wheel pull past the distance sends the sheet away', () => {
-    vi.useFakeTimers();
-    stubMatchMedia((q) => q.includes('max-width'));
-    const { panel } = open();
-    for (const deltaY of [-40, -60, -80, -100, -120, -140, -160, -180, -200, -220, -240, -260]) {
-      fireEvent.wheel(panel, { deltaY });
-    }
-    vi.runAllTimers();
-    vi.useRealTimers();
-    expect(panel.style.transform).toBe('translateY(110%)');
-    expect(panel.previousElementSibling).toHaveStyle({ opacity: '0' });
   });
 
   it('slides away and fades its backdrop before it closes, however it is closed, on a phone', () => {
@@ -82,11 +72,5 @@ describe('CardPopup', () => {
     scroller.scrollBy = vi.fn() as typeof scroller.scrollBy;
     fireEvent.wheel(document.querySelector('[data-sheet-scroll]')!.closest('.fixed')!, { deltaY: 50 });
     expect(scroller.scrollBy).toHaveBeenCalledWith({ top: 50 });
-  });
-
-  it('ignores momentum: a shrinking wheel at the top does not start a pull', () => {
-    const { panel } = open();
-    for (const deltaY of [-80, -40, -20]) fireEvent.wheel(panel, { deltaY });
-    expect(panel.style.transform).toBe('');
   });
 });

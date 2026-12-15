@@ -23,6 +23,8 @@ export interface PreviewDetails {
   section: string;
   /** BoardGameGeek's one-line summary. */
   summary?: string;
+  /** A role-playing game: its id is BGG's own for those, so it is never saved or compared with a board game's. */
+  rpg?: boolean;
   honours: Array<{ name: string; year?: number; result: string }>;
 }
 

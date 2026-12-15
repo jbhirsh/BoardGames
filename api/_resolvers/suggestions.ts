@@ -58,7 +58,7 @@ import { randomBytes } from 'node:crypto';
 import { and, desc, eq, inArray, ne } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { reportError } from '../_lib/sentry.js';
-import { parseBggId } from '../_lib/bggId.js';
+import { parseBggRef } from '../_lib/bggId.js';
 import { BGG_IMG_RE, type BggItem, type GameDetails, type LookupOutcome, type LookupResult } from '../_lib/bgg.js';
 import { ArtFailure, type ArtDeps } from '../_lib/boxArt.js';
 import { artPath, contentHash, type FileStoreDeps } from '../_lib/blobFiles.js';
@@ -112,9 +112,11 @@ export type WishlistGame = GameRowType & { note: string };
 export interface SuggestionsDeps {
   db: () => Promise<LibSQLDatabase>;
   /** Fills in a game's details on approval, or says why not; null skips it. */
-  lookup?: ((name: string) => Promise<LookupResult>) | null;
+  lookup?: ((name: string, similar?: boolean) => Promise<LookupResult>) | null;
   /** One game's details by BGG id (an edit moving a game to another entry, or a pasted id's preview); null skips it. */
-  lookupById?: ((bggId: number) => Promise<LookupResult>) | null;
+  lookupById?: ((bggId: number, rpg?: boolean) => Promise<LookupResult>) | null;
+  /** The items of a role-playing line (a pasted `/rpg/` link) to pick from; null skips it. */
+  lookupFamily?: ((familyId: number) => Promise<LookupResult>) | null;
   /** BGG's spelling of a typed name, or null for none or any failure (bggSpelling, which never throws); null skips it. */
   spelling?: ((name: string) => Promise<string | null>) | null;
   /**
@@ -280,8 +282,10 @@ function previewedDetails(raw: unknown): { ok: true; details: Details } | { ok: 
   };
 }
 
+// A role-playing game keeps no BGG id: BGG numbers those apart from board
+// games, so the id could be read as another game's (a link, its art, a refresh).
 const fromLookup = (d: GameDetails): Details => ({
-  bggId: d.bggId,
+  ...(d.rpg ? {} : { bggId: d.bggId }),
   ...(d.year === undefined ? {} : { year: d.year }),
   min: d.min,
   max: d.max,
@@ -450,17 +454,17 @@ function alreadyListed(dup: GameRowType, where: 'list' | 'wishlist'): ApiError {
  * A failure with an exception behind it (network, timeout, a throwing
  * lookup) is captured too; a plain miss is not an error.
  */
-async function lookUp(deps: SuggestionsDeps, game: string): Promise<LookupResult | null> {
+async function lookUp(deps: SuggestionsDeps, game: string, similar = false): Promise<LookupResult | null> {
   const { lookup } = deps;
   if (!lookup) return null;
-  return reported(await attempt(() => lookup(game)));
+  return reported(await attempt(() => (similar ? lookup(game, true) : lookup(game))));
 }
 
 /** `lookUp`'s by-id twin, for an edit or a pasted id; the same reports. */
-async function lookUpId(deps: SuggestionsDeps, bggId: number): Promise<LookupResult | null> {
+async function lookUpId(deps: SuggestionsDeps, bggId: number, rpg: boolean): Promise<LookupResult | null> {
   const { lookupById } = deps;
   if (!lookupById) return null;
-  return reported(await attempt(() => lookupById(bggId)));
+  return reported(await attempt(() => (rpg ? lookupById(bggId, true) : lookupById(bggId))));
 }
 
 /** A lookup's result, a throw turned into `unavailable` with its cause. */
@@ -951,7 +955,8 @@ export async function decideSuggestion(
 export async function previewGame(deps: SuggestionsDeps, game: unknown): Promise<LookupResult> {
   const g = validateGame(game);
   if (!g.ok) throw new ApiError(400, g.error);
-  const result = await lookUp(deps, g.game);
+  // The owner picks from what a preview offers, so it may offer games with a similar name.
+  const result = await lookUp(deps, g.game, true);
   return result ?? { outcome: 'unavailable' };
 }
 
@@ -961,12 +966,17 @@ export async function previewGame(deps: SuggestionsDeps, game: unknown): Promise
  * value that is neither is a 400.
  */
 export async function previewBggId(deps: SuggestionsDeps, raw: unknown): Promise<LookupResult> {
-  const id = parseBggId(raw);
-  if (id === null) throw new ApiError(400, BGG_ID_ERROR);
-  return (await lookUpId(deps, id)) ?? { outcome: 'unavailable' };
+  const ref = parseBggRef(raw);
+  if (ref === null) throw new ApiError(400, BGG_ID_ERROR);
+  if (ref.family) {
+    const { lookupFamily } = deps;
+    if (!lookupFamily) return { outcome: 'unavailable' };
+    return reported(await attempt(() => lookupFamily(ref.id)));
+  }
+  return (await lookUpId(deps, ref.id, ref.rpg)) ?? { outcome: 'unavailable' };
 }
 
-const BGG_ID_ERROR = 'paste a BoardGameGeek game link (boardgamegeek.com/boardgame/…) or its id';
+const BGG_ID_ERROR = 'paste a BoardGameGeek game link (boardgamegeek.com/boardgame/… or /rpg/…) or its id';
 
 export interface AddInput {
   game: unknown;
@@ -1133,10 +1143,16 @@ const EDITABLE = ['wanted', 'arriving', 'owned'] as const;
  * 502, with nothing saved in any case.
  */
 async function moveTo(deps: SuggestionsDeps, game: GameRowType, raw: unknown) {
-  const id = parseBggId(raw);
-  if (id === null) throw new ApiError(400, BGG_ID_ERROR);
-  if (id === game.bggId) return null;
-  const result = await lookUpId(deps, id);
+  const ref = parseBggRef(raw);
+  if (ref === null) throw new ApiError(400, BGG_ID_ERROR);
+  const { id, rpg } = ref;
+  if (ref.family)
+    throw new ApiError(
+      400,
+      'that is a line of games: paste the link of one of its items (boardgamegeek.com/rpgitem/…)',
+    );
+  if (!rpg && id === game.bggId) return null;
+  const result = await lookUpId(deps, id, rpg);
   if (result?.outcome !== 'found') {
     if (result?.outcome === 'no-match') throw new ApiError(404, `BoardGameGeek has no game with id ${id}`);
     throw new ApiError(502, `BoardGameGeek didn't answer for ${id}: try again in a minute`);
@@ -1243,12 +1259,13 @@ export async function editGame(deps: SuggestionsDeps, input: EditInput): Promise
   }
   // The owner's awards are the BGG id's, so two games sharing an id share them; a BGG match changed in this
   // same save takes them to the new id (the old id's rows stay).
+  // A role-playing game moved to keeps no id, so the old board game's isn't the one in use.
+  const bggIdNow = moved ? (moved.details.bggId ?? null) : game.bggId;
   let awards: { bggId: number; list: OwnAward[] } | undefined;
   if (input.awards !== undefined) {
-    const bggId = moved?.details.bggId ?? game.bggId ?? null;
-    if (bggId === null) throw new ApiError(400, `${game.name} has no BoardGameGeek match yet: match it first`);
-    const listed = moved?.saved.item?.honours ?? (await bggHonours(db, bggId));
-    awards = { bggId, list: checkedAwards(input.awards, listed, new Date(now()).getUTCFullYear()) };
+    if (bggIdNow === null) throw new ApiError(400, `${game.name} has no BoardGameGeek match yet: match it first`);
+    const listed = moved?.saved.item?.honours ?? (await bggHonours(db, bggIdNow));
+    awards = { bggId: bggIdNow, list: checkedAwards(input.awards, listed, new Date(now()).getUTCFullYear()) };
   }
   let note: string | undefined;
   if (input.note !== undefined) {
@@ -1265,7 +1282,7 @@ export async function editGame(deps: SuggestionsDeps, input: EditInput): Promise
     pick && deadline
       ? await pickArt(
           deps,
-          { gameId: game.id, bggId: moved?.details.bggId ?? game.bggId ?? undefined, name: fields.name ?? game.name },
+          { gameId: game.id, bggId: bggIdNow ?? undefined, name: fields.name ?? game.name },
           pick,
           deadline,
         )

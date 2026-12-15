@@ -18,6 +18,7 @@ import {
   cleanText,
   decodeEntities,
   fetchBggItem,
+  fetchRpgFamilyItems,
   normName,
   weightOf,
   type FetchLike,
@@ -25,7 +26,7 @@ import {
 } from './bggSite.js';
 
 export type { BggItem, FetchLike, Honour } from './bggSite.js';
-export { bggSpelling, fetchBggItem, fetchBggWeight, parseHonour } from './bggSite.js';
+export { bggSpelling, fetchBggItem, fetchRpgFamilyItems, fetchBggWeight, parseHonour } from './bggSite.js';
 
 export interface GameDetails {
   bggId: number;
@@ -52,6 +53,11 @@ export interface GameDetails {
   summary?: string;
   /** Its honours (geekitems), absent when that didn't answer. */
   honours?: Honour[];
+  /**
+   * True for a role-playing game (BGG's `rpgitem`), whose id is numbered apart
+   * from board games': it is never stored, so no board game is mistaken for it.
+   */
+  rpg?: true;
 }
 
 /**
@@ -148,8 +154,10 @@ export function parseThing(xml: string): GameDetails | null {
     /<numweights\b[^>]*value="([^"]*)"/.exec(xml)?.[1],
   );
 
+  const rpg = /<item[^>]*\btype="rpgitem"/.test(xml);
   return {
     bggId: Number(idMatch[1]),
+    ...(rpg ? { rpg: true as const } : {}),
     name: primary ? decodeEntities(primary) : '',
     year,
     min,
@@ -259,13 +267,24 @@ async function get(fetchLike: FetchLike, url: string, deadline: number, token: s
 /** The most games a name can offer the owner to pick from. */
 const MATCHES_MAX = 5;
 
-/** One game's details by id, with its summary and honours from BGG's site beside them. */
-async function detailsOf(id: number, token: string, fetchLike: FetchLike, deadline: number): Promise<LookupResult> {
+/**
+ * One game's details by id, with its summary and honours from BGG's site
+ * beside them. A role-playing game (`rpg`) is another kind of entry: its
+ * id means nothing to the board games' site API, so it has no summary or
+ * honours.
+ */
+async function detailsOf(
+  id: number,
+  token: string,
+  fetchLike: FetchLike,
+  deadline: number,
+  rpg: boolean,
+): Promise<LookupResult> {
   // The summary and honours come from BGG's site API, alongside: a failure
   // there leaves them out, never the game.
   const [thing, item] = await Promise.all([
-    get(fetchLike, `${BASE}/thing?id=${id}&stats=1`, deadline, token),
-    fetchBggItem(id, fetchLike, deadline - Date.now()),
+    get(fetchLike, `${BASE}/thing?id=${id}${rpg ? '&type=rpgitem' : '&stats=1'}`, deadline, token),
+    rpg ? Promise.resolve(null) : fetchBggItem(id, fetchLike, deadline - Date.now()),
   ]);
   if (!thing.ok) return thing.result;
   const details = parseThing(thing.body);
@@ -281,13 +300,17 @@ async function detailsOf(id: number, token: string, fetchLike: FetchLike, deadli
  * serverless function with its own limit), saying why when it finds
  * nothing. BGG answers 401 to a request without a token, so with none set
  * this returns `no-token` without calling it at all. Several games with the
- * name come back as `ambiguous`, never as the first of them.
+ * name come back as `ambiguous`, never as the first of them. With `similar`
+ * (the owner's preview, where she picks), a long name nothing has exactly
+ * also offers the games whose names start with its first words, so a slip in
+ * the last ones ("Role Player Game" for "Role Playing Game") still finds them.
  */
 export async function lookupGame(
   name: string,
   token: string | undefined,
   fetchLike: FetchLike = fetch,
   budgetMs = 6000,
+  similar = false,
 ): Promise<LookupResult> {
   if (!token) return { outcome: 'no-token' };
   const deadline = Date.now() + budgetMs;
@@ -307,13 +330,37 @@ export async function lookupGame(
     if (!loose.ok) return loose.result;
     hits = searchMatches(loose.body, name);
   }
-  const [first, ...rest] = hits;
-  if (!first) return { outcome: 'no-match' };
-  if (rest.length === 0) return detailsOf(first.id, token, fetchLike, deadline);
+  let rpg = false;
+  if (hits.length === 0) {
+    // No board game has the name: a role-playing game (BGG's rpgitem, which
+    // its board game search doesn't cover) may. Only asked then, so a name
+    // both have stays the board game.
+    const rpgs = await get(fetchLike, `${BASE}/search?type=rpgitem&query=${q}`, deadline, token);
+    if (!rpgs.ok) return rpgs.result;
+    hits = searchMatches(rpgs.body, name);
+    rpg = true;
+  }
+  let tagged = hits.map((h) => ({ ...h, rpg }));
+  const words = norm(name).split(' ');
+  if (tagged.length === 0 && similar && words.length >= 3) {
+    const prefix = words.slice(0, Math.max(2, Math.ceil(words.length / 2))).join(' ');
+    const q2 = encodeURIComponent(prefix);
+    const [boards, rpgs] = await Promise.all([
+      get(fetchLike, `${BASE}/search?type=boardgame,boardgameexpansion&query=${q2}`, deadline, token),
+      get(fetchLike, `${BASE}/search?type=rpgitem&query=${q2}`, deadline, token),
+    ]);
+    if (!boards.ok) return boards.result;
+    if (!rpgs.ok) return rpgs.result;
+    const starting = (xml: string, isRpg: boolean) =>
+      parseSearchItems(xml)
+        .filter((h) => norm(h.name).startsWith(prefix))
+        .map((h) => ({ ...h, rpg: isRpg }));
+    tagged = [...starting(boards.body, false), ...starting(rpgs.body, true)];
+  }
   // The newest games are offered when there are more than fit; the rest can
   // still be reached by pasting their id.
-  const newest = [...hits].sort((a, b) => (b.year ?? 0) - (a.year ?? 0)).slice(0, MATCHES_MAX);
-  const all = await Promise.all(newest.map((h) => detailsOf(h.id, token, fetchLike, deadline)));
+  const newest = tagged.sort((a, b) => (b.year ?? 0) - (a.year ?? 0)).slice(0, MATCHES_MAX);
+  const all = await Promise.all(newest.map((h) => detailsOf(h.id, token, fetchLike, deadline, h.rpg)));
   // A game that didn't answer is not "the one there is": offering the others
   // alone could attach the wrong edition, so the lookup fails as BGG's. One
   // BGG has nothing in (an empty item) is skipped: there is no such game.
@@ -326,15 +373,41 @@ export async function lookupGame(
   return { outcome: 'ambiguous', matches: found };
 }
 
-/** A game's details by BGG id, with the same outcomes as a lookup by name (never `ambiguous`). */
+/** A game's details by BGG id (`rpg`: a role-playing game's), with the same outcomes as a lookup by name (never `ambiguous`). */
 export async function lookupById(
+  id: number,
+  token: string | undefined,
+  fetchLike: FetchLike = fetch,
+  budgetMs = 6000,
+  rpg = false,
+): Promise<LookupResult> {
+  if (!token) return { outcome: 'no-token' };
+  return detailsOf(id, token, fetchLike, Date.now() + budgetMs, rpg);
+}
+
+/**
+ * The items of a role-playing line (BGG's `/rpg/<id>` page, a family), offered
+ * to pick from: its first `MATCHES_MAX` in the order BGG's site API (which
+ * needs no token) lists them, each read as any role-playing item is.
+ */
+export async function lookupRpgFamily(
   id: number,
   token: string | undefined,
   fetchLike: FetchLike = fetch,
   budgetMs = 6000,
 ): Promise<LookupResult> {
   if (!token) return { outcome: 'no-token' };
-  return detailsOf(id, token, fetchLike, Date.now() + budgetMs);
+  const deadline = Date.now() + budgetMs;
+  const listed = await fetchRpgFamilyItems(id, fetchLike, budgetMs);
+  if (listed === null) return { outcome: 'unavailable' };
+  const ids = listed.slice(0, MATCHES_MAX);
+  const all = await Promise.all(ids.map((i) => detailsOf(i, token, fetchLike, deadline, true)));
+  const failed = all.find((r) => r.outcome !== 'found' && r.outcome !== 'no-match');
+  if (failed) return failed;
+  const found = all.flatMap((r) => (r.outcome === 'found' ? [r.details] : []));
+  const [only, ...others] = found;
+  if (!only) return { outcome: 'no-match' };
+  return others.length === 0 ? { outcome: 'found', details: only } : { outcome: 'ambiguous', matches: found };
 }
 
 /** One game in a poll's search: what BGG has, enough to pick it by. */
