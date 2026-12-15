@@ -3,6 +3,7 @@ import { expect, CHAT_ANSWER, authRefusal, operationOf, refusal, stubAuth, stubO
 import { artPath } from './fixtures/files';
 import { coverUrl, serveCovers } from './covers';
 import { GAMES, LOST_CITIES_DRAFT, LOST_CITIES_IDEAS, LOST_CITIES_REVIEW, movedAnswer } from './games';
+import { CUSTOM, NONE, QUEST, SCOREBOARD, SCORING, SETUP, SHEET, TEAMS, threeParts, withCards } from './cards';
 import { saveTable } from './table';
 
 /**
@@ -1782,6 +1783,106 @@ group('MORE', [
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     },
   },
+]);
+
+/** The owner, signed in, with the edit sheet open on Lost Cities, whose cards are `parts` (#517), the Setup and score row in view. */
+async function cardsEdit(page: Page, parts: ReturnType<typeof threeParts>) {
+  await answer(page, 'GameCards', { gameCards: parts });
+  const sheet = await fillingIn(page);
+  await expect(sheet.getByText('Setup and score')).toBeVisible();
+  await sheet.getByText('Setup and score').scrollIntoViewIfNeeded();
+  return sheet;
+}
+
+/** The review sheet over it, with the Score Calculator part open on `open` ('Setup', 'Scoring Rules', ...) or all folded. */
+async function cardsReview(page: Page, calculator: unknown, open?: string) {
+  const sheet = await cardsEdit(page, threeParts(calculator, 'draft'));
+  await sheet.getByRole('button', { name: 'Review', exact: true }).click();
+  const review = page.getByRole('dialog', { name: 'Review cards for Lost Cities' });
+  await expect(review).toBeVisible();
+  if (open) {
+    // The part's own heading button: the first whose words begin with `open` (Approve and Discard begin otherwise).
+    for (const button of await review.getByRole('button').all()) {
+      if ((await button.innerText()).trim().startsWith(open)) {
+        await button.click();
+        break;
+      }
+    }
+  }
+  await settle(page);
+}
+
+/** The shelf game only its approved cards draw (#517), its Score Calculator `calculator`. */
+async function cardsScore(page: Page, calculator: unknown) {
+  await answer(page, 'Games', withCards(['setup', SETUP], ['scoring', SCORING], ['calculator', calculator]));
+  await page.goto(`/score/${QUEST}`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Score Calculator', exact: true })).toBeVisible();
+}
+
+/**
+ * A game's cards (#517): the edit sheet's Setup and score row in its four
+ * states, the review sheet folded and open and previewing each calculator
+ * type, and the Score Calculators drawn from an approved card.
+ */
+group('CARDS', [
+  { name: 'cards-row-none', open: async (page) => void (await cardsEdit(page, [])) },
+  { name: 'cards-row-draft', open: async (page) => void (await cardsEdit(page, threeParts(SHEET, 'draft'))) },
+  { name: 'cards-row-approved', open: async (page) => void (await cardsEdit(page, threeParts(SHEET, 'approved'))) },
+  { name: 'cards-row-custom', open: async (page) => void (await cardsEdit(page, threeParts(CUSTOM, 'approved'))) },
+  { name: 'cards-review-folded', open: (page) => cardsReview(page, SHEET) },
+  { name: 'cards-review-rules', open: (page) => cardsReview(page, SHEET, 'Scoring Rules') },
+  { name: 'cards-review-scoreboard', open: (page) => cardsReview(page, SCOREBOARD, 'Score Calculator') },
+  { name: 'cards-review-sheet', open: (page) => cardsReview(page, SHEET, 'Score Calculator') },
+  { name: 'cards-review-teams', open: (page) => cardsReview(page, TEAMS, 'Score Calculator') },
+  { name: 'cards-review-none', open: (page) => cardsReview(page, NONE, 'Score Calculator') },
+  { name: 'cards-review-custom', open: (page) => cardsReview(page, CUSTOM, 'Score Calculator') },
+  {
+    name: 'cards-scoreboard-setup',
+    open: async (page) => {
+      await cardsScore(page, SCOREBOARD);
+      await page.getByRole('button', { name: 'Scoring Rules' }).click();
+    },
+  },
+  {
+    name: 'cards-scoreboard-play',
+    open: async (page) => {
+      await cardsScore(page, SCOREBOARD);
+      await page.getByRole('button', { name: 'Start' }).click();
+      await page.getByRole('spinbutton', { name: 'Player 1' }).fill('30');
+      await page.getByRole('spinbutton', { name: 'Player 2' }).fill('20');
+      await page.getByRole('button', { name: 'Add round 1' }).click();
+      await expect(page.getByRole('table')).toBeVisible();
+    },
+  },
+  {
+    name: 'cards-sheet-setup',
+    open: async (page) => {
+      await cardsScore(page, SHEET);
+      await page.getByRole('button', { name: 'Scoring Rules' }).click();
+    },
+  },
+  {
+    name: 'cards-sheet-enter',
+    open: async (page) => {
+      await cardsScore(page, SHEET);
+      await page.getByRole('button', { name: 'Start' }).click();
+      await page.getByRole('spinbutton', { name: 'Eggs' }).fill('4');
+      await page.getByRole('spinbutton', { name: /^Unused food/ }).fill('5');
+      await expect(page.getByRole('img', { name: /^Unused food points/ })).toBeVisible();
+    },
+  },
+  {
+    name: 'cards-sheet-results',
+    open: async (page) => {
+      await cardsScore(page, SHEET);
+      await page.getByRole('button', { name: 'Start' }).click();
+      await page.getByRole('spinbutton', { name: 'Eggs' }).fill('4');
+      await page.getByRole('list', { name: 'Players' }).getByRole('button').last().click();
+      await page.getByRole('button', { name: 'See results' }).click();
+      await expect(page.getByRole('table', { name: 'Scores by category' })).toBeVisible();
+    },
+  },
+  { name: 'cards-teams', open: (page) => cardsScore(page, TEAMS) },
 ]);
 
 /**
