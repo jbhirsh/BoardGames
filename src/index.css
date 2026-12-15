@@ -54,6 +54,8 @@
      deeper blue, 4.0:1 on the page, 4.7:1 on --color-bg. */
   --color-cite-ring: #0066cc;
   --color-on-fill: #ffffff;
+  /* White in every theme and over every header tint, for marks on a black glass pill (the pop-up's pager): --color-on-fill turns black under a dark header's ink. */
+  --color-white: #ffffff;
   /* Opaque, for the edges a mask fades and the scrim behind a dialog. */
   --color-black: #000000;
   /* A rulebook page is paper: white in both themes. Its marks: the search's
