@@ -164,7 +164,7 @@ test('where GitHub is out of reach (a preview) the row says searching runs only 
 test('a found rulebook opens as a review with what was checked and pages to turn through', async ({ page }) => {
   await open(page, { run: PREVIEWED });
   await expect(sheet(page).getByText('Found one')).toBeVisible();
-  await sheet(page).getByRole('button', { name: 'Review' }).last().click();
+  await sheet(page).getByRole('button', { name: 'Review', exact: true }).last().click();
   const panel = page.getByRole('group', { name: `Rulebook found for ${GAME}` });
   const checks = panel.getByRole('list', { name: 'What Claude checked' }).getByRole('listitem');
   await expect(checks).toHaveCount(5);
@@ -185,7 +185,7 @@ test('Approve publishes the rulebook, Turn down only closes the review', async (
   }));
   await open(page, { run: PREVIEWED });
   const panel = page.getByRole('group', { name: `Rulebook found for ${GAME}` });
-  await sheet(page).getByRole('button', { name: 'Review' }).last().click();
+  await sheet(page).getByRole('button', { name: 'Review', exact: true }).last().click();
   const turning = nextOperation(page, 'TurnDownRulebook');
   await panel.getByRole('button', { name: 'Turn down' }).click();
   expect(await turning).toEqual({ id: ID, hash: LOST_CITIES_REVIEW.hash });
@@ -196,7 +196,7 @@ test('a review that has gone is refused in words, with the review left to read',
   const message = "Lost Cities's rulebook review isn't there any more: search again";
   await stubOperation(page, 'ApproveRulebook', () => refusal(409, 'REVIEW_GONE', message));
   await open(page, { run: PREVIEWED });
-  await sheet(page).getByRole('button', { name: 'Review' }).last().click();
+  await sheet(page).getByRole('button', { name: 'Review', exact: true }).last().click();
   const panel = page.getByRole('group', { name: `Rulebook found for ${GAME}` });
   await panel.getByRole('button', { name: 'Approve' }).click();
   await expect(sheet(page).getByRole('alert')).toHaveText(message);

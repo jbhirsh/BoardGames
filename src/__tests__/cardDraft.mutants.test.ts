@@ -8,7 +8,9 @@ import {
   DRAFT_KINDS,
   pagesOf,
   parseCards,
+  playerCounts,
   requestCards,
+  sentenceProblem,
   setupText,
   sourceProblem,
   verifyCards,
@@ -253,5 +255,101 @@ describe('a refusal', () => {
     const slow = await cardsFrom(() => Promise.reject(timeout), SRC, ['setup']).catch((e: unknown) => e);
     expect(slow).toBeInstanceOf(DraftRefused);
     expect('cause' in (slow as DraftRefused)).toBe(false);
+  });
+});
+
+describe('a quote on a page whose columns ran together', () => {
+  const page = (words: string[]) => [pagesOf(`[Page 1]\n${words.join(' ')}`)];
+  const filler = (n: number) => Array.from({ length: n }, (_, i) => `fill${'abcdefghijklmnopqrstuvwxyz'[i % 26]}`);
+  const QUOTE = 'alpha bravo charlie delta';
+  const check = (words: string[], quote = QUOTE) => sourceProblem(page(words), at(1, quote));
+  const NOT_THERE = 'its quote is not on page 1 of rulebook 1';
+
+  it('may spread over four times its own words, from the first run to the end of the last, and not one more', () => {
+    expect(check(['alpha', 'bravo', ...filler(12), 'charlie', 'delta'])).toBeNull();
+    expect(check(['alpha', 'bravo', ...filler(13), 'charlie', 'delta'])).toBe(NOT_THERE);
+    expect(check([...filler(5), 'alpha', 'bravo', ...filler(12), 'charlie', 'delta', ...filler(5)])).toBeNull();
+    expect(check([...filler(5), 'alpha', 'bravo', ...filler(13), 'charlie', 'delta', ...filler(5)])).toBe(NOT_THERE);
+  });
+
+  it('takes three runs and refuses four', () => {
+    const quote = 'alpha bravo charlie delta echo foxtrot golf hotel';
+    const runs = (n: number) => {
+      const pairs = [
+        ['alpha', 'bravo'],
+        ['charlie', 'delta'],
+        ['echo', 'foxtrot'],
+        ['golf', 'hotel'],
+      ];
+      const out: string[] = [];
+      pairs.slice(0, n).forEach((pair, i) => out.push(...pair, `gap${i}`));
+      return out;
+    };
+    expect(check([...runs(2), 'echo', 'foxtrot', 'golf', 'hotel'], quote)).toBeNull();
+    expect(check([...runs(4)], quote)).toBe(NOT_THERE);
+  });
+
+  it('reads the runs in the quote’s order, never looking back for the next one', () => {
+    expect(check(['charlie', 'delta', 'alpha', 'bravo'])).toBe(NOT_THERE);
+  });
+
+  it('takes the first of two equally long runs where the quote goes on from it', () => {
+    expect(check(['alpha', 'bravo', 'x', 'charlie', 'delta', 'alpha', 'bravo'])).toBeNull();
+  });
+});
+
+describe('a quote that is whole sentences', () => {
+  it('ends the quote itself, and not a sentence in the middle of it', () => {
+    expect(sentenceProblem('Draw two cards. Then pick one')).toBe(
+      'its quote is cut off before the end of its sentence',
+    );
+    expect(sentenceProblem('Draw two cards. Then pick one.')).toBeNull();
+    expect(sentenceProblem('Draw two cards. Then “pick one.”')).toBeNull();
+  });
+});
+
+describe('the counts a players line covers', () => {
+  it('reads a number of any length, whole', () => {
+    expect(playerCounts('10–12')).toEqual([10, 11, 12]);
+    expect(playerCounts('4')).toEqual([4]);
+    expect(playerCounts('18–25')).toEqual([18, 19, 20]);
+  });
+
+  it('has none for no line or a line with no number', () => {
+    expect(playerCounts(null)).toEqual([]);
+    expect(playerCounts('')).toEqual([]);
+    expect(playerCounts('any number')).toEqual([]);
+  });
+});
+
+describe('a setup card with no counts', () => {
+  it('says nothing of a card with no lines, and that it has no counts when it has some', () => {
+    const none = { ...SRC, players: null };
+    expect(verify({ setup: { counts: [], lines: [] } }, ['setup'], none)).toMatchObject({ unsourced: [] });
+    const withLine = verify({ setup: { counts: [], lines: [setupLine('Deal tiles.')] } }, ['setup'], none);
+    expect(reasons(withLine)).toEqual(['it names no player counts']);
+    expect(withLine.missing).toEqual(['setup']);
+  });
+});
+
+describe('a scoring rule’s counts', () => {
+  const scoring = (counts: number[] | null, kinds: DraftKind[] = ['scoring']) =>
+    verify(
+      {
+        ...(kinds.includes('setup') ? { setup: { counts: [2], lines: [setupLine('Deal tiles.')] } } : {}),
+        scoring: { rules: [{ text: 'Score coins.', counts, end: false, ...at(2, Q_COINS) }] },
+      },
+      kinds,
+    );
+  const rulesOf = (out: ReturnType<typeof verify>) =>
+    (out.cards.scoring as { rules: { counts: number[] | null }[] }).rules;
+
+  it('may be for one player or for twenty, and no fewer or more', () => {
+    expect(rulesOf(scoring([0, 1, 20, 21]))[0]!.counts).toEqual([1, 20]);
+  });
+
+  it('are held to the setup card’s counts only when that card is drafted too', () => {
+    expect(rulesOf(scoring([2, 3]))[0]!.counts).toEqual([2, 3]);
+    expect(rulesOf(scoring([2, 3], ['setup', 'scoring']))[0]!.counts).toEqual([2]);
   });
 });

@@ -325,6 +325,8 @@ describe('parseDraft', () => {
     'Read [the rules](page2) first.',
     'Read [the rules](http://x.y) first.',
     'Write to fan@example.com with questions.',
+    'Write to fan@club.xx with questions.',
+    'Write to a.b+c@x-y.zz-w with questions.',
     'Ask @publisher for spares.',
     'Open javascript://alert(1) now.',
   ])('refuses a link, an address or an @name: %s', (body) => {
@@ -338,6 +340,15 @@ describe('parseDraft', () => {
     (body) => {
       expect(parseDraft(JSON.stringify({ sections: [{ heading: 'H', body }] }))).toEqual({
         refused: "section 1's body holds markup",
+      });
+    },
+  );
+
+  it.each(['Write to fan@clubxx with questions.', 'Ask fan @ club.xx for spares.', 'See sub.example.zz for more.'])(
+    'keeps what only looks like an address: %s',
+    (body) => {
+      expect(parseDraft(JSON.stringify({ sections: [{ heading: 'H', body }] }))).toMatchObject({
+        sections: [{ heading: 'H', body }],
       });
     },
   );

@@ -790,7 +790,7 @@ test('a found rulebook has Approve and Turn down a thumb’s height each, side b
   }));
   await stubOperation(page, 'RulebookReview', () => ({ rulebookReview: LOST_CITIES_REVIEW }));
   const edit = await writeUpOwner(page, (sections) => ({ publishWriteUp: sections }));
-  await edit.getByRole('button', { name: 'Review' }).click();
+  await edit.getByRole('button', { name: 'Review', exact: true }).click();
   const panel = page.getByRole('group', { name: 'Rulebook found for Lost Cities' });
   const approve = panel.getByRole('button', { name: 'Approve' });
   const turnDown = panel.getByRole('button', { name: 'Turn down' });
@@ -905,7 +905,7 @@ test('the owner starts a poll from a sheet, and a friend ticks, adds a game and 
     return { addPollGame: current() };
   });
 
-  // The owner: the pill beside the heading opens a sheet whose two buttons are equal halves, 44px each way.
+  // The owner: the pill beside the heading opens a sheet whose two buttons are equal halves, 32px tall and 44px to tap.
   await page.goto('/?d=60');
   const pill = page.getByRole('button', { name: 'Poll', exact: true });
   await takesTaps44([pill]);
@@ -917,7 +917,8 @@ test('the owner starts a poll from a sheet, and a friend ticks, adds a game and 
   ];
   const [a, b] = [(await cancel.boundingBox())!, (await create.boundingBox())!];
   expect([Math.round(a.width), Math.round(a.height)]).toEqual([Math.round(b.width), Math.round(b.height)]);
-  expect(Math.round(a.height)).toBe(44);
+  expect(Math.round(a.height)).toBe(32);
+  await takesTaps44([cancel, create]);
   await create.click();
   await expect(page).toHaveURL(/\/poll\/0123456789abcdef$/);
   expect(created).toMatchObject({ title: 'Game night' });
