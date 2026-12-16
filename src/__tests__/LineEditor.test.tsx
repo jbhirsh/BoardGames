@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import LineEditor from '../components/LineEditor';
 import { rowsOf, type EditKind, type Row } from '../utils/cardEdit';
@@ -228,6 +228,21 @@ describe('LineEditor', () => {
       expect(onChange).toHaveBeenCalledWith(['r2', 'r1', 'r3']);
       expect(screen.getByRole('textbox', { name: 'Rule 1' })).toHaveValue('Two');
       for (const li of lines()) lacks(li, 'opacity-70', 'bg-bg2', ABOVE, BELOW);
+    });
+
+    it('drops where the last move was even when the drop comes before that move has rendered', () => {
+      render(scoring());
+      layOut();
+      const h = handle(1);
+      h.setPointerCapture = vi.fn();
+      // One batch: React has not rendered the press or the move when the next event arrives, as in a slow browser.
+      act(() => {
+        fireEvent.pointerDown(h, { pointerId: 7, clientY: 0 });
+        fireEvent.pointerMove(h, { pointerId: 7, clientY: 130 });
+        fireEvent.pointerUp(h, { pointerId: 7 });
+      });
+      expect(onChange).toHaveBeenCalledWith(['r2', 'r1', 'r3']);
+      expect(screen.getByRole('textbox', { name: 'Rule 1' })).toHaveValue('Two');
     });
 
     it('moves nothing for a tap, and lets go of a cancelled drag', () => {
