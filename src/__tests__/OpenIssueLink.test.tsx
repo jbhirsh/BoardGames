@@ -17,7 +17,8 @@ describe('OpenIssueLink', () => {
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     expect(marks(link)).toHaveLength(2);
     expect(link.firstElementChild).toBe(marks(link)[0]);
-    expect(link.lastElementChild).toBe(marks(link)[1]);
+    expect(link.lastElementChild?.firstElementChild).toBe(marks(link)[1]);
+    expect(link.lastElementChild).toHaveClass('mr-[-3.25px]');
     expect(marks(link)[0]).toHaveAttribute('viewBox', '0 0 16 16');
   });
 
