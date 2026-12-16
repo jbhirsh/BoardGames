@@ -202,3 +202,48 @@ describe('the Score Calculator part', () => {
     expect(link.getAttribute('href')).toContain('Scores+multiply+per+color');
   });
 });
+
+describe('the pickers the parts have in the app', () => {
+  const COUNTED = {
+    counts: [2, 3],
+    levels: true,
+    lines: [
+      { id: 'a', text: ['Everyone'], counts: null, level: null, starts: false, ...SRC },
+      { id: 'b', text: ['Two only'], counts: [2], level: null, starts: false, ...SRC },
+      { id: 'c', text: ['Three only'], counts: [3], level: null, starts: false, ...SRC },
+      { id: 'd', text: ['Beginners'], counts: null, level: 'new', starts: false, ...SRC },
+      { id: 'e', text: ['Veterans'], counts: null, level: 'experienced', starts: false, ...SRC },
+    ],
+  };
+
+  it('picks the player count and the level for the setup lines', () => {
+    const sheet = review([owner('setup', 'draft', COUNTED)]);
+    open(sheet, 'Setup');
+    const setup = part(sheet, 'Setup');
+    expect(within(setup).getByText('Two only')).toBeVisible();
+    expect(within(setup).queryByText('Three only')).not.toBeInTheDocument();
+    expect(within(setup).getByText('Beginners')).toBeVisible();
+    expect(within(setup).queryByText('Veterans')).not.toBeInTheDocument();
+    fireEvent.click(within(setup).getByRole('button', { name: '3' }));
+    fireEvent.click(within(setup).getByRole('button', { name: 'Experienced' }));
+    expect(within(setup).getByText('Three only')).toBeVisible();
+    expect(within(setup).queryByText('Two only')).not.toBeInTheDocument();
+    expect(within(setup).getByText('Veterans')).toBeVisible();
+    expect(within(setup).getByText('Everyone')).toBeVisible();
+  });
+
+  it('shows no picker for a setup that is the same at every count', () => {
+    const sheet = review([owner('setup', 'draft', { ...SETUP, counts: [2] })]);
+    open(sheet, 'Setup');
+    expect(within(part(sheet, 'Setup')).queryByRole('group', { name: 'Players' })).not.toBeInTheDocument();
+  });
+
+  it('shows the players step above the Scoring Rules, as the app does', () => {
+    const sheet = review([owner('scoring', 'draft', SCORING)]);
+    open(sheet, 'Scoring Rules');
+    const rules = part(sheet, 'Scoring Rules');
+    fireEvent.click(within(rules).getByRole('button', { name: 'Add player' }));
+    fireEvent.click(within(rules).getByRole('button', { name: 'Start' }));
+    expect(within(rules).getByText(/scoring starts here/)).toBeVisible();
+  });
+});

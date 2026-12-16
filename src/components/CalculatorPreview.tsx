@@ -12,7 +12,7 @@ const SEATS = { min: 2, max: 4 };
 /**
  * A card's Score Calculator drawn live in the review sheet (#517): the real
  * pad for its type (a scoreboard, a score sheet, two teams), with sample
- * players, in a box of its own height that scrolls. It plays in memory
+ * players. It plays in memory
  * (StorageContext), so it never reads or writes the game saved for the
  * page, and a team pad's `preview` leaves the table's sound and its own
  * Scoring Rules out. It has no Scoring Rules of its own: the review sheet
@@ -22,11 +22,7 @@ export default function CalculatorPreview({ card, name }: { card: PlayableCalcul
   const memory = useMemo(() => createMemoryStorage(), []);
   return (
     <StorageContext.Provider value={memory}>
-      <div
-        role="group"
-        aria-label="Live preview"
-        className="max-h-96 overflow-y-auto overscroll-contain rounded-control border border-border bg-bg p-3"
-      >
+      <div role="group" aria-label="Live preview" className="rounded-control border border-border bg-bg p-3">
         {card.type === 'scoreboard' && <ScoreboardPad slug="preview" rules={card} seats={SEATS} ruleLines={[]} />}
         {card.type === 'sheet' && <SheetPad slug="preview" rules={card} seats={SEATS} ruleLines={[]} />}
         {card.type === 'teams' && <TeamPad game="preview" stored={teamRulesOf(card, name, [])} preview />}

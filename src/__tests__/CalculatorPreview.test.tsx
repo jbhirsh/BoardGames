@@ -43,10 +43,10 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe('CalculatorPreview', () => {
-  it('is a group of its own, bounded in height and scrolling, holding the pad', () => {
+  it('is a group of its own, holding the pad, with no scroll box of its own', () => {
     show(BOARD);
     const box = screen.getByRole('group', { name: 'Live preview' });
-    expect(box).toHaveClass('max-h-96', 'overflow-y-auto', 'rounded-control');
+    expect(box).toHaveClass('rounded-control');
     expect(within(box).getByRole('button', { name: 'Start' })).toBeInTheDocument();
   });
 

@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import { discardCard, saveCard, type OwnerCard } from '../client/gameCardsApi';
 import {
   ruleLinesOf,
@@ -15,6 +15,8 @@ import CalculatorPreview from './CalculatorPreview';
 import { statusAlert, statusCheck, statusDiamond, statusDot } from './editRowParts';
 import { ChevronIcon, CheckIcon } from './Icons';
 import Notice from './Notice';
+import PlayersSetup from './PlayersSetup';
+import Segmented from './Segmented';
 import SheetFrame from './SheetFrame';
 import StatusLine from './StatusLine';
 import { tapTargetClass } from './sharedClasses';
@@ -66,51 +68,99 @@ function Marked({ text }: { text: string }) {
 }
 
 function SetupBody({ card }: { card: SetupCardJson }) {
+  // The picker the setup card has in the app: the player count, and New players or Experienced where a line differs.
+  const counts = useMemo(() => [...card.counts].sort((x, y) => x - y), [card.counts]);
+  const [players, setPlayers] = useState(counts[0]!);
+  const [experienced, setExperienced] = useState(false);
+  const shown = card.lines.filter(
+    (l) =>
+      (l.counts === null || l.counts.includes(players)) &&
+      (l.level === null || (l.level === 'experienced') === experienced),
+  );
   return (
-    <ul>
-      {card.lines.map((l) => (
-        <li key={l.id} className={lineClass}>
-          <span className="min-w-0 flex-1">
-            {l.text.map((t, i) =>
-              typeof t === 'string' ? (
-                t
-              ) : (
-                <b key={i} className="font-semibold text-blue">
-                  {t.n}
-                </b>
-              ),
-            )}
-            {(l.counts || l.level) && (
-              <span className={noteClass}>
-                {[
-                  l.counts && `${l.counts.join(', ')} players`,
-                  l.level === 'new' ? 'New players' : l.level && 'Experienced',
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </span>
-            )}
-          </span>
-          <Chip page={l.page} />
-        </li>
-      ))}
-    </ul>
+    <>
+      {(counts.length > 1 || card.levels) && (
+        <div className="flex flex-col gap-2 px-4 py-3">
+          {counts.length > 1 && (
+            <Segmented
+              fill
+              label="Players"
+              value={String(players)}
+              onChange={(k) => setPlayers(Number(k))}
+              items={counts.map((n) => ({ key: String(n), label: n }))}
+            />
+          )}
+          {card.levels && (
+            <Segmented
+              fill
+              label="Setup for"
+              value={experienced ? 'experienced' : 'new'}
+              onChange={(v) => setExperienced(v === 'experienced')}
+              items={[
+                { key: 'new', label: 'New players' },
+                { key: 'experienced', label: 'Experienced' },
+              ]}
+            />
+          )}
+        </div>
+      )}
+      <ul>
+        {shown.map((l) => (
+          <li key={l.id} className={lineClass}>
+            <span className="min-w-0 flex-1">
+              {l.text.map((t, i) =>
+                typeof t === 'string' ? (
+                  t
+                ) : (
+                  <b key={i} className="font-semibold text-blue">
+                    {t.n}
+                  </b>
+                ),
+              )}
+            </span>
+            <Chip page={l.page} />
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** The step before the rules in the app: the players' names and Start, with the rules under it. */
+function PlayersStep() {
+  const [names, setNames] = useState(['Player 1', 'Player 2']);
+  const [started, setStarted] = useState(false);
+  return (
+    <div className="flex flex-col gap-3 px-4 py-3">
+      <PlayersSetup
+        names={names}
+        setNames={(update) => setNames(update)}
+        seats={{ min: 2, max: 4 }}
+        onAdd={() => setNames((n) => [...n, `Player ${n.length + 1}`])}
+        onRemove={(i) => setNames((n) => n.filter((_, j) => j !== i))}
+        onStart={() => setStarted(true)}
+      />
+      {started && <p className={hintClass}>In the app, scoring starts here. This preview keeps nothing.</p>}
+    </div>
   );
 }
 
 function ScoringBody({ card }: { card: ScoringJson }) {
   return (
-    <ul>
-      {card.rules.map((r) => (
-        <li key={r.id} className={lineClass}>
-          <span className="min-w-0 flex-1">
-            <Marked text={r.text} />
-            {r.end && <span className={noteClass}>When the game ends</span>}
-          </span>
-          <Chip page={r.page} />
-        </li>
-      ))}
-    </ul>
+    <>
+      <PlayersStep />
+      <ul>
+        {card.rules.map((r) => (
+          <li key={r.id} className={lineClass}>
+            <span className="min-w-0 flex-1">
+              <Marked text={r.text} />
+              {r.end && <span className={noteClass}>When the game ends</span>}
+            </span>
+            <Chip page={r.page} />
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -292,7 +342,7 @@ export default function ReviewCardsSheet({
           <p className={introClass}>Approved. Visitors see these.</p>
         )}
         {error && <Notice tone="error">{error}</Notice>}
-        <div className="divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface">
+        <div className="shrink-0 divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface">
           {PARTS.map((kind) => {
             const part = byKind.get(kind);
             const left = unsourced.filter((u) => u.kind === kind);
