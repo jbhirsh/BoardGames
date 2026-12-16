@@ -74,6 +74,15 @@ export default function LineEditor({
   const word = WORD[kind];
   /** The line being dragged and the index it would land at. */
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
+  /**
+   * The same drag, read by the handlers: a pointer move's render can land after the next event
+   * (React renders a move at its own pace), so a drop must not trust what the last render saw.
+   */
+  const dragging = useRef<{ from: number; to: number } | null>(null);
+  const track = (next: { from: number; to: number } | null) => {
+    dragging.current = next;
+    setDrag(next);
+  };
   /** The handle of a line moved by keyboard, which takes focus back once the line has moved. */
   const [keep, setKeep] = useState<HTMLButtonElement | null>(null);
   useLayoutEffect(() => {
@@ -86,7 +95,7 @@ export default function LineEditor({
       return box.top + box.height / 2;
     });
     const to = dropIndex(centers, from, e.clientY);
-    setDrag({ from, to });
+    track({ from, to });
     // Near the sheet's top or bottom edge the list scrolls under the pointer.
     const scroller = e.currentTarget.closest('[data-sheet-scroll]');
     if (scroller) {
@@ -97,7 +106,7 @@ export default function LineEditor({
   };
   const drop = ({ from, to }: { from: number; to: number }) => {
     if (to !== from) onChange(moveRow(rows, from, to));
-    setDrag(null);
+    track(null);
   };
   const press = (e: KeyboardEvent<HTMLButtonElement>, at: number) => {
     const to = e.key === 'ArrowUp' ? at - 1 : e.key === 'ArrowDown' ? at + 1 : at;
@@ -135,11 +144,11 @@ export default function LineEditor({
                 onBlur={() => setKeep(null)}
                 onPointerDown={(e) => {
                   e.currentTarget.setPointerCapture(e.pointerId);
-                  setDrag({ from: i, to: i });
+                  track({ from: i, to: i });
                 }}
-                onPointerMove={(e) => drag?.from === i && move(e, i)}
-                onPointerUp={() => drag?.from === i && drop(drag)}
-                onPointerCancel={() => setDrag(null)}
+                onPointerMove={(e) => dragging.current?.from === i && move(e, i)}
+                onPointerUp={() => dragging.current?.from === i && drop(dragging.current)}
+                onPointerCancel={() => track(null)}
                 className={`flex size-6 flex-none cursor-grab touch-none items-center justify-center rounded-md text-text3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue active:cursor-grabbing ${tapTargetClass}`}
               >
                 {grip}
