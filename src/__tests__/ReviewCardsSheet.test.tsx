@@ -207,6 +207,19 @@ describe('the Score Calculator part', () => {
   });
 });
 
+describe('the rulebook quote under each line', () => {
+  it('shows the words the server found, in italics, under a setup step and a scoring rule', () => {
+    const sheet = review([owner('setup', 'draft', SETUP), owner('scoring', 'draft', SCORING)]);
+    open(sheet, 'Setup');
+    open(sheet, 'Scoring Rules');
+    for (const name of ['Setup', 'Scoring Rules']) {
+      const quote = within(part(sheet, name)).getByText(SRC.quote);
+      expect(quote.tagName).toBe('Q');
+      expect(quote).toHaveClass('italic');
+    }
+  });
+});
+
 describe('the pickers the parts have in the app', () => {
   const COUNTED = {
     counts: [2, 3],

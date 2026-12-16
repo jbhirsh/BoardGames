@@ -40,6 +40,8 @@ const chipClass =
   'inline-flex h-6 w-22 flex-none items-center justify-center gap-1 rounded-control bg-blue-bg text-[12px] font-semibold text-blue [&_svg]:size-3 [&_svg]:fill-none [&_svg]:stroke-current [&_svg]:stroke-2 [&_svg]:text-ok-fg';
 /** A line of a part, on the 4px scale: 12px above and below its 20px line (and its 16px note). */
 const lineClass = 'flex items-center gap-3 border-t border-border px-4 py-3 text-[14px] leading-5 text-text';
+/** The rulebook's own words under a line, in italics so a quote reads as one. */
+const quoteClass = 'mt-1 block border-l-2 border-border2 pl-2 text-[12px] leading-4 text-text2 italic';
 const noteClass = 'block text-[12px] leading-4 text-text2';
 const introClass = 'flex items-center gap-1.5 text-[14px] leading-5 text-text2';
 const buttonClass =
@@ -114,6 +116,7 @@ function SetupBody({ card }: { card: SetupCardJson }) {
                   t.n
                 ),
               )}
+              <q className={quoteClass}>{l.quote}</q>
             </span>
             <Chip page={l.page} />
           </li>
@@ -152,6 +155,7 @@ function ScoringBody({ card }: { card: ScoringJson }) {
             <span className="min-w-0 flex-1">
               {plainRule(r.text)}
               {r.end && <span className={noteClass}>When the game ends</span>}
+              <q className={quoteClass}>{r.quote}</q>
             </span>
             <Chip page={r.page} />
           </li>
