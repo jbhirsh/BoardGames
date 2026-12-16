@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type Anthropic from '@anthropic-ai/sdk';
 import { CARD_KINDS } from '../../api/_db/schema';
 import {
+  cardBlocks,
   cardPrompt,
   type AskCards,
   cardSchema,
@@ -204,9 +205,23 @@ describe('the prompt and the request', () => {
     expect(body).toMatchObject({
       model: 'claude-haiku-5-5',
       output_config: { effort: 'low', format: { type: 'json_schema' } },
-      messages: [{ role: 'user', content: cardPrompt(SRC, ['scoring']) }],
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: cardBlocks(SRC, ['scoring'])[0], cache_control: { type: 'ephemeral' } },
+            { type: 'text', text: cardBlocks(SRC, ['scoring'])[1] },
+          ],
+        },
+      ],
     });
     expect(options).toEqual({ timeout: 1234 });
+  });
+  it('caches the game and its rulebooks, so another part of the same game reads them back', () => {
+    const [shared, ask] = cardBlocks(SRC, ['setup']);
+    expect(cardBlocks(SRC, ['scoring', 'calculator'])[0]).toBe(shared);
+    expect(shared).toContain('<rulebook n="1"');
+    expect(ask).toBe(`Fill in: setup, for ${SRC.name}.`);
   });
   it('sends nothing, and fails as a timeout, with under a millisecond left', async () => {
     const create = vi.fn();
