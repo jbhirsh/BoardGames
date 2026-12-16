@@ -590,6 +590,17 @@ test('the pencil on a deck’s card opens the cards of the game it shows, not th
   await expect(page.getByRole('dialog')).toBeVisible();
 });
 
+test('on a grid card the owner’s pencil never covers the art pager’s arrows', async ({ page }) => {
+  await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
+  await stubOperation(page, 'PendingSuggestions', () => ({ pendingSuggestions: [] }));
+  await page.goto('/?v=grid&q=card%20deck');
+  const next = page.getByRole('button', { name: 'Next: Euchre' });
+  const box = (await next.boundingBox())!;
+  // A real click on the arrow's centre, as a mouse does it.
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.getByRole('button', { name: 'Edit Euchre' })).toBeVisible();
+});
+
 test('the pop-up has the owner’s pencil, and a visitor sees none', async ({ page }) => {
   await page.goto('/?v=grid');
   await page.getByRole('img', { name: 'Azul box art' }).click();
