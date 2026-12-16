@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { generateCards, loadCards, type Generated, type OwnerCard } from '../client/gameCardsApi';
 import { CARD_KINDS, type CardKind } from '../data/gameCards';
 import { codeHasPart } from '../data/codeCards';
+import { useGames } from '../context/useGames';
 import { customOf, missingKinds, rowState } from '../utils/cardsRow';
 import { customCalculatorIssueUrl } from '../utils/toolIdeaIssue';
 import type { EditTarget } from '../utils/editTarget';
@@ -13,6 +14,7 @@ import {
   pillClass,
   rowClass,
   sparkle,
+  statusAlert,
   statusCheck,
   statusDiamond,
   statusDot,
@@ -72,17 +74,14 @@ export default function CardsRow({ target }: { target: EditTarget }) {
     // The answer holds the parts it saved and any approved one it kept: read them all as they stand.
     const now = await loadCards(target.id);
     setGenerating(false);
-    const { kept, notStored, unsourced } = result.data;
+    const { kept, unsourced } = result.data;
     setLeft(unsourced);
-    const said = [
-      notStored.length > 0 && `Nothing sourced for ${notStored.join(', ')}.`,
-      kept.length > 0 && `Kept the approved ${kept.join(', ')}.`,
-    ].filter(Boolean);
-    setNote(said.join(' '));
+    setNote(kept.length > 0 ? `Kept the approved ${kept.join(', ')}.` : '');
     setCards(now.ok ? now.data : result.data.cards);
     if (result.data.cards.some((card) => card.status === 'draft')) setReviewing(true);
   };
 
+  const { reload } = useGames();
   const parts = cards ?? [];
   const inCode = CARD_KINDS.some((k) => codeHasPart(target.id, k));
   const state = rowState(parts);
@@ -90,16 +89,23 @@ export default function CardsRow({ target }: { target: EditTarget }) {
   // What Generate would ask Claude for: every part when none exists, else only the parts with no card, so it never
   // replaces a draft under review and never runs (or says Regenerate) when every part is approved.
   const missing = missingKinds(parts);
+  // Parts with no card and none in code: the row can't say Created while one of these is missing.
+  const unwritten = missing.filter((k) => !codeHasPart(target.id, k));
   let icon: ReactNode = null;
   let status = 'Not drafted';
   if (generating) status = 'Drafting…';
   else if (cards === null && error === null) status = 'Reading…';
+  else if (state !== 'custom' && state !== 'none' && unwritten.length > 0)
+    [icon, status] = [
+      statusAlert,
+      `${state === 'draft' ? 'Draft: ' : ''}${CARD_KINDS.length - unwritten.length} of ${CARD_KINDS.length} parts written`,
+    ];
   else if (state === 'draft') [icon, status] = [statusDot, 'Draft ready to review'];
   else if (state === 'custom') [icon, status] = [statusDiamond, 'Needs custom score'];
   else if (state === 'approved') [icon, status] = [statusCheck, 'Created'];
   else if (inCode) [icon, status] = [statusCheck, 'Written in code'];
   const stateLine = <StatusLine icon={icon}>{status}</StatusLine>;
-  const opens = (state !== 'none' || inCode) && !generating;
+  const opens = cards !== null && !generating;
 
   return (
     <>
@@ -172,7 +178,13 @@ export default function CardsRow({ target }: { target: EditTarget }) {
           name={target.name}
           cards={parts}
           unsourced={left}
-          onChange={setCards}
+          generating={generating}
+          onGenerate={(kind) => void run([kind])}
+          onChange={(next) => {
+            setCards(next);
+            // The game's page behind the sheet reads these cards from the games query.
+            reload();
+          }}
           onClose={() => setReviewing(false)}
         />
       )}

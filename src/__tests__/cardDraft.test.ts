@@ -301,7 +301,17 @@ describe('verifyCards: the setup card', () => {
   it('has no card when no line survives or no count is given', () => {
     const none = { ...SETUP, lines: [{ ...SETUP.lines[0], page: 2 }] };
     expect(verify({ setup: none }, ['setup'])).toMatchObject({ cards: {}, missing: ['setup'] });
-    expect(verify({ setup: { ...SETUP, counts: [0, 99] } }, ['setup']).missing).toEqual(['setup']);
+    const noPlayers = { ...SRC, players: null };
+    const bad = verify({ setup: { ...SETUP, counts: [0, 99] } }, ['setup'], noPlayers);
+    expect(bad.missing).toEqual(['setup']);
+    expect(bad.unsourced).toContainEqual({ kind: 'setup', text: 'Setup card', reason: 'it names no player counts' });
+  });
+
+  it('takes the counts from the game’s players line when the rulebook names none', () => {
+    const counts = (src: WriteUpSource) =>
+      (verify({ setup: { ...SETUP, counts: [] } }, ['setup'], src).cards.setup as { counts: number[] }).counts;
+    expect(counts(SRC)).toEqual([2, 3, 4]);
+    expect(counts({ ...SRC, players: '4' })).toEqual([4]);
   });
 });
 

@@ -63,11 +63,9 @@ test('Generate drafts the cards, opens the review sheet, and the row then says a
   // The drafts are the review sheet's, folded to a name and one line each.
   await expect(review(page)).toBeVisible();
   await expect(review(page).getByText('Draft. Only you see it until you approve.')).toBeVisible();
-  await expect(review(page).getByRole('button', { name: /^Setup/ })).toContainText(
-    'Written: 3 steps, all quotes found',
-  );
+  await expect(review(page).getByRole('button', { name: /^Setup/ })).toContainText('Draft: 3 steps, all quotes found');
   await expect(review(page).getByRole('button', { name: /^Scoring Rules/ })).toContainText(
-    'Written: 2 rules, 1 quote not found',
+    'Draft: 2 rules, 1 quote not found',
   );
   await expect(review(page).getByRole('button', { name: /^Score Calculator/ })).toContainText(
     'Score sheet, 2 categories',
@@ -208,7 +206,7 @@ test('Discard of an approved part asks first, and keeps it on No', async ({ page
     .getByRole('button', { name: /^Setup/ })
     .click();
   await review(page).getByRole('button', { name: 'Discard setup' }).click();
-  const ask = page.getByRole('dialog', { name: 'Discard the approved setup?' });
+  const ask = page.getByRole('dialog', { name: 'Discard Setup?' });
   await expect(ask).toBeVisible();
   await ask.getByRole('button', { name: 'Cancel' }).click();
   await expect(ask).toBeHidden();
@@ -216,7 +214,7 @@ test('Discard of an approved part asks first, and keeps it on No', async ({ page
   const discarding = nextOperation(page, 'DiscardGameCard');
   await review(page).getByRole('button', { name: 'Discard setup' }).click();
   await page
-    .getByRole('dialog', { name: 'Discard the approved setup?' })
+    .getByRole('dialog', { name: 'Discard Setup?' })
     .getByRole('button', { name: 'Discard', exact: true })
     .click();
   expect(await discarding).toEqual({ id: ID, kind: 'setup' });

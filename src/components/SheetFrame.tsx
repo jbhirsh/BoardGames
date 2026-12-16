@@ -120,7 +120,7 @@ export default function SheetFrame({
             {title !== undefined && (
               <div
                 data-sheet-grab
-                className={`flex flex-none items-center justify-between gap-3 px-5 ${centered ? 'min-h-13.25 pt-2.25 pb-1' : 'min-h-12 py-1'}`}
+                className={`flex flex-none items-center justify-between gap-3 px-5 ${centered ? 'min-h-13.25 pt-2.25 pb-1' : 'min-h-12 py-1 sm:min-h-13 sm:pt-2'}`}
               >
                 <h3 id={titleId} className="text-[22px] leading-[1.2] font-bold text-dark">
                   {title}

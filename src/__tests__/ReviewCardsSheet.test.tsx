@@ -78,6 +78,7 @@ function review(
   cards: OwnerCard[],
   unsourced: { kind: string; text: string; reason: string }[] = [],
   gameId = 'azul-test',
+  extra: { generating?: boolean; onGenerate?: (kind: string) => void } = {},
 ) {
   render(
     <MemoryRouter>
@@ -86,6 +87,8 @@ function review(
         name="Azul"
         cards={cards}
         unsourced={unsourced}
+        generating={extra.generating ?? false}
+        onGenerate={extra.onGenerate ?? vi.fn()}
         onChange={vi.fn()}
         onClose={vi.fn()}
       />
@@ -95,25 +98,32 @@ function review(
 }
 const part = (sheet: HTMLElement, name: string) => within(sheet).getByRole('region', { name });
 const open = (sheet: HTMLElement, name: string) =>
-  fireEvent.click(within(part(sheet, name)).getByRole('button', { name: new RegExp(name) }));
+  fireEvent.click(within(part(sheet, name)).getByRole('button', { name: new RegExp(`^${name}`) }));
 
 describe('what each part says under its name', () => {
   it('says the setup and the rules were written, with every quote found', () => {
     const sheet = review(all(BOARD));
-    expect(within(part(sheet, 'Setup')).getByText('Written: 1 step, all quotes found')).toBeInTheDocument();
-    expect(within(part(sheet, 'Scoring Rules')).getByText('Written: 1 rule, all quotes found')).toBeInTheDocument();
+    expect(within(part(sheet, 'Setup')).getByText('Draft: 1 step, all quotes found')).toBeInTheDocument();
+    expect(within(part(sheet, 'Scoring Rules')).getByText('Draft: 1 rule, all quotes found')).toBeInTheDocument();
     expect(
-      within(part(sheet, 'Score Calculator')).getByText('Written: Scoreboard, a total over rounds'),
+      within(part(sheet, 'Score Calculator')).getByText('Draft: Scoreboard, a total over rounds'),
     ).toBeInTheDocument();
   });
 
-  it('colors the written lines green with a check', () => {
+  it('marks a draft amber with a dot', () => {
     const sheet = review(all(BOARD));
-    const written = within(part(sheet, 'Setup')).getByText('Written: 1 step, all quotes found').closest('span.flex')!;
-    expect(written).toHaveClass('text-ok-fg');
-    expect(written.firstElementChild).toHaveClass('text-ok-fg');
-    const calculator = within(part(sheet, 'Score Calculator')).getByText('Written: Scoreboard, a total over rounds');
-    expect(calculator.closest('span.flex')).toHaveClass('text-ok-fg');
+    const draft = within(part(sheet, 'Setup')).getByText('Draft: 1 step, all quotes found').closest('span.flex')!;
+    expect(draft).toHaveClass('text-warn-fg');
+    expect(draft.firstElementChild).toHaveClass('bg-warn-fg', 'rounded-full');
+  });
+
+  it('marks an approved part green with a check', () => {
+    const done = review(all(BOARD, 'approved'));
+    const approved = within(part(done, 'Score Calculator'))
+      .getByText('Approved: Scoreboard, a total over rounds')
+      .closest('span.flex')!;
+    expect(approved).toHaveClass('text-ok-fg');
+    expect(approved.firstElementChild).toHaveClass('text-ok-fg');
   });
 
   it('does not make the line a live region inside the button that opens the part', () => {
@@ -123,9 +133,9 @@ describe('what each part says under its name', () => {
 
   it('says in amber how many lines were left out when the quote was not found, and lists them', () => {
     const sheet = review(all(BOARD), [{ kind: 'scoring', text: 'The game ends after a row', reason: 'no quote' }]);
-    const line = within(part(sheet, 'Scoring Rules')).getByText('Written: 1 rule, 1 quote not found');
+    const line = within(part(sheet, 'Scoring Rules')).getByText('Draft: 1 rule, 1 quote not found');
     expect(line.closest('span.flex')).toHaveClass('text-warn-fg');
-    expect(within(part(sheet, 'Setup')).getByText('Written: 1 step, all quotes found')).toBeInTheDocument();
+    expect(within(part(sheet, 'Setup')).getByText('Draft: 1 step, all quotes found')).toBeInTheDocument();
     open(sheet, 'Scoring Rules');
     expect(within(sheet).getByText(/Left out, quote not found on its page: The game ends after a row/)).toBeVisible();
   });
@@ -135,7 +145,7 @@ describe('what each part says under its name', () => {
     const rules = part(sheet, 'Scoring Rules');
     const line = within(rules).getByText('Not written');
     expect(line.closest('span.flex')).toHaveClass('text-warn-fg');
-    expect(within(rules).getByRole('button', { name: /Scoring Rules/ })).toBeDisabled();
+    expect(within(rules).getByRole('button', { name: /^Scoring Rules/ })).toBeDisabled();
   });
 
   it('says a part the page cannot read is not written, and offers only Discard', () => {
@@ -147,7 +157,7 @@ describe('what each part says under its name', () => {
 
   it('says Approved for an approved part, still green', () => {
     const sheet = review(all(BOARD, 'approved'));
-    const line = within(part(sheet, 'Setup')).getByText('Approved: 1 step');
+    const line = within(part(sheet, 'Setup')).getByText('Approved: 1 step, all quotes found');
     expect(line.closest('span.flex')).toHaveClass('text-ok-fg');
     expect(
       within(part(sheet, 'Score Calculator')).getByText('Approved: Scoreboard, a total over rounds'),
@@ -244,6 +254,17 @@ describe('saying what happened', () => {
     await waitFor(() =>
       expect(within(sheet).getByText('Saved. Visitors now see Setup, Scoring Rules, Score Calculator.')).toBeVisible(),
     );
+  });
+
+  it('folds a part shut once it is approved', async () => {
+    api.saveCard.mockReset();
+    api.saveCard.mockResolvedValue({ ok: true, data: owner('setup', 'approved', SETUP) });
+    const sheet = review(all(BOARD));
+    open(sheet, 'Setup');
+    const header = within(part(sheet, 'Setup')).getByRole('button', { name: /^Setup/ });
+    expect(header).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Approve setup' }));
+    await waitFor(() => expect(header).toHaveAttribute('aria-expanded', 'false'));
   });
 
   it('says only what was saved before a refusal, and the refusal', async () => {
@@ -455,7 +476,26 @@ describe('a part the game already has in code', () => {
 
   it('leaves a part with no code and no card closed and empty', () => {
     const sheet = review([owner('setup', 'draft', SETUP)], [], 'azul-test');
-    expect(within(part(sheet, 'Scoring Rules')).getByRole('button')).toBeDisabled();
+    expect(within(part(sheet, 'Scoring Rules')).getByRole('button', { name: /^Scoring Rules/ })).toBeDisabled();
+  });
+});
+
+describe('a part with no card', () => {
+  const without = [owner('setup', 'approved', SETUP), owner('scoring', 'approved', SCORING)];
+
+  it('offers Generate for just that part, and nowhere else', () => {
+    const onGenerate = vi.fn();
+    const sheet = review(without, [], 'azul-test', { onGenerate });
+    expect(within(sheet).getAllByRole('button', { name: /^Generate/ })).toHaveLength(1);
+    fireEvent.click(within(part(sheet, 'Score Calculator')).getByRole('button', { name: 'Generate Score Calculator' }));
+    expect(onGenerate).toHaveBeenCalledWith('calculator');
+  });
+
+  it('is disabled and says Drafting while Claude writes', () => {
+    const sheet = review(without, [], 'azul-test', { generating: true });
+    const button = within(sheet).getByRole('button', { name: 'Generate Score Calculator' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveTextContent('Drafting…');
   });
 });
 
@@ -477,6 +517,8 @@ function reviewWith(
         name="Azul"
         cards={next}
         unsourced={options.unsourced ?? []}
+        generating={false}
+        onGenerate={vi.fn()}
         onChange={options.onChange ?? vi.fn()}
         onClose={options.onClose ?? vi.fn()}
       />
@@ -683,14 +725,10 @@ describe('what the calculator is given from the other parts', () => {
     expect(within(part(dialog, 'Score Calculator')).getByText(/Number of players, 2 to 6/)).toBeVisible();
   });
 
-  it('shows the Scoring Rules under a note, and none without a scoring card', () => {
+  it('does not repeat the Scoring Rules under a note: they have their own part', () => {
     const { dialog } = reviewWith([owner('scoring', 'draft', SCORING), owner('calculator', 'draft', NONE)]);
     open(dialog, 'Score Calculator');
-    expect(within(part(dialog, 'Score Calculator')).getByRole('region', { name: 'Scoring rules' })).toBeVisible();
-    cleanup();
-    const bare = reviewWith([owner('calculator', 'draft', NONE)]);
-    open(bare.dialog, 'Score Calculator');
-    expect(within(part(bare.dialog, 'Score Calculator')).queryByRole('region', { name: 'Scoring rules' })).toBeNull();
+    expect(within(part(dialog, 'Score Calculator')).queryByRole('region', { name: 'Scoring rules' })).toBeNull();
   });
 });
 
@@ -805,7 +843,7 @@ describe('opening and closing a part', () => {
     const { dialog, rerender } = reviewWith(cards);
     open(dialog, 'Setup');
     rerender([cards[1]!, cards[2]!]);
-    const button = within(part(dialog, 'Setup')).getByRole('button');
+    const button = within(part(dialog, 'Setup')).getByRole('button', { name: /^Setup/ });
     expect(button).toHaveAttribute('aria-expanded', 'false');
     expect(button).toBeDisabled();
   });
@@ -820,7 +858,7 @@ describe('opening and closing a part', () => {
     const { dialog } = reviewWith(all(BOARD));
     const expanded = (name: string) =>
       within(part(dialog, name))
-        .getByRole('button', { name: new RegExp(name) })
+        .getByRole('button', { name: new RegExp(`^${name}`) })
         .getAttribute('aria-expanded');
     expect(expanded('Setup')).toBe('false');
     open(dialog, 'Setup');
@@ -833,13 +871,25 @@ describe('opening and closing a part', () => {
 
   it('shows no chevron on a part with no card and nothing in code, and one on the rest', () => {
     const { dialog } = reviewWith([owner('setup', 'draft', SETUP)]);
-    expect(within(part(dialog, 'Scoring Rules')).getByRole('button').querySelector('.row-chevron')).toBeNull();
-    expect(within(part(dialog, 'Setup')).getByRole('button').querySelector('.row-chevron')).not.toBeNull();
+    expect(
+      within(part(dialog, 'Scoring Rules'))
+        .getByRole('button', { name: /^Scoring Rules/ })
+        .querySelector('.row-chevron'),
+    ).toBeNull();
+    expect(
+      within(part(dialog, 'Setup'))
+        .getByRole('button', { name: /^Setup/ })
+        .querySelector('.row-chevron'),
+    ).not.toBeNull();
   });
 
   it('opens a code part that has no card at all', () => {
     const { dialog } = reviewWith([], { gameId: 'azul' });
-    expect(within(part(dialog, 'Setup')).getByRole('button').querySelector('.row-chevron')).not.toBeNull();
+    expect(
+      within(part(dialog, 'Setup'))
+        .getByRole('button', { name: /^Setup/ })
+        .querySelector('.row-chevron'),
+    ).not.toBeNull();
     open(dialog, 'Setup');
     expect(within(part(dialog, 'Setup')).getByRole('button', { name: /Setup/ })).toHaveAttribute(
       'aria-expanded',
@@ -940,7 +990,7 @@ describe('saving and discarding hand back the parts', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('closes the sheet once every part is discarded, counting as it goes', async () => {
+  it('counts as it discards every part, and stays open for them to be generated again', async () => {
     api.discardCard.mockReset();
     api.discardCard.mockResolvedValue({ ok: true });
     const onChange = vi.fn();
@@ -948,8 +998,8 @@ describe('saving and discarding hand back the parts', () => {
     const { dialog } = reviewWith(all(BOARD), { onChange, onClose });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Discard all' }));
     expect(await within(dialog).findByText('Discarding 1 of 3…')).toBeVisible();
-    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
-    expect(onChange).toHaveBeenCalledWith([]);
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith([]));
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('shuts the buttons while it saves, and opens them after', async () => {
@@ -1011,7 +1061,7 @@ describe('asking before an approved part is discarded', () => {
     open(dialog, 'Scoring Rules');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Discard rules' }));
     const sheet = ask();
-    expect(within(sheet).getByText('Discard the approved Scoring Rules?')).toBeVisible();
+    expect(within(sheet).getByText('Discard Scoring Rules?')).toBeVisible();
     expect(within(sheet).getByText(/Visitors stop seeing Scoring Rules as soon as it is gone/)).toBeVisible();
     expect(api.discardCard).not.toHaveBeenCalled();
     fireEvent.click(within(sheet).getByRole('button', { name: 'Discard' }));
