@@ -225,7 +225,7 @@ export const KINGDOM_LIST: readonly KingdomCardInfo[] = [
       ),
     ],
   ]),
-  card('Courtier', 'intrigue', 5, [['Any 2:'], [actions(1), buys(1), coins(3), gain('gold')]], { wide: true }),
+  card('Courtier', 'intrigue', 5, [['Up to 4:'], [actions(1), buys(1), coins(3), gain('gold')]], { wide: true }),
   card('Courtyard', 'intrigue', 2, [[cards(3)]], { note: 'Put a card on your deck' }),
   card('Diplomat', 'intrigue', 4, [
     [cards(2)],
