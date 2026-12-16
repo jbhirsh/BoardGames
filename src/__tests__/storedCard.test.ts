@@ -73,6 +73,30 @@ describe('storedCard', () => {
     expect(storedCard('scoring', { rules: [{ ...rule, counts: 'all' }] })).toHaveProperty('problem');
   });
 
+  it('accepts a line with no source at all, and refuses one with half a source', () => {
+    const NONE = { book: null, page: null, quote: null };
+    const rule = { id: 'r', text: 'A coin is **1** point.', end: false, counts: null };
+    const line = { id: 's', text: ['Shuffle.'], counts: null, level: null, starts: false };
+    const setup = (l: object) => ({ counts: [2], levels: false, lines: [l] });
+    expect(storedCard('scoring', { rules: [{ ...rule, ...NONE }] })).toEqual({
+      card: { rules: [{ ...rule, ...NONE }] },
+    });
+    expect(storedCard('setup', setup({ ...line, ...NONE }))).toEqual({ card: setup({ ...line, ...NONE }) });
+    for (const half of [
+      { ...NONE, page: 3 },
+      { ...AT, quote: null },
+      { ...AT, book: null },
+      { ...NONE, quote: 'x' },
+    ]) {
+      expect(storedCard('scoring', { rules: [{ ...rule, ...half }] }), JSON.stringify(half)).toEqual({
+        problem: 'the card is not a scoring card (rules.0.quote: its source is half given)',
+      });
+      expect(storedCard('setup', setup({ ...line, ...half })), JSON.stringify(half)).toEqual({
+        problem: 'the card is not a setup card (lines.0.quote: its source is half given)',
+      });
+    }
+  });
+
   it('refuses markup, a link or an @name in a line of a card', () => {
     for (const words of ['<b>bold</b>', 'See www.example.com', 'Ask @someone', 'mail me@x.io']) {
       expect(storedCard('scoring', { rules: [{ id: 'r', text: words, end: false, ...AT }] })).toHaveProperty('problem');

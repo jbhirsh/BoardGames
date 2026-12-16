@@ -22,10 +22,22 @@ const int = (min: number) => z.number().int().min(min).max(CARD_BOUNDS.intMax);
 const text = (max: number) => z.string().min(1).max(max);
 const source = z.object({ book: int(1), page: int(1), quote: text(QUOTE_MAX) });
 const sourced = <T extends z.ZodRawShape>(shape: T) => z.object({ ...shape, ...source.shape });
+// A setup line or a rule is cited in full, or all three of its source fields are null: a line the owner wrote
+// (the review sheet's edit mode) has no rulebook evidence, and a half-given source is never stored.
+const cited = <T extends z.ZodRawShape>(shape: T) =>
+  z.object({
+    ...shape,
+    book: int(1).nullable(),
+    page: int(1).nullable(),
+    quote: text(QUOTE_MAX).nullable(),
+  });
+const wholeSource = (l: { book: number | null; page: number | null; quote: string | null }) =>
+  (l.book === null) === (l.page === null) && (l.page === null) === (l.quote === null);
+const halfGiven = { message: 'its source is half given', path: ['quote'] };
 const counts = z.array(int(1)).max(CARD_BOUNDS.countsMax);
 const direction = z.enum(['high', 'low']);
 
-const setupLine = sourced({
+const setupLine = cited({
   id: text(ID_MAX),
   text: z
     .array(z.union([z.string(), z.object({ n: text(CARD_BOUNDS.tokenMax) })]))
@@ -34,7 +46,7 @@ const setupLine = sourced({
   counts: counts.nullable(),
   level: z.enum(['new', 'experienced']).nullable(),
   starts: z.boolean(),
-});
+}).refine(wholeSource, halfGiven);
 
 const SHAPES = {
   setup: z.object({
@@ -45,7 +57,12 @@ const SHAPES = {
   scoring: z.object({
     rules: z
       .array(
-        sourced({ id: text(ID_MAX), text: text(TEXT_MAX), counts: counts.nullable().default(null), end: z.boolean() }),
+        cited({
+          id: text(ID_MAX),
+          text: text(TEXT_MAX),
+          counts: counts.nullable().default(null),
+          end: z.boolean(),
+        }).refine(wholeSource, halfGiven),
       )
       .max(LINES_MAX),
   }),

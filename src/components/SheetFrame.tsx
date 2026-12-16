@@ -14,6 +14,8 @@ interface Props {
   aside?: ReactNode;
   /** Pinned under the scrolling body (Done, Save and the like). */
   footer?: ReactNode;
+  /** A header button beside the ✕ (Edit on the cards sheet), made with `SheetIconButton`. */
+  action?: ReactNode;
   /** `md` (480px), `lg` (640px) or `xl` (960px) from `sm` up; a phone's sheet is always full width. */
   size?: 'md' | 'lg' | 'xl';
   /** The sheet draws its own header and padding inside; only the shell, backdrop and keyboard handling are shared. */
@@ -33,6 +35,36 @@ const SIZES = { md: 'sm:max-w-120', lg: 'sm:max-w-160', xl: 'sm:max-w-240' } as 
 const panelClass =
   'relative flex max-h-[88dvh] w-full flex-col overflow-hidden border border-border bg-surface shadow-(--shadow-dialog)';
 
+/** A round 24px button for a sheet's header, with a 44px tap area; `pressed` makes it a toggle. */
+export function SheetIconButton({
+  label,
+  onClick,
+  disabled,
+  pressed,
+  className = '',
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  pressed?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className={`flex size-6 flex-none cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-default disabled:opacity-50 ${pressed ? 'bg-blue-bg text-blue' : 'bg-bg2 text-text2'} ${tapTargetClass} ${className}`}
+      aria-label={label}
+      aria-pressed={pressed}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  );
+}
+
 /** The ✕ every sheet closes with: 24px, a 44px tap area, top right. */
 export function SheetClose({
   label,
@@ -46,17 +78,11 @@ export function SheetClose({
   className?: string;
 }) {
   return (
-    <button
-      type="button"
-      className={`flex size-6 flex-none cursor-pointer items-center justify-center rounded-full bg-bg2 text-text2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-default disabled:opacity-50 ${tapTargetClass} ${className}`}
-      aria-label={label}
-      disabled={disabled}
-      onClick={onClick}
-    >
+    <SheetIconButton label={label} onClick={onClick} disabled={disabled} className={className}>
       <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="size-3.5">
         <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
       </svg>
-    </button>
+    </SheetIconButton>
   );
 }
 
@@ -73,6 +99,7 @@ export default function SheetFrame({
   onClose,
   aside,
   footer,
+  action,
   size = 'md',
   bare = false,
   busy,
@@ -127,6 +154,7 @@ export default function SheetFrame({
                 </h3>
                 <div className="flex items-center gap-3">
                   {aside}
+                  {action}
                   <SheetClose label={`Close ${title}`} onClick={onClose} />
                 </div>
               </div>

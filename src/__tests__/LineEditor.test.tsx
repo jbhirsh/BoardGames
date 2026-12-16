@@ -1,0 +1,317 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
+import LineEditor from '../components/LineEditor';
+import { rowsOf, type EditKind, type Row } from '../utils/cardEdit';
+import type { ScoringJson, SetupCardJson } from '../data/gameCards';
+
+// The review sheet's line editor on its own (#517): the hint, the handles, dragging and the arrow keys, the notes.
+
+const SRC = { book: 1, page: 4, quote: 'Deal five tiles' };
+const SCORING: ScoringJson = {
+  rules: [
+    { id: 'r1', text: 'One', counts: null, end: false, ...SRC },
+    { id: 'r2', text: 'Two', counts: null, end: false, ...SRC },
+    { id: 'r3', text: 'Three', counts: [3], end: true, ...SRC },
+  ],
+};
+const SETUP: SetupCardJson = {
+  counts: [2, 3],
+  levels: true,
+  lines: [{ id: 's1', text: ['Deal ', { n: '5' }, ' tiles.'], counts: [2], level: 'new', starts: true, ...SRC }],
+};
+
+const onChange = vi.fn();
+const onAdd = vi.fn();
+
+/** The editor with its rows held, as the review sheet holds them. */
+function Held({ kind, start, fresh }: { kind: EditKind; start: Row[]; fresh: string | null }) {
+  const [rows, setRows] = useState(start);
+  return (
+    <LineEditor
+      kind={kind}
+      rows={rows}
+      onChange={(next) => {
+        onChange(next.map((r) => r.key));
+        setRows(next);
+      }}
+      onAdd={onAdd}
+      fresh={fresh}
+    />
+  );
+}
+const scoring = (fresh: string | null = null) => (
+  <Held kind="scoring" start={rowsOf('scoring', SCORING)} fresh={fresh} />
+);
+const handle = (n: number) => screen.getByRole('button', { name: `Move Rule ${n}` });
+const lines = () => screen.getAllByRole('listitem');
+const BELOW = 'shadow-[inset_0_-2px_0_var(--color-blue)]';
+const ABOVE = 'shadow-[inset_0_2px_0_var(--color-blue)]';
+/** Rows 40px tall and 100px apart, so their centres are 20, 120 and 220. */
+const layOut = () =>
+  lines().forEach(
+    (li, i) => (li.getBoundingClientRect = () => ({ top: i * 100, height: 40, bottom: i * 100 + 40 }) as DOMRect),
+  );
+/** Each class is missing: `not.toHaveClass(a, b)` alone passes while only one of them is there. */
+const lacks = (li: HTMLElement, ...classes: string[]) => classes.forEach((c) => expect(li).not.toHaveClass(c));
+const grab = (n: number) => {
+  const h = handle(n);
+  h.setPointerCapture = vi.fn();
+  fireEvent.pointerDown(h, { pointerId: 7, clientY: 0 });
+  return h;
+};
+
+afterEach(() => {
+  cleanup();
+  onChange.mockReset();
+  onAdd.mockReset();
+});
+
+describe('LineEditor', () => {
+  it('says how to mark a number, and names the lines and the button for the part', () => {
+    render(scoring());
+    expect(screen.getByText('Wrap a number the player count changes in stars: **5**.')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Rule 3' })).toHaveValue('Three');
+    fireEvent.click(screen.getByRole('button', { name: 'Add rule' }));
+    expect(onAdd).toHaveBeenCalledTimes(1);
+    cleanup();
+    render(<Held kind="setup" start={rowsOf('setup', SETUP)} fresh={null} />);
+    expect(screen.getByText('Wrap a number the player count changes in braces: {5}.')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Step 1' })).toHaveValue('Deal {5} tiles.');
+    expect(screen.getByRole('button', { name: 'Add step' })).toHaveTextContent('Step');
+  });
+
+  it('draws six dots on each handle', () => {
+    render(scoring());
+    const dots = [...handle(1).querySelectorAll('circle')].map((c) => [c.getAttribute('cx'), c.getAttribute('cy')]);
+    expect(dots).toEqual([
+      ['5.5', '4'],
+      ['10.5', '4'],
+      ['5.5', '8'],
+      ['10.5', '8'],
+      ['5.5', '12'],
+      ['10.5', '12'],
+    ]);
+  });
+
+  it('says what a stored line has that the editor leaves alone, and no more', () => {
+    render(<Held kind="setup" start={rowsOf('setup', SETUP)} fresh={null} />);
+    expect(screen.getByText('For 2 players · New players only · Says who starts')).toBeInTheDocument();
+    cleanup();
+    render(<Held kind="setup" start={[{ key: 's9', text: 'Mine', was: null }]} fresh={null} />);
+    expect(lines()[0]!.querySelector('.mt-1')).toBeNull();
+    cleanup();
+    render(
+      <Held
+        kind="scoring"
+        start={[{ ...rowsOf('scoring', SCORING)[0]! }, { key: 'r9', text: 'x', was: null }]}
+        fresh={null}
+      />,
+    );
+    expect(lines()[0]!.querySelector('.mt-1')).toBeNull();
+  });
+
+  describe('a text area', () => {
+    it('is as tall as its words, whenever they change', () => {
+      Object.defineProperty(HTMLElement.prototype, 'scrollHeight', {
+        configurable: true,
+        get(this: HTMLElement) {
+          return this instanceof HTMLTextAreaElement ? 20 + this.value.length : 0;
+        },
+      });
+      try {
+        render(scoring());
+        expect(screen.getByRole('textbox', { name: 'Rule 1' }).style.height).toBe('23px');
+        fireEvent.change(screen.getByRole('textbox', { name: 'Rule 1' }), { target: { value: 'One, and more' } });
+        expect(screen.getByRole('textbox', { name: 'Rule 1' }).style.height).toBe('33px');
+      } finally {
+        delete (HTMLElement.prototype as { scrollHeight?: number }).scrollHeight;
+      }
+    });
+
+    it('takes the focus when its line is the one just added, and not before', () => {
+      const { rerender } = render(scoring());
+      expect(screen.getByRole('textbox', { name: 'Rule 2' })).not.toHaveFocus();
+      rerender(scoring('r2'));
+      expect(screen.getByRole('textbox', { name: 'Rule 2' })).toHaveFocus();
+      expect(screen.getByRole('textbox', { name: 'Rule 1' })).not.toHaveFocus();
+    });
+  });
+
+  describe('the arrow keys on a handle', () => {
+    it('move the line down and up, and keep the focus on its handle', () => {
+      render(scoring());
+      expect(fireEvent.keyDown(handle(1), { key: 'ArrowDown' })).toBe(false);
+      expect(onChange).toHaveBeenLastCalledWith(['r2', 'r1', 'r3']);
+      expect(screen.getByRole('button', { name: 'Move Rule 2' })).toHaveFocus();
+      expect(fireEvent.keyDown(handle(2), { key: 'ArrowUp' })).toBe(false);
+      expect(onChange).toHaveBeenLastCalledWith(['r1', 'r2', 'r3']);
+      expect(handle(1)).toHaveFocus();
+    });
+
+    it('do nothing at either end of the list, nor for any other key', () => {
+      render(scoring());
+      for (const [n, key] of [
+        [1, 'ArrowUp'],
+        [3, 'ArrowDown'],
+        [2, 'Enter'],
+        [2, 'ArrowLeft'],
+      ] as const) {
+        expect(fireEvent.keyDown(handle(n), { key })).toBe(true);
+      }
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('stop pulling the focus back once it has moved on', () => {
+      render(scoring());
+      fireEvent.keyDown(handle(1), { key: 'ArrowDown' });
+      expect(screen.getByRole('button', { name: 'Move Rule 2' })).toHaveFocus();
+      const words = screen.getByRole('textbox', { name: 'Rule 3' });
+      words.focus();
+      fireEvent.change(words, { target: { value: 'Three or four' } });
+      expect(words).toHaveFocus();
+    });
+  });
+
+  describe('dragging a handle', () => {
+    it('marks where the line will land, above it going up and below it going down', () => {
+      render(scoring());
+      layOut();
+      const h = grab(1);
+      expect(h.setPointerCapture).toHaveBeenCalledWith(7);
+      fireEvent.pointerMove(h, { pointerId: 7, clientY: 130 });
+      const [one, two, three] = lines();
+      expect(one).toHaveClass('bg-bg2', 'opacity-70');
+      expect(two).toHaveClass(BELOW);
+      lacks(two, 'bg-bg2', 'opacity-70', ABOVE);
+      lacks(three, 'bg-bg2', 'opacity-70', ABOVE, BELOW);
+      lacks(one, ABOVE, BELOW);
+      fireEvent.pointerMove(h, { pointerId: 7, clientY: 300 });
+      expect(three).toHaveClass(BELOW);
+      lacks(two, BELOW, ABOVE);
+      fireEvent.pointerCancel(h, { pointerId: 7 });
+      const g = grab(3);
+      fireEvent.pointerMove(g, { pointerId: 7, clientY: 0 });
+      expect(one).toHaveClass(ABOVE);
+      lacks(one, BELOW, 'opacity-70');
+      expect(three).toHaveClass('bg-bg2', 'opacity-70');
+      lacks(three, ABOVE, BELOW);
+      lacks(two, ABOVE, BELOW);
+    });
+
+    it('works out where it lands from the middle of each line', () => {
+      render(scoring());
+      layOut();
+      const h = grab(1);
+      fireEvent.pointerMove(h, { pointerId: 7, clientY: 100 });
+      for (const li of lines()) lacks(li, ABOVE, BELOW);
+      fireEvent.pointerMove(h, { pointerId: 7, clientY: 121 });
+      expect(lines()[1]).toHaveClass(BELOW);
+    });
+
+    it('marks no line while it is held where it was', () => {
+      render(scoring());
+      layOut();
+      const h = grab(2);
+      fireEvent.pointerMove(h, { pointerId: 7, clientY: 120 });
+      expect(lines()[1]).toHaveClass('opacity-70');
+      for (const li of lines()) lacks(li, ABOVE, BELOW);
+    });
+
+    it('drops the line where it was marked, and is let go of', () => {
+      render(scoring());
+      layOut();
+      const h = grab(1);
+      fireEvent.pointerMove(h, { pointerId: 7, clientY: 130 });
+      fireEvent.pointerUp(h, { pointerId: 7 });
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledWith(['r2', 'r1', 'r3']);
+      expect(screen.getByRole('textbox', { name: 'Rule 1' })).toHaveValue('Two');
+      for (const li of lines()) lacks(li, 'opacity-70', 'bg-bg2', ABOVE, BELOW);
+    });
+
+    it('moves nothing for a tap, and lets go of a cancelled drag', () => {
+      render(scoring());
+      layOut();
+      fireEvent.pointerUp(grab(1), { pointerId: 7 });
+      expect(onChange).not.toHaveBeenCalled();
+      lacks(lines()[0], 'opacity-70');
+      const h = grab(1);
+      fireEvent.pointerMove(h, { pointerId: 7, clientY: 130 });
+      fireEvent.pointerCancel(h, { pointerId: 7 });
+      expect(onChange).not.toHaveBeenCalled();
+      for (const li of lines()) lacks(li, 'opacity-70', 'bg-bg2', ABOVE, BELOW);
+    });
+
+    it('ignores a pointer that is not dragging this handle', () => {
+      render(scoring());
+      layOut();
+      fireEvent.pointerMove(handle(1), { pointerId: 7, clientY: 130 });
+      fireEvent.pointerUp(handle(1), { pointerId: 7 });
+      for (const li of lines()) lacks(li, 'opacity-70', 'bg-bg2', ABOVE, BELOW);
+      const h = grab(1);
+      fireEvent.pointerMove(h, { pointerId: 7, clientY: 130 });
+      fireEvent.pointerMove(handle(2), { pointerId: 7, clientY: 0 });
+      fireEvent.pointerUp(handle(3), { pointerId: 7 });
+      expect(onChange).not.toHaveBeenCalled();
+      expect(lines()[0]).toHaveClass('opacity-70');
+      expect(lines()[1]).toHaveClass(BELOW);
+    });
+
+    it('measures the lines that are left after one is deleted', () => {
+      render(scoring());
+      fireEvent.click(screen.getByRole('button', { name: 'Delete Rule 3' }));
+      onChange.mockReset();
+      layOut();
+      const h = grab(1);
+      fireEvent.pointerMove(h, { pointerId: 7, clientY: 130 });
+      fireEvent.pointerUp(h, { pointerId: 7 });
+      expect(onChange).toHaveBeenCalledWith(['r2', 'r1']);
+    });
+
+    describe('near the edge of the sheet', () => {
+      const dragAt = (y: number) => {
+        const scrollBy = vi.fn();
+        render(
+          <div
+            data-sheet-scroll
+            ref={(el) => {
+              if (!el) return;
+              el.getBoundingClientRect = () => ({ top: 0, bottom: 500 }) as DOMRect;
+              el.scrollBy = scrollBy;
+            }}
+          >
+            {scoring()}
+          </div>,
+        );
+        layOut();
+        fireEvent.pointerMove(grab(1), { pointerId: 7, clientY: y });
+        cleanup();
+        return scrollBy;
+      };
+
+      it.each([
+        [39, -12],
+        [0, -12],
+        [461, 12],
+        [500, 12],
+      ])('scrolls the list under a pointer at %i by %i', (y, by) => {
+        const scrollBy = dragAt(y);
+        expect(scrollBy).toHaveBeenCalledTimes(1);
+        expect(scrollBy).toHaveBeenCalledWith(0, by);
+      });
+
+      it.each([40, 41, 250, 459, 460])('leaves the list be under a pointer at %i', (y) => {
+        expect(dragAt(y)).not.toHaveBeenCalled();
+      });
+    });
+
+    it('needs no scrolling sheet around it', () => {
+      render(scoring());
+      layOut();
+      const h = grab(1);
+      fireEvent.pointerMove(h, { pointerId: 7, clientY: 130 });
+      expect(lines()[1]).toHaveClass(BELOW);
+    });
+  });
+});
