@@ -141,7 +141,16 @@ const typed = (text: string): CalcInput => ({ text, fromRules: false, note: TYPE
  * and what the players type in, so the owner sees what is worked out and what
  * is left to the table.
  */
-export function calculatorInputs(card: PlayableCalculator): CalcInput[] {
+export function calculatorInputs(card: PlayableCalculator, seats?: { min: number; max: number }): CalcInput[] {
+  // The seats a scoreboard or a score sheet offers: the setup card's counts, else two to six (data/gameCards.ts seatsOf).
+  const players: CalcInput = {
+    text: `Number of players, ${seats ? `${seats.min} to ${seats.max}` : '2 to 6'}`,
+    fromRules: false,
+    note: seats
+      ? 'Chosen by the players, within the setup card’s counts'
+      : 'Chosen by the players; no setup card, so 2 to 6',
+    page: null,
+  };
   if (card.type === 'scoreboard') {
     const { page } = card.source;
     return [
@@ -156,6 +165,7 @@ export function calculatorInputs(card: PlayableCalculator): CalcInput[] {
       given(card.direction === 'low' ? 'The lowest total wins' : 'The highest total wins', page),
       given(`Everyone starts at ${card.start}`, page),
       given(card.negatives ? 'A round can score below zero' : 'A round cannot score below zero', page),
+      players,
       typed('Players’ names'),
       typed('Each player’s score, every round'),
     ];
@@ -168,6 +178,7 @@ export function calculatorInputs(card: PlayableCalculator): CalcInput[] {
           : { text: c.label, fromRules: false, note: TYPED, page: c.page },
       ),
       given(card.direction === 'low' ? 'The lowest total wins' : 'The highest total wins', null),
+      players,
       typed('Players’ names'),
     ];
   return [

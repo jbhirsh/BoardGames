@@ -3,6 +3,7 @@ import { discardCard, saveCard, type OwnerCard } from '../client/gameCardsApi';
 import {
   plainRule,
   ruleLinesOf,
+  seatsOf,
   type CalculatorJson,
   type CardKind,
   type ScoringJson,
@@ -220,10 +221,13 @@ function CalculatorBody({
   card,
   name,
   ruleLines,
+  seats,
 }: {
   card: CalculatorJson;
   name: string;
   ruleLines: ReturnType<typeof ruleLinesOf>;
+  /** The setup card's counts, when the game has one. */
+  seats: { min: number; max: number } | undefined;
 }) {
   if (card.type === 'none' || card.type === 'needs-custom')
     return (
@@ -246,7 +250,7 @@ function CalculatorBody({
           <p className={hintClass}>What the calculator is given, and whether the scoring rules give each value.</p>
         </div>
         <ul>
-          {calculatorInputs(card).map((input) => (
+          {calculatorInputs(card, seats).map((input) => (
             <li key={input.text} className={lineClass}>
               <span className="min-w-0 flex-1">
                 {input.text}
@@ -296,6 +300,8 @@ export default function ReviewCardsSheet({
   // A part the page can't read (card null) is only ever discarded: approving it would show visitors nothing.
   // A part the game has written in code is never approved either: code wins (data/codeCards.ts).
   const drafts = cards.filter((c) => c.status === 'draft' && c.card !== null && !codeHasPart(gameId, c.kind));
+  const setupCard = byKind.get('setup')?.card;
+  const seats = setupCard && 'levels' in setupCard ? seatsOf(setupCard) : undefined;
   const scoringLines = (() => {
     const scoring = byKind.get('scoring')?.card;
     return scoring && 'rules' in scoring ? ruleLinesOf(scoring) : [];
@@ -340,7 +346,7 @@ export default function ReviewCardsSheet({
     if (!card) return null;
     if (kind === 'setup') return <SetupBody card={card as SetupCardJson} />;
     if (kind === 'scoring') return <ScoringBody card={card as ScoringJson} />;
-    return <CalculatorBody card={card as CalculatorJson} name={name} ruleLines={scoringLines} />;
+    return <CalculatorBody card={card as CalculatorJson} name={name} ruleLines={scoringLines} seats={seats} />;
   };
 
   return (

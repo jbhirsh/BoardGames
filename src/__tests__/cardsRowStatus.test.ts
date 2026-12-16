@@ -111,9 +111,27 @@ describe('calculatorInputs', () => {
       { text: 'The highest total wins', fromRules: true, note: 'From the scoring rules', page: 4 },
       { text: 'Everyone starts at 0', fromRules: true, note: 'From the scoring rules', page: 4 },
       { text: 'A round cannot score below zero', fromRules: true, note: 'From the scoring rules', page: 4 },
+      {
+        text: 'Number of players, 2 to 6',
+        fromRules: false,
+        note: 'Chosen by the players; no setup card, so 2 to 6',
+        page: null,
+      },
       { text: 'Players’ names', fromRules: false, note: 'Typed in by the players', page: null },
       { text: 'Each player’s score, every round', fromRules: false, note: 'Typed in by the players', page: null },
     ]);
+  });
+
+  it('gives the seats of the setup card, else two to six, and none to a team game', () => {
+    const seats = calculatorInputs(BOARD, { min: 2, max: 4 }).find((i) => i.text.startsWith('Number of players'));
+    expect(seats).toEqual({
+      text: 'Number of players, 2 to 4',
+      fromRules: false,
+      note: 'Chosen by the players, within the setup card’s counts',
+      page: null,
+    });
+    const teams: PlayableCalculator = { type: 'teams', target: null, turnSeconds: 30, source: SRC };
+    expect(calculatorInputs(teams, { min: 2, max: 4 }).some((i) => i.text.startsWith('Number of players'))).toBe(false);
   });
 
   it('says rounds before a target, and the other direction, start and sign', () => {
@@ -149,6 +167,12 @@ describe('calculatorInputs', () => {
       { text: 'Unused food', fromRules: true, note: '2 unused food = 1 pt, worked out from the rules', page: 9 },
       { text: 'Bonus cards', fromRules: false, note: 'Typed in by the players', page: 10 },
       { text: 'The lowest total wins', fromRules: true, note: 'From the scoring rules', page: null },
+      {
+        text: 'Number of players, 2 to 6',
+        fromRules: false,
+        note: 'Chosen by the players; no setup card, so 2 to 6',
+        page: null,
+      },
       { text: 'Players’ names', fromRules: false, note: 'Typed in by the players', page: null },
     ]);
   });
@@ -224,7 +248,8 @@ describe('calculatorInputs, for any card', () => {
         for (const i of inputs) {
           expect(i.text.length).toBeGreaterThan(0);
           expect(i.note.length).toBeGreaterThan(0);
-          if (!i.fromRules) expect(i.note).toMatch(/^(Typed in by the players|Not in the scoring rules)/);
+          if (!i.fromRules)
+            expect(i.note).toMatch(/^(Typed in by the players|Not in the scoring rules|Chosen by the players)/);
           if (i.page !== null) expect(Number.isInteger(i.page) && i.page >= 1).toBe(true);
         }
       }),
