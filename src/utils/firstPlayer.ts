@@ -19,30 +19,15 @@ export const MAX_FINGERS = 5;
 
 export const clampPlayers = (n: number): number => Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, Math.round(n)));
 
-/** The ways offered for this many players: Fingers only when a phone can hold them all. */
-export const waysFor = (players: number): readonly Way[] =>
-  players <= MAX_FINGERS ? WAYS : WAYS.filter((w) => w !== 'fingers');
+/** The ways offered for this many players: Fingers only when a phone can hold them all, and never in a team game, which picks a team rather than a finger. */
+export const waysFor = (players: number, team = false): readonly Way[] =>
+  players <= MAX_FINGERS && !team ? WAYS : WAYS.filter((w) => w !== 'fingers');
 
 /** A whole number from 0 up to, not including, `n`. */
 const below = (n: number, random: Random): number => Math.min(n - 1, Math.floor(random() * n));
 
 /** Who goes first, as an index 0 to count - 1. */
 export const pickIndex = (count: number, random: Random): number => below(count, random);
-
-/**
- * The players dealt into `teams` teams, as each player's team (0 to
- * teams - 1): team sizes differ by at most one, nobody is left out, and
- * which players share a team is shuffled.
- */
-export function splitTeams(players: number, teams: number, random: Random): number[] {
-  const slots = Array.from({ length: players }, (_, i) => i % teams);
-  // Fisher-Yates.
-  for (let i = slots.length - 1; i > 0; i--) {
-    const j = below(i + 1, random);
-    [slots[i], slots[j]] = [slots[j]!, slots[i]!];
-  }
-  return slots;
-}
 
 /** What the wheel does: the slice it stops on, and how far it turns to get there. */
 export interface Spin {
@@ -87,7 +72,3 @@ export const dealCards = (players: number, random: Random): number => below(play
 export function pickFinger<T>(fingers: readonly T[], random: Random): T {
   return fingers[below(fingers.length, random)]!;
 }
-
-/** Each finger's team (0 to teams - 1), in the order given: sizes differ by at most one. */
-export const fingerTeams = (fingers: number, teams: number, random: Random): number[] =>
-  splitTeams(fingers, teams, random);

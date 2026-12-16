@@ -83,15 +83,44 @@ describe('the three dropdown buttons', () => {
     press('Add player');
     expect(screen.queryByText(/Everyone puts a finger down/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Spin' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Way to pick: Wheel' })).toBeInTheDocument();
     press(/Way to pick/);
     expect(screen.queryByRole('button', { name: 'Fingers' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cards' })).toBeInTheDocument();
   });
 
-  it('shows one person for Individual and two for Team, and the teams count only for Team', () => {
+  it('names the teams, not players, in the cards of a team game', () => {
+    localStorage.setItem(
+      'first-player',
+      JSON.stringify({ way: 'cards', team: true, players: 5, teams: 3, teamNames: ['', 'Owls'] }),
+    );
+    render(<FirstPlayerPicker />);
+    expect(screen.getByRole('status')).toHaveTextContent('Team A, pick a card');
+    expect(screen.getAllByRole('button', { name: /^Card/ })).toHaveLength(3);
+  });
+
+  it('shows one person for Individual and two for Team, the teams count only for Team, and no players', () => {
     render(<FirstPlayerPicker />);
     expect(screen.getByRole('button', { name: /4 players\. Change/ })).toBeInTheDocument();
     choose(/Who: Individual/, 'Team');
-    expect(screen.getByRole('button', { name: /4 players, 2 teams/ })).toBeInTheDocument();
+    press(/2 teams\. Change/);
+    expect(screen.getByLabelText('Team A name')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Player 1 name')).not.toBeInTheDocument();
+  });
+
+  it('draws one slice for each team, even with more teams than players', () => {
+    localStorage.setItem('first-player', JSON.stringify({ way: 'wheel', team: true, players: 2, teams: 3 }));
+    const { container } = render(<FirstPlayerPicker />);
+    expect(container.querySelectorAll('svg path[stroke-width="2"]')).toHaveLength(3);
+    expect(screen.getByText('Team C', { selector: 'li' })).toBeInTheDocument();
+  });
+
+  it('does not offer Fingers in a team game, and a saved Fingers choice shows the wheel', () => {
+    localStorage.setItem('first-player', JSON.stringify({ way: 'fingers', team: true, players: 3, teams: 2 }));
+    render(<FirstPlayerPicker />);
+    expect(screen.getByRole('button', { name: 'Spin' })).toBeInTheDocument();
+    press(/Way to pick/);
+    expect(screen.queryByRole('button', { name: 'Fingers' })).not.toBeInTheDocument();
   });
 
   it('closes a menu on Escape and keeps the choices after a reload', () => {
@@ -165,7 +194,7 @@ describe('the wheel', () => {
     render(<FirstPlayerPicker random={rolls(0, 0)} />);
     choose(/Who: Individual/, 'Team');
     press('Spin');
-    expect(screen.getByRole('status')).toHaveTextContent(/Player 1 \(Team [AB]\) goes first/);
+    expect(screen.getByRole('status')).toHaveTextContent(/Team A goes first/);
   });
 
   it('uses the names typed in the players menu, and keeps them after a reload', () => {
@@ -183,13 +212,11 @@ describe('the wheel', () => {
   it('names a team, with its colour, beside the winner', () => {
     render(<FirstPlayerPicker random={rolls(0, 0)} />);
     choose(/Who: Individual/, 'Team');
-    press(/players, 2 teams\. Change/);
+    press(/2 teams\. Change/);
     fireEvent.change(screen.getByLabelText('Team A name'), { target: { value: 'Owls' } });
     fireEvent.change(screen.getByLabelText('Team B name'), { target: { value: 'Foxes' } });
     press('Spin');
-    expect(screen.getByText(/goes first/, { selector: '[role=status]' })).toHaveTextContent(
-      /Player 1 \((Owls|Foxes)\) goes first/,
-    );
+    expect(screen.getByText(/goes first/, { selector: '[role=status]' })).toHaveTextContent(/Owls goes first/);
     expect(screen.getByText('Owls')).toBeInTheDocument();
   });
 

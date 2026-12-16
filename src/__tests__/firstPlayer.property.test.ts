@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
-import { MAX_PLAYERS, MIN_PLAYERS, pickFinger, pickIndex, spin, splitTeams } from '../utils/firstPlayer';
+import { MAX_PLAYERS, MIN_PLAYERS, pickFinger, pickIndex, spin } from '../utils/firstPlayer';
 import { nextTeam, turnOrder } from '../utils/turns';
 
 // The picker (utils/firstPlayer.ts) over any count and any random: it always lands on someone, and nobody is left out of a team.
@@ -28,18 +28,6 @@ describe('the picker, for any count and any random', () => {
     fc.assert(
       fc.property(fc.uniqueArray(fc.string({ minLength: 1 }), { minLength: 1, maxLength: 5 }), random, (ids, r) => {
         expect(ids).toContain(pickFinger(ids, () => r));
-      }),
-    );
-  });
-
-  it('splits into teams with sizes differing by at most one, and nobody left out', () => {
-    fc.assert(
-      fc.property(players, fc.integer({ min: 2, max: 6 }), randoms, (n, teams, values) => {
-        const split = splitTeams(n, teams, source(values));
-        expect(split).toHaveLength(n);
-        const sizes = Array.from({ length: teams }, (_, t) => split.filter((x) => x === t).length);
-        expect(split.every((t) => Number.isInteger(t) && t >= 0 && t < teams)).toBe(true);
-        expect(Math.max(...sizes) - Math.min(...sizes)).toBeLessThanOrEqual(1);
       }),
     );
   });

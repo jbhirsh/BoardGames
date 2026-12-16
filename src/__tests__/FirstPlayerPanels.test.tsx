@@ -515,46 +515,14 @@ describe('fingers', () => {
     expect(a!.className).not.toContain('shadow-[0_0_0_6px');
   });
 
-  it('deals the fingers into teams in a team game and names the winner’s', () => {
-    panel(2, true, () => 0);
-    twoDown();
-    act(() => vi.advanceTimersByTime(3_100));
-    expect(status()).toHaveTextContent(/^Finger 1 \(Team [AB]\) goes first$/);
-    const letters = fingersOf().map((f) => f.textContent);
-    expect(letters.sort()).toEqual(['A', 'B']);
-    expect(sounds.playFanfare).toHaveBeenCalledTimes(1);
-  });
-
-  it('colours each finger by its turn in a team game too until the pick, and in a game of individuals after it', () => {
-    panel(2, true, () => 0);
-    twoDown();
-    // Before the pick every finger is still on team 0, yet the colour and ink follow the turn.
-    let [a, b] = fingersOf();
-    expect(a).toHaveClass('bg-team-1', 'text-team-1-ink');
-    expect(b).toHaveClass('bg-team-2', 'text-black');
-    expect(b).not.toHaveClass('bg-team-1', 'text-team-1-ink');
-    cleanup();
+  it('keeps each finger its turn’s colour after the pick', () => {
     panel();
     twoDown();
     act(() => vi.advanceTimersByTime(3_100));
-    [a, b] = fingersOf();
+    const [a, b] = fingersOf();
     expect(a).toHaveClass('bg-team-1', 'text-team-1-ink');
     expect(b).toHaveClass('bg-team-2', 'text-black');
     expect(b).not.toHaveClass('bg-team-1', 'text-team-1-ink');
-  });
-
-  it('recolours the fingers by team once a team game picks, whichever finger is on which team', () => {
-    // Random 0 deals finger 1 to team B and finger 2 to team A.
-    panel(2, true, () => 0);
-    twoDown();
-    act(() => vi.advanceTimersByTime(3_100));
-    const [first, second] = fingersOf();
-    expect(first).toHaveTextContent('B');
-    expect(first).toHaveClass('bg-team-2', 'text-black');
-    expect(first).not.toHaveClass('bg-team-1', 'text-team-1-ink');
-    expect(second).toHaveTextContent('A');
-    expect(second).toHaveClass('bg-team-1', 'text-team-1-ink');
-    expect(second).not.toHaveClass('bg-team-2', 'text-black');
   });
 
   it('Pick again clears the fingers and the hold under way', () => {
@@ -713,12 +681,6 @@ describe('fingers', () => {
     twoDown();
     act(() => vi.advanceTimersByTime(3_100));
     expect(random).toHaveBeenCalledTimes(1);
-  });
-
-  it('shows no team letter on a finger before the pick in a team game', () => {
-    panel(2, true, () => 0);
-    twoDown();
-    fingersOf().forEach((f) => expect(f).toBeEmptyDOMElement());
   });
 
   it('offers Start the timer only after the pick, beside Pick again', () => {
