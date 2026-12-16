@@ -334,6 +334,65 @@ describe('the pickers the parts have in the app', () => {
     expect(within(part(sheet, 'Setup')).queryByRole('group', { name: 'Players' })).not.toBeInTheDocument();
   });
 
+  describe('the Scoring Rules for some counts', () => {
+    const RULES = {
+      rules: [
+        { id: 'a', text: 'Everyone scores **2** per row.', counts: null, end: false, ...SRC },
+        { id: 'b', text: 'Two players score **3** per row.', counts: [2], end: false, ...SRC },
+        { id: 'c', text: 'Three or four score **1** per row.', counts: [3, 4], end: false, ...SRC },
+      ],
+    };
+    const counted = (setup: object = SETUP) =>
+      review([owner('setup', 'draft', setup), owner('scoring', 'draft', RULES)]);
+
+    it('shows the count picker of the setup card and only the rules for the chosen count', () => {
+      const sheet = counted({ ...SETUP, counts: [2, 3] });
+      open(sheet, 'Scoring Rules');
+      const rules = part(sheet, 'Scoring Rules');
+      expect(within(rules).getByRole('group', { name: 'Players' })).toBeVisible();
+      expect(within(rules).getByText(/Two players score/)).toBeVisible();
+      expect(within(rules).queryByText(/Three or four/)).not.toBeInTheDocument();
+      fireEvent.click(within(rules).getByRole('button', { name: '3' }));
+      expect(within(rules).getByText(/Three or four/)).toBeVisible();
+      expect(within(rules).queryByText(/Two players score/)).not.toBeInTheDocument();
+      expect(within(rules).getByText(/Everyone scores/)).toBeVisible();
+    });
+
+    it('offers the counts of the rules as well as the setup card’s, sorted', () => {
+      const sheet = counted({ ...SETUP, counts: [3] });
+      open(sheet, 'Scoring Rules');
+      const picker = within(part(sheet, 'Scoring Rules')).getByRole('group', { name: 'Players' });
+      expect(
+        within(picker)
+          .getAllByRole('button')
+          .map((b) => b.textContent),
+      ).toEqual(['2', '3', '4']);
+    });
+
+    it('draws a number blue only in a rule for some counts', () => {
+      const sheet = counted({ ...SETUP, counts: [2, 3] });
+      open(sheet, 'Scoring Rules');
+      const rules = part(sheet, 'Scoring Rules');
+      expect(within(rules).getByText('3', { selector: 'b' })).toHaveClass('text-blue');
+      expect(within(rules).getByText(/Everyone scores 2 per row\./)).toBeVisible();
+      expect(within(rules).queryByText('2', { selector: 'b' })).not.toBeInTheDocument();
+    });
+
+    it('shows no picker when no rule is for some counts only', () => {
+      const sheet = review([owner('scoring', 'draft', SCORING)]);
+      open(sheet, 'Scoring Rules');
+      expect(within(part(sheet, 'Scoring Rules')).queryByRole('group', { name: 'Players' })).not.toBeInTheDocument();
+    });
+
+    it('still offers the rules’ own counts with no setup card, from two when there are none', () => {
+      const sheet = review([owner('scoring', 'draft', RULES)]);
+      open(sheet, 'Scoring Rules');
+      const rules = part(sheet, 'Scoring Rules');
+      expect(within(rules).getByText(/Two players score/)).toBeVisible();
+      expect(within(rules).getByRole('button', { name: '4' })).toBeVisible();
+    });
+  });
+
   it('has no players step in the Scoring Rules, which do not change with the players', () => {
     const sheet = review([owner('scoring', 'draft', SCORING)]);
     open(sheet, 'Scoring Rules');

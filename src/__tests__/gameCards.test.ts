@@ -1,12 +1,15 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import {
+  CARD_BOUNDS,
+  forCounts,
   readCard,
   plainRule,
   readCards,
   ruleLinesOf,
   seatsOf,
   setupCardOf,
+  type ScoringJson,
   type SetupCardJson,
 } from '../data/gameCards';
 
@@ -117,6 +120,36 @@ describe('reading the stored cards', () => {
     expect(
       readCard('calculator', '{"type":"none","why":"A co-op: you win or lose together.","source":null}'),
     ).not.toBeNull();
+  });
+});
+
+describe('count-aware scoring rules', () => {
+  const rule = (extra: object) => ({ id: 'r', text: 'Most **15** wins', end: false, ...SRC, ...extra });
+  const read = (rules: object[]) => readCard('scoring', JSON.stringify({ rules })) as ScoringJson | null;
+
+  it('reads a stored rule with no counts as for every count, and keeps those it has', () => {
+    expect(read([rule({})])!.rules[0]!.counts).toBeNull();
+    expect(read([rule({ counts: [2, 3] })])!.rules[0]!.counts).toEqual([2, 3]);
+  });
+  it('refuses counts that are not whole numbers from one, or too many', () => {
+    expect(read([rule({ counts: [0] })])).toBeNull();
+    expect(read([rule({ counts: [1.5] })])).toBeNull();
+    expect(read([rule({ counts: 'all' })])).toBeNull();
+    expect(read([rule({ counts: Array.from({ length: CARD_BOUNDS.countsMax + 1 }, (_, i) => i + 1) })])).toBeNull();
+  });
+  it('keeps the stars only in a rule for some counts', () => {
+    expect(plainRule('Gain **2** points', null)).toBe('Gain 2 points');
+    expect(plainRule('Gain **2** points', [2])).toBe('Gain **2** points');
+  });
+  it('says which players a rule is for, in American words', () => {
+    expect(forCounts([2])).toBe('For 2 players: ');
+    expect(forCounts([2, 3])).toBe('For 2 or 3 players: ');
+    expect(forCounts([2, 3, 4])).toBe('For 2, 3 or 4 players: ');
+    expect(forCounts([1])).toBe('For 1 player: ');
+  });
+  it('puts the counts in front of a rule for some players and leaves the others plain', () => {
+    const json = read([rule({ counts: [2, 3] }), rule({ id: 's', text: 'Most **9** wins' })])!;
+    expect(ruleLinesOf(json).map((l) => l.text)).toEqual(['For 2 or 3 players: Most **15** wins', 'Most 9 wins']);
   });
 });
 

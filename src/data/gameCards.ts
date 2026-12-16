@@ -84,8 +84,10 @@ export interface SetupCardJson {
 
 interface ScoringRuleJson extends Source {
   id: string;
-  /** `**4**` draws the 4 blue. */
+  /** `**4**` draws the 4 blue, in a rule that has `counts`. */
   text: string;
+  /** The player counts the rule is for; null for every count. */
+  counts: number[] | null;
   /** The line that says when the game ends (at most one). */
   end: boolean;
 }
@@ -173,11 +175,18 @@ function readSetup(v: unknown): SetupCardJson | null {
     : null;
 }
 
+/** A rule as stored: an older one has no `counts`, which means every count. */
+const isRule = (r: unknown): boolean =>
+  obj(r) &&
+  str(r.id, 60) &&
+  str(r.text) &&
+  typeof r.end === 'boolean' &&
+  isSource(r) &&
+  (r.counts === undefined || orNull(r.counts, (c) => list(c, (n) => int(n, 1), CARD_BOUNDS.countsMax)));
+
 function readScoring(v: unknown): ScoringJson | null {
-  return obj(v) &&
-    list(v.rules, (r) => obj(r) && str(r.id, 60) && str(r.text) && typeof r.end === 'boolean' && isSource(r))
-    ? (v as unknown as ScoringJson)
-    : null;
+  if (!obj(v) || !list(v.rules, isRule)) return null;
+  return { rules: (v.rules as ScoringRuleJson[]).map((r) => ({ ...r, counts: r.counts ?? null })) };
 }
 
 const isCategory = (v: unknown): boolean =>
@@ -276,15 +285,28 @@ export function setupCardOf(json: SetupCardJson): SetupCard {
 }
 
 /**
- * A stored rule as plain words. Blue marks only a number that changes with
- * the player picker, and a stored rule has none that does, so an older draft's
- * `**4**` stars are dropped.
+ * A stored rule as the page says it. Blue marks only a number that changes
+ * with the player picker, so the `**4**` stars stay only in a rule that is for
+ * some counts and are dropped from any other.
  */
-export const plainRule = (text: string): string => text.replaceAll('**', '');
+export const plainRule = (text: string, counts: readonly number[] | null = null): string =>
+  counts === null ? text.replaceAll('**', '') : text;
 
-/** The Scoring Rules lines the page reads, from a stored card. */
+/** "For 2 players: ", "For 2 or 3 players: ", "For 2, 3 or 4 players: ": which counts a rule is for. */
+export function forCounts(counts: readonly number[]): string {
+  const last = counts.at(-1)!;
+  const rest = counts.slice(0, -1);
+  const who = rest.length === 0 ? String(last) : `${rest.join(', ')} or ${last}`;
+  return `For ${who} ${counts.length === 1 && last === 1 ? 'player' : 'players'}: `;
+}
+
+/** The Scoring Rules lines the page reads, from a stored card; a rule for some counts says which. */
 export const ruleLinesOf = (json: ScoringJson): RuleLine[] =>
-  json.rules.map((r) => ({ text: plainRule(r.text), page: r.page, quote: r.quote }));
+  json.rules.map((r) => ({
+    text: r.counts === null ? plainRule(r.text) : `${forCounts(r.counts)}${r.text}`,
+    page: r.page,
+    quote: r.quote,
+  }));
 
 /** The players a calculator seats: the setup card's counts, else two to six. */
 export function seatsOf(setup: SetupCardJson | undefined): { min: number; max: number } {

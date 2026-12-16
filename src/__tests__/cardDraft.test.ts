@@ -54,8 +54,8 @@ const SETUP = {
 };
 const SCORING = {
   rules: [
-    { text: 'Score **1** point for every **3** coins.', end: false, ...at(2, Q_COINS) },
-    { text: 'The game ends at **30** points.', end: true, ...at(2, Q_END) },
+    { text: 'Score **1** point for every **3** coins.', counts: null, end: false, ...at(2, Q_COINS) },
+    { text: 'The game ends at **30** points.', counts: null, end: true, ...at(2, Q_END) },
   ],
 };
 const CALC = {
@@ -159,6 +159,13 @@ describe('the prompt and the request', () => {
     expect(prompt).toContain('Fill in: setup, for Azul.');
     expect(cardPrompt({ ...SRC, players: null, dur: null }, ['scoring', 'calculator'])).not.toContain('Players:');
   });
+  it('asks every scoring rule for its counts, null for every count', () => {
+    const rule = (cardSchema(['scoring']).properties.scoring as { properties: { rules: { items: object } } }).properties
+      .rules.items as { properties: Record<string, unknown>; required: string[] };
+    expect(rule.required).toContain('counts');
+    expect(rule.properties.counts).toEqual({ type: ['array', 'null'], items: { type: 'integer' } });
+  });
+
   it('holds the answer to the schema of the kinds asked for only', () => {
     const schema = cardSchema(['scoring', 'setup']);
     expect(Object.keys(schema.properties)).toEqual(['scoring', 'setup']);
@@ -302,10 +309,48 @@ describe('verifyCards: the scoring rules', () => {
   it('stores each rule with its page and quote, the game-end rule marked', () => {
     expect(verify({ scoring: SCORING }, ['scoring']).cards.scoring).toEqual({
       rules: [
-        { id: 'r1', text: 'Score **1** point for every **3** coins.', end: false, book: 1, page: 2, quote: Q_COINS },
-        { id: 'r2', text: 'The game ends at **30** points.', end: true, book: 1, page: 2, quote: Q_END },
+        {
+          id: 'r1',
+          text: 'Score **1** point for every **3** coins.',
+          counts: null,
+          end: false,
+          book: 1,
+          page: 2,
+          quote: Q_COINS,
+        },
+        { id: 'r2', text: 'The game ends at **30** points.', counts: null, end: true, book: 1, page: 2, quote: Q_END },
       ],
     });
+  });
+  it('keeps the counts of a rule for some players, sorted and without repeats', () => {
+    const rules = [{ ...SCORING.rules[0], counts: [3, 2, 3] }, SCORING.rules[1]];
+    const stored = verify({ scoring: { rules } }, ['scoring']).cards.scoring as {
+      rules: { counts: number[] | null }[];
+    };
+    expect(stored.rules.map((r) => r.counts)).toEqual([[2, 3], null]);
+  });
+  it('holds a rule’s counts to the setup card drafted with it, and drops a rule left with none', () => {
+    const rules = [
+      { ...SCORING.rules[0], counts: [2, 4, 5] },
+      { ...SCORING.rules[1], counts: [99, 0] },
+    ];
+    const { cards, unsourced } = verify({ setup: SETUP, scoring: { rules } }, ['setup', 'scoring']);
+    expect((cards.scoring as { rules: { counts: number[] | null }[] }).rules.map((r) => r.counts)).toEqual([[2, 4]]);
+    expect(unsourced.map((u) => u.reason)).toEqual(['it is for no player count the card covers']);
+  });
+  it('holds counts only to 1 up to the most a card lists when no setup card is drafted with them', () => {
+    const rules = [{ ...SCORING.rules[0], counts: [0, 5, 99] }];
+    const stored = verify({ scoring: { rules } }, ['scoring']).cards.scoring as {
+      rules: { counts: number[] | null }[];
+    };
+    expect(stored.rules.map((r) => r.counts)).toEqual([[5]]);
+  });
+  it('treats a rule with no counts in Claude’s answer as for every count', () => {
+    const rules = SCORING.rules.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'counts')));
+    const stored = verify({ scoring: { rules } }, ['scoring']).cards.scoring as {
+      rules: { counts: number[] | null }[];
+    };
+    expect(stored.rules.map((r) => r.counts)).toEqual([null, null]);
   });
   it('keeps only the first line that says the game ends as the end', () => {
     const rules = SCORING.rules.map((r) => ({ ...r, end: true }));

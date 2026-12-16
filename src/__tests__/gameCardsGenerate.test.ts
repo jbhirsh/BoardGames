@@ -32,8 +32,8 @@ const GENERATE = `mutation($id: String!, $kinds: [String!]) {
   }
 }`;
 const AT = { book: 1, page: 1, quote: 'Each player takes a board' };
-const SCORING_BODY = { rules: [{ id: 'r1', text: 'A tile is **1** point.', end: false, ...AT }] };
-const SCORING_BODY2 = { rules: [{ id: 'r1', text: 'A tile is **2** points.', end: false, ...AT }] };
+const SCORING_BODY = { rules: [{ id: 'r1', text: 'A tile is **1** point.', counts: null, end: false, ...AT }] };
+const SCORING_BODY2 = { rules: [{ id: 'r1', text: 'A tile is **2** points.', counts: null, end: false, ...AT }] };
 const json = (card: object) => JSON.stringify(card);
 const SAVE = `mutation($id: String!, $kind: String!, $body: String!, $approve: Boolean!) {
   saveGameCard(id: $id, kind: $kind, body: $body, approve: $approve) { kind }
@@ -65,7 +65,9 @@ const SETUP = {
     },
   ],
 };
-const SCORING = { rules: [{ text: 'The game ends at **30** points.', end: true, book: 1, page: 4, quote: END_QUOTE }] };
+const SCORING = {
+  rules: [{ text: 'The game ends at **30** points.', counts: null, end: true, book: 1, page: 4, quote: END_QUOTE }],
+};
 const CALC = {
   type: 'none',
   why: 'It has no points to add up.',
