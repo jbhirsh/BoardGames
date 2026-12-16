@@ -147,10 +147,10 @@ const Query = {
     }),
 
   // As above: the owner's alone, a JSON POST.
-  gameCards: (_: unknown, args: { id: string }, ctx: ApiContext) =>
+  gameCards: (_: unknown, args: { id: string; part?: string | null }, ctx: ApiContext) =>
     guarded(...WRITE_UP, async () => {
       await requireAdmin(ctx);
-      return gameCardsOf(ctx.deps.writeUp, args.id);
+      return gameCardsOf(ctx.deps.writeUp, args.id, args.part);
     }),
 
   // As above: a JSON POST, the owner's alone.
@@ -262,22 +262,30 @@ const Mutation = {
       return true;
     }),
 
-  generateGameCards: (_: unknown, args: { id: string; kinds?: string[] | null }, ctx: ApiContext) =>
+  generateGameCards: (
+    _: unknown,
+    args: { id: string; kinds?: string[] | null; part?: string | null },
+    ctx: ApiContext,
+  ) =>
     guarded(...WRITE_UP, async () => {
       await requireAdmin(ctx);
-      return generateGameCards(ctx.deps.writeUp, args.id, args.kinds);
+      return generateGameCards(ctx.deps.writeUp, args.id, args.kinds, args.part);
     }),
 
-  saveGameCard: (_: unknown, args: { id: string; kind: string; body: string; approve: boolean }, ctx: ApiContext) =>
+  saveGameCard: (
+    _: unknown,
+    args: { id: string; kind: string; body: string; approve: boolean; part?: string | null },
+    ctx: ApiContext,
+  ) =>
     guarded(...WRITE_UP, async () => {
       await requireAdmin(ctx);
-      return saveGameCard(ctx.deps.writeUp, args.id, args.kind, args.body, args.approve);
+      return saveGameCard(ctx.deps.writeUp, args.id, args.kind, args.body, args.approve, args.part);
     }),
 
-  discardGameCard: (_: unknown, args: { id: string; kind: string }, ctx: ApiContext) =>
+  discardGameCard: (_: unknown, args: { id: string; kind: string; part?: string | null }, ctx: ApiContext) =>
     guarded(...WRITE_UP, async () => {
       await requireAdmin(ctx);
-      await discardGameCard(ctx.deps.writeUp, args.id, args.kind);
+      await discardGameCard(ctx.deps.writeUp, args.id, args.kind, args.part);
       return true;
     }),
 

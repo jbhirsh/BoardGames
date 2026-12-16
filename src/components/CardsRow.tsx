@@ -43,6 +43,7 @@ import { tapTargetClass } from './sharedClasses';
  * once, when the sheet opens.
  */
 export default function CardsRow({ target }: { target: EditTarget }) {
+  const part = target.part?.slug ?? '';
   const [cards, setCards] = useState<OwnerCard[] | null>(null);
   const [left, setLeft] = useState<Generated['unsourced']>([]);
   const [generating, setGenerating] = useState(false);
@@ -53,26 +54,26 @@ export default function CardsRow({ target }: { target: EditTarget }) {
 
   useEffect(() => {
     const abort = new AbortController();
-    void loadCards(target.id, abort.signal).then((result) => {
+    void loadCards(target.id, part, abort.signal).then((result) => {
       if (abort.signal.aborted) return;
       if (result.ok) setCards(result.data);
       else setError(result.error);
     });
     return () => abort.abort();
-  }, [target.id]);
+  }, [target.id, part]);
 
   const run = async (kinds?: readonly CardKind[]) => {
     setGenerating(true);
     setDrafting(kinds ?? CARD_KINDS);
     setError(null);
     setNote(null);
-    const result = await generateCards(target.id, kinds);
+    const result = await generateCards(target.id, kinds, part);
     if (!result.ok) {
       setGenerating(false);
       return setError(result.error);
     }
     // The answer holds the parts it saved and any approved one it kept: read them all as they stand.
-    const now = await loadCards(target.id);
+    const now = await loadCards(target.id, part);
     setGenerating(false);
     const { kept, unsourced } = result.data;
     setLeft(unsourced);
@@ -83,13 +84,13 @@ export default function CardsRow({ target }: { target: EditTarget }) {
 
   const { reload } = useGames();
   const parts = cards ?? [];
-  const inCode = CARD_KINDS.some((k) => codeHasPart(target.id, k));
+  const inCode = CARD_KINDS.some((k) => codeHasPart(target.id, k, part));
   const state = rowState(parts);
   // What Generate would ask Claude for: every part when none exists, else only the parts with no card, so it never
   // replaces a draft under review and never runs (or says Regenerate) when every part is approved.
   const missing = missingKinds(parts);
   // Parts with no card and none in code: the row can't say Approved while one of these is missing.
-  const unwritten = missing.filter((k) => !codeHasPart(target.id, k));
+  const unwritten = missing.filter((k) => !codeHasPart(target.id, k, part));
   let icon: ReactNode = null;
   let status = 'Not drafted';
   if (generating) status = 'Drafting…';
@@ -121,7 +122,7 @@ export default function CardsRow({ target }: { target: EditTarget }) {
             type="button"
             className={wayInClass}
             aria-haspopup="dialog"
-            aria-label={`Review the cards for ${target.name}`}
+            aria-label={`Review the cards for ${target.part?.name ?? target.name}`}
           >
             <span className={labelClass}>Setup and score</span>
             {stateLine}
@@ -165,7 +166,8 @@ export default function CardsRow({ target }: { target: EditTarget }) {
       {reviewing && (
         <ReviewCardsSheet
           gameId={target.id}
-          name={target.name}
+          part={part}
+          name={target.part?.name ?? target.name}
           cards={parts}
           unsourced={left}
           generating={generating}

@@ -2,6 +2,8 @@ import type { WishlistItem } from '../data/types';
 import { useWishEntry, type WishFamily } from '../hooks/useWishPager';
 import PopupPager from './PopupPager';
 import CardPopup from './CardPopup';
+import CardEditButton from './CardEditButton';
+import { fromWishlist } from '../utils/editTarget';
 import DifficultyMeta from './DifficultyMeta';
 import { ExpansionPill } from './KeywordPill';
 import { useOwnedGames } from '../context/useGames';
@@ -49,6 +51,7 @@ export default function WishPopup({
       name={item.name}
       img={item.img}
       imgEdge={item.imgEdge}
+      artEdit={<CardEditButton name={item.name} target={() => fromWishlist(item)} large />}
       heroControls={pager.pages > 1 && <PopupPager pager={pager} />}
       tag={item.expands && family && <KindTag>{item.expandsKind ?? 'expansion'}</KindTag>}
       players={item.players}

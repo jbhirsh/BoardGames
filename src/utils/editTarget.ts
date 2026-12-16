@@ -19,6 +19,8 @@ export const PLACES: readonly { place: Place; label: string }[] = [
 export interface EditTarget {
   id: string;
   name: string;
+  /** The sub-game the card showed when the pencil was tapped (a slug), whose cards the Setup and score row opens; none for the game itself. */
+  part?: { slug: string; name: string };
   place: Place;
   /** Players, fewest and most. */
   min: number;
@@ -77,10 +79,11 @@ export function fromWishlist(item: WishlistItem): EditTarget {
   };
 }
 
-export function fromGame(game: Game): EditTarget {
+export function fromGame(game: Game, part?: { slug: string; name: string }): EditTarget {
   return {
     id: game.slug,
     name: game.name,
+    ...(part ? { part: { slug: part.slug, name: part.name } } : {}),
     place: game.arriving === undefined ? 'owned' : 'arriving',
     min: game.min,
     max: game.max,

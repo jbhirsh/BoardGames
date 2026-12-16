@@ -11,12 +11,12 @@ import { collectionGame } from '../data/collection';
 
 const game = collectionGame({ ...ANSWERED[0], id: 'root', name: 'Root', detail: [], rulebooks: [], subgames: [] });
 
-function renderButton(admin: boolean, onRowClick = vi.fn()) {
+function renderButton(admin: boolean, onRowClick = vi.fn(), large?: boolean) {
   render(
     <AuthContext.Provider value={{ admin, loaded: true, refresh: vi.fn(async () => {}) }}>
       <CollectionFixture reload={vi.fn()}>
         <div role="presentation" onClick={onRowClick}>
-          <CardEditButton name={game.name} target={() => fromGame(game)} />
+          <CardEditButton name={game.name} target={() => fromGame(game)} large={large} />
         </div>
       </CollectionFixture>
     </AuthContext.Provider>,
@@ -45,5 +45,26 @@ describe('CardEditButton', () => {
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(onRowClick).not.toHaveBeenCalled();
+  });
+
+  it('is a light pencil on a dark circle, so it shows on any art', () => {
+    renderButton(true);
+    const pencil = screen.getByRole('button', { name: 'Edit Root' });
+    expect(pencil).toHaveClass('bg-black/80', 'text-on-fill', 'size-6');
+    expect(pencil).not.toHaveClass('size-7');
+  });
+
+  it('is the card’s size unless it is asked to be large', () => {
+    renderButton(true);
+    const pencil = screen.getByRole('button', { name: 'Edit Root' });
+    expect(pencil).toHaveClass('size-6', '-top-2', '-right-1.5');
+    expect(pencil).not.toHaveClass('size-7', '-top-2.5', '-right-2.5');
+  });
+
+  it('is bigger on the pop-up, over the corner of its bigger art', () => {
+    renderButton(true, vi.fn(), true);
+    const pencil = screen.getByRole('button', { name: 'Edit Root' });
+    expect(pencil).toHaveClass('size-7', '-top-2.5', '-right-2.5', 'bg-black/80', 'text-on-fill');
+    expect(pencil).not.toHaveClass('size-6');
   });
 });

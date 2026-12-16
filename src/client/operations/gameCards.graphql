@@ -1,15 +1,15 @@
 # The owner's cards for a game (client/gameCardsApi.ts, #517): each a JSON POST,
-# the owner's alone. A card is one row for each part (setup, scoring,
-# calculator), saved as a draft by Generate or approved to show visitors.
+# the owner's alone. A card is one row for each kind (setup, scoring,
+# calculator) of the game or of one `part` of it (a sub-game or tab, #575), saved as a draft by Generate or approved to show visitors.
 
-query GameCards($id: String!) {
-  gameCards(id: $id) {
+query GameCards($id: String!, $part: String) {
+  gameCards(id: $id, part: $part) {
     ...OwnerCard
   }
 }
 
-mutation GenerateGameCards($id: String!, $kinds: [String!]) {
-  generateGameCards(id: $id, kinds: $kinds) {
+mutation GenerateGameCards($id: String!, $kinds: [String!], $part: String) {
+  generateGameCards(id: $id, kinds: $kinds, part: $part) {
     cards {
       ...OwnerCard
     }
@@ -23,14 +23,14 @@ mutation GenerateGameCards($id: String!, $kinds: [String!]) {
   }
 }
 
-mutation SaveGameCard($id: String!, $kind: String!, $body: String!, $approve: Boolean!) {
-  saveGameCard(id: $id, kind: $kind, body: $body, approve: $approve) {
+mutation SaveGameCard($id: String!, $kind: String!, $body: String!, $approve: Boolean!, $part: String) {
+  saveGameCard(id: $id, kind: $kind, body: $body, approve: $approve, part: $part) {
     ...OwnerCard
   }
 }
 
-mutation DiscardGameCard($id: String!, $kind: String!) {
-  discardGameCard(id: $id, kind: $kind)
+mutation DiscardGameCard($id: String!, $kind: String!, $part: String) {
+  discardGameCard(id: $id, kind: $kind, part: $part)
 }
 
 fragment OwnerCard on GameCard {

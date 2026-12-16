@@ -2,6 +2,7 @@
 import { EUCHRE, SPADES } from './helpers/handCards';
 import { describe, expect, it } from 'vitest';
 import {
+  cardsOf,
   CARD_BOUNDS,
   forCounts,
   readCard,
@@ -69,6 +70,76 @@ describe('the setup card from data', () => {
         .lines(2)
         .map((l) => l.id),
     ).not.toContain('pick-first');
+  });
+});
+
+describe('the setup card’s blue, asks, tags and pick link', () => {
+  const at = { book: 1, page: 3, quote: 'q' };
+  const line = (id: string, counts: number[] | null, text: SetupCardJson['lines'][number]['text'], book = 1) => ({
+    id,
+    text,
+    counts,
+    level: null,
+    starts: false,
+    ...at,
+    book,
+  });
+
+  it('draws a number blue only in a line that is for some counts, never in one for every count', () => {
+    const card = setupCardOf({
+      counts: [2, 3],
+      levels: false,
+      lines: [
+        line('all', null, ['Deal ', { n: '5' }, ' cards.']),
+        line('every', [2, 3], ['Take ', { n: '4' }, ' tokens.']),
+        line('some', [2], ['Remove ', { n: '1' }, ' card.']),
+      ],
+    });
+    const [all, every, some] = card.lines(2);
+    expect(all!.text).toEqual(['Deal ', '5', ' cards.']);
+    expect(every!.text).toEqual(['Take ', '4', ' tokens.']);
+    expect(some!.text).toEqual(['Remove ', { n: '1' }, ' card.']);
+  });
+
+  it('asks for the count first only when a line is for some counts', () => {
+    const base = { counts: [2, 3], levels: false };
+    expect(setupCardOf({ ...base, lines: [line('a', null, ['x']), line('b', [2, 3], ['y'])] }).asks).toBeUndefined();
+    expect(setupCardOf({ ...base, lines: [line('a', null, ['x']), line('b', [3], ['y'])] }).asks).toBe(true);
+  });
+
+  it('tags a tab’s lines with the tab’s name, and leaves the game’s own lines alone', () => {
+    const json = {
+      counts: [5, 6],
+      levels: false,
+      lines: [line('t', null, ['Use the frame.']), line('b', null, ['Base step.'], 2)],
+    };
+    const card = setupCardOf(json, { slug: 'five-six', label: '5–6' });
+    expect(card.tags).toEqual({ 'five-six': '5–6' });
+    const [t, b] = card.lines(5);
+    expect(t!.part).toBe('five-six');
+    expect(b!.part).toBeUndefined();
+    expect(setupCardOf(json).tags).toEqual({});
+    expect(setupCardOf(json).lines(5)[0]!.part).toBeUndefined();
+  });
+
+  it('keeps a line’s pick link, and adds no automatic Pick a player step beside it', () => {
+    const json = {
+      counts: [2],
+      levels: false,
+      lines: [line('p', null, [{ pick: 'Pick a player' }, ' to deal.'])],
+    };
+    expect(readCard('setup', JSON.stringify(json))).toEqual(json);
+    expect(
+      setupCardOf(json)
+        .lines(2)
+        .map((l) => l.id),
+    ).toEqual(['p']);
+    expect(setupCardOf(json).lines(2)[0]!.text).toEqual([{ pick: 'Pick a player' }, ' to deal.']);
+  });
+
+  it('reads no line whose segment is neither words, a number nor a pick', () => {
+    const bad = { counts: [2], levels: false, lines: [line('p', null, [{ other: 'x' }] as never)] };
+    expect(readCard('setup', JSON.stringify(bad))).toBeNull();
   });
 });
 
@@ -298,5 +369,25 @@ describe('a hands card from stored text', () => {
       const read = readCards([{ gameId: 'g', kind: 'calculator', body: JSON.stringify(card) }]);
       expect(read.get('g')?.calculator).toEqual(card);
     }
+  });
+});
+
+describe('cardsOf', () => {
+  const setup = { steps: [] } as never;
+  const scoring = { rules: [] } as never;
+  const cards = new Map([
+    ['hearts-game', { setup, scoring }],
+    ['hearts-game.hearts', { scoring: { rules: [{}] } as never }],
+  ]);
+  it('takes each kind from the part’s card, else the game’s', () => {
+    const got = cardsOf(cards, 'hearts-game', 'hearts');
+    expect(got?.setup).toBe(setup);
+    expect(got?.scoring).toBe(cards.get('hearts-game.hearts')!.scoring);
+  });
+  it('gives the game’s cards for no part or a part with none, and nothing for neither', () => {
+    expect(cardsOf(cards, 'hearts-game')).toBe(cards.get('hearts-game'));
+    expect(cardsOf(cards, 'hearts-game', 'spades')).toBe(cards.get('hearts-game'));
+    expect(cardsOf(cards, 'azul', 'x')).toBeUndefined();
+    expect(cardsOf(undefined, 'azul')).toBeUndefined();
   });
 });

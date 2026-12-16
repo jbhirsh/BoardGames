@@ -40,7 +40,7 @@ function GameLine({ game, isOpen, onToggle }: Props) {
     <PhoneLine
       id={gameAnchor(game.slug)}
       img={pageArt(game, cur)}
-      edit={<CardEditButton name={game.name} target={() => fromGame(game)} />}
+      edit={<CardEditButton name={game.name} target={() => fromGame(game, cur)} />}
       artOverlay={<ArtPager pager={pager} />}
       name={shown.name}
       headingLevel={3}

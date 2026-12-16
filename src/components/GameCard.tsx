@@ -43,7 +43,7 @@ function GameCard({ game }: Props) {
       art={pageArt(game, cur)}
       awards={cur ? undefined : game.awards}
       pager={pager}
-      editTarget={() => fromGame(game)}
+      editTarget={() => fromGame(game, cur)}
       short={shown.short}
       actions={
         hasPlayPage(game) && (

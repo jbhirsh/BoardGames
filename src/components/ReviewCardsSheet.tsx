@@ -31,7 +31,8 @@ import {
   statusDiamond,
   statusDot,
 } from './editRowParts';
-import { BinIcon, CheckIcon, ChevronIcon, PencilIcon } from './Icons';
+import { BinIcon, ChevronIcon, PencilIcon } from './Icons';
+import { Chip, noteClass, Quote } from './CardEvidence';
 import LineEditor from './LineEditor';
 import Notice from './Notice';
 import Segmented from './Segmented';
@@ -56,26 +57,8 @@ const SHORT: Record<CardKind, string> = {
   howto: 'how to play',
 };
 
-const chipClass =
-  'inline-flex h-6 w-22 flex-none items-center justify-center gap-1 rounded-control bg-blue-bg text-[12px] font-semibold text-blue [&_svg]:size-3 [&_svg]:fill-none [&_svg]:stroke-current [&_svg]:stroke-2 [&_svg]:text-ok-fg';
 /** A line of a part, on the 4px scale: 12px above and below its 20px line (and its 16px note). */
 const lineClass = 'flex items-center gap-3 border-t border-border px-4 py-3 text-[14px] leading-5 text-text';
-/** The rulebook's own words under a line, in italics so a quote reads as one. */
-const quoteClass = 'mt-1 block border-l-2 border-border2 pl-2 text-[12px] leading-4 text-text2 italic';
-const noteClass = 'block text-[12px] leading-4 text-text2';
-
-/** Letters and digits only, lower case: two texts that differ only in quote marks, spacing or markup compare equal. */
-const words = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-
-/**
- * The rulebook's words under a line: when the line is that very sentence, it
- * says "Direct quote" instead of printing it twice; when the line is
- * paraphrased, the full sentence it comes from.
- */
-function Quote({ quote, line }: { quote: string; line: string }) {
-  if (words(quote) === words(line)) return <span className={noteClass}>Direct quote</span>;
-  return <q className={quoteClass}>{quote}</q>;
-}
 const buttonBase =
   'min-w-0 flex-1 cursor-pointer border px-3 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:opacity-60';
 /** A part's own Discard and Approve: 32px to look at, with a 44px tap area around each. */
@@ -86,16 +69,6 @@ const splitLeftClass = `flex h-8 w-11 shrink-0 items-center justify-center round
 const splitRightClass = `flex h-8 w-11 shrink-0 items-center justify-center rounded-r-lg border-l-0! pr-0! pl-[1.5px]! ${buttonBase} ${tapTargetClass}`;
 /** The pinned Discard all and Approve all: 32px to look at, with a 44px tap area. */
 const footButtonClass = `h-8 ${buttonClass} ${tapTargetClass}`;
-
-/** A line's page, the way the setup card and Scoring Rules draw it: the rulebook's own words were checked on that page. */
-function Chip({ page }: { page: number }) {
-  return (
-    <span className={chipClass}>
-      <CheckIcon />
-      <span>p.{page}</span>
-    </span>
-  );
-}
 
 /** The setup card's row of player counts in the app (Segmented, one chip each). */
 function CountPicker({
@@ -174,6 +147,8 @@ function SetupBody({ card }: { card: SetupCardJson }) {
               {l.text.map((t, i) =>
                 typeof t === 'string' ? (
                   t
+                ) : 'pick' in t ? (
+                  t.pick
                 ) : l.counts !== null ? (
                   // Blue marks what the player picker changes: a number in a line for some counts only.
                   <b key={i} className="font-semibold text-blue">
@@ -184,7 +159,10 @@ function SetupBody({ card }: { card: SetupCardJson }) {
                 ),
               )}
               {l.quote !== null && (
-                <Quote quote={l.quote} line={l.text.map((t) => (typeof t === 'string' ? t : t.n)).join('')} />
+                <Quote
+                  quote={l.quote}
+                  line={l.text.map((t) => (typeof t === 'string' ? t : 'n' in t ? t.n : t.pick)).join('')}
+                />
               )}
             </span>
             {l.page !== null && <Chip page={l.page} />}
@@ -281,9 +259,9 @@ const IN_CODE = 'Written in code. This is what visitors see.';
  * Rules and calculator. Code wins over a database card, so this is what
  * visitors see whatever the draft below says.
  */
-function CodeBody({ gameId, kind }: { gameId: string; kind: CardKind }) {
-  const card = kind === 'setup' ? setupCardFor(gameId) : undefined;
-  const pad = scorePadPath(gameId);
+function CodeBody({ gameId, part, kind }: { gameId: string; part: string; kind: CardKind }) {
+  const card = kind === 'setup' ? setupCardFor(part ? `${gameId}.${part}` : gameId) : undefined;
+  const pad = scorePadPath(gameId, part || undefined);
   return (
     <>
       <p className="px-4 py-3 text-[12px] leading-4 text-text2">{IN_CODE}</p>
@@ -407,6 +385,7 @@ function CalculatorBody({
  */
 export default function ReviewCardsSheet({
   gameId,
+  part: partSlug = '',
   name,
   cards,
   unsourced,
@@ -417,6 +396,8 @@ export default function ReviewCardsSheet({
   onClose,
 }: {
   gameId: string;
+  /** The sub-game or tab whose cards these are; '' for the game's own. The sheet's title names it when it is one (`name`). */
+  part?: string;
   name: string;
   cards: readonly OwnerCard[];
   unsourced: readonly { kind: string; text: string; reason: string }[];
@@ -449,10 +430,17 @@ export default function ReviewCardsSheet({
   const byKind = new Map(cards.map((c) => [c.kind, c]));
   // A part the page can't read (card null) is only ever discarded: approving it would show visitors nothing.
   // A part the game has written in code is never approved either: code wins (data/codeCards.ts).
-  const drafts = cards.filter((c) => c.status === 'draft' && c.card !== null && !codeHasPart(gameId, c.kind));
+  const drafts = cards.filter((c) => c.status === 'draft' && c.card !== null && !codeHasPart(gameId, c.kind, partSlug));
   const setupCard = byKind.get('setup')?.card as SetupCardJson | null | undefined;
   const setupCounts = setupCard?.counts ?? [];
   const seats = setupCard ? seatsOf(setupCard) : undefined;
+  /** The counts a line can be for: the setup card's, and any a rule already names. */
+  const editCounts = [
+    ...new Set([
+      ...setupCounts,
+      ...((byKind.get('scoring')?.card as ScoringJson | undefined)?.rules.flatMap((r) => r.counts ?? []) ?? []),
+    ]),
+  ].toSorted((x, y) => x - y);
 
   const storedOf = (k: EditKind) => byKind.get(k)!.card as SetupCardJson | ScoringJson | HowtoJson;
   /** The parts whose lines the owner has changed (`rows` holds only the part being edited, and none outside edit mode). */
@@ -497,7 +485,7 @@ export default function ReviewCardsSheet({
     for (const { k, next } of built) {
       setStatus(`Saving ${done + 1} of ${built.length}…`);
       const approved = byKind.get(k)!.status === 'approved';
-      const result = await saveCard(gameId, k, JSON.stringify((next as { card: object }).card), approved);
+      const result = await saveCard(gameId, k, JSON.stringify((next as { card: object }).card), approved, partSlug);
       if (!result.ok) {
         setError(result.error);
         break;
@@ -523,7 +511,9 @@ export default function ReviewCardsSheet({
     for (const kind of kinds) {
       setStatus(`${approve ? 'Saving' : 'Discarding'} ${done + 1} of ${kinds.length}…`);
       const part = byKind.get(kind)!;
-      const result = approve ? await saveCard(gameId, kind, part.body, true) : await discardCard(gameId, kind);
+      const result = approve
+        ? await saveCard(gameId, kind, part.body, true, partSlug)
+        : await discardCard(gameId, kind, partSlug);
       if (!result.ok) {
         setError(result.error);
         break;
@@ -585,6 +575,7 @@ export default function ReviewCardsSheet({
         <LineEditor
           kind={editKind}
           rows={lines}
+          counts={editCounts}
           fresh={fresh}
           onChange={(next) => setRows((prev) => ({ ...prev, [editKind]: next }))}
           onAdd={() => {
@@ -603,7 +594,7 @@ export default function ReviewCardsSheet({
   return (
     <>
       <SheetFrame
-        title="Review cards"
+        title={partSlug === '' ? 'Review cards' : `Review cards · ${name}`}
         label={`Review cards for ${name}`}
         onClose={() => leave(onClose)}
         busy={busy}
@@ -661,7 +652,7 @@ export default function ReviewCardsSheet({
             const part = byKind.get(kind);
             const left = unsourced.filter((u) => u.kind === kind);
             const panel = `${id}-${kind}`;
-            const inCode = codeHasPart(gameId, kind);
+            const inCode = codeHasPart(gameId, kind, partSlug);
             const status: PartStatus = inCode
               ? { tone: 'ok', mark: 'check', text: 'Written in code' }
               : partStatus(kind, part, left.length);
@@ -719,12 +710,12 @@ export default function ReviewCardsSheet({
                 </div>
                 {inCode && !part && (
                   <div id={panel} hidden={!unfolded}>
-                    <CodeBody gameId={gameId} kind={kind} />
+                    <CodeBody gameId={gameId} part={partSlug} kind={kind} />
                   </div>
                 )}
                 {part && (
                   <div id={panel} hidden={!unfolded}>
-                    {inCode && <CodeBody gameId={gameId} kind={kind} />}
+                    {inCode && <CodeBody gameId={gameId} part={partSlug} kind={kind} />}
                     {inCode && (
                       <p className="border-t border-border px-4 py-3 text-[12px] leading-4 text-text2">
                         The generated draft below is not shown to visitors.
@@ -780,13 +771,13 @@ export default function ReviewCardsSheet({
                             {kind === 'calculator' ? 'Discard' : `Discard ${SHORT[kind]}`}
                           </button>
                         )}
-                        {part.status === 'draft' && part.card !== null && codeHasPart(gameId, kind) && (
+                        {part.status === 'draft' && part.card !== null && codeHasPart(gameId, kind, partSlug) && (
                           <p className="min-w-0 flex-1 self-center text-[12px] leading-4 text-text2">
                             This game already has its {PART_NAMES[kind]} written in code, which wins, so this one can't
                             be approved.
                           </p>
                         )}
-                        {part.status === 'draft' && part.card !== null && !codeHasPart(gameId, kind) && (
+                        {part.status === 'draft' && part.card !== null && !codeHasPart(gameId, kind, partSlug) && (
                           <button
                             type="button"
                             className={`${partButtonClass} ${cursor} min-w-0 flex-1 border-blue-fill bg-blue-fill text-on-fill`}

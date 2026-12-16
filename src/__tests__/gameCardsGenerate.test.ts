@@ -313,3 +313,57 @@ describe('generateGameCards', () => {
     expect(draftCards).toHaveBeenCalledTimes(2);
   });
 });
+
+// Generate for one part of a game (#575): a sub-game's or a tab's own rulebook is book 1.
+const GENERATE_PART = `mutation($id: String!, $kinds: [String!], $part: String) {
+  generateGameCards(id: $id, kinds: $kinds, part: $part) {
+    cards { part kind status } kept notStored unsourced { kind text reason }
+  }
+}`;
+
+describe('generateGameCards for a part', () => {
+  /** Gives the rulebook `key` (imported with the collection) the text `text`, or none. */
+  async function text(key: string, text?: string) {
+    const db = await api.db();
+    await db.delete(rulebookText).where(eq(rulebookText.key, key));
+    if (text !== undefined) await db.insert(rulebookText).values({ key, text });
+  }
+  const part = (variables: Record<string, unknown>) => api.run(GENERATE_PART, variables, { cookie: OWNER_COOKIE });
+
+  it('reads a game inside a deck by its own rulebook alone, and saves the drafts under that part', async () => {
+    const draftCards = await start(undefined, null);
+    await text('card-deck', '[Page 1]\nThe base text.');
+    await text('card-deck.hearts', BOOK);
+    const res = await part({ id: 'card-deck', part: 'hearts', kinds: ['setup'] });
+    expect(res.errors).toEqual([]);
+    expect(draftCards.mock.calls[0]![0].rulebooks).toEqual([BOOK]);
+    // The model is told the game inside, not the deck.
+    expect(draftCards.mock.calls[0]![0]).toMatchObject({ name: 'Hearts' });
+    expect(draftCards.mock.calls[0]![0].players).not.toBe('1–8');
+    const saved = (await (await api.db()).select().from(gameCards)).map((r) => [r.gameId, r.part, r.kind, r.status]);
+    expect(saved).toEqual([['card-deck', 'hearts', 'setup', 'draft']]);
+  });
+
+  it('reads an extension’s own rulebook first and the game’s own after it, as book 2, and never another game inside', async () => {
+    const draftCards = await start(undefined, null);
+    await text('catan', '[Page 1]\nBase.');
+    await text('catan.5-6-player-extension', '[Page 1]\nExtension.');
+    await text('catan.cities-and-knights', '[Page 1]\nCities.');
+    await part({ id: 'catan', part: '5-6-player-extension', kinds: ['setup'] });
+    expect(draftCards.mock.calls[0]![0].rulebooks).toEqual(['[Page 1]\nExtension.', '[Page 1]\nBase.']);
+  });
+
+  it('is refused, without asking the model, for a part with no rulebook text of its own', async () => {
+    const draftCards = await start(undefined, null);
+    await text('card-deck', '[Page 1]\nThe base text.');
+    await text('card-deck.hearts');
+    const res = await part({ id: 'card-deck', part: 'hearts' });
+    expect([res.status, codeOf(res)]).toEqual([409, 'NO_SOURCES']);
+    expect(draftCards).not.toHaveBeenCalled();
+  });
+
+  it('refuses a part the game does not have', async () => {
+    await start();
+    expect(codeOf(await part({ id: 'azul', part: 'nope' }))).toBe('INVALID_CARD');
+  });
+});

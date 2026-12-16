@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import LineEditor from '../components/LineEditor';
 import { rowsOf, type EditKind, type Row } from '../utils/cardEdit';
@@ -31,6 +31,7 @@ function Held({ kind, start, fresh }: { kind: EditKind; start: Row[]; fresh: str
     <LineEditor
       kind={kind}
       rows={rows}
+      counts={[2, 3]}
       onChange={(next) => {
         onChange(next.map((r) => r.key));
         setRows(next);
@@ -68,17 +69,205 @@ afterEach(() => {
 });
 
 describe('LineEditor', () => {
-  it('says how to mark a number, and names the lines and the button for the part', () => {
+  it('names the lines and the button for the part, and no longer says how to mark a number', () => {
     render(scoring());
-    expect(screen.getByText('Wrap a number the player count changes in stars: **5**.')).toBeInTheDocument();
+    expect(screen.queryByText(/Wrap a number/)).toBeNull();
     expect(screen.getByRole('textbox', { name: 'Rule 3' })).toHaveValue('Three');
     fireEvent.click(screen.getByRole('button', { name: 'Add rule' }));
     expect(onAdd).toHaveBeenCalledTimes(1);
     cleanup();
     render(<Held kind="setup" start={rowsOf('setup', SETUP)} fresh={null} />);
-    expect(screen.getByText('Wrap a number the player count changes in braces: {5}.')).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Step 1' })).toHaveValue('Deal {5} tiles.');
     expect(screen.getByRole('button', { name: 'Add step' })).toHaveTextContent('Step');
+  });
+
+  it('draws what is in braces in blue behind the text box, which edits plain text', () => {
+    render(<Held kind="setup" start={rowsOf('setup', SETUP)} fresh={null} />);
+    const blue = lines()[0]!.querySelector('[aria-hidden="true"] span.text-blue');
+    expect(blue).toHaveTextContent('{5}');
+    expect(screen.getByRole('textbox', { name: 'Step 1' })).toHaveClass('text-transparent');
+  });
+
+  it('puts a count picker above each line, every count on for a line for all of them', () => {
+    render(scoring());
+    const first = screen.getByRole('group', { name: 'Players for Rule 1' });
+    expect(within(first).getAllByRole('button', { pressed: true })).toHaveLength(2);
+    const third = screen.getByRole('group', { name: 'Players for Rule 3' });
+    expect(within(third).getByRole('button', { name: '3 players' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(third).getByRole('button', { name: '2 players' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('toggles a count in a line, and hands the new counts back with the rows', () => {
+    render(scoring());
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Players for Rule 1' })).getByRole('button', { name: '2 players' }),
+    );
+    expect(
+      within(screen.getByRole('group', { name: 'Players for Rule 1' })).getByRole('button', { name: '2 players' }),
+    ).toHaveAttribute('aria-pressed', 'false');
+    expect(
+      within(screen.getByRole('group', { name: 'Players for Rule 1' })).getByRole('button', { name: '3 players' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('shows no count picker when the card has one count', () => {
+    render(
+      <LineEditor
+        kind="scoring"
+        rows={rowsOf('scoring', SCORING)}
+        counts={[2]}
+        onChange={onChange}
+        onAdd={onAdd}
+        fresh={null}
+      />,
+    );
+    expect(screen.queryByRole('group', { name: /Players for/ })).toBeNull();
+  });
+
+  it('shows the rulebook page and words under a stored line, and says a line the owner wrote has none', () => {
+    render(
+      <Held
+        kind="scoring"
+        start={[{ ...rowsOf('scoring', SCORING)[0]! }, { key: 'r9', text: 'x', counts: null, was: null }]}
+        fresh={null}
+      />,
+    );
+    expect(within(lines()[0]!).getByText('p.4')).toBeInTheDocument();
+    expect(within(lines()[0]!).getByText('Deal five tiles')).toBeInTheDocument();
+    expect(within(lines()[1]!).getByText('No page or quote')).toBeInTheDocument();
+  });
+
+  it('puts the pick link at the cursor of the line last typed in', () => {
+    render(<Held kind="setup" start={rowsOf('setup', SETUP)} fresh={null} />);
+    const box = screen.getByRole('textbox', { name: 'Step 1' }) as HTMLTextAreaElement;
+    box.setSelectionRange(5, 5);
+    fireEvent.focusOut(box);
+    fireEvent.click(screen.getByRole('button', { name: 'Pick a player link' }));
+    expect(box).toHaveValue('Deal {pick}{5} tiles.');
+  });
+
+  describe('the pick link, wherever the cursor was', () => {
+    const steps = (): Row[] => [
+      { key: 'a', text: 'First step.', counts: null, was: null },
+      { key: 'b', text: 'Second step.', counts: null, was: null },
+      { key: 'c', text: 'Third step.', counts: null, was: null },
+    ];
+    const heldSteps = () => render(<Held kind="setup" start={steps()} fresh={null} />);
+    const box = (n: number) => screen.getByRole('textbox', { name: `Step ${n}` }) as HTMLTextAreaElement;
+    const pick = () => fireEvent.click(screen.getByRole('button', { name: 'Pick a player link' }));
+    const values = (n = 3) => Array.from({ length: n }, (_, i) => box(i + 1).value);
+
+    it('ends the last line when nothing was typed in yet', () => {
+      heldSteps();
+      pick();
+      expect(values()).toEqual(['First step.', 'Second step.', 'Third step.{pick}']);
+    });
+
+    it('goes into the middle line, at its cursor', () => {
+      heldSteps();
+      box(2).setSelectionRange(3, 3);
+      fireEvent.focusOut(box(2));
+      pick();
+      expect(values()).toEqual(['First step.', 'Sec{pick}ond step.', 'Third step.']);
+    });
+
+    it('goes into the first line, at its cursor', () => {
+      heldSteps();
+      box(1).setSelectionRange(0, 0);
+      fireEvent.focusOut(box(1));
+      pick();
+      expect(values()).toEqual(['{pick}First step.', 'Second step.', 'Third step.']);
+    });
+
+    it('goes into the last line, at its cursor', () => {
+      heldSteps();
+      box(3).setSelectionRange(5, 5);
+      fireEvent.focusOut(box(3));
+      pick();
+      expect(values()).toEqual(['First step.', 'Second step.', 'Third{pick} step.']);
+    });
+
+    it('ends the last line when the line last typed in has been deleted', () => {
+      heldSteps();
+      box(2).setSelectionRange(3, 3);
+      fireEvent.focusOut(box(2));
+      fireEvent.click(screen.getByRole('button', { name: 'Delete Step 2' }));
+      pick();
+      expect(values(2)).toEqual(['First step.', 'Third step.{pick}']);
+    });
+
+    it('is not offered when the part has no lines', () => {
+      render(<Held kind="setup" start={[]} fresh={null} />);
+      expect(screen.queryByRole('button', { name: 'Pick a player link' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Add step' })).toBeInTheDocument();
+    });
+  });
+
+  it('draws a whole braced number blue, and the words around it plain', () => {
+    render(
+      <Held
+        kind="scoring"
+        start={[{ key: 'r9', text: 'Take {12} tokens, then {3} more.', counts: null, was: null }]}
+        fresh={null}
+      />,
+    );
+    const layer = lines()[0]!.querySelector('div[aria-hidden="true"]')!;
+    const blue = [...layer.querySelectorAll('span.text-blue')];
+    expect(blue.map((b) => b.textContent)).toEqual(['{12}', '{3}']);
+    expect(layer).toHaveTextContent('Take {12} tokens, then {3} more.');
+    expect(layer.textContent).toBe('Take {12} tokens, then {3} more.');
+  });
+
+  it('keeps the blue layer as tall as a text that ends in a new line, and no taller otherwise', () => {
+    render(
+      <Held
+        kind="scoring"
+        start={[
+          { key: 'r8', text: 'ends\n', counts: null, was: null },
+          { key: 'r9', text: '\nstarts', counts: null, was: null },
+        ]}
+        fresh={null}
+      />,
+    );
+    expect(lines()[0]!.querySelector('div[aria-hidden="true"]')!.textContent).toBe('ends\n\u200b');
+    expect(lines()[1]!.querySelector('div[aria-hidden="true"]')!.textContent).toBe('\nstarts');
+  });
+
+  it('leaves the text box see-through over the blue layer', () => {
+    render(scoring());
+    expect(screen.getByRole('textbox', { name: 'Rule 1' }).style.backgroundColor).toBe('transparent');
+  });
+
+  it('adds a note line only for a line that has something to say', () => {
+    render(
+      <Held
+        kind="scoring"
+        start={[{ key: 'r9', text: 'Mine', counts: null, was: null }, ...rowsOf('scoring', SCORING).slice(2)]}
+        fresh={null}
+      />,
+    );
+    const notes = (li: HTMLElement) => [...li.querySelectorAll('span.leading-4')].map((n) => n.textContent);
+    expect(notes(lines()[0]!)).toEqual(['No page or quote']);
+    expect(notes(lines()[1]!)).toEqual(['When the game ends']);
+  });
+
+  it('takes the braces out of a line before comparing it with its rulebook quote', () => {
+    const was = { id: 'r1', text: 'Take 5 tokens', counts: null, end: false, book: 1, page: 4, quote: 'Take 5 tokens' };
+    render(<Held kind="scoring" start={[{ key: 'r1', text: 'Take {5} tokens', counts: null, was }]} fresh={null} />);
+    expect(within(lines()[0]!).getByText('Direct quote')).toBeInTheDocument();
+    expect(within(lines()[0]!).queryByText('Take 5 tokens')).toBeNull();
+  });
+
+  it('shows no page chip for a quote with no page', () => {
+    const was = { id: 'r1', text: 'Take', counts: null, end: false, book: null, page: null, quote: 'Take five' };
+    render(<Held kind="scoring" start={[{ key: 'r1', text: 'Take', counts: null, was }]} fresh={null} />);
+    expect(within(lines()[0]!).getByText('Take five')).toBeInTheDocument();
+    expect(within(lines()[0]!).queryByText(/^p\./)).toBeNull();
+  });
+
+  it('offers the pick link for setup steps only', () => {
+    render(scoring());
+    expect(screen.queryByRole('button', { name: 'Pick a player link' })).toBeNull();
   });
 
   it('draws six dots on each handle', () => {
@@ -96,19 +285,10 @@ describe('LineEditor', () => {
 
   it('says what a stored line has that the editor leaves alone, and no more', () => {
     render(<Held kind="setup" start={rowsOf('setup', SETUP)} fresh={null} />);
-    expect(screen.getByText('For 2 players · New players only · Says who starts')).toBeInTheDocument();
+    expect(screen.getByText('New players only · Says who starts')).toBeInTheDocument();
     cleanup();
-    render(<Held kind="setup" start={[{ key: 's9', text: 'Mine', was: null }]} fresh={null} />);
-    expect(lines()[0]!.querySelector('.mt-1')).toBeNull();
-    cleanup();
-    render(
-      <Held
-        kind="scoring"
-        start={[{ ...rowsOf('scoring', SCORING)[0]! }, { key: 'r9', text: 'x', was: null }]}
-        fresh={null}
-      />,
-    );
-    expect(lines()[0]!.querySelector('.mt-1')).toBeNull();
+    render(<Held kind="setup" start={[{ key: 's9', text: 'Mine', counts: null, was: null }]} fresh={null} />);
+    expect(screen.queryByText(/players only|Says who starts/)).toBeNull();
   });
 
   describe('a text area', () => {

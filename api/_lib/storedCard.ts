@@ -40,7 +40,13 @@ const direction = z.enum(['high', 'low']);
 const setupLine = cited({
   id: text(ID_MAX),
   text: z
-    .array(z.union([z.string(), z.object({ n: text(CARD_BOUNDS.tokenMax) })]))
+    .array(
+      z.union([
+        z.string(),
+        z.object({ n: text(CARD_BOUNDS.tokenMax) }),
+        z.object({ pick: text(CARD_BOUNDS.tokenMax) }),
+      ]),
+    )
     .min(1)
     .max(CARD_BOUNDS.segmentsMax),
   counts: counts.nullable(),
@@ -233,9 +239,9 @@ type PointKindWords = { label: string; note: string };
 /** Every piece of a card's own words, which a visitor's page draws as text. */
 function wordsOf(kind: keyof typeof SHAPES, card: Record<string, unknown>): [string, string][] {
   if (kind === 'setup')
-    return (card.lines as { text: (string | { n: string })[] }[]).map((l) => [
+    return (card.lines as { text: (string | { n: string } | { pick: string })[] }[]).map((l) => [
       'a setup line',
-      l.text.map((t) => (typeof t === 'string' ? t : t.n)).join(''),
+      l.text.map((t) => (typeof t === 'string' ? t : 'n' in t ? t.n : t.pick)).join(''),
     ]);
   if (kind === 'scoring') return (card.rules as { text: string }[]).map((r) => ['a rule', r.text]);
   if (kind === 'howto') return (card.lines as { text: string }[]).map((l) => ['a line', l.text]);

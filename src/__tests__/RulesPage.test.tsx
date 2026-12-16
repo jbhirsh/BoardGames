@@ -2296,3 +2296,142 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
     });
   });
 });
+
+describe('a game inside a game, with a card of its own (#575)', () => {
+  const part = '5-6-player-extension';
+  const own = {
+    counts: [5, 6],
+    levels: false,
+    lines: [
+      {
+        id: 'a',
+        text: ['Use the frame pieces.'],
+        counts: null,
+        level: null,
+        starts: false,
+        book: 1,
+        page: 2,
+        quote: 'Use the frame pieces',
+      },
+      {
+        id: 'b',
+        text: ['Deal the base cards.'],
+        counts: null,
+        level: null,
+        starts: false,
+        book: 2,
+        page: 4,
+        quote: 'Deal the base cards',
+      },
+    ],
+  };
+  const cards = (gameId: string) => readCards([{ gameId, kind: 'setup', body: JSON.stringify(own) }]);
+  const open = (gameId: string) =>
+    render(
+      <CollectionFixture collection={SHELF} cards={cards(gameId)}>
+        <MemoryRouter initialEntries={[`/rules/catan/${part}`]}>
+          <Routes>
+            <Route
+              path="/rules/:slug/:part?"
+              element={
+                <FilterProvider>
+                  <RulesPage />
+                </FilterProvider>
+              }
+            />
+          </Routes>
+        </MemoryRouter>
+      </CollectionFixture>,
+    );
+
+  it('shows the card kept for it under game.part, its own book’s chip tagged with the tab’s name', () => {
+    open(`catan.${part}`);
+    fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+    expect(screen.getByRole('checkbox', { name: /Use the frame pieces/ })).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /Deal the base cards/ })).toBeInTheDocument();
+    expect(screen.getByText(/p\.2/)).toHaveTextContent(/^\S.*p\.2/);
+    expect(screen.getByText('p.4')).toBeInTheDocument();
+  });
+
+  it('shows no card for it from a card kept only for the game under another key', () => {
+    open('catan.some-other-part');
+    expect(screen.queryByRole('checkbox', { name: /Use the frame pieces/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('which rulebook a stored card’s own book is, and what it is called', () => {
+  const lines = [
+    { id: 'a', text: ['Use the frame pieces.'], counts: null, level: null, starts: false },
+    { id: 'b', text: ['Deal the base cards.'], counts: null, level: null, starts: false },
+  ].map((l, i) => ({ ...l, book: i + 1, page: 2 + i * 2, quote: 'Use the frame pieces' }));
+  const body = JSON.stringify({ counts: [5, 6], levels: false, lines });
+  // Renamed, so no setup card in code answers for it or its tabs.
+  const werewolf = { ...SHELF.find((g) => g.slug === 'one-night-werewolf')!, slug: 'night' };
+  const [daybreak, vampire] = werewolf.subgames!;
+  // An extension is played on top of the game; an expansion has no setup card on its tab but one in code.
+  const extended = { ...werewolf, subgames: [daybreak!, { ...vampire!, kind: 'extension' as const }] };
+  const open = (path: string, kept: string, collection = SHELF) => {
+    reader.broken = null;
+    render(
+      <CollectionFixture collection={collection} cards={readCards([{ gameId: kept, kind: 'setup', body }])}>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route
+              path="/rules/:slug/:part?"
+              element={
+                <FilterProvider>
+                  <RulesPage />
+                </FilterProvider>
+              }
+            />
+          </Routes>
+        </MemoryRouter>
+      </CollectionFixture>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+  };
+
+  it('tags the chip of an extension’s own book with the label of that extension, not another game inside', () => {
+    open('/rules/night/vampire', 'night.vampire', [extended]);
+    expect(screen.getByText(`${vampire!.rulesLabel ?? vampire!.name} p.2`).closest('a')).toHaveAttribute(
+      'href',
+      `${vampire!.rules}#page=2`,
+    );
+    expect(screen.getByText('p.4').closest('a')).toHaveAttribute('href', `${werewolf.rules}#page=4`);
+  });
+
+  it('shows the card kept for an expansion with a rulebook of its own, though none is written in code for it', () => {
+    open('/rules/night/vampire', 'night.vampire', [werewolf]);
+    expect(screen.getByRole('checkbox', { name: /Use the frame pieces/ })).toBeInTheDocument();
+    // Its own book's chip names the expansion, as an extension's does.
+    expect(screen.getByText(`${vampire!.rulesLabel ?? vampire!.name} p.2`)).toBeInTheDocument();
+  });
+
+  it('leaves the chip of a game inside that is no add-on untagged, its own book still the one it opens', () => {
+    const alone = { ...werewolf, subgames: [daybreak!, { ...vampire!, kind: 'card-game' as const }] };
+    open('/rules/night/vampire', 'night.vampire', [alone]);
+    expect(screen.queryByText(/\S p\.2$/)).not.toBeInTheDocument();
+    expect(screen.getByText('p.2').closest('a')).toHaveAttribute('href', `${werewolf.rules}#page=2`);
+  });
+
+  it('tags nothing when the card kept is the game’s own, shown on a tab with no card of its own', () => {
+    open('/rules/night/vampire', 'night', [extended]);
+    expect(screen.queryByText(/\S p\.2$/)).not.toBeInTheDocument();
+    expect(screen.getByText('p.2').closest('a')).toHaveAttribute('href', `${werewolf.rules}#page=2`);
+  });
+
+  it('tags the chip of a tab of the game’s own, found by its slug among the game’s tabs', () => {
+    const azul = SHELF.find((g) => g.slug === 'azul')!;
+    const tabbed = {
+      ...azul,
+      subgames: undefined,
+      moreRules: [
+        { slug: 'first', label: 'First Tab', pdf: '/rules/azul-first.pdf' },
+        { slug: 'second', label: 'Second Tab', pdf: '/rules/azul-second.pdf' },
+      ],
+    };
+    open('/rules/azul/second', 'azul.second', [tabbed]);
+    const chip = screen.getByText('Second Tab p.2');
+    expect(chip.closest('a')).toHaveAttribute('href', '/rules/azul-second.pdf#page=2');
+  });
+});

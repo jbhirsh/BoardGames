@@ -51,7 +51,7 @@ type Query {
   toolIdeas(id: String!): [ToolIdea!]!
 
   "Owner, as JSON: the parts of a game's setup, scoring, calculator and how-to-play card drafted from its rulebook (#517), draft or approved."
-  gameCards(id: String!): [GameCard!]!
+  gameCards(id: String!, part: String): [GameCard!]!
 
   """
   Owner, as JSON: where a collection game's latest fill-in run stands, read
@@ -198,15 +198,16 @@ type Mutation {
   code, for a game with no rulebook text (NO_SOURCES), a spent Claude spend cap
   (SPEND_LIMIT), a draft Claude declined (MODEL_REFUSED) or one that can't be
   used (DRAFT_UNUSABLE), one that took too long (MODEL_TIMEOUT), or a kind no
-  part has (INVALID_CARD).
+  part has (INVALID_CARD). `part` names a sub-game or rulebook tab of the game, whose own
+  rulebook is the source (a tab's card may also use the game's own, as book 2); empty is the game itself.
   """
-  generateGameCards(id: String!, kinds: [String!]): GeneratedCards!
+  generateGameCards(id: String!, kinds: [String!], part: String): GeneratedCards!
 
   "Owner, as JSON: saves one part of a game's card (setup, scoring, calculator or howto) as a draft, or approved to show visitors; replaces the earlier one."
-  saveGameCard(id: String!, kind: String!, body: String!, approve: Boolean!): GameCard!
+  saveGameCard(id: String!, kind: String!, body: String!, approve: Boolean!, part: String): GameCard!
 
   "Owner, as JSON: deletes one part of a game's card."
-  discardGameCard(id: String!, kind: String!): Boolean!
+  discardGameCard(id: String!, kind: String!, part: String): Boolean!
 
   """
   Owner (JSON): hides one of a game's tool ideas for good (NO_SUCH_IDEA if the
@@ -350,7 +351,7 @@ type Games {
   cards: [ApprovedCard!]!
 }
 
-"One approved part of a game's card, for visitors: its game's id (its slug), the part (setup, scoring, calculator or howto) and the card as JSON text."
+"One approved part of a game's card, for visitors: its game's id (its slug, then a dot and the sub-game or tab's slug for a card of one), the part (setup, scoring, calculator or howto) and the card as JSON text."
 type ApprovedCard {
   gameId: String!
   kind: String!
@@ -472,6 +473,8 @@ type DraftSection {
 
 "One part of a game's card, as the owner's sheet reads it."
 type GameCard {
+  "The sub-game or rulebook tab it is for (a slug); empty for the game itself."
+  part: String!
   "setup, scoring, calculator or howto."
   kind: String!
   "draft: waiting for the owner; approved: shown to visitors."

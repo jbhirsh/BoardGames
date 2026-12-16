@@ -20,7 +20,7 @@
  * takes nothing from another), the `page` and the `quote`, which the server
  * checked word for word against that page before storing it. In a scoring
  * rule is plain words (blue marks only what changes with the player picker), and in a setup step a number that changes
- * with the count is `{ n }`. Every reader returns null for JSON that isn't the
+ * with the count is `{ n }` and the link to the first-player picker `{ pick }`. Every reader returns null for JSON that isn't the
  * part's shape (stored data is read as data from outside), and the page then
  * shows nothing of that part.
  */
@@ -76,7 +76,8 @@ interface Cited {
 
 interface SetupLineJson extends Cited {
   id: string;
-  text: (string | { n: string })[];
+  /** Plain words, `{ n }` for a number that changes with the count, and `{ pick }`, whose words are the link to the game's first-player picker (never drafted; the owner adds it). */
+  text: (string | { n: string } | { pick: string })[];
   /** The player counts the line is for; null for every count. */
   counts: number[] | null;
   /** New players or Experienced only; null for both. */
@@ -314,7 +315,11 @@ const isLine = (v: unknown): boolean =>
   obj(v) &&
   str(v.id, 60) &&
   isCited(v) &&
-  list(v.text, (t) => typeof t === 'string' || (obj(t) && str(t.n, CARD_BOUNDS.tokenMax)), CARD_BOUNDS.segmentsMax) &&
+  list(
+    v.text,
+    (t) => typeof t === 'string' || (obj(t) && (str(t.n, CARD_BOUNDS.tokenMax) || str(t.pick, CARD_BOUNDS.tokenMax))),
+    CARD_BOUNDS.segmentsMax,
+  ) &&
   (v.text as unknown[]).length > 0 &&
   orNull(v.counts, (c) => list(c, (n) => int(n, 1), CARD_BOUNDS.countsMax)) &&
   orNull(v.level, (l) => l === 'new' || l === 'experienced') &&
@@ -533,18 +538,44 @@ export function readCards(answered: readonly AnsweredCard[]): ReadonlyMap<string
   return cards;
 }
 
+/**
+ * The cards a page shows for a game's part (#575): each kind from the part's own card where it has one,
+ * else the game's, so a part with only a scoring card still shows the game's setup and calculator.
+ */
+export function cardsOf(
+  cards: ReadonlyMap<string, GameCards> | undefined,
+  slug: string,
+  part?: string,
+): GameCards | undefined {
+  const own = part ? cards?.get(`${slug}.${part}`) : undefined;
+  const game = cards?.get(slug);
+  if (!own) return game;
+  return { ...game, ...own };
+}
+
 // Adapters: the data as the components already read it.
+
+/** Whether a line holds for every count the card has: no counts given, or all of them. */
+const forEveryCount = (l: { counts: number[] | null }, all: readonly number[]): boolean =>
+  l.counts === null || all.every((n) => l.counts!.includes(n));
 
 /**
  * The setup card the page reads, from a stored one. The rulebook decides who
  * starts: a line that says so has its page chip; for a card with none the
  * game's own last step is the link to the first-player picker (withPickFirst).
+ * A line of the card with `{ pick }` in its words is that link already, so the
+ * card never adds the automatic step too. Blue marks only a number that
+ * changes with the player picker, so a line for every count is drawn plain.
+ * A card with a line for some counts only opens on the count picker (`asks`).
+ * `tab` is the rulebook tab the card is for: its lines cite that tab's book
+ * (book 1), so their chips say its short name before the page.
  */
-export function setupCardOf(json: SetupCardJson): SetupCard {
+export function setupCardOf(json: SetupCardJson, tab?: { slug: string; label: string }): SetupCard {
   const card: SetupCard = {
     counts: json.counts,
-    tags: {},
+    tags: tab ? { [tab.slug]: tab.label } : {},
     ...(json.levels ? { levels: true } : {}),
+    ...(json.lines.some((l) => !forEveryCount(l, json.counts)) ? { asks: true } : {}),
     lines: (players, experienced = false) =>
       json.lines
         .filter(
@@ -552,14 +583,19 @@ export function setupCardOf(json: SetupCardJson): SetupCard {
             (l.counts === null || l.counts.includes(players)) &&
             (l.level === null || (l.level === 'experienced') === experienced),
         )
-        .map((l): SetupLine => ({
-          id: l.id,
-          text: l.text as SetupText,
-          ...(l.page === null ? {} : { page: l.page }),
-          ...(l.quote === null ? {} : { quote: l.quote }),
-        })),
+        .map((l): SetupLine => {
+          const plain = forEveryCount(l, json.counts);
+          return {
+            id: l.id,
+            text: plain ? l.text.map((t) => (typeof t !== 'string' && 'n' in t ? t.n : t)) : (l.text as SetupText),
+            ...(tab && l.book === 1 ? { part: tab.slug } : {}),
+            ...(l.page === null ? {} : { page: l.page }),
+            ...(l.quote === null ? {} : { quote: l.quote }),
+          };
+        }),
   };
-  return json.lines.some((l) => l.starts) ? card : withPickFirst(card);
+  const picks = (l: SetupCardJson['lines'][number]) => l.text.some((t) => typeof t !== 'string' && 'pick' in t);
+  return json.lines.some((l) => l.starts || picks(l)) ? card : withPickFirst(card);
 }
 
 /**

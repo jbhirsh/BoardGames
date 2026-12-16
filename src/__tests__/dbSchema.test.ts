@@ -174,14 +174,15 @@ describe('the committed migrations', () => {
     }
   });
 
-  it('keep a game’s cards one a kind, each pointing at its game, with the kinds and states the app knows', () => {
+  it('keep a game’s cards one a part and kind, each pointing at its game, with the kinds and states the app knows', () => {
     const config = getTableConfig(gameCards);
-    expect(config.primaryKeys[0].columns.map((c) => c.name)).toEqual(['game_id', 'kind']);
+    expect(config.primaryKeys[0].columns.map((c) => c.name)).toEqual(['game_id', 'part', 'kind']);
     expect(getTableConfig(config.foreignKeys[0].reference().foreignTable).name).toBe('games');
     const column = (name: string) => config.columns.find((c) => c.name === name)!;
     expect(column('kind')).toMatchObject({ enumValues: [...CARD_KINDS] });
     expect(column('status')).toMatchObject({ enumValues: [...CARD_STATUSES] });
     expect(column('body')).toMatchObject({ columnType: 'SQLiteTextJson' });
+    expect(column('part')).toMatchObject({ notNull: true, default: '' });
   });
 
   it("record what they applied in Drizzle's table, so a deploy applies each once", async () => {

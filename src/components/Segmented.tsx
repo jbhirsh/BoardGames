@@ -27,7 +27,8 @@ export default function Segmented<K extends string>({
   radio = false,
 }: {
   items: readonly Item<K>[];
-  value: K;
+  /** The chosen one; a list is a set of toggles that can each be on, each tap flipping its own (`onChange` gets that key). */
+  value: K | readonly K[];
   onChange: (key: K) => void;
   /** Names the group. */
   label: string;
@@ -43,7 +44,7 @@ export default function Segmented<K extends string>({
       style={fill ? { gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` } : undefined}
     >
       {items.map((it) => {
-        const on = it.key === value;
+        const on = Array.isArray(value) ? value.includes(it.key) : it.key === value;
         return (
           <button
             key={it.key}

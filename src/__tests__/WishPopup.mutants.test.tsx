@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { AuthContext } from '../context/authContextValue';
 import { MemoryRouter } from 'react-router';
 import WishPopup from '../components/WishPopup';
 import { FilterProvider } from '../context/FilterContext';
@@ -73,5 +74,29 @@ describe('WishPopup, exactly', () => {
     cleanup();
     renderPopup({ item: { ...base, expands: 'Catan' } });
     expect(document.querySelector('.uppercase')).toBeNull();
+  });
+});
+
+describe('WishPopup, the owner’s pencil', () => {
+  it('opens the edit sheet for the very game the pop-up shows', () => {
+    render(
+      <MemoryRouter>
+        <AuthContext.Provider value={{ admin: true, loaded: true, refresh: vi.fn(async () => {}) }}>
+          <CollectionFixture>
+            <FilterProvider>
+              <WishPopup
+                item={{ ...base, img: '/art/root.webp' }}
+                voteCount={3}
+                voted={false}
+                onVote={vi.fn()}
+                onClose={vi.fn()}
+              />
+            </FilterProvider>
+          </CollectionFixture>
+        </AuthContext.Provider>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Root' }));
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Root');
   });
 });

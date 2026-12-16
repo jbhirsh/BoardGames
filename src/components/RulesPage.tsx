@@ -26,7 +26,7 @@ import { FactPills, KeywordsLine } from './HeaderFacts';
 import DifficultyMeta from './DifficultyMeta';
 import { difficultyOf } from '../utils/difficulty';
 import { countMatters, setupCardFor, type SetupLine } from '../data/setup';
-import { howtoLinesOf, isNote, isPlayable, ruleLinesOf, setupCardOf } from '../data/gameCards';
+import { cardsOf, howtoLinesOf, isNote, isPlayable, ruleLinesOf, setupCardOf } from '../data/gameCards';
 import CalculatorNote from './CalculatorNote';
 import ScoringRules from './ScoringRules';
 import { findGame } from '../utils/subPages';
@@ -273,10 +273,22 @@ function RulesPageFor() {
   const cardKey = `${slug}${part === undefined ? '' : `.${part}`}`;
   const [kingdomPicked, setKingdomPicked] = useKingdomPicks();
   // The cards the owner approved for the game (#517): its setup card where none is written in code.
-  const stored = games.cards?.get(slug ?? '');
-  const storedSetup = stored?.setup ? setupCardOf(stored.setup) : undefined;
+  // A game inside it, or a tab, may have a card of its own (#575), kept under `game.part`; a part with none shows the game's.
+  const partCards = games.cards?.get(`${slug}.${part}`);
+  const stored = cardsOf(games.cards, slug ?? '', part);
+  // What adds to the game (an expansion, an extension, a tab) cites its own rulebook as book 1, which its chips name.
+  const addOn = game?.subgames?.find((s) => s.slug === part);
+  const moreRules = game?.moreRules?.find((r) => r.slug === part);
+  const tabAt =
+    addOn?.kind === 'expansion' || addOn?.kind === 'extension'
+      ? { slug: addOn.slug, label: addOn.rulesLabel ?? addOn.name }
+      : addOn
+        ? undefined
+        : moreRules && { slug: moreRules.slug, label: moreRules.label };
+  const tab = partCards?.setup ? tabAt : undefined;
+  const storedSetup = stored?.setup ? setupCardOf(stored.setup, tab) : undefined;
   const setup = useSetupCard(
-    ownCard ? `${slug}.${part}` : (slug ?? ''),
+    ownCard || partCards?.setup ? `${slug}.${part}` : (slug ?? ''),
     deckGame ? (gameCount ?? 0) : filterPlayers,
     storedSetup,
   );
@@ -500,7 +512,7 @@ function RulesPageFor() {
   const tutorial = aloneBook ? game.subgames!.find((s) => s.slug === book.part)!.yt || game.yt : game.yt;
   // The setup card and the assistant are never open together: opening one closes the other, and the ticks stay saved.
   const setupHere =
-    aloneBook && !ownCard
+    aloneBook && !ownCard && !partCards?.setup
       ? null
       : setup && {
           ...setup,

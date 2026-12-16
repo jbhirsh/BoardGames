@@ -1,16 +1,40 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { dropIndex, moveRow, notesOf, removeRow, setRowText, type EditKind, type Row } from '../utils/cardEdit';
+import {
+  dropIndex,
+  moveRow,
+  notesOf,
+  removeRow,
+  insertPick,
+  setRowCounts,
+  setRowText,
+  toggleCount,
+  type EditKind,
+  type Row,
+} from '../utils/cardEdit';
+import { Chip, noteClass, Quote } from './CardEvidence';
 import { sheetQuietClass } from './formClasses';
 import { PlusIcon } from './Icons';
+import Segmented from './Segmented';
 import { SheetIconButton } from './SheetFrame';
 import { tapTargetClass } from './sharedClasses';
 
 const WORD: Record<EditKind, string> = { setup: 'Step', scoring: 'Rule', howto: 'Line' };
-const HINT: Record<EditKind, string> = {
-  setup: 'Wrap a number the player count changes in braces: {5}.',
-  scoring: 'Wrap a number the player count changes in stars: **5**.',
-  howto: 'A new line joins the section above it. Wrap a number the player count changes in stars: **5**.',
-};
+
+/** The text box's own type, which the blue layer behind it repeats so the two line up letter for letter. */
+const FIELD_TEXT = 'px-3 py-2 text-[16px] leading-6 whitespace-pre-wrap break-words';
+
+/** A line's words with everything in braces in blue: what changes with the player picker, and the pick link. */
+function Blue({ text }: { text: string }) {
+  return text.split(/(\{[^{}]+\})/).map((bit, i) =>
+    i % 2 ? (
+      <span key={i} className="text-blue">
+        {bit}
+      </span>
+    ) : (
+      bit
+    ),
+  );
+}
 
 /** The words of a line, as tall as they are (a text area never scrolls inside the sheet). */
 function Field({
@@ -18,11 +42,14 @@ function Field({
   label,
   autoFocus,
   onChange,
+  onCursor,
 }: {
   value: string;
   label: string;
   autoFocus: boolean;
   onChange: (text: string) => void;
+  /** Where the cursor is when the box loses focus (for the Pick a player button). */
+  onCursor: (at: number) => void;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
@@ -34,14 +61,26 @@ function Field({
     if (autoFocus) ref.current!.focus();
   }, [autoFocus]);
   return (
-    <textarea
-      ref={ref}
-      rows={1}
-      aria-label={label}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className="block min-h-10 w-full resize-none overflow-hidden rounded-lg border border-border2 bg-bg px-3 py-2 text-[16px] leading-6 text-text placeholder:text-text3 focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-bg2)] focus:outline-none"
-    />
+    // A transparent text box over a layer that draws the same words, the braced ones blue: the box itself still edits plain text.
+    <div className="relative">
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-0 rounded-lg border border-transparent text-text ${FIELD_TEXT}`}
+      >
+        <Blue text={value} />
+        {value.endsWith('\n') ? '\u200b' : ''}
+      </div>
+      <textarea
+        ref={ref}
+        rows={1}
+        aria-label={label}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={(e) => onCursor(e.currentTarget.selectionStart)}
+        className={`relative block min-h-10 w-full resize-none overflow-hidden rounded-lg border border-border2 bg-bg text-transparent caret-text placeholder:text-text3 focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-bg2)] focus:outline-none ${FIELD_TEXT}`}
+        style={{ backgroundColor: 'transparent' }}
+      />
+    </div>
   );
 }
 
@@ -61,18 +100,23 @@ const grip = (
 export default function LineEditor({
   kind,
   rows,
+  counts,
   onChange,
   onAdd,
   fresh,
 }: {
   kind: EditKind;
   rows: readonly Row[];
+  /** Every player count the card covers: a line can be for some of them. */
+  counts: readonly number[];
   onChange: (rows: Row[]) => void;
   onAdd: () => void;
   /** The key of a line just added, whose text area takes focus. */
   fresh: string | null;
 }) {
   const word = WORD[kind];
+  /** Where the cursor was in the line last typed in, for the Pick a player button. */
+  const [cursor, setCursor] = useState<{ key: string; at: number } | null>(null);
   /** The line being dragged and the index it would land at. */
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
   /**
@@ -119,7 +163,6 @@ export default function LineEditor({
 
   return (
     <>
-      <p className="px-4 py-3 text-[12px] leading-4 text-text2">{HINT[kind]}</p>
       <ul>
         {rows.map((row, i) => {
           const notes = notesOf(kind, row.was);
@@ -154,15 +197,33 @@ export default function LineEditor({
               >
                 {grip}
               </button>
-              <div className="min-w-0 flex-1">
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                {counts.length > 1 && (
+                  <Segmented
+                    fill
+                    label={`Players for ${name}`}
+                    value={(row.counts ?? counts).map(String)}
+                    onChange={(n) => onChange(setRowCounts(rows, i, toggleCount(row.counts, counts, Number(n))))}
+                    items={counts.map((n) => ({ key: String(n), label: n, name: `${n} players` }))}
+                  />
+                )}
                 <Field
                   value={row.text}
                   label={name}
                   autoFocus={fresh === row.key}
                   onChange={(text) => onChange(setRowText(rows, i, text))}
+                  onCursor={(at) => setCursor({ key: row.key, at })}
                 />
-                {notes.length > 0 && (
-                  <span className="mt-1 block text-[12px] leading-4 text-text2">{notes.join(' · ')}</span>
+                {notes.length > 0 && <span className={noteClass}>{notes.join(' · ')}</span>}
+                {row.was?.quote ? (
+                  <div className="flex items-start gap-3">
+                    <span className="min-w-0 flex-1">
+                      <Quote quote={row.was.quote} line={row.text.replace(/[{}]/g, '')} />
+                    </span>
+                    {row.was.page !== null && <Chip page={row.was.page} />}
+                  </div>
+                ) : (
+                  <span className={noteClass}>No page or quote</span>
                 )}
               </div>
               <SheetIconButton label={`Delete ${name}`} onClick={() => onChange(removeRow(rows, i))}>
@@ -174,7 +235,7 @@ export default function LineEditor({
           );
         })}
       </ul>
-      <div className="border-t border-border px-4 py-3">
+      <div className="flex gap-2 border-t border-border px-4 py-3">
         <button
           type="button"
           className={`${sheetQuietClass} flex items-center justify-center gap-1.5`}
@@ -184,6 +245,22 @@ export default function LineEditor({
           <PlusIcon />
           {word}
         </button>
+        {kind === 'setup' && rows.length > 0 && (
+          <button
+            type="button"
+            aria-label="Pick a player link"
+            className={`${sheetQuietClass} flex items-center justify-center gap-1.5 whitespace-nowrap`}
+            onClick={() => {
+              // At the cursor of the line last typed in, else the end of the last line.
+              const found = cursor ? rows.findIndex((r) => r.key === cursor.key) : -1;
+              const index = found < 0 ? rows.length - 1 : found;
+              const text = rows[index]!.text;
+              onChange(setRowText(rows, index, insertPick(text, found < 0 ? text.length : cursor!.at)));
+            }}
+          >
+            Pick link
+          </button>
+        )}
       </div>
     </>
   );

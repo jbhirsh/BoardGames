@@ -293,6 +293,8 @@ export const gameCards = sqliteTable(
     gameId: text('game_id')
       .notNull()
       .references(() => games.id),
+    /** The sub-game or rulebook tab the card is for (`hearts`, `cities-and-knights`); '' for the game itself. */
+    part: text('part').notNull().default(''),
     kind: text('kind', { enum: CARD_KINDS }).notNull(),
     status: text('status', { enum: CARD_STATUSES }).notNull(),
     body: text('body', { mode: 'json' }).$type<unknown>().notNull(),
@@ -300,7 +302,7 @@ export const gameCards = sqliteTable(
     updatedAt: integer('updated_at').notNull(),
   },
   (t) => [
-    primaryKey({ columns: [t.gameId, t.kind] }),
+    primaryKey({ columns: [t.gameId, t.part, t.kind] }),
     oneOf('game_cards_kind_ok', t.kind, CARD_KINDS),
     oneOf('game_cards_status_ok', t.status, CARD_STATUSES),
   ],

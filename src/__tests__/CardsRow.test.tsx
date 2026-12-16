@@ -131,6 +131,7 @@ describe('the row states', () => {
     expect(operations(spy).find((o) => o.operationName === 'GenerateGameCards')!.variables).toEqual({
       id: 'tiny-towns',
       kinds: ['calculator'],
+      part: '',
     });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Close Review cards' }));
     expect(await screen.findByText('Draft: 2 of 4 parts written')).toBeInTheDocument();
@@ -244,7 +245,7 @@ describe('Generate and the review sheet', () => {
     fireEvent.click(within(rules).getByRole('button', { name: 'Approve rules' }));
     await waitFor(() => expect(within(sheet).getByText(/Approved: 1 rule/)).toBeInTheDocument());
     const saved = operations(spy).find((o) => o.operationName === 'SaveGameCard')!;
-    expect(saved.variables).toEqual({ id: 'tiny-towns', kind: 'scoring', body: SCORING, approve: true });
+    expect(saved.variables).toEqual({ id: 'tiny-towns', kind: 'scoring', body: SCORING, approve: true, part: '' });
     // The others are still drafts.
     expect(within(sheet).getByRole('button', { name: 'Approve all' })).toBeEnabled();
   });
@@ -294,6 +295,7 @@ describe('Generate and the review sheet', () => {
     expect(operations(spy).find((o) => o.operationName === 'DiscardGameCard')!.variables).toEqual({
       id: 'tiny-towns',
       kind: 'setup',
+      part: '',
     });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Close Review cards' }));
     expect(await screen.findByText('Not drafted')).toBeInTheDocument();
@@ -326,6 +328,7 @@ describe('Generate and the review sheet', () => {
       expect(operations(spy).find((o) => o.operationName === 'DiscardGameCard')!.variables).toEqual({
         id: 'tiny-towns',
         kind: 'setup',
+        part: '',
       }),
     );
   });
@@ -692,5 +695,39 @@ describe('a part written in code', () => {
     render(<CardsRow target={{ ...target, id: 'azul', name: 'Azul' }} />);
     expect(await screen.findByText('Approved')).toBeInTheDocument();
     expect(screen.queryByText(/parts written/)).not.toBeInTheDocument();
+  });
+});
+
+describe('a part of the game', () => {
+  const inPart = { ...target, part: { slug: 'hearts', name: 'Hearts' } };
+
+  it('reads and drafts the part’s own cards, and names it on the row and in the sheet', async () => {
+    const spy = stubGraphql({
+      GameCards: () => ({ gameCards: [card('setup', 'draft', SETUP)] }),
+      GenerateGameCards: () => ({
+        generateGameCards: { cards: [], kept: [], notStored: [], unsourced: [] },
+      }),
+    });
+    render(<CardsRow target={inPart} />);
+    expect(operations(spy)[0]).toMatchObject({
+      operationName: 'GameCards',
+      variables: { id: 'tiny-towns', part: 'hearts' },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Review the cards for Hearts' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Review cards for Hearts' });
+    expect(within(sheet).getByRole('heading', { name: 'Review cards · Hearts' })).toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Generate Scoring Rules' }));
+    await waitFor(() => expect(operations(spy).some((o) => o.operationName === 'GenerateGameCards')).toBe(true));
+    expect(operations(spy).find((o) => o.operationName === 'GenerateGameCards')!.variables).toEqual({
+      id: 'tiny-towns',
+      kinds: ['scoring'],
+      part: 'hearts',
+    });
+  });
+
+  it('asks for the game’s own cards, with no part, when no game inside it was showing', async () => {
+    const spy = show([]);
+    await screen.findByText('Not drafted');
+    expect(operations(spy)[0]!.variables).toEqual({ id: 'tiny-towns', part: '' });
   });
 });

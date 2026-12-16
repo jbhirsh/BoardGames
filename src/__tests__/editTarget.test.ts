@@ -244,3 +244,17 @@ describe('Arrives', () => {
     expect(arrivesText('')).toBe('');
   });
 });
+
+describe('fromGame’s part', () => {
+  it('names the game inside it that was showing, for its own cards', () => {
+    expect(fromGame(bareGame(), { slug: 'hearts', name: 'Hearts', kind: 'card-game' } as never).part).toEqual({
+      slug: 'hearts',
+      name: 'Hearts',
+    });
+  });
+
+  it('has none for the game itself or a game on the wishlist', () => {
+    expect(fromGame(bareGame())).not.toHaveProperty('part');
+    expect(fromWishlist(bareItem())).not.toHaveProperty('part');
+  });
+});

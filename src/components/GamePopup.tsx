@@ -12,6 +12,8 @@ import CardPopup from './CardPopup';
 import DifficultyMeta from './DifficultyMeta';
 import { deckIconEdge, pageArt } from '../data/deckIcons';
 import PopupPager from './PopupPager';
+import CardEditButton from './CardEditButton';
+import { fromGame } from '../utils/editTarget';
 import { ArrowRightIcon } from './TimerIcons';
 
 interface Props {
@@ -51,6 +53,7 @@ export default function GamePopup({ game, shown, onClose }: Props) {
       img={art}
       imgEdge={art === game.img ? pageEdge : (cur!.imgEdge ?? deckIconEdge(cur!.slug))}
       turn={turn}
+      artEdit={<CardEditButton name={game.name} target={() => fromGame(game, cur)} large />}
       heroControls={pager.pages > 1 && <PopupPager pager={pager} />}
       players={page.players}
       dur={page.dur}

@@ -73,4 +73,39 @@ describe('CardPopup', () => {
     fireEvent.wheel(document.querySelector('[data-sheet-scroll]')!.closest('.fixed')!, { deltaY: 50 });
     expect(scroller.scrollBy).toHaveBeenCalledWith({ top: 50 });
   });
+
+  it('puts the owner’s pencil over the box art, beside it and not in the title row', () => {
+    stubResizeObserver();
+    render(
+      <CardPopup
+        id="p"
+        name="Azul"
+        img="/azul.png"
+        players="2–4"
+        short="Tiles."
+        kw={[]}
+        artEdit={<button type="button">Edit Azul</button>}
+        onClose={vi.fn()}
+      />,
+    );
+    const pencil = screen.getByRole('button', { name: 'Edit Azul' });
+    expect(pencil.parentElement).toContainElement(screen.getByAltText('Azul box art'));
+    expect(pencil.parentElement).toHaveClass('relative');
+  });
+
+  it('draws no pencil without art to put it on', () => {
+    stubResizeObserver();
+    render(
+      <CardPopup
+        id="p"
+        name="Azul"
+        players="2–4"
+        short="Tiles."
+        kw={[]}
+        artEdit={<button type="button">Edit Azul</button>}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Edit Azul' })).toBeNull();
+  });
 });
