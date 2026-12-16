@@ -171,14 +171,41 @@ const IN_CODE = 'Written in code. This is what visitors see.';
  */
 function CodeBody({ gameId, kind }: { gameId: string; kind: CardKind }) {
   const card = kind === 'setup' ? setupCardFor(gameId) : undefined;
-  const players = card?.counts[0];
+  const [chosen, setChosen] = useState<number | null>(null);
+  const [experienced, setExperienced] = useState(false);
+  const players = chosen ?? card?.counts[0];
   const pad = scorePadPath(gameId);
   return (
     <>
       <p className="px-4 py-3 text-[12px] leading-4 text-text2">{IN_CODE}</p>
+      {card && (card.counts.length > 1 || card.levels) && (
+        <div className="flex flex-col gap-2 px-4 pb-3">
+          {card.counts.length > 1 && (
+            <Segmented
+              fill
+              label="Players"
+              value={String(players)}
+              onChange={(k) => setChosen(Number(k))}
+              items={card.counts.map((n) => ({ key: String(n), label: n }))}
+            />
+          )}
+          {card.levels && (
+            <Segmented
+              fill
+              label="Setup for"
+              value={experienced ? 'experienced' : 'new'}
+              onChange={(v) => setExperienced(v === 'experienced')}
+              items={[
+                { key: 'new', label: 'New players' },
+                { key: 'experienced', label: 'Experienced' },
+              ]}
+            />
+          )}
+        </div>
+      )}
       {card && players !== undefined && (
         <ul>
-          {card.lines(players, false).map((l) => (
+          {card.lines(players, experienced).map((l) => (
             <li key={l.id} className={lineClass}>
               <span className="min-w-0 flex-1">
                 {l.text.map((t, i) =>
@@ -190,7 +217,6 @@ function CodeBody({ gameId, kind }: { gameId: string; kind: CardKind }) {
                     </b>
                   ),
                 )}
-                {card.counts.length > 1 && <span className={noteClass}>{players} players</span>}
               </span>
               {l.page !== undefined && <Chip page={l.page} />}
             </li>
@@ -427,6 +453,11 @@ export default function ReviewCardsSheet({
                 {part && (
                   <div id={panel} hidden={!unfolded}>
                     {inCode && <CodeBody gameId={gameId} kind={kind} />}
+                    {inCode && (
+                      <p className="border-t border-border px-4 py-3 text-[12px] leading-4 text-text2">
+                        The generated draft below is not shown to visitors.
+                      </p>
+                    )}
                     {body(kind, part)}
                     {left.length > 0 && (
                       <div className="border-t border-border px-4 py-3">

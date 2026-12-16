@@ -288,6 +288,21 @@ describe('a part the game already has in code', () => {
     expect(within(part(sheet, 'Setup')).queryByRole('button', { name: /Approve/ })).toBeNull();
   });
 
+  it('lets the code setup be read for each player count, and says the draft below it is not shown', () => {
+    const sheet = review([owner('setup', 'draft', SETUP)], [], 'azul');
+    open(sheet, 'Setup');
+    const setup = part(sheet, 'Setup');
+    const lines = () =>
+      within(setup)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent);
+    const first = lines();
+    const picker = within(setup).getAllByRole('group', { name: 'Players' })[0]!;
+    fireEvent.click(within(picker).getAllByRole('button').at(-1)!);
+    expect(lines()).not.toEqual(first);
+    expect(within(setup).getByText('The generated draft below is not shown to visitors.')).toBeVisible();
+  });
+
   it('links a code pad, and keeps a draft below it that cannot be approved', () => {
     const sheet = review([owner('scoring', 'draft', SCORING)], [], 'love-letter');
     open(sheet, 'Scoring Rules');
