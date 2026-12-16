@@ -48,6 +48,7 @@ export default function CardsRow({ target }: { target: EditTarget }) {
   const [cards, setCards] = useState<OwnerCard[] | null>(null);
   const [left, setLeft] = useState<Generated['unsourced']>([]);
   const [generating, setGenerating] = useState(false);
+  const [drafting, setDrafting] = useState<readonly CardKind[]>([]);
   const [reviewing, setReviewing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -64,6 +65,7 @@ export default function CardsRow({ target }: { target: EditTarget }) {
 
   const run = async (kinds?: readonly CardKind[]) => {
     setGenerating(true);
+    setDrafting(kinds ?? CARD_KINDS);
     setError(null);
     setNote(null);
     const result = await generateCards(target.id, kinds);
@@ -190,6 +192,7 @@ export default function CardsRow({ target }: { target: EditTarget }) {
           cards={parts}
           unsourced={left}
           generating={generating}
+          drafting={drafting}
           onGenerate={(kind) => void run([kind])}
           onChange={(next) => {
             setCards(next);

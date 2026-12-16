@@ -19,7 +19,15 @@ import CalculatorNote from './CalculatorNote';
 import OpenIssueLink from './OpenIssueLink';
 import { customCalculatorIssueUrl } from '../utils/toolIdeaIssue';
 import CalculatorPreview from './CalculatorPreview';
-import { pillBaseClass, sparkle, statusAlert, statusCheck, statusDiamond, statusDot } from './editRowParts';
+import {
+  pillBaseClass,
+  pillTightClass,
+  sparkle,
+  statusAlert,
+  statusCheck,
+  statusDiamond,
+  statusDot,
+} from './editRowParts';
 import { ChevronIcon, CheckIcon } from './Icons';
 import LineEditor from './LineEditor';
 import Notice from './Notice';
@@ -60,7 +68,6 @@ function Quote({ quote, line }: { quote: string; line: string }) {
   if (words(quote) === words(line)) return <span className={noteClass}>Direct quote</span>;
   return <q className={quoteClass}>{quote}</q>;
 }
-const introClass = 'flex items-center gap-1.5 text-[14px] leading-5 text-text2';
 const buttonBase =
   'min-w-0 flex-1 cursor-pointer border px-3 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:opacity-60';
 /** A part's own Discard and Approve: 32px to look at, with a 44px tap area around each. */
@@ -70,7 +77,7 @@ const partButtonClass = `h-8 ${buttonClass} ${tapTargetClass}`;
 const splitLeftClass = `h-8 rounded-l-lg ${buttonBase} ${tapTargetClass}`;
 const splitRightClass = `h-8 rounded-r-lg border-l-0! ${buttonBase} ${tapTargetClass}`;
 /** The pinned Discard all and Approve all: 44px. */
-const footButtonClass = `h-11 ${buttonClass}`;
+const footButtonClass = `h-8 ${buttonClass} ${tapTargetClass}`;
 
 /** A line's page, the way the setup card and Scoring Rules draw it: the rulebook's own words were checked on that page. */
 function Chip({ page }: { page: number }) {
@@ -347,6 +354,7 @@ export default function ReviewCardsSheet({
   cards,
   unsourced,
   generating,
+  drafting,
   onGenerate,
   onChange,
   onClose,
@@ -357,6 +365,8 @@ export default function ReviewCardsSheet({
   unsourced: readonly { kind: string; text: string; reason: string }[];
   /** Claude is drafting parts now (from the row's Generate or this sheet's). */
   generating: boolean;
+  /** The parts being drafted now; only their rows say so. */
+  drafting: readonly CardKind[];
   /** Asks Claude to draft one part that has no card (never one that exists). */
   onGenerate: (kind: CardKind) => void;
   /** The parts as they stand after a save or a discard. */
@@ -504,6 +514,23 @@ export default function ReviewCardsSheet({
     });
   }
 
+  /** Asks first, then drafts the part again; an edit not yet saved is asked about before it goes. */
+  function regenerate(kind: CardKind) {
+    const go = () =>
+      ask({
+        title: `Regenerate ${PART_NAMES[kind]}?`,
+        body: 'This draft is replaced with a new one drafted from the rulebook.',
+        yes: 'Regenerate',
+        run: () => onGenerate(kind),
+      });
+    if (editing === null) go();
+    else
+      leave(() => {
+        stopEdit();
+        go();
+      });
+  }
+
   const body = (kind: CardKind, part: OwnerCard): ReactNode => {
     const card = part.card;
     if (!card) return null;
@@ -580,16 +607,6 @@ export default function ReviewCardsSheet({
           )
         }
       >
-        {editing !== null ? (
-          <p className={introClass}>Editing {PART_NAMES[editing]}. Nothing is saved until you tap Save.</p>
-        ) : cards.some((c) => c.status === 'draft') ? (
-          <p className={introClass}>
-            {statusDot}
-            Draft. Only you see it until you approve.
-          </p>
-        ) : (
-          <p className={introClass}>Approved. Visitors see these.</p>
-        )}
         {error && <Notice tone="error">{error}</Notice>}
         {status && !error && <Notice tone="info">{status}</Notice>}
         <div className="shrink-0 divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface">
@@ -618,7 +635,7 @@ export default function ReviewCardsSheet({
                     className={`flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 px-4 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue disabled:cursor-default`}
                   >
                     {/* The Regenerate pill sits left of the chevron: the words leave room for it. */}
-                    <span className={`min-w-0 leading-4 ${regenerates ? 'mr-26' : ''}`}>
+                    <span className={`min-w-0 leading-4 ${regenerates ? 'mr-30' : ''}`}>
                       <span className="block text-[16px] leading-5 text-text">{PART_NAMES[kind]}</span>
                       <StatusLine live={false} tone={status.tone} icon={status.mark ? MARKS[status.mark] : null}>
                         {status.text}
@@ -630,18 +647,12 @@ export default function ReviewCardsSheet({
                     <span className="absolute top-1/2 right-11 -translate-y-1/2">
                       <button
                         type="button"
-                        className={pillBaseClass}
+                        className={pillTightClass}
                         aria-label={`Regenerate ${PART_NAMES[kind]}`}
-                        disabled={busy || generating || editing !== null}
-                        onClick={() =>
-                          ask({
-                            title: `Regenerate ${PART_NAMES[kind]}?`,
-                            body: 'This draft is replaced with a new one drafted from the rulebook.',
-                            yes: 'Regenerate',
-                            run: () => onGenerate(kind),
-                          })
-                        }
+                        disabled={busy || generating}
+                        onClick={() => regenerate(kind)}
                       >
+                        {sparkle}
                         Regenerate
                       </button>
                     </span>
@@ -655,7 +666,7 @@ export default function ReviewCardsSheet({
                       onClick={() => onGenerate(kind)}
                     >
                       {sparkle}
-                      {generating ? 'Drafting…' : 'Generate'}
+                      {generating && drafting.includes(kind) ? 'Drafting…' : 'Generate'}
                     </button>
                   )}
                 </div>
@@ -695,18 +706,27 @@ export default function ReviewCardsSheet({
                             <button
                               type="button"
                               className={`${splitLeftClass} ${cursor} border-danger-border bg-danger-bg text-danger-fg`}
+                              aria-label={`Discard ${SHORT[kind]}`}
                               disabled={busy}
                               onClick={() => discard([kind])}
                             >
-                              Discard {SHORT[kind]}
+                              Discard
                             </button>
                             <button
                               type="button"
                               className={`${splitRightClass} ${cursor} border-border bg-transparent text-dark`}
-                              disabled={busy || editing !== null}
-                              onClick={() => startEdit(kind)}
+                              aria-label={`Edit ${SHORT[kind]}`}
+                              disabled={busy}
+                              onClick={() =>
+                                editing === null
+                                  ? startEdit(kind)
+                                  : leave(() => {
+                                      stopEdit();
+                                      startEdit(kind);
+                                    })
+                              }
                             >
-                              Edit {SHORT[kind]}
+                              Edit
                             </button>
                           </div>
                         ) : (

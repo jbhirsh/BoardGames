@@ -62,14 +62,11 @@ test('Generate drafts the cards, opens the review sheet, and the row then says a
   expect(await generating).toEqual({ id: ID, kinds: null });
   // The drafts are the review sheet's, folded to a name and one line each.
   await expect(review(page)).toBeVisible();
-  await expect(review(page).getByText('Draft. Only you see it until you approve.')).toBeVisible();
-  await expect(review(page).getByRole('button', { name: /^Setup/ })).toContainText('Draft: 3 steps, all quotes found');
+  await expect(review(page).getByRole('button', { name: /^Setup/ })).toContainText('Draft: 3 steps');
   await expect(review(page).getByRole('button', { name: /^Scoring Rules/ })).toContainText(
     'Draft: 2 rules, 1 quote not found',
   );
-  await expect(review(page).getByRole('button', { name: /^Score Calculator/ })).toContainText(
-    'Score sheet, 2 categories',
-  );
+  await expect(review(page).getByRole('button', { name: /^Score Calculator/ })).toContainText('Score sheet');
   await review(page)
     .getByRole('button', { name: /^Scoring Rules/ })
     .click();
@@ -115,10 +112,8 @@ test('the review sheet approves one part on its own, then the rest with Approve 
   await expect(review(page).getByRole('button', { name: /^Scoring Rules/ })).toContainText('Approved: 2 rules');
   await expect(review(page).getByRole('button', { name: 'Approve rules' })).toHaveCount(0);
   // The rest are still drafts, so the page still says so.
-  await expect(review(page).getByText('Draft. Only you see it until you approve.')).toBeVisible();
 
   await review(page).getByRole('button', { name: 'Approve all' }).click();
-  await expect(review(page).getByText('Approved. Visitors see these.')).toBeVisible();
   await expect(review(page).getByRole('button', { name: 'Approve all' })).toBeDisabled();
   expect(stored.cards.map((c) => c.status)).toEqual(['approved', 'approved', 'approved']);
   await review(page).getByRole('button', { name: 'Close' }).click();
@@ -143,7 +138,7 @@ test('the review sheet edits the rules: change one, add one, drag them into orde
     .getByRole('button', { name: /^Scoring Rules/ })
     .click();
   await review(page).getByRole('button', { name: 'Edit rules' }).click();
-  await expect(review(page).getByText(/^Editing Scoring Rules\./)).toBeVisible();
+  await expect(review(page).getByRole('textbox', { name: 'Rule 1' })).toBeVisible();
 
   await review(page).getByRole('textbox', { name: 'Rule 1' }).fill('Hold a continent: **4** points a turn');
   await review(page).getByRole('button', { name: 'Add rule' }).click();
@@ -225,7 +220,6 @@ test('approved: the row says Created with no Generate; a missing part is asked f
   await expect(row(page)).toContainText('Created');
   await expect(sheet(page).getByRole('button', { name: /generate setup and score/i })).toHaveCount(0);
   await sheet(page).getByRole('button', { name: 'Review', exact: true }).click();
-  await expect(review(page).getByText('Approved. Visitors see these.')).toBeVisible();
   await expect(review(page).getByRole('button', { name: 'Approve all' })).toBeDisabled();
   await review(page).getByRole('button', { name: 'Close' }).click();
   await expect(review(page)).toBeHidden();
@@ -309,12 +303,12 @@ test('the review sheet previews a score calculator of each type the card can cho
   await expect(inputs.getByRole('listitem').filter({ hasText: 'Players’ names' })).toContainText(
     'Typed in by the players',
   );
-  await expect(calculator).toContainText('Scoreboard, a total over rounds');
+  await expect(calculator).toContainText('Scoreboard');
   await page.reload();
 
   for (const [card, summary, line, said] of [
-    [SHEET, 'Score sheet, 2 categories', 'Unused food', '2 unused food = 1 pt'],
-    [TEAMS, 'Two teams, a turn at a time', 'A turn lasts 45 seconds', TEAMS.source.quote],
+    [SHEET, 'Score sheet', 'Unused food', '2 unused food = 1 pt'],
+    [TEAMS, 'Two teams', 'A turn lasts 45 seconds', TEAMS.source.quote],
     [NONE, 'No calculator', NONE.why, NONE.why],
   ] as const) {
     stored.cards = threeParts(card, 'draft');

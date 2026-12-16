@@ -62,7 +62,7 @@ function review(
   cards: OwnerCard[],
   unsourced: { kind: string; text: string; reason: string }[] = [],
   gameId = 'azul-test',
-  extra: { generating?: boolean; onGenerate?: (kind: string) => void } = {},
+  extra: { generating?: boolean; drafting?: CardKind[]; onGenerate?: (kind: string) => void } = {},
 ) {
   render(
     <MemoryRouter>
@@ -72,6 +72,7 @@ function review(
         cards={cards}
         unsourced={unsourced}
         generating={extra.generating ?? false}
+        drafting={extra.drafting ?? []}
         onGenerate={extra.onGenerate ?? vi.fn()}
         onChange={vi.fn()}
         onClose={vi.fn()}
@@ -87,25 +88,21 @@ const open = (sheet: HTMLElement, name: string) =>
 describe('what each part says under its name', () => {
   it('says the setup and the rules were written, with every quote found', () => {
     const sheet = review(all(BOARD));
-    expect(within(part(sheet, 'Setup')).getByText('Draft: 1 step, all quotes found')).toBeInTheDocument();
-    expect(within(part(sheet, 'Scoring Rules')).getByText('Draft: 1 rule, all quotes found')).toBeInTheDocument();
-    expect(
-      within(part(sheet, 'Score Calculator')).getByText('Draft: Scoreboard, a total over rounds'),
-    ).toBeInTheDocument();
+    expect(within(part(sheet, 'Setup')).getByText('Draft: 1 step')).toBeInTheDocument();
+    expect(within(part(sheet, 'Scoring Rules')).getByText('Draft: 1 rule')).toBeInTheDocument();
+    expect(within(part(sheet, 'Score Calculator')).getByText('Draft: Scoreboard')).toBeInTheDocument();
   });
 
   it('marks a draft amber with a dot', () => {
     const sheet = review(all(BOARD));
-    const draft = within(part(sheet, 'Setup')).getByText('Draft: 1 step, all quotes found').closest('span.flex')!;
+    const draft = within(part(sheet, 'Setup')).getByText('Draft: 1 step').closest('span.flex')!;
     expect(draft).toHaveClass('text-warn-fg');
     expect(draft.firstElementChild).toHaveClass('bg-warn-fg', 'rounded-full');
   });
 
   it('marks an approved part green with a check', () => {
     const done = review(all(BOARD, 'approved'));
-    const approved = within(part(done, 'Score Calculator'))
-      .getByText('Approved: Scoreboard, a total over rounds')
-      .closest('span.flex')!;
+    const approved = within(part(done, 'Score Calculator')).getByText('Approved: Scoreboard').closest('span.flex')!;
     expect(approved).toHaveClass('text-ok-fg');
     expect(approved.firstElementChild).toHaveClass('text-ok-fg');
   });
@@ -119,7 +116,7 @@ describe('what each part says under its name', () => {
     const sheet = review(all(BOARD), [{ kind: 'scoring', text: 'The game ends after a row', reason: 'no quote' }]);
     const line = within(part(sheet, 'Scoring Rules')).getByText('Draft: 1 rule, 1 quote not found');
     expect(line.closest('span.flex')).toHaveClass('text-warn-fg');
-    expect(within(part(sheet, 'Setup')).getByText('Draft: 1 step, all quotes found')).toBeInTheDocument();
+    expect(within(part(sheet, 'Setup')).getByText('Draft: 1 step')).toBeInTheDocument();
     open(sheet, 'Scoring Rules');
     expect(within(sheet).getByText(/Left out, quote not found on its page: The game ends after a row/)).toBeVisible();
   });
@@ -141,26 +138,16 @@ describe('what each part says under its name', () => {
 
   it('says Approved for an approved part, still green', () => {
     const sheet = review(all(BOARD, 'approved'));
-    const line = within(part(sheet, 'Setup')).getByText('Approved: 1 step, all quotes found');
+    const line = within(part(sheet, 'Setup')).getByText('Approved: 1 step');
     expect(line.closest('span.flex')).toHaveClass('text-ok-fg');
-    expect(
-      within(part(sheet, 'Score Calculator')).getByText('Approved: Scoreboard, a total over rounds'),
-    ).toBeVisible();
+    expect(within(part(sheet, 'Score Calculator')).getByText('Approved: Scoreboard')).toBeVisible();
   });
 });
 
 describe('the line over the parts', () => {
-  it('has the amber dot before the draft line', () => {
+  it('has none: each part says its own state', () => {
     const sheet = review(all(BOARD));
-    const intro = within(sheet).getByText('Draft. Only you see it until you approve.');
-    expect(intro.firstElementChild).toHaveClass('bg-warn-fg', 'rounded-full');
-    expect(intro).toHaveClass('flex', 'items-center');
-  });
-
-  it('has no dot once everything is approved', () => {
-    const sheet = review(all(BOARD, 'approved'));
-    const intro = within(sheet).getByText('Approved. Visitors see these.');
-    expect(intro.querySelector('[aria-hidden]')).toBeNull();
+    expect(within(sheet).queryByText(/Only you see it until you approve|Visitors see these/)).toBeNull();
   });
 });
 
@@ -523,9 +510,16 @@ describe('a part with no card', () => {
   });
 
   it('is disabled and says Drafting while Claude writes', () => {
-    const sheet = review(without, [], 'azul-test', { generating: true });
+    const sheet = review(without, [], 'azul-test', { generating: true, drafting: ['calculator'] });
     const button = within(sheet).getByRole('button', { name: 'Generate Score Calculator' });
     expect(button).toBeDisabled();
     expect(button).toHaveTextContent('Drafting…');
+  });
+
+  it('says Drafting only on the row being drafted', () => {
+    const sheet = review(without, [], 'azul-test', { generating: true, drafting: ['setup'] });
+    const button = within(sheet).getByRole('button', { name: 'Generate Score Calculator' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveTextContent(/^Generate$/);
   });
 });

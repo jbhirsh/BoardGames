@@ -218,11 +218,10 @@ describe('Generate and the review sheet', () => {
     spy.mockClear();
     fireEvent.click(await screen.findByRole('button', { name: 'Generate setup and score' }));
     const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
-    expect(within(sheet).getByText('Draft. Only you see it until you approve.')).toBeInTheDocument();
     // Folded: each part's name and what it holds.
-    expect(within(sheet).getByText('Draft: 1 step, all quotes found')).toBeInTheDocument();
+    expect(within(sheet).getByText('Draft: 1 step')).toBeInTheDocument();
     expect(within(sheet).getByText('Draft: 1 rule, 1 quote not found')).toBeInTheDocument();
-    expect(within(sheet).getByText('Draft: Scoreboard, a total over rounds')).toBeInTheDocument();
+    expect(within(sheet).getByText('Draft: Scoreboard')).toBeInTheDocument();
     const rules = within(sheet).getByRole('region', { name: 'Scoring Rules' });
     fireEvent.click(within(rules).getByRole('button', { name: /^Scoring Rules/ }));
     expect(within(rules).getByText(/Left out, quote not found/)).toBeInTheDocument();
@@ -331,7 +330,7 @@ describe('Generate and the review sheet', () => {
       expect(button.className).toContain('h-8');
       expect(button.className).toContain('max-sm:after:absolute');
     }
-    expect(within(sheet).getByRole('button', { name: 'Approve all' }).className).toContain('h-11');
+    expect(within(sheet).getByRole('button', { name: 'Approve all' }).className).toContain('h-8');
   });
 
   it('offers no Approve for a part the page could not read, only Discard', async () => {
@@ -369,7 +368,6 @@ describe('Generate and the review sheet', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Approve all' }));
     expect(await within(sheet).findByRole('alert')).toHaveTextContent('A card is written in code for this game.');
-    expect(within(sheet).getByText('Draft. Only you see it until you approve.')).toBeInTheDocument();
   });
 });
 
@@ -391,7 +389,7 @@ describe('what the row and review say of the parts', () => {
   });
   it('summarises each calculator type', () => {
     expect(partSummary('calculator', JSON.parse(CUSTOM))).toBe('Needs a custom calculator');
-    expect(partSummary('calculator', JSON.parse(BOARD))).toBe('Scoreboard, a total over rounds');
+    expect(partSummary('calculator', JSON.parse(BOARD))).toBe('Scoreboard');
   });
 });
 
