@@ -464,6 +464,7 @@ describe('accessibility', () => {
   it.each(['/score/ticket-to-ride?map=europe', '/score/dominion'])(
     '%s has no axe violations, form and results',
     async (path) => {
+      localStorage.setItem('gameroom:score:dominion:deal', '["Gardens"]');
       const router = createMemoryRouter([{ path: '/score/:slug/:part?', element: <ScoreCalculatorPage /> }], {
         initialEntries: [path],
       });
@@ -472,8 +473,6 @@ describe('accessibility', () => {
       startPad();
       if (path.includes('ticket-to-ride')) {
         fireEvent.click(screen.getByRole('button', { name: '+ Add ticket' }));
-      } else {
-        fireEvent.click(screen.getByRole('button', { name: /^Gardens/ }));
       }
       expect(await axe(container, axeOptions)).toHaveNoViolations();
       showResults();

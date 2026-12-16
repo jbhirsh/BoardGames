@@ -16,6 +16,17 @@ describe('SheetFrame', () => {
     expect(dialog).toContainElement(screen.getByText('Inside'));
   });
 
+  it('shows an aside beside the close button, and a wider pop-up for the xl size', () => {
+    render(
+      <SheetFrame title="Wide" size="xl" aside={<span>3 of 10</span>} onClose={() => {}}>
+        <p>Inside</p>
+      </SheetFrame>,
+    );
+    const close = screen.getByRole('button', { name: /close/i });
+    expect(close.parentElement).toContainElement(screen.getByText('3 of 10'));
+    expect(screen.getByRole('dialog', { name: 'Wide' }).className).toContain('sm:max-w-240');
+  });
+
   it('lets a title that wraps push its header taller than 48px, with room above and below, rather than spill out of it', () => {
     render(
       <SheetFrame title="How many are playing?" onClose={() => {}}>

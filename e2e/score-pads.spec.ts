@@ -122,13 +122,22 @@ test('Dominion counts only the Kingdom cards picked', async ({ page }) => {
   await page.goto('/score/dominion');
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByRole('spinbutton', { name: 'Gardens' })).toHaveCount(0);
-  await page.getByRole('button', { name: /^Gardens/ }).click();
+  // The table picks its Kingdom on the setup card, in the Choose Kingdom cards pop-up.
+  await page.goto('/rules/dominion?p=3');
+  await page.getByRole('button', { name: 'Setup', exact: true }).click();
+  await page.getByRole('button', { name: 'Experienced' }).click();
+  await page.getByRole('button', { name: /^Choose Kingdom cards/ }).click();
+  await page
+    .getByRole('dialog', { name: 'Kingdom cards' })
+    .getByRole('button', { name: /^Gardens/ })
+    .click();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await page.goto('/score/dominion');
   await page.getByRole('spinbutton', { name: 'Provinces' }).fill('5');
   await page.getByRole('spinbutton', { name: 'Gardens' }).fill('2');
   await page.getByRole('spinbutton', { name: 'Cards in your deck' }).fill('35');
   await expect(page.getByText('36 VP', { exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('button', { name: /^Gardens/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('36 VP', { exact: true })).toBeVisible();
 });
 

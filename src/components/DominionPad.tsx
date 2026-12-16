@@ -1,4 +1,4 @@
-import { useSavedState } from '../hooks/useSavedState';
+import { useKingdomPicks } from '../hooks/useKingdomPicks';
 import { BASE_CARDS, KINGDOM_CARDS, dominionBreakdown, type DominionTally, type KingdomCard } from '../utils/dominion';
 import { KINGDOM_LIST } from '../utils/kingdomCards';
 import { cleanInput, isBoxText, num, showScore } from '../utils/scoreInput';
@@ -6,7 +6,6 @@ import { ordinal, places, tieNotes } from '../utils/standings';
 import ScoringRules from './ScoringRules';
 import PlayerScorePad, { ScoreSheet, type PadPlayer } from './PlayerScorePad';
 import { CountRow } from './ScoreInput';
-import KingdomPicker from './KingdomPicker';
 import { tieNoteClass } from './scorePadClasses';
 
 const FIELDS = [
@@ -121,11 +120,9 @@ function Results({ kingdom, players }: { kingdom: ReadonlySet<KingdomCard>; play
   );
 }
 
-const KNOWN = new Set(KINGDOM_LIST.map((c) => c.name));
-
 /**
- * Dominion's pad. The table first picks the ten Kingdom cards in its
- * Supply (tapping them, or dealt at random), kept with the game; the ones
+ * Dominion's pad. The ten Kingdom cards in the table's Supply are picked
+ * on the setup card (Choose Kingdom cards) and kept with the game; the ones
  * that score (Gardens from the base game; Duke, Harem, Mill and Nobles
  * from Intrigue) get a box. Each player then counts their Estates,
  * Duchies, Provinces and Curses and those Kingdom cards, with the size of
@@ -134,9 +131,7 @@ const KNOWN = new Set(KINGDOM_LIST.map((c) => c.name));
  * is left to the table, as the rulebook settles it on turns taken.
  */
 export default function DominionPad() {
-  const [picked, setPicked] = useSavedState<string[]>('gameroom:score:dominion:deal', [], (v) =>
-    Array.isArray(v) && v.every((n: unknown) => typeof n === 'string' && KNOWN.has(n)) ? v : null,
-  );
+  const [picked, setPicked] = useKingdomPicks();
   const inPlay = new Set<KingdomCard>(
     KINGDOM_LIST.flatMap((c) => (c.scores && picked.includes(c.name) ? [c.scores] : [])),
   );
@@ -148,7 +143,6 @@ export default function DominionPad() {
       blank={blank}
       valid={(r) => FIELDS.every((f) => isBoxText(r[f]))}
       hasScores={hasScores}
-      setup={<KingdomPicker picked={picked} onChange={setPicked} />}
       onNewGame={() => setPicked([])}
       form={(player, update) => <Form kingdom={inPlay} player={player} update={update} />}
       total={(p) => dominionBreakdown(tally(p), inPlay).total}

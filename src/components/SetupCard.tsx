@@ -49,6 +49,8 @@ export default function SetupCard({
   deckCount,
   whoStarts,
   bookChoice,
+  chooseCards,
+  firstGame,
   onOpen,
 }: {
   game: Game;
@@ -69,6 +71,10 @@ export default function SetupCard({
     current: string | undefined;
     onPick: (part: string | undefined) => void;
   };
+  /** A step that hands the choice to a pop-up (Dominion's Kingdom cards): the step's id and the button's tap. */
+  chooseCards?: { lineId: string | undefined; onOpen: () => void };
+  /** A step that names a ready-made choice (Dominion's first game): the step's id and what the button under its words does. */
+  firstGame?: { lineId: string | undefined; onUse: () => void };
   onOpen: (line: SetupLine) => void;
 }) {
   if (!setup.open) return null;
@@ -128,7 +134,10 @@ export default function SetupCard({
           <ul>
             {setup.lines.map((l) => {
               const on = setup.ticked.has(l.id);
-              const picks = whoStarts !== undefined && l.text.some((t) => typeof t !== 'string' && 'pick' in t);
+              const choose = chooseCards?.lineId === l.id;
+              const use = firstGame?.lineId === l.id;
+              const picks =
+                choose || use || (whoStarts !== undefined && l.text.some((t) => typeof t !== 'string' && 'pick' in t));
               const said = l.text.map((t) => (typeof t === 'string' ? t : 'n' in t ? t.n : t.pick)).join('');
               const book = books.find((b) => b.part === l.part);
               const tag = l.part === undefined ? undefined : setup.card.tags[l.part];
@@ -152,27 +161,52 @@ export default function SetupCard({
                       >
                         <CheckIcon />
                       </button>
-                      <span className={textClass(on)}>
-                        {l.text.map((part, i) =>
-                          typeof part === 'string' ? (
-                            part
-                          ) : 'n' in part ? (
-                            <b key={i} className="font-semibold text-blue">
-                              {part.n}
-                            </b>
-                          ) : (
-                            <Link
-                              key={i}
-                              to={whoStarts!.to}
-                              state={whoStarts!.state}
-                              onClick={(e) => e.stopPropagation()}
-                              className="relative font-semibold text-blue underline underline-offset-2 before:absolute before:inset-x-0 before:-inset-y-3 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+                      {choose ? (
+                        <span
+                          className={`flex min-w-0 flex-1 flex-wrap gap-x-1 text-[14px] leading-[1.4] ${on ? 'text-text3 line-through' : 'text-text'}`}
+                        >
+                          <button
+                            type="button"
+                            onClick={chooseCards.onOpen}
+                            className={`relative cursor-pointer font-semibold underline underline-offset-2 before:absolute before:-inset-x-1 before:-inset-y-3 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${on ? 'line-through' : 'text-blue'}`}
+                          >
+                            Choose Kingdom cards
+                          </button>
+                        </span>
+                      ) : (
+                        <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+                          <span className={textClass(on)}>
+                            {l.text.map((part, i) =>
+                              typeof part === 'string' ? (
+                                part
+                              ) : 'n' in part ? (
+                                <b key={i} className="font-semibold text-blue">
+                                  {part.n}
+                                </b>
+                              ) : (
+                                <Link
+                                  key={i}
+                                  to={whoStarts!.to}
+                                  state={whoStarts!.state}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="relative font-semibold text-blue underline underline-offset-2 before:absolute before:inset-x-0 before:-inset-y-3 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+                                >
+                                  {part.pick}
+                                </Link>
+                              ),
+                            )}
+                          </span>
+                          {use && (
+                            <button
+                              type="button"
+                              onClick={firstGame.onUse}
+                              className="relative cursor-pointer text-[12px] font-semibold text-blue before:absolute before:-inset-x-2 before:-inset-y-3 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
                             >
-                              {part.pick}
-                            </Link>
-                          ),
-                        )}
-                      </span>
+                              Use these cards
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <button

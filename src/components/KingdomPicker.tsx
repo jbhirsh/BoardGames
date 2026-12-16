@@ -1,8 +1,10 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useMenu } from '../hooks/useMenu';
 import {
+  KINGDOM_SIZE,
   dealKingdom,
   KINGDOM_LIST,
+  setsFor,
   SORT_LABELS,
   sortCards,
   type DominionSet,
@@ -11,16 +13,18 @@ import {
   type Pill,
 } from '../utils/kingdomCards';
 import { DiceIcon } from './Icons';
+import KingdomFullDialog from './KingdomFullDialog';
 import { AttackIcon, CostCoin, KingdomPill, PillRow } from './KingdomPills';
-import { setupClass, setupTitleClass } from './scorePadClasses';
+import { setupClass } from './scorePadClasses';
 import { menuRowClass } from './timerClasses';
 
 /**
- * The Dominion pad's Kingdom panel: all 52 Kingdom cards of the base game
- * and Intrigue as little cards, tapped to pick the ten in this game's
- * Supply, or dealt at random (any ten, or spread over the cost bands). The
- * panel holds picks only; the pad scores the picked cards that score
- * points. Sort and Long description change how the cards are listed.
+ * The Kingdom picker, shown in the Choose Kingdom cards pop-up of Dominion's
+ * setup card: every Kingdom card of the sets in play as little cards, tapped to
+ * pick the ten in this game's Supply, or dealt at random (any ten, or spread
+ * over the cost bands). The picker holds picks only; the pad scores the picked
+ * cards that score points. Sort and View change how the cards are listed, and
+ * `onlyChosen` lists just the picked ones.
  */
 
 const SETS: readonly { set: DominionSet; label: string }[] = [
@@ -28,9 +32,18 @@ const SETS: readonly { set: DominionSet; label: string }[] = [
   { set: 'intrigue', label: 'Intrigue' },
 ];
 const SORTS = Object.keys(SORT_LABELS) as KingdomSort[];
+/** What each card shows: its icons, its words, or the icons with their words beside them. */
+type KingdomView = 'icons' | 'words' | 'both';
+const VIEWS: readonly { view: KingdomView; label: string }[] = [
+  { view: 'icons', label: 'Icons' },
+  { view: 'words', label: 'Descriptions' },
+  { view: 'both', label: 'Icons + descriptions' },
+];
 
+/** A tile's words show from the tablet up; on a phone its icon says it and the words stay for a screen reader. */
+const tileLabelClass = 'sr-only sm:not-sr-only';
 const tileClass =
-  'flex h-13.5 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-control border px-0.5 py-1 text-center text-[12px] leading-[1.15] font-medium text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue';
+  'flex h-11 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-control border px-0.5 py-1 text-center text-[12px] leading-[1.15] font-medium text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue sm:h-13.5';
 const onClass = 'border-blue-tint/40 bg-blue-bg';
 const offClass = 'border-border bg-bg2';
 const menuClass =
@@ -75,6 +88,9 @@ function NoteText({ text }: { text: string }) {
   );
 }
 
+/** The least space, in px, between two pills sharing a line. */
+const MERGE_GAP = 16;
+
 /** A card's pills as authored: its rows, joined into one when they all fit on a line. */
 function ShortBody({ info }: { info: KingdomCardInfo }) {
   const body = useRef<HTMLDivElement>(null);
@@ -83,9 +99,12 @@ function ShortBody({ info }: { info: KingdomCardInfo }) {
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
     if (!merged) return;
-    // Joined rows keep to one line only if no pill is cut off or wraps.
+    // Joined rows keep to one line only if no pill wraps and there is air between them.
     const pills = [...body.current!.querySelectorAll<HTMLElement>('[role="img"]')];
-    const fits = pills.every((p) => p.scrollWidth <= p.clientWidth + 0.5 && p.getBoundingClientRect().height <= 22);
+    const used = pills.reduce((sum, p) => sum + p.getBoundingClientRect().width, 0);
+    const fits =
+      pills.every((p) => p.offsetTop === pills[0]!.offsetTop) &&
+      used + (pills.length - 1) * MERGE_GAP <= body.current!.clientWidth;
     if (!fits) setMerged(false);
   }, [merged, width]);
   // A wider or narrower card may fit what did not, or not what did: join again and look again.
@@ -105,9 +124,9 @@ function ShortBody({ info }: { info: KingdomCardInfo }) {
   return (
     <div ref={body} className="flex flex-1 flex-col items-center justify-center gap-2">
       {merged ? (
-        <div className="flex w-full flex-wrap items-center justify-center gap-1">
+        <div className="flex w-full flex-wrap items-center justify-evenly gap-1">
           {info.rows.map((row, i) => (
-            <PillRow key={i} row={row} merge />
+            <PillRow key={i} row={row} />
           ))}
         </div>
       ) : (
@@ -118,7 +137,7 @@ function ShortBody({ info }: { info: KingdomCardInfo }) {
         ))
       )}
       {info.note && (
-        <span className="w-full text-center text-[12px] leading-4 text-text2">
+        <span className="w-full text-center text-[12px] leading-4 text-text dark:text-text2">
           <NoteText text={info.note} />
         </span>
       )}
@@ -126,35 +145,42 @@ function ShortBody({ info }: { info: KingdomCardInfo }) {
   );
 }
 
-/** Each pill with its sentence beside it, the pills right-aligned and the sentences fitted to their words so the block centers. */
+/** Each pill with its sentence beside it, split down the middle of the card: the pills right-aligned to the line, the sentences left-aligned from it and wrapping, each pill centered on its sentence. */
 function LongBody({ info }: { info: KingdomCardInfo }) {
-  const grid = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    grid.current!.querySelectorAll<HTMLElement>('[data-sentence]').forEach((s) => {
-      s.style.width = 'auto';
-      const range = document.createRange();
-      range.selectNodeContents(s);
-      s.style.width = `${Math.ceil(range.getBoundingClientRect().width)}px`;
-    });
-  }, []);
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-2">
-      <div ref={grid} className="grid grid-cols-[max-content_minmax(0,max-content)] items-center gap-x-2.5 gap-y-1.5">
+    <div className="flex flex-1 flex-col items-center justify-center gap-2.5">
+      <div className="grid w-full grid-cols-[minmax(max-content,1fr)_minmax(0,1fr)] items-center gap-x-2 gap-y-2.5">
         {pillsOf(info).map((p) => (
           <div key={p.label} className="contents">
             <div className="flex justify-end">
-              <KingdomPill pill={p} long />
+              <KingdomPill pill={p} />
             </div>
-            <div data-sentence className="max-w-37.5 text-[12px] leading-4 text-balance text-text2">
-              {p.label}
-            </div>
+            <div className="text-[12px] leading-4 text-text dark:text-text2">{p.label}</div>
           </div>
         ))}
       </div>
       {info.note && (
-        <span className="max-w-full text-center text-[12px] leading-4 text-balance text-text2">
+        <span className="max-w-full text-center text-[12px] leading-4 text-balance text-text dark:text-text2">
           <NoteText text={info.note} />
         </span>
+      )}
+    </div>
+  );
+}
+
+/** Each pill's sentence on its own line, with no pills. */
+function WordsBody({ info }: { info: KingdomCardInfo }) {
+  return (
+    <div className="flex flex-1 flex-col justify-center gap-1.5">
+      {pillsOf(info).map((p) => (
+        <p key={p.label} className="text-[12px] leading-4 text-text dark:text-text2">
+          {p.label}
+        </p>
+      ))}
+      {info.note && (
+        <p className="text-[12px] leading-4 text-text dark:text-text2">
+          <NoteText text={info.note} />
+        </p>
       )}
     </div>
   );
@@ -163,12 +189,12 @@ function LongBody({ info }: { info: KingdomCardInfo }) {
 function KingdomCardTile({
   info,
   picked,
-  long,
+  view,
   onToggle,
 }: {
   info: KingdomCardInfo;
   picked: boolean;
-  long: boolean;
+  view: KingdomView;
   onToggle: () => void;
 }) {
   return (
@@ -177,7 +203,7 @@ function KingdomCardTile({
       aria-pressed={picked}
       data-lint-ok="same-size: Jess 2026-12-15 asked that cards in one grid row share a height, rows may differ"
       onClick={onToggle}
-      className={`box-border flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-control border p-2.25 text-left text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${picked ? 'border-blue/70 bg-blue-bg ring-1 ring-blue/70' : offClass}`}
+      className={`box-border flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-control border px-2.25 py-2.75 text-left text-text ${spanClass(info, view)} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue dark:text-text/80 ${picked ? 'border-blue/70 bg-blue-bg ring-1 ring-blue/70' : offClass}`}
     >
       <span className="flex items-start gap-1.5 text-[14px] font-medium">
         <span className="mr-auto">
@@ -186,12 +212,25 @@ function KingdomCardTile({
         </span>
         <CostCoin cost={info.cost} />
       </span>
-      {long ? <LongBody info={info} /> : <ShortBody info={info} />}
+      {view === 'both' ? (
+        <LongBody info={info} />
+      ) : view === 'words' ? (
+        <WordsBody info={info} />
+      ) : (
+        <ShortBody info={info} />
+      )}
     </button>
   );
 }
 
-/** A tile that opens a small menu under it; `on` highlights it (Random 10 while a deal stands). */
+/** How many columns of the icons view a card takes: two on a phone where a pill is too wide for one, and always for a row of four pills. */
+const spanClass = (info: KingdomCardInfo, view: KingdomView): string => {
+  if (view !== 'icons') return '';
+  if (info.wide) return 'col-span-2';
+  return pillsOf(info).some((p) => p.wide) ? 'col-span-2 sm:col-span-1' : '';
+};
+
+/** A tile that opens a small menu under it; `on` highlights it (Deal 10 while a deal stands). */
 function MenuTile({
   label,
   menuLabel,
@@ -221,7 +260,7 @@ function MenuTile({
         className={`${tileClass} w-full ${on ? onClass : offClass}`}
       >
         {icon}
-        <span>{label}</span>
+        <span className={tileLabelClass}>{label}</span>
       </button>
       {open && (
         <div
@@ -240,20 +279,28 @@ function MenuTile({
 export default function KingdomPicker({
   picked,
   onChange,
+  expansion = false,
+  onlyChosen = false,
 }: {
   /** The names of the picked cards. */
   picked: readonly string[];
   onChange: (names: string[]) => void;
+  /** On Intrigue's page: both sets, with the chips to choose between them. Otherwise the base game alone, with no chips. */
+  expansion?: boolean;
+  /** Only the picked cards in the list. */
+  onlyChosen?: boolean;
 }) {
-  const [sets, setSets] = useState<ReadonlySet<DominionSet>>(new Set(['base', 'intrigue']));
+  const [sets, setSets] = useState<ReadonlySet<DominionSet>>(new Set(setsFor(expansion)));
   const [sort, setSort] = useState<KingdomSort>('name');
-  const [long, setLong] = useState(false);
+  const [view, setView] = useState<KingdomView>('both');
   const [dealt, setDealt] = useState(false);
+  const [full, setFull] = useState(false);
   const shown = sortCards(
     KINGDOM_LIST.filter((c) => sets.has(c.set)),
     sort,
   );
   const inPlay = picked.filter((n) => shown.some((c) => c.name === n));
+  const listed = onlyChosen ? shown.filter((c) => inPlay.includes(c.name)) : shown;
 
   const toggleSet = (set: DominionSet) => {
     const next = new Set(sets);
@@ -264,6 +311,10 @@ export default function KingdomPicker({
   };
   const toggleCard = (name: string) => {
     setDealt(false);
+    if (!picked.includes(name) && inPlay.length >= KINGDOM_SIZE) {
+      setFull(true);
+      return;
+    }
     onChange(picked.includes(name) ? picked.filter((n) => n !== name) : [...picked, name]);
   };
   const deal = (evenCosts: boolean) => {
@@ -272,28 +323,23 @@ export default function KingdomPicker({
   };
 
   return (
-    <section className={setupClass} aria-labelledby="sc-kingdom-title">
-      <div className="flex items-baseline justify-between gap-2.5">
-        <h2 className={setupTitleClass} id="sc-kingdom-title">
-          Kingdom cards
-        </h2>
-        <span className="text-[12px] font-medium text-text2" aria-live="polite">
-          {inPlay.length} of 10
-        </span>
-      </div>
-      <div role="group" aria-label="Sets" className="grid grid-cols-2 gap-2">
-        {SETS.map(({ set, label }) => (
-          <button
-            key={set}
-            type="button"
-            aria-pressed={sets.has(set)}
-            onClick={() => toggleSet(set)}
-            className={`min-h-11 cursor-pointer rounded-control border text-[14px] font-medium text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${sets.has(set) ? onClass : offClass}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+    <section className={setupClass} aria-label="Kingdom cards">
+      {full && <KingdomFullDialog onClose={() => setFull(false)} />}
+      {expansion && (
+        <div role="group" aria-label="Sets" className="grid grid-cols-2 gap-2">
+          {SETS.map(({ set, label }) => (
+            <button
+              key={set}
+              type="button"
+              aria-pressed={sets.has(set)}
+              onClick={() => toggleSet(set)}
+              className={`min-h-11 cursor-pointer rounded-control border text-[14px] font-medium text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${sets.has(set) ? onClass : offClass}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       <div role="group" aria-label="Choices" className="grid grid-cols-4 gap-2">
         <MenuTile
           label="Sort"
@@ -330,19 +376,42 @@ export default function KingdomPicker({
             ))
           }
         </MenuTile>
-        <button type="button" onClick={() => setLong(!long)} className={`${tileClass} ${offClass}`}>
-          <Glyph>
-            <path d="M2.5 4h11M2.5 8h11M2.5 12h7" />
-          </Glyph>
-          <span>{long ? 'Short description' : 'Long description'}</span>
-        </button>
         <MenuTile
-          label="Random 10"
-          menuLabel="Random 10"
-          side="right"
-          on={dealt && picked.length > 0}
-          icon={<DiceIcon />}
+          label="View"
+          menuLabel="Show cards as"
+          side="left"
+          icon={
+            <Glyph>
+              <path d="M2.5 4h11M2.5 8h11M2.5 12h7" />
+            </Glyph>
+          }
         >
+          {(close) =>
+            VIEWS.map(({ view: key, label }) => (
+              <button
+                key={key}
+                type="button"
+                role="menuitemradio"
+                aria-checked={view === key}
+                onClick={() => {
+                  setView(key);
+                  close();
+                }}
+                className={`${menuRowClass} ${view === key ? 'bg-blue-bg' : ''}`}
+              >
+                <span>{label}</span>
+                <span className="flex w-3.5 text-blue">
+                  {view === key && (
+                    <Glyph>
+                      <path d="M3 8.5l3.2 3L13 4.5" />
+                    </Glyph>
+                  )}
+                </span>
+              </button>
+            ))
+          }
+        </MenuTile>
+        <MenuTile label="Deal 10" menuLabel="Deal 10" side="right" on={dealt && picked.length > 0} icon={<DiceIcon />}>
           {(close) =>
             (
               [
@@ -375,26 +444,29 @@ export default function KingdomPicker({
           className={`${tileClass} ${offClass}`}
         >
           <Glyph>
-            <path d="M4 4l8 8M12 4l-8 8" />
+            <path d="M2.5 8a5.5 5.5 0 1 0 1.8-4.07M2.5 2.5v3h3" />
           </Glyph>
-          <span>Clear choices</span>
+          <span className={tileLabelClass}>Clear choices</span>
         </button>
       </div>
       <div
         role="group"
         aria-label="Cards"
-        className={`grid gap-2 ${long ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}
+        className={`grid gap-2 ${view === 'icons' ? 'grid-flow-dense grid-cols-2 2xl:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2'}`}
       >
-        {shown.map((info) => (
+        {listed.map((info) => (
           <KingdomCardTile
             key={info.name}
             info={info}
             picked={inPlay.includes(info.name)}
-            long={long}
+            view={view}
             onToggle={() => toggleCard(info.name)}
           />
         ))}
       </div>
+      {onlyChosen && listed.length === 0 && (
+        <p className="py-4 text-center text-[14px] text-text2">Nothing chosen yet</p>
+      )}
     </section>
   );
 }

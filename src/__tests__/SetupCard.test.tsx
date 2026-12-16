@@ -3,7 +3,10 @@ import { cleanup, render, screen, fireEvent, within } from '@testing-library/rea
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import RulesPage from '../components/RulesPage';
 import { FilterProvider } from '../context/FilterContext';
+import { SHELF } from './helpers/collection';
+import { FIRST_GAME } from '../utils/kingdomCards';
 import { TABBED } from './helpers/tabbed';
+import type { Game } from '../data/types';
 import { CollectionFixture } from './helpers/GamesFixture';
 
 // pdf.js needs a real browser (PdfReader.test.tsx covers the reader): a
@@ -35,7 +38,7 @@ afterEach(() => {
 });
 
 /** The rules page at `path` in a memory router, as the app routes it with the filter's store around. */
-function renderRules(path: string) {
+function renderRules(path: string, collection: Game[] = TABBED) {
   // FilterProvider needs the router's context, so it sits inside the route.
   const router = createMemoryRouter(
     [
@@ -52,7 +55,7 @@ function renderRules(path: string) {
     { initialEntries: [path] },
   );
   render(
-    <CollectionFixture collection={TABBED}>
+    <CollectionFixture collection={collection}>
       <RouterProvider router={router} />
     </CollectionFixture>,
   );
@@ -415,3 +418,153 @@ function cleanupAndRender(path: string) {
   cleanup();
   return renderRules(path);
 }
+
+describe('the Kingdom cards step on the Dominion setup card', () => {
+  const experienced = () => fireEvent.click(within(card()).getByRole('button', { name: 'Experienced' }));
+  const choose = () => within(card()).getByRole('button', { name: /^Choose Kingdom cards/ });
+
+  it('opens the Kingdom picker in a pop-up, and keeps the picks with the game', () => {
+    renderRules('/rules/dominion?p=3', SHELF);
+    fireEvent.click(setupButton());
+    experienced();
+    expect(choose()).toHaveTextContent(/^Choose Kingdom cards$/);
+    // A tap on the button doesn't tick the step it sits in.
+    expect(within(card()).queryAllByRole('checkbox', { checked: true })).toHaveLength(0);
+    fireEvent.click(choose());
+    const sheet = screen.getByRole('dialog', { name: 'Kingdom cards' });
+    fireEvent.click(within(sheet).getByRole('button', { name: /^Village/ }));
+    expect(window.localStorage.getItem('gameroom:score:dominion:deal')).toBe('["Village"]');
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(choose());
+    expect(within(sheet).getByRole('button', { name: 'Show only chosen cards' })).toHaveTextContent('1 of 10');
+  });
+
+  it('ticks the Kingdom step on Done once ten cards are chosen, and not before', () => {
+    window.localStorage.setItem('gameroom:score:dominion:deal', JSON.stringify(FIRST_GAME.slice(0, 9)));
+    renderRules('/rules/dominion?p=3', SHELF);
+    fireEvent.click(setupButton());
+    experienced();
+    fireEvent.click(choose());
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Kingdom cards' })).getByRole('button', { name: 'Done' }),
+    );
+    expect(within(card()).queryAllByRole('checkbox', { checked: true })).toHaveLength(0);
+    fireEvent.click(choose());
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Kingdom cards' })).getByRole('button', { name: /^Workshop/ }),
+    );
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Kingdom cards' })).getByRole('button', { name: 'Done' }),
+    );
+    expect(within(card()).queryAllByRole('checkbox', { checked: true })).toHaveLength(1);
+  });
+
+  const finish = () => {
+    const sheet = screen.getByRole('dialog', { name: 'Kingdom cards' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
+  };
+  const ticked = () => within(card()).queryAllByRole('checkbox', { checked: true });
+
+  it('counts only the base game cards towards the tick on the Dominion card', () => {
+    window.localStorage.setItem('gameroom:score:dominion:deal', JSON.stringify([...FIRST_GAME.slice(0, 9), 'Mill']));
+    renderRules('/rules/dominion?p=3', SHELF);
+    fireEvent.click(setupButton());
+    experienced();
+    fireEvent.click(choose());
+    finish();
+    expect(ticked()).toHaveLength(0);
+  });
+
+  it("ticks Intrigue's own step from ten cards of both sets", () => {
+    window.localStorage.setItem('gameroom:score:dominion:deal', JSON.stringify([...FIRST_GAME.slice(0, 9), 'Mill']));
+    renderRules('/rules/dominion/intrigue?p=3', SHELF);
+    fireEvent.click(setupButton());
+    fireEvent.click(choose());
+    finish();
+    expect(ticked()).toHaveLength(1);
+  });
+
+  it('leaves a step the table ticked itself ticked when Done follows ten cards', () => {
+    window.localStorage.setItem('gameroom:score:dominion:deal', JSON.stringify(FIRST_GAME));
+    renderRules('/rules/dominion?p=3', SHELF);
+    fireEvent.click(setupButton());
+    experienced();
+    fireEvent.click(choose());
+    finish();
+    expect(ticked()).toHaveLength(1);
+    fireEvent.click(choose());
+    finish();
+    expect(ticked()).toHaveLength(1);
+  });
+
+  it('is on no other game, nor on the Intrigue tab', () => {
+    renderRules('/rules/exploding-kittens?p=4');
+    fireEvent.click(setupButton());
+    expect(within(card()).queryByRole('button', { name: /^Choose Kingdom cards/ })).toBeNull();
+  });
+
+  it("takes Intrigue's cards too on Intrigue's own setup card, with the sets to choose between", () => {
+    window.localStorage.setItem('gameroom:score:dominion:deal', '["Cellar","Mill"]');
+    renderRules('/rules/dominion/intrigue?p=3', SHELF);
+    fireEvent.click(setupButton());
+    // The Intrigue step, not the base game's, takes the button, and counts Intrigue's cards too.
+    fireEvent.click(choose());
+    const sheet = screen.getByRole('dialog', { name: 'Kingdom cards' });
+    expect(within(sheet).getByRole('button', { name: 'Show only chosen cards' })).toHaveTextContent('2 of 10');
+    expect(within(sheet).getByRole('group', { name: 'Sets' })).toBeInTheDocument();
+    expect(within(sheet).getByRole('group', { name: 'Cards' }).querySelectorAll('button')).toHaveLength(52);
+  });
+
+  it("counts only the base game's picks on the Dominion card", () => {
+    window.localStorage.setItem('gameroom:score:dominion:deal', '["Cellar","Mill"]');
+    renderRules('/rules/dominion?p=3', SHELF);
+    fireEvent.click(setupButton());
+    experienced();
+    fireEvent.click(choose());
+    const sheet = screen.getByRole('dialog', { name: 'Kingdom cards' });
+    expect(within(sheet).getByRole('button', { name: 'Show only chosen cards' })).toHaveTextContent('1 of 10');
+  });
+
+  it("shows the base game's cards alone on the Dominion card", () => {
+    renderRules('/rules/dominion?p=3', SHELF);
+    fireEvent.click(setupButton());
+    experienced();
+    fireEvent.click(choose());
+    const sheet = screen.getByRole('dialog', { name: 'Kingdom cards' });
+    expect(within(sheet).queryByRole('group', { name: 'Sets' })).toBeNull();
+    expect(within(sheet).getByRole('group', { name: 'Cards' }).querySelectorAll('button')).toHaveLength(26);
+  });
+
+  it("offers new players the rulebook's first-game cards, and fills them in, with no Kingdom to choose", () => {
+    renderRules('/rules/dominion?p=3', SHELF);
+    fireEvent.click(setupButton());
+    expect(within(card()).queryByRole('button', { name: /^Choose Kingdom cards/ })).toBeNull();
+    expect(within(card()).getByRole('checkbox', { name: /^For a first game use Cellar/ })).toBeInTheDocument();
+    fireEvent.click(within(card()).getByRole('button', { name: 'Use these cards' }));
+    expect(window.localStorage.getItem('gameroom:score:dominion:deal')).toBe(JSON.stringify(FIRST_GAME));
+    // The pop-up opens on them, so the table sees what was filled in.
+    const sheet = screen.getByRole('dialog', { name: 'Kingdom cards' });
+    expect(within(sheet).getByRole('button', { name: 'Show only chosen cards' })).toHaveTextContent('10 of 10');
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
+    experienced();
+    expect(within(card()).queryByRole('checkbox', { name: /^For a first game/ })).toBeNull();
+    expect(choose()).toHaveTextContent(/^Choose Kingdom cards$/);
+  });
+
+  it('ticks the first-game step, not the Kingdom step, when the pop-up opens from Use these cards', () => {
+    renderRules('/rules/dominion?p=3', SHELF);
+    fireEvent.click(setupButton());
+    fireEvent.click(within(card()).getByRole('button', { name: 'Use these cards' }));
+    finish();
+    expect(within(card()).getByRole('checkbox', { name: /^For a first game/ })).toBeChecked();
+    experienced();
+    expect(ticked()).toHaveLength(0);
+  });
+
+  it('has no first-game button on Intrigue or another game', () => {
+    renderRules('/rules/dominion/intrigue?p=3', SHELF);
+    fireEvent.click(setupButton());
+    expect(within(card()).queryByRole('button', { name: 'Use these cards' })).toBeNull();
+  });
+});

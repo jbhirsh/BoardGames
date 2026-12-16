@@ -10,10 +10,12 @@ interface Props {
   /** The heading: Title case, 22px, with the ✕ on its right. Left out, the sheet draws its own header and `bare` is set. */
   title?: string;
   onClose: () => void;
+  /** A short note beside the ✕ in the header (a count). */
+  aside?: ReactNode;
   /** Pinned under the scrolling body (Done, Save and the like). */
   footer?: ReactNode;
-  /** `md` (480px) or `lg` (640px) from `sm` up; a phone's sheet is always full width. */
-  size?: 'md' | 'lg';
+  /** `md` (480px), `lg` (640px) or `xl` (960px) from `sm` up; a phone's sheet is always full width. */
+  size?: 'md' | 'lg' | 'xl';
   /** The sheet draws its own header and padding inside; only the shell, backdrop and keyboard handling are shared. */
   bare?: boolean;
   /** A call is running: the dialog says so to assistive tech. */
@@ -24,6 +26,9 @@ interface Props {
   className?: string;
   children: ReactNode;
 }
+
+/** The panel's width from `sm` up: 480, 640 or 960px. */
+const SIZES = { md: 'sm:max-w-120', lg: 'sm:max-w-160', xl: 'sm:max-w-240' } as const;
 
 const panelClass =
   'relative flex max-h-[88dvh] w-full flex-col overflow-hidden border border-border bg-surface shadow-(--shadow-dialog)';
@@ -66,6 +71,7 @@ export default function SheetFrame({
   label,
   title,
   onClose,
+  aside,
   footer,
   size = 'md',
   bare = false,
@@ -80,9 +86,7 @@ export default function SheetFrame({
     drag: !bare,
   });
   const titleId = useId();
-  const width = centered
-    ? 'max-w-90 rounded-panel'
-    : `rounded-t-panel sm:rounded-panel ${size === 'lg' ? 'sm:max-w-160' : 'sm:max-w-120'}`;
+  const width = centered ? 'max-w-90 rounded-panel' : `rounded-t-panel sm:rounded-panel ${SIZES[size]}`;
   return createPortal(
     <div
       className={`fixed inset-0 z-1000 flex justify-center ${centered ? 'items-center p-6' : 'items-end sm:items-center sm:p-6'}`}
@@ -121,7 +125,10 @@ export default function SheetFrame({
                 <h3 id={titleId} className="text-[22px] leading-[1.2] font-bold text-dark">
                   {title}
                 </h3>
-                <SheetClose label={`Close ${title}`} onClick={onClose} />
+                <div className="flex items-center gap-3">
+                  {aside}
+                  <SheetClose label={`Close ${title}`} onClick={onClose} />
+                </div>
               </div>
             )}
             <div

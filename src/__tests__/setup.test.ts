@@ -278,8 +278,16 @@ describe('the setup cards', () => {
     expect(epidemics(true)).toContain('5 Epidemic cards (Standard) or 6 (Heroic)');
   });
 
+  it('give Dominion’s new players the first-game cards, and experienced ones a Kingdom to choose', () => {
+    const ids = (experienced: boolean) => linesOf('dominion', 3, experienced).map((l) => l.id);
+    expect(ids(false)).toContain('first-game');
+    expect(ids(false)).not.toContain('kingdom');
+    expect(ids(true)).toContain('kingdom');
+    expect(ids(true)).not.toContain('first-game');
+  });
+
   it('offer the choice only on the cards the rulebook sets up two ways', () => {
-    expect(SETUP_GAMES.filter((g) => setupCardFor(g)!.levels)).toEqual(['pandemic', 'catan']);
+    expect(SETUP_GAMES.filter((g) => setupCardFor(g)!.levels)).toEqual(['pandemic', 'catan', 'dominion']);
   });
 
   it('deal Exploding Kittens’ hands before the extra Defuse cards go in', () => {

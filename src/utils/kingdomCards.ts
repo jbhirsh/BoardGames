@@ -12,24 +12,15 @@ export type DominionSet = 'base' | 'intrigue';
 export type KingdomSort = 'name' | 'bonus' | 'set' | 'cost';
 
 export type IconName = 'card' | 'action' | 'buy' | 'trash' | 'people' | 'eye' | 'check' | 'vp' | 'block' | 'sword';
-export type Band = 'copper' | 'silver' | 'gold' | 'duchy' | 'curse' | 'estate';
+type Band = 'copper' | 'silver' | 'gold' | 'duchy' | 'curse' | 'estate';
 
-/** One piece of a pill: words, an icon, a numbered coin, a card's banner, muted words, or words held at a fixed width. */
+/** One piece of a pill: words, an icon, a numbered coin, a card's banner, or muted words. */
 export type Token =
   | string
   | { readonly icon: IconName }
   | { readonly coin: 1 | 2 | 3 | 4 | 5 }
-  | { readonly band: Band; readonly height?: number; readonly width?: number }
-  | { readonly muted: string }
-  | { readonly fixed: string };
-
-/** How tightly a pill is packed, for the few that would not fit a half-width card otherwise. */
-interface PillFormat {
-  readonly gap?: number;
-  readonly padding?: number;
-  /** An icon's height in px, where 12 rather than 14 keeps the pill inside its card. */
-  readonly icon?: number;
-}
+  | { readonly band: Band }
+  | { readonly muted: string };
 
 export interface Pill {
   /** What the pill says in a sentence: its screen-reader name, and the long description's text. */
@@ -37,11 +28,8 @@ export interface Pill {
   readonly tokens: readonly Token[];
   /** A count pill (+2 cards): the same 44px wide in every card. */
   readonly count?: boolean;
-  /** Fills the card's width on its own row. */
-  readonly full?: boolean;
-  /** A set width in px. */
-  readonly width?: number;
-  readonly format?: PillFormat;
+  /** Too long for a half-width tile: its card takes a whole row of the Icons view. */
+  readonly wide?: boolean;
   /** How many cards, actions, buys or coins it gives, for sorting by bonuses. */
   readonly bonus?: number;
 }
@@ -56,6 +44,8 @@ export interface KingdomCardInfo {
   readonly cost: 2 | 3 | 4 | 5 | 6;
   readonly attack: boolean;
   readonly rows: readonly Row[];
+  /** Takes a whole row of the icons view, for pills too wide to share one. */
+  readonly wide?: boolean;
   /** A line of plain words for what no pill says. */
   readonly note?: string;
   /** The score pad's Kingdom card this one is, where it scores points. */
@@ -79,38 +69,29 @@ const coins = (n: 1 | 2 | 3): Pill => ({
   count: true,
   bonus: n,
 });
-const points = (n: number, width?: number): Pill => ({
+const points = (n: number): Pill => ({
   label: plural(n, 'victory point'),
   tokens: [`${n}`, { icon: 'vp' }],
-  count: width === undefined,
-  width,
+  count: true,
 });
-const perTen: Pill = { label: 'Per 10 cards in your deck', tokens: ['10', { icon: 'card' }], count: true };
 
 const pill = (label: string, tokens: readonly Token[], rest: Partial<Pill> = {}): Pill => ({ label, tokens, ...rest });
 /** What happens to the other players: marked with the people icon, and said so aloud. */
 const others = (label: string, tokens: readonly Token[], rest: Partial<Pill> = {}): Pill =>
   pill(`Other players: ${label}`, [{ icon: 'people' }, ...tokens], rest);
-const gain = (band: Band, width?: number): Pill =>
-  pill(
-    `Gain a ${band[0]!.toUpperCase()}${band.slice(1)}`,
-    ['+', { band }],
-    width === undefined ? { full: true } : { width },
-  );
+const gain = (band: Band): Pill => pill(`Gain a ${band[0]!.toUpperCase()}${band.slice(1)}`, ['+', { band }]);
 
-const TIGHT: PillFormat = { gap: 2, padding: 3 };
-const TIGHTER: PillFormat = { gap: 1, padding: 3, icon: 12 };
 const TRASH = { icon: 'trash' } as const;
 const CARD = { icon: 'card' } as const;
 const ACTION = { icon: 'action' } as const;
 const OR = { muted: 'or' } as const;
 const trashThenGain = (label: string, tail: readonly Token[]): Pill =>
-  pill(label, [TRASH, CARD, '?', '→ +1', CARD, ...tail], { full: true, format: TIGHTER });
+  pill(label, [TRASH, CARD, '?', '→ +1', CARD, ...tail], { wide: true });
 const mine = (from: 'copper' | 'silver', to: 'silver' | 'gold'): Pill =>
   pill(
     `Trash a ${from[0]!.toUpperCase()}${from.slice(1)} card, gain a ${to[0]!.toUpperCase()}${to.slice(1)} card to your hand`,
-    [TRASH, { band: from, height: 10 }, '→', '+', { band: to, height: 10 }],
-    { full: true, format: TIGHT },
+    [TRASH, { band: from }, '→', '+', { band: to }],
+    { wide: true },
   );
 
 const card = (
@@ -118,17 +99,29 @@ const card = (
   set: DominionSet,
   cost: KingdomCardInfo['cost'],
   rows: readonly Row[],
-  rest: { attack?: true; note?: string; scores?: KingdomCard } = {},
-): KingdomCardInfo => ({ name, set, cost, attack: rest.attack === true, rows, note: rest.note, scores: rest.scores });
+  rest: { attack?: true; note?: string; scores?: KingdomCard; wide?: true } = {},
+): KingdomCardInfo => ({
+  name,
+  set,
+  cost,
+  attack: rest.attack === true,
+  rows,
+  note: rest.note,
+  scores: rest.scores,
+  wide: rest.wide,
+});
+
+/** How many cards a Kingdom has. */
+export const KINGDOM_SIZE = 10;
 
 export const KINGDOM_LIST: readonly KingdomCardInfo[] = [
   card('Artisan', 'base', 6, [
     [
       pill('Gain a card costing up to 5 coins into your hand', ['+1', CARD, 'up to', { coin: 5 }, '→ hand'], {
-        full: true,
+        wide: true,
       }),
     ],
-    [pill('Put a card from your hand onto your deck', ['Put', CARD, 'on deck'], { full: true })],
+    [pill('Put a card from your hand onto your deck', ['Put', CARD, 'on deck'])],
   ]),
   card(
     'Bandit',
@@ -136,16 +129,7 @@ export const KINGDOM_LIST: readonly KingdomCardInfo[] = [
     5,
     [
       [gain('gold')],
-      [
-        others(
-          'trash a Silver card or a Gold card',
-          [TRASH, { band: 'silver', height: 11 }, OR, { band: 'gold', height: 11 }],
-          {
-            full: true,
-            format: TIGHT,
-          },
-        ),
-      ],
+      [others('trash a Silver card or a Gold card', [TRASH, { band: 'silver' }, OR, { band: 'gold' }], { wide: true })],
     ],
     { attack: true },
   ),
@@ -153,21 +137,31 @@ export const KINGDOM_LIST: readonly KingdomCardInfo[] = [
     'Bureaucrat',
     'base',
     4,
-    [[gain('silver')], [others('put a Victory card on your deck', ['Victory on deck'], { full: true })]],
+    [[gain('silver')], [others('put a Victory card on your deck', ['Victory on deck'], { wide: true })]],
     { attack: true },
   ),
   card('Cellar', 'base', 2, [[actions(1)], [pill('Discard X cards, gain X cards', ['−X', CARD, '→', '+X', CARD])]]),
   card('Chapel', 'base', 2, [[pill('Trash up to 4 cards', [TRASH, 'up to 4', CARD])]]),
   card('Council Room', 'base', 5, [[cards(4), buys(1)], [others('draw a card', ['+1', CARD])]]),
   card('Festival', 'base', 5, [[actions(2), buys(1), coins(2)]]),
-  card('Gardens', 'base', 4, [[points(1), '/', perTen]], { scores: 'gardens' }),
+  card(
+    'Gardens',
+    'base',
+    4,
+    [[pill('1 victory point per 10 cards in your deck', ['1', { icon: 'vp' }, 'per', '10', CARD])]],
+    { scores: 'gardens' },
+  ),
   card('Harbinger', 'base', 3, [[cards(1), actions(1)]], { note: 'May put a discard on your deck' }),
   card('Laboratory', 'base', 5, [[cards(2), actions(1)]]),
   card('Library', 'base', 5, [[pill('Draw until you have 7 cards', ['Draw to 7', CARD])]]),
   card('Market', 'base', 5, [[cards(1), actions(1), buys(1)], [coins(1)]]),
   card('Merchant', 'base', 3, [
     [cards(1), actions(1)],
-    [pill('The first Silver you play gives 1 more coin', ['Play', { band: 'silver' }, '?', '→ +1', { coin: 1 }])],
+    [
+      pill('The first Silver you play gives 1 more coin', ['Play', { band: 'silver' }, '?', '→ +1', { coin: 1 }], {
+        wide: true,
+      }),
+    ],
   ]),
   card('Militia', 'base', 4, [[coins(2), others('discard down to 3 cards', ['−3', CARD])]], { attack: true }),
   card('Mine', 'base', 5, [[mine('copper', 'silver')], [mine('silver', 'gold')]]),
@@ -175,14 +169,14 @@ export const KINGDOM_LIST: readonly KingdomCardInfo[] = [
     [cards(2), pill('Blocks Attacks', [{ icon: 'block' }, { icon: 'sword' }], { count: true })],
   ]),
   card('Moneylender', 'base', 4, [
-    [pill('Trash a Copper for 3 coins', [TRASH, { band: 'copper', height: 11 }, '→', '+', { coin: 3 }])],
+    [pill('Trash a Copper for 3 coins', [TRASH, { band: 'copper' }, '→', '+', { coin: 3 }], { wide: true })],
   ]),
   card('Poacher', 'base', 4, [
     [cards(1), actions(1), coins(1)],
-    [pill('Discard a card per empty supply pile', ['−', CARD, '/ empty pile'], { full: true })],
+    [pill('Discard a card per empty supply pile', ['−', CARD, '/ empty pile'])],
   ]),
   card('Remodel', 'base', 4, [
-    [trashThenGain('Trash a card, then gain a card costing up to 2 coins more', ['up to', { coin: 2 }, 'more'])],
+    [trashThenGain('Trash a card, then gain a card costing up to 2 coins more', ['up to', { coin: 2 }])],
   ]),
   card('Sentry', 'base', 5, [
     [cards(1), actions(1)],
@@ -190,7 +184,7 @@ export const KINGDOM_LIST: readonly KingdomCardInfo[] = [
       pill(
         'Look at the top 2 cards; trash, discard or keep each',
         [{ icon: 'eye' }, '2', CARD, '→', TRASH, OR, '−', CARD, OR, { icon: 'check' }],
-        { full: true, format: { gap: 2, padding: 3, icon: 12 } },
+        { wide: true },
       ),
     ],
   ]),
@@ -200,7 +194,11 @@ export const KINGDOM_LIST: readonly KingdomCardInfo[] = [
   card('Village', 'base', 3, [[cards(1), actions(2)]]),
   card('Witch', 'base', 5, [[cards(2), others('gain a Curse', ['+', { band: 'curse' }])]], { attack: true }),
   card('Workshop', 'base', 3, [
-    [pill('Gain a card costing up to 4 coins', ['+1', CARD, 'costing up to', { coin: 4 }], { full: true })],
+    [
+      pill('Gain a card costing up to 4 coins', ['+1', CARD, 'costing up to', { coin: 4 }], {
+        wide: true,
+      }),
+    ],
   ]),
 
   card('Baron', 'intrigue', 4, [
@@ -208,8 +206,8 @@ export const KINGDOM_LIST: readonly KingdomCardInfo[] = [
     [
       pill(
         'Discard an Estate for 4 coins, or gain an Estate',
-        [TRASH, { band: 'estate', height: 7 }, '→', { coin: 4 }, 'or', { band: 'estate', height: 7 }],
-        { full: true, format: { gap: 2, padding: 3, icon: 12 } },
+        [TRASH, { band: 'estate' }, '→', { coin: 4 }, 'or', { band: 'estate' }],
+        { wide: true },
       ),
     ],
   ]),
@@ -223,30 +221,23 @@ export const KINGDOM_LIST: readonly KingdomCardInfo[] = [
       pill(
         'If you played 3 or more Actions, draw a card and get an action',
         ['Play 3+', ACTION, '?', '→ +1', CARD, '+1', ACTION],
-        { full: true, format: TIGHT },
+        { wide: true },
       ),
     ],
   ]),
-  card('Courtier', 'intrigue', 5, [
-    ['Any 2:', actions(1), buys(1)],
-    [coins(3), gain('gold', 72)],
-  ]),
+  card('Courtier', 'intrigue', 5, [['Any 2:'], [actions(1), buys(1), coins(3), gain('gold')]], { wide: true }),
   card('Courtyard', 'intrigue', 2, [[cards(3)]], { note: 'Put a card on your deck' }),
   card('Diplomat', 'intrigue', 4, [
     [cards(2)],
     [pill('If you have 5 or fewer cards left, get 2 actions', ['≤5', CARD, '?', '→ +2', ACTION])],
   ]),
-  card('Duke', 'intrigue', 5, [[points(1, 58), '/', pill('Duchy', [{ band: 'duchy', height: 10 }], { width: 58 })]], {
+  card('Duke', 'intrigue', 5, [[pill('1 victory point per Duchy', ['1', { icon: 'vp' }, 'per', { band: 'duchy' }])]], {
     scores: 'duke',
   }),
   card('Harem (Farm)', 'intrigue', 6, [[coins(2), points(2)]], { scores: 'harem' }),
-  card(
-    'Ironworks',
-    'intrigue',
-    4,
-    [[pill('Gain a card costing up to 4 coins', ['+1', CARD, 'up to', { coin: 4 }], { full: true })]],
-    { note: 'The bonus depends on its type' },
-  ),
+  card('Ironworks', 'intrigue', 4, [[pill('Gain a card costing up to 4 coins', ['+1', CARD, 'up to', { coin: 4 }])]], {
+    note: 'The bonus depends on its type',
+  }),
   card('Lurker', 'intrigue', 2, [
     [actions(1)],
     [pill('Trash an Action from the Supply, or gain an Action from the trash', [TRASH, ACTION, OR, '+', ACTION])],
@@ -271,17 +262,10 @@ export const KINGDOM_LIST: readonly KingdomCardInfo[] = [
   ),
   card('Nobles', 'intrigue', 6, [[cards(3), 'or', actions(2)], [points(2)]], { scores: 'nobles' }),
   card('Patrol', 'intrigue', 5, [
-    [cards(3), pill('Reveal 4 cards', [{ icon: 'eye' }, '4', CARD], { width: 93 })],
-    [
-      pill('Victory and Curse cards go to your hand', ['+', { band: 'curse', height: 11 }, '+', { icon: 'vp' }], {
-        width: 93,
-      }),
-    ],
+    [cards(3), pill('Reveal 4 cards', [{ icon: 'eye' }, '4', CARD])],
+    [pill('Victory and Curse cards go to your hand', ['+', { band: 'curse' }, '+', { icon: 'vp' }])],
   ]),
-  card('Pawn', 'intrigue', 2, [
-    ['Any 2:', cards(1), actions(1)],
-    [buys(1), coins(1)],
-  ]),
+  card('Pawn', 'intrigue', 2, [['Any 2:'], [cards(1), actions(1), buys(1), coins(1)]], { wide: true }),
   card(
     'Replace',
     'intrigue',
@@ -292,20 +276,11 @@ export const KINGDOM_LIST: readonly KingdomCardInfo[] = [
           'Trash a card, gain one costing up to 2 coins more',
           [TRASH, CARD, '→ +1', CARD, 'up to', { coin: 2 }, 'more'],
           {
-            full: true,
-            format: TIGHTER,
+            wide: true,
           },
         ),
       ],
-      [
-        others(
-          'if you gained a Victory card, gain a Curse',
-          [{ icon: 'vp' }, '?', '+', { band: 'curse', height: 11 }],
-          {
-            full: true,
-          },
-        ),
-      ],
+      [others('if you gained a Victory card, gain a Curse', [{ icon: 'vp' }, '?', '+', { band: 'curse' }], {})],
     ],
     { attack: true },
   ),
@@ -325,11 +300,15 @@ export const KINGDOM_LIST: readonly KingdomCardInfo[] = [
     5,
     [
       [cards(3)],
-      [others('discard 2 cards or gain a Curse', ['−2', CARD, OR, '+', { band: 'curse', height: 11 }], { full: true })],
+      [
+        others('discard 2 cards or gain a Curse', ['−2', CARD, OR, '+', { band: 'curse' }], {
+          wide: true,
+        }),
+      ],
     ],
     { attack: true },
   ),
-  card('Trading Post', 'intrigue', 5, [[pill('Trash 2 cards', [TRASH, '2', CARD], { full: true })], [gain('silver')]]),
+  card('Trading Post', 'intrigue', 5, [[pill('Trash 2 cards', [TRASH, '2', CARD])], [gain('silver')]]),
   card('Upgrade', 'intrigue', 5, [
     [cards(1), actions(1)],
     [trashThenGain('Trash a card, gain one costing exactly 1 coin more', [{ coin: 1 }, 'more'])],
@@ -337,11 +316,9 @@ export const KINGDOM_LIST: readonly KingdomCardInfo[] = [
   card('Wishing Well', 'intrigue', 3, [
     [cards(1), actions(1)],
     [
-      pill(
-        'Name a card; if the top card matches, put it in your hand',
-        [{ fixed: 'Name' }, CARD, { fixed: '= top' }, CARD, { fixed: '→ +1' }, CARD],
-        { full: true },
-      ),
+      pill('Name a card; if the top card matches, put it in your hand', ['Name', CARD, '= top', CARD, '→ +1', CARD], {
+        wide: true,
+      }),
     ],
   ]),
 ];
@@ -389,7 +366,7 @@ function shuffled<T>(items: readonly T[], random: () => number): T[] {
 export function dealKingdom(pool: readonly KingdomCardInfo[], evenCosts: boolean, random: () => number): string[] {
   if (!evenCosts)
     return shuffled(pool, random)
-      .slice(0, 10)
+      .slice(0, KINGDOM_SIZE)
       .map((c) => c.name);
   const bands = new Map<number, KingdomCardInfo[]>();
   for (const c of shuffled(pool, random)) {
@@ -397,11 +374,32 @@ export function dealKingdom(pool: readonly KingdomCardInfo[], evenCosts: boolean
     bands.set(band, [...(bands.get(band) ?? []), c]);
   }
   const picked: string[] = [];
-  while (picked.length < 10 && [...bands.values()].some((b) => b.length > 0)) {
+  while (picked.length < KINGDOM_SIZE && [...bands.values()].some((b) => b.length > 0)) {
     for (const band of shuffled([...bands.keys()], random)) {
       const next = bands.get(band)!.pop();
-      if (next && picked.length < 10) picked.push(next.name);
+      if (next && picked.length < KINGDOM_SIZE) picked.push(next.name);
     }
   }
   return picked;
 }
+
+/** The sets a picker draws from: the base game alone, or with Intrigue where the table is on that expansion's page. */
+export const setsFor = (expansion: boolean): readonly DominionSet[] => (expansion ? ['base', 'intrigue'] : ['base']);
+
+/** How many of the picked cards are in those sets, as the picker counts them. */
+export const pickedIn = (picked: readonly string[], sets: readonly DominionSet[]): number =>
+  KINGDOM_LIST.filter((c) => picked.includes(c.name) && sets.includes(c.set)).length;
+
+/** The ten cards the rulebook has a first game use. */
+export const FIRST_GAME: readonly string[] = [
+  'Cellar',
+  'Market',
+  'Merchant',
+  'Militia',
+  'Mine',
+  'Moat',
+  'Remodel',
+  'Smithy',
+  'Village',
+  'Workshop',
+];
