@@ -102,8 +102,6 @@ export const finishedNewGameClass = `min-h-11 flex-1 cursor-pointer rounded-cont
 
 /** What the whole table shares, above the players: the map played, the Kingdom, the players' names. */
 export const setupClass = 'mb-3 flex min-w-0 flex-col gap-3 rounded-panel border border-border bg-surface p-4';
-/** The setup's heading. */
-export const setupTitleClass = 'flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-[14px] font-semibold text-text';
 /** A line of help. */
 export const hintClass = 'text-[14px] leading-normal text-text2';
 /** A group of boxes (a fieldset), its legend groupTitleClass. */

@@ -294,7 +294,8 @@ const DOMINION_CURSES = { 2: 10, 3: 20, 4: 30 } as const;
 const dominion: SetupCard = {
   counts: range(2, 4),
   tags: {},
-  lines: (n) => {
+  levels: true,
+  lines: (n, experienced) => {
     const count = n as 2 | 3 | 4;
     return [
       line(
@@ -321,18 +322,23 @@ const dominion: SetupCard = {
         3,
         'Curse: Use 10 with 2 players, 20 with 3 players, all 30 with 4 players.',
       ),
-      line(
-        'kingdom',
-        'Choose 10 Kingdom cards, or shuffle the Randomizer cards and turn over 10.',
-        3,
-        'Choose 10 Kingdom cards to use, however you like',
-      ),
-      line(
-        'first-game',
-        'For a first game use Cellar, Market, Merchant, Militia, Mine, Moat, Remodel, Smithy, Village and Workshop.',
-        3,
-        'For your very first game of Dominion, use these cards: Cellar, Market, Merchant, Militia, Mine, Moat, Remodel, Smithy, Village, Workshop.',
-      ),
+      ...(experienced
+        ? [
+            line(
+              'kingdom',
+              'Choose 10 Kingdom cards, or shuffle the Randomizer cards and turn over 10.',
+              3,
+              'Choose 10 Kingdom cards to use, however you like',
+            ),
+          ]
+        : [
+            line(
+              'first-game',
+              'For a first game use Cellar, Market, Merchant, Militia, Mine, Moat, Remodel, Smithy, Village and Workshop.',
+              3,
+              'For your very first game of Dominion, use these cards: Cellar, Market, Merchant, Militia, Mine, Moat, Remodel, Smithy, Village, Workshop.',
+            ),
+          ]),
       line(
         'kingdom-piles',
         'Make a pile of 10 of each chosen Kingdom card, without its Randomizer card.',

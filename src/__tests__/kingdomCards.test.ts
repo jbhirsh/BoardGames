@@ -1,7 +1,16 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { KINGDOM_CARDS } from '../utils/dominion';
-import { bonusOf, dealKingdom, KINGDOM_LIST, sortCards, type KingdomCardInfo, type Pill } from '../utils/kingdomCards';
+import {
+  bonusOf,
+  dealKingdom,
+  KINGDOM_LIST,
+  pickedIn,
+  setsFor,
+  sortCards,
+  type KingdomCardInfo,
+  type Pill,
+} from '../utils/kingdomCards';
 
 const named = (name: string) => KINGDOM_LIST.find((c) => c.name === name)!;
 const pills = (c: KingdomCardInfo) => c.rows.flat().filter((p): p is Pill => typeof p !== 'string');
@@ -110,5 +119,19 @@ describe('dealKingdom', () => {
     const names = dealKingdom(fives, true, counter(3));
     expect(names).toHaveLength(10);
     expect(new Set(names).size).toBe(10);
+  });
+});
+
+describe('the sets a picker draws from', () => {
+  it('are the base game alone, or with Intrigue on its own page', () => {
+    expect(setsFor(false)).toEqual(['base']);
+    expect(setsFor(true)).toEqual(['base', 'intrigue']);
+  });
+
+  it('count only the picked cards in them', () => {
+    const picked = ['Cellar', 'Mill', 'Smithy'];
+    expect(pickedIn(picked, setsFor(false))).toBe(2);
+    expect(pickedIn(picked, setsFor(true))).toBe(3);
+    expect(pickedIn([], setsFor(true))).toBe(0);
   });
 });

@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 
 /**
  * The state of a button that opens a small menu (Dropdown, the Kingdom
- * picker's Sort and Random 10): open or shut, Escape or a press outside
+ * picker's Sort and Deal 10): open or shut, Escape or a press outside
  * closes it, and focus goes back to the button when a choice shuts it.
  * Put `wrap` on the element holding both the button and the menu, `button`
  * on the button and `id` on the menu.

@@ -128,6 +128,15 @@ export function CalculatorIcon() {
   );
 }
 
+/** Three lines, each shorter: a filter. */
+export function FilterIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M2 4h12M4.5 8h7M7 12h2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export function ListIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 16 16" fill="none">

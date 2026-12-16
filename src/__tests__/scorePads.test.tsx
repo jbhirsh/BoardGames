@@ -478,28 +478,34 @@ describe('Ticket to Ride, the details', () => {
 });
 
 describe('Dominion', () => {
-  it('counts the base cards, and the Kingdom cards only once ticked', () => {
-    renderPage('/score/dominion');
+  it('counts the base cards, and the Kingdom cards only once picked', () => {
+    const { unmount } = renderPage('/score/dominion');
     type(/Provinces/, '4');
     type(/Duchies/, '3');
     type(/Curses/, '2');
     expect(screen.getByText('31 VP')).toBeInTheDocument();
     expect(screen.queryByRole('spinbutton', { name: /Duke/ })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /^Duke/ }));
+    unmount();
+    localStorage.setItem('gameroom:score:dominion:deal', '["Duke"]');
+    renderPage('/score/dominion');
     type(/Duke/, '2');
     expect(screen.getByText('37 VP')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /^Gardens/ }));
+    cleanup();
+    localStorage.setItem('gameroom:score:dominion:deal', '["Duke","Gardens"]');
+    renderPage('/score/dominion');
     type(/^Gardens/, '1');
     type(/Cards in your deck/, '42');
     expect(screen.getByText('41 VP')).toBeInTheDocument();
-    // Unticked, a card scores nothing again, though its count stays.
-    fireEvent.click(screen.getByRole('button', { name: /^Duke/ }));
+    // Unpicked, a card scores nothing again, though its count stays.
+    cleanup();
+    localStorage.setItem('gameroom:score:dominion:deal', '["Gardens"]');
+    renderPage('/score/dominion');
     expect(screen.getByText('35 VP')).toBeInTheDocument();
   });
 
-  it('lists the ticked Kingdom cards on the sheet, and says how a tie is settled', () => {
+  it('lists the picked Kingdom cards on the sheet, and says how a tie is settled', () => {
+    localStorage.setItem('gameroom:score:dominion:deal', '["Nobles"]');
     renderPage('/score/dominion');
-    fireEvent.click(screen.getByRole('button', { name: /^Nobles/ }));
     type(/Nobles/, '1');
     click('Next: Player 2');
     type(/Estates/, '2');
@@ -517,23 +523,25 @@ describe('Dominion', () => {
 
   it('clears the Kingdom with the scores on New game', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
+    localStorage.setItem('gameroom:score:dominion:deal', '["Mill"]');
     renderPage('/score/dominion');
-    fireEvent.click(screen.getByRole('button', { name: /^Mill/ }));
     type(/Mill/, '3');
     click('New game');
-    expect(screen.getByRole('button', { name: /^Mill/ })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByRole('spinbutton', { name: /Mill/ })).not.toBeInTheDocument();
     click('Start');
     expect(screen.getByText('0 VP')).toBeInTheDocument();
   });
 
-  it("keeps the Kingdom across a reload, but not a card it doesn't know", () => {
-    localStorage.setItem('gameroom:score:dominion:deal', '["Mill","Witchy"]');
+  it("keeps the Kingdom across a reload, but not a list holding a card it doesn't know", () => {
+    localStorage.setItem('gameroom:score:dominion:deal', '["Nobles"]');
     const { unmount } = renderPage('/score/dominion');
-    expect(screen.getByRole('button', { name: /^Mill/ })).toHaveAttribute('aria-pressed', 'false');
-    fireEvent.click(screen.getByRole('button', { name: /^Harem/ }));
     unmount();
     renderPage('/score/dominion');
-    expect(screen.getByRole('button', { name: /^Harem/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(box(/Nobles/)).toBeInTheDocument();
+    cleanup();
+    localStorage.setItem('gameroom:score:dominion:deal', '["Nobles","Witchy"]');
+    renderPage('/score/dominion');
+    expect(screen.queryByRole('spinbutton', { name: /Nobles/ })).not.toBeInTheDocument();
   });
 });
 
@@ -577,10 +585,8 @@ describe('Dominion, the details', () => {
 
   it('keeps no Kingdom of its own until one is picked, and empties it for a new game', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
+    localStorage.setItem(`${DOM}:deal`, '["Mill"]');
     renderPage('/score/dominion');
-    expect(localStorage.getItem(`${DOM}:deal`)).toBe('[]');
-    fireEvent.click(screen.getByRole('button', { name: /^Mill/ }));
-    expect(localStorage.getItem(`${DOM}:deal`)).toBe('["Mill"]');
     click('New game');
     expect(localStorage.getItem(`${DOM}:deal`)).toBe('[]');
   });
@@ -600,8 +606,8 @@ describe('Dominion, the details', () => {
 
   it('asks before a new game for the size of a deck alone', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    localStorage.setItem(`${DOM}:deal`, '["Gardens"]');
     renderPage('/score/dominion');
-    fireEvent.click(screen.getByRole('button', { name: /^Gardens/ }));
     type(/Cards in your deck/, '20');
     click('New game');
     expect(confirm).toHaveBeenCalledTimes(1);
@@ -623,8 +629,8 @@ describe('Dominion, the details', () => {
   });
 
   it('counts the cards in the deck by tens for each Gardens, in the singular for one', () => {
+    localStorage.setItem(`${DOM}:deal`, '["Gardens"]');
     renderPage('/score/dominion');
-    fireEvent.click(screen.getByRole('button', { name: /^Gardens/ }));
     expect(text('sc-deck-unit')).toBe('cards');
     type(/Cards in your deck/, '1');
     expect(text('sc-deck-unit')).toBe('card');
@@ -635,12 +641,12 @@ describe('Dominion, the details', () => {
   });
 
   it('holds the cards to 0 and 99, and the deck to 0 and 999, with no minus', () => {
+    localStorage.setItem(`${DOM}:deal`, '["Gardens"]');
     renderPage('/score/dominion');
     type(/Estates/, '-4');
     expect(box(/Estates/)).toHaveValue(0);
     type(/Estates/, '400');
     expect(box(/Estates/)).toHaveValue(99);
-    fireEvent.click(screen.getByRole('button', { name: /^Gardens/ }));
     type(/Cards in your deck/, '-4');
     expect(box(/Cards in your deck/)).toHaveValue(0);
     type(/Cards in your deck/, '5000');

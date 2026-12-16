@@ -52,3 +52,6 @@ if (typeof window !== 'undefined') {
   const { gamesAnswer } = await import('./__tests__/helpers/wishlist');
   globalThis.fetch = graphqlFetch({ Games: () => gamesAnswer() });
 }
+
+// jsdom does no layout and its Range has no getBoundingClientRect: an empty box, which the tests that measure text stub for their own.
+if (typeof Range !== 'undefined') Range.prototype.getBoundingClientRect = () => new DOMRect();

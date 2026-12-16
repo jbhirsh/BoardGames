@@ -25,13 +25,32 @@ async function saveCount(page: Page, key: string, players: number): Promise<void
   );
 }
 
-/** Dominion's Kingdom panel at the top of the window, with ten cards picked. */
-async function openKingdom(page: Page, long: boolean): Promise<void> {
-  await page.goto('/score/dominion');
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  const panel = page.getByRole('region', { name: 'Kingdom cards' });
-  if (long) await panel.getByRole('button', { name: 'Long description' }).click();
-  for (const name of [
+/** Dominion's setup card, then its Choose cards pop-up with ten cards picked: the base game's, or on Intrigue's page both sets' (long descriptions, the way it opens, or short). */
+async function openKingdom(page: Page, { short = false, intrigue = false } = {}): Promise<void> {
+  await page.goto(intrigue ? '/rules/dominion/intrigue?p=3' : '/rules/dominion?p=3');
+  await page.getByRole('button', { name: 'Setup', exact: true }).click();
+  // Intrigue's own card has no new-player switch.
+  if (!intrigue) await page.getByRole('button', { name: 'Experienced' }).click();
+  await page.getByRole('button', { name: /^Choose Kingdom cards/ }).click();
+  const panel = page.getByRole('dialog', { name: 'Kingdom cards' });
+  await expect(panel).toBeVisible();
+  if (short) {
+    await panel.getByRole('button', { name: 'View' }).click();
+    await panel.getByRole('menuitemradio', { name: 'Icons', exact: true }).click();
+  }
+  const base = [
+    'Cellar',
+    'Militia',
+    'Market',
+    'Gardens',
+    'Moat',
+    'Witch',
+    'Bandit',
+    'Mine',
+    'Village Costs 3 coins',
+    'Smithy',
+  ];
+  const both = [
     'Cellar',
     'Militia',
     'Market',
@@ -42,13 +61,8 @@ async function openKingdom(page: Page, long: boolean): Promise<void> {
     'Duke',
     'Village Costs 3 coins',
     'Smithy',
-  ])
-    await panel.getByRole('button', { name, exact: false }).click();
-  await panel.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
-  await page.waitForFunction(() => {
-    const top = document.querySelector('[aria-labelledby="sc-kingdom-title"]')!.getBoundingClientRect().top;
-    return Math.abs(top) < 1;
-  });
+  ];
+  for (const name of intrigue ? both : base) await panel.getByRole('button', { name, exact: false }).click();
 }
 
 /** Love Letter with four named players, saved, then the given taps. */
@@ -1349,6 +1363,18 @@ async function fillingIn(page: Page) {
  */
 group('SETUP', [
   {
+    name: 'rules-setup-dominion',
+    open: async (page) => {
+      await page.goto('/rules/dominion?p=3');
+      await page.getByRole('button', { name: 'Setup', exact: true }).click();
+      await expect(page.getByRole('region', { name: 'Setup for Dominion' })).toBeVisible();
+      await firstPageDrawn(page);
+    },
+  },
+  { name: 'rules-setup-dominion-kingdom', open: (page) => openKingdom(page) },
+  { name: 'rules-setup-dominion-kingdom-short', open: (page) => openKingdom(page, { short: true }) },
+  { name: 'rules-setup-dominion-intrigue-kingdom', open: (page) => openKingdom(page, { intrigue: true }) },
+  {
     name: 'rules-setup',
     open: async (page) => {
       await page.goto('/rules/catan?p=5');
@@ -1718,8 +1744,6 @@ group('MORE', [
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     },
   },
-  { name: 'score-dominion-kingdom', open: (page) => openKingdom(page, false) },
-  { name: 'score-dominion-kingdom-long', open: (page) => openKingdom(page, true) },
   {
     name: 'score-hearts',
     open: async (page) => {

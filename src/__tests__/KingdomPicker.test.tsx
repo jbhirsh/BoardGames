@@ -5,7 +5,7 @@ import KingdomPicker from '../components/KingdomPicker';
 
 function Harness({ start = [] as string[] }) {
   const [picked, setPicked] = useState<string[]>(start);
-  return <KingdomPicker picked={picked} onChange={setPicked} />;
+  return <KingdomPicker expansion picked={picked} onChange={setPicked} />;
 }
 
 const cardNames = () =>
@@ -15,7 +15,10 @@ const cardNames = () =>
 const card = (name: RegExp | string) =>
   screen.getByRole('button', { name: typeof name === 'string' ? (label: string) => label.startsWith(name) : name });
 const click = (el: HTMLElement) => fireEvent.click(el);
-const count = () => screen.getByText(/ of 10$/).textContent;
+const chosen = () =>
+  within(screen.getByRole('group', { name: 'Cards' }))
+    .getAllByRole('button')
+    .filter((b) => b.getAttribute('aria-pressed') === 'true').length;
 
 // jsdom draws nothing, so a range has no size; the long description fits its sentences to it.
 beforeAll(() => {
@@ -29,7 +32,7 @@ describe('Kingdom picker', () => {
     const names = cardNames();
     expect(names).toHaveLength(52);
     expect(names.slice(0, 3)).toEqual(['Artisan', 'Bandit', 'Baron']);
-    expect(count()).toBe('0 of 10');
+    expect(chosen()).toBe(0);
   });
 
   it('picks and puts back a card on a tap, counting the picks', () => {
@@ -37,18 +40,59 @@ describe('Kingdom picker', () => {
     click(card('Smithy'));
     click(card('Village'));
     expect(card('Smithy')).toHaveAttribute('aria-pressed', 'true');
-    expect(count()).toBe('2 of 10');
+    expect(chosen()).toBe(2);
     click(card('Smithy'));
     expect(card('Smithy')).toHaveAttribute('aria-pressed', 'false');
-    expect(count()).toBe('1 of 10');
+    expect(chosen()).toBe(1);
   });
 
-  it('lets a table pick more or fewer than ten', () => {
+  it('lets a ninth card in when picks from a set that is not shown fill the pad', () => {
+    const onChange = vi.fn();
+    const hidden = ['Mill', 'Duke', 'Pawn'];
+    render(<KingdomPicker picked={[...hidden, 'Smithy']} onChange={onChange} />);
+    click(card('Village'));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(onChange).toHaveBeenCalledWith([...hidden, 'Smithy', 'Village']);
+  });
+
+  it('refuses an 11th card with a dialog, and takes it once one is put back', () => {
     render(
       <Harness start={['Smithy', 'Village', 'Market', 'Cellar', 'Mill', 'Moat', 'Witch', 'Bridge', 'Duke', 'Pawn']} />,
     );
     click(card('Gardens'));
-    expect(count()).toBe('11 of 10');
+    expect(chosen()).toBe(10);
+    expect(card('Gardens')).toHaveAttribute('aria-pressed', 'false');
+    const dialog = screen.getByRole('alertdialog', { name: "That's 10 cards" });
+    expect(dialog).toHaveAttribute('tabindex', '-1');
+    click(within(dialog).getByRole('button', { name: 'Got it' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    click(card('Pawn'));
+    click(card('Gardens'));
+    expect(card('Gardens')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
+  it('closes the 10-card dialog on Escape', () => {
+    render(
+      <Harness start={['Smithy', 'Village', 'Market', 'Cellar', 'Mill', 'Moat', 'Witch', 'Bridge', 'Duke', 'Pawn']} />,
+    );
+    click(card('Gardens'));
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
+  it('lists only the chosen cards, and says so when none are chosen', () => {
+    const { rerender } = render(
+      <KingdomPicker expansion picked={['Smithy', 'Village']} onChange={() => {}} onlyChosen />,
+    );
+    expect(cardNames()).toEqual(['Smithy', 'Village']);
+    expect(screen.queryByText('Nothing chosen yet')).not.toBeInTheDocument();
+    rerender(<KingdomPicker expansion picked={[]} onChange={() => {}} onlyChosen />);
+    expect(screen.getByText('Nothing chosen yet')).toBeInTheDocument();
+    rerender(<KingdomPicker expansion picked={[]} onChange={() => {}} />);
+    expect(screen.queryByText('Nothing chosen yet')).not.toBeInTheDocument();
+    expect(cardNames()).toHaveLength(52);
   });
 
   it('leaves out a set when its chip is turned off, and drops its picks', () => {
@@ -56,32 +100,32 @@ describe('Kingdom picker', () => {
     click(screen.getByRole('button', { name: 'Intrigue' }));
     expect(screen.getByRole('button', { name: 'Intrigue' })).toHaveAttribute('aria-pressed', 'false');
     expect(cardNames()).toHaveLength(26);
-    expect(count()).toBe('1 of 10');
+    expect(chosen()).toBe(1);
     click(screen.getByRole('button', { name: 'Intrigue' }));
     expect(cardNames()).toHaveLength(52);
     expect(card('Mill')).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('clears the picks and the Random 10 highlight', () => {
+  it('clears the picks and the Deal 10 highlight', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.3);
     render(<Harness />);
-    click(screen.getByRole('button', { name: 'Random 10' }));
+    click(screen.getByRole('button', { name: 'Deal 10' }));
     click(screen.getByRole('menuitem', { name: /Any cards/ }));
-    expect(count()).toBe('10 of 10');
-    expect(screen.getByRole('button', { name: 'Random 10' })).toHaveAttribute('aria-pressed', 'true');
+    expect(chosen()).toBe(10);
+    expect(screen.getByRole('button', { name: 'Deal 10' })).toHaveAttribute('aria-pressed', 'true');
     click(screen.getByRole('button', { name: 'Clear choices' }));
-    expect(count()).toBe('0 of 10');
-    expect(screen.getByRole('button', { name: 'Random 10' })).toHaveAttribute('aria-pressed', 'false');
+    expect(chosen()).toBe(0);
+    expect(screen.getByRole('button', { name: 'Deal 10' })).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('asks on every tap of Random 10, and deals any ten or ten spread over the costs', () => {
+  it('asks on every tap of Deal 10, and deals any ten or ten spread over the costs', () => {
     render(<Harness />);
-    const random = screen.getByRole('button', { name: 'Random 10' });
+    const random = screen.getByRole('button', { name: 'Deal 10' });
     click(random);
-    expect(screen.getByRole('menu', { name: 'Random 10' })).toBeInTheDocument();
+    expect(screen.getByRole('menu', { name: 'Deal 10' })).toBeInTheDocument();
     click(screen.getByRole('menuitem', { name: /Even costs/ }));
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-    expect(count()).toBe('10 of 10');
+    expect(chosen()).toBe(10);
     const costs = cardNames()
       .map((n, i) => ({
         n,
@@ -93,25 +137,25 @@ describe('Kingdom picker', () => {
       .filter((c) => c.picked);
     expect(costs).toHaveLength(10);
     click(random);
-    expect(screen.getByRole('menu', { name: 'Random 10' })).toBeInTheDocument();
+    expect(screen.getByRole('menu', { name: 'Deal 10' })).toBeInTheDocument();
   });
 
   it('drops the highlight when a card or a set is tapped after a deal', () => {
     render(<Harness />);
-    click(screen.getByRole('button', { name: 'Random 10' }));
+    click(screen.getByRole('button', { name: 'Deal 10' }));
     click(screen.getByRole('menuitem', { name: /Any cards/ }));
     click(card('Smithy'));
-    expect(screen.getByRole('button', { name: 'Random 10' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Deal 10' })).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('drops the highlight when the pad empties the picks, as New game does', () => {
-    const { rerender } = render(<KingdomPicker picked={[]} onChange={() => {}} />);
-    click(screen.getByRole('button', { name: 'Random 10' }));
+    const { rerender } = render(<KingdomPicker expansion picked={[]} onChange={() => {}} />);
+    click(screen.getByRole('button', { name: 'Deal 10' }));
     click(screen.getByRole('menuitem', { name: /Any cards/ }));
-    rerender(<KingdomPicker picked={['Smithy']} onChange={() => {}} />);
-    expect(screen.getByRole('button', { name: 'Random 10' })).toHaveAttribute('aria-pressed', 'true');
-    rerender(<KingdomPicker picked={[]} onChange={() => {}} />);
-    expect(screen.getByRole('button', { name: 'Random 10' })).toHaveAttribute('aria-pressed', 'false');
+    rerender(<KingdomPicker expansion picked={['Smithy']} onChange={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Deal 10' })).toHaveAttribute('aria-pressed', 'true');
+    rerender(<KingdomPicker expansion picked={[]} onChange={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Deal 10' })).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('sorts by the choice in the Sort menu, marking the current one', () => {
@@ -138,22 +182,59 @@ describe('Kingdom picker', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     click(screen.getByRole('button', { name: 'Sort' }));
-    fireEvent.pointerDown(screen.getByRole('button', { name: 'Random 10' }));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Deal 10' }));
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-    click(screen.getByRole('button', { name: 'Random 10' }));
+    click(screen.getByRole('button', { name: 'Deal 10' }));
     fireEvent.pointerDown(document.body);
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
-  it('switches between the short and the long descriptions', () => {
+  it('shows the icons with their words, the icons alone, or the words alone', () => {
     render(<Harness />);
-    const toggle = screen.getByRole('button', { name: 'Long description' });
-    expect(screen.queryByText('Draw until you have 7 cards')).not.toBeInTheDocument();
-    click(toggle);
-    expect(screen.getByText('Draw until you have 7 cards')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Short description' })).toBeInTheDocument();
-    click(screen.getByRole('button', { name: 'Short description' }));
-    expect(screen.queryByText('Draw until you have 7 cards')).not.toBeInTheDocument();
+    const words = 'Draw until you have 7 cards';
+    const view = (name: string) => {
+      click(screen.getByRole('button', { name: 'View' }));
+      click(screen.getByRole('menuitemradio', { name }));
+    };
+    // The menu says which is showing, and shuts when one is picked.
+    click(screen.getByRole('button', { name: 'View' }));
+    const menu = screen.getByRole('menu', { name: 'Show cards as' });
+    expect(
+      within(menu)
+        .getAllByRole('menuitemradio')
+        .map((r) => [r.textContent, r.getAttribute('aria-checked')]),
+    ).toEqual([
+      ['Icons', 'false'],
+      ['Descriptions', 'false'],
+      ['Icons + descriptions', 'true'],
+    ]);
+    click(within(menu).getByRole('menuitemradio', { name: 'Icons + descriptions' }));
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    // It opens on the icons with their words.
+    expect(screen.getByText(words)).toBeInTheDocument();
+    expect(screen.getAllByRole('img', { name: words })).not.toHaveLength(0);
+    view('Icons');
+    expect(screen.getByRole('button', { name: 'View' })).toBeInTheDocument();
+    click(screen.getByRole('button', { name: 'View' }));
+    const checked = screen.getByRole('menuitemradio', { name: 'Icons' });
+    const other = screen.getByRole('menuitemradio', { name: 'Icons + descriptions' });
+    expect(checked).toBeChecked();
+    expect(checked).toHaveClass('bg-blue-bg');
+    expect(checked.querySelector('svg')).not.toBeNull();
+    expect(other).not.toBeChecked();
+    expect(other).not.toHaveClass('bg-blue-bg');
+    expect(other.querySelector('svg')).toBeNull();
+    click(screen.getByRole('menuitemradio', { name: 'Icons' }));
+    expect(screen.queryByText(words)).not.toBeInTheDocument();
+    expect(screen.getAllByRole('img', { name: words })).not.toHaveLength(0);
+    view('Descriptions');
+    expect(screen.getByText(words)).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: words })).not.toBeInTheDocument();
+    // A card's note stays with its words.
+    expect(screen.getByRole('button', { name: /^Harbinger/ })).toHaveTextContent('May put a discard on your deck');
+    view('Icons + descriptions');
+    expect(screen.getByText(words)).toBeInTheDocument();
+    expect(screen.getAllByRole('img', { name: words })).not.toHaveLength(0);
   });
 
   it("names a card's pills and marks an Attack and a cost", () => {
@@ -165,5 +246,12 @@ describe('Kingdom picker', () => {
     expect(within(witch).getByRole('img', { name: 'Costs 5 coins' })).toBeInTheDocument();
     // A note's word drawn as an icon stays for a screen reader.
     expect(within(card('Courtyard')).getByText('card', { selector: '.sr-only' })).toBeInTheDocument();
+  });
+
+  it("is the base game alone, with no sets to choose between, outside Intrigue's page", () => {
+    render(<KingdomPicker picked={['Cellar', 'Mill']} onChange={() => {}} />);
+    expect(screen.queryByRole('group', { name: 'Sets' })).toBeNull();
+    expect(screen.getByRole('group', { name: 'Cards' }).querySelectorAll('button')).toHaveLength(26);
+    expect(chosen()).toBe(1);
   });
 });

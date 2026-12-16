@@ -1,10 +1,4 @@
 import type { CSSProperties, ReactNode } from 'react';
-import bandCopper from '../assets/dominion/band-copper.png';
-import bandCurse from '../assets/dominion/band-curse.png';
-import bandDuchy from '../assets/dominion/band-duchy.png';
-import bandEstate from '../assets/dominion/band-estate.png';
-import bandGold from '../assets/dominion/band-gold.png';
-import bandSilver from '../assets/dominion/band-silver.png';
 import cardBack from '../assets/dominion/card-back.png';
 import coin1 from '../assets/dominion/coin-1.png';
 import coin2 from '../assets/dominion/coin-2.png';
@@ -13,31 +7,52 @@ import coin4 from '../assets/dominion/coin-4.png';
 import coin5 from '../assets/dominion/coin-5.png';
 import coin6 from '../assets/dominion/coin-6.png';
 import vpShield from '../assets/dominion/vp-shield.png';
-import type { Band, IconName, Pill, Row, Token } from '../utils/kingdomCards';
+import type { IconName, Pill, Row, Token } from '../utils/kingdomCards';
 
 /**
  * The little pictures of a Dominion card's Kingdom row: the game's own
- * art where there is some (the card back, numbered coins, the banner each
- * kind of card wears, the Victory shield) and line icons drawn to match
- * where there is not. A pill is one bonus or effect; a row of them says
+ * art where there is some (the card back, numbered coins, the Victory
+ * shield), banner tiles in our own colours for the kinds of card that wear
+ * one, and line icons drawn to match where there is no art. A pill is one bonus or effect; a row of them says
  * what a card does in a glance.
  */
 
+/** Darker and a little duller than the game's own art, so the rows sit quietly; milder on a dark page, where the full dim would vanish. */
+const tone = 'brightness-80 saturate-90 dark:brightness-75';
+
 const COINS = { 1: coin1, 2: coin2, 3: coin3, 4: coin4, 5: coin5, 6: coin6 } as const;
-const BANDS: Record<Band, { src: string; ratio: number }> = {
-  copper: { src: bandCopper, ratio: 74 / 24 },
-  silver: { src: bandSilver, ratio: 67 / 24 },
-  gold: { src: bandGold, ratio: 60 / 24 },
-  duchy: { src: bandDuchy, ratio: 127 / 24 },
-  curse: { src: bandCurse, ratio: 79 / 24 },
-  estate: { src: bandEstate, ratio: 127 / 24 },
-};
+
+const NAME_CARDS = {
+  duchy: 'border-duchy-edge bg-duchy',
+  estate: 'border-estate-edge bg-estate',
+  curse: 'border-curse-edge bg-curse',
+  copper: 'border-copper-edge bg-copper',
+  silver: 'border-silver-edge bg-silver',
+  gold: 'border-gold-edge bg-gold-card',
+} as const;
+
+/** Our own Estate, Duchy, Curse and treasure cards: the card's color with its name in the middle, in place of the game's banner art. */
+function NameCard({ band }: { band: keyof typeof NAME_CARDS }) {
+  return (
+    <span
+      className={`inline-flex h-4 items-center rounded-[3px] border px-1.5 text-[14px] leading-4 font-semibold text-band-ink ${NAME_CARDS[band]}`}
+    >
+      {band[0]!.toUpperCase() + band.slice(1)}
+    </span>
+  );
+}
 
 const line = { fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
 function Svg({ size, view = 16, children }: { size: number; view?: number; children: ReactNode }) {
   return (
-    <svg width={size} height={size} viewBox={`0 0 ${view} ${view}`} aria-hidden="true" className="block flex-none">
+    <svg
+      width={size}
+      height={size}
+      viewBox={`0 0 ${view} ${view}`}
+      aria-hidden="true"
+      className={`block flex-none ${tone}`}
+    >
       {children}
     </svg>
   );
@@ -117,14 +132,14 @@ export function AttackIcon() {
 }
 
 /** A Dominion cost coin: the game's own numbered coin. */
-export function CostCoin({ cost, size = 18 }: { cost: number; size?: number }) {
+export function CostCoin({ cost, size = 20 }: { cost: number; size?: number }) {
   return (
     <img
       src={COINS[cost as keyof typeof COINS]}
       alt={`Costs ${cost} coins`}
       width={size}
       height={size}
-      className="block flex-none"
+      className={`block flex-none ${tone}`}
     />
   );
 }
@@ -134,34 +149,21 @@ function Art({ src, width, height }: { src: string; width: number; height: numbe
   return (
     <span
       aria-hidden="true"
-      className="block flex-none"
+      className={`block flex-none ${tone}`}
       style={{ width, height, background: `url(${src}) center / 100% 100%` }}
     />
   );
 }
 
-function TokenView({ token, icon, height }: { token: Token; icon: number; height: number }) {
+function TokenView({ token, icon }: { token: Token; icon: number }) {
   if (typeof token === 'string') return <span>{token}</span>;
   if ('muted' in token) return <span className="text-text2">{token.muted}</span>;
-  if ('fixed' in token)
-    return <span className="inline-block w-7.5 flex-none text-center whitespace-nowrap">{token.fixed}</span>;
   if ('coin' in token) return <Art src={COINS[token.coin]} width={icon} height={icon} />;
   if ('band' in token) {
-    const b = BANDS[token.band];
-    const h = token.height ?? height;
-    const w = token.width ?? Math.round(h * b.ratio);
-    // A banner under 10px tall is a decoration, not an icon.
-    if (h < 10) return <Art src={b.src} width={w} height={h} />;
-    return (
-      <span className="flex">
-        <svg width={w} height={h} aria-hidden="true" className="block flex-none">
-          <image href={b.src} width={w} height={h} preserveAspectRatio="none" />
-        </svg>
-      </span>
-    );
+    return <NameCard band={token.band} />;
   }
   if (token.icon === 'card') return <Art src={cardBack} width={Math.round((icon * 25) / 40)} height={icon} />;
-  if (token.icon === 'vp') return <Art src={vpShield} width={14} height={16} />;
+  if (token.icon === 'vp') return <Art src={vpShield} width={13} height={14} />;
   return (
     <span className="flex">
       <Icon name={token.icon} size={icon} />
@@ -170,33 +172,20 @@ function TokenView({ token, icon, height }: { token: Token; icon: number; height
 }
 
 /**
- * One pill: the label is its name to a screen reader. `merge` lets it share
- * a line (it shrinks to fit), `long` sizes it to its words and `bare` is
+ * One pill: the label is its name to a screen reader. `bare` is
  * the icons alone, as in a note's words.
  */
-export function KingdomPill({
-  pill,
-  merge = false,
-  long = false,
-  bare = false,
-}: {
-  pill: Pill;
-  merge?: boolean;
-  long?: boolean;
-  bare?: boolean;
-}) {
-  const icon = pill.format?.icon ?? 14;
+export function KingdomPill({ pill, bare = false }: { pill: Pill; bare?: boolean }) {
   const style: CSSProperties = {
-    gap: pill.format?.gap ?? 4,
-    paddingInline: pill.count ? 0 : (pill.format?.padding ?? 6),
-    ...(pill.count ? { width: 44 } : pill.width && !long && !merge ? { width: pill.width } : {}),
+    gap: 4,
+    paddingInline: pill.count ? 0 : 6,
+    ...(pill.count ? { width: 52 } : {}),
   };
-  const sizing = pill.count ? '' : long ? '' : merge ? 'min-w-0 flex-1 basis-0' : pill.full ? 'w-full' : '';
   if (bare)
     return (
       <>
         {pill.tokens.map((t, i) => (
-          <TokenView key={i} token={t} icon={icon} height={14} />
+          <TokenView key={i} token={t} icon={16} />
         ))}
       </>
     );
@@ -205,24 +194,24 @@ export function KingdomPill({
       role="img"
       aria-label={pill.label}
       style={style}
-      className={`box-border inline-flex h-5 items-center justify-center rounded-full border border-border bg-bg text-[12px] leading-4 whitespace-nowrap text-text ${merge ? '' : 'flex-none'} ${sizing}`}
+      className={`box-border inline-flex h-6 flex-none items-center justify-center rounded-full border border-border bg-bg text-[14px] leading-6 whitespace-nowrap text-text sm:zoom-[1.143] dark:text-text2`}
     >
       {pill.tokens.map((t, i) => (
-        <TokenView key={i} token={t} icon={icon} height={14} />
+        <TokenView key={i} token={t} icon={16} />
       ))}
     </span>
   );
 }
 
 /** A row's pills, with its muted words ("or", "/") between them. */
-export function PillRow({ row, merge = false }: { row: Row; merge?: boolean }) {
+export function PillRow({ row }: { row: Row }) {
   return row.map((item, i) =>
     typeof item === 'string' ? (
-      <span key={i} className="text-[12px] text-text2">
+      <span key={i} className="text-[14px] text-text2">
         {item}
       </span>
     ) : (
-      <KingdomPill key={i} pill={item} merge={merge} />
+      <KingdomPill key={i} pill={item} />
     ),
   );
 }

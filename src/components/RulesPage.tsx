@@ -41,6 +41,9 @@ import RulesChatProvider, { RulesChatToggle, RulesChatPanel } from './RulesChat'
 import WordChecker from './WordChecker';
 import SetupButton from './SetupButton';
 import SetupCard from './SetupCard';
+import KingdomSheet from './KingdomSheet';
+import { FIRST_GAME, KINGDOM_SIZE, pickedIn, setsFor } from '../utils/kingdomCards';
+import { useKingdomPicks } from '../hooks/useKingdomPicks';
 import Notice from './Notice';
 import NotFoundPage from './NotFoundPage';
 import { RulesFallback } from './RouteFallback';
@@ -175,6 +178,15 @@ const STRIP_FADE = 48;
 const stripFadeClass =
   '[&.fade-end]:mask-[linear-gradient(to_right,var(--color-black)_calc(100%-var(--strip-fade)),transparent)] [&.fade-start]:mask-[linear-gradient(to_left,var(--color-black)_calc(100%-var(--strip-fade)),transparent)] [&.fade-start.fade-end]:mask-[linear-gradient(to_right,transparent,var(--color-black)_var(--strip-fade),var(--color-black)_calc(100%-var(--strip-fade)),transparent)]';
 
+/** The step of Dominion's setup card that names the rulebook's first-game cards, by the card's key. */
+const FIRST_GAME_STEPS: Readonly<Record<string, string | undefined>> = { dominion: 'first-game' };
+
+/** The step on each Dominion setup card that the Kingdom pop-up is opened from, by the card's key. */
+const KINGDOM_STEPS: Readonly<Record<string, string | undefined>> = {
+  dominion: 'kingdom',
+  'dominion.intrigue': 'randomizers',
+};
+
 /** Scrolls the tab strip sideways to its chosen tab, clear of the faded edge. */
 function scrollToChosenTab(strip: HTMLElement) {
   const tab = strip.querySelector<HTMLElement>('[aria-current="page"]');
@@ -252,6 +264,10 @@ function RulesPageFor() {
   // The game's setup card, for the saved table's count, else the player filter's (null for a game with none). A version with a card of its own has it on its tab (Cities & Knights).
   const ownCard = setupCardFor(`${slug}.${part}`) !== undefined;
   const [chatOpen, setChatOpen] = useState(false);
+  // The setup step the Kingdom pop-up was opened from, while it is open.
+  const [kingdomStep, setKingdomStep] = useState<string | null>(null);
+  const cardKey = `${slug}${part === undefined ? '' : `.${part}`}`;
+  const [kingdomPicked, setKingdomPicked] = useKingdomPicks();
   const setup = useSetupCard(ownCard ? `${slug}.${part}` : (slug ?? ''), deckGame ? (gameCount ?? 0) : filterPlayers);
   // The count picker swapping for the list, or the card closing, unmounts the
   // control that had focus: the Setup button takes it then, if nothing else has.
@@ -649,6 +665,17 @@ function RulesPageFor() {
                 }
               : undefined
           }
+          chooseCards={{
+            lineId: KINGDOM_STEPS[cardKey],
+            onOpen: () => setKingdomStep(KINGDOM_STEPS[cardKey]!),
+          }}
+          firstGame={{
+            lineId: FIRST_GAME_STEPS[cardKey],
+            onUse: () => {
+              setKingdomPicked([...FIRST_GAME]);
+              setKingdomStep(FIRST_GAME_STEPS[cardKey]!);
+            },
+          }}
           whoStarts={
             fixedFirstPlayer(game.slug) || (deckGame && deckLeaderFixed(deckGame.slug))
               ? undefined
@@ -772,6 +799,22 @@ function RulesPageFor() {
           />
         </Suspense>
       </ReaderBoundary>
+      {kingdomStep !== null && (
+        <KingdomSheet
+          expansion={part === 'intrigue'}
+          picked={kingdomPicked}
+          onChange={setKingdomPicked}
+          onClose={() => {
+            setKingdomStep(null);
+            // Ten cards chosen: the step it was opened from is done.
+            if (
+              !setup!.ticked.has(kingdomStep) &&
+              pickedIn(kingdomPicked, setsFor(part === 'intrigue')) === KINGDOM_SIZE
+            )
+              setup!.tick(kingdomStep);
+          }}
+        />
+      )}
     </RulesChatProvider>
   );
 }

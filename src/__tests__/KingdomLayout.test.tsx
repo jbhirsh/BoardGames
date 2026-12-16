@@ -38,6 +38,7 @@ describe('dealKingdom with a fixed luck', () => {
     const even = dealKingdom(pool, true, () => 0.999);
     const any = dealKingdom(pool, false, () => 0.999);
     expect(even).not.toEqual(any);
+    expect(even).toHaveLength(10);
     expect(new Set(even).size).toBe(10);
   });
   it('picks every card of a pool smaller than ten', () => {
@@ -50,20 +51,18 @@ describe('dealKingdom with a fixed luck', () => {
   });
 });
 
-/** jsdom lays nothing out, so each pill's measures are given by what its label says. */
-function measures(map: (label: string) => { scroll: number; client: number; height: number; offset: number }) {
+/** jsdom lays nothing out, so each pill's width and line are given by what its label says. */
+type Measure = { width: number; top: number };
+function measures(map: (label: string) => Measure, body = 1000) {
   const at = (el: Element) => map(el.getAttribute('aria-label') ?? '');
-  vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
-    return at(this).scroll;
-  });
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
-    return this.getAttribute('role') === 'img' ? at(this).client : 0;
+    return this.getAttribute('role') === 'img' ? 0 : body;
   });
-  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
-    return at(this).offset;
+  vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+    return at(this).top;
   });
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-    return new DOMRect(0, 0, 10, at(this).height);
+    return new DOMRect(0, 0, at(this).width, 20);
   });
 }
 
@@ -98,50 +97,46 @@ const tile = (name: string) => screen.getByRole('button', { name: (label: string
 const rowsOf = (name: string) => tile(name).querySelectorAll('.flex.w-full.flex-wrap').length;
 
 describe('a card whose rows join into one line when they fit', () => {
-  const fits = { scroll: 40, client: 40, height: 20, offset: 40 };
-  const render1 = () => render(<KingdomPicker picked={[]} onChange={() => {}} />);
+  const fits: Measure = { width: 40, top: 0 };
+  const firstPill = (subject.rows.flat().find((p) => typeof p !== 'string') as Pill).label;
+  const render1 = () => {
+    const view = render(<KingdomPicker expansion picked={[]} onChange={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'View' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Icons' }));
+    return view;
+  };
+  const pillCount = subject.rows.flat().filter((p) => typeof p !== 'string' && !p.count).length;
+  const room = pillCount * 40 + (pillCount - 1) * 16;
 
-  it('keeps the rows joined when every pill fits, with room to spare at the limit', () => {
-    measures(() => ({ ...fits, scroll: 40.5 }));
+  it('keeps the rows joined when the pills and the air between them just fit', () => {
+    measures(() => fits, room);
     render1();
     expect(rowsOf(subject.name)).toBe(1);
   });
-  it('splits the rows when one pill is cut off, by even half a pixel', () => {
-    measures((label) =>
-      label === (subject.rows.flat().find((p) => typeof p !== 'string') as Pill).label ? { ...fits, scroll: 41 } : fits,
-    );
+  it('splits the rows when the air between pills is short by a pixel', () => {
+    measures(() => fits, room - 1);
     render1();
     expect(rowsOf(subject.name)).toBe(subject.rows.length);
   });
-  it('splits the rows when one pill wraps onto a second line', () => {
-    measures((label) =>
-      label === (subject.rows.flat().find((p) => typeof p !== 'string') as Pill).label ? { ...fits, height: 23 } : fits,
-    );
+  it('splits the rows when one pill sits on a second line', () => {
+    measures((label) => (label === firstPill ? { ...fits, top: 24 } : fits), room + 100);
     render1();
     expect(rowsOf(subject.name)).toBe(subject.rows.length);
   });
-  it('keeps the rows joined when every pill is exactly one line tall', () => {
-    measures(() => ({ ...fits, height: 22 }));
-    render1();
-    expect(rowsOf(subject.name)).toBe(1);
-  });
-  it('splits when only one of several pills does not fit', () => {
-    const last = [...subject.rows.flat()].reverse().find((p) => typeof p !== 'string') as Pill;
-    measures((label) => (label === last.label ? { ...fits, height: 30 } : fits));
+  it('splits when only the last of several pills sits on another line', () => {
+    const last = [...subject.rows.flat()].reverse().find((p) => typeof p !== 'string' && !p.count) as Pill;
+    measures((label) => (label === last.label ? { ...fits, top: 24 } : fits), room + 100);
     render1();
     expect(rowsOf(subject.name)).toBe(subject.rows.length);
   });
 
   it('looks again, joined, when the card is resized, and not when its width is the same', () => {
-    measures(() => fits);
-    render1();
-    const observer = observers.find((o) => o.observe.mock.calls.length > 0)!;
+    measures(() => fits, room);
+    const view = render1();
     expect(observers.every((o) => o.observe.mock.calls.length === 1)).toBe(true);
-    // A card too narrow now: the pills no longer fit, so the rows split.
-    measures((label) =>
-      label === (subject.rows.flat().find((p) => typeof p !== 'string') as Pill).label ? { ...fits, scroll: 90 } : fits,
-    );
     const before = rowsOf(subject.name);
+    // A card too narrow now: the pills no longer fit, so the rows split.
+    measures(() => fits, room - 50);
     act(() => {
       observers.forEach((o) =>
         o.callback([{ contentRect: { width: 123 } } as ResizeObserverEntry], {} as ResizeObserver),
@@ -149,25 +144,23 @@ describe('a card whose rows join into one line when they fit', () => {
     });
     expect(before).toBe(1);
     expect(rowsOf(subject.name)).toBe(subject.rows.length);
-    expect(observer.disconnect).not.toHaveBeenCalled();
+    view.unmount();
   });
 
   it('does not look again for the width it already had', () => {
-    measures(() => fits);
+    measures(() => fits, room);
     render1();
-    measures((label) =>
-      label === (subject.rows.flat().find((p) => typeof p !== 'string') as Pill).label ? { ...fits, scroll: 90 } : fits,
-    );
+    measures(() => fits, room - 50);
     act(() => {
       observers.forEach((o) =>
-        o.callback([{ contentRect: { width: 0 } } as ResizeObserverEntry], {} as ResizeObserver),
+        o.callback([{ contentRect: { width: room } } as ResizeObserverEntry], {} as ResizeObserver),
       );
     });
     expect(rowsOf(subject.name)).toBe(1);
   });
 
   it('watches only cards that can join, and lets go of them on unmount', () => {
-    measures(() => fits);
+    measures(() => fits, room);
     const { unmount } = render1();
     const joinable = KINGDOM_LIST.filter(mergeable).length;
     expect(observers).toHaveLength(joinable);
@@ -176,55 +169,45 @@ describe('a card whose rows join into one line when they fit', () => {
   });
 });
 
-describe('the long description', () => {
-  it('measures each sentence from its own words', () => {
-    const select = vi.spyOn(Range.prototype, 'selectNodeContents');
-    Range.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 50, 10);
-    render(<KingdomPicker picked={[]} onChange={() => {}} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Long description' }));
-    expect(select).toHaveBeenCalled();
-    const sentence = document.querySelector<HTMLElement>('[data-sentence]')!;
-    expect(sentence.style.width).toBe('50px');
-  });
-});
-
 describe('what a tap on a chip or Clear choices leaves behind', () => {
   const onChange = vi.fn();
   afterEach(() => onChange.mockReset());
 
   it('counts only the picks of a set that is on, whatever the pad holds', () => {
-    render(<KingdomPicker picked={['Cellar', 'Mill']} onChange={() => {}} />);
-    expect(screen.getByText(/ of 10$/).textContent).toBe('2 of 10');
+    const pressed = () =>
+      screen.getAllByRole('button', { pressed: true }).filter((b) => b.closest('[aria-label="Cards"]'));
+    render(<KingdomPicker expansion picked={['Cellar', 'Mill']} onChange={() => {}} />);
+    expect(pressed()).toHaveLength(2);
     fireEvent.click(screen.getByRole('button', { name: 'Intrigue' }));
     // The component shows its own sets; a pad still holding Mill counts only Cellar.
-    expect(screen.getByText(/ of 10$/).textContent).toBe('1 of 10');
+    expect(pressed()).toHaveLength(1);
   });
 
   it('puts the highlight out when a set is turned off after a deal', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.999);
-    const { rerender } = render(<KingdomPicker picked={[]} onChange={onChange} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Random 10' }));
+    const { rerender } = render(<KingdomPicker expansion picked={[]} onChange={onChange} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Deal 10' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /Any cards/ }));
     const dealtNames = onChange.mock.calls.at(-1)![0] as string[];
-    rerender(<KingdomPicker picked={dealtNames} onChange={onChange} />);
-    expect(screen.getByRole('button', { name: 'Random 10' })).toHaveAttribute('aria-pressed', 'true');
+    rerender(<KingdomPicker expansion picked={dealtNames} onChange={onChange} />);
+    expect(screen.getByRole('button', { name: 'Deal 10' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Intrigue' }));
     const kept = onChange.mock.calls.at(-1)![0] as string[];
     expect(kept.every((n) => find(n).set === 'base')).toBe(true);
-    rerender(<KingdomPicker picked={dealtNames} onChange={onChange} />);
-    expect(screen.getByRole('button', { name: 'Random 10' })).toHaveAttribute('aria-pressed', 'false');
+    rerender(<KingdomPicker expansion picked={dealtNames} onChange={onChange} />);
+    expect(screen.getByRole('button', { name: 'Deal 10' })).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('empties the picks and puts the highlight out on Clear choices', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.999);
-    const { rerender } = render(<KingdomPicker picked={[]} onChange={onChange} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Random 10' }));
+    const { rerender } = render(<KingdomPicker expansion picked={[]} onChange={onChange} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Deal 10' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /Any cards/ }));
-    rerender(<KingdomPicker picked={['Cellar']} onChange={onChange} />);
+    rerender(<KingdomPicker expansion picked={['Cellar']} onChange={onChange} />);
     fireEvent.click(screen.getByRole('button', { name: 'Clear choices' }));
     expect(onChange).toHaveBeenLastCalledWith([]);
     // The pad keeps one pick: the highlight must already be out.
-    rerender(<KingdomPicker picked={['Cellar']} onChange={onChange} />);
-    expect(screen.getByRole('button', { name: 'Random 10' })).toHaveAttribute('aria-pressed', 'false');
+    rerender(<KingdomPicker expansion picked={['Cellar']} onChange={onChange} />);
+    expect(screen.getByRole('button', { name: 'Deal 10' })).toHaveAttribute('aria-pressed', 'false');
   });
 });
