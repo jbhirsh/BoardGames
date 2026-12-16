@@ -295,9 +295,12 @@ export default function KingdomPicker({
   const [view, setView] = useState<KingdomView>('both');
   const [dealt, setDealt] = useState(false);
   const [full, setFull] = useState(false);
+  // "Game" only tells two sets apart, so it goes when one set is showing.
+  const sorts = sets.size > 1 ? SORTS : SORTS.filter((key) => key !== 'set');
+  const activeSort = sorts.includes(sort) ? sort : 'name';
   const shown = sortCards(
     KINGDOM_LIST.filter((c) => sets.has(c.set)),
-    sort,
+    activeSort,
   );
   const inPlay = picked.filter((n) => shown.some((c) => c.name === n));
   const listed = onlyChosen ? shown.filter((c) => inPlay.includes(c.name)) : shown;
@@ -352,21 +355,21 @@ export default function KingdomPicker({
           }
         >
           {(close) =>
-            SORTS.map((key) => (
+            sorts.map((key) => (
               <button
                 key={key}
                 type="button"
                 role="menuitemradio"
-                aria-checked={sort === key}
+                aria-checked={activeSort === key}
                 onClick={() => {
                   setSort(key);
                   close();
                 }}
-                className={`${menuRowClass} ${sort === key ? 'bg-blue-bg' : ''}`}
+                className={`${menuRowClass} ${activeSort === key ? 'bg-blue-bg' : ''}`}
               >
                 <span>{SORT_LABELS[key]}</span>
                 <span className="flex w-3.5 text-blue">
-                  {sort === key && (
+                  {activeSort === key && (
                     <Glyph>
                       <path d="M3 8.5l3.2 3L13 4.5" />
                     </Glyph>

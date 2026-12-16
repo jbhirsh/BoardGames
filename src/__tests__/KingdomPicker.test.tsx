@@ -176,6 +176,28 @@ describe('Kingdom picker', () => {
     expect(cardNames()[0]).toBe('Council Room');
   });
 
+  it('offers Game in the Sort menu only while both sets show, and falls back to A–Z when it goes', () => {
+    render(<Harness />);
+    const sortChoices = () => {
+      click(screen.getByRole('button', { name: 'Sort' }));
+      const menu = screen.getByRole('menu', { name: 'Sort by' });
+      return within(menu)
+        .getAllByRole('menuitemradio')
+        .map((i) => i.textContent);
+    };
+    expect(sortChoices()).toContain('Game');
+    click(screen.getByRole('menuitemradio', { name: 'Game' }));
+    click(screen.getByRole('button', { name: 'Intrigue' }));
+    expect(sortChoices()).toEqual(['Name A–Z', 'Most bonuses', 'Cost, low to high']);
+    expect(screen.getByRole('menuitemradio', { name: 'Name A–Z' })).toBeChecked();
+    click(screen.getByRole('menuitemradio', { name: 'Name A–Z' }));
+    click(screen.getByRole('button', { name: 'Intrigue' }));
+    expect(sortChoices()).toContain('Game');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    click(screen.getByRole('button', { name: 'Dominion' }));
+    expect(sortChoices()).not.toContain('Game');
+  });
+
   it('closes a menu on Escape or a press elsewhere, and one opening closes the other', () => {
     render(<Harness />);
     click(screen.getByRole('button', { name: 'Sort' }));
