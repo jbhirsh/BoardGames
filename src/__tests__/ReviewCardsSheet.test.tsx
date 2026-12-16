@@ -1,9 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import ReviewCardsSheet from '../components/ReviewCardsSheet';
 import type { OwnerCard } from '../client/gameCardsApi';
 import { readCard, type CardKind } from '../data/gameCards';
+
+const api = vi.hoisted(() => ({ saveCard: vi.fn(), discardCard: vi.fn() }));
+vi.mock('../client/gameCardsApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../client/gameCardsApi')>()),
+  saveCard: api.saveCard,
+  discardCard: api.discardCard,
+}));
 
 // The review sheet's parts (#517): what each says under its name, the calculator's live preview and Inputs.
 
@@ -205,6 +212,41 @@ describe('the Score Calculator part', () => {
     const link = within(calc).getByRole('link', { name: 'Open issue' });
     expect(link.querySelectorAll('svg')).toHaveLength(2);
     expect(link.getAttribute('href')).toContain('Scores+multiply+per+color');
+  });
+});
+
+describe('saying what happened', () => {
+  it('counts the parts as they save, then says visitors see them', async () => {
+    api.saveCard.mockImplementation(async (_id: string, kind: CardKind, body: string) => ({
+      ok: true,
+      data: owner(kind, 'approved', body),
+    }));
+    const sheet = review(all(BOARD));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Approve all' }));
+    expect(await within(sheet).findByText('Saving 1 of 3…')).toBeVisible();
+    await waitFor(() =>
+      expect(within(sheet).getByText('Saved. Visitors now see Setup, Scoring Rules, Score Calculator.')).toBeVisible(),
+    );
+  });
+
+  it('says only what was saved before a refusal, and the refusal', async () => {
+    api.saveCard.mockReset();
+    api.saveCard
+      .mockResolvedValueOnce({ ok: true, data: owner('setup', 'approved', SETUP) })
+      .mockResolvedValueOnce({ ok: false, error: 'Not saved: nope.' });
+    const sheet = review(all(BOARD));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Approve all' }));
+    expect(await within(sheet).findByText('Not saved: nope.')).toBeVisible();
+    expect(within(sheet).queryByText(/Saved\. Visitors/)).not.toBeInTheDocument();
+  });
+
+  it('says nothing was saved when the first part is refused', async () => {
+    api.saveCard.mockReset();
+    api.saveCard.mockResolvedValue({ ok: false, error: 'Not saved: no.' });
+    const sheet = review(all(BOARD));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Approve all' }));
+    expect(await within(sheet).findByText('Not saved: no.')).toBeVisible();
+    expect(within(sheet).queryByText(/Saving|Saved/)).not.toBeInTheDocument();
   });
 });
 

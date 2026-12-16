@@ -303,6 +303,8 @@ export default function ReviewCardsSheet({
   // The wait cursor only while a save runs; a button disabled for want of anything to do keeps the ordinary one.
   const cursor = busy ? 'disabled:cursor-wait' : 'disabled:cursor-default';
   const [error, setError] = useState<string | null>(null);
+  /** What the sheet is doing, or has just done: "Saving 2 of 3…", then "Saved…". */
+  const [status, setStatus] = useState<string | null>(null);
   const id = useId();
   const { ask, dialog } = useConfirm();
   const byKind = new Map(cards.map((c) => [c.kind, c]));
@@ -321,18 +323,29 @@ export default function ReviewCardsSheet({
     setBusy(true);
     setError(null);
     let now = [...cards];
+    let done = 0;
     for (const kind of kinds) {
+      setStatus(`${approve ? 'Saving' : 'Discarding'} ${done + 1} of ${kinds.length}…`);
       const part = byKind.get(kind)!;
       const result = approve ? await saveCard(gameId, kind, part.body, true) : await discardCard(gameId, kind);
       if (!result.ok) {
         setError(result.error);
         break;
       }
+      done += 1;
       now = approve
         ? now.map((c) => (c.kind === kind && result.data ? result.data : c))
         : now.filter((c) => c.kind !== kind);
     }
     setBusy(false);
+    setStatus(
+      done === 0
+        ? null
+        : `${approve ? 'Saved. Visitors now see' : 'Discarded'} ${kinds
+            .slice(0, done)
+            .map((k) => PART_NAMES[k])
+            .join(', ')}.`,
+    );
     onChange(now);
     if (now.length === 0) onClose();
   }
@@ -400,6 +413,7 @@ export default function ReviewCardsSheet({
           <p className={introClass}>Approved. Visitors see these.</p>
         )}
         {error && <Notice tone="error">{error}</Notice>}
+        {status && !error && <Notice tone="info">{status}</Notice>}
         <div className="shrink-0 divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface">
           {PARTS.map((kind) => {
             const part = byKind.get(kind);
