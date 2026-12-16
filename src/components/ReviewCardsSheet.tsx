@@ -385,6 +385,8 @@ export default function ReviewCardsSheet({
             .map((k) => PART_NAMES[k])
             .join(', ')}.`,
     );
+    // A part just approved or discarded folds shut: it is done.
+    if (done > 0) setOpen(null);
     onChange(now);
     if (now.length === 0) onClose();
   }

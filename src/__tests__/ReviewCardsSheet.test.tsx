@@ -233,6 +233,17 @@ describe('saying what happened', () => {
     );
   });
 
+  it('folds a part shut once it is approved', async () => {
+    api.saveCard.mockReset();
+    api.saveCard.mockResolvedValue({ ok: true, data: owner('setup', 'approved', SETUP) });
+    const sheet = review(all(BOARD));
+    open(sheet, 'Setup');
+    const header = within(part(sheet, 'Setup')).getByRole('button', { name: /^Setup/ });
+    expect(header).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Approve setup' }));
+    await waitFor(() => expect(header).toHaveAttribute('aria-expanded', 'false'));
+  });
+
   it('says only what was saved before a refusal, and the refusal', async () => {
     api.saveCard.mockReset();
     api.saveCard
