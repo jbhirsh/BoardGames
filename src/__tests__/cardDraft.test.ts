@@ -163,6 +163,17 @@ describe('the prompt and the request', () => {
     expect(Object.keys(schema.properties)).toEqual(['scoring', 'setup']);
     expect(schema.required).toEqual(['scoring', 'setup']);
   });
+  it('never lists an enum beside a union type, which the API refuses', () => {
+    const bad = (node: unknown): boolean => {
+      if (Array.isArray(node)) return node.some(bad);
+      if (typeof node !== 'object' || node === null) return false;
+      const fields: Array<[string, unknown]> = Object.entries(node);
+      const union = fields.some(([key, value]) => key === 'type' && Array.isArray(value));
+      return (union && fields.some(([key]) => key === 'enum')) || fields.some(([, value]) => bad(value));
+    };
+    expect(bad(cardSchema(['setup', 'scoring', 'calculator']))).toBe(false);
+    expect(bad({ type: ['string', 'null'], enum: ['a', null] })).toBe(true);
+  });
   it('asks every setup line whether it names who starts', () => {
     const { setup } = cardSchema(['setup']).properties as unknown as {
       setup: { properties: { lines: { items: { properties: Record<string, unknown>; required: string[] } } } };
