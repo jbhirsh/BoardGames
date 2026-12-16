@@ -13,6 +13,7 @@ import {
   parseCards,
   requestCards,
   setupText,
+  sentenceProblem,
   sourceProblem,
   verifyCards,
   type DraftKind,
@@ -39,10 +40,10 @@ const BOOK = [
 const SRC: WriteUpSource = { name: 'Azul', players: '2–4', dur: '30 min', description: 'Tiles.', rulebooks: [BOOK] };
 
 const at = (page: number, quote: string, book = 1) => ({ book, page, quote });
-const Q_SETUP = 'takes a board and 5 tiles';
-const Q_FIRST = 'The youngest player goes first';
-const Q_COINS = 'You score 1 point for every 3 coins you keep';
-const Q_END = 'The game ends when a player has 30 points';
+const Q_SETUP = 'Each player takes a board and 5 tiles.';
+const Q_FIRST = 'The youngest player goes first, then play passes left.';
+const Q_COINS = 'You score 1 point for every 3 coins you keep and 2 points for each building you built.';
+const Q_END = 'The game ends when a player has 30 points; the player with the most points wins.';
 
 const SETUP = {
   counts: [4, 2, 3, 3],
@@ -535,5 +536,29 @@ describe('cardsFrom', () => {
     });
     await cardsFrom(model, SRC, ['setup'], { now: () => clock, budgetMs: 20_000 });
     expect(model.mock.calls.map((c) => c[2])).toEqual([20_000, 13_000]);
+  });
+});
+
+describe('sentenceProblem', () => {
+  it('accepts whole sentences, with a quote mark or bracket after the stop', () => {
+    expect(sentenceProblem('Each player takes a board.')).toBeNull();
+    expect(sentenceProblem('  Who goes first? The youngest!  ')).toBeNull();
+    expect(sentenceProblem('“Draw 2 cards.”')).toBeNull();
+    expect(sentenceProblem('(Draw 2 cards.)')).toBeNull();
+    expect(sentenceProblem('3 tiles go in the bag.')).toBeNull();
+  });
+
+  it('refuses a stretch that starts or ends mid-sentence', () => {
+    expect(sentenceProblem('If there are no tiles directly')).toBe(
+      'its quote is cut off before the end of its sentence',
+    );
+    expect(sentenceProblem('takes a board and 5 tiles.')).toBe('its quote does not begin a sentence');
+    expect(sentenceProblem('Each player takes a board, then')).toContain('cut off');
+  });
+
+  it('drops a generated line whose quote is on the page but is cut off', () => {
+    const cut = { ...SETUP.lines[0]!, ...at(1, 'Each player takes a board and 5 tiles') };
+    const out = verify({ setup: { ...SETUP, lines: [cut, SETUP.lines[1]!] } }, ['setup']);
+    expect(JSON.stringify(out)).toContain('its quote is cut off before the end of its sentence');
   });
 });
