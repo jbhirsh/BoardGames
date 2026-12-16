@@ -208,6 +208,16 @@ describe('the Score Calculator part', () => {
   });
 });
 
+describe('the buttons', () => {
+  it('shows no wait cursor on an Approve all that has nothing left to approve', () => {
+    const sheet = review(all(BOARD, 'approved'));
+    const approve = within(sheet).getByRole('button', { name: 'Approve all' });
+    expect(approve).toBeDisabled();
+    expect(approve).toHaveClass('disabled:cursor-default');
+    expect(approve).not.toHaveClass('disabled:cursor-wait');
+  });
+});
+
 describe('the rulebook quote under each line', () => {
   it('shows the words the server found, in italics, under a setup step and a scoring rule', () => {
     const sheet = review([owner('setup', 'draft', SETUP), owner('scoring', 'draft', SCORING)]);

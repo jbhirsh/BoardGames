@@ -44,7 +44,7 @@ const quoteClass = 'mt-1 block border-l-2 border-border2 pl-2 text-[12px] leadin
 const noteClass = 'block text-[12px] leading-4 text-text2';
 const introClass = 'flex items-center gap-1.5 text-[14px] leading-5 text-text2';
 const buttonClass =
-  'min-w-0 flex-1 cursor-pointer rounded-lg border px-3 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-wait disabled:opacity-60';
+  'min-w-0 flex-1 cursor-pointer rounded-lg border px-3 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:opacity-60';
 /** A part's own Discard and Approve: 32px to look at, with a 44px tap area around each. */
 const partButtonClass = `h-8 ${buttonClass} ${tapTargetClass}`;
 /** The pinned Discard all and Approve all: 44px. */
@@ -300,6 +300,8 @@ export default function ReviewCardsSheet({
 }) {
   const [open, setOpen] = useState<CardKind | null>(null);
   const [busy, setBusy] = useState(false);
+  // The wait cursor only while a save runs; a button disabled for want of anything to do keeps the ordinary one.
+  const cursor = busy ? 'disabled:cursor-wait' : 'disabled:cursor-default';
   const [error, setError] = useState<string | null>(null);
   const id = useId();
   const { ask, dialog } = useConfirm();
@@ -367,7 +369,7 @@ export default function ReviewCardsSheet({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              className={`${footButtonClass} border-danger-border bg-danger-bg text-danger-fg`}
+              className={`${footButtonClass} ${cursor} border-danger-border bg-danger-bg text-danger-fg`}
               disabled={busy || cards.length === 0}
               onClick={() => discard(cards.map((c) => c.kind))}
             >
@@ -375,7 +377,7 @@ export default function ReviewCardsSheet({
             </button>
             <button
               type="button"
-              className={`${footButtonClass} border-blue-fill bg-blue-fill text-on-fill`}
+              className={`${footButtonClass} ${cursor} border-blue-fill bg-blue-fill text-on-fill`}
               disabled={busy || drafts.length === 0}
               onClick={() =>
                 void settle(
@@ -450,7 +452,7 @@ export default function ReviewCardsSheet({
                     <div className="flex gap-3 border-t border-border px-4 py-3">
                       <button
                         type="button"
-                        className={`${partButtonClass} border-danger-border bg-danger-bg text-danger-fg`}
+                        className={`${partButtonClass} ${cursor} border-danger-border bg-danger-bg text-danger-fg`}
                         disabled={busy}
                         onClick={() => discard([kind])}
                       >
@@ -465,7 +467,7 @@ export default function ReviewCardsSheet({
                       {part.status === 'draft' && part.card !== null && !codeHasPart(gameId, kind) && (
                         <button
                           type="button"
-                          className={`${partButtonClass} border-blue-fill bg-blue-fill text-on-fill`}
+                          className={`${partButtonClass} ${cursor} border-blue-fill bg-blue-fill text-on-fill`}
                           disabled={busy}
                           onClick={() => void settle([kind], true)}
                         >
