@@ -1,12 +1,24 @@
-import { useId } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import type { CalculatorJson } from '../data/gameCards';
 import type { RuleLine } from '../data/scoreCalculators';
 import { ordinal, places as placesOf } from '../utils/standings';
 import { cleanInput } from '../utils/scoreInput';
+import { useStorage } from '../hooks/useStorage';
 import { categoryPoints, rateNote, sheetTotals } from '../utils/generatedPads';
 import PlayerScorePad, { ScoreSheet, type Fields, type PadPlayer } from './PlayerScorePad';
 import ScoreInput, { LockedField } from './ScoreInput';
-import { inputWrapClass, labelClass, labelNoteClass, labelTextClass, notesClass, rowClass } from './scorePadClasses';
+import {
+  checkClass,
+  checkboxClass,
+  dividedClass,
+  noteClass,
+  inputWrapClass,
+  labelClass,
+  labelNoteClass,
+  labelTextClass,
+  notesClass,
+  rowClass,
+} from './scorePadClasses';
 
 type Sheet = Extract<CalculatorJson, { type: 'sheet' }>;
 
@@ -19,6 +31,19 @@ const blank = (): Fields<SheetPlayer> => ({ values: {} });
 // A saved `values` of null or nothing throws in Object.values, which the pad's loader reads as no saved game.
 const valid = (p: Record<string, unknown>) =>
   typeof p.values === 'object' && Object.values(p.values as object).every((v: unknown) => typeof v === 'string');
+
+/** Who holds what, as saved: a category id's player id, kept for the card's held categories only. */
+function readHeld(text: string | null, rules: Sheet): Record<string, number> {
+  try {
+    const saved = JSON.parse(text ?? 'null') as Record<string, unknown> | null;
+    const held = new Set(rules.categories.flatMap((c) => (c.held === null ? [] : [c.id])));
+    return Object.fromEntries(
+      Object.entries(saved ?? {}).filter((e): e is [string, number] => held.has(e[0]) && Number.isInteger(e[1])),
+    );
+  } catch {
+    return {};
+  }
+}
 
 /**
  * The Score Calculator of a game whose stored card (data/gameCards.ts) is a
@@ -41,6 +66,23 @@ export default function SheetPad({
 }) {
   const unit = 'pts';
   const form = useId();
+  const storage = useStorage();
+  const heldKey = `gameroom:score:card:${slug}:held`;
+  // Who holds each held category (Longest Road), by player id: one player at a time, so a tick moves it.
+  const [held, setHeld] = useState<Record<string, number>>(() => readHeld(storage.get(heldKey), rules));
+  useEffect(() => {
+    storage.set(heldKey, JSON.stringify(held));
+  }, [storage, heldKey, held]);
+  // A player taken out, or a game that started over, holds nothing: a new player never inherits an id's points.
+  const keepHolders = useCallback(
+    (ids: number[]) =>
+      setHeld((prev) => {
+        const kept = Object.entries(prev).filter(([, who]) => ids.includes(who));
+        return kept.length === Object.keys(prev).length ? prev : Object.fromEntries(kept);
+      }),
+    [],
+  );
+  const holdsOf = (id: number) => Object.keys(held).filter((c) => held[c] === id);
   return (
     <PlayerScorePad<SheetPlayer>
       storageKey={`gameroom:score:card:${slug}`}
@@ -48,12 +90,38 @@ export default function SheetPad({
       maxPlayers={seats.max}
       blank={blank}
       valid={valid}
-      hasScores={(p) => Object.values(p.values).some((v) => v !== '')}
+      hasScores={(p) => Object.values(p.values).some((v) => v !== '') || holdsOf(p.id).length > 0}
       unit={unit}
-      total={(p) => sheetTotals(rules, p.values).total}
+      total={(p) => sheetTotals(rules, p.values, holdsOf(p.id)).total}
+      onNewGame={() => setHeld({})}
+      onPlayers={keepHolders}
+      onClear={(id) => setHeld((prev) => Object.fromEntries(Object.entries(prev).filter(([, who]) => who !== id)))}
       form={(player, update) =>
         rules.categories.map((c) => {
           const id = `${form}-${c.id}`;
+          if (c.held !== null)
+            return (
+              <label key={c.id} className={`sc-row ${checkClass} ${dividedClass}`}>
+                <input
+                  type="checkbox"
+                  className={checkboxClass}
+                  checked={held[c.id] === player.id}
+                  onChange={(e) =>
+                    setHeld((prev) => {
+                      const rest = Object.fromEntries(Object.entries(prev).filter(([id]) => id !== c.id));
+                      return e.target.checked ? { ...rest, [c.id]: player.id } : rest;
+                    })
+                  }
+                />
+                <span>
+                  {c.label}
+                  <span className={noteClass}>
+                    {c.held} {c.held === 1 ? 'point' : 'points'} to whoever holds it; ticking it here takes it from the
+                    player who had it
+                  </span>
+                </span>
+              </label>
+            );
           const set = (text: string) => update({ values: { ...player.values, [c.id]: cleanInput(text, false, 9999) } });
           return (
             <div key={c.id} className={`sc-row ${rowClass}`}>
@@ -90,10 +158,10 @@ export default function SheetPad({
         })
       }
       results={(players) => {
-        const sheets = players.map((p) => sheetTotals(rules, p.values));
+        const sheets = players.map((p) => sheetTotals(rules, p.values, holdsOf(p.id)));
         const totals = sheets.map((s) => s.total);
         const placed = placesOf(rules.direction === 'low' ? totals.map((t) => -t) : totals);
-        const scored = players.some((p) => Object.values(p.values).some((v) => v !== ''));
+        const scored = players.some((p) => Object.values(p.values).some((v) => v !== '') || holdsOf(p.id).length > 0);
         return (
           <ScoreSheet
             players={players}

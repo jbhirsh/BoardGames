@@ -33,6 +33,8 @@ const SCORING = {
 };
 const BOARD = {
   type: 'scoreboard',
+  targetByCount: null,
+  tokens: null,
   target: 15,
   rounds: null,
   direction: 'high',

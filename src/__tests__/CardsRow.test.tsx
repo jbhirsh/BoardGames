@@ -20,6 +20,8 @@ const SETUP = JSON.stringify({
 const SCORING = JSON.stringify({ rules: [{ id: 'r', text: 'A row is **2** points', end: false, ...SRC }] });
 const BOARD = JSON.stringify({
   type: 'scoreboard',
+  targetByCount: null,
+  tokens: null,
   target: 15,
   rounds: null,
   direction: 'high',

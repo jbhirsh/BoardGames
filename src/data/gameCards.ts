@@ -137,6 +137,73 @@ export interface SheetCategoryJson extends Source {
   id: string;
   label: string;
   rate: { count: number; points: number } | null;
+  /** A box one player holds at a time (Longest Road): the points it gives its holder; null for a box typed or counted. */
+  held: number | null;
+}
+
+/** One kind of point a team's turn can bring (Taboo's "guessed", Poetry's "NO!"), with a stepper on the pad. */
+export interface PointKindJson extends Cited {
+  id: string;
+  label: string;
+  /** What one is worth, in words, under the label. */
+  note: string;
+  points: number;
+  /** To the team playing, to the other team, or off the slate (a skipped card, two players). */
+  to: 'self' | 'other' | 'minus';
+}
+
+/** What a team's total is called, from `from` up. */
+export interface BandJson {
+  from: number;
+  name: string;
+}
+
+/** An input of a hand: a pick (a side), a number or a tick, once for the hand or for each seat. */
+export interface HandInputJson {
+  id: string;
+  kind: 'pick' | 'number' | 'tick';
+  label: string;
+  per: 'hand' | 'seat';
+  min: number;
+  max: number;
+}
+
+/**
+ * A number in a hand's rules: a constant, an input (`in`, of the seat or the hand it is for), the sum of an input over
+ * the seats of the side the rule is for (`sum`, only the seats where every `where` holds), or arithmetic on those.
+ */
+export type HandValue =
+  | number
+  | { in: string }
+  | { sum: string; where?: HandCondition[] }
+  | { op: '+' | '-' | '*'; a: HandValue; b: HandValue };
+
+/** `a` compared with `b`: `tick` inputs are 1 when ticked, a `pick` input is the side picked (0 or 1). */
+export interface HandCondition {
+  a: HandValue;
+  cmp: '<' | '<=' | '=' | '>=' | '>';
+  b: HandValue;
+}
+
+/** Who a rule's points go to: the seat or side it is for, the side picked in an input, or everyone but that. */
+export type HandTo = 'self' | { pick: string } | { otherThan: string } | 'other';
+
+/** A scoring rule of a hand: the first of its `for` group whose conditions all hold scores for that seat, side or hand. */
+export interface HandRuleJson extends Cited {
+  id: string;
+  for: 'hand' | 'seat' | 'side';
+  when: HandCondition[];
+  give: { to: HandTo; points: HandValue }[];
+  /** A counter the rule adds to, for the side the rule scored for. */
+  counters: { id: string; add: HandValue }[];
+}
+
+/** A running count beside the score: when it reaches `at` it drops by that and gives `points` (negative for a penalty). */
+export interface HandCounterJson {
+  id: string;
+  label: string;
+  at: number;
+  points: number;
 }
 
 export type CalculatorJson =
@@ -144,24 +211,72 @@ export type CalculatorJson =
       type: 'scoreboard';
       /** The score that ends the game (or wins it); null for none. */
       target: number | null;
+      /** The target for each player count (Love Letter's 6, 5, 4, 3), which wins over `target` for a count it lists; null for none. */
+      targetByCount: { players: number; target: number }[] | null;
       /** A fixed number of rounds; null for none. */
       rounds: number | null;
       /** high: the highest total wins; low: the lowest. */
       direction: 'high' | 'low';
       start: number;
       negatives: boolean;
+      /** Drawn as that many icons, one a point, rather than as a number (Love Letter's hearts); null for numbers. */
+      tokens: 'heart' | null;
       source: Source;
     }
   | { type: 'sheet'; direction: 'high' | 'low'; categories: SheetCategoryJson[] }
-  | { type: 'teams'; target: number | null; turnSeconds: number | null; source: Source }
+  | {
+      type: 'teams';
+      target: number | null;
+      turnSeconds: number | null;
+      /** What is counted: points, or cards. */
+      unit: 'points' | 'cards';
+      /** Each team's turns to start with, and what they are called. */
+      turns: number;
+      turnsLabel: string;
+      kinds: PointKindJson[];
+      /** The two teams' own names (Poetry's Glad and Mad); null for Team 1 and Team 2. */
+      names: [string, string] | null;
+      bands: BandJson[] | null;
+      /** A way to play with two players (one team on one slate): its own kinds, turns label and ratings. */
+      twoPlayer: { kinds: PointKindJson[]; turnsLabel: string; bands: BandJson[] | null } | null;
+      source: Source;
+    }
+  | {
+      type: 'categories';
+      /** The categories a player takes one card from; one from each wins. */
+      categories: string[];
+      minPlayers: number;
+      maxPlayers: number;
+      source: Source;
+    }
+  | {
+      type: 'hands';
+      /** The sides that score (two partnerships) and, for a game with seats, which seats are on each. */
+      sides: [string, string];
+      seats: [number[], number[]] | null;
+      inputs: HandInputJson[];
+      rules: HandRuleJson[];
+      counters: HandCounterJson[];
+      target: number | null;
+      rounds: number | null;
+      direction: 'high' | 'low';
+      source: Source;
+    }
   | { type: 'none'; why: string; source: Source | null }
   | { type: 'needs-custom'; reason: string; source: Source | null };
 
 /** The kinds of calculator a visitor can play; the others are a note and the rules. */
-export type PlayableCalculator = Extract<CalculatorJson, { type: 'scoreboard' | 'sheet' | 'teams' }>;
+export type PlayableCalculator = Extract<
+  CalculatorJson,
+  { type: 'scoreboard' | 'sheet' | 'teams' | 'categories' | 'hands' }
+>;
 
 export const isPlayable = (c: CalculatorJson | undefined): c is PlayableCalculator =>
-  c?.type === 'scoreboard' || c?.type === 'sheet' || c?.type === 'teams';
+  c?.type === 'scoreboard' ||
+  c?.type === 'sheet' ||
+  c?.type === 'teams' ||
+  c?.type === 'categories' ||
+  c?.type === 'hands';
 
 /** The kinds of calculator that are a note and the rules: why there is none, or that a custom one is wanted. */
 export type NoteCalculator = Extract<CalculatorJson, { type: 'none' | 'needs-custom' }>;
@@ -247,13 +362,73 @@ const isCategory = (v: unknown): boolean =>
   str(v.id, 60) &&
   str(v.label, 80) &&
   isSource(v) &&
-  orNull(v.rate, (r) => obj(r) && int(r.count, CARD_BOUNDS.rateCountMin) && int(r.points, CARD_BOUNDS.ratePointsMin));
+  orNull(v.rate, (r) => obj(r) && int(r.count, CARD_BOUNDS.rateCountMin) && int(r.points, CARD_BOUNDS.ratePointsMin)) &&
+  orNull(v.held, (n) => int(n, 1)) &&
+  !(v.rate !== null && v.held !== null);
+
+const isKind = (v: unknown): boolean =>
+  obj(v) &&
+  str(v.id, 60) &&
+  isCited(v) &&
+  str(v.label, 80) &&
+  str(v.note, 120) &&
+  int(v.points, 1) &&
+  (v.to === 'self' || v.to === 'other' || v.to === 'minus');
+
+const isBand = (v: unknown): boolean => obj(v) && int(v.from) && str(v.name, 80);
+const bands = (v: unknown): boolean => orNull(v, (b) => list(b, isBand, 12));
+const kinds = (v: unknown): boolean => list(v, isKind, 12) && (v as unknown[]).length > 0;
+
+const MAX_COUNT = 20;
+const isPlayersTarget = (v: unknown): boolean => obj(v) && int(v.players, 1) && int(v.target, 1);
+
+// A hand's values and conditions are a small tree: bounded in depth, so stored text can't be made to recurse forever.
+const VALUE_DEPTH = 5;
+function isValue(v: unknown, depth = VALUE_DEPTH): boolean {
+  if (num(v)) return Number.isInteger(v) && Math.abs(v) <= CARD_BOUNDS.intMax;
+  if (!obj(v) || depth === 0) return false;
+  if ('in' in v) return str(v.in, 60);
+  if ('sum' in v)
+    return str(v.sum, 60) && (v.where === undefined || list(v.where, (c) => isCondition(c, depth - 1), 6));
+  return (v.op === '+' || v.op === '-' || v.op === '*') && isValue(v.a, depth - 1) && isValue(v.b, depth - 1);
+}
+function isCondition(v: unknown, depth = VALUE_DEPTH): boolean {
+  return (
+    obj(v) &&
+    (v.cmp === '<' || v.cmp === '<=' || v.cmp === '=' || v.cmp === '>=' || v.cmp === '>') &&
+    isValue(v.a, depth) &&
+    isValue(v.b, depth)
+  );
+}
+const isTo = (v: unknown): boolean =>
+  v === 'self' || v === 'other' || (obj(v) && (str(v.pick, 60) || str(v.otherThan, 60)));
+const isInput = (v: unknown): boolean =>
+  obj(v) &&
+  str(v.id, 60) &&
+  (v.kind === 'pick' || v.kind === 'number' || v.kind === 'tick') &&
+  str(v.label, 80) &&
+  (v.per === 'hand' || v.per === 'seat') &&
+  int(v.min) &&
+  int(v.max) &&
+  (v.max as number) >= (v.min as number);
+const isHandRule = (v: unknown): boolean =>
+  obj(v) &&
+  str(v.id, 60) &&
+  isCited(v) &&
+  (v.for === 'hand' || v.for === 'seat' || v.for === 'side') &&
+  list(v.when, (c) => isCondition(c), 6) &&
+  list(v.give, (g) => obj(g) && isTo(g.to) && isValue(g.points), 4) &&
+  list(v.counters, (c) => obj(c) && str(c.id, 60) && isValue(c.add), 4);
+const isHandCounter = (v: unknown): boolean =>
+  obj(v) && str(v.id, 60) && str(v.label, 80) && int(v.at, 2) && int(v.points, CARD_BOUNDS.ratePointsMin);
 
 function readCalculator(v: unknown): CalculatorJson | null {
   if (!obj(v)) return null;
   switch (v.type) {
     case 'scoreboard':
       return orNull(v.target, num) &&
+        orNull(v.targetByCount, (t) => list(t, isPlayersTarget, MAX_COUNT)) &&
+        (v.tokens === null || v.tokens === 'heart') &&
         orNull(v.rounds, (r) => int(r, CARD_BOUNDS.roundsMin)) &&
         direction(v.direction) &&
         num(v.start) &&
@@ -268,6 +443,42 @@ function readCalculator(v: unknown): CalculatorJson | null {
     case 'teams':
       return orNull(v.target, num) &&
         orNull(v.turnSeconds, (n) => int(n, CARD_BOUNDS.turnSecondsMin)) &&
+        (v.unit === 'points' || v.unit === 'cards') &&
+        int(v.turns, 1) &&
+        str(v.turnsLabel, 40) &&
+        kinds(v.kinds) &&
+        orNull(v.names, (n) => list(n, (x) => str(x, 40)) && (n as unknown[]).length === 2) &&
+        bands(v.bands) &&
+        orNull(v.twoPlayer, (t) => obj(t) && kinds(t.kinds) && str(t.turnsLabel, 40) && bands(t.bands)) &&
+        isSource(v.source)
+        ? (v as unknown as CalculatorJson)
+        : null;
+    case 'categories':
+      return list(v.categories, (c) => str(c, 40), 8) &&
+        (v.categories as unknown[]).length >= 2 &&
+        int(v.minPlayers, 1) &&
+        int(v.maxPlayers, 1) &&
+        (v.maxPlayers as number) >= (v.minPlayers as number) &&
+        (v.maxPlayers as number) <= MAX_COUNT &&
+        isSource(v.source)
+        ? (v as unknown as CalculatorJson)
+        : null;
+    case 'hands':
+      return list(v.sides, (x) => str(x, 40)) &&
+        (v.sides as unknown[]).length === 2 &&
+        orNull(
+          v.seats,
+          (q) =>
+            list(q, (t) => list(t, (n) => int(n, 1) && (n as number) <= MAX_COUNT, MAX_COUNT), 2) &&
+            (q as unknown[]).length === 2,
+        ) &&
+        list(v.inputs, isInput, 8) &&
+        list(v.rules, isHandRule, 20) &&
+        (v.rules as unknown[]).length > 0 &&
+        list(v.counters, isHandCounter, 4) &&
+        orNull(v.target, num) &&
+        orNull(v.rounds, (r) => int(r, CARD_BOUNDS.roundsMin)) &&
+        direction(v.direction) &&
         isSource(v.source)
         ? (v as unknown as CalculatorJson)
         : null;
@@ -424,9 +635,10 @@ export function seatsOf(setup: SetupCardJson | undefined): { min: number; max: n
 }
 
 /**
- * The teams calculator's rules as the team pad reads them: two teams, a turn
- * on the table timer (the card's `turnSeconds`, else a minute), points one
- * at a time, three turns each. The pad's own switches stay the table's.
+ * The teams calculator's rules as the team pad reads them: the card's kinds,
+ * turns, team names, ratings and two-player way, with a turn on the table
+ * timer (the card's `turnSeconds`, else a minute). The pad's own switches
+ * stay the table's.
  */
 export function teamRulesOf(
   json: Extract<CalculatorJson, { type: 'teams' }>,
@@ -435,11 +647,14 @@ export function teamRulesOf(
 ): TeamGameRules {
   return {
     name,
-    unit: 'points',
+    unit: json.unit,
     seconds: json.turnSeconds ?? 60,
-    turns: 3,
-    turnsLabel: 'Turns each',
-    kinds: [{ id: 'points', label: 'Points', note: '1 point each', points: 1, to: 'self' }],
+    turns: json.turns,
+    turnsLabel: json.turnsLabel,
+    kinds: json.kinds,
     rules,
+    ...(json.names && { teamNames: json.names }),
+    ...(json.bands && { bands: json.bands }),
+    ...(json.twoPlayer && { twoPlayer: { kinds: json.twoPlayer.kinds, turnsLabel: json.twoPlayer.turnsLabel, rules } }),
   };
 }

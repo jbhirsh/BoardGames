@@ -1,7 +1,8 @@
 // A category game's win rule, for the category pad (components/CategoryPad.tsx):
 // a player wins by holding a card from every category. The categories and the
-// players allowed are CATEGORY_GAMES' in data/scoreCalculators.ts.
-import { CATEGORY_GAMES, type CategoryGameId } from '../data/scoreCalculators';
+// players allowed are CATEGORY_GAMES' in data/scoreCalculators.ts, or a stored
+// card's (data/gameCards.ts).
+import type { CategoryGameRules } from '../data/scoreCalculators';
 
 /** Who has won and whether the game is over. */
 export interface CategoryStanding {
@@ -20,8 +21,10 @@ export function categoryStanding(won: readonly (readonly boolean[])[]): Category
 export const categoriesWon = (cats: readonly boolean[]): number => cats.filter(Boolean).length;
 
 /** Whether a saved table is what the pad could have written: a player's row of one flag a category. */
-export function isCategoryTable(game: CategoryGameId, v: unknown): v is boolean[][] {
-  const { minPlayers, maxPlayers, categories } = CATEGORY_GAMES[game];
+export function isCategoryTable(
+  { minPlayers, maxPlayers, categories }: Pick<CategoryGameRules, 'minPlayers' | 'maxPlayers' | 'categories'>,
+  v: unknown,
+): v is boolean[][] {
   if (!Array.isArray(v) || v.length < minPlayers || v.length > maxPlayers) return false;
   const rows: unknown[] = v;
   return rows.every(

@@ -15,6 +15,11 @@ export interface BoardStanding {
   leaders: number[];
 }
 
+/** The score that ends the game for `players`: the card's count for them where it has one, else its one target. */
+export function boardTarget(rules: Scoreboard, players: number): number | null {
+  return rules.targetByCount?.find((t) => t.players === players)?.target ?? rules.target;
+}
+
 /**
  * Totals are the card's start plus every round. The game ends after its set rounds, or once a total reaches the
  * target (past it, going up; down to it, for a count-down start above it).
@@ -27,14 +32,14 @@ export function boardStanding(
   players: number,
 ): BoardStanding {
   const start = rules.start ?? 0;
+  const target = boardTarget(rules, players);
   const totals = Array.from({ length: players }, (_, i) => rounds.reduce((sum, r) => sum + (r[i] ?? 0), start));
   const best = rules.direction === 'low' ? Math.min(...totals) : Math.max(...totals);
   const leaders = totals.flatMap((t, i) => (t === best ? [i] : []));
   let over = false;
   if (rounds.length > 0) {
     if (rules.rounds !== null) over = rounds.length >= rules.rounds;
-    else if (rules.target !== null) {
-      const { target } = rules;
+    else if (target !== null) {
       const down = start > target;
       over = totals.some((t) => (down ? t <= target : t >= target));
     }
@@ -49,12 +54,19 @@ export function categoryPoints(category: SheetCategoryJson, typed: string | unde
   return rate ? Math.floor(Math.max(0, n) / rate.count) * rate.points : n;
 }
 
-/** A player's points in every category, in the card's order, and their total. */
+/**
+ * A player's points in every category, in the card's order, and their total.
+ * `holds` is the ids of the held categories (Longest Road) they have: each is
+ * the points the card gives to whoever holds it, and nothing otherwise.
+ */
 export function sheetTotals(
   rules: Sheet,
   values: Readonly<Record<string, string>>,
+  holds: readonly string[] = [],
 ): { points: number[]; total: number } {
-  const points = rules.categories.map((c) => categoryPoints(c, values[c.id]));
+  const points = rules.categories.map((c) =>
+    c.held === null ? categoryPoints(c, values[c.id]) : holds.includes(c.id) ? c.held : 0,
+  );
   return { points, total: points.reduce((a, b) => a + b, 0) };
 }
 

@@ -140,6 +140,8 @@ interface CategoryCard extends Source {
   id: string;
   label: string;
   rate: { count: number; points: number } | null;
+  /** Generate never drafts a held box: the owner adds one. */
+  held: null;
 }
 
 type CalculatorBody =
@@ -153,10 +155,35 @@ type CalculatorBody =
       direction: 'high' | 'low';
       start: number;
       negatives: boolean;
+      /** Generate drafts neither of these two: the owner sets a target for each count and the heart look. */
+      targetByCount: null;
+      tokens: null;
       source: Source;
     }
   | { type: 'sheet'; direction: 'high' | 'low'; categories: CategoryCard[] }
-  | { type: 'teams'; target: number | null; turnSeconds: number | null; source: Source }
+  | {
+      type: 'teams';
+      target: number | null;
+      turnSeconds: number | null;
+      /** A draft has the one kind of point a team turn brings, and the owner adds the others. */
+      unit: 'points';
+      turns: number;
+      turnsLabel: string;
+      kinds: {
+        id: string;
+        label: string;
+        note: string;
+        points: number;
+        to: 'self';
+        book: null;
+        page: null;
+        quote: null;
+      }[];
+      names: null;
+      bands: null;
+      twoPlayer: null;
+      source: Source;
+    }
   | { type: 'none'; why: string; source: Source | null }
   | { type: 'needs-custom'; reason: string; source: Source | null };
 
@@ -810,7 +837,7 @@ function calculatorCard(
         continue;
       }
       const rate = c.count !== null && c.points !== null ? { count: c.count, points: c.points } : null;
-      categories.push({ id: `c${categories.length + 1}`, label, rate, ...tidy(c) });
+      categories.push({ id: `c${categories.length + 1}`, label, rate, held: null, ...tidy(c) });
     }
     return categories.length === 0
       ? drop('no category is sourced')
@@ -827,7 +854,30 @@ function calculatorCard(
         ? null
         : rangeProblem(a.turnSeconds, CARD_BOUNDS.turnSecondsMin, 'its turn is shorter than a second', 'its turn is');
     if (turn) return drop(turn);
-    return { type: 'teams', target: a.target, turnSeconds: a.turnSeconds, source: at };
+    return {
+      type: 'teams',
+      target: a.target,
+      turnSeconds: a.turnSeconds,
+      unit: 'points',
+      turns: 3,
+      turnsLabel: 'Turns each',
+      kinds: [
+        {
+          id: 'points',
+          label: 'Points',
+          note: '1 point each',
+          points: 1,
+          to: 'self',
+          book: null,
+          page: null,
+          quote: null,
+        },
+      ],
+      names: null,
+      bands: null,
+      twoPlayer: null,
+      source: at,
+    };
   }
   const roundsProblem =
     a.rounds === null
@@ -843,6 +893,8 @@ function calculatorCard(
     direction: a.direction,
     start: a.start,
     negatives: a.negatives,
+    targetByCount: null,
+    tokens: null,
     source: at,
   };
 }

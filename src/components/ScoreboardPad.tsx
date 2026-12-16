@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { CalculatorJson } from '../data/gameCards';
 import type { RuleLine } from '../data/scoreCalculators';
 import { useJustWon } from '../hooks/useWin';
-import { boardStanding, readBoardSave } from '../utils/generatedPads';
+import { boardStanding, boardTarget, readBoardSave } from '../utils/generatedPads';
 import { cleanInput, num, showScore } from '../utils/scoreInput';
 import { useConfirm } from './ConfirmSheet';
 import { useRoundEditing } from '../hooks/useRoundEditing';
@@ -13,6 +13,7 @@ import { RoundActions, RoundForm, RoundsFooter, RoundsTable } from './RoundsPart
 import ScoreCards from './ScoreCards';
 import ScoreInput, { SignButton } from './ScoreInput';
 import ScoringRules from './ScoringRules';
+import TokenHearts from './TokenHearts';
 import WinBanner from './WinBanner';
 import { TEAM_TEXT } from './timerClasses';
 import { inputWrapClass, playerLabelClass, rowClass } from './scorePadClasses';
@@ -42,11 +43,14 @@ export default function ScoreboardPad({
   slug,
   rules,
   seats,
+  startCount = seats.min,
   ruleLines,
 }: {
   slug: string;
   rules: Scoreboard;
   seats: { min: number; max: number };
+  /** The players a new game starts with (usePadPlayers): the setup card's count, within the seats. */
+  startCount?: number;
   ruleLines: readonly RuleLine[];
 }) {
   const { ask, dialog } = useConfirm();
@@ -61,7 +65,7 @@ export default function ScoreboardPad({
     } catch {
       // Unreadable text: a fresh game.
     }
-    return { names: Array.from({ length: seats.min }, (_, i) => `Player ${i + 1}`), rounds: [], started: false };
+    return { names: Array.from({ length: startCount }, (_, i) => `Player ${i + 1}`), rounds: [], started: false };
   });
   const [names, setNames] = useState(initial.names);
   const [rounds, setRounds] = useState<number[][]>(initial.rounds);
@@ -107,7 +111,14 @@ export default function ScoreboardPad({
 
   const celebrate = useJustWon(over && editing === null);
   const complete = draft.every((d) => d !== '');
-  const winners = leaders.map((i) => shown[i]);
+  // A card with the hearts look keeps tokens, not rounds: a tap on a heart is a round of its own, which Undo takes back.
+  const target = boardTarget(rules, players);
+  // Hearts need a target for these players to draw, and no set rounds to end them early.
+  const hearts = rules.tokens === 'heart' && target !== null && target <= 20 && rules.rounds === null;
+  const heartWinners = hearts ? totals.flatMap((t, i) => (target !== null && t >= target ? [i] : [])) : leaders;
+  const winners = heartWinners.map((i) => shown[i]);
+  const setHearts = (player: number, n: number) =>
+    setRounds((prev) => [...prev, totals.map((t, i) => (i === player ? n - t : 0))]);
   const status =
     !over && rules.rounds !== null && rounds.length > 0 ? `${rounds.length} of ${rules.rounds} played.` : '';
 
@@ -146,20 +157,30 @@ export default function ScoreboardPad({
     <>
       {dialog}
       <section aria-label="Standings">
-        <ScoreCards
-          label="Standings"
-          cards={shown.map((name, i) => ({
-            name,
-            score: showScore(totals[i]),
-            leads: over && leaders.includes(i),
-          }))}
-        />
+        {hearts ? (
+          <TokenHearts
+            names={shown}
+            tokens={totals}
+            target={target}
+            winners={over ? heartWinners : []}
+            onSet={setHearts}
+          />
+        ) : (
+          <ScoreCards
+            label="Standings"
+            cards={shown.map((name, i) => ({
+              name,
+              score: showScore(totals[i]),
+              leads: over && heartWinners.includes(i),
+            }))}
+          />
+        )}
         {finished ? (
           <div className="mb-3">
             <WinBanner
               celebrate={celebrate}
               headline={`${winners.join(' and ')} ${winners.length > 1 ? 'tie for the win' : 'wins'}.`}
-              detail={`${showScore(totals[leaders[0]])} ${unit}`}
+              detail={hearts ? `${totals[heartWinners[0]]} tokens` : `${showScore(totals[leaders[0]])} ${unit}`}
             />
           </div>
         ) : (
@@ -171,7 +192,7 @@ export default function ScoreboardPad({
         )}
       </section>
 
-      {(!over || editing !== null) && (
+      {!hearts && (!over || editing !== null) && (
         <RoundForm
           formId={formId}
           titleRef={titleRef}
@@ -220,7 +241,7 @@ export default function ScoreboardPad({
         {said}
       </p>
 
-      {rounds.length > 0 && (
+      {!hearts && rounds.length > 0 && (
         <RoundsTable
           round={round}
           names={shown}
@@ -232,9 +253,11 @@ export default function ScoreboardPad({
         />
       )}
 
-      {!finished && ruleLines.length > 0 && <ScoringRules slug={slug} lines={ruleLines} />}
+      {!finished && <ScoringRules slug={slug} lines={ruleLines} />}
       <RoundsFooter
-        undoLabel={rounds.length > 0 && editing === null ? `Undo last ${round.toLowerCase()}` : null}
+        undoLabel={
+          rounds.length > 0 && editing === null ? (hearts ? 'Undo' : `Undo last ${round.toLowerCase()}`) : null
+        }
         onUndo={undoRound}
         finished={finished}
         onNewGame={newGame}

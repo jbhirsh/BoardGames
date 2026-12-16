@@ -46,16 +46,49 @@ const VALID: Record<CardKind, object[]> = {
     },
   ],
   calculator: [
-    { type: 'scoreboard', target: 100, rounds: null, direction: 'low', start: 0, negatives: true, source: AT },
+    {
+      type: 'scoreboard',
+      targetByCount: null,
+      tokens: null,
+      target: 100,
+      rounds: null,
+      direction: 'low',
+      start: 0,
+      negatives: true,
+      source: AT,
+    },
     {
       type: 'sheet',
       direction: 'high',
       categories: [
-        { id: 'c1', label: 'Unused food', rate: { count: 1, points: -1 }, ...AT },
-        { id: 'c2', label: 'Buildings', rate: null, ...AT },
+        { id: 'c1', label: 'Unused food', rate: { count: 1, points: -1 }, held: null, ...AT },
+        { id: 'c2', label: 'Buildings', rate: null, held: null, ...AT },
       ],
     },
-    { type: 'teams', target: 30, turnSeconds: 60, source: AT },
+    {
+      type: 'teams',
+      unit: 'points',
+      turns: 3,
+      turnsLabel: 'Turns each',
+      kinds: [
+        {
+          id: 'points',
+          label: 'Points',
+          note: '1 point each',
+          points: 1,
+          to: 'self',
+          book: null,
+          page: null,
+          quote: null,
+        },
+      ],
+      names: null,
+      bands: null,
+      twoPlayer: null,
+      target: 30,
+      turnSeconds: 60,
+      source: AT,
+    },
     { type: 'none', why: 'A co-op with no points.', source: null },
     { type: 'needs-custom', reason: 'A campaign sheet.', source: AT },
   ],
@@ -81,7 +114,33 @@ describe('storedCard', () => {
       ['scoring', VALID.setup[0]],
       ['calculator', { type: 'scoreboard' }],
       ['calculator', { ...(VALID.calculator[0] as object), rounds: 0 }],
-      ['calculator', { type: 'teams', target: null, turnSeconds: 0, source: AT }],
+      [
+        'calculator',
+        {
+          type: 'teams',
+          unit: 'points',
+          turns: 3,
+          turnsLabel: 'Turns each',
+          kinds: [
+            {
+              id: 'points',
+              label: 'Points',
+              note: '1 point each',
+              points: 1,
+              to: 'self',
+              book: null,
+              page: null,
+              quote: null,
+            },
+          ],
+          names: null,
+          bands: null,
+          twoPlayer: null,
+          target: null,
+          turnSeconds: 0,
+          source: AT,
+        },
+      ],
       ['calculator', { type: 'sheet', direction: 'high', categories: [] }],
       ['calculator', { type: 'mystery' }],
     ] as const)
@@ -152,7 +211,7 @@ describe('storedCard', () => {
     const sheet = (label: string) => ({
       type: 'sheet',
       direction: 'high',
-      categories: [{ id: 'c', label, rate: null, ...AT }],
+      categories: [{ id: 'c', label, rate: null, held: null, ...AT }],
     });
     expect(storedCard('calculator', sheet('<b>Birds</b>'))).toEqual({ problem: 'a category holds markup' });
     expect(storedCard('calculator', sheet('Birds'))).toHaveProperty('card');

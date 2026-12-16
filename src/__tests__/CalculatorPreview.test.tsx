@@ -27,6 +27,8 @@ vi.mock('../components/TeamPad', async (importOriginal) => {
 const SRC = { book: 1, page: 4, quote: 'q' };
 const BOARD: PlayableCalculator = {
   type: 'scoreboard',
+  targetByCount: null,
+  tokens: null,
   target: 15,
   rounds: null,
   direction: 'high',
@@ -38,11 +40,25 @@ const SHEET: PlayableCalculator = {
   type: 'sheet',
   direction: 'high',
   categories: [
-    { id: 'eggs', label: 'Eggs', rate: { count: 1, points: 1 }, ...SRC },
-    { id: 'bonus', label: 'Bonus', rate: null, ...SRC },
+    { id: 'eggs', label: 'Eggs', rate: { count: 1, points: 1 }, held: null, ...SRC },
+    { id: 'bonus', label: 'Bonus', rate: null, held: null, ...SRC },
   ],
 };
-const TEAMS: PlayableCalculator = { type: 'teams', target: null, turnSeconds: 45, source: SRC };
+const TEAMS: PlayableCalculator = {
+  type: 'teams',
+  unit: 'points',
+  turns: 3,
+  turnsLabel: 'Turns each',
+  kinds: [
+    { id: 'points', label: 'Points', note: '1 point each', points: 1, to: 'self', book: null, page: null, quote: null },
+  ],
+  names: null,
+  bands: null,
+  twoPlayer: null,
+  target: null,
+  turnSeconds: 45,
+  source: SRC,
+};
 
 const show = (card: PlayableCalculator) =>
   render(

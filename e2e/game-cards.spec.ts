@@ -2,7 +2,11 @@ import type { Page } from '@playwright/test';
 import { test, expect, nextOperation, refusal, stubOperation } from './fixtures';
 import { movedAnswer } from './games';
 import {
+  CATEGORIES,
   CUSTOM,
+  HANDS,
+  HEARTS,
+  HELD,
   HOWTO,
   NONE,
   SCOREBOARD,
@@ -530,4 +534,43 @@ test('a How to play card with no Setup card keeps its own count and its level sw
   await expect(card.getByText('Use every optional rule.')).toBeVisible();
   await card.getByRole('group', { name: 'Players' }).getByRole('button', { name: '4', exact: true }).click();
   await expect(card.getByText('With 4 players, play two to a team.')).toBeVisible();
+});
+
+test('a hearts scoreboard keeps Love Letter’s tokens, a held box moves between players, hands score by the card', async ({
+  page,
+}) => {
+  await stubOperation(page, 'Games', () => withCards(['setup', SETUP], ['scoring', SCORING], ['calculator', HEARTS]));
+  await page.goto(`/score/${QUEST}`);
+  await page.getByRole('button', { name: 'Start' }).click();
+  // Two to four players, so the pad starts with the setup card's fewest: five tokens at two.
+  await expect(page.getByRole('group', { name: 'Player 1 has 0 of 5 tokens' })).toBeVisible();
+  await page.getByRole('button', { name: 'Set Player 1 to 2 tokens' }).click();
+  await expect(page.getByRole('group', { name: 'Player 1 has 2 of 5 tokens' })).toBeVisible();
+
+  await stubOperation(page, 'Games', () => withCards(['setup', SETUP], ['scoring', SCORING], ['calculator', HELD]));
+  await page.goto(`/score/${QUEST}`);
+  await page.getByRole('button', { name: 'Start' }).click();
+  await page.getByRole('checkbox', { name: /Longest Road/ }).check();
+  await page.getByRole('list', { name: 'Players' }).getByRole('button').last().click();
+  await page.getByRole('checkbox', { name: /Longest Road/ }).check();
+  await page.getByRole('button', { name: 'See results' }).click();
+  const total = page
+    .getByRole('table', { name: 'Scores by category' })
+    .getByRole('row')
+    .filter({ has: page.getByRole('rowheader', { name: 'Total' }) });
+  await expect(total.getByRole('cell')).toHaveText(['0', '2']);
+
+  await stubOperation(page, 'Games', () => withCards(['setup', SETUP], ['scoring', SCORING], ['calculator', HANDS]));
+  await page.goto(`/score/${QUEST}`);
+  await page.getByRole('button', { name: 'Team 2' }).click();
+  await page.getByRole('spinbutton', { name: 'Tricks they took' }).fill('2');
+  await page.getByRole('button', { name: 'Add hand 1' }).click();
+  // Team 2 chose trump and took two: euchred, so Team 1 scores two.
+  await expect(page.getByRole('list', { name: 'Standings' }).getByRole('listitem').first()).toContainText('2');
+
+  await stubOperation(page, 'Games', () =>
+    withCards(['setup', SETUP], ['scoring', SCORING], ['calculator', CATEGORIES]),
+  );
+  await page.goto(`/score/${QUEST}`);
+  await expect(page.getByRole('textbox')).toHaveCount(3);
 });

@@ -113,6 +113,10 @@ interface Props<P extends PadPlayer> {
   setup?: ReactNode;
   /** Called when a new game starts, for the pad to reset what `setup` holds. */
   onNewGame?: () => void;
+  /** Called with the players now at the table, whenever they change, for a pad that keeps something by player id. */
+  onPlayers?: (ids: number[]) => void;
+  /** Called when one player's scores are cleared, with their id. */
+  onClear?: (id: number) => void;
 }
 
 /**
@@ -143,12 +147,15 @@ export default function PlayerScorePad<P extends PadPlayer>({
   rules,
   setup,
   onNewGame,
+  onPlayers,
+  onClear,
 }: Props<P>) {
   const { ask, dialog } = useConfirm();
   const storage = useStorage();
   const [initial] = useState(() => loadGame(storage, storageKey, minPlayers, maxPlayers, blank, valid));
   const [players, setPlayers] = useState<P[]>(initial.players);
   const [activePlayer, setActivePlayer] = useState(initial.active);
+  useEffect(() => onPlayers?.(players.map((p) => p.id)), [players, onPlayers]);
   const [started, setStarted] = useState(initial.started);
   const [showSummary, setShowSummary] = useState(false);
   // Set when Next hands the phone on, so the next player's form starts at
@@ -213,7 +220,10 @@ export default function PlayerScorePad<P extends PadPlayer>({
       title: `Clear ${name}'s scores?`,
       body: 'The other players keep theirs.',
       yes: 'Clear',
-      run: () => update(blank()),
+      run: () => {
+        update(blank());
+        onClear?.(current.id);
+      },
     });
   }
 

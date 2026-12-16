@@ -442,6 +442,8 @@ describe('verifyCards: the calculator', () => {
       direction: 'high',
       start: 0,
       negatives: false,
+      targetByCount: null,
+      tokens: null,
       source: at(2, 'Scores never go below zero'),
     });
   });
@@ -460,6 +462,24 @@ describe('verifyCards: the calculator', () => {
       type: 'teams',
       target: 25,
       turnSeconds: 60,
+      unit: 'points',
+      turns: 3,
+      turnsLabel: 'Turns each',
+      kinds: [
+        {
+          id: 'points',
+          label: 'Points',
+          note: '1 point each',
+          points: 1,
+          to: 'self',
+          book: null,
+          page: null,
+          quote: null,
+        },
+      ],
+      names: null,
+      bands: null,
+      twoPlayer: null,
       source: at(2, 'Scores never go below zero'),
     });
     expect(run({ type: 'teams', source: null }).missing).toEqual(['calculator']);
@@ -475,8 +495,16 @@ describe('verifyCards: the calculator', () => {
       type: 'sheet',
       direction: 'high',
       categories: [
-        { id: 'c1', label: 'Coins', rate: { count: 3, points: 1 }, book: 1, page: 2, quote: Q_COINS },
-        { id: 'c2', label: 'Buildings', rate: null, book: 1, page: 2, quote: 'for each building you built' },
+        { id: 'c1', label: 'Coins', rate: { count: 3, points: 1 }, held: null, book: 1, page: 2, quote: Q_COINS },
+        {
+          id: 'c2',
+          label: 'Buildings',
+          rate: null,
+          held: null,
+          book: 1,
+          page: 2,
+          quote: 'for each building you built',
+        },
       ],
     });
     expect(unsourced).toEqual([

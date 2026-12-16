@@ -4,7 +4,7 @@ import fc from 'fast-check';
 import { rateNote } from '../utils/generatedPads';
 
 const note = (label: string, count: number, points: number) =>
-  rateNote({ id: 'x', label, rate: { count, points }, book: 1, page: 1, quote: 'q' });
+  rateNote({ id: 'x', label, rate: { count, points }, held: null, book: 1, page: 1, quote: 'q' });
 
 describe('rateNote', () => {
   it('keeps the label as it is for more than one', () => {

@@ -53,6 +53,8 @@ afterEach(() => vi.restoreAllMocks());
 describe('a scoreboard from a stored card', () => {
   const board = {
     type: 'scoreboard',
+    targetByCount: null,
+    tokens: null,
     target: 10,
     rounds: null,
     direction: 'high',
@@ -109,8 +111,8 @@ describe('a score sheet from a stored card', () => {
     type: 'sheet',
     direction: 'high',
     categories: [
-      { id: 'birds', label: 'Birds', rate: null, ...SRC },
-      { id: 'food', label: 'Unused food', rate: { count: 2, points: 1 }, ...SRC },
+      { id: 'birds', label: 'Birds', rate: null, held: null, ...SRC },
+      { id: 'food', label: 'Unused food', rate: { count: 2, points: 1 }, held: null, ...SRC },
     ],
   };
 
@@ -196,7 +198,30 @@ describe('a calculator that is a note, not a pad', () => {
 });
 
 describe('a teams pad from a stored card', () => {
-  const teams = { type: 'teams', target: null, turnSeconds: 90, source: SRC };
+  const teams = {
+    type: 'teams',
+    unit: 'points',
+    turns: 3,
+    turnsLabel: 'Turns each',
+    kinds: [
+      {
+        id: 'points',
+        label: 'Points',
+        note: '1 point each',
+        points: 1,
+        to: 'self',
+        book: null,
+        page: null,
+        quote: null,
+      },
+    ],
+    names: null,
+    bands: null,
+    twoPlayer: null,
+    target: null,
+    turnSeconds: 90,
+    source: SRC,
+  };
 
   it('is the team pad on the card’s own turn, with the card’s rules', () => {
     renderCard(calculator(teams));
@@ -214,6 +239,8 @@ describe('a teams pad from a stored card', () => {
 describe('what a stored card leaves to the page', () => {
   const board = {
     type: 'scoreboard',
+    targetByCount: null,
+    tokens: null,
     target: 10,
     rounds: null,
     direction: 'high',
@@ -260,6 +287,8 @@ describe('what a stored card leaves to the page', () => {
 describe('the page of a stored card, named for its game', () => {
   const board = {
     type: 'scoreboard',
+    targetByCount: null,
+    tokens: null,
     target: 10,
     rounds: null,
     direction: 'high',
@@ -287,5 +316,95 @@ describe('the page of a stored card, named for its game', () => {
     renderCard(calculator(board, true, 'analyze-me'), '/score/analyze-me');
     expect(screen.getAllByRole('button', { name: 'Start' })).toHaveLength(1);
     expect(screen.getByText(/Question Card/)).toBeInTheDocument();
+  });
+});
+
+describe('the new calculator types from a stored card (#575)', () => {
+  const setup = {
+    counts: [2, 3, 4, 5],
+    levels: false,
+    lines: [{ id: 'a', text: ['Deal.'], counts: null, level: null, starts: false, ...SRC }],
+  };
+  const withSetup = (body: object) =>
+    readCards([
+      { gameId: 'azul', kind: 'setup', body: JSON.stringify(setup) },
+      { gameId: 'azul', kind: 'calculator', body: JSON.stringify(body) },
+    ]);
+  const board = {
+    type: 'scoreboard',
+    target: 10,
+    targetByCount: null,
+    rounds: null,
+    direction: 'high',
+    start: 0,
+    negatives: false,
+    tokens: null,
+    source: SRC,
+  };
+
+  it('seats the scoreboard from the setup card’s count, kept within the card’s seats', () => {
+    localStorage.setItem('gameroom:setup:azul:players', '4');
+    renderCard(withSetup(board));
+    expect(screen.getAllByRole('textbox')).toHaveLength(4);
+  });
+
+  it('starts with the fewest when the setup card has no count saved', () => {
+    renderCard(withSetup(board));
+    expect(screen.getAllByRole('textbox')).toHaveLength(2);
+  });
+
+  it('draws Love Letter’s hearts for a scoreboard with the hearts look', () => {
+    renderCard(
+      withSetup({
+        ...board,
+        target: null,
+        tokens: 'heart',
+        targetByCount: [2, 3, 4, 5].map((players) => ({ players, target: 7 - players })),
+      }),
+    );
+    press('Start');
+    expect(screen.getByRole('group', { name: 'Player 1 has 0 of 5 tokens' })).toBeInTheDocument();
+  });
+
+  it('plays a categories card as Analyze Me’s pad does', () => {
+    localStorage.setItem('gameroom:setup:azul:players', '9');
+    renderCard(
+      withSetup({ type: 'categories', categories: ['Play', 'Work'], minPlayers: 3, maxPlayers: 5, source: SRC }),
+    );
+    // 9 is past the card’s five seats.
+    expect(screen.getAllByRole('textbox')).toHaveLength(5);
+    press('Start');
+    expect(screen.getAllByRole('button', { name: /^Player 1: / })).toHaveLength(2);
+  });
+
+  it('plays a hands card', () => {
+    renderCard(
+      withSetup({
+        type: 'hands',
+        sides: ['Reds', 'Blues'],
+        seats: null,
+        inputs: [{ id: 'won', kind: 'pick', label: 'Who won the hand?', per: 'hand', min: 0, max: 1 }],
+        rules: [
+          {
+            id: 'win',
+            for: 'hand',
+            when: [],
+            give: [{ to: { pick: 'won' }, points: 1 }],
+            counters: [],
+            book: null,
+            page: null,
+            quote: null,
+          },
+        ],
+        counters: [],
+        target: 2,
+        rounds: null,
+        direction: 'high',
+        source: SRC,
+      }),
+    );
+    press('Reds');
+    press('Add hand 1');
+    expect(screen.getByRole('table')).toHaveTextContent('Reds');
   });
 });
