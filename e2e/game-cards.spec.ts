@@ -1,7 +1,20 @@
 import type { Page } from '@playwright/test';
 import { test, expect, nextOperation, refusal, stubOperation } from './fixtures';
 import { movedAnswer } from './games';
-import { CUSTOM, NONE, SCOREBOARD, SCORING, SETUP, SHEET, TEAMS, owned, threeParts, QUEST, withCards } from './cards';
+import {
+  CUSTOM,
+  HOWTO,
+  NONE,
+  SCOREBOARD,
+  SCORING,
+  SETUP,
+  SHEET,
+  TEAMS,
+  owned,
+  allParts,
+  QUEST,
+  withCards,
+} from './cards';
 
 // A game's cards (#517): the edit sheet's Setup and score row in each of its
 // states, the review sheet's Approve and Discard, and a game with only
@@ -18,7 +31,7 @@ const review = (page: Page) => page.getByRole('dialog', { name: `Review cards fo
 const row = (page: Page) =>
   sheet(page)
     .getByRole('status')
-    .filter({ hasText: /Not drafted|Draft ready|Approved|\d of 3 approved/ });
+    .filter({ hasText: /Not drafted|Draft ready|Approved|\d of 4 approved/ });
 
 /** Signed in as the owner with the edit sheet open on Lost Cities; `stored` is what GameCards answers, read live so a save shows. */
 async function open(page: Page, stored: { cards: ReturnType<typeof owned>[] }) {
@@ -47,7 +60,7 @@ test('Generate drafts the cards, opens the review sheet, and the row then says a
   const stored = { cards: [] as ReturnType<typeof owned>[] };
   await open(page, stored);
   await stubOperation(page, 'GenerateGameCards', () => {
-    stored.cards = threeParts(SHEET, 'draft');
+    stored.cards = allParts(SHEET, 'draft');
     return {
       generateGameCards: {
         cards: stored.cards,
@@ -88,7 +101,7 @@ test('Generate says in the API words why it could not, and the row stays as it w
 });
 
 test('the review sheet approves one part on its own, then the rest with Approve all', async ({ page }) => {
-  const stored = { cards: threeParts(SCOREBOARD, 'draft') };
+  const stored = { cards: allParts(SCOREBOARD, 'draft') };
   await open(page, stored);
   await stubOperation(page, 'SaveGameCard', ({ kind, body, approve }) => {
     const saved = owned(kind as 'setup', JSON.parse(String(body)), approve ? 'approved' : 'draft');
@@ -115,7 +128,7 @@ test('the review sheet approves one part on its own, then the rest with Approve 
 
   await review(page).getByRole('button', { name: 'Approve all' }).click();
   await expect(review(page).getByRole('button', { name: 'Approve all' })).toBeDisabled();
-  expect(stored.cards.map((c) => c.status)).toEqual(['approved', 'approved', 'approved']);
+  await expect.poll(() => stored.cards.map((c) => c.status)).toEqual(['approved', 'approved', 'approved', 'approved']);
   await review(page).getByRole('button', { name: 'Close' }).click();
   await expect(row(page)).toContainText('Approved');
   // Every part has a card, so nothing is left to generate: the pill reviews.
@@ -126,7 +139,7 @@ test('the review sheet approves one part on its own, then the rest with Approve 
 test('the review sheet edits the rules: change one, add one, drag them into order, and Done saves the draft', async ({
   page,
 }) => {
-  const stored = { cards: threeParts(SCOREBOARD, 'draft') };
+  const stored = { cards: allParts(SCOREBOARD, 'draft') };
   await open(page, stored);
   await stubOperation(page, 'SaveGameCard', ({ kind, body, approve }) => {
     const saved = owned(kind as 'setup', JSON.parse(String(body)), approve ? 'approved' : 'draft');
@@ -173,7 +186,7 @@ test('the review sheet edits the rules: change one, add one, drag them into orde
 });
 
 test('the review sheet says why when Approve is refused, and keeps the part a draft', async ({ page }) => {
-  await open(page, { cards: threeParts(SCOREBOARD, 'draft') });
+  await open(page, { cards: allParts(SCOREBOARD, 'draft') });
   await stubOperation(page, 'SaveGameCard', () =>
     refusal(409, 'CODE_CARD', 'Lost Cities already has a setup card written in code.'),
   );
@@ -187,7 +200,7 @@ test('the review sheet says why when Approve is refused, and keeps the part a dr
 });
 
 test('Discard drops one part, and Discard all the rest, which closes the sheet to Not drafted', async ({ page }) => {
-  const stored = { cards: threeParts(SCOREBOARD, 'draft') };
+  const stored = { cards: allParts(SCOREBOARD, 'draft') };
   await open(page, stored);
   await stubOperation(page, 'DiscardGameCard', ({ kind }) => {
     stored.cards = stored.cards.filter((c) => c.kind !== kind);
@@ -215,7 +228,7 @@ test('Discard drops one part, and Discard all the rest, which closes the sheet t
 test('approved: the row says Approved with no Generate; a missing part is asked for alone and the approved ones kept', async ({
   page,
 }) => {
-  const stored = { cards: threeParts(SCOREBOARD, 'approved') };
+  const stored = { cards: allParts(SCOREBOARD, 'approved') };
   await open(page, stored);
   await expect(row(page)).toContainText('Approved');
   await expect(sheet(page).getByRole('button', { name: /generate setup and score/i })).toHaveCount(0);
@@ -243,7 +256,7 @@ test('approved: the row says Approved with no Generate; a missing part is asked 
 });
 
 test('Discard of an approved part asks first, and keeps it on No', async ({ page }) => {
-  const stored = { cards: threeParts(SCOREBOARD, 'approved') };
+  const stored = { cards: allParts(SCOREBOARD, 'approved') };
   await open(page, stored);
   await stubOperation(page, 'DiscardGameCard', ({ kind }) => {
     stored.cards = stored.cards.filter((c) => c.kind !== kind);
@@ -258,7 +271,7 @@ test('Discard of an approved part asks first, and keeps it on No', async ({ page
   await expect(ask).toBeVisible();
   await ask.getByRole('button', { name: 'Cancel' }).click();
   await expect(ask).toBeHidden();
-  expect(stored.cards).toHaveLength(3);
+  expect(stored.cards).toHaveLength(4);
   const discarding = nextOperation(page, 'DiscardGameCard');
   await review(page).getByRole('button', { name: 'Discard setup' }).click();
   await page
@@ -268,11 +281,11 @@ test('Discard of an approved part asks first, and keeps it on No', async ({ page
   expect(await discarding).toEqual({ id: ID, kind: 'setup' });
 });
 
-test('a game that needs a custom calculator shows 2 of 3 approved, and the review has the reason and Open issue', async ({
+test('a game that needs a custom calculator shows 3 of 4 approved, and the review has the reason and Open issue', async ({
   page,
 }) => {
-  await open(page, { cards: threeParts(CUSTOM, 'approved') });
-  await expect(row(page)).toHaveText('2 of 3 approved');
+  await open(page, { cards: allParts(CUSTOM, 'approved') });
+  await expect(row(page)).toHaveText('3 of 4 approved');
   await expect(sheet(page).getByRole('link', { name: /Open issue/ })).toHaveCount(0);
   // The reason and the prefilled issue are in the review sheet, on its Score Calculator row.
   await sheet(page)
@@ -289,7 +302,7 @@ test('a game that needs a custom calculator shows 2 of 3 approved, and the revie
 });
 
 test('the review sheet previews a score calculator of each type the card can choose', async ({ page }) => {
-  const stored = { cards: threeParts(SCOREBOARD, 'draft') };
+  const stored = { cards: allParts(SCOREBOARD, 'draft') };
   await open(page, stored);
   await sheet(page).getByRole('button', { name: 'Review', exact: true }).click();
   const calculator = review(page).getByRole('button', { name: /^Score Calculator/ });
@@ -311,7 +324,7 @@ test('the review sheet previews a score calculator of each type the card can cho
     [TEAMS, 'Two teams', 'A turn lasts 45 seconds', TEAMS.source.quote],
     [NONE, 'No calculator', NONE.why, NONE.why],
   ] as const) {
-    stored.cards = threeParts(card, 'draft');
+    stored.cards = allParts(card, 'draft');
     await page.getByRole('button', { name: `Edit ${GAME}` }).click();
     await sheet(page).getByRole('button', { name: 'Review', exact: true }).click();
     const part = review(page).getByRole('button', { name: /^Score Calculator/ });
@@ -326,7 +339,7 @@ test('the review sheet previews a score calculator of each type the card can cho
 });
 
 test('the live preview plays the calculator on sample players and never touches the saved game', async ({ page }) => {
-  await open(page, { cards: threeParts(SCOREBOARD, 'draft') });
+  await open(page, { cards: allParts(SCOREBOARD, 'draft') });
   const saved = JSON.stringify({ names: ['Ana', 'Ben'], rounds: [[1, 2]], started: true });
   await page.evaluate((value) => localStorage.setItem('gameroom:score:card:preview', value), saved);
   await sheet(page).getByRole('button', { name: 'Review', exact: true }).click();
@@ -455,4 +468,66 @@ test('needs-custom approved: visitors get the Scoring Rules and no calculator', 
   await expect(page.getByRole('heading', { name: 'No score calculator' })).toHaveCount(0);
   await expect(page.getByText(CUSTOM.reason)).toBeVisible();
   await expect(page.getByRole('link', { name: 'Open issue' })).toBeVisible();
+});
+
+test("the Rule Helper opens on How to play: its count is the Setup card's, a line for four shows only at four, the other tab asks", async ({
+  page,
+}) => {
+  await stubOperation(page, 'Games', () => withCards(['setup', SETUP], ['howto', HOWTO]));
+  await page.goto(`/rules/${QUEST}`);
+  await page.getByRole('button', { name: 'Rule Helper' }).click();
+  const helper = page.getByRole('group', { name: 'Rule Helper' });
+  await expect(helper.getByRole('button', { name: 'How to play' })).toHaveAttribute('aria-pressed', 'true');
+  const card = page.getByLabel('How to play', { exact: true });
+  // The steps of a turn are numbered, and every line has its page.
+  await expect(card.getByRole('region', { name: 'A turn' }).getByRole('listitem')).toHaveCount(2);
+  await expect(card.getByRole('link', { name: /page 2$/ })).toBeVisible();
+  // With no count picked the line for four says so; a count picked on the card shows only its lines.
+  await expect(card.getByText('For 4 players: With 4 players, play two to a team.')).toBeVisible();
+  await card.getByRole('group', { name: 'Players' }).getByRole('button', { name: '3', exact: true }).click();
+  await expect(card.getByText(/play two to a team/)).toBeHidden();
+  await card.getByRole('group', { name: 'Players' }).getByRole('button', { name: '4', exact: true }).click();
+  await expect(card.getByText('With 4 players, play two to a team.')).toBeVisible();
+  // The count carries into the Setup card.
+  await page.getByRole('button', { name: 'Setup', exact: true }).click();
+  await expect(
+    page.getByLabel('Setup for Fixture Quest').getByRole('button', { name: '4', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  // The other tab is the chat.
+  await page.getByRole('button', { name: 'Rule Helper' }).click();
+  await helper.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expect(page.getByPlaceholder('Ask a rules question...')).toBeVisible();
+});
+
+test('a game with no How to play card has the Rule Helper chat alone', async ({ page }) => {
+  await stubOperation(page, 'Games', () => withCards(['setup', SETUP]));
+  await page.goto(`/rules/${QUEST}`);
+  await page.getByRole('button', { name: 'Rule Helper' }).click();
+  await expect(page.getByPlaceholder('Ask a rules question...')).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Rule Helper' })).toHaveCount(0);
+});
+
+test('a How to play card with no Setup card keeps its own count and its level switch', async ({ page }) => {
+  const lines = [
+    ...HOWTO.lines,
+    {
+      id: 'h6',
+      section: 'first',
+      text: 'Use every optional rule.',
+      counts: null,
+      level: 'experienced',
+      book: null,
+      page: null,
+      quote: null,
+    },
+  ];
+  await stubOperation(page, 'Games', () => withCards(['howto', { lines }]));
+  await page.goto(`/rules/${QUEST}`);
+  await page.getByRole('button', { name: 'Rule Helper' }).click();
+  const card = page.getByLabel('How to play', { exact: true });
+  await expect(card.getByText('Use every optional rule.')).toBeHidden();
+  await card.getByRole('button', { name: 'Experienced' }).click();
+  await expect(card.getByText('Use every optional rule.')).toBeVisible();
+  await card.getByRole('group', { name: 'Players' }).getByRole('button', { name: '4', exact: true }).click();
+  await expect(card.getByText('With 4 players, play two to a team.')).toBeVisible();
 });

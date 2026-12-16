@@ -7,7 +7,7 @@
 // pages draw its setup, Scoring Rules and scoreboard from its approved cards. It needs this change's pages, so
 // main's recording ("before") fails and PR GIFs leaves it out.
 import { SCOREBOARD, SCORING, SETUP, QUEST, withCards } from '../../e2e/cards.ts';
-import { operation } from '../gif-setup.ts';
+import { answerGames } from '../gif-setup.ts';
 import type { Scenario } from '../gif-types.ts';
 
 const ANSWER = withCards(['setup', SETUP], ['scoring', SCORING], ['calculator', SCOREBOARD]);
@@ -18,17 +18,7 @@ export default {
   viewport: { width: 402, height: 874 },
   colorScheme: 'dark',
   setup: async (page) => {
-    await page.route(
-      (url) => url.pathname === '/api/graphql',
-      (route) =>
-        operation(route.request())?.name === 'Games'
-          ? route.fulfill({
-              status: 200,
-              contentType: 'application/json',
-              body: JSON.stringify({ data: ANSWER }),
-            })
-          : route.fallback(),
-    );
+    await answerGames(page, ANSWER);
   },
   ready: async (page) => {
     await page.getByRole('link', { name: 'Score', exact: true }).waitFor();

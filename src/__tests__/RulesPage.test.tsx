@@ -2025,28 +2025,33 @@ describe("RulesPage's pieces", () => {
 describe('a game with no card in code, from the cards the owner approved (#517)', () => {
   // Catan's rulebook under a slug no card is written for.
   const bare = { ...SHELF.find((g) => g.slug === 'catan')!, slug: 'no-card-game', name: 'No Card Game' };
-  const cards = (calculator?: object, scoring = true) =>
+  const setupLine = (id: string, counts: number[] | null) => ({
+    id,
+    text: ['Deal ', { n: '7' }, ' cards each.'],
+    counts,
+    level: null,
+    starts: false,
+    book: 1,
+    page: 1,
+    quote: 'Deal seven cards to each player',
+  });
+  const cards = (
+    calculator?: object,
+    scoring = true,
+    extra: { kind: string; body: string }[] = [],
+    setupLines: ReturnType<typeof setupLine>[] | null = [setupLine('a', null)],
+  ) =>
     readCards([
-      {
-        gameId: bare.slug,
-        kind: 'setup',
-        body: JSON.stringify({
-          counts: [2, 3],
-          levels: false,
-          lines: [
+      ...(setupLines
+        ? [
             {
-              id: 'a',
-              text: ['Deal ', { n: '7' }, ' cards each.'],
-              counts: null,
-              level: null,
-              starts: false,
-              book: 1,
-              page: 1,
-              quote: 'Deal seven cards to each player',
+              gameId: bare.slug,
+              kind: 'setup',
+              body: JSON.stringify({ counts: [2, 3], levels: false, lines: setupLines }),
             },
-          ],
-        }),
-      },
+          ]
+        : []),
+      ...extra.map((e) => ({ gameId: bare.slug, ...e })),
       ...(scoring
         ? [
             {
@@ -2069,10 +2074,16 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
         : []),
       ...(calculator ? [{ gameId: bare.slug, kind: 'calculator', body: JSON.stringify(calculator) }] : []),
     ]);
-  const renderBare = (calculator?: object, scoring = true) =>
+  const renderBare = (
+    calculator?: object,
+    scoring = true,
+    extra: { kind: string; body: string }[] = [],
+    setupLines?: ReturnType<typeof setupLine>[] | null,
+    path = `/rules/${bare.slug}`,
+  ) =>
     render(
-      <CollectionFixture collection={[...SHELF, bare]} cards={cards(calculator, scoring)}>
-        <MemoryRouter initialEntries={[`/rules/${bare.slug}`]}>
+      <CollectionFixture collection={[...SHELF, bare]} cards={cards(calculator, scoring, extra, setupLines)}>
+        <MemoryRouter initialEntries={[path]}>
           <Routes>
             <Route
               path="/rules/:slug/:part?"
@@ -2131,5 +2142,155 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
     const link = screen.getByRole('link', { name: /Open issue/ });
     expect(link.getAttribute('href')).toContain('https://github.com/jbhirsh/BoardGames/issues/new?');
     expect(screen.getByRole('region', { name: 'Scoring rules' })).toBeInTheDocument();
+  });
+
+  describe('its How to play card in the Rule Helper (#426)', () => {
+    const hline = (id: string, text: string, counts: number[] | null, level: 'new' | 'experienced' | null = null) => ({
+      id,
+      section: 'turn',
+      text,
+      counts,
+      level,
+      book: 1,
+      page: 2,
+      quote: 'Deal seven cards to each player',
+    });
+    const howto = (...lines: object[]) => [{ kind: 'howto', body: JSON.stringify({ lines }) }];
+    beforeEach(() => localStorage.clear());
+    const openHelper = () => fireEvent.click(screen.getByRole('button', { name: 'Rule Helper' }));
+    const card = () => within(screen.getByLabelText('How to play', { selector: 'div' }));
+
+    it('opens on the card on the game’s own rulebook, and not on another of its tabs', () => {
+      const { unmount } = renderBare(undefined, true, howto(hline('a', 'Draw a card.', null)));
+      openHelper();
+      expect(card().getByText('Draw a card.')).toBeInTheDocument();
+      unmount();
+      renderBare(
+        undefined,
+        true,
+        howto(hline('a', 'Draw a card.', null)),
+        undefined,
+        `/rules/${bare.slug}/cities-and-knights`,
+      );
+      openHelper();
+      expect(screen.queryByText('Draw a card.')).toBeNull();
+    });
+
+    it('has no players row or level switch when no line is for a count or a level', () => {
+      renderBare(undefined, true, howto(hline('a', 'Draw a card.', null)));
+      openHelper();
+      expect(card().queryByRole('group', { name: 'Players' })).toBeNull();
+      expect(card().queryByRole('group', { name: 'How to play for' })).toBeNull();
+    });
+
+    it('keeps a count picked on the card even where the setup card ignores the count, and even one it lacks', () => {
+      renderBare(undefined, true, howto(hline('a', 'Two draw.', [2]), hline('b', 'Five draw.', [5])));
+      openHelper();
+      const players = within(card().getByRole('group', { name: 'Players' }));
+      expect(players.getAllByRole('button').map((b) => b.textContent)).toEqual(['2', '3', '5']);
+      fireEvent.click(players.getByRole('button', { name: '5' }));
+      expect(players.getByRole('button', { name: '5' })).toHaveAttribute('aria-pressed', 'true');
+      expect(card().getByText('Five draw.')).toBeInTheDocument();
+      expect(card().queryByText('Two draw.')).toBeNull();
+      fireEvent.click(players.getByRole('button', { name: '2' }));
+      expect(card().getByText('Two draw.')).toBeInTheDocument();
+      expect(card().queryByText('Five draw.')).toBeNull();
+    });
+
+    it('shares its count with the setup card: one picked on either shows on both', () => {
+      renderBare(undefined, true, howto(hline('a', 'Two draw.', [2]), hline('b', 'Three draw.', [3])), [
+        setupLine('s2', [2]),
+        setupLine('s3', [3]),
+      ]);
+      openHelper();
+      fireEvent.click(within(card().getByRole('group', { name: 'Players' })).getByRole('button', { name: '3' }));
+      expect(card().getByText('Three draw.')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+      const setupPlayers = within(
+        screen.getByRole('region', { name: /^Setup for/ }).querySelector('[role=group]') as HTMLElement,
+      );
+      expect(setupPlayers.getByRole('button', { name: '3' })).toHaveAttribute('aria-pressed', 'true');
+      fireEvent.click(setupPlayers.getByRole('button', { name: '2' }));
+      openHelper();
+      expect(card().getByText('Two draw.')).toBeInTheDocument();
+      expect(card().queryByText('Three draw.')).toBeNull();
+    });
+
+    it('with no setup card, offers the counts of its own lines in order, whatever else it has', () => {
+      renderBare(
+        undefined,
+        true,
+        howto(hline('a', 'Always.', null), hline('b', 'Ten draw.', [10, 4]), hline('c', 'Two draw.', [2])),
+        null,
+      );
+      openHelper();
+      const players = within(card().getByRole('group', { name: 'Players' }));
+      expect(players.getAllByRole('button').map((b) => b.textContent)).toEqual(['2', '4', '10']);
+      fireEvent.click(players.getByRole('button', { name: '10' }));
+      expect(card().getByText('Ten draw.')).toBeInTheDocument();
+      expect(card().getByText('Always.')).toBeInTheDocument();
+    });
+
+    it('orders the counts of the setup card and of its lines together', () => {
+      renderBare(undefined, true, howto(hline('a', 'Ten draw.', [10, 4])));
+      openHelper();
+      const players = within(card().getByRole('group', { name: 'Players' }));
+      expect(players.getAllByRole('button').map((b) => b.textContent)).toEqual(['2', '3', '4', '10']);
+    });
+
+    it('with no setup card, has a level switch when only some lines are for a level', () => {
+      renderBare(undefined, true, howto(hline('a', 'Always.', null), hline('b', 'Extras.', null, 'experienced')), null);
+      openHelper();
+      expect(card().queryByText('Extras.')).toBeNull();
+      fireEvent.click(card().getByRole('button', { name: 'Experienced' }));
+      expect(card().getByText('Extras.')).toBeInTheDocument();
+      expect(card().getByText('Always.')).toBeInTheDocument();
+    });
+
+    it('opens the rulebook at a line’s page, in place, with its words marked', () => {
+      const router = createMemoryRouter(
+        [
+          {
+            path: '/rules/:slug/:part?',
+            element: (
+              <FilterProvider>
+                <RulesPage />
+              </FilterProvider>
+            ),
+          },
+        ],
+        { initialEntries: [`/rules/${bare.slug}`] },
+      );
+      render(
+        <CollectionFixture
+          collection={[...SHELF, bare]}
+          cards={cards(undefined, true, howto(hline('a', 'Draw.', null)))}
+        >
+          <RouterProvider router={router} />
+        </CollectionFixture>,
+      );
+      openHelper();
+      expect(fireEvent.click(card().getByRole('link', { name: /page 2$/ }))).toBe(false);
+      expect(router.state.historyAction).toBe('REPLACE');
+      expect(router.state.location.search).toBe('?page=2');
+      expect(entryState(router)).toMatchObject({ quote: 'Deal seven cards to each player' });
+      expect(router.state.preventScrollReset).toBe(true);
+    });
+
+    it('has its own level switch where a line is for one level, starting on new players', () => {
+      renderBare(
+        undefined,
+        true,
+        howto(hline('a', 'Skip the extras.', null, 'new'), hline('b', 'Use the extras.', null, 'experienced')),
+      );
+      openHelper();
+      expect(card().getByText('Skip the extras.')).toBeInTheDocument();
+      expect(card().queryByText('Use the extras.')).toBeNull();
+      fireEvent.click(card().getByRole('button', { name: 'Experienced' }));
+      expect(card().getByText('Use the extras.')).toBeInTheDocument();
+      expect(card().queryByText('Skip the extras.')).toBeNull();
+      fireEvent.click(card().getByRole('button', { name: 'New players' }));
+      expect(card().getByText('Skip the extras.')).toBeInTheDocument();
+    });
   });
 });

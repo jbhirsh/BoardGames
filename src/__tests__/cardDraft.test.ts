@@ -19,6 +19,7 @@ import {
   verifyCards,
   type DraftKind,
 } from '../../api/_lib/cardDraft';
+import { CARD_BOUNDS } from '../data/gameCards';
 import { DraftRefused } from '../../api/_lib/writeUpRun';
 import type { DraftReply, WriteUpSource } from '../../api/_lib/writeUp';
 
@@ -72,6 +73,12 @@ const CALC = {
   categories: [],
   source: at(2, 'Scores never go below zero'),
 };
+const HOWTO = {
+  lines: [
+    { section: 'turn', text: 'Play passes to the left.', counts: null, level: null, ...at(1, Q_FIRST) },
+    { section: 'goal', text: 'Reach **30** points first.', counts: [2, 9], level: null, ...at(2, Q_END) },
+  ],
+};
 const calc = (over: Record<string, unknown>) => ({ ...CALC, ...over });
 
 const reply = (body: unknown, over: Partial<DraftReply> = {}): DraftReply => ({
@@ -80,7 +87,7 @@ const reply = (body: unknown, over: Partial<DraftReply> = {}): DraftReply => ({
   refusal: null,
   ...over,
 });
-const ALL = { setup: SETUP, scoring: SCORING, calculator: CALC };
+const ALL = { setup: SETUP, scoring: SCORING, calculator: CALC, howto: HOWTO };
 
 const verify = (answer: Record<string, unknown>, kinds: DraftKind[] = [...DRAFT_KINDS], src = SRC) => {
   const parsed = parseCards(JSON.stringify(answer), kinds);
@@ -544,7 +551,7 @@ describe('verifyCards: the calculator', () => {
 describe('verifyCards: the kinds asked for', () => {
   it('stores each kind asked for and nothing else', () => {
     const out = verify(ALL);
-    expect(Object.keys(out.cards)).toEqual(['setup', 'scoring', 'calculator']);
+    expect(Object.keys(out.cards)).toEqual(['setup', 'scoring', 'calculator', 'howto']);
     expect(out.missing).toEqual([]);
     expect(Object.keys(verify({ scoring: SCORING }, ['scoring']).cards)).toEqual(['scoring']);
   });
@@ -557,6 +564,84 @@ describe('verifyCards: the kinds asked for', () => {
     const out = verify({ scoring: { rules } }, ['scoring'], src);
     expect((out.cards.scoring as { rules: { quote: string }[] }).rules.map((r) => r.quote)).toEqual([Q_COINS]);
     expect(out.unsourced[0].reason).toBe('rulebook 1 has no page 2');
+  });
+});
+
+describe('verifyCards: the How to play lines', () => {
+  const run = (lines: Record<string, unknown>[], kinds: DraftKind[] = ['howto']) =>
+    verify({ howto: { lines }, ...(kinds.includes('setup') ? { setup: SETUP } : {}) }, kinds);
+  const line = (over: Record<string, unknown>) => ({ ...HOWTO.lines[0], ...over });
+
+  it('stores the lines in the order of the sections, each numbered in that order', () => {
+    const out = run(HOWTO.lines);
+    expect(out.cards.howto).toEqual({
+      lines: [
+        {
+          id: 'h1',
+          section: 'goal',
+          text: 'Reach **30** points first.',
+          counts: [2, 9],
+          level: null,
+          book: 1,
+          page: 2,
+          quote: Q_END,
+        },
+        {
+          id: 'h2',
+          section: 'turn',
+          text: 'Play passes to the left.',
+          counts: null,
+          level: null,
+          book: 1,
+          page: 1,
+          quote: Q_FIRST,
+        },
+      ],
+    });
+  });
+  it("keeps the counts a line is for within the setup card's when one is drafted with it, and drops a line left with none", () => {
+    const out = run([line({ counts: [4, 9] }), line({ counts: [9] })], ['setup', 'howto']);
+    expect((out.cards.howto as { lines: { counts: number[] }[] }).lines.map((l) => l.counts)).toEqual([[4]]);
+    expect(out.unsourced).toContainEqual({
+      kind: 'howto',
+      text: 'Play passes to the left.',
+      reason: 'it is for no player count the card covers',
+    });
+  });
+  it('drops a line whose quote is not on its page, whose blue markup is not closed or whose text is not plain', () => {
+    const out = run([
+      line({ quote: 'Nothing like this is written on the page at all.' }),
+      line({ text: 'Reach **30 points.' }),
+      line({ text: 'See https://example.com now.' }),
+      line({}),
+    ]);
+    expect((out.cards.howto as { lines: unknown[] }).lines).toHaveLength(1);
+    expect(out.unsourced.map((u) => u.kind)).toEqual(['howto', 'howto', 'howto']);
+    expect(out.unsourced[1]!.reason).toBe('its blue markup is not closed');
+  });
+  it('sorts a line’s counts, drops repeats, and keeps only 1 up to the most a card allows', () => {
+    const max = CARD_BOUNDS.countsMax;
+    const out = run([line({ counts: [max, 3, 0, 3, max + 1, 1, 2] })]);
+    expect((out.cards.howto as { lines: { counts: number[] }[] }).lines[0]!.counts).toEqual([1, 2, 3, max]);
+  });
+  it('keeps the level a line is for', () => {
+    const out = run([line({ level: 'experienced' }), line({ level: 'new' })]);
+    expect((out.cards.howto as { lines: { level: string }[] }).lines.map((l) => l.level)).toEqual([
+      'experienced',
+      'new',
+    ]);
+  });
+  it('refuses a level that is neither new nor experienced', () => {
+    const bad = { howto: { lines: [line({ level: 'expert' })] } };
+    expect(parseCards(JSON.stringify(bad), ['howto'])).toHaveProperty('refused');
+    const ok = { howto: { lines: [line({ level: 'new' })] } };
+    expect(parseCards(JSON.stringify(ok), ['howto'])).not.toHaveProperty('refused');
+  });
+  it('is missing when no line survives', () => {
+    expect(run([line({ quote: 'Nothing like this is written on the page at all.' })])).toMatchObject({
+      cards: {},
+      missing: ['howto'],
+    });
   });
 });
 

@@ -41,7 +41,12 @@ import { asApiError, writeUpGame, type WriteUpDeps } from './writeUps.js';
 /** The most a card's JSON may hold: a setup card of 40 lines with quotes is about 10 000. */
 export const MAX_CARD_CHARS = 30_000;
 
-const PART_NAMES = { setup: 'setup card', scoring: 'Scoring Rules', calculator: 'Score Calculator' } as const;
+const PART_NAMES = {
+  setup: 'setup card',
+  scoring: 'Scoring Rules',
+  calculator: 'Score Calculator',
+  howto: 'How to play card',
+} as const;
 
 /** A card as the owner's sheet reads it. */
 export interface CardAnswer {

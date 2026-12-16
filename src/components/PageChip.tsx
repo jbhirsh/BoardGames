@@ -1,0 +1,44 @@
+/**
+ * A rulebook page's chip (`p.4`) as a link that opens the reader there, the
+ * one the Setup card and the How to play card share: a plain click opens the
+ * reader through `onOpen`, a modified one or a failed reader leaves it to the
+ * browser (the PDF in a new tab). `tag` names a rulebook when a card draws
+ * more than one.
+ */
+export default function PageChip({
+  pdf,
+  label,
+  page,
+  tag,
+  top,
+  readerFailed,
+  onOpen,
+}: {
+  pdf: string;
+  label: string;
+  page: number;
+  tag?: string;
+  /** Sit at the top, level with a line's first row of text, rather than centered (a line that wraps). */
+  top?: boolean;
+  readerFailed: boolean;
+  onOpen: () => void;
+}) {
+  return (
+    <a
+      href={`${pdf}#page=${page}`}
+      target={readerFailed ? '_blank' : undefined}
+      rel={readerFailed ? 'noopener noreferrer' : undefined}
+      onClick={(e) => {
+        if (readerFailed || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        onOpen();
+      }}
+      aria-label={`${label}, page ${page}`}
+      className={`flex h-11 w-20 shrink-0 justify-end pr-2 ${top ? 'items-start pt-1.5' : 'items-center'} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue`}
+    >
+      <span className="grid h-6 w-16 place-items-center rounded-control bg-blue-bg text-[12px] font-semibold text-blue">
+        {readerFailed ? 'PDF ↗' : tag ? `${tag} p.${page}` : `p.${page}`}
+      </span>
+    </a>
+  );
+}

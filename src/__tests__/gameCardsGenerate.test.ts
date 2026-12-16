@@ -68,6 +68,11 @@ const SETUP = {
 const SCORING = {
   rules: [{ text: 'The game ends at **30** points.', counts: null, end: true, book: 1, page: 4, quote: END_QUOTE }],
 };
+const HOWTO = {
+  lines: [
+    { section: 'goal', text: 'Reach 30 points first.', counts: null, level: null, book: 1, page: 4, quote: END_QUOTE },
+  ],
+};
 const CALC = {
   type: 'none',
   why: 'It has no points to add up.',
@@ -82,7 +87,7 @@ const CALC = {
   source: null,
 };
 const reply = (body: unknown): DraftReply => ({ text: JSON.stringify(body), stop: 'end_turn', refusal: null });
-const ANSWER = { setup: SETUP, scoring: SCORING, calculator: CALC };
+const ANSWER = { setup: SETUP, scoring: SCORING, calculator: CALC, howto: HOWTO };
 
 type Ask = (source: WriteUpSource, kinds: readonly DraftKind[], timeoutMs: number) => Promise<DraftReply>;
 
@@ -111,7 +116,7 @@ describe('generateGameCards', () => {
     expect(res.errors).toEqual([]);
     const [source, kinds, ms] = draftCards.mock.calls[0];
     expect(source.rulebooks).toEqual([BOOK]);
-    expect(kinds).toEqual(['setup', 'scoring', 'calculator']);
+    expect(kinds).toEqual(['setup', 'scoring', 'calculator', 'howto']);
     expect(ms).toBeGreaterThan(30_000);
     const setup = {
       counts: [2, 3, 4],
@@ -131,20 +136,24 @@ describe('generateGameCards', () => {
     };
     const scoring = { rules: [{ id: 'r1', ...SCORING.rules[0] }] };
     const none = { type: 'none', why: 'It has no points to add up.', source: null };
+    const howto = {
+      lines: [{ id: 'h1', ...HOWTO.lines[0] }],
+    };
     expect(res.data).toEqual({
       generateGameCards: {
         cards: containing([
           { kind: 'setup', status: 'draft', body: JSON.stringify(setup), updatedAt: 5000 },
           { kind: 'scoring', status: 'draft', body: JSON.stringify(scoring), updatedAt: 5000 },
           { kind: 'calculator', status: 'draft', body: JSON.stringify(none), updatedAt: 5000 },
+          { kind: 'howto', status: 'draft', body: JSON.stringify(howto), updatedAt: 5000 },
         ]),
         kept: [],
         notStored: [],
         unsourced: [{ kind: 'setup', text: 'Invented step.', reason: 'its quote is not on page 3 of rulebook 1' }],
       },
     });
-    expect((res.data as { generateGameCards: { cards: unknown[] } }).generateGameCards.cards).toHaveLength(3);
-    expect(await rows()).toHaveLength(3);
+    expect((res.data as { generateGameCards: { cards: unknown[] } }).generateGameCards.cards).toHaveLength(4);
+    expect(await rows()).toHaveLength(4);
   });
 
   it('asks only for the kinds named, each once and in the parts’ order, and saves only those', async () => {
@@ -178,9 +187,9 @@ describe('generateGameCards', () => {
       res.data as { generateGameCards: { cards: { kind: string; status: string; body: string }[]; kept: string[] } }
     ).generateGameCards;
     expect(out.kept).toEqual(['scoring']);
-    expect(draftCards.mock.calls[1][1]).toEqual(['setup', 'calculator']);
+    expect(draftCards.mock.calls[1][1]).toEqual(['setup', 'calculator', 'howto']);
     expect(out.cards.find((c) => c.kind === 'scoring')).toMatchObject({ status: 'approved', body: json(SCORING_BODY) });
-    expect(out.cards.map((c) => c.kind).toSorted()).toEqual(['calculator', 'scoring', 'setup']);
+    expect(out.cards.map((c) => c.kind).toSorted()).toEqual(['calculator', 'howto', 'scoring', 'setup']);
     expect((await rows()).find((r) => r[0] === 'scoring')).toEqual(['scoring', 'approved', SCORING_BODY]);
   });
 
@@ -240,7 +249,7 @@ describe('generateGameCards', () => {
         unsourced: containing([{ kind: 'scoring', text: 'The game ends at **30** points.', reason: anyString }]),
       },
     });
-    expect((await rows()).map((r) => r[0]).toSorted()).toEqual(['calculator', 'setup']);
+    expect((await rows()).map((r) => r[0]).toSorted()).toEqual(['calculator', 'howto', 'setup']);
   });
 
   it('is the owner’s alone', async () => {

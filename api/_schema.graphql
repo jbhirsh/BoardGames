@@ -50,7 +50,7 @@ type Query {
   "Owner, as JSON: the tools Claude suggested for a collection game that the owner hasn't dismissed, in the order suggested."
   toolIdeas(id: String!): [ToolIdea!]!
 
-  "Owner, as JSON: the parts of a game's setup, scoring and calculator card drafted from its rulebook (#517), draft or approved."
+  "Owner, as JSON: the parts of a game's setup, scoring, calculator and how-to-play card drafted from its rulebook (#517), draft or approved."
   gameCards(id: String!): [GameCard!]!
 
   """
@@ -190,7 +190,7 @@ type Mutation {
 
   """
   Owner (JSON): has Claude draft the parts of a game's card asked for (setup,
-  scoring, calculator; all three when `kinds` is null) from its rulebook text
+  scoring, calculator, howto; all four when `kinds` is null) from its rulebook text
   and saves each as a draft, replacing an earlier draft but never an approved
   part (it comes back in `kept`, untouched). Every line carries its rulebook
   page and a quote checked word for word against that page; a line whose
@@ -202,7 +202,7 @@ type Mutation {
   """
   generateGameCards(id: String!, kinds: [String!]): GeneratedCards!
 
-  "Owner, as JSON: saves one part of a game's card (setup, scoring or calculator) as a draft, or approved to show visitors; replaces the earlier one."
+  "Owner, as JSON: saves one part of a game's card (setup, scoring, calculator or howto) as a draft, or approved to show visitors; replaces the earlier one."
   saveGameCard(id: String!, kind: String!, body: String!, approve: Boolean!): GameCard!
 
   "Owner, as JSON: deletes one part of a game's card."
@@ -350,7 +350,7 @@ type Games {
   cards: [ApprovedCard!]!
 }
 
-"One approved part of a game's card, for visitors: its game's id (its slug), the part (setup, scoring or calculator) and the card as JSON text."
+"One approved part of a game's card, for visitors: its game's id (its slug), the part (setup, scoring, calculator or howto) and the card as JSON text."
 type ApprovedCard {
   gameId: String!
   kind: String!
@@ -472,7 +472,7 @@ type DraftSection {
 
 "One part of a game's card, as the owner's sheet reads it."
 type GameCard {
-  "setup, scoring or calculator."
+  "setup, scoring, calculator or howto."
   kind: String!
   "draft: waiting for the owner; approved: shown to visitors."
   status: String!
@@ -496,7 +496,7 @@ type GeneratedCards {
 
 "A line of a draft that was left out, and why."
 type UnsourcedLine {
-  "setup, scoring or calculator."
+  "setup, scoring, calculator or howto."
   kind: String!
   text: String!
   reason: String!

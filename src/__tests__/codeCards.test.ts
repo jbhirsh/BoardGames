@@ -17,7 +17,7 @@ describe('the parts written in code', () => {
 
   it('answer the same for every part of every game that has one', () => {
     for (const slug of new Set([...SETUP_GAMES.filter((s) => !s.includes('.')), ...SCORE_CALCULATORS, 'a-new-game']))
-      for (const kind of ['setup', 'scoring', 'calculator'] as const)
+      for (const kind of ['setup', 'scoring', 'calculator', 'howto'] as const)
         expect(serverHas(slug, kind), `${slug} ${kind}`).toBe(codeHasPart(slug, kind));
   });
 });

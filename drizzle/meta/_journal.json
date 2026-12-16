@@ -148,6 +148,13 @@
       "when": 1797385423430,
       "tag": "0020_cute_ares",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1797453853535,
+      "tag": "0021_how_to_play_card",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import type { ScoringJson, SetupCardJson } from '../data/gameCards';
+import type { HowtoJson, ScoringJson, SetupCardJson } from '../data/gameCards';
 import {
   addRow,
   cardOf,
@@ -166,5 +166,60 @@ describe('notes under a line', () => {
     expect(notesOf('scoring', SCORING.rules[0]!)).toEqual([]);
     expect(notesOf('setup', { ...SETUP.lines[0]!, counts: null })).toEqual([]);
     expect(notesOf('scoring', null)).toEqual([]);
+  });
+});
+
+describe('How to play rows', () => {
+  const HOWTO: HowtoJson = {
+    lines: [
+      { id: 'h1', section: 'goal', text: 'Win.', counts: null, level: null, ...SRC },
+      { id: 'h2', section: 'turn', text: 'Roll.', counts: [4], level: 'new', ...SRC },
+    ],
+  };
+
+  it('start as the stored lines, and an untouched card is unchanged', () => {
+    expect(rowsOf('howto', HOWTO).map((r) => [r.key, r.text])).toEqual([
+      ['h1', 'Win.'],
+      ['h2', 'Roll.'],
+    ]);
+    expect(cardOf('howto', HOWTO, rowsOf('howto', HOWTO))).toEqual({ card: HOWTO });
+    expect(newId('howto', ['h1', 'h7'])).toBe('h8');
+  });
+
+  it('puts a new line in the section of the line above it, with no count or level', () => {
+    const rows = addRow('howto', rowsOf('howto', HOWTO), HOWTO);
+    const edited = rows.map((r) => (r.was ? r : { ...r, text: ' Trade. ' }));
+    expect(cardOf('howto', HOWTO, edited)).toMatchObject({
+      card: {
+        lines: [{ id: 'h1' }, { id: 'h2' }, { id: 'h3', section: 'turn', text: 'Trade.', counts: null, level: null }],
+      },
+    });
+  });
+
+  it('says where a line is and who it is for', () => {
+    expect(notesOf('howto', HOWTO.lines[1]!)).toEqual(expect.arrayContaining(['A turn', 'New players only']));
+    expect(cardOf('howto', HOWTO, [])).toEqual({ problem: 'Add at least one line, or discard the part.' });
+  });
+
+  it('keeps an untouched line as it was, and changes the text of an edited one', () => {
+    const rows = rowsOf('howto', HOWTO);
+    const same = cardOf('howto', HOWTO, rows) as { card: HowtoJson };
+    expect(same.card.lines[0]).toBe(HOWTO.lines[0]);
+    const edited = cardOf(
+      'howto',
+      HOWTO,
+      rows.map((r, i) => (i === 0 ? { ...r, text: 'Win quickly.' } : r)),
+    ) as { card: HowtoJson };
+    expect(edited.card.lines[0]).toEqual({ ...HOWTO.lines[0], text: 'Win quickly.' });
+    expect(edited.card.lines[1]).toBe(HOWTO.lines[1]);
+  });
+
+  it('notes a level only for the one it is for, and an end rule only on a scoring rule', () => {
+    expect(notesOf('howto', { ...HOWTO.lines[1]!, level: 'experienced' })).toContain('Experienced players only');
+    expect(notesOf('howto', { ...HOWTO.lines[1]!, level: 'new' })).toContain('New players only');
+    expect(notesOf('howto', HOWTO.lines[0]!)).toEqual(['Goal']);
+    expect(notesOf('scoring', SCORING.rules[1]!)).toContain('When the game ends');
+    expect(notesOf('scoring', SCORING.rules[0]!)).toEqual([]);
+    expect(notesOf('setup', SETUP.lines[1]!)).toEqual(['New players only', 'Says who starts']);
   });
 });

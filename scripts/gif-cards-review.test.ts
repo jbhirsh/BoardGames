@@ -76,11 +76,12 @@ describe('the cards-review scenario', () => {
       ['setup', 'draft'],
       ['scoring', 'draft'],
       ['calculator', 'draft'],
+      ['howto', 'draft'],
     ]);
     const saved = await answerOf(handle, 'SaveGameCard', { kind: 'scoring', body: '{"rules":[]}', approve: true });
     expect(saved).toMatchObject({ saveGameCard: { kind: 'scoring', status: 'approved' } });
     const stored = (await answerOf(handle, 'GameCards')) as { gameCards: Array<{ kind: string; status: string }> };
-    expect(stored.gameCards.map((c) => c.status)).toEqual(['draft', 'approved', 'draft']);
+    expect(stored.gameCards.map((c) => c.status)).toEqual(['draft', 'approved', 'draft', 'draft']);
     const kept = await answerOf(handle, 'SaveGameCard', { kind: 'setup', body: '{}', approve: false });
     expect(kept).toMatchObject({ saveGameCard: { status: 'draft' } });
   });

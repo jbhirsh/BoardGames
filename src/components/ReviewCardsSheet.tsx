@@ -1,10 +1,12 @@
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import { discardCard, saveCard, type OwnerCard } from '../client/gameCardsApi';
 import {
+  HOWTO_SECTIONS,
   plainRule,
   seatsOf,
   type CalculatorJson,
   type CardKind,
+  type HowtoJson,
   type ScoringJson,
   type SetupCardJson,
 } from '../data/gameCards';
@@ -44,10 +46,15 @@ const MARKS: Record<NonNullable<PartStatus['mark']>, ReactNode> = {
   dot: statusDot,
 };
 
-const EDITABLE = ['setup', 'scoring'] as const;
-const PARTS: readonly CardKind[] = ['setup', 'scoring', 'calculator'];
+const EDITABLE = ['setup', 'scoring', 'howto'] as const;
+const PARTS: readonly CardKind[] = ['setup', 'scoring', 'calculator', 'howto'];
 /** What the buttons of a part call it: "Approve rules". */
-const SHORT: Record<CardKind, string> = { setup: 'setup', scoring: 'rules', calculator: 'calculator' };
+const SHORT: Record<CardKind, string> = {
+  setup: 'setup',
+  scoring: 'rules',
+  calculator: 'calculator',
+  howto: 'how to play',
+};
 
 const chipClass =
   'inline-flex h-6 w-22 flex-none items-center justify-center gap-1 rounded-control bg-blue-bg text-[12px] font-semibold text-blue [&_svg]:size-3 [&_svg]:fill-none [&_svg]:stroke-current [&_svg]:stroke-2 [&_svg]:text-ok-fg';
@@ -220,6 +227,48 @@ function ScoringBody({ card, setupCounts }: { card: ScoringJson; setupCounts: re
           </li>
         ))}
       </ul>
+    </>
+  );
+}
+
+/**
+ * The How to play lines, a heading for each section with its lines under it,
+ * with the count picker where some line is for some counts only (a blue number
+ * only in such a line), as the page draws them.
+ */
+function HowtoBody({ card, setupCounts }: { card: HowtoJson; setupCounts: readonly number[] }) {
+  const counts = [...new Set([...setupCounts, ...card.lines.flatMap((l) => l.counts ?? [])])].sort((x, y) => x - y);
+  const byCount = card.lines.some((l) => l.counts !== null);
+  const [players, setPlayers] = useState(counts[0]!);
+  const shown = card.lines.filter((l) => l.counts === null || l.counts.includes(players));
+  return (
+    <>
+      {byCount && (
+        <div className="px-4 py-3">
+          <CountPicker counts={counts} value={players} onChange={setPlayers} />
+        </div>
+      )}
+      {HOWTO_SECTIONS.map(({ key, title }) => {
+        const lines = shown.filter((l) => l.section === key);
+        return (
+          lines.length > 0 && (
+            <section key={key} aria-label={title}>
+              <h4 className="border-t border-border px-4 pt-3 text-[14px] font-semibold text-text">{title}</h4>
+              <ul>
+                {lines.map((l) => (
+                  <li key={l.id} className="flex items-center gap-3 px-4 py-2 text-[14px] leading-5 text-text">
+                    <span className="min-w-0 flex-1">
+                      {l.counts === null ? plainRule(l.text) : <Marked text={l.text} />}
+                      {l.quote !== null && <Quote quote={l.quote} line={l.text} />}
+                    </span>
+                    {l.page !== null && <Chip page={l.page} />}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )
+        );
+      })}
     </>
   );
 }
@@ -405,7 +454,7 @@ export default function ReviewCardsSheet({
   const setupCounts = setupCard?.counts ?? [];
   const seats = setupCard ? seatsOf(setupCard) : undefined;
 
-  const storedOf = (k: EditKind) => byKind.get(k)!.card as SetupCardJson | ScoringJson;
+  const storedOf = (k: EditKind) => byKind.get(k)!.card as SetupCardJson | ScoringJson | HowtoJson;
   /** The parts whose lines the owner has changed (`rows` holds only the part being edited, and none outside edit mode). */
   const changed = EDITABLE.filter((k) => rows[k] && isChanged(k, storedOf(k), rows[k]));
 
@@ -528,7 +577,7 @@ export default function ReviewCardsSheet({
   const body = (kind: CardKind, part: OwnerCard): ReactNode => {
     const card = part.card;
     if (!card) return null;
-    // Only the part being edited has rows, and only setup and scoring ever do.
+    // Only the part being edited has rows, and only setup, scoring and how to play ever do.
     const editKind = kind as EditKind;
     const lines = rows[editKind];
     if (lines)
@@ -547,6 +596,7 @@ export default function ReviewCardsSheet({
       );
     if (kind === 'setup') return <SetupBody key={part.body} card={card as SetupCardJson} />;
     if (kind === 'scoring') return <ScoringBody key={part.body} card={card as ScoringJson} setupCounts={setupCounts} />;
+    if (kind === 'howto') return <HowtoBody key={part.body} card={card as HowtoJson} setupCounts={setupCounts} />;
     return <CalculatorBody card={card as CalculatorJson} name={name} seats={seats} />;
   };
 

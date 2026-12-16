@@ -28,7 +28,7 @@ import { withPickFirst } from './setupLines';
 import type { RuleLine, TeamGameRules } from './scoreCalculators';
 import type { SetupCard, SetupLine, SetupText } from './setupTypes';
 
-export const CARD_KINDS = ['setup', 'scoring', 'calculator'] as const;
+export const CARD_KINDS = ['setup', 'scoring', 'calculator', 'howto'] as const;
 
 /**
  * The bounds a stored card is read within. The API keeps its own copy
@@ -103,6 +103,31 @@ interface ScoringRuleJson extends Cited {
   end: boolean;
 }
 
+/** The sections of a How to play card, in the order they show, with the title each has. */
+export const HOWTO_SECTIONS = [
+  { key: 'goal', title: 'Goal' },
+  { key: 'turn', title: 'A turn' },
+  { key: 'forget', title: 'Don\u2019t forget' },
+  { key: 'first', title: 'First game' },
+] as const;
+type HowtoSection = (typeof HOWTO_SECTIONS)[number]['key'];
+
+interface HowtoLineJson extends Cited {
+  id: string;
+  section: HowtoSection;
+  /** `**4**` draws the 4 blue, in a line that has `counts`. */
+  text: string;
+  /** The player counts the line is for; null for every count. */
+  counts: number[] | null;
+  /** New players or Experienced only; null for both. */
+  level: 'new' | 'experienced' | null;
+}
+
+/** The How to play card: its lines, in the order of the sections. */
+export interface HowtoJson {
+  lines: HowtoLineJson[];
+}
+
 export interface ScoringJson {
   rules: ScoringRuleJson[];
 }
@@ -149,6 +174,7 @@ export interface GameCards {
   setup?: SetupCardJson;
   scoring?: ScoringJson;
   calculator?: CalculatorJson;
+  howto?: HowtoJson;
 }
 
 // Readers: stored text is data from outside, so each checks its own shape.
@@ -197,6 +223,19 @@ const isRule = (r: unknown): boolean =>
   typeof r.end === 'boolean' &&
   isCited(r) &&
   (r.counts === undefined || orNull(r.counts, (c) => list(c, (n) => int(n, 1), CARD_BOUNDS.countsMax)));
+
+const isHowtoLine = (l: unknown): boolean =>
+  obj(l) &&
+  str(l.id, 60) &&
+  HOWTO_SECTIONS.some((s) => s.key === l.section) &&
+  str(l.text) &&
+  isCited(l) &&
+  orNull(l.counts, (c) => list(c, (n) => int(n, 1), CARD_BOUNDS.countsMax)) &&
+  orNull(l.level, (x) => x === 'new' || x === 'experienced');
+
+function readHowto(v: unknown): HowtoJson | null {
+  return obj(v) && list(v.lines, isHowtoLine) ? (v as unknown as HowtoJson) : null;
+}
 
 function readScoring(v: unknown): ScoringJson | null {
   if (!obj(v) || !list(v.rules, isRule)) return null;
@@ -251,9 +290,18 @@ function parse(body: string): unknown {
 }
 
 /** One part's text read as its kind, or null when it isn't that part's shape. */
-export function readCard(kind: CardKind, body: string): SetupCardJson | ScoringJson | CalculatorJson | null {
+export function readCard(
+  kind: CardKind,
+  body: string,
+): SetupCardJson | ScoringJson | CalculatorJson | HowtoJson | null {
   const json = parse(body);
-  return kind === 'setup' ? readSetup(json) : kind === 'scoring' ? readScoring(json) : readCalculator(json);
+  return kind === 'setup'
+    ? readSetup(json)
+    : kind === 'scoring'
+      ? readScoring(json)
+      : kind === 'howto'
+        ? readHowto(json)
+        : readCalculator(json);
 }
 
 /** What the games answer carries for each approved part. */
@@ -267,8 +315,8 @@ export interface AnsweredCard {
 export function readCards(answered: readonly AnsweredCard[]): ReadonlyMap<string, GameCards> {
   const cards = new Map<string, GameCards>();
   for (const { gameId, kind, body } of answered) {
-    if (kind !== 'setup' && kind !== 'scoring' && kind !== 'calculator') continue;
-    const card = readCard(kind, body);
+    if (!(CARD_KINDS as readonly string[]).includes(kind)) continue;
+    const card = readCard(kind as CardKind, body);
     if (card) cards.set(gameId, { ...cards.get(gameId), [kind]: card });
   }
   return cards;
@@ -317,6 +365,49 @@ export function forCounts(counts: readonly number[]): string {
   const rest = counts.slice(0, -1);
   const who = rest.length === 0 ? String(last) : `${rest.join(', ')} or ${last}`;
   return `For ${who} ${counts.length === 1 && last === 1 ? 'player' : 'players'}: `;
+}
+
+/** One line of the How to play card as the page draws it: its text, whether it is for some counts only (blue numbers), and its page. */
+export interface HowtoLine {
+  id: string;
+  section: HowtoSection;
+  text: string;
+  /** The line is for some counts only, so its `**n**` numbers are blue. */
+  counted: boolean;
+  page?: number;
+  quote?: string;
+}
+
+/**
+ * The lines the How to play card shows for `players` (null when no count is
+ * picked). A line for some counts shows only at one of them, its changing
+ * numbers blue; with no count picked every line shows, one for some counts
+ * saying which ("For 2 or 3 players: ") with no blue. A line for one level shows only at that level (`experienced`).
+ */
+export function howtoLinesOf(json: HowtoJson, players: number | null, experienced = false): HowtoLine[] {
+  return json.lines
+    .filter(
+      (l) =>
+        (l.counts === null || players === null || l.counts.includes(players)) &&
+        (l.level === null || (l.level === 'experienced') === experienced),
+    )
+    .map((l) => {
+      const counted = l.counts !== null && players !== null;
+      const text =
+        l.counts === null
+          ? plainRule(l.text)
+          : players === null
+            ? `${forCounts(l.counts)}${plainRule(l.text)}`
+            : l.text;
+      return {
+        id: l.id,
+        section: l.section,
+        text,
+        counted,
+        ...(l.page === null ? {} : { page: l.page }),
+        ...(l.quote === null ? {} : { quote: l.quote }),
+      };
+    });
 }
 
 /** The Scoring Rules lines the page reads, from a stored card; a rule for some counts says which. */

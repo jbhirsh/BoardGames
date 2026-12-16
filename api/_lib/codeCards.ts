@@ -61,7 +61,8 @@ const SCORE_PADS = [
 export const CODE_SETUP_GAMES: readonly string[] = SETUP;
 export const CODE_SCORE_PADS: readonly string[] = SCORE_PADS;
 
-/** Whether the game has its `kind` part ('setup', 'scoring' or 'calculator') written in code. */
+/** Whether the game has its `kind` part ('setup', 'scoring', 'calculator' or 'howto') written in code: no game has a How to play card in code. */
 export function codeHasPart(slug: string, kind: string): boolean {
+  if (kind === 'howto') return false;
   return kind === 'setup' ? SETUP.some((s) => s === slug) : SCORE_PADS.some((s) => s === slug);
 }

@@ -11,5 +11,6 @@ import type { CardKind } from './gameCards';
 
 /** Whether the game has its `kind` part written in code. */
 export function codeHasPart(slug: string, kind: CardKind): boolean {
+  if (kind === 'howto') return false;
   return kind === 'setup' ? SETUP_GAMES.includes(slug) : SCORE_CALCULATORS.has(slug);
 }

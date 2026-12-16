@@ -20,6 +20,31 @@ const VALID: Record<CardKind, object[]> = {
     },
   ],
   scoring: [{ rules: [{ id: 'r1', text: 'A coin is **1** point.', counts: null, end: true, ...AT }] }],
+  howto: [
+    {
+      lines: [
+        { id: 'h1', section: 'goal', text: 'Find your agents first.', counts: null, level: null, ...AT },
+        {
+          id: 'h2',
+          section: 'turn',
+          text: 'With **4** players, two on a team.',
+          counts: [4],
+          level: 'experienced',
+          ...AT,
+        },
+        {
+          id: 'h3',
+          section: 'forget',
+          text: 'A line the owner wrote.',
+          counts: null,
+          level: null,
+          book: null,
+          page: null,
+          quote: null,
+        },
+      ],
+    },
+  ],
   calculator: [
     { type: 'scoreboard', target: 100, rounds: null, direction: 'low', start: 0, negatives: true, source: AT },
     {
@@ -182,5 +207,14 @@ describe('storedCard', () => {
       }),
       { numRuns: 400 },
     );
+  });
+});
+
+describe('a How to play line that is not plain text', () => {
+  it('is refused, naming it a line', () => {
+    const lines = [
+      { id: 'h1', section: 'goal', text: 'See https://example.com now.', counts: null, level: null, ...AT },
+    ];
+    expect((storedCard('howto', { lines }) as { problem: string }).problem).toContain('a line');
   });
 });

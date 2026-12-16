@@ -8,7 +8,7 @@
 // three parts and each Approve stores them, with nothing paid. It needs this change's sheet, so main's recording
 // ("before") fails and PR GIFs leaves it out.
 import { movedAnswer } from '../../e2e/games.ts';
-import { SCOREBOARD, owned, threeParts } from '../../e2e/cards.ts';
+import { SCOREBOARD, owned, allParts } from '../../e2e/cards.ts';
 import { asOwner, clickInShot } from '../gif-shots.ts';
 import type { Scenario } from '../gif-types.ts';
 
@@ -28,7 +28,7 @@ export default {
       FillInRun: () => ({ fillInRun: { available: true, state: 'NONE', url: null, jobs: [] } }),
       GameCards: () => ({ gameCards: stored }),
       GenerateGameCards: () => {
-        stored = threeParts(SCOREBOARD, 'draft');
+        stored = allParts(SCOREBOARD, 'draft');
         return { generateGameCards: { cards: stored, kept: [], notStored: [], unsourced: [] } };
       },
       SaveGameCard: ({ kind, body, approve }) => {

@@ -5,6 +5,7 @@ import {
   type CalculatorJson,
   type PlayableCalculator,
   type CardKind,
+  type HowtoJson,
   type ScoringJson,
   type SetupCardJson,
 } from '../data/gameCards';
@@ -14,7 +15,7 @@ import { rateNote } from './generatedPads';
 export interface PartView {
   kind: CardKind;
   status: 'draft' | 'approved';
-  card: SetupCardJson | ScoringJson | CalculatorJson | null;
+  card: SetupCardJson | ScoringJson | CalculatorJson | HowtoJson | null;
 }
 
 /** Where the row stands: nothing drafted, a draft waiting, all that exists approved, or a game that needs a calculator written. */
@@ -53,6 +54,7 @@ export const PART_NAMES: Record<CardKind, string> = {
   setup: 'Setup',
   scoring: 'Scoring Rules',
   calculator: 'Score Calculator',
+  howto: 'How to play',
 };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -61,6 +63,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 export function partSummary(kind: CardKind, card: NonNullable<PartView['card']>): string {
   if (kind === 'setup') return plural((card as SetupCardJson).lines.length, 'step');
   if (kind === 'scoring') return plural((card as ScoringJson).rules.length, 'rule');
+  if (kind === 'howto') return plural((card as HowtoJson).lines.length, 'line');
   const calc = card as CalculatorJson;
   switch (calc.type) {
     case 'scoreboard':
