@@ -205,7 +205,7 @@ export function RulesChatPanel({
   starters?: string[];
   rulebookFailed?: boolean;
   rulebookSaved?: boolean | 'asking';
-  /** The game's How to play card (#426): with it the panel opens on a How to play tab beside Ask; the chat keeps its conversation while the other tab shows. */
+  /** The game's How to play card (#426): with it the panel opens on a How to play tab beside Ask AI; the chat keeps its conversation while the other tab shows. */
   howto?: ReactNode;
 }) {
   const { isOpen } = useContext(ChatContext);
@@ -447,7 +447,7 @@ export function RulesChatPanel({
             onChange={setView}
             items={[
               { key: 'howto', label: 'How to play' },
-              { key: 'ask', label: 'Ask' },
+              { key: 'ask', label: 'Ask AI' },
             ]}
           />
         </div>

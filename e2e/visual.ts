@@ -1895,7 +1895,10 @@ group('CARDS', [
     name: 'helper-ask',
     open: async (page) => {
       await helperOpen(page, ['setup', SETUP], ['howto', HOWTO]);
-      await page.getByRole('group', { name: 'Rule Helper' }).getByRole('button', { name: 'Ask', exact: true }).click();
+      await page
+        .getByRole('group', { name: 'Rule Helper' })
+        .getByRole('button', { name: 'Ask AI', exact: true })
+        .click();
       await expect(page.getByPlaceholder('Ask a rules question...')).toBeVisible();
     },
   },

@@ -495,7 +495,7 @@ test("the Rule Helper opens on How to play: its count is the Setup card's, a lin
   ).toHaveAttribute('aria-pressed', 'true');
   // The other tab is the chat.
   await page.getByRole('button', { name: 'Rule Helper' }).click();
-  await helper.getByRole('button', { name: 'Ask', exact: true }).click();
+  await helper.getByRole('button', { name: 'Ask AI', exact: true }).click();
   await expect(page.getByPlaceholder('Ask a rules question...')).toBeVisible();
 });
 
