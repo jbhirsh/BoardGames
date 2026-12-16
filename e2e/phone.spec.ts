@@ -355,7 +355,7 @@ test("the rules page's How to play card takes taps 44px each way", async ({ page
   const card = page.getByLabel('How to play', { exact: true });
   await takesTaps44([
     helper.getByRole('button', { name: 'How to play' }),
-    helper.getByRole('button', { name: 'Ask', exact: true }),
+    helper.getByRole('button', { name: 'Ask AI', exact: true }),
     card.getByRole('group', { name: 'Players' }).getByRole('button').first(),
     card.getByRole('link').first(),
   ]);

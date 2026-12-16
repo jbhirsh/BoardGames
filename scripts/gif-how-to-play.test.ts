@@ -82,7 +82,7 @@ describe('the how-to-play scenario', () => {
       'button Rule Helper',
       `${card} > button 3`,
       `${card} > button 4`,
-      'group Rule Helper > button Ask',
+      'group Rule Helper > button Ask AI',
     ]);
     expect(log.at(-1)).toEqual(['waitFor', 'placeholder Ask a rules question...']);
   });

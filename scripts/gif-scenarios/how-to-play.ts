@@ -34,7 +34,7 @@ export default {
     await gif.click(page, players.getByRole('button', { name: '4', exact: true }));
     await page.waitForTimeout(1500);
     const helper = page.getByRole('group', { name: 'Rule Helper' });
-    await gif.click(page, helper.getByRole('button', { name: 'Ask', exact: true }));
+    await gif.click(page, helper.getByRole('button', { name: 'Ask AI', exact: true }));
     await page.getByPlaceholder('Ask a rules question...').waitFor();
     await page.waitForTimeout(1500);
   },

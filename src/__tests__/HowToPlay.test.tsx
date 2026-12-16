@@ -129,7 +129,7 @@ describe('the Rule Helper tabs', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: /^rule helper$/i }));
     expect(screen.getByText('The card')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
     expect(screen.queryByText('The card')).toBeNull();
     expect(screen.getByPlaceholderText('Ask a rules question...')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'How to play' }));
