@@ -159,3 +159,21 @@ describe('plainRule', () => {
     expect(plainRule('No markup')).toBe('No markup');
   });
 });
+
+describe('a line the owner wrote', () => {
+  const NONE = { book: null, page: null, quote: null };
+  it('reads with no page or quote, and shows none', () => {
+    const setup = {
+      counts: [2],
+      levels: false,
+      lines: [{ id: 's1', text: ['Shuffle.'], counts: null, level: null, starts: false, ...NONE }],
+    };
+    const rules = { rules: [{ id: 'r1', text: 'A coin is **1** point.', counts: null, end: false, ...NONE }] };
+    const [line] = setupCardOf(readCard('setup', JSON.stringify(setup)) as SetupCardJson).lines(2);
+    expect(line).toEqual({ id: 's1', text: ['Shuffle.'] });
+    expect(ruleLinesOf(readCard('scoring', JSON.stringify(rules)) as ScoringJson)[0]).toEqual({
+      text: 'A coin is 1 point.',
+    });
+    expect(readCard('scoring', JSON.stringify({ rules: [{ ...rules.rules[0], page: 2 }] }))).toBeNull();
+  });
+});

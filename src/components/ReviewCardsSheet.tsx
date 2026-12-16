@@ -148,9 +148,9 @@ function SetupBody({ card }: { card: SetupCardJson }) {
                   t.n
                 ),
               )}
-              <q className={quoteClass}>{l.quote}</q>
+              {l.quote !== null && <q className={quoteClass}>{l.quote}</q>}
             </span>
-            <Chip page={l.page} />
+            {l.page !== null && <Chip page={l.page} />}
           </li>
         ))}
       </ul>
@@ -184,9 +184,9 @@ function ScoringBody({ card, setupCounts }: { card: ScoringJson; setupCounts: re
             <span className="min-w-0 flex-1">
               {r.counts === null ? plainRule(r.text) : <Marked text={r.text} />}
               {r.end && <span className={noteClass}>When the game ends</span>}
-              <q className={quoteClass}>{r.quote}</q>
+              {r.quote !== null && <q className={quoteClass}>{r.quote}</q>}
             </span>
-            <Chip page={r.page} />
+            {r.page !== null && <Chip page={r.page} />}
           </li>
         ))}
       </ul>
