@@ -13,6 +13,7 @@ import {
   pillClass,
   rowClass,
   sparkle,
+  statusAlert,
   statusCheck,
   statusDiamond,
   statusDot,
@@ -72,12 +73,9 @@ export default function CardsRow({ target }: { target: EditTarget }) {
     // The answer holds the parts it saved and any approved one it kept: read them all as they stand.
     const now = await loadCards(target.id);
     setGenerating(false);
-    const { kept, notStored, unsourced } = result.data;
+    const { kept, unsourced } = result.data;
     setLeft(unsourced);
-    const said = [
-      notStored.length > 0 && `Nothing sourced for ${notStored.join(', ')}.`,
-      kept.length > 0 && `Kept the approved ${kept.join(', ')}.`,
-    ].filter(Boolean);
+    const said = [kept.length > 0 && `Kept the approved ${kept.join(', ')}.`].filter(Boolean);
     if (said.length > 0) setNote(said.join(' '));
     setCards(now.ok ? now.data : result.data.cards);
     if (result.data.cards.some((card) => card.status === 'draft')) setReviewing(true);
@@ -96,10 +94,13 @@ export default function CardsRow({ target }: { target: EditTarget }) {
   let status = 'Not drafted';
   if (generating) status = 'Drafting…';
   else if (cards === null && error === null) status = 'Reading…';
+  else if (state !== 'custom' && state !== 'none' && unwritten.length > 0)
+    [icon, status] = [
+      statusAlert,
+      `${state === 'draft' ? 'Draft: ' : ''}${CARD_KINDS.length - unwritten.length} of ${CARD_KINDS.length} parts written`,
+    ];
   else if (state === 'draft') [icon, status] = [statusDot, 'Draft ready to review'];
   else if (state === 'custom') [icon, status] = [statusDiamond, 'Needs custom score'];
-  else if (state === 'approved' && unwritten.length > 0)
-    [icon, status] = [statusDot, `${CARD_KINDS.length - unwritten.length} of ${CARD_KINDS.length} parts written`];
   else if (state === 'approved') [icon, status] = [statusCheck, 'Created'];
   else if (inCode) [icon, status] = [statusCheck, 'Written in code'];
   const stateLine = <StatusLine icon={icon}>{status}</StatusLine>;

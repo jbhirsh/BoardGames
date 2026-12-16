@@ -74,6 +74,9 @@ describe('the row states', () => {
   it('says how many parts are written, not Created, while one has no card', async () => {
     show([card('setup', 'approved', SETUP), card('scoring', 'approved', SCORING)]);
     expect(await screen.findByText('2 of 3 parts written')).toBeInTheDocument();
+    expect(screen.getByText('2 of 3 parts written').closest('span.flex')!.querySelector('svg')).toHaveClass(
+      'text-warn-fg',
+    );
     expect(screen.queryByText('Created')).not.toBeInTheDocument();
   });
 
@@ -100,7 +103,8 @@ describe('the row states', () => {
       id: 'tiny-towns',
       kinds: ['calculator'],
     });
-    expect(await screen.findByText('Nothing sourced for calculator.')).toBeInTheDocument();
+    expect(await screen.findByText('Draft: 2 of 3 parts written')).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing sourced/)).not.toBeInTheDocument();
   });
 
   it('says a game needs a custom score and opens a prefilled GitHub issue', async () => {
@@ -140,7 +144,7 @@ describe('the status line', () => {
   });
 
   it('puts an amber dot before a draft waiting', async () => {
-    show([card('setup', 'draft', SETUP)]);
+    show([card('setup', 'draft', SETUP), card('scoring', 'draft', SCORING), card('calculator', 'draft', BOARD)]);
     const line = await status('Draft ready to review');
     const icon = line.firstElementChild as HTMLElement;
     expect(icon).toHaveAttribute('aria-hidden', 'true');
@@ -161,7 +165,7 @@ describe('the status line', () => {
   });
 
   it('keeps the words in one truncating span so a long state never pushes the pill out', async () => {
-    show([card('setup', 'draft', SETUP)]);
+    show([card('setup', 'draft', SETUP), card('scoring', 'draft', SCORING), card('calculator', 'draft', BOARD)]);
     const line = await status('Draft ready to review');
     expect(screen.getByText('Draft ready to review')).toHaveClass('truncate', 'min-w-0');
     expect(line).toHaveTextContent('Draft ready to review');
