@@ -19,12 +19,12 @@ import {
   type TeamSave,
 } from '../utils/teamPad';
 import ScoringRules from './ScoringRules';
+import PlayersSetup from './PlayersSetup';
 import Stepper from './Stepper';
 import { PauseIcon, PlayIcon, ResetIcon } from './TimerIcons';
 import WinBanner from './WinBanner';
 import { useJustWon } from '../hooks/useWin';
 import { TEAM_TEXT } from './timerClasses';
-import PlayerNames from './PlayerNames';
 import ScoreCards from './ScoreCards';
 import { finishedNewGameClass, panelClass, quietButtonClass, wideNextClass } from './scorePadClasses';
 
@@ -98,51 +98,47 @@ export default function TeamPad({
     const label = two && rules.twoPlayer ? rules.twoPlayer.turnsLabel : rules.turnsLabel;
     return (
       <>
-        <section className="flex flex-col gap-2" aria-label="Setup">
-          {rules.twoPlayer && (
+        <PlayersSetup
+          label="Setup"
+          names={setup.names}
+          placeholder={(i) => `${base} ${i + 1}`}
+          onRename={(i, name) => patch({ names: i ? [setup.names[0], name] : [name, setup.names[1]] })}
+          onStart={() => setSave({ ...setup, draft: emptyTurn(rules, setup.two) })}
+          lines={preview ? undefined : setup.two && rules.twoPlayer ? rules.twoPlayer.rules : rules.rules}
+          slug={game}
+          before={
+            rules.twoPlayer && (
+              <div className="flex min-h-8 items-center justify-between gap-3">
+                <span className="text-[16px] text-text" id="tp-two">
+                  Two players
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={setup.two}
+                  aria-labelledby="tp-two"
+                  onClick={() => patch({ two: !setup.two })}
+                  className={`relative h-6 w-10 flex-none cursor-pointer rounded-full after:absolute after:-inset-2.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${setup.two ? 'bg-blue-fill' : 'bg-bg3'}`}
+                >
+                  <span
+                    className={`absolute top-0.5 size-5 rounded-full bg-on-fill [transition:left_0.15s] ${setup.two ? 'left-4.5' : 'left-0.5'}`}
+                  />
+                </button>
+              </div>
+            )
+          }
+          between={
             <div className="flex min-h-8 items-center justify-between gap-3">
-              <span className="text-[16px] text-text" id="tp-two">
-                Two players
-              </span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={setup.two}
-                aria-labelledby="tp-two"
-                onClick={() => patch({ two: !setup.two })}
-                className={`relative h-6 w-10 flex-none cursor-pointer rounded-full after:absolute after:-inset-2.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${setup.two ? 'bg-blue-fill' : 'bg-bg3'}`}
-              >
-                <span
-                  className={`absolute top-0.5 size-5 rounded-full bg-on-fill [transition:left_0.15s] ${setup.two ? 'left-4.5' : 'left-0.5'}`}
-                />
-              </button>
+              <span className="pb-px text-[16px] text-text">{label}</span>
+              <Stepper
+                value={String(setup.turns)}
+                label="turns"
+                onLess={setup.turns > 1 ? () => patch({ turns: setup.turns - 1 }) : undefined}
+                onMore={setup.turns < MAX_TURNS ? () => patch({ turns: setup.turns + 1 }) : undefined}
+              />
             </div>
-          )}
-          <PlayerNames
-            names={setup.names}
-            placeholder={(i) => `${base} ${i + 1}`}
-            onRename={(i, name) => patch({ names: i ? [setup.names[0], name] : [name, setup.names[1]] })}
-          />
-          <div className="flex min-h-8 items-center justify-between gap-3">
-            <span className="pb-px text-[16px] text-text">{label}</span>
-            <Stepper
-              value={String(setup.turns)}
-              label="turns"
-              onLess={setup.turns > 1 ? () => patch({ turns: setup.turns - 1 }) : undefined}
-              onMore={setup.turns < MAX_TURNS ? () => patch({ turns: setup.turns + 1 }) : undefined}
-            />
-          </div>
-          <button
-            type="button"
-            className={wideNextClass}
-            onClick={() => setSave({ ...setup, draft: emptyTurn(rules, setup.two) })}
-          >
-            Start
-          </button>
-        </section>
-        {!preview && (
-          <ScoringRules lines={setup.two && rules.twoPlayer ? rules.twoPlayer.rules : rules.rules} slug={game} />
-        )}
+          }
+        />
       </>
     );
   }

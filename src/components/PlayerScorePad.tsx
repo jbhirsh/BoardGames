@@ -2,7 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useConfirm } from './ConfirmSheet';
 import type { SafeStorage } from '../client/safeStorage';
 import { useStorage } from '../hooks/useStorage';
-import PlayerNames from './PlayerNames';
+import PlayersSetup from './PlayersSetup';
+import ScoringRules from './ScoringRules';
+import type { RuleLine } from '../data/scoreCalculators';
 import ScoreCards from './ScoreCards';
 import WinBanner from './WinBanner';
 import { useCelebrateOnMount } from '../hooks/useWin';
@@ -105,6 +107,8 @@ interface Props<P extends PadPlayer> {
   unit: string;
   /** The Results panel's contents. */
   results: (players: P[]) => ReactNode;
+  /** How the game is scored: its Scoring Rules card sits under Start, then under the player's form and the Results. */
+  rules: { lines: readonly RuleLine[]; slug: string; part?: string };
   /** What the whole table shares, above the players (the map played, the Kingdom). */
   setup?: ReactNode;
   /** Called when a new game starts, for the pad to reset what `setup` holds. */
@@ -114,7 +118,8 @@ interface Props<P extends PadPlayer> {
 /**
  * A score pad scored a player at a time, its phone passed round the table:
  * 7 Wonders, Ticket to Ride, Dominion. It asks for the names first
- * (PlayerNames, then Start, which locks them in until New game); then each
+ * (PlayersSetup: names, then Start, which locks them in until New game, with the game's Scoring Rules
+ * card closed under it, and again under the player's form and the Results); then each
  * player is a score card (ScoreCards, as on the team pads) that opens
  * their form, the pad's boxes (`form`) and their total, then Next, which
  * hands on to the next player and after the last shows Results, the pad's
@@ -135,6 +140,7 @@ export default function PlayerScorePad<P extends PadPlayer>({
   total,
   unit,
   results,
+  rules,
   setup,
   onNewGame,
 }: Props<P>) {
@@ -226,25 +232,20 @@ export default function PlayerScorePad<P extends PadPlayer>({
       <>
         {dialog}
         {setup}
-        <section className="flex flex-col gap-2" aria-label="Players">
-          <PlayerNames
-            names={players.map((p) => p.name)}
-            placeholder={(i) => `Player ${i + 1}`}
-            onRename={renameAt}
-            onAdd={players.length < maxPlayers ? addPlayer : undefined}
-            onRemove={players.length > minPlayers ? removePlayer : undefined}
-          />
-          <button
-            type="button"
-            className={wideNextClass}
-            onClick={() => {
-              setActivePlayer(0);
-              setStarted(true);
-            }}
-          >
-            Start
-          </button>
-        </section>
+        <PlayersSetup
+          names={players.map((p) => p.name)}
+          onRename={renameAt}
+          seats={{ min: minPlayers, max: maxPlayers }}
+          onAdd={addPlayer}
+          onRemove={removePlayer}
+          onStart={() => {
+            setActivePlayer(0);
+            setStarted(true);
+          }}
+          lines={rules.lines}
+          slug={rules.slug}
+          part={rules.part}
+        />
       </>
     );
   }
@@ -289,6 +290,8 @@ export default function PlayerScorePad<P extends PadPlayer>({
           </div>
         </div>
       )}
+
+      <ScoringRules lines={rules.lines} slug={rules.slug} part={rules.part} />
 
       <div className="mt-3 flex gap-3 max-sm:mt-6 max-sm:pb-[env(safe-area-inset-bottom,0px)]">
         {!showSummary && (

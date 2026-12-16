@@ -9,6 +9,7 @@ import ScoringRules from './ScoringRules';
 import WinBanner from './WinBanner';
 import { useJustWon } from '../hooks/useWin';
 import PlayersSetup from './PlayersSetup';
+import { renameSeat } from '../utils/renameSeat';
 import { finishedNewGameClass, panelClass, quietButtonClass } from './scorePadClasses';
 import { TEAM_TEXT } from './timerClasses';
 
@@ -138,7 +139,7 @@ export default function TokenPad({ game }: { game: TokenGameId }) {
         {dialog}
         <PlayersSetup
           names={names}
-          setNames={setNames}
+          onRename={(i, name) => setNames(renameSeat(i, name))}
           seats={{ min: rules.minPlayers, max: rules.maxPlayers }}
           onAdd={addPlayer}
           onRemove={removeAt}

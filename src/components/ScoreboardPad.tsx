@@ -8,6 +8,7 @@ import { useConfirm } from './ConfirmSheet';
 import { useRoundEditing } from '../hooks/useRoundEditing';
 import { useStorage } from '../hooks/useStorage';
 import PlayersSetup from './PlayersSetup';
+import { renameSeat } from '../utils/renameSeat';
 import { RoundActions, RoundForm, RoundsFooter, RoundsTable } from './RoundsParts';
 import ScoreCards from './ScoreCards';
 import ScoreInput, { SignButton } from './ScoreInput';
@@ -128,7 +129,7 @@ export default function ScoreboardPad({
         {dialog}
         <PlayersSetup
           names={names}
-          setNames={setNames}
+          onRename={(i, name) => setNames(renameSeat(i, name))}
           seats={seats}
           onAdd={addPlayer}
           onRemove={removePlayer}

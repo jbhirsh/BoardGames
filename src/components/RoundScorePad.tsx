@@ -16,10 +16,10 @@ import { cleanInput, num, showScore } from '../utils/scoreInput';
 import { safeStorage } from '../client/safeStorage';
 import ScoreInput, { SignButton } from './ScoreInput';
 import Notice from './Notice';
-import PlayerNames from './PlayerNames';
 import { RoundActions, RoundForm, RoundsFooter, RoundsTable } from './RoundsParts';
 import ScoreCards from './ScoreCards';
 import ScoringRules from './ScoringRules';
+import PlayersSetup from './PlayersSetup';
 import WinBanner from './WinBanner';
 import { useJustWon } from '../hooks/useWin';
 import { TEAM_TEXT } from './timerClasses';
@@ -30,7 +30,6 @@ import {
   inputWrapClass,
   labelClass,
   playerLabelClass,
-  wideNextClass,
   rowClass,
   segButtonClass,
   segClass,
@@ -322,21 +321,21 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
     return (
       <>
         {dialog}
-        <section className="flex flex-col gap-2" aria-label={game === 'euchre' ? 'Partnerships' : 'Players'}>
-          {game === 'spades' && <p className={hintClass}>Partners sit opposite: players 1 and 3 against 2 and 4.</p>}
-          <PlayerNames
-            names={names}
-            placeholder={(i) => (game === 'euchre' ? `Team ${i + 1}` : `Player ${i + 1}`)}
-            label={(i) => (game === 'euchre' ? `Partnership ${i + 1}` : `Player ${i + 1}`)}
-            onRename={rename}
-            onAdd={!rules.teams && names.length < rules.maxPlayers ? addPlayer : undefined}
-            onRemove={!rules.teams && names.length > rules.minPlayers ? removePlayer : undefined}
-          />
-          <button type="button" className={wideNextClass} onClick={() => setStarted(true)}>
-            Start
-          </button>
-        </section>
-        <ScoringRules lines={ruleLines(rules.rule)} />
+        <PlayersSetup
+          names={names}
+          onRename={rename}
+          seats={{ min: rules.minPlayers, max: rules.maxPlayers }}
+          onAdd={rules.teams ? undefined : addPlayer}
+          onRemove={rules.teams ? undefined : removePlayer}
+          onStart={() => setStarted(true)}
+          lines={ruleLines(rules.rule)}
+          label={game === 'euchre' ? 'Partnerships' : 'Players'}
+          placeholder={(i) => (game === 'euchre' ? `Team ${i + 1}` : `Player ${i + 1}`)}
+          nameLabel={(i) => (game === 'euchre' ? `Partnership ${i + 1}` : `Player ${i + 1}`)}
+          before={
+            game === 'spades' && <p className={hintClass}>Partners sit opposite: players 1 and 3 against 2 and 4.</p>
+          }
+        />
       </>
     );
   }

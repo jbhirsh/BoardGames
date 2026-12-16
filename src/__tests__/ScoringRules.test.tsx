@@ -26,4 +26,13 @@ describe('the Scoring Rules card', () => {
     expect(screen.getByText('Most cards wins')).toBeInTheDocument();
     expect(document.querySelector('b')).toBeNull();
   });
+
+  it('draws nothing for no lines', () => {
+    render(
+      <MemoryRouter>
+        <ScoringRules lines={[]} />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('region')).toBeNull();
+  });
 });

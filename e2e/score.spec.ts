@@ -365,3 +365,24 @@ for (const width of [1280, 390, 375, 320]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   });
 }
+
+test('7 Wonders, Ticket to Ride and Dominion show their Scoring Rules before Start, while scoring and on the results', async ({
+  page,
+}) => {
+  for (const slug of ['7-wonders', 'ticket-to-ride', 'dominion']) {
+    await page.goto(`/score/${slug}`);
+    const rules = page.getByRole('region', { name: 'Scoring rules' });
+    await expect(rules).toBeVisible();
+    await page.getByRole('button', { name: 'Start' }).click();
+    await expect(rules).toBeVisible();
+    await showResults(page);
+    await expect(page.getByRole('region', { name: 'Results' })).toBeVisible();
+    await expect(rules).toBeVisible();
+  }
+});
+
+test("Europe's Ticket to Ride rules open Europe's rulebook", async ({ page }) => {
+  await page.goto('/score/ticket-to-ride?map=europe');
+  await page.getByRole('region', { name: 'Scoring rules' }).getByRole('button', { name: 'Scoring Rules' }).click();
+  await expect(page.getByRole('link', { name: 'Rulebook, page 4' }).first()).toHaveAttribute('href', /europe/);
+});

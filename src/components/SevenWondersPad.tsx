@@ -9,7 +9,6 @@ import {
   type Tally,
 } from '../utils/sevenWonders';
 import { cleanInput, isBoxText, num } from '../utils/scoreInput';
-import ScoringRules from './ScoringRules';
 import PlayerScorePad, { ScoreSheet, type PadPlayer } from './PlayerScorePad';
 import ScoreInput from './ScoreInput';
 import { ScoreIcon, type ScoreIconKind } from './ScoreIcons';
@@ -242,7 +241,6 @@ function Results({ players }: { players: PlayerScores[] }) {
           {note}
         </p>
       ))}
-      <ScoringRules slug="7-wonders" lines={SCORING_RULES} />
     </>
   );
 }
@@ -315,6 +313,7 @@ export default function SevenWondersPad() {
       total={(p) => breakdown(tally(p)).total}
       unit="VP"
       results={(players) => <Results players={players} />}
+      rules={{ lines: SCORING_RULES, slug: '7-wonders' }}
     />
   );
 }

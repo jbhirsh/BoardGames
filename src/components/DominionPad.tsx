@@ -3,7 +3,7 @@ import { BASE_CARDS, KINGDOM_CARDS, dominionBreakdown, type DominionTally, type 
 import { KINGDOM_LIST } from '../utils/kingdomCards';
 import { cleanInput, isBoxText, num, showScore } from '../utils/scoreInput';
 import { ordinal, places, tieNotes } from '../utils/standings';
-import ScoringRules from './ScoringRules';
+import type { RuleLine } from '../data/scoreCalculators';
 import PlayerScorePad, { ScoreSheet, type PadPlayer } from './PlayerScorePad';
 import { CountRow } from './ScoreInput';
 import { tieNoteClass } from './scorePadClasses';
@@ -111,14 +111,25 @@ function Results({ kingdom, players }: { kingdom: ReadonlySet<KingdomCard>; play
             {note}
           </p>
         ))}
-      <ScoringRules
-        lines={[
-          { text: 'A tie on points goes to the player who had fewer turns; tied on turns too, they share the win' },
-        ]}
-      />
     </>
   );
 }
+
+/** How the game is scored, from the rulebook (pp. 6 and 12): the victory cards' points are printed on them. */
+const SCORING_RULES: RuleLine[] = [
+  { text: 'Estate 1 point, Duchy 3, Province 6' },
+  { text: 'Each Curse costs 1 point', page: 6, quote: 'Curse: These are bad cards worth -1' },
+  {
+    text: 'Gardens: 1 point for every 10 cards in your deck, rounded down',
+    page: 12,
+    quote: 'Worth 1 per 10 cards you have (round down).',
+  },
+  {
+    text: 'A tie on points goes to the player who had fewer turns; tied on turns too, they share the win',
+    page: 6,
+    quote: 'a player who tied but had fewer turns wins',
+  },
+];
 
 /**
  * Dominion's pad. The ten Kingdom cards in the table's Supply are picked
@@ -148,6 +159,7 @@ export default function DominionPad() {
       total={(p) => dominionBreakdown(tally(p), inPlay).total}
       unit="VP"
       results={(players) => <Results kingdom={inPlay} players={players} />}
+      rules={{ lines: SCORING_RULES, slug: 'dominion' }}
     />
   );
 }
