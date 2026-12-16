@@ -119,6 +119,30 @@ describe('pagesOf and sourceProblem', () => {
     expect(sourceProblem(books, at(1, 'takes a board and 5 til'))).toContain('not on page 1');
     expect(sourceProblem(books, at(1, 'Each player takes a board and 6 tiles'))).toContain('not on page 1');
   });
+  describe('a page whose text ran across two columns', () => {
+    const columns = [
+      pagesOf(
+        '[Page 4]\nThe value\nof their\nArtifact.\nPoints\nequal\nto the amount\nof\nGold\n(You can\u2019t score any points without they accumulated.\none!)\nPoints from any other tokens they Points awarded by cards in their deck,\nacquired (including their Mastery 2 including their hand and discard pile.\n',
+      ),
+    ];
+    it('finds a sentence broken into runs by the other column', () => {
+      expect(
+        sourceProblem(columns, at(4, 'Points awarded by cards in their deck, including their hand and discard pile.')),
+      ).toBeNull();
+      expect(sourceProblem(columns, at(4, 'Points equal to the amount of Gold they accumulated.'))).toBeNull();
+    });
+    it('still refuses reworded text, words in the wrong order and runs too short', () => {
+      expect(
+        sourceProblem(columns, at(4, 'Players score extra points for the cards in their deck and hand.')),
+      ).toContain('not on page 4');
+      expect(
+        sourceProblem(columns, at(4, 'Discard pile including their hand deck their in cards by awarded points.')),
+      ).toContain('not on page 4');
+      expect(sourceProblem(columns, at(4, 'Points from the amount of tokens, then their hand pile.'))).toContain(
+        'not on page 4',
+      );
+    });
+  });
   it('refuses a missing book or page, and a quote too short or too long', () => {
     expect(sourceProblem(books, at(1, Q_SETUP, 2))).toBe('there is no rulebook 2');
     expect(sourceProblem(books, at(1, Q_SETUP, 0))).toBe('there is no rulebook 0');
