@@ -97,7 +97,7 @@ describe('partStatus', () => {
     expect(partStatus('calculator', part('calculator', 'draft', none), 0)).toMatchObject({
       tone: 'plain',
       mark: null,
-      text: 'Draft: No calculator, rules card only',
+      text: 'Draft: No calculator',
     });
   });
 });

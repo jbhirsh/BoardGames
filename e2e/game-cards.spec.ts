@@ -310,7 +310,7 @@ test('the review sheet previews a score calculator of each type the card can cho
   for (const [card, summary, line, said] of [
     [SHEET, 'Score sheet, 2 categories', 'Unused food', '2 unused food = 1 pt'],
     [TEAMS, 'Two teams, a turn at a time', 'A turn lasts 45 seconds', TEAMS.source.quote],
-    [NONE, 'No calculator, rules card only', NONE.why, NONE.why],
+    [NONE, 'No calculator', NONE.why, NONE.why],
   ] as const) {
     stored.cards = threeParts(card, 'draft');
     await page.getByRole('button', { name: `Edit ${GAME}` }).click();

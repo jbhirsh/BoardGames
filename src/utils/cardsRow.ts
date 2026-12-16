@@ -70,7 +70,7 @@ export function partSummary(kind: CardKind, card: NonNullable<PartView['card']>)
     case 'teams':
       return 'Two teams, a turn at a time';
     case 'none':
-      return 'No calculator, rules card only';
+      return 'No calculator';
     case 'needs-custom':
       return 'Needs a custom calculator';
   }
