@@ -1,0 +1,134 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import HandsPad from '../components/HandsPad';
+import { EUCHRE, SPADES } from './helpers/handCards';
+
+// components/HandsPad.tsx (#575): the Score Calculator of a game whose stored card is `hands`,
+// drawn on its own, with Euchre's and Spades' cards (the ones utils/handScore.ts is held to).
+
+vi.mock('../components/ConfirmSheet', () => ({
+  useConfirm: () => ({
+    ask: (a: { title: string; run: () => void }) => {
+      if (window.confirm(a.title)) a.run();
+    },
+    dialog: null,
+  }),
+}));
+
+const KEY = 'gameroom:score:card:euchre';
+const show = (rules = EUCHRE) =>
+  render(
+    <MemoryRouter>
+      <HandsPad slug="euchre" rules={rules} ruleLines={[]} />
+    </MemoryRouter>,
+  );
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const type = (name: string | RegExp, value: string) =>
+  fireEvent.change(screen.getByRole('spinbutton', { name }), { target: { value } });
+const totals = () =>
+  within(screen.getByRole('list', { name: 'Standings' }))
+    .getAllByRole('listitem')
+    .map((l) => l.textContent);
+
+beforeEach(() => localStorage.clear());
+afterEach(() => vi.restoreAllMocks());
+
+describe('Euchre, a game with no seats', () => {
+  it('goes straight to the first hand, and scores who chose trump by the tricks they took', () => {
+    show();
+    expect(screen.getByRole('heading', { name: 'Hand 1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Add hand 1/ })).toBeDisabled();
+    press('Team 1');
+    type('Tricks they took', '3');
+    press(/^Add hand 1/);
+    expect(totals()[0]).toContain('1');
+    press('Team 2');
+    type('Tricks they took', '2');
+    press(/^Add hand 2/);
+    // Team 2 chose trump and took two tricks: euchred, two points to Team 1.
+    expect(totals()[0]).toContain('3');
+  });
+
+  it('gives a march of five tricks two points, and four when one of them went alone', () => {
+    show();
+    press('Team 2');
+    type('Tricks they took', '5');
+    fireEvent.click(screen.getByRole('checkbox', { name: /went alone/ }));
+    press(/^Add hand 1/);
+    expect(totals()[1]).toContain('4');
+  });
+
+  it('ends at the target and keeps the game, and New game starts it again', () => {
+    show();
+    for (let i = 0; i < 5; i++) {
+      press('Team 1');
+      type('Tricks they took', '5');
+      press(/^Add hand/);
+    }
+    expect(screen.getByText('Team 1 wins.')).toBeInTheDocument();
+    expect((JSON.parse(localStorage.getItem(KEY)!) as { rounds: unknown[] }).rounds).toHaveLength(5);
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    press('New game');
+    expect(screen.getByRole('heading', { name: 'Hand 1' })).toBeInTheDocument();
+  });
+
+  it('takes the last hand back with Undo', () => {
+    show();
+    press('Team 1');
+    type('Tricks they took', '3');
+    press(/^Add hand 1/);
+    press('Undo last hand');
+    expect(screen.getByRole('spinbutton', { name: 'Tricks they took' })).toHaveValue(3);
+    expect(totals()[0]).toContain('0');
+  });
+
+  it('opens a hand to fix, and saves it in place', () => {
+    show();
+    press('Team 1');
+    type('Tricks they took', '3');
+    press(/^Add hand 1/);
+    press('Fix hand 1');
+    expect(screen.getByRole('spinbutton', { name: 'Tricks they took' })).toHaveValue(3);
+    type('Tricks they took', '5');
+    press('Save');
+    expect(totals()[0]).toContain('2');
+  });
+});
+
+describe('Spades, a game with four seats and bags', () => {
+  const start = () => {
+    show(SPADES);
+    press('Start');
+  };
+
+  it('asks for the players first, then a bid and the tricks for each seat', () => {
+    show(SPADES);
+    expect(screen.getAllByRole('textbox')).toHaveLength(4);
+    press('Start');
+    expect(screen.getAllByRole('spinbutton')).toHaveLength(8);
+  });
+
+  it('scores each partnership from its seats and shows its bags', () => {
+    start();
+    const seat = (n: number, bid: string, took: string) => {
+      type(`Player ${n}: bid`, bid);
+      type(`Player ${n}: tricks`, took);
+    };
+    seat(1, '3', '4');
+    seat(3, '2', '2');
+    seat(2, '4', '3');
+    seat(4, '3', '4');
+    press(/^Add hand 1/);
+    // Players 1 and 3 bid 5, took 6: 51 and a bag. Players 2 and 4 bid 7, took 7: 70.
+    expect(totals()[0]).toContain('51');
+    expect(totals()[0]).toContain('1');
+    expect(totals()[1]).toContain('70');
+  });
+
+  it('starts fresh from a save it can not read', () => {
+    localStorage.setItem('gameroom:score:card:euchre', '{"names":"x"}');
+    start();
+    expect(screen.getAllByRole('spinbutton')).toHaveLength(8);
+  });
+});

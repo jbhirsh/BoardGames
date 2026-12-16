@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { calculatorInputs, partStatus, type PartView } from '../utils/cardsRow';
-import type { CalculatorJson, PlayableCalculator, ScoringJson, SetupCardJson } from '../data/gameCards';
+import type { CalculatorJson, PointKindJson, PlayableCalculator, ScoringJson, SetupCardJson } from '../data/gameCards';
 
 // What the review sheet says under each part's name, and the inputs a calculator is given (#517).
 
@@ -29,6 +29,8 @@ const part = (kind: PartView['kind'], status: PartView['status'], card: PartView
 });
 const BOARD: Extract<CalculatorJson, { type: 'scoreboard' }> = {
   type: 'scoreboard',
+  targetByCount: null,
+  tokens: null,
   target: 15,
   rounds: null,
   direction: 'high',
@@ -139,7 +141,30 @@ describe('calculatorInputs', () => {
       page: null,
       quote: null,
     });
-    const teams: PlayableCalculator = { type: 'teams', target: null, turnSeconds: 30, source: SRC };
+    const teams: PlayableCalculator = {
+      type: 'teams',
+      unit: 'points',
+      turns: 3,
+      turnsLabel: 'Turns each',
+      kinds: [
+        {
+          id: 'points',
+          label: 'Points',
+          note: '1 point each',
+          points: 1,
+          to: 'self',
+          book: null,
+          page: null,
+          quote: null,
+        },
+      ],
+      names: null,
+      bands: null,
+      twoPlayer: null,
+      target: null,
+      turnSeconds: 30,
+      source: SRC,
+    };
     expect(calculatorInputs(teams, { min: 2, max: 4 }).some((i) => i.text.startsWith('Number of players'))).toBe(false);
   });
 
@@ -166,9 +191,9 @@ describe('calculatorInputs', () => {
       type: 'sheet',
       direction: 'low',
       categories: [
-        { id: 'a', label: 'Eggs', rate: { count: 1, points: 1 }, ...SRC, page: 8 },
-        { id: 'b', label: 'Unused food', rate: { count: 2, points: 1 }, ...SRC, page: 9 },
-        { id: 'c', label: 'Bonus cards', rate: null, ...SRC, page: 10 },
+        { id: 'a', label: 'Eggs', rate: { count: 1, points: 1 }, held: null, ...SRC, page: 8 },
+        { id: 'b', label: 'Unused food', rate: { count: 2, points: 1 }, held: null, ...SRC, page: 9 },
+        { id: 'c', label: 'Bonus cards', rate: null, held: null, ...SRC, page: 10 },
       ],
     };
     expect(calculatorInputs(sheet)).toEqual([
@@ -198,6 +223,24 @@ describe('calculatorInputs', () => {
   it('gives a team game its turn from the rules, or says a minute is used when the rules set none', () => {
     const teams = (turnSeconds: number | null): PlayableCalculator => ({
       type: 'teams',
+      unit: 'points',
+      turns: 3,
+      turnsLabel: 'Turns each',
+      kinds: [
+        {
+          id: 'points',
+          label: 'Points',
+          note: '1 point each',
+          points: 1,
+          to: 'self',
+          book: null,
+          page: null,
+          quote: null,
+        },
+      ],
+      names: null,
+      bands: null,
+      twoPlayer: null,
       target: null,
       turnSeconds,
       source: SRC,
@@ -221,7 +264,7 @@ describe('calculatorInputs', () => {
       calculatorInputs(teams(45))
         .slice(1)
         .map((i) => i.fromRules),
-    ).toEqual([false, false]);
+    ).toEqual([false, false, false]);
   });
 });
 
@@ -233,6 +276,7 @@ describe('calculatorInputs, for any card', () => {
     rate: fc.option(fc.record({ count: fc.integer({ min: 1, max: 99 }), points: fc.integer({ min: -9, max: 99 }) }), {
       nil: null,
     }),
+    held: fc.constant(null),
     book: fc.constant(1),
     page: fc.integer({ min: 1, max: 999 }),
     quote: fc.constant('q'),
@@ -245,6 +289,8 @@ describe('calculatorInputs, for any card', () => {
       direction: fc.constantFrom('high' as const, 'low' as const),
       start: fc.integer({ min: -99, max: 99 }),
       negatives: fc.boolean(),
+      targetByCount: fc.constant(null),
+      tokens: fc.constant(null),
       source,
     }),
     fc.record({
@@ -256,6 +302,24 @@ describe('calculatorInputs, for any card', () => {
       type: fc.constant('teams' as const),
       target: fc.option(fc.integer({ min: 1, max: 99 }), { nil: null }),
       turnSeconds: fc.option(fc.integer({ min: 1, max: 600 }), { nil: null }),
+      unit: fc.constant('points' as const),
+      turns: fc.constant(3),
+      turnsLabel: fc.constant('Turns each'),
+      kinds: fc.constant<PointKindJson[]>([
+        {
+          id: 'points',
+          label: 'Points',
+          note: '1 point each',
+          points: 1,
+          to: 'self' as const,
+          book: null,
+          page: null,
+          quote: null,
+        },
+      ]),
+      names: fc.constant(null),
+      bands: fc.constant(null),
+      twoPlayer: fc.constant(null),
       source,
     }),
   );

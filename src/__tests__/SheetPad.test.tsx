@@ -23,8 +23,8 @@ const SHEET: Sheet = {
   type: 'sheet',
   direction: 'high',
   categories: [
-    { id: 'birds', label: 'Birds', rate: null, ...SRC },
-    { id: 'food', label: 'Unused food', rate: { count: 2, points: 1 }, ...SRC },
+    { id: 'birds', label: 'Birds', rate: null, held: null, ...SRC },
+    { id: 'food', label: 'Unused food', rate: { count: 2, points: 1 }, held: null, ...SRC },
   ],
 };
 const LINES: RuleLine[] = [{ text: 'Most points wins.', page: 3 }];
@@ -216,5 +216,60 @@ describe('the Scoring Rules', () => {
     unmount();
     show({}, []);
     expect(screen.queryByRole('region', { name: 'Scoring rules' })).toBeNull();
+  });
+});
+
+describe('a held category (Longest Road)', () => {
+  const HELD: Sheet = {
+    ...SHEET,
+    categories: [
+      { id: 'towns', label: 'Towns', rate: null, held: null, ...SRC },
+      { id: 'road', label: 'Longest Road', rate: null, held: 2, ...SRC },
+    ],
+  };
+
+  it('gives its points to the player who holds it, and moves them when another player takes it', () => {
+    show(HELD);
+    press('Start');
+    type('Towns', '3');
+    fireEvent.click(screen.getByRole('checkbox', { name: /Longest Road/ }));
+    press(/^Next/);
+    type('Towns', '4');
+    fireEvent.click(screen.getByRole('checkbox', { name: /Longest Road/ }));
+    press('See results');
+    expect(row('Longest Road')).toEqual(['0', '2']);
+    expect(
+      within(table())
+        .getAllByRole('cell')
+        .map((c) => c.textContent),
+    ).toContain('6');
+  });
+
+  it('is cleared by a new game', () => {
+    show(HELD);
+    press('Start');
+    fireEvent.click(screen.getByRole('checkbox', { name: /Longest Road/ }));
+    expect(JSON.parse(localStorage.getItem(`${KEY}:held`)!)).not.toEqual({});
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    pick(1);
+    press('See results');
+    press('New game');
+    expect(JSON.parse(localStorage.getItem(`${KEY}:held`)!)).toEqual({});
+  });
+
+  it('drops what a saved game no longer has players for', () => {
+    localStorage.setItem(`${KEY}:held`, JSON.stringify({ road: 7 }));
+    show(HELD);
+    press('Start');
+    expect(JSON.parse(localStorage.getItem(`${KEY}:held`)!)).toEqual({});
+  });
+
+  it('is let go when its player’s scores are cleared', () => {
+    show(HELD);
+    press('Start');
+    fireEvent.click(screen.getByRole('checkbox', { name: /Longest Road/ }));
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    press(/^Clear Player 1/);
+    expect(JSON.parse(localStorage.getItem(`${KEY}:held`)!)).toEqual({});
   });
 });

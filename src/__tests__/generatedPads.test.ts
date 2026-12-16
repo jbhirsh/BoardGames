@@ -1,7 +1,14 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { boardStanding, categoryPoints, rateNote, readBoardSave, sheetTotals } from '../utils/generatedPads';
+import {
+  boardStanding,
+  boardTarget,
+  categoryPoints,
+  rateNote,
+  readBoardSave,
+  sheetTotals,
+} from '../utils/generatedPads';
 import type { CalculatorJson } from '../data/gameCards';
 import { opensScorePad } from '../utils/subPages';
 import { readCards } from '../data/gameCards';
@@ -10,6 +17,8 @@ const SRC = { book: 1, page: 1, quote: 'q' };
 type Board = Extract<CalculatorJson, { type: 'scoreboard' }>;
 const board = (over: Partial<Board> = {}): Board => ({
   type: 'scoreboard',
+  targetByCount: null,
+  tokens: null,
   target: null,
   rounds: null,
   direction: 'high',
@@ -111,24 +120,26 @@ describe('boardStanding, at its edges', () => {
 });
 
 describe('score sheet points', () => {
-  const rate = { id: 'f', label: 'Food', rate: { count: 2, points: 1 }, ...SRC };
+  const rate = { id: 'f', label: 'Food', rate: { count: 2, points: 1 }, held: null, ...SRC };
   it('turns a count into points by its rate, in whole groups', () => {
     expect(categoryPoints(rate, '5')).toBe(2);
     expect(categoryPoints(rate, '')).toBe(0);
-    expect(categoryPoints({ ...rate, rate: null }, '7')).toBe(7);
+    expect(categoryPoints({ ...rate, rate: null, held: null }, '7')).toBe(7);
     const sheet = {
       type: 'sheet' as const,
       direction: 'high' as const,
-      categories: [rate, { ...rate, id: 'b', rate: null }],
+      categories: [rate, { ...rate, id: 'b', rate: null, held: null }],
     };
     expect(sheetTotals(sheet, { f: '5', b: '30' })).toEqual({ points: [2, 30], total: 32 });
   });
 
   it('scores each whole group at the rate’s points, and says the rate in words', () => {
-    const dear = { ...rate, label: 'Gold', rate: { count: 3, points: 2 } };
+    const dear = { ...rate, label: 'Gold', rate: { count: 3, points: 2 }, held: null };
     expect(categoryPoints(dear, '7')).toBe(4);
-    expect(rateNote({ ...rate, label: 'Unused Food', rate: { count: 2, points: 1 } })).toBe('2 unused food = 1 pt');
-    expect(rateNote({ ...dear, rate: { count: 3, points: 2 } })).toBe('3 gold = 2 pts');
+    expect(rateNote({ ...rate, label: 'Unused Food', rate: { count: 2, points: 1 }, held: null })).toBe(
+      '2 unused food = 1 pt',
+    );
+    expect(rateNote({ ...dear, rate: { count: 3, points: 2 }, held: null })).toBe('3 gold = 2 pts');
   });
 
   it('never gives negative points for a rate', () => {
@@ -195,7 +206,7 @@ describe('opensScorePad with the approved cards', () => {
       body: JSON.stringify({
         type: 'sheet',
         direction: 'high',
-        categories: [{ id: 'a', label: 'A', rate: null, ...SRC }],
+        categories: [{ id: 'a', label: 'A', rate: null, held: null, ...SRC }],
       }),
     },
     { gameId: 'risk', kind: 'calculator', body: JSON.stringify({ type: 'none', why: 'No score', source: null }) },
@@ -207,5 +218,40 @@ describe('opensScorePad with the approved cards', () => {
     expect(opensScorePad('risk', undefined, { collectionStatus: 'loading', cards })).toBe(true);
     expect(opensScorePad('azul', 'part', { collectionStatus: 'loaded', cards })).toBe(false);
     expect(opensScorePad('azul', undefined)).toBe(false);
+  });
+});
+
+describe('boardTarget', () => {
+  it('is the card’s target for a count it does not list, and its own for one it does', () => {
+    const b = board({ target: 9, targetByCount: [{ players: 3, target: 5 }] });
+    expect(boardTarget(b, 2)).toBe(9);
+    expect(boardTarget(b, 3)).toBe(5);
+    expect(boardTarget(board(), 3)).toBeNull();
+  });
+  it('ends the game at the target for the players', () => {
+    const b = board({
+      targetByCount: [
+        { players: 2, target: 3 },
+        { players: 3, target: 2 },
+      ],
+    });
+    expect(boardStanding(b, [[3, 0]], 2).over).toBe(true);
+    expect(boardStanding(b, [[2, 0, 0]], 3).over).toBe(true);
+    expect(boardStanding(b, [[2, 0]], 2).over).toBe(false);
+  });
+});
+
+describe('sheetTotals with a held category', () => {
+  const sheet = {
+    type: 'sheet' as const,
+    direction: 'high' as const,
+    categories: [
+      { id: 'a', label: 'A', rate: null, held: null, ...SRC },
+      { id: 'road', label: 'Road', rate: null, held: 2, ...SRC },
+    ],
+  };
+  it('counts a held category only for the player who holds it, whatever was typed', () => {
+    expect(sheetTotals(sheet, { a: '3', road: '9' }, ['road'])).toEqual({ points: [3, 2], total: 5 });
+    expect(sheetTotals(sheet, { a: '3', road: '9' })).toEqual({ points: [3, 0], total: 3 });
   });
 });

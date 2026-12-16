@@ -10,6 +10,8 @@ const SRC = { book: 1, page: 1, quote: 'q' };
 type Board = Extract<CalculatorJson, { type: 'scoreboard' }>;
 const board = (over: Partial<Board> = {}): Board => ({
   type: 'scoreboard',
+  targetByCount: null,
+  tokens: null,
   target: null,
   rounds: null,
   direction: 'high',
@@ -22,9 +24,32 @@ const board = (over: Partial<Board> = {}): Board => ({
 describe('partSummary, by calculator type', () => {
   it('says each type in its own words', () => {
     expect(partSummary('calculator', board())).toBe('Scoreboard');
-    expect(partSummary('calculator', { type: 'teams', target: null, turnSeconds: null, source: SRC })).toBe(
-      'Two teams',
-    );
+    expect(
+      partSummary('calculator', {
+        type: 'teams',
+        unit: 'points',
+        turns: 3,
+        turnsLabel: 'Turns each',
+        kinds: [
+          {
+            id: 'points',
+            label: 'Points',
+            note: '1 point each',
+            points: 1,
+            to: 'self',
+            book: null,
+            page: null,
+            quote: null,
+          },
+        ],
+        names: null,
+        bands: null,
+        twoPlayer: null,
+        target: null,
+        turnSeconds: null,
+        source: SRC,
+      }),
+    ).toBe('Two teams');
     expect(partSummary('calculator', { type: 'none', why: 'A co-op.', source: null })).toBe('No calculator');
     expect(partSummary('calculator', { type: 'needs-custom', reason: 'r', source: null })).toBe(
       'Needs a custom calculator',
@@ -32,7 +57,7 @@ describe('partSummary, by calculator type', () => {
   });
 
   it('says a score sheet in its own words', () => {
-    const category = { id: 'a', label: 'a', rate: null, ...SRC };
+    const category = { id: 'a', label: 'a', rate: null, held: null, ...SRC };
     expect(partSummary('calculator', { type: 'sheet', direction: 'high', categories: [category] })).toBe('Score sheet');
   });
 

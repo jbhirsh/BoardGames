@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useConfirm } from './ConfirmSheet';
-import { CATEGORY_GAMES, type CategoryGameId } from '../data/scoreCalculators';
+import type { CategoryGameRules } from '../data/scoreCalculators';
 import { categoriesWon, categoryStanding, isCategoryTable } from '../utils/categoryGame';
-import { safeStorage } from '../client/safeStorage';
+import type { SafeStorage } from '../client/safeStorage';
+import { useStorage } from '../hooks/useStorage';
 import { unlockSound } from '../client/tableSound';
 import { ScoreIcon } from './ScoreIcons';
 import ScoringRules from './ScoringRules';
@@ -24,23 +25,22 @@ interface Saved {
   saved: boolean;
 }
 
-const freshWon = (game: CategoryGameId, players: number): boolean[][] =>
-  Array.from({ length: players }, () => Array<boolean>(CATEGORY_GAMES[game].categories.length).fill(false));
+const freshWon = (rules: CategoryGameRules, players: number): boolean[][] =>
+  Array.from({ length: players }, () => Array<boolean>(rules.categories.length).fill(false));
 
 const isNames = (v: unknown): v is string[] => Array.isArray(v) && v.every((n: unknown) => typeof n === 'string');
 
-function loadGame(game: CategoryGameId): Saved {
-  const { minPlayers } = CATEGORY_GAMES[game];
-  const fresh = { names: Array<string>(minPlayers).fill(''), won: freshWon(game, minPlayers), saved: false };
+function loadGame(storage: SafeStorage, slug: string, rules: CategoryGameRules, count: number): Saved {
+  const fresh = { names: Array<string>(count).fill(''), won: freshWon(rules, count), saved: false };
   let saved: unknown;
   try {
-    saved = JSON.parse(safeStorage.get(`gameroom:score:${game}`) ?? 'null');
+    saved = JSON.parse(storage.get(`gameroom:score:${slug}`) ?? 'null');
   } catch {
     // Unreadable text is left as nothing, and nothing has no names, so the checks below start fresh.
   }
   // Anything but an object (nothing, a number, null) has no names: it starts fresh.
   const { names, won, saved: past } = (saved ?? {}) as Record<string, unknown>;
-  if (!isNames(names) || !isCategoryTable(game, won) || won.length !== names.length || typeof past !== 'boolean')
+  if (!isNames(names) || !isCategoryTable(rules, won) || won.length !== names.length || typeof past !== 'boolean')
     return fresh;
   return { names, won, saved: past };
 }
@@ -60,18 +60,30 @@ function loadGame(game: CategoryGameId): Saved {
  * New game goes back to the setup with the players kept. The game in
  * progress is kept in localStorage.
  */
-export default function CategoryPad({ game }: { game: CategoryGameId }) {
+export default function CategoryPad({
+  game,
+  rules,
+  startCount = rules.minPlayers,
+}: {
+  /** The game's slug: where its game in progress is kept, and whose Scoring Rules page chips open. */
+  game: string;
+  /** In code (CATEGORY_GAMES), or a stored card's (data/gameCards.ts, with its Scoring Rules lines as `rules`). */
+  rules: CategoryGameRules;
+  /** The players a new game starts with (usePadPlayers): the setup card's count, within the seats. */
+  startCount?: number;
+}) {
   const { ask, dialog } = useConfirm();
-  const rules = CATEGORY_GAMES[game];
-  const [initial] = useState(() => loadGame(game));
+  const storage = useStorage();
+  const [initial] = useState(() => loadGame(storage, game, rules, startCount));
   const [names, setNames] = useState(initial.names);
   const [won, setWon] = useState(initial.won);
   const [saved, setSaved] = useState(initial.saved);
 
   useEffect(() => {
-    safeStorage.set(`gameroom:score:${game}`, JSON.stringify({ names, won, saved }));
-  }, [game, names, won, saved]);
+    storage.set(`gameroom:score:${game}`, JSON.stringify({ names, won, saved }));
+  }, [storage, game, names, won, saved]);
 
+  const ruleLines = rules.rules(names.length);
   const shown = names.map((n, i) => n.trim() || `Player ${i + 1}`);
   const { winners, over } = categoryStanding(won);
   const started = won.some((cats) => cats.some(Boolean));
@@ -92,7 +104,7 @@ export default function CategoryPad({ game }: { game: CategoryGameId }) {
 
   function newGame() {
     const start = () => {
-      setWon(freshWon(game, names.length));
+      setWon(freshWon(rules, names.length));
       setSaved(false);
     };
     if (!started) start();
@@ -119,7 +131,7 @@ export default function CategoryPad({ game }: { game: CategoryGameId }) {
           onRemove={removeAt}
           onStart={() => setSaved(true)}
         />
-        <ScoringRules lines={rules.rules(names.length)} slug={game} />
+        <ScoringRules lines={ruleLines} slug={game} />
       </>
     );
   }
@@ -173,7 +185,7 @@ export default function CategoryPad({ game }: { game: CategoryGameId }) {
         )}
       </section>
 
-      {!over && <ScoringRules lines={rules.rules(names.length)} slug={game} />}
+      {!over && <ScoringRules lines={ruleLines} slug={game} />}
       <div className="mt-3 flex gap-3 max-sm:mt-6 max-sm:pb-[env(safe-area-inset-bottom,0px)]">
         <button type="button" className={over ? finishedNewGameClass : `${quietButtonClass} flex-1`} onClick={newGame}>
           New game

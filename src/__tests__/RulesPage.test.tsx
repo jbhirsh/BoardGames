@@ -2101,6 +2101,8 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
   it('shows its setup card, and a Score link where the calculator can be played', () => {
     renderBare({
       type: 'scoreboard',
+      targetByCount: null,
+      tokens: null,
       target: null,
       rounds: null,
       direction: 'high',

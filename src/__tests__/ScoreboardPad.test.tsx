@@ -20,6 +20,8 @@ vi.mock('../components/ConfirmSheet', () => ({
 type Board = Extract<CalculatorJson, { type: 'scoreboard' }>;
 const BOARD: Board = {
   type: 'scoreboard',
+  targetByCount: null,
+  tokens: null,
   target: 10,
   rounds: null,
   direction: 'high',
@@ -383,5 +385,62 @@ describe('the Scoring Rules', () => {
   it('are under the names before the start as well', () => {
     show();
     expect(screen.getByRole('region', { name: 'Scoring rules' })).toBeInTheDocument();
+  });
+});
+
+describe('a target by player count and the hearts look (Love Letter)', () => {
+  const LOVE = {
+    target: null,
+    targetByCount: [
+      { players: 2, target: 6 },
+      { players: 3, target: 5 },
+    ],
+    tokens: 'heart' as const,
+  };
+  const hearts = (name: string) => within(screen.getByRole('group', { name: (n) => n.startsWith(`${name} has`) }));
+
+  it('starts with the count it is given', () => {
+    render(
+      <MemoryRouter>
+        <ScoreboardPad slug="azul" rules={BOARD} seats={{ min: 2, max: 4 }} startCount={3} ruleLines={LINES} />
+      </MemoryRouter>,
+    );
+    expect(screen.getAllByRole('textbox')).toHaveLength(3);
+  });
+
+  it('keeps hearts, as many as the target for the players, and ends when one has them all', () => {
+    show(LOVE, { min: 2, max: 3 });
+    press('Start');
+    expect(screen.getByRole('group', { name: 'Player 1 has 0 of 6 tokens' })).toBeInTheDocument();
+    for (let n = 1; n <= 6; n++) press('Set Player 2 to ' + n + (n === 1 ? ' token' : ' tokens'));
+    expect(screen.getByText('Player 2 wins.')).toBeInTheDocument();
+    expect(hearts('Player 2').getAllByRole('button', { pressed: true })).toHaveLength(6);
+    expect(saved().rounds).toHaveLength(6);
+  });
+
+  it('takes a heart back with Undo, and ends on the target for the new count', () => {
+    show(LOVE, { min: 2, max: 3 });
+    press('Add player');
+    press('Start');
+    expect(screen.getByRole('group', { name: 'Player 1 has 0 of 5 tokens' })).toBeInTheDocument();
+    press('Set Player 1 to 2 tokens');
+    press('Undo');
+    expect(screen.getByRole('group', { name: 'Player 1 has 0 of 5 tokens' })).toBeInTheDocument();
+  });
+
+  it('takes the last filled heart off when it is tapped again', () => {
+    show(LOVE, { min: 2, max: 3 });
+    press('Start');
+    press('Set Player 1 to 2 tokens');
+    press('Set Player 1 to 2 tokens');
+    expect(screen.getByRole('group', { name: 'Player 1 has 1 of 6 tokens' })).toBeInTheDocument();
+  });
+});
+
+describe('hearts with nothing to draw them from', () => {
+  it('falls back to rounds when the card has no target for these players', () => {
+    show({ target: null, targetByCount: [{ players: 3, target: 5 }], tokens: 'heart' });
+    press('Start');
+    expect(screen.getByRole('button', { name: /^Add round/ })).toBeInTheDocument();
   });
 });

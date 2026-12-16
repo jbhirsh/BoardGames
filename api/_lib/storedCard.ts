@@ -48,6 +48,68 @@ const setupLine = cited({
   starts: z.boolean(),
 }).refine(wholeSource, halfGiven);
 
+const pointKind = cited({
+  id: text(ID_MAX),
+  label: text(LABEL_MAX),
+  note: text(120),
+  points: int(1),
+  to: z.enum(['self', 'other', 'minus']),
+}).refine(wholeSource, halfGiven);
+// A team game's skill band: from this score up, this name.
+const band = z.object({ from: int(0), name: text(LABEL_MAX) });
+const handInput = z
+  .object({
+    id: text(ID_MAX),
+    kind: z.enum(['pick', 'number', 'tick']),
+    label: text(LABEL_MAX),
+    per: z.enum(['hand', 'seat']),
+    min: int(0),
+    max: int(0),
+  })
+  .refine((i) => i.max >= i.min, { message: 'its largest is below its smallest', path: ['max'] });
+// A hand's value and condition are a small tree, bounded in depth like the page's reader (src/data/gameCards.ts).
+type Value = number | { in: string } | { sum: string; where?: Cond[] } | { op: '+' | '-' | '*'; a: Value; b: Value };
+type Cond = { a: Value; cmp: '<' | '<=' | '=' | '>=' | '>'; b: Value };
+const VALUE_DEPTH = 5;
+const value = (depth: number): z.ZodType<Value> =>
+  z.lazy(() =>
+    depth === 0
+      ? int(-CARD_BOUNDS.intMax)
+      : z.union([
+          int(-CARD_BOUNDS.intMax),
+          z.object({ in: text(ID_MAX) }),
+          z.object({
+            sum: text(ID_MAX),
+            where: z
+              .array(cond(depth - 1))
+              .max(6)
+              .optional(),
+          }),
+          z.object({ op: z.enum(['+', '-', '*']), a: value(depth - 1), b: value(depth - 1) }),
+        ]),
+  );
+const cond = (depth: number): z.ZodType<Cond> =>
+  z.object({ a: value(depth), cmp: z.enum(['<', '<=', '=', '>=', '>']), b: value(depth) });
+const handRule = cited({
+  id: text(ID_MAX),
+  for: z.enum(['hand', 'seat', 'side']),
+  when: z.array(cond(VALUE_DEPTH)).max(6),
+  give: z
+    .array(
+      z.object({
+        to: z.union([
+          z.literal('self'),
+          z.literal('other'),
+          z.object({ pick: text(ID_MAX) }),
+          z.object({ otherThan: text(ID_MAX) }),
+        ]),
+        points: value(VALUE_DEPTH),
+      }),
+    )
+    .max(4),
+  counters: z.array(z.object({ id: text(ID_MAX), add: value(VALUE_DEPTH) })).max(4),
+}).refine(wholeSource, halfGiven);
+
 const SHAPES = {
   setup: z.object({
     counts: counts.min(1),
@@ -85,8 +147,13 @@ const SHAPES = {
       target: z.number().nullable(),
       rounds: int(CARD_BOUNDS.roundsMin).nullable(),
       direction,
+      targetByCount: z
+        .array(z.object({ players: int(1), target: int(1) }))
+        .max(CARD_BOUNDS.countsMax)
+        .nullable(),
       start: z.number(),
       negatives: z.boolean(),
+      tokens: z.literal('heart').nullable(),
       source,
     }),
     z.object({
@@ -98,6 +165,10 @@ const SHAPES = {
             id: text(ID_MAX),
             label: text(LABEL_MAX),
             rate: z.object({ count: int(CARD_BOUNDS.rateCountMin), points: int(CARD_BOUNDS.ratePointsMin) }).nullable(),
+            held: int(1).nullable(),
+          }).refine((c) => c.rate === null || c.held === null, {
+            message: 'a box is a rate or held, not both',
+            path: ['held'],
           }),
         )
         .min(1)
@@ -107,12 +178,57 @@ const SHAPES = {
       type: z.literal('teams'),
       target: z.number().nullable(),
       turnSeconds: int(CARD_BOUNDS.turnSecondsMin).nullable(),
+      unit: z.enum(['points', 'cards']),
+      turns: int(1),
+      turnsLabel: text(40),
+      kinds: z.array(pointKind).min(1).max(12),
+      names: z.tuple([text(40), text(40)]).nullable(),
+      bands: z.array(band).max(12).nullable(),
+      twoPlayer: z
+        .object({
+          kinds: z.array(pointKind).min(1).max(12),
+          turnsLabel: text(40),
+          bands: z.array(band).max(12).nullable(),
+        })
+        .nullable(),
+      source,
+    }),
+    z
+      .object({
+        type: z.literal('categories'),
+        categories: z.array(text(40)).min(2).max(8),
+        minPlayers: int(1),
+        maxPlayers: int(1).max(CARD_BOUNDS.countsMax),
+        source,
+      })
+      .refine((c) => c.maxPlayers >= c.minPlayers, 'at most as few as at least'),
+    z.object({
+      type: z.literal('hands'),
+      sides: z.tuple([text(40), text(40)]),
+      seats: z
+        .tuple([
+          z.array(int(1).max(CARD_BOUNDS.countsMax)).max(CARD_BOUNDS.countsMax),
+          z.array(int(1).max(CARD_BOUNDS.countsMax)).max(CARD_BOUNDS.countsMax),
+        ])
+        .nullable(),
+      inputs: z.array(handInput).max(8),
+      rules: z.array(handRule).min(1).max(20),
+      counters: z
+        .array(
+          z.object({ id: text(ID_MAX), label: text(LABEL_MAX), at: int(2), points: int(CARD_BOUNDS.ratePointsMin) }),
+        )
+        .max(4),
+      target: z.number().nullable(),
+      rounds: int(CARD_BOUNDS.roundsMin).nullable(),
+      direction,
       source,
     }),
     z.object({ type: z.literal('none'), why: text(TEXT_MAX), source: source.nullable() }),
     z.object({ type: z.literal('needs-custom'), reason: text(TEXT_MAX), source: source.nullable() }),
   ]),
 } as const;
+
+type PointKindWords = { label: string; note: string };
 
 /** Every piece of a card's own words, which a visitor's page draws as text. */
 function wordsOf(kind: keyof typeof SHAPES, card: Record<string, unknown>): [string, string][] {
@@ -124,6 +240,39 @@ function wordsOf(kind: keyof typeof SHAPES, card: Record<string, unknown>): [str
   if (kind === 'scoring') return (card.rules as { text: string }[]).map((r) => ['a rule', r.text]);
   if (kind === 'howto') return (card.lines as { text: string }[]).map((l) => ['a line', l.text]);
   if (card.type === 'sheet') return (card.categories as { label: string }[]).map((c) => ['a category', c.label]);
+  if (card.type === 'teams') {
+    const two = card.twoPlayer as {
+      kinds: PointKindWords[];
+      turnsLabel: string;
+      bands: { name: string }[] | null;
+    } | null;
+    return [
+      ['the turns label', card.turnsLabel as string],
+      ...(card.kinds as PointKindWords[]).flatMap((k): [string, string][] => [
+        ['a kind of point', k.label],
+        ['its note', k.note],
+      ]),
+      ...((card.names as string[] | null) ?? []).map((n): [string, string] => ['a team name', n]),
+      ...((card.bands as { name: string }[] | null) ?? []).map((b): [string, string] => ['a rating', b.name]),
+      ...(two
+        ? [
+            ['the two-player turns label', two.turnsLabel] as [string, string],
+            ...two.kinds.flatMap((k): [string, string][] => [
+              ['a kind of point', k.label],
+              ['its note', k.note],
+            ]),
+            ...(two.bands ?? []).map((b): [string, string] => ['a rating', b.name]),
+          ]
+        : []),
+    ];
+  }
+  if (card.type === 'categories') return (card.categories as string[]).map((c) => ['a category', c]);
+  if (card.type === 'hands')
+    return [
+      ...(card.sides as string[]).map((n): [string, string] => ['a side', n]),
+      ...(card.inputs as { label: string }[]).map((i): [string, string] => ['an input', i.label]),
+      ...(card.counters as { label: string }[]).map((c): [string, string] => ['a counter', c.label]),
+    ];
   if (card.type === 'none') return [['the reason', card.why as string]];
   if (card.type === 'needs-custom') return [['the reason', card.reason as string]];
   return [];

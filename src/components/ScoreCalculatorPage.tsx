@@ -1,6 +1,7 @@
 import { useParams } from 'react-router';
 import { isNote, isPlayable, ruleLinesOf, seatsOf, teamRulesOf } from '../data/gameCards';
 import { useGames } from '../context/useGames';
+import { usePadPlayers } from '../hooks/usePadPlayers';
 import {
   CARD_GAMES,
   CATEGORY_GAMES,
@@ -24,6 +25,7 @@ import CategoryPad from './CategoryPad';
 import CalculatorNote from './CalculatorNote';
 import ScoreboardPad from './ScoreboardPad';
 import SheetPad from './SheetPad';
+import HandsPad from './HandsPad';
 
 /** The game a pad scores, as the pads themselves know it, for a header with no answer to name it. */
 const OWN_PADS: Record<Exclude<ScorePad['kind'], 'rounds' | 'tokens' | 'teams' | 'categories' | 'campaign'>, string> = {
@@ -76,15 +78,6 @@ const padName = (pad: ScorePad) =>
 export default function ScoreCalculatorPage() {
   const { slug = '', part } = useParams<{ slug: string; part?: string }>();
   const games = useGames();
-  // Asked as PageFrame asks it, so a not-found page is never drawn in its frame.
-  if (!opensScorePad(slug, part, games)) {
-    return (
-      <NotFoundPage
-        title="No score calculator"
-        message="There's no score calculator for that game. Pick a game from the collection to see what it has."
-      />
-    );
-  }
   const game = findGame(games, slug);
   const sub = game?.subgames?.find((s) => s.slug === part);
   const pad = scorePadFor(slug, part);
@@ -94,7 +87,20 @@ export default function ScoreCalculatorPage() {
   const note = pad === undefined && isNote(cards?.calculator) ? cards.calculator : undefined;
   const seats = seatsOf(cards?.setup);
   const ruleLines = cards?.scoring ? ruleLinesOf(cards.scoring) : [];
+  const startCount = usePadPlayers(
+    slug,
+    stored?.type === 'categories' ? { min: stored.minPlayers, max: stored.maxPlayers } : seats,
+  );
 
+  // Asked as PageFrame asks it, so a not-found page is never drawn in its frame.
+  if (!opensScorePad(slug, part, games)) {
+    return (
+      <NotFoundPage
+        title="No score calculator"
+        message="There's no score calculator for that game. Pick a game from the collection to see what it has."
+      />
+    );
+  }
   return (
     <ScorePadFrame
       name={sub?.name ?? game?.name ?? (pad ? padName(pad) : '')}
@@ -102,13 +108,35 @@ export default function ScoreCalculatorPage() {
       loading={!game && games.collectionStatus === 'loading'}
     >
       {stored?.type === 'scoreboard' && (
-        <ScoreboardPad key={slug} slug={slug} rules={stored} seats={seats} ruleLines={ruleLines} />
+        <ScoreboardPad
+          key={slug}
+          slug={slug}
+          rules={stored}
+          seats={seats}
+          startCount={startCount}
+          ruleLines={ruleLines}
+        />
       )}
       {stored?.type === 'sheet' && (
         <SheetPad key={slug} slug={slug} rules={stored} seats={seats} ruleLines={ruleLines} />
       )}
       {stored?.type === 'teams' && (
         <TeamPad key={slug} game={slug} stored={teamRulesOf(stored, game?.name ?? slug, ruleLines)} />
+      )}
+      {stored?.type === 'hands' && <HandsPad key={slug} slug={slug} rules={stored} ruleLines={ruleLines} />}
+      {stored?.type === 'categories' && (
+        <CategoryPad
+          key={slug}
+          game={slug}
+          rules={{
+            name: game?.name ?? slug,
+            minPlayers: stored.minPlayers,
+            maxPlayers: stored.maxPlayers,
+            categories: stored.categories,
+            rules: () => ruleLines,
+          }}
+          startCount={startCount}
+        />
       )}
       {note && <CalculatorNote game={game?.name ?? slug} slug={slug} calculator={note} ruleLines={ruleLines} />}
       {pad?.kind === 'seven-wonders' && <SevenWondersPad />}
@@ -118,7 +146,7 @@ export default function ScoreCalculatorPage() {
           carry Golf's table (and save it as Hearts'). */}
       {pad?.kind === 'rounds' && <RoundScorePad key={pad.game} game={pad.game} />}
       {pad?.kind === 'tokens' && <TokenPad key={pad.game} game={pad.game} />}
-      {pad?.kind === 'categories' && <CategoryPad key={pad.game} game={pad.game} />}
+      {pad?.kind === 'categories' && <CategoryPad key={pad.game} game={pad.game} rules={CATEGORY_GAMES[pad.game]} />}
       {pad?.kind === 'campaign' && <CampaignSheetPad key={pad.game} game={pad.game} />}
       {pad?.kind === 'teams' && <TeamPad key={pad.game} game={pad.game} />}
     </ScorePadFrame>

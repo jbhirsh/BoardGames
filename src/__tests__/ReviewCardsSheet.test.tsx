@@ -61,6 +61,8 @@ const HOWTO = {
 };
 const BOARD = {
   type: 'scoreboard',
+  targetByCount: null,
+  tokens: null,
   target: 15,
   rounds: null,
   direction: 'high',
@@ -72,12 +74,26 @@ const SHEET = {
   type: 'sheet',
   direction: 'high',
   categories: [
-    { id: 'eggs', label: 'Eggs', rate: { count: 1, points: 1 }, ...SRC, page: 8 },
-    { id: 'tuck', label: 'Tucked cards', rate: { count: 1, points: 1 }, ...SRC, page: 8 },
-    { id: 'bonus', label: 'Bonus cards', rate: null, ...SRC, page: 9 },
+    { id: 'eggs', label: 'Eggs', rate: { count: 1, points: 1 }, held: null, ...SRC, page: 8 },
+    { id: 'tuck', label: 'Tucked cards', rate: { count: 1, points: 1 }, held: null, ...SRC, page: 8 },
+    { id: 'bonus', label: 'Bonus cards', rate: null, held: null, ...SRC, page: 9 },
   ],
 };
-const TEAMS = { type: 'teams', target: null, turnSeconds: 45, source: SRC };
+const TEAMS = {
+  type: 'teams',
+  unit: 'points',
+  turns: 3,
+  turnsLabel: 'Turns each',
+  kinds: [
+    { id: 'points', label: 'Points', note: '1 point each', points: 1, to: 'self', book: null, page: null, quote: null },
+  ],
+  names: null,
+  bands: null,
+  twoPlayer: null,
+  target: null,
+  turnSeconds: 45,
+  source: SRC,
+};
 const NONE = { type: 'none', why: 'A co-op: you win or lose together.', source: null };
 const CUSTOM = { type: 'needs-custom', reason: 'Scores multiply per color.', source: SRC };
 

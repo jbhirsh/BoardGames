@@ -72,6 +72,10 @@ export function partSummary(kind: CardKind, card: NonNullable<PartView['card']>)
       return 'Score sheet';
     case 'teams':
       return 'Two teams';
+    case 'categories':
+      return 'Categories to win';
+    case 'hands':
+      return 'Scored by the hand';
     case 'none':
       return 'No calculator';
     case 'needs-custom':
@@ -162,9 +166,11 @@ export function calculatorInputs(card: PlayableCalculator, seats?: { min: number
       given(
         card.rounds !== null
           ? `Ends after ${plural(card.rounds, 'round')}`
-          : card.target !== null
-            ? `Ends at ${card.target}`
-            : 'Has no end of its own',
+          : card.targetByCount !== null
+            ? `Ends at ${card.targetByCount.map((t) => `${t.target} with ${plural(t.players, 'player')}`).join(', ')}`
+            : card.target !== null
+              ? `Ends at ${card.target}`
+              : 'Has no end of its own',
         page,
         quote,
       ),
@@ -176,12 +182,29 @@ export function calculatorInputs(card: PlayableCalculator, seats?: { min: number
       typed('Each player’s score, every round'),
     ];
   }
+  if (card.type === 'categories')
+    return [
+      given(`Win by one card from each of ${card.categories.join(', ')}`, card.source.page, card.source.quote),
+      given(`${card.minPlayers} to ${card.maxPlayers} players`, card.source.page, card.source.quote),
+      typed('Players’ names'),
+      typed('The categories each player has won a card from'),
+    ];
+  if (card.type === 'hands')
+    return [
+      ...card.inputs.map((i) => typed(i.label)),
+      ...card.rules.map((r) => given(`Rule ${r.id}`, r.page, r.quote, r.quote === null ? 'The pad’s own' : null)),
+      ...card.counters.map((c) => given(`${c.label}: at ${c.at}, ${c.points} points`, null, null)),
+      players,
+      typed('Players’ names'),
+    ];
   if (card.type === 'sheet')
     return [
       ...card.categories.map((c): CalcInput =>
         c.rate
           ? given(c.label, c.page, c.quote, rateNote({ ...c, rate: c.rate }))
-          : { text: c.label, fromRules: false, note: TYPED, page: c.page, quote: c.quote },
+          : c.held !== null
+            ? given(c.label, c.page, c.quote, `${c.held} ${c.held === 1 ? 'pt' : 'pts'} to the player who holds it`)
+            : { text: c.label, fromRules: false, note: TYPED, page: c.page, quote: c.quote },
       ),
       given(card.direction === 'low' ? 'The lowest total wins' : 'The highest total wins', null, null),
       players,
@@ -197,6 +220,9 @@ export function calculatorInputs(card: PlayableCalculator, seats?: { min: number
           quote: null,
         }
       : given(`A turn lasts ${plural(card.turnSeconds, 'second')}`, card.source.page, card.source.quote),
+    ...card.kinds.map((k) =>
+      k.page === null ? typed(`${k.label}: ${k.note}`) : given(`${k.label}: ${k.note}`, k.page, k.quote),
+    ),
     typed('Teams’ names'),
     typed('Points each turn'),
   ];

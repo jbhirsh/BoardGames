@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import CategoryPad from '../components/CategoryPad';
+import { CATEGORY_GAMES } from '../data/scoreCalculators';
 import { TEAM_TEXT } from '../components/timerClasses';
 import { removeLast } from './helpers/removeLast';
 
@@ -11,10 +12,10 @@ const ask = vi.hoisted(() => vi.fn());
 vi.mock('../components/ConfirmSheet', () => ({ useConfirm: () => ({ ask, dialog: null }) }));
 
 const KEY = 'gameroom:score:analyze-me';
-const mount = () =>
+const mount = (startCount = 3) =>
   render(
     <MemoryRouter>
-      <CategoryPad game="analyze-me" />
+      <CategoryPad game="analyze-me" rules={CATEGORY_GAMES['analyze-me']} startCount={startCount} />
     </MemoryRouter>,
   );
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));

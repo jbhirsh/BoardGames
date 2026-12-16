@@ -114,6 +114,8 @@ export const HOWTO = {
 export const SCOREBOARD = {
   type: 'scoreboard',
   target: 50,
+  targetByCount: null,
+  tokens: null,
   rounds: null,
   direction: 'high',
   start: 0,
@@ -125,17 +127,93 @@ export const SHEET = {
   type: 'sheet',
   direction: 'high',
   categories: [
-    { id: 'c1', label: 'Eggs', rate: null, ...source(8, 'Score one point for each egg.') },
+    { id: 'c1', label: 'Eggs', rate: null, held: null, ...source(8, 'Score one point for each egg.') },
     {
       id: 'c2',
       label: 'Unused food',
       rate: { count: 2, points: 1 },
+      held: null,
       ...source(8, 'One point for every two unused food.'),
     },
   ],
 };
 
-export const TEAMS = { type: 'teams', target: 30, turnSeconds: 45, source: source(4, 'The first team to 30 wins.') };
+export const TEAMS = {
+  type: 'teams',
+  target: 30,
+  turnSeconds: 45,
+  unit: 'points',
+  turns: 3,
+  turnsLabel: 'Turns each',
+  kinds: [
+    { id: 'points', label: 'Points', note: '1 point each', points: 1, to: 'self', book: null, page: null, quote: null },
+  ],
+  names: null,
+  bands: null,
+  twoPlayer: null,
+  source: source(4, 'The first team to 30 wins.'),
+};
+
+/** Love Letter's way: the target follows the players, kept as hearts. */
+export const HEARTS = {
+  ...SCOREBOARD,
+  target: null,
+  targetByCount: [2, 3, 4].map((players) => ({ players, target: 7 - players })),
+  tokens: 'heart',
+};
+
+/** A sheet with a box one player holds at a time (Catan's Longest Road). */
+export const HELD = {
+  type: 'sheet',
+  direction: 'high',
+  categories: [
+    { id: 'c1', label: 'Towns', rate: null, held: null, ...source(8, 'Score one point for each town.') },
+    { id: 'c2', label: 'Longest Road', rate: null, held: 2, ...source(8, 'The longest road scores two points.') },
+  ],
+};
+
+/** Analyze Me's way: one card from each category wins. */
+export const CATEGORIES = {
+  type: 'categories',
+  categories: ['Play', 'Work', 'Social', 'Private'],
+  minPlayers: 3,
+  maxPlayers: 8,
+  source: source(2, 'Win one card from each category.'),
+};
+
+/** Euchre's way: a hand at a time, who chose trump and the tricks they took. */
+export const HANDS = {
+  type: 'hands',
+  sides: ['Team 1', 'Team 2'],
+  seats: null,
+  inputs: [
+    { id: 'makers', kind: 'pick', label: 'Who chose trump?', per: 'hand', min: 0, max: 1 },
+    { id: 'tricks', kind: 'number', label: 'Tricks they took', per: 'hand', min: 0, max: 5 },
+  ],
+  rules: [
+    {
+      id: 'euchred',
+      for: 'hand',
+      when: [{ a: { in: 'tricks' }, cmp: '<', b: 3 }],
+      give: [{ to: { otherThan: 'makers' }, points: 2 }],
+      counters: [],
+      ...{ book: null, page: null, quote: null },
+    },
+    {
+      id: 'made',
+      for: 'hand',
+      when: [],
+      give: [{ to: { pick: 'makers' }, points: 1 }],
+      counters: [],
+      ...{ book: null, page: null, quote: null },
+    },
+  ],
+  counters: [],
+  target: 10,
+  rounds: null,
+  direction: 'high',
+  source: source(3, 'The first team to 10 points wins.'),
+};
 
 export const NONE = {
   type: 'none',

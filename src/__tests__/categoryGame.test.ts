@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
+import { CATEGORY_GAMES } from '../data/scoreCalculators';
 import { categoriesWon, categoryStanding, isCategoryTable } from '../utils/categoryGame';
 
 const row = fc.array(fc.boolean(), { minLength: 4, maxLength: 4 });
@@ -65,19 +66,19 @@ describe('the saved table', () => {
   it('takes what the pad writes, 3 to 8 players with a flag a category', () => {
     fc.assert(
       fc.property(table, (won) => {
-        expect(isCategoryTable('analyze-me', won)).toBe(true);
+        expect(isCategoryTable(CATEGORY_GAMES['analyze-me'], won)).toBe(true);
       }),
     );
   });
 
   it('refuses the wrong number of players, the wrong number of categories and anything that is not flags', () => {
     const four = [false, false, false, false];
-    expect(isCategoryTable('analyze-me', [four, four])).toBe(false);
-    expect(isCategoryTable('analyze-me', Array<boolean[]>(9).fill(four))).toBe(false);
-    expect(isCategoryTable('analyze-me', [four, four, [false, false, false]])).toBe(false);
-    expect(isCategoryTable('analyze-me', [four, four, [0, 1, 0, 1]])).toBe(false);
-    expect(isCategoryTable('analyze-me', [four, four, [false, 'x', false, false]])).toBe(false);
-    expect(isCategoryTable('analyze-me', [four, four, 'nope'])).toBe(false);
-    expect(isCategoryTable('analyze-me', null)).toBe(false);
+    expect(isCategoryTable(CATEGORY_GAMES['analyze-me'], [four, four])).toBe(false);
+    expect(isCategoryTable(CATEGORY_GAMES['analyze-me'], Array<boolean[]>(9).fill(four))).toBe(false);
+    expect(isCategoryTable(CATEGORY_GAMES['analyze-me'], [four, four, [false, false, false]])).toBe(false);
+    expect(isCategoryTable(CATEGORY_GAMES['analyze-me'], [four, four, [0, 1, 0, 1]])).toBe(false);
+    expect(isCategoryTable(CATEGORY_GAMES['analyze-me'], [four, four, [false, 'x', false, false]])).toBe(false);
+    expect(isCategoryTable(CATEGORY_GAMES['analyze-me'], [four, four, 'nope'])).toBe(false);
+    expect(isCategoryTable(CATEGORY_GAMES['analyze-me'], null)).toBe(false);
   });
 });

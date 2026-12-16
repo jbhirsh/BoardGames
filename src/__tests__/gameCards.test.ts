@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { EUCHRE, SPADES } from './helpers/handCards';
 import { describe, expect, it } from 'vitest';
 import {
   CARD_BOUNDS,
@@ -9,6 +10,7 @@ import {
   ruleLinesOf,
   howtoLinesOf,
   seatsOf,
+  teamRulesOf,
   setupCardOf,
   type HowtoJson,
   type ScoringJson,
@@ -93,6 +95,8 @@ describe('reading the stored cards', () => {
         kind: 'calculator',
         body: JSON.stringify({
           type: 'scoreboard',
+          targetByCount: null,
+          tokens: null,
           target: 15,
           rounds: null,
           direction: 'high',
@@ -231,5 +235,68 @@ describe('the How to play card', () => {
   it('is one of the cards the games answer carries', () => {
     const cards = readCards([{ gameId: 'g', kind: 'howto', body: JSON.stringify(HOWTO) }]);
     expect(cards.get('g')?.howto).toEqual(HOWTO);
+  });
+});
+
+describe('teamRulesOf', () => {
+  const kind = {
+    id: 'guessed',
+    label: 'Guessed',
+    note: '1 point each',
+    points: 1,
+    to: 'self' as const,
+    book: null,
+    page: null,
+    quote: null,
+  };
+  const teams = {
+    type: 'teams' as const,
+    target: null,
+    turnSeconds: 90,
+    unit: 'cards' as const,
+    turns: 2,
+    turnsLabel: 'Rounds',
+    kinds: [kind],
+    names: null,
+    bands: null,
+    twoPlayer: null,
+    source: SRC,
+  };
+  it('reads the card as it is: unit, turns, kinds and the timer', () => {
+    expect(teamRulesOf(teams, 'Taboo', [])).toEqual({
+      name: 'Taboo',
+      unit: 'cards',
+      seconds: 90,
+      turns: 2,
+      turnsLabel: 'Rounds',
+      kinds: [kind],
+      rules: [],
+    });
+    expect(teamRulesOf({ ...teams, turnSeconds: null }, 'Taboo', []).seconds).toBe(60);
+  });
+  it('carries the team names, ratings and two-player way where the card has them', () => {
+    const lines = [{ text: 'Most wins' }];
+    const got = teamRulesOf(
+      {
+        ...teams,
+        names: ['Glad', 'Mad'],
+        bands: [{ from: 0, name: 'Bad' }],
+        twoPlayer: { kinds: [kind], turnsLabel: 'Turns as Poet', bands: null },
+      },
+      'Poetry',
+      lines,
+    );
+    expect(got.teamNames).toEqual(['Glad', 'Mad']);
+    expect(got.bands).toEqual([{ from: 0, name: 'Bad' }]);
+    expect(got.twoPlayer).toEqual({ kinds: [kind], turnsLabel: 'Turns as Poet', rules: lines });
+  });
+});
+
+describe('a hands card from stored text', () => {
+  it('reads Euchre’s and Spades’ cards, with conditions of their own', () => {
+    for (const card of [EUCHRE, SPADES]) {
+      const read = readCards([{ gameId: 'g', kind: 'calculator', body: JSON.stringify(card) }]);
+      expect(read.get('g')?.calculator).toEqual(card);
+    }
   });
 });
