@@ -51,11 +51,15 @@ const all = (calculator: object, status: 'draft' | 'approved' = 'draft') => [
   owner('calculator', status, calculator),
 ];
 
-function review(cards: OwnerCard[], unsourced: { kind: string; text: string; reason: string }[] = []) {
+function review(
+  cards: OwnerCard[],
+  unsourced: { kind: string; text: string; reason: string }[] = [],
+  gameId = 'azul-test',
+) {
   render(
     <MemoryRouter>
       <ReviewCardsSheet
-        gameId="azul-test"
+        gameId={gameId}
         name="Azul"
         cards={cards}
         unsourced={unsourced}
@@ -245,5 +249,32 @@ describe('the pickers the parts have in the app', () => {
     fireEvent.click(within(rules).getByRole('button', { name: 'Add player' }));
     fireEvent.click(within(rules).getByRole('button', { name: 'Start' }));
     expect(within(rules).getByText(/scoring starts here/)).toBeVisible();
+  });
+});
+
+describe('a part the game already has in code', () => {
+  it('shows the code setup read-only, with no draft to go with it', () => {
+    const sheet = review([], [], 'azul');
+    expect(within(part(sheet, 'Setup')).getByText('Written in code')).toBeInTheDocument();
+    open(sheet, 'Setup');
+    expect(within(sheet).getByText('Written in code. This is what visitors see.')).toBeInTheDocument();
+    expect(within(part(sheet, 'Setup')).getAllByRole('listitem').length).toBeGreaterThan(3);
+    expect(within(part(sheet, 'Setup')).queryByRole('button', { name: /Approve/ })).toBeNull();
+  });
+
+  it('links a code pad, and keeps a draft below it that cannot be approved', () => {
+    const sheet = review([owner('scoring', 'draft', SCORING)], [], 'love-letter');
+    open(sheet, 'Scoring Rules');
+    const rules = part(sheet, 'Scoring Rules');
+    expect(within(rules).getByRole('link', { name: 'Open the live pad' })).toHaveAttribute(
+      'href',
+      '/score/love-letter',
+    );
+    expect(within(rules).getByText(/already has its Scoring Rules written in code/)).toBeInTheDocument();
+  });
+
+  it('leaves a part with no code and no card closed and empty', () => {
+    const sheet = review([owner('setup', 'draft', SETUP)], [], 'azul-test');
+    expect(within(part(sheet, 'Scoring Rules')).getByRole('button')).toBeDisabled();
   });
 });

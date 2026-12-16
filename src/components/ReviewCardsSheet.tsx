@@ -7,7 +7,10 @@ import {
   type ScoringJson,
   type SetupCardJson,
 } from '../data/gameCards';
+import { Link } from 'react-router';
 import { codeHasPart } from '../data/codeCards';
+import { scorePadPath } from '../data/scoreCalculators';
+import { setupCardFor } from '../data/setup';
 import { useConfirm } from './ConfirmSheet';
 import { calculatorInputs, PART_NAMES, partStatus, type PartStatus } from '../utils/cardsRow';
 import CalculatorNote from './CalculatorNote';
@@ -160,6 +163,53 @@ function ScoringBody({ card }: { card: ScoringJson }) {
           </li>
         ))}
       </ul>
+    </>
+  );
+}
+
+const IN_CODE = 'Written in code. This is what visitors see.';
+
+/**
+ * A part the game already has in code, read-only: its setup lines (the
+ * card's first player count), or a link to its live pad for the Scoring
+ * Rules and calculator. Code wins over a database card, so this is what
+ * visitors see whatever the draft below says.
+ */
+function CodeBody({ gameId, kind }: { gameId: string; kind: CardKind }) {
+  const card = kind === 'setup' ? setupCardFor(gameId) : undefined;
+  const players = card?.counts[0];
+  const pad = scorePadPath(gameId);
+  return (
+    <>
+      <p className="px-4 py-3 text-[12px] leading-4 text-text2">{IN_CODE}</p>
+      {card && players !== undefined && (
+        <ul>
+          {card.lines(players, false).map((l) => (
+            <li key={l.id} className={lineClass}>
+              <span className="min-w-0 flex-1">
+                {l.text.map((t, i) =>
+                  typeof t === 'string' ? (
+                    t
+                  ) : (
+                    <b key={i} className="font-semibold text-blue">
+                      {'n' in t ? t.n : t.pick}
+                    </b>
+                  ),
+                )}
+                {card.counts.length > 1 && <span className={noteClass}>{players} players</span>}
+              </span>
+              {l.page !== undefined && <Chip page={l.page} />}
+            </li>
+          ))}
+        </ul>
+      )}
+      {kind !== 'setup' && pad && (
+        <div className="border-t border-border px-4 py-3 text-[14px] leading-5">
+          <Link to={pad} className="font-semibold text-blue">
+            Open the live pad
+          </Link>
+        </div>
+      )}
     </>
   );
 }
@@ -347,15 +397,18 @@ export default function ReviewCardsSheet({
             const part = byKind.get(kind);
             const left = unsourced.filter((u) => u.kind === kind);
             const panel = `${id}-${kind}`;
-            const status = partStatus(kind, part, left.length);
-            const unfolded = open === kind && part !== undefined;
+            const inCode = codeHasPart(gameId, kind);
+            const status: PartStatus = inCode
+              ? { tone: 'ok', mark: 'check', text: 'Written in code' }
+              : partStatus(kind, part, left.length);
+            const unfolded = open === kind && (part !== undefined || inCode);
             return (
               <section key={kind} aria-label={PART_NAMES[kind]}>
                 <button
                   type="button"
                   aria-expanded={unfolded}
                   aria-controls={panel}
-                  disabled={part === undefined}
+                  disabled={part === undefined && !inCode}
                   onClick={() => setOpen(unfolded ? null : kind)}
                   className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 px-4 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue disabled:cursor-default"
                 >
@@ -365,10 +418,16 @@ export default function ReviewCardsSheet({
                       {status.text}
                     </StatusLine>
                   </span>
-                  {part && <ChevronIcon open={unfolded} />}
+                  {(part || inCode) && <ChevronIcon open={unfolded} />}
                 </button>
+                {inCode && !part && (
+                  <div id={panel} hidden={!unfolded}>
+                    <CodeBody gameId={gameId} kind={kind} />
+                  </div>
+                )}
                 {part && (
                   <div id={panel} hidden={!unfolded}>
+                    {inCode && <CodeBody gameId={gameId} kind={kind} />}
                     {body(kind, part)}
                     {left.length > 0 && (
                       <div className="border-t border-border px-4 py-3">
