@@ -110,7 +110,7 @@ export default function ToolIdeas({ gameId, name, note, onCount }: Props) {
       <h4 ref={headRef} className={ideasHeadClass} tabIndex={-1}>
         Ideas for tools
       </h4>
-      {ideas === null && <p className={ideasIntroClass}>Looking for ideas…</p>}
+      {ideas === null && <p className={ideasIntroClass}>Loading…</p>}
       {ideas !== null && ideas.length === 0 && !error && <p className={ideasIntroClass}>{nothing(note)}</p>}
       {error && <Notice tone="error">{error}</Notice>}
       {ideas !== null && ideas.length > 0 && (
