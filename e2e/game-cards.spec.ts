@@ -128,6 +128,55 @@ test('the review sheet approves one part on its own, then the rest with Approve 
   await expect(sheet(page).getByRole('button', { name: 'Review', exact: true })).toBeVisible();
 });
 
+test('the review sheet edits the rules: change one, add one, drag them into order, and Done saves the draft', async ({
+  page,
+}) => {
+  const stored = { cards: threeParts(SCOREBOARD, 'draft') };
+  await open(page, stored);
+  await stubOperation(page, 'SaveGameCard', ({ kind, body, approve }) => {
+    const saved = owned(kind as 'setup', JSON.parse(String(body)), approve ? 'approved' : 'draft');
+    stored.cards = stored.cards.map((c) => (c.kind === kind ? saved : c));
+    return { saveGameCard: saved };
+  });
+  await sheet(page).getByRole('button', { name: 'Review', exact: true }).click();
+  await review(page)
+    .getByRole('button', { name: /^Scoring Rules/ })
+    .click();
+  await review(page).getByRole('button', { name: 'Edit cards' }).click();
+  await expect(review(page).getByRole('button', { name: 'Done editing' })).toHaveAttribute('aria-pressed', 'true');
+
+  await review(page).getByRole('textbox', { name: 'Rule 1' }).fill('Hold a continent: **4** points a turn');
+  await review(page).getByRole('button', { name: 'Add rule' }).click();
+  await expect(review(page).getByRole('textbox', { name: 'Rule 3' })).toBeFocused();
+  await page.keyboard.type('A fort is worth **1** point.');
+
+  // Drag the new rule, by its handle, above the first.
+  const from = (await review(page).getByRole('button', { name: 'Move Rule 3' }).boundingBox())!;
+  const to = (await review(page).getByRole('textbox', { name: 'Rule 1' }).boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2, to.y - 4, { steps: 8 });
+  await page.mouse.up();
+  await expect(review(page).getByRole('textbox', { name: 'Rule 1' })).toHaveValue('A fort is worth **1** point.');
+
+  const saving = nextOperation(page, 'SaveGameCard');
+  await review(page).getByRole('button', { name: 'Done editing' }).click();
+  expect(await saving).toMatchObject({ id: ID, kind: 'scoring', approve: false });
+  const { rules } = JSON.parse(stored.cards[1]!.body) as {
+    rules: { text: string; book: number | null; page: number | null; quote: string | null }[];
+  };
+  expect(rules.map((r) => r.text)).toEqual([
+    'A fort is worth **1** point.',
+    'Hold a continent: **4** points a turn',
+    'The game ends when a player holds every territory',
+  ]);
+  expect([rules[0]!.book, rules[0]!.page, rules[0]!.quote]).toEqual([null, null, null]);
+  await expect(review(page).getByText('Saved Scoring Rules.')).toBeVisible();
+  // The rule the owner wrote has no page chip; the ones from the rulebook keep theirs.
+  await expect(review(page).getByText('A fort is worth 1 point.')).toBeVisible();
+  await expect(review(page).getByText('p.5')).toHaveCount(1);
+});
+
 test('the review sheet says why when Approve is refused, and keeps the part a draft', async ({ page }) => {
   await open(page, { cards: threeParts(SCOREBOARD, 'draft') });
   await stubOperation(page, 'SaveGameCard', () =>
