@@ -142,8 +142,11 @@ test('the review sheet edits the rules: change one, add one, drag them into orde
   await review(page)
     .getByRole('button', { name: /^Scoring Rules/ })
     .click();
-  await review(page).getByRole('button', { name: 'Edit cards' }).click();
-  await expect(review(page).getByRole('button', { name: 'Done editing' })).toHaveAttribute('aria-pressed', 'true');
+  await review(page).getByRole('button', { name: 'Edit Scoring Rules' }).click();
+  await expect(review(page).getByRole('button', { name: 'Done editing Scoring Rules' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
 
   await review(page).getByRole('textbox', { name: 'Rule 1' }).fill('Hold a continent: **4** points a turn');
   await review(page).getByRole('button', { name: 'Add rule' }).click();
@@ -160,7 +163,7 @@ test('the review sheet edits the rules: change one, add one, drag them into orde
   await expect(review(page).getByRole('textbox', { name: 'Rule 1' })).toHaveValue('A fort is worth **1** point.');
 
   const saving = nextOperation(page, 'SaveGameCard');
-  await review(page).getByRole('button', { name: 'Done editing' }).click();
+  await review(page).getByRole('button', { name: 'Done editing Scoring Rules' }).click();
   expect(await saving).toMatchObject({ id: ID, kind: 'scoring', approve: false });
   const { rules } = JSON.parse(stored.cards[1]!.body) as {
     rules: { text: string; book: number | null; page: number | null; quote: string | null }[];

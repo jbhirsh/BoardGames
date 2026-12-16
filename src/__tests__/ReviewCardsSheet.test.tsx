@@ -82,7 +82,7 @@ function review(
 }
 const part = (sheet: HTMLElement, name: string) => within(sheet).getByRole('region', { name });
 const open = (sheet: HTMLElement, name: string) =>
-  fireEvent.click(within(part(sheet, name)).getByRole('button', { name: new RegExp(name) }));
+  fireEvent.click(within(part(sheet, name)).getByRole('button', { name: new RegExp(`^${name}`) }));
 
 describe('what each part says under its name', () => {
   it('says the setup and the rules were written, with every quote found', () => {
@@ -292,6 +292,53 @@ describe('the rulebook quote under each line', () => {
       expect(quote.tagName).toBe('Q');
       expect(quote).toHaveClass('italic');
     }
+  });
+});
+
+describe('a line that is the rulebook\u2019s own sentence', () => {
+  const SAME = {
+    counts: [2],
+    levels: false,
+    lines: [
+      {
+        id: 'a',
+        text: ['Each player takes ', { n: '4' }, ' discs.'],
+        counts: null,
+        level: null,
+        starts: false,
+        book: 1,
+        page: 3,
+        quote: '\u201CEach player takes 4 discs.\u201D',
+      },
+    ],
+  };
+  it('says Direct quote instead of printing the sentence twice', () => {
+    const sheet = review([owner('setup', 'draft', SAME)]);
+    open(sheet, 'Setup');
+    expect(within(part(sheet, 'Setup')).getByText('Direct quote')).toBeInTheDocument();
+    expect(within(part(sheet, 'Setup')).queryByText(/\u201C/)).toBeNull();
+  });
+  it('prints the full sentence a paraphrase comes from', () => {
+    const sheet = review([owner('scoring', 'draft', SCORING)]);
+    open(sheet, 'Scoring Rules');
+    expect(within(part(sheet, 'Scoring Rules')).queryByText('Direct quote')).toBeNull();
+    expect(within(part(sheet, 'Scoring Rules')).getByText(SRC.quote)).toBeInTheDocument();
+  });
+});
+
+describe('Regenerate on a part\u2019s own row', () => {
+  it('asks first, then drafts just that part again', () => {
+    const onGenerate = vi.fn();
+    review([owner('setup', 'draft', SETUP), owner('scoring', 'approved', SCORING)], [], 'azul-test', { onGenerate });
+    fireEvent.click(screen.getByRole('button', { name: 'Regenerate Setup' }));
+    expect(onGenerate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Regenerate' }));
+    expect(onGenerate).toHaveBeenCalledWith('setup');
+  });
+  it('is offered for a draft only, never for an approved part', () => {
+    review([owner('setup', 'approved', SETUP), owner('scoring', 'draft', SCORING)]);
+    expect(screen.queryByRole('button', { name: 'Regenerate Setup' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Regenerate Scoring Rules' })).toBeInTheDocument();
   });
 });
 

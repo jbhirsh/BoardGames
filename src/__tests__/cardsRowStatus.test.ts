@@ -92,12 +92,17 @@ describe('partStatus', () => {
     ).toEqual({ tone: 'plain', mark: 'diamond', text: 'Needs a custom calculator' });
   });
 
-  it('says a calculator that is a note is not a failure', () => {
+  it('marks a calculator that is a note like any part: amber dot as a draft, green check once approved', () => {
     const none: CalculatorJson = { type: 'none', why: 'A co-op.', source: null };
-    expect(partStatus('calculator', part('calculator', 'draft', none), 0)).toMatchObject({
-      tone: 'plain',
-      mark: null,
+    expect(partStatus('calculator', part('calculator', 'draft', none), 0)).toEqual({
+      tone: 'warn',
+      mark: 'dot',
       text: 'Draft: No calculator',
+    });
+    expect(partStatus('calculator', part('calculator', 'approved', none), 0)).toEqual({
+      tone: 'ok',
+      mark: 'check',
+      text: 'Approved: No calculator',
     });
   });
 });

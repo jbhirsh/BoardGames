@@ -145,14 +145,14 @@ export default function CardsRow({ target }: { target: EditTarget }) {
           >
             {bigSpinner}
           </button>
-        ) : missing.length > 0 ? (
+        ) : parts.length === 0 ? (
           <button
             type="button"
             className={pillClass}
             aria-label="Generate setup and score"
             onClick={(e) => {
               e.stopPropagation();
-              void run(state === 'none' ? undefined : missing);
+              void run();
             }}
           >
             {sparkle}

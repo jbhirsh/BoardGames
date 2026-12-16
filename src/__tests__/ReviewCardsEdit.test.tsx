@@ -69,8 +69,8 @@ function review(setup: 'draft' | 'approved' = 'draft') {
 }
 const part = (sheet: HTMLElement, name: string) => within(sheet).getByRole('region', { name });
 const unfold = (sheet: HTMLElement, name: string) =>
-  fireEvent.click(within(part(sheet, name)).getByRole('button', { name: new RegExp(name) }));
-const edit = () => fireEvent.click(screen.getByRole('button', { name: 'Edit cards' }));
+  fireEvent.click(within(part(sheet, name)).getByRole('button', { name: new RegExp(`^${name}`) }));
+const edit = (kind = 'Setup') => fireEvent.click(screen.getByRole('button', { name: `Edit ${kind}` }));
 const type = (name: string, text: string) =>
   fireEvent.change(screen.getByRole('textbox', { name }), { target: { value: text } });
 const saved = (kind: CardKind, body: object) => ({ ok: true, data: owner(kind, 'draft', body) });
@@ -83,23 +83,24 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('edit mode', () => {
-  it('turns the lines into text areas, and Done editing with nothing changed saves nothing', () => {
+  it('turns the lines into text areas, and View with nothing changed saves nothing', () => {
     const sheet = review();
-    expect(screen.getByRole('button', { name: 'Edit cards' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Edit Setup' })).toHaveAttribute('aria-pressed', 'false');
     unfold(sheet, 'Setup');
     expect(screen.queryByRole('textbox')).toBeNull();
     edit();
     expect(screen.getByRole('textbox', { name: 'Step 1' })).toHaveValue('Deal {5} tiles.');
     expect(screen.getByText('For 2 players')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Done editing' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Done editing Setup' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Done editing' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done editing Setup' }));
     expect(api.saveCard).not.toHaveBeenCalled();
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
-  it('opens the first part when none is open, and has no editor for the calculator', () => {
+  it('opens the part being edited, and gives the calculator no pencil', () => {
     review();
+    expect(screen.queryByRole('button', { name: 'Edit Score Calculator' })).toBeNull();
     edit();
     expect(screen.getByRole('textbox', { name: 'Step 2' })).toBeVisible();
     expect(screen.queryByRole('textbox', { name: 'Rule 1' })).toBeNull();
@@ -110,7 +111,7 @@ describe('edit mode', () => {
     edit();
     type('Step 1', 'Deal {6} tiles.');
     api.saveCard.mockResolvedValue(saved('setup', SETUP));
-    fireEvent.click(screen.getByRole('button', { name: 'Done editing' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done editing Setup' }));
     await waitFor(() => expect(api.saveCard).toHaveBeenCalledTimes(1));
     expect(api.saveCard).toHaveBeenCalledWith('azul-test', 'setup', expect.any(String), false);
     expect(sent().lines[0]).toEqual({ ...SETUP.lines[0], text: ['Deal ', { n: '6' }, ' tiles.'] });
@@ -132,7 +133,7 @@ describe('edit mode', () => {
   it('adds a rule with no source, deletes one, and saves the rest in order', async () => {
     const sheet = review();
     unfold(sheet, 'Scoring Rules');
-    edit();
+    edit('Scoring Rules');
     fireEvent.click(screen.getByRole('button', { name: 'Add rule' }));
     const added = screen.getByRole('textbox', { name: 'Rule 3' });
     expect(added).toHaveFocus();
@@ -157,7 +158,7 @@ describe('edit mode', () => {
   it('moves a line with the arrow keys, which keep the focus on its handle', async () => {
     const sheet = review();
     unfold(sheet, 'Scoring Rules');
-    edit();
+    edit('Scoring Rules');
     const handle = screen.getByRole('button', { name: 'Move Rule 2' });
     handle.focus();
     fireEvent.keyDown(handle, { key: 'ArrowUp' });
@@ -176,7 +177,7 @@ describe('edit mode', () => {
     const scrollBy = vi.fn();
     Element.prototype.scrollBy = scrollBy;
     unfold(sheet, 'Scoring Rules');
-    edit();
+    edit('Scoring Rules');
     const items = screen.getAllByRole('listitem');
     // Rows 40px tall, 100px apart: the first row's handle dragged below the second row's centre.
     items.forEach(
@@ -204,7 +205,7 @@ describe('edit mode', () => {
   it('will not save a part with every line deleted, and says so', () => {
     const sheet = review();
     unfold(sheet, 'Scoring Rules');
-    edit();
+    edit('Scoring Rules');
     fireEvent.click(screen.getByRole('button', { name: 'Delete Rule 1' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete Rule 1' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));

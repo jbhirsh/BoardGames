@@ -47,6 +47,19 @@ const lineClass = 'flex items-center gap-3 border-t border-border px-4 py-3 text
 /** The rulebook's own words under a line, in italics so a quote reads as one. */
 const quoteClass = 'mt-1 block border-l-2 border-border2 pl-2 text-[12px] leading-4 text-text2 italic';
 const noteClass = 'block text-[12px] leading-4 text-text2';
+
+/** Letters and digits only, lower case: two texts that differ only in quote marks, spacing or markup compare equal. */
+const words = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+
+/**
+ * The rulebook's words under a line: when the line is that very sentence, it
+ * says "Direct quote" instead of printing it twice; when the line is
+ * paraphrased, the full sentence it comes from.
+ */
+function Quote({ quote, line }: { quote: string; line: string }) {
+  if (words(quote) === words(line)) return <span className={noteClass}>Direct quote</span>;
+  return <q className={quoteClass}>{quote}</q>;
+}
 const introClass = 'flex items-center gap-1.5 text-[14px] leading-5 text-text2';
 const buttonClass =
   'min-w-0 flex-1 cursor-pointer rounded-lg border px-3 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:opacity-60';
@@ -151,7 +164,9 @@ function SetupBody({ card }: { card: SetupCardJson }) {
                   t.n
                 ),
               )}
-              {l.quote !== null && <q className={quoteClass}>{l.quote}</q>}
+              {l.quote !== null && (
+                <Quote quote={l.quote} line={l.text.map((t) => (typeof t === 'string' ? t : t.n)).join('')} />
+              )}
             </span>
             {l.page !== null && <Chip page={l.page} />}
           </li>
@@ -187,7 +202,7 @@ function ScoringBody({ card, setupCounts }: { card: ScoringJson; setupCounts: re
             <span className="min-w-0 flex-1">
               {r.counts === null ? plainRule(r.text) : <Marked text={r.text} />}
               {r.end && <span className={noteClass}>When the game ends</span>}
-              {r.quote !== null && <q className={quoteClass}>{r.quote}</q>}
+              {r.quote !== null && <Quote quote={r.quote} line={r.text} />}
             </span>
             {r.page !== null && <Chip page={r.page} />}
           </li>
@@ -301,7 +316,7 @@ function CalculatorBody({
               <span className="min-w-0 flex-1">
                 {input.text}
                 {input.note !== null && <span className={noteClass}>{input.note}</span>}
-                {input.quote !== null && <q className={quoteClass}>{input.quote}</q>}
+                {input.quote !== null && <Quote quote={input.quote} line={input.text} />}
               </span>
               {input.page !== null && <Chip page={input.page} />}
             </li>
@@ -354,7 +369,7 @@ export default function ReviewCardsSheet({
   const id = useId();
   const { ask, dialog } = useConfirm();
   /** Edit mode (#517): the lines of the setup card and the rules as text the owner changes, until Save. */
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<EditKind | null>(null);
   const [rows, setRows] = useState<Partial<Record<EditKind, Row[]>>>({});
   /** The line just added, whose text area takes focus. */
   const [fresh, setFresh] = useState<string | null>(null);
@@ -369,19 +384,19 @@ export default function ReviewCardsSheet({
   const editable = EDITABLE.filter((k) => byKind.get(k)?.card);
   const storedOf = (k: EditKind) => byKind.get(k)!.card as SetupCardJson | ScoringJson;
   /** The parts whose lines the owner has changed. */
-  const changed = editing ? editable.filter((k) => rows[k] && isChanged(k, storedOf(k), rows[k])) : [];
+  const changed = editable.filter((k) => k === editing && rows[k] && isChanged(k, storedOf(k), rows[k]));
 
-  function startEdit() {
-    setRows(Object.fromEntries(editable.map((k) => [k, rowsOf(k, storedOf(k))])));
-    setEditing(true);
+  /** Edit mode for one part, from its own row: that row opens and its lines turn into text areas. */
+  function startEdit(kind: EditKind) {
+    setRows({ [kind]: rowsOf(kind, storedOf(kind)) });
+    setEditing(kind);
     setError(null);
     setStatus(null);
-    // The part the owner is looking at, or the first one, is open to edit.
-    if (open === null || open === 'calculator') setOpen(editable[0]!);
+    setOpen(kind);
   }
 
   function stopEdit() {
-    setEditing(false);
+    setEditing(null);
     setRows({});
     setFresh(null);
   }
@@ -488,7 +503,7 @@ export default function ReviewCardsSheet({
   const body = (kind: CardKind, part: OwnerCard): ReactNode => {
     const card = part.card;
     if (!card) return null;
-    if (editing && kind !== 'calculator' && rows[kind])
+    if (editing === kind && rows[kind])
       return (
         <LineEditor
           kind={kind}
@@ -512,22 +527,10 @@ export default function ReviewCardsSheet({
       <SheetFrame
         title="Review cards"
         label={`Review cards for ${name}`}
-        onClose={() => (editing ? leave(onClose) : onClose())}
+        onClose={() => (editing !== null ? leave(onClose) : onClose())}
         busy={busy}
-        action={
-          editable.length > 0 ? (
-            <SheetIconButton
-              label={editing ? 'Done editing' : 'Edit cards'}
-              pressed={editing}
-              disabled={busy}
-              onClick={() => (editing ? void saveEdits() : startEdit())}
-            >
-              <PencilIcon />
-            </SheetIconButton>
-          ) : undefined
-        }
         footer={
-          editing ? (
+          editing !== null ? (
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -573,8 +576,8 @@ export default function ReviewCardsSheet({
           )
         }
       >
-        {editing ? (
-          <p className={introClass}>Editing. Nothing is saved until you tap Save.</p>
+        {editing !== null ? (
+          <p className={introClass}>Editing {PART_NAMES[editing]}. Nothing is saved until you tap Save.</p>
         ) : cards.some((c) => c.status === 'draft') ? (
           <p className={introClass}>
             {statusDot}
@@ -596,6 +599,9 @@ export default function ReviewCardsSheet({
               : partStatus(kind, part, left.length);
             const unfolded = open === kind && (part !== undefined || inCode);
             const custom = kind === 'calculator' && part ? customOf([part]) : null;
+            // A draft can be drafted again; an approved part is never replaced (discard it first); a part in code wins.
+            const regenerates = part?.status === 'draft' && part.card !== null && !inCode;
+            const tools = (regenerates ? 1 : 0) + (part?.card && kind !== 'calculator' ? 1 : 0);
             return (
               <section key={kind} aria-label={PART_NAMES[kind]} className="relative">
                 <button
@@ -604,7 +610,7 @@ export default function ReviewCardsSheet({
                   aria-controls={panel}
                   disabled={part === undefined && !inCode}
                   onClick={() => setOpen(unfolded ? null : kind)}
-                  className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 px-4 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue disabled:cursor-default"
+                  className={`flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 py-2 pl-4 text-left ${['pr-4', 'pr-20', 'pr-28'][tools]} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue disabled:cursor-default`}
                 >
                   <span className="min-w-0 leading-4">
                     <span className="block text-[16px] leading-5 text-text">{PART_NAMES[kind]}</span>
@@ -614,6 +620,36 @@ export default function ReviewCardsSheet({
                   </span>
                   {(part || inCode) && <ChevronIcon open={unfolded} />}
                 </button>
+                {tools > 0 && (
+                  <span className="absolute top-1/2 right-11 flex -translate-y-1/2 gap-2">
+                    {regenerates && (
+                      <SheetIconButton
+                        label={`Regenerate ${PART_NAMES[kind]}`}
+                        disabled={busy || generating || editing !== null}
+                        onClick={() =>
+                          ask({
+                            title: `Regenerate ${PART_NAMES[kind]}?`,
+                            body: 'This draft is replaced with a new one drafted from the rulebook.',
+                            yes: 'Regenerate',
+                            run: () => onGenerate(kind),
+                          })
+                        }
+                      >
+                        {sparkle}
+                      </SheetIconButton>
+                    )}
+                    {kind !== 'calculator' && (
+                      <SheetIconButton
+                        label={editing === kind ? `Done editing ${PART_NAMES[kind]}` : `Edit ${PART_NAMES[kind]}`}
+                        pressed={editing === kind}
+                        disabled={busy || (editing !== null && editing !== kind)}
+                        onClick={() => (editing === kind ? void saveEdits() : startEdit(kind))}
+                      >
+                        <PencilIcon />
+                      </SheetIconButton>
+                    )}
+                  </span>
+                )}
                 {!part && !inCode && (
                   <button
                     type="button"
@@ -655,7 +691,7 @@ export default function ReviewCardsSheet({
                         />
                       </div>
                     )}
-                    {!(editing && kind !== 'calculator' && rows[kind]) && (
+                    {editing !== kind && (
                       <div className="flex gap-3 border-t border-border px-4 py-3">
                         <button
                           type="button"
