@@ -63,11 +63,9 @@ test('Generate drafts the cards, opens the review sheet, and the row then says a
   // The drafts are the review sheet's, folded to a name and one line each.
   await expect(review(page)).toBeVisible();
   await expect(review(page).getByText('Draft. Only you see it until you approve.')).toBeVisible();
-  await expect(review(page).getByRole('button', { name: /^Setup/ })).toContainText(
-    'Written: 3 steps, all quotes found',
-  );
+  await expect(review(page).getByRole('button', { name: /^Setup/ })).toContainText('Draft: 3 steps, all quotes found');
   await expect(review(page).getByRole('button', { name: /^Scoring Rules/ })).toContainText(
-    'Written: 2 rules, 1 quote not found',
+    'Draft: 2 rules, 1 quote not found',
   );
   await expect(review(page).getByRole('button', { name: /^Score Calculator/ })).toContainText(
     'Score sheet, 2 categories',

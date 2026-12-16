@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import CardsRow from '../components/CardsRow';
 import { fromWishlist } from '../utils/editTarget';
 import { customOf, missingKinds, partSummary, rowState } from '../utils/cardsRow';
+import { GamesContext, type GamesData } from '../context/gamesContextValue';
 import { gqlError, operations, stubGraphql } from './helpers/graphqlFetch';
 
 // The Setup and score row of the edit sheet and the review sheet it opens (#517): its four states, that
@@ -49,6 +50,18 @@ const target = {
     bgg: 1,
     detail: [],
   }),
+};
+
+const EMPTY_GAMES: GamesData = {
+  wishlist: [],
+  bgg: new Map(),
+  collection: [],
+  comingSoon: [],
+  cards: new Map(),
+  collectionStatus: 'loaded',
+  loaded: true,
+  failed: false,
+  reload: () => {},
 };
 
 const show = (cards: ReturnType<typeof card>[], more = {}) => {
@@ -201,9 +214,9 @@ describe('Generate and the review sheet', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
     expect(within(sheet).getByText('Draft. Only you see it until you approve.')).toBeInTheDocument();
     // Folded: each part's name and what it holds.
-    expect(within(sheet).getByText('Written: 1 step, all quotes found')).toBeInTheDocument();
-    expect(within(sheet).getByText('Written: 1 rule, 1 quote not found')).toBeInTheDocument();
-    expect(within(sheet).getByText('Written: Scoreboard, a total over rounds')).toBeInTheDocument();
+    expect(within(sheet).getByText('Draft: 1 step, all quotes found')).toBeInTheDocument();
+    expect(within(sheet).getByText('Draft: 1 rule, 1 quote not found')).toBeInTheDocument();
+    expect(within(sheet).getByText('Draft: Scoreboard, a total over rounds')).toBeInTheDocument();
     const rules = within(sheet).getByRole('region', { name: 'Scoring Rules' });
     fireEvent.click(within(rules).getByRole('button', { name: /Scoring Rules/ }));
     expect(within(rules).getByText(/Left out, quote not found/)).toBeInTheDocument();
@@ -213,6 +226,27 @@ describe('Generate and the review sheet', () => {
     expect(saved.variables).toEqual({ id: 'tiny-towns', kind: 'scoring', body: SCORING, approve: true });
     // The others are still drafts.
     expect(within(sheet).getByRole('button', { name: 'Approve all' })).toBeEnabled();
+  });
+
+  it('asks the games query again after a part is approved, so the page behind shows it', async () => {
+    const reload = vi.fn();
+    const cards = [card('setup', 'draft', SETUP)];
+    const spy = stubGraphql({
+      GameCards: () => ({ gameCards: cards }),
+      SaveGameCard: () => ({ saveGameCard: card('setup', 'approved', SETUP) }),
+    });
+    const value: GamesData = { ...EMPTY_GAMES, reload };
+    render(
+      <GamesContext.Provider value={value}>
+        <CardsRow target={target} />
+      </GamesContext.Provider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /^Review the cards/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
+    expect(reload).not.toHaveBeenCalled();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Approve all' }));
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(operations(spy).some((o) => o.operationName === 'SaveGameCard')).toBe(true);
   });
 
   it('opens no review when Generate kept the approved part and drafted nothing', async () => {
@@ -227,16 +261,17 @@ describe('Generate and the review sheet', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('discards a part, and closes when none is left', async () => {
+  it('discards a part and stays in the sheet, offering Generate for what is left', async () => {
     const spy = show([card('setup', 'draft', SETUP)], { DiscardGameCard: () => ({ discardGameCard: true }) });
     fireEvent.click(await screen.findByRole('button', { name: /^Review the cards/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Discard all' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(await within(sheet).findByRole('button', { name: 'Generate Setup' })).toBeInTheDocument();
     expect(operations(spy).find((o) => o.operationName === 'DiscardGameCard')!.variables).toEqual({
       id: 'tiny-towns',
       kind: 'setup',
     });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Close Review cards' }));
     expect(await screen.findByText('Not drafted')).toBeInTheDocument();
   });
 

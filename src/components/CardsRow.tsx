@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { generateCards, loadCards, type Generated, type OwnerCard } from '../client/gameCardsApi';
 import { CARD_KINDS, type CardKind } from '../data/gameCards';
 import { codeHasPart } from '../data/codeCards';
+import { useGames } from '../context/useGames';
 import { customOf, missingKinds, rowState } from '../utils/cardsRow';
 import { customCalculatorIssueUrl } from '../utils/toolIdeaIssue';
 import type { EditTarget } from '../utils/editTarget';
@@ -81,6 +82,7 @@ export default function CardsRow({ target }: { target: EditTarget }) {
     if (result.data.cards.some((card) => card.status === 'draft')) setReviewing(true);
   };
 
+  const { reload } = useGames();
   const parts = cards ?? [];
   const inCode = CARD_KINDS.some((k) => codeHasPart(target.id, k));
   const state = rowState(parts);
@@ -104,7 +106,7 @@ export default function CardsRow({ target }: { target: EditTarget }) {
   else if (state === 'approved') [icon, status] = [statusCheck, 'Created'];
   else if (inCode) [icon, status] = [statusCheck, 'Written in code'];
   const stateLine = <StatusLine icon={icon}>{status}</StatusLine>;
-  const opens = (state !== 'none' || inCode) && !generating;
+  const opens = cards !== null && !generating;
 
   return (
     <>
@@ -181,7 +183,7 @@ export default function CardsRow({ target }: { target: EditTarget }) {
         </p>
       )}
       <RowNotices note={note} error={error} />
-      {reviewing && (parts.length > 0 || inCode) && (
+      {reviewing && (
         <ReviewCardsSheet
           gameId={target.id}
           name={target.name}
@@ -189,7 +191,11 @@ export default function CardsRow({ target }: { target: EditTarget }) {
           unsourced={left}
           generating={generating}
           onGenerate={(kind) => void run([kind])}
-          onChange={setCards}
+          onChange={(next) => {
+            setCards(next);
+            // The game's page behind the sheet reads these cards from the games query.
+            reload();
+          }}
           onClose={() => setReviewing(false)}
         />
       )}

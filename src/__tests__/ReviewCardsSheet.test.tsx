@@ -87,20 +87,27 @@ const open = (sheet: HTMLElement, name: string) =>
 describe('what each part says under its name', () => {
   it('says the setup and the rules were written, with every quote found', () => {
     const sheet = review(all(BOARD));
-    expect(within(part(sheet, 'Setup')).getByText('Written: 1 step, all quotes found')).toBeInTheDocument();
-    expect(within(part(sheet, 'Scoring Rules')).getByText('Written: 1 rule, all quotes found')).toBeInTheDocument();
+    expect(within(part(sheet, 'Setup')).getByText('Draft: 1 step, all quotes found')).toBeInTheDocument();
+    expect(within(part(sheet, 'Scoring Rules')).getByText('Draft: 1 rule, all quotes found')).toBeInTheDocument();
     expect(
-      within(part(sheet, 'Score Calculator')).getByText('Written: Scoreboard, a total over rounds'),
+      within(part(sheet, 'Score Calculator')).getByText('Draft: Scoreboard, a total over rounds'),
     ).toBeInTheDocument();
   });
 
-  it('colors the written lines green with a check', () => {
+  it('marks a draft amber with a dot', () => {
     const sheet = review(all(BOARD));
-    const written = within(part(sheet, 'Setup')).getByText('Written: 1 step, all quotes found').closest('span.flex')!;
-    expect(written).toHaveClass('text-ok-fg');
-    expect(written.firstElementChild).toHaveClass('text-ok-fg');
-    const calculator = within(part(sheet, 'Score Calculator')).getByText('Written: Scoreboard, a total over rounds');
-    expect(calculator.closest('span.flex')).toHaveClass('text-ok-fg');
+    const draft = within(part(sheet, 'Setup')).getByText('Draft: 1 step, all quotes found').closest('span.flex')!;
+    expect(draft).toHaveClass('text-warn-fg');
+    expect(draft.firstElementChild).toHaveClass('bg-warn-fg', 'rounded-full');
+  });
+
+  it('marks an approved part green with a check', () => {
+    const done = review(all(BOARD, 'approved'));
+    const approved = within(part(done, 'Score Calculator'))
+      .getByText('Approved: Scoreboard, a total over rounds')
+      .closest('span.flex')!;
+    expect(approved).toHaveClass('text-ok-fg');
+    expect(approved.firstElementChild).toHaveClass('text-ok-fg');
   });
 
   it('does not make the line a live region inside the button that opens the part', () => {
@@ -110,9 +117,9 @@ describe('what each part says under its name', () => {
 
   it('says in amber how many lines were left out when the quote was not found, and lists them', () => {
     const sheet = review(all(BOARD), [{ kind: 'scoring', text: 'The game ends after a row', reason: 'no quote' }]);
-    const line = within(part(sheet, 'Scoring Rules')).getByText('Written: 1 rule, 1 quote not found');
+    const line = within(part(sheet, 'Scoring Rules')).getByText('Draft: 1 rule, 1 quote not found');
     expect(line.closest('span.flex')).toHaveClass('text-warn-fg');
-    expect(within(part(sheet, 'Setup')).getByText('Written: 1 step, all quotes found')).toBeInTheDocument();
+    expect(within(part(sheet, 'Setup')).getByText('Draft: 1 step, all quotes found')).toBeInTheDocument();
     open(sheet, 'Scoring Rules');
     expect(within(sheet).getByText(/Left out, quote not found on its page: The game ends after a row/)).toBeVisible();
   });
@@ -134,7 +141,7 @@ describe('what each part says under its name', () => {
 
   it('says Approved for an approved part, still green', () => {
     const sheet = review(all(BOARD, 'approved'));
-    const line = within(part(sheet, 'Setup')).getByText('Approved: 1 step');
+    const line = within(part(sheet, 'Setup')).getByText('Approved: 1 step, all quotes found');
     expect(line.closest('span.flex')).toHaveClass('text-ok-fg');
     expect(
       within(part(sheet, 'Score Calculator')).getByText('Approved: Scoreboard, a total over rounds'),
