@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { safeStorage } from '../client/safeStorage';
 import type { CalculatorJson } from '../data/gameCards';
 import type { RuleLine } from '../data/scoreCalculators';
 import { useJustWon } from '../hooks/useWin';
@@ -7,6 +6,7 @@ import { boardStanding, readBoardSave } from '../utils/generatedPads';
 import { cleanInput, num, showScore } from '../utils/scoreInput';
 import { useConfirm } from './ConfirmSheet';
 import { useRoundEditing } from '../hooks/useRoundEditing';
+import { useStorage } from '../hooks/useStorage';
 import PlayersSetup from './PlayersSetup';
 import { RoundActions, RoundForm, RoundsFooter, RoundsTable } from './RoundsParts';
 import ScoreCards from './ScoreCards';
@@ -49,12 +49,13 @@ export default function ScoreboardPad({
   ruleLines: readonly RuleLine[];
 }) {
   const { ask, dialog } = useConfirm();
+  const storage = useStorage();
   const key = `gameroom:score:card:${slug}`;
   const round = 'Round';
   const unit = 'pts';
   const [initial] = useState(() => {
     try {
-      const saved = readBoardSave(JSON.parse(safeStorage.get(key) ?? 'null'), seats);
+      const saved = readBoardSave(JSON.parse(storage.get(key) ?? 'null'), seats);
       if (saved) return saved;
     } catch {
       // Unreadable text: a fresh game.
@@ -69,8 +70,8 @@ export default function ScoreboardPad({
   const titleRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    safeStorage.set(key, JSON.stringify({ names, rounds, started }));
-  }, [key, names, rounds, started]);
+    storage.set(key, JSON.stringify({ names, rounds, started }));
+  }, [storage, key, names, rounds, started]);
 
   const players = names.length;
   const shown = names.map((n, i) => n.trim() || `Player ${i + 1}`);

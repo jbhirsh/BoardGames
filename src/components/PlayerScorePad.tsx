@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useConfirm } from './ConfirmSheet';
-import { safeStorage } from '../client/safeStorage';
+import type { SafeStorage } from '../client/safeStorage';
+import { useStorage } from '../hooks/useStorage';
 import PlayerNames from './PlayerNames';
 import ScoreCards from './ScoreCards';
 import WinBanner from './WinBanner';
@@ -53,6 +54,7 @@ function newGame<P extends PadPlayer>(blank: () => Fields<P>): SavedGame<P> {
 
 /** The saved game, if it's one this pad could have written; a fresh one otherwise. */
 function loadGame<P extends PadPlayer>(
+  storage: SafeStorage,
   key: string,
   min: number,
   max: number,
@@ -65,7 +67,7 @@ function loadGame<P extends PadPlayer>(
     return Number.isSafeInteger(r.id) && (r.id as number) >= 0 && typeof r.name === 'string' && valid(r);
   };
   try {
-    const saved: unknown = JSON.parse(safeStorage.get(key) ?? 'null');
+    const saved: unknown = JSON.parse(storage.get(key) ?? 'null');
     // A saved null throws on the destructuring, which the catch reads as no saved game.
     const { players, active, started } = saved as Record<string, unknown>;
     if (
@@ -119,7 +121,7 @@ interface Props<P extends PadPlayer> {
  * own sheet (ScoreSheet, mostly). Clear empties the player on screen. New game
  * keeps the names and asks before clearing any score. The game in progress
  * is kept in localStorage (safeStorage, so private mode just doesn't
- * remember), and a saved game only loads if it's one this pad could have
+ * remember; a preview's StorageContext keeps it in memory), and a saved game only loads if it's one this pad could have
  * written.
  */
 export default function PlayerScorePad<P extends PadPlayer>({
@@ -137,7 +139,8 @@ export default function PlayerScorePad<P extends PadPlayer>({
   onNewGame,
 }: Props<P>) {
   const { ask, dialog } = useConfirm();
-  const [initial] = useState(() => loadGame(storageKey, minPlayers, maxPlayers, blank, valid));
+  const storage = useStorage();
+  const [initial] = useState(() => loadGame(storage, storageKey, minPlayers, maxPlayers, blank, valid));
   const [players, setPlayers] = useState<P[]>(initial.players);
   const [activePlayer, setActivePlayer] = useState(initial.active);
   const [started, setStarted] = useState(initial.started);
@@ -148,8 +151,8 @@ export default function PlayerScorePad<P extends PadPlayer>({
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    safeStorage.set(storageKey, JSON.stringify({ players, active: activePlayer, started }));
-  }, [storageKey, players, activePlayer, started]);
+    storage.set(storageKey, JSON.stringify({ players, active: activePlayer, started }));
+  }, [storage, storageKey, players, activePlayer, started]);
 
   useEffect(() => {
     if (!handedOn.current) return;
