@@ -209,7 +209,11 @@ describe('main', () => {
   it("gives the drafter each game's rulebooks and description, never its write-up", async () => {
     await run();
     const catan = drafts.mock.calls.find(([params]) => JSON.stringify(params).includes('Game: Catan'))!;
-    const prompt = catan[0].messages[0].content;
+    const content = catan[0].messages[0].content as string | { text: string }[];
+    const prompt = [content]
+      .flat()
+      .map((block) => (typeof block === 'string' ? block : block.text))
+      .join('\n\n');
     // As the site sends them: the game's own rulebooks only, never Cities and Knights' or the 5-6 player book's.
     expect(prompt).toContain('<rulebook n="1" of="1">\nrules of catan\n</rulebook>');
     expect(prompt).not.toContain('cities-and-knights');

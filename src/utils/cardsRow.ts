@@ -64,11 +64,11 @@ export function partSummary(kind: CardKind, card: NonNullable<PartView['card']>)
   const calc = card as CalculatorJson;
   switch (calc.type) {
     case 'scoreboard':
-      return 'Scoreboard, a total over rounds';
+      return 'Scoreboard';
     case 'sheet':
-      return `Score sheet, ${plural(calc.categories.length, 'category', 'categories')}`;
+      return 'Score sheet';
     case 'teams':
-      return 'Two teams, a turn at a time';
+      return 'Two teams';
     case 'none':
       return 'No calculator';
     case 'needs-custom':
@@ -106,7 +106,7 @@ export function partStatus(kind: CardKind, part: PartView | undefined, left: num
   }
   if (left > 0)
     return { tone: 'warn', mark: 'alert', text: `${label}: ${summary}, ${plural(left, 'quote')} not found` };
-  return { ...state, text: `${label}: ${summary}, all quotes found` };
+  return { ...state, text: `${label}: ${summary}` };
 }
 
 /** One value a calculator is given: what it is, where it comes from, and the rulebook page that says so. */

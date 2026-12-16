@@ -3,8 +3,7 @@ import { generateCards, loadCards, type Generated, type OwnerCard } from '../cli
 import { CARD_KINDS, type CardKind } from '../data/gameCards';
 import { codeHasPart } from '../data/codeCards';
 import { useGames } from '../context/useGames';
-import { customOf, missingKinds, rowState } from '../utils/cardsRow';
-import { customCalculatorIssueUrl } from '../utils/toolIdeaIssue';
+import { missingKinds, rowState } from '../utils/cardsRow';
 import type { EditTarget } from '../utils/editTarget';
 import {
   bigSpinner,
@@ -16,12 +15,10 @@ import {
   sparkle,
   statusAlert,
   statusCheck,
-  statusDiamond,
   statusDot,
   wayInClass,
 } from './editRowParts';
 import StatusLine from './StatusLine';
-import OpenIssueLink from './OpenIssueLink';
 import RowNotices from './RowNotices';
 import ReviewCardsSheet from './ReviewCardsSheet';
 import { tapTargetClass } from './sharedClasses';
@@ -34,8 +31,9 @@ import { tapTargetClass } from './sharedClasses';
  * them (ReviewCardsSheet) to approve or discard part by part. Four states:
  *   - nothing drafted: Generate;
  *   - a draft waiting, or everything approved: Review;
- *   - a game that needs a custom calculator: says why in the review, and
- *     Open issue opens a prefilled GitHub issue (no token).
+ *   - a game that needs a custom calculator: "2 of 3 approved" with a
+ *     warning mark; the review says why and opens a prefilled GitHub issue
+ *     (no token).
  * A part with no card (nothing sourced for it, or discarded) can be asked
  * for again while the others are drafts or approved: the pill is Generate
  * then, asking Claude for only those parts. Nothing replaces a draft under
@@ -48,6 +46,7 @@ export default function CardsRow({ target }: { target: EditTarget }) {
   const [cards, setCards] = useState<OwnerCard[] | null>(null);
   const [left, setLeft] = useState<Generated['unsourced']>([]);
   const [generating, setGenerating] = useState(false);
+  const [drafting, setDrafting] = useState<readonly CardKind[]>([]);
   const [reviewing, setReviewing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -64,6 +63,7 @@ export default function CardsRow({ target }: { target: EditTarget }) {
 
   const run = async (kinds?: readonly CardKind[]) => {
     setGenerating(true);
+    setDrafting(kinds ?? CARD_KINDS);
     setError(null);
     setNote(null);
     const result = await generateCards(target.id, kinds);
@@ -85,11 +85,10 @@ export default function CardsRow({ target }: { target: EditTarget }) {
   const parts = cards ?? [];
   const inCode = CARD_KINDS.some((k) => codeHasPart(target.id, k));
   const state = rowState(parts);
-  const custom = customOf(parts);
   // What Generate would ask Claude for: every part when none exists, else only the parts with no card, so it never
   // replaces a draft under review and never runs (or says Regenerate) when every part is approved.
   const missing = missingKinds(parts);
-  // Parts with no card and none in code: the row can't say Created while one of these is missing.
+  // Parts with no card and none in code: the row can't say Approved while one of these is missing.
   const unwritten = missing.filter((k) => !codeHasPart(target.id, k));
   let icon: ReactNode = null;
   let status = 'Not drafted';
@@ -101,8 +100,10 @@ export default function CardsRow({ target }: { target: EditTarget }) {
       `${state === 'draft' ? 'Draft: ' : ''}${CARD_KINDS.length - unwritten.length} of ${CARD_KINDS.length} parts written`,
     ];
   else if (state === 'draft') [icon, status] = [statusDot, 'Draft ready to review'];
-  else if (state === 'custom') [icon, status] = [statusDiamond, 'Needs custom score'];
-  else if (state === 'approved') [icon, status] = [statusCheck, 'Created'];
+  else if (state === 'custom')
+    // The calculator is the part that can't be approved, so the others' count is what stands: the review says why.
+    [icon, status] = [statusAlert, `${parts.length - 1} of ${CARD_KINDS.length} approved`];
+  else if (state === 'approved') [icon, status] = [statusCheck, 'Approved'];
   else if (inCode) [icon, status] = [statusCheck, 'Written in code'];
   const stateLine = <StatusLine icon={icon}>{status}</StatusLine>;
   const opens = cards !== null && !generating;
@@ -153,11 +154,6 @@ export default function CardsRow({ target }: { target: EditTarget }) {
             {sparkle}
             Generate
           </button>
-        ) : state === 'custom' && custom ? (
-          <OpenIssueLink
-            href={customCalculatorIssueUrl(target.name, custom.reason, custom.source?.page)}
-            aria-label={`Open issue for a custom calculator for ${target.name}`}
-          />
         ) : (
           // The row's own tap opens the review (the pill only names it).
           <button type="button" className={pillClass}>
@@ -165,12 +161,6 @@ export default function CardsRow({ target }: { target: EditTarget }) {
           </button>
         )}
       </div>
-      {state === 'custom' && custom && (
-        <p className="pr-3 pb-3 pl-16.5 text-[12px] text-text2">
-          Why: {custom.reason}
-          {custom.source ? ` (p.${custom.source.page})` : ''}
-        </p>
-      )}
       <RowNotices note={note} error={error} />
       {reviewing && (
         <ReviewCardsSheet
@@ -179,6 +169,7 @@ export default function CardsRow({ target }: { target: EditTarget }) {
           cards={parts}
           unsourced={left}
           generating={generating}
+          drafting={drafting}
           onGenerate={(kind) => void run([kind])}
           onChange={(next) => {
             setCards(next);

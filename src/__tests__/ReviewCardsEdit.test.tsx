@@ -49,6 +49,7 @@ const owner = (kind: CardKind, status: 'draft' | 'approved', body: object): Owne
 const sent = () => JSON.parse(String(api.saveCard.mock.calls[0]![2])) as { lines: object[]; rules: { id: string }[] };
 const onChange = vi.fn();
 const onClose = vi.fn();
+const onGenerate = vi.fn();
 
 function review(setup: 'draft' | 'approved' = 'draft') {
   render(
@@ -59,7 +60,8 @@ function review(setup: 'draft' | 'approved' = 'draft') {
         cards={[owner('setup', setup, SETUP), owner('scoring', 'draft', SCORING), owner('calculator', 'draft', BOARD)]}
         unsourced={[]}
         generating={false}
-        onGenerate={vi.fn()}
+        drafting={[]}
+        onGenerate={onGenerate}
         onChange={onChange}
         onClose={onClose}
       />
@@ -82,6 +84,7 @@ beforeEach(() => {
   api.saveCard.mockReset();
   onChange.mockReset();
   onClose.mockReset();
+  onGenerate.mockReset();
 });
 afterEach(cleanup);
 
@@ -93,7 +96,6 @@ describe('edit mode', () => {
     edit();
     expect(screen.getByRole('textbox', { name: 'Step 1' })).toHaveValue('Deal {5} tiles.');
     expect(screen.getByText('For 2 players')).toBeInTheDocument();
-    expect(screen.getByText(/^Editing Setup\./)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(api.saveCard).not.toHaveBeenCalled();
@@ -120,6 +122,21 @@ describe('edit mode', () => {
     await waitFor(() => expect(within(sheet).getByText('Saved Setup.')).toBeInTheDocument());
     expect(onChange).toHaveBeenCalled();
     expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('moves Edit to another part, and lets Regenerate ask, while one part is being edited', () => {
+    const sheet = review();
+    edit();
+    expect(screen.getByRole('textbox', { name: 'Step 1' })).toBeVisible();
+    edit('Scoring Rules');
+    expect(screen.queryByRole('textbox', { name: 'Step 1' })).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Rule 1' })).toBeVisible();
+    const regenerate = within(sheet).getByRole('button', { name: 'Regenerate Setup' });
+    expect(regenerate).toBeEnabled();
+    fireEvent.click(regenerate);
+    expect(screen.queryByRole('textbox')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Regenerate' }));
+    expect(onGenerate).toHaveBeenCalledWith('setup');
   });
 
   it('keeps an approved part approved when it saves', async () => {

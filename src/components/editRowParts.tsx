@@ -13,6 +13,8 @@ export const bigSpinner = (
 
 /** A pill's look at the width its words make: 32px drawn, 44px to tap, its words and icons centred on the pill (the 1px under them lifts the capitals' middle onto its middle). */
 export const pillBaseClass = `flex h-8 flex-none cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border bg-transparent px-3 pb-px text-[14px] text-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-default disabled:opacity-70 can-hover:hover:not-disabled:bg-bg3 ${tapTargetClass}`;
+/** The same pill a little tighter, for a row that also has words to fit beside it (Regenerate). */
+export const pillTightClass = pillBaseClass.replace('gap-1.5 px-3', 'gap-1 px-2.5');
 
 /** The small pill a row ends in (Draft, Find): one width, so the rows' pills line up. */
 export const pillClass = `${pillBaseClass} w-30`;

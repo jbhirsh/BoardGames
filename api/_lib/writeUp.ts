@@ -230,8 +230,12 @@ const untagged = (text: string) => text.replace(SOURCE_TAG_RE, '');
 export const hasSources = (source: WriteUpSource): boolean =>
   descriptionOf(source) !== '' || booksOf(source).length > 0;
 
-/** The request's one message: the game's row, then its sources. */
-export function draftPrompt(source: WriteUpSource): string {
+/**
+ * The request's one message in two blocks: the game's row with its sources
+ * (the same each time the game is drafted again, so it is cached and read back
+ * at a fraction of the price within the cache's few minutes), then the ask.
+ */
+export function draftBlocks(source: WriteUpSource): [string, string] {
   const facts = [
     `Game: ${source.name}`,
     source.players ? `Players: ${source.players}` : null,
@@ -245,9 +249,11 @@ export function draftPrompt(source: WriteUpSource): string {
   books.forEach((text, i) =>
     parts.push(`<rulebook n="${i + 1}" of="${books.length}">\n${untagged(text)}\n</rulebook>`),
   );
-  parts.push(`Write the write-up for ${source.name}.`);
-  return parts.join('\n\n');
+  return [parts.join('\n\n'), `Write the write-up for ${source.name}.`];
 }
+
+/** The same message as one text. */
+export const draftPrompt = (source: WriteUpSource): string => draftBlocks(source).join('\n\n');
 
 /** The model's answer: its text, why it stopped, and a refusal's category. */
 export interface DraftReply {
@@ -271,13 +277,22 @@ export async function requestDraft(
 ): Promise<DraftReply> {
   const timeout = Math.floor(timeoutMs);
   if (timeout < 1) throw Object.assign(new Error('no time left to draft'), { name: TIMEOUT_ERROR });
+  const [shared, ask] = draftBlocks(source);
   const response = await client.messages.create(
     {
       model: WRITE_UP_MODEL,
       max_tokens: WRITE_UP_MAX_TOKENS,
       system: WRITE_UP_SYSTEM,
       output_config: { effort: 'low', format: { type: 'json_schema', schema: DRAFT_SCHEMA } },
-      messages: [{ role: 'user', content: draftPrompt(source) }],
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: shared, cache_control: { type: 'ephemeral' } },
+            { type: 'text', text: ask },
+          ],
+        },
+      ],
     },
     { timeout },
   );
