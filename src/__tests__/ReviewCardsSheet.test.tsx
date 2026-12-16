@@ -236,6 +236,32 @@ describe('the pickers the parts have in the app', () => {
     expect(within(setup).getByText('Everyone')).toBeVisible();
   });
 
+  it('draws a number blue only where the picker changes it', () => {
+    const body = {
+      counts: [2, 3],
+      levels: false,
+      lines: [
+        { id: 'a', text: ['Deal ', { n: '5' }, ' tiles.'], counts: null, level: null, starts: false, ...SRC },
+        { id: 'b', text: ['Use ', { n: '5' }, ' displays.'], counts: [2], level: null, starts: false, ...SRC },
+        { id: 'c', text: ['Use ', { n: '7' }, ' displays.'], counts: [3], level: null, starts: false, ...SRC },
+      ],
+    };
+    const sheet = review([owner('setup', 'draft', body)]);
+    open(sheet, 'Setup');
+    const setup = part(sheet, 'Setup');
+    expect(within(setup).getByText('5', { selector: 'b' })).toHaveClass('text-blue');
+    expect(within(setup).getAllByText('5', { exact: false, selector: 'b' })).toHaveLength(1);
+    expect(within(setup).getByText(/Deal 5 tiles/)).toBeVisible();
+    fireEvent.click(within(setup).getByRole('button', { name: '3' }));
+    expect(within(setup).getByText('7', { selector: 'b' })).toHaveClass('text-blue');
+  });
+
+  it('shows no count picker when no line is for some counts only', () => {
+    const sheet = review([owner('setup', 'draft', { ...SETUP, counts: [2, 3] })]);
+    open(sheet, 'Setup');
+    expect(within(part(sheet, 'Setup')).queryByRole('group', { name: 'Players' })).not.toBeInTheDocument();
+  });
+
   it('shows no picker for a setup that is the same at every count', () => {
     const sheet = review([owner('setup', 'draft', { ...SETUP, counts: [2] })]);
     open(sheet, 'Setup');

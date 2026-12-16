@@ -1,6 +1,7 @@
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import { discardCard, saveCard, type OwnerCard } from '../client/gameCardsApi';
 import {
+  plainRule,
   ruleLinesOf,
   type CalculatorJson,
   type CardKind,
@@ -57,22 +58,11 @@ function Chip({ page }: { page: number }) {
   );
 }
 
-/** Markup as words: `**4**` blue. */
-function Marked({ text }: { text: string }) {
-  return text.split(/\*\*(.+?)\*\*/).map((bit, i) =>
-    i % 2 ? (
-      <b key={i} className="font-semibold text-blue">
-        {bit}
-      </b>
-    ) : (
-      bit
-    ),
-  );
-}
-
 function SetupBody({ card }: { card: SetupCardJson }) {
   // The picker the setup card has in the app: the player count, and New players or Experienced where a line differs.
   const counts = useMemo(() => [...card.counts].sort((x, y) => x - y), [card.counts]);
+  // Lines for some counts only are what the picker changes; with none, it would change nothing.
+  const byCount = card.lines.some((l) => l.counts !== null);
   const [players, setPlayers] = useState(counts[0]!);
   const [experienced, setExperienced] = useState(false);
   const shown = card.lines.filter(
@@ -82,9 +72,9 @@ function SetupBody({ card }: { card: SetupCardJson }) {
   );
   return (
     <>
-      {(counts.length > 1 || card.levels) && (
+      {((byCount && counts.length > 1) || card.levels) && (
         <div className="flex flex-col gap-2 px-4 py-3">
-          {counts.length > 1 && (
+          {byCount && counts.length > 1 && (
             <Segmented
               fill
               label="Players"
@@ -114,10 +104,13 @@ function SetupBody({ card }: { card: SetupCardJson }) {
               {l.text.map((t, i) =>
                 typeof t === 'string' ? (
                   t
-                ) : (
+                ) : l.counts !== null ? (
+                  // Blue marks what the player picker changes: a number in a line for some counts only.
                   <b key={i} className="font-semibold text-blue">
                     {t.n}
                   </b>
+                ) : (
+                  t.n
                 ),
               )}
             </span>
@@ -156,7 +149,7 @@ function ScoringBody({ card }: { card: ScoringJson }) {
         {card.rules.map((r) => (
           <li key={r.id} className={lineClass}>
             <span className="min-w-0 flex-1">
-              <Marked text={r.text} />
+              {plainRule(r.text)}
               {r.end && <span className={noteClass}>When the game ends</span>}
             </span>
             <Chip page={r.page} />
