@@ -460,6 +460,14 @@ describe('verifyCards: the calculator', () => {
       'it does not say who wins',
     );
   });
+  it('says a rate or a number above the greatest a card holds is too big, never that it is fewer than one', () => {
+    const base = { label: 'Coins', count: 3, points: 1, ...at(2, Q_COINS) };
+    const out = run({ type: 'sheet', categories: [{ ...base, count: 200000 }], source: null });
+    expect(out.unsourced[0].reason).toBe('its rate counts more than 100000');
+    expect(run({ type: 'scoreboard', rounds: 200000, ...at(2, Q_COINS) }).unsourced[0].reason).toBe(
+      'its rounds are more than 100000',
+    );
+  });
   it('allows a rate of negative points, and a low-wins sheet', () => {
     const categories = [{ label: 'Debt', count: 1, points: -2, ...at(2, Q_COINS) }];
     expect(run({ type: 'sheet', direction: 'low', categories }).cards.calculator).toMatchObject({

@@ -63,7 +63,18 @@ interface Source {
   quote: string;
 }
 
-interface SetupLineJson extends Source {
+/**
+ * Where a card line comes from: the rulebook's book, page and words, or all
+ * three null for a line the owner wrote or added herself (#517's edit mode),
+ * which has no rulebook evidence and so shows no page chip and no quote.
+ */
+interface Cited {
+  book: number | null;
+  page: number | null;
+  quote: string | null;
+}
+
+interface SetupLineJson extends Cited {
   id: string;
   text: (string | { n: string })[];
   /** The player counts the line is for; null for every count. */
@@ -82,7 +93,7 @@ export interface SetupCardJson {
   lines: SetupLineJson[];
 }
 
-interface ScoringRuleJson extends Source {
+interface ScoringRuleJson extends Cited {
   id: string;
   /** `**4**` draws the 4 blue, in a rule that has `counts`. */
   text: string;
@@ -153,12 +164,15 @@ const list = (v: unknown, ok: (x: unknown) => boolean, max = 200): boolean =>
 const orNull = (v: unknown, ok: (x: unknown) => boolean): boolean => v === null || ok(v);
 
 const isSource = (v: unknown): boolean => obj(v) && int(v.book, 1) && int(v.page, 1) && str(v.quote, 1200);
+/** A line's source: complete, or all three null (a line the owner wrote); never part of one. */
+const isCited = (v: unknown): boolean =>
+  isSource(v) || (obj(v) && v.book === null && v.page === null && v.quote === null);
 const direction = (v: unknown): boolean => v === 'high' || v === 'low';
 
 const isLine = (v: unknown): boolean =>
   obj(v) &&
   str(v.id, 60) &&
-  isSource(v) &&
+  isCited(v) &&
   list(v.text, (t) => typeof t === 'string' || (obj(t) && str(t.n, CARD_BOUNDS.tokenMax)), CARD_BOUNDS.segmentsMax) &&
   (v.text as unknown[]).length > 0 &&
   orNull(v.counts, (c) => list(c, (n) => int(n, 1), CARD_BOUNDS.countsMax)) &&
@@ -181,7 +195,7 @@ const isRule = (r: unknown): boolean =>
   str(r.id, 60) &&
   str(r.text) &&
   typeof r.end === 'boolean' &&
-  isSource(r) &&
+  isCited(r) &&
   (r.counts === undefined || orNull(r.counts, (c) => list(c, (n) => int(n, 1), CARD_BOUNDS.countsMax)));
 
 function readScoring(v: unknown): ScoringJson | null {
@@ -279,7 +293,12 @@ export function setupCardOf(json: SetupCardJson): SetupCard {
             (l.counts === null || l.counts.includes(players)) &&
             (l.level === null || (l.level === 'experienced') === experienced),
         )
-        .map((l): SetupLine => ({ id: l.id, text: l.text as SetupText, page: l.page, quote: l.quote })),
+        .map((l): SetupLine => ({
+          id: l.id,
+          text: l.text as SetupText,
+          ...(l.page === null ? {} : { page: l.page }),
+          ...(l.quote === null ? {} : { quote: l.quote }),
+        })),
   };
   return json.lines.some((l) => l.starts) ? card : withPickFirst(card);
 }
@@ -304,8 +323,8 @@ export function forCounts(counts: readonly number[]): string {
 export const ruleLinesOf = (json: ScoringJson): RuleLine[] =>
   json.rules.map((r) => ({
     text: r.counts === null ? plainRule(r.text) : `${forCounts(r.counts)}${r.text}`,
-    page: r.page,
-    quote: r.quote,
+    ...(r.page === null ? {} : { page: r.page }),
+    ...(r.quote === null ? {} : { quote: r.quote }),
   }));
 
 /** The players a calculator seats: the setup card's counts, else two to six. */

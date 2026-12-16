@@ -70,7 +70,7 @@ export function partSummary(kind: CardKind, card: NonNullable<PartView['card']>)
     case 'teams':
       return 'Two teams, a turn at a time';
     case 'none':
-      return 'No calculator, rules card only';
+      return 'No calculator';
     case 'needs-custom':
       return 'Needs a custom calculator';
   }
@@ -102,8 +102,6 @@ export function partStatus(kind: CardKind, part: PartView | undefined, left: num
   if (kind === 'calculator') {
     const type = (part.card as CalculatorJson).type;
     if (type === 'needs-custom') return { tone: 'plain', mark: 'diamond', text: summary };
-    // A game with none is a finished answer, not a failure, and not a calculator written: plain.
-    if (type === 'none') return { tone: 'plain', mark: null, text: `${label}: ${summary}` };
     return { ...state, text: `${label}: ${summary}` };
   }
   if (left > 0)

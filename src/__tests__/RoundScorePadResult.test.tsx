@@ -96,6 +96,16 @@ describe('the sound', () => {
     expect(within(standings()).getByRole('status')).toHaveTextContent('Ana wins.');
     expect(sounds.playFanfare).not.toHaveBeenCalled();
   });
+
+  it('stays quiet while a round of a finished game is fixed, and plays again when its banner is back', () => {
+    seed('golf', ['Ana', 'Ben'], NINE(5, 6));
+    render(<RoundScorePad game="golf" />);
+    press('Fix hole 1');
+    expect(sounds.playFanfare).not.toHaveBeenCalled();
+    press('Cancel');
+    expect(within(standings()).getByRole('status')).toHaveTextContent('Ana wins.');
+    expect(sounds.playFanfare).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('a saved game that is Euchre', () => {

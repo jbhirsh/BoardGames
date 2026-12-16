@@ -97,4 +97,24 @@ describe('SheetFrame', () => {
     expect(screen.getByRole('button', { name: 'Close T' })).toBeInTheDocument();
     expect(d.querySelector('.border-t')).toContainElement(screen.getByRole('button', { name: 'Go' }));
   });
+
+  it('puts a header action beside the ✕, and leaves the ✕ alone in the header with none', () => {
+    const a = render(
+      <SheetFrame title="T" onClose={noop}>
+        {null}
+      </SheetFrame>,
+    );
+    const header = screen.getByRole('heading', { name: 'T' }).parentElement!;
+    expect(screen.getByRole('button', { name: 'Close T' }).parentElement?.parentElement).toBe(header);
+    expect(screen.getByRole('button', { name: 'Close T' }).parentElement?.children).toHaveLength(1);
+    a.unmount();
+    render(
+      <SheetFrame title="T" action={<button type="button">Edit</button>} onClose={noop}>
+        {null}
+      </SheetFrame>,
+    );
+    const close = screen.getByRole('button', { name: 'Close T' });
+    expect(close.parentElement).toContainElement(screen.getByRole('button', { name: 'Edit' }));
+    expect(close.previousElementSibling).toBe(screen.getByRole('button', { name: 'Edit' }));
+  });
 });

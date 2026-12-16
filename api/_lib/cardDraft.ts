@@ -82,6 +82,10 @@ const COUNT_MAX = CARD_BOUNDS.countsMax;
 /** Whether `n` is a whole number from `min` to the greatest a card holds. */
 const inRange = (n: number, min: number) => n >= min && n <= CARD_BOUNDS.intMax;
 
+/** Why `n` is out of range, saying which end it passes: `low` for below the least, or "more than" the greatest. */
+const rangeProblem = (n: number, min: number, low: string, high: string): string | null =>
+  inRange(n, min) ? null : n < min ? low : `${high} more than ${CARD_BOUNDS.intMax}`;
+
 // ---------------------------------------------------------------------------
 // The cards as they are stored.
 
@@ -638,7 +642,9 @@ function calculatorCard(
       const label = c.label.trim();
       const problem =
         textProblem(label, 'the category', LABEL_MAX) ??
-        (c.count !== null && !inRange(c.count, CARD_BOUNDS.rateCountMin) ? 'its rate counts fewer than one' : null) ??
+        (c.count === null
+          ? null
+          : rangeProblem(c.count, CARD_BOUNDS.rateCountMin, 'its rate counts fewer than one', 'its rate counts')) ??
         (c.points !== null && !inRange(c.points, CARD_BOUNDS.ratePointsMin)
           ? 'its rate has points out of range'
           : null) ??
@@ -661,11 +667,18 @@ function calculatorCard(
   if (problem) return drop(problem);
   const at = tidy(a.source);
   if (a.type === 'teams') {
-    if (a.turnSeconds !== null && !inRange(a.turnSeconds, CARD_BOUNDS.turnSecondsMin))
-      return drop('its turn is shorter than a second');
+    const turn =
+      a.turnSeconds === null
+        ? null
+        : rangeProblem(a.turnSeconds, CARD_BOUNDS.turnSecondsMin, 'its turn is shorter than a second', 'its turn is');
+    if (turn) return drop(turn);
     return { type: 'teams', target: a.target, turnSeconds: a.turnSeconds, source: at };
   }
-  if (a.rounds !== null && !inRange(a.rounds, CARD_BOUNDS.roundsMin)) return drop('its rounds are fewer than one');
+  const roundsProblem =
+    a.rounds === null
+      ? null
+      : rangeProblem(a.rounds, CARD_BOUNDS.roundsMin, 'its rounds are fewer than one', 'its rounds are');
+  if (roundsProblem) return drop(roundsProblem);
   if (a.direction === null || a.start === null || a.negatives === null)
     return drop('it leaves out who wins, the start or negatives');
   return {

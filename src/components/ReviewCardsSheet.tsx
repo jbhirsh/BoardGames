@@ -14,6 +14,7 @@ import { scorePadPath } from '../data/scoreCalculators';
 import { setupCardFor } from '../data/setup';
 import type { SetupCard } from '../data/setupTypes';
 import { useConfirm } from './ConfirmSheet';
+import { addRow, cardOf, isChanged, rowsOf, type EditKind, type Row } from '../utils/cardEdit';
 import { calculatorInputs, customOf, PART_NAMES, partStatus, type PartStatus } from '../utils/cardsRow';
 import CalculatorNote from './CalculatorNote';
 import OpenIssueLink from './OpenIssueLink';
@@ -21,6 +22,7 @@ import { customCalculatorIssueUrl } from '../utils/toolIdeaIssue';
 import CalculatorPreview from './CalculatorPreview';
 import { pillBaseClass, sparkle, statusAlert, statusCheck, statusDiamond, statusDot } from './editRowParts';
 import { ChevronIcon, CheckIcon } from './Icons';
+import LineEditor from './LineEditor';
 import Notice from './Notice';
 import Segmented from './Segmented';
 import SheetFrame from './SheetFrame';
@@ -34,6 +36,7 @@ const MARKS: Record<NonNullable<PartStatus['mark']>, ReactNode> = {
   dot: statusDot,
 };
 
+const EDITABLE = ['setup', 'scoring'] as const;
 const PARTS: readonly CardKind[] = ['setup', 'scoring', 'calculator'];
 /** What the buttons of a part call it: "Approve rules". */
 const SHORT: Record<CardKind, string> = { setup: 'setup', scoring: 'rules', calculator: 'calculator' };
@@ -45,11 +48,28 @@ const lineClass = 'flex items-center gap-3 border-t border-border px-4 py-3 text
 /** The rulebook's own words under a line, in italics so a quote reads as one. */
 const quoteClass = 'mt-1 block border-l-2 border-border2 pl-2 text-[12px] leading-4 text-text2 italic';
 const noteClass = 'block text-[12px] leading-4 text-text2';
+
+/** Letters and digits only, lower case: two texts that differ only in quote marks, spacing or markup compare equal. */
+const words = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+
+/**
+ * The rulebook's words under a line: when the line is that very sentence, it
+ * says "Direct quote" instead of printing it twice; when the line is
+ * paraphrased, the full sentence it comes from.
+ */
+function Quote({ quote, line }: { quote: string; line: string }) {
+  if (words(quote) === words(line)) return <span className={noteClass}>Direct quote</span>;
+  return <q className={quoteClass}>{quote}</q>;
+}
 const introClass = 'flex items-center gap-1.5 text-[14px] leading-5 text-text2';
-const buttonClass =
-  'min-w-0 flex-1 cursor-pointer rounded-lg border px-3 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:opacity-60';
+const buttonBase =
+  'min-w-0 flex-1 cursor-pointer border px-3 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:opacity-60';
 /** A part's own Discard and Approve: 32px to look at, with a 44px tap area around each. */
+const buttonClass = `rounded-lg ${buttonBase}`;
 const partButtonClass = `h-8 ${buttonClass} ${tapTargetClass}`;
+/** Discard and Edit as one split button: Discard on the left, Edit on the right, sharing one edge. */
+const splitLeftClass = `h-8 rounded-l-lg ${buttonBase} ${tapTargetClass}`;
+const splitRightClass = `h-8 rounded-r-lg border-l-0! ${buttonBase} ${tapTargetClass}`;
 /** The pinned Discard all and Approve all: 44px. */
 const footButtonClass = `h-11 ${buttonClass}`;
 
@@ -149,9 +169,11 @@ function SetupBody({ card }: { card: SetupCardJson }) {
                   t.n
                 ),
               )}
-              <q className={quoteClass}>{l.quote}</q>
+              {l.quote !== null && (
+                <Quote quote={l.quote} line={l.text.map((t) => (typeof t === 'string' ? t : t.n)).join('')} />
+              )}
             </span>
-            <Chip page={l.page} />
+            {l.page !== null && <Chip page={l.page} />}
           </li>
         ))}
       </ul>
@@ -185,9 +207,9 @@ function ScoringBody({ card, setupCounts }: { card: ScoringJson; setupCounts: re
             <span className="min-w-0 flex-1">
               {r.counts === null ? plainRule(r.text) : <Marked text={r.text} />}
               {r.end && <span className={noteClass}>When the game ends</span>}
-              <q className={quoteClass}>{r.quote}</q>
+              {r.quote !== null && <Quote quote={r.quote} line={r.text} />}
             </span>
-            <Chip page={r.page} />
+            {r.page !== null && <Chip page={r.page} />}
           </li>
         ))}
       </ul>
@@ -306,7 +328,7 @@ function CalculatorBody({
               <span className="min-w-0 flex-1">
                 {input.text}
                 {input.note !== null && <span className={noteClass}>{input.note}</span>}
-                {input.quote !== null && <q className={quoteClass}>{input.quote}</q>}
+                {input.quote !== null && <Quote quote={input.quote} line={input.text} />}
               </span>
               {input.page !== null && <Chip page={input.page} />}
             </li>
@@ -358,6 +380,11 @@ export default function ReviewCardsSheet({
   const [status, setStatus] = useState<string | null>(null);
   const id = useId();
   const { ask, dialog } = useConfirm();
+  /** Edit mode (#517): the lines of the setup card and the rules as text the owner changes, until Save. */
+  const [editing, setEditing] = useState<EditKind | null>(null);
+  const [rows, setRows] = useState<Partial<Record<EditKind, Row[]>>>({});
+  /** The line just added, whose text area takes focus. */
+  const [fresh, setFresh] = useState<string | null>(null);
   const byKind = new Map(cards.map((c) => [c.kind, c]));
   // A part the page can't read (card null) is only ever discarded: approving it would show visitors nothing.
   // A part the game has written in code is never approved either: code wins (data/codeCards.ts).
@@ -365,6 +392,78 @@ export default function ReviewCardsSheet({
   const setupCard = byKind.get('setup')?.card as SetupCardJson | null | undefined;
   const setupCounts = setupCard?.counts ?? [];
   const seats = setupCard ? seatsOf(setupCard) : undefined;
+
+  const editable = EDITABLE.filter((k) => byKind.get(k)?.card);
+  const storedOf = (k: EditKind) => byKind.get(k)!.card as SetupCardJson | ScoringJson;
+  /** The parts whose lines the owner has changed. */
+  const changed = editable.filter((k) => k === editing && rows[k] && isChanged(k, storedOf(k), rows[k]));
+
+  /** Edit mode for one part, from its own row: that row opens and its lines turn into text areas. */
+  function startEdit(kind: EditKind) {
+    setRows({ [kind]: rowsOf(kind, storedOf(kind)) });
+    setEditing(kind);
+    setError(null);
+    setStatus(null);
+    setOpen(kind);
+  }
+
+  function stopEdit() {
+    setEditing(null);
+    setRows({});
+    setFresh(null);
+  }
+
+  /** Leaves edit mode, asking first where lines were changed: they are not saved yet. */
+  function leave(then: () => void) {
+    if (changed.length === 0) return then();
+    ask({
+      title: 'Discard your edits?',
+      body: `Your changes to ${changed.map((k) => PART_NAMES[k]).join(', ')} are not saved yet.`,
+      yes: 'Discard edits',
+      danger: true,
+      run: then,
+    });
+  }
+
+  /** Saves each changed part as it was (a draft stays a draft, an approved part stays approved). */
+  async function saveEdits() {
+    if (changed.length === 0) return stopEdit();
+    const built = changed.map((k) => ({ k, next: cardOf(k, storedOf(k), rows[k]!) }));
+    const bad = built.find((b) => 'problem' in b.next);
+    if (bad && 'problem' in bad.next) return setError(`${PART_NAMES[bad.k]}: ${bad.next.problem}`);
+    setBusy(true);
+    setError(null);
+    let now = [...cards];
+    let left = rows;
+    let done = 0;
+    for (const { k, next } of built) {
+      setStatus(`Saving ${done + 1} of ${built.length}…`);
+      const approved = byKind.get(k)!.status === 'approved';
+      const result = await saveCard(gameId, k, JSON.stringify((next as { card: object }).card), approved);
+      if (!result.ok) {
+        setError(result.error);
+        break;
+      }
+      done += 1;
+      const saved = result.data;
+      if (saved) {
+        now = now.map((c) => (c.kind === k ? saved : c));
+        left = { ...left, [k]: rowsOf(k, saved.card as SetupCardJson | ScoringJson) };
+      }
+    }
+    setBusy(false);
+    setStatus(
+      done === 0
+        ? null
+        : `Saved ${built
+            .slice(0, done)
+            .map((b) => PART_NAMES[b.k])
+            .join(', ')}.`,
+    );
+    if (done === built.length) stopEdit();
+    else setRows(left);
+    onChange(now);
+  }
 
   /** One part approved, or the part discarded; stops at the first refusal and says it. */
   async function settle(kinds: readonly CardKind[], approve: boolean) {
@@ -414,6 +513,20 @@ export default function ReviewCardsSheet({
   const body = (kind: CardKind, part: OwnerCard): ReactNode => {
     const card = part.card;
     if (!card) return null;
+    if (editing === kind && rows[kind])
+      return (
+        <LineEditor
+          kind={kind}
+          rows={rows[kind]}
+          fresh={fresh}
+          onChange={(next) => setRows((prev) => ({ ...prev, [kind]: next }))}
+          onAdd={() => {
+            const next = addRow(kind, rows[kind]!, storedOf(kind));
+            setRows((prev) => ({ ...prev, [kind]: next }));
+            setFresh(next.at(-1)!.key);
+          }}
+        />
+      );
     if (kind === 'setup') return <SetupBody card={card as SetupCardJson} />;
     if (kind === 'scoring') return <ScoringBody card={card as ScoringJson} setupCounts={setupCounts} />;
     return <CalculatorBody card={card as CalculatorJson} name={name} seats={seats} />;
@@ -424,35 +537,58 @@ export default function ReviewCardsSheet({
       <SheetFrame
         title="Review cards"
         label={`Review cards for ${name}`}
-        onClose={onClose}
+        onClose={() => (editing !== null ? leave(onClose) : onClose())}
         busy={busy}
         footer={
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              className={`${footButtonClass} ${cursor} border-danger-border bg-danger-bg text-danger-fg`}
-              disabled={busy || cards.length === 0}
-              onClick={() => discard(cards.map((c) => c.kind))}
-            >
-              Discard all
-            </button>
-            <button
-              type="button"
-              className={`${footButtonClass} ${cursor} border-blue-fill bg-blue-fill text-on-fill`}
-              disabled={busy || drafts.length === 0}
-              onClick={() =>
-                void settle(
-                  drafts.map((c) => c.kind),
-                  true,
-                )
-              }
-            >
-              Approve all
-            </button>
-          </div>
+          editing !== null ? (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                className={`${footButtonClass} ${cursor} border-border bg-transparent text-dark`}
+                disabled={busy}
+                onClick={() => leave(stopEdit)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={`${footButtonClass} ${cursor} border-blue-fill bg-blue-fill text-on-fill`}
+                disabled={busy || changed.length === 0}
+                onClick={() => void saveEdits()}
+              >
+                Save
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                className={`${footButtonClass} ${cursor} border-danger-border bg-danger-bg text-danger-fg`}
+                disabled={busy || cards.length === 0}
+                onClick={() => discard(cards.map((c) => c.kind))}
+              >
+                Discard all
+              </button>
+              <button
+                type="button"
+                className={`${footButtonClass} ${cursor} border-blue-fill bg-blue-fill text-on-fill`}
+                disabled={busy || drafts.length === 0}
+                onClick={() =>
+                  void settle(
+                    drafts.map((c) => c.kind),
+                    true,
+                  )
+                }
+              >
+                Approve all
+              </button>
+            </div>
+          )
         }
       >
-        {cards.some((c) => c.status === 'draft') ? (
+        {editing !== null ? (
+          <p className={introClass}>Editing {PART_NAMES[editing]}. Nothing is saved until you tap Save.</p>
+        ) : cards.some((c) => c.status === 'draft') ? (
           <p className={introClass}>
             {statusDot}
             Draft. Only you see it until you approve.
@@ -473,36 +609,62 @@ export default function ReviewCardsSheet({
               : partStatus(kind, part, left.length);
             const unfolded = open === kind && (part !== undefined || inCode);
             const custom = kind === 'calculator' && part ? customOf([part]) : null;
+            // A draft can be drafted again; an approved part is never replaced (discard it first); a part in code wins.
+            const regenerates = part?.status === 'draft' && part.card !== null && !inCode;
             return (
-              <section key={kind} aria-label={PART_NAMES[kind]} className="relative">
-                <button
-                  type="button"
-                  aria-expanded={unfolded}
-                  aria-controls={panel}
-                  disabled={part === undefined && !inCode}
-                  onClick={() => setOpen(unfolded ? null : kind)}
-                  className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 px-4 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue disabled:cursor-default"
-                >
-                  <span className="min-w-0 leading-4">
-                    <span className="block text-[16px] leading-5 text-text">{PART_NAMES[kind]}</span>
-                    <StatusLine live={false} tone={status.tone} icon={status.mark ? MARKS[status.mark] : null}>
-                      {status.text}
-                    </StatusLine>
-                  </span>
-                  {(part || inCode) && <ChevronIcon open={unfolded} />}
-                </button>
-                {!part && !inCode && (
+              <section key={kind} aria-label={PART_NAMES[kind]}>
+                {/* The row's own box: its buttons centre on this header, never on the part's open panel below. */}
+                <div className="relative">
                   <button
                     type="button"
-                    className={`${pillBaseClass} absolute top-1/2 right-4 -translate-y-1/2`}
-                    aria-label={`Generate ${PART_NAMES[kind]}`}
-                    disabled={generating || busy}
-                    onClick={() => onGenerate(kind)}
+                    aria-expanded={unfolded}
+                    aria-controls={panel}
+                    disabled={part === undefined && !inCode}
+                    onClick={() => setOpen(unfolded ? null : kind)}
+                    className={`flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 px-4 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue disabled:cursor-default`}
                   >
-                    {sparkle}
-                    {generating ? 'Drafting…' : 'Generate'}
+                    {/* The Regenerate pill sits left of the chevron: the words leave room for it. */}
+                    <span className={`min-w-0 leading-4 ${regenerates ? 'mr-26' : ''}`}>
+                      <span className="block text-[16px] leading-5 text-text">{PART_NAMES[kind]}</span>
+                      <StatusLine live={false} tone={status.tone} icon={status.mark ? MARKS[status.mark] : null}>
+                        {status.text}
+                      </StatusLine>
+                    </span>
+                    {(part || inCode) && <ChevronIcon open={unfolded} />}
                   </button>
-                )}
+                  {regenerates && (
+                    <span className="absolute top-1/2 right-11 -translate-y-1/2">
+                      <button
+                        type="button"
+                        className={pillBaseClass}
+                        aria-label={`Regenerate ${PART_NAMES[kind]}`}
+                        disabled={busy || generating || editing !== null}
+                        onClick={() =>
+                          ask({
+                            title: `Regenerate ${PART_NAMES[kind]}?`,
+                            body: 'This draft is replaced with a new one drafted from the rulebook.',
+                            yes: 'Regenerate',
+                            run: () => onGenerate(kind),
+                          })
+                        }
+                      >
+                        Regenerate
+                      </button>
+                    </span>
+                  )}
+                  {!part && !inCode && (
+                    <button
+                      type="button"
+                      className={`${pillBaseClass} absolute top-1/2 right-4 -translate-y-1/2`}
+                      aria-label={`Generate ${PART_NAMES[kind]}`}
+                      disabled={generating || busy}
+                      onClick={() => onGenerate(kind)}
+                    >
+                      {sparkle}
+                      {generating ? 'Drafting…' : 'Generate'}
+                    </button>
+                  )}
+                </div>
                 {inCode && !part && (
                   <div id={panel} hidden={!unfolded}>
                     <CodeBody gameId={gameId} kind={kind} />
@@ -532,32 +694,55 @@ export default function ReviewCardsSheet({
                         />
                       </div>
                     )}
-                    <div className="flex gap-3 border-t border-border px-4 py-3">
-                      <button
-                        type="button"
-                        className={`${partButtonClass} ${cursor} border-danger-border bg-danger-bg text-danger-fg`}
-                        disabled={busy}
-                        onClick={() => discard([kind])}
-                      >
-                        Discard {SHORT[kind]}
-                      </button>
-                      {part.status === 'draft' && part.card !== null && codeHasPart(gameId, kind) && (
-                        <p className="min-w-0 flex-1 self-center text-[12px] leading-4 text-text2">
-                          This game already has its {PART_NAMES[kind]} written in code, which wins, so this one can't be
-                          approved.
-                        </p>
-                      )}
-                      {part.status === 'draft' && part.card !== null && !codeHasPart(gameId, kind) && (
-                        <button
-                          type="button"
-                          className={`${partButtonClass} ${cursor} border-blue-fill bg-blue-fill text-on-fill`}
-                          disabled={busy}
-                          onClick={() => void settle([kind], true)}
-                        >
-                          Approve {SHORT[kind]}
-                        </button>
-                      )}
-                    </div>
+                    {editing !== kind && (
+                      <div className="flex gap-3 border-t border-border px-4 py-3">
+                        {kind !== 'calculator' && part.card ? (
+                          <div className="flex min-w-0 flex-1">
+                            <button
+                              type="button"
+                              className={`${splitLeftClass} ${cursor} border-danger-border bg-danger-bg text-danger-fg`}
+                              disabled={busy}
+                              onClick={() => discard([kind])}
+                            >
+                              Discard {SHORT[kind]}
+                            </button>
+                            <button
+                              type="button"
+                              className={`${splitRightClass} ${cursor} border-border bg-transparent text-dark`}
+                              disabled={busy || editing !== null}
+                              onClick={() => startEdit(kind)}
+                            >
+                              Edit {SHORT[kind]}
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            className={`${partButtonClass} ${cursor} border-danger-border bg-danger-bg text-danger-fg`}
+                            disabled={busy}
+                            onClick={() => discard([kind])}
+                          >
+                            Discard {SHORT[kind]}
+                          </button>
+                        )}
+                        {part.status === 'draft' && part.card !== null && codeHasPart(gameId, kind) && (
+                          <p className="min-w-0 flex-1 self-center text-[12px] leading-4 text-text2">
+                            This game already has its {PART_NAMES[kind]} written in code, which wins, so this one can't
+                            be approved.
+                          </p>
+                        )}
+                        {part.status === 'draft' && part.card !== null && !codeHasPart(gameId, kind) && (
+                          <button
+                            type="button"
+                            className={`${partButtonClass} ${cursor} border-blue-fill bg-blue-fill text-on-fill`}
+                            disabled={busy}
+                            onClick={() => void settle([kind], true)}
+                          >
+                            Approve {SHORT[kind]}
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
               </section>

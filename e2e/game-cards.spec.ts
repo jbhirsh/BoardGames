@@ -128,6 +128,55 @@ test('the review sheet approves one part on its own, then the rest with Approve 
   await expect(sheet(page).getByRole('button', { name: 'Review', exact: true })).toBeVisible();
 });
 
+test('the review sheet edits the rules: change one, add one, drag them into order, and Done saves the draft', async ({
+  page,
+}) => {
+  const stored = { cards: threeParts(SCOREBOARD, 'draft') };
+  await open(page, stored);
+  await stubOperation(page, 'SaveGameCard', ({ kind, body, approve }) => {
+    const saved = owned(kind as 'setup', JSON.parse(String(body)), approve ? 'approved' : 'draft');
+    stored.cards = stored.cards.map((c) => (c.kind === kind ? saved : c));
+    return { saveGameCard: saved };
+  });
+  await sheet(page).getByRole('button', { name: 'Review', exact: true }).click();
+  await review(page)
+    .getByRole('button', { name: /^Scoring Rules/ })
+    .click();
+  await review(page).getByRole('button', { name: 'Edit rules' }).click();
+  await expect(review(page).getByText(/^Editing Scoring Rules\./)).toBeVisible();
+
+  await review(page).getByRole('textbox', { name: 'Rule 1' }).fill('Hold a continent: **4** points a turn');
+  await review(page).getByRole('button', { name: 'Add rule' }).click();
+  await expect(review(page).getByRole('textbox', { name: 'Rule 3' })).toBeFocused();
+  await page.keyboard.type('A fort is worth **1** point.');
+
+  // Drag the new rule, by its handle, above the first.
+  const from = (await review(page).getByRole('button', { name: 'Move Rule 3' }).boundingBox())!;
+  const to = (await review(page).getByRole('textbox', { name: 'Rule 1' }).boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2, to.y - 4, { steps: 8 });
+  await page.mouse.up();
+  await expect(review(page).getByRole('textbox', { name: 'Rule 1' })).toHaveValue('A fort is worth **1** point.');
+
+  const saving = nextOperation(page, 'SaveGameCard');
+  await review(page).getByRole('button', { name: 'Save' }).click();
+  expect(await saving).toMatchObject({ id: ID, kind: 'scoring', approve: false });
+  const { rules } = JSON.parse(stored.cards[1]!.body) as {
+    rules: { text: string; book: number | null; page: number | null; quote: string | null }[];
+  };
+  expect(rules.map((r) => r.text)).toEqual([
+    'A fort is worth **1** point.',
+    'Hold a continent: **4** points a turn',
+    'The game ends when a player holds every territory',
+  ]);
+  expect([rules[0]!.book, rules[0]!.page, rules[0]!.quote]).toEqual([null, null, null]);
+  await expect(review(page).getByText('Saved Scoring Rules.')).toBeVisible();
+  // The rule the owner wrote has no page chip; the ones from the rulebook keep theirs.
+  await expect(review(page).getByText('A fort is worth 1 point.')).toBeVisible();
+  await expect(review(page).getByText('p.5')).toHaveCount(1);
+});
+
 test('the review sheet says why when Approve is refused, and keeps the part a draft', async ({ page }) => {
   await open(page, { cards: threeParts(SCOREBOARD, 'draft') });
   await stubOperation(page, 'SaveGameCard', () =>
@@ -160,6 +209,9 @@ test('Discard drops one part, and Discard all the rest, which closes the sheet t
   await expect(review(page).getByRole('button', { name: /^Setup/ })).toBeDisabled();
 
   await review(page).getByRole('button', { name: 'Discard all' }).click();
+  // The sheet stays open, each part with its own Generate; closing it leaves the row at Not drafted.
+  await expect(review(page).getByRole('button', { name: 'Generate Scoring Rules' })).toBeVisible();
+  await review(page).getByRole('button', { name: 'Close' }).click();
   await expect(review(page)).toBeHidden();
   await expect(row(page)).toHaveText('Not drafted');
   await expect(sheet(page).getByRole('button', { name: 'Generate setup and score' })).toBeVisible();
@@ -182,16 +234,18 @@ test('approved: the row says Created with no Generate; a missing part is asked f
   stored.cards = stored.cards.filter((c) => c.kind !== 'calculator');
   await page.reload();
   await page.getByRole('button', { name: `Edit ${GAME}` }).click();
-  await expect(sheet(page).getByRole('button', { name: /^Regenerate/ })).toHaveCount(0);
+  // Parts are written, so the row says Review; the missing one is generated from its own row in the sheet.
+  await expect(sheet(page).getByRole('button', { name: /generate setup and score/i })).toHaveCount(0);
   await stubOperation(page, 'GenerateGameCards', () => ({
     generateGameCards: { cards: stored.cards, kept: ['setup', 'scoring'], notStored: [], unsourced: [] },
   }));
+  await sheet(page).getByRole('button', { name: 'Review', exact: true }).click();
+  await expect(review(page).getByRole('button', { name: /^Regenerate/ })).toHaveCount(0);
   const again = nextOperation(page, 'GenerateGameCards');
-  await sheet(page).getByRole('button', { name: 'Generate setup and score' }).click();
+  await review(page).getByRole('button', { name: 'Generate Score Calculator' }).click();
   expect(await again).toEqual({ id: ID, kinds: ['calculator'] });
+  await review(page).getByRole('button', { name: 'Close' }).click();
   await expect(sheet(page).getByText('Kept the approved setup, scoring.')).toBeVisible();
-  // Nothing new was drafted, so no review opens over the note.
-  await expect(review(page)).toBeHidden();
 });
 
 test('Discard of an approved part asks first, and keeps it on No', async ({ page }) => {
@@ -261,7 +315,7 @@ test('the review sheet previews a score calculator of each type the card can cho
   for (const [card, summary, line, said] of [
     [SHEET, 'Score sheet, 2 categories', 'Unused food', '2 unused food = 1 pt'],
     [TEAMS, 'Two teams, a turn at a time', 'A turn lasts 45 seconds', TEAMS.source.quote],
-    [NONE, 'No calculator, rules card only', NONE.why, NONE.why],
+    [NONE, 'No calculator', NONE.why, NONE.why],
   ] as const) {
     stored.cards = threeParts(card, 'draft');
     await page.getByRole('button', { name: `Edit ${GAME}` }).click();
@@ -269,7 +323,7 @@ test('the review sheet previews a score calculator of each type the card can cho
     const part = review(page).getByRole('button', { name: /^Score Calculator/ });
     await expect(part).toContainText(summary);
     await part.click();
-    await expect(review(page).getByText(line)).toBeVisible();
+    await expect(review(page).getByText(line).first()).toBeVisible();
     await expect(review(page).getByText(said)).toBeVisible();
     // Only a calculator the players can use is previewed live; a game with none says why.
     await expect(review(page).getByRole('group', { name: 'Live preview' })).toHaveCount(card === NONE ? 0 : 1);
@@ -293,8 +347,8 @@ test('the live preview plays the calculator on sample players and never touches 
   await preview.getByRole('spinbutton', { name: 'Player 2' }).fill('20');
   await preview.getByRole('button', { name: 'Add round 1' }).click();
   await expect(preview.getByRole('table')).toBeVisible();
-  // It has a height of its own: it scrolls inside the sheet rather than growing past it.
-  expect((await preview.boundingBox())?.height).toBeLessThanOrEqual(384);
+  // The sheet scrolls, so the preview is as tall as its pad needs.
+  await expect(preview).toBeInViewport();
   expect(await page.evaluate(() => localStorage.getItem('gameroom:score:card:preview'))).toBe(saved);
   expect(await page.evaluate(() => localStorage.getItem('gameroom:score:card:lost-cities'))).toBeNull();
 });
