@@ -43,7 +43,11 @@ const SHAPES = {
     lines: z.array(setupLine).max(LINES_MAX),
   }),
   scoring: z.object({
-    rules: z.array(sourced({ id: text(ID_MAX), text: text(TEXT_MAX), end: z.boolean() })).max(LINES_MAX),
+    rules: z
+      .array(
+        sourced({ id: text(ID_MAX), text: text(TEXT_MAX), counts: counts.nullable().default(null), end: z.boolean() }),
+      )
+      .max(LINES_MAX),
   }),
   calculator: z.discriminatedUnion('type', [
     z.object({

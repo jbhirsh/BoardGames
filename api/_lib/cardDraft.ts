@@ -113,10 +113,15 @@ interface SetupCardBody {
   lines: SetupLineCard[];
 }
 
-/** A scoring rule; `text` marks a number in blue with `**n**`. `end` is the line that says when the game ends. */
+/**
+ * A scoring rule; `text` marks a number in blue with `**n**` only in a rule
+ * that is for some player counts (`counts`, null for every count), the number
+ * the player picker changes. `end` is the line that says when the game ends.
+ */
 interface RuleCard extends Source {
   id: string;
   text: string;
+  counts: number[] | null;
   end: boolean;
 }
 
@@ -176,7 +181,7 @@ const CARD_SYSTEM =
   'Every setup line, scoring rule and calculator choice that rests on the rulebook cites where: "book" (the rulebook\'s number), "page" (the number of the [Page n] marker its words sit under) and "quote", words copied exactly from that page, 20 to 200 characters, one unbroken stretch with no ellipsis and no changes, made of whole sentences: it begins with a capital letter and ends with its full stop, never cut off mid-sentence. A line whose quote is not on that page is thrown away, so copy rather than paraphrase, and cite only what the rulebook states: leave out anything it does not say, and never use what you know of the game from elsewhere. ' +
   'Write plain text with no markup, links, addresses or @names, and no numbers the rulebook does not give.\n\n' +
   'SETUP: the steps to set the game up before the first turn, in order, each a short sentence. "counts" is every player count the rulebook allows. A step that holds for every count has counts null; one that differs by count lists the counts it is for, and a number that changes with the count goes in braces in the text: "Deal {5} cards to each player". Say "new" or "experienced" in "level" only for a step the rulebook gives to one of those two ways of setting up, else null. Include who goes first only when the rulebook says, and mark that one step "starts": true; every other step has "starts" false, and when the rulebook does not say who starts no step has it. ' +
-  'SCORING: the rules of how points are won and lost, each a short sentence in plain words, with no markup. Put the rule for when the game ends, and who wins, in the rules too, marked "end": true on that one line. ' +
+  'SCORING: the rules of how points are won and lost, each a short sentence. "counts" is null for a rule that holds for every player count; list the counts only for a rule the rulebook scores differently by player count (then put the number that differs by count between ** marks, like **4**, and mark no other number). Put the rule for when the game ends, and who wins, in the rules too, marked "end": true on that one line. ' +
   'CALCULATOR: choose the one type that fits.\n' +
   '- "scoreboard": one running score for each player, adding up round by round. Give the target that ends or wins the game (null if none), the number of rounds (null if not fixed), "direction" (high when the highest total wins, low when the lowest), the starting score and whether a score can go below zero, each as the rulebook says, and the source of them.\n' +
   '- "sheet": the score is added up once at the end from categories. List every category with its own source; give "count" and "points" when the rulebook says that every count of something scores points (3 coins make 1 point is count 3, points 1), else null for both, as the player types the number. Give "direction".\n' +
@@ -232,8 +237,13 @@ const SCHEMAS = {
         type: 'array',
         items: {
           type: 'object',
-          properties: { text: { type: 'string' }, end: { type: 'boolean' }, ...source.properties },
-          required: ['text', 'end', 'book', 'page', 'quote'],
+          properties: {
+            text: { type: 'string' },
+            counts: { type: ['array', 'null'], items: { type: 'integer' } },
+            end: { type: 'boolean' },
+            ...source.properties,
+          },
+          required: ['text', 'counts', 'end', 'book', 'page', 'quote'],
           additionalProperties: false,
         },
       },
@@ -367,7 +377,15 @@ const setupShape = z.object({
     .max(LINES_MAX),
 });
 const scoringShape = z.object({
-  rules: z.array(sourceShape.extend({ text: z.string(), end: z.boolean() })).max(RULES_MAX),
+  rules: z
+    .array(
+      sourceShape.extend({
+        text: z.string(),
+        counts: z.array(int).max(COUNT_MAX).nullable().default(null),
+        end: z.boolean(),
+      }),
+    )
+    .max(RULES_MAX),
 });
 const calculatorShape = z.object({
   type: z.enum(['scoreboard', 'sheet', 'teams', 'none', 'needs-custom']),
@@ -535,15 +553,30 @@ function setupCard(
   return { counts, levels: lines.some((l) => l.level !== null), lines };
 }
 
+/**
+ * The scoring rules. A rule for some counts keeps those within 1..COUNT_MAX and,
+ * when a setup card is drafted in the same answer, within its counts (as a
+ * setup line's are); one left with none is dropped, as a setup line is.
+ */
 function scoringCard(
   answer: ScoringAnswer,
   books: readonly Map<number, string[]>[],
   dropped: Dropped[],
+  setupCounts: readonly number[] | null,
 ): ScoringCardBody | null {
   const rules: RuleCard[] = [];
   for (const rule of answer.rules) {
     const { trimmed, problem } = checkedLine(books, rule.text, rule);
-    const reason = problem ?? (trimmed.split('**').length % 2 === 0 ? 'its blue markup is not closed' : null);
+    const own =
+      rule.counts === null
+        ? null
+        : [...new Set(rule.counts)]
+            .filter((n) => n >= 1 && n <= COUNT_MAX && (setupCounts === null || setupCounts.includes(n)))
+            .sort((a, b) => a - b);
+    const reason =
+      problem ??
+      (own?.length === 0 ? 'it is for no player count the card covers' : null) ??
+      (trimmed.split('**').length % 2 === 0 ? 'its blue markup is not closed' : null);
     if (reason) {
       dropped.push({ kind: 'scoring', text: trimmed, reason });
       continue;
@@ -552,6 +585,7 @@ function scoringCard(
     rules.push({
       id: `r${rules.length + 1}`,
       text: trimmed,
+      counts: own,
       end: rule.end && !rules.some((r) => r.end),
       ...tidy(rule),
     });
@@ -644,12 +678,14 @@ export function verifyCards(
   const unsourced: Dropped[] = [];
   const cards: Drafted['cards'] = {};
   const missing: DraftKind[] = [];
+  // The setup card first: the scoring rules' counts are held to its counts.
+  const setup = parsed.setup && kinds.includes('setup') ? setupCard(parsed.setup, books, unsourced) : null;
   for (const kind of kinds) {
     const card =
       kind === 'setup'
-        ? parsed.setup && setupCard(parsed.setup, books, unsourced)
+        ? setup
         : kind === 'scoring'
-          ? parsed.scoring && scoringCard(parsed.scoring, books, unsourced)
+          ? parsed.scoring && scoringCard(parsed.scoring, books, unsourced, setup?.counts ?? null)
           : parsed.calculator && calculatorCard(parsed.calculator, books, unsourced);
     if (card) cards[kind] = card;
     else missing.push(kind);

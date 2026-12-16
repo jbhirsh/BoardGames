@@ -19,7 +19,7 @@ const VALID: Record<CardKind, object[]> = {
       ],
     },
   ],
-  scoring: [{ rules: [{ id: 'r1', text: 'A coin is **1** point.', end: true, ...AT }] }],
+  scoring: [{ rules: [{ id: 'r1', text: 'A coin is **1** point.', counts: null, end: true, ...AT }] }],
   calculator: [
     { type: 'scoreboard', target: 100, rounds: null, direction: 'low', start: 0, negatives: true, source: AT },
     {
@@ -61,6 +61,16 @@ describe('storedCard', () => {
       ['calculator', { type: 'mystery' }],
     ] as const)
       expect(storedCard(kind, body), JSON.stringify(body)).toHaveProperty('problem');
+  });
+
+  it('keeps the counts of a rule, and reads one with none as for every count', () => {
+    const rule = { id: 'r', text: 'A coin is **1** point.', end: false, ...AT };
+    expect(storedCard('scoring', { rules: [{ ...rule, counts: [2, 3] }] })).toEqual({
+      card: { rules: [{ ...rule, counts: [2, 3] }] },
+    });
+    expect(storedCard('scoring', { rules: [rule] })).toEqual({ card: { rules: [{ ...rule, counts: null }] } });
+    expect(storedCard('scoring', { rules: [{ ...rule, counts: [0] }] })).toHaveProperty('problem');
+    expect(storedCard('scoring', { rules: [{ ...rule, counts: 'all' }] })).toHaveProperty('problem');
   });
 
   it('refuses markup, a link or an @name in a line of a card', () => {

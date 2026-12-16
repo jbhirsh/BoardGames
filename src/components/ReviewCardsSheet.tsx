@@ -60,6 +60,56 @@ function Chip({ page }: { page: number }) {
   );
 }
 
+/** The setup card's row of player counts in the app (Segmented, one chip each). */
+function CountPicker({
+  counts,
+  value,
+  onChange,
+}: {
+  counts: readonly number[];
+  value: number;
+  onChange: (n: number) => void;
+}) {
+  return (
+    <Segmented
+      fill
+      label="Players"
+      value={String(value)}
+      onChange={(k) => onChange(Number(k))}
+      items={counts.map((n) => ({ key: String(n), label: n }))}
+    />
+  );
+}
+
+/** The setup card's New players / Experienced switch in the app. */
+function LevelPicker({ experienced, onChange }: { experienced: boolean; onChange: (experienced: boolean) => void }) {
+  return (
+    <Segmented
+      fill
+      label="Setup for"
+      value={experienced ? 'experienced' : 'new'}
+      onChange={(v) => onChange(v === 'experienced')}
+      items={[
+        { key: 'new', label: 'New players' },
+        { key: 'experienced', label: 'Experienced' },
+      ]}
+    />
+  );
+}
+
+/** Markup as words: `**4**` blue, a number the player picker changes. */
+function Marked({ text }: { text: string }) {
+  return text.split(/\*\*(.+?)\*\*/).map((bit, i) =>
+    i % 2 ? (
+      <b key={i} className="font-semibold text-blue">
+        {bit}
+      </b>
+    ) : (
+      bit
+    ),
+  );
+}
+
 function SetupBody({ card }: { card: SetupCardJson }) {
   // The picker the setup card has in the app: the player count, and New players or Experienced where a line differs.
   const counts = useMemo(() => [...card.counts].sort((x, y) => x - y), [card.counts]);
@@ -76,27 +126,8 @@ function SetupBody({ card }: { card: SetupCardJson }) {
     <>
       {((byCount && counts.length > 1) || card.levels) && (
         <div className="flex flex-col gap-2 px-4 py-3">
-          {byCount && counts.length > 1 && (
-            <Segmented
-              fill
-              label="Players"
-              value={String(players)}
-              onChange={(k) => setPlayers(Number(k))}
-              items={counts.map((n) => ({ key: String(n), label: n }))}
-            />
-          )}
-          {card.levels && (
-            <Segmented
-              fill
-              label="Setup for"
-              value={experienced ? 'experienced' : 'new'}
-              onChange={(v) => setExperienced(v === 'experienced')}
-              items={[
-                { key: 'new', label: 'New players' },
-                { key: 'experienced', label: 'Experienced' },
-              ]}
-            />
-          )}
+          {byCount && counts.length > 1 && <CountPicker counts={counts} value={players} onChange={setPlayers} />}
+          {card.levels && <LevelPicker experienced={experienced} onChange={setExperienced} />}
         </div>
       )}
       <ul>
@@ -125,20 +156,39 @@ function SetupBody({ card }: { card: SetupCardJson }) {
   );
 }
 
-function ScoringBody({ card }: { card: ScoringJson }) {
+/**
+ * The Scoring Rules, with the count picker the setup card has where some rule
+ * is for some counts only (the counts of the rules and of the setup card):
+ * the rules for the chosen count, and a blue number only in such a rule.
+ */
+function ScoringBody({ card, setupCounts }: { card: ScoringJson; setupCounts: readonly number[] }) {
+  const counts = useMemo(
+    () => [...new Set([...setupCounts, ...card.rules.flatMap((r) => r.counts ?? [])])].sort((x, y) => x - y),
+    [setupCounts, card.rules],
+  );
+  const byCount = card.rules.some((r) => r.counts !== null);
+  const [players, setPlayers] = useState(counts[0] ?? 2);
+  const shown = card.rules.filter((r) => r.counts === null || r.counts.includes(players));
   return (
-    <ul>
-      {card.rules.map((r) => (
-        <li key={r.id} className={lineClass}>
-          <span className="min-w-0 flex-1">
-            {plainRule(r.text)}
-            {r.end && <span className={noteClass}>When the game ends</span>}
-            <q className={quoteClass}>{r.quote}</q>
-          </span>
-          <Chip page={r.page} />
-        </li>
-      ))}
-    </ul>
+    <>
+      {byCount && (
+        <div className="px-4 py-3">
+          <CountPicker counts={counts} value={players} onChange={setPlayers} />
+        </div>
+      )}
+      <ul>
+        {shown.map((r) => (
+          <li key={r.id} className={lineClass}>
+            <span className="min-w-0 flex-1">
+              {r.counts === null ? plainRule(r.text) : <Marked text={r.text} />}
+              {r.end && <span className={noteClass}>When the game ends</span>}
+              <q className={quoteClass}>{r.quote}</q>
+            </span>
+            <Chip page={r.page} />
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -161,27 +211,8 @@ function CodeBody({ gameId, kind }: { gameId: string; kind: CardKind }) {
       <p className="px-4 py-3 text-[12px] leading-4 text-text2">{IN_CODE}</p>
       {card && (card.counts.length > 1 || card.levels) && (
         <div className="flex flex-col gap-2 px-4 pb-3">
-          {card.counts.length > 1 && (
-            <Segmented
-              fill
-              label="Players"
-              value={String(players)}
-              onChange={(k) => setChosen(Number(k))}
-              items={card.counts.map((n) => ({ key: String(n), label: n }))}
-            />
-          )}
-          {card.levels && (
-            <Segmented
-              fill
-              label="Setup for"
-              value={experienced ? 'experienced' : 'new'}
-              onChange={(v) => setExperienced(v === 'experienced')}
-              items={[
-                { key: 'new', label: 'New players' },
-                { key: 'experienced', label: 'Experienced' },
-              ]}
-            />
-          )}
+          {card.counts.length > 1 && <CountPicker counts={card.counts} value={players!} onChange={setChosen} />}
+          {card.levels && <LevelPicker experienced={experienced} onChange={setExperienced} />}
         </div>
       )}
       {card && players !== undefined && (
@@ -312,6 +343,7 @@ export default function ReviewCardsSheet({
   // A part the game has written in code is never approved either: code wins (data/codeCards.ts).
   const drafts = cards.filter((c) => c.status === 'draft' && c.card !== null && !codeHasPart(gameId, c.kind));
   const setupCard = byKind.get('setup')?.card;
+  const setupCounts = setupCard && 'levels' in setupCard ? setupCard.counts : [];
   const seats = setupCard && 'levels' in setupCard ? seatsOf(setupCard) : undefined;
   const scoringLines = (() => {
     const scoring = byKind.get('scoring')?.card;
@@ -367,7 +399,7 @@ export default function ReviewCardsSheet({
     const card = part.card;
     if (!card) return null;
     if (kind === 'setup') return <SetupBody card={card as SetupCardJson} />;
-    if (kind === 'scoring') return <ScoringBody card={card as ScoringJson} />;
+    if (kind === 'scoring') return <ScoringBody card={card as ScoringJson} setupCounts={setupCounts} />;
     return <CalculatorBody card={card as CalculatorJson} name={name} ruleLines={scoringLines} seats={seats} />;
   };
 
