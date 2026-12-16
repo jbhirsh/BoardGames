@@ -567,7 +567,8 @@ export function ToolIdeasRow({ target }: { target: EditTarget }) {
     return () => abort.abort();
   }, [target.id]);
 
-  const state = count === null ? 'Looking…' : count === 0 ? 'None yet' : `${count} ${count === 1 ? 'idea' : 'ideas'}`;
+  // A blank line, as tall as a word, until the saved ideas are read: reading them is not a search, so it says nothing.
+  const state = count === null ? '\u00A0' : count === 0 ? 'None yet' : `${count} ${count === 1 ? 'idea' : 'ideas'}`;
   return (
     <>
       <button

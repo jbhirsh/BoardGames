@@ -733,11 +733,12 @@ describe('ToolIdeasRow', () => {
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('1 idea'));
   });
 
-  it('says it is looking until the ideas are read, and closes the sheet from its ✕', async () => {
+  it('says nothing until the ideas are read, and closes the sheet from its ✕', async () => {
     let answer: (value: unknown) => void = () => undefined;
     stubGraphql({ ToolIdeas: () => new Promise((resolve) => (answer = resolve)) });
     render(<ToolIdeasRow target={target()} />);
-    expect(screen.getByRole('status')).toHaveTextContent('Looking…');
+    expect(screen.getByRole('status').textContent).toBe('\u00A0');
+    expect(screen.queryByText(/Looking/)).toBeNull();
     await waitFor(() => expect(answer).not.toBeUndefined());
     answer({ toolIdeas: [idea] });
     expect(await screen.findByText('1 idea')).toBeInTheDocument();

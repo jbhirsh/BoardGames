@@ -33,10 +33,10 @@ describe('ToolIdeas', () => {
 
   it('reads the game’s ideas and shows each with its facts', async () => {
     const { spy } = renderIdeas();
-    expect(within(section()).getByText('Looking for ideas…')).toBeInTheDocument();
+    expect(within(section()).getByText('Loading…')).toBeInTheDocument();
     const cards = await within(section()).findAllByRole('listitem');
     expect(cards).toHaveLength(2);
-    expect(screen.queryByText('Looking for ideas…')).not.toBeInTheDocument();
+    expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
     expect(operations(spy).map((op) => [op.operationName, op.variables])).toEqual([
       ['ToolIdeas', { id: 'lost-cities' }],
     ]);
