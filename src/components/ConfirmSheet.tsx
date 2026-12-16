@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import SheetFrame from './SheetFrame';
-import { sheetMainClass, sheetQuietClass } from './formClasses';
+import { sheetButtonBase, sheetMainClass, sheetQuietClass } from './formClasses';
+
+const dangerClass = `${sheetButtonBase} border-danger-border bg-danger-bg text-danger-fg`;
 
 interface Ask {
   title: string;
@@ -8,6 +10,8 @@ interface Ask {
   body?: string;
   /** The button that does it ("Delete", "Start over"). */
   yes: string;
+  /** A button that destroys something is red. */
+  danger?: boolean;
   run: () => void;
 }
 
@@ -32,7 +36,7 @@ export function useConfirm(): { ask: (a: Ask) => void; dialog: ReactNode } {
             </button>
             <button
               type="button"
-              className={sheetMainClass}
+              className={pending.danger ? dangerClass : sheetMainClass}
               onClick={() => {
                 close();
                 pending.run();

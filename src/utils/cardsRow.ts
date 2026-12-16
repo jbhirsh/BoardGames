@@ -79,7 +79,7 @@ export function partSummary(kind: CardKind, card: NonNullable<PartView['card']>)
 /** How a part stands in the review sheet: its colour, the mark before its words and the words. */
 export interface PartStatus {
   tone: 'plain' | 'ok' | 'warn';
-  mark: 'check' | 'alert' | 'diamond' | null;
+  mark: 'check' | 'alert' | 'diamond' | 'dot' | null;
   text: string;
 }
 
@@ -96,24 +96,19 @@ export function partStatus(kind: CardKind, part: PartView | undefined, left: num
   if (!part.card) return { tone: 'warn', mark: 'alert', text: 'Not written: unreadable, discard it' };
   const summary = partSummary(kind, part.card);
   const approved = part.status === 'approved';
+  const label = approved ? 'Approved' : 'Draft';
+  // A draft waits for the owner (amber dot); an approved part is done (green check).
+  const state = approved ? ({ tone: 'ok', mark: 'check' } as const) : ({ tone: 'warn', mark: 'dot' } as const);
   if (kind === 'calculator') {
     const type = (part.card as CalculatorJson).type;
     if (type === 'needs-custom') return { tone: 'plain', mark: 'diamond', text: summary };
     // A game with none is a finished answer, not a failure, and not a calculator written: plain.
-    if (type === 'none') return { tone: 'plain', mark: null, text: `${approved ? 'Approved: ' : ''}${summary}` };
-    return { tone: 'ok', mark: 'check', text: `${approved ? 'Approved: ' : 'Written: '}${summary}` };
+    if (type === 'none') return { tone: 'plain', mark: null, text: `${label}: ${summary}` };
+    return { ...state, text: `${label}: ${summary}` };
   }
   if (left > 0)
-    return {
-      tone: 'warn',
-      mark: 'alert',
-      text: `${approved ? 'Approved: ' : 'Written: '}${summary}, ${plural(left, 'quote')} not found`,
-    };
-  return {
-    tone: 'ok',
-    mark: 'check',
-    text: approved ? `Approved: ${summary}` : `Written: ${summary}, all quotes found`,
-  };
+    return { tone: 'warn', mark: 'alert', text: `${label}: ${summary}, ${plural(left, 'quote')} not found` };
+  return { ...state, text: `${label}: ${summary}, all quotes found` };
 }
 
 /** One value a calculator is given: what it is, where it comes from, and the rulebook page that says so. */

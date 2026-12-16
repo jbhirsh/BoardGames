@@ -2,7 +2,6 @@ import { useId, useMemo, useState, type ReactNode } from 'react';
 import { discardCard, saveCard, type OwnerCard } from '../client/gameCardsApi';
 import {
   plainRule,
-  ruleLinesOf,
   seatsOf,
   type CalculatorJson,
   type CardKind,
@@ -15,10 +14,12 @@ import { scorePadPath } from '../data/scoreCalculators';
 import { setupCardFor } from '../data/setup';
 import type { SetupCard } from '../data/setupTypes';
 import { useConfirm } from './ConfirmSheet';
-import { calculatorInputs, PART_NAMES, partStatus, type PartStatus } from '../utils/cardsRow';
+import { calculatorInputs, customOf, PART_NAMES, partStatus, type PartStatus } from '../utils/cardsRow';
 import CalculatorNote from './CalculatorNote';
+import OpenIssueLink from './OpenIssueLink';
+import { customCalculatorIssueUrl } from '../utils/toolIdeaIssue';
 import CalculatorPreview from './CalculatorPreview';
-import { statusAlert, statusCheck, statusDiamond, statusDot } from './editRowParts';
+import { pillBaseClass, sparkle, statusAlert, statusCheck, statusDiamond, statusDot } from './editRowParts';
 import { ChevronIcon, CheckIcon } from './Icons';
 import Notice from './Notice';
 import Segmented from './Segmented';
@@ -30,6 +31,7 @@ const MARKS: Record<NonNullable<PartStatus['mark']>, ReactNode> = {
   check: statusCheck,
   alert: statusAlert,
   diamond: statusDiamond,
+  dot: statusDot,
 };
 
 const PARTS: readonly CardKind[] = ['setup', 'scoring', 'calculator'];
@@ -266,19 +268,22 @@ const hintClass = 'text-[12px] leading-4 text-text2';
 function CalculatorBody({
   card,
   name,
-  ruleLines,
   seats,
 }: {
   card: CalculatorJson;
   name: string;
-  ruleLines: ReturnType<typeof ruleLinesOf>;
   /** The setup card's counts, when the game has one. */
   seats: { min: number; max: number } | undefined;
 }) {
   if (card.type === 'none' || card.type === 'needs-custom')
     return (
-      <div className="flex flex-col px-4 py-3">
-        <CalculatorNote game={name} calculator={card} ruleLines={ruleLines} />
+      <div className="flex flex-col gap-3 px-4 py-3">
+        {card.type === 'needs-custom' && (
+          <p className={hintClass}>
+            None of the calculators here (scoreboard, score sheet, teams) fits this game, so a new one has to be built.
+          </p>
+        )}
+        <CalculatorNote game={name} calculator={card} ruleLines={[]} link={false} />
       </div>
     );
   return (
@@ -327,6 +332,8 @@ export default function ReviewCardsSheet({
   name,
   cards,
   unsourced,
+  generating,
+  onGenerate,
   onChange,
   onClose,
 }: {
@@ -334,6 +341,10 @@ export default function ReviewCardsSheet({
   name: string;
   cards: readonly OwnerCard[];
   unsourced: readonly { kind: string; text: string; reason: string }[];
+  /** Claude is drafting parts now (from the row's Generate or this sheet's). */
+  generating: boolean;
+  /** Asks Claude to draft one part that has no card (never one that exists). */
+  onGenerate: (kind: CardKind) => void;
   /** The parts as they stand after a save or a discard. */
   onChange: (cards: OwnerCard[]) => void;
   onClose: () => void;
@@ -352,10 +363,8 @@ export default function ReviewCardsSheet({
   // A part the game has written in code is never approved either: code wins (data/codeCards.ts).
   const drafts = cards.filter((c) => c.status === 'draft' && c.card !== null && !codeHasPart(gameId, c.kind));
   const setupCard = byKind.get('setup')?.card as SetupCardJson | null | undefined;
-  const scoringCard = byKind.get('scoring')?.card as ScoringJson | null | undefined;
   const setupCounts = setupCard?.counts ?? [];
   const seats = setupCard ? seatsOf(setupCard) : undefined;
-  const scoringLines = scoringCard ? ruleLinesOf(scoringCard) : [];
 
   /** One part approved, or the part discarded; stops at the first refusal and says it. */
   async function settle(kinds: readonly CardKind[], approve: boolean) {
@@ -383,8 +392,9 @@ export default function ReviewCardsSheet({
         ? null
         : `${approve ? 'Saved. Visitors now see' : 'Discarded'} ${kinds.map((k) => PART_NAMES[k]).join(', ')}.`,
     );
+    // A part just approved or discarded folds shut: it is done.
+    if (done > 0) setOpen(null);
     onChange(now);
-    if (now.length === 0) onClose();
   }
 
   /** Discards the parts, asking first where one is approved: visitors lose it at once. */
@@ -393,9 +403,10 @@ export default function ReviewCardsSheet({
     if (shown.length === 0) return void settle(kinds, false);
     const names = shown.map((k) => PART_NAMES[k]).join(', ');
     ask({
-      title: kinds.length > 1 ? 'Discard all the cards?' : `Discard the approved ${PART_NAMES[kinds[0]!]}?`,
+      title: kinds.length > 1 ? 'Discard all the cards?' : `Discard ${PART_NAMES[kinds[0]!]}?`,
       body: `Visitors stop seeing ${names} as soon as it is gone, and it has to be generated again.`,
       yes: 'Discard',
+      danger: true,
       run: () => void settle(kinds, false),
     });
   }
@@ -405,7 +416,7 @@ export default function ReviewCardsSheet({
     if (!card) return null;
     if (kind === 'setup') return <SetupBody card={card as SetupCardJson} />;
     if (kind === 'scoring') return <ScoringBody card={card as ScoringJson} setupCounts={setupCounts} />;
-    return <CalculatorBody card={card as CalculatorJson} name={name} ruleLines={scoringLines} seats={seats} />;
+    return <CalculatorBody card={card as CalculatorJson} name={name} seats={seats} />;
   };
 
   return (
@@ -461,8 +472,9 @@ export default function ReviewCardsSheet({
               ? { tone: 'ok', mark: 'check', text: 'Written in code' }
               : partStatus(kind, part, left.length);
             const unfolded = open === kind && (part !== undefined || inCode);
+            const custom = kind === 'calculator' && part ? customOf([part]) : null;
             return (
-              <section key={kind} aria-label={PART_NAMES[kind]}>
+              <section key={kind} aria-label={PART_NAMES[kind]} className="relative">
                 <button
                   type="button"
                   aria-expanded={unfolded}
@@ -479,6 +491,18 @@ export default function ReviewCardsSheet({
                   </span>
                   {(part || inCode) && <ChevronIcon open={unfolded} />}
                 </button>
+                {!part && !inCode && (
+                  <button
+                    type="button"
+                    className={`${pillBaseClass} absolute top-1/2 right-4 -translate-y-1/2`}
+                    aria-label={`Generate ${PART_NAMES[kind]}`}
+                    disabled={generating || busy}
+                    onClick={() => onGenerate(kind)}
+                  >
+                    {sparkle}
+                    {generating ? 'Drafting…' : 'Generate'}
+                  </button>
+                )}
                 {inCode && !part && (
                   <div id={panel} hidden={!unfolded}>
                     <CodeBody gameId={gameId} kind={kind} />
@@ -498,6 +522,14 @@ export default function ReviewCardsSheet({
                         <Notice tone="warning">
                           Left out, quote not found on its page: {left.map((u) => u.text).join('; ')}
                         </Notice>
+                      </div>
+                    )}
+                    {custom && (
+                      <div className="border-t border-border px-4 py-3">
+                        <OpenIssueLink
+                          href={customCalculatorIssueUrl(name, custom.reason, custom.source?.page)}
+                          className={`${partButtonClass} flex w-full items-center justify-center gap-1.5 border-border bg-transparent text-dark`}
+                        />
                       </div>
                     )}
                     <div className="flex gap-3 border-t border-border px-4 py-3">

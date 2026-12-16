@@ -19,18 +19,21 @@ export default function CalculatorNote({
   slug,
   calculator,
   ruleLines,
+  link = true,
 }: {
   game: string;
   slug?: string;
   calculator: NoteCalculator;
   ruleLines: readonly RuleLine[];
+  /** The Open issue pill under the reason; false where the caller puts the link elsewhere. */
+  link?: boolean;
 }) {
   return (
     <>
       <Notice tone="info">
         <span className="block">{calculator.type === 'none' ? calculator.why : calculator.reason}</span>
       </Notice>
-      {calculator.type === 'needs-custom' && (
+      {calculator.type === 'needs-custom' && link && (
         <OpenIssueLink
           href={customCalculatorIssueUrl(game, calculator.reason, calculator.source?.page)}
           className={`${pillBaseClass} mt-3 self-end`}

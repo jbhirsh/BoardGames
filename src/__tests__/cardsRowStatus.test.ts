@@ -50,22 +50,20 @@ describe('partStatus', () => {
     });
   });
 
-  it('says a draft was written and every quote found, in green', () => {
+  it('says a draft was written and every quote found, with an amber dot', () => {
     expect(partStatus('setup', part('setup', 'draft', setup(7)), 0)).toEqual({
-      tone: 'ok',
-      mark: 'check',
-      text: 'Written: 7 steps, all quotes found',
+      tone: 'warn',
+      mark: 'dot',
+      text: 'Draft: 7 steps, all quotes found',
     });
-    expect(partStatus('scoring', part('scoring', 'draft', scoring(1)), 0).text).toBe(
-      'Written: 1 rule, all quotes found',
-    );
+    expect(partStatus('scoring', part('scoring', 'draft', scoring(1)), 0).text).toBe('Draft: 1 rule, all quotes found');
   });
 
   it('says how many lines were left out when the quote was not found, in amber', () => {
     expect(partStatus('scoring', part('scoring', 'draft', scoring(4)), 1)).toEqual({
       tone: 'warn',
       mark: 'alert',
-      text: 'Written: 4 rules, 1 quote not found',
+      text: 'Draft: 4 rules, 1 quote not found',
     });
     expect(partStatus('setup', part('setup', 'approved', setup(2)), 3).text).toBe(
       'Approved: 2 steps, 3 quotes not found',
@@ -76,15 +74,15 @@ describe('partStatus', () => {
     expect(partStatus('setup', part('setup', 'approved', setup(2)), 0)).toEqual({
       tone: 'ok',
       mark: 'check',
-      text: 'Approved: 2 steps',
+      text: 'Approved: 2 steps, all quotes found',
     });
   });
 
-  it('says what a calculator is in green with a check, and that a custom one is needed with a diamond', () => {
+  it('says what a calculator is, a draft with a dot and an approved one with a check, and that a custom one is needed with a diamond', () => {
     expect(partStatus('calculator', part('calculator', 'draft', BOARD), 0)).toEqual({
-      tone: 'ok',
-      mark: 'check',
-      text: 'Written: Scoreboard, a total over rounds',
+      tone: 'warn',
+      mark: 'dot',
+      text: 'Draft: Scoreboard, a total over rounds',
     });
     expect(partStatus('calculator', part('calculator', 'approved', BOARD), 0).text).toBe(
       'Approved: Scoreboard, a total over rounds',
@@ -99,7 +97,7 @@ describe('partStatus', () => {
     expect(partStatus('calculator', part('calculator', 'draft', none), 0)).toMatchObject({
       tone: 'plain',
       mark: null,
-      text: 'No calculator, rules card only',
+      text: 'Draft: No calculator, rules card only',
     });
   });
 });
