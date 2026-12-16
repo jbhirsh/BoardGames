@@ -20,11 +20,11 @@ import OpenIssueLink from './OpenIssueLink';
 import { customCalculatorIssueUrl } from '../utils/toolIdeaIssue';
 import CalculatorPreview from './CalculatorPreview';
 import { pillBaseClass, sparkle, statusAlert, statusCheck, statusDiamond, statusDot } from './editRowParts';
-import { ChevronIcon, CheckIcon, PencilIcon } from './Icons';
+import { ChevronIcon, CheckIcon } from './Icons';
 import LineEditor from './LineEditor';
 import Notice from './Notice';
 import Segmented from './Segmented';
-import SheetFrame, { SheetIconButton } from './SheetFrame';
+import SheetFrame from './SheetFrame';
 import StatusLine from './StatusLine';
 import { tapTargetClass } from './sharedClasses';
 
@@ -61,10 +61,14 @@ function Quote({ quote, line }: { quote: string; line: string }) {
   return <q className={quoteClass}>{quote}</q>;
 }
 const introClass = 'flex items-center gap-1.5 text-[14px] leading-5 text-text2';
-const buttonClass =
-  'min-w-0 flex-1 cursor-pointer rounded-lg border px-3 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:opacity-60';
+const buttonBase =
+  'min-w-0 flex-1 cursor-pointer border px-3 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:opacity-60';
 /** A part's own Discard and Approve: 32px to look at, with a 44px tap area around each. */
+const buttonClass = `rounded-lg ${buttonBase}`;
 const partButtonClass = `h-8 ${buttonClass} ${tapTargetClass}`;
+/** Discard and Edit as one split button: Discard on the left, Edit on the right, sharing one edge. */
+const splitLeftClass = `h-8 rounded-l-lg ${buttonBase} ${tapTargetClass}`;
+const splitRightClass = `h-8 rounded-r-lg border-l-0! ${buttonBase} ${tapTargetClass}`;
 /** The pinned Discard all and Approve all: 44px. */
 const footButtonClass = `h-11 ${buttonClass}`;
 
@@ -601,30 +605,33 @@ export default function ReviewCardsSheet({
             const custom = kind === 'calculator' && part ? customOf([part]) : null;
             // A draft can be drafted again; an approved part is never replaced (discard it first); a part in code wins.
             const regenerates = part?.status === 'draft' && part.card !== null && !inCode;
-            const tools = (regenerates ? 1 : 0) + (part?.card && kind !== 'calculator' ? 1 : 0);
             return (
-              <section key={kind} aria-label={PART_NAMES[kind]} className="relative">
-                <button
-                  type="button"
-                  aria-expanded={unfolded}
-                  aria-controls={panel}
-                  disabled={part === undefined && !inCode}
-                  onClick={() => setOpen(unfolded ? null : kind)}
-                  className={`flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 py-2 pl-4 text-left ${['pr-4', 'pr-20', 'pr-28'][tools]} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue disabled:cursor-default`}
-                >
-                  <span className="min-w-0 leading-4">
-                    <span className="block text-[16px] leading-5 text-text">{PART_NAMES[kind]}</span>
-                    <StatusLine live={false} tone={status.tone} icon={status.mark ? MARKS[status.mark] : null}>
-                      {status.text}
-                    </StatusLine>
-                  </span>
-                  {(part || inCode) && <ChevronIcon open={unfolded} />}
-                </button>
-                {tools > 0 && (
-                  <span className="absolute top-1/2 right-11 flex -translate-y-1/2 gap-2">
-                    {regenerates && (
-                      <SheetIconButton
-                        label={`Regenerate ${PART_NAMES[kind]}`}
+              <section key={kind} aria-label={PART_NAMES[kind]}>
+                {/* The row's own box: its buttons centre on this header, never on the part's open panel below. */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    aria-expanded={unfolded}
+                    aria-controls={panel}
+                    disabled={part === undefined && !inCode}
+                    onClick={() => setOpen(unfolded ? null : kind)}
+                    className={`flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 px-4 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue disabled:cursor-default`}
+                  >
+                    {/* The Regenerate pill sits left of the chevron: the words leave room for it. */}
+                    <span className={`min-w-0 leading-4 ${regenerates ? 'mr-26' : ''}`}>
+                      <span className="block text-[16px] leading-5 text-text">{PART_NAMES[kind]}</span>
+                      <StatusLine live={false} tone={status.tone} icon={status.mark ? MARKS[status.mark] : null}>
+                        {status.text}
+                      </StatusLine>
+                    </span>
+                    {(part || inCode) && <ChevronIcon open={unfolded} />}
+                  </button>
+                  {regenerates && (
+                    <span className="absolute top-1/2 right-11 -translate-y-1/2">
+                      <button
+                        type="button"
+                        className={pillBaseClass}
+                        aria-label={`Regenerate ${PART_NAMES[kind]}`}
                         disabled={busy || generating || editing !== null}
                         onClick={() =>
                           ask({
@@ -635,33 +642,23 @@ export default function ReviewCardsSheet({
                           })
                         }
                       >
-                        {sparkle}
-                      </SheetIconButton>
-                    )}
-                    {kind !== 'calculator' && (
-                      <SheetIconButton
-                        label={editing === kind ? `Done editing ${PART_NAMES[kind]}` : `Edit ${PART_NAMES[kind]}`}
-                        pressed={editing === kind}
-                        disabled={busy || (editing !== null && editing !== kind)}
-                        onClick={() => (editing === kind ? void saveEdits() : startEdit(kind))}
-                      >
-                        <PencilIcon />
-                      </SheetIconButton>
-                    )}
-                  </span>
-                )}
-                {!part && !inCode && (
-                  <button
-                    type="button"
-                    className={`${pillBaseClass} absolute top-1/2 right-4 -translate-y-1/2`}
-                    aria-label={`Generate ${PART_NAMES[kind]}`}
-                    disabled={generating || busy}
-                    onClick={() => onGenerate(kind)}
-                  >
-                    {sparkle}
-                    {generating ? 'Drafting…' : 'Generate'}
-                  </button>
-                )}
+                        Regenerate
+                      </button>
+                    </span>
+                  )}
+                  {!part && !inCode && (
+                    <button
+                      type="button"
+                      className={`${pillBaseClass} absolute top-1/2 right-4 -translate-y-1/2`}
+                      aria-label={`Generate ${PART_NAMES[kind]}`}
+                      disabled={generating || busy}
+                      onClick={() => onGenerate(kind)}
+                    >
+                      {sparkle}
+                      {generating ? 'Drafting…' : 'Generate'}
+                    </button>
+                  )}
+                </div>
                 {inCode && !part && (
                   <div id={panel} hidden={!unfolded}>
                     <CodeBody gameId={gameId} kind={kind} />
@@ -693,14 +690,35 @@ export default function ReviewCardsSheet({
                     )}
                     {editing !== kind && (
                       <div className="flex gap-3 border-t border-border px-4 py-3">
-                        <button
-                          type="button"
-                          className={`${partButtonClass} ${cursor} border-danger-border bg-danger-bg text-danger-fg`}
-                          disabled={busy}
-                          onClick={() => discard([kind])}
-                        >
-                          Discard {SHORT[kind]}
-                        </button>
+                        {kind !== 'calculator' && part.card ? (
+                          <div className="flex min-w-0 flex-1">
+                            <button
+                              type="button"
+                              className={`${splitLeftClass} ${cursor} border-danger-border bg-danger-bg text-danger-fg`}
+                              disabled={busy}
+                              onClick={() => discard([kind])}
+                            >
+                              Discard {SHORT[kind]}
+                            </button>
+                            <button
+                              type="button"
+                              className={`${splitRightClass} ${cursor} border-border bg-transparent text-dark`}
+                              disabled={busy || editing !== null}
+                              onClick={() => startEdit(kind)}
+                            >
+                              Edit {SHORT[kind]}
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            className={`${partButtonClass} ${cursor} border-danger-border bg-danger-bg text-danger-fg`}
+                            disabled={busy}
+                            onClick={() => discard([kind])}
+                          >
+                            Discard {SHORT[kind]}
+                          </button>
+                        )}
                         {part.status === 'draft' && part.card !== null && codeHasPart(gameId, kind) && (
                           <p className="min-w-0 flex-1 self-center text-[12px] leading-4 text-text2">
                             This game already has its {PART_NAMES[kind]} written in code, which wins, so this one can't

@@ -70,7 +70,10 @@ function review(setup: 'draft' | 'approved' = 'draft') {
 const part = (sheet: HTMLElement, name: string) => within(sheet).getByRole('region', { name });
 const unfold = (sheet: HTMLElement, name: string) =>
   fireEvent.click(within(part(sheet, name)).getByRole('button', { name: new RegExp(`^${name}`) }));
-const edit = (kind = 'Setup') => fireEvent.click(screen.getByRole('button', { name: `Edit ${kind}` }));
+const edit = (kind = 'Setup') => {
+  if (kind === 'Setup') fireEvent.click(screen.getByRole('button', { name: 'Edit setup', hidden: true }));
+  else fireEvent.click(screen.getByRole('button', { name: 'Edit rules', hidden: true }));
+};
 const type = (name: string, text: string) =>
   fireEvent.change(screen.getByRole('textbox', { name }), { target: { value: text } });
 const saved = (kind: CardKind, body: object) => ({ ok: true, data: owner(kind, 'draft', body) });
@@ -83,24 +86,23 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('edit mode', () => {
-  it('turns the lines into text areas, and View with nothing changed saves nothing', () => {
+  it('turns the lines into text areas, and Cancel with nothing changed saves nothing', () => {
     const sheet = review();
-    expect(screen.getByRole('button', { name: 'Edit Setup' })).toHaveAttribute('aria-pressed', 'false');
     unfold(sheet, 'Setup');
     expect(screen.queryByRole('textbox')).toBeNull();
     edit();
     expect(screen.getByRole('textbox', { name: 'Step 1' })).toHaveValue('Deal {5} tiles.');
     expect(screen.getByText('For 2 players')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Done editing Setup' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(/^Editing Setup\./)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Done editing Setup' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(api.saveCard).not.toHaveBeenCalled();
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
-  it('opens the part being edited, and gives the calculator no pencil', () => {
+  it('opens the part being edited, and gives the calculator no Edit', () => {
     review();
-    expect(screen.queryByRole('button', { name: 'Edit Score Calculator' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Edit calculator/ })).toBeNull();
     edit();
     expect(screen.getByRole('textbox', { name: 'Step 2' })).toBeVisible();
     expect(screen.queryByRole('textbox', { name: 'Rule 1' })).toBeNull();
@@ -111,7 +113,7 @@ describe('edit mode', () => {
     edit();
     type('Step 1', 'Deal {6} tiles.');
     api.saveCard.mockResolvedValue(saved('setup', SETUP));
-    fireEvent.click(screen.getByRole('button', { name: 'Done editing Setup' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(api.saveCard).toHaveBeenCalledTimes(1));
     expect(api.saveCard).toHaveBeenCalledWith('azul-test', 'setup', expect.any(String), false);
     expect(sent().lines[0]).toEqual({ ...SETUP.lines[0], text: ['Deal ', { n: '6' }, ' tiles.'] });
