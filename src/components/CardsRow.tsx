@@ -90,12 +90,16 @@ export default function CardsRow({ target }: { target: EditTarget }) {
   // What Generate would ask Claude for: every part when none exists, else only the parts with no card, so it never
   // replaces a draft under review and never runs (or says Regenerate) when every part is approved.
   const missing = missingKinds(parts);
+  // Parts with no card and none in code: the row can't say Created while one of these is missing.
+  const unwritten = missing.filter((k) => !codeHasPart(target.id, k));
   let icon: ReactNode = null;
   let status = 'Not drafted';
   if (generating) status = 'Drafting…';
   else if (cards === null && error === null) status = 'Reading…';
   else if (state === 'draft') [icon, status] = [statusDot, 'Draft ready to review'];
   else if (state === 'custom') [icon, status] = [statusDiamond, 'Needs custom score'];
+  else if (state === 'approved' && unwritten.length > 0)
+    [icon, status] = [statusDot, `${CARD_KINDS.length - unwritten.length} of ${CARD_KINDS.length} parts written`];
   else if (state === 'approved') [icon, status] = [statusCheck, 'Created'];
   else if (inCode) [icon, status] = [statusCheck, 'Written in code'];
   const stateLine = <StatusLine icon={icon}>{status}</StatusLine>;
@@ -182,6 +186,8 @@ export default function CardsRow({ target }: { target: EditTarget }) {
           name={target.name}
           cards={parts}
           unsourced={left}
+          generating={generating}
+          onGenerate={(kind) => void run([kind])}
           onChange={setCards}
           onClose={() => setReviewing(false)}
         />

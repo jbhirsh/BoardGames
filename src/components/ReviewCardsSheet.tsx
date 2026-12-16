@@ -17,7 +17,7 @@ import { useConfirm } from './ConfirmSheet';
 import { calculatorInputs, PART_NAMES, partStatus, type PartStatus } from '../utils/cardsRow';
 import CalculatorNote from './CalculatorNote';
 import CalculatorPreview from './CalculatorPreview';
-import { statusAlert, statusCheck, statusDiamond, statusDot } from './editRowParts';
+import { pillBaseClass, sparkle, statusAlert, statusCheck, statusDiamond, statusDot } from './editRowParts';
 import { ChevronIcon, CheckIcon } from './Icons';
 import Notice from './Notice';
 import Segmented from './Segmented';
@@ -319,6 +319,8 @@ export default function ReviewCardsSheet({
   name,
   cards,
   unsourced,
+  generating,
+  onGenerate,
   onChange,
   onClose,
 }: {
@@ -326,6 +328,10 @@ export default function ReviewCardsSheet({
   name: string;
   cards: readonly OwnerCard[];
   unsourced: readonly { kind: string; text: string; reason: string }[];
+  /** Claude is drafting parts now (from the row's Generate or this sheet's). */
+  generating: boolean;
+  /** Asks Claude to draft one part that has no card (never one that exists). */
+  onGenerate: (kind: CardKind) => void;
   /** The parts as they stand after a save or a discard. */
   onChange: (cards: OwnerCard[]) => void;
   onClose: () => void;
@@ -389,7 +395,7 @@ export default function ReviewCardsSheet({
     if (shown.length === 0) return void settle(kinds, false);
     const names = shown.map((k) => PART_NAMES[k]).join(', ');
     ask({
-      title: kinds.length > 1 ? 'Discard all the cards?' : `Discard the approved ${PART_NAMES[kinds[0]!]}?`,
+      title: kinds.length > 1 ? 'Discard all the cards?' : `Discard ${PART_NAMES[kinds[0]!]}?`,
       body: `Visitors stop seeing ${names} as soon as it is gone, and it has to be generated again.`,
       yes: 'Discard',
       run: () => void settle(kinds, false),
@@ -458,7 +464,7 @@ export default function ReviewCardsSheet({
               : partStatus(kind, part, left.length);
             const unfolded = open === kind && (part !== undefined || inCode);
             return (
-              <section key={kind} aria-label={PART_NAMES[kind]}>
+              <section key={kind} aria-label={PART_NAMES[kind]} className="relative">
                 <button
                   type="button"
                   aria-expanded={unfolded}
@@ -475,6 +481,18 @@ export default function ReviewCardsSheet({
                   </span>
                   {(part || inCode) && <ChevronIcon open={unfolded} />}
                 </button>
+                {!part && !inCode && (
+                  <button
+                    type="button"
+                    className={`${pillBaseClass} absolute top-1/2 right-4 -translate-y-1/2`}
+                    aria-label={`Generate ${PART_NAMES[kind]}`}
+                    disabled={generating || busy}
+                    onClick={() => onGenerate(kind)}
+                  >
+                    {sparkle}
+                    {generating ? 'Drafting…' : 'Generate'}
+                  </button>
+                )}
                 {inCode && !part && (
                   <div id={panel} hidden={!unfolded}>
                     <CodeBody gameId={gameId} kind={kind} />

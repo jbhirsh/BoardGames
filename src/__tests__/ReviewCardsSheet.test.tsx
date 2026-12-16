@@ -62,6 +62,7 @@ function review(
   cards: OwnerCard[],
   unsourced: { kind: string; text: string; reason: string }[] = [],
   gameId = 'azul-test',
+  extra: { generating?: boolean; onGenerate?: (kind: string) => void } = {},
 ) {
   render(
     <MemoryRouter>
@@ -70,6 +71,8 @@ function review(
         name="Azul"
         cards={cards}
         unsourced={unsourced}
+        generating={extra.generating ?? false}
+        onGenerate={extra.onGenerate ?? vi.fn()}
         onChange={vi.fn()}
         onClose={vi.fn()}
       />
@@ -119,7 +122,7 @@ describe('what each part says under its name', () => {
     const rules = part(sheet, 'Scoring Rules');
     const line = within(rules).getByText('Not written');
     expect(line.closest('span.flex')).toHaveClass('text-warn-fg');
-    expect(within(rules).getByRole('button', { name: /Scoring Rules/ })).toBeDisabled();
+    expect(within(rules).getByRole('button', { name: /^Scoring Rules/ })).toBeDisabled();
   });
 
   it('says a part the page cannot read is not written, and offers only Discard', () => {
@@ -439,6 +442,25 @@ describe('a part the game already has in code', () => {
 
   it('leaves a part with no code and no card closed and empty', () => {
     const sheet = review([owner('setup', 'draft', SETUP)], [], 'azul-test');
-    expect(within(part(sheet, 'Scoring Rules')).getByRole('button')).toBeDisabled();
+    expect(within(part(sheet, 'Scoring Rules')).getByRole('button', { name: /^Scoring Rules/ })).toBeDisabled();
+  });
+});
+
+describe('a part with no card', () => {
+  const without = [owner('setup', 'approved', SETUP), owner('scoring', 'approved', SCORING)];
+
+  it('offers Generate for just that part, and nowhere else', () => {
+    const onGenerate = vi.fn();
+    const sheet = review(without, [], 'azul-test', { onGenerate });
+    expect(within(sheet).getAllByRole('button', { name: /^Generate/ })).toHaveLength(1);
+    fireEvent.click(within(part(sheet, 'Score Calculator')).getByRole('button', { name: 'Generate Score Calculator' }));
+    expect(onGenerate).toHaveBeenCalledWith('calculator');
+  });
+
+  it('is disabled and says Drafting while Claude writes', () => {
+    const sheet = review(without, [], 'azul-test', { generating: true });
+    const button = within(sheet).getByRole('button', { name: 'Generate Score Calculator' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveTextContent('Drafting…');
   });
 });

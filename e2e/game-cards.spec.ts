@@ -208,7 +208,7 @@ test('Discard of an approved part asks first, and keeps it on No', async ({ page
     .getByRole('button', { name: /^Setup/ })
     .click();
   await review(page).getByRole('button', { name: 'Discard setup' }).click();
-  const ask = page.getByRole('dialog', { name: 'Discard the approved setup?' });
+  const ask = page.getByRole('dialog', { name: 'Discard Setup?' });
   await expect(ask).toBeVisible();
   await ask.getByRole('button', { name: 'Cancel' }).click();
   await expect(ask).toBeHidden();
@@ -216,7 +216,7 @@ test('Discard of an approved part asks first, and keeps it on No', async ({ page
   const discarding = nextOperation(page, 'DiscardGameCard');
   await review(page).getByRole('button', { name: 'Discard setup' }).click();
   await page
-    .getByRole('dialog', { name: 'Discard the approved setup?' })
+    .getByRole('dialog', { name: 'Discard Setup?' })
     .getByRole('button', { name: 'Discard', exact: true })
     .click();
   expect(await discarding).toEqual({ id: ID, kind: 'setup' });

@@ -71,6 +71,12 @@ describe('the row states', () => {
     expect(screen.getByRole('button', { name: 'Review' })).toBeInTheDocument();
   });
 
+  it('says how many parts are written, not Created, while one has no card', async () => {
+    show([card('setup', 'approved', SETUP), card('scoring', 'approved', SCORING)]);
+    expect(await screen.findByText('2 of 3 parts written')).toBeInTheDocument();
+    expect(screen.queryByText('Created')).not.toBeInTheDocument();
+  });
+
   it('says Created and offers no Generate or Regenerate once every part is approved', async () => {
     show([
       card('setup', 'approved', SETUP),
@@ -239,12 +245,12 @@ describe('Generate and the review sheet', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
     fireEvent.click(within(sheet).getByRole('button', { name: /Setup/ }));
     fireEvent.click(within(sheet).getByRole('button', { name: 'Discard setup' }));
-    const ask = await screen.findByRole('dialog', { name: 'Discard the approved Setup?' });
+    const ask = await screen.findByRole('dialog', { name: 'Discard Setup?' });
     fireEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
     expect(operations(spy).some((o) => o.operationName === 'DiscardGameCard')).toBe(false);
     fireEvent.click(within(sheet).getByRole('button', { name: 'Discard setup' }));
     fireEvent.click(
-      within(await screen.findByRole('dialog', { name: 'Discard the approved Setup?' })).getByRole('button', {
+      within(await screen.findByRole('dialog', { name: 'Discard Setup?' })).getByRole('button', {
         name: 'Discard',
       }),
     );
