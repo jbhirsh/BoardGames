@@ -6,28 +6,28 @@ import { customCalculatorIssueUrl } from '../utils/toolIdeaIssue';
 import type { EditTarget } from '../utils/editTarget';
 import {
   bigSpinner,
-  check,
   docIcon,
   labelClass,
   openRowClass,
   pillClass,
   rowClass,
   sparkle,
-  stateClass,
+  statusCheck,
   wayInClass,
 } from './editRowParts';
+import StatusLine from './StatusLine';
 import OpenIssueLink from './OpenIssueLink';
 import RowNotices from './RowNotices';
 import ReviewCardsSheet from './ReviewCardsSheet';
 import { tapTargetClass } from './sharedClasses';
 
 const diamond = (
-  <svg viewBox="0 0 16 16" aria-hidden="true" className="mr-1.5 inline size-3 align-middle text-text3">
+  <svg viewBox="0 0 16 16" aria-hidden="true" className="-mx-px size-3 flex-none text-text3">
     <path d="M8 1.5 14.5 8 8 14.5 1.5 8z" fill="currentColor" />
   </svg>
 );
 
-const dot = <span aria-hidden="true" className="mr-1.5 inline-block size-2 rounded-full bg-warn-fg align-middle" />;
+const dot = <span aria-hidden="true" className="size-2 flex-none rounded-full bg-warn-fg" />;
 
 /**
  * The Setup and score row of the edit sheet (#517): where the game's three
@@ -94,12 +94,14 @@ export default function CardsRow({ target }: { target: EditTarget }) {
   // What Generate would ask Claude for: every part when none exists, else only the parts with no card, so it never
   // replaces a draft under review and never runs (or says Regenerate) when every part is approved.
   const missing = missingKinds(parts);
-  let status: ReactNode = 'Not drafted';
+  let icon: ReactNode = null;
+  let status = 'Not drafted';
   if (generating) status = 'Drafting…';
   else if (cards === null && error === null) status = 'Reading…';
-  else if (state === 'draft') status = <>{dot}Draft ready to review</>;
-  else if (state === 'custom') status = <>{diamond}Needs custom score</>;
-  else if (state === 'approved') status = <>{check}Created</>;
+  else if (state === 'draft') [icon, status] = [dot, 'Draft ready to review'];
+  else if (state === 'custom') [icon, status] = [diamond, 'Needs custom score'];
+  else if (state === 'approved') [icon, status] = [statusCheck, 'Created'];
+  const stateLine = <StatusLine icon={icon}>{status}</StatusLine>;
   const opens = state !== 'none' && !generating;
 
   return (
@@ -122,16 +124,12 @@ export default function CardsRow({ target }: { target: EditTarget }) {
             }}
           >
             <span className={labelClass}>Setup and score</span>
-            <span className={stateClass} role="status">
-              {status}
-            </span>
+            {stateLine}
           </button>
         ) : (
           <div className="min-w-0 flex-1">
             <span className={labelClass}>Setup and score</span>
-            <span className={stateClass} role="status">
-              {status}
-            </span>
+            {stateLine}
           </div>
         )}
         {generating ? (
@@ -158,7 +156,6 @@ export default function CardsRow({ target }: { target: EditTarget }) {
           </button>
         ) : state === 'custom' && custom ? (
           <OpenIssueLink
-            icons={false}
             href={customCalculatorIssueUrl(target.name, custom.reason, custom.source?.page)}
             aria-label={`Open issue for a custom calculator for ${target.name}`}
           />

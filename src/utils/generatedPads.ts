@@ -58,9 +58,20 @@ export function sheetTotals(
   return { points, total: points.reduce((a, b) => a + b, 0) };
 }
 
-/** What a rate says in words, under its label: "2 unused food = 1 pt". */
-export const rateNote = (category: SheetCategoryJson & { rate: NonNullable<SheetCategoryJson['rate']> }): string =>
-  `${category.rate.count} ${category.label.toLowerCase()} = ${category.rate.points} ${category.rate.points === 1 ? 'pt' : 'pts'}`;
+/** A label's last word as one thing, for a rate of one: "Tucked cards" is "tucked card", "Unused food" stays. */
+const oneOf = (label: string): string =>
+  /(?:ss|us|is)$/.test(label)
+    ? label
+    : label.replace(
+        /(x|ch|sh)es$|ies$|s$/,
+        (ending, hiss: string | undefined) => hiss ?? (ending === 'ies' ? 'y' : ''),
+      );
+
+/** What a rate says in words, under its label: "2 unused food = 1 pt", "1 tucked card = 1 pt". */
+export const rateNote = (category: SheetCategoryJson & { rate: NonNullable<SheetCategoryJson['rate']> }): string => {
+  const label = category.label.toLowerCase();
+  return `${category.rate.count} ${category.rate.count === 1 ? oneOf(label) : label} = ${category.rate.points} ${category.rate.points === 1 ? 'pt' : 'pts'}`;
+};
 
 /** Whether saved text is a scoreboard game as the pad writes it: names, a row of numbers a round and whether it started. */
 export function readBoardSave(

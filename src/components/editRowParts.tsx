@@ -11,8 +11,11 @@ export const bigSpinner = (
   </svg>
 );
 
-/** The small pill a row ends in (Draft, Find); 28px drawn, 44px to tap. */
-export const pillClass = `flex h-8 w-30 flex-none cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border bg-transparent px-3 text-[14px] text-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-default disabled:opacity-70 can-hover:hover:not-disabled:bg-bg3 ${tapTargetClass}`;
+/** A pill's look at the width its words make: 32px drawn, 44px to tap, its words and icons centred on the pill (the 1px under them lifts the capitals' middle onto its middle). */
+export const pillBaseClass = `flex h-8 flex-none cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border bg-transparent px-3 pb-px text-[14px] text-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-default disabled:opacity-70 can-hover:hover:not-disabled:bg-bg3 ${tapTargetClass}`;
+
+/** The small pill a row ends in (Draft, Find): one width, so the rows' pills line up. */
+export const pillClass = `${pillBaseClass} w-30`;
 
 export const rowClass = 'flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left';
 
@@ -49,8 +52,14 @@ export const sparkle = (
   </svg>
 );
 
-export const check = (
-  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="mr-1 inline size-3.5 text-ok-fg">
+const checkSvg = (className: string) => (
+  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className={className}>
     <path d="M3.5 8.5 6.5 11.5 12.5 4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
   </svg>
 );
+
+/** A green check inside a row's words (Written, On the site): lifted 1.25px, as an inline svg sits on the baseline, below the capitals' middle. */
+export const check = checkSvg('-ml-0.5 mr-1 relative -top-[1.25px] inline size-3.5 text-ok-fg');
+
+/** The state line's green check, the same mark as `check` but a flex item. */
+export const statusCheck = checkSvg('-mx-0.5 size-3.5 flex-none text-ok-fg');

@@ -45,3 +45,16 @@ export const safeStorage = createSafeStorage(() => window.localStorage);
 
 /** sessionStorage, kept for the tab's session, which a reload outlives. */
 export const safeSessionStorage = createSafeStorage(() => window.sessionStorage);
+
+/** A SafeStorage that keeps what it is given in memory only: a preview of a pad plays in it, and never touches the saved game. */
+export function createMemoryStorage(): SafeStorage {
+  const kept = new Map<string, string>();
+  return {
+    get: (key) => kept.get(key) ?? null,
+    set(key, value) {
+      kept.set(key, value);
+      return true;
+    },
+    remove: (key) => void kept.delete(key),
+  };
+}

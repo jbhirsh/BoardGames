@@ -213,7 +213,7 @@ const SCHEMAS = {
           properties: {
             text: { type: 'string' },
             counts: { type: ['array', 'null'], items: { type: 'integer' } },
-            level: { type: ['string', 'null'], enum: ['new', 'experienced', null] },
+            level: { anyOf: [{ type: 'string', enum: ['new', 'experienced'] }, { type: 'null' }] },
             starts: { type: 'boolean' },
             ...source.properties,
           },
@@ -250,7 +250,7 @@ const SCHEMAS = {
       target: { type: ['integer', 'null'] },
       rounds: { type: ['integer', 'null'] },
       turnSeconds: { type: ['integer', 'null'] },
-      direction: { type: ['string', 'null'], enum: ['high', 'low', null] },
+      direction: { anyOf: [{ type: 'string', enum: ['high', 'low'] }, { type: 'null' }] },
       start: { type: ['integer', 'null'] },
       negatives: { type: ['boolean', 'null'] },
       categories: {

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useConfirm } from './ConfirmSheet';
 import { playEnd, unlockSound } from '../client/tableSound';
-import { safeStorage } from '../client/safeStorage';
+import type { SafeStorage } from '../client/safeStorage';
 import { TEAM_GAMES, type TeamGameId, type TeamGameRules } from '../data/scoreCalculators';
+import { useStorage } from '../hooks/useStorage';
 import { useTableTimer } from '../hooks/useTableTimer';
 import { clock, secondsLeft } from '../utils/tableTimer';
 import {
@@ -29,12 +30,13 @@ import { finishedNewGameClass, panelClass, quietButtonClass, wideNextClass } fro
 
 /** Seconds left at which the timer pill turns amber and blinks. */
 const WARN_SECONDS = 10;
+const noSound = () => {};
 const pillClass = 'relative flex h-8 w-29 items-stretch rounded-full text-[16px] font-semibold tabular-nums';
 const pillPartClass =
   "relative flex cursor-pointer items-center justify-center after:absolute after:-inset-y-1.5 after:content-[''] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue";
-function load(game: string, rules: TeamGameRules): TeamSave | null {
+function load(storage: SafeStorage, game: string, rules: TeamGameRules): TeamSave | null {
   try {
-    return readTeamSave(rules, JSON.parse(safeStorage.get(`gameroom:score:${game}`) ?? 'null'));
+    return readTeamSave(rules, JSON.parse(storage.get(`gameroom:score:${game}`) ?? 'null'));
   } catch {
     return null;
   }
@@ -56,21 +58,32 @@ function load(game: string, rules: TeamGameRules): TeamSave | null {
  *   - The result: a banner (the crown stays on the winning team's pill),
  *     with the total beneath; New game starts over at the setup.
  * Equal turns end it: most points wins and a tie is one more turn each.
- * The game in progress is kept in localStorage.
+ * The game in progress is kept in localStorage (StorageContext's storage).
+ * A `preview` (the review sheet's) plays without a sound, the table timer's
+ * end included, and without Scoring Rules, which its sheet already shows.
  */
-export default function TeamPad({ game, stored }: { game: TeamGameId | string; stored?: TeamGameRules }) {
+export default function TeamPad({
+  game,
+  stored,
+  preview = false,
+}: {
+  game: TeamGameId | string;
+  stored?: TeamGameRules;
+  preview?: boolean;
+}) {
   const { ask, dialog } = useConfirm();
+  const storage = useStorage();
   // A game of the stored cards (data/gameCards.ts) brings its own rules; a code game's are TEAM_GAMES'.
   const rules = stored ?? TEAM_GAMES[game as TeamGameId];
-  const [save, setSave] = useState<TeamSave | null>(() => load(game, rules));
+  const [save, setSave] = useState<TeamSave | null>(() => load(storage, game, rules));
   // The setup's own fields, until Start.
   const [draftSetup, setDraftSetup] = useState<TeamSave>(() => freshSave(rules));
-  const timer = useTableTimer(`gameroom:timer:${game}`, rules.seconds, playEnd);
+  const timer = useTableTimer(`gameroom:timer:${game}`, rules.seconds, preview ? noSound : playEnd);
 
   useEffect(() => {
-    if (save) safeStorage.set(`gameroom:score:${game}`, JSON.stringify(save));
-    else safeStorage.remove(`gameroom:score:${game}`);
-  }, [game, save]);
+    if (save) storage.set(`gameroom:score:${game}`, JSON.stringify(save));
+    else storage.remove(`gameroom:score:${game}`);
+  }, [storage, game, save]);
 
   const two = (save ?? draftSetup).two;
   const view = save ?? draftSetup;
@@ -127,7 +140,9 @@ export default function TeamPad({ game, stored }: { game: TeamGameId | string; s
             Start
           </button>
         </section>
-        <ScoringRules lines={setup.two && rules.twoPlayer ? rules.twoPlayer.rules : rules.rules} slug={game} />
+        {!preview && (
+          <ScoringRules lines={setup.two && rules.twoPlayer ? rules.twoPlayer.rules : rules.rules} slug={game} />
+        )}
       </>
     );
   }
@@ -148,7 +163,7 @@ export default function TeamPad({ game, stored }: { game: TeamGameId | string; s
   const lastTurn = save.two && save.log.length === 2 * save.turns - 1;
 
   const endTurn = () => {
-    unlockSound();
+    if (!preview) unlockSound();
     timer.reset();
     setSave({ ...save, log: [...save.log, save.draft], draft: emptyTurn(rules, save.two) });
   };
@@ -226,7 +241,7 @@ export default function TeamPad({ game, stored }: { game: TeamGameId | string; s
                   running ? 'Pause' : done ? 'Reset the timer' : idle ? 'Start the timer' : 'Resume the timer'
                 }
                 onClick={() => {
-                  unlockSound();
+                  if (!preview) unlockSound();
                   if (running) timer.pause();
                   else if (done) timer.reset();
                   else timer.start();
@@ -282,7 +297,7 @@ export default function TeamPad({ game, stored }: { game: TeamGameId | string; s
         </section>
       )}
 
-      {!standing.over && <ScoringRules lines={lines} slug={game} />}
+      {!standing.over && !preview && <ScoringRules lines={lines} slug={game} />}
       <div className="mt-3 flex gap-3 max-sm:pb-[env(safe-area-inset-bottom,0px)]">
         {save.log.length > 0 && (
           <button type="button" className={`${quietButtonClass} flex-1`} onClick={undoTurn}>
