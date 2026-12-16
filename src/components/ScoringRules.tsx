@@ -28,6 +28,7 @@ export default function ScoringRules({
 }) {
   const [open, setOpen] = useState(false);
   const id = useId();
+  if (lines.length === 0) return null;
   return (
     <section
       aria-label={title.charAt(0) + title.slice(1).toLowerCase()}

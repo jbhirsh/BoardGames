@@ -56,6 +56,7 @@ function Pad({
       results={(players) => <p>{players.map((p) => p.name).join('+')}</p>}
       onNewGame={onNewGame}
       setup={setup}
+      rules={{ lines: [{ text: 'Most points wins.' }], slug: 'azul' }}
     />
   );
 }
@@ -188,6 +189,23 @@ describe('PlayerScorePad: the saved game', () => {
     fireEvent.click(card('Player 2'));
     expect(saved().active).toBe(1);
     expect(saved().players.map((p) => p.score)).toEqual(['9', '']);
+  });
+});
+
+describe('PlayerScorePad: the Scoring Rules card', () => {
+  const rules = () => screen.queryByRole('region', { name: 'Scoring rules' });
+
+  it('sits under Start, then under the player’s form, then under the Results', () => {
+    render(<Pad />);
+    expect(rules()).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Scoring Rules' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    expect(rules()).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Scoring Rules' })).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(screen.getByRole('button', { name: 'Next: Player 2' }));
+    fireEvent.click(screen.getByRole('button', { name: 'See results' }));
+    expect(screen.getByRole('region', { name: 'Results' })).toBeInTheDocument();
+    expect(rules()).toBeInTheDocument();
   });
 });
 

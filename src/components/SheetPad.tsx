@@ -6,7 +6,6 @@ import { cleanInput } from '../utils/scoreInput';
 import { categoryPoints, rateNote, sheetTotals } from '../utils/generatedPads';
 import PlayerScorePad, { ScoreSheet, type Fields, type PadPlayer } from './PlayerScorePad';
 import ScoreInput, { LockedField } from './ScoreInput';
-import ScoringRules from './ScoringRules';
 import { inputWrapClass, labelClass, labelNoteClass, labelTextClass, notesClass, rowClass } from './scorePadClasses';
 
 type Sheet = Extract<CalculatorJson, { type: 'sheet' }>;
@@ -43,77 +42,74 @@ export default function SheetPad({
   const unit = 'pts';
   const form = useId();
   return (
-    <>
-      <PlayerScorePad<SheetPlayer>
-        storageKey={`gameroom:score:card:${slug}`}
-        minPlayers={seats.min}
-        maxPlayers={seats.max}
-        blank={blank}
-        valid={valid}
-        hasScores={(p) => Object.values(p.values).some((v) => v !== '')}
-        unit={unit}
-        total={(p) => sheetTotals(rules, p.values).total}
-        form={(player, update) =>
-          rules.categories.map((c) => {
-            const id = `${form}-${c.id}`;
-            const set = (text: string) =>
-              update({ values: { ...player.values, [c.id]: cleanInput(text, false, 9999) } });
-            return (
-              <div key={c.id} className={`sc-row ${rowClass}`}>
-                <label className={labelClass} htmlFor={id}>
-                  <span className={labelTextClass}>
-                    {c.label}
-                    {c.rate && (
-                      <span className={notesClass}>
-                        <span className={labelNoteClass} id={`${id}-note`} aria-hidden="true">
-                          {rateNote({ ...c, rate: c.rate })}
-                        </span>
-                      </span>
-                    )}
-                  </span>
-                </label>
-                <div className={inputWrapClass}>
-                  <ScoreInput
-                    id={id}
-                    unit={c.rate ? 'items' : unit}
-                    value={player.values[c.id] ?? ''}
-                    describedBy={c.rate ? `${id}-note` : undefined}
-                    onChange={(e) => set(e.target.value)}
-                  />
-                  {c.rate && (
-                    <LockedField
-                      id={`${id}-pts`}
-                      label={`${c.label} points`}
-                      text={`${categoryPoints(c, player.values[c.id])} ${unit}`}
-                    />
-                  )}
-                </div>
-              </div>
-            );
-          })
-        }
-        results={(players) => {
-          const sheets = players.map((p) => sheetTotals(rules, p.values));
-          const totals = sheets.map((s) => s.total);
-          const placed = placesOf(rules.direction === 'low' ? totals.map((t) => -t) : totals);
-          const scored = players.some((p) => Object.values(p.values).some((v) => v !== ''));
+    <PlayerScorePad<SheetPlayer>
+      storageKey={`gameroom:score:card:${slug}`}
+      minPlayers={seats.min}
+      maxPlayers={seats.max}
+      blank={blank}
+      valid={valid}
+      hasScores={(p) => Object.values(p.values).some((v) => v !== '')}
+      unit={unit}
+      total={(p) => sheetTotals(rules, p.values).total}
+      form={(player, update) =>
+        rules.categories.map((c) => {
+          const id = `${form}-${c.id}`;
+          const set = (text: string) => update({ values: { ...player.values, [c.id]: cleanInput(text, false, 9999) } });
           return (
-            <ScoreSheet
-              players={players}
-              rows={rules.categories.map((c, k) => ({
-                key: c.id,
-                label: c.label,
-                cells: sheets.map((s) => s.points[k]),
-              }))}
-              totals={totals}
-              places={placed.map((p) => (scored ? ordinal(p) : '–'))}
-              won={placed.map((p) => scored && p === 1)}
-              unit={unit}
-            />
+            <div key={c.id} className={`sc-row ${rowClass}`}>
+              <label className={labelClass} htmlFor={id}>
+                <span className={labelTextClass}>
+                  {c.label}
+                  {c.rate && (
+                    <span className={notesClass}>
+                      <span className={labelNoteClass} id={`${id}-note`} aria-hidden="true">
+                        {rateNote({ ...c, rate: c.rate })}
+                      </span>
+                    </span>
+                  )}
+                </span>
+              </label>
+              <div className={inputWrapClass}>
+                <ScoreInput
+                  id={id}
+                  unit={c.rate ? 'items' : unit}
+                  value={player.values[c.id] ?? ''}
+                  describedBy={c.rate ? `${id}-note` : undefined}
+                  onChange={(e) => set(e.target.value)}
+                />
+                {c.rate && (
+                  <LockedField
+                    id={`${id}-pts`}
+                    label={`${c.label} points`}
+                    text={`${categoryPoints(c, player.values[c.id])} ${unit}`}
+                  />
+                )}
+              </div>
+            </div>
           );
-        }}
-      />
-      {ruleLines.length > 0 && <ScoringRules slug={slug} lines={ruleLines} />}
-    </>
+        })
+      }
+      results={(players) => {
+        const sheets = players.map((p) => sheetTotals(rules, p.values));
+        const totals = sheets.map((s) => s.total);
+        const placed = placesOf(rules.direction === 'low' ? totals.map((t) => -t) : totals);
+        const scored = players.some((p) => Object.values(p.values).some((v) => v !== ''));
+        return (
+          <ScoreSheet
+            players={players}
+            rows={rules.categories.map((c, k) => ({
+              key: c.id,
+              label: c.label,
+              cells: sheets.map((s) => s.points[k]),
+            }))}
+            totals={totals}
+            places={placed.map((p) => (scored ? ordinal(p) : '–'))}
+            won={placed.map((p) => scored && p === 1)}
+            unit={unit}
+          />
+        );
+      }}
+      rules={{ lines: ruleLines, slug }}
+    />
   );
 }

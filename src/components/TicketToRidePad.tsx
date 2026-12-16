@@ -14,7 +14,7 @@ import {
 } from '../utils/ticketToRide';
 import { cleanInput, isBoxText, num, showScore } from '../utils/scoreInput';
 import { ordinal, places, tieNotes } from '../utils/standings';
-import ScoringRules from './ScoringRules';
+import type { RuleLine } from '../data/scoreCalculators';
 import PlayerScorePad, { ScoreSheet, type PadPlayer } from './PlayerScorePad';
 import ScoreInput, { CountRow } from './ScoreInput';
 import {
@@ -261,16 +261,60 @@ function Results({ map, players }: { map: TtrMap; players: TtrPlayer[] }) {
             {note}
           </p>
         ))}
-      <ScoringRules
-        lines={[
-          {
-            text: `A tie on points goes to the player who completed more tickets${map === 'europe' ? ', then to the one who built fewer stations' : ''}, then to the holder of the ${MAPS[map].longest} card`,
-          },
-        ]}
-      />
     </>
   );
 }
+
+/** How the game is scored: the US rulebook's "Calculating Scores" (p. 4), Europe's own book (p. 4). */
+const scoringRules = (map: TtrMap): RuleLine[] =>
+  map === 'europe'
+    ? [
+        { text: 'Routes: points by length, from the Route Scoring Table' },
+        {
+          text: 'Destination tickets: add a completed ticket, deduct a missed one',
+          page: 4,
+          quote: 'he deducts the Point Value on the Ticket from his total score.',
+        },
+        {
+          text: `${MAPS[map].longest}: +${LONGEST_BONUS}, for every player tied for it`,
+          page: 4,
+          quote: 'they each receive the 10 point bonus from the European Express card.',
+        },
+        {
+          text: `Stations: ${STATION_POINTS} points for each one you never built`,
+          page: 4,
+          quote: 'For each Station a player has not used, four points are added to his score at the end of the game.',
+        },
+        {
+          text: `A tie on points goes to the player who completed more tickets, then to the one who built fewer stations, then to the holder of the ${MAPS[map].longest} card`,
+          page: 4,
+          quote:
+            'If two or more players are tied with the most points, the player who has completed the most Destination Tickets is the winner.',
+        },
+      ]
+    : [
+        {
+          text: 'Routes: points by length, from the Route Scoring Table',
+          page: 4,
+          quote: 'When a player claims a route, he records the points he receives',
+        },
+        {
+          text: 'Destination tickets: add a completed ticket, deduct a missed one',
+          page: 4,
+          quote: 'add (or subtract) the value of their Destination Tickets still in hand',
+        },
+        {
+          text: `${MAPS[map].longest}: +${LONGEST_BONUS}, for every player tied for it`,
+          page: 4,
+          quote: 'In the case of a tie for the longest path, all tied players score the 10 point bonus.',
+        },
+        {
+          text: `A tie on points goes to the player who completed more tickets, then to the holder of the ${MAPS[map].longest} card`,
+          page: 4,
+          quote:
+            'If two or more players are tied for the most points, the player who has completed the most Destination',
+        },
+      ];
 
 /**
  * Ticket to Ride's pad, for the map the table played (the US or Europe,
@@ -296,6 +340,7 @@ export default function TicketToRidePad() {
       total={(p) => ttrBreakdown(map, tally(p)).total}
       unit="points"
       results={(players) => <Results map={map} players={players} />}
+      rules={{ lines: scoringRules(map), slug: 'ticket-to-ride', part: map === 'europe' ? 'europe' : undefined }}
     />
   );
 }

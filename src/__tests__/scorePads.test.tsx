@@ -173,6 +173,20 @@ describe('Ticket to Ride', () => {
     expect(screen.getByRole('checkbox', { name: /European Express/ })).toBeInTheDocument();
   });
 
+  it("links the rule chips to the map's own rulebook", () => {
+    const { unmount } = renderPage('/score/ticket-to-ride');
+    fireEvent.click(screen.getByRole('button', { name: 'Scoring Rules' }));
+    const us = screen.getAllByRole('link').map((l) => l.getAttribute('href'));
+    expect(us.length).toBeGreaterThan(0);
+    us.forEach((h) => expect(h).not.toContain('europe'));
+    unmount();
+    renderPage('/score/ticket-to-ride?map=europe');
+    fireEvent.click(screen.getByRole('button', { name: 'Scoring Rules' }));
+    const eu = screen.getAllByRole('link').map((l) => l.getAttribute('href'));
+    expect(eu.length).toBeGreaterThan(0);
+    eu.forEach((h) => expect(h).toContain('europe'));
+  });
+
   it("plays Europe's map from ?map=europe, and ranks the table with the rulebook's tie-breaks", () => {
     const { unmount } = renderPage('/score/ticket-to-ride?map=europe');
     type(/4-train/, '1');
