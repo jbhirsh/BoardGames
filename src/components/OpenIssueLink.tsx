@@ -26,7 +26,10 @@ export default function OpenIssueLink({
     <ExternalLink href={href} className={className} aria-label={ariaLabel}>
       <GitHubIcon />
       {label}
-      <OutArrowIcon />
+      {/* The arrow's drawing has 3.25px of empty space on its right; pulling it in centres the ink, not the box. */}
+      <span className="mr-[-3.25px] flex">
+        <OutArrowIcon />
+      </span>
     </ExternalLink>
   );
 }
