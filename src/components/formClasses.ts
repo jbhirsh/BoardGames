@@ -56,8 +56,8 @@ export const adminSubtitleClass = 'mt-4 mb-2.5 text-[12px] font-semibold trackin
 const buttonBase = `cursor-pointer rounded-xl border px-4 text-[16px] font-semibold [transition:background_0.15s,border-color_0.15s] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-wait disabled:opacity-60`;
 const buttonQuietTone = `border-border2 bg-surface text-text2 can-hover:hover:not-disabled:bg-bg2`;
 const buttonMainTone = `border-blue-fill bg-blue-fill text-on-fill can-hover:hover:not-disabled:bg-blue-fill-hover`;
-// A sheet's: 44px, the width of its row (equal halves in a row of two).
-export const sheetButtonBase = `h-11 w-full ${buttonBase}`;
+// A sheet's: 32px with a 44px tap area, the width of its row (equal halves in a row of two).
+export const sheetButtonBase = `h-8 w-full ${buttonBase} ${tapTargetClass}`;
 export const sheetQuietClass = `${sheetButtonBase} ${buttonQuietTone}`;
 export const sheetMainClass = `${sheetButtonBase} ${buttonMainTone}`;
 // The timer's hero action: the same button at 64px, which doesn't shrink in a flex panel.

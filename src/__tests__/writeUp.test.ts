@@ -9,6 +9,7 @@ import {
   HOUSE_STYLE,
   WRITE_UP_MODEL,
   WRITE_UP_SYSTEM,
+  draftBlocks,
   draftPrompt,
   hasSources,
   isTimedOut,
@@ -138,6 +139,16 @@ describe('the prompt', () => {
   });
 });
 
+describe('the cached part of the prompt', () => {
+  it('holds the game and its sources, the same each time, apart from the ask', () => {
+    const [shared, ask] = draftBlocks(source({ rulebooks: ['Base rules.'] }));
+    expect(shared).toContain('<rulebook n="1" of="1">');
+    expect(shared).not.toContain('Write the write-up for');
+    expect(ask).toBe(`Write the write-up for ${source().name}.`);
+    expect(draftBlocks(source({ rulebooks: ['Base rules.'] }))[0]).toBe(shared);
+  });
+});
+
 describe('writeUpSource', () => {
   it("takes the row's fields alone and the rulebooks' texts in the keys' order, skipping one with none", () => {
     const row = { ...source(), detail: 'the human write-up' };
@@ -179,7 +190,15 @@ describe('requestDraft', () => {
         model: WRITE_UP_MODEL,
         system: WRITE_UP_SYSTEM,
         output_config: { effort: 'low', format: { type: 'json_schema', schema: DRAFT_SCHEMA } },
-        messages: [{ role: 'user', content: draftPrompt(source()) }],
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: draftBlocks(source())[0], cache_control: { type: 'ephemeral' } },
+              { type: 'text', text: draftBlocks(source())[1] },
+            ],
+          },
+        ],
       }),
       { timeout: 1234 },
     );

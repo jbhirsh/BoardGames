@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type Anthropic from '@anthropic-ai/sdk';
 import { CARD_KINDS } from '../../api/_db/schema';
 import {
+  cardBlocks,
   cardPrompt,
   type AskCards,
   cardSchema,
@@ -118,6 +119,30 @@ describe('pagesOf and sourceProblem', () => {
     expect(sourceProblem(books, at(1, 'takes a board and 5 til'))).toContain('not on page 1');
     expect(sourceProblem(books, at(1, 'Each player takes a board and 6 tiles'))).toContain('not on page 1');
   });
+  describe('a page whose text ran across two columns', () => {
+    const columns = [
+      pagesOf(
+        '[Page 4]\nThe value\nof their\nArtifact.\nPoints\nequal\nto the amount\nof\nGold\n(You can\u2019t score any points without they accumulated.\none!)\nPoints from any other tokens they Points awarded by cards in their deck,\nacquired (including their Mastery 2 including their hand and discard pile.\n',
+      ),
+    ];
+    it('finds a sentence broken into runs by the other column', () => {
+      expect(
+        sourceProblem(columns, at(4, 'Points awarded by cards in their deck, including their hand and discard pile.')),
+      ).toBeNull();
+      expect(sourceProblem(columns, at(4, 'Points equal to the amount of Gold they accumulated.'))).toBeNull();
+    });
+    it('still refuses reworded text, words in the wrong order and runs too short', () => {
+      expect(
+        sourceProblem(columns, at(4, 'Players score extra points for the cards in their deck and hand.')),
+      ).toContain('not on page 4');
+      expect(
+        sourceProblem(columns, at(4, 'Discard pile including their hand deck their in cards by awarded points.')),
+      ).toContain('not on page 4');
+      expect(sourceProblem(columns, at(4, 'Points from the amount of tokens, then their hand pile.'))).toContain(
+        'not on page 4',
+      );
+    });
+  });
   it('refuses a missing book or page, and a quote too short or too long', () => {
     expect(sourceProblem(books, at(1, Q_SETUP, 2))).toBe('there is no rulebook 2');
     expect(sourceProblem(books, at(1, Q_SETUP, 0))).toBe('there is no rulebook 0');
@@ -204,9 +229,23 @@ describe('the prompt and the request', () => {
     expect(body).toMatchObject({
       model: 'claude-haiku-5-5',
       output_config: { effort: 'low', format: { type: 'json_schema' } },
-      messages: [{ role: 'user', content: cardPrompt(SRC, ['scoring']) }],
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: cardBlocks(SRC, ['scoring'])[0], cache_control: { type: 'ephemeral' } },
+            { type: 'text', text: cardBlocks(SRC, ['scoring'])[1] },
+          ],
+        },
+      ],
     });
     expect(options).toEqual({ timeout: 1234 });
+  });
+  it('caches the game and its rulebooks, so another part of the same game reads them back', () => {
+    const [shared, ask] = cardBlocks(SRC, ['setup']);
+    expect(cardBlocks(SRC, ['scoring', 'calculator'])[0]).toBe(shared);
+    expect(shared).toContain('<rulebook n="1"');
+    expect(ask).toBe(`Fill in: setup, for ${SRC.name}.`);
   });
   it('sends nothing, and fails as a timeout, with under a millisecond left', async () => {
     const create = vi.fn();

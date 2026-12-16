@@ -54,9 +54,9 @@ describe('partStatus', () => {
     expect(partStatus('setup', part('setup', 'draft', setup(7)), 0)).toEqual({
       tone: 'warn',
       mark: 'dot',
-      text: 'Draft: 7 steps, all quotes found',
+      text: 'Draft: 7 steps',
     });
-    expect(partStatus('scoring', part('scoring', 'draft', scoring(1)), 0).text).toBe('Draft: 1 rule, all quotes found');
+    expect(partStatus('scoring', part('scoring', 'draft', scoring(1)), 0).text).toBe('Draft: 1 rule');
   });
 
   it('says how many lines were left out when the quote was not found, in amber', () => {
@@ -74,7 +74,7 @@ describe('partStatus', () => {
     expect(partStatus('setup', part('setup', 'approved', setup(2)), 0)).toEqual({
       tone: 'ok',
       mark: 'check',
-      text: 'Approved: 2 steps, all quotes found',
+      text: 'Approved: 2 steps',
     });
   });
 
@@ -82,11 +82,9 @@ describe('partStatus', () => {
     expect(partStatus('calculator', part('calculator', 'draft', BOARD), 0)).toEqual({
       tone: 'warn',
       mark: 'dot',
-      text: 'Draft: Scoreboard, a total over rounds',
+      text: 'Draft: Scoreboard',
     });
-    expect(partStatus('calculator', part('calculator', 'approved', BOARD), 0).text).toBe(
-      'Approved: Scoreboard, a total over rounds',
-    );
+    expect(partStatus('calculator', part('calculator', 'approved', BOARD), 0).text).toBe('Approved: Scoreboard');
     expect(
       partStatus('calculator', part('calculator', 'draft', { type: 'needs-custom', reason: 'r', source: null }), 0),
     ).toEqual({ tone: 'plain', mark: 'diamond', text: 'Needs a custom calculator' });
