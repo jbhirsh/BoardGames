@@ -1,18 +1,16 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { playFanfare, playPop, playTick, unlockSound } from '../../client/tableSound';
 import { REDUCED_MOTION, useMediaQuery } from '../../hooks/useMediaQuery';
-import { fingerTeams, pickFinger } from '../../utils/firstPlayer';
+import { pickFinger } from '../../utils/firstPlayer';
 import ActionRow from './ActionRow';
 import { panelClass, timerQuietClass } from '../timerClasses';
 import Confetti from './Confetti';
-import { teamClass, teamInkClass, teamName, type PanelProps } from './panelTypes';
+import { teamInkClass, type PanelProps } from './panelTypes';
 
 interface Finger {
   id: number;
   x: number;
   y: number;
-  /** Which team this finger is on, for a team game. */
-  team: number;
 }
 
 const HOLD_MS = 3000;
@@ -27,11 +25,10 @@ const COLOURS = ['bg-team-1', 'bg-team-2', 'bg-team-3', 'bg-team-4', 'bg-team-5'
  * Fingers: everyone puts a finger down on the panel; once the count has
  * held still for about 3 seconds, a highlight runs round the fingers with a
  * tick each, slowing down, and lands on the one picked, with a fanfare. It
- * waits for every player's finger, and a team game also deals the fingers into
- * teams. More than 5 won't fit on a phone, so the picker offers this way
- * only up to 5 players.
+ * waits for every player's finger. More than 5 won't fit on a phone, so the
+ * picker offers this way only up to 5 players, and never in a team game.
  */
-export default function FingersPanel({ players, teams, sound, random, timerHref, teamNames }: PanelProps) {
+export default function FingersPanel({ players, sound, random, timerHref }: PanelProps) {
   const [fingers, setFingers] = useState<Finger[]>([]);
   const [winner, setWinner] = useState<number | null>(null);
   // The finger the highlight is on while it runs round, until the pick lands.
@@ -47,11 +44,7 @@ export default function FingersPanel({ players, teams, sound, random, timerHref,
     fingersRef.current = next;
     setFingers(next);
   }
-  function land(now: Finger[], chosen: Finger) {
-    if (teams > 0) {
-      const split = fingerTeams(now.length, teams, random);
-      set(now.map((f, i) => ({ ...f, team: split[i]! })));
-    }
+  function land(chosen: Finger) {
     setWinner(chosen.id);
     if (sound) playFanfare();
   }
@@ -62,7 +55,7 @@ export default function FingersPanel({ players, teams, sound, random, timerHref,
       setCursor(now[n % now.length]!.id);
       if (sound) playTick();
       if (n === stop) {
-        hold.current = window.setTimeout(() => land(now, chosen), SLOW_MS);
+        hold.current = window.setTimeout(() => land(chosen), SLOW_MS);
         return;
       }
       hold.current = window.setTimeout(() => step(n + 1), STEP_MS + (n / stop) ** 2 * SLOW_MS);
@@ -75,7 +68,7 @@ export default function FingersPanel({ players, teams, sound, random, timerHref,
     hold.current = window.setTimeout(() => {
       const now = fingersRef.current;
       const chosen = pickFinger(now, random);
-      if (reduced) land(now, chosen);
+      if (reduced) land(chosen);
       else run(now, chosen);
     }, HOLD_MS);
   }
@@ -98,7 +91,7 @@ export default function FingersPanel({ players, teams, sound, random, timerHref,
     } catch {
       // The pointer is already gone (a touch that lifted at once), so there is nothing to capture.
     }
-    set([...fingersRef.current, { id: e.pointerId, ...position(e), team: 0 }]);
+    set([...fingersRef.current, { id: e.pointerId, ...position(e) }]);
     settle();
   }
   function move(e: PointerEvent) {
@@ -123,7 +116,7 @@ export default function FingersPanel({ players, teams, sound, random, timerHref,
   let words = 'Put a finger down';
   if (picked) {
     const n = fingers.indexOf(picked) + 1;
-    words = teams > 0 ? `Finger ${n} (${teamName(teamNames, picked.team)}) goes first` : `Finger ${n} goes first`;
+    words = `Finger ${n} goes first`;
   } else if (cursor !== null) words = 'Picking…';
   else if (fingers.length === players) words = 'Hold still…';
   else if (fingers.length > 0) words = `Waiting for ${players - fingers.length} more`;
@@ -152,10 +145,10 @@ export default function FingersPanel({ players, teams, sound, random, timerHref,
             return (
               <div
                 key={f.id}
-                className={`absolute grid size-20 -translate-1/2 place-items-center rounded-full text-[16px] font-bold ${teamInkClass(teams > 0 && winner !== null ? f.team : i, 'text')} ${teams > 0 && winner !== null ? teamClass(f.team) : COLOURS[i % COLOURS.length]} ${dim ? 'opacity-30' : ''} ${isWinner || f.id === cursor ? 'shadow-[0_0_0_6px_var(--color-surface),0_0_0_9px_var(--color-text)]' : ''}`}
+                className={`absolute grid size-20 -translate-1/2 place-items-center rounded-full text-[16px] font-bold ${teamInkClass(i, 'text')} ${COLOURS[i % COLOURS.length]} ${dim ? 'opacity-30' : ''} ${isWinner || f.id === cursor ? 'shadow-[0_0_0_6px_var(--color-surface),0_0_0_9px_var(--color-text)]' : ''}`}
                 style={{ left: f.x, top: f.y }}
               >
-                {winner !== null && (teams > 0 ? 'ABCDEF'[f.team] : isWinner ? '1st' : '')}
+                {isWinner ? '1st' : ''}
               </div>
             );
           })}

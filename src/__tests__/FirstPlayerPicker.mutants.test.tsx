@@ -37,20 +37,24 @@ describe('FirstPlayerPicker names', () => {
   it('starts with every team blank and standing for its letter', () => {
     save({ ...base, team: true });
     render(<FirstPlayerPicker />);
-    menu(/players, 2 teams. Change/);
+    menu(/2 teams. Change/);
     expect(input('Team A name').value).toBe('');
     expect(input('Team A name').placeholder).toBe('Team A');
     expect(input('Team B name').placeholder).toBe('Team B');
-    expect(input('Player 1 name').placeholder).toBe('Player 1');
+    expect(screen.queryByLabelText('Player 1 name')).not.toBeInTheDocument();
   });
 
   it('reads saved names, cutting long ones and blanking what is not a name', () => {
-    save({ ...base, team: true, names: [5, 'x'.repeat(30), 'Ann'], teamNames: ['y'.repeat(30), null, 'Red'] });
+    save({ ...base, names: [5, 'x'.repeat(30), 'Ann'], teamNames: ['y'.repeat(30), null, 'Red'] });
     render(<FirstPlayerPicker />);
-    menu(/players, 2 teams. Change/);
+    menu(/4 players. Change/);
     expect(input('Player 1 name').value).toBe('');
     expect(input('Player 2 name').value).toBe('x'.repeat(24));
     expect(input('Player 3 name').value).toBe('Ann');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: /Who: Individual/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Team' }));
+    menu(/2 teams. Change/);
     expect(input('Team A name').value).toBe('y'.repeat(24));
     expect(input('Team B name').value).toBe('');
   });
@@ -63,14 +67,18 @@ describe('FirstPlayerPicker names', () => {
   });
 
   it('keeps what is typed, seat by seat, padding the seats before it with blanks', () => {
-    save({ ...base, team: true });
+    save(base);
     render(<FirstPlayerPicker />);
-    menu(/players, 2 teams. Change/);
+    menu(/4 players. Change/);
     type('Player 3 name', 'Cy');
     expect(saved().names).toEqual(['', '', 'Cy']);
     type('Player 1 name', 'Al');
     expect(saved().names).toEqual(['Al', '', 'Cy']);
     expect(input('Player 3 name').value).toBe('Cy');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: /Who: Individual/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Team' }));
+    menu(/2 teams. Change/);
     type('Team B name', 'Blue');
     expect(saved().teamNames).toEqual(['', 'Blue']);
     expect(input('Team B name').value).toBe('Blue');

@@ -33,7 +33,7 @@ describe('saved choices', () => {
     save(GOOD);
     render(<FirstPlayerPicker />);
     expect(screen.getByRole('button', { name: 'Way to pick: Cards' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '7 players, 3 teams. Change' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '3 teams. Change' })).toBeInTheDocument();
   });
 
   it.each([
@@ -55,7 +55,7 @@ describe('saved choices', () => {
     save({ ...GOOD, way: 'fingers', players: 99, teams: 99 });
     render(<FirstPlayerPicker />);
     expect(screen.getByRole('button', { name: 'Way to pick: Wheel' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '20 players, 6 teams. Change' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '6 teams. Change' })).toBeInTheDocument();
   });
 
   it('keeps Fingers for 5 players or fewer', () => {
@@ -134,7 +134,7 @@ describe('the players menu', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     press(/Who: Individual/);
     press('Team');
-    open();
+    press(/2 teams\. Change/);
     expect(screen.getByRole('button', { name: 'Fewer teams' })).toBeDisabled();
     const more = () => screen.getByRole('button', { name: 'More teams' });
     for (let i = 0; i < 4; i++) fireEvent.click(more());
@@ -144,7 +144,7 @@ describe('the players menu', () => {
     expect(saved().teams).toBe(5);
     expect(screen.getByRole('button', { name: 'Fewer teams' })).toBeEnabled();
     expect(more()).toBeEnabled();
-    expect(screen.getByRole('button', { name: /5 players, 5 teams/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /5 teams\. Change/ })).toBeInTheDocument();
   });
 
   it('shows a person for individuals and two for teams on its button', () => {

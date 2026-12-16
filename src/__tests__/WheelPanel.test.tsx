@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import WheelPanel from '../components/firstPlayer/WheelPanel';
-import { spin, splitTeams } from '../utils/firstPlayer';
+import { spin } from '../utils/firstPlayer';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 
 // The wheel (components/firstPlayer/WheelPanel.tsx): its slices' geometry
@@ -92,30 +92,28 @@ describe('the wheel drawn at rest', () => {
     expect(size(13)).toEqual(['22', 8]);
   });
 
-  it("colours a team game's slices by team, numbered, in dark text, white on the first team's violet", () => {
-    const random = () => 0.3;
-    const split = splitTeams(6, 3, random);
-    const { container } = render(<WheelPanel players={6} teams={3} sound random={random} />);
+  it("colours a team game's slices by team, lettered, in dark text, white on the first team's violet", () => {
+    const { container } = render(<WheelPanel players={3} teams={3} sound random={() => 0.3} />);
     slices(container).forEach((p, i) => {
-      expect(p).toHaveClass(`fill-team-${split[i]! + 1}`);
+      expect(p).toHaveClass(`fill-team-${i + 1}`);
     });
     labels(container).forEach((t, i) => {
-      expect(t.textContent).toBe(String(i + 1));
-      expect(t).toHaveClass(split[i] === 0 ? 'fill-team-1-ink' : 'fill-black');
+      expect(t.textContent).toBe('ABC'[i]);
+      expect(t).toHaveClass(i === 0 ? 'fill-team-1-ink' : 'fill-black');
     });
   });
 
   it('lists the teams, each with its colour, as coloured name tiles above the wheel of a team game only', () => {
-    const { container, rerender } = render(<WheelPanel players={6} teams={3} sound random={() => 0.3} />);
+    const { container, rerender } = render(<WheelPanel players={3} teams={3} sound random={() => 0.3} />);
     const items = screen.getAllByRole('listitem');
     expect(items.map((li) => li.textContent)).toEqual(['Team A', 'Team B', 'Team C']);
     items.forEach((li, i) => expect(li).toHaveClass(`bg-team-${i + 1}`));
-    rerender(<WheelPanel players={6} teams={0} sound random={() => 0.3} />);
+    rerender(<WheelPanel players={3} teams={0} sound random={() => 0.3} />);
     expect(container.querySelector('li')).toBeNull();
   });
 
   it('reuses the six team colours for no team beyond them', () => {
-    const { container } = render(<WheelPanel players={12} teams={6} sound random={() => 0.5} />);
+    const { container } = render(<WheelPanel players={6} teams={6} sound random={() => 0.5} />);
     const classes = new Set(slices(container).map((p) => Array.from(p.classList).find((c) => c.startsWith('fill-'))));
     expect(classes).toEqual(
       new Set(['fill-team-1', 'fill-team-2', 'fill-team-3', 'fill-team-4', 'fill-team-5', 'fill-team-6']),
@@ -148,14 +146,13 @@ describe('a spin with less motion', () => {
     });
   });
 
-  it("names the winner's team in a team game", () => {
+  it('names the winning team in a team game, by its own name', () => {
     const random = () => 0.6;
-    const split = splitTeams(4, 2, random);
     const pick = spin(4, random);
-    render(<WheelPanel players={4} teams={2} sound random={random} />);
+    render(<WheelPanel players={4} teams={4} sound random={random} teamNames={['', 'Owls', '', '']} />);
     fireEvent.click(screen.getByRole('button', { name: 'Spin' }));
     expect(screen.getByRole('status')).toHaveTextContent(
-      `Player ${pick.index + 1} (Team ${'AB'[split[pick.index]!]}) goes first`,
+      `${['Team A', 'Owls', 'Team C', 'Team D'][pick.index]} goes first`,
     );
   });
 

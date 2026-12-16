@@ -3,7 +3,6 @@ import { describe, it, expect } from 'vitest';
 import {
   MAX_FINGERS,
   clampPlayers,
-  fingerTeams,
   dealCards,
   pickFinger,
   pickIndex,
@@ -12,7 +11,6 @@ import {
   spin,
   spinEase,
   spinMs,
-  splitTeams,
   waysFor,
 } from '../utils/firstPlayer';
 import { clampTeam, clampTeams, nextTeam, turnOrder } from '../utils/turns';
@@ -67,6 +65,9 @@ describe('the ways to pick', () => {
     expect(waysFor(MAX_FINGERS)).toEqual(['wheel', 'potato', 'cards', 'fingers']);
     expect(waysFor(MAX_FINGERS + 1)).toEqual(['wheel', 'potato', 'cards']);
     expect(waysFor(20)).toEqual(['wheel', 'potato', 'cards']);
+    // A team game picks a team, never a finger.
+    expect(waysFor(2, true)).toEqual(['wheel', 'potato', 'cards']);
+    expect(waysFor(2, false)).toEqual(['wheel', 'potato', 'cards', 'fingers']);
   });
 });
 
@@ -93,32 +94,9 @@ describe('more exact picks', () => {
     expect(spin(4, seq(0.3, 0.3)).degrees).toBe(5 * 360 + 225);
     expect(spin(4, seq(0.3, 0.99)).degrees).toBe(7 * 360 + 225);
   });
-
-  it('deals fingers into teams the way players are dealt', () => {
-    const teams = fingerTeams(5, 2, seq(0.3, 0.6, 0.1, 0.9));
-    expect(teams).toEqual(splitTeams(5, 2, seq(0.3, 0.6, 0.1, 0.9)));
-    expect(teams.filter((t) => t === 0)).toHaveLength(3);
-    expect(teams.filter((t) => t === 1)).toHaveLength(2);
-  });
-
-  it('shuffles with one draw for each player but the first', () => {
-    let draws = 0;
-    splitTeams(6, 3, () => {
-      draws++;
-      return 0.5;
-    });
-    expect(draws).toBe(5);
-  });
 });
 
 describe('teams', () => {
-  it('deals the players round the teams, sizes differing by at most one', () => {
-    const teams = splitTeams(7, 3, () => 0.4);
-    const sizes = [0, 1, 2].map((t) => teams.filter((x) => x === t).length);
-    expect(sizes.sort()).toEqual([2, 2, 3]);
-    expect(teams).toHaveLength(7);
-  });
-
   it('reads its team count and the turn order from the turns module', () => {
     expect(nextTeam(1, 3)).toBe(2);
     expect(nextTeam(3, 3)).toBe(1);

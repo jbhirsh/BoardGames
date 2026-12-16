@@ -107,7 +107,10 @@ export default function FirstPlayerPicker({
   const within = rule?.within;
   const individualOnly = Boolean(within) || !teamPlay;
   const team = individualOnly ? false : settings.team;
-  const ways = waysFor(players);
+  // A team game picks a team, so nobody is counted or named: the choices are the teams alone.
+  const ways = waysFor(players, team);
+  // A saved Fingers choice from before a team game is no longer offered: the wheel stands in.
+  const shownWay = ways.includes(settings.way) ? settings.way : 'wheel';
   const set = (change: Partial<Settings>) => {
     const next = { ...settings, ...change };
     // Fingers only suits up to 5 players; more falls back to the wheel.
@@ -122,17 +125,20 @@ export default function FirstPlayerPicker({
     setSettings({ ...settings, [list]: next });
   };
   const teamCount = team ? teams : 0;
-  const props = { players, teams: teamCount, sound: true, random, timerHref, names, teamNames };
-  const key = `${way}-${players}-${teamCount}-${round}`;
+  // In a team game the panels pick among the teams: a seat is a team, named as the team is.
+  const seats = team ? teams : players;
+  const seatNames = team ? Array.from({ length: teams }, (_, t) => teamName(teamNames, t)) : names;
+  const props = { players: seats, teams: teamCount, sound: true, random, timerHref, names: seatNames, teamNames };
+  const key = `${shownWay}-${seats}-${teamCount}-${round}`;
   return (
     <>
       <div className={`grid items-center gap-2 ${individualOnly ? 'grid-cols-2' : 'grid-cols-3'}`}>
-        <Dropdown label={`Way to pick: ${WAY_NAMES[way]}`} trigger={WAY_NAMES[way]} width="w-full" fill>
+        <Dropdown label={`Way to pick: ${WAY_NAMES[shownWay]}`} trigger={WAY_NAMES[shownWay]} width="w-full" fill>
           {(close) =>
             ways.map((w) => (
               <Choice
                 key={w}
-                chosen={w === way}
+                chosen={w === shownWay}
                 onClick={() => {
                   set({ way: w });
                   close();
@@ -175,11 +181,11 @@ export default function FirstPlayerPicker({
           </Dropdown>
         )}
         <Dropdown
-          label={`${players} players${within ? ' on the team' : ''}${team ? `, ${teams} teams` : ''}. Change`}
+          label={team ? `${teams} teams. Change` : `${players} players${within ? ' on the team' : ''}. Change`}
           trigger={
             <span className="inline-flex items-center gap-1.5">
               {team ? <PeopleIcon /> : <PersonIcon />}
-              {players}
+              {team ? teams : players}
             </span>
           }
           align="right"
@@ -214,28 +220,30 @@ export default function FirstPlayerPicker({
                     </li>
                   ))}
               </ul>
-              <PlayerNames
-                names={Array.from({ length: players }, (_, i) => names[i] ?? '')}
-                placeholder={(i) => playerName([], i)}
-                onRename={(i, value) => rename('names', i, value)}
-                onRemove={
-                  players > MIN_PLAYERS
-                    ? (i) => {
-                        // Taking a player out takes their name with them.
-                        const kept = Array.from({ length: players }, (_, j) => names[j] ?? '').filter(
-                          (_, j) => j !== i,
-                        );
-                        setSettings({
-                          ...settings,
-                          players: clampPlayers(players - 1),
-                          names: kept,
-                          way: waysFor(players - 1).includes(way) ? way : 'wheel',
-                        });
-                      }
-                    : undefined
-                }
-                onAdd={players < MAX_PLAYERS ? () => set({ players: clampPlayers(players + 1) }) : undefined}
-              />
+              {!team && (
+                <PlayerNames
+                  names={Array.from({ length: players }, (_, i) => names[i] ?? '')}
+                  placeholder={(i) => playerName([], i)}
+                  onRename={(i, value) => rename('names', i, value)}
+                  onRemove={
+                    players > MIN_PLAYERS
+                      ? (i) => {
+                          // Taking a player out takes their name with them.
+                          const kept = Array.from({ length: players }, (_, j) => names[j] ?? '').filter(
+                            (_, j) => j !== i,
+                          );
+                          setSettings({
+                            ...settings,
+                            players: clampPlayers(players - 1),
+                            names: kept,
+                            way: waysFor(players - 1).includes(way) ? way : 'wheel',
+                          });
+                        }
+                      : undefined
+                  }
+                  onAdd={players < MAX_PLAYERS ? () => set({ players: clampPlayers(players + 1) }) : undefined}
+                />
+              )}
             </>
           )}
         </Dropdown>
@@ -261,10 +269,10 @@ export default function FirstPlayerPicker({
           )}
         </div>
       )}
-      {way === 'wheel' && <WheelPanel key={key} {...props} />}
-      {way === 'potato' && <PotatoPanel key={key} {...props} />}
-      {way === 'cards' && <CardsPanel key={key} {...props} />}
-      {way === 'fingers' && <FingersPanel key={key} {...props} />}
+      {shownWay === 'wheel' && <WheelPanel key={key} {...props} />}
+      {shownWay === 'potato' && <PotatoPanel key={key} {...props} />}
+      {shownWay === 'cards' && <CardsPanel key={key} {...props} />}
+      {shownWay === 'fingers' && <FingersPanel key={key} {...props} />}
     </>
   );
 }

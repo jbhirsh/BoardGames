@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { playFanfare, playTick, unlockSound } from '../../client/tableSound';
 import { REDUCED_MOTION, useMediaQuery } from '../../hooks/useMediaQuery';
-import { spin, spinEase, spinMs, splitTeams } from '../../utils/firstPlayer';
+import { spin, spinEase, spinMs } from '../../utils/firstPlayer';
 import { Link } from 'react-router';
 import { compactMainClass, compactQuietClass } from '../formClasses';
 import { ClockIcon } from '../TimerIcons';
@@ -35,7 +35,8 @@ const point = (deg: number, radius: number) => {
  * transition) so a tick can sound exactly when a slice crosses the pointer.
  */
 export default function WheelPanel({ players, teams, sound, random, timerHref, names, teamNames }: PanelProps) {
-  const [split] = useState(() => (teams > 0 ? splitTeams(players, teams, random) : null));
+  // A team game picks a team: one slice each, so slice i is team i.
+  const split = teams > 0 ? Array.from({ length: players }, (_, i) => i) : null;
   const [winner, setWinner] = useState<number | null>(null);
   const [spinning, setSpinning] = useState(false);
   const rotor = useRef<SVGGElement>(null);
@@ -92,7 +93,8 @@ export default function WheelPanel({ players, teams, sound, random, timerHref, n
 
   const small = players > 12;
   let words = '';
-  if (winner !== null) words = resultWords(winner, split ? split[winner]! : null, names, teamNames);
+  if (winner !== null)
+    words = split ? `${teamName(teamNames, winner)} goes first` : resultWords(winner, null, names, teamNames);
   const afterPick = winner !== null && timerHref !== undefined;
   return (
     <>
@@ -140,7 +142,7 @@ export default function WheelPanel({ players, teams, sound, random, timerHref, n
                       fontWeight="700"
                       className={ink}
                     >
-                      {i + 1}
+                      {split ? 'ABCDEF'[i] : i + 1}
                     </text>
                   </g>
                 );
