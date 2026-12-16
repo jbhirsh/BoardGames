@@ -29,7 +29,7 @@ import {
   statusDiamond,
   statusDot,
 } from './editRowParts';
-import { ChevronIcon, CheckIcon } from './Icons';
+import { BinIcon, CheckIcon, ChevronIcon, PencilIcon } from './Icons';
 import LineEditor from './LineEditor';
 import Notice from './Notice';
 import Segmented from './Segmented';
@@ -58,7 +58,7 @@ const quoteClass = 'mt-1 block border-l-2 border-border2 pl-2 text-[12px] leadin
 const noteClass = 'block text-[12px] leading-4 text-text2';
 
 /** Letters and digits only, lower case: two texts that differ only in quote marks, spacing or markup compare equal. */
-const words = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+const words = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
 /**
  * The rulebook's words under a line: when the line is that very sentence, it
@@ -75,9 +75,9 @@ const buttonBase =
 const buttonClass = `rounded-lg ${buttonBase}`;
 const partButtonClass = `h-8 ${buttonClass} ${tapTargetClass}`;
 /** Discard and Edit as one split button: Discard on the left, Edit on the right, sharing one edge. */
-const splitLeftClass = `h-8 rounded-l-lg ${buttonBase} ${tapTargetClass}`;
-const splitRightClass = `h-8 rounded-r-lg border-l-0! ${buttonBase} ${tapTargetClass}`;
-/** The pinned Discard all and Approve all: 44px. */
+const splitLeftClass = `flex h-8 w-11 shrink-0 items-center justify-center rounded-l-lg px-0! ${buttonBase} ${tapTargetClass}`;
+const splitRightClass = `flex h-8 w-11 shrink-0 items-center justify-center rounded-r-lg border-l-0! pr-0! pl-[1.5px]! ${buttonBase} ${tapTargetClass}`;
+/** The pinned Discard all and Approve all: 32px to look at, with a 44px tap area. */
 const footButtonClass = `h-8 ${buttonClass} ${tapTargetClass}`;
 
 /** A line's page, the way the setup card and Scoring Rules draw it: the rulebook's own words were checked on that page. */
@@ -142,7 +142,7 @@ function Marked({ text }: { text: string }) {
 
 function SetupBody({ card }: { card: SetupCardJson }) {
   // The picker the setup card has in the app: the player count, and New players or Experienced where a line differs.
-  const counts = useMemo(() => [...card.counts].sort((x, y) => x - y), [card.counts]);
+  const counts = [...card.counts].sort((x, y) => x - y);
   // Lines for some counts only are what the picker changes; with none, it would change nothing.
   const byCount = card.lines.some((l) => l.counts !== null) && counts.length > 1;
   const [players, setPlayers] = useState(counts[0]!);
@@ -383,6 +383,8 @@ export default function ReviewCardsSheet({
 }) {
   const [open, setOpen] = useState<CardKind | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Nothing is saved, approved or discarded while Claude drafts: its answer would be laid over the older cards. */
+  const locked = busy || generating;
   // The wait cursor only while a save runs; a button disabled for want of anything to do keeps the ordinary one.
   const cursor = busy ? 'disabled:cursor-wait' : 'disabled:cursor-default';
   const [error, setError] = useState<string | null>(null);
@@ -403,10 +405,9 @@ export default function ReviewCardsSheet({
   const setupCounts = setupCard?.counts ?? [];
   const seats = setupCard ? seatsOf(setupCard) : undefined;
 
-  const editable = EDITABLE.filter((k) => byKind.get(k)?.card);
   const storedOf = (k: EditKind) => byKind.get(k)!.card as SetupCardJson | ScoringJson;
-  /** The parts whose lines the owner has changed. */
-  const changed = editable.filter((k) => k === editing && rows[k] && isChanged(k, storedOf(k), rows[k]));
+  /** The parts whose lines the owner has changed (`rows` holds only the part being edited, and none outside edit mode). */
+  const changed = EDITABLE.filter((k) => rows[k] && isChanged(k, storedOf(k), rows[k]));
 
   /** Edit mode for one part, from its own row: that row opens and its lines turn into text areas. */
   function startEdit(kind: EditKind) {
@@ -437,14 +438,12 @@ export default function ReviewCardsSheet({
 
   /** Saves each changed part as it was (a draft stays a draft, an approved part stays approved). */
   async function saveEdits() {
-    if (changed.length === 0) return stopEdit();
     const built = changed.map((k) => ({ k, next: cardOf(k, storedOf(k), rows[k]!) }));
     const bad = built.find((b) => 'problem' in b.next);
     if (bad && 'problem' in bad.next) return setError(`${PART_NAMES[bad.k]}: ${bad.next.problem}`);
     setBusy(true);
     setError(null);
     let now = [...cards];
-    let left = rows;
     let done = 0;
     for (const { k, next } of built) {
       setStatus(`Saving ${done + 1} of ${built.length}…`);
@@ -458,20 +457,11 @@ export default function ReviewCardsSheet({
       const saved = result.data;
       if (saved) {
         now = now.map((c) => (c.kind === k ? saved : c));
-        left = { ...left, [k]: rowsOf(k, saved.card as SetupCardJson | ScoringJson) };
       }
     }
     setBusy(false);
-    setStatus(
-      done === 0
-        ? null
-        : `Saved ${built
-            .slice(0, done)
-            .map((b) => PART_NAMES[b.k])
-            .join(', ')}.`,
-    );
+    setStatus(done === 0 ? null : `Saved ${built.map((b) => PART_NAMES[b.k]).join(', ')}.`);
     if (done === built.length) stopEdit();
-    else setRows(left);
     onChange(now);
   }
 
@@ -527,35 +517,36 @@ export default function ReviewCardsSheet({
         title: `Regenerate ${PART_NAMES[kind]}?`,
         body: 'This draft is replaced with a new one drafted from the rulebook.',
         yes: 'Regenerate',
-        run: () => onGenerate(kind),
+        run: () => {
+          stopEdit();
+          onGenerate(kind);
+        },
       });
-    if (editing === null) go();
-    else
-      leave(() => {
-        stopEdit();
-        go();
-      });
+    leave(go);
   }
 
   const body = (kind: CardKind, part: OwnerCard): ReactNode => {
     const card = part.card;
     if (!card) return null;
-    if (editing === kind && rows[kind])
+    // Only the part being edited has rows, and only setup and scoring ever do.
+    const editKind = kind as EditKind;
+    const lines = rows[editKind];
+    if (lines)
       return (
         <LineEditor
-          kind={kind}
-          rows={rows[kind]}
+          kind={editKind}
+          rows={lines}
           fresh={fresh}
-          onChange={(next) => setRows((prev) => ({ ...prev, [kind]: next }))}
+          onChange={(next) => setRows((prev) => ({ ...prev, [editKind]: next }))}
           onAdd={() => {
-            const next = addRow(kind, rows[kind]!, storedOf(kind));
-            setRows((prev) => ({ ...prev, [kind]: next }));
+            const next = addRow(editKind, lines, storedOf(editKind));
+            setRows((prev) => ({ ...prev, [editKind]: next }));
             setFresh(next.at(-1)!.key);
           }}
         />
       );
-    if (kind === 'setup') return <SetupBody card={card as SetupCardJson} />;
-    if (kind === 'scoring') return <ScoringBody card={card as ScoringJson} setupCounts={setupCounts} />;
+    if (kind === 'setup') return <SetupBody key={part.body} card={card as SetupCardJson} />;
+    if (kind === 'scoring') return <ScoringBody key={part.body} card={card as ScoringJson} setupCounts={setupCounts} />;
     return <CalculatorBody card={card as CalculatorJson} name={name} seats={seats} />;
   };
 
@@ -564,7 +555,7 @@ export default function ReviewCardsSheet({
       <SheetFrame
         title="Review cards"
         label={`Review cards for ${name}`}
-        onClose={() => (editing !== null ? leave(onClose) : onClose())}
+        onClose={() => leave(onClose)}
         busy={busy}
         footer={
           editing !== null ? (
@@ -572,7 +563,7 @@ export default function ReviewCardsSheet({
               <button
                 type="button"
                 className={`${footButtonClass} ${cursor} border-border bg-transparent text-dark`}
-                disabled={busy}
+                disabled={locked}
                 onClick={() => leave(stopEdit)}
               >
                 Cancel
@@ -580,7 +571,7 @@ export default function ReviewCardsSheet({
               <button
                 type="button"
                 className={`${footButtonClass} ${cursor} border-blue-fill bg-blue-fill text-on-fill`}
-                disabled={busy || changed.length === 0}
+                disabled={locked || changed.length === 0}
                 onClick={() => void saveEdits()}
               >
                 Save
@@ -591,7 +582,7 @@ export default function ReviewCardsSheet({
               <button
                 type="button"
                 className={`${footButtonClass} ${cursor} border-danger-border bg-danger-bg text-danger-fg`}
-                disabled={busy || cards.length === 0}
+                disabled={locked || cards.length === 0}
                 onClick={() => discard(cards.map((c) => c.kind))}
               >
                 Discard all
@@ -599,7 +590,7 @@ export default function ReviewCardsSheet({
               <button
                 type="button"
                 className={`${footButtonClass} ${cursor} border-blue-fill bg-blue-fill text-on-fill`}
-                disabled={busy || drafts.length === 0}
+                disabled={locked || drafts.length === 0}
                 onClick={() =>
                   void settle(
                     drafts.map((c) => c.kind),
@@ -625,7 +616,7 @@ export default function ReviewCardsSheet({
               ? { tone: 'ok', mark: 'check', text: 'Written in code' }
               : partStatus(kind, part, left.length);
             const unfolded = open === kind && (part !== undefined || inCode);
-            const custom = kind === 'calculator' && part ? customOf([part]) : null;
+            const custom = part ? customOf([part]) : null;
             // A draft can be drafted again; an approved part is never replaced (discard it first); a part in code wins.
             const regenerates = part?.status === 'draft' && part.card !== null && !inCode;
             return (
@@ -636,7 +627,7 @@ export default function ReviewCardsSheet({
                     type="button"
                     aria-expanded={unfolded}
                     aria-controls={panel}
-                    disabled={part === undefined && !inCode}
+                    disabled={(part === undefined && !inCode) || editing === kind}
                     onClick={() => setOpen(unfolded ? null : kind)}
                     className={`flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 px-4 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue disabled:cursor-default`}
                   >
@@ -655,7 +646,7 @@ export default function ReviewCardsSheet({
                         type="button"
                         className={pillTightClass}
                         aria-label={`Regenerate ${PART_NAMES[kind]}`}
-                        disabled={busy || generating}
+                        disabled={locked}
                         onClick={() => regenerate(kind)}
                       >
                         {sparkle}
@@ -668,7 +659,7 @@ export default function ReviewCardsSheet({
                       type="button"
                       className={`${pillBaseClass} absolute top-1/2 right-4 -translate-y-1/2`}
                       aria-label={`Generate ${PART_NAMES[kind]}`}
-                      disabled={generating || busy}
+                      disabled={locked}
                       onClick={() => onGenerate(kind)}
                     >
                       {sparkle}
@@ -708,41 +699,35 @@ export default function ReviewCardsSheet({
                     {editing !== kind && (
                       <div className="flex gap-3 border-t border-border px-4 py-3">
                         {kind !== 'calculator' && part.card ? (
-                          <div className="flex min-w-0 flex-1">
+                          <div className="flex shrink-0">
                             <button
                               type="button"
                               className={`${splitLeftClass} ${cursor} border-danger-border bg-danger-bg text-danger-fg`}
                               aria-label={`Discard ${SHORT[kind]}`}
-                              disabled={busy}
+                              disabled={locked}
                               onClick={() => discard([kind])}
                             >
-                              Discard
+                              <BinIcon />
                             </button>
                             <button
                               type="button"
                               className={`${splitRightClass} ${cursor} border-border bg-transparent text-dark`}
                               aria-label={`Edit ${SHORT[kind]}`}
-                              disabled={busy}
-                              onClick={() =>
-                                editing === null
-                                  ? startEdit(kind)
-                                  : leave(() => {
-                                      stopEdit();
-                                      startEdit(kind);
-                                    })
-                              }
+                              disabled={locked}
+                              onClick={() => leave(() => startEdit(kind))}
                             >
-                              Edit
+                              <PencilIcon />
                             </button>
                           </div>
                         ) : (
                           <button
                             type="button"
                             className={`${partButtonClass} ${cursor} border-danger-border bg-danger-bg text-danger-fg`}
-                            disabled={busy}
+                            aria-label={`Discard ${SHORT[kind]}`}
+                            disabled={locked}
                             onClick={() => discard([kind])}
                           >
-                            Discard {SHORT[kind]}
+                            {kind === 'calculator' ? 'Discard' : `Discard ${SHORT[kind]}`}
                           </button>
                         )}
                         {part.status === 'draft' && part.card !== null && codeHasPart(gameId, kind) && (
@@ -754,11 +739,12 @@ export default function ReviewCardsSheet({
                         {part.status === 'draft' && part.card !== null && !codeHasPart(gameId, kind) && (
                           <button
                             type="button"
-                            className={`${partButtonClass} ${cursor} border-blue-fill bg-blue-fill text-on-fill`}
-                            disabled={busy}
+                            className={`${partButtonClass} ${cursor} min-w-0 flex-1 border-blue-fill bg-blue-fill text-on-fill`}
+                            aria-label={`Approve ${SHORT[kind]}`}
+                            disabled={locked}
                             onClick={() => void settle([kind], true)}
                           >
-                            Approve {SHORT[kind]}
+                            Approve
                           </button>
                         )}
                       </div>

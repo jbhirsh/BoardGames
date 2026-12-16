@@ -84,22 +84,22 @@ describe('the row states', () => {
     expect(screen.getByRole('button', { name: 'Review' })).toBeInTheDocument();
   });
 
-  it('says how many parts are written, not Created, while one has no card', async () => {
+  it('says how many parts are written, not Approved, while one has no card', async () => {
     show([card('setup', 'approved', SETUP), card('scoring', 'approved', SCORING)]);
     expect(await screen.findByText('2 of 3 parts written')).toBeInTheDocument();
     expect(screen.getByText('2 of 3 parts written').closest('span.flex')!.querySelector('svg')).toHaveClass(
       'text-warn-fg',
     );
-    expect(screen.queryByText('Created')).not.toBeInTheDocument();
+    expect(screen.queryByText('Approved')).not.toBeInTheDocument();
   });
 
-  it('says Created and offers no Generate or Regenerate once every part is approved', async () => {
+  it('says Approved and offers no Generate or Regenerate once every part is approved', async () => {
     show([
       card('setup', 'approved', SETUP),
       card('scoring', 'approved', SCORING),
       card('calculator', 'approved', BOARD),
     ]);
-    expect(await screen.findByText('Created')).toBeInTheDocument();
+    expect(await screen.findByText('Approved')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Review' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Generate|Regenerate/ })).not.toBeInTheDocument();
   });
@@ -126,24 +126,16 @@ describe('the row states', () => {
     expect(screen.queryByText(/Nothing sourced/)).not.toBeInTheDocument();
   });
 
-  it('says a game needs a custom score and opens a prefilled GitHub issue', async () => {
+  it('says how many parts are approved for a game that needs a custom score, and keeps the issue for the review', async () => {
     show([
       card('setup', 'approved', SETUP),
       card('scoring', 'approved', SCORING),
       card('calculator', 'approved', CUSTOM),
     ]);
-    expect(await screen.findByText('Needs custom score')).toBeInTheDocument();
-    const link = screen.getByRole('link', { name: /Open issue/ });
-    expect(link).toHaveAttribute('href', expect.stringContaining('https://github.com/jbhirsh/BoardGames/issues/new?'));
-    expect(link.getAttribute('href')).toContain('Sets+are+scored+each+round');
-    expect(link).toHaveAttribute('target', '_blank');
-    // The GitHub mark before the words and the out arrow after them, as a tool idea's link has them.
-    const marks = link.querySelectorAll('svg');
-    expect(marks).toHaveLength(2);
-    expect(link.firstElementChild).toBe(marks[0]);
-    expect(link.lastElementChild).toBe(marks[1]);
-    expect(link).toHaveTextContent('Open issue');
-    expect(screen.getByText('Why: Sets are scored each round.')).toBeInTheDocument();
+    expect(await screen.findByText('2 of 3 approved')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Review' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Open issue/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Why:/)).not.toBeInTheDocument();
   });
 
   it('shows the API’s refusal when the cards cannot be read', async () => {
@@ -171,16 +163,16 @@ describe('the status line', () => {
     expect(line).toHaveClass('flex', 'items-center');
   });
 
-  it('puts a green check before Created and a diamond before a custom score', async () => {
+  it('puts a green check before Approved and a warning mark before a custom score', async () => {
     show([
       card('setup', 'approved', SETUP),
       card('scoring', 'approved', SCORING),
       card('calculator', 'approved', BOARD),
     ]);
-    expect((await status('Created')).querySelector('svg')).toHaveClass('text-ok-fg');
+    expect((await status('Approved')).querySelector('svg')).toHaveClass('text-ok-fg');
     cleanup();
     show([card('calculator', 'approved', CUSTOM)]);
-    expect((await status('Needs custom score')).querySelector('svg')).toHaveClass('text-text3');
+    expect((await status('0 of 3 approved')).querySelector('svg')).toHaveClass('text-warn-fg');
   });
 
   it('keeps the words in one truncating span so a long state never pushes the pill out', async () => {
@@ -474,15 +466,13 @@ describe('reading the cards', () => {
 describe('drafting', () => {
   it('says Drafting while Generate runs, with no way in to the review, then goes back', async () => {
     const gate = deferred<void>();
-    const spy = show([card('setup', 'draft', SETUP)], {
+    const spy = show([], {
       GenerateGameCards: async () => {
         await gate.promise;
         return GENERATED([card('setup', 'draft', SETUP), card('scoring', 'draft', SCORING)]);
       },
     });
-    expect(await screen.findByText(/^Draft: \d of 3 parts written$/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Review the cards/ })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Generate setup and score' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Generate setup and score' }));
     expect(await screen.findByText('Drafting…')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Generating' })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.queryByRole('button', { name: /^Review the cards/ })).not.toBeInTheDocument();
@@ -558,24 +548,6 @@ describe('drafting', () => {
     expect(await screen.findByRole('dialog', { name: 'Review cards for Azul' })).toBeInTheDocument();
   });
 
-  it('does not open the review from the Generate pill of a row that could be opened', async () => {
-    const gate = deferred<void>();
-    show([card('setup', 'approved', SETUP)], {
-      GenerateGameCards: async () => {
-        await gate.promise;
-        return GENERATED([card('setup', 'approved', SETUP)], { kept: ['setup'] });
-      },
-    });
-    fireEvent.click(await screen.findByRole('button', { name: 'Generate setup and score' }));
-    await screen.findByText('Drafting…');
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    gate.resolve();
-    await screen.findByText('Kept the approved setup.');
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-});
-
-describe('when a tap opens the review', () => {
   it('opens it from the row, from its button and from the Review pill, and shuts it on close', async () => {
     show(drafts3);
     await screen.findByText('Draft ready to review');
@@ -604,5 +576,66 @@ describe('when a tap opens the review', () => {
     expect(screen.getByRole('button', { name: 'Review' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Open issue/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/^Why:/)).not.toBeInTheDocument();
+  });
+});
+
+describe('what a draft leaves on the row', () => {
+  it('opens no review, and keeps no note, when the draft held no draft part and kept nothing', async () => {
+    show([], {
+      GenerateGameCards: () => GENERATED([card('setup', 'approved', SETUP)]),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Generate setup and score' }));
+    await waitFor(() => expect(screen.queryByText('Drafting…')).not.toBeInTheDocument());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Kept the approved/)).not.toBeInTheDocument();
+  });
+
+  it('clears the note of an earlier draft as soon as the next one starts', async () => {
+    const gate = deferred<void>();
+    let runs = 0;
+    show([], {
+      GenerateGameCards: async () => {
+        runs += 1;
+        if (runs === 1) return GENERATED([card('setup', 'approved', SETUP)], { kept: ['setup'] });
+        await gate.promise;
+        return GENERATED([]);
+      },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Generate setup and score' }));
+    expect(await screen.findByText('Kept the approved setup.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Generate setup and score' }));
+    expect(await screen.findByText('Drafting…')).toBeInTheDocument();
+    expect(screen.queryByText('Kept the approved setup.')).not.toBeInTheDocument();
+    gate.resolve();
+    await waitFor(() => expect(screen.queryByText('Drafting…')).not.toBeInTheDocument());
+  });
+
+  it('says Drafting only on the part the sheet asked for', async () => {
+    const gate = deferred<void>();
+    show([card('setup', 'approved', SETUP)], {
+      GenerateGameCards: async () => {
+        await gate.promise;
+        return GENERATED([]);
+      },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: /^Review the cards/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Generate Scoring Rules' }));
+    expect(await within(sheet).findByRole('button', { name: 'Generate Scoring Rules' })).toHaveTextContent('Drafting…');
+    expect(within(sheet).getByRole('button', { name: 'Generate Score Calculator' })).toHaveTextContent(/^Generate$/);
+    gate.resolve();
+    await waitFor(() => expect(within(sheet).queryByText('Drafting…')).not.toBeInTheDocument());
+  });
+});
+
+describe('a part written in code', () => {
+  it('counts as written, so a game with the rest approved says Approved', async () => {
+    // Azul's setup card is written in code, so with its Scoring Rules and calculator approved nothing is unwritten.
+    stubGraphql({
+      GameCards: () => ({ gameCards: [card('scoring', 'approved', SCORING), card('calculator', 'approved', BOARD)] }),
+    });
+    render(<CardsRow target={{ ...target, id: 'azul', name: 'Azul' }} />);
+    expect(await screen.findByText('Approved')).toBeInTheDocument();
+    expect(screen.queryByText(/parts written/)).not.toBeInTheDocument();
   });
 });

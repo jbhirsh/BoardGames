@@ -71,7 +71,7 @@ function review(setup: 'draft' | 'approved' = 'draft') {
 }
 const part = (sheet: HTMLElement, name: string) => within(sheet).getByRole('region', { name });
 const unfold = (sheet: HTMLElement, name: string) =>
-  fireEvent.click(within(part(sheet, name)).getByRole('button', { name: new RegExp(`^${name}`) }));
+  fireEvent.click(within(part(sheet, name)).getByRole('button', { name: (label: string) => label.startsWith(name) }));
 const edit = (kind = 'Setup') => {
   if (kind === 'Setup') fireEvent.click(screen.getByRole('button', { name: 'Edit setup', hidden: true }));
   else fireEvent.click(screen.getByRole('button', { name: 'Edit rules', hidden: true }));
@@ -134,9 +134,21 @@ describe('edit mode', () => {
     const regenerate = within(sheet).getByRole('button', { name: 'Regenerate Setup' });
     expect(regenerate).toBeEnabled();
     fireEvent.click(regenerate);
-    expect(screen.queryByRole('textbox')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Regenerate' }));
     expect(onGenerate).toHaveBeenCalledWith('setup');
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('keeps the edits when the Regenerate question is answered No', () => {
+    const sheet = review();
+    edit();
+    type('Step 1', 'Deal {6} tiles.');
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Regenerate Setup' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: /^Discard your edits/ })).getByRole('button', { name: 'Cancel' }),
+    );
+    expect(onGenerate).not.toHaveBeenCalled();
+    expect(screen.getByRole('textbox', { name: 'Step 1' })).toHaveValue('Deal {6} tiles.');
   });
 
   it('keeps an approved part approved when it saves', async () => {

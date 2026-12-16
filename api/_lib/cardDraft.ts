@@ -487,7 +487,7 @@ export function pagesOf(text: string): Map<number, string[]> {
 
 /** A page read in columns comes out line by line across them, so one sentence can be broken into runs with the other column's words between. */
 const RUN_MIN_WORDS = 2;
-const RUNS_MAX = 5;
+const RUNS_MAX = 3;
 const SPAN_TIMES = 4;
 
 /**
@@ -588,8 +588,8 @@ function checkedLine(books: readonly Map<number, string[]>[], text: string, src:
 
 /** The counts a players line like "2–12" or "4" covers, within the card's bounds; none when it has no number. */
 export function playerCounts(players: string | null): number[] {
-  const nums = (players ?? '').match(/\d+/g)?.map(Number) ?? [];
-  if (nums.length === 0) return [];
+  const nums = (players ?? '').match(/\d+/g)?.map(Number);
+  if (!nums) return [];
   const low = Math.max(1, Math.min(...nums));
   const high = Math.min(COUNT_MAX, Math.max(...nums));
   return Array.from({ length: Math.max(0, high - low + 1) }, (_, i) => low + i);
@@ -765,7 +765,7 @@ export function verifyCards(
   const cards: Drafted['cards'] = {};
   const missing: DraftKind[] = [];
   // The setup card first: the scoring rules' counts are held to its counts.
-  const setup = parsed.setup && kinds.includes('setup') ? setupCard(parsed.setup, books, unsourced, src.players) : null;
+  const setup = parsed.setup ? setupCard(parsed.setup, books, unsourced, src.players) : null;
   for (const kind of kinds) {
     const card =
       kind === 'setup'

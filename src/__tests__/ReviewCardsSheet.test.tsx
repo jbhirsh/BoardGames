@@ -99,7 +99,7 @@ function review(
 }
 const part = (sheet: HTMLElement, name: string) => within(sheet).getByRole('region', { name });
 const open = (sheet: HTMLElement, name: string) =>
-  fireEvent.click(within(part(sheet, name)).getByRole('button', { name: new RegExp(`^${name}`) }));
+  fireEvent.click(within(part(sheet, name)).getByRole('button', { name: (label: string) => label.startsWith(name) }));
 
 describe('what each part says under its name', () => {
   it('says the setup and the rules were written, with every quote found', () => {
@@ -532,6 +532,12 @@ describe('a part with no card', () => {
     expect(button).toHaveTextContent('Drafting…');
   });
 
+  it('locks Approve, Discard and the pinned buttons while Claude drafts', () => {
+    const sheet = review(without, [], 'azul-test', { generating: true, drafting: ['calculator'] });
+    for (const name of [/^Discard all/, /^Approve all/])
+      expect(within(sheet).getByRole('button', { name })).toBeDisabled();
+  });
+
   it('says Drafting only on the row being drafted', () => {
     const sheet = review(without, [], 'azul-test', { generating: true, drafting: ['setup'] });
     const button = within(sheet).getByRole('button', { name: 'Generate Score Calculator' });
@@ -559,6 +565,7 @@ function reviewWith(
         cards={next}
         unsourced={options.unsourced ?? []}
         generating={false}
+        drafting={[]}
         onGenerate={vi.fn()}
         onChange={options.onChange ?? vi.fn()}
         onClose={options.onClose ?? vi.fn()}
@@ -899,7 +906,7 @@ describe('opening and closing a part', () => {
     const { dialog } = reviewWith(all(BOARD));
     const expanded = (name: string) =>
       within(part(dialog, name))
-        .getByRole('button', { name: new RegExp(`^${name}`) })
+        .getByRole('button', { name: (label: string) => label.startsWith(name) })
         .getAttribute('aria-expanded');
     expect(expanded('Setup')).toBe('false');
     open(dialog, 'Setup');
@@ -983,11 +990,6 @@ describe('opening and closing a part', () => {
     expect(within(part(dialog, 'Setup')).getByText(/Left out, quote not found on its page: Lost step/)).toBeVisible();
     open(dialog, 'Scoring Rules');
     expect(within(part(dialog, 'Scoring Rules')).queryByText(/Left out/)).toBeNull();
-  });
-
-  it('says Draft while any part is a draft, and Approved when none is', () => {
-    reviewWith([owner('setup', 'approved', SETUP), owner('scoring', 'draft', SCORING)]);
-    expect(screen.getByText('Draft. Only you see it until you approve.')).toBeVisible();
   });
 });
 

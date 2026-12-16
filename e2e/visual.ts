@@ -1273,7 +1273,7 @@ group('GAMES_STATES', [
       await answer(page, 'FillInRun', { fillInRun: FILL_IN_PREVIEWED });
       await answer(page, 'RulebookReview', { rulebookReview: LOST_CITIES_REVIEW });
       const sheet = await fillingIn(page);
-      await sheet.getByRole('button', { name: 'Review' }).click();
+      await sheet.getByRole('button', { name: 'Review', exact: true }).click();
       const panel = page.getByRole('group', { name: 'Rulebook found for Lost Cities' });
       await expect(panel.getByRole('button', { name: 'Approve' })).toBeVisible();
       await expect(panel.getByRole('img')).toBeVisible();

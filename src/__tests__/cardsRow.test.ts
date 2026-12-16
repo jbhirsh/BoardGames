@@ -21,26 +21,19 @@ const board = (over: Partial<Board> = {}): Board => ({
 
 describe('partSummary, by calculator type', () => {
   it('says each type in its own words', () => {
-    expect(partSummary('calculator', board())).toBe('Scoreboard, a total over rounds');
+    expect(partSummary('calculator', board())).toBe('Scoreboard');
     expect(partSummary('calculator', { type: 'teams', target: null, turnSeconds: null, source: SRC })).toBe(
-      'Two teams, a turn at a time',
+      'Two teams',
     );
-    expect(partSummary('calculator', { type: 'none', why: 'A co-op.', source: null })).toBe(
-      'No calculator, rules card only',
-    );
+    expect(partSummary('calculator', { type: 'none', why: 'A co-op.', source: null })).toBe('No calculator');
     expect(partSummary('calculator', { type: 'needs-custom', reason: 'r', source: null })).toBe(
       'Needs a custom calculator',
     );
   });
 
-  it('counts a score sheet’s categories, one of them in the singular', () => {
-    const category = (id: string) => ({ id, label: id, rate: null, ...SRC });
-    expect(partSummary('calculator', { type: 'sheet', direction: 'high', categories: [category('a')] })).toBe(
-      'Score sheet, 1 category',
-    );
-    expect(
-      partSummary('calculator', { type: 'sheet', direction: 'high', categories: [category('a'), category('b')] }),
-    ).toBe('Score sheet, 2 categories');
+  it('says a score sheet in its own words', () => {
+    const category = { id: 'a', label: 'a', rate: null, ...SRC };
+    expect(partSummary('calculator', { type: 'sheet', direction: 'high', categories: [category] })).toBe('Score sheet');
   });
 
   it('counts the steps and rules of the other parts, one of them in the singular', () => {

@@ -325,9 +325,9 @@ const MARKUP_RE = /<\/?[a-z][^>]*>|&[a-z]+;/i;
 const LINK_RES = [
   /[a-z][a-z0-9+.-]*:\/\//i,
   /\bwww\./i,
-  /\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|co|uk|de|fr|info|biz|app|dev|gg|me|us|ca|au|ly|tv|xyz|games?|shop|site|online)\b/i,
+  /\b[a-z0-9-]+\.(?:com|net|org|io|co|uk|de|fr|info|biz|app|dev|gg|me|us|ca|au|ly|tv|xyz|games?|shop|site|online)\b/i,
   /\[[^\]]*\]\([^)]*\)/,
-  /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/,
+  /[\w.+-]@[\w-]+\.[\w-]/,
   /(?:^|[^\w@])@\w/,
 ];
 
@@ -450,7 +450,7 @@ const sourceTexts = (source: WriteUpSource): string[] => [
 /** Whether the word at `index` of `text` begins a sentence (or the text), where any word is capitalised. */
 function startsSentence(text: string, index: number): boolean {
   let i = index - 1;
-  while (i >= 0 && OPENERS.has(text[i])) i -= 1;
+  while (OPENERS.has(text[i])) i -= 1; // text[-1] is undefined, in no set
   return i < 0 || SENTENCE_ENDS.has(text[i]);
 }
 
@@ -479,9 +479,9 @@ export function ungrounded(sections: readonly Section[], source: WriteUpSource):
   const own = new Set(numbersIn(`${source.players ?? ''} ${source.dur ?? ''}`));
   return sections.map(({ heading, body }) => {
     const text = `${heading}\n${body}`;
-    const counts = text.match(COUNT_RE) ?? [];
+    const counts = [...text.matchAll(COUNT_RE)].map((m) => m[0]);
     const flagged = [
-      ...counts.filter((count) => numbersIn(count).some((n) => !own.has(n))).map((count) => count.trim()),
+      ...counts.filter((count) => numbersIn(count).some((n) => !own.has(n))),
       ...numbersIn(text.replace(COUNT_RE, ' ')).filter((n) => !numbers.has(n)),
       ...namesIn(body).filter((name) => !words.has(wordKey(name))),
     ];
