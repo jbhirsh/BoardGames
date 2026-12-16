@@ -79,17 +79,18 @@ describe('what each part says under its name', () => {
     const sheet = review(all(BOARD));
     expect(within(part(sheet, 'Setup')).getByText('Written: 1 step, all quotes found')).toBeInTheDocument();
     expect(within(part(sheet, 'Scoring Rules')).getByText('Written: 1 rule, all quotes found')).toBeInTheDocument();
-    expect(within(part(sheet, 'Score Calculator')).getByText('Scoreboard, a total over rounds')).toBeInTheDocument();
+    expect(
+      within(part(sheet, 'Score Calculator')).getByText('Written: Scoreboard, a total over rounds'),
+    ).toBeInTheDocument();
   });
 
-  it('colors the written lines green with a check, and the calculator’s plain', () => {
+  it('colors the written lines green with a check', () => {
     const sheet = review(all(BOARD));
     const written = within(part(sheet, 'Setup')).getByText('Written: 1 step, all quotes found').closest('span.flex')!;
     expect(written).toHaveClass('text-ok-fg');
     expect(written.firstElementChild).toHaveClass('text-ok-fg');
-    const calculator = within(part(sheet, 'Score Calculator')).getByText('Scoreboard, a total over rounds');
-    expect(calculator.closest('span.flex')).toHaveClass('text-text2');
-    expect(calculator.closest('span.flex')!.children).toHaveLength(1);
+    const calculator = within(part(sheet, 'Score Calculator')).getByText('Written: Scoreboard, a total over rounds');
+    expect(calculator.closest('span.flex')).toHaveClass('text-ok-fg');
   });
 
   it('does not make the line a live region inside the button that opens the part', () => {
@@ -281,13 +282,10 @@ describe('the pickers the parts have in the app', () => {
     expect(within(part(sheet, 'Setup')).queryByRole('group', { name: 'Players' })).not.toBeInTheDocument();
   });
 
-  it('shows the players step above the Scoring Rules, as the app does', () => {
+  it('has no players step in the Scoring Rules, which do not change with the players', () => {
     const sheet = review([owner('scoring', 'draft', SCORING)]);
     open(sheet, 'Scoring Rules');
-    const rules = part(sheet, 'Scoring Rules');
-    fireEvent.click(within(rules).getByRole('button', { name: 'Add player' }));
-    fireEvent.click(within(rules).getByRole('button', { name: 'Start' }));
-    expect(within(rules).getByText(/scoring starts here/)).toBeVisible();
+    expect(within(part(sheet, 'Scoring Rules')).queryByRole('button', { name: 'Start' })).not.toBeInTheDocument();
   });
 });
 

@@ -80,11 +80,11 @@ describe('partStatus', () => {
     });
   });
 
-  it('says what a calculator is in plain grey, and that a custom one is needed with a diamond', () => {
+  it('says what a calculator is in green with a check, and that a custom one is needed with a diamond', () => {
     expect(partStatus('calculator', part('calculator', 'draft', BOARD), 0)).toEqual({
-      tone: 'plain',
-      mark: null,
-      text: 'Scoreboard, a total over rounds',
+      tone: 'ok',
+      mark: 'check',
+      text: 'Written: Scoreboard, a total over rounds',
     });
     expect(partStatus('calculator', part('calculator', 'approved', BOARD), 0).text).toBe(
       'Approved: Scoreboard, a total over rounds',

@@ -20,7 +20,6 @@ import CalculatorPreview from './CalculatorPreview';
 import { statusAlert, statusCheck, statusDiamond, statusDot } from './editRowParts';
 import { ChevronIcon, CheckIcon } from './Icons';
 import Notice from './Notice';
-import PlayersSetup from './PlayersSetup';
 import Segmented from './Segmented';
 import SheetFrame from './SheetFrame';
 import StatusLine from './StatusLine';
@@ -126,42 +125,20 @@ function SetupBody({ card }: { card: SetupCardJson }) {
   );
 }
 
-/** The step before the rules in the app: the players' names and Start, with the rules under it. */
-function PlayersStep() {
-  const [names, setNames] = useState(['Player 1', 'Player 2']);
-  const [started, setStarted] = useState(false);
-  return (
-    <div className="flex flex-col gap-3 px-4 py-3">
-      <PlayersSetup
-        names={names}
-        setNames={(update) => setNames(update)}
-        seats={{ min: 2, max: 4 }}
-        onAdd={() => setNames((n) => [...n, `Player ${n.length + 1}`])}
-        onRemove={(i) => setNames((n) => n.filter((_, j) => j !== i))}
-        onStart={() => setStarted(true)}
-      />
-      {started && <p className={hintClass}>In the app, scoring starts here. This preview keeps nothing.</p>}
-    </div>
-  );
-}
-
 function ScoringBody({ card }: { card: ScoringJson }) {
   return (
-    <>
-      <PlayersStep />
-      <ul>
-        {card.rules.map((r) => (
-          <li key={r.id} className={lineClass}>
-            <span className="min-w-0 flex-1">
-              {plainRule(r.text)}
-              {r.end && <span className={noteClass}>When the game ends</span>}
-              <q className={quoteClass}>{r.quote}</q>
-            </span>
-            <Chip page={r.page} />
-          </li>
-        ))}
-      </ul>
-    </>
+    <ul>
+      {card.rules.map((r) => (
+        <li key={r.id} className={lineClass}>
+          <span className="min-w-0 flex-1">
+            {plainRule(r.text)}
+            {r.end && <span className={noteClass}>When the game ends</span>}
+            <q className={quoteClass}>{r.quote}</q>
+          </span>
+          <Chip page={r.page} />
+        </li>
+      ))}
+    </ul>
   );
 }
 

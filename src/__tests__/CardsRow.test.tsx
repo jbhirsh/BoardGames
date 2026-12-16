@@ -193,7 +193,7 @@ describe('Generate and the review sheet', () => {
     // Folded: each part's name and what it holds.
     expect(within(sheet).getByText('Written: 1 step, all quotes found')).toBeInTheDocument();
     expect(within(sheet).getByText('Written: 1 rule, 1 quote not found')).toBeInTheDocument();
-    expect(within(sheet).getByText('Scoreboard, a total over rounds')).toBeInTheDocument();
+    expect(within(sheet).getByText('Written: Scoreboard, a total over rounds')).toBeInTheDocument();
     const rules = within(sheet).getByRole('region', { name: 'Scoring Rules' });
     fireEvent.click(within(rules).getByRole('button', { name: /Scoring Rules/ }));
     expect(within(rules).getByText(/Left out, quote not found/)).toBeInTheDocument();

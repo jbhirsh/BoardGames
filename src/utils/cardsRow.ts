@@ -96,10 +96,13 @@ export function partStatus(kind: CardKind, part: PartView | undefined, left: num
   if (!part.card) return { tone: 'warn', mark: 'alert', text: 'Not written: unreadable, discard it' };
   const summary = partSummary(kind, part.card);
   const approved = part.status === 'approved';
-  if (kind === 'calculator')
-    return (part.card as CalculatorJson).type === 'needs-custom'
-      ? { tone: 'plain', mark: 'diamond', text: summary }
-      : { tone: 'plain', mark: null, text: `${approved ? 'Approved: ' : ''}${summary}` };
+  if (kind === 'calculator') {
+    const type = (part.card as CalculatorJson).type;
+    if (type === 'needs-custom') return { tone: 'plain', mark: 'diamond', text: summary };
+    // A game with none is a finished answer, not a failure, and not a calculator written: plain.
+    if (type === 'none') return { tone: 'plain', mark: null, text: `${approved ? 'Approved: ' : ''}${summary}` };
+    return { tone: 'ok', mark: 'check', text: `${approved ? 'Approved: ' : 'Written: '}${summary}` };
+  }
   if (left > 0)
     return {
       tone: 'warn',
