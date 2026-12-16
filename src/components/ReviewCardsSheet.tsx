@@ -292,7 +292,8 @@ function CalculatorBody({
             <li key={input.text} className={lineClass}>
               <span className="min-w-0 flex-1">
                 {input.text}
-                <span className={noteClass}>{input.note}</span>
+                {input.note !== null && <span className={noteClass}>{input.note}</span>}
+                {input.quote !== null && <q className={quoteClass}>{input.quote}</q>}
               </span>
               {input.page !== null && <Chip page={input.page} />}
             </li>

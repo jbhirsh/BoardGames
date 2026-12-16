@@ -107,18 +107,25 @@ describe('partStatus', () => {
 describe('calculatorInputs', () => {
   it('gives a scoreboard its end, winner, start and sign from the rules, with the page, and its names and scores from the players', () => {
     expect(calculatorInputs(BOARD)).toEqual([
-      { text: 'Ends at 15', fromRules: true, note: 'From the scoring rules', page: 4 },
-      { text: 'The highest total wins', fromRules: true, note: 'From the scoring rules', page: 4 },
-      { text: 'Everyone starts at 0', fromRules: true, note: 'From the scoring rules', page: 4 },
-      { text: 'A round cannot score below zero', fromRules: true, note: 'From the scoring rules', page: 4 },
+      { text: 'Ends at 15', fromRules: true, note: null, page: 4, quote: 'q' },
+      { text: 'The highest total wins', fromRules: true, note: null, page: 4, quote: 'q' },
+      { text: 'Everyone starts at 0', fromRules: true, note: null, page: 4, quote: 'q' },
+      { text: 'A round cannot score below zero', fromRules: true, note: null, page: 4, quote: 'q' },
       {
         text: 'Number of players, 2 to 6',
         fromRules: false,
         note: 'Chosen by the players; no setup card, so 2 to 6',
         page: null,
+        quote: null,
       },
-      { text: 'Players’ names', fromRules: false, note: 'Typed in by the players', page: null },
-      { text: 'Each player’s score, every round', fromRules: false, note: 'Typed in by the players', page: null },
+      { text: 'Players’ names', fromRules: false, note: 'Typed in by the players', page: null, quote: null },
+      {
+        text: 'Each player’s score, every round',
+        fromRules: false,
+        note: 'Typed in by the players',
+        page: null,
+        quote: null,
+      },
     ]);
   });
 
@@ -129,6 +136,7 @@ describe('calculatorInputs', () => {
       fromRules: false,
       note: 'Chosen by the players, within the setup card’s counts',
       page: null,
+      quote: null,
     });
     const teams: PlayableCalculator = { type: 'teams', target: null, turnSeconds: 30, source: SRC };
     expect(calculatorInputs(teams, { min: 2, max: 4 }).some((i) => i.text.startsWith('Number of players'))).toBe(false);
@@ -163,17 +171,18 @@ describe('calculatorInputs', () => {
       ],
     };
     expect(calculatorInputs(sheet)).toEqual([
-      { text: 'Eggs', fromRules: true, note: '1 egg = 1 pt, worked out from the rules', page: 8 },
-      { text: 'Unused food', fromRules: true, note: '2 unused food = 1 pt, worked out from the rules', page: 9 },
-      { text: 'Bonus cards', fromRules: false, note: 'Typed in by the players', page: 10 },
-      { text: 'The lowest total wins', fromRules: true, note: 'From the scoring rules', page: null },
+      { text: 'Eggs', fromRules: true, note: '1 egg = 1 pt', page: 8, quote: 'q' },
+      { text: 'Unused food', fromRules: true, note: '2 unused food = 1 pt', page: 9, quote: 'q' },
+      { text: 'Bonus cards', fromRules: false, note: 'Typed in by the players', page: 10, quote: 'q' },
+      { text: 'The lowest total wins', fromRules: true, note: 'From the scoring rules', page: null, quote: null },
       {
         text: 'Number of players, 2 to 6',
         fromRules: false,
         note: 'Chosen by the players; no setup card, so 2 to 6',
         page: null,
+        quote: null,
       },
-      { text: 'Players’ names', fromRules: false, note: 'Typed in by the players', page: null },
+      { text: 'Players’ names', fromRules: false, note: 'Typed in by the players', page: null, quote: null },
     ]);
   });
 
@@ -187,8 +196,9 @@ describe('calculatorInputs', () => {
     expect(calculatorInputs(teams(45))[0]).toEqual({
       text: 'A turn lasts 45 seconds',
       fromRules: true,
-      note: 'From the scoring rules',
+      note: null,
       page: 4,
+      quote: 'q',
     });
     expect(calculatorInputs(teams(1))[0].text).toBe('A turn lasts 1 second');
     expect(calculatorInputs(teams(null))[0]).toEqual({
@@ -196,6 +206,7 @@ describe('calculatorInputs', () => {
       fromRules: false,
       note: 'Not in the scoring rules, so a minute',
       page: null,
+      quote: null,
     });
     expect(
       calculatorInputs(teams(45))
@@ -247,7 +258,8 @@ describe('calculatorInputs, for any card', () => {
         expect(inputs.length).toBeGreaterThan(0);
         for (const i of inputs) {
           expect(i.text.length).toBeGreaterThan(0);
-          expect(i.note.length).toBeGreaterThan(0);
+          // Each line says something under it: the rulebook's words, or a note.
+          expect((i.note ?? '').length + (i.quote ?? '').length).toBeGreaterThan(0);
           if (!i.fromRules)
             expect(i.note).toMatch(/^(Typed in by the players|Not in the scoring rules|Chosen by the players)/);
           if (i.page !== null) expect(Number.isInteger(i.page) && i.page >= 1).toBe(true);

@@ -165,7 +165,8 @@ describe('the Score Calculator part', () => {
     expect(within(preview).getAllByRole('spinbutton').length).toBe(2);
     expect(within(calc).getByRole('heading', { name: 'Inputs' })).toBeVisible();
     const item = within(calc).getByText('Ends at 15').closest('li')!;
-    expect(within(item).getByText('From the scoring rules')).toBeInTheDocument();
+    expect(within(item).getByText(SRC.quote).tagName).toBe('Q');
+    expect(within(item).queryByText('From the scoring rules')).not.toBeInTheDocument();
     expect(within(item).getByText('p.6')).toBeInTheDocument();
     const typed = within(calc).getByText('Players’ names').closest('li')!;
     expect(within(typed).getByText('Typed in by the players')).toBeInTheDocument();
@@ -177,8 +178,8 @@ describe('the Score Calculator part', () => {
     const sheet = review(all(SHEET));
     open(sheet, 'Score Calculator');
     const calc = part(sheet, 'Score Calculator');
-    expect(within(calc).getByText('1 egg = 1 pt, worked out from the rules')).toBeInTheDocument();
-    expect(within(calc).getByText('1 tucked card = 1 pt, worked out from the rules')).toBeInTheDocument();
+    expect(within(calc).getByText('1 egg = 1 pt')).toBeInTheDocument();
+    expect(within(calc).getByText('1 tucked card = 1 pt')).toBeInTheDocument();
     const bonus = within(calc).getByText('Bonus cards').closest('li')!;
     expect(within(bonus).getByText('Typed in by the players')).toBeInTheDocument();
     expect(within(bonus).getByText('p.9')).toBeInTheDocument();
