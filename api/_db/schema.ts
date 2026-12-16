@@ -274,7 +274,7 @@ export const writeUpDrafts = sqliteTable('write_up_drafts', {
 });
 
 /** The parts of a game's card the owner approves one by one (#517). */
-export const CARD_KINDS = ['setup', 'scoring', 'calculator'] as const;
+export const CARD_KINDS = ['setup', 'scoring', 'calculator', 'howto'] as const;
 
 /** Where a card is: drafted by Generate and waiting for the owner, or approved and shown. */
 export const CARD_STATUSES = ['draft', 'approved'] as const;

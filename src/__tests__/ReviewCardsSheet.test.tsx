@@ -42,6 +42,23 @@ const SETUP = {
   lines: [{ id: 'a', text: ['Deal ', { n: '5' }, ' tiles.'], counts: null, level: null, starts: false, ...SRC }],
 };
 const SCORING = { rules: [{ id: 'r', text: 'A row is **2** points', end: false, ...SRC }] };
+const HOWTO = {
+  lines: [
+    { id: 'h1', section: 'goal', text: 'Fill your rows first.', counts: null, level: null, ...SRC },
+    { id: 'h2', section: 'turn', text: 'Take tiles from one factory.', counts: null, level: null, ...SRC, page: 3 },
+    { id: 'h3', section: 'turn', text: 'With **2** players, use the short board.', counts: [2], level: null, ...SRC },
+    {
+      id: 'h4',
+      section: 'first',
+      text: 'A line the owner wrote.',
+      counts: null,
+      level: null,
+      book: null,
+      page: null,
+      quote: null,
+    },
+  ],
+};
 const BOARD = {
   type: 'scoreboard',
   target: 15,
@@ -72,6 +89,7 @@ const all = (calculator: object, status: 'draft' | 'approved' = 'draft') => [
   owner('setup', status, SETUP),
   owner('scoring', status, SCORING),
   owner('calculator', status, calculator),
+  owner('howto', status, HOWTO),
 ];
 
 function review(
@@ -237,9 +255,11 @@ describe('saying what happened', () => {
     }));
     const sheet = review(all(BOARD));
     fireEvent.click(within(sheet).getByRole('button', { name: 'Approve all' }));
-    expect(await within(sheet).findByText('Saving 1 of 3…')).toBeVisible();
+    expect(await within(sheet).findByText('Saving 1 of 4…')).toBeVisible();
     await waitFor(() =>
-      expect(within(sheet).getByText('Saved. Visitors now see Setup, Scoring Rules, Score Calculator.')).toBeVisible(),
+      expect(
+        within(sheet).getByText('Saved. Visitors now see Setup, Scoring Rules, Score Calculator, How to play.'),
+      ).toBeVisible(),
     );
   });
 
@@ -514,8 +534,118 @@ describe('a part the game already has in code', () => {
   });
 });
 
+describe('the How to play part', () => {
+  it('says how many lines it holds, and opens to a heading for each section with its lines and pages', () => {
+    const sheet = review(all(BOARD));
+    expect(within(part(sheet, 'How to play')).getByText('Draft: 4 lines')).toBeInTheDocument();
+    open(sheet, 'How to play');
+    const card = part(sheet, 'How to play');
+    expect(
+      within(card)
+        .getAllByRole('heading', { level: 4 })
+        .map((h) => h.textContent),
+    ).toEqual(['Goal', 'A turn', 'First game']);
+    expect(within(card).getByText('Take tiles from one factory.')).toBeInTheDocument();
+    // A line for some counts shows only for the count picked, its number blue; the owner's own line has no page.
+    expect(within(card).getByText('Fill your rows first.')).toBeInTheDocument();
+    expect(within(card).getByText('2', { selector: 'b' })).toHaveClass('text-blue');
+    expect(within(card).getAllByText(/^p\./)).toHaveLength(3);
+  });
+
+  it('is edited as lines, each saying its section, and an added line joins the section above it', async () => {
+    api.saveCard.mockResolvedValue({ ok: true, data: { kind: 'howto', status: 'draft', body: '{}' } });
+    const sheet = review(all(BOARD));
+    open(sheet, 'How to play');
+    fireEvent.click(within(part(sheet, 'How to play')).getByRole('button', { name: /^Edit/ }));
+    expect(within(part(sheet, 'How to play')).getAllByText('A turn').length).toBeGreaterThan(0);
+    fireEvent.click(within(part(sheet, 'How to play')).getByRole('button', { name: /^Add/ }));
+    const boxes = within(part(sheet, 'How to play')).getAllByRole('textbox');
+    fireEvent.change(boxes.at(-1)!, { target: { value: 'Pass the first-player token.' } });
+    fireEvent.click(within(sheet).getByRole('button', { name: /^Save/ }));
+    await waitFor(() => expect(api.saveCard).toHaveBeenCalled());
+    const saved = JSON.parse(api.saveCard.mock.calls[0]![2] as string) as {
+      lines: { id: string; section: string; text: string; page: number | null }[];
+    };
+    expect(saved.lines.at(-1)).toMatchObject({
+      id: 'h5',
+      section: 'first',
+      text: 'Pass the first-player token.',
+      page: null,
+    });
+  });
+});
+
+describe('the How to play preview, by count', () => {
+  const line = (id: string, text: string, counts: number[] | null, over: object = {}) => ({
+    id,
+    section: 'turn',
+    text,
+    counts,
+    level: null,
+    ...SRC,
+    ...over,
+  });
+  const preview = (lines: object[], setup: object = SETUP) => {
+    const sheet = review([owner('setup', 'approved', setup), owner('howto', 'draft', { lines })]);
+    open(sheet, 'How to play');
+    return part(sheet, 'How to play');
+  };
+
+  it('offers every count, setup and line alike, once and in order', () => {
+    const card = preview([
+      line('a', 'Plain **x** line.', null),
+      line('b', 'For **10**.', [10, 4]),
+      line('c', 'For **3**.', [3]),
+    ]);
+    const picker = within(card).getByRole('group', { name: 'Players' });
+    expect(
+      within(picker)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['2', '3', '4', '10']);
+    expect(within(picker).getAllByRole('button')[0]).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('shows the lines for the count picked and every line for all counts', () => {
+    const card = preview([
+      line('a', 'Everyone draws.', null),
+      line('b', 'Two use **2** cards.', [2]),
+      line('c', 'Four use **4**.', [4]),
+    ]);
+    expect(within(card).getByText('Everyone draws.')).toBeInTheDocument();
+    expect(within(card).getByText('2', { selector: 'b' })).toBeInTheDocument();
+    expect(within(card).queryByText('Four use', { exact: false })).toBeNull();
+    fireEvent.click(within(card).getByRole('button', { name: '4' }));
+    expect(within(card).getByText('Four use', { exact: false })).toBeInTheDocument();
+    expect(within(card).queryByText('Two use', { exact: false })).toBeNull();
+    expect(within(card).getByText('Everyone draws.')).toBeInTheDocument();
+  });
+
+  it('has no picker, and no blue, when no line is for some counts only', () => {
+    const card = preview([line('a', 'Keep **3** cards.', null)]);
+    expect(within(card).queryByRole('group', { name: 'Players' })).toBeNull();
+    expect(within(card).getByText('Keep 3 cards.')).toBeInTheDocument();
+    expect(card.querySelector('b')).toBeNull();
+  });
+
+  it('says a quote that is the whole line is a direct quote, and shows a longer one', () => {
+    const card = preview([
+      line('a', 'Complete a horizontal row', null, { quote: 'Complete a horizontal row' }),
+      line('b', 'Finish a row', null, { quote: 'Complete a horizontal row to score.' }),
+      line('c', 'Owner line', null, { book: null, page: null, quote: null }),
+    ]);
+    expect(within(card).getAllByText('Direct quote')).toHaveLength(1);
+    expect(within(card).getByText('Complete a horizontal row to score.')).toBeInTheDocument();
+    expect(card.querySelectorAll('q')).toHaveLength(1);
+  });
+});
+
 describe('a part with no card', () => {
-  const without = [owner('setup', 'approved', SETUP), owner('scoring', 'approved', SCORING)];
+  const without = [
+    owner('setup', 'approved', SETUP),
+    owner('scoring', 'approved', SCORING),
+    owner('howto', 'approved', HOWTO),
+  ];
 
   it('offers Generate for just that part, and nowhere else', () => {
     const onGenerate = vi.fn();
@@ -1003,7 +1133,7 @@ describe('saving and discarding hand back the parts', () => {
     const { dialog } = reviewWith(cards, { onChange });
     open(dialog, 'Scoring Rules');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Approve rules' }));
-    await waitFor(() => expect(onChange).toHaveBeenCalledWith([cards[0], approved, cards[2]]));
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith([cards[0], approved, cards[2], cards[3]]));
     expect(within(dialog).getByText('Saved. Visitors now see Scoring Rules.')).toBeVisible();
     expect(api.saveCard).toHaveBeenCalledWith('azul-test', 'scoring', cards[1]!.body, true);
   });
@@ -1027,7 +1157,7 @@ describe('saving and discarding hand back the parts', () => {
     const { dialog } = reviewWith(cards, { onChange, onClose });
     open(dialog, 'Setup');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Discard setup' }));
-    await waitFor(() => expect(onChange).toHaveBeenCalledWith([cards[1], cards[2]]));
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith([cards[1], cards[2], cards[3]]));
     expect(within(dialog).getByText('Discarded Setup.')).toBeVisible();
     expect(api.discardCard).toHaveBeenCalledWith('azul-test', 'setup');
     expect(onClose).not.toHaveBeenCalled();
@@ -1040,7 +1170,7 @@ describe('saving and discarding hand back the parts', () => {
     const onClose = vi.fn();
     const { dialog } = reviewWith(all(BOARD), { onChange, onClose });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Discard all' }));
-    expect(await within(dialog).findByText('Discarding 1 of 3…')).toBeVisible();
+    expect(await within(dialog).findByText('Discarding 1 of 4…')).toBeVisible();
     await waitFor(() => expect(onChange).toHaveBeenCalledWith([]));
     expect(onClose).not.toHaveBeenCalled();
   });

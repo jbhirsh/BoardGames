@@ -1,3 +1,4 @@
+import PageChip from './PageChip';
 import { onBackgroundTap } from '../utils/backgroundTap';
 import { Link } from 'react-router';
 import type { Game } from '../data/types';
@@ -13,7 +14,7 @@ const boxClass = (on: boolean) =>
 const textClass = (on: boolean) => `text-[14px] leading-[1.4] ${on ? 'text-text3 line-through' : 'text-text'}`;
 
 /** The row of player counts, one chip each: the card's own, or a Card Deck game's. */
-function CountChips({
+export function CountChips({
   counts,
   players,
   onChoose,
@@ -235,22 +236,14 @@ export default function SetupCard({
                     </button>
                   )}
                   {book && l.page !== undefined && (
-                    <a
-                      href={`${book.pdf}#page=${l.page}`}
-                      target={readerFailed ? '_blank' : undefined}
-                      rel={readerFailed ? 'noopener noreferrer' : undefined}
-                      onClick={(e) => {
-                        if (readerFailed || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-                        e.preventDefault();
-                        onOpen(l);
-                      }}
-                      aria-label={`${book.label}, page ${l.page}`}
-                      className="flex h-11 w-20 shrink-0 items-center justify-end pr-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue"
-                    >
-                      <span className="grid h-6 w-16 place-items-center rounded-control bg-blue-bg text-[12px] font-semibold text-blue">
-                        {readerFailed ? 'PDF ↗' : tag ? `${tag} p.${l.page}` : `p.${l.page}`}
-                      </span>
-                    </a>
+                    <PageChip
+                      pdf={book.pdf}
+                      label={book.label}
+                      page={l.page}
+                      tag={tag}
+                      readerFailed={readerFailed}
+                      onOpen={() => onOpen(l)}
+                    />
                   )}
                 </li>
               );

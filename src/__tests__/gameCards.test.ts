@@ -7,8 +7,10 @@ import {
   plainRule,
   readCards,
   ruleLinesOf,
+  howtoLinesOf,
   seatsOf,
   setupCardOf,
+  type HowtoJson,
   type ScoringJson,
   type SetupCardJson,
 } from '../data/gameCards';
@@ -175,5 +177,59 @@ describe('a line the owner wrote', () => {
       text: 'A coin is 1 point.',
     });
     expect(readCard('scoring', JSON.stringify({ rules: [{ ...rules.rules[0], page: 2 }] }))).toBeNull();
+  });
+});
+
+describe('the How to play card', () => {
+  const line = (id: string, over: Partial<HowtoJson['lines'][number]> = {}): HowtoJson['lines'][number] => ({
+    id,
+    section: 'turn',
+    text: 'Roll.',
+    counts: null,
+    level: null,
+    book: 1,
+    page: 3,
+    quote: 'Roll the dice.',
+    ...over,
+  });
+  const HOWTO: HowtoJson = {
+    lines: [
+      line('a'),
+      line('b', { text: 'With **4** players, pair up.', counts: [4], book: null, page: null, quote: null }),
+      line('c', { text: 'Take **2** cards.', counts: [2, 3] }),
+      line('d', { text: 'Skip the extras.', level: 'new', section: 'first' }),
+      line('e', { text: 'Use the extras.', level: 'experienced', section: 'first' }),
+    ],
+  };
+
+  it('with no count picked, shows every line for the level and names the counts of one for some', () => {
+    const lines = howtoLinesOf(HOWTO, null);
+    expect(lines.map((l) => l.id)).toEqual(['a', 'b', 'c', 'd']);
+    expect(lines.map((l) => l.counted)).toEqual([false, false, false, false]);
+    expect(lines[1]?.text).toBe('For 4 players: With 4 players, pair up.');
+    expect(lines[2]?.text).toBe('For 2 or 3 players: Take 2 cards.');
+  });
+
+  it('at a count, keeps the lines for it and draws their numbers blue', () => {
+    const lines = howtoLinesOf(HOWTO, 4);
+    expect(lines.map((l) => l.id)).toEqual(['a', 'b', 'd']);
+    expect(lines[1]).toEqual({ id: 'b', section: 'turn', text: 'With **4** players, pair up.', counted: true });
+    expect(lines[0]).toMatchObject({ page: 3, quote: 'Roll the dice.' });
+  });
+
+  it('shows the experienced level instead of the new one', () => {
+    expect(howtoLinesOf(HOWTO, 2, true).map((l) => l.id)).toEqual(['a', 'c', 'e']);
+  });
+
+  it('reads a stored card, and refuses a line with an unknown section', () => {
+    expect(readCard('howto', JSON.stringify(HOWTO))).toEqual(HOWTO);
+    const bad = { lines: [{ ...line('x'), section: 'nope' }] };
+    expect(readCard('howto', JSON.stringify(bad))).toBeNull();
+    expect(readCard('howto', '{"lines":"x"}')).toBeNull();
+  });
+
+  it('is one of the cards the games answer carries', () => {
+    const cards = readCards([{ gameId: 'g', kind: 'howto', body: JSON.stringify(HOWTO) }]);
+    expect(cards.get('g')?.howto).toEqual(HOWTO);
   });
 });

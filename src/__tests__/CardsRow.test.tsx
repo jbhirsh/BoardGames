@@ -27,6 +27,9 @@ const BOARD = JSON.stringify({
   negatives: false,
   source: SRC,
 });
+const HOWTO = JSON.stringify({
+  lines: [{ id: 'h', section: 'goal', text: 'Win.', counts: null, level: null, ...SRC }],
+});
 const CUSTOM = JSON.stringify({ type: 'needs-custom', reason: 'Sets are scored each round.', source: null });
 const card = (kind: string, status: 'draft' | 'approved', body: string) => ({ kind, status, body, updatedAt: 1 });
 
@@ -79,15 +82,20 @@ describe('the row states', () => {
   });
 
   it('has Review for a draft waiting', async () => {
-    show([card('setup', 'draft', SETUP), card('scoring', 'approved', SCORING), card('calculator', 'approved', BOARD)]);
+    show([
+      card('setup', 'draft', SETUP),
+      card('scoring', 'approved', SCORING),
+      card('calculator', 'approved', BOARD),
+      card('howto', 'approved', HOWTO),
+    ]);
     expect(await screen.findByText('Draft ready to review')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Review' })).toBeInTheDocument();
   });
 
   it('says how many parts are written, not Approved, while one has no card', async () => {
     show([card('setup', 'approved', SETUP), card('scoring', 'approved', SCORING)]);
-    expect(await screen.findByText('2 of 3 parts written')).toBeInTheDocument();
-    expect(screen.getByText('2 of 3 parts written').closest('span.flex')!.querySelector('svg')).toHaveClass(
+    expect(await screen.findByText('2 of 4 parts written')).toBeInTheDocument();
+    expect(screen.getByText('2 of 4 parts written').closest('span.flex')!.querySelector('svg')).toHaveClass(
       'text-warn-fg',
     );
     expect(screen.queryByText('Approved')).not.toBeInTheDocument();
@@ -98,6 +106,7 @@ describe('the row states', () => {
       card('setup', 'approved', SETUP),
       card('scoring', 'approved', SCORING),
       card('calculator', 'approved', BOARD),
+      card('howto', 'approved', HOWTO),
     ]);
     expect(await screen.findByText('Approved')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Review' })).toBeInTheDocument();
@@ -122,7 +131,7 @@ describe('the row states', () => {
       kinds: ['calculator'],
     });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Close Review cards' }));
-    expect(await screen.findByText('Draft: 2 of 3 parts written')).toBeInTheDocument();
+    expect(await screen.findByText('Draft: 2 of 4 parts written')).toBeInTheDocument();
     expect(screen.queryByText(/Nothing sourced/)).not.toBeInTheDocument();
   });
 
@@ -131,8 +140,9 @@ describe('the row states', () => {
       card('setup', 'approved', SETUP),
       card('scoring', 'approved', SCORING),
       card('calculator', 'approved', CUSTOM),
+      card('howto', 'approved', HOWTO),
     ]);
-    expect(await screen.findByText('2 of 3 approved')).toBeInTheDocument();
+    expect(await screen.findByText('3 of 4 approved')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Review' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Open issue/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/^Why:/)).not.toBeInTheDocument();
@@ -155,7 +165,12 @@ describe('the status line', () => {
   });
 
   it('puts an amber dot before a draft waiting', async () => {
-    show([card('setup', 'draft', SETUP), card('scoring', 'draft', SCORING), card('calculator', 'draft', BOARD)]);
+    show([
+      card('setup', 'draft', SETUP),
+      card('scoring', 'draft', SCORING),
+      card('calculator', 'draft', BOARD),
+      card('howto', 'draft', HOWTO),
+    ]);
     const line = await status('Draft ready to review');
     const icon = line.firstElementChild as HTMLElement;
     expect(icon).toHaveAttribute('aria-hidden', 'true');
@@ -168,15 +183,21 @@ describe('the status line', () => {
       card('setup', 'approved', SETUP),
       card('scoring', 'approved', SCORING),
       card('calculator', 'approved', BOARD),
+      card('howto', 'approved', HOWTO),
     ]);
     expect((await status('Approved')).querySelector('svg')).toHaveClass('text-ok-fg');
     cleanup();
     show([card('calculator', 'approved', CUSTOM)]);
-    expect((await status('0 of 3 approved')).querySelector('svg')).toHaveClass('text-warn-fg');
+    expect((await status('0 of 4 approved')).querySelector('svg')).toHaveClass('text-warn-fg');
   });
 
   it('keeps the words in one truncating span so a long state never pushes the pill out', async () => {
-    show([card('setup', 'draft', SETUP), card('scoring', 'draft', SCORING), card('calculator', 'draft', BOARD)]);
+    show([
+      card('setup', 'draft', SETUP),
+      card('scoring', 'draft', SCORING),
+      card('calculator', 'draft', BOARD),
+      card('howto', 'draft', HOWTO),
+    ]);
     const line = await status('Draft ready to review');
     expect(screen.getByText('Draft ready to review')).toHaveClass('truncate', 'min-w-0');
     expect(line).toHaveTextContent('Draft ready to review');
@@ -190,6 +211,7 @@ describe('Generate and the review sheet', () => {
       card('setup', 'draft', SETUP),
       card('scoring', 'draft', SCORING),
       card('calculator', 'draft', BOARD),
+      card('howto', 'draft', HOWTO),
     ];
     const spy = show([], {
       GameCards: () => ({ gameCards: stored }),
@@ -277,7 +299,12 @@ describe('Generate and the review sheet', () => {
 
   it('asks before discarding an approved part, and keeps it when cancelled', async () => {
     const spy = show(
-      [card('setup', 'approved', SETUP), card('scoring', 'draft', SCORING), card('calculator', 'draft', BOARD)],
+      [
+        card('setup', 'approved', SETUP),
+        card('scoring', 'draft', SCORING),
+        card('calculator', 'draft', BOARD),
+        card('howto', 'draft', HOWTO),
+      ],
       { DiscardGameCard: () => ({ discardGameCard: true }) },
     );
     fireEvent.click(await screen.findByRole('button', { name: /^Review the cards/ }));
@@ -373,10 +400,20 @@ describe('what the row and review say of the parts', () => {
     expect(customOf(parts(['setup', 'approved', SETUP]))).toBeNull();
   });
   it('names the parts with no card, which is all of them when nothing is drafted', () => {
-    expect(missingKinds([])).toEqual(['setup', 'scoring', 'calculator']);
-    expect(missingKinds(parts(['setup', 'draft', SETUP], ['calculator', 'approved', BOARD]))).toEqual(['scoring']);
+    expect(missingKinds([])).toEqual(['setup', 'scoring', 'calculator', 'howto']);
+    expect(missingKinds(parts(['setup', 'draft', SETUP], ['calculator', 'approved', BOARD]))).toEqual([
+      'scoring',
+      'howto',
+    ]);
     expect(
-      missingKinds(parts(['setup', 'draft', SETUP], ['scoring', 'draft', SCORING], ['calculator', 'draft', BOARD])),
+      missingKinds(
+        parts(
+          ['setup', 'draft', SETUP],
+          ['scoring', 'draft', SCORING],
+          ['calculator', 'draft', BOARD],
+          ['howto', 'draft', HOWTO],
+        ),
+      ),
     ).toEqual([]);
   });
   it('summarises each calculator type', () => {
@@ -406,7 +443,12 @@ const deferred = <T,>() => {
 const GENERATED = (cards: ReturnType<typeof card>[], more: object = {}) => ({
   generateGameCards: { cards, kept: [], notStored: [], unsourced: [], ...more },
 });
-const drafts3 = [card('setup', 'draft', SETUP), card('scoring', 'draft', SCORING), card('calculator', 'draft', BOARD)];
+const drafts3 = [
+  card('setup', 'draft', SETUP),
+  card('scoring', 'draft', SCORING),
+  card('calculator', 'draft', BOARD),
+  card('howto', 'draft', HOWTO),
+];
 
 describe('reading the cards', () => {
   it('says Reading while it reads, and Not drafted once the read is refused', async () => {
@@ -571,7 +613,12 @@ describe('drafting', () => {
   });
 
   it('keeps the Review pill and says no why for a custom score beside a draft', async () => {
-    show([card('setup', 'draft', SETUP), card('scoring', 'approved', SCORING), card('calculator', 'approved', CUSTOM)]);
+    show([
+      card('setup', 'draft', SETUP),
+      card('scoring', 'approved', SCORING),
+      card('calculator', 'approved', CUSTOM),
+      card('howto', 'approved', HOWTO),
+    ]);
     expect(await screen.findByText('Draft ready to review')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Review' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Open issue/ })).not.toBeInTheDocument();
@@ -630,9 +677,15 @@ describe('what a draft leaves on the row', () => {
 
 describe('a part written in code', () => {
   it('counts as written, so a game with the rest approved says Approved', async () => {
-    // Azul's setup card is written in code, so with its Scoring Rules and calculator approved nothing is unwritten.
+    // Azul's setup card is written in code, so with its Scoring Rules, calculator and How to play approved nothing is unwritten.
     stubGraphql({
-      GameCards: () => ({ gameCards: [card('scoring', 'approved', SCORING), card('calculator', 'approved', BOARD)] }),
+      GameCards: () => ({
+        gameCards: [
+          card('scoring', 'approved', SCORING),
+          card('calculator', 'approved', BOARD),
+          card('howto', 'approved', HOWTO),
+        ],
+      }),
     });
     render(<CardsRow target={{ ...target, id: 'azul', name: 'Azul' }} />);
     expect(await screen.findByText('Approved')).toBeInTheDocument();

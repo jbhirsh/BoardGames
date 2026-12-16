@@ -11,6 +11,7 @@ import { errorCode, openStream, readEvents } from '../client/graphql';
 import { AskRulesDocument, type AskRulesSubscription } from '../gql/graphql';
 import { fieldClass, fieldRowClass, panelClass, sendClass } from './chatClasses';
 import { headerButtonClass, headerButtonLiveClass } from './sharedClasses';
+import Segmented from './Segmented';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -189,6 +190,7 @@ export function RulesChatPanel({
   starters = [],
   rulebookFailed = false,
   rulebookSaved = false,
+  howto,
 }: {
   slug: string;
   gameName: string;
@@ -203,8 +205,11 @@ export function RulesChatPanel({
   starters?: string[];
   rulebookFailed?: boolean;
   rulebookSaved?: boolean | 'asking';
+  /** The game's How to play card (#426): with it the panel opens on a How to play tab beside Ask; the chat keeps its conversation while the other tab shows. */
+  howto?: ReactNode;
 }) {
   const { isOpen } = useContext(ChatContext);
+  const [view, setView] = useState<'howto' | 'ask'>('howto');
   const [messages, setMessages] = useState<Message[]>([
     { role: 'assistant', content: 'Hi! Ask me anything about the rules for ' + gameName + '.' },
   ]);
@@ -419,6 +424,8 @@ export function RulesChatPanel({
   // already up keeps what it said meanwhile.
   const holding = shown === 'offline' && rulebookSaved === 'asking' && unavailable !== 'offline';
   const stillWorks = !rulebookFailed && (shown === 'resting' || rulebookSaved === true);
+  // The Ask tab, or the chat alone when the game has no card.
+  const asking = !howto || view === 'ask';
 
   return (
     // Unused, the panel is just the greeting and the starters, not 420px of
@@ -429,140 +436,157 @@ export function RulesChatPanel({
     // on larger phones.
     <div
       ref={panelRef}
-      className={`${panelClass} ${fresh ? 'rules-chat-panel-fresh h-auto' : 'h-[min(420px,60svh)] sm:h-105'}`}
+      className={`${panelClass} ${fresh || !asking ? 'rules-chat-panel-fresh h-auto' : 'h-[min(420px,60svh)] sm:h-105'}`}
     >
-      {scope && (
-        <p
-          className="rules-chat-scope border-b border-border bg-bg px-4 py-2.5 text-[12px] font-medium text-text2 sm:px-5"
-          aria-live="polite"
-        >
-          {scope}
-        </p>
+      {howto && (
+        <div className="border-b border-border bg-bg px-4 py-2.5 sm:px-5">
+          <Segmented
+            fill
+            label="Rule Helper"
+            value={view}
+            onChange={setView}
+            items={[
+              { key: 'howto', label: 'How to play' },
+              { key: 'ask', label: 'Ask' },
+            ]}
+          />
+        </div>
       )}
-      <div
-        className={`flex flex-col gap-3 overflow-y-auto p-4 sm:p-5 ${fresh ? 'flex-none' : 'flex-1'}`}
-        ref={messagesContainerRef}
-      >
-        {messages.map((msg, i) => (
-          // A notice gets its own key so it mounts fresh and its alert is announced.
-          <div
-            key={msg.error ? 'error' : i}
-            className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+      {howto && !asking && howto}
+      <div className={asking ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}>
+        {scope && (
+          <p
+            className="rules-chat-scope border-b border-border bg-bg px-4 py-2.5 text-[12px] font-medium text-text2 sm:px-5"
+            aria-live="polite"
           >
-            {msg.error ? (
-              <div className={`${bubbleClass(msg.role)} flex flex-col items-start gap-2`}>
-                <p role="alert">{msg.content}</p>
+            {scope}
+          </p>
+        )}
+        <div
+          className={`flex flex-col gap-3 overflow-y-auto p-4 sm:p-5 ${fresh ? 'flex-none' : 'flex-1'}`}
+          ref={messagesContainerRef}
+        >
+          {messages.map((msg, i) => (
+            // A notice gets its own key so it mounts fresh and its alert is announced.
+            <div
+              key={msg.error ? 'error' : i}
+              className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+            >
+              {msg.error ? (
+                <div className={`${bubbleClass(msg.role)} flex flex-col items-start gap-2`}>
+                  <p role="alert">{msg.content}</p>
+                  <button
+                    type="button"
+                    className="cursor-pointer rounded-control border border-blue-tint/35 bg-surface px-3.5 py-1.5 text-[14px] font-semibold text-blue hover:not-disabled:bg-blue-bg disabled:cursor-default disabled:opacity-50"
+                    onClick={() => void ask(input.trim())}
+                    disabled={!input.trim() || !online}
+                    aria-describedby={online ? undefined : statusId}
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : (
+                <div className={bubbleClass(msg.role)}>
+                  {msg.role === 'assistant' ? (
+                    <CitationContext.Provider value={{ isCitation, onCite }}>
+                      <Markdown components={ANSWER_COMPONENTS}>
+                        {citeLinks?.(msg.content, msg.tab ?? tab) ?? msg.content}
+                      </Markdown>
+                    </CitationContext.Provider>
+                  ) : (
+                    msg.content
+                  )}
+                  {/* Once the answer is whole, so links don't come and go mid-stream. */}
+                  {msg.role === 'assistant' &&
+                    i > 0 &&
+                    !(isLoading && i === messages.length - 1) &&
+                    linksFor?.(msg.content, msg.tab ?? tab).map((l) => (
+                      <Link
+                        key={l.to}
+                        className="mt-2 inline-block font-semibold text-blue hover:underline [&+&]:ml-3"
+                        to={l.to}
+                        replace
+                        state={l.state}
+                      >
+                        Open {l.label} <span aria-hidden="true">→</span>
+                      </Link>
+                    ))}
+                </div>
+              )}
+            </div>
+          ))}
+          {fresh && starters.length > 0 && (
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Try asking">
+              {starters.map((q) => (
                 <button
+                  key={q}
                   type="button"
-                  className="cursor-pointer rounded-control border border-blue-tint/35 bg-surface px-3.5 py-1.5 text-[14px] font-semibold text-blue hover:not-disabled:bg-blue-bg disabled:cursor-default disabled:opacity-50"
-                  onClick={() => void ask(input.trim())}
-                  disabled={!input.trim() || !online}
+                  className="cursor-pointer rounded-[999px] border border-blue-tint/30 bg-surface px-3 py-1.75 text-left text-[14px] font-medium text-blue hover:not-disabled:bg-blue-bg disabled:cursor-not-allowed disabled:opacity-50"
+                  onClick={() => void ask(q, false)}
+                  disabled={!online}
                   aria-describedby={online ? undefined : statusId}
                 >
-                  Retry
+                  {q}
                 </button>
-              </div>
-            ) : (
-              <div className={bubbleClass(msg.role)}>
-                {msg.role === 'assistant' ? (
-                  <CitationContext.Provider value={{ isCitation, onCite }}>
-                    <Markdown components={ANSWER_COMPONENTS}>
-                      {citeLinks?.(msg.content, msg.tab ?? tab) ?? msg.content}
-                    </Markdown>
-                  </CitationContext.Provider>
-                ) : (
-                  msg.content
-                )}
-                {/* Once the answer is whole, so links don't come and go mid-stream. */}
-                {msg.role === 'assistant' &&
-                  i > 0 &&
-                  !(isLoading && i === messages.length - 1) &&
-                  linksFor?.(msg.content, msg.tab ?? tab).map((l) => (
-                    <Link
-                      key={l.to}
-                      className="mt-2 inline-block font-semibold text-blue hover:underline [&+&]:ml-3"
-                      to={l.to}
-                      replace
-                      state={l.state}
-                    >
-                      Open {l.label} <span aria-hidden="true">→</span>
-                    </Link>
-                  ))}
-              </div>
-            )}
-          </div>
-        ))}
-        {fresh && starters.length > 0 && (
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Try asking">
-            {starters.map((q) => (
-              <button
-                key={q}
-                type="button"
-                className="cursor-pointer rounded-[999px] border border-blue-tint/30 bg-surface px-3 py-1.75 text-left text-[14px] font-medium text-blue hover:not-disabled:bg-blue-bg disabled:cursor-not-allowed disabled:opacity-50"
-                onClick={() => void ask(q, false)}
-                disabled={!online}
-                aria-describedby={online ? undefined : statusId}
-              >
-                {q}
-              </button>
-            ))}
-          </div>
-        )}
-        {isLoading && messages[messages.length - 1]?.role !== 'assistant' && (
-          <div className="flex justify-start">
-            <div className={`${bubbleClass('assistant')} text-text3 italic`}>Thinking...</div>
-          </div>
-        )}
-      </div>
-      {/* In the panel while empty too, so what it comes to say is read out:
+              ))}
+            </div>
+          )}
+          {isLoading && last.role !== 'assistant' && (
+            <div className="flex justify-start">
+              <div className={`${bubbleClass('assistant')} text-text3 italic`}>Thinking...</div>
+            </div>
+          )}
+        </div>
+        {/* In the panel while empty too, so what it comes to say is read out:
           the one live region for it, so its notice isn't one as well. */}
-      {/* Why the assistant can't answer, on the box's own strip above it;
+        {/* Why the assistant can't answer, on the box's own strip above it;
           empty, it takes no room but stays in the page, a live region. */}
-      <div
-        id={statusId}
-        className="border-t border-border bg-bg px-4 pt-2.5 empty:border-t-0 empty:p-0 sm:px-5 sm:pt-3"
-        aria-live="polite"
-      >
-        {shown && !holding && (
-          <Notice
-            tone="info"
-            live={false}
-            // Retry for a request that found no network while the browser
-            // said it had one (a captive or dead Wi-Fi), which may come back
-            // without telling it.
-            action={
-              shown === 'offline' && online && input.trim()
-                ? { label: 'Retry', onClick: () => void ask(input.trim()) }
-                : undefined
-            }
-          >
-            {UNAVAILABLE[shown]}
-            {stillWorks && STILL_WORKS}
-          </Notice>
-        )}
-      </div>
-      <form
-        className={`${fieldRowClass} px-4 pt-2.5 pb-[max(10px,env(safe-area-inset-bottom))] sm:px-5 sm:py-3 ${shown && !holding ? '' : 'border-t border-border'}`}
-        onSubmit={handleSend}
-      >
-        <input
-          className={fieldClass}
-          ref={inputRef}
-          type="text"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask a rules question..."
-          disabled={isLoading}
-        />
-        <button
-          type="submit"
-          className={sendClass}
-          disabled={!input.trim() || isLoading || !online}
-          aria-describedby={online ? undefined : statusId}
+        <div
+          id={statusId}
+          className="border-t border-border bg-bg px-4 pt-2.5 empty:border-t-0 empty:p-0 sm:px-5 sm:pt-3"
+          aria-live="polite"
         >
-          Send
-        </button>
-      </form>
+          {shown && !holding && (
+            <Notice
+              tone="info"
+              live={false}
+              // Retry for a request that found no network while the browser
+              // said it had one (a captive or dead Wi-Fi), which may come back
+              // without telling it.
+              action={
+                shown === 'offline' && online && input.trim()
+                  ? { label: 'Retry', onClick: () => void ask(input.trim()) }
+                  : undefined
+              }
+            >
+              {UNAVAILABLE[shown]}
+              {stillWorks && STILL_WORKS}
+            </Notice>
+          )}
+        </div>
+        <form
+          className={`${fieldRowClass} px-4 pt-2.5 pb-[max(10px,env(safe-area-inset-bottom))] sm:px-5 sm:py-3 ${shown && !holding ? '' : 'border-t border-border'}`}
+          onSubmit={handleSend}
+        >
+          <input
+            className={fieldClass}
+            ref={inputRef}
+            type="text"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Ask a rules question..."
+            disabled={isLoading}
+          />
+          <button
+            type="submit"
+            className={sendClass}
+            disabled={!input.trim() || isLoading || !online}
+            aria-describedby={online ? undefined : statusId}
+          >
+            Send
+          </button>
+        </form>
+      </div>
     </div>
   );
 }

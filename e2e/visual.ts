@@ -3,7 +3,7 @@ import { expect, CHAT_ANSWER, authRefusal, operationOf, refusal, stubAuth, stubO
 import { artPath } from './fixtures/files';
 import { coverUrl, serveCovers } from './covers';
 import { GAMES, LOST_CITIES_DRAFT, LOST_CITIES_IDEAS, LOST_CITIES_REVIEW, movedAnswer } from './games';
-import { CUSTOM, NONE, QUEST, SCOREBOARD, SCORING, SETUP, SHEET, TEAMS, threeParts, withCards } from './cards';
+import { CUSTOM, HOWTO, NONE, QUEST, SCOREBOARD, SCORING, SETUP, SHEET, TEAMS, allParts, withCards } from './cards';
 import { saveTable } from './table';
 
 /**
@@ -1786,7 +1786,7 @@ group('MORE', [
 ]);
 
 /** The owner, signed in, with the edit sheet open on Lost Cities, whose cards are `parts` (#517), the Setup and score row in view. */
-async function cardsEdit(page: Page, parts: ReturnType<typeof threeParts>) {
+async function cardsEdit(page: Page, parts: ReturnType<typeof allParts>) {
   await answer(page, 'GameCards', { gameCards: parts });
   const sheet = await fillingIn(page);
   await expect(sheet.getByText('Setup and score')).toBeVisible();
@@ -1796,7 +1796,7 @@ async function cardsEdit(page: Page, parts: ReturnType<typeof threeParts>) {
 
 /** The review sheet over it, with the Score Calculator part open on `open` ('Setup', 'Scoring Rules', ...) or all folded. */
 async function cardsReview(page: Page, calculator: unknown, open?: string) {
-  const sheet = await cardsEdit(page, threeParts(calculator, 'draft'));
+  const sheet = await cardsEdit(page, allParts(calculator, 'draft'));
   await sheet.getByRole('button', { name: 'Review', exact: true }).click();
   const review = page.getByRole('dialog', { name: 'Review cards for Lost Cities' });
   await expect(review).toBeVisible();
@@ -1819,6 +1819,13 @@ async function cardsScore(page: Page, calculator: unknown) {
   await expect(page.getByRole('heading', { level: 1, name: 'Score Calculator', exact: true })).toBeVisible();
 }
 
+/** The game's rules page with its Rule Helper open, the cards `parts` drawn (#426). */
+async function helperOpen(page: Page, ...parts: Parameters<typeof withCards>) {
+  await answer(page, 'Games', withCards(...parts));
+  await page.goto(`/rules/${QUEST}`);
+  await page.getByRole('button', { name: 'Rule Helper' }).click();
+}
+
 /**
  * A game's cards (#517): the edit sheet's Setup and score row in its four
  * states, the review sheet folded and open and previewing each calculator
@@ -1826,9 +1833,9 @@ async function cardsScore(page: Page, calculator: unknown) {
  */
 group('CARDS', [
   { name: 'cards-row-none', open: async (page) => void (await cardsEdit(page, [])) },
-  { name: 'cards-row-draft', open: async (page) => void (await cardsEdit(page, threeParts(SHEET, 'draft'))) },
-  { name: 'cards-row-approved', open: async (page) => void (await cardsEdit(page, threeParts(SHEET, 'approved'))) },
-  { name: 'cards-row-custom', open: async (page) => void (await cardsEdit(page, threeParts(CUSTOM, 'approved'))) },
+  { name: 'cards-row-draft', open: async (page) => void (await cardsEdit(page, allParts(SHEET, 'draft'))) },
+  { name: 'cards-row-approved', open: async (page) => void (await cardsEdit(page, allParts(SHEET, 'approved'))) },
+  { name: 'cards-row-custom', open: async (page) => void (await cardsEdit(page, allParts(CUSTOM, 'approved'))) },
   { name: 'cards-review-folded', open: (page) => cardsReview(page, SHEET) },
   { name: 'cards-review-rules', open: (page) => cardsReview(page, SHEET, 'Scoring Rules') },
   { name: 'cards-review-scoreboard', open: (page) => cardsReview(page, SCOREBOARD, 'Score Calculator') },
@@ -1883,6 +1890,15 @@ group('CARDS', [
     },
   },
   { name: 'cards-teams', open: (page) => cardsScore(page, TEAMS) },
+  { name: 'helper-howto', open: (page) => helperOpen(page, ['setup', SETUP], ['howto', HOWTO]) },
+  {
+    name: 'helper-ask',
+    open: async (page) => {
+      await helperOpen(page, ['setup', SETUP], ['howto', HOWTO]);
+      await page.getByRole('group', { name: 'Rule Helper' }).getByRole('button', { name: 'Ask', exact: true }).click();
+      await expect(page.getByPlaceholder('Ask a rules question...')).toBeVisible();
+    },
+  },
 ]);
 
 /**

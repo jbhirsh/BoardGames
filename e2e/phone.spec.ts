@@ -14,6 +14,7 @@ import type { Locator, Page } from '@playwright/test';
 import { test, expect, authRefusal, refusal, stubAuth, stubOperation, type AuthRequest } from './fixtures';
 import { REGISTER_OPTIONS } from './visual';
 import { saveTable } from './table';
+import { HOWTO, QUEST, SETUP, withCards } from './cards';
 
 // The home page on a phone: this file runs on the "phone" project, the
 // newest iPhone Pro's window (playwright.config.ts).
@@ -344,6 +345,20 @@ test("the rules page's setup card takes taps 44px each way", async ({ page }) =>
   await setup.click();
   const card = page.getByRole('region', { name: 'Setup for Catan' });
   await takesTaps44([card.getByRole('checkbox').first(), card.getByRole('link').first()]);
+});
+
+test("the rules page's How to play card takes taps 44px each way", async ({ page }) => {
+  await stubOperation(page, 'Games', () => withCards(['setup', SETUP], ['howto', HOWTO]));
+  await page.goto(`/rules/${QUEST}`);
+  await page.getByRole('button', { name: 'Rule Helper' }).click();
+  const helper = page.getByRole('group', { name: 'Rule Helper' });
+  const card = page.getByLabel('How to play', { exact: true });
+  await takesTaps44([
+    helper.getByRole('button', { name: 'How to play' }),
+    helper.getByRole('button', { name: 'Ask', exact: true }),
+    card.getByRole('group', { name: 'Players' }).getByRole('button').first(),
+    card.getByRole('link').first(),
+  ]);
 });
 
 test('a wishlist line votes from where it sits, without opening', async ({ page }) => {

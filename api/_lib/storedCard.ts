@@ -66,6 +66,19 @@ const SHAPES = {
       )
       .max(LINES_MAX),
   }),
+  howto: z.object({
+    lines: z
+      .array(
+        cited({
+          id: text(ID_MAX),
+          section: z.enum(['goal', 'turn', 'forget', 'first']),
+          text: text(TEXT_MAX),
+          counts: counts.nullable(),
+          level: z.enum(['new', 'experienced']).nullable(),
+        }).refine(wholeSource, halfGiven),
+      )
+      .max(LINES_MAX),
+  }),
   calculator: z.discriminatedUnion('type', [
     z.object({
       type: z.literal('scoreboard'),
@@ -109,6 +122,7 @@ function wordsOf(kind: keyof typeof SHAPES, card: Record<string, unknown>): [str
       l.text.map((t) => (typeof t === 'string' ? t : t.n)).join(''),
     ]);
   if (kind === 'scoring') return (card.rules as { text: string }[]).map((r) => ['a rule', r.text]);
+  if (kind === 'howto') return (card.lines as { text: string }[]).map((l) => ['a line', l.text]);
   if (card.type === 'sheet') return (card.categories as { label: string }[]).map((c) => ['a category', c.label]);
   if (card.type === 'none') return [['the reason', card.why as string]];
   if (card.type === 'needs-custom') return [['the reason', card.reason as string]];

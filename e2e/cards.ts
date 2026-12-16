@@ -7,7 +7,7 @@ import { GAMES_ANSWER } from './games';
  * The quotes are made up, not any rulebook's.
  */
 
-type Part = 'setup' | 'scoring' | 'calculator';
+type Part = 'setup' | 'scoring' | 'calculator' | 'howto';
 
 const source = (page: number, quote: string) => ({ book: 1, page, quote });
 
@@ -60,6 +60,57 @@ export const SCORING = {
   ],
 };
 
+/** The How to play card: a goal, three numbered steps, a line for four players only and a line the owner wrote. */
+export const HOWTO = {
+  lines: [
+    {
+      id: 'h1',
+      section: 'goal',
+      text: 'Reach the target score first.',
+      counts: null,
+      level: null,
+      ...source(2, 'Be the first to reach the target score.'),
+    },
+    {
+      id: 'h2',
+      section: 'turn',
+      text: 'Roll and collect cards.',
+      counts: null,
+      level: null,
+      ...source(
+        3,
+        'Roll both dice. Every player with a settlement next to a matching tile collects one resource card.',
+      ),
+    },
+    {
+      id: 'h3',
+      section: 'turn',
+      text: 'Trade with the other players.',
+      counts: null,
+      level: null,
+      ...source(3, 'Offer any trade you like to the other players.'),
+    },
+    {
+      id: 'h4',
+      section: 'forget',
+      text: 'With **4** players, play two to a team.',
+      counts: [4],
+      level: null,
+      ...source(3, 'With four players you play two to a team.'),
+    },
+    {
+      id: 'h5',
+      section: 'first',
+      text: 'Skip the optional rules.',
+      counts: null,
+      level: null,
+      book: null,
+      page: null,
+      quote: null,
+    },
+  ],
+};
+
 export const SCOREBOARD = {
   type: 'scoreboard',
   target: 50,
@@ -106,11 +157,12 @@ export const owned = (kind: Part, body: unknown, status: 'draft' | 'approved') =
   updatedAt: 1_700_000_000_000,
 });
 
-/** The three parts as the sheet reads them, each a draft or each approved. */
-export const threeParts = (calculator: unknown, status: 'draft' | 'approved') => [
+/** The four parts as the sheet reads them, each a draft or each approved. */
+export const allParts = (calculator: unknown, status: 'draft' | 'approved') => [
   owned('setup', SETUP, status),
   owned('scoring', SCORING, status),
   owned('calculator', calculator, status),
+  owned('howto', HOWTO, status),
 ];
 
 /**

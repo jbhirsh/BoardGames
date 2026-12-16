@@ -26,7 +26,7 @@ import { FactPills, KeywordsLine } from './HeaderFacts';
 import DifficultyMeta from './DifficultyMeta';
 import { difficultyOf } from '../utils/difficulty';
 import { countMatters, setupCardFor, type SetupLine } from '../data/setup';
-import { isNote, isPlayable, ruleLinesOf, setupCardOf } from '../data/gameCards';
+import { howtoLinesOf, isNote, isPlayable, ruleLinesOf, setupCardOf } from '../data/gameCards';
 import CalculatorNote from './CalculatorNote';
 import ScoringRules from './ScoringRules';
 import { findGame } from '../utils/subPages';
@@ -44,6 +44,7 @@ import RulesChatProvider, { RulesChatToggle, RulesChatPanel } from './RulesChat'
 import WordChecker from './WordChecker';
 import SetupButton from './SetupButton';
 import SetupCard from './SetupCard';
+import HowToPlay from './HowToPlay';
 import KingdomSheet from './KingdomSheet';
 import { FIRST_GAME, KINGDOM_SIZE, pickedIn, setsFor } from '../utils/kingdomCards';
 import { useKingdomPicks } from '../hooks/useKingdomPicks';
@@ -288,6 +289,9 @@ function RulesPageFor() {
     lastShape.current = setupShape;
     if (document.activeElement === document.body) focusTarget(document, 'setup');
   }, [setupShape]);
+  // What the How to play card picked itself (#426): a count the Setup card can't show (it has none, or ignores the count) and the level where the Setup card has none. A count is kept only while the Setup card's own count is the one it was picked against.
+  const [howtoOwn, setHowtoOwn] = useState<{ n: number; against: number | null } | null>(null);
+  const [howtoExperienced, setHowtoExperienced] = useState(false);
   // The rulebook that couldn't be shown, and whether that was for want of a
   // network (outOfReach): undefined until that is known. Forgotten when the
   // reader opens another (a tab back to it gets a fresh reader, which may
@@ -505,6 +509,17 @@ function RulesPageFor() {
             setup.toggle();
           },
         };
+  // The How to play tab of the Rule Helper (#426): the game's own approved card, on its own rulebook's tab. Its count and New players / Experienced choice are the Setup card's where the game has one (picked on either, shown on both), else its own count.
+  const howtoJson = book.part === undefined ? stored?.howto : undefined;
+  const howtoPlayers =
+    howtoOwn && howtoOwn.against === (setup?.players ?? null) ? howtoOwn.n : (setup?.players ?? null);
+  const howtoHasLevels = setup?.hasLevels || howtoJson?.lines.some((l) => l.level !== null) === true;
+  const howtoExperiencedNow = setup?.hasLevels ? setup.experienced : howtoExperienced;
+  const howtoCounts = howtoJson?.lines.some((l) => l.counts !== null)
+    ? [...new Set([...(setup?.card.counts ?? []), ...howtoJson.lines.flatMap((l) => l.counts ?? [])])].sort(
+        (x, y) => x - y,
+      )
+    : null;
   const toggleChat = () => {
     setup?.close();
     setChatOpen(!chatOpen);
@@ -736,6 +751,37 @@ function RulesPageFor() {
         onCite={failed ? undefined : showCited}
         onAnswer={warmCited}
         starters={starterQuestions(game, book)}
+        howto={
+          howtoJson && (
+            <HowToPlay
+              lines={howtoLinesOf(howtoJson, howtoPlayers, howtoExperiencedNow)}
+              counts={howtoCounts}
+              players={howtoPlayers}
+              onPlayers={(n) => {
+                if (setup?.card.counts.includes(n)) setup.choose(n, false);
+                setHowtoOwn({ n, against: setup?.players ?? null });
+              }}
+              levels={
+                howtoHasLevels
+                  ? {
+                      experienced: howtoExperiencedNow,
+                      onChange: setup?.hasLevels ? setup.setExperienced : setHowtoExperienced,
+                    }
+                  : undefined
+              }
+              pdf={book.pdf}
+              label={book.label}
+              readerFailed={failed}
+              onOpen={(l) =>
+                navigate(rulebookPath(game.slug, book.part, l.page), {
+                  replace: true,
+                  state: { ...arrival, quote: l.quote },
+                  preventScrollReset: true,
+                })
+              }
+            />
+          )
+        }
         rulebookFailed={failed}
         rulebookSaved={saved}
       />

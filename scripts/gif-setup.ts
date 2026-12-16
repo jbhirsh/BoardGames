@@ -115,6 +115,17 @@ export function operation(request: Pick<Request, 'method' | 'postDataJSON' | 'ur
 }
 
 type Routes = Pick<Page, 'route'>;
+
+/** A scenario whose page is the games query's one answer `data`: any other call goes on to the shared stubs. */
+export async function answerGames(page: Routes, data: unknown): Promise<void> {
+  await page.route(
+    (url) => url.pathname === '/api/graphql',
+    (route) =>
+      operation(route.request())?.name === 'Games'
+        ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data }) })
+        : route.fallback(),
+  );
+}
 type Handler = (route: Route) => Promise<void> | void;
 
 /**

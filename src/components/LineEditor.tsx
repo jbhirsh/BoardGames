@@ -5,10 +5,11 @@ import { PlusIcon } from './Icons';
 import { SheetIconButton } from './SheetFrame';
 import { tapTargetClass } from './sharedClasses';
 
-const WORD: Record<EditKind, string> = { setup: 'Step', scoring: 'Rule' };
+const WORD: Record<EditKind, string> = { setup: 'Step', scoring: 'Rule', howto: 'Line' };
 const HINT: Record<EditKind, string> = {
   setup: 'Wrap a number the player count changes in braces: {5}.',
   scoring: 'Wrap a number the player count changes in stars: **5**.',
+  howto: 'A new line joins the section above it. Wrap a number the player count changes in stars: **5**.',
 };
 
 /** The words of a line, as tall as they are (a text area never scrolls inside the sheet). */
