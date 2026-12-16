@@ -1,4 +1,4 @@
-// LOCAL REVIEW ONLY (never on the PR branch): on the dev server, the owner's
+// LOCAL REVIEW ONLY (never on the PR branch; dev server only, a deployed preview signs in for real): on the dev server, the owner's
 // session and the cards operations are answered here with sample cards kept in
 // memory, since a localhost page can't sign in as the owner. Generate cycles the
 // calculator through every type so each preview can be looked at.
