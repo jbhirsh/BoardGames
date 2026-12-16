@@ -1,5 +1,5 @@
 import { useParams } from 'react-router';
-import { isNote, isPlayable, ruleLinesOf, seatsOf, teamRulesOf } from '../data/gameCards';
+import { cardsOf, isNote, isPlayable, ruleLinesOf, seatsOf, teamRulesOf } from '../data/gameCards';
 import { useGames } from '../context/useGames';
 import { usePadPlayers } from '../hooks/usePadPlayers';
 import {
@@ -82,7 +82,8 @@ export default function ScoreCalculatorPage() {
   const sub = game?.subgames?.find((s) => s.slug === part);
   const pad = scorePadFor(slug, part);
   // No pad in code: the Score Calculator the owner approved for the game (waiting for the answer, while it is out).
-  const cards = games.cards?.get(slug);
+  // A game inside it keeps its own cards under `game.part` (#575); one with none shows the game's.
+  const cards = cardsOf(games.cards, slug, part);
   const stored = pad === undefined && isPlayable(cards?.calculator) ? cards.calculator : undefined;
   const note = pad === undefined && isNote(cards?.calculator) ? cards.calculator : undefined;
   const seats = seatsOf(cards?.setup);

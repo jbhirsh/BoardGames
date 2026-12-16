@@ -1,8 +1,10 @@
-// A game's cards drafted from its rulebook (#517): Query.gameCards reads
+// A game's cards drafted from its rulebook (#517), for the game or for one of
+// its parts (#575: a sub-game such as Hearts, or a rulebook tab such as Cities
+// and Knights; `part` is '' for the game itself): Query.gameCards reads
 // them, Mutation.saveGameCard saves one part (a draft, or approved at once)
 // and Mutation.discardGameCard throws one away. Every one is the owner's
 // alone, sent as JSON, for a game on the wishlist, Coming Soon or the
-// shelf (writeUps.ts's writeUpGame). A card is one row for each kind in
+// shelf (writeUps.ts's writeUpGame). A card is one row for each part and kind in
 // `game_cards`, so the owner approves each part on its own; `body` is the
 // card as JSON text, whose shape is the part's (setup lines, scoring rules,
 // the calculator's type). Removing a game deletes its cards (removal.ts).
@@ -30,7 +32,7 @@
 
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
-import { CARD_KINDS, gameCards, games } from '../_db/schema.js';
+import { CARD_KINDS, gameCards, games, rulebooks, subGames } from '../_db/schema.js';
 import { WRITE_UP_PLACES, sourceOf } from '../_db/writeUpStore.js';
 import { cardsFrom, type DraftKind, type Dropped } from '../_lib/cardDraft.js';
 import { codeHasPart } from '../_lib/codeCards.js';
@@ -50,6 +52,8 @@ const PART_NAMES = {
 
 /** A card as the owner's sheet reads it. */
 export interface CardAnswer {
+  /** The sub-game or tab it is for; '' for the game itself. */
+  part: string;
   kind: (typeof CARD_KINDS)[number];
   status: 'draft' | 'approved';
   /** The card as JSON text. */
@@ -58,6 +62,7 @@ export interface CardAnswer {
 }
 
 const answerOf = (row: typeof gameCards.$inferSelect): CardAnswer => ({
+  part: row.part,
   kind: row.kind,
   status: row.status,
   body: JSON.stringify(row.body),
@@ -69,6 +74,27 @@ function kindOf(kind: unknown): (typeof CARD_KINDS)[number] {
   const found = CARD_KINDS.find((k) => k === kind);
   if (!found) throw new ApiError(400, 'The card is of no kind the site knows.', { code: 'INVALID_CARD' });
   return found;
+}
+
+/**
+ * The part the game has, or INVALID_CARD: '' (the game itself), one of its
+ * sub-games' slugs or one of its rulebook tabs' slugs.
+ */
+async function partOf(db: LibSQLDatabase, gameId: string, part: unknown): Promise<string> {
+  if (part === undefined || part === null || part === '') return '';
+  const refused = new ApiError(400, 'The game has no such part.', { code: 'INVALID_CARD' });
+  if (typeof part !== 'string') throw refused;
+  const [sub] = await db
+    .select({ slug: subGames.slug })
+    .from(subGames)
+    .where(and(eq(subGames.gameId, gameId), eq(subGames.slug, part)));
+  if (sub) return part;
+  const [tab] = await db
+    .select({ key: rulebooks.key })
+    .from(rulebooks)
+    .where(and(eq(rulebooks.gameId, gameId), eq(rulebooks.slug, part)));
+  if (!tab) throw refused;
+  return part;
 }
 
 /** `text` parsed, if it is a JSON object within MAX_CARD_CHARS, or INVALID_CARD. */
@@ -88,10 +114,16 @@ function bodyOf(text: string): object {
 }
 
 /** The game's saved cards, in no particular order of kind. */
-export async function gameCardsOf(deps: Pick<WriteUpDeps, 'db'>, id: unknown): Promise<CardAnswer[]> {
+export async function gameCardsOf(deps: Pick<WriteUpDeps, 'db'>, id: unknown, part?: unknown): Promise<CardAnswer[]> {
   const db = await deps.db();
   const game = await writeUpGame(db, id);
-  return (await db.select().from(gameCards).where(eq(gameCards.gameId, game.id))).map(answerOf);
+  const which = await partOf(db, game.id, part);
+  return (
+    await db
+      .select()
+      .from(gameCards)
+      .where(and(eq(gameCards.gameId, game.id), eq(gameCards.part, which)))
+  ).map(answerOf);
 }
 
 /** Saves one part of the game's card, replacing the earlier one; `approve` shows it to visitors. */
@@ -101,11 +133,13 @@ export async function saveGameCard(
   kind: unknown,
   text: string,
   approve: boolean,
+  partName?: unknown,
 ): Promise<CardAnswer> {
   const db = await deps.db();
   const game = await writeUpGame(db, id);
+  const which = await partOf(db, game.id, partName);
   const part = kindOf(kind);
-  if (approve && codeHasPart(game.id, part)) {
+  if (approve && codeHasPart(game.id, part, which)) {
     throw new ApiError(
       409,
       `${game.name} has its ${PART_NAMES[part]} written in code, which wins: discard this card.`,
@@ -118,6 +152,7 @@ export async function saveGameCard(
   if ('problem' in checked) throw new ApiError(400, `Not saved: ${checked.problem}.`, { code: 'INVALID_CARD' });
   const row = {
     gameId: game.id,
+    part: which,
     kind: part,
     status: approve ? ('approved' as const) : ('draft' as const),
     body: checked.card,
@@ -127,17 +162,25 @@ export async function saveGameCard(
     .insert(gameCards)
     .values(row)
     .onConflictDoUpdate({
-      target: [gameCards.gameId, gameCards.kind],
+      target: [gameCards.gameId, gameCards.part, gameCards.kind],
       set: { status: row.status, body: row.body, updatedAt: row.updatedAt },
     });
   return answerOf(row);
 }
 
 /** Deletes one part of the game's card, if it has one. */
-export async function discardGameCard(deps: Pick<WriteUpDeps, 'db'>, id: unknown, kind: unknown): Promise<void> {
+export async function discardGameCard(
+  deps: Pick<WriteUpDeps, 'db'>,
+  id: unknown,
+  kind: unknown,
+  part?: unknown,
+): Promise<void> {
   const db = await deps.db();
   const game = await writeUpGame(db, id);
-  await db.delete(gameCards).where(and(eq(gameCards.gameId, game.id), eq(gameCards.kind, kindOf(kind))));
+  const which = await partOf(db, game.id, part);
+  await db
+    .delete(gameCards)
+    .where(and(eq(gameCards.gameId, game.id), eq(gameCards.part, which), eq(gameCards.kind, kindOf(kind))));
 }
 
 /** What Generate comes to, as the owner's sheet reads it. */
@@ -160,18 +203,18 @@ function kindsOf(asked: readonly string[] | null | undefined): DraftKind[] {
 }
 
 /** Whether the game's `kind` part is approved now (so a save that wrote nothing was refused for that, not for the game). */
-async function isApproved(db: LibSQLDatabase, gameId: string, kind: string): Promise<boolean> {
+async function isApproved(db: LibSQLDatabase, gameId: string, part: string, kind: string): Promise<boolean> {
   const [row] = await db
     .select({ status: gameCards.status })
     .from(gameCards)
-    .where(and(eq(gameCards.gameId, gameId), eq(gameCards.kind, kindOf(kind))));
+    .where(and(eq(gameCards.gameId, gameId), eq(gameCards.part, part), eq(gameCards.kind, kindOf(kind))));
   return row?.status === 'approved';
 }
 
 /** Claude's cards for the game, each refusal an ApiError with its code. */
-async function draftedCards(deps: WriteUpDeps, game: Parameters<typeof sourceOf>[1], kinds: DraftKind[]) {
+async function draftedCards(deps: WriteUpDeps, game: Parameters<typeof sourceOf>[1], kinds: DraftKind[], part: string) {
   try {
-    const source = await sourceOf(await deps.db(), game);
+    const source = await sourceOf(await deps.db(), game, part);
     return await cardsFrom((s, k, ms) => deps.draftCards(s, k, ms), source, kinds, deps);
   } catch (err) {
     return asApiError(err);
@@ -187,19 +230,28 @@ export async function generateGameCards(
   deps: WriteUpDeps,
   id: unknown,
   asked: readonly string[] | null | undefined,
+  partName?: unknown,
 ): Promise<GeneratedCards> {
   const db = await deps.db();
   const game = await writeUpGame(db, id);
+  const which = await partOf(db, game.id, partName);
   const kinds = kindsOf(asked);
   const approved = (
     await db
       .select({ kind: gameCards.kind })
       .from(gameCards)
-      .where(and(eq(gameCards.gameId, game.id), eq(gameCards.status, 'approved'), inArray(gameCards.kind, kinds)))
+      .where(
+        and(
+          eq(gameCards.gameId, game.id),
+          eq(gameCards.part, which),
+          eq(gameCards.status, 'approved'),
+          inArray(gameCards.kind, kinds),
+        ),
+      )
   ).map((row) => row.kind);
   const open = kinds.filter((k) => !approved.includes(k));
   const { cards, unsourced, missing } =
-    open.length === 0 ? { cards: {}, unsourced: [], missing: [] } : await draftedCards(deps, game, open);
+    open.length === 0 ? { cards: {}, unsourced: [], missing: [] } : await draftedCards(deps, game, open, which);
   const updatedAt = (deps.now ?? Date.now)();
   for (const [kind, body] of Object.entries(cards)) {
     // Saved only if the game is still listed as the statement runs (it may have been removed
@@ -210,6 +262,7 @@ export async function generateGameCards(
         db
           .select({
             gameId: games.id,
+            part: sql`${which}`.as('part'),
             kind: sql`${kindOf(kind)}`.as('kind'),
             status: sql`'draft'`.as('status'),
             body: sql`${JSON.stringify(body)}`.as('body'),
@@ -219,20 +272,20 @@ export async function generateGameCards(
           .where(and(eq(games.id, game.id), inArray(games.status, [...WRITE_UP_PLACES]))),
       )
       .onConflictDoUpdate({
-        target: [gameCards.gameId, gameCards.kind],
+        target: [gameCards.gameId, gameCards.part, gameCards.kind],
         set: { status: 'draft', body: sql`excluded.body`, updatedAt: sql`excluded.updated_at` },
         // An approval made while Claude drafted is kept.
         setWhere: ne(gameCards.status, 'approved'),
       })
       .returning({ kind: gameCards.kind });
-    if (stored.length === 0 && !(await isApproved(db, game.id, kind))) {
+    if (stored.length === 0 && !(await isApproved(db, game.id, which, kind))) {
       throw new ApiError(409, `${game.name} was moved just now: look again`);
     }
   }
   const saved = await db
     .select()
     .from(gameCards)
-    .where(and(eq(gameCards.gameId, game.id), inArray(gameCards.kind, kinds)));
+    .where(and(eq(gameCards.gameId, game.id), eq(gameCards.part, which), inArray(gameCards.kind, kinds)));
   const kept = saved.filter((row) => row.status === 'approved').map((row) => row.kind);
   return { cards: saved.map(answerOf), kept, notStored: missing, unsourced };
 }

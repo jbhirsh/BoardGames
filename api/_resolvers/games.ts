@@ -217,6 +217,11 @@ export async function listGames(deps: Pick<SuggestionsDeps, 'db'>, base: BlobBas
     bgg,
     collection: shelf,
     // Only an approved card: a draft is the owner's alone (gameCards.ts).
-    cards: approved.map((c) => ({ gameId: c.gameId, kind: c.kind, body: JSON.stringify(c.body) })),
+    // A part's card is keyed `game.part` (`card-deck.hearts`), as the code's setup cards are.
+    cards: approved.map((c) => ({
+      gameId: c.part === '' ? c.gameId : `${c.gameId}.${c.part}`,
+      kind: c.kind,
+      body: JSON.stringify(c.body),
+    })),
   };
 }

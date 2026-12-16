@@ -129,3 +129,22 @@ describe('GamePopup, turning its page', () => {
     expect(seen.props!.turn).toBe(-1);
   });
 });
+
+describe('GamePopup’s pencil', () => {
+  type Pencil = {
+    props: { name: string; large: boolean; target: () => { id: string; part?: { slug: string; name: string } } };
+  };
+
+  it('is the large pencil over the art, for the game itself while the pop-up shows the game', () => {
+    const { props } = open(game({ subgames: [sub({ slug: 's1', name: 'One' })] })).artEdit as Pencil;
+    expect(props.large).toBe(true);
+    expect(props.name).toBe('Game');
+    expect(props.target()).toMatchObject({ id: 'g', name: 'Game' });
+    expect(props.target().part).toBeUndefined();
+  });
+
+  it('edits the game inside it that the pop-up is turned to, so its cards open', () => {
+    const { props } = open(game({ subgames: [sub({ slug: 's1', name: 'One' })] }), 'One').artEdit as Pencil;
+    expect(props.target().part).toEqual({ slug: 's1', name: 'One' });
+  });
+});

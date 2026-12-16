@@ -53,4 +53,31 @@ describe('stored cards, for any input', () => {
       }),
     );
   });
+
+  it('a line for every count never carries a blue number', () => {
+    const line = fc.record({
+      id: fc.uuid(),
+      text: fc.array(fc.oneof(fc.string({ maxLength: 8 }), fc.record({ n: fc.stringMatching(/^[0-9]{1,3}$/) })), {
+        minLength: 1,
+        maxLength: 5,
+      }),
+      counts: fc.constantFrom<number[] | null>(null, [2, 3], [2], [3]),
+      level: fc.constant(null),
+      starts: fc.constant(false),
+      book: fc.constant(1),
+      page: fc.constant(1),
+      quote: fc.constant('q'),
+    });
+    fc.assert(
+      fc.property(fc.array(line, { maxLength: 6 }), fc.constantFrom(2, 3), (lines, n) => {
+        const json = { counts: [2, 3], levels: false, lines } as unknown as SetupCardJson;
+        for (const shown of setupCardOf(json).lines(n)) {
+          const source = lines.find((l) => l.id === shown.id);
+          if (!source) continue;
+          const everyCount = source.counts === null || [2, 3].every((c) => source.counts!.includes(c));
+          if (everyCount) expect(shown.text.every((t) => typeof t === 'string')).toBe(true);
+        }
+      }),
+    );
+  });
 });

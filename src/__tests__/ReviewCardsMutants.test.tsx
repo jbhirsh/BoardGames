@@ -187,7 +187,7 @@ describe('what a part offers', () => {
     const discard = within(calculator).getByRole('button', { name: 'Discard calculator' });
     expect(discard).toHaveTextContent(/^Discard$/);
     fireEvent.click(discard);
-    await waitFor(() => expect(api.discardCard).toHaveBeenCalledWith('azul-test', 'calculator'));
+    await waitFor(() => expect(api.discardCard).toHaveBeenCalledWith('azul-test', 'calculator', ''));
   });
 
   it('gives a part the page cannot read a Discard that discards it, and no Regenerate or Edit', async () => {
@@ -197,7 +197,7 @@ describe('what a part offers', () => {
     unfold(dialog, 'Setup');
     expect(within(part(dialog, 'Setup')).queryByRole('button', { name: /^Edit/ })).toBeNull();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Discard setup' }));
-    await waitFor(() => expect(api.discardCard).toHaveBeenCalledWith('azul-test', 'setup'));
+    await waitFor(() => expect(api.discardCard).toHaveBeenCalledWith('azul-test', 'setup', ''));
   });
 
   it('keeps a part open when approving it is refused', async () => {

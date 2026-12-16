@@ -18,6 +18,8 @@ interface Props {
   img?: string;
   /** The art's edge colour, behind the cover band; the art matte without it. */
   imgEdge?: string;
+  /** The owner's pencil on the art's top-right corner (CardEditButton, large). */
+  artEdit?: ReactNode;
   /** The hero's pager (PopupPager): it makes the band taller, and sits on it. */
   heroControls?: ReactNode;
   /** Which way the page just turned (1 forward, -1 back, 0 none): the text slides in from that side. */
@@ -80,6 +82,7 @@ export default function CardPopup({
   name,
   img,
   imgEdge,
+  artEdit,
   heroControls,
   turn = 0,
   players,
@@ -184,11 +187,10 @@ export default function CardPopup({
               className={`grid grid-cols-[var(--corner-art)_minmax(0,1fr)] grid-rows-[auto_1fr_auto] gap-x-4 gap-y-3 [--corner-art:88px] sm:grid-rows-[auto_auto_auto] sm:items-start sm:gap-y-2 sm:[--corner-art:112px] ${slideClass(turn)}`}
             >
               {img && (
-                <img
-                  src={img}
-                  alt={`${name} box art`}
-                  className={`${cornerArtClass} row-span-2 border-0! shadow-none! sm:row-span-3 sm:self-center`}
-                />
+                <div className="relative row-span-2 sm:row-span-3 sm:self-center">
+                  <img src={img} alt={`${name} box art`} className={`${cornerArtClass} border-0! shadow-none!`} />
+                  {artEdit}
+                </div>
               )}
               <div className="col-start-2 row-start-1 pr-9">
                 <TitleRow name={name} tag={tag} />

@@ -51,13 +51,20 @@ const onChange = vi.fn();
 const onClose = vi.fn();
 const onGenerate = vi.fn();
 
-function review(setup: 'draft' | 'approved' = 'draft') {
+function review(
+  setup: 'draft' | 'approved' = 'draft',
+  cards: OwnerCard[] = [
+    owner('setup', setup, SETUP),
+    owner('scoring', 'draft', SCORING),
+    owner('calculator', 'draft', BOARD),
+  ],
+) {
   render(
     <MemoryRouter>
       <ReviewCardsSheet
         gameId="azul-test"
         name="Azul"
-        cards={[owner('setup', setup, SETUP), owner('scoring', 'draft', SCORING), owner('calculator', 'draft', BOARD)]}
+        cards={cards}
         unsourced={[]}
         generating={false}
         drafting={[]}
@@ -95,11 +102,37 @@ describe('edit mode', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
     edit();
     expect(screen.getByRole('textbox', { name: 'Step 1' })).toHaveValue('Deal {5} tiles.');
-    expect(screen.getByText('For 2 players')).toBeInTheDocument();
+    const players = screen.getByRole('group', { name: 'Players for Step 1' });
+    expect(within(players).getByRole('button', { name: '2 players' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(api.saveCard).not.toHaveBeenCalled();
     expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('offers a step the counts of the setup and of every rule, once each and in order', () => {
+    const scoring = {
+      rules: [
+        { id: 'r1', text: 'A row is **2** points', counts: [5, 3], end: false, ...SRC },
+        { id: 'r2', text: 'A column is **7** points', counts: null, end: false, ...SRC },
+        { id: 'r3', text: 'The game ends with a full row.', counts: [4], end: true, ...SRC },
+      ],
+    };
+    review('draft', [owner('setup', 'draft', SETUP), owner('scoring', 'draft', scoring)]);
+    edit();
+    const players = screen.getByRole('group', { name: 'Players for Step 1' });
+    expect(
+      within(players)
+        .getAllByRole('button')
+        .map((b) => b.getAttribute('aria-label') ?? b.textContent),
+    ).toEqual(['2 players', '3 players', '4 players', '5 players']);
+  });
+
+  it('offers only the setup’s counts when the game has no scoring rules written', () => {
+    review('draft', [owner('setup', 'draft', SETUP)]);
+    edit();
+    const players = screen.getByRole('group', { name: 'Players for Step 1' });
+    expect(within(players).getAllByRole('button')).toHaveLength(2);
   });
 
   it('opens the part being edited, and gives the calculator no Edit', () => {
@@ -117,7 +150,7 @@ describe('edit mode', () => {
     api.saveCard.mockResolvedValue(saved('setup', SETUP));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(api.saveCard).toHaveBeenCalledTimes(1));
-    expect(api.saveCard).toHaveBeenCalledWith('azul-test', 'setup', expect.any(String), false);
+    expect(api.saveCard).toHaveBeenCalledWith('azul-test', 'setup', expect.any(String), false, '');
     expect(sent().lines[0]).toEqual({ ...SETUP.lines[0], text: ['Deal ', { n: '6' }, ' tiles.'] });
     await waitFor(() => expect(within(sheet).getByText('Saved Setup.')).toBeInTheDocument());
     expect(onChange).toHaveBeenCalled();
@@ -158,7 +191,7 @@ describe('edit mode', () => {
     api.saveCard.mockResolvedValue(saved('setup', SETUP));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(api.saveCard).toHaveBeenCalled());
-    expect(api.saveCard).toHaveBeenCalledWith('azul-test', 'setup', expect.any(String), true);
+    expect(api.saveCard).toHaveBeenCalledWith('azul-test', 'setup', expect.any(String), true, '');
   });
 
   it('adds a rule with no source, deletes one, and saves the rest in order', async () => {

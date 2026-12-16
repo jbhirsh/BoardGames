@@ -61,8 +61,48 @@ const SCORE_PADS = [
 export const CODE_SETUP_GAMES: readonly string[] = SETUP;
 export const CODE_SCORE_PADS: readonly string[] = SCORE_PADS;
 
-/** Whether the game has its `kind` part ('setup', 'scoring', 'calculator' or 'howto') written in code: no game has a How to play card in code. */
-export function codeHasPart(slug: string, kind: string): boolean {
+/** The sub-games and tabs with a setup card in code, as `game.part`. */
+const SETUP_PARTS = [
+  'catan.cities-and-knights',
+  'ticket-to-ride.europe',
+  'dominion.intrigue',
+  'hogwarts-battle.game-2',
+  'hogwarts-battle.game-3',
+  'hogwarts-battle.game-4',
+  'hogwarts-battle.game-5',
+  'hogwarts-battle.game-6',
+  'hogwarts-battle.game-7',
+  'hogwarts-battle.monster-box-of-monsters',
+  'hogwarts-battle.monster-box-2',
+  'hogwarts-battle.monster-box-3',
+  'hogwarts-battle.monster-box-4',
+  'one-night-werewolf.vampire',
+  'one-night-werewolf.daybreak',
+] as const;
+
+/** The sub-games and tabs with a score pad in code, as `game/part`. */
+const SCORE_PAD_PARTS = [
+  'card-deck/rummy',
+  'card-deck/hearts',
+  'card-deck/golf',
+  'card-deck/spades',
+  'card-deck/euchre',
+] as const;
+
+export const CODE_SETUP_PARTS: readonly string[] = SETUP_PARTS;
+export const CODE_SCORE_PAD_PARTS: readonly string[] = SCORE_PAD_PARTS;
+
+/**
+ * Whether the game has its `kind` part ('setup', 'scoring' or 'calculator')
+ * written in code; `part` is a sub-game or tab ('' for the game itself),
+ * whose code card has the page's key, `game.part` for a setup card and
+ * `game/part` for a pad.
+ */
+export function codeHasPart(slug: string, kind: string, part = ''): boolean {
   if (kind === 'howto') return false;
+  if (part !== '')
+    return kind === 'setup'
+      ? SETUP_PARTS.some((s) => s === `${slug}.${part}`)
+      : SCORE_PAD_PARTS.some((s) => s === `${slug}/${part}`);
   return kind === 'setup' ? SETUP.some((s) => s === slug) : SCORE_PADS.some((s) => s === slug);
 }

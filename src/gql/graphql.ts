@@ -253,6 +253,7 @@ export type RunFragment = { available: boolean, state: FillInState, url: string 
 
 export type GameCardsQueryVariables = Exact<{
   id: string;
+  part?: string | null | undefined;
 }>;
 
 
@@ -261,6 +262,7 @@ export type GameCardsQuery = { gameCards: Array<{ kind: string, status: string, 
 export type GenerateGameCardsMutationVariables = Exact<{
   id: string;
   kinds?: Array<string> | string | null | undefined;
+  part?: string | null | undefined;
 }>;
 
 
@@ -271,6 +273,7 @@ export type SaveGameCardMutationVariables = Exact<{
   kind: string;
   body: string;
   approve: boolean;
+  part?: string | null | undefined;
 }>;
 
 
@@ -279,6 +282,7 @@ export type SaveGameCardMutation = { saveGameCard: { kind: string, status: strin
 export type DiscardGameCardMutationVariables = Exact<{
   id: string;
   kind: string;
+  part?: string | null | undefined;
 }>;
 
 
@@ -833,8 +837,8 @@ export const TurnDownRulebookDocument = new TypedDocumentString(`
   }
 }`) as unknown as TypedDocumentString<TurnDownRulebookMutation, TurnDownRulebookMutationVariables>;
 export const GameCardsDocument = new TypedDocumentString(`
-    query GameCards($id: String!) {
-  gameCards(id: $id) {
+    query GameCards($id: String!, $part: String) {
+  gameCards(id: $id, part: $part) {
     ...OwnerCard
   }
 }
@@ -845,8 +849,8 @@ export const GameCardsDocument = new TypedDocumentString(`
   updatedAt
 }`) as unknown as TypedDocumentString<GameCardsQuery, GameCardsQueryVariables>;
 export const GenerateGameCardsDocument = new TypedDocumentString(`
-    mutation GenerateGameCards($id: String!, $kinds: [String!]) {
-  generateGameCards(id: $id, kinds: $kinds) {
+    mutation GenerateGameCards($id: String!, $kinds: [String!], $part: String) {
+  generateGameCards(id: $id, kinds: $kinds, part: $part) {
     cards {
       ...OwnerCard
     }
@@ -866,8 +870,8 @@ export const GenerateGameCardsDocument = new TypedDocumentString(`
   updatedAt
 }`) as unknown as TypedDocumentString<GenerateGameCardsMutation, GenerateGameCardsMutationVariables>;
 export const SaveGameCardDocument = new TypedDocumentString(`
-    mutation SaveGameCard($id: String!, $kind: String!, $body: String!, $approve: Boolean!) {
-  saveGameCard(id: $id, kind: $kind, body: $body, approve: $approve) {
+    mutation SaveGameCard($id: String!, $kind: String!, $body: String!, $approve: Boolean!, $part: String) {
+  saveGameCard(id: $id, kind: $kind, body: $body, approve: $approve, part: $part) {
     ...OwnerCard
   }
 }
@@ -878,8 +882,8 @@ export const SaveGameCardDocument = new TypedDocumentString(`
   updatedAt
 }`) as unknown as TypedDocumentString<SaveGameCardMutation, SaveGameCardMutationVariables>;
 export const DiscardGameCardDocument = new TypedDocumentString(`
-    mutation DiscardGameCard($id: String!, $kind: String!) {
-  discardGameCard(id: $id, kind: $kind)
+    mutation DiscardGameCard($id: String!, $kind: String!, $part: String) {
+  discardGameCard(id: $id, kind: $kind, part: $part)
 }
     `) as unknown as TypedDocumentString<DiscardGameCardMutation, DiscardGameCardMutationVariables>;
 export const EmailedSuggestionDocument = new TypedDocumentString(`

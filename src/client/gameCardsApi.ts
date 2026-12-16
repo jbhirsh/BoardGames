@@ -41,9 +41,9 @@ const cardsOf = (list: readonly OwnerCardFragment[]): OwnerCard[] =>
       : [];
   });
 
-/** The game's saved cards, a draft or an approved one for each part it has. */
-export async function loadCards(id: string, signal?: AbortSignal): Promise<CardsResult<OwnerCard[]>> {
-  const result = await request(GameCardsDocument, { id }, signal);
+/** The saved cards of the game, or of its `part` (a sub-game or tab; '' is the game itself): a draft or an approved one for each kind. */
+export async function loadCards(id: string, part = '', signal?: AbortSignal): Promise<CardsResult<OwnerCard[]>> {
+  const result = await request(GameCardsDocument, { id, part }, signal);
   return result.ok ? { ok: true, data: cardsOf(result.data.gameCards) } : failed(result);
 }
 
@@ -56,8 +56,12 @@ export interface Generated {
 }
 
 /** Has Claude draft the game's cards from its rulebook, each part saved as a draft (an approved part is left alone). */
-export async function generateCards(id: string, kinds?: readonly CardKind[]): Promise<CardsResult<Generated>> {
-  const result = await request(GenerateGameCardsDocument, { id, kinds: kinds ? [...kinds] : null });
+export async function generateCards(
+  id: string,
+  kinds?: readonly CardKind[],
+  part = '',
+): Promise<CardsResult<Generated>> {
+  const result = await request(GenerateGameCardsDocument, { id, kinds: kinds ? [...kinds] : null, part });
   if (!result.ok) return failed(result);
   const { cards, kept, notStored, unsourced } = result.data.generateGameCards;
   return { ok: true, data: { cards: cardsOf(cards), kept, notStored, unsourced } };
@@ -69,13 +73,14 @@ export async function saveCard(
   kind: CardKind,
   body: string,
   approve: boolean,
+  part = '',
 ): Promise<CardsResult<OwnerCard | null>> {
-  const result = await request(SaveGameCardDocument, { id, kind, body, approve });
+  const result = await request(SaveGameCardDocument, { id, kind, body, approve, part });
   return result.ok ? { ok: true, data: cardsOf([result.data.saveGameCard])[0] ?? null } : failed(result);
 }
 
 /** Deletes one part of the game's cards. */
-export async function discardCard(id: string, kind: CardKind): Promise<CardsResult<undefined>> {
-  const result = await request(DiscardGameCardDocument, { id, kind });
+export async function discardCard(id: string, kind: CardKind, part = ''): Promise<CardsResult<undefined>> {
+  const result = await request(DiscardGameCardDocument, { id, kind, part });
   return result.ok ? { ok: true, data: undefined } : failed(result);
 }

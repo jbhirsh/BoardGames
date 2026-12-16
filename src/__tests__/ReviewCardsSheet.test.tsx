@@ -112,12 +112,13 @@ function review(
   cards: OwnerCard[],
   unsourced: { kind: string; text: string; reason: string }[] = [],
   gameId = 'azul-test',
-  extra: { generating?: boolean; drafting?: CardKind[]; onGenerate?: (kind: string) => void } = {},
+  extra: { generating?: boolean; drafting?: CardKind[]; onGenerate?: (kind: string) => void; part?: string } = {},
 ) {
   render(
     <MemoryRouter>
       <ReviewCardsSheet
         gameId={gameId}
+        part={extra.part}
         name="Azul"
         cards={cards}
         unsourced={unsourced}
@@ -542,6 +543,15 @@ describe('a part the game already has in code', () => {
       '/score/love-letter',
     );
     expect(within(rules).getByText(/already has its Scoring Rules written in code/)).toBeInTheDocument();
+  });
+
+  it('links the live pad of a game inside a game, not the game’s own', () => {
+    const sheet = review([], [], 'card-deck', { part: 'hearts' });
+    open(sheet, 'Scoring Rules');
+    expect(within(part(sheet, 'Scoring Rules')).getByRole('link', { name: 'Open the live pad' })).toHaveAttribute(
+      'href',
+      '/score/card-deck/hearts',
+    );
   });
 
   it('leaves a part with no code and no card closed and empty', () => {
@@ -1151,7 +1161,7 @@ describe('saving and discarding hand back the parts', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Approve rules' }));
     await waitFor(() => expect(onChange).toHaveBeenCalledWith([cards[0], approved, cards[2], cards[3]]));
     expect(within(dialog).getByText('Saved. Visitors now see Scoring Rules.')).toBeVisible();
-    expect(api.saveCard).toHaveBeenCalledWith('azul-test', 'scoring', cards[1]!.body, true);
+    expect(api.saveCard).toHaveBeenCalledWith('azul-test', 'scoring', cards[1]!.body, true, '');
   });
 
   it('keeps a part whose save returned nothing as it was', async () => {
@@ -1175,7 +1185,7 @@ describe('saving and discarding hand back the parts', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Discard setup' }));
     await waitFor(() => expect(onChange).toHaveBeenCalledWith([cards[1], cards[2], cards[3]]));
     expect(within(dialog).getByText('Discarded Setup.')).toBeVisible();
-    expect(api.discardCard).toHaveBeenCalledWith('azul-test', 'setup');
+    expect(api.discardCard).toHaveBeenCalledWith('azul-test', 'setup', '');
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -1254,7 +1264,7 @@ describe('asking before an approved part is discarded', () => {
     expect(within(sheet).getByText(/Visitors stop seeing Scoring Rules as soon as it is gone/)).toBeVisible();
     expect(api.discardCard).not.toHaveBeenCalled();
     fireEvent.click(within(sheet).getByRole('button', { name: 'Discard' }));
-    await waitFor(() => expect(api.discardCard).toHaveBeenCalledWith('azul-test', 'scoring'));
+    await waitFor(() => expect(api.discardCard).toHaveBeenCalledWith('azul-test', 'scoring', ''));
   });
 
   it('asks about all of them, naming only the approved ones', () => {

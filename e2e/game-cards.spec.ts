@@ -76,7 +76,7 @@ test('Generate drafts the cards, opens the review sheet, and the row then says a
   });
   const generating = nextOperation(page, 'GenerateGameCards');
   await sheet(page).getByRole('button', { name: 'Generate setup and score' }).click();
-  expect(await generating).toEqual({ id: ID, kinds: null });
+  expect(await generating).toEqual({ id: ID, kinds: null, part: '' });
   // The drafts are the review sheet's, folded to a name and one line each.
   await expect(review(page)).toBeVisible();
   await expect(review(page).getByRole('button', { name: /^Setup/ })).toContainText('Draft: 3 steps');
@@ -216,7 +216,7 @@ test('Discard drops one part, and Discard all the rest, which closes the sheet t
     .click();
   const discarding = nextOperation(page, 'DiscardGameCard');
   await review(page).getByRole('button', { name: 'Discard setup' }).click();
-  expect(await discarding).toEqual({ id: ID, kind: 'setup' });
+  expect(await discarding).toEqual({ id: ID, kind: 'setup', part: '' });
   await expect(review(page).getByRole('button', { name: /^Setup/ })).toContainText('Not written');
   await expect(review(page).getByRole('button', { name: /^Setup/ })).toBeDisabled();
 
@@ -254,7 +254,7 @@ test('approved: the row says Approved with no Generate; a missing part is asked 
   await expect(review(page).getByRole('button', { name: /^Regenerate/ })).toHaveCount(0);
   const again = nextOperation(page, 'GenerateGameCards');
   await review(page).getByRole('button', { name: 'Generate Score Calculator' }).click();
-  expect(await again).toEqual({ id: ID, kinds: ['calculator'] });
+  expect(await again).toEqual({ id: ID, kinds: ['calculator'], part: '' });
   await review(page).getByRole('button', { name: 'Close' }).click();
   await expect(sheet(page).getByText('Kept the approved setup, scoring.')).toBeVisible();
 });
@@ -282,7 +282,7 @@ test('Discard of an approved part asks first, and keeps it on No', async ({ page
     .getByRole('dialog', { name: 'Discard Setup?' })
     .getByRole('button', { name: 'Discard', exact: true })
     .click();
-  expect(await discarding).toEqual({ id: ID, kind: 'setup' });
+  expect(await discarding).toEqual({ id: ID, kind: 'setup', part: '' });
 });
 
 test('a game that needs a custom calculator shows 3 of 4 approved, and the review has the reason and Open issue', async ({
@@ -573,4 +573,34 @@ test('a hearts scoreboard keeps Love Letter’s tokens, a held box moves between
   );
   await page.goto(`/score/${QUEST}`);
   await expect(page.getByRole('textbox')).toHaveCount(3);
+});
+
+// A game inside a game keeps its own cards (#575): the card's pencil opens the cards of the page the card shows.
+test('the pencil on a deck’s card opens the cards of the game it shows, not the deck’s', async ({ page }) => {
+  await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
+  await stubOperation(page, 'PendingSuggestions', () => ({ pendingSuggestions: [] }));
+  await stubOperation(page, 'GameCards', () => ({ gameCards: [] }));
+  await page.goto('/?v=grid&q=card%20deck');
+  // Turn the card, with the arrows over its art, to Euchre.
+  await page.getByRole('button', { name: 'Next: Euchre' }).dispatchEvent('click');
+  await expect(page.getByRole('button', { name: 'Previous: Card Deck' })).toBeVisible();
+  const reading = nextOperation(page, 'GameCards');
+  await page.getByRole('button', { name: 'Edit Euchre' }).click();
+  expect(await reading).toEqual({ id: 'card-deck', part: 'euchre' });
+  await expect(page.getByRole('dialog')).toBeVisible();
+});
+
+test('the pop-up has the owner’s pencil, and a visitor sees none', async ({ page }) => {
+  await page.goto('/?v=grid');
+  await page.getByRole('img', { name: 'Azul box art' }).click();
+  const pop = page.getByRole('dialog', { name: 'About Azul' });
+  await expect(pop).toBeVisible();
+  await expect(pop.getByRole('button', { name: 'Edit Azul' })).toHaveCount(0);
+  await pop.getByRole('button', { name: 'Close' }).click();
+  await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
+  await stubOperation(page, 'PendingSuggestions', () => ({ pendingSuggestions: [] }));
+  await page.goto('/?v=grid');
+  await page.getByRole('img', { name: 'Azul box art' }).click();
+  await pop.getByRole('button', { name: 'Edit Azul' }).click();
+  await expect(page.getByRole('dialog', { name: 'Edit Azul' })).toBeVisible();
 });

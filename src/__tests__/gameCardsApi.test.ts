@@ -172,3 +172,116 @@ describe('the games answer', () => {
     });
   });
 });
+
+// A game's cards for one of its parts (#575): a sub-game or a rulebook tab, by its slug.
+const LIST_PART = `query($id: String!, $part: String) { gameCards(id: $id, part: $part) { part kind status body } }`;
+const SAVE_PART = `mutation($id: String!, $kind: String!, $body: String!, $approve: Boolean!, $part: String) {
+  saveGameCard(id: $id, kind: $kind, body: $body, approve: $approve, part: $part) { part kind status }
+}`;
+const DISCARD_PART = `mutation($id: String!, $kind: String!, $part: String) {
+  discardGameCard(id: $id, kind: $kind, part: $part)
+}`;
+const HEARTS = { id: 'card-deck', part: 'hearts' };
+
+describe('a game’s parts', () => {
+  it('keeps a card for each part and kind apart from the game’s own and from the other parts', async () => {
+    await start();
+    await asOwner(SAVE_PART, { ...HEARTS, kind: 'setup', body: json(SETUP), approve: false });
+    await asOwner(SAVE_PART, {
+      id: 'card-deck',
+      part: 'spades',
+      kind: 'setup',
+      body: json({ ...SETUP, counts: [4] }),
+      approve: false,
+    });
+    await asOwner(SAVE_PART, { id: 'card-deck', kind: 'setup', body: json({ ...SETUP, counts: [5] }), approve: false });
+    const of = async (part?: string) =>
+      (await asOwner(LIST_PART, { id: 'card-deck', part })).data as {
+        gameCards: { part: string; kind: string; body: string }[];
+      };
+    expect((await of('hearts')).gameCards).toEqual([
+      { part: 'hearts', kind: 'setup', status: 'draft', body: json(SETUP) },
+    ]);
+    expect((await of('spades')).gameCards[0]!.body).toBe(json({ ...SETUP, counts: [4] }));
+    expect((await of()).gameCards).toHaveLength(1);
+    expect((await of()).gameCards[0]).toMatchObject({ part: '', body: json({ ...SETUP, counts: [5] }) });
+  });
+
+  it('replaces only the part saved, and discards only that part', async () => {
+    await start();
+    await asOwner(SAVE_PART, { ...HEARTS, kind: 'setup', body: json(SETUP), approve: false });
+    const more = { ...SETUP, counts: [2, 3, 4] };
+    await asOwner(SAVE_PART, { ...HEARTS, kind: 'setup', body: json(more), approve: true });
+    await asOwner(SAVE_PART, { id: 'card-deck', kind: 'setup', body: json(SETUP), approve: false });
+    const gone = await asOwner(DISCARD_PART, { ...HEARTS, kind: 'setup' });
+    expect(gone.data).toEqual({ discardGameCard: true });
+    const own = await asOwner(LIST_PART, { id: 'card-deck' });
+    expect((own.data as { gameCards: unknown[] }).gameCards).toHaveLength(1);
+    const hearts = await asOwner(LIST_PART, HEARTS);
+    expect((hearts.data as { gameCards: unknown[] }).gameCards).toEqual([]);
+  });
+
+  it('refuses a part the game does not have', async () => {
+    await start();
+    const saved = await asOwner(SAVE_PART, {
+      id: 'card-deck',
+      part: 'no-such-part',
+      kind: 'setup',
+      body: json(SETUP),
+      approve: false,
+    });
+    expect(codeOf(saved)).toBe('INVALID_CARD');
+    expect(codeOf(await asOwner(LIST_PART, { id: 'card-deck', part: 'no-such-part' }))).toBe('INVALID_CARD');
+    expect(codeOf(await asOwner(DISCARD_PART, { id: 'card-deck', part: 'no-such-part', kind: 'setup' }))).toBe(
+      'INVALID_CARD',
+    );
+    // Another game's part is no part of this one.
+    expect(codeOf(await asOwner(LIST_PART, { id: 'card-deck', part: 'cities-and-knights' }))).toBe('INVALID_CARD');
+  });
+
+  it('refuses to approve a part written in code, under its own key, and approves one that is not', async () => {
+    await start();
+    const inCode = await asOwner(SAVE_PART, {
+      id: 'catan',
+      part: 'cities-and-knights',
+      kind: 'setup',
+      body: json(SETUP),
+      approve: true,
+    });
+    expect(codeOf(inCode)).toBe('CODE_CARD');
+    const free = await asOwner(SAVE_PART, {
+      id: 'catan',
+      part: '5-6-player-extension',
+      kind: 'scoring',
+      body: json(SCORING),
+      approve: true,
+    });
+    expect(free.errors).toEqual([]);
+    // The game's own setup is written in code too, a different key from its tab's.
+    expect(codeOf(await asOwner(SAVE_PART, { id: 'catan', kind: 'setup', body: json(SETUP), approve: true }))).toBe(
+      'CODE_CARD',
+    );
+  });
+
+  it('answers an approved part’s card to everyone under the game, a dot and the part', async () => {
+    await start();
+    await asOwner(SAVE_PART, { ...HEARTS, kind: 'setup', body: json(SETUP), approve: true });
+    await asOwner(SAVE_PART, { id: 'card-deck', kind: 'setup', body: json(SETUP), approve: true });
+    const res = await api.run(`query { games { cards { gameId kind } } }`, {});
+    expect(res.errors).toEqual([]);
+    const ids = (res.data as { games: { cards: { gameId: string }[] } }).games.cards.map((c) => c.gameId).toSorted();
+    expect(ids).toEqual(['card-deck', 'card-deck.hearts']);
+  });
+
+  it('keeps a part’s pick link, and refuses a segment that is neither text, a number nor a pick', async () => {
+    await start();
+    const withPick = { ...SETUP, lines: [{ ...SETUP.lines[0]!, text: [{ pick: 'Pick a player' }, ' to go first.'] }] };
+    expect(
+      (await asOwner(SAVE_PART, { ...HEARTS, kind: 'setup', body: json(withPick), approve: false })).errors,
+    ).toEqual([]);
+    const bad = { ...SETUP, lines: [{ ...SETUP.lines[0]!, text: [{ other: 'x' }] }] };
+    expect(codeOf(await asOwner(SAVE_PART, { ...HEARTS, kind: 'setup', body: json(bad), approve: false }))).toBe(
+      'INVALID_CARD',
+    );
+  });
+});
