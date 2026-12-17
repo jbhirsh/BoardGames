@@ -4,7 +4,7 @@ import seed from '../../test-fixtures/game-room.fixture.json';
 import type { CollectionGame } from '../../api/_db/collectionRules';
 import { eq } from 'drizzle-orm';
 import { gameCards, games, rulebookText } from '../../api/_db/schema';
-import type { DraftKind } from '../../api/_lib/cardDraft';
+import type { AskBacks, DraftKind } from '../../api/_lib/cardDraft';
 import type { DraftReply, WriteUpSource } from '../../api/_lib/writeUp';
 import { OWNER_COOKIE, testApi, type TestApi } from './helpers/api';
 import { importCollection } from './helpers/importCollection';
@@ -97,8 +97,12 @@ afterEach(async () => {
   await api.close();
 });
 
-async function start(draftCards = vi.fn<Ask>(async () => reply(ANSWER)), text: string | null = BOOK) {
-  api = testApi((base) => ({ writeUp: { ...base.writeUp, draftCards } }));
+async function start(
+  draftCards = vi.fn<Ask>(async () => reply(ANSWER)),
+  text: string | null = BOOK,
+  draftBacks?: AskBacks,
+) {
+  api = testApi((base) => ({ writeUp: { ...base.writeUp, draftCards, draftBacks } }));
   const db = await api.db();
   await importCollection(db, COLLECTION);
   await seedRows(db, { gameRows: [curated()] });
@@ -158,6 +162,27 @@ describe('generateGameCards', () => {
     expect(await rows()).toHaveLength(4);
   });
 
+  it('leaves out a line whose quote backs nothing it says when the API has the pass, listing it', async () => {
+    const draftBacks = vi.fn<AskBacks>(async () => ({
+      text: JSON.stringify({ items: [{ id: 'howto:h1', backs: '' }] }),
+      stop: 'end_turn',
+      refusal: null,
+    }));
+    await start(undefined, BOOK, draftBacks);
+    const res = await asOwner({ id: 'azul' });
+    expect(res.errors).toEqual([]);
+    expect(draftBacks).toHaveBeenCalledTimes(1);
+    const out = (
+      res.data as { generateGameCards: { cards: { kind: string }[]; unsourced: unknown[]; notStored: string[] } }
+    ).generateGameCards;
+    expect(out.cards.map((c) => c.kind).sort()).toEqual(['calculator', 'scoring', 'setup']);
+    expect(out.notStored).toEqual(['howto']);
+    expect(out.unsourced).toEqual(
+      containing([
+        { kind: 'howto', text: 'Reach 30 points first.', reason: 'its quote does not state anything the line says' },
+      ]),
+    );
+  });
   it('asks only for the kinds named, each once and in the parts’ order, and saves only those', async () => {
     const draftCards = await start();
     const res = await asOwner({ id: 'azul', kinds: ['scoring', 'scoring'] });

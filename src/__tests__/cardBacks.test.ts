@@ -1,0 +1,408 @@
+// @vitest-environment node
+import type Anthropic from '@anthropic-ai/sdk';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  BACKS_SCHEMA,
+  BACKS_TIMEOUT_MS,
+  claimsOf,
+  keepBacked,
+  PLAIN_POINT_KIND,
+  requestBacks,
+  unbackedIn,
+  UNBACKED,
+  type Claim,
+} from '../../api/_lib/cardBacks';
+import { cardsFrom, type AskBacks, type AskCards, type DraftKind } from '../../api/_lib/cardDraft';
+import type { DraftReply, WriteUpSource } from '../../api/_lib/writeUp';
+
+// The pass that asks which part of a line its quote backs (api/_lib/cardBacks.ts), over a fake model.
+
+const BOOK = [
+  '[Page 1]',
+  'Each player takes a board and 5 tiles.',
+  'The youngest player goes first, then play passes left.',
+  'Keep your tiles hidden from the other players.',
+  '[Page 2]',
+  'You score 1 point for every 3 coins you keep and 2 points for each building you built.',
+  'The game ends when a player has 30 points; the player with the most points wins.',
+  'Each team turn lasts 60 seconds and a card guessed is worth 1 point.',
+].join('\n');
+const SRC: WriteUpSource = { name: 'Azul', players: '2–4', dur: null, description: 'Tiles.', rulebooks: [BOOK] };
+const at = (page: number, quote: string) => ({ book: 1, page, quote });
+const Q_SETUP = 'Each player takes a board and 5 tiles.';
+const Q_FIRST = 'The youngest player goes first, then play passes left.';
+const Q_HIDDEN = 'Keep your tiles hidden from the other players.';
+const Q_COINS = 'You score 1 point for every 3 coins you keep and 2 points for each building you built.';
+const Q_END = 'The game ends when a player has 30 points; the player with the most points wins.';
+const Q_TEAM = 'Each team turn lasts 60 seconds and a card guessed is worth 1 point.';
+
+const ANSWER = {
+  setup: {
+    counts: [2, 3, 4],
+    lines: [
+      { text: 'Deal the {5} pieces.', counts: null, level: 'new', starts: false, ...at(1, Q_SETUP) },
+      { text: 'Pick a starter.', counts: null, level: null, starts: true, ...at(1, Q_FIRST) },
+      { text: 'Hide the tokens.', counts: null, level: null, starts: false, ...at(1, Q_HIDDEN) },
+    ],
+  },
+  scoring: {
+    rules: [
+      { text: 'Earn rewards.', counts: null, end: false, ...at(2, Q_COINS) },
+      { text: 'Stop playing.', counts: null, end: true, ...at(2, Q_END) },
+    ],
+  },
+  howto: { lines: [{ section: 'goal', text: 'Be quickest.', counts: null, level: null, ...at(2, Q_END) }] },
+  calculator: {
+    type: 'scoreboard',
+    why: '',
+    reason: '',
+    target: 30,
+    rounds: null,
+    turnSeconds: null,
+    direction: 'high',
+    start: 0,
+    negatives: false,
+    categories: [],
+    source: at(2, Q_END),
+  },
+};
+
+const asks: AskCards = async (_src, kinds) => ({
+  text: JSON.stringify(Object.fromEntries(kinds.map((k) => [k, ANSWER[k]]))),
+  stop: 'end_turn',
+  refusal: null,
+});
+const said = (...items: [string, string][]): DraftReply => ({
+  text: JSON.stringify({ items: items.map(([id, backs]) => ({ id, backs })) }),
+  stop: 'end_turn',
+  refusal: null,
+});
+const draft = (askBacks: AskBacks, kinds: DraftKind[] = ['setup', 'scoring', 'howto', 'calculator'], answer = asks) =>
+  cardsFrom(answer, SRC, kinds, { askBacks });
+
+describe('claimsOf', () => {
+  it('lists every cited line with its part, id, plain words and quote', async () => {
+    const claims = claimsOf((await cardsFrom(asks, SRC, ['setup', 'scoring', 'howto', 'calculator'])).cards);
+    expect(claims.map((c) => [c.kind, c.id])).toEqual([
+      ['setup', 'setup:s1'],
+      ['setup', 'setup:s2'],
+      ['setup', 'setup:s3'],
+      ['scoring', 'scoring:r1'],
+      ['scoring', 'scoring:r2'],
+      ['howto', 'howto:h1'],
+    ]);
+    expect(claims[0]).toEqual({
+      kind: 'setup',
+      id: 'setup:s1',
+      text: 'Deal the 5 pieces.',
+      quote: Q_SETUP,
+    });
+  });
+  it('lists a score sheet’s categories, a team game’s kinds and a hands calculator’s rules', async () => {
+    const sheet = await cardsFrom(
+      async () => ({
+        text: JSON.stringify({
+          calculator: {
+            ...ANSWER.calculator,
+            type: 'sheet',
+            source: null,
+            categories: [
+              { label: 'Gems', count: 3, points: 1, ...at(2, Q_COINS) },
+              { label: 'Tokens', count: null, points: null, held: 2, ...at(2, Q_COINS) },
+              { label: 'Notes', count: null, points: null, ...at(2, Q_COINS) },
+            ],
+          },
+        }),
+        stop: 'end_turn',
+        refusal: null,
+      }),
+      SRC,
+      ['calculator'],
+    );
+    expect(claimsOf(sheet.cards).map((c) => [c.id, c.text])).toEqual([
+      ['calc:c1', 'Gems: 3 for 1 points'],
+      ['calc:c2', 'Tokens: held 2'],
+      ['calc:c3', 'Notes: typed in'],
+    ]);
+    const teams = await cardsFrom(
+      async () => ({
+        text: JSON.stringify({
+          calculator: {
+            ...ANSWER.calculator,
+            type: 'teams',
+            turnSeconds: 60,
+            extraJson: JSON.stringify({
+              pointKinds: [{ label: 'Winning', note: 'extra bonus', points: 1, to: 'self', ...at(2, Q_TEAM) }],
+              bands: [{ from: 60, name: 'Great' }],
+            }),
+            target: null,
+            source: at(2, Q_TEAM),
+          },
+        }),
+        stop: 'end_turn',
+        refusal: null,
+      }),
+      SRC,
+      ['calculator'],
+    );
+    expect(claimsOf(teams.cards).map((c) => [c.id, c.text])).toEqual([['calc:k1', 'Winning: extra bonus']]);
+  });
+  it('lists nothing for a none or needs-custom calculator, whose source is a bonus', async () => {
+    const out = await cardsFrom(
+      async () => ({
+        text: JSON.stringify({ calculator: { ...ANSWER.calculator, type: 'none', why: 'A party game.' } }),
+        stop: 'end_turn',
+        refusal: null,
+      }),
+      SRC,
+      ['calculator'],
+    );
+    expect(claimsOf(out.cards)).toEqual([]);
+  });
+});
+
+describe('unbackedIn', () => {
+  const claims: Claim[] = [
+    { kind: 'setup', id: 'setup:s1', text: 'a', quote: 'q' },
+    { kind: 'setup', id: 'setup:s2', text: 'b', quote: 'q' },
+  ];
+  it('names the ids that back nothing, blank or just spaces, and only those it was asked about', () => {
+    expect(unbackedIn(said(['setup:s1', ''], ['setup:s2', ' '], ['setup:s9', '']), claims)).toEqual(
+      new Set(['setup:s1', 'setup:s2']),
+    );
+    expect(unbackedIn(said(['setup:s1', '5 tiles'], ['setup:s2', 'x']), claims)).toEqual(new Set());
+  });
+  it('keeps a line that is mostly its quote’s own words, whatever the answer said', () => {
+    const echo: Claim[] = [
+      {
+        kind: 'setup',
+        id: 'setup:s1',
+        text: 'Seat each player where they cannot see their hands.',
+        quote: 'Each player is seated in a position where they cannot see the hands of others.',
+      },
+      { kind: 'setup', id: 'setup:s2', text: 'Seat each player where they cannot see.', quote: 'Draw two cards.' },
+      { kind: 'setup', id: 'setup:s3', text: '5 3 1', quote: 'Draw two cards.' },
+    ];
+    expect(unbackedIn(said(['setup:s1', ''], ['setup:s2', ''], ['setup:s3', '']), echo)).toEqual(
+      new Set(['setup:s2', 'setup:s3']),
+    );
+  });
+  it('counts a line as its quote’s echo at three words in five, and not at two', () => {
+    const claim = (text: string): Claim[] => [
+      { kind: 'setup', id: 'setup:s1', text, quote: 'Draw seven fresh cards.' },
+    ];
+    expect(unbackedIn(said(['setup:s1', '']), claim('Draw seven fresh tiles quickly.'))).toEqual(new Set());
+    expect(unbackedIn(said(['setup:s1', '']), claim('Draw seven wooden tiles quickly.'))).toEqual(
+      new Set(['setup:s1']),
+    );
+  });
+  it('takes a plural, “-ed” and “-ing” off a word before it compares', () => {
+    const claim = (text: string, quote: string): Claim[] => [{ kind: 'setup', id: 'setup:s1', text, quote }];
+    expect(unbackedIn(said(['setup:s1', '']), claim('Count tests.', 'Count test.'))).toEqual(new Set());
+    expect(unbackedIn(said(['setup:s1', '']), claim('Counting tests.', 'Count test.'))).toEqual(new Set());
+    expect(unbackedIn(said(['setup:s1', '']), claim('Counted tests.', 'Count test.'))).toEqual(new Set());
+  });
+  it('throws for text that is not JSON, and names none for one that is not the items', () => {
+    expect(() => unbackedIn({ text: 'nope', stop: 'end_turn', refusal: null }, claims)).toThrow(SyntaxError);
+  });
+  it('names none for an answer that is cut off, not JSON, or not the items', () => {
+    expect(unbackedIn({ ...said(['setup:s1', '']), stop: 'max_tokens' }, claims)).toEqual(new Set());
+    expect(unbackedIn({ text: '{"items":[{"id":1}]}', stop: 'end_turn', refusal: null }, claims)).toEqual(new Set());
+  });
+});
+
+describe('cardsFrom with the pass', () => {
+  it('leaves out a line whose quote backs nothing, renumbers the rest and lists it', async () => {
+    const askBacks = vi.fn(async (): Promise<DraftReply> =>
+      said(['setup:s3', ''], ['setup:s1', 'a board and 5 tiles']),
+    );
+    const out = await draft(askBacks);
+    expect(askBacks).toHaveBeenCalledTimes(1);
+    expect(askBacks).toHaveBeenCalledWith(expect.any(Array), BACKS_TIMEOUT_MS);
+    expect(out.cards.setup?.lines.map((l) => l.id)).toEqual(['s1', 's2']);
+    expect(out.cards.scoring?.rules.map((r) => r.id)).toEqual(['r1', 'r2']);
+    expect(out.cards.howto?.lines.map((l) => l.id)).toEqual(['h1']);
+    expect(out.unsourced).toEqual([{ kind: 'setup', text: 'Hide the tokens.', reason: UNBACKED }]);
+    expect(out.missing).toEqual([]);
+  });
+  it('recomputes whether the setup card has levels when the only leveled line goes', async () => {
+    const out = await draft(async () => said(['setup:s1', '']));
+    expect(out.cards.setup?.levels).toBe(false);
+    expect(await draft(async () => said(['setup:s2', ''])).then((o) => o.cards.setup?.levels)).toBe(true);
+  });
+  it('drops the setup card when every line goes, as missing', async () => {
+    const out = await draft(async () => said(['setup:s1', ''], ['setup:s2', ''], ['setup:s3', '']));
+    expect(out.cards.setup).toBeUndefined();
+    expect(out.missing).toEqual(['setup']);
+    expect(out.cards.scoring?.rules).toHaveLength(2);
+    expect(out.cards.howto?.lines).toHaveLength(1);
+  });
+  it('keeps a none calculator whatever else is dropped', async () => {
+    const none = async (kinds: readonly DraftKind[]): Promise<DraftReply> => ({
+      text: JSON.stringify({
+        ...Object.fromEntries(kinds.filter((k) => k !== 'calculator').map((k) => [k, ANSWER[k]])),
+        calculator: { ...ANSWER.calculator, type: 'none', why: 'A party game.' },
+      }),
+      stop: 'end_turn',
+      refusal: null,
+    });
+    const out = await draft(
+      async () => said(['setup:s1', '']),
+      ['setup', 'calculator'],
+      async (_s, kinds) => none(kinds),
+    );
+    expect(out.cards.calculator).toMatchObject({ type: 'none', why: 'A party game.' });
+    expect(out.cards.setup?.lines).toHaveLength(2);
+  });
+  it('drops a part left with no line, as missing', async () => {
+    const out = await draft(async () => said(['scoring:r1', ''], ['scoring:r2', ''], ['howto:h1', '']));
+    expect(out.cards.scoring).toBeUndefined();
+    expect(out.cards.howto).toBeUndefined();
+    expect(out.cards.setup).toBeDefined();
+    expect(out.missing).toEqual(['scoring', 'howto']);
+    expect(out.unsourced.map((u) => u.kind)).toEqual(['scoring', 'scoring', 'howto']);
+  });
+  it('does not ask about a scoreboard’s one source, which is cited for its figures', async () => {
+    const out = await draft(async () => said(['calc', '']), ['calculator']);
+    expect(out.cards.calculator).toMatchObject({ type: 'scoreboard', target: 30 });
+    expect(out.unsourced).toEqual([]);
+  });
+  it('keeps the draft untouched when every line is backed, an id is left out, or nothing can be read', async () => {
+    const plain = await cardsFrom(asks, SRC, ['setup', 'scoring', 'howto', 'calculator']);
+    expect(await draft(async () => said())).toEqual(plain);
+    expect(await draft(async () => said(['setup:s1', 'a board']))).toEqual(plain);
+    expect(await draft(async () => ({ text: 'x', stop: 'end_turn', refusal: null }))).toEqual(plain);
+    expect(
+      await draft(async () => {
+        throw new Error('overloaded');
+      }),
+    ).toEqual(plain);
+  });
+  it('does not ask when no line is cited, and does not run without the seam', async () => {
+    const askBacks = vi.fn(async (): Promise<DraftReply> => said());
+    const none = await cardsFrom(
+      async () => ({ text: JSON.stringify({ setup: { counts: [2], lines: [] } }), stop: 'end_turn', refusal: null }),
+      SRC,
+      ['setup'],
+      { askBacks },
+    );
+    expect(none.missing).toEqual(['setup']);
+    expect(askBacks).not.toHaveBeenCalled();
+    await expect(cardsFrom(asks, SRC, ['setup'], {})).resolves.toHaveProperty('cards.setup');
+  });
+  it('keeps a score sheet’s other categories and drops the sheet when none is left', async () => {
+    const two = async (): Promise<DraftReply> => ({
+      text: JSON.stringify({
+        calculator: {
+          ...ANSWER.calculator,
+          type: 'sheet',
+          source: null,
+          categories: [
+            { label: 'Gems', count: 3, points: 1, ...at(2, Q_COINS) },
+            { label: 'Notes', count: null, points: null, ...at(2, Q_COINS) },
+          ],
+        },
+      }),
+      stop: 'end_turn',
+      refusal: null,
+    });
+    const some = await draft(async () => said(['calc:c1', '']), ['calculator'], two);
+    expect(some.cards.calculator).toMatchObject({ categories: [{ id: 'c1', label: 'Notes' }] });
+    const none = await draft(async () => said(['calc:c1', ''], ['calc:c2', '']), ['calculator'], two);
+    expect(none.cards.calculator).toBeUndefined();
+    expect(none.missing).toEqual(['calculator']);
+  });
+  it('leaves a team game its plain kind when every kind it cited is dropped, and keeps one it is not dropped from', async () => {
+    const team = (extra: object) => async (): Promise<DraftReply> => ({
+      text: JSON.stringify({
+        calculator: {
+          ...ANSWER.calculator,
+          type: 'teams',
+          turnSeconds: 60,
+          target: null,
+          extraJson: JSON.stringify(extra),
+          source: at(2, Q_TEAM),
+        },
+      }),
+      stop: 'end_turn',
+      refusal: null,
+    });
+    const kinds = { pointKinds: [{ label: 'Winning', note: 'extra bonus', points: 1, to: 'self', ...at(2, Q_TEAM) }] };
+    const out = await draft(async () => said(['calc:k1', '']), ['calculator'], team(kinds));
+    expect(out.cards.calculator).toMatchObject({ type: 'teams', kinds: [PLAIN_POINT_KIND] });
+    const two = {
+      pointKinds: [
+        ...kinds.pointKinds,
+        { label: 'Losing', note: 'a penalty', points: 1, to: 'minus', ...at(2, Q_TEAM) },
+      ],
+    };
+    const some = await draft(async () => said(['calc:k1', '']), ['calculator'], team(two));
+    expect(some.cards.calculator).toMatchObject({ kinds: [{ label: 'Losing' }] });
+    expect((some.cards.calculator as { kinds: unknown[] }).kinds).toHaveLength(1);
+    const plainOnly = await draft(async () => said(), ['calculator'], team({}));
+    expect(claimsOf(plainOnly.cards)).toEqual([]);
+    const kept = await draft(async () => said(['calc:k1', 'a card guessed']), ['calculator'], team(kinds));
+    expect(kept.cards.calculator).toMatchObject({ kinds: [{ label: 'Winning' }] });
+  });
+});
+
+describe('keepBacked', () => {
+  it('leaves a hands calculator’s rules alone, and nothing to keep leaves nothing', async () => {
+    const hands = async (): Promise<DraftReply> => ({
+      text: JSON.stringify({
+        calculator: {
+          ...ANSWER.calculator,
+          type: 'hands',
+          extraJson: JSON.stringify({
+            handSides: ['North', 'South'],
+            handRules: ['a', 'b'].map((id) => ({
+              id,
+              for: 'hand',
+              whenJson: '[]',
+              giveJson: '[]',
+              countersJson: '[]',
+              ...at(2, Q_COINS),
+            })),
+          }),
+          source: at(2, Q_END),
+        },
+      }),
+      stop: 'end_turn',
+      refusal: null,
+    });
+    const out = await draft(async () => said(['calc:a', '']), ['calculator'], hands);
+    expect(out.cards.calculator).toMatchObject({ rules: [{ id: 'a' }, { id: 'b' }] });
+    expect(claimsOf(out.cards)).toEqual([]);
+    expect(keepBacked({}, new Set(), [])).toEqual({ cards: {}, dropped: [], missing: [] });
+  });
+});
+
+describe('requestBacks', () => {
+  const claims: Claim[] = [{ kind: 'setup', id: 'setup:s1', text: 'Deal 5 tiles.', quote: Q_SETUP }];
+  const clientOf = (create: ReturnType<typeof vi.fn>) => ({ messages: { create } }) as unknown as Anthropic;
+  it('asks Haiku at low effort, with only the id, line and quote of each claim', async () => {
+    const create = vi.fn(async () => ({
+      content: [{ type: 'text', text: '{"items":[]}' }],
+      stop_reason: 'end_turn',
+      stop_details: null,
+    }));
+    const reply = await requestBacks(clientOf(create), claims, { timeoutMs: 12_345.9 });
+    expect(reply).toEqual({ text: '{"items":[]}', stop: 'end_turn', refusal: null });
+    const [body, options] = create.mock.calls[0] as unknown as [Record<string, unknown>, { timeout: number }];
+    expect(options).toEqual({ timeout: 12_345 });
+    expect(body).toMatchObject({
+      model: 'claude-haiku-5-5',
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: BACKS_SCHEMA } },
+      messages: [
+        { role: 'user', content: JSON.stringify([{ id: 'setup:s1', text: 'Deal 5 tiles.', quote: Q_SETUP }]) },
+      ],
+    });
+    expect(String(body.system)).toContain('empty string');
+    expect(body.thinking).toEqual({ type: 'disabled' });
+  });
+  it('sends with a whole millisecond left', async () => {
+    const create = vi.fn(async () => ({ content: [], stop_reason: 'end_turn', stop_details: null }));
+    await requestBacks(clientOf(create), claims, { timeoutMs: 1 });
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+});

@@ -13,6 +13,7 @@ import { database } from './_db/client.js';
 import { rulesTextReader } from './_db/rulesText.js';
 import { assembleRulesText, loadClaude, streamRulesAnswer } from './_lib/rulesAssistant.js';
 import { requestCards } from './_lib/cardDraft.js';
+import { requestBacks } from './_lib/cardBacks.js';
 import { requestDraft } from './_lib/writeUp.js';
 import { fillInWork } from './_fillInServer.js';
 import { realAwardSearch } from './_lib/awardSearch.js';
@@ -261,6 +262,11 @@ function buildDeps(): ApiDeps {
       draftCards: async (source, kinds, timeoutMs) => {
         const client = await claudeClient();
         return phase('claude.cards', () => requestCards(client, source, kinds, { timeoutMs }));
+      },
+      // cardDraft.ts keeps the draft as it is when this fails.
+      draftBacks: async (claims, timeoutMs) => {
+        const client = await claudeClient();
+        return phase('claude.card-quotes', () => requestBacks(client, claims, { timeoutMs }));
       },
     },
     awards: {

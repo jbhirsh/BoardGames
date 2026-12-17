@@ -20,8 +20,8 @@ const BOOK = [
   'The game is played to 10 points with 3 or 4 players, and to 8 points with 5 or 6 players.',
   'Each token you hold at the end of the game is worth 1 point.',
   'A team scores 1 point for each card guessed and loses 1 point for each card it skips.',
-  'Each team takes 3 turns in the first round and the first team to reach 30 points wins.',
-  'Each player takes one card from every category and the first to hold one of each wins.',
+  'Each team takes 3 turns of 60 seconds in the first round and the first team to reach 30 points wins; 20 is great, 1 is poor, 2 is fair, 5 is low, 6 is odd and 100000 is the limit.',
+  'Each player takes one card from every category and the first to hold one of each wins, for 1 to 20 players or 3 to 8 or 4.',
   'The side that took the bid scores 1 point for each trick it takes above six.',
   'A side that does not take enough tricks scores nothing and the other side scores 2 points.',
 ].join('\n');
@@ -30,8 +30,10 @@ const at = (quote: string) => ({ book: 1, page: 1, quote });
 const Q_TARGET = 'The game is played to 10 points with 3 or 4 players, and to 8 points with 5 or 6 players.';
 const Q_TOKEN = 'Each token you hold at the end of the game is worth 1 point.';
 const Q_GUESS = 'A team scores 1 point for each card guessed and loses 1 point for each card it skips.';
-const Q_TURNS = 'Each team takes 3 turns in the first round and the first team to reach 30 points wins.';
-const Q_CATS = 'Each player takes one card from every category and the first to hold one of each wins.';
+const Q_TURNS =
+  'Each team takes 3 turns of 60 seconds in the first round and the first team to reach 30 points wins; 20 is great, 1 is poor, 2 is fair, 5 is low, 6 is odd and 100000 is the limit.';
+const Q_CATS =
+  'Each player takes one card from every category and the first to hold one of each wins, for 1 to 20 players or 3 to 8 or 4.';
 const Q_BID = 'The side that took the bid scores 1 point for each trick it takes above six.';
 const Q_FAIL = 'A side that does not take enough tricks scores nothing and the other side scores 2 points.';
 
@@ -248,7 +250,7 @@ describe('the hands calculator', () => {
       }),
     ],
     handCounters: [],
-    target: 500,
+    target: 6,
     source: at(Q_BID),
     ...over,
   });
@@ -258,7 +260,7 @@ describe('the hands calculator', () => {
       type: 'hands',
       sides: ['North', 'South'],
       seats: null,
-      target: 500,
+      target: 6,
       direction: 'high',
       counters: [],
     });
@@ -417,6 +419,7 @@ describe('a field of the extras text that is null', () => {
         calculator: {
           ...BASE,
           type: 'teams',
+          target: 30,
           extraJson: JSON.stringify({ unit: null, turns: null, turnsLabel: null, teamNames: null }),
           source: at(Q_TURNS),
         },
@@ -463,7 +466,7 @@ describe('the fields an answer leaves out', () => {
   it('are not taken from an extras text that is not an object, or is not text', () => {
     for (const extraJson of ['null', '[1]', '5', 'nope', 7]) {
       const parsed = parseCards(
-        JSON.stringify({ calculator: { ...BASE, type: 'teams', extraJson, source: at(Q_TURNS) } }),
+        JSON.stringify({ calculator: { ...BASE, type: 'teams', target: 30, extraJson, source: at(Q_TURNS) } }),
         ['calculator'],
       );
       if ('refused' in parsed) throw new Error(parsed.refused);
@@ -476,6 +479,8 @@ describe('a scoreboard’s counts at their edges', () => {
   it('keeps the fewest and the most players, and a target of one or the greatest', () => {
     expect(
       card({
+        target: 1,
+        source: at(Q_TURNS),
         targetByCount: [
           { players: 1, target: 1 },
           { players: 20, target: 100000 },
@@ -497,7 +502,7 @@ describe('a score sheet’s rates', () => {
     count: 2,
     points: 1,
     held: null,
-    ...at(Q_TOKEN),
+    ...at(Q_TURNS),
     ...over,
   });
   const sheet = (over: Record<string, unknown>) => run({ type: 'sheet', source: null, categories: [rated(over)] });
@@ -646,7 +651,7 @@ describe('the hands calculator at its edges', () => {
     handInputs: [input()],
     handRules: [rule()],
     handCounters: [],
-    target: 500,
+    target: 6,
     source: at(Q_BID),
     ...over,
   });

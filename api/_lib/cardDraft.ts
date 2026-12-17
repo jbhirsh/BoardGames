@@ -32,6 +32,8 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import { isSpentLimit, onceMore } from './claude.ts';
+import { BACKS_TIMEOUT_MS, claimsOf, keepBacked, PLAIN_POINT_KIND, unbackedIn, type Claim } from './cardBacks.ts';
+import { figuresOfText, missingFigure } from './cardNumbers.ts';
 import { textProblem, TIMEOUT_ERROR } from './cardText.ts';
 import {
   isTimedOut,
@@ -42,10 +44,27 @@ import {
   type WriteUpSource,
 } from './writeUp.ts';
 import { DraftRefused } from './writeUpRun.ts';
-
-/** The parts of a game's card, as `game_cards.kind` names them (a test holds the two equal). */
-export const DRAFT_KINDS = ['setup', 'scoring', 'calculator', 'howto'] as const;
-export type DraftKind = (typeof DRAFT_KINDS)[number];
+import {
+  DRAFT_KINDS,
+  HOWTO_SECTIONS,
+  type CalculatorBody,
+  type CategoryCard,
+  type Drafted,
+  type DraftKind,
+  type Dropped,
+  type HandRuleCard,
+  type HowtoCardBody,
+  type HowtoLineCard,
+  type SetupText,
+  type PlainPointKind,
+  type PointKindCard,
+  type RuleCard,
+  type ScoringCardBody,
+  type SetupCardBody,
+  type SetupLineCard,
+  type Source,
+} from './cardBodies.ts';
+export { DRAFT_KINDS, type CalculatorBody, type Drafted, type DraftKind, type Dropped, type SetupText };
 
 /** How long one request may take, retry included: inside the function's 60 s, as a write-up's. */
 const CARD_TIMEOUT_MS = WRITE_UP_TIMEOUT_MS;
@@ -92,183 +111,6 @@ const inRange = (n: number, min: number) => n >= min && n <= CARD_BOUNDS.intMax;
 /** Why `n` is out of range, saying which end it passes: `low` for below the least, or "more than" the greatest. */
 const rangeProblem = (n: number, min: number, low: string, high: string): string | null =>
   inRange(n, min) ? null : n < min ? low : `${high} more than ${CARD_BOUNDS.intMax}`;
-
-// ---------------------------------------------------------------------------
-// The cards as they are stored.
-
-/** Where in the rulebooks a line comes from: the book (1 is the game's own), the page and the words. */
-export interface Source {
-  book: number;
-  page: number;
-  quote: string;
-}
-
-/** A setup line's words: plain text, or a number that changes with the count (drawn in blue). */
-export type SetupText = (string | { n: string })[];
-
-interface SetupLineCard extends Source {
-  id: string;
-  text: SetupText;
-  /** The player counts the line is for; null for every count. */
-  counts: number[] | null;
-  /** New players or Experienced; null for both. */
-  level: 'new' | 'experienced' | null;
-  /** The line that names who starts (the rulebook says), which carries its page chip; no line has it when the rulebook doesn't say. */
-  starts: boolean;
-}
-
-interface SetupCardBody {
-  counts: number[];
-  /** Whether any line is for one level only (the card has a New players / Experienced choice). */
-  levels: boolean;
-  lines: SetupLineCard[];
-}
-
-/**
- * A scoring rule; `text` marks a number in blue with `**n**` only in a rule
- * that is for some player counts (`counts`, null for every count), the number
- * the player picker changes. `end` is the line that says when the game ends.
- */
-interface RuleCard extends Source {
-  id: string;
-  text: string;
-  counts: number[] | null;
-  end: boolean;
-}
-
-interface ScoringCardBody {
-  rules: RuleCard[];
-}
-
-/** A category of a score sheet; `rate` (count × points) when every `count` of it scores `points`, else a number the player types. */
-interface CategoryCard extends Source {
-  id: string;
-  label: string;
-  rate: { count: number; points: number } | null;
-  /** A box the player counts held (tokens, say), instead of a rate; null for a rate or a typed number. */
-  held: number | null;
-}
-
-/** The one kind of point a team turn brings when the rulebook names no kinds: no source. */
-interface PlainPointKind {
-  id: string;
-  label: string;
-  note: string;
-  points: number;
-  to: 'self';
-  book: null;
-  page: null;
-  quote: null;
-}
-
-/** A kind of point a team game's turn brings, cited from the rulebook. */
-interface PointKindCard extends Source {
-  id: string;
-  label: string;
-  note: string;
-  points: number;
-  to: 'self' | 'other' | 'minus';
-}
-
-/** A hand rule or counter of a `hands` calculator, as the page reads it (its value and condition trees as Claude wrote them in JSON). */
-interface HandRuleCard extends Source {
-  id: string;
-  for: 'hand' | 'seat' | 'side';
-  when: unknown[];
-  give: unknown[];
-  counters: unknown[];
-}
-
-type CalculatorBody =
-  | {
-      type: 'scoreboard';
-      /** The score that ends the game (or wins it), null for none. */
-      target: number | null;
-      /** A fixed number of rounds, null for none. */
-      rounds: number | null;
-      /** high: the highest total wins; low: the lowest. */
-      direction: 'high' | 'low';
-      start: number;
-      negatives: boolean;
-      /** The target for each player count, when the rulebook gives one for some counts; null for one target. */
-      targetByCount: { players: number; target: number }[] | null;
-      /** Generate never drafts the heart look: the owner sets it. */
-      tokens: null;
-      source: Source;
-    }
-  | { type: 'sheet'; direction: 'high' | 'low'; categories: CategoryCard[] }
-  | {
-      type: 'teams';
-      target: number | null;
-      turnSeconds: number | null;
-      /** What is counted: points, or cards. */
-      unit: 'points' | 'cards';
-      turns: number;
-      turnsLabel: string;
-      kinds: (PointKindCard | PlainPointKind)[];
-      names: [string, string] | null;
-      bands: { from: number; name: string }[] | null;
-      /** Generate never drafts a two-player way to play: the owner adds it. */
-      twoPlayer: null;
-      source: Source;
-    }
-  | { type: 'categories'; categories: string[]; minPlayers: number; maxPlayers: number; source: Source }
-  | {
-      type: 'hands';
-      sides: [string, string];
-      seats: [number[], number[]] | null;
-      inputs: {
-        id: string;
-        kind: 'pick' | 'number' | 'tick';
-        label: string;
-        per: 'hand' | 'seat';
-        min: number;
-        max: number;
-      }[];
-      rules: HandRuleCard[];
-      counters: { id: string; label: string; at: number; points: number }[];
-      target: number | null;
-      rounds: number | null;
-      direction: 'high' | 'low';
-      source: Source;
-    }
-  | { type: 'none'; why: string; source: Source | null }
-  | { type: 'needs-custom'; reason: string; source: Source | null };
-
-/** The sections of a How to play card, in the order they show. */
-const HOWTO_SECTIONS = ['goal', 'turn', 'forget', 'first'] as const;
-type HowtoSection = (typeof HOWTO_SECTIONS)[number];
-
-/** A line of the How to play card: plain text, `counts` null for every player count (a `**n**` number is blue only in a line for some counts). */
-interface HowtoLineCard extends Source {
-  id: string;
-  section: HowtoSection;
-  text: string;
-  counts: number[] | null;
-  /** New players or Experienced, for a line the rulebook gives to one of those two ways of playing; null for both. */
-  level: 'new' | 'experienced' | null;
-}
-
-interface HowtoCardBody {
-  lines: HowtoLineCard[];
-}
-
-type CardBody = SetupCardBody | ScoringCardBody | CalculatorBody | HowtoCardBody;
-
-/** A line of a draft that was left out, and why (shown to the owner under its part). */
-export interface Dropped {
-  kind: DraftKind;
-  text: string;
-  reason: string;
-}
-
-/** What a draft comes to: the parts it could store, what it dropped, and the parts with nothing left. */
-export interface Drafted {
-  cards: Partial<Record<DraftKind, CardBody>>;
-  unsourced: Dropped[];
-  /** Asked for, but with nothing sourced to store. */
-  missing: DraftKind[];
-}
 
 // ---------------------------------------------------------------------------
 // The request.
@@ -807,10 +649,32 @@ export function sentenceProblem(quote: string): string | null {
     : 'its quote is cut off before the end of its sentence';
 }
 
-/** A line's text and source, or why it is dropped. */
-function checkedLine(books: readonly Map<number, string[]>[], text: string, src: Source) {
+/** Why the first of `figures` is not stated by `quote`, or null when all are (`oneFree`: a 1 may be "a point" or "each"). */
+function figureProblem(quote: string, figures: readonly (number | null)[], oneFree = false): string | null {
+  const missing = missingFigure(quote, figures, { oneFree });
+  return missing === null ? null : `its ${missing} is not in its quote`;
+}
+
+/**
+ * A line's text and source, or why it is dropped. Every figure of its text is in its own quote, bar the
+ * line's own player counts (which its `counts` say) and a 1 ("a point").
+ */
+function checkedLine(
+  books: readonly Map<number, string[]>[],
+  text: string,
+  src: Source,
+  counts: readonly number[] | null,
+) {
   const { trimmed, problem } = textOf(text, 'the line');
-  return { trimmed, problem: problem ?? sourceProblem(books, src) ?? sentenceProblem(src.quote) };
+  const missing = missingFigure(src.quote, figuresOfText(trimmed), { oneFree: true, free: counts });
+  return {
+    trimmed,
+    problem:
+      problem ??
+      sourceProblem(books, src) ??
+      sentenceProblem(src.quote) ??
+      (missing === null ? null : `its ${missing} is not in its quote`),
+  };
 }
 
 /** The counts a players line like "2–12" or "4" covers, within the card's bounds; none when it has no number. */
@@ -833,7 +697,7 @@ function setupCard(
   const counts = named.length > 0 ? named : playerCounts(players);
   const lines: SetupLineCard[] = [];
   for (const line of answer.lines) {
-    const { trimmed, problem: lineProblem } = checkedLine(books, line.text, line);
+    const { trimmed, problem: lineProblem } = checkedLine(books, line.text, line, line.counts);
     const problem = lineProblem ?? setupTextProblem(setupText(trimmed));
     const own =
       line.counts === null ? null : [...new Set(line.counts)].filter((n) => counts.includes(n)).sort((a, b) => a - b);
@@ -870,7 +734,7 @@ function scoringCard(
 ): ScoringCardBody | null {
   const rules: RuleCard[] = [];
   for (const rule of answer.rules) {
-    const { trimmed, problem } = checkedLine(books, rule.text, rule);
+    const { trimmed, problem } = checkedLine(books, rule.text, rule, rule.counts);
     const own =
       rule.counts === null
         ? null
@@ -909,7 +773,7 @@ function howtoCard(
   setupCounts: readonly number[] | null,
 ): HowtoCardBody | null {
   const kept = answer.lines.flatMap((line): Omit<HowtoLineCard, 'id'>[] => {
-    const { trimmed, problem } = checkedLine(books, line.text, line);
+    const { trimmed, problem } = checkedLine(books, line.text, line, line.counts);
     const own =
       line.counts === null
         ? null
@@ -951,10 +815,19 @@ function teamNames(names: readonly string[]): [string, string] | null {
 }
 
 /** The ratings from a score up, in order of the score, or null for none. */
-function bandsOf(bands: readonly { from: number; name: string }[]): { from: number; name: string }[] | null {
+function bandsOf(
+  bands: readonly { from: number; name: string }[],
+  quote: string,
+  dropped: Dropped[],
+): { from: number; name: string }[] | null {
   const kept = bands
     .map((b) => ({ from: b.from, name: b.name.trim() }))
     .filter((b) => inRange(b.from, 0) && textProblem(b.name, 'a rating', LABEL_MAX) === null)
+    .filter((b) => {
+      const problem = figureProblem(quote, [b.from]);
+      if (problem) dropped.push({ kind: 'calculator', text: b.name, reason: problem });
+      return problem === null;
+    })
     .sort((x, y) => x.from - y.from);
   return kept.length === 0 || new Set(kept.map((b) => b.from)).size !== kept.length ? null : kept;
 }
@@ -981,27 +854,15 @@ function pointKinds(
       textProblem(label, 'the kind', LABEL_MAX) ??
       textProblem(note, 'its note', 120) ??
       rangeProblem(k.points, 1, 'it is worth less than one point', 'it is worth') ??
-      sourceProblem(books, k);
+      sourceProblem(books, k) ??
+      figureProblem(k.quote, [k.points], true);
     if (problem) {
       dropped.push({ kind: 'calculator', text: label, reason: problem });
       continue;
     }
     kept.push({ id: `k${kept.length + 1}`, label, note, points: k.points, to: k.to, ...tidy(k) });
   }
-  return kept.length > 0
-    ? kept
-    : [
-        {
-          id: 'points',
-          label: 'Points',
-          note: '1 point each',
-          points: 1,
-          to: 'self',
-          book: null,
-          page: null,
-          quote: null,
-        },
-      ];
+  return kept.length > 0 ? kept : [PLAIN_POINT_KIND];
 }
 
 /** The categories calculator: its names, and the player counts it is for. */
@@ -1100,7 +961,37 @@ function handsCard(
 
 const describe = (a: CalculatorAnswer) => `Score Calculator: ${a.type}`;
 
+/** The figures a calculator's one source has to state: what its type takes from the rulebook (a start of 0 is the default, so free). */
+export function sourceFigures(
+  card: Extract<CalculatorBody, { type: 'scoreboard' | 'teams' | 'hands' }>,
+  turnsGiven: boolean,
+): (number | null)[] {
+  switch (card.type) {
+    case 'scoreboard':
+      return [card.target, card.rounds, card.start, ...(card.targetByCount?.map((t) => t.target) ?? [])];
+    case 'teams':
+      // The usual three turns is not the rulebook's when it named none.
+      return [card.target, card.turnSeconds, turnsGiven ? card.turns : null];
+    case 'hands':
+      return [card.target, card.rounds];
+  }
+}
+
+/** The calculator, dropped whole when what its one source is cited for (a target, a start, a count) isn't in its quote. */
 function calculatorCard(
+  a: CalculatorAnswer,
+  books: readonly Map<number, string[]>[],
+  dropped: Dropped[],
+): CalculatorBody | null {
+  const card = builtCalculator(a, books, dropped);
+  if (card?.type !== 'scoreboard' && card?.type !== 'teams' && card?.type !== 'hands') return card ?? null;
+  const stated = figureProblem(card.source.quote, sourceFigures(card, a.turns !== null));
+  if (stated === null) return card;
+  dropped.push({ kind: 'calculator', text: describe(a), reason: stated });
+  return null;
+}
+
+function builtCalculator(
   a: CalculatorAnswer,
   books: readonly Map<number, string[]>[],
   dropped: Dropped[],
@@ -1135,7 +1026,8 @@ function calculatorCard(
         ((c.count === null) !== (c.points === null) ? 'its rate is half given' : null) ??
         (c.held !== null && c.count !== null ? 'a box is a rate or held, not both' : null) ??
         (c.held === null ? null : rangeProblem(c.held, 1, 'its held box is below one', 'its held box is')) ??
-        sourceProblem(books, c);
+        sourceProblem(books, c) ??
+        figureProblem(c.quote, [c.count, c.points, c.held], true);
       if (problem) {
         dropped.push({ kind: 'calculator', text: label, reason: problem });
         continue;
@@ -1170,7 +1062,7 @@ function calculatorCard(
       turnsLabel: teamsLabel(a.turnsLabel),
       kinds: pointKinds(a.pointKinds, books, dropped),
       names: teamNames(a.teamNames),
-      bands: bandsOf(a.bands),
+      bands: bandsOf(a.bands, at.quote, dropped),
       twoPlayer: null,
       source: at,
     };
@@ -1220,7 +1112,7 @@ export function verifyCards(
           : kind === 'howto'
             ? parsed.howto && howtoCard(parsed.howto, books, unsourced, setup?.counts ?? null)
             : parsed.calculator && calculatorCard(parsed.calculator, books, unsourced);
-    if (card) cards[kind] = card;
+    if (card) Object.assign(cards, { [kind]: card });
     else missing.push(kind);
   }
   return { cards, unsourced, missing };
@@ -1236,7 +1128,12 @@ export type AskCards = (src: WriteUpSource, kinds: readonly DraftKind[], timeout
 export interface CardOptions {
   now?: () => number;
   budgetMs?: number;
+  /** The pass that has Claude say what each quote backs (cardBacks.ts); none, and no line is held to it. */
+  askBacks?: AskBacks;
 }
+
+/** One request that has Claude say, for each claim, what its quote backs, within `timeoutMs`. */
+export type AskBacks = (claims: readonly Claim[], timeoutMs: number) => Promise<DraftReply>;
 
 const refusedAs = (
   code: DraftRefused['code'],
@@ -1306,7 +1203,29 @@ export async function cardsFrom(
     ...(await Promise.all(groups.slice(1).map(ask1))),
   ];
   const parsed = Object.assign({}, ...answers) as Exclude<Parsed, { refused: string }>;
-  return verifyCards(parsed, src, kinds);
+  const drafted = verifyCards(parsed, src, kinds);
+  return options.askBacks ? backed(drafted, options.askBacks) : drafted;
+}
+
+/**
+ * The draft without the lines whose quote states nothing they say (cardBacks.ts), what is left out listed
+ * with the rest. Claude failing this pass keeps the draft as it is: the page check has passed every line.
+ */
+async function backed(drafted: Drafted, askBacks: AskBacks): Promise<Drafted> {
+  const claims = claimsOf(drafted.cards);
+  if (claims.length === 0) return drafted;
+  let unbacked: Set<string>;
+  try {
+    unbacked = unbackedIn(await askBacks(claims, BACKS_TIMEOUT_MS), claims);
+  } catch {
+    return drafted;
+  }
+  const left = keepBacked(drafted.cards, unbacked, claims);
+  return {
+    cards: left.cards,
+    unsourced: [...drafted.unsourced, ...left.dropped],
+    missing: [...drafted.missing, ...left.missing],
+  };
 }
 
 /** Claude's answer for the `kinds` it was asked, read; a refusal, an unfinished answer or one that isn't the cards throws a DraftRefused. */

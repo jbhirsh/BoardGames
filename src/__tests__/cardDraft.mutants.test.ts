@@ -30,10 +30,13 @@ const BOOK = [
   '[Page 2]',
   'You score 1 point for every 3 coins you keep and 2 points for each',
   'building you built. The game ends when a player has 30 points.',
+  '[Page 3]',
+  'A turn lasts 100000 seconds and the game lasts 100000 rounds with 100000 points each.',
 ].join('\n');
 const SRC: WriteUpSource = { name: 'Azul', players: '2–4', dur: '30 min', description: 'Tiles.', rulebooks: [BOOK] };
 const at = (page: number, quote: string, book = 1) => ({ book, page, quote });
 const Q = 'Each player takes a board and 5 tiles.';
+const Q_HUGE = 'A turn lasts 100000 seconds and the game lasts 100000 rounds with 100000 points each.';
 const Q_COINS = 'You score 1 point for every 3 coins you keep and 2 points for each building you built.';
 
 const verify = (answer: Record<string, unknown>, kinds: DraftKind[] = [...DRAFT_KINDS], src = SRC) => {
@@ -61,7 +64,7 @@ const CALC = {
   start: 0,
   negatives: false,
   categories: [],
-  source: at(2, Q_COINS),
+  source: at(2, 'The game ends when a player has 30 points.'),
 };
 const calculator = (over: Record<string, unknown>) => verify({ calculator: { ...CALC, ...over } }, ['calculator']);
 const reasons = (out: ReturnType<typeof verify>) => out.unsourced.map((u) => u.reason);
@@ -180,7 +183,7 @@ describe('a setup card', () => {
       `its {${long}} is empty or longer than 20 characters`,
     ]);
     expect(reasons(setup([setupLine(`Deal {${'x'.repeat(20)}} tiles.`)]))).toEqual([]);
-    expect(reasons(setup([setupLine('Deal {5} tiles and {6} more.')]))).toEqual([]);
+    expect(reasons(setup([setupLine('Deal {5} tiles and {5} more.')]))).toEqual([]);
   });
 
   it('stores the quote trimmed', () => {
@@ -213,9 +216,9 @@ describe('a score sheet card', () => {
   });
 
   it('takes a rate up to 100000 each way, and refuses the next', () => {
-    expect(reasons(sheet([cat({ count: 100000, points: 100000 })]))).toEqual([]);
+    expect(reasons(sheet([cat({ count: 100000, points: 100000, ...at(3, Q_HUGE) })]))).toEqual([]);
     expect(sheet([cat({ count: 100001 })]).missing).toEqual(['calculator']);
-    expect(reasons(sheet([cat({ points: -100000 })]))).toEqual([]);
+    expect(reasons(sheet([cat({ count: 100000, points: -100000, ...at(3, Q_HUGE) })]))).toEqual([]);
     expect(sheet([cat({ points: -100001 })]).missing).toEqual(['calculator']);
     expect(sheet([cat({ points: 100001 })]).missing).toEqual(['calculator']);
   });
@@ -229,7 +232,12 @@ describe('a score sheet card', () => {
 });
 
 describe('the teams and scoreboard cards', () => {
-  const teams = (turnSeconds: number | null) => calculator({ type: 'teams', turnSeconds });
+  const teams = (turnSeconds: number | null) =>
+    calculator({
+      type: 'teams',
+      turnSeconds,
+      ...(turnSeconds === 100000 ? { source: at(3, Q_HUGE), target: null } : {}),
+    });
   it('takes no limit on a turn, a turn up to 100000 seconds, and not under one', () => {
     expect(teams(null).cards.calculator).toMatchObject({ type: 'teams', turnSeconds: null });
     expect(teams(100000).cards.calculator).toMatchObject({ turnSeconds: 100000 });
@@ -238,7 +246,9 @@ describe('the teams and scoreboard cards', () => {
   });
 
   it('takes rounds up to 100000, and none', () => {
-    expect(calculator({ rounds: 100000, target: null }).cards.calculator).toMatchObject({ rounds: 100000 });
+    expect(calculator({ rounds: 100000, target: null, source: at(3, Q_HUGE) }).cards.calculator).toMatchObject({
+      rounds: 100000,
+    });
     expect(calculator({ rounds: 100001 }).missing).toEqual(['calculator']);
   });
 });
