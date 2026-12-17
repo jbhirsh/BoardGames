@@ -56,6 +56,11 @@ const LINES_MAX = 80;
 const RULES_MAX = 40;
 const HOWTO_MAX = 40;
 const CATEGORIES_MAX = 30;
+const KINDS_MAX = 12;
+const CATEGORY_NAMES_MAX = 8;
+const HAND_INPUTS_MAX = 8;
+const HAND_RULES_MAX = 20;
+const HAND_COUNTERS_MAX = 4;
 const TEXT_MAX = 240;
 const LABEL_MAX = 40;
 const QUOTE_MAX = 300;
@@ -140,8 +145,38 @@ interface CategoryCard extends Source {
   id: string;
   label: string;
   rate: { count: number; points: number } | null;
-  /** Generate never drafts a held box: the owner adds one. */
-  held: null;
+  /** A box the player counts held (tokens, say), instead of a rate; null for a rate or a typed number. */
+  held: number | null;
+}
+
+/** The one kind of point a team turn brings when the rulebook names no kinds: no source. */
+interface PlainPointKind {
+  id: string;
+  label: string;
+  note: string;
+  points: number;
+  to: 'self';
+  book: null;
+  page: null;
+  quote: null;
+}
+
+/** A kind of point a team game's turn brings, cited from the rulebook. */
+interface PointKindCard extends Source {
+  id: string;
+  label: string;
+  note: string;
+  points: number;
+  to: 'self' | 'other' | 'minus';
+}
+
+/** A hand rule or counter of a `hands` calculator, as the page reads it (its value and condition trees as Claude wrote them in JSON). */
+interface HandRuleCard extends Source {
+  id: string;
+  for: 'hand' | 'seat' | 'side';
+  when: unknown[];
+  give: unknown[];
+  counters: unknown[];
 }
 
 type CalculatorBody =
@@ -155,8 +190,9 @@ type CalculatorBody =
       direction: 'high' | 'low';
       start: number;
       negatives: boolean;
-      /** Generate drafts neither of these two: the owner sets a target for each count and the heart look. */
-      targetByCount: null;
+      /** The target for each player count, when the rulebook gives one for some counts; null for one target. */
+      targetByCount: { players: number; target: number }[] | null;
+      /** Generate never drafts the heart look: the owner sets it. */
       tokens: null;
       source: Source;
     }
@@ -165,23 +201,35 @@ type CalculatorBody =
       type: 'teams';
       target: number | null;
       turnSeconds: number | null;
-      /** A draft has the one kind of point a team turn brings, and the owner adds the others. */
-      unit: 'points';
+      /** What is counted: points, or cards. */
+      unit: 'points' | 'cards';
       turns: number;
       turnsLabel: string;
-      kinds: {
-        id: string;
-        label: string;
-        note: string;
-        points: number;
-        to: 'self';
-        book: null;
-        page: null;
-        quote: null;
-      }[];
-      names: null;
-      bands: null;
+      kinds: (PointKindCard | PlainPointKind)[];
+      names: [string, string] | null;
+      bands: { from: number; name: string }[] | null;
+      /** Generate never drafts a two-player way to play: the owner adds it. */
       twoPlayer: null;
+      source: Source;
+    }
+  | { type: 'categories'; categories: string[]; minPlayers: number; maxPlayers: number; source: Source }
+  | {
+      type: 'hands';
+      sides: [string, string];
+      seats: [number[], number[]] | null;
+      inputs: {
+        id: string;
+        kind: 'pick' | 'number' | 'tick';
+        label: string;
+        per: 'hand' | 'seat';
+        min: number;
+        max: number;
+      }[];
+      rules: HandRuleCard[];
+      counters: { id: string; label: string; at: number; points: number }[];
+      target: number | null;
+      rounds: number | null;
+      direction: 'high' | 'low';
       source: Source;
     }
   | { type: 'none'; why: string; source: Source | null }
@@ -234,10 +282,12 @@ const CARD_SYSTEM =
   'SETUP: the steps to set the game up before the first turn, in order, each a short sentence. "counts" is every player count the rulebook allows; when it names none, use the game\'s own players line at the top of the request, never an empty list. A step that holds for every count has counts null; one that differs by count lists the counts it is for, and a number that changes with the count goes in braces in the text: "Deal {5} cards to each player". In a step for some counts only, put the number that differs between the counts in braces, every time: for "Use 8 copies for 2 players, 12 for 3 or more" the 2-player step reads "Use {8} Colony cards"; a number that is the same at every count stays plain. Say "new" or "experienced" in "level" only for a step the rulebook gives to one of those two ways of setting up, else null. Include who goes first only when the rulebook says, and mark that one step "starts": true; every other step has "starts" false, and when the rulebook does not say who starts no step has it. ' +
   'SCORING: only what scores points, ends the game or decides who wins, each a short sentence. How a turn or round is played (what a player does, in what order, what ends a turn, penalties for breaking a rule, what a card or a piece does) is never a scoring rule: that is HOWTO. A game with no points still has the rule that ends it and says who wins. "counts" is null for a rule that holds for every player count; a rule that holds only for some counts ("In the 2-player game, ...", "With 5 or more players, ...") lists exactly those counts, even when no number in it changes, so the player picker shows it only for them. Put a number that differs by count between ** marks, like **4**, and mark no other number. Put the rule for when the game ends, and who wins, in the rules too, marked "end": true on that one line. ' +
   'HOWTO: what a person needs to teach the game in two minutes, each line a short sentence, in four sections. "goal": what the players are trying to do. "turn": what happens on a turn or in a round, in the order it happens, one step a line (a round of play that the players take together is a turn too). "forget": rules people tend to miss or break, each a line. "first": one tip for a first game, only when the rulebook gives one. Do not put how points are scored, when the game ends or who wins here: those are SCORING. "counts" is null for a line that holds for every player count; a line that holds only for some counts lists exactly those counts, with the number that differs between them between ** marks, like **4**. Say "new" or "experienced" in "level" only for a line the rulebook gives to one of those two ways of playing, else null. Cite every line as for setup.\n' +
-  'CALCULATOR: choose the one type that fits.\n' +
-  '- "scoreboard": one running score for each player, adding up round by round. Give the target that ends or wins the game (null if none), the number of rounds (null if not fixed), "direction" (high when the highest total wins, low when the lowest), the starting score and whether a score can go below zero, each as the rulebook says, and the source of them; where the rulebook says nothing about the start give 0, and about going below zero give false, never null.\n' +
-  '- "sheet": the score is added up once at the end from categories. List every category with its own source; give "count" and "points" when the rulebook says that every count of something scores points (3 coins make 1 point is count 3, points 1; each Gold is 1 point is count 1, points 1), never one of them alone, else null for both, as the player types the number. Give "direction".\n' +
-  '- "teams": two teams, a turn at a time, with a turn timer; give the target score (null if none), the seconds of a turn (null if none), and the source.\n' +
+  'CALCULATOR: choose the one type that fits. Every field named below that is not a plain field of the answer (targetByCount, teamNames, pointKinds, bands, categoryNames, minPlayers, maxPlayers, unit, turns, turnsLabel, handSides, handSeats, handInputs, handRules, handCounters) goes in "extraJson", one JSON object written as text, with exactly those fields as keys. An item that is cited (a point kind, a hand rule) has "book", "page" and "quote" as keys of its own, flat beside its other keys and never inside a nested object. Write the JSON compactly, with no spaces or line breaks, and {} when there is none.\n' +
+  '- "scoreboard": one running score for each player, adding up round by round. Give the target that ends or wins the game (null if none), the number of rounds (null if not fixed), "direction" (high when the highest total wins, low when the lowest), the starting score and whether a score can go below zero, each as the rulebook says, and the source of them; where the rulebook says nothing about the start give 0, and about going below zero give false, never null. When the target is different for different numbers of players, give "targetByCount" (the players and their target, one for each count the rulebook names, and "target" the usual one) else an empty list. A table of numbers on the page (players, then the target) is quoted with the sentence that leads into it and the figures of the table as they stand on the page, ending at the last figure.\n' +
+  '- "sheet": the score is added up once at the end from categories. List every category with its own source; give "count" and "points" when the rulebook says that every count of something scores points (3 coins make 1 point is count 3, points 1; each Gold is 1 point is count 1, points 1), never one of them alone, else null for both, as the player types the number. Give "direction". A box that counts something the player holds at the end (tokens, say, each held one worth a point) has "held" the number of points each is worth and no count or points; every other box has "held" null.\n' +
+  '- "teams": two teams, a turn at a time, usually with a turn timer; give the target score (null if none), the seconds of a turn (null if none), "unit" (points, or cards when the teams count cards won), "turns" each team starts with and "turnsLabel" what they are called, "teamNames" (the rulebook\'s two names for the teams, else an empty list), "pointKinds" (each kind of point a turn can bring: its label, a short note, how many it is worth, and "to": self for the team playing, other when it goes to the other team, minus when it comes off, each with its source), "bands" (the ratings the rulebook gives a total, from this score up, else an empty list), and the source of the rest.\n' +
+  '- "categories": the players each collect one card from every category and the first to hold one of each wins, though no points are kept (this, never "none", is the type for such a game): give "categoryNames" (2 to 8), "minPlayers" and "maxPlayers", and the source.\n' +
+  '- "hands": two sides (partnerships or players) score a hand at a time from what the players enter, as in a trick-taking game: give "handSides" (the names of the two sides), "handSeats" (the seat numbers of each side, two lists, else an empty list), "handInputs" (what is entered for each hand: each with the keys "id", "kind" (pick for choosing a side, number or tick), "label", "per" (hand or seat), "min" and "max", whole numbers: 0 and 1 for a pick or a tick), "handRules" (each rule of how a hand scores, in the order they apply, with its id, "for" hand, seat or side, and three JSON lists as text: "whenJson" the conditions that must all hold, [{"a":VALUE,"cmp":"<"|"<="|"="|">="|">","b":VALUE}], "giveJson" the points, [{"to":"self"|"other"|{"pick":INPUT}|{"otherThan":INPUT},"points":VALUE}], and "countersJson" [{"id":COUNTER,"add":VALUE}] for what it adds to a counter, each with its source), "handCounters" (a running count, each with "id", "label", "at" the count it drops by when reached and "points" it then gives, negative for a penalty, else an empty list), and "target", "rounds", "direction" and the source as for a scoreboard. A VALUE is a whole number, {"in":INPUT}, {"sum":INPUT,"where":[conditions]} (the input added up over the seats of the side) or {"op":"+"|"-"|"*","a":VALUE,"b":VALUE}. Always choose it, never a scoreboard, for a trick-taking game played in partnerships (Euchre, Spades) where the points of a hand depend on what was entered for it: a bid or who chose trump, the tricks taken, going alone. A scoreboard is only for a game that adds a plain amount each round.\n' +
   '- "none": the game keeps no score a calculator helps with (it has no points, or it is won by a goal). Say why in "why", one sentence.\n' +
   '- "needs-custom": scoring that none of the above fits (a campaign, or a sheet whose rules change each game). Say why in "reason", one sentence.\n' +
   'Keep every scoring category the rulebook names: when it lists the sources of points at the end (a score sheet or a scoring summary), the calculator has a category for each one and SCORING a rule for each one, none left out. The three parts must agree: every value the calculator takes from the rulebook (each sheet category and its points, the target, who wins, the start, whether a score can go negative) also has its own rule in SCORING, a separate line for each (one rule for each sheet category, even one that only says what it is worth or how it is counted), never several folded into one line. ' +
@@ -329,7 +379,7 @@ const SCHEMAS = {
   calculator: {
     type: 'object',
     properties: {
-      type: { type: 'string', enum: ['scoreboard', 'sheet', 'teams', 'none', 'needs-custom'] },
+      type: { type: 'string', enum: ['scoreboard', 'sheet', 'teams', 'categories', 'hands', 'none', 'needs-custom'] },
       why: { type: 'string' },
       reason: { type: 'string' },
       target: { type: ['integer', 'null'] },
@@ -346,12 +396,14 @@ const SCHEMAS = {
             label: { type: 'string' },
             count: { type: ['integer', 'null'] },
             points: { type: ['integer', 'null'] },
+            held: { type: ['integer', 'null'] },
             ...source.properties,
           },
-          required: ['label', 'count', 'points', 'book', 'page', 'quote'],
+          required: ['label', 'count', 'points', 'held', 'book', 'page', 'quote'],
           additionalProperties: false,
         },
       },
+      extraJson: { type: 'string' },
       source: sourceOrNull,
     },
     required: [
@@ -365,6 +417,7 @@ const SCHEMAS = {
       'start',
       'negatives',
       'categories',
+      'extraJson',
       'source',
     ],
     additionalProperties: false,
@@ -494,8 +547,8 @@ const howtoShape = z.object({
     )
     .max(HOWTO_MAX),
 });
-const calculatorShape = z.object({
-  type: z.enum(['scoreboard', 'sheet', 'teams', 'none', 'needs-custom']),
+const calculatorFields = z.object({
+  type: z.enum(['scoreboard', 'sheet', 'teams', 'categories', 'hands', 'none', 'needs-custom']),
   why: z.string(),
   reason: z.string(),
   target: int.nullable(),
@@ -505,14 +558,94 @@ const calculatorShape = z.object({
   start: int.nullable(),
   negatives: z.boolean().nullable(),
   categories: z
-    .array(sourceShape.extend({ label: z.string(), count: int.nullable(), points: int.nullable() }))
+    .array(
+      sourceShape.extend({
+        label: z.string(),
+        count: int.nullable(),
+        points: int.nullable(),
+        held: int.nullable().default(null),
+      }),
+    )
     .max(CATEGORIES_MAX),
+  // The fields the drafts of the richer calculators add default to empty, so an answer without them reads as before.
+  targetByCount: z
+    .array(z.object({ players: int, target: int }))
+    .max(COUNT_MAX)
+    .default([]),
+  unit: z.enum(['points', 'cards']).nullable().default(null),
+  turns: int.nullable().default(null),
+  turnsLabel: z.string().default(''),
+  teamNames: z.array(z.string()).max(2).default([]),
+  pointKinds: z
+    .array(
+      sourceShape.extend({ label: z.string(), note: z.string(), points: int, to: z.enum(['self', 'other', 'minus']) }),
+    )
+    .max(KINDS_MAX)
+    .default([]),
+  bands: z
+    .array(z.object({ from: int, name: z.string() }))
+    .max(KINDS_MAX)
+    .default([]),
+  categoryNames: z.array(z.string()).max(CATEGORY_NAMES_MAX).default([]),
+  minPlayers: int.nullable().default(null),
+  maxPlayers: int.nullable().default(null),
+  handSides: z.array(z.string()).max(2).default([]),
+  handSeats: z.array(z.array(int).max(COUNT_MAX)).max(2).default([]),
+  handInputs: z
+    .array(
+      z.object({
+        id: z.string(),
+        kind: z.enum(['pick', 'number', 'tick']),
+        label: z.string(),
+        per: z.enum(['hand', 'seat']),
+        min: int,
+        max: int,
+      }),
+    )
+    .max(HAND_INPUTS_MAX)
+    .default([]),
+  handRules: z
+    .array(
+      sourceShape.extend({
+        id: z.string(),
+        for: z.enum(['hand', 'seat', 'side']),
+        whenJson: z.string(),
+        giveJson: z.string(),
+        countersJson: z.string(),
+      }),
+    )
+    .max(HAND_RULES_MAX)
+    .default([]),
+  handCounters: z
+    .array(z.object({ id: z.string(), label: z.string(), at: int, points: int }))
+    .max(HAND_COUNTERS_MAX)
+    .default([]),
   source: sourceShape.nullable(),
 });
+/**
+ * The calculator as Claude wrote it. What only the richer types have (a target for each count, a team
+ * game's kinds, a hands game's rules) comes as one JSON text, `extraJson`, as the answer's grammar would
+ * be too large with every type's fields spelled out; its fields are merged in here, and a text that is not
+ * a JSON object adds nothing, which leaves a card of those types without what it needs, so it is dropped.
+ */
+/** The fields of the extras text; none for a text that is not a JSON object. A field that does not apply comes as null, which means the same as leaving it out. */
+const extrasOf = (text: unknown): Record<string, unknown> => {
+  try {
+    const extra = JSON.parse(String(text)) as Record<string, unknown>;
+    return Object.fromEntries(Object.entries(extra).filter(([, v]) => v !== null));
+  } catch {
+    return {};
+  }
+};
+
+const calculatorShape = z
+  .looseObject({ extraJson: z.unknown().optional() })
+  .transform(({ extraJson, ...rest }) => ({ ...extrasOf(extraJson), ...rest }))
+  .pipe(calculatorFields);
 
 type SetupAnswer = z.infer<typeof setupShape>;
 type ScoringAnswer = z.infer<typeof scoringShape>;
-type CalculatorAnswer = z.infer<typeof calculatorShape>;
+type CalculatorAnswer = z.infer<typeof calculatorFields>;
 type HowtoAnswer = z.infer<typeof howtoShape>;
 
 /** The answer's parts as Claude wrote them, or why it can't be used. */
@@ -655,6 +788,9 @@ function setupTextProblem(text: SetupText): string | null {
 
 const tidy = (src: Source): Source => ({ book: src.book, page: src.page, quote: src.quote.trim() });
 
+/** A run of four figures or more at the end of a quote: a table of numbers. */
+const TABLE_END_RE = /(?:^|\s)\d+(?:\s+\d+){3,}$/;
+
 /**
  * Why a quote is not whole sentences, or null. A stretch cut off mid-sentence
  * is on the page, so the page check passes it, but it can't carry the line
@@ -665,7 +801,10 @@ const tidy = (src: Source): Source => ({ book: src.book, page: src.page, quote: 
 export function sentenceProblem(quote: string): string | null {
   const q = quote.trim();
   if (!/^["“‘'([]?[\p{Lu}\p{N}]/u.test(q)) return 'its quote does not begin a sentence';
-  return /[.!?]["”’')\]]?$/.test(q) ? null : 'its quote is cut off before the end of its sentence';
+  // A table of numbers closes a quote too: the sentence that leads into it, then its figures.
+  return /[.!?]["”’')\]]?$/.test(q) || TABLE_END_RE.test(q)
+    ? null
+    : 'its quote is cut off before the end of its sentence';
 }
 
 /** A line's text and source, or why it is dropped. */
@@ -794,6 +933,171 @@ function howtoCard(
   return lines.length === 0 ? null : { lines };
 }
 
+/** The label of a team game's turns, or its default when Claude gave none that reads. */
+const teamsLabel = (label: string): string => {
+  const trimmed = label.trim();
+  return textProblem(trimmed, 'the turns label', 40) === null ? trimmed : 'Turns each';
+};
+
+/** The two team names, or null for Team 1 and Team 2. */
+function teamNames(names: readonly string[]): [string, string] | null {
+  const [a, b] = names.map((n) => n.trim());
+  return names.length === 2 &&
+    textProblem(a, 'a team name', 40) === null &&
+    textProblem(b, 'a team name', 40) === null &&
+    a !== b
+    ? [a, b]
+    : null;
+}
+
+/** The ratings from a score up, in order of the score, or null for none. */
+function bandsOf(bands: readonly { from: number; name: string }[]): { from: number; name: string }[] | null {
+  const kept = bands
+    .map((b) => ({ from: b.from, name: b.name.trim() }))
+    .filter((b) => inRange(b.from, 0) && textProblem(b.name, 'a rating', LABEL_MAX) === null)
+    .sort((x, y) => x.from - y.from);
+  return kept.length === 0 || new Set(kept.map((b) => b.from)).size !== kept.length ? null : kept;
+}
+
+/** The target for each player count, one for each count, or null when the rulebook gives one target. */
+function targetsByCount(targets: readonly { players: number; target: number }[]) {
+  const kept = targets
+    .filter((t) => t.players >= 1 && t.players <= COUNT_MAX && inRange(t.target, 1))
+    .sort((x, y) => x.players - y.players);
+  return kept.length === 0 || new Set(kept.map((t) => t.players)).size !== kept.length ? null : kept;
+}
+
+/** The kinds of point a team turn brings, each cited and checked; the one plain kind when none are sourced. */
+function pointKinds(
+  kinds: readonly (Source & { label: string; note: string; points: number; to: 'self' | 'other' | 'minus' })[],
+  books: readonly Map<number, string[]>[],
+  dropped: Dropped[],
+): (PointKindCard | PlainPointKind)[] {
+  const kept: PointKindCard[] = [];
+  for (const k of kinds) {
+    const label = k.label.trim();
+    const note = k.note.trim();
+    const problem =
+      textProblem(label, 'the kind', LABEL_MAX) ??
+      textProblem(note, 'its note', 120) ??
+      rangeProblem(k.points, 1, 'it is worth less than one point', 'it is worth') ??
+      sourceProblem(books, k);
+    if (problem) {
+      dropped.push({ kind: 'calculator', text: label, reason: problem });
+      continue;
+    }
+    kept.push({ id: `k${kept.length + 1}`, label, note, points: k.points, to: k.to, ...tidy(k) });
+  }
+  return kept.length > 0
+    ? kept
+    : [
+        {
+          id: 'points',
+          label: 'Points',
+          note: '1 point each',
+          points: 1,
+          to: 'self',
+          book: null,
+          page: null,
+          quote: null,
+        },
+      ];
+}
+
+/** The categories calculator: its names, and the player counts it is for. */
+function categoriesCard(a: CalculatorAnswer, drop: (reason: string) => null, at: Source): CalculatorBody | null {
+  const names = a.categoryNames.map((n) => n.trim());
+  const bad = names.find((n) => textProblem(n, 'a category', 40) !== null);
+  if (bad !== undefined) return drop(textProblem(bad, 'a category', 40) ?? '');
+  if (names.length < 2) return drop('it has fewer than two categories');
+  if (new Set(names).size !== names.length) return drop('two categories have the same name');
+  if (a.minPlayers === null || a.maxPlayers === null) return drop('it does not say how many players');
+  if (a.minPlayers < 1 || a.maxPlayers > COUNT_MAX || a.maxPlayers < a.minPlayers)
+    return drop('its player counts are out of range');
+  return { type: 'categories', categories: names, minPlayers: a.minPlayers, maxPlayers: a.maxPlayers, source: at };
+}
+
+/** A JSON list Claude wrote as text, or null when it isn't one. */
+function listOf(json: string): unknown[] | null {
+  try {
+    const parsed: unknown = JSON.parse(json);
+    return Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The hands calculator: two sides, what the players enter for a hand, and the
+ * rules that turn those into points, each rule cited. A rule's conditions,
+ * gives and counters come as JSON text and are read here as lists; the shape
+ * of what is inside them is checked when the card is stored
+ * (api/_resolvers/gameCards.ts), which refuses a card the page couldn't read.
+ */
+function handsCard(
+  a: CalculatorAnswer,
+  books: readonly Map<number, string[]>[],
+  dropped: Dropped[],
+  drop: (reason: string) => null,
+  at: Source,
+): CalculatorBody | null {
+  const [one, two] = a.handSides.map((n) => n.trim());
+  if (!one || !two) return drop('it does not name its two sides');
+  const wrongSide = [one, two].map((n) => textProblem(n, 'a side', 40)).find((p) => p !== null);
+  if (wrongSide) return drop(wrongSide);
+  if (a.direction === null) return drop('it does not say who wins');
+  const inputs: Extract<CalculatorBody, { type: 'hands' }>['inputs'] = [];
+  for (const i of a.handInputs) {
+    const label = i.label.trim();
+    const problem =
+      textProblem(label, 'an input', LABEL_MAX) ??
+      (i.id.trim() === '' || inputs.some((x) => x.id === i.id.trim()) ? 'an input has no id of its own' : null) ??
+      (inRange(i.min, 0) && inRange(i.max, 0) && i.max >= i.min ? null : 'its largest is below its smallest');
+    if (problem) {
+      dropped.push({ kind: 'calculator', text: label, reason: problem });
+      continue;
+    }
+    inputs.push({ ...i, id: i.id.trim(), label });
+  }
+  const rules: HandRuleCard[] = [];
+  for (const r of a.handRules) {
+    const when = listOf(r.whenJson);
+    const give = listOf(r.giveJson);
+    const counters = listOf(r.countersJson);
+    const id = r.id.trim();
+    if (when === null || give === null || counters === null) {
+      dropped.push({
+        kind: 'calculator',
+        text: `Hand rule ${r.id}`,
+        reason: 'its conditions, points or counters are not a list',
+      });
+      continue;
+    }
+    const problem =
+      id === '' || rules.some((x) => x.id === id) ? 'a rule has no id of its own' : sourceProblem(books, r);
+    if (problem) {
+      dropped.push({ kind: 'calculator', text: `Hand rule ${r.id}`, reason: problem });
+      continue;
+    }
+    rules.push({ id, for: r.for, when, give, counters, ...tidy(r) });
+  }
+  if (rules.length === 0) return drop('no hand rule is sourced');
+  const seats: [number[], number[]] | null =
+    a.handSeats.length === 2 ? [a.handSeats[0] ?? [], a.handSeats[1] ?? []] : null;
+  return {
+    type: 'hands',
+    sides: [one, two],
+    seats,
+    inputs,
+    rules,
+    counters: a.handCounters.map((c) => ({ ...c, label: c.label.trim() })),
+    target: a.target,
+    rounds: a.rounds,
+    direction: a.direction,
+    source: at,
+  };
+}
+
 const describe = (a: CalculatorAnswer) => `Score Calculator: ${a.type}`;
 
 function calculatorCard(
@@ -827,17 +1131,17 @@ function calculatorCard(
         (c.count === null
           ? null
           : rangeProblem(c.count, CARD_BOUNDS.rateCountMin, 'its rate counts fewer than one', 'its rate counts')) ??
-        (c.points !== null && !inRange(c.points, CARD_BOUNDS.ratePointsMin)
-          ? 'its rate has points out of range'
-          : null) ??
+        (inRange(c.points ?? 0, CARD_BOUNDS.ratePointsMin) ? null : 'its rate has points out of range') ??
         ((c.count === null) !== (c.points === null) ? 'its rate is half given' : null) ??
+        (c.held !== null && c.count !== null ? 'a box is a rate or held, not both' : null) ??
+        (c.held === null ? null : rangeProblem(c.held, 1, 'its held box is below one', 'its held box is')) ??
         sourceProblem(books, c);
       if (problem) {
         dropped.push({ kind: 'calculator', text: label, reason: problem });
         continue;
       }
-      const rate = c.count !== null && c.points !== null ? { count: c.count, points: c.points } : null;
-      categories.push({ id: `c${categories.length + 1}`, label, rate, held: null, ...tidy(c) });
+      const rate = c.count === null ? null : { count: c.count, points: c.points ?? 0 };
+      categories.push({ id: `c${categories.length + 1}`, label, rate, held: c.held, ...tidy(c) });
     }
     return categories.length === 0
       ? drop('no category is sourced')
@@ -848,33 +1152,25 @@ function calculatorCard(
   const problem = sourceProblem(books, a.source);
   if (problem) return drop(problem);
   const at = tidy(a.source);
+  if (a.type === 'categories') return categoriesCard(a, drop, at);
+  if (a.type === 'hands') return handsCard(a, books, dropped, drop, at);
   if (a.type === 'teams') {
     const turn =
       a.turnSeconds === null
         ? null
         : rangeProblem(a.turnSeconds, CARD_BOUNDS.turnSecondsMin, 'its turn is shorter than a second', 'its turn is');
     if (turn) return drop(turn);
+    const turns = a.turns ?? 0;
     return {
       type: 'teams',
       target: a.target,
       turnSeconds: a.turnSeconds,
-      unit: 'points',
-      turns: 3,
-      turnsLabel: 'Turns each',
-      kinds: [
-        {
-          id: 'points',
-          label: 'Points',
-          note: '1 point each',
-          points: 1,
-          to: 'self',
-          book: null,
-          page: null,
-          quote: null,
-        },
-      ],
-      names: null,
-      bands: null,
+      unit: a.unit ?? 'points',
+      turns: inRange(turns, 1) ? turns : 3,
+      turnsLabel: teamsLabel(a.turnsLabel),
+      kinds: pointKinds(a.pointKinds, books, dropped),
+      names: teamNames(a.teamNames),
+      bands: bandsOf(a.bands),
       twoPlayer: null,
       source: at,
     };
@@ -893,7 +1189,7 @@ function calculatorCard(
     direction: a.direction,
     start: a.start,
     negatives: a.negatives,
-    targetByCount: null,
+    targetByCount: targetsByCount(a.targetByCount),
     tokens: null,
     source: at,
   };
@@ -999,6 +1295,22 @@ export async function cardsFrom(
       'No cards: the game has no rulebook text.',
     );
   }
+  // Anthropic refuses the grammar of all four parts at once as too large, so the calculator, the
+  // part with the most fields, is asked for beside the rest, within the same time.
+  const groups: DraftKind[][] =
+    kinds.length === DRAFT_KINDS.length ? [kinds.filter((k) => k !== 'calculator'), ['calculator']] : [[...kinds]];
+  const answers = await Promise.all(groups.map((group) => answerFor(ask, src, group, options)));
+  const parsed = Object.assign({}, ...answers) as Exclude<Parsed, { refused: string }>;
+  return verifyCards(parsed, src, kinds);
+}
+
+/** Claude's answer for the `kinds` it was asked, read; a refusal, an unfinished answer or one that isn't the cards throws a DraftRefused. */
+async function answerFor(
+  ask: AskCards,
+  src: WriteUpSource,
+  kinds: readonly DraftKind[],
+  options: CardOptions,
+): Promise<Exclude<Parsed, { refused: string }>> {
   const reply = await askClaude(ask, src, kinds, options);
   if (reply.stop === 'refusal') {
     throw refusedAs(
@@ -1021,5 +1333,5 @@ export async function cardsFrom(
       new Error(parsed.refused),
     );
   }
-  return verifyCards(parsed, src, kinds);
+  return parsed;
 }
