@@ -116,9 +116,9 @@ describe('generateGameCards', () => {
     expect(res.errors).toEqual([]);
     const [source, kinds, ms] = draftCards.mock.calls[0];
     expect(source.rulebooks).toEqual([BOOK]);
-    // The calculator is asked for on its own, beside the rest: all four parts are too large a grammar.
-    expect(kinds).toEqual(['setup', 'scoring', 'howto']);
-    expect(draftCards.mock.calls[1]![1]).toEqual(['calculator']);
+    // Each part is asked for on its own: three together can outgrow one answer, and all four are too large a grammar.
+    expect(kinds).toEqual(['setup']);
+    expect(draftCards.mock.calls.map((c) => c[1][0]).toSorted()).toEqual(['calculator', 'howto', 'scoring', 'setup']);
     expect(ms).toBeGreaterThan(30_000);
     const setup = {
       counts: [2, 3, 4],
@@ -165,7 +165,7 @@ describe('generateGameCards', () => {
     expect(draftCards.mock.calls[0][1]).toEqual(['scoring']);
     expect((await rows()).map((r) => r[0])).toEqual(['scoring']);
     await asOwner({ id: 'azul', kinds: ['calculator', 'setup'] });
-    expect(draftCards.mock.calls[1][1]).toEqual(['setup', 'calculator']);
+    expect(draftCards.mock.calls.slice(1).map((c) => c[1])).toEqual([['setup'], ['calculator']]);
   });
 
   it('refuses a kind no part has, without asking the model', async () => {
@@ -189,7 +189,12 @@ describe('generateGameCards', () => {
       res.data as { generateGameCards: { cards: { kind: string; status: string; body: string }[]; kept: string[] } }
     ).generateGameCards;
     expect(out.kept).toEqual(['scoring']);
-    expect(draftCards.mock.calls[2][1]).toEqual(['setup', 'calculator', 'howto']);
+    expect(
+      draftCards.mock.calls
+        .slice(4)
+        .map((c) => c[1][0])
+        .toSorted(),
+    ).toEqual(['calculator', 'howto', 'setup']);
     expect(out.cards.find((c) => c.kind === 'scoring')).toMatchObject({ status: 'approved', body: json(SCORING_BODY) });
     expect(out.cards.map((c) => c.kind).toSorted()).toEqual(['calculator', 'howto', 'scoring', 'setup']);
     expect((await rows()).find((r) => r[0] === 'scoring')).toEqual(['scoring', 'approved', SCORING_BODY]);
@@ -370,8 +375,8 @@ describe('generateGameCards', () => {
     const draftCards = await start();
     draftCards.mockRejectedValueOnce(Object.assign(new Error('overloaded'), { status: 529 }));
     expect((await asOwner({ id: 'azul' })).errors).toEqual([]);
-    // The failed request again, and the other part's request beside it.
-    expect(draftCards).toHaveBeenCalledTimes(3);
+    // The failed request again, and the other three parts' requests beside it.
+    expect(draftCards).toHaveBeenCalledTimes(5);
   });
 });
 

@@ -1295,11 +1295,16 @@ export async function cardsFrom(
       'No cards: the game has no rulebook text.',
     );
   }
-  // Anthropic refuses the grammar of all four parts at once as too large, so the calculator, the
-  // part with the most fields, is asked for beside the rest, within the same time.
-  const groups: DraftKind[][] =
-    kinds.length === DRAFT_KINDS.length ? [kinds.filter((k) => k !== 'calculator'), ['calculator']] : [[...kinds]];
-  const answers = await Promise.all(groups.map((group) => answerFor(ask, src, group, options)));
+  // One request for each part: the three text parts together can outgrow one answer on a long rulebook (Castles of
+  // Burgundy stopped at max_tokens), and Anthropic refuses the grammar of all four at once as too large. The first
+  // goes alone, so the rulebook it leads with is in the cache when the rest, side by side, read it (a cache entry
+  // is readable only once its first response has begun), and a refusal or a spent cap stops after one request.
+  const groups = kinds.map((k) => [k]);
+  const ask1 = (group: DraftKind[]) => answerFor(ask, src, group, options);
+  const answers = [
+    ...(await Promise.all(groups.slice(0, 1).map(ask1))),
+    ...(await Promise.all(groups.slice(1).map(ask1))),
+  ];
   const parsed = Object.assign({}, ...answers) as Exclude<Parsed, { refused: string }>;
   return verifyCards(parsed, src, kinds);
 }
