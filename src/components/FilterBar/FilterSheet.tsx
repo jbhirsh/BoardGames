@@ -12,7 +12,7 @@ import { KeywordGroups, MatchAllSwitch, PlayersBox } from './FilterOptions';
 import DurationDropdown from './DurationDropdown';
 import SortDropdown from './SortDropdown';
 import SheetFrame from '../SheetFrame';
-import { sheetMainClass } from '../formClasses';
+import { sheetMainClass, sheetQuietClass } from '../formClasses';
 
 // Search has its own box in the bar; the sheet holds, and clears, the rest.
 const SHEET_FILTERS: readonly FilterField[] = ['duration', 'players', 'keywords'];
@@ -116,11 +116,7 @@ export default function FilterSheet({
           footer={
             <div className="flex gap-2.5">
               {on > 0 && (
-                <button
-                  type="button"
-                  className="h-11 flex-1 cursor-pointer rounded-xl border border-border bg-bg2 px-4 text-[14px] font-semibold text-text"
-                  onClick={clearFilters}
-                >
+                <button type="button" className={sheetQuietClass} onClick={clearFilters}>
                   Clear all
                 </button>
               )}

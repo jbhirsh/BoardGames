@@ -25,6 +25,15 @@ describe('DifficultyMeta bars', () => {
     expect(outer).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps a bar-only tooltip from sm: up, none on a phone, and a labelled pill has no tooltip', () => {
+    const { container, rerender } = render(<DifficultyMeta item={item} bars />);
+    const tip = () => container.querySelector('.pointer-events-none') as HTMLElement;
+    expect(tip().className).toContain('can-hover:sm:group-hover/diff:block');
+    expect(tip().className).not.toMatch(/(^| )can-hover:group-hover\/diff:block/);
+    rerender(<DifficultyMeta item={item} bars labelled />);
+    expect(container.querySelector('.pointer-events-none')).toBeNull();
+  });
+
   it('shows the words while a mouse is over it, and not for a finger', () => {
     render(<DifficultyMeta item={item} bars />);
     const meter = meterOf();
