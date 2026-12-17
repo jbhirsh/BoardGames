@@ -19,7 +19,9 @@ import { isDeck } from '../utils/filterGames';
 import { pageArt } from '../data/deckIcons';
 import DeckOverview from './DeckOverview';
 import PlayersPopup from './PlayersPopup';
-import { bookGroups, hasVersionPager } from '../utils/versions';
+import { blankVersions, bookGroups, hasVersionPager, versionPages } from '../utils/versions';
+import BlankVersionPage from './BlankVersionPage';
+import type { PagerControls } from '../hooks/useVersionPager';
 import TutorialButton from './TutorialButton';
 import PopupPager from './PopupPager';
 import { FactPills, KeywordsLine } from './HeaderFacts';
@@ -407,6 +409,24 @@ function RulesPageFor() {
     );
   }
 
+  // The pager of a game with add-ons, turned to the page at `part`: its rulebooks, then the add-ons that have none (blankVersions).
+  const versionPager = (at: string | undefined): PagerControls => {
+    const pages = versionPages(game);
+    return {
+      name: pages[0]!.label,
+      fitting: pages.slice(1).map((p) => ({ name: p.label })),
+      pages: pages.length,
+      at: pages.findIndex((p) => p.part === at),
+      go: (to) =>
+        navigate(rulebookPath(game.slug, pages[(to + pages.length) % pages.length]!.part), {
+          replace: true,
+          state: arrival,
+        }),
+    };
+  };
+  const blank = !book && versioned ? blankVersions(game).find((s) => s.slug === part) : undefined;
+  if (blank) return <BlankVersionPage game={game} sub={blank} pager={versionPager(part)} />;
+
   // An unknown tab goes to the game's own rulebook rather than a not-found
   // page: the game is real, only the tab is wrong.
   if (!book) return <Navigate replace to={rulebookPath(game.slug)} />;
@@ -619,21 +639,7 @@ function RulesPageFor() {
               }}
             />
           ) : (
-            versioned && (
-              <PopupPager
-                pager={{
-                  name: books[0]!.label,
-                  fitting: books.slice(1).map((b) => ({ name: b.label })),
-                  pages: books.length,
-                  at: books.indexOf(book),
-                  go: (to) =>
-                    navigate(rulebookPath(game.slug, books[(to + books.length) % books.length]!.part), {
-                      replace: true,
-                      state: arrival,
-                    }),
-                }}
-              />
-            )
+            versioned && <PopupPager pager={versionPager(book.part)} />
           )
         }
       >

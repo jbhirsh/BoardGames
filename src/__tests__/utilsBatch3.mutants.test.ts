@@ -29,8 +29,9 @@ describe('hasVersionPager, closely', () => {
     ).toBe(false);
   });
 
-  it('is false when no game inside it has a rulebook, or only a card game does, or one has more of its own', () => {
-    expect(hasVersionPager(game(2, 4, [sub('a', 5, 6)]))).toBe(false);
+  it('is false when no add-on is a page, or only a card game has a rulebook, or one has more of its own', () => {
+    expect(hasVersionPager(game(2, 4, []))).toBe(false);
+    expect(hasVersionPager(game(2, 4, [sub('a', 5, 6, { kind: 'card-game' })]))).toBe(false);
     expect(hasVersionPager(game(2, 4, [sub('a', 5, 6, { rules: '/a.pdf', kind: 'card-game' }), sub('b', 2, 4)]))).toBe(
       false,
     );
@@ -39,6 +40,13 @@ describe('hasVersionPager, closely', () => {
         game(2, 4, [sub('a', 5, 6, { rules: '/a.pdf', moreRules: [{ slug: 'm', label: 'M', pdf: '/m.pdf' }] })]),
       ),
     ).toBe(false);
+  });
+
+  it('is true for an add-on with no rulebook, a blank page, and leaves it out of the range', () => {
+    expect(hasVersionPager(game(2, 4, [sub('a', 20, 20)]))).toBe(true);
+    expect(hasVersionPager(game(2, 4, [sub('a', 20, 20, { kind: 'version' })]))).toBe(true);
+    expect(hasVersionPager(game(2, 4, [sub('a', 2, 4, { kind: 'extension' })]))).toBe(false);
+    expect(hasVersionPager(game(2, 4, [sub('a', 2, 4)], { rules: undefined }))).toBe(false);
   });
 
   it('counts only the games inside it that have a rulebook toward the range', () => {
