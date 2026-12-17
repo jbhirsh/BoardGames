@@ -290,6 +290,40 @@ describe('RulesPage', () => {
       expect(screen.getByRole('heading', { level: 1, name: 'Catan' })).toBeInTheDocument();
     });
 
+    it('tightens the header while the setup card is open, and loosens it when closed', () => {
+      renderAt('/rules/catan', false);
+      expect(screen.getByRole('banner')).toHaveClass('mb-4');
+      fireEvent.click(screen.getByRole('button', { name: 'Close setup' }));
+      expect(screen.getByRole('banner')).toHaveClass('mb-8');
+    });
+
+    it('pages to an add-on with no rulebook, whose page says so, and back', async () => {
+      const catan = SHELF.find((g) => g.slug === 'catan')!;
+      const dunwich = {
+        slug: 'dunwich',
+        name: 'Dunwich Horror',
+        kind: 'expansion',
+        min: catan.min,
+        max: catan.max,
+        players: catan.players,
+        dur: catan.dur,
+        mins: catan.mins,
+        short: 'To the village of Dunwich.',
+      } as unknown as NonNullable<typeof catan.subgames>[number];
+      const other = { ...dunwich, slug: 'other', name: 'Other Horror', short: 'Elsewhere.' };
+      const arkham = { ...catan, slug: 'arkham', name: 'Arkham', subgames: [other, dunwich] };
+      renderAt('/rules/arkham', { collection: [arkham] });
+      expect(within(versions()).getAllByRole('button')).toHaveLength(3);
+      fireEvent.click(dot('Dunwich Horror'));
+      expect(screen.getByRole('heading', { level: 1, name: 'Dunwich Horror' })).toBeInTheDocument();
+      expect(screen.getByText('No rulebook for Dunwich Horror yet. It will be here once we do.')).toBeInTheDocument();
+      expect(screen.getByText('To the village of Dunwich.')).toBeInTheDocument();
+      expect(dot('Dunwich Horror')).toHaveAttribute('aria-current', 'true');
+      fireEvent.click(dot('Base game'));
+      expect(await viewer()).toHaveAttribute('data-src', '/rules/catan.pdf');
+      expect(screen.getByRole('heading', { level: 1, name: 'Arkham' })).toBeInTheDocument();
+    });
+
     it('asks how many are playing in the Setup card, and the steps follow the count', () => {
       renderAt('/rules/catan', false);
       expect(screen.getByText('How many are playing?')).toBeInTheDocument();
