@@ -195,6 +195,10 @@ export default function EditGameSheet({ target, onClose }: Props) {
   const rank = ORDER.indexOf(target.place);
   // What a game still needs before it can move on: the move's own checks, said before Save.
   const lacks = [max > 0 ? '' : 'players', mins > 0 ? '' : 'minutes', img || art ? '' : 'box art'].filter(Boolean);
+  // A role-playing item picked here keeps no board-game id, but it is a match all the same.
+  const match = bgg ?? (picked ? `rpg item ${picked.bggId}` : undefined);
+  const linked = match !== undefined;
+  // Awards and Generate need a board-game id, which a role-playing item doesn't have.
   const matched = bgg !== undefined;
   return (
     <>
@@ -261,9 +265,9 @@ export default function EditGameSheet({ target, onClose }: Props) {
                 <button
                   type="button"
                   className={`-mt-px flex size-8 flex-none cursor-pointer items-center justify-center rounded-full border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass} ${
-                    matched ? 'border-border2 text-ok-fg' : 'border-warn-fg/40 bg-warn-bg text-warn-fg'
+                    linked ? 'border-border2 text-ok-fg' : 'border-warn-fg/40 bg-warn-bg text-warn-fg'
                   }`}
-                  aria-label={matched ? `BoardGameGeek: matched (${bgg})` : 'BoardGameGeek: not matched yet'}
+                  aria-label={linked ? `BoardGameGeek: matched (${match})` : 'BoardGameGeek: not matched yet'}
                   aria-haspopup="dialog"
                   onClick={() => setOpen('link')}
                 >
