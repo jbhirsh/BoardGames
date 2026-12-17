@@ -1,0 +1,1 @@
+ALTER TABLE `games` ADD `rpg_id` integer;

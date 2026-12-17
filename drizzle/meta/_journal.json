@@ -162,6 +162,13 @@
       "when": 1797458267987,
       "tag": "0022_conscious_hercules",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1797470228442,
+      "tag": "0023_chunky_puma",
+      "breakpoints": true
     }
   ]
 }

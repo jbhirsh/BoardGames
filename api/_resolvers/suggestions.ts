@@ -1161,6 +1161,8 @@ async function moveTo(deps: SuggestionsDeps, game: GameRowType, raw: unknown) {
   const item = d.honours ? { ...(d.summary ? { summary: d.summary } : {}), honours: d.honours } : null;
   return {
     details: fromLookup(d),
+    // A role-playing item keeps its id apart from the board games', only to show it as matched.
+    rpgId: rpg ? id : null,
     name: d.name || game.name,
     saved: { details: fromLookup(d), weight: d.weight, bggName: d.name || undefined, item },
   };
@@ -1221,6 +1223,7 @@ export async function editGame(deps: SuggestionsDeps, input: EditInput): Promise
     if (moved) {
       Object.assign(fields, {
         bggId: moved.details.bggId ?? null,
+        rpgId: moved.rpgId,
         year: moved.details.year ?? null,
         image: moved.details.img ?? null,
       });

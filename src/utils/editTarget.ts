@@ -34,6 +34,8 @@ export interface EditTarget {
   desc: string;
   kw: KeywordId[];
   bgg?: number;
+  /** A role-playing game's item, matched without a board-game id. */
+  rpg?: number;
   year?: number;
   img?: string;
   /** The Arrives date as stored: an ISO date, or a label written earlier; empty for none. */
@@ -68,6 +70,7 @@ export function fromWishlist(item: WishlistItem): EditTarget {
     desc: item.blurb,
     kw: item.kw,
     ...(item.bgg === undefined ? {} : { bgg: item.bgg }),
+    ...(item.rpg === undefined ? {} : { rpg: item.rpg }),
     ...(item.year === undefined ? {} : { year: item.year }),
     ...(item.img ? { img: item.img } : {}),
     arriving: '',
@@ -93,6 +96,7 @@ export function fromGame(game: Game, part?: { slug: string; name: string }): Edi
     desc: game.desc,
     kw: game.kw,
     ...(game.bgg === undefined ? {} : { bgg: game.bgg }),
+    ...(game.rpg === undefined ? {} : { rpg: game.rpg }),
     ...(game.img ? { img: game.img } : {}),
     arriving: game.arriving ?? '',
     hasWriteUp: game.detail.length > 0,

@@ -147,6 +147,7 @@ async function collection(
     image: g.image,
     art: artOf(base, g),
     bggId: g.bggId,
+    rpgId: g.rpgId,
     weight: g.weight,
     bggSummary: g.bggSummary,
     detail: g.detail,

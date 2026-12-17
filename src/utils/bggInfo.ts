@@ -38,6 +38,7 @@ export interface ListedGame {
   /** Its box art in storage, once the indexing run has seen the file. */
   art?: { url: string; edge?: string | null } | null;
   bggId?: number | null;
+  rpgId?: number | null;
   year?: number | null;
   /** The line the owner wrote for its card, if any. */
   short?: string | null;
@@ -132,6 +133,7 @@ export function toWishlistItem(g: ListedGame, info: BggIndex): WishlistItem {
     ...rulesOf([...(g.rulebooks ?? [])], null),
     source,
     ...(g.bggId == null ? {} : { bgg: g.bggId }),
+    ...(g.rpgId == null ? {} : { rpg: g.rpgId }),
     ...(g.year == null ? {} : { year: g.year }),
     ...(entry?.weight == null ? {} : { weight: entry.weight }),
     ...(g.suggestedBy ? { suggestedBy: g.suggestedBy } : {}),

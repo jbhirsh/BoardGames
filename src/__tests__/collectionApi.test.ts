@@ -18,6 +18,7 @@ const BASE = 'https://store1.public.blob.vercel-storage.com';
 const unindexed = COLLECTION.map((g) => ({
   ...g,
   weight: null,
+  rpgId: null,
   subgames: g.subgames.map((s) => ({ ...s, weight: null, keywords: [], art: null })),
   art: null,
   rulebooks: g.rulebooks.map((r) => ({ ...r, url: null, size: null, hash: null })),
@@ -27,6 +28,7 @@ const unindexed = COLLECTION.map((g) => ({
 const indexed = COLLECTION.map((g) => ({
   ...g,
   weight: null,
+  rpgId: null,
   subgames: g.subgames.map((s) => ({ ...s, weight: null, keywords: [], art: null })),
   art: { url: `${BASE}/${artPath(g.id, indexedHash(`art ${g.id}`))}`, hash: indexedHash(`art ${g.id}`), edge: null },
   rulebooks: g.rulebooks.map((r) => ({
@@ -100,13 +102,27 @@ describe('the collection over GraphQL', () => {
   });
   afterEach(() => api.close());
 
+  it("answers a role-playing game's item id, on the shelf and on the wishlist", async () => {
+    await seedRows(await api.db(), {
+      gameRows: [
+        curated({ id: 'shelf', name: 'Shelf', status: 'owned', rpgId: 11, bggId: null }),
+        curated({ id: 'wish', name: 'Wish', status: 'wanted', rpgId: 22, bggId: null }),
+      ],
+    });
+    const { data, errors } = await api.run('query { games { collection { id rpgId } wishlist { id rpgId } } }');
+    expect(errors).toEqual([]);
+    expect(data).toEqual({
+      games: { collection: [{ id: 'shelf', rpgId: 11 }], wishlist: [{ id: 'wish', rpgId: 22 }] },
+    });
+  });
+
   it("answers each field in the seed's shape, its status as the enum, and the files' addresses", async () => {
     await importCollection(await api.db(), COLLECTION, { indexed: true });
     const { data, errors } = await api.run(`query {
       games {
         collection {
           id status arriving group name players minPlayers maxPlayers dur minutes short description
-          keywords video image art { url hash edge } bggId weight bggSummary
+          keywords video image art { url hash edge } bggId rpgId weight bggSummary
           detail { heading body } houseRules { name text } rulebooks { key sub slug label url size hash }
           subgames {
             slug kind name players minPlayers maxPlayers dur minutes short description video bggId weight keywords
