@@ -177,7 +177,7 @@ export default function CardPopup({
           <TintedHeader
             grab
             edge={imgEdge}
-            className={`relative flex shrink-0 flex-col gap-3 p-5 pt-6 ${heroControls ? 'pb-11' : ''} sm:gap-4`}
+            className={`relative flex shrink-0 flex-col gap-3 p-5 pt-6 ${heroControls ? 'sm:pb-11' : ''} sm:gap-4`}
           >
             <div
               className="absolute top-2 left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-black/25 sm:hidden"
@@ -218,7 +218,7 @@ export default function CardPopup({
           {foot && (
             <div
               data-sheet-foot
-              className="sticky bottom-0 mt-auto border-t border-border bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+              className="sticky bottom-0 mt-auto bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-7 before:bg-linear-to-b before:from-transparent before:to-surface before:content-['']"
             >
               {foot}
             </div>

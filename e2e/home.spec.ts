@@ -321,7 +321,7 @@ test('the list sorts by difficulty from its column header', async ({ page }) => 
   );
 });
 
-test("an open pop-up turns to a game's add-ons with dots and arrows on its art", async ({ page }) => {
+test("an open pop-up turns to a game's add-ons with arrows on its art and dots in its foot", async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'More about One Night Werewolf' }).click();
   const popup = page.getByRole('dialog');
@@ -329,20 +329,12 @@ test("an open pop-up turns to a game's add-ons with dots and arrows on its art",
   await expect(dots).toHaveCount(3);
   // The panel scales in on a wide screen, so the width settles to its full 44px.
   await expect.poll(async () => (await dots.first().boundingBox())!.width).toBeGreaterThanOrEqual(44);
-  // The dots sit in a pill at the foot of the 176px hero (its art and the dots' strip), each with a 44px tap area; no list of add-ons below.
+  // The dots sit in the pop-up's footer, on its own colour and below the 176px hero (each with a 44px tap area); no list of add-ons below.
   const top = (await popup.boundingBox())!.y;
   const pill = (await popup.getByRole('group', { name: 'Versions' }).boundingBox())!;
-  expect(pill.y + pill.height).toBeLessThanOrEqual(top + 176);
-  expect(pill.y).toBeGreaterThan(top + 176 - 40);
+  expect(pill.y).toBeGreaterThanOrEqual(top + 176);
+  expect(pill.height).toBeLessThanOrEqual(44);
   await expect(popup.getByRole('list', { name: 'One Night Werewolf expansions' })).toHaveCount(0);
-
-  // A dark art tint turns the header's ink light and --color-on-fill black: the dots stay white on their black pill (rgb 255 at 60% and 100%).
-  const dotColours = await popup.getByRole('group', { name: 'Versions' }).evaluate((el) => {
-    el.parentElement!.style.setProperty('--color-on-fill', '#000000');
-    const spans = [...el.querySelectorAll('span')];
-    return spans.map((s) => getComputedStyle(s).backgroundColor);
-  });
-  expect(dotColours).toEqual(['oklab(1 0 0 / 0.6)', 'oklab(1 0 0 / 0.6)', 'oklab(1 0 0 / 0.6)', 'rgb(255, 255, 255)']);
 
   await expect(popup.getByRole('button', { name: /^Previous/ })).toHaveCount(0);
   await popup.getByRole('button', { name: /^Next: Daybreak/ }).click();

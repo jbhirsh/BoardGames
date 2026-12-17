@@ -1,4 +1,4 @@
-// Motion: the pop-up's page dots glide under the pill and its text slides in from the side the page turned.
+// Motion: the pop-up's text slides in from the side the page turned (its dots, in the footer, glide with it).
 //
 //   npm run pr-gif -- scripts/gif-scenarios/motion-popup-pager.ts
 //

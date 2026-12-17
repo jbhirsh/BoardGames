@@ -1,6 +1,6 @@
 import type { WishlistItem } from '../data/types';
 import { useWishEntry, type WishFamily } from '../hooks/useWishPager';
-import PopupPager from './PopupPager';
+import PopupPager, { VersionDots } from './PopupPager';
 import CardPopup from './CardPopup';
 import CardEditButton from './CardEditButton';
 import { fromWishlist } from '../utils/editTarget';
@@ -52,7 +52,7 @@ export default function WishPopup({
       img={item.img}
       imgEdge={item.imgEdge}
       artEdit={<CardEditButton name={item.name} target={() => fromWishlist(item)} large />}
-      heroControls={pager.pages > 1 && <PopupPager pager={pager} />}
+      heroControls={pager.pages > 1 && <PopupPager pager={pager} footDots />}
       tag={item.expands && family && <KindTag>{item.expandsKind ?? 'expansion'}</KindTag>}
       players={item.players}
       dur={item.dur}
@@ -64,16 +64,19 @@ export default function WishPopup({
       detail={item.detail}
       awards={item.awards}
       foot={
-        <div className="flex items-center justify-between gap-2">
-          <VoteButton
-            itemName={item.name}
-            voteCount={voteCount}
-            voted={voted}
-            onClick={() => onVote(item.id)}
-            disabled={disabled}
-          />
-          <WishPageLink id={item.id} name={item.name} />
-        </div>
+        <>
+          <VersionDots pager={pager} plain />
+          <div className="flex items-center justify-between gap-2">
+            <VoteButton
+              itemName={item.name}
+              voteCount={voteCount}
+              voted={voted}
+              onClick={() => onVote(item.id)}
+              disabled={disabled}
+            />
+            <WishPageLink id={item.id} name={item.name} />
+          </div>
+        </>
       }
       onClose={onClose}
     ></CardPopup>
