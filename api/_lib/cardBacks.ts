@@ -8,22 +8,35 @@
 //     the ids the answer names and renumbers what is left.
 //   - The pass fails open: an answer that can't be read, or an id it leaves out, keeps the line (the
 //     page check has already passed it), so a hiccup never costs the owner a draft.
-//   - A calculator's one source (a scoreboard's, a team game's) is not asked about: it is cited for its
+//   - A line citing several quotes is asked about each: a quote that backs nothing goes alone, and the
+//     line goes when none of its quotes backs it.
+//   - A calculator's sources (a scoreboard's, a team game's) are not asked about: it is cited for its
 //     figures, which cardDraft.ts holds to its quote, nor are a hands calculator's rules (JSON, not
 //     words). Its own parts (a category, a kind) are.
 // Imports only writeUp.ts of its siblings, and the types of cardBodies.ts.
 
 import type Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
-import type { CalculatorBody, Drafted, DraftKind, Dropped, SetupLineCard } from './cardBodies.ts';
+import type {
+  CalculatorBody,
+  Drafted,
+  DraftKind,
+  Dropped,
+  PlainPointKind,
+  SetupLineCard,
+  Source,
+} from './cardBodies.ts';
 import { replyOf, WRITE_UP_MODEL, type DraftReply } from './writeUp.ts';
 
 /** The reason a line leaves the draft when its quote states nothing the line says. */
 export const UNBACKED = 'its quote does not state anything the line says';
 
-/** A cited line and the quote cited for it. */
+/** One quote cited for a line, with what the line says: a line citing three quotes makes three claims. */
 export interface Claim {
+  /** The claim's own id: the line's, then the quote's place in its sources. */
   id: string;
+  /** The line's id, as the stored parts name it (`setup:s1`). */
+  line: string;
   /** The part of the card the line is in. */
   kind: DraftKind;
   /** What the line says, as plain words. */
@@ -32,52 +45,59 @@ export interface Claim {
 }
 
 /** The one plain kind of point a team turn brings when the rulebook names no kinds: no source. */
-export const PLAIN_POINT_KIND = {
+export const PLAIN_POINT_KIND: PlainPointKind = {
   id: 'points',
   label: 'Points',
   note: '1 point each',
   points: 1,
   to: 'self',
-  book: null,
-  page: null,
-  quote: null,
-} as const;
+  sources: [],
+};
 
 const plain = (text: string) => text.replaceAll('**', '');
 const spoken = (line: SetupLineCard) => line.text.map((p) => (typeof p === 'string' ? p : p.n)).join('');
 
-/** Every cited line of the drafted parts, with its id. */
+/** The claims of one line: one for each quote it cites. */
+const claimsFor = (kind: DraftKind, line: string, text: string, sources: readonly Source[]): Claim[] =>
+  sources.map((s, i) => ({ id: `${line}#${i}`, line, kind, text, quote: s.quote }));
+
+/** Every cited quote of the drafted parts' lines, each with an id. */
 export function claimsOf(cards: Drafted['cards']): Claim[] {
   const claims: Claim[] = [];
-  for (const l of cards.setup?.lines ?? [])
-    claims.push({ kind: 'setup', id: `setup:${l.id}`, text: spoken(l), quote: l.quote });
+  for (const l of cards.setup?.lines ?? []) claims.push(...claimsFor('setup', `setup:${l.id}`, spoken(l), l.sources));
   for (const r of cards.scoring?.rules ?? [])
-    claims.push({ kind: 'scoring', id: `scoring:${r.id}`, text: plain(r.text), quote: r.quote });
+    claims.push(...claimsFor('scoring', `scoring:${r.id}`, plain(r.text), r.sources));
   for (const l of cards.howto?.lines ?? [])
-    claims.push({ kind: 'howto', id: `howto:${l.id}`, text: plain(l.text), quote: l.quote });
+    claims.push(...claimsFor('howto', `howto:${l.id}`, plain(l.text), l.sources));
   const calc = cards.calculator;
   if (calc?.type === 'sheet') {
     for (const c of calc.categories) {
       const rate = c.rate ? `${c.rate.count} for ${c.rate.points} points` : c.held ? `held ${c.held}` : 'typed in';
-      claims.push({ kind: 'calculator', id: `calc:${c.id}`, text: `${c.label}: ${rate}`, quote: c.quote });
+      claims.push(...claimsFor('calculator', `calc:${c.id}`, `${c.label}: ${rate}`, c.sources));
     }
   } else if (calc?.type === 'teams') {
-    // The one source of a scoreboard, teams or hands calculator is held to its figures instead
+    // The sources of a scoreboard, teams or hands calculator are held to its figures instead
     // (cardDraft.ts), and a hands rule is JSON no quote's words can echo: neither is asked about.
     for (const k of calc.kinds)
-      if (k.quote !== null)
-        claims.push({ kind: 'calculator', id: `calc:${k.id}`, text: `${k.label}: ${k.note}`, quote: k.quote });
+      claims.push(...claimsFor('calculator', `calc:${k.id}`, `${k.label}: ${k.note}`, k.sources));
   }
   return claims;
 }
 
-/** The lines of `list` whose `claim` id is not unbacked, numbered again from 1 with `prefix`. */
-const kept = <T extends { id: string }>(
+/**
+ * The lines of `list` kept: a source whose claim is unbacked goes alone, and a line whose every
+ * source goes leaves (a line with none, the owner's, stays). Numbered again from 1 with `prefix`.
+ */
+const kept = <T extends { id: string; sources: Source[] }>(
   list: readonly T[],
   claim: string,
   unbacked: ReadonlySet<string>,
   prefix: string,
-) => list.filter((x) => !unbacked.has(`${claim}:${x.id}`)).map((x, i) => ({ ...x, id: `${prefix}${i + 1}` }));
+) =>
+  list
+    .map((x) => ({ ...x, sources: x.sources.filter((_, i) => !unbacked.has(`${claim}:${x.id}#${i}`)) }))
+    .filter((x, i) => x.sources.length > 0 || list[i].sources.length === 0)
+    .map((x, i) => ({ ...x, id: `${prefix}${i + 1}` }));
 
 /** The calculator without its unbacked claims, or null when what is left backs nothing. */
 function calculatorKept(calc: CalculatorBody, unbacked: ReadonlySet<string>): CalculatorBody | null {
@@ -86,14 +106,15 @@ function calculatorKept(calc: CalculatorBody, unbacked: ReadonlySet<string>): Ca
     return categories.length > 0 ? { ...calc, categories } : null;
   }
   if (calc.type === 'teams') {
-    const sourced = calc.kinds.filter((k) => !unbacked.has(`calc:${k.id}`));
+    const sourced = kept(calc.kinds, 'calc', unbacked, 'k');
     return { ...calc, kinds: sourced.length > 0 ? sourced : [PLAIN_POINT_KIND] };
   }
   return calc;
 }
 
 /**
- * The parts without the lines whose id is in `unbacked`. A part left with no line, a sheet with no
+ * The parts without the quotes whose claim id is in `unbacked`, and without the lines left with
+ * none. A part left with no line, a sheet with no
  * category, is gone
  * (and in `missing`); a team game left with no kind has the one plain kind again.
  */
@@ -102,9 +123,11 @@ export function keepBacked(
   unbacked: ReadonlySet<string>,
   claims: readonly Claim[],
 ): { cards: Drafted['cards']; dropped: Dropped[]; missing: DraftKind[] } {
-  const dropped: Dropped[] = claims
-    .filter((c) => unbacked.has(c.id))
-    .map((c) => ({ kind: c.kind, text: c.text, reason: UNBACKED }));
+  const lines = new Map<string, Claim[]>();
+  for (const c of claims) lines.set(c.line, [...(lines.get(c.line) ?? []), c]);
+  const dropped: Dropped[] = [...lines.values()]
+    .filter((cs) => cs.every((c) => unbacked.has(c.id)))
+    .map((cs) => ({ kind: cs[0].kind, text: cs[0].text, reason: UNBACKED }));
   const out: Drafted['cards'] = {};
   const gone = (kind: DraftKind) => missing.push(kind);
   const missing: DraftKind[] = [];

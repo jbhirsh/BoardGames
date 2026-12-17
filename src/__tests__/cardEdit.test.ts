@@ -21,7 +21,7 @@ import {
   toggleCount,
 } from '../utils/cardEdit';
 
-const SRC = { book: 1, page: 4, quote: 'Deal five tiles' };
+const SRC = { sources: [{ book: 1, page: 4, quote: 'Deal five tiles' }] };
 const SETUP: SetupCardJson = {
   counts: [2, 3],
   levels: true,
@@ -108,9 +108,7 @@ describe('the part saved from its rows', () => {
       counts: null,
       level: null,
       starts: false,
-      book: null,
-      page: null,
-      quote: null,
+      sources: [],
     });
     expect(card.levels).toBe(true);
     expect((cardOf('setup', SETUP, removeRow(added, 1)) as { card: SetupCardJson }).card.levels).toBe(false);
@@ -124,9 +122,7 @@ describe('the part saved from its rows', () => {
       text: 'A coin is **1**.',
       counts: null,
       end: false,
-      book: null,
-      page: null,
-      quote: null,
+      sources: [],
     });
   });
 
@@ -284,7 +280,7 @@ describe('the counts of a line', () => {
     expect(isChanged('setup', SETUP, changed)).toBe(true);
     const { card } = cardOf('setup', SETUP, changed) as { card: SetupCardJson };
     expect(card.lines[1]!.counts).toEqual([3]);
-    expect(card.lines[1]!.quote).toBe('Deal five tiles');
+    expect(card.lines[1]!.sources[0]!.quote).toBe('Deal five tiles');
     expect(isChanged('setup', SETUP, setRowCounts(rows, 0, [2]))).toBe(false);
   });
 
@@ -292,7 +288,7 @@ describe('the counts of a line', () => {
     const rows = addRow('scoring', rowsOf('scoring', SCORING), SCORING);
     const withCounts = setRowCounts(setRowText(rows, 2, 'Extra'), 2, [2, 3]);
     const { card } = cardOf('scoring', SCORING, withCounts) as { card: ScoringJson };
-    expect(card.rules[2]).toMatchObject({ text: 'Extra', counts: [2, 3], book: null, page: null, quote: null });
+    expect(card.rules[2]).toMatchObject({ text: 'Extra', counts: [2, 3], sources: [] });
   });
 });
 

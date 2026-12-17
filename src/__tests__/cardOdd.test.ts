@@ -11,7 +11,13 @@ import { main, oddBlocks } from '../../scripts/odd-cards';
 // What a Generate leaves for the owner to look at (api/_lib/cardOdd.ts, scripts/odd-cards.ts).
 
 const src = (quote: string) => ({ book: 1, page: 1, quote });
-const rule = (end: boolean) => ({ id: 'r1', text: 'x', counts: null, end, ...src('The game ends at 30 points.') });
+const rule = (end: boolean) => ({
+  id: 'r1',
+  text: 'x',
+  counts: null,
+  end,
+  sources: [src('The game ends at 30 points.')],
+});
 const scoreboard = (over: Record<string, unknown> = {}) =>
   ({
     type: 'scoreboard',
@@ -22,7 +28,7 @@ const scoreboard = (over: Record<string, unknown> = {}) =>
     negatives: false,
     targetByCount: null,
     tokens: null,
-    source: src('The game ends at 30 points.'),
+    sources: [src('The game ends at 30 points.')],
     ...over,
   }) as NonNullable<Drafted['cards']['calculator']>;
 
@@ -48,15 +54,22 @@ describe('oddDrafts', () => {
       names: null,
       bands: null,
       twoPlayer: null,
-      source: src('First to 30 wins.'),
+      sources: [src('First to 30 wins.')],
     } as unknown as NonNullable<Drafted['cards']['calculator']>;
     expect(oddDrafts({ calculator: teams }, [], ['calculator'])).toEqual(["the calculator's quote never states 25"]);
-    const hands = { type: 'hands', target: 5, rounds: 7, source: src('Play to 5 points.') } as unknown as NonNullable<
-      Drafted['cards']['calculator']
-    >;
+    const hands = {
+      type: 'hands',
+      target: 5,
+      rounds: 7,
+      sources: [src('Play to 5 points.')],
+    } as unknown as NonNullable<Drafted['cards']['calculator']>;
     expect(oddDrafts({ calculator: hands }, [], ['calculator'])).toEqual(["the calculator's quote never states 7"]);
     const open = { ...hands, target: null, rounds: null } as unknown as NonNullable<Drafted['cards']['calculator']>;
     expect(oddDrafts({ calculator: open }, [], ['calculator'])).toEqual([]);
+  });
+  it('takes a calculator’s figure from any of its quotes', () => {
+    const two = scoreboard({ target: 30, start: 5, sources: [src('Start at 5.'), src('The game ends at 30 points.')] });
+    expect(oddDrafts({ calculator: two }, [], ['calculator'])).toEqual([]);
   });
   it('flags scoring rules that never say when the game ends', () => {
     expect(oddDrafts({ scoring: { rules: [rule(false)] }, calculator: scoreboard() }, [])).toEqual([
@@ -87,7 +100,7 @@ describe('oddDrafts', () => {
       names: null,
       bands: null,
       twoPlayer: null,
-      source: src('No numbers here.'),
+      sources: [src('No numbers here.')],
     } as unknown as NonNullable<Drafted['cards']['calculator']>;
     expect(oddDrafts({ calculator: teams }, [], ['calculator'])).toEqual([]);
   });
@@ -96,7 +109,7 @@ describe('oddDrafts', () => {
     expect(none).toEqual(['the scoreboard has no target and no rounds, so nothing ends it']);
     expect(
       oddDrafts(
-        { calculator: scoreboard({ target: null, rounds: 4, source: src('Play 4 rounds.') }) },
+        { calculator: scoreboard({ target: null, rounds: 4, sources: [src('Play 4 rounds.')] }) },
         [],
         ['calculator'],
       ),
@@ -108,7 +121,7 @@ describe('oddDrafts', () => {
     expect(oddDrafts({}, left, [])).toEqual(['setup line left out (its 9 is not in its quote): Deal 9.']);
   });
   it('leaves a none or needs-custom calculator to its own text', () => {
-    expect(oddDrafts({ calculator: { type: 'none', why: 'A party game.', source: null } }, [], ['calculator'])).toEqual(
+    expect(oddDrafts({ calculator: { type: 'none', why: 'A party game.', sources: [] } }, [], ['calculator'])).toEqual(
       [],
     );
   });

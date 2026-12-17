@@ -17,7 +17,7 @@ vi.mock('../components/ConfirmSheet', () => ({
   }),
 }));
 
-const SRC = { book: 1, page: 3, quote: 'first to 15 points wins the game' };
+const SRC = { sources: [{ book: 1, page: 3, quote: 'first to 15 points wins the game' }] };
 const calculator = (body: object, scoring = true, gameId = 'azul') =>
   readCards([
     { gameId, kind: 'calculator', body: JSON.stringify(body) },
@@ -60,7 +60,7 @@ describe('a scoreboard from a stored card', () => {
     direction: 'high',
     start: 0,
     negatives: false,
-    source: SRC,
+    ...SRC,
   };
 
   it('asks only for names, then Start, with the rules under them', () => {
@@ -176,7 +176,7 @@ describe('a score sheet from a stored card', () => {
 
 describe('a calculator that is a note, not a pad', () => {
   it('says why there is none, with the rules, on the game’s score address', () => {
-    renderCard(calculator({ type: 'none', why: 'A co-op: you win or lose together.', source: null }));
+    renderCard(calculator({ type: 'none', why: 'A co-op: you win or lose together.', sources: [] }));
     expect(screen.queryByRole('heading', { name: 'No score calculator' })).not.toBeInTheDocument();
     expect(screen.getByText('A co-op: you win or lose together.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Open issue/ })).not.toBeInTheDocument();
@@ -184,7 +184,7 @@ describe('a calculator that is a note, not a pad', () => {
   });
 
   it('says what a custom calculator needs, with a link to open an issue for it', () => {
-    renderCard(calculator({ type: 'needs-custom', reason: 'Sets are scored each round.', source: SRC }));
+    renderCard(calculator({ type: 'needs-custom', reason: 'Sets are scored each round.', ...SRC }));
     expect(screen.getByText('Sets are scored each round.')).toBeInTheDocument();
     const link = screen.getByRole('link', { name: /Open issue/ });
     expect(link.getAttribute('href')).toContain('https://github.com/jbhirsh/BoardGames/issues/new?');
@@ -192,7 +192,7 @@ describe('a calculator that is a note, not a pad', () => {
   });
 
   it('is not found for a game with no card at all', () => {
-    renderCard(calculator({ type: 'none', why: 'No score.', source: null }, false), '/score/risk');
+    renderCard(calculator({ type: 'none', why: 'No score.', sources: [] }, false), '/score/risk');
     expect(screen.getByRole('heading', { level: 1, name: 'No score calculator' })).toBeInTheDocument();
   });
 });
@@ -210,9 +210,7 @@ describe('a teams pad from a stored card', () => {
         note: '1 point each',
         points: 1,
         to: 'self',
-        book: null,
-        page: null,
-        quote: null,
+        sources: [],
       },
     ],
     names: null,
@@ -220,7 +218,7 @@ describe('a teams pad from a stored card', () => {
     twoPlayer: null,
     target: null,
     turnSeconds: 90,
-    source: SRC,
+    ...SRC,
   };
 
   it('is the team pad on the card’s own turn, with the card’s rules', () => {
@@ -246,7 +244,7 @@ describe('what a stored card leaves to the page', () => {
     direction: 'high',
     start: 0,
     negatives: false,
-    source: SRC,
+    ...SRC,
   };
 
   it('has no Scoring Rules to show when the game has no scoring card', () => {
@@ -262,7 +260,7 @@ describe('what a stored card leaves to the page', () => {
 
   it('shows a game written in code none of the note a stored card would give it', () => {
     renderCard(
-      calculator({ type: 'needs-custom', reason: 'Sets are scored each round.', source: SRC }, true, '7-wonders'),
+      calculator({ type: 'needs-custom', reason: 'Sets are scored each round.', ...SRC }, true, '7-wonders'),
       '/score/7-wonders',
     );
     expect(screen.queryByText('Sets are scored each round.')).not.toBeInTheDocument();
@@ -294,7 +292,7 @@ describe('the page of a stored card, named for its game', () => {
     direction: 'high',
     start: 0,
     negatives: false,
-    source: SRC,
+    ...SRC,
   };
   const issue = () => new URL(screen.getByRole('link', { name: /Open issue/ }).getAttribute('href') ?? '');
 
@@ -304,7 +302,7 @@ describe('the page of a stored card, named for its game', () => {
   });
 
   it('asks for an issue in the game’s name, or its slug when the collection no longer has it', () => {
-    const custom = { type: 'needs-custom', reason: 'Sets are scored each round.', source: SRC };
+    const custom = { type: 'needs-custom', reason: 'Sets are scored each round.', ...SRC };
     const { unmount } = renderCard(calculator(custom));
     expect(issue().searchParams.get('title')).toBe('Azul: Custom Score Calculator');
     unmount();
@@ -339,7 +337,7 @@ describe('the new calculator types from a stored card (#575)', () => {
     start: 0,
     negatives: false,
     tokens: null,
-    source: SRC,
+    ...SRC,
   };
 
   it('seats the scoreboard from the setup card’s count, kept within the card’s seats', () => {
@@ -368,9 +366,7 @@ describe('the new calculator types from a stored card (#575)', () => {
 
   it('plays a categories card as Analyze Me’s pad does', () => {
     localStorage.setItem('gameroom:setup:azul:players', '9');
-    renderCard(
-      withSetup({ type: 'categories', categories: ['Play', 'Work'], minPlayers: 3, maxPlayers: 5, source: SRC }),
-    );
+    renderCard(withSetup({ type: 'categories', categories: ['Play', 'Work'], minPlayers: 3, maxPlayers: 5, ...SRC }));
     // 9 is past the card’s five seats.
     expect(screen.getAllByRole('textbox')).toHaveLength(5);
     press('Start');
@@ -391,16 +387,14 @@ describe('the new calculator types from a stored card (#575)', () => {
             when: [],
             give: [{ to: { pick: 'won' }, points: 1 }],
             counters: [],
-            book: null,
-            page: null,
-            quote: null,
+            sources: [],
           },
         ],
         counters: [],
         target: 2,
         rounds: null,
         direction: 'high',
-        source: SRC,
+        ...SRC,
       }),
     );
     press('Reds');

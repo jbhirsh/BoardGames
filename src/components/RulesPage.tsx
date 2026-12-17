@@ -27,7 +27,7 @@ import PopupPager from './PopupPager';
 import { FactPills, KeywordsLine } from './HeaderFacts';
 import DifficultyMeta from './DifficultyMeta';
 import { difficultyOf } from '../utils/difficulty';
-import { countMatters, setupCardFor, type SetupLine } from '../data/setup';
+import { countMatters, setupCardFor } from '../data/setup';
 import { cardsOf, howtoLinesOf, isNote, isPlayable, ruleLinesOf, setupCardOf } from '../data/gameCards';
 import CalculatorNote from './CalculatorNote';
 import ScoringRules from './ScoringRules';
@@ -730,12 +730,12 @@ function RulesPageFor() {
               ? undefined
               : { to: `/first/${game.slug}${deckGame ? `?game=${deckGame.slug}` : ''}`, state: cameFromPage(pathname) }
           }
-          onOpen={(l: SetupLine) =>
+          onOpen={(c) =>
             // The same jump as a rules chat citation: the line's rulebook at
             // its page, with the rulebook's own words marked (showCited).
-            navigate(rulebookPath(game.slug, l.part, l.page), {
+            navigate(rulebookPath(game.slug, c.part, c.page), {
               replace: true,
-              state: { ...arrival, quote: l.quote },
+              state: { ...arrival, quote: c.quote },
               preventScrollReset: true,
             })
           }
@@ -791,10 +791,10 @@ function RulesPageFor() {
               pdf={book.pdf}
               label={book.label}
               readerFailed={failed}
-              onOpen={(l) =>
-                navigate(rulebookPath(game.slug, book.part, l.page), {
+              onOpen={(c) =>
+                navigate(rulebookPath(game.slug, book.part, c.page), {
                   replace: true,
-                  state: { ...arrival, quote: l.quote },
+                  state: { ...arrival, quote: c.quote },
                   preventScrollReset: true,
                 })
               }

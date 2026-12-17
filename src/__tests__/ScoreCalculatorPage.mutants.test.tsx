@@ -18,7 +18,7 @@ vi.mock('../components/ConfirmSheet', () => ({
   }),
 }));
 
-const SRC = { book: 1, page: 3, quote: 'first to 15 points wins the game' };
+const SRC = { sources: [{ book: 1, page: 3, quote: 'first to 15 points wins the game' }] };
 const COUNT_KEY = 'gameroom:setup:azul:players';
 const setup = (counts: number[]) => ({
   gameId: 'azul',
@@ -44,14 +44,14 @@ const board = {
   start: 0,
   negatives: false,
   tokens: null,
-  source: SRC,
+  ...SRC,
 };
 const sheet = {
   type: 'sheet',
   direction: 'high',
   categories: [{ id: 'a', label: 'Birds', rate: null, held: null, ...SRC }],
 };
-const categories = { type: 'categories', categories: ['Play', 'Work'], minPlayers: 3, maxPlayers: 5, source: SRC };
+const categories = { type: 'categories', categories: ['Play', 'Work'], minPlayers: 3, maxPlayers: 5, ...SRC };
 const hands = (over: object = {}) => ({
   type: 'hands',
   sides: ['Reds', 'Blues'],
@@ -64,16 +64,14 @@ const hands = (over: object = {}) => ({
       when: [],
       give: [{ to: { pick: 'won' }, points: 1 }],
       counters: [],
-      book: null,
-      page: null,
-      quote: null,
+      sources: [],
     },
   ],
   counters: [],
   target: 2,
   rounds: null,
   direction: 'high',
-  source: SRC,
+  ...SRC,
   ...over,
 });
 

@@ -6,7 +6,7 @@ import { readHandsSave, scoreHand, scoreHands, type Hands, type HandEntry } from
 // utils/handScore.ts: each kind of rule, value, comparison and target of the hands interpreter,
 // pinned by an exact answer on a small card made for the case.
 
-const own = { book: null, page: null, quote: null } as const;
+const own = { sources: [] as never[] };
 const cond = (a: HandValue, cmp: HandCondition['cmp'], b: HandValue): HandCondition => ({ a, cmp, b });
 const rule = (r: Partial<HandRuleJson> & { for: HandRuleJson['for']; give: HandRuleJson['give'] }): HandRuleJson => ({
   id: 'r',
@@ -26,7 +26,7 @@ const card = (over: Partial<Hands> = {}): Hands => ({
   target: 10,
   rounds: null,
   direction: 'high',
-  source: { book: 1, page: 1, quote: 'q' },
+  sources: [{ book: 1, page: 1, quote: 'q' }],
   ...over,
 });
 // The card's schema allows any number of seats a side, which the type's pairs don't say.

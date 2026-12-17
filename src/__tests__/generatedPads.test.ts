@@ -13,7 +13,7 @@ import type { CalculatorJson } from '../data/gameCards';
 import { opensScorePad } from '../utils/subPages';
 import { readCards } from '../data/gameCards';
 
-const SRC = { book: 1, page: 1, quote: 'q' };
+const SRC = { sources: [{ book: 1, page: 1, quote: 'q' }] };
 type Board = Extract<CalculatorJson, { type: 'scoreboard' }>;
 const board = (over: Partial<Board> = {}): Board => ({
   type: 'scoreboard',
@@ -24,7 +24,7 @@ const board = (over: Partial<Board> = {}): Board => ({
   direction: 'high',
   start: 0,
   negatives: false,
-  source: SRC,
+  ...SRC,
   ...over,
 });
 
@@ -209,7 +209,7 @@ describe('opensScorePad with the approved cards', () => {
         categories: [{ id: 'a', label: 'A', rate: null, held: null, ...SRC }],
       }),
     },
-    { gameId: 'risk', kind: 'calculator', body: JSON.stringify({ type: 'none', why: 'No score', source: null }) },
+    { gameId: 'risk', kind: 'calculator', body: JSON.stringify({ type: 'none', why: 'No score', sources: [] }) },
   ]);
   it('opens a playable one or a note saying why there is none, waits for the collection, and refuses the rest', () => {
     expect(opensScorePad('azul', undefined, { collectionStatus: 'loaded', cards })).toBe(true);

@@ -9,6 +9,7 @@
 
 import { z } from 'zod';
 import { CARD_BOUNDS } from './cardDraft.ts';
+import { SOURCES_MAX, upgradeSources } from './cardSources.ts';
 import { textProblem } from './cardText.ts';
 
 const TEXT_MAX = 600;
@@ -21,19 +22,11 @@ const CATEGORIES_MAX = 60;
 const int = (min: number) => z.number().int().min(min).max(CARD_BOUNDS.intMax);
 const text = (max: number) => z.string().min(1).max(max);
 const source = z.object({ book: int(1), page: int(1), quote: text(QUOTE_MAX) });
-const sourced = <T extends z.ZodRawShape>(shape: T) => z.object({ ...shape, ...source.shape });
-// A setup line or a rule is cited in full, or all three of its source fields are null: a line the owner wrote
-// (the review sheet's edit mode) has no rulebook evidence, and a half-given source is never stored.
-const cited = <T extends z.ZodRawShape>(shape: T) =>
-  z.object({
-    ...shape,
-    book: int(1).nullable(),
-    page: int(1).nullable(),
-    quote: text(QUOTE_MAX).nullable(),
-  });
-const wholeSource = (l: { book: number | null; page: number | null; quote: string | null }) =>
-  (l.book === null) === (l.page === null) && (l.page === null) === (l.quote === null);
-const halfGiven = { message: 'its source is half given', path: ['quote'] };
+// A line or calculator cites up to six sources, each a place in a rulebook with its words. A line the owner wrote
+// (the review sheet's edit mode) has none.
+const sources = z.array(source).max(SOURCES_MAX);
+const sourced = <T extends z.ZodRawShape>(shape: T) => z.object({ ...shape, sources: sources.min(1) });
+const cited = <T extends z.ZodRawShape>(shape: T) => z.object({ ...shape, sources });
 const counts = z.array(int(1)).max(CARD_BOUNDS.countsMax);
 const direction = z.enum(['high', 'low']);
 
@@ -52,7 +45,7 @@ const setupLine = cited({
   counts: counts.nullable(),
   level: z.enum(['new', 'experienced']).nullable(),
   starts: z.boolean(),
-}).refine(wholeSource, halfGiven);
+});
 
 const pointKind = cited({
   id: text(ID_MAX),
@@ -60,7 +53,7 @@ const pointKind = cited({
   note: text(120),
   points: int(1),
   to: z.enum(['self', 'other', 'minus']),
-}).refine(wholeSource, halfGiven);
+});
 // A team game's skill band: from this score up, this name.
 const band = z.object({ from: int(0), name: text(LABEL_MAX) });
 /** Hands are played by four in two partnerships: each side seats two, and together they seat 1 to 4 once each. */
@@ -117,7 +110,7 @@ const handRule = cited({
     )
     .max(4),
   counters: z.array(z.object({ id: text(ID_MAX), add: value(VALUE_DEPTH) })).max(4),
-}).refine(wholeSource, halfGiven);
+});
 
 const SHAPES = {
   setup: z.object({
@@ -133,7 +126,7 @@ const SHAPES = {
           text: text(TEXT_MAX),
           counts: counts.nullable().default(null),
           end: z.boolean(),
-        }).refine(wholeSource, halfGiven),
+        }),
       )
       .max(LINES_MAX),
   }),
@@ -146,7 +139,7 @@ const SHAPES = {
           text: text(TEXT_MAX),
           counts: counts.nullable(),
           level: z.enum(['new', 'experienced']).nullable(),
-        }).refine(wholeSource, halfGiven),
+        }),
       )
       .max(LINES_MAX),
   }),
@@ -163,7 +156,7 @@ const SHAPES = {
       start: z.number(),
       negatives: z.boolean(),
       tokens: z.literal('heart').nullable(),
-      source,
+      sources: sources.min(1),
     }),
     z.object({
       type: z.literal('sheet'),
@@ -200,7 +193,7 @@ const SHAPES = {
           bands: z.array(band).max(12).nullable(),
         })
         .nullable(),
-      source,
+      sources: sources.min(1),
     }),
     z
       .object({
@@ -208,7 +201,7 @@ const SHAPES = {
         categories: z.array(text(40)).min(2).max(8),
         minPlayers: int(1),
         maxPlayers: int(1).max(CARD_BOUNDS.countsMax),
-        source,
+        sources: sources.min(1),
       })
       .refine((c) => c.maxPlayers >= c.minPlayers, 'at most as few as at least'),
     z.object({
@@ -231,10 +224,10 @@ const SHAPES = {
       target: z.number().nullable(),
       rounds: int(CARD_BOUNDS.roundsMin).nullable(),
       direction,
-      source,
+      sources: sources.min(1),
     }),
-    z.object({ type: z.literal('none'), why: text(TEXT_MAX), source: source.nullable() }),
-    z.object({ type: z.literal('needs-custom'), reason: text(TEXT_MAX), source: source.nullable() }),
+    z.object({ type: z.literal('none'), why: text(TEXT_MAX), sources }),
+    z.object({ type: z.literal('needs-custom'), reason: text(TEXT_MAX), sources }),
   ]),
 } as const;
 
@@ -293,7 +286,7 @@ function wordsOf(kind: keyof typeof SHAPES, card: Record<string, unknown>): [str
  * can't be stored: not the part's shape, or a line of it not plain text.
  */
 export function storedCard(kind: keyof typeof SHAPES, body: unknown): { card: object } | { problem: string } {
-  const shaped = SHAPES[kind].safeParse(body);
+  const shaped = SHAPES[kind].safeParse(upgradeSources(body));
   if (!shaped.success) {
     const at = shaped.error.issues[0];
     return {

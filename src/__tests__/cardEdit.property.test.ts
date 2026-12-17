@@ -11,9 +11,7 @@ const part = (n: number): ScoringJson => ({
     text: `Rule ${i + 1}`,
     counts: null,
     end: false,
-    book: 1,
-    page: 2,
-    quote: 'q',
+    sources: [{ book: 1, page: 2, quote: 'q' }],
   })),
 });
 const rowsFor = (n: number): Row[] => rowsOf('scoring', part(n));
@@ -63,7 +61,7 @@ describe('editing lines', () => {
         expect(new Set(rows.map((r) => r.key)).size).toBe(rows.length);
         const { card } = cardOf('scoring', stored, rows) as { card: ScoringJson };
         expect(card.rules.every((r) => r.text.trim() === r.text && r.text !== '')).toBe(true);
-        expect(card.rules.slice(n).every((r) => r.book === null && r.page === null && r.quote === null)).toBe(true);
+        expect(card.rules.slice(n).every((r) => r.sources.length === 0)).toBe(true);
       }),
     );
   });

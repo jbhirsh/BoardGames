@@ -35,7 +35,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-const SRC = { book: 1, page: 6, quote: 'Complete a horizontal row' };
+const SRC = { sources: [{ book: 1, page: 6, quote: 'Complete a horizontal row' }] };
 const SETUP = {
   counts: [2, 3],
   levels: false,
@@ -45,7 +45,14 @@ const SCORING = { rules: [{ id: 'r', text: 'A row is **2** points', end: false, 
 const HOWTO = {
   lines: [
     { id: 'h1', section: 'goal', text: 'Fill your rows first.', counts: null, level: null, ...SRC },
-    { id: 'h2', section: 'turn', text: 'Take tiles from one factory.', counts: null, level: null, ...SRC, page: 3 },
+    {
+      id: 'h2',
+      section: 'turn',
+      text: 'Take tiles from one factory.',
+      counts: null,
+      level: null,
+      sources: [{ book: 1, page: 3, quote: 'Complete a horizontal row' }],
+    },
     { id: 'h3', section: 'turn', text: 'With **2** players, use the short board.', counts: [2], level: null, ...SRC },
     {
       id: 'h4',
@@ -53,9 +60,7 @@ const HOWTO = {
       text: 'A line the owner wrote.',
       counts: null,
       level: null,
-      book: null,
-      page: null,
-      quote: null,
+      sources: [],
     },
   ],
 };
@@ -68,15 +73,33 @@ const BOARD = {
   direction: 'high',
   start: 0,
   negatives: false,
-  source: SRC,
+  ...SRC,
 };
 const SHEET = {
   type: 'sheet',
   direction: 'high',
   categories: [
-    { id: 'eggs', label: 'Eggs', rate: { count: 1, points: 1 }, held: null, ...SRC, page: 8 },
-    { id: 'tuck', label: 'Tucked cards', rate: { count: 1, points: 1 }, held: null, ...SRC, page: 8 },
-    { id: 'bonus', label: 'Bonus cards', rate: null, held: null, ...SRC, page: 9 },
+    {
+      id: 'eggs',
+      label: 'Eggs',
+      rate: { count: 1, points: 1 },
+      held: null,
+      sources: [{ book: 1, page: 8, quote: 'Complete a horizontal row' }],
+    },
+    {
+      id: 'tuck',
+      label: 'Tucked cards',
+      rate: { count: 1, points: 1 },
+      held: null,
+      sources: [{ book: 1, page: 8, quote: 'Complete a horizontal row' }],
+    },
+    {
+      id: 'bonus',
+      label: 'Bonus cards',
+      rate: null,
+      held: null,
+      sources: [{ book: 1, page: 9, quote: 'Complete a horizontal row' }],
+    },
   ],
 };
 const TEAMS = {
@@ -84,18 +107,16 @@ const TEAMS = {
   unit: 'points',
   turns: 3,
   turnsLabel: 'Turns each',
-  kinds: [
-    { id: 'points', label: 'Points', note: '1 point each', points: 1, to: 'self', book: null, page: null, quote: null },
-  ],
+  kinds: [{ id: 'points', label: 'Points', note: '1 point each', points: 1, to: 'self', sources: [] }],
   names: null,
   bands: null,
   twoPlayer: null,
   target: null,
   turnSeconds: 45,
-  source: SRC,
+  ...SRC,
 };
-const NONE = { type: 'none', why: 'A co-op: you win or lose together.', source: null };
-const CUSTOM = { type: 'needs-custom', reason: 'Scores multiply per color.', source: SRC };
+const NONE = { type: 'none', why: 'A co-op: you win or lose together.', sources: [] };
+const CUSTOM = { type: 'needs-custom', reason: 'Scores multiply per color.', ...SRC };
 
 const owner = (kind: CardKind, status: 'draft' | 'approved', body: object | string): OwnerCard => {
   const text = typeof body === 'string' ? body : JSON.stringify(body);
@@ -213,7 +234,7 @@ describe('the Score Calculator part', () => {
     expect(within(preview).getAllByRole('spinbutton').length).toBe(2);
     expect(within(calc).getByRole('heading', { name: 'Inputs' })).toBeVisible();
     const item = within(calc).getByText('Ends at 15').closest('li')!;
-    expect(within(item).getByText(SRC.quote).tagName).toBe('Q');
+    expect(within(item).getByText(SRC.sources[0]!.quote).tagName).toBe('Q');
     expect(within(item).queryByText('From the scoring rules')).not.toBeInTheDocument();
     expect(within(item).getByText('p.6')).toBeInTheDocument();
     const typed = within(calc).getByText('Players’ names').closest('li')!;
@@ -328,7 +349,7 @@ describe('the rulebook quote under each line', () => {
     open(sheet, 'Setup');
     open(sheet, 'Scoring Rules');
     for (const name of ['Setup', 'Scoring Rules']) {
-      const quote = within(part(sheet, name)).getByText(SRC.quote);
+      const quote = within(part(sheet, name)).getByText(SRC.sources[0]!.quote);
       expect(quote.tagName).toBe('Q');
       expect(quote).toHaveClass('italic');
     }
@@ -346,9 +367,7 @@ describe('a line that is the rulebook\u2019s own sentence', () => {
         counts: null,
         level: null,
         starts: false,
-        book: 1,
-        page: 3,
-        quote: '\u201CEach player takes 4 discs.\u201D',
+        sources: [{ book: 1, page: 3, quote: '\u201CEach player takes 4 discs.\u201D' }],
       },
     ],
   };
@@ -362,7 +381,7 @@ describe('a line that is the rulebook\u2019s own sentence', () => {
     const sheet = review([owner('scoring', 'draft', SCORING)]);
     open(sheet, 'Scoring Rules');
     expect(within(part(sheet, 'Scoring Rules')).queryByText('Direct quote')).toBeNull();
-    expect(within(part(sheet, 'Scoring Rules')).getByText(SRC.quote)).toBeInTheDocument();
+    expect(within(part(sheet, 'Scoring Rules')).getByText(SRC.sources[0]!.quote)).toBeInTheDocument();
   });
 });
 
@@ -590,13 +609,13 @@ describe('the How to play part', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: /^Save/ }));
     await waitFor(() => expect(api.saveCard).toHaveBeenCalled());
     const saved = JSON.parse(api.saveCard.mock.calls[0]![2] as string) as {
-      lines: { id: string; section: string; text: string; page: number | null }[];
+      lines: { id: string; section: string; text: string; sources: unknown[] }[];
     };
     expect(saved.lines.at(-1)).toMatchObject({
       id: 'h5',
       section: 'first',
       text: 'Pass the first-player token.',
-      page: null,
+      sources: [],
     });
   });
 });
@@ -656,9 +675,13 @@ describe('the How to play preview, by count', () => {
 
   it('says a quote that is the whole line is a direct quote, and shows a longer one', () => {
     const card = preview([
-      line('a', 'Complete a horizontal row', null, { quote: 'Complete a horizontal row' }),
-      line('b', 'Finish a row', null, { quote: 'Complete a horizontal row to score.' }),
-      line('c', 'Owner line', null, { book: null, page: null, quote: null }),
+      line('a', 'Complete a horizontal row', null, {
+        sources: [{ book: 1, page: 6, quote: 'Complete a horizontal row' }],
+      }),
+      line('b', 'Finish a row', null, {
+        sources: [{ book: 1, page: 6, quote: 'Complete a horizontal row to score.' }],
+      }),
+      line('c', 'Owner line', null, { sources: [] }),
     ]);
     expect(within(card).getAllByText('Direct quote')).toHaveLength(1);
     expect(within(card).getByText('Complete a horizontal row to score.')).toBeInTheDocument();

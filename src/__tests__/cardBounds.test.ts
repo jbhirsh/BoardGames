@@ -16,7 +16,7 @@ const BOOK = [
   'The game ends when a player has 30 points; the turn lasts one minute.',
 ].join('\n');
 const SRC: WriteUpSource = { name: 'Azul', players: '2-4', dur: '30 min', description: 'Tiles.', rulebooks: [BOOK] };
-const at = { book: 1, page: 1, quote: 'You score 1 point for every 3 coins you keep' };
+const at = { sources: [{ book: 1, page: 1, quote: 'You score 1 point for every 3 coins you keep' }] };
 const CALC = {
   type: 'scoreboard',
   why: '',
@@ -28,7 +28,7 @@ const CALC = {
   start: 0,
   negatives: false,
   categories: [],
-  source: at,
+  ...at,
 };
 
 function stored(kind: DraftKind, answer: unknown) {
@@ -89,9 +89,7 @@ describe('the card bounds', () => {
               counts: null,
               level: null,
               starts: false,
-              book: 1,
-              page: 1,
-              quote: 'Each player takes a board and 5 tiles',
+              sources: [{ book: 1, page: 1, quote: 'Each player takes a board and 5 tiles' }],
             },
           ],
         });

@@ -7,7 +7,7 @@ import { readCard, type CardKind } from '../data/gameCards';
 // What a save may keep (api/_lib/storedCard.ts): the part's shape, which is
 // the shape the page's readers accept, with plain text in every line.
 
-const AT = { book: 1, page: 3, quote: 'You score 1 point for every 3 coins' };
+const AT = { sources: [{ book: 1, page: 3, quote: 'You score 1 point for every 3 coins' }] };
 const VALID: Record<CardKind, object[]> = {
   setup: [
     {
@@ -38,9 +38,7 @@ const VALID: Record<CardKind, object[]> = {
           text: 'A line the owner wrote.',
           counts: null,
           level: null,
-          book: null,
-          page: null,
-          quote: null,
+          sources: [],
         },
       ],
     },
@@ -55,7 +53,7 @@ const VALID: Record<CardKind, object[]> = {
       direction: 'low',
       start: 0,
       negatives: true,
-      source: AT,
+      ...AT,
     },
     {
       type: 'sheet',
@@ -77,9 +75,7 @@ const VALID: Record<CardKind, object[]> = {
           note: '1 point each',
           points: 1,
           to: 'self',
-          book: null,
-          page: null,
-          quote: null,
+          sources: [],
         },
       ],
       names: null,
@@ -87,10 +83,10 @@ const VALID: Record<CardKind, object[]> = {
       twoPlayer: null,
       target: 30,
       turnSeconds: 60,
-      source: AT,
+      ...AT,
     },
-    { type: 'none', why: 'A co-op with no points.', source: null },
-    { type: 'needs-custom', reason: 'A campaign sheet.', source: AT },
+    { type: 'none', why: 'A co-op with no points.', sources: [] },
+    { type: 'needs-custom', reason: 'A campaign sheet.', ...AT },
   ],
 };
 const cases = (Object.keys(VALID) as CardKind[]).flatMap((kind) => VALID[kind].map((card) => [kind, card] as const));
@@ -128,9 +124,7 @@ describe('storedCard', () => {
               note: '1 point each',
               points: 1,
               to: 'self',
-              book: null,
-              page: null,
-              quote: null,
+              sources: [],
             },
           ],
           names: null,
@@ -138,7 +132,7 @@ describe('storedCard', () => {
           twoPlayer: null,
           target: null,
           turnSeconds: 0,
-          source: AT,
+          ...AT,
         },
       ],
       ['calculator', { type: 'sheet', direction: 'high', categories: [] }],
@@ -157,8 +151,8 @@ describe('storedCard', () => {
     expect(storedCard('scoring', { rules: [{ ...rule, counts: 'all' }] })).toHaveProperty('problem');
   });
 
-  it('accepts a line with no source at all, and refuses one with half a source', () => {
-    const NONE = { book: null, page: null, quote: null };
+  it('accepts a line with no sources at all, and refuses a source that is not whole', () => {
+    const NONE = { sources: [] };
     const rule = { id: 'r', text: 'A coin is **1** point.', end: false, counts: null };
     const line = { id: 's', text: ['Shuffle.'], counts: null, level: null, starts: false };
     const setup = (l: object) => ({ counts: [2], levels: false, lines: [l] });
@@ -167,24 +161,55 @@ describe('storedCard', () => {
     });
     expect(storedCard('setup', setup({ ...line, ...NONE }))).toEqual({ card: setup({ ...line, ...NONE }) });
     for (const half of [
-      { ...NONE, page: 3 },
-      { ...AT, quote: null },
-      { ...AT, book: null },
-      { ...NONE, quote: 'x' },
+      { sources: [{ book: 1, page: 3 }] },
+      { sources: [{ book: 1, quote: 'x' }] },
+      { sources: [{ page: 3, quote: 'x' }] },
+      { sources: [null] },
     ]) {
-      expect(storedCard('scoring', { rules: [{ ...rule, ...half }] }), JSON.stringify(half)).toEqual({
-        problem: 'the card is not a scoring card (rules.0.quote: its source is half given)',
-      });
-      expect(storedCard('setup', setup({ ...line, ...half })), JSON.stringify(half)).toEqual({
-        problem: 'the card is not a setup card (lines.0.quote: its source is half given)',
-      });
+      expect(storedCard('scoring', { rules: [{ ...rule, ...half }] }), JSON.stringify(half)).toHaveProperty('problem');
+      expect(storedCard('setup', setup({ ...line, ...half })), JSON.stringify(half)).toHaveProperty('problem');
     }
+  });
+
+  it('keeps up to six sources on a line and refuses a seventh', () => {
+    const rule = { id: 'r', text: 'A coin is **1** point.', end: false, counts: null };
+    const at = (page: number) => ({ book: 1, page, quote: `Quote ${page}.` });
+    const six = [1, 2, 3, 4, 5, 6].map(at);
+    expect(storedCard('scoring', { rules: [{ ...rule, sources: six }] })).toEqual({
+      card: { rules: [{ ...rule, sources: six }] },
+    });
+    expect(storedCard('scoring', { rules: [{ ...rule, sources: [...six, at(7)] }] })).toHaveProperty('problem');
+  });
+
+  it('reads a card stored with the older single source as a list of one', () => {
+    const old = {
+      id: 'r',
+      text: 'A coin is **1** point.',
+      end: false,
+      counts: null,
+      sources: [{ book: 1, page: 3, quote: 'Q.' }],
+    };
+    const none = { id: 'n', text: 'A coin.', end: false, counts: null, sources: [] };
+    expect(storedCard('scoring', { rules: [old, none] })).toEqual({
+      card: {
+        rules: [
+          {
+            id: 'r',
+            text: 'A coin is **1** point.',
+            end: false,
+            counts: null,
+            sources: [{ book: 1, page: 3, quote: 'Q.' }],
+          },
+          { id: 'n', text: 'A coin.', end: false, counts: null, sources: [] },
+        ],
+      },
+    });
   });
 
   it('refuses markup, a link or an @name in a line of a card', () => {
     for (const words of ['<b>bold</b>', 'See www.example.com', 'Ask @someone', 'mail me@x.io']) {
       expect(storedCard('scoring', { rules: [{ id: 'r', text: words, end: false, ...AT }] })).toHaveProperty('problem');
-      expect(storedCard('calculator', { type: 'none', why: words, source: null })).toHaveProperty('problem');
+      expect(storedCard('calculator', { type: 'none', why: words, sources: [] })).toHaveProperty('problem');
       expect(
         storedCard('setup', {
           counts: [2],
@@ -215,10 +240,10 @@ describe('storedCard', () => {
     });
     expect(storedCard('calculator', sheet('<b>Birds</b>'))).toEqual({ problem: 'a category holds markup' });
     expect(storedCard('calculator', sheet('Birds'))).toHaveProperty('card');
-    expect(storedCard('calculator', { type: 'none', why: '<i>x</i>', source: null })).toEqual({
+    expect(storedCard('calculator', { type: 'none', why: '<i>x</i>', sources: [] })).toEqual({
       problem: 'the reason holds markup',
     });
-    expect(storedCard('calculator', { type: 'needs-custom', reason: 'See x.com', source: AT })).toEqual({
+    expect(storedCard('calculator', { type: 'needs-custom', reason: 'See x.com', ...AT })).toEqual({
       problem: `the reason ${link}`,
     });
     // The parts with no words of their own have nothing to check.

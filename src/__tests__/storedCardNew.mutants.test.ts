@@ -6,8 +6,8 @@ import { readCard } from '../data/gameCards';
 // The new parts of the save check (api/_lib/storedCard.ts): each rule has a value it keeps (and gives back
 // unchanged) and the nearest one it refuses.
 
-const AT = { book: 1, page: 3, quote: 'q' };
-const NONE = { book: null, page: null, quote: null };
+const AT = { sources: [{ book: 1, page: 3, quote: 'q' }] };
+const NONE = { sources: [] };
 const MAX = 100000;
 const calc = (body: unknown) => storedCard('calculator', body);
 const kept = (body: object) => {
@@ -44,7 +44,7 @@ const BOARD = {
   start: 0,
   negatives: true,
   tokens: null,
-  source: AT,
+  ...AT,
 };
 
 describe('a scoreboard card', () => {
@@ -138,7 +138,7 @@ const TEAMS = {
   twoPlayer: null,
   target: 30,
   turnSeconds: 60,
-  source: AT,
+  ...AT,
 };
 const teams = (extra: object) => ({ ...TEAMS, ...extra });
 
@@ -195,19 +195,23 @@ describe('a teams card', () => {
     refused(teams({ kinds: [{ ...KIND, points: 0 }] }), 'kinds.0.points');
     refused(teams({ kinds: [{ ...KIND, points: MAX + 1 }] }), 'kinds.0.points');
     refused(teams({ kinds: [{ ...KIND, points: 1.5 }] }), 'kinds.0.points');
-    for (const key of ['id', 'label', 'note', 'points', 'to', 'book', 'page', 'quote'])
+    for (const key of ['id', 'label', 'note', 'points', 'to', 'sources'])
       refused(teams({ kinds: [without(KIND, key)] }), `kinds.0.${key}`);
   });
 
-  it('refuses a kind with half a source, and says which part', () => {
-    const half = 'the card is not a calculator card (kinds.0.quote: its source is half given)';
-    flaw(teams({ kinds: [{ ...KIND, page: 3 }] }), half);
-    flaw(teams({ kinds: [{ ...KIND, ...AT, quote: null }] }), half);
-    flaw(teams({ kinds: [{ ...KIND, ...AT, book: null }] }), half);
-    flaw(teams({ kinds: [{ ...KIND, quote: 'x' }] }), half);
-    flaw(teams({ kinds: [{ ...KIND, book: 1 }] }), half);
-    flaw(teams({ kinds: [{ ...KIND, book: 1, page: 2 }] }), half);
-    flaw(teams({ kinds: [{ ...KIND, page: 2, quote: 'x' }] }), half);
+  it('refuses a kind whose source is not whole, and says which part', () => {
+    refused(teams({ kinds: [{ ...KIND, sources: [{ book: 1, page: 3 }] }] }), 'kinds.0.sources.0.quote');
+    refused(teams({ kinds: [{ ...KIND, sources: [{ book: 1, quote: 'x' }] }] }), 'kinds.0.sources.0.page');
+    refused(teams({ kinds: [{ ...KIND, sources: [{ page: 2, quote: 'x' }] }] }), 'kinds.0.sources.0.book');
+    refused(
+      teams({ kinds: [{ ...KIND, sources: [...AT.sources, { book: 1, page: 0, quote: 'x' }] }] }),
+      'kinds.0.sources.1.page',
+    );
+  });
+
+  it('refuses a calculator with no source, and keeps one with two', () => {
+    refused(teams({ sources: [] }), 'sources');
+    kept(teams({ sources: [AT.sources[0], { book: 1, page: 4, quote: 'r' }] }));
   });
 
   it('keeps two team names, or null', () => {
@@ -252,7 +256,10 @@ describe('a teams card', () => {
     refused(teams({ twoPlayer: { ...two, kinds: [] } }), 'twoPlayer.kinds');
     refused(teams({ twoPlayer: { ...two, kinds: many(13, KIND) } }), 'twoPlayer.kinds');
     refused(teams({ twoPlayer: { ...two, kinds: [{ ...KIND, to: 'x' }] } }), 'twoPlayer.kinds.0.to');
-    refused(teams({ twoPlayer: { ...two, kinds: [{ ...KIND, page: 3 }] } }), 'twoPlayer.kinds.0.quote');
+    refused(
+      teams({ twoPlayer: { ...two, kinds: [{ ...KIND, sources: [{ book: 1, page: 3 }] }] } }),
+      'twoPlayer.kinds.0.sources.0.quote',
+    );
     refused(teams({ twoPlayer: { ...two, turnsLabel: '' } }), 'twoPlayer.turnsLabel');
     refused(teams({ twoPlayer: { ...two, turnsLabel: text(41) } }), 'twoPlayer.turnsLabel');
     refused(teams({ twoPlayer: { ...two, bands: many(13, { from: 0, name: 'x' }) } }), 'twoPlayer.bands');
@@ -322,7 +329,7 @@ describe('a teams card', () => {
 
 // ---------------------------------------------------------------- categories
 
-const CATS = { type: 'categories', categories: ['Red', 'Blue'], minPlayers: 2, maxPlayers: 4, source: AT };
+const CATS = { type: 'categories', categories: ['Red', 'Blue'], minPlayers: 2, maxPlayers: 4, ...AT };
 const cats = (extra: object) => ({ ...CATS, ...extra });
 
 describe('a categories card', () => {
@@ -358,8 +365,9 @@ describe('a categories card', () => {
   });
 
   it('needs its source, and keeps only its own fields', () => {
-    refused(without(CATS, 'source'), 'source');
-    refused(cats({ source: { ...AT, page: 0 } }), 'source.page');
+    refused(without(CATS, 'sources'), 'sources');
+    refused(cats({ sources: [] }), 'sources');
+    refused(cats({ sources: [{ ...AT.sources[0], page: 0 }] }), 'sources.0.page');
     expect(calc(cats({ extra: 1 }))).toEqual({ card: CATS });
   });
 
@@ -391,7 +399,7 @@ const HANDS = {
   target: 10,
   rounds: null,
   direction: 'high',
-  source: AT,
+  ...AT,
 };
 const hands = (extra: object) => ({ ...HANDS, ...extra });
 const rule = (extra: object) => hands({ rules: [{ ...RULE, ...extra }] });
@@ -465,7 +473,7 @@ describe('a hands card', () => {
     refused(hands({ rounds: 0 }), 'rounds');
     refused(hands({ rounds: '3' }), 'rounds');
     refused(hands({ direction: 'up' }), 'direction');
-    refused(hands({ source: { ...AT, quote: '' } }), 'source.quote');
+    refused(hands({ sources: [{ ...AT.sources[0], quote: '' }] }), 'sources.0.quote');
   });
 
   it('keeps two sides of 1 to 40 characters', () => {
@@ -577,15 +585,10 @@ describe('a hands card', () => {
     refused(rule({ counters: {} }), 'rules.0.counters');
   });
 
-  it('refuses a rule with half a source, and says which', () => {
-    const half = 'the card is not a calculator card (rules.0.quote: its source is half given)';
-    flaw(rule({ page: 3 }), half);
-    flaw(rule({ ...AT, quote: null }), half);
-    flaw(rule({ ...AT, book: null }), half);
-    flaw(rule({ quote: 'x' }), half);
-    flaw(rule({ book: 1 }), half);
-    flaw(rule({ book: 1, page: 2 }), half);
-    flaw(rule({ page: 2, quote: 'x' }), half);
+  it('refuses a rule whose source is not whole, and says which', () => {
+    refused(rule({ sources: [{ book: 1, page: 3 }] }), 'rules.0.sources.0.quote');
+    refused(rule({ sources: [{ book: 1, quote: 'x' }] }), 'rules.0.sources.0.page');
+    refused(rule({ sources: [{ page: 2, quote: 'x' }] }), 'rules.0.sources.0.book');
   });
 
   it('keeps up to 6 conditions in a rule, each with one of five comparisons', () => {

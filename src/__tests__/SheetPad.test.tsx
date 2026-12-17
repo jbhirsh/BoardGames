@@ -18,7 +18,7 @@ vi.mock('../components/ConfirmSheet', () => ({
 }));
 
 type Sheet = Extract<CalculatorJson, { type: 'sheet' }>;
-const SRC = { book: 1, page: 3, quote: 'q' };
+const SRC = { sources: [{ book: 1, page: 3, quote: 'q' }] };
 const SHEET: Sheet = {
   type: 'sheet',
   direction: 'high',

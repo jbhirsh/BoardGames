@@ -15,7 +15,7 @@ const CATEGORIES: PlayableCalculator = {
   categories: ['Play', 'Work', 'Social'],
   minPlayers: 3,
   maxPlayers: 5,
-  source: { book: 1, page: 2, quote: 'q' },
+  sources: [{ book: 1, page: 2, quote: 'q' }],
 };
 const BOARD: PlayableCalculator = {
   type: 'scoreboard',
@@ -26,7 +26,7 @@ const BOARD: PlayableCalculator = {
   direction: 'high',
   start: 0,
   negatives: false,
-  source: { book: 1, page: 2, quote: 'q' },
+  sources: [{ book: 1, page: 2, quote: 'q' }],
 };
 
 const show = (card: PlayableCalculator, name = 'Euchre') =>

@@ -4,6 +4,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { CARD_KINDS } from '../../api/_db/schema';
 import {
   cardBlocks,
+  checkSources,
   cardPrompt,
   type AskCards,
   cardSchema,
@@ -52,14 +53,20 @@ const Q_END = 'The game ends when a player has 30 points; the player with the mo
 const SETUP = {
   counts: [4, 2, 3, 3],
   lines: [
-    { text: 'Give each player a board and {5} tiles.', counts: null, level: null, starts: false, ...at(1, Q_SETUP) },
-    { text: 'The youngest goes first.', counts: [2, 9], level: 'new', starts: true, ...at(1, Q_FIRST) },
+    {
+      text: 'Give each player a board and {5} tiles.',
+      counts: null,
+      level: null,
+      starts: false,
+      sources: [at(1, Q_SETUP)],
+    },
+    { text: 'The youngest goes first.', counts: [2, 9], level: 'new', starts: true, sources: [at(1, Q_FIRST)] },
   ],
 };
 const SCORING = {
   rules: [
-    { text: 'Score **1** point for every **3** coins.', counts: null, end: false, ...at(2, Q_COINS) },
-    { text: 'The game ends at **30** points.', counts: null, end: true, ...at(2, Q_END) },
+    { text: 'Score **1** point for every **3** coins.', counts: null, end: false, sources: [at(2, Q_COINS)] },
+    { text: 'The game ends at **30** points.', counts: null, end: true, sources: [at(2, Q_END)] },
   ],
 };
 const CALC = {
@@ -73,15 +80,20 @@ const CALC = {
   start: 0,
   negatives: false,
   categories: [],
-  source: at(2, Q_END),
+  sources: [at(2, Q_END)],
 };
 const HOWTO = {
   lines: [
-    { section: 'turn', text: 'Play passes to the left.', counts: null, level: null, ...at(1, Q_FIRST) },
-    { section: 'goal', text: 'Reach **30** points first.', counts: [2, 9], level: null, ...at(2, Q_END) },
+    { section: 'turn', text: 'Play passes to the left.', counts: null, level: null, sources: [at(1, Q_FIRST)] },
+    { section: 'goal', text: 'Reach **30** points first.', counts: [2, 9], level: null, sources: [at(2, Q_END)] },
   ],
 };
 const calc = (over: Record<string, unknown>) => ({ ...CALC, ...over });
+/** A line with its first source changed: another page, book or quote. */
+const withSource = <T extends { sources: { book: number; page: number; quote: string }[] }>(
+  line: T,
+  over: Partial<{ book: number; page: number; quote: string }>,
+): T => ({ ...line, sources: [{ ...line.sources[0]!, ...over }] });
 
 const reply = (body: unknown, over: Partial<DraftReply> = {}): DraftReply => ({
   text: JSON.stringify(body),
@@ -109,6 +121,61 @@ async function refusal(run: Promise<unknown>): Promise<DraftRefused> {
 describe('the kinds', () => {
   it('are the table kinds', () => {
     expect([...DRAFT_KINDS]).toEqual([...CARD_KINDS]);
+  });
+});
+
+describe('checkSources, a line citing several quotes', () => {
+  const books = [pagesOf(BOOK)];
+  const good = at(1, Q_SETUP);
+  const other = at(1, Q_FIRST);
+  const missing = at(1, 'Nobody ever says this sentence in the rulebook at all.');
+
+  it('keeps every source that is on its page, in order', () => {
+    expect(checkSources(books, [good, other])).toEqual({ sources: [good, other], problem: null });
+  });
+
+  it('drops a bad source alone and keeps the line while one stands', () => {
+    expect(checkSources(books, [missing, good])).toEqual({ sources: [good], problem: null });
+  });
+
+  it('says why when none stands, naming the first failure', () => {
+    expect(checkSources(books, [missing, at(9, Q_SETUP)])).toEqual({
+      sources: [],
+      problem: 'its quote is not on page 1 of rulebook 1',
+    });
+    expect(checkSources(books, [])).toEqual({ sources: [], problem: 'it cites no rulebook page' });
+  });
+
+  it('counts a repeat of the same words once, whatever its case and marks', () => {
+    const again = at(1, 'each PLAYER takes a board, and 5 tiles');
+    expect(checkSources(books, [good, again], false).sources).toEqual([good]);
+  });
+
+  it('holds a line’s quotes to whole sentences but not a calculator’s', () => {
+    const cut = at(1, 'Each player takes a board');
+    expect(checkSources(books, [cut]).problem).toBe('its quote is cut off before the end of its sentence');
+    expect(checkSources(books, [cut], false)).toEqual({ sources: [cut], problem: null });
+  });
+
+  it('keeps at most six', () => {
+    const many = [
+      at(1, Q_SETUP),
+      at(1, Q_FIRST),
+      at(2, Q_COINS),
+      at(2, Q_END),
+      at(2, 'Scores never go below zero.'),
+      at(2, 'A development card is worth 4 points.'),
+      at(2, 'You score 1 point for every 3 coins you keep.'),
+    ];
+    expect(checkSources(books, many).sources).toHaveLength(6);
+  });
+});
+
+describe('a drafted line with several quotes', () => {
+  it('keeps the line with the quotes that stand and drops the one that is not on its page', () => {
+    const line = { ...SETUP.lines[0]!, sources: [at(1, Q_SETUP), at(2, Q_SETUP), at(1, Q_FIRST)] };
+    const out = verify({ setup: { ...SETUP, lines: [line] } }, ['setup']);
+    expect(out.cards.setup).toMatchObject({ lines: [{ sources: [at(1, Q_SETUP), at(1, Q_FIRST)] }] });
   });
 });
 
@@ -296,9 +363,7 @@ describe('verifyCards: the setup card', () => {
           counts: null,
           level: null,
           starts: false,
-          book: 1,
-          page: 1,
-          quote: Q_SETUP,
+          sources: [{ book: 1, page: 1, quote: Q_SETUP }],
         },
         {
           id: 's2',
@@ -306,9 +371,7 @@ describe('verifyCards: the setup card', () => {
           counts: [2],
           level: 'new',
           starts: true,
-          book: 1,
-          page: 1,
-          quote: Q_FIRST,
+          sources: [{ book: 1, page: 1, quote: Q_FIRST }],
         },
       ],
     });
@@ -323,7 +386,7 @@ describe('verifyCards: the setup card', () => {
       counts: null,
       level: null,
       starts: false,
-      ...at(1, 'Each player gets 7 tiles at the start'),
+      sources: [at(1, 'Each player gets 7 tiles at the start')],
     };
     const { cards, unsourced } = verify({ setup: { ...SETUP, lines: [bad, ...SETUP.lines] } }, ['setup']);
     expect(unsourced).toEqual([
@@ -347,7 +410,7 @@ describe('verifyCards: the setup card', () => {
     expect((cards.setup as { lines: unknown[] }).lines).toHaveLength(1);
   });
   it('has no card when no line survives or no count is given', () => {
-    const none = { ...SETUP, lines: [{ ...SETUP.lines[0], page: 2 }] };
+    const none = { ...SETUP, lines: [withSource(SETUP.lines[0]!, { page: 2 })] };
     expect(verify({ setup: none }, ['setup'])).toMatchObject({ cards: {}, missing: ['setup'] });
     const noPlayers = { ...SRC, players: null };
     const bad = verify({ setup: { ...SETUP, counts: [0, 99] } }, ['setup'], noPlayers);
@@ -372,11 +435,15 @@ describe('verifyCards: the scoring rules', () => {
           text: 'Score **1** point for every **3** coins.',
           counts: null,
           end: false,
-          book: 1,
-          page: 2,
-          quote: Q_COINS,
+          sources: [{ book: 1, page: 2, quote: Q_COINS }],
         },
-        { id: 'r2', text: 'The game ends at **30** points.', counts: null, end: true, book: 1, page: 2, quote: Q_END },
+        {
+          id: 'r2',
+          text: 'The game ends at **30** points.',
+          counts: null,
+          end: true,
+          sources: [{ book: 1, page: 2, quote: Q_END }],
+        },
       ],
     });
   });
@@ -417,7 +484,7 @@ describe('verifyCards: the scoring rules', () => {
   });
   it('drops a rule with a quote that fails or markup that is not closed', () => {
     const rules = [
-      { ...SCORING.rules[0], quote: 'You score 2 points for every 3 coins you keep' },
+      withSource(SCORING.rules[0]!, { quote: 'You score 2 points for every 3 coins you keep' }),
       { ...SCORING.rules[0], text: 'Score **1 point.' },
       SCORING.rules[1],
     ];
@@ -446,21 +513,21 @@ describe('verifyCards: the calculator', () => {
       negatives: false,
       targetByCount: null,
       tokens: null,
-      source: at(2, Q_END),
+      sources: [at(2, Q_END)],
     });
   });
   it('drops a scoreboard whose source fails or is missing, or that leaves out what the rulebook decides', () => {
-    expect(run({ source: at(1, 'Scores never go below zero') }).unsourced).toEqual([
+    expect(run({ sources: [at(1, 'Scores never go below zero')] }).unsourced).toEqual([
       { kind: 'calculator', text: 'Score Calculator: scoreboard', reason: 'its quote is not on page 1 of rulebook 1' },
     ]);
-    expect(run({ source: null }).unsourced[0].reason).toBe('it cites no rulebook page');
+    expect(run({ sources: [] }).unsourced[0].reason).toBe('it cites no rulebook page');
     for (const over of [{ direction: null }, { start: null }, { negatives: null }]) {
       expect(run(over)).toMatchObject({ cards: {}, missing: ['calculator'] });
       expect(run(over).unsourced[0].reason).toBe('it leaves out who wins, the start or negatives');
     }
   });
   it('stores teams with their source', () => {
-    expect(run({ type: 'teams', target: 25, turnSeconds: 60, source: at(2, Q_TEAM) }).cards.calculator).toEqual({
+    expect(run({ type: 'teams', target: 25, turnSeconds: 60, sources: [at(2, Q_TEAM)] }).cards.calculator).toEqual({
       type: 'teams',
       target: 25,
       turnSeconds: 60,
@@ -474,38 +541,40 @@ describe('verifyCards: the calculator', () => {
           note: '1 point each',
           points: 1,
           to: 'self',
-          book: null,
-          page: null,
-          quote: null,
+          sources: [],
         },
       ],
       names: null,
       bands: null,
       twoPlayer: null,
-      source: at(2, Q_TEAM),
+      sources: [at(2, Q_TEAM)],
     });
-    expect(run({ type: 'teams', source: null }).missing).toEqual(['calculator']);
+    expect(run({ type: 'teams', sources: [] }).missing).toEqual(['calculator']);
   });
   it('stores a score sheet with its categories, a rate where the rulebook gives one', () => {
     const categories = [
-      { label: 'Coins', count: 3, points: 1, ...at(2, Q_COINS) },
-      { label: 'Buildings', count: null, points: null, ...at(2, 'for each building you built') },
-      { label: 'Invented', count: null, points: null, ...at(2, 'a bonus for the longest road') },
+      { label: 'Coins', count: 3, points: 1, sources: [at(2, Q_COINS)] },
+      { label: 'Buildings', count: null, points: null, sources: [at(2, 'for each building you built')] },
+      { label: 'Invented', count: null, points: null, sources: [at(2, 'a bonus for the longest road')] },
     ];
-    const { cards, unsourced } = run({ type: 'sheet', categories, source: null });
+    const { cards, unsourced } = run({ type: 'sheet', categories, sources: [] });
     expect(cards.calculator).toEqual({
       type: 'sheet',
       direction: 'high',
       categories: [
-        { id: 'c1', label: 'Coins', rate: { count: 3, points: 1 }, held: null, book: 1, page: 2, quote: Q_COINS },
+        {
+          id: 'c1',
+          label: 'Coins',
+          rate: { count: 3, points: 1 },
+          held: null,
+          sources: [{ book: 1, page: 2, quote: Q_COINS }],
+        },
         {
           id: 'c2',
           label: 'Buildings',
           rate: null,
           held: null,
-          book: 1,
-          page: 2,
-          quote: 'for each building you built',
+          sources: [{ book: 1, page: 2, quote: 'for each building you built' }],
         },
       ],
     });
@@ -514,7 +583,7 @@ describe('verifyCards: the calculator', () => {
     ]);
   });
   it('drops a category with a half-given or empty rate or a label that is blank, and a sheet with none left', () => {
-    const base = { label: 'Coins', count: 3, points: 1, ...at(2, Q_COINS) };
+    const base = { label: 'Coins', count: 3, points: 1, sources: [at(2, Q_COINS)] };
     const bad = [
       { ...base, points: null },
       { ...base, count: null },
@@ -522,7 +591,7 @@ describe('verifyCards: the calculator', () => {
       { ...base, label: ' ' },
       { ...base, label: 'x'.repeat(41) },
     ];
-    const out = run({ type: 'sheet', categories: bad, source: null });
+    const out = run({ type: 'sheet', categories: bad, sources: [] });
     expect(out.unsourced.map((u) => u.reason)).toEqual([
       'its rate is half given',
       'its rate is half given',
@@ -532,46 +601,44 @@ describe('verifyCards: the calculator', () => {
       'no category is sourced',
     ]);
     expect(out.missing).toEqual(['calculator']);
-    expect(run({ type: 'sheet', categories: [base], direction: null, source: null }).unsourced[0].reason).toBe(
+    expect(run({ type: 'sheet', categories: [base], direction: null, sources: [] }).unsourced[0].reason).toBe(
       'it does not say who wins',
     );
   });
   it('says a rate or a number above the greatest a card holds is too big, never that it is fewer than one', () => {
-    const base = { label: 'Coins', count: 3, points: 1, ...at(2, Q_COINS) };
-    const out = run({ type: 'sheet', categories: [{ ...base, count: 200000 }], source: null });
+    const base = { label: 'Coins', count: 3, points: 1, sources: [at(2, Q_COINS)] };
+    const out = run({ type: 'sheet', categories: [{ ...base, count: 200000 }], sources: [] });
     expect(out.unsourced[0].reason).toBe('its rate counts more than 100000');
-    expect(run({ type: 'scoreboard', rounds: 200000, ...at(2, Q_COINS) }).unsourced[0].reason).toBe(
+    expect(run({ type: 'scoreboard', rounds: 200000, sources: [at(2, Q_COINS)] }).unsourced[0].reason).toBe(
       'its rounds are more than 100000',
     );
   });
   it('allows a rate of negative points, and a low-wins sheet', () => {
-    const categories = [{ label: 'Debt', count: 1, points: -2, ...at(2, Q_COINS) }];
+    const categories = [{ label: 'Debt', count: 1, points: -2, sources: [at(2, Q_COINS)] }];
     expect(run({ type: 'sheet', direction: 'low', categories }).cards.calculator).toMatchObject({
       direction: 'low',
       categories: [{ rate: { count: 1, points: -2 } }],
     });
   });
   it('stores none with its why and needs-custom with its reason, a failing source only dropped', () => {
-    expect(run({ type: 'none', why: ' A party game with no points. ', source: null }).cards.calculator).toEqual({
+    expect(run({ type: 'none', why: ' A party game with no points. ', sources: [] }).cards.calculator).toEqual({
       type: 'none',
       why: 'A party game with no points.',
-      source: null,
+      sources: [],
     });
     const custom = run({
       type: 'needs-custom',
       reason: 'A campaign with a sheet.',
-      source: at(1, 'made up words on a page here'),
+      sources: [at(1, 'made up words on a page here')],
     });
-    expect(custom.cards.calculator).toEqual({ type: 'needs-custom', reason: 'A campaign with a sheet.', source: null });
+    expect(custom.cards.calculator).toEqual({ type: 'needs-custom', reason: 'A campaign with a sheet.', sources: [] });
     expect(custom.unsourced).toEqual([
       { kind: 'calculator', text: 'A campaign with a sheet.', reason: 'its quote is not on page 1 of rulebook 1' },
     ]);
-    expect(
-      run({ type: 'needs-custom', reason: 'Why.', source: at(2, 'Scores never go below zero') }).cards.calculator,
-    ).toMatchObject({
-      source: at(2, 'Scores never go below zero'),
-    });
-    const noWhy = run({ type: 'none', why: '', source: null });
+    const good = run({ type: 'needs-custom', reason: 'Why.', sources: [at(2, 'Scores never go below zero')] });
+    expect(good.cards.calculator).toMatchObject({ sources: [at(2, 'Scores never go below zero')] });
+    expect(good.unsourced).toEqual([]);
+    const noWhy = run({ type: 'none', why: '', sources: [] });
     expect(noWhy.unsourced[0].reason).toBe('the reason is blank');
     expect(noWhy.missing).toEqual(['calculator']);
     expect(run({ type: 'needs-custom', reason: '', why: 'wrong field' }).missing).toEqual(['calculator']);
@@ -587,12 +654,11 @@ describe('verifyCards: the kinds asked for', () => {
   });
   it('quotes the second rulebook by its own number', () => {
     const src = { ...SRC, rulebooks: ['[Page 1]\nFirst book words here ok.', BOOK] };
-    const rules = [
-      { ...SCORING.rules[0], book: 2 },
-      { ...SCORING.rules[1], book: 1 },
-    ];
+    const rules = [withSource(SCORING.rules[0]!, { book: 2 }), withSource(SCORING.rules[1]!, { book: 1 })];
     const out = verify({ scoring: { rules } }, ['scoring'], src);
-    expect((out.cards.scoring as { rules: { quote: string }[] }).rules.map((r) => r.quote)).toEqual([Q_COINS]);
+    expect(
+      (out.cards.scoring as { rules: { sources: { quote: string }[] }[] }).rules.map((r) => r.sources[0]!.quote),
+    ).toEqual([Q_COINS]);
     expect(out.unsourced[0].reason).toBe('rulebook 1 has no page 2');
   });
 });
@@ -601,6 +667,7 @@ describe('verifyCards: the How to play lines', () => {
   const run = (lines: Record<string, unknown>[], kinds: DraftKind[] = ['howto']) =>
     verify({ howto: { lines }, ...(kinds.includes('setup') ? { setup: SETUP } : {}) }, kinds);
   const line = (over: Record<string, unknown>) => ({ ...HOWTO.lines[0], ...over });
+  const quoted = (quote: string) => withSource(HOWTO.lines[0]!, { quote });
 
   it('stores the lines in the order of the sections, each numbered in that order', () => {
     const out = run(HOWTO.lines);
@@ -612,9 +679,7 @@ describe('verifyCards: the How to play lines', () => {
           text: 'Reach **30** points first.',
           counts: [2, 9],
           level: null,
-          book: 1,
-          page: 2,
-          quote: Q_END,
+          sources: [{ book: 1, page: 2, quote: Q_END }],
         },
         {
           id: 'h2',
@@ -622,9 +687,7 @@ describe('verifyCards: the How to play lines', () => {
           text: 'Play passes to the left.',
           counts: null,
           level: null,
-          book: 1,
-          page: 1,
-          quote: Q_FIRST,
+          sources: [{ book: 1, page: 1, quote: Q_FIRST }],
         },
       ],
     });
@@ -640,8 +703,8 @@ describe('verifyCards: the How to play lines', () => {
   });
   it('drops a line whose quote is not on its page, whose blue markup is not closed or whose text is not plain', () => {
     const out = run([
-      line({ quote: 'Nothing like this is written on the page at all.' }),
-      line({ text: 'Reach **30 points.', ...at(2, Q_END) }),
+      quoted('Nothing like this is written on the page at all.'),
+      line({ text: 'Reach **30 points.', sources: [at(2, Q_END)] }),
       line({ text: 'See https://example.com now.' }),
       line({}),
     ]);
@@ -668,7 +731,7 @@ describe('verifyCards: the How to play lines', () => {
     expect(parseCards(JSON.stringify(ok), ['howto'])).not.toHaveProperty('refused');
   });
   it('is missing when no line survives', () => {
-    expect(run([line({ quote: 'Nothing like this is written on the page at all.' })])).toMatchObject({
+    expect(run([quoted('Nothing like this is written on the page at all.')])).toMatchObject({
       cards: {},
       missing: ['howto'],
     });
@@ -775,7 +838,7 @@ describe('sentenceProblem', () => {
   });
 
   it('drops a generated line whose quote is on the page but is cut off', () => {
-    const cut = { ...SETUP.lines[0]!, ...at(1, 'Each player takes a board and 5 tiles') };
+    const cut = { ...SETUP.lines[0]!, sources: [at(1, 'Each player takes a board and 5 tiles')] };
     const out = verify({ setup: { ...SETUP, lines: [cut, SETUP.lines[1]!] } }, ['setup']);
     expect(JSON.stringify(out)).toContain('its quote is cut off before the end of its sentence');
   });

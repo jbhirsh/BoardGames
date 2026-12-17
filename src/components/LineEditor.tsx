@@ -11,7 +11,7 @@ import {
   type EditKind,
   type Row,
 } from '../utils/cardEdit';
-import { Chip, noteClass, Quote } from './CardEvidence';
+import { Chip, MoreEvidence, noteClass, Quote } from './CardEvidence';
 import { sheetQuietClass } from './formClasses';
 import { PlusIcon } from './Icons';
 import Segmented from './Segmented';
@@ -215,12 +215,13 @@ export default function LineEditor({
                   onCursor={(at) => setCursor({ key: row.key, at })}
                 />
                 {notes.length > 0 && <span className={noteClass}>{notes.join(' · ')}</span>}
-                {row.was?.quote ? (
-                  <div className="flex items-start gap-3">
+                {row.was?.sources[0] ? (
+                  <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
                     <span className="min-w-0 flex-1">
-                      <Quote quote={row.was.quote} line={row.text.replace(/[{}]/g, '')} />
+                      <Quote quote={row.was.sources[0].quote} line={row.text.replace(/[{}]/g, '')} />
                     </span>
-                    {row.was.page !== null && <Chip page={row.was.page} />}
+                    <Chip page={row.was.sources[0].page} />
+                    <MoreEvidence sources={row.was.sources} line={row.text.replace(/[{}]/g, '')} />
                   </div>
                 ) : (
                   <span className={noteClass}>No page or quote</span>

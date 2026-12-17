@@ -6,7 +6,7 @@ import type { CalculatorJson } from '../data/gameCards';
 // utils/cardsRow.ts (#517): the line each Score Calculator type has under its name in the review
 // sheet, and what a scoreboard card sets.
 
-const SRC = { book: 1, page: 1, quote: 'q' };
+const SRC = { sources: [{ book: 1, page: 1, quote: 'q' }] };
 type Board = Extract<CalculatorJson, { type: 'scoreboard' }>;
 const board = (over: Partial<Board> = {}): Board => ({
   type: 'scoreboard',
@@ -17,7 +17,7 @@ const board = (over: Partial<Board> = {}): Board => ({
   direction: 'high',
   start: 0,
   negatives: false,
-  source: SRC,
+  ...SRC,
   ...over,
 });
 
@@ -37,9 +37,7 @@ describe('partSummary, by calculator type', () => {
             note: '1 point each',
             points: 1,
             to: 'self',
-            book: null,
-            page: null,
-            quote: null,
+            sources: [],
           },
         ],
         names: null,
@@ -47,11 +45,11 @@ describe('partSummary, by calculator type', () => {
         twoPlayer: null,
         target: null,
         turnSeconds: null,
-        source: SRC,
+        ...SRC,
       }),
     ).toBe('Two teams');
-    expect(partSummary('calculator', { type: 'none', why: 'A co-op.', source: null })).toBe('No calculator');
-    expect(partSummary('calculator', { type: 'needs-custom', reason: 'r', source: null })).toBe(
+    expect(partSummary('calculator', { type: 'none', why: 'A co-op.', sources: [] })).toBe('No calculator');
+    expect(partSummary('calculator', { type: 'needs-custom', reason: 'r', sources: [] })).toBe(
       'Needs a custom calculator',
     );
   });

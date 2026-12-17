@@ -14,7 +14,7 @@ vi.mock('../client/gameCardsApi', async (importOriginal) => ({
 
 // The review sheet's edit mode (#517): change, add, delete and reorder the setup steps and the rules, then save.
 
-const SRC = { book: 1, page: 6, quote: 'Complete a horizontal row' };
+const SRC = { sources: [{ book: 1, page: 6, quote: 'Complete a horizontal row' }] };
 const SETUP = {
   counts: [2, 3],
   levels: false,
@@ -36,7 +36,7 @@ const BOARD = {
   direction: 'high',
   start: 0,
   negatives: false,
-  source: SRC,
+  ...SRC,
 };
 
 const owner = (kind: CardKind, status: 'draft' | 'approved', body: object): OwnerCard => ({
@@ -213,9 +213,7 @@ describe('edit mode', () => {
       text: 'A coin is **1** point.',
       counts: null,
       end: false,
-      book: null,
-      page: null,
-      quote: null,
+      sources: [],
     });
   });
 

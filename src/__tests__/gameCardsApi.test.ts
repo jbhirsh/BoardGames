@@ -15,7 +15,7 @@ const containing = (items: unknown[]): unknown => expect.arrayContaining(items);
 // JSON, one part at a time.
 
 const COLLECTION = seed.collection as CollectionGame[];
-const AT = { book: 1, page: 2, quote: 'You score 1 point for every 3 coins' };
+const AT = { sources: [{ book: 1, page: 2, quote: 'You score 1 point for every 3 coins' }] };
 // Cards as the API keeps them: the part's shape, its fields in the order the shape has them.
 const SETUP = {
   counts: [2, 3],
@@ -23,7 +23,7 @@ const SETUP = {
   lines: [{ id: 's1', text: ['Deal ', { n: '5' }], counts: null, level: null, starts: false, ...AT }],
 };
 const SCORING = { rules: [{ id: 'r1', text: 'A coin is **1** point.', end: false, ...AT }] };
-const NONE = { type: 'none', why: 'It has no score.', source: null };
+const NONE = { type: 'none', why: 'It has no score.', sources: [] };
 const json = (card: object) => JSON.stringify(card);
 const LIST = `query($id: String!) { gameCards(id: $id) { kind status body updatedAt } }`;
 const SAVE = `mutation($id: String!, $kind: String!, $body: String!, $approve: Boolean!) {

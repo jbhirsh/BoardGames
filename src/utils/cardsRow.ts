@@ -8,6 +8,7 @@ import {
   type HowtoJson,
   type ScoringJson,
   type SetupCardJson,
+  type Source,
 } from '../data/gameCards';
 import { rateNote } from './generatedPads';
 
@@ -123,24 +124,21 @@ export interface CalcInput {
   fromRules: boolean;
   /** A line under it where the rulebook's words don't say it all: a rate worked out, or who types it. */
   note: string | null;
-  /** The page the rulebook says it on, for a value the card holds. */
-  page: number | null;
-  /** The rulebook's own words for it, as the card holds them. */
-  quote: string | null;
+  /** Where the rulebook says it, for a value the card holds: each source's page and the rulebook's own words. */
+  sources: readonly Source[];
 }
 
 const FROM_RULES = 'From the scoring rules';
 const TYPED = 'Typed in by the players';
 
 /** A value the rules give, with the rulebook's words for it; with none (a score sheet's winner), the note says it is the rules'. */
-const given = (text: string, page: number | null, quote: string | null, note: string | null = null): CalcInput => ({
+const given = (text: string, sources: readonly Source[], note: string | null = null): CalcInput => ({
   text,
   fromRules: true,
-  note: note ?? (quote === null ? FROM_RULES : null),
-  page,
-  quote,
+  note: note ?? (sources.length === 0 ? FROM_RULES : null),
+  sources,
 });
-const typed = (text: string): CalcInput => ({ text, fromRules: false, note: TYPED, page: null, quote: null });
+const typed = (text: string): CalcInput => ({ text, fromRules: false, note: TYPED, sources: [] });
 
 /**
  * What a playable calculator is given, a line each, for the review sheet's
@@ -157,11 +155,10 @@ export function calculatorInputs(card: PlayableCalculator, seats?: { min: number
     note: seats
       ? 'Chosen by the players, within the setup card’s counts'
       : 'Chosen by the players; no setup card, so 2 to 6',
-    page: null,
-    quote: null,
+    sources: [],
   };
   if (card.type === 'scoreboard') {
-    const { page, quote } = card.source;
+    const { sources } = card;
     return [
       given(
         card.rounds !== null
@@ -171,12 +168,11 @@ export function calculatorInputs(card: PlayableCalculator, seats?: { min: number
             : card.target !== null
               ? `Ends at ${card.target}`
               : 'Has no end of its own',
-        page,
-        quote,
+        sources,
       ),
-      given(card.direction === 'low' ? 'The lowest total wins' : 'The highest total wins', page, quote),
-      given(`Everyone starts at ${card.start}`, page, quote),
-      given(card.negatives ? 'A round can score below zero' : 'A round cannot score below zero', page, quote),
+      given(card.direction === 'low' ? 'The lowest total wins' : 'The highest total wins', sources),
+      given(`Everyone starts at ${card.start}`, sources),
+      given(card.negatives ? 'A round can score below zero' : 'A round cannot score below zero', sources),
       players,
       typed('Players’ names'),
       typed('Each player’s score, every round'),
@@ -184,16 +180,16 @@ export function calculatorInputs(card: PlayableCalculator, seats?: { min: number
   }
   if (card.type === 'categories')
     return [
-      given(`Win by one card from each of ${card.categories.join(', ')}`, card.source.page, card.source.quote),
-      given(`${card.minPlayers} to ${card.maxPlayers} players`, card.source.page, card.source.quote),
+      given(`Win by one card from each of ${card.categories.join(', ')}`, card.sources),
+      given(`${card.minPlayers} to ${card.maxPlayers} players`, card.sources),
       typed('Players’ names'),
       typed('The categories each player has won a card from'),
     ];
   if (card.type === 'hands')
     return [
       ...card.inputs.map((i) => typed(i.label)),
-      ...card.rules.map((r) => given(`Rule ${r.id}`, r.page, r.quote, r.quote === null ? 'The pad’s own' : null)),
-      ...card.counters.map((c) => given(`${c.label}: at ${c.at}, ${c.points} points`, null, null)),
+      ...card.rules.map((r) => given(`Rule ${r.id}`, r.sources, r.sources.length === 0 ? 'The pad’s own' : null)),
+      ...card.counters.map((c) => given(`${c.label}: at ${c.at}, ${c.points} points`, [])),
       players,
       typed('Players’ names'),
     ];
@@ -201,12 +197,12 @@ export function calculatorInputs(card: PlayableCalculator, seats?: { min: number
     return [
       ...card.categories.map((c): CalcInput =>
         c.rate
-          ? given(c.label, c.page, c.quote, rateNote({ ...c, rate: c.rate }))
+          ? given(c.label, c.sources, rateNote({ ...c, rate: c.rate }))
           : c.held !== null
-            ? given(c.label, c.page, c.quote, `${c.held} ${c.held === 1 ? 'pt' : 'pts'} to the player who holds it`)
-            : { text: c.label, fromRules: false, note: TYPED, page: c.page, quote: c.quote },
+            ? given(c.label, c.sources, `${c.held} ${c.held === 1 ? 'pt' : 'pts'} to the player who holds it`)
+            : { text: c.label, fromRules: false, note: TYPED, sources: c.sources },
       ),
-      given(card.direction === 'low' ? 'The lowest total wins' : 'The highest total wins', null, null),
+      given(card.direction === 'low' ? 'The lowest total wins' : 'The highest total wins', []),
       players,
       typed('Players’ names'),
     ];
@@ -216,12 +212,11 @@ export function calculatorInputs(card: PlayableCalculator, seats?: { min: number
           text: 'A turn lasts a minute',
           fromRules: false,
           note: 'Not in the scoring rules, so a minute',
-          page: null,
-          quote: null,
+          sources: [],
         }
-      : given(`A turn lasts ${plural(card.turnSeconds, 'second')}`, card.source.page, card.source.quote),
+      : given(`A turn lasts ${plural(card.turnSeconds, 'second')}`, card.sources),
     ...card.kinds.map((k) =>
-      k.page === null ? typed(`${k.label}: ${k.note}`) : given(`${k.label}: ${k.note}`, k.page, k.quote),
+      k.sources.length === 0 ? typed(`${k.label}: ${k.note}`) : given(`${k.label}: ${k.note}`, k.sources),
     ),
     typed('Teams’ names'),
     typed('Points each turn'),

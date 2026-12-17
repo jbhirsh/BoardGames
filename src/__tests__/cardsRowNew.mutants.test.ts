@@ -6,16 +6,15 @@ import type { CalculatorJson, PlayableCalculator } from '../data/gameCards';
 // utils/cardsRow.ts (#517, #575): the lines the review sheet's Inputs say of the newer calculator types,
 // word for word, and the parts' names.
 
-const SRC = { book: 1, page: 4, quote: 'the words' };
-const NONE = { book: null, page: null, quote: null };
+const SRC = { sources: [{ book: 1, page: 4, quote: 'the words' }] };
+const NONE = { sources: [] };
 type Of<T extends CalculatorJson['type']> = Extract<CalculatorJson, { type: T }>;
 
 const players = (text: string, note: string): CalcInput => ({
   text,
   fromRules: false,
   note,
-  page: null,
-  quote: null,
+  sources: [],
 });
 const NO_SEATS = players('Number of players, 2 to 6', 'Chosen by the players; no setup card, so 2 to 6');
 const SEATS = players('Number of players, 3 to 5', 'Chosen by the players, within the setup card’s counts');
@@ -23,15 +22,13 @@ const typed = (text: string): CalcInput => ({
   text,
   fromRules: false,
   note: 'Typed in by the players',
-  page: null,
-  quote: null,
+  sources: [],
 });
 const rules = (text: string, page: number | null, quote: string | null, note: string | null): CalcInput => ({
   text,
   fromRules: true,
   note,
-  page,
-  quote,
+  sources: page === null || quote === null ? [] : [{ book: 1, page, quote }],
 });
 
 describe('partSummary, for the newer calculators', () => {
@@ -41,7 +38,7 @@ describe('partSummary, for the newer calculators', () => {
       categories: ['a', 'b'],
       minPlayers: 2,
       maxPlayers: 4,
-      source: SRC,
+      ...SRC,
     };
     const hands: Of<'hands'> = {
       type: 'hands',
@@ -53,7 +50,7 @@ describe('partSummary, for the newer calculators', () => {
       target: null,
       rounds: null,
       direction: 'high',
-      source: SRC,
+      ...SRC,
     };
     expect(partSummary('calculator', categories)).toBe('Categories to win');
     expect(partSummary('calculator', hands)).toBe('Scored by the hand');
@@ -70,7 +67,7 @@ describe('calculatorInputs, a scoreboard with a target for each player count', (
     direction: 'high',
     start: 0,
     negatives: false,
-    source: SRC,
+    ...SRC,
     ...over,
   });
   const first = (card: PlayableCalculator) => calculatorInputs(card)[0];
@@ -137,8 +134,7 @@ describe('calculatorInputs, a score sheet with a box held', () => {
       text: 'Box a',
       fromRules: false,
       note: 'Typed in by the players',
-      page: 4,
-      quote: 'the words',
+      sources: [{ book: 1, page: 4, quote: 'the words' }],
     });
   });
 
@@ -151,7 +147,12 @@ describe('calculatorInputs, a score sheet with a box held', () => {
     ).toEqual([
       rules('Box a', 4, 'the words', '1 box a = 2 pts'),
       rules('Box b', 4, 'the words', '3 pts to the player who holds it'),
-      { text: 'Box c', fromRules: false, note: 'Typed in by the players', page: 4, quote: 'the words' },
+      {
+        text: 'Box c',
+        fromRules: false,
+        note: 'Typed in by the players',
+        sources: [{ book: 1, page: 4, quote: 'the words' }],
+      },
       rules('The lowest total wins', null, null, 'From the scoring rules'),
       SEATS,
       typed('Players’ names'),
@@ -165,7 +166,7 @@ describe('calculatorInputs, a categories card', () => {
     categories: ['Play', 'Work', 'Social'],
     minPlayers: 3,
     maxPlayers: 8,
-    source: { book: 1, page: 2, quote: 'one of each' },
+    sources: [{ book: 1, page: 2, quote: 'one of each' }],
   };
 
   it('says the categories to win, the players it takes, and what the players type', () => {
@@ -194,7 +195,14 @@ describe('calculatorInputs, a hands card', () => {
     ],
     rules: [
       { id: 'made', for: 'hand', when: [], give: [], counters: [], ...NONE },
-      { id: 'cited', for: 'seat', when: [], give: [], counters: [], book: 1, page: 7, quote: 'it scores' },
+      {
+        id: 'cited',
+        for: 'seat',
+        when: [],
+        give: [],
+        counters: [],
+        sources: [{ book: 1, page: 7, quote: 'it scores' }],
+      },
     ],
     counters: [
       { id: 'bags', label: 'Bags', at: 10, points: -100 },
@@ -203,7 +211,7 @@ describe('calculatorInputs, a hands card', () => {
     target: 10,
     rounds: null,
     direction: 'high',
-    source: SRC,
+    ...SRC,
   };
 
   it('lists each input typed, each rule, each counter, then the players and names', () => {
@@ -253,11 +261,13 @@ describe('calculatorInputs, a teams card with kinds of point', () => {
       twoPlayer: null,
       target: null,
       turnSeconds,
-      source: SRC,
+      ...SRC,
     }) as Of<'teams'>;
 
   it('says a kind with no rulebook page as typed, and one with a page as the rules’ own, with its words', () => {
-    expect(calculatorInputs(teams([kind('a', {}), kind('b', { book: 1, page: 9, quote: 'say it' })]))).toEqual([
+    expect(
+      calculatorInputs(teams([kind('a', {}), kind('b', { sources: [{ book: 1, page: 9, quote: 'say it' }] })])),
+    ).toEqual([
       rules('A turn lasts 45 seconds', 4, 'the words', null),
       typed('Kind a: note a'),
       rules('Kind b: note b', 9, 'say it', null),
@@ -272,8 +282,7 @@ describe('calculatorInputs, a teams card with kinds of point', () => {
         text: 'A turn lasts a minute',
         fromRules: false,
         note: 'Not in the scoring rules, so a minute',
-        page: null,
-        quote: null,
+        sources: [],
       },
       typed('Kind a: note a'),
       typed('Teams’ names'),

@@ -28,11 +28,9 @@ describe('stored cards, for any input', () => {
           counts: fc.option(fc.array(fc.integer({ min: 1, max: 6 }), { maxLength: 3 }), { nil: null }),
           level: fc.constantFrom('new', 'experienced', null),
           starts: fc.boolean(),
-          book: fc.constant(1),
-          page: fc.constant(1),
-          quote: fc.constant('q'),
+          sources: fc.constant<{ book: number; page: number; quote: string }[]>([{ book: 1, page: 1, quote: 'q' }]),
         },
-        { requiredKeys: ['id', 'text', 'counts', 'level', 'starts', 'book', 'page', 'quote'] },
+        { requiredKeys: ['id', 'text', 'counts', 'level', 'starts', 'sources'] },
       ),
       { maxLength: 10 },
     );
@@ -64,9 +62,7 @@ describe('stored cards, for any input', () => {
       counts: fc.constantFrom<number[] | null>(null, [2, 3], [2], [3]),
       level: fc.constant(null),
       starts: fc.constant(false),
-      book: fc.constant(1),
-      page: fc.constant(1),
-      quote: fc.constant('q'),
+      sources: fc.constant([{ book: 1, page: 1, quote: 'q' }]),
     });
     fc.assert(
       fc.property(fc.array(line, { maxLength: 6 }), fc.constantFrom(2, 3), (lines, n) => {

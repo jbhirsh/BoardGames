@@ -27,7 +27,7 @@ const BOARD: Board = {
   direction: 'high',
   start: 0,
   negatives: false,
-  source: { book: 1, page: 3, quote: 'q' },
+  sources: [{ book: 1, page: 3, quote: 'q' }],
 };
 const LINES: RuleLine[] = [{ text: 'First to 10 wins.', page: 3 }];
 const KEY = 'gameroom:score:card:azul';

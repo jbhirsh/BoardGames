@@ -3,15 +3,41 @@
 /** A line's words: plain text, a number that changes with the count, and `{ pick }`, whose words ("Pick a player") are a link to the game's picker, where the group chooses who does what the line says. */
 export type SetupText = readonly (string | { n: string } | { pick: string })[];
 
-export interface SetupLine {
-  id: string;
-  text: SetupText;
+/** One place a line cites: a rulebook page, the rulebook's own words on it (marked in the reader) and, for a rulebook tab, the tab's slug. */
+export interface Cite {
+  page: number;
+  quote?: string;
+  part?: string;
+}
+
+/** What a line carries of its sources: the first one's page, quote and tab, and the others (up to five) as `more`. */
+export interface Cites {
   /** The rulebook tab's slug; undefined for the game's own. */
   part?: string;
-  /** The rulebook page the line comes from; none for a step the rulebook leaves out (Pick a player to go first). */
+  /** The rulebook page the line comes from; none for a line the rulebook leaves out. */
   page?: number;
   /** The rulebook's own words on `page`, for the reader to mark. */
   quote?: string;
+  /** The line's other sources, each on its own page. */
+  more?: Cite[];
+}
+
+/** Every place a line cites, the first then the rest, in the order its chips show. */
+export const citesIn = (l: Cites): Cite[] =>
+  l.page === undefined
+    ? []
+    : [
+        {
+          page: l.page,
+          ...(l.quote === undefined ? {} : { quote: l.quote }),
+          ...(l.part === undefined ? {} : { part: l.part }),
+        },
+        ...(l.more ?? []),
+      ];
+
+export interface SetupLine extends Cites {
+  id: string;
+  text: SetupText;
 }
 
 /** A game's card: the counts it covers and the lines for one of them. */

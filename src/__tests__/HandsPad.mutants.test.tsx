@@ -25,7 +25,7 @@ vi.mock('../client/tableSound', () => ({ playFanfare: fanfare, unlockSound: () =
 const KEY = 'gameroom:score:card:g';
 // The card's schema allows any number of seats a side, which the type's pairs don't say.
 const sides2 = (s: [number[], number[]]) => s;
-const own = { book: null, page: null, quote: null } as const;
+const own = { sources: [] as never[] };
 const cond = (a: HandCondition['a'], cmp: HandCondition['cmp'], b: HandCondition['b']): HandCondition => ({
   a,
   cmp,
@@ -48,7 +48,7 @@ const card = (over: Partial<Hands>): Hands => ({
   target: 10,
   rounds: null,
   direction: 'high',
-  source: { book: 1, page: 1, quote: 'q' },
+  sources: [{ book: 1, page: 1, quote: 'q' }],
   ...over,
 });
 

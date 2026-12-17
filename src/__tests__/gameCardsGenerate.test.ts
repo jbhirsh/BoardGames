@@ -31,7 +31,7 @@ const GENERATE = `mutation($id: String!, $kinds: [String!]) {
     cards { kind status body updatedAt } kept notStored unsourced { kind text reason }
   }
 }`;
-const AT = { book: 1, page: 1, quote: 'Each player takes a board' };
+const AT = { sources: [{ book: 1, page: 1, quote: 'Each player takes a board' }] };
 const SCORING_BODY = { rules: [{ id: 'r1', text: 'A tile is **1** point.', counts: null, end: false, ...AT }] };
 const SCORING_BODY2 = { rules: [{ id: 'r1', text: 'A tile is **2** points.', counts: null, end: false, ...AT }] };
 const json = (card: object) => JSON.stringify(card);
@@ -50,27 +50,36 @@ const SETUP = {
       counts: null,
       level: null,
       starts: false,
-      book: 1,
-      page: 3,
-      quote: SETUP_QUOTE,
+      sources: [{ book: 1, page: 3, quote: SETUP_QUOTE }],
     },
     {
       text: 'Invented step.',
       counts: null,
       level: null,
       starts: false,
-      book: 1,
-      page: 3,
-      quote: 'a step the rulebook never says',
+      sources: [{ book: 1, page: 3, quote: 'a step the rulebook never says' }],
     },
   ],
 };
 const SCORING = {
-  rules: [{ text: 'The game ends at **30** points.', counts: null, end: true, book: 1, page: 4, quote: END_QUOTE }],
+  rules: [
+    {
+      text: 'The game ends at **30** points.',
+      counts: null,
+      end: true,
+      sources: [{ book: 1, page: 4, quote: END_QUOTE }],
+    },
+  ],
 };
 const HOWTO = {
   lines: [
-    { section: 'goal', text: 'Reach 30 points first.', counts: null, level: null, book: 1, page: 4, quote: END_QUOTE },
+    {
+      section: 'goal',
+      text: 'Reach 30 points first.',
+      counts: null,
+      level: null,
+      sources: [{ book: 1, page: 4, quote: END_QUOTE }],
+    },
   ],
 };
 const CALC = {
@@ -84,7 +93,7 @@ const CALC = {
   start: null,
   negatives: null,
   categories: [],
-  source: null,
+  sources: [],
 };
 const reply = (body: unknown): DraftReply => ({ text: JSON.stringify(body), stop: 'end_turn', refusal: null });
 const ANSWER = { setup: SETUP, scoring: SCORING, calculator: CALC, howto: HOWTO };
@@ -134,14 +143,12 @@ describe('generateGameCards', () => {
           counts: null,
           level: null,
           starts: false,
-          book: 1,
-          page: 3,
-          quote: SETUP_QUOTE,
+          sources: [{ book: 1, page: 3, quote: SETUP_QUOTE }],
         },
       ],
     };
     const scoring = { rules: [{ id: 'r1', ...SCORING.rules[0] }] };
-    const none = { type: 'none', why: 'It has no points to add up.', source: null };
+    const none = { type: 'none', why: 'It has no points to add up.', sources: [] };
     const howto = {
       lines: [{ id: 'h1', ...HOWTO.lines[0] }],
     };
@@ -164,7 +171,7 @@ describe('generateGameCards', () => {
 
   it('leaves out a line whose quote backs nothing it says when the API has the pass, listing it', async () => {
     const draftBacks = vi.fn<AskBacks>(async () => ({
-      text: JSON.stringify({ items: [{ id: 'howto:h1', backs: '' }] }),
+      text: JSON.stringify({ items: [{ id: 'howto:h1#0', backs: '' }] }),
       stop: 'end_turn',
       refusal: null,
     }));
@@ -273,7 +280,14 @@ describe('generateGameCards', () => {
   });
 
   it('lists a part with nothing sourced in notStored and saves nothing for it', async () => {
-    await start(vi.fn<Ask>(async () => reply({ ...ANSWER, scoring: { rules: [{ ...SCORING.rules[0], page: 3 }] } })));
+    await start(
+      vi.fn<Ask>(async () =>
+        reply({
+          ...ANSWER,
+          scoring: { rules: [{ ...SCORING.rules[0], sources: [{ book: 1, page: 3, quote: END_QUOTE }] }] },
+        }),
+      ),
+    );
     const res = await asOwner({ id: 'azul' });
     expect(res.data).toMatchObject({
       generateGameCards: {
@@ -299,7 +313,7 @@ describe('generateGameCards', () => {
         type: 'hands',
         direction: 'high',
         target: 30,
-        source: { book: 1, page: 4, quote: END_QUOTE },
+        sources: [{ book: 1, page: 4, quote: END_QUOTE }],
         extraJson: JSON.stringify({
           handSides: ['North', 'South'],
           handInputs: [
@@ -313,9 +327,7 @@ describe('generateGameCards', () => {
               whenJson: '[{"a":{"in":"tricks"},"cmp":">","b":6}]',
               giveJson,
               countersJson: '[]',
-              book: 1,
-              page: 4,
-              quote: END_QUOTE,
+              sources: [{ book: 1, page: 4, quote: END_QUOTE }],
             },
           ],
         }),

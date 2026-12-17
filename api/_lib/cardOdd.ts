@@ -20,7 +20,10 @@ export function oddDrafts(
   if (asked.includes('calculator') && !cards.calculator) odd.push('no calculator');
   const calc = cards.calculator;
   if (calc && (calc.type === 'scoreboard' || calc.type === 'teams' || calc.type === 'hands')) {
-    const missing = missingFigure(calc.source.quote, sourceFigures(calc, false));
+    const missing = missingFigure(
+      calc.sources.map((s) => s.quote),
+      sourceFigures(calc, false),
+    );
     if (missing !== null) odd.push(`the calculator's quote never states ${missing}`);
     if (calc.type === 'scoreboard' && calc.target === null && calc.rounds === null)
       odd.push('the scoreboard has no target and no rounds, so nothing ends it');

@@ -1,3 +1,5 @@
+import { tapTargetClass } from './sharedClasses';
+
 /**
  * A rulebook page's chip (`p.4`) as a link that opens the reader there, the
  * one the Setup card and the How to play card share: a plain click opens the
@@ -11,6 +13,7 @@ export default function PageChip({
   page,
   tag,
   top,
+  stacked,
   readerFailed,
   onOpen,
 }: {
@@ -20,6 +23,8 @@ export default function PageChip({
   tag?: string;
   /** Sit at the top, level with a line's first row of text, rather than centered (a line that wraps). */
   top?: boolean;
+  /** One of several chips in a column (a line with several sources): the link is 32px tall, so the pills sit 8px apart. */
+  stacked?: boolean;
   readerFailed: boolean;
   onOpen: () => void;
 }) {
@@ -34,7 +39,7 @@ export default function PageChip({
         onOpen();
       }}
       aria-label={`${label}, page ${page}`}
-      className={`flex h-11 w-20 shrink-0 justify-end pr-2 ${top ? 'items-start pt-1.5' : 'items-center'} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue`}
+      className={`flex ${stacked ? 'h-8' : 'h-11'} w-20 shrink-0 justify-end pr-2 ${top && !stacked ? 'items-start pt-1.5' : 'items-center'} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue ${stacked ? tapTargetClass : ''}`}
     >
       <span className="grid h-6 w-16 place-items-center rounded-control bg-blue-bg text-[12px] font-semibold text-blue">
         {readerFailed ? 'PDF ↗' : tag ? `${tag} p.${page}` : `p.${page}`}

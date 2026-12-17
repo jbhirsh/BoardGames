@@ -20,6 +20,8 @@
  * (components/ScoreCalculatorPage.tsx picks one by `kind`).
  */
 
+import type { Cites } from './setupTypes';
+
 /** The card games a round-by-round pad scores. */
 export type CardGameId = 'uno' | 'rummy' | 'hearts' | 'golf' | 'spades' | 'euchre';
 
@@ -54,12 +56,8 @@ interface PointKind {
 }
 
 /** A line of the Scoring Rules card, with the rulebook page it comes from (the PDF's own number) where there is one. */
-export interface RuleLine {
+export interface RuleLine extends Cites {
   text: string;
-  /** The rulebook page; none for a rule the pad applies itself, which then has no chip. */
-  page?: number;
-  /** The rulebook's own words on that page, marked in the reader when the chip is tapped. */
-  quote?: string;
 }
 
 /** A rule's sentences as lines of the Scoring Rules card, for the pads whose rule is one text. */

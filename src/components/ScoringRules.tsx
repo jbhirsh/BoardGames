@@ -3,6 +3,8 @@ import { Link, useLocation } from 'react-router';
 import { cameFromPage } from '../utils/fromList';
 import { rulebookPath } from '../utils/rulebooks';
 import type { RuleLine } from '../data/scoreCalculators';
+import { citesIn } from '../data/setupTypes';
+import { tapTargetClass } from './sharedClasses';
 
 /**
  * How a pad scores, in a card every score pad shares: closed to a title
@@ -69,7 +71,20 @@ export default function ScoringRules({
                 ),
               )}
             </span>
-            {line.page && slug && <RuleChip slug={slug} part={part} page={line.page} quote={line.quote} />}
+            {slug && citesIn(line).length > 0 && (
+              <div className="flex shrink-0 flex-col">
+                {citesIn(line).map((c, i, all) => (
+                  <RuleChip
+                    key={`${i} ${c.page}`}
+                    slug={slug}
+                    part={part}
+                    page={c.page}
+                    quote={c.quote}
+                    stacked={all.length > 1}
+                  />
+                ))}
+              </div>
+            )}
           </li>
         ))}
       </ul>
@@ -82,14 +97,27 @@ export default function ScoringRules({
  * opened from, and the quote is what the reader marks there (a router
  * hook, so only a pad that has a rulebook to link to renders it).
  */
-function RuleChip({ slug, part, page, quote }: { slug: string; part?: string; page: number; quote?: string }) {
+function RuleChip({
+  slug,
+  part,
+  page,
+  quote,
+  stacked,
+}: {
+  slug: string;
+  part?: string;
+  page: number;
+  quote?: string;
+  /** One of several in a column: the link is 32px tall, so the pills sit 8px apart. */
+  stacked: boolean;
+}) {
   const { pathname } = useLocation();
   return (
     <Link
       to={rulebookPath(slug, part, page)}
       state={{ ...cameFromPage(pathname), quote }}
       aria-label={`Rulebook, page ${page}`}
-      className="flex h-11 w-26 shrink-0 items-center justify-end pr-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue"
+      className={`flex ${stacked ? 'h-8' : 'h-11'} w-26 shrink-0 items-center justify-end pr-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue ${stacked ? tapTargetClass : ''}`}
     >
       <span className="grid h-6 w-22 place-items-center rounded-control bg-blue-bg text-[12px] font-semibold text-blue">
         p.{page}

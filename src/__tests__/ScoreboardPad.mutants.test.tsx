@@ -26,7 +26,7 @@ const BOARD: Board = {
   direction: 'high',
   start: 0,
   negatives: false,
-  source: { book: 1, page: 3, quote: 'q' },
+  sources: [{ book: 1, page: 3, quote: 'q' }],
 };
 const KEY = 'gameroom:score:card:azul';
 const HEART: Partial<Board> = {
