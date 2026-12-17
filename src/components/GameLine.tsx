@@ -49,7 +49,8 @@ function GameLine({ game, isOpen, onToggle }: Props) {
         <LineMeta players={shown.players} dur={shown.dur} difficulty={<DifficultyMeta item={cur ?? game} bars />} />
       }
       awards={game.awards}
-      tags={<KeywordRow tiny keywords={cur?.kw ?? game.kw} className="mt-1.5" />}
+      // The line runs 44px under the Play arrow, which sits above it, so one more pill fits at 375px (a short column from 600px takes that room).
+      tags={<KeywordRow tiny keywords={cur?.kw ?? game.kw} className="mt-1.5 -mr-11 min-[600px]:mr-0" />}
       short={shown.short}
       action={hasPlayPage(game) && <PlayLink game={game} />}
       isOpen={isOpen}
