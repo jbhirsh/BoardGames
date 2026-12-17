@@ -8,11 +8,11 @@ import type { RuleLine } from '../data/scoreCalculators';
 // components/CalculatorNote.tsx (#517): what a game with no playable Score
 // Calculator shows in its place.
 
-const NONE: NoteCalculator = { type: 'none', why: 'A co-op: everyone wins or loses together.', source: null };
+const NONE: NoteCalculator = { type: 'none', why: 'A co-op: everyone wins or loses together.', sources: [] };
 const CUSTOM: NoteCalculator = {
   type: 'needs-custom',
   reason: 'It scores each expedition twice',
-  source: { book: 0, page: 12, quote: 'Each expedition scores twice.' },
+  sources: [{ book: 0, page: 12, quote: 'Each expedition scores twice.' }],
 };
 const LINES: RuleLine[] = [{ text: 'Each expedition scores its cards.', page: 3 }];
 
@@ -42,7 +42,7 @@ describe('CalculatorNote', () => {
   });
 
   it('asks for an issue without a page when the reason names none', () => {
-    show({ type: 'needs-custom', reason: 'It scores by hand.', source: null });
+    show({ type: 'needs-custom', reason: 'It scores by hand.', sources: [] });
     const url = new URL(screen.getByRole('link', { name: 'Open issue' }).getAttribute('href') ?? '');
     expect(url.searchParams.get('body')).toContain('No generic calculator fits how its rulebook scores.');
   });

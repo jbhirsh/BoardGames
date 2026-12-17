@@ -48,7 +48,7 @@ const BASE = {
   start: 0,
   negatives: false,
   categories: [],
-  source: at(Q_TARGET),
+  sources: [at(Q_TARGET)],
 };
 const run = (over: Record<string, unknown>) => {
   const kinds: DraftKind[] = ['calculator'];
@@ -102,17 +102,17 @@ describe('a score sheet’s held box', () => {
     count: null,
     points: null,
     held: 1,
-    ...at(Q_TOKEN),
+    sources: [at(Q_TOKEN)],
     ...over,
   });
   it('keeps a held box beside the rate and typed boxes', () => {
-    expect(card({ type: 'sheet', source: null, categories: [box({})] })).toMatchObject({
+    expect(card({ type: 'sheet', sources: [], categories: [box({})] })).toMatchObject({
       categories: [{ label: 'Tokens', rate: null, held: 1 }],
     });
   });
   it('drops a box that is a rate and held, or held below one', () => {
     for (const over of [{ count: 3, points: 1 }, { held: 0 }]) {
-      const out = run({ type: 'sheet', source: null, categories: [box(over)] });
+      const out = run({ type: 'sheet', sources: [], categories: [box(over)] });
       expect(out.missing).toEqual(['calculator']);
       expect(out.unsourced[0]?.text).toBe('Tokens');
     }
@@ -121,8 +121,8 @@ describe('a score sheet’s held box', () => {
 
 describe('a team game’s calculator', () => {
   const kinds = [
-    { label: 'Guessed', note: '1 point each', points: 1, to: 'self', ...at(Q_GUESS) },
-    { label: 'Skipped', note: '1 point off', points: 1, to: 'minus', ...at(Q_GUESS) },
+    { label: 'Guessed', note: '1 point each', points: 1, to: 'self', sources: [at(Q_GUESS)] },
+    { label: 'Skipped', note: '1 point off', points: 1, to: 'minus', sources: [at(Q_GUESS)] },
   ];
   const teams = (over: Record<string, unknown> = {}) => ({
     type: 'teams',
@@ -137,7 +137,7 @@ describe('a team game’s calculator', () => {
       { from: 20, name: 'Great' },
       { from: 0, name: 'Fair' },
     ],
-    source: at(Q_TURNS),
+    sources: [at(Q_TURNS)],
     ...over,
   });
   it('keeps the rulebook’s kinds, names, turns and ratings', () => {
@@ -149,8 +149,8 @@ describe('a team game’s calculator', () => {
       turns: 3,
       turnsLabel: 'Turns',
       kinds: [
-        { id: 'k1', label: 'Guessed', note: '1 point each', points: 1, to: 'self', ...at(Q_GUESS) },
-        { id: 'k2', label: 'Skipped', note: '1 point off', points: 1, to: 'minus', ...at(Q_GUESS) },
+        { id: 'k1', label: 'Guessed', note: '1 point each', points: 1, to: 'self', sources: [at(Q_GUESS)] },
+        { id: 'k2', label: 'Skipped', note: '1 point off', points: 1, to: 'minus', sources: [at(Q_GUESS)] },
       ],
       names: ['Glad', 'Mad'],
       bands: [
@@ -158,7 +158,7 @@ describe('a team game’s calculator', () => {
         { from: 20, name: 'Great' },
       ],
       twoPlayer: null,
-      source: at(Q_TURNS),
+      sources: [at(Q_TURNS)],
     });
   });
   it('falls back to one plain kind, Team 1 and Team 2, and the usual turns when none is given', () => {
@@ -168,15 +168,20 @@ describe('a team game’s calculator', () => {
       unit: 'points',
       turns: 3,
       turnsLabel: 'Turns each',
-      kinds: [{ id: 'points', label: 'Points', to: 'self', quote: null }],
+      kinds: [{ id: 'points', label: 'Points', to: 'self', sources: [] }],
       names: null,
       bands: null,
     });
   });
+  it('keeps a kind whose quote stops short of its full stop, as a calculator’s may', () => {
+    const cut = at('A team scores 1 point for each card guessed and loses 1 point for each card it skips');
+    const out = run(teams({ pointKinds: [{ ...kinds[0], sources: [cut] }] }));
+    expect(out.cards.calculator).toMatchObject({ kinds: [{ sources: [cut] }] });
+  });
   it('drops a kind whose quote is not on its page, and names or ratings that do not read', () => {
     const out = run(
       teams({
-        pointKinds: [{ ...kinds[0], quote: 'A team scores 5 points for a card.' }],
+        pointKinds: [{ ...kinds[0], sources: [at('A team scores 5 points for a card.')] }],
         teamNames: ['Same', 'Same'],
         bands: [
           { from: 0, name: 'Fair' },
@@ -195,7 +200,7 @@ describe('the categories calculator', () => {
     categoryNames: [' Person ', 'Place', 'Thing'],
     minPlayers: 3,
     maxPlayers: 8,
-    source: at(Q_CATS),
+    sources: [at(Q_CATS)],
     ...over,
   });
   it('keeps the names and the player counts', () => {
@@ -204,7 +209,7 @@ describe('the categories calculator', () => {
       categories: ['Person', 'Place', 'Thing'],
       minPlayers: 3,
       maxPlayers: 8,
-      source: at(Q_CATS),
+      sources: [at(Q_CATS)],
     });
   });
   it('drops it for too few or repeated categories or counts that do not fit', () => {
@@ -215,7 +220,7 @@ describe('the categories calculator', () => {
       { maxPlayers: 21 },
       { minPlayers: 5, maxPlayers: 3 },
       { minPlayers: 0 },
-      { source: null },
+      { sources: [] },
     ]) {
       expect(run(cats(over)).missing).toEqual(['calculator']);
     }
@@ -229,7 +234,7 @@ describe('the hands calculator', () => {
     whenJson: '[{"a":{"in":"tricks"},"cmp":">","b":6}]',
     giveJson: '[{"to":{"pick":"makers"},"points":{"op":"-","a":{"in":"tricks"},"b":6}}]',
     countersJson: '[]',
-    ...at(Q_BID),
+    sources: [at(Q_BID)],
     ...over,
   });
   const hands = (over: Record<string, unknown> = {}) => ({
@@ -246,12 +251,12 @@ describe('the hands calculator', () => {
         id: 'failed',
         whenJson: '[{"a":{"in":"tricks"},"cmp":"<=","b":6}]',
         giveJson: '[{"to":{"otherThan":"makers"},"points":2}]',
-        ...at(Q_FAIL),
+        sources: [at(Q_FAIL)],
       }),
     ],
     handCounters: [],
     target: 6,
-    source: at(Q_BID),
+    sources: [at(Q_BID)],
     ...over,
   });
   it('keeps the sides, inputs and rules, each rule with its quote', () => {
@@ -286,10 +291,15 @@ describe('the hands calculator', () => {
       counters: [{ id: 'bags', label: 'Bags', at: 10, points: -100 }],
     });
   });
+  it('keeps a rule whose quote stops short of its full stop, as a calculator’s may', () => {
+    const cut = at('The side that took the bid scores 1 point for each trick it takes above six');
+    const out = run(hands({ handRules: [rule({ sources: [cut] })] }));
+    expect(out.cards.calculator).toMatchObject({ rules: [{ sources: [cut] }] });
+  });
   it('drops a rule that is not a list or whose quote is not on its page, and the card with no rule left', () => {
     const out = run(
       hands({
-        handRules: [rule({ whenJson: '{"a":1}' }), rule({ id: 'two', ...at('The bid side scores a point.') })],
+        handRules: [rule({ whenJson: '{"a":1}' }), rule({ id: 'two', sources: [at('The bid side scores a point.')] })],
       }),
     );
     expect(out.missing).toEqual(['calculator']);
@@ -320,7 +330,7 @@ describe('the hands calculator', () => {
       { handSides: ['North'] },
       { handSides: ['North', ' '] },
       { direction: null },
-      { source: null },
+      { sources: [] },
     ]) {
       expect(run(hands(over)).missing).toEqual(['calculator']);
     }
@@ -360,7 +370,9 @@ describe('the extras text of a calculator', () => {
 describe('asking for all four parts', () => {
   const ok = (body: unknown): DraftReply => ({ text: JSON.stringify(body), stop: 'end_turn', refusal: null });
   const CALC = { ...BASE, extraJson: '{}' };
-  const HOWTO = { lines: [{ section: 'goal', text: 'Reach ten points.', counts: null, level: null, ...at(Q_TARGET) }] };
+  const HOWTO = {
+    lines: [{ section: 'goal', text: 'Reach ten points.', counts: null, level: null, sources: [at(Q_TARGET)] }],
+  };
   const PARTS = { setup: { counts: [2], lines: [] }, scoring: { rules: [] }, calculator: CALC, howto: HOWTO };
   const answer = (kinds: readonly DraftKind[]) => ok(Object.fromEntries(kinds.map((k) => [k, PARTS[k]])));
 
@@ -421,7 +433,7 @@ describe('a field of the extras text that is null', () => {
           type: 'teams',
           target: 30,
           extraJson: JSON.stringify({ unit: null, turns: null, turnsLabel: null, teamNames: null }),
-          source: at(Q_TURNS),
+          sources: [at(Q_TURNS)],
         },
       }),
       ['calculator'],
@@ -466,7 +478,7 @@ describe('the fields an answer leaves out', () => {
   it('are not taken from an extras text that is not an object, or is not text', () => {
     for (const extraJson of ['null', '[1]', '5', 'nope', 7]) {
       const parsed = parseCards(
-        JSON.stringify({ calculator: { ...BASE, type: 'teams', target: 30, extraJson, source: at(Q_TURNS) } }),
+        JSON.stringify({ calculator: { ...BASE, type: 'teams', target: 30, extraJson, sources: [at(Q_TURNS)] } }),
         ['calculator'],
       );
       if ('refused' in parsed) throw new Error(parsed.refused);
@@ -480,7 +492,7 @@ describe('a scoreboard’s counts at their edges', () => {
     expect(
       card({
         target: 1,
-        source: at(Q_TURNS),
+        sources: [at(Q_TURNS)],
         targetByCount: [
           { players: 1, target: 1 },
           { players: 20, target: 100000 },
@@ -502,10 +514,10 @@ describe('a score sheet’s rates', () => {
     count: 2,
     points: 1,
     held: null,
-    ...at(Q_TURNS),
+    sources: [at(Q_TURNS)],
     ...over,
   });
-  const sheet = (over: Record<string, unknown>) => run({ type: 'sheet', source: null, categories: [rated(over)] });
+  const sheet = (over: Record<string, unknown>) => run({ type: 'sheet', sources: [], categories: [rated(over)] });
   it('keeps a rate and trims its label', () => {
     expect(sheet({}).cards.calculator).toMatchObject({
       categories: [{ id: 'c1', label: 'Cards', rate: { count: 2, points: 1 }, held: null }],
@@ -533,7 +545,7 @@ describe('a team game’s names, label, ratings and kinds', () => {
     note: ' 1 point each ',
     points: 1,
     to: 'self',
-    ...at(Q_GUESS),
+    sources: [at(Q_GUESS)],
     ...over,
   });
   const teams = (over: Record<string, unknown> = {}) => ({
@@ -546,7 +558,7 @@ describe('a team game’s names, label, ratings and kinds', () => {
     teamNames: [],
     pointKinds: [kind()],
     bands: [],
-    source: at(Q_TURNS),
+    sources: [at(Q_TURNS)],
     ...over,
   });
   const got = (over: Record<string, unknown>) => card(teams(over)) as Record<string, unknown>;
@@ -585,7 +597,7 @@ describe('a team game’s names, label, ratings and kinds', () => {
   });
   it('keeps a kind trimmed, and drops each that does not read, one problem at a time', () => {
     expect(got({}).kinds).toEqual([
-      { id: 'k1', label: 'Guessed', note: '1 point each', points: 1, to: 'self', ...at(Q_GUESS) },
+      { id: 'k1', label: 'Guessed', note: '1 point each', points: 1, to: 'self', sources: [at(Q_GUESS)] },
     ]);
     const why = (over: Record<string, unknown>) => run(teams({ pointKinds: [kind(over)] })).unsourced[0]?.reason;
     expect(why({ label: ' ' })).toBe('the kind is blank');
@@ -594,7 +606,7 @@ describe('a team game’s names, label, ratings and kinds', () => {
     expect(why({ note: 'x'.repeat(121) })).toBe('its note is longer than 120 characters');
     expect(why({ points: 0 })).toBe('it is worth less than one point');
     expect(why({ points: 100001 })).toBe('it is worth more than 100000');
-    expect(why({ quote: 'A team scores 5 points for a card.' })).toContain('its quote is not on page');
+    expect(why({ sources: [at('A team scores 5 points for a card.')] })).toContain('its quote is not on page');
   });
 });
 
@@ -604,7 +616,7 @@ describe('the categories calculator at its edges', () => {
     categoryNames: ['Person', 'Place'],
     minPlayers: 1,
     maxPlayers: 20,
-    source: at(Q_CATS),
+    sources: [at(Q_CATS)],
     ...over,
   });
   it('keeps two categories, and player counts from one to twenty or all the same', () => {
@@ -641,7 +653,7 @@ describe('the hands calculator at its edges', () => {
     whenJson: '[]',
     giveJson: '[]',
     countersJson: '[]',
-    ...at(Q_BID),
+    sources: [at(Q_BID)],
     ...over,
   });
   const hands = (over: Record<string, unknown> = {}) => ({
@@ -652,7 +664,7 @@ describe('the hands calculator at its edges', () => {
     handRules: [rule()],
     handCounters: [],
     target: 6,
-    source: at(Q_BID),
+    sources: [at(Q_BID)],
     ...over,
   });
   const body = (over: Record<string, unknown> = {}) =>
@@ -702,7 +714,7 @@ describe('the hands calculator at its edges', () => {
       [{ id: ' ' }, 'a rule has no id of its own'],
       [{ id: 'ok' }, 'a rule has no id of its own'],
       [{ id: ' ok ' }, 'a rule has no id of its own'],
-      [{ quote: 'A line that is not there.' }, 'its quote is not on page 1 of rulebook 1'],
+      [{ sources: [at('A line that is not there.')] }, 'its quote is not on page 1 of rulebook 1'],
     ] as const) {
       const out = run(hands({ handRules: [good, rule({ id: 'b', ...over })] }));
       expect(out.unsourced.map((u) => u.reason)).toEqual([why]);

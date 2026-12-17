@@ -26,6 +26,32 @@ function setup(over: Partial<React.ComponentProps<typeof HowToPlay>> = {}) {
   return props;
 }
 
+describe('HowToPlay, a line with several sources', () => {
+  it('draws a chip for each, 32px tall, and opens the reader on the one pressed', () => {
+    const more = [{ page: 5, quote: 'Second.' }];
+    const lines: HowtoLine[] = [
+      { id: 'a', section: 'turn', text: 'Roll.', counted: false, page: 3, quote: 'First.', more },
+      { id: 'b', section: 'turn', text: 'Move.', counted: false, page: 8 },
+    ];
+    const { onOpen } = setup({ lines });
+    const [first, second] = screen.getAllByRole('link', { name: /^Rulebook, page [35]$/ });
+    expect(first).toHaveClass('h-8');
+    expect(second).toHaveClass('h-8');
+    expect(screen.getByRole('link', { name: 'Rulebook, page 8' })).toHaveClass('h-11');
+    fireEvent.click(second!);
+    expect(onOpen).toHaveBeenCalledWith({ page: 5, quote: 'Second.' });
+  });
+});
+
+describe('HowToPlay, a line with no source', () => {
+  it('draws no chip column for it', () => {
+    setup();
+    const bare = screen.getAllByRole('listitem').find((li) => li.textContent?.includes('Reach 10 points first.'))!;
+    expect(within(bare).queryByRole('link')).toBeNull();
+    expect(bare.querySelector('.flex-col')).toBeNull();
+  });
+});
+
 describe('HowToPlay', () => {
   it('groups lines under their headings, numbers the turn, and draws a counted number blue', () => {
     setup();
@@ -44,7 +70,7 @@ describe('HowToPlay', () => {
   it('opens the reader on a page chip', () => {
     const { onOpen } = setup();
     fireEvent.click(screen.getByRole('link', { name: 'Rulebook, page 3' }));
-    expect(onOpen).toHaveBeenCalledWith(LINES[1]);
+    expect(onOpen).toHaveBeenCalledWith({ page: 3, quote: 'Roll.' });
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 

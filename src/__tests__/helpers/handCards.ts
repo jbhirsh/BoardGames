@@ -1,19 +1,18 @@
 // Euchre's and Spades' scoring as `hands` calculator cards (data/gameCards.ts), written to say what
-// utils/cardGameScores.ts does, which the parity tests hold them to. Not rulebook-cited (book, page
-// and quote null): the pads' own rules are the rulebook's, said in the Scoring Rules card.
+// utils/cardGameScores.ts does, which the parity tests hold them to. Not rulebook-cited (no sources): the pads' own rules are the rulebook's, said in the Scoring Rules card.
 import type { CalculatorJson, HandCondition, HandRuleJson } from '../../data/gameCards';
 
 export type HandsCard = Extract<CalculatorJson, { type: 'hands' }>;
 
-const own = { book: null, page: null, quote: null } as const;
-const source = { book: 1, page: 1, quote: 'Sample.' };
+const own = { sources: [] as never[] };
+const sources = [{ book: 1, page: 1, quote: 'Sample.' }];
 const cond = (a: HandCondition['a'], cmp: HandCondition['cmp'], b: HandCondition['b']): HandCondition => ({
   a,
   cmp,
   b,
 });
 const rule = (
-  r: Omit<HandRuleJson, 'book' | 'page' | 'quote' | 'counters'> & { counters?: HandRuleJson['counters'] },
+  r: Omit<HandRuleJson, 'sources' | 'counters'> & { counters?: HandRuleJson['counters'] },
 ): HandRuleJson => ({
   ...own,
   counters: [],
@@ -54,7 +53,7 @@ export const EUCHRE: HandsCard = {
   target: 10,
   rounds: null,
   direction: 'high',
-  source,
+  sources,
 };
 
 export const SPADES: HandsCard = {
@@ -117,5 +116,5 @@ export const SPADES: HandsCard = {
   target: 500,
   rounds: null,
   direction: 'high',
-  source,
+  sources,
 };

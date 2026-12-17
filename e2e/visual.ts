@@ -3,7 +3,21 @@ import { expect, CHAT_ANSWER, authRefusal, operationOf, refusal, stubAuth, stubO
 import { artPath } from './fixtures/files';
 import { coverUrl, serveCovers } from './covers';
 import { GAMES, LOST_CITIES_DRAFT, LOST_CITIES_IDEAS, LOST_CITIES_REVIEW, movedAnswer } from './games';
-import { CUSTOM, HOWTO, NONE, QUEST, SCOREBOARD, SCORING, SETUP, SHEET, TEAMS, allParts, withCards } from './cards';
+import {
+  CUSTOM,
+  HOWTO,
+  NONE,
+  QUEST,
+  owned,
+  SCOREBOARD,
+  SCORING,
+  SCORING_QUOTES,
+  SETUP,
+  SHEET,
+  TEAMS,
+  allParts,
+  withCards,
+} from './cards';
 import { saveTable } from './table';
 
 /**
@@ -1812,6 +1826,20 @@ async function cardsReview(page: Page, calculator: unknown, open?: string) {
   await settle(page);
 }
 
+/** The review sheet with a rule citing four quotes: the second beside it, the other two folded (#594). */
+async function cardsReviewQuotes(page: Page) {
+  const parts = allParts(SCOREBOARD, 'draft').map((c) =>
+    c.kind === 'scoring' ? owned('scoring', SCORING_QUOTES, 'draft') : c,
+  );
+  const sheet = await cardsEdit(page, parts);
+  await sheet.getByRole('button', { name: 'Review', exact: true }).click();
+  const review = page.getByRole('dialog', { name: 'Review cards for Lost Cities' });
+  await expect(review).toBeVisible();
+  await review.getByRole('button', { name: /^Scoring Rules/ }).click();
+  await expect(review.getByText('2 more quotes')).toBeVisible();
+  await settle(page);
+}
+
 /** The shelf game only its approved cards draw (#517), its Score Calculator `calculator`. */
 async function cardsScore(page: Page, calculator: unknown) {
   await answer(page, 'Games', withCards(['setup', SETUP], ['scoring', SCORING], ['calculator', calculator]));
@@ -1843,10 +1871,20 @@ group('CARDS', [
   { name: 'cards-review-folded', open: (page) => cardsReview(page, SHEET) },
   { name: 'cards-review-rules', open: (page) => cardsReview(page, SHEET, 'Scoring Rules') },
   { name: 'cards-review-scoreboard', open: (page) => cardsReview(page, SCOREBOARD, 'Score Calculator') },
+  { name: 'cards-review-quotes', open: (page) => cardsReviewQuotes(page) },
   { name: 'cards-review-sheet', open: (page) => cardsReview(page, SHEET, 'Score Calculator') },
   { name: 'cards-review-teams', open: (page) => cardsReview(page, TEAMS, 'Score Calculator') },
   { name: 'cards-review-none', open: (page) => cardsReview(page, NONE, 'Score Calculator') },
   { name: 'cards-review-custom', open: (page) => cardsReview(page, CUSTOM, 'Score Calculator') },
+  {
+    name: 'cards-rules-quotes',
+    open: async (page) => {
+      await answer(page, 'Games', withCards(['scoring', SCORING_QUOTES]));
+      await page.goto(`/rules/${QUEST}`);
+      await page.getByRole('button', { name: 'Scoring Rules' }).click();
+      await settle(page);
+    },
+  },
   {
     name: 'cards-scoreboard-setup',
     open: async (page) => {

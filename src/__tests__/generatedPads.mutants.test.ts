@@ -8,7 +8,7 @@ import { boardStanding, boardTarget, categoryPoints, sheetTotals } from '../util
 
 type Board = Extract<CalculatorJson, { type: 'scoreboard' }>;
 type Sheet = Extract<CalculatorJson, { type: 'sheet' }>;
-const SRC = { book: 1, page: 1, quote: 'q' };
+const SRC = { sources: [{ book: 1, page: 1, quote: 'q' }] };
 const board = (over: Partial<Board> = {}): Board => ({
   type: 'scoreboard',
   targetByCount: null,
@@ -18,7 +18,7 @@ const board = (over: Partial<Board> = {}): Board => ({
   direction: 'high',
   start: 0,
   negatives: false,
-  source: SRC,
+  ...SRC,
   ...over,
 });
 const cat = (id: string, over: Partial<SheetCategoryJson> = {}): SheetCategoryJson => ({

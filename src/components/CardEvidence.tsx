@@ -1,4 +1,5 @@
 import { CheckIcon } from './Icons';
+import { tapTargetClass } from './sharedClasses';
 
 /** A line's rulebook page and the rulebook's own words, as the review sheet draws them in its preview and its editor. */
 
@@ -28,5 +29,54 @@ export function Chip({ page }: { page: number }) {
       <CheckIcon />
       <span>p.{page}</span>
     </span>
+  );
+}
+
+/** What the review sheet draws for a source: its page and the rulebook's own words on it. */
+interface Evidence {
+  page: number;
+  quote: string;
+}
+
+const evidenceRowClass = 'flex basis-full items-center gap-3';
+
+function EvidenceRow({ source, line }: { source: Evidence; line: string }) {
+  return (
+    <div className={evidenceRowClass}>
+      <span className="min-w-0 flex-1 [&>q]:mt-0">
+        <Quote quote={source.quote} line={line} />
+      </span>
+      <Chip page={source.page} />
+    </div>
+  );
+}
+
+/**
+ * The sources after a line's first, each a quote with its own page chip beside it (the first sits in the line's own
+ * row, as a line with one source always has). The second shows; the rest fold under "N more quotes". Goes inside a
+ * row that wraps (`flex-wrap`), so each takes a row of its own.
+ */
+export function MoreEvidence({ sources, line }: { sources: readonly Evidence[]; line: string }) {
+  const [, second, ...rest] = sources;
+  if (!second) return null;
+  return (
+    <>
+      <EvidenceRow source={second} line={line} />
+      {rest.length > 0 && (
+        <details className="basis-full">
+          <summary
+            className={`block cursor-pointer text-[12px] leading-4 text-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass}`}
+          >
+            {rest.length} more {rest.length === 1 ? 'quote' : 'quotes'}
+            <span aria-hidden="true" className="ml-1">
+              ▾
+            </span>
+          </summary>
+          {rest.map((s, i) => (
+            <EvidenceRow key={`${i} ${s.page}`} source={s} line={line} />
+          ))}
+        </details>
+      )}
+    </>
   );
 }

@@ -32,7 +32,7 @@ import {
   statusDot,
 } from './editRowParts';
 import { BinIcon, ChevronIcon, PencilIcon } from './Icons';
-import { Chip, noteClass, Quote } from './CardEvidence';
+import { Chip, MoreEvidence, noteClass, Quote } from './CardEvidence';
 import LineEditor from './LineEditor';
 import Notice from './Notice';
 import Segmented from './Segmented';
@@ -58,7 +58,8 @@ const SHORT: Record<CardKind, string> = {
 };
 
 /** A line of a part, on the 4px scale: 12px above and below its 20px line (and its 16px note). */
-const lineClass = 'flex items-center gap-3 border-t border-border px-4 py-3 text-[14px] leading-5 text-text';
+const lineClass =
+  'flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border px-4 py-3 text-[14px] leading-5 text-text';
 const buttonBase =
   'min-w-0 flex-1 cursor-pointer border px-3 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:opacity-60';
 /** A part's own Discard and Approve: 32px to look at, with a 44px tap area around each. */
@@ -106,6 +107,10 @@ function LevelPicker({ experienced, onChange }: { experienced: boolean; onChange
     />
   );
 }
+
+/** A setup line's words with every number and pick as plain text, to compare with its quote. */
+const plainText = (l: { text: readonly (string | { n: string } | { pick: string })[] }) =>
+  l.text.map((t) => (typeof t === 'string' ? t : 'n' in t ? t.n : t.pick)).join('');
 
 /** Markup as words: `**4**` blue, a number the player picker changes. */
 function Marked({ text }: { text: string }) {
@@ -158,14 +163,10 @@ function SetupBody({ card }: { card: SetupCardJson }) {
                   t.n
                 ),
               )}
-              {l.quote !== null && (
-                <Quote
-                  quote={l.quote}
-                  line={l.text.map((t) => (typeof t === 'string' ? t : 'n' in t ? t.n : t.pick)).join('')}
-                />
-              )}
+              {l.sources[0] && <Quote quote={l.sources[0].quote} line={plainText(l)} />}
             </span>
-            {l.page !== null && <Chip page={l.page} />}
+            {l.sources[0] && <Chip page={l.sources[0].page} />}
+            <MoreEvidence sources={l.sources} line={plainText(l)} />
           </li>
         ))}
       </ul>
@@ -199,9 +200,10 @@ function ScoringBody({ card, setupCounts }: { card: ScoringJson; setupCounts: re
             <span className="min-w-0 flex-1">
               {r.counts === null ? plainRule(r.text) : <Marked text={r.text} />}
               {r.end && <span className={noteClass}>When the game ends</span>}
-              {r.quote !== null && <Quote quote={r.quote} line={r.text} />}
+              {r.sources[0] && <Quote quote={r.sources[0].quote} line={r.text} />}
             </span>
-            {r.page !== null && <Chip page={r.page} />}
+            {r.sources[0] && <Chip page={r.sources[0].page} />}
+            <MoreEvidence sources={r.sources} line={r.text} />
           </li>
         ))}
       </ul>
@@ -234,12 +236,16 @@ function HowtoBody({ card, setupCounts }: { card: HowtoJson; setupCounts: readon
               <h4 className="border-t border-border px-4 pt-3 text-[14px] font-semibold text-text">{title}</h4>
               <ul>
                 {lines.map((l) => (
-                  <li key={l.id} className="flex items-center gap-3 px-4 py-2 text-[14px] leading-5 text-text">
+                  <li
+                    key={l.id}
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-[14px] leading-5 text-text"
+                  >
                     <span className="min-w-0 flex-1">
                       {l.counts === null ? plainRule(l.text) : <Marked text={l.text} />}
-                      {l.quote !== null && <Quote quote={l.quote} line={l.text} />}
+                      {l.sources[0] && <Quote quote={l.sources[0].quote} line={l.text} />}
                     </span>
-                    {l.page !== null && <Chip page={l.page} />}
+                    {l.sources[0] && <Chip page={l.sources[0].page} />}
+                    <MoreEvidence sources={l.sources} line={l.text} />
                   </li>
                 ))}
               </ul>
@@ -362,9 +368,10 @@ function CalculatorBody({
               <span className="min-w-0 flex-1">
                 {input.text}
                 {input.note !== null && <span className={noteClass}>{input.note}</span>}
-                {input.quote !== null && <Quote quote={input.quote} line={input.text} />}
+                {input.sources[0] && <Quote quote={input.sources[0].quote} line={input.text} />}
               </span>
-              {input.page !== null && <Chip page={input.page} />}
+              {input.sources[0] && <Chip page={input.sources[0].page} />}
+              <MoreEvidence sources={input.sources} line={input.text} />
             </li>
           ))}
         </ul>
@@ -732,7 +739,7 @@ export default function ReviewCardsSheet({
                     {custom && (
                       <div className="border-t border-border px-4 py-3">
                         <OpenIssueLink
-                          href={customCalculatorIssueUrl(name, custom.reason, custom.source?.page)}
+                          href={customCalculatorIssueUrl(name, custom.reason, custom.sources[0]?.page)}
                           className={`${partButtonClass} flex w-full items-center justify-center gap-1.5 border-border bg-transparent text-dark`}
                         />
                       </div>

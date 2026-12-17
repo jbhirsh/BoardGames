@@ -20,7 +20,7 @@ const BOARD = {
   direction: 'high',
   start: 0,
   negatives: false,
-  source: { book: 1, page: 4, quote: 'q' },
+  sources: [{ book: 1, page: 4, quote: 'q' }],
 } as PlayableCalculator as Extract<PlayableCalculator, { type: 'scoreboard' }>;
 
 beforeEach(() => {

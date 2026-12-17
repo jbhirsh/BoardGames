@@ -46,7 +46,11 @@ describe('CalculatorNote', () => {
     );
 
   it('shows the icons on the link a custom calculator offers', () => {
-    note({ type: 'needs-custom', reason: 'Scores multiply per color.', source: { book: 1, page: 3, quote: 'q' } });
+    note({
+      type: 'needs-custom',
+      reason: 'Scores multiply per color.',
+      sources: [{ book: 1, page: 3, quote: 'q' }],
+    });
     const link = screen.getByRole('link', { name: 'Open issue' });
     expect(marks(link)).toHaveLength(2);
     expect(link.getAttribute('href')).toContain('Scores+multiply+per+color');
@@ -54,7 +58,7 @@ describe('CalculatorNote', () => {
   });
 
   it('has no link when the game simply has no calculator', () => {
-    note({ type: 'none', why: 'A co-op.', source: null });
+    note({ type: 'none', why: 'A co-op.', sources: [] });
     expect(screen.getByText('A co-op.')).toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });

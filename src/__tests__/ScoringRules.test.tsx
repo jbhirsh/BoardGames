@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import ScoringRules from '../components/ScoringRules';
 
@@ -34,5 +34,43 @@ describe('the Scoring Rules card', () => {
       </MemoryRouter>,
     );
     expect(screen.queryByRole('region')).toBeNull();
+  });
+
+  it('draws one chip for each source, stacked 8px apart, and a lone chip at the full tap height', () => {
+    const lines = [
+      { text: 'Two sources', page: 3, quote: 'a', more: [{ page: 3, quote: 'b' }, { page: 5 }] },
+      { text: 'One source', page: 4 },
+    ];
+    render(
+      <MemoryRouter>
+        <ScoringRules lines={lines} slug="azul" />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Scoring Rules' }));
+    const [many, one] = screen.getAllByRole('listitem');
+    const chips = within(many!).getAllByRole('link');
+    expect(chips.map((c) => c.textContent)).toEqual(['p.3', 'p.3', 'p.5']);
+    chips.forEach((c) => expect(c).toHaveClass('h-8', 'max-sm:after:absolute'));
+    expect(within(one!).getByRole('link')).toHaveClass('h-11');
+  });
+
+  it('draws no chip column for a rule with no page, or when the card has no slug', () => {
+    render(
+      <MemoryRouter>
+        <ScoringRules lines={[{ text: 'Bare' }, { text: 'Cited', page: 2 }]} slug="azul" />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Scoring Rules' }));
+    const [bare, cited] = screen.getAllByRole('listitem');
+    expect(bare!.querySelector('.flex-col')).toBeNull();
+    expect(within(cited!).getAllByRole('link')).toHaveLength(1);
+    cleanup();
+    render(
+      <MemoryRouter>
+        <ScoringRules lines={[{ text: 'Cited', page: 2 }]} />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Scoring Rules' }));
+    expect(screen.queryByRole('link')).toBeNull();
   });
 });

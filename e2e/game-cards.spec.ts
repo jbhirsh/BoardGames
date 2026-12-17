@@ -11,6 +11,7 @@ import {
   NONE,
   SCOREBOARD,
   SCORING,
+  SCORING_QUOTES,
   SETUP,
   SHEET,
   TEAMS,
@@ -175,14 +176,14 @@ test('the review sheet edits the rules: change one, add one, drag them into orde
   await review(page).getByRole('button', { name: 'Save' }).click();
   expect(await saving).toMatchObject({ id: ID, kind: 'scoring', approve: false });
   const { rules } = JSON.parse(stored.cards[1]!.body) as {
-    rules: { text: string; book: number | null; page: number | null; quote: string | null }[];
+    rules: { text: string; sources: unknown[] }[];
   };
   expect(rules.map((r) => r.text)).toEqual([
     'A fort is worth **1** point.',
     'Hold a continent: **4** points a turn',
     'The game ends when a player holds every territory',
   ]);
-  expect([rules[0]!.book, rules[0]!.page, rules[0]!.quote]).toEqual([null, null, null]);
+  expect(rules[0]!.sources).toEqual([]);
   await expect(review(page).getByText('Saved Scoring Rules.')).toBeVisible();
   // The rule the owner wrote has no page chip; the ones from the rulebook keep theirs.
   await expect(review(page).getByText('A fort is worth 1 point.')).toBeVisible();
@@ -201,6 +202,30 @@ test('the review sheet says why when Approve is refused, and keeps the part a dr
   await review(page).getByRole('button', { name: 'Approve setup' }).click();
   await expect(review(page).getByText('Lost Cities already has a setup card written in code.')).toBeVisible();
   await expect(review(page).getByRole('button', { name: 'Approve setup' })).toBeVisible();
+});
+
+test('a rule citing four quotes shows the second beside it and folds the other two', async ({ page }) => {
+  const stored = { cards: [owned('scoring', SCORING_QUOTES, 'draft')] };
+  await open(page, stored);
+  await sheet(page).getByRole('button', { name: 'Review', exact: true }).click();
+  await review(page)
+    .getByRole('button', { name: /^Scoring Rules/ })
+    .click();
+  const rule = review(page).getByRole('listitem').first();
+  await expect(rule.getByText('A continent is held when you own every territory in it.')).toBeVisible();
+  const folded = rule.getByText('2 more quotes');
+  await expect(rule.getByText('Points are counted at the start of your turn.')).toBeHidden();
+  await folded.click();
+  await expect(rule.getByText('Points are counted at the start of your turn.')).toBeVisible();
+  await expect(rule.getByText('p.8')).toBeVisible();
+});
+
+test('a rule citing several quotes has a page chip for each on its rules page', async ({ page }) => {
+  await stubOperation(page, 'Games', () => withCards(['scoring', SCORING_QUOTES]));
+  await page.goto(`/rules/${QUEST}`);
+  await page.getByRole('button', { name: 'Scoring Rules' }).click();
+  const rule = page.getByRole('region', { name: 'Scoring rules' }).getByRole('listitem').first();
+  await expect(rule.getByRole('link')).toHaveText(['p.5', 'p.5', 'p.7', 'p.8']);
 });
 
 test('Discard drops one part, and Discard all the rest, which closes the sheet to Not drafted', async ({ page }) => {
@@ -520,9 +545,7 @@ test('a How to play card with no Setup card keeps its own count and its level sw
       text: 'Use every optional rule.',
       counts: null,
       level: 'experienced',
-      book: null,
-      page: null,
-      quote: null,
+      sources: [],
     },
   ];
   await stubOperation(page, 'Games', () => withCards(['howto', { lines }]));

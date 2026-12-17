@@ -15,8 +15,8 @@ vi.mock('../client/gameCardsApi', async (importOriginal) => ({
 // The review sheet (#517), the cases its other test files leave to chance: a line with no source, what each
 // action clears or keeps, and the buttons a part has while it is edited.
 
-const SRC = { book: 1, page: 6, quote: 'Complete a horizontal row' };
-const NO_SRC = { book: null, page: null, quote: null };
+const SRC = { sources: [{ book: 1, page: 6, quote: 'Complete a horizontal row' }] };
+const NO_SRC = { sources: [] };
 const SETUP = {
   counts: [2, 3],
   levels: false,
@@ -40,7 +40,7 @@ const BOARD = {
   direction: 'high',
   start: 0,
   negatives: false,
-  source: SRC,
+  ...SRC,
 };
 
 const owner = (kind: CardKind, status: 'draft' | 'approved', body: object | string): OwnerCard => {
@@ -107,7 +107,14 @@ describe('a line with no source', () => {
         levels: false,
         lines: [
           { id: 'a', text: ['Unsourced step.'], counts: null, level: null, starts: false, ...NO_SRC },
-          { id: 'b', text: ['Sourced step.'], counts: null, level: null, starts: false, ...SRC, page: 3 },
+          {
+            id: 'b',
+            text: ['Sourced step.'],
+            counts: null,
+            level: null,
+            starts: false,
+            sources: [{ book: 1, page: 3, quote: 'Complete a horizontal row' }],
+          },
         ],
       }),
     ]);
@@ -117,7 +124,7 @@ describe('a line with no source', () => {
     expect(within(bare!).queryByText(/^p\./)).toBeNull();
     expect(bare!.querySelector('q')).toBeNull();
     expect(within(sourced!).getByText('p.3')).toBeInTheDocument();
-    expect(within(sourced!).getByText(SRC.quote)).toBeInTheDocument();
+    expect(within(sourced!).getByText(SRC.sources[0]!.quote)).toBeInTheDocument();
   });
 
   it('shows a rule with no page and no quote as its words alone, beside one that has both', () => {
@@ -125,7 +132,13 @@ describe('a line with no source', () => {
       owner('scoring', 'draft', {
         rules: [
           { id: 'a', text: 'Unsourced rule.', counts: null, end: false, ...NO_SRC },
-          { id: 'b', text: 'Sourced rule.', counts: null, end: false, ...SRC, page: 4 },
+          {
+            id: 'b',
+            text: 'Sourced rule.',
+            counts: null,
+            end: false,
+            sources: [{ book: 1, page: 4, quote: 'Complete a horizontal row' }],
+          },
         ],
       }),
     ]);
@@ -135,7 +148,7 @@ describe('a line with no source', () => {
     expect(within(bare!).queryByText(/^p\./)).toBeNull();
     expect(bare!.querySelector('q')).toBeNull();
     expect(within(sourced!).getByText('p.4')).toBeInTheDocument();
-    expect(within(sourced!).getByText(SRC.quote)).toBeInTheDocument();
+    expect(within(sourced!).getByText(SRC.sources[0]!.quote)).toBeInTheDocument();
   });
 
   it('puts a note under a calculator input only where it has one', () => {
@@ -150,8 +163,8 @@ describe('a line with no source', () => {
 });
 
 describe('a calculator that does not fit', () => {
-  const CUSTOM = { type: 'needs-custom', reason: 'Scores multiply per color.', source: SRC };
-  const NONE = { type: 'none', why: 'A co-op: you win or lose together.', source: null };
+  const CUSTOM = { type: 'needs-custom', reason: 'Scores multiply per color.', ...SRC };
+  const NONE = { type: 'none', why: 'A co-op: you win or lose together.', sources: [] };
 
   it('says a new one has to be built, for a custom need only', () => {
     const { dialog } = review(drafts(CUSTOM));
@@ -170,7 +183,7 @@ describe('a calculator that does not fit', () => {
     const link = within(dialog).getByRole('link', { name: /Open issue/ });
     expect(new URL(link.getAttribute('href')!).searchParams.get('body')).toContain('on page 6');
     cleanup();
-    const bare = review(drafts({ ...CUSTOM, source: null }));
+    const bare = review(drafts({ ...CUSTOM, sources: [] }));
     unfold(bare.dialog, 'Score Calculator');
     const noPage = within(bare.dialog).getByRole('link', { name: /Open issue/ });
     expect(new URL(noPage.getAttribute('href')!).searchParams.get('body')).toContain('No generic calculator fits');

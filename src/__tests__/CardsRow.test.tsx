@@ -11,7 +11,7 @@ import { gqlError, operations, stubGraphql } from './helpers/graphqlFetch';
 
 afterEach(() => vi.restoreAllMocks());
 
-const SRC = { book: 1, page: 6, quote: 'Complete a horizontal row: 2 points' };
+const SRC = { sources: [{ book: 1, page: 6, quote: 'Complete a horizontal row: 2 points' }] };
 const SETUP = JSON.stringify({
   counts: [2, 3],
   levels: false,
@@ -27,12 +27,12 @@ const BOARD = JSON.stringify({
   direction: 'high',
   start: 0,
   negatives: false,
-  source: SRC,
+  ...SRC,
 });
 const HOWTO = JSON.stringify({
   lines: [{ id: 'h', section: 'goal', text: 'Win.', counts: null, level: null, ...SRC }],
 });
-const CUSTOM = JSON.stringify({ type: 'needs-custom', reason: 'Sets are scored each round.', source: null });
+const CUSTOM = JSON.stringify({ type: 'needs-custom', reason: 'Sets are scored each round.', sources: [] });
 const card = (kind: string, status: 'draft' | 'approved', body: string) => ({ kind, status, body, updatedAt: 1 });
 
 const target = {

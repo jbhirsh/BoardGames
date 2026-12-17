@@ -231,3 +231,36 @@ describe('SetupCard which box', () => {
     err.mockRestore();
   });
 });
+
+describe('SetupCard, a step with several sources', () => {
+  it('draws a 32px chip for each source, the lone chip at 44px, and opens the one pressed', () => {
+    const onOpen = vi.fn();
+    const many: SetupLine = { ...line('a', ['Do the first thing.']), more: [{ page: 7, quote: 'Second.' }] };
+    view({ setup: state({ lines: [many, line('b', ['Then.'])] }), onOpen });
+    const [first, second, lone] = screen.getAllByRole('link');
+    expect(first).toHaveTextContent('p.3');
+    expect(second).toHaveTextContent('p.7');
+    expect(first).toHaveClass('h-8');
+    expect(second).toHaveClass('h-8');
+    expect(lone).toHaveClass('h-11');
+    fireEvent.click(second!);
+    expect(onOpen).toHaveBeenCalledWith({ page: 7, quote: 'Second.' });
+  });
+});
+
+describe('SetupCard, a step with no source', () => {
+  it('draws no chip and no column for it, and names a tab’s rulebook on its chip', () => {
+    const bare: SetupLine = { id: 'a', text: ['Free step.'] };
+    const tabbed: SetupLine = { ...line('b', ['Tab step.'], 'ext') };
+    view({
+      setup: state({
+        card: { counts: [2], tags: { ext: 'Ext' }, lines: () => [bare, tabbed] } as never,
+        lines: [bare, tabbed],
+      }),
+    });
+    const items = screen.getAllByRole('listitem');
+    expect(within(items[0]!).queryByRole('link')).toBeNull();
+    expect(items[0]!.querySelector('.flex-col')).toBeNull();
+    expect(within(items[1]!).getByRole('link')).toHaveTextContent('Ext p.3');
+  });
+});

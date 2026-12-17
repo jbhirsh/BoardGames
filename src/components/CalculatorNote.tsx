@@ -35,7 +35,7 @@ export default function CalculatorNote({
       </Notice>
       {calculator.type === 'needs-custom' && link && (
         <OpenIssueLink
-          href={customCalculatorIssueUrl(game, calculator.reason, calculator.source?.page)}
+          href={customCalculatorIssueUrl(game, calculator.reason, calculator.sources[0]?.page)}
           className={`${pillBaseClass} mt-3 self-end`}
         />
       )}

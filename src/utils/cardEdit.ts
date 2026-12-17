@@ -7,8 +7,8 @@ import { HOWTO_SECTIONS, type HowtoJson, type ScoringJson, type SetupCardJson } 
  * storage, so the rules of editing are tested without the sheet.
  *
  * An edited line keeps what the owner didn't touch (its player counts, level,
- * page and quote); a new one is the owner's own words, so it has no rulebook
- * source (all three null) and is for every count.
+ * sources); a new one is the owner's own words, so it has no rulebook
+ * source (an empty list) and is for every count.
  */
 
 /** The parts the owner edits as lines; the calculator is a type, not text. */
@@ -141,7 +141,7 @@ export function cardOf(kind: EditKind, stored: Part, rows: readonly Row[]): { ca
     return {
       problem: `Add at least one ${kind === 'setup' ? 'step' : kind === 'howto' ? 'line' : 'rule'}, or discard the part.`,
     };
-  const mine = { counts: null, book: null, page: null, quote: null };
+  const mine = { counts: null, sources: [] };
   if (kind === 'scoring') {
     const rules = kept.map((r): Rule => {
       const was = r.was as Rule | null;

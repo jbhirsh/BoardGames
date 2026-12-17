@@ -7,7 +7,7 @@ import type { ScoringJson, SetupCardJson } from '../data/gameCards';
 
 // The review sheet's line editor on its own (#517): the hint, the handles, dragging and the arrow keys, the notes.
 
-const SRC = { book: 1, page: 4, quote: 'Deal five tiles' };
+const SRC = { sources: [{ book: 1, page: 4, quote: 'Deal five tiles' }] };
 const SCORING: ScoringJson = {
   rules: [
     { id: 'r1', text: 'One', counts: null, end: false, ...SRC },
@@ -252,17 +252,32 @@ describe('LineEditor', () => {
   });
 
   it('takes the braces out of a line before comparing it with its rulebook quote', () => {
-    const was = { id: 'r1', text: 'Take 5 tokens', counts: null, end: false, book: 1, page: 4, quote: 'Take 5 tokens' };
+    const was = {
+      id: 'r1',
+      text: 'Take 5 tokens',
+      counts: null,
+      end: false,
+      sources: [{ book: 1, page: 4, quote: 'Take 5 tokens' }],
+    };
     render(<Held kind="scoring" start={[{ key: 'r1', text: 'Take {5} tokens', counts: null, was }]} fresh={null} />);
     expect(within(lines()[0]!).getByText('Direct quote')).toBeInTheDocument();
     expect(within(lines()[0]!).queryByText('Take 5 tokens')).toBeNull();
   });
 
-  it('shows no page chip for a quote with no page', () => {
-    const was = { id: 'r1', text: 'Take', counts: null, end: false, book: null, page: null, quote: 'Take five' };
-    render(<Held kind="scoring" start={[{ key: 'r1', text: 'Take', counts: null, was }]} fresh={null} />);
-    expect(within(lines()[0]!).getByText('Take five')).toBeInTheDocument();
-    expect(within(lines()[0]!).queryByText(/^p\./)).toBeNull();
+  it('says "Direct quote" for a second quote that is the line, braces taken out', () => {
+    const was = {
+      id: 'r1',
+      text: 'Take {5} tokens.',
+      counts: null,
+      end: false,
+      sources: [
+        { book: 1, page: 2, quote: 'Something else entirely.' },
+        { book: 1, page: 3, quote: 'Take 5 tokens.' },
+      ],
+    };
+    render(<Held kind="scoring" start={[{ key: 'r1', text: 'Take {5} tokens.', counts: null, was }]} fresh={null} />);
+    expect(within(lines()[0]!).getByText('Direct quote')).toBeInTheDocument();
+    expect(within(lines()[0]!).getByText('Something else entirely.')).toBeInTheDocument();
   });
 
   it('offers the pick link for setup steps only', () => {

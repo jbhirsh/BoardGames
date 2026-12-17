@@ -3,7 +3,8 @@ import { onBackgroundTap } from '../utils/backgroundTap';
 import { Link } from 'react-router';
 import type { Game } from '../data/types';
 import type { SetupCardState } from '../hooks/useSetupCard';
-import { countMatters, type SetupLine } from '../data/setup';
+import { countMatters } from '../data/setup';
+import { citesIn, type Cite } from '../data/setupTypes';
 import { rulebooks } from '../utils/rulebooks';
 import { CheckIcon } from './Icons';
 import Segmented from './Segmented';
@@ -76,7 +77,7 @@ export default function SetupCard({
   chooseCards?: { lineId: string | undefined; onOpen: () => void };
   /** A step that names a ready-made choice (Dominion's first game): the step's id and what the button under its words does. */
   firstGame?: { lineId: string | undefined; onUse: () => void };
-  onOpen: (line: SetupLine) => void;
+  onOpen: (cite: Cite) => void;
 }) {
   if (!setup.open) return null;
   const books = rulebooks(game);
@@ -140,8 +141,7 @@ export default function SetupCard({
               const picks =
                 choose || use || (whoStarts !== undefined && l.text.some((t) => typeof t !== 'string' && 'pick' in t));
               const said = l.text.map((t) => (typeof t === 'string' ? t : 'n' in t ? t.n : t.pick)).join('');
-              const book = books.find((b) => b.part === l.part);
-              const tag = l.part === undefined ? undefined : setup.card.tags[l.part];
+              const cites = citesIn(l);
               return (
                 <li key={l.id} className="flex items-center border-t border-border py-2 first:border-t-0">
                   {picks ? (
@@ -235,15 +235,26 @@ export default function SetupCard({
                       </span>
                     </button>
                   )}
-                  {book && l.page !== undefined && (
-                    <PageChip
-                      pdf={book.pdf}
-                      label={book.label}
-                      page={l.page}
-                      tag={tag}
-                      readerFailed={readerFailed}
-                      onOpen={() => onOpen(l)}
-                    />
+                  {cites.length > 0 && (
+                    <div className="flex shrink-0 flex-col">
+                      {cites.map((c, i) => {
+                        const book = books.find((b) => b.part === c.part);
+                        return (
+                          book && (
+                            <PageChip
+                              key={`${i} ${c.page}`}
+                              pdf={book.pdf}
+                              label={book.label}
+                              page={c.page}
+                              tag={c.part === undefined ? undefined : setup.card.tags[c.part]}
+                              stacked={cites.length > 1}
+                              readerFailed={readerFailed}
+                              onOpen={() => onOpen(c)}
+                            />
+                          )
+                        );
+                      })}
+                    </div>
                   )}
                 </li>
               );

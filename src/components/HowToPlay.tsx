@@ -1,4 +1,5 @@
 import { HOWTO_SECTIONS, type HowtoLine } from '../data/gameCards';
+import { citesIn, type Cite } from '../data/setupTypes';
 import { CountChips } from './SetupCard';
 import PageChip from './PageChip';
 import Segmented from './Segmented';
@@ -47,7 +48,7 @@ export default function HowToPlay({
   /** The rulebook's name, for each chip's label. */
   label: string;
   readerFailed: boolean;
-  onOpen: (line: HowtoLine) => void;
+  onOpen: (cite: Cite) => void;
 }) {
   return (
     <div aria-label="How to play">
@@ -78,33 +79,42 @@ export default function HowToPlay({
           <section key={key} aria-label={title}>
             <h3 className="px-4 pt-4 pb-1 text-[16px] font-semibold text-text">{title}</h3>
             <ul>
-              {mine.map((l, i) => (
-                <li key={l.id} className="flex items-start pl-4">
-                  <span className="flex min-w-0 flex-1 items-start gap-3 py-2">
-                    {key === 'turn' && (
-                      <span
-                        aria-hidden="true"
-                        className="-mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-blue-bg text-[12px] font-semibold text-blue"
-                      >
-                        {i + 1}
+              {mine.map((l, i) => {
+                const cites = citesIn(l);
+                return (
+                  <li key={l.id} className="flex items-start pl-4">
+                    <span className="flex min-w-0 flex-1 items-start gap-3 py-2">
+                      {key === 'turn' && (
+                        <span
+                          aria-hidden="true"
+                          className="-mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-blue-bg text-[12px] font-semibold text-blue"
+                        >
+                          {i + 1}
+                        </span>
+                      )}
+                      <span className="min-w-0 flex-1 text-[14px] leading-[1.4] text-text2">
+                        <Words line={l} />
                       </span>
-                    )}
-                    <span className="min-w-0 flex-1 text-[14px] leading-[1.4] text-text2">
-                      <Words line={l} />
                     </span>
-                  </span>
-                  {l.page !== undefined && (
-                    <PageChip
-                      pdf={pdf}
-                      label={label}
-                      page={l.page}
-                      top
-                      readerFailed={readerFailed}
-                      onOpen={() => onOpen(l)}
-                    />
-                  )}
-                </li>
-              ))}
+                    {cites.length > 0 && (
+                      <div className="flex shrink-0 flex-col">
+                        {cites.map((c, i, all) => (
+                          <PageChip
+                            key={`${i} ${c.page}`}
+                            pdf={pdf}
+                            label={label}
+                            page={c.page}
+                            top
+                            stacked={all.length > 1}
+                            readerFailed={readerFailed}
+                            onOpen={() => onOpen(c)}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           </section>
         );

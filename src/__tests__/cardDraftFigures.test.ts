@@ -36,26 +36,32 @@ describe('the figures of a setup line, a scoring rule and a how-to line', () => 
       ['setup'],
     );
   it('keeps a line whose figures the quote states, in digits or in words', () => {
-    expect(reasons(setup([{ text: 'Give each player {5} tiles.', ...at(Q_TILES) }]))).toEqual([]);
+    expect(reasons(setup([{ text: 'Give each player {5} tiles.', sources: [at(Q_TILES)] }]))).toEqual([]);
   });
   it('leaves out a line with a figure its quote never states, naming it', () => {
-    const out = setup([{ text: 'Give each player {6} tiles.', ...at(Q_TILES) }]);
+    const out = setup([{ text: 'Give each player {6} tiles.', sources: [at(Q_TILES)] }]);
     expect(reasons(out)).toEqual(['its 6 is not in its quote']);
     expect(out.missing).toEqual(['setup']);
   });
+  it('takes a line’s figure from any of its quotes, and names it missing from all of them', () => {
+    const two = { text: 'Give each player {5} tiles, and 7 cards.', sources: [at(Q_TILES), at(Q_DEAL)] };
+    expect(reasons(setup([two]))).toEqual([]);
+    const three = { text: 'Give each player {5} tiles, and 9 cards.', sources: [at(Q_TILES), at(Q_DEAL)] };
+    expect(reasons(setup([three]))).toEqual(['its 9 is not in its quotes']);
+  });
   it('lets a line’s own player counts, and a 1, through', () => {
-    expect(reasons(setup([{ text: 'With 4 players, take 1 card.', counts: [4], ...at(Q_DEAL) }]))).toEqual([]);
-    expect(reasons(setup([{ text: 'With 4 players, take 2 cards.', counts: [4], ...at(Q_DEAL) }]))).toEqual([
+    expect(reasons(setup([{ text: 'With 4 players, take 1 card.', counts: [4], sources: [at(Q_DEAL)] }]))).toEqual([]);
+    expect(reasons(setup([{ text: 'With 4 players, take 2 cards.', counts: [4], sources: [at(Q_DEAL)] }]))).toEqual([
       'its 2 is not in its quote',
     ]);
   });
   it('holds a scoring rule and a how-to line to the same', () => {
-    const rule = (text: string) => ({ text, counts: null, end: true, ...at(Q_PLAY) });
+    const rule = (text: string) => ({ text, counts: null, end: true, sources: [at(Q_PLAY)] });
     expect(reasons(run({ scoring: { rules: [rule('The game ends at 30 points.')] } }, ['scoring']))).toEqual([]);
     expect(reasons(run({ scoring: { rules: [rule('The game ends at 25 points.')] } }, ['scoring']))).toEqual([
       'its 25 is not in its quote',
     ]);
-    const line = (text: string) => ({ section: 'goal', text, counts: null, level: null, ...at(Q_PLAY) });
+    const line = (text: string) => ({ section: 'goal', text, counts: null, level: null, sources: [at(Q_PLAY)] });
     expect(reasons(run({ howto: { lines: [line('Play 4 rounds.')] } }, ['howto']))).toEqual([]);
     expect(reasons(run({ howto: { lines: [line('Play 5 rounds.')] } }, ['howto']))).toEqual([
       'its 5 is not in its quote',
@@ -75,7 +81,7 @@ describe('the figures of a calculator', () => {
     start: 2,
     negatives: false,
     categories: [],
-    source: at(Q_PLAY),
+    sources: [at(Q_PLAY)],
   };
   const calc = (over: Record<string, unknown>) => run({ calculator: { ...BASE, ...over } }, ['calculator']);
 
@@ -83,7 +89,7 @@ describe('the figures of a calculator', () => {
     expect(calc({}).cards.calculator).toMatchObject({ target: 30, rounds: 4, start: 2 });
   });
   it('drops it, naming the figure, when the start is not in the quote (SETI’s start of 1)', () => {
-    const out = calc({ start: 1, source: at(Q_DEAL), target: null, rounds: null });
+    const out = calc({ start: 1, sources: [at(Q_DEAL)], target: null, rounds: null });
     expect(out.cards.calculator).toBeUndefined();
     expect(out.unsourced).toEqual([
       { kind: 'calculator', text: 'Score Calculator: scoreboard', reason: 'its 1 is not in its quote' },
@@ -98,19 +104,21 @@ describe('the figures of a calculator', () => {
   });
   it('holds a count’s target, not its players, to the quote', () => {
     expect(
-      calc({ targetByCount: [{ players: 3, target: 31 }], source: at(Q_PLAY) }).unsourced.map((u) => u.reason),
+      calc({ targetByCount: [{ players: 3, target: 31 }], sources: [at(Q_PLAY)] }).unsourced.map((u) => u.reason),
     ).toEqual(['its 31 is not in its quote']);
-    expect(calc({ targetByCount: [{ players: 5, target: 30 }], source: at(Q_PLAY) }).cards.calculator).toMatchObject({
-      targetByCount: [{ players: 5, target: 30 }],
-    });
+    expect(calc({ targetByCount: [{ players: 5, target: 30 }], sources: [at(Q_PLAY)] }).cards.calculator).toMatchObject(
+      {
+        targetByCount: [{ players: 5, target: 30 }],
+      },
+    );
     expect(
-      calc({ target: 7, rounds: null, start: 0, targetByCount: [{ players: 3, target: 7 }], source: at(Q_DEAL) }).cards
-        .calculator,
+      calc({ target: 7, rounds: null, start: 0, targetByCount: [{ players: 3, target: 7 }], sources: [at(Q_DEAL)] })
+        .cards.calculator,
     ).toMatchObject({ targetByCount: [{ players: 3, target: 7 }] });
   });
   it('holds a team game’s target, turn and turns to the quote, the usual three turns excepted', () => {
     const teams = (over: Record<string, unknown>) =>
-      calc({ type: 'teams', target: null, rounds: null, turnSeconds: 60, source: at(Q_TEAM), ...over });
+      calc({ type: 'teams', target: null, rounds: null, turnSeconds: 60, sources: [at(Q_TEAM)], ...over });
     expect(teams({}).cards.calculator).toMatchObject({ type: 'teams', turnSeconds: 60, turns: 3 });
     expect(reasons(teams({ turnSeconds: 90 }))).toEqual(['its 90 is not in its quote']);
     expect(reasons(teams({ extraJson: JSON.stringify({ turns: 5 }) }))).toEqual(['its 5 is not in its quote']);
@@ -121,7 +129,7 @@ describe('the figures of a calculator', () => {
       target: null,
       rounds: null,
       turnSeconds: 60,
-      source: at(Q_TEAM),
+      sources: [at(Q_TEAM)],
       extraJson: JSON.stringify({
         bands: [
           { from: 0, name: 'Fair' },
@@ -140,7 +148,7 @@ describe('the figures of a calculator', () => {
       categoryNames: ['A', 'B'],
       minPlayers: 3,
       maxPlayers: 9,
-      source: at(Q_DEAL),
+      sources: [at(Q_DEAL)],
     });
     expect(cats.cards.calculator).toMatchObject({ minPlayers: 3, maxPlayers: 9 });
   });
@@ -149,21 +157,21 @@ describe('the figures of a calculator', () => {
       calc({
         type: 'sheet',
         source: null,
-        categories: [{ label: 'Cards', count: 3, points: 2, held: null, ...at(Q_RATE), ...category }],
+        categories: [{ label: 'Cards', count: 3, points: 2, held: null, sources: [at(Q_RATE)], ...category }],
       });
     expect(sheet({}).cards.calculator).toMatchObject({ categories: [{ rate: { count: 3, points: 2 } }] });
     expect(reasons(sheet({ count: 4 }))[0]).toBe('its 4 is not in its quote');
     expect(sheet({ count: null, points: null, held: 5 }).cards.calculator).toBeDefined();
     expect(reasons(sheet({ count: null, points: null, held: 6 }))[0]).toBe('its 6 is not in its quote');
     expect(sheet({ count: 1, points: 1 }).cards.calculator).toBeDefined();
-    const kind = (points: number) => ({ label: 'Guessed', note: 'a point', points, to: 'self', ...at(Q_TEAM) });
+    const kind = (points: number) => ({ label: 'Guessed', note: 'a point', points, to: 'self', sources: [at(Q_TEAM)] });
     const teams = (points: number) =>
       calc({
         type: 'teams',
         target: null,
         rounds: null,
         turnSeconds: 60,
-        source: at(Q_TEAM),
+        sources: [at(Q_TEAM)],
         extraJson: JSON.stringify({ pointKinds: [kind(points)] }),
       });
     expect(teams(1).cards.calculator).toMatchObject({ kinds: [{ id: 'k1', label: 'Guessed', points: 1 }] });
@@ -178,7 +186,9 @@ describe('the figures of a calculator', () => {
         rounds: null,
         extraJson: JSON.stringify({
           handSides: ['N', 'S'],
-          handRules: [{ id: 'a', for: 'hand', whenJson: '[]', giveJson: '[]', countersJson: '[]', ...at(Q_PLAY) }],
+          handRules: [
+            { id: 'a', for: 'hand', whenJson: '[]', giveJson: '[]', countersJson: '[]', sources: [at(Q_PLAY)] },
+          ],
         }),
         ...over,
       });

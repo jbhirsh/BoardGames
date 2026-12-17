@@ -13,10 +13,15 @@ export interface Source {
   quote: string;
 }
 
+/** A line's or calculator's sources: up to six places in the rulebooks, none for a line the owner wrote. */
+export interface Cited {
+  sources: Source[];
+}
+
 /** A setup line's words: plain text, or a number that changes with the count (drawn in blue). */
 export type SetupText = (string | { n: string })[];
 
-export interface SetupLineCard extends Source {
+export interface SetupLineCard extends Cited {
   id: string;
   text: SetupText;
   /** The player counts the line is for; null for every count. */
@@ -39,7 +44,7 @@ export interface SetupCardBody {
  * that is for some player counts (`counts`, null for every count), the number
  * the player picker changes. `end` is the line that says when the game ends.
  */
-export interface RuleCard extends Source {
+export interface RuleCard extends Cited {
   id: string;
   text: string;
   counts: number[] | null;
@@ -51,7 +56,7 @@ export interface ScoringCardBody {
 }
 
 /** A category of a score sheet; `rate` (count × points) when every `count` of it scores `points`, else a number the player types. */
-export interface CategoryCard extends Source {
+export interface CategoryCard extends Cited {
   id: string;
   label: string;
   rate: { count: number; points: number } | null;
@@ -66,13 +71,11 @@ export interface PlainPointKind {
   note: string;
   points: number;
   to: 'self';
-  book: null;
-  page: null;
-  quote: null;
+  sources: [];
 }
 
 /** A kind of point a team game's turn brings, cited from the rulebook. */
-export interface PointKindCard extends Source {
+export interface PointKindCard extends Cited {
   id: string;
   label: string;
   note: string;
@@ -81,7 +84,7 @@ export interface PointKindCard extends Source {
 }
 
 /** A hand rule or counter of a `hands` calculator, as the page reads it (its value and condition trees as Claude wrote them in JSON). */
-export interface HandRuleCard extends Source {
+export interface HandRuleCard extends Cited {
   id: string;
   for: 'hand' | 'seat' | 'side';
   when: unknown[];
@@ -104,7 +107,7 @@ export type CalculatorBody =
       targetByCount: { players: number; target: number }[] | null;
       /** Generate never drafts the heart look: the owner sets it. */
       tokens: null;
-      source: Source;
+      sources: Source[];
     }
   | { type: 'sheet'; direction: 'high' | 'low'; categories: CategoryCard[] }
   | {
@@ -120,9 +123,9 @@ export type CalculatorBody =
       bands: { from: number; name: string }[] | null;
       /** Generate never drafts a two-player way to play: the owner adds it. */
       twoPlayer: null;
-      source: Source;
+      sources: Source[];
     }
-  | { type: 'categories'; categories: string[]; minPlayers: number; maxPlayers: number; source: Source }
+  | { type: 'categories'; categories: string[]; minPlayers: number; maxPlayers: number; sources: Source[] }
   | {
       type: 'hands';
       sides: [string, string];
@@ -140,17 +143,17 @@ export type CalculatorBody =
       target: number | null;
       rounds: number | null;
       direction: 'high' | 'low';
-      source: Source;
+      sources: Source[];
     }
-  | { type: 'none'; why: string; source: Source | null }
-  | { type: 'needs-custom'; reason: string; source: Source | null };
+  | { type: 'none'; why: string; sources: Source[] }
+  | { type: 'needs-custom'; reason: string; sources: Source[] };
 
 /** The sections of a How to play card, in the order they show. */
 export const HOWTO_SECTIONS = ['goal', 'turn', 'forget', 'first'] as const;
 type HowtoSection = (typeof HOWTO_SECTIONS)[number];
 
 /** A line of the How to play card: plain text, `counts` null for every player count (a `**n**` number is blue only in a line for some counts). */
-export interface HowtoLineCard extends Source {
+export interface HowtoLineCard extends Cited {
   id: string;
   section: HowtoSection;
   text: string;

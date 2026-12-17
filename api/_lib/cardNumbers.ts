@@ -65,17 +65,18 @@ export function figuresIn(text: string): Set<number> {
 }
 
 /**
- * The first of `figures` that `quote` never states, or null when it states all. Zero and none are free
+ * The first of `figures` that none of `quotes` states, or null when they state all (a line cites
+ * several quotes, each backing a part of it, so a figure may sit in any one). Zero and none are free
  * ("scores nothing", a start the rulebook leaves out); so are `free` (a line's own player counts), and
  * with `oneFree` a 1, which "a point" or "each card" says without the figure. A figure is read by its
  * size, a loss of 2 being the quote's 2.
  */
 export function missingFigure(
-  quote: string,
+  quotes: string | readonly string[],
   figures: readonly (number | null)[],
   { oneFree = false, free = null as readonly number[] | null } = {},
 ): number | null {
-  const stated = figuresIn(quote);
+  const stated = new Set([quotes].flat().flatMap((q) => [...figuresIn(q)]));
   const missing = figures
     .filter((n): n is number => Boolean(n))
     .find((n) => !stated.has(Math.abs(n)) && free?.includes(n) !== true && !(oneFree && Math.abs(n) === 1));

@@ -16,7 +16,7 @@
  *   calculator CalculatorJson: the Score Calculator's type and what the
  *              rulebook sets for it (target, rounds, categories, ...).
  *
- * Every line cites its source: the rulebook (`book`, 1 the game's own; Generate
+ * Every line cites its `sources`, up to six: the rulebook (`book`, 1 the game's own; Generate
  * takes nothing from another), the `page` and the `quote`, which the server
  * checked word for word against that page before storing it. In a scoring
  * rule is plain words (blue marks only what changes with the player picker), and in a setup step a number that changes
@@ -26,7 +26,7 @@
  */
 import { withPickFirst } from './setupLines';
 import type { RuleLine, TeamGameRules } from './scoreCalculators';
-import type { SetupCard, SetupLine, SetupText } from './setupTypes';
+import type { Cite, Cites, SetupCard, SetupLine, SetupText } from './setupTypes';
 
 export const CARD_KINDS = ['setup', 'scoring', 'calculator', 'howto'] as const;
 
@@ -57,21 +57,22 @@ export const CARD_BOUNDS = {
 export type CardKind = (typeof CARD_KINDS)[number];
 
 /** Where in the rulebook a line comes from: the book (1 is the game's own), the page and the rulebook's own words. */
-interface Source {
+export interface Source {
   book: number;
   page: number;
   quote: string;
 }
 
+/** The most sources one line or calculator cites (api/_lib/cardSources.ts says the same). */
+const SOURCES_MAX = 6;
+
 /**
- * Where a card line comes from: the rulebook's book, page and words, or all
- * three null for a line the owner wrote or added herself (#517's edit mode),
- * which has no rulebook evidence and so shows no page chip and no quote.
+ * Where a card line comes from: up to six rulebook sources (#594), each its book, page and words, or none for a
+ * line the owner wrote or added herself (#517's edit mode), which has no rulebook evidence and so shows no page
+ * chip and no quote.
  */
 interface Cited {
-  book: number | null;
-  page: number | null;
-  quote: string | null;
+  sources: Source[];
 }
 
 interface SetupLineJson extends Cited {
@@ -134,7 +135,8 @@ export interface ScoringJson {
 }
 
 /** A box of a score sheet: a rate (`count` of it make `points`, so the points box is worked out and locked) or typed points. */
-export interface SheetCategoryJson extends Source {
+export interface SheetCategoryJson {
+  sources: Source[];
   id: string;
   label: string;
   rate: { count: number; points: number } | null;
@@ -154,13 +156,13 @@ export interface PointKindJson extends Cited {
 }
 
 /** What a team's total is called, from `from` up. */
-export interface BandJson {
+interface BandJson {
   from: number;
   name: string;
 }
 
 /** An input of a hand: a pick (a side), a number or a tick, once for the hand or for each seat. */
-export interface HandInputJson {
+interface HandInputJson {
   id: string;
   kind: 'pick' | 'number' | 'tick';
   label: string;
@@ -200,7 +202,7 @@ export interface HandRuleJson extends Cited {
 }
 
 /** A running count beside the score: when it reaches `at` it drops by that and gives `points` (negative for a penalty). */
-export interface HandCounterJson {
+interface HandCounterJson {
   id: string;
   label: string;
   at: number;
@@ -222,7 +224,7 @@ export type CalculatorJson =
       negatives: boolean;
       /** Drawn as that many icons, one a point, rather than as a number (Love Letter's hearts); null for numbers. */
       tokens: 'heart' | null;
-      source: Source;
+      sources: Source[];
     }
   | { type: 'sheet'; direction: 'high' | 'low'; categories: SheetCategoryJson[] }
   | {
@@ -240,7 +242,7 @@ export type CalculatorJson =
       bands: BandJson[] | null;
       /** A way to play with two players (one team on one slate): its own kinds, turns label and ratings. */
       twoPlayer: { kinds: PointKindJson[]; turnsLabel: string; bands: BandJson[] | null } | null;
-      source: Source;
+      sources: Source[];
     }
   | {
       type: 'categories';
@@ -248,7 +250,7 @@ export type CalculatorJson =
       categories: string[];
       minPlayers: number;
       maxPlayers: number;
-      source: Source;
+      sources: Source[];
     }
   | {
       type: 'hands';
@@ -261,10 +263,10 @@ export type CalculatorJson =
       target: number | null;
       rounds: number | null;
       direction: 'high' | 'low';
-      source: Source;
+      sources: Source[];
     }
-  | { type: 'none'; why: string; source: Source | null }
-  | { type: 'needs-custom'; reason: string; source: Source | null };
+  | { type: 'none'; why: string; sources: Source[] }
+  | { type: 'needs-custom'; reason: string; sources: Source[] };
 
 /** The kinds of calculator a visitor can play; the others are a note and the rules. */
 export type PlayableCalculator = Extract<
@@ -309,9 +311,10 @@ const list = (v: unknown, ok: (x: unknown) => boolean, max = 200): boolean =>
 const orNull = (v: unknown, ok: (x: unknown) => boolean): boolean => v === null || ok(v);
 
 const isSource = (v: unknown): boolean => obj(v) && int(v.book, 1) && int(v.page, 1) && str(v.quote, 1200);
-/** A line's source: complete, or all three null (a line the owner wrote); never part of one. */
-const isCited = (v: unknown): boolean =>
-  isSource(v) || (obj(v) && v.book === null && v.page === null && v.quote === null);
+/** A line's sources: none (a line the owner wrote), or up to six, each whole. */
+const isCited = (v: unknown): boolean => obj(v) && list(v.sources, isSource, SOURCES_MAX);
+/** A calculator's or sheet box's sources: at least one. */
+const isCitedOnce = (v: unknown): boolean => isCited(v) && (v as { sources: unknown[] }).sources.length > 0;
 const direction = (v: unknown): boolean => v === 'high' || v === 'low';
 
 const isLine = (v: unknown): boolean =>
@@ -369,7 +372,7 @@ const isCategory = (v: unknown): boolean =>
   obj(v) &&
   str(v.id, 60) &&
   str(v.label, 80) &&
-  isSource(v) &&
+  isCitedOnce(v) &&
   orNull(v.rate, (r) => obj(r) && int(r.count, CARD_BOUNDS.rateCountMin) && int(r.points, CARD_BOUNDS.ratePointsMin)) &&
   orNull(v.held, (n) => int(n, 1)) &&
   !(v.rate !== null && v.held !== null);
@@ -441,7 +444,7 @@ function readCalculator(v: unknown): CalculatorJson | null {
         direction(v.direction) &&
         num(v.start) &&
         typeof v.negatives === 'boolean' &&
-        isSource(v.source)
+        isCitedOnce(v)
         ? (v as unknown as CalculatorJson)
         : null;
     case 'sheet':
@@ -458,7 +461,7 @@ function readCalculator(v: unknown): CalculatorJson | null {
         orNull(v.names, (n) => list(n, (x) => str(x, 40)) && (n as unknown[]).length === 2) &&
         bands(v.bands) &&
         orNull(v.twoPlayer, (t) => obj(t) && kinds(t.kinds) && str(t.turnsLabel, 40) && bands(t.bands)) &&
-        isSource(v.source)
+        isCitedOnce(v)
         ? (v as unknown as CalculatorJson)
         : null;
     case 'categories':
@@ -468,7 +471,7 @@ function readCalculator(v: unknown): CalculatorJson | null {
         int(v.maxPlayers, 1) &&
         (v.maxPlayers as number) >= (v.minPlayers as number) &&
         (v.maxPlayers as number) <= MAX_COUNT &&
-        isSource(v.source)
+        isCitedOnce(v)
         ? (v as unknown as CalculatorJson)
         : null;
     case 'hands':
@@ -488,22 +491,41 @@ function readCalculator(v: unknown): CalculatorJson | null {
         orNull(v.target, num) &&
         orNull(v.rounds, (r) => int(r, CARD_BOUNDS.roundsMin)) &&
         direction(v.direction) &&
-        isSource(v.source)
+        isCitedOnce(v)
         ? (v as unknown as CalculatorJson)
         : null;
     case 'none':
-      return str(v.why) && orNull(v.source, isSource) ? (v as unknown as CalculatorJson) : null;
+      return str(v.why) && isCited(v) ? (v as unknown as CalculatorJson) : null;
     case 'needs-custom':
-      return str(v.reason) && orNull(v.source, isSource) ? (v as unknown as CalculatorJson) : null;
+      return str(v.reason) && isCited(v) ? (v as unknown as CalculatorJson) : null;
     default:
       return null;
   }
 }
 
+/**
+ * The card with each older single source (`book`, `page`, `quote` in a line, or a calculator's `source`) turned
+ * into a `sources` list, all the way down, so a card stored before #594 reads as a list of one. api/_lib/cardSources.ts
+ * has the same function, which a test holds equal.
+ */
+function upgradeSources(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(upgradeSources);
+  if (!obj(v)) return v;
+  const whole = 'book' in v && 'page' in v && 'quote' in v && !('sources' in v);
+  const kept = Object.entries(v).filter(([k]) => !['book', 'page', 'quote'].includes(k));
+  const out = Object.fromEntries(
+    kept.map(([k, x]): [string, unknown] =>
+      k === 'source' ? ['sources', x === null ? [] : [x]] : [k, k === 'sources' ? x : upgradeSources(x)],
+    ),
+  );
+  if (whole) out.sources = v.book === null ? [] : [{ book: v.book, page: v.page, quote: v.quote }];
+  return out;
+}
+
 /** The JSON text as a value, or undefined for text that isn't JSON. */
 function parse(body: string): unknown {
   try {
-    return JSON.parse(body);
+    return upgradeSources(JSON.parse(body));
   } catch {
     return undefined;
   }
@@ -564,6 +586,24 @@ const forEveryCount = (l: { counts: number[] | null }, all: readonly number[]): 
   l.counts === null || all.every((n) => l.counts!.includes(n));
 
 /**
+ * A line's sources as the page draws them: the first one's page and quote (and its rulebook tab, for a line of a
+ * tab's own book, whose chip says the tab's short name), the rest as `more`. A line with no sources has none.
+ */
+function citesOf(
+  sources: readonly Source[],
+  tab?: { slug: string },
+): { page?: number; quote?: string; part?: string; more?: Cite[] } {
+  const [first, ...rest] = sources;
+  if (!first) return {};
+  const cite = (s: Source): Cite => ({
+    page: s.page,
+    quote: s.quote,
+    ...(tab && s.book === 1 ? { part: tab.slug } : {}),
+  });
+  return { ...cite(first), ...(rest.length > 0 ? { more: rest.map(cite) } : {}) };
+}
+
+/**
  * The setup card the page reads, from a stored one. The rulebook decides who
  * starts: a line that says so has its page chip; for a card with none the
  * game's own last step is the link to the first-player picker (withPickFirst).
@@ -592,9 +632,7 @@ export function setupCardOf(json: SetupCardJson, tab?: { slug: string; label: st
           return {
             id: l.id,
             text: plain ? l.text.map((t) => (typeof t !== 'string' && 'n' in t ? t.n : t)) : (l.text as SetupText),
-            ...(tab && l.book === 1 ? { part: tab.slug } : {}),
-            ...(l.page === null ? {} : { page: l.page }),
-            ...(l.quote === null ? {} : { quote: l.quote }),
+            ...citesOf(l.sources, tab),
           };
         }),
   };
@@ -619,14 +657,12 @@ export function forCounts(counts: readonly number[]): string {
 }
 
 /** One line of the How to play card as the page draws it: its text, whether it is for some counts only (blue numbers), and its page. */
-export interface HowtoLine {
+export interface HowtoLine extends Cites {
   id: string;
   section: HowtoSection;
   text: string;
   /** The line is for some counts only, so its `**n**` numbers are blue. */
   counted: boolean;
-  page?: number;
-  quote?: string;
 }
 
 /**
@@ -655,8 +691,7 @@ export function howtoLinesOf(json: HowtoJson, players: number | null, experience
         section: l.section,
         text,
         counted,
-        ...(l.page === null ? {} : { page: l.page }),
-        ...(l.quote === null ? {} : { quote: l.quote }),
+        ...citesOf(l.sources),
       };
     });
 }
@@ -665,8 +700,7 @@ export function howtoLinesOf(json: HowtoJson, players: number | null, experience
 export const ruleLinesOf = (json: ScoringJson): RuleLine[] =>
   json.rules.map((r) => ({
     text: r.counts === null ? plainRule(r.text) : `${forCounts(r.counts)}${r.text}`,
-    ...(r.page === null ? {} : { page: r.page }),
-    ...(r.quote === null ? {} : { quote: r.quote }),
+    ...citesOf(r.sources),
   }));
 
 /** The players a calculator seats: the setup card's counts, else two to six. */

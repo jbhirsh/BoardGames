@@ -6,7 +6,7 @@ import type { CalculatorJson, PointKindJson, PlayableCalculator, ScoringJson, Se
 
 // What the review sheet says under each part's name, and the inputs a calculator is given (#517).
 
-const SRC = { book: 1, page: 4, quote: 'q' };
+const SRC = { sources: [{ book: 1, page: 4, quote: 'q' }] };
 const SETUP: SetupCardJson = { counts: [2], levels: false, lines: [] };
 const setup = (steps: number): SetupCardJson => ({
   ...SETUP,
@@ -36,7 +36,7 @@ const BOARD: Extract<CalculatorJson, { type: 'scoreboard' }> = {
   direction: 'high',
   start: 0,
   negatives: false,
-  source: SRC,
+  ...SRC,
 };
 
 describe('partStatus', () => {
@@ -88,12 +88,12 @@ describe('partStatus', () => {
     });
     expect(partStatus('calculator', part('calculator', 'approved', BOARD), 0).text).toBe('Approved: Scoreboard');
     expect(
-      partStatus('calculator', part('calculator', 'draft', { type: 'needs-custom', reason: 'r', source: null }), 0),
+      partStatus('calculator', part('calculator', 'draft', { type: 'needs-custom', reason: 'r', sources: [] }), 0),
     ).toEqual({ tone: 'plain', mark: 'diamond', text: 'Needs a custom calculator' });
   });
 
   it('marks a calculator that is a note like any part: amber dot as a draft, green check once approved', () => {
-    const none: CalculatorJson = { type: 'none', why: 'A co-op.', source: null };
+    const none: CalculatorJson = { type: 'none', why: 'A co-op.', sources: [] };
     expect(partStatus('calculator', part('calculator', 'draft', none), 0)).toEqual({
       tone: 'warn',
       mark: 'dot',
@@ -110,24 +110,27 @@ describe('partStatus', () => {
 describe('calculatorInputs', () => {
   it('gives a scoreboard its end, winner, start and sign from the rules, with the page, and its names and scores from the players', () => {
     expect(calculatorInputs(BOARD)).toEqual([
-      { text: 'Ends at 15', fromRules: true, note: null, page: 4, quote: 'q' },
-      { text: 'The highest total wins', fromRules: true, note: null, page: 4, quote: 'q' },
-      { text: 'Everyone starts at 0', fromRules: true, note: null, page: 4, quote: 'q' },
-      { text: 'A round cannot score below zero', fromRules: true, note: null, page: 4, quote: 'q' },
+      { text: 'Ends at 15', fromRules: true, note: null, sources: [{ book: 1, page: 4, quote: 'q' }] },
+      { text: 'The highest total wins', fromRules: true, note: null, sources: [{ book: 1, page: 4, quote: 'q' }] },
+      { text: 'Everyone starts at 0', fromRules: true, note: null, sources: [{ book: 1, page: 4, quote: 'q' }] },
+      {
+        text: 'A round cannot score below zero',
+        fromRules: true,
+        note: null,
+        sources: [{ book: 1, page: 4, quote: 'q' }],
+      },
       {
         text: 'Number of players, 2 to 6',
         fromRules: false,
         note: 'Chosen by the players; no setup card, so 2 to 6',
-        page: null,
-        quote: null,
+        sources: [],
       },
-      { text: 'Players’ names', fromRules: false, note: 'Typed in by the players', page: null, quote: null },
+      { text: 'Players’ names', fromRules: false, note: 'Typed in by the players', sources: [] },
       {
         text: 'Each player’s score, every round',
         fromRules: false,
         note: 'Typed in by the players',
-        page: null,
-        quote: null,
+        sources: [],
       },
     ]);
   });
@@ -138,8 +141,7 @@ describe('calculatorInputs', () => {
       text: 'Number of players, 2 to 4',
       fromRules: false,
       note: 'Chosen by the players, within the setup card’s counts',
-      page: null,
-      quote: null,
+      sources: [],
     });
     const teams: PlayableCalculator = {
       type: 'teams',
@@ -153,9 +155,7 @@ describe('calculatorInputs', () => {
           note: '1 point each',
           points: 1,
           to: 'self',
-          book: null,
-          page: null,
-          quote: null,
+          sources: [],
         },
       ],
       names: null,
@@ -163,7 +163,7 @@ describe('calculatorInputs', () => {
       twoPlayer: null,
       target: null,
       turnSeconds: 30,
-      source: SRC,
+      ...SRC,
     };
     expect(calculatorInputs(teams, { min: 2, max: 4 }).some((i) => i.text.startsWith('Number of players'))).toBe(false);
   });
@@ -191,24 +191,45 @@ describe('calculatorInputs', () => {
       type: 'sheet',
       direction: 'low',
       categories: [
-        { id: 'a', label: 'Eggs', rate: { count: 1, points: 1 }, held: null, ...SRC, page: 8 },
-        { id: 'b', label: 'Unused food', rate: { count: 2, points: 1 }, held: null, ...SRC, page: 9 },
-        { id: 'c', label: 'Bonus cards', rate: null, held: null, ...SRC, page: 10 },
+        {
+          id: 'a',
+          label: 'Eggs',
+          rate: { count: 1, points: 1 },
+          held: null,
+          sources: [{ ...SRC.sources[0]!, page: 8 }],
+        },
+        {
+          id: 'b',
+          label: 'Unused food',
+          rate: { count: 2, points: 1 },
+          held: null,
+          sources: [{ ...SRC.sources[0]!, page: 9 }],
+        },
+        { id: 'c', label: 'Bonus cards', rate: null, held: null, sources: [{ ...SRC.sources[0]!, page: 10 }] },
       ],
     };
     expect(calculatorInputs(sheet)).toEqual([
-      { text: 'Eggs', fromRules: true, note: '1 egg = 1 pt', page: 8, quote: 'q' },
-      { text: 'Unused food', fromRules: true, note: '2 unused food = 1 pt', page: 9, quote: 'q' },
-      { text: 'Bonus cards', fromRules: false, note: 'Typed in by the players', page: 10, quote: 'q' },
-      { text: 'The lowest total wins', fromRules: true, note: 'From the scoring rules', page: null, quote: null },
+      { text: 'Eggs', fromRules: true, note: '1 egg = 1 pt', sources: [{ book: 1, page: 8, quote: 'q' }] },
+      {
+        text: 'Unused food',
+        fromRules: true,
+        note: '2 unused food = 1 pt',
+        sources: [{ book: 1, page: 9, quote: 'q' }],
+      },
+      {
+        text: 'Bonus cards',
+        fromRules: false,
+        note: 'Typed in by the players',
+        sources: [{ book: 1, page: 10, quote: 'q' }],
+      },
+      { text: 'The lowest total wins', fromRules: true, note: 'From the scoring rules', sources: [] },
       {
         text: 'Number of players, 2 to 6',
         fromRules: false,
         note: 'Chosen by the players; no setup card, so 2 to 6',
-        page: null,
-        quote: null,
+        sources: [],
       },
-      { text: 'Players’ names', fromRules: false, note: 'Typed in by the players', page: null, quote: null },
+      { text: 'Players’ names', fromRules: false, note: 'Typed in by the players', sources: [] },
     ]);
   });
 
@@ -233,9 +254,7 @@ describe('calculatorInputs', () => {
           note: '1 point each',
           points: 1,
           to: 'self',
-          book: null,
-          page: null,
-          quote: null,
+          sources: [],
         },
       ],
       names: null,
@@ -243,22 +262,20 @@ describe('calculatorInputs', () => {
       twoPlayer: null,
       target: null,
       turnSeconds,
-      source: SRC,
+      ...SRC,
     });
     expect(calculatorInputs(teams(45))[0]).toEqual({
       text: 'A turn lasts 45 seconds',
       fromRules: true,
       note: null,
-      page: 4,
-      quote: 'q',
+      sources: [{ book: 1, page: 4, quote: 'q' }],
     });
     expect(calculatorInputs(teams(1))[0].text).toBe('A turn lasts 1 second');
     expect(calculatorInputs(teams(null))[0]).toEqual({
       text: 'A turn lasts a minute',
       fromRules: false,
       note: 'Not in the scoring rules, so a minute',
-      page: null,
-      quote: null,
+      sources: [],
     });
     expect(
       calculatorInputs(teams(45))
@@ -270,6 +287,7 @@ describe('calculatorInputs', () => {
 
 describe('calculatorInputs, for any card', () => {
   const source = fc.record({ book: fc.constant(1), page: fc.integer({ min: 1, max: 999 }), quote: fc.constant('q') });
+  const sources = fc.array(source, { minLength: 1, maxLength: 3 });
   const category = fc.record({
     id: fc.uuid(),
     label: fc.string({ minLength: 1, maxLength: 40 }),
@@ -277,9 +295,13 @@ describe('calculatorInputs, for any card', () => {
       nil: null,
     }),
     held: fc.constant(null),
-    book: fc.constant(1),
-    page: fc.integer({ min: 1, max: 999 }),
-    quote: fc.constant('q'),
+    sources: fc.array(
+      fc.record({ book: fc.constant(1), page: fc.integer({ min: 1, max: 999 }), quote: fc.constant('q') }),
+      {
+        minLength: 1,
+        maxLength: 3,
+      },
+    ),
   });
   const card: fc.Arbitrary<PlayableCalculator> = fc.oneof(
     fc.record({
@@ -291,7 +313,7 @@ describe('calculatorInputs, for any card', () => {
       negatives: fc.boolean(),
       targetByCount: fc.constant(null),
       tokens: fc.constant(null),
-      source,
+      sources,
     }),
     fc.record({
       type: fc.constant('sheet' as const),
@@ -312,15 +334,13 @@ describe('calculatorInputs, for any card', () => {
           note: '1 point each',
           points: 1,
           to: 'self' as const,
-          book: null,
-          page: null,
-          quote: null,
+          sources: [],
         },
       ]),
       names: fc.constant(null),
       bands: fc.constant(null),
       twoPlayer: fc.constant(null),
-      source,
+      sources,
     }),
   );
 
@@ -332,10 +352,10 @@ describe('calculatorInputs, for any card', () => {
         for (const i of inputs) {
           expect(i.text.length).toBeGreaterThan(0);
           // Each line says something under it: the rulebook's words, or a note.
-          expect((i.note ?? '').length + (i.quote ?? '').length).toBeGreaterThan(0);
+          expect((i.note ?? '').length + i.sources.length).toBeGreaterThan(0);
           if (!i.fromRules)
             expect(i.note).toMatch(/^(Typed in by the players|Not in the scoring rules|Chosen by the players)/);
-          if (i.page !== null) expect(Number.isInteger(i.page) && i.page >= 1).toBe(true);
+          for (const at of i.sources) expect(Number.isInteger(at.page) && at.page >= 1).toBe(true);
         }
       }),
     );

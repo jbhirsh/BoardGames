@@ -43,6 +43,31 @@ export const SETUP = {
   ],
 };
 
+/** Scoring rules, the first citing four rulebook quotes (#594): the second shows beside it, the other two fold. */
+export const SCORING_QUOTES = {
+  rules: [
+    {
+      id: 'r1',
+      text: 'Hold a continent: **3** points a turn',
+      end: false,
+      counts: null,
+      sources: [
+        source(5, 'Hold a continent for three points a turn.'),
+        source(5, 'A continent is held when you own every territory in it.'),
+        source(7, 'Points are counted at the start of your turn.'),
+        source(8, 'A held continent keeps scoring until another player breaks it.'),
+      ],
+    },
+    {
+      id: 'r2',
+      text: 'The game ends when a player holds every territory',
+      end: true,
+      counts: null,
+      sources: [source(6, 'The game ends when a player holds every territory.')],
+    },
+  ],
+};
+
 export const SCORING = {
   rules: [
     {
@@ -104,9 +129,7 @@ export const HOWTO = {
       text: 'Skip the optional rules.',
       counts: null,
       level: null,
-      book: null,
-      page: null,
-      quote: null,
+      sources: [],
     },
   ],
 };
@@ -145,9 +168,7 @@ export const TEAMS = {
   unit: 'points',
   turns: 3,
   turnsLabel: 'Turns each',
-  kinds: [
-    { id: 'points', label: 'Points', note: '1 point each', points: 1, to: 'self', book: null, page: null, quote: null },
-  ],
+  kinds: [{ id: 'points', label: 'Points', note: '1 point each', points: 1, to: 'self', sources: [] }],
   names: null,
   bands: null,
   twoPlayer: null,
@@ -197,7 +218,7 @@ export const HANDS = {
       when: [{ a: { in: 'tricks' }, cmp: '<', b: 3 }],
       give: [{ to: { otherThan: 'makers' }, points: 2 }],
       counters: [],
-      ...{ book: null, page: null, quote: null },
+      ...{ sources: [] },
     },
     {
       id: 'made',
@@ -205,7 +226,7 @@ export const HANDS = {
       when: [],
       give: [{ to: { pick: 'makers' }, points: 1 }],
       counters: [],
-      ...{ book: null, page: null, quote: null },
+      ...{ sources: [] },
     },
   ],
   counters: [],

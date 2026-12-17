@@ -2065,9 +2065,7 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
     counts,
     level: null,
     starts: false,
-    book: 1,
-    page: 1,
-    quote: 'Deal seven cards to each player',
+    sources: [{ book: 1, page: 1, quote: 'Deal seven cards to each player' }],
   });
   const cards = (
     calculator?: object,
@@ -2097,9 +2095,7 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
                     id: 'r',
                     text: 'Most points wins',
                     end: true,
-                    book: 1,
-                    page: 2,
-                    quote: 'The player with the most points wins',
+                    sources: [{ book: 1, page: 2, quote: 'The player with the most points wins' }],
                   },
                 ],
               }),
@@ -2142,7 +2138,7 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
       direction: 'high',
       start: 0,
       negatives: false,
-      source: { book: 1, page: 1, quote: 'q' },
+      sources: [{ book: 1, page: 1, quote: 'q' }],
     });
     expect(screen.getByRole('link', { name: /Score/ })).toHaveAttribute('href', `/score/${bare.slug}`);
     // The pad has the Scoring Rules, so the page doesn't show them as well.
@@ -2152,7 +2148,7 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
   });
 
   it('shows its Scoring Rules on the page, with no Score link, where there is no calculator to play', () => {
-    renderBare({ type: 'none', why: 'A co-op.', source: null });
+    renderBare({ type: 'none', why: 'A co-op.', sources: [] });
     expect(screen.queryByRole('link', { name: /Score/ })).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Scoring rules' })).toBeInTheDocument();
   });
@@ -2167,13 +2163,13 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
   });
 
   it('tells a visitor why there is no calculator', () => {
-    renderBare({ type: 'none', why: 'A co-op: you win or lose together.', source: null });
+    renderBare({ type: 'none', why: 'A co-op: you win or lose together.', sources: [] });
     expect(screen.getByText('A co-op: you win or lose together.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Open issue/ })).not.toBeInTheDocument();
   });
 
   it('tells a visitor a custom calculator is wanted, with a link to open an issue', () => {
-    renderBare({ type: 'needs-custom', reason: 'Sets are scored each round.', source: null });
+    renderBare({ type: 'needs-custom', reason: 'Sets are scored each round.', sources: [] });
     expect(screen.getByText('Sets are scored each round.')).toBeInTheDocument();
     const link = screen.getByRole('link', { name: /Open issue/ });
     expect(link.getAttribute('href')).toContain('https://github.com/jbhirsh/BoardGames/issues/new?');
@@ -2187,9 +2183,7 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
       text,
       counts,
       level,
-      book: 1,
-      page: 2,
-      quote: 'Deal seven cards to each player',
+      sources: [{ book: 1, page: 2, quote: 'Deal seven cards to each player' }],
     });
     const howto = (...lines: object[]) => [{ kind: 'howto', body: JSON.stringify({ lines }) }];
     beforeEach(() => localStorage.clear());
@@ -2343,9 +2337,7 @@ describe('a game inside a game, with a card of its own (#575)', () => {
         counts: null,
         level: null,
         starts: false,
-        book: 1,
-        page: 2,
-        quote: 'Use the frame pieces',
+        sources: [{ book: 1, page: 2, quote: 'Use the frame pieces' }],
       },
       {
         id: 'b',
@@ -2353,9 +2345,7 @@ describe('a game inside a game, with a card of its own (#575)', () => {
         counts: null,
         level: null,
         starts: false,
-        book: 2,
-        page: 4,
-        quote: 'Deal the base cards',
+        sources: [{ book: 2, page: 4, quote: 'Deal the base cards' }],
       },
     ],
   };
