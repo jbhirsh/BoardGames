@@ -5,18 +5,19 @@ import CardEditButton from '../components/CardEditButton';
 import { AuthContext } from '../context/authContextValue';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { ANSWERED } from './helpers/collection';
+import { stubGraphql } from './helpers/graphqlFetch';
 import { collectionGame } from '../data/collection';
 
 // The owner's pencil on a game card's art opens the edit sheet; nobody else sees it.
 
 const game = collectionGame({ ...ANSWERED[0], id: 'root', name: 'Root', detail: [], rulebooks: [], subgames: [] });
 
-function renderButton(admin: boolean, onRowClick = vi.fn(), large?: boolean) {
+function renderButton(admin: boolean, onRowClick = vi.fn(), large?: boolean, part?: { slug: string; name: string }) {
   render(
     <AuthContext.Provider value={{ admin, loaded: true, refresh: vi.fn(async () => {}) }}>
       <CollectionFixture reload={vi.fn()}>
         <div role="presentation" onClick={onRowClick}>
-          <CardEditButton name={game.name} target={() => fromGame(game)} large={large} />
+          <CardEditButton name={game.name} target={() => ({ ...fromGame(game), part })} large={large} />
         </div>
       </CollectionFixture>
     </AuthContext.Provider>,
@@ -26,6 +27,16 @@ function renderButton(admin: boolean, onRowClick = vi.fn(), large?: boolean) {
 afterEach(cleanup);
 
 describe('CardEditButton', () => {
+  it('opens a game inside a game’s own cards, not the main game’s edit sheet', async () => {
+    stubGraphql({ GameCards: () => ({ gameCards: [] }) });
+    renderButton(true, vi.fn(), false, { slug: 'euchre', name: 'Euchre' });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Root' }));
+    expect(screen.getByRole('dialog', { name: 'Edit Euchre' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Edit cards' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Edit game' })).toBeNull();
+    expect(await screen.findByText('Not drafted')).toBeTruthy();
+  });
+
   it('shows nothing to a visitor', () => {
     renderButton(false);
     expect(screen.queryByRole('button', { name: 'Edit Root' })).toBeNull();

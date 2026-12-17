@@ -42,7 +42,13 @@ import { tapTargetClass } from './sharedClasses';
  * The row opens the review too, wherever there is something to see. Read
  * once, when the sheet opens.
  */
-export default function CardsRow({ target }: { target: EditTarget }) {
+export default function CardsRow({
+  target,
+  openAtStart = false,
+}: {
+  target: EditTarget;
+  /** Open the review as soon as there is a card to see (a sub-game's pencil goes straight to its cards). */ openAtStart?: boolean;
+}) {
   const part = target.part?.slug ?? '';
   const [cards, setCards] = useState<OwnerCard[] | null>(null);
   const [left, setLeft] = useState<Generated['unsourced']>([]);
@@ -56,11 +62,13 @@ export default function CardsRow({ target }: { target: EditTarget }) {
     const abort = new AbortController();
     void loadCards(target.id, part, abort.signal).then((result) => {
       if (abort.signal.aborted) return;
-      if (result.ok) setCards(result.data);
-      else setError(result.error);
+      if (result.ok) {
+        setCards(result.data);
+        if (openAtStart && result.data.length > 0) setReviewing(true);
+      } else setError(result.error);
     });
     return () => abort.abort();
-  }, [target.id, part]);
+  }, [target.id, part, openAtStart]);
 
   const run = async (kinds?: readonly CardKind[]) => {
     setGenerating(true);

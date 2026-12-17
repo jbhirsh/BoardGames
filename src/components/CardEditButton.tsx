@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useAuth } from '../context/useAuth';
 import type { EditTarget } from '../utils/editTarget';
 import EditGameSheet from './EditGameSheet';
+import PartCardsSheet from './PartCardsSheet';
 import { PencilIcon } from './Icons';
 
 /**
@@ -23,6 +24,14 @@ export default function CardEditButton({
   const { admin } = useAuth();
   const [changing, setChanging] = useState(false);
   if (!admin) return null;
+  const sheetTarget = changing ? target() : null;
+  // A game inside a game (Euchre in Card Deck) goes straight to its own cards; the game's own details are on the game's pencil.
+  const sheet =
+    sheetTarget?.part !== undefined ? (
+      <PartCardsSheet target={sheetTarget} onClose={() => setChanging(false)} />
+    ) : (
+      sheetTarget && <EditGameSheet target={sheetTarget} onClose={() => setChanging(false)} />
+    );
   return (
     <>
       <button
@@ -45,7 +54,7 @@ export default function CardEditButton({
       {/* The sheet's events bubble through React to a row's own click, which would open its pop-up. */}
       {changing && (
         <div onClick={(e) => e.stopPropagation()} role="presentation">
-          <EditGameSheet target={target()} onClose={() => setChanging(false)} />
+          {sheet}
         </div>
       )}
     </>
