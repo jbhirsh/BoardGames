@@ -494,6 +494,15 @@ describe('EditGameSheet, what it sends and shows', () => {
     expect(detailsOf(spy)).toMatchObject({ min: 3, max: 5, mins: 100, from: 100, desc: 'A new line.', bgg: '5' });
   });
 
+  it('turns the link icon green for a role-playing item picked at BoardGameGeek, which keeps no id', async () => {
+    stubGraphql({ ...editStubs, ...preview(found({ rpg: true })) });
+    const { sheet } = renderSheet(fromWishlist({ ...item, bgg: undefined }));
+    await pickGame(sheet, found({ rpg: true }));
+    expect(within(sheet).getByRole('button', { name: 'BoardGameGeek: matched (rpg item 5)' })).toBeInTheDocument();
+    // Awards need a board-game id, which the item doesn't have.
+    expect(within(sheet).getByText('Match on BoardGameGeek first')).toBeInTheDocument();
+  });
+
   it('sends no BoardGameGeek id when the game picked is the one it has', async () => {
     const spy = stubGraphql({ ...editStubs, ...preview(found({ bggId: 237182 })) });
     const { sheet, onClose } = renderSheet();
