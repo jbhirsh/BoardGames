@@ -17,6 +17,7 @@ vi.mock('../components/CardPopup', () => ({
 }));
 const pagerSeen = vi.hoisted(() => ({ go: undefined as ((to: number) => void) | undefined }));
 vi.mock('../components/PopupPager', () => ({
+  VersionDots: () => null,
   default: ({ pager }: { pager: { go: (to: number) => void } }) => {
     pagerSeen.go = pager.go;
     return null;
@@ -121,6 +122,16 @@ describe('GamePopup, turned to a game inside it', () => {
   it('shows no tag for a card game inside a deck', () => {
     const p = open(game({ subgames: [sub({ slug: 'hearts', name: 'Hearts', kind: 'card-game' })] }), 'Hearts');
     expect(p.tag).toBeFalsy();
+  });
+});
+
+describe('GamePopup’s foot', () => {
+  it('holds the version dots and Play only for a game with pages or a play page', () => {
+    expect(open(game()).foot).toBeFalsy();
+    cleanup();
+    expect(open(game({ subgames: [sub({})] })).foot).toBeTruthy();
+    cleanup();
+    expect(open(game({ rules: '/g.pdf' })).foot).toBeTruthy();
   });
 });
 

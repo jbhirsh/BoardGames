@@ -11,7 +11,7 @@ import { useState } from 'react';
 import CardPopup from './CardPopup';
 import DifficultyMeta from './DifficultyMeta';
 import { deckIconEdge, pageArt } from '../data/deckIcons';
-import PopupPager from './PopupPager';
+import PopupPager, { VersionDots } from './PopupPager';
 import CardEditButton from './CardEditButton';
 import { fromGame } from '../utils/editTarget';
 import { ArrowRightIcon } from './TimerIcons';
@@ -57,7 +57,7 @@ export default function GamePopup({ game, shown, onClose }: Props) {
       imgEdge={art === game.img ? pageEdge : (cur!.imgEdge ?? deckIconEdge(cur!.slug))}
       turn={turn}
       artEdit={<CardEditButton name={game.name} target={() => fromGame(game, cur)} large />}
-      heroControls={pager.pages > 1 && <PopupPager pager={pager} />}
+      heroControls={pager.pages > 1 && <PopupPager pager={pager} footDots />}
       players={page.players}
       dur={page.dur}
       difficulty={<DifficultyMeta item={cur ?? game} bars labelled />}
@@ -67,15 +67,20 @@ export default function GamePopup({ game, shown, onClose }: Props) {
       detail={page.detail ?? game.detail}
       awards={cur ? undefined : game.awards}
       foot={
-        hasPlayPage(game) && (
-          <Link
-            className={playClass}
-            to={cur?.rules ? rulebookPath(game.slug, cur.slug) : rulesPathFor(game, filter)}
-            state={FROM_LIST}
-            aria-label={`Play ${game.name}`}
-          >
-            Play <ArrowRightIcon />
-          </Link>
+        (pager.pages > 1 || hasPlayPage(game)) && (
+          <>
+            <VersionDots pager={pager} plain />
+            {hasPlayPage(game) && (
+              <Link
+                className={playClass}
+                to={cur?.rules ? rulebookPath(game.slug, cur.slug) : rulesPathFor(game, filter)}
+                state={FROM_LIST}
+                aria-label={`Play ${game.name}`}
+              >
+                Play <ArrowRightIcon />
+              </Link>
+            )}
+          </>
         )
       }
       onClose={onClose}

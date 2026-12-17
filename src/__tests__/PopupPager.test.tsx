@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import PopupPager from '../components/PopupPager';
+import PopupPager, { VersionDots } from '../components/PopupPager';
 import type { VersionPager } from '../hooks/useVersionPager';
 
 const pager = (pages: number, at: number): VersionPager => ({
@@ -29,5 +29,22 @@ describe('PopupPager dots', () => {
       expect(screen.getByRole('group', { name: 'Versions' }).querySelector('[aria-current]')).not.toBeNull();
       unmount();
     }
+  });
+});
+
+describe('VersionDots', () => {
+  it('draws plain dots on the page colour for a footer, and none for a single page', () => {
+    const { container, rerender } = render(<VersionDots pager={pager(3, 1)} plain />);
+    expect(dots()).toHaveLength(3);
+    expect(container.querySelector('.bg-text3\\/60')).not.toBeNull();
+    expect(container.querySelector('.bg-dark')).not.toBeNull();
+    expect(container.querySelector('.backdrop-blur-\\[6px\\]')).toBeNull();
+    rerender(<VersionDots pager={pager(1, 0)} plain />);
+    expect(screen.queryByRole('group', { name: 'Versions' })).toBeNull();
+  });
+
+  it('keeps the dark pill over art when not plain', () => {
+    const { container } = render(<VersionDots pager={pager(3, 0)} />);
+    expect(container.querySelector('.backdrop-blur-\\[6px\\]')).not.toBeNull();
   });
 });

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Locator, Page } from '@playwright/test';
 import type { Gif, Scenario } from './gif-types.ts';
 import popupPager from './gif-scenarios/motion-popup-pager.ts';
+import popupDotsPhone from './gif-scenarios/motion-popup-dots-phone.ts';
 import popupWheelClose from './gif-scenarios/motion-popup-wheel-close.ts';
 import firstPlayerWheel from './gif-scenarios/motion-first-player-wheel.ts';
 
@@ -17,6 +18,7 @@ function locator(log: string[], name: string, nextsLeft: { count: number }): Loc
     boundingBox: () => Promise.resolve({ x: 10, y: 20, width: 100, height: 400 }),
     scrollIntoViewIfNeeded: () => Promise.resolve(),
     first: () => self,
+    nth: () => self,
     toString: () => name,
   };
   const child = (how: string) => locator(log, `${name} > ${how}`, nextsLeft);
@@ -58,8 +60,9 @@ async function play(scenario: Scenario, nexts?: number) {
 
 describe('the motion scenarios', () => {
   it('are named for their feature and screen', () => {
-    expect([popupPager, popupWheelClose, firstPlayerWheel].map((s) => s.name)).toEqual([
+    expect([popupPager, popupDotsPhone, popupWheelClose, firstPlayerWheel].map((s) => s.name)).toEqual([
       'flow-popup-pager-desktop',
+      'flow-popup-dots-phone',
       'flow-popup-wheel-close-desktop',
       'flow-first-player-wheel-phone',
     ]);
@@ -77,6 +80,12 @@ describe('the motion scenarios', () => {
   it('turns the pop-up forward once when it has no second page', async () => {
     const clicks = (await play(popupPager, 1)).filter((l) => l.startsWith('click'));
     expect(clicks.slice(-2)).toEqual(['click dialog  > button /^Next: /', 'click dialog  > button /^Previous: /']);
+  });
+
+  it('taps the second dot of the pop-up’s footer, then the first', async () => {
+    const clicks = (await play(popupDotsPhone)).filter((l) => l.startsWith('click'));
+    const dot = 'click dialog  > group Versions > button ';
+    expect(clicks.slice(-2)).toEqual([dot, dot]);
   });
 
   it('pulls the pop-up closed with a run of wheel turns', async () => {
