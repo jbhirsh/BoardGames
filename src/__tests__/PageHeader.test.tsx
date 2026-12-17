@@ -18,6 +18,14 @@ const shape = (header: HTMLElement) =>
     .map((el) => el.className);
 
 describe('PageHeader', () => {
+  it('leaves 32px under the header, and 16px when a card follows that belongs to it', () => {
+    renderRouted(<PageHeader title="Catan" desc="" art={CATAN} />);
+    expect(screen.getByRole('banner')).toHaveClass('mb-8');
+    cleanup();
+    renderRouted(<PageHeader tight title="Catan" desc="" art={CATAN} />);
+    expect(screen.getByRole('banner')).toHaveClass('mb-4');
+  });
+
   it('stacks and centres the header for a wishlist game: the art large above the title, the children below', () => {
     renderRouted(
       <PageHeader stacked title="Splendor" desc={<span>2–4 · 30 min</span>} art={CATAN}>

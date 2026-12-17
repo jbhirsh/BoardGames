@@ -190,6 +190,8 @@ export const kindClasses: Readonly<Record<string, string>> = {
 export const pageClass = 'rules-page mx-auto max-w-240 px-[min(var(--spacing-gutter),24px)] pt-8 pb-16';
 /** A page's header, under the Back link its frame draws (PageFrame): the title and what sits beside it. */
 export const pageHeaderClass = 'rules-header mb-8';
+/** The same header with less room under it, where a card follows that belongs to it (the setup card). */
+export const pageHeaderTightClass = 'rules-header mb-4';
 /**
  * A page's title, beside the box art: it wraps at every width, so a long
  * name is never cut short.

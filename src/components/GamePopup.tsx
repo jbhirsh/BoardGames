@@ -2,7 +2,7 @@ import KindTag from './KindTag';
 import { Link } from 'react-router';
 import type { Game } from '../data/types';
 import { useItemFilter } from '../context/useFilter';
-import { shownKind } from '../utils/subgames';
+import { namesGame, shownKind } from '../utils/subgames';
 import { PAGE_HUE, shiftHue } from '../utils/tint';
 import { useVersionPager } from '../hooks/useVersionPager';
 import { FROM_LIST } from '../utils/fromList';
@@ -49,7 +49,10 @@ export default function GamePopup({ game, shown, onClose }: Props) {
   return (
     <CardPopup
       id={`pop-${game.slug}`}
-      name={cur && cur.kind !== 'card-game' ? `${game.name}: ${page.name}` : page.name}
+      // A version named for its game already says so ("7 Wonders Duel"); one that doesn't ("Cities & Knights") is led by the game's name.
+      name={
+        cur && cur.kind !== 'card-game' && !namesGame(page.name, game.name) ? `${game.name}: ${page.name}` : page.name
+      }
       img={art}
       imgEdge={art === game.img ? pageEdge : (cur!.imgEdge ?? deckIconEdge(cur!.slug))}
       turn={turn}

@@ -50,3 +50,8 @@ export function fittingSubgames(subs: SubGame[], state: TableFilter): SubGame[] 
   const listed = listedSubgames(subs);
   return tableFiltered(state) ? listed.filter((s) => fitsTable(s, state)) : listed;
 }
+
+/** Whether a version's name already leads with its game's ("7 Wonders Duel" in "7 Wonders"), at a word's edge, so "Catan Junior" doesn't count as "Cat". */
+export function namesGame(version: string, game: string): boolean {
+  return version.startsWith(game) && !/[\p{L}\p{N}]/u.test(version.charAt(game.length));
+}

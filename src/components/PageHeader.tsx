@@ -2,7 +2,7 @@ import { NameWithTag } from './KindTag';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Game } from '../data/types';
 import TintedHeader from './TintedHeader';
-import { pageDescClass, pageHeaderClass, pageTitleClass } from './sharedClasses';
+import { pageDescClass, pageHeaderClass, pageHeaderTightClass, pageTitleClass } from './sharedClasses';
 
 interface Props {
   /** The page's heading. */
@@ -26,6 +26,8 @@ interface Props {
    * link, for a page whose content is one narrow panel (the sign-in page).
    */
   narrow?: boolean;
+  /** A card follows (the setup card): the header keeps the card's own 16px from it, not a section's 32px. */
+  tight?: boolean;
   /**
    * Stacks the header and centres it: the box art large above the title,
    * its line under it, the children below (a wishlist game's page, whose
@@ -78,6 +80,7 @@ export default function PageHeader({
   art,
   loading = false,
   narrow = false,
+  tight = false,
   stacked = false,
   artCorner,
   titleTag,
@@ -135,7 +138,7 @@ export default function PageHeader({
     // are the very ones the page draws.
     <header
       style={gameHeader ? ({ '--art-col': `${artCol}px` } as CSSProperties) : undefined}
-      className={`${pageHeaderClass} ${loading ? '[&_.rules-box-art]:bg-bg3 [&_.rules-title-row]:animate-fallback-pulse' : ''}`}
+      className={`${tight ? pageHeaderTightClass : pageHeaderClass} ${loading ? '[&_.rules-box-art]:bg-bg3 [&_.rules-title-row]:animate-fallback-pulse' : ''}`}
       aria-busy={loading || undefined}
     >
       {loading && (
