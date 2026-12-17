@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
-import { fittingSubgames, listedSubgames, shownKind, subgameNoun, subgameTitle } from '../utils/subgames';
+import { namesGame, fittingSubgames, listedSubgames, shownKind, subgameNoun, subgameTitle } from '../utils/subgames';
 import { isDeck } from '../utils/filterGames';
 import { initialFilterState } from '../data/initialFilterState';
 import { addonGame, presidentSub, speedSub } from './testData';
@@ -73,5 +73,15 @@ describe('fittingSubgames', () => {
     // A budget keeps the quicker games too.
     expect(fittingSubgames(deck, state({ duration: 30 }))).toEqual([speedSub, presidentSub]);
     expect(fittingSubgames(deck, state({ players: 9 }))).toEqual([]);
+  });
+});
+
+describe('namesGame', () => {
+  it('is true where a version leads with its game at a word edge, else false', () => {
+    expect(namesGame('7 Wonders Duel', '7 Wonders')).toBe(true);
+    expect(namesGame('Pandemic: Legacy', 'Pandemic')).toBe(true);
+    expect(namesGame('Catan', 'Catan')).toBe(true);
+    expect(namesGame('Catan Junior', 'Cat')).toBe(false);
+    expect(namesGame('Cities & Knights', 'Catan')).toBe(false);
   });
 });
