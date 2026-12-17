@@ -62,6 +62,12 @@ export default function KeywordRow({
     setSeen(key);
     setShown(ordered.length);
   }
+  // A filter change (a pill tapped in this row, say, which may already be first so the order stays) ends the open bubble.
+  const [litSeen, setLitSeen] = useState(filter.lit);
+  if (litSeen !== filter.lit) {
+    setLitSeen(filter.lit);
+    setOpen(false);
+  }
 
   useLayoutEffect(() => {
     const row = rowRef.current!;

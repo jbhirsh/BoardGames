@@ -421,5 +421,14 @@ describe('KeywordRow bubble', () => {
       expect(rowEl()).not.toHaveAttribute('data-open');
       expect(remove).toHaveBeenCalledWith('pointerdown', expect.any(Function));
     });
+
+    it('closes when a pill in the row changes the filter, so the bubble never outlives the order it was drawn for', () => {
+      stub({ client: 100 });
+      row();
+      fireEvent.click(screen.getByRole('button', { name: /more/ }));
+      expect(rowEl()).toHaveAttribute('data-open');
+      fireEvent.click(document.querySelector('[data-kw] .kw-pill')!);
+      expect(rowEl()).not.toHaveAttribute('data-open');
+    });
   });
 });

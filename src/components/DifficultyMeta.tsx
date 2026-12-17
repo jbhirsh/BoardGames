@@ -23,7 +23,7 @@ export default function DifficultyMeta({
   /** With `bars`, for a pop-up with room: the level and score are written beside the bars, so nothing waits on a hover. */
   labelled?: boolean;
 }) {
-  // A mouse over it shows the words whatever the page thinks the device can do (a phone-sized window with a mouse); a finger's tap shows nothing, so a tap on a phone goes to the card.
+  // A mouse over it shows the words from sm: up (a card's or table row's bars) whatever the page thinks the device can do; a phone's list has no level tooltip, and a finger's tap shows nothing, so a tap goes to the card. A labelled pill that shrank to its bars still gets one.
   const [hover, setHover] = useState(false);
   // Which edge the bubble hangs from: the icon's right one past the page's middle, so it never runs off the screen.
   const [end, setEnd] = useState(false);
@@ -83,7 +83,7 @@ export default function DifficultyMeta({
         {!still && (
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute top-full z-30 mt-1.5 ${end ? 'right-0' : 'left-0'} hidden rounded-control border border-border ${labelled ? 'bg-black/85 text-on-fill' : 'bg-surface text-text'} px-3 py-2.5 text-[14px] font-semibold whitespace-nowrap shadow-(--shadow-lg) group-data-hover/diff:block can-hover:group-hover/diff:block`}
+            className={`pointer-events-none absolute top-full z-30 mt-1.5 ${end ? 'right-0' : 'left-0'} hidden rounded-control border border-border ${labelled ? 'bg-black/85 text-on-fill' : 'bg-surface text-text'} px-3 py-2.5 text-[14px] font-semibold whitespace-nowrap shadow-(--shadow-lg) ${labelled ? 'group-data-hover/diff:block can-hover:group-hover/diff:block' : 'sm:group-data-hover/diff:block can-hover:sm:group-hover/diff:block'}`}
           >
             {label}
           </span>
