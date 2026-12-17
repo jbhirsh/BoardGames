@@ -14,8 +14,6 @@ interface Props {
   name: string;
   /** h4 under a group heading, h3 in a flat list, h2 on a page with no section heading (the poll), so heading levels never skip. */
   headingLevel: 2 | 3 | 4;
-  /** A game on its way: its arrival calendar, on the top right corner of its Play arrow (alone where it has none). */
-  badge?: ReactNode;
   /** Players, time and the like, one short line under the name. */
   meta: ReactNode;
   /** A collection game's honours: its trophy or rosette sits on the art's top left. */
@@ -51,7 +49,6 @@ export default function PhoneLine({
   artOverlay,
   name,
   headingLevel,
-  badge,
   meta,
   action,
   awards,
@@ -110,16 +107,9 @@ export default function PhoneLine({
             {short}
           </p>
         )}
-        {(action || badge) && (
+        {action && (
           <span className="relative z-10 flex flex-none flex-col items-center justify-center gap-1.5 self-stretch">
-            {badge ? (
-              <span className="relative inline-flex">
-                {action}
-                {badge}
-              </span>
-            ) : (
-              action
-            )}
+            {action}
           </span>
         )}
       </div>

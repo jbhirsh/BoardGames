@@ -26,7 +26,7 @@ afterEach(() => {
 
 describe('PageHeader, its band and its art', () => {
   const art = { img: '/art/x.webp', name: 'Catan', imgEdge: '#336699' };
-  const row = () => screen.getByRole('banner').querySelector('.rules-title-row') as HTMLElement;
+  const row = () => (document.querySelector('header') as HTMLElement).querySelector('.rules-title-row') as HTMLElement;
 
   it('tints the band from the art’s edge colour, and is plain without one', () => {
     renderRouted(<PageHeader title="Catan" desc="Trade" art={art} />);
@@ -52,11 +52,11 @@ describe('PageHeader, its band and its art', () => {
   it('holds the art’s place with a grey box when it is a bare yes or has no picture, and shows a picture when it has one', () => {
     renderRouted(<PageHeader title="Catan" desc="Trade" art />);
     expect(screen.queryByRole('img')).toBeNull();
-    expect(screen.getByRole('banner').querySelector('div.rules-box-art')).not.toBeNull();
+    expect((document.querySelector('header') as HTMLElement).querySelector('div.rules-box-art')).not.toBeNull();
     cleanup();
     renderRouted(<PageHeader title="Catan" desc="Trade" art={{ name: 'Catan' }} />);
     expect(screen.queryByRole('img')).toBeNull();
-    expect(screen.getByRole('banner').querySelector('div.rules-box-art')).not.toBeNull();
+    expect((document.querySelector('header') as HTMLElement).querySelector('div.rules-box-art')).not.toBeNull();
     cleanup();
     renderRouted(<PageHeader title="Catan" desc="Trade" art={art} />);
     expect(screen.getByRole('img', { name: 'Catan box art' })).toHaveAttribute('src', '/art/x.webp');
@@ -66,7 +66,7 @@ describe('PageHeader, its band and its art', () => {
 describe('RulesFallback, room for the buttons', () => {
   const at = (path: string) => {
     renderRouted(<RulesFallback />, [path], '/rules/:slug/:part?');
-    const buttons = [...screen.getByRole('banner').querySelectorAll('.rules-chat-toggle')];
+    const buttons = [...(document.querySelector('header') as HTMLElement).querySelectorAll('.rules-chat-toggle')];
     return buttons[0]!.parentElement!.className;
   };
 

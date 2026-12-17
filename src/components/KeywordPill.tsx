@@ -20,7 +20,7 @@ const pillLabelClass = `kw-pill inline-flex w-max max-w-32 shrink-0 grow-0 items
 const pillBaseClass = `${pillLabelClass} cursor-pointer [transition:background_0.13s,color_0.13s,border-color_0.13s,transform_0.12s] can-hover:hover:transform-[scale(1.05)] ${pillTapClass}`;
 
 const tinyClass =
-  "kw-pill relative inline-flex h-5.5 w-max max-w-32 shrink-0 items-center justify-center gap-1 rounded-md border px-1.75 text-center whitespace-nowrap select-none before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-[''] max-sm:before:-inset-y-3";
+  "kw-pill relative inline-flex h-6 w-max max-w-32 shrink-0 items-center justify-center gap-1 rounded-md border px-1.75 text-center whitespace-nowrap select-none before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-[''] max-sm:before:-inset-y-3";
 
 export default function KeywordPill({ keyword, active, onClick, small = false, stacked = false, tiny = false }: Props) {
   const interactive = typeof onClick === 'function';

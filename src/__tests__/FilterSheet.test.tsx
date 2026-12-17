@@ -67,7 +67,7 @@ describe('the filter bar on a phone', () => {
     expect(sheet()).toHaveFocus();
     expect(
       within(sheet())
-        .getAllByRole('heading', { level: 3 })
+        .getAllByRole('heading')
         .map((h) => h.textContent),
     ).toEqual(['Filters', 'Keywords']);
     // Sort and length are two pills, the player count a box, the keywords three open groups.
@@ -183,7 +183,7 @@ describe('the filter bar on a phone', () => {
       expect(players()).toHaveFocus();
       fireEvent.pointerDown(players());
       expect(players()).toHaveFocus();
-      fireEvent.pointerDown(within(sheet()).getByRole('heading', { level: 3, name: 'Filters' }));
+      fireEvent.pointerDown(within(sheet()).getByRole('heading', { level: 2, name: 'Filters' }));
       expect(players()).not.toHaveFocus();
     });
 
@@ -192,7 +192,7 @@ describe('the filter bar on a phone', () => {
       fireEvent.click(filtersButton());
       const close = within(sheet()).getByRole('button', { name: 'Close Filters' });
       close.focus();
-      fireEvent.pointerDown(within(sheet()).getByRole('heading', { level: 3, name: 'Filters' }));
+      fireEvent.pointerDown(within(sheet()).getByRole('heading', { level: 2, name: 'Filters' }));
       expect(close).toHaveFocus();
       expect(sheet().ownerDocument.activeElement).toBe(close);
     });

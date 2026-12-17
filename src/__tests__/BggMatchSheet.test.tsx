@@ -37,7 +37,7 @@ describe('BggMatchSheet', () => {
     const dialog = screen.getByRole('dialog', { name: 'Which Container?' });
     expect(dialog).toHaveAttribute('aria-modal', 'true');
     expect(dialog).toHaveAttribute('tabindex', '-1');
-    expect(within(dialog).getByRole('heading', { level: 3, name: 'Which Container?' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('heading', { level: 2, name: 'Which Container?' })).toBeInTheDocument();
   });
 
   it('says how many games BoardGameGeek has under the name', () => {

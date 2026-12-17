@@ -74,7 +74,7 @@ describe('CalculatorPreview, a hands card', () => {
   it('draws neither the categories pad nor the scoreboard', () => {
     show(EUCHRE);
     expect(screen.queryByRole('button', { name: 'Start' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Start the timer' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Start the timer/ })).not.toBeInTheDocument();
   });
 });
 

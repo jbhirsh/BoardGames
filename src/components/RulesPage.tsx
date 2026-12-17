@@ -371,6 +371,7 @@ function RulesPageFor() {
     return (
       <>
         <title>Rules · The Game Room</title>
+        <h1 className="sr-only">Rules</h1>
         <Notice tone="error" action={{ label: 'Try again', onClick: games.reload }} className="mt-4">
           The rules didn't load. Check your connection and try again.
         </Notice>

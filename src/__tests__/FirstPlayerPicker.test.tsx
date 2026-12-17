@@ -154,7 +154,7 @@ describe('the three dropdown buttons', () => {
         <FirstPlayerPicker rule={{ rule: 'The youngest goes first.', page: 3 }} rulebookHref="/rules/azul?page=3" />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('link', { name: 'Rulebook, page 3' })).toHaveAttribute('href', '/rules/azul?page=3');
+    expect(screen.getByRole('link', { name: 'Rulebook, p.3' })).toHaveAttribute('href', '/rules/azul?page=3');
     expect(screen.getByText('p.3')).toBeInTheDocument();
   });
 

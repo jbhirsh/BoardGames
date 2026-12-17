@@ -225,7 +225,7 @@ test('a rule citing several quotes has a page chip for each on its rules page', 
   await page.goto(`/rules/${QUEST}`);
   await page.getByRole('button', { name: 'Scoring Rules' }).click();
   const rule = page.getByRole('region', { name: 'Scoring rules' }).getByRole('listitem').first();
-  await expect(rule.getByRole('link')).toHaveText(['p.5', 'p.5', 'p.7', 'p.8']);
+  await expect(rule.getByRole('link')).toHaveText(['Rulebook, p.5', 'Rulebook, p.5', 'Rulebook, p.7', 'Rulebook, p.8']);
 });
 
 test('Discard drops one part, and Discard all the rest, which closes the sheet to Not drafted', async ({ page }) => {
@@ -403,7 +403,7 @@ test('a game with only approved cards shows its setup card and Scoring Rules, an
   // Three players: the steps for everyone, and the one for three.
   await expect(card.getByRole('checkbox', { name: /Each player takes 35 armies/ })).toBeVisible();
   await expect(card.getByRole('checkbox', { name: /Put the board in the middle/ })).toBeVisible();
-  await expect(card.getByRole('link', { name: /page 2/ }).first()).toBeVisible();
+  await expect(card.getByRole('link', { name: /p\.2/ }).first()).toBeVisible();
   await page.getByRole('link', { name: 'Score', exact: true }).click();
   await expect(page).toHaveURL(/\/score\/fixture-quest$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Score Calculator', exact: true })).toBeVisible();
@@ -423,7 +423,7 @@ test('a scoreboard card: players and Start, no setup controls, rounds to the tar
   const rules = page.getByRole('region', { name: 'Scoring rules' });
   await rules.getByRole('button', { name: 'Scoring Rules' }).click();
   await expect(rules.getByText('Hold a continent: 3 points a turn')).toBeVisible();
-  await expect(rules.getByRole('link', { name: /page 5/ })).toBeVisible();
+  await expect(rules.getByRole('link', { name: /p\.5/ })).toBeVisible();
   await page.getByLabel('Player 1 name').fill('Ana');
   await page.getByLabel('Player 2 name').fill('Ben');
   await page.getByRole('button', { name: 'Start' }).click();
@@ -510,7 +510,7 @@ test("the Rule Helper opens on How to play: its count is the Setup card's, a lin
   const card = page.getByLabel('How to play', { exact: true });
   // The steps of a turn are numbered, and every line has its page.
   await expect(card.getByRole('region', { name: 'A turn' }).getByRole('listitem')).toHaveCount(2);
-  await expect(card.getByRole('link', { name: /page 2$/ })).toBeVisible();
+  await expect(card.getByRole('link', { name: /p\.2$/ })).toBeVisible();
   // With no count picked the line for four says so; a count picked on the card shows only its lines.
   await expect(card.getByText('For 4 players: With 4 players, play two to a team.')).toBeVisible();
   await card.getByRole('group', { name: 'Players' }).getByRole('button', { name: '3', exact: true }).click();

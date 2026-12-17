@@ -71,7 +71,7 @@ describe('WordCheckerPage', () => {
         </MemoryRouter>
       </CollectionFixture>,
     );
-    expect(screen.getByRole('banner').querySelector('.rules-box-art')).toBeNull();
+    expect((document.querySelector('header') as HTMLElement).querySelector('.rules-box-art')).toBeNull();
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
 });

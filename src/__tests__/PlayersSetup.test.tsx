@@ -68,7 +68,7 @@ describe('PlayersSetup', () => {
   it('points a rule’s page chip at the rulebook tab it comes from', () => {
     show({ part: 'europe' });
     fireEvent.click(screen.getByRole('button', { name: 'Scoring Rules' }));
-    expect(screen.getByRole('link', { name: 'Rulebook, page 2' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Rulebook, p.2' })).toHaveAttribute(
       'href',
       expect.stringContaining('europe'),
     );

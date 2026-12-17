@@ -96,6 +96,7 @@
       "e2e/readme.shots.ts: Playwright support for the e2e suite, which unit coverage doesn't run",
       "e2e/coverage/**: the visual coverage check's crawl and generated shots, synced byte for byte from jbhirsh/ci's visual-coverage, whose own tests cover them; Playwright runs them here",
       "e2e/visual.ts: Playwright support for the e2e suite, which unit coverage doesn't run",
+      "e2e/axe-check.ts: the axe scan the visual run ends on, a copy of the file in jbhirsh/ci that its own tests cover, which unit coverage doesn't run",
       "e2e/cards.ts: Playwright support for the e2e suite (the stubbed setup, scoring and calculator cards), which unit coverage doesn't run",
       "e2e/table.ts: Playwright support for the e2e suite (a game's saved table, set before its page opens), which unit coverage doesn't run"
     ]

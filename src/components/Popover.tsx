@@ -144,25 +144,30 @@ export default function Popover({
         createPortal(
           // React bubbles a click inside a portal up the component tree, not the
           // page, so one on the panel would still reach a table row behind it.
-          // The wrapper only stops it; it means nothing to assistive tech.
-          <div role="presentation" onClick={(e) => e.stopPropagation()}>
-            <div
-              id={id}
-              ref={popRef}
-              className="z-400 animate-pop-in rounded-control border border-border bg-surface px-3 py-2.5 text-left font-normal whitespace-normal shadow-(--shadow-lg)"
-              role={activate ? 'tooltip' : 'group'}
-              aria-labelledby={activate ? undefined : `${id}-title`}
-              style={{ ...firstPaint, ...pos }}
-            >
+          // The wrapper only stops it; it means nothing to assistive tech. The panel sits on <body>, outside the page's main, so
+          // an aside holds it: page content must be in a landmark.
+          <aside>
+            <div role="presentation" onClick={(e) => e.stopPropagation()}>
               <div
-                id={`${id}-title`}
-                className={quiet ? 'sr-only' : 'mb-1.5 text-[12px] font-semibold tracking-[0.6px] text-text3 uppercase'}
+                id={id}
+                ref={popRef}
+                className="z-400 animate-pop-in rounded-control border border-border bg-surface px-3 py-2.5 text-left font-normal whitespace-normal shadow-(--shadow-lg)"
+                role={activate ? 'tooltip' : 'group'}
+                aria-labelledby={activate ? undefined : `${id}-title`}
+                style={{ ...firstPaint, ...pos }}
               >
-                {title}
+                <div
+                  id={`${id}-title`}
+                  className={
+                    quiet ? 'sr-only' : 'mb-1.5 text-[12px] font-semibold tracking-[0.6px] text-text3 uppercase'
+                  }
+                >
+                  {title}
+                </div>
+                {children}
               </div>
-              {children}
             </div>
-          </div>,
+          </aside>,
           document.body,
         )}
     </span>

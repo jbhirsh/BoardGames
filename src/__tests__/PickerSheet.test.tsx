@@ -12,7 +12,7 @@ describe('PickerSheet', () => {
     const dialog = screen.getByRole('dialog', { name: 'Keywords' });
     expect(dialog).toHaveAttribute('aria-modal', 'true');
     expect(dialog).toHaveAttribute('tabindex', '-1');
-    expect(screen.getByRole('heading', { level: 3, name: 'Keywords' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Keywords' })).toBeInTheDocument();
     expect(dialog).toContainElement(screen.getByText('Rows'));
   });
 

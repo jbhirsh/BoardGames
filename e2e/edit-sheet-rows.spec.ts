@@ -76,7 +76,7 @@ test('the owner generates both descriptions: the short line fills its field, the
 
   // The draft opens at once as the text the card will show, its flagged word marked; Edit opens the fields.
   await expect(writeUp(page)).toBeVisible();
-  await expect(writeUp(page).getByRole('heading', { level: 4, name: 'The Expeditions' })).toBeVisible();
+  await expect(writeUp(page).getByRole('heading', { level: 3, name: 'The Expeditions' })).toBeVisible();
   await writeUp(page).getByRole('button', { name: 'Edit' }).click();
   const second = writeUp(page).getByRole('group', { name: 'Section 2' });
   await expect(

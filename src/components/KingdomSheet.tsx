@@ -32,11 +32,11 @@ export default function KingdomSheet({
           <button
             type="button"
             aria-pressed={only}
-            aria-label="Show only chosen cards"
             onClick={() => setOnly(!only)}
             className={`relative inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-[14px] leading-none font-medium before:absolute before:-inset-x-1 before:-inset-y-2 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${only ? 'border-blue/70 bg-blue-bg text-blue' : 'border-border text-text2'}`}
           >
-            <span aria-hidden="true">
+            <span className="sr-only">Show only chosen cards,</span>{' '}
+            <span>
               {count} of {KINGDOM_SIZE}
             </span>
             <FilterIcon />

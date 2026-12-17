@@ -16,7 +16,7 @@ describe('VoterNameSheet', () => {
   it('asks who is voting, starting from the name it has', () => {
     renderSheet('Alex');
     expect(screen.getByRole('dialog', { name: "Who's voting?" })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 3, name: "Who's voting?" })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: "Who's voting?" })).toBeInTheDocument();
     expect(field()).toHaveValue('Alex');
     expect(field()).toHaveAttribute('maxlength', '30');
     expect(field()).toHaveAttribute('autocomplete', 'given-name');

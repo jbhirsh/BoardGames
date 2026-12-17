@@ -157,6 +157,9 @@ describe('TableTimer', () => {
         .getAllByText(/Played|Playing now|Up next/)
         .map((n) => n.textContent),
     ).toEqual(['Played', 'Played', 'Playing now']);
+    // The team playing now reads at full strength on its blue row, the others in the quieter grey.
+    expect(within(order).getByText('Playing now')).toHaveClass('text-text');
+    expect(within(order).getAllByText('Played')[0]).toHaveClass('text-text2');
   });
 
   it('changes the length and the teams in the settings, in 5-second steps', () => {

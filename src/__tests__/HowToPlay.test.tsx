@@ -34,10 +34,10 @@ describe('HowToPlay, a line with several sources', () => {
       { id: 'b', section: 'turn', text: 'Move.', counted: false, page: 8 },
     ];
     const { onOpen } = setup({ lines });
-    const [first, second] = screen.getAllByRole('link', { name: /^Rulebook, page [35]$/ });
+    const [first, second] = screen.getAllByRole('link', { name: /^Rulebook, p\.[35]$/ });
     expect(first).toHaveClass('h-8');
     expect(second).toHaveClass('h-8');
-    expect(screen.getByRole('link', { name: 'Rulebook, page 8' })).toHaveClass('h-11');
+    expect(screen.getByRole('link', { name: 'Rulebook, p.8' })).toHaveClass('h-11');
     fireEvent.click(second!);
     expect(onOpen).toHaveBeenCalledWith({ page: 5, quote: 'Second.' });
   });
@@ -63,26 +63,26 @@ describe('HowToPlay', () => {
       within(turn)
         .getAllByRole('listitem')
         .map((li) => li.textContent),
-    ).toEqual(['1Roll the dice.p.3', '2With 4 players, pair up.p.4']);
+    ).toEqual(['1Roll the dice.Rulebook, p.3', '2With 4 players, pair up.Rulebook, p.4']);
     expect(screen.getByText('4', { selector: 'b' })).toHaveClass('text-blue');
   });
 
   it('opens the reader on a page chip', () => {
     const { onOpen } = setup();
-    fireEvent.click(screen.getByRole('link', { name: 'Rulebook, page 3' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Rulebook, p.3' }));
     expect(onOpen).toHaveBeenCalledWith({ page: 3, quote: 'Roll.' });
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
   it('leaves a modified click to the browser, and links the PDF when the reader failed', () => {
     const { onOpen } = setup();
-    fireEvent.click(screen.getByRole('link', { name: 'Rulebook, page 3' }), { metaKey: true });
+    fireEvent.click(screen.getByRole('link', { name: 'Rulebook, p.3' }), { metaKey: true });
     expect(onOpen).not.toHaveBeenCalled();
   });
 
   it('links the PDF in a new tab when the reader failed', () => {
     const { onOpen } = setup({ readerFailed: true });
-    const link = screen.getByRole('link', { name: 'Rulebook, page 3' });
+    const link = screen.getByRole('link', { name: /^Rulebook, page 3: PDF/ });
     expect(link).toHaveAttribute('href', '/rules/x.pdf#page=3');
     expect(link).toHaveAttribute('target', '_blank');
     fireEvent.click(link);

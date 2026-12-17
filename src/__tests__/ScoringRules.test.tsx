@@ -49,7 +49,7 @@ describe('the Scoring Rules card', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Scoring Rules' }));
     const [many, one] = screen.getAllByRole('listitem');
     const chips = within(many!).getAllByRole('link');
-    expect(chips.map((c) => c.textContent)).toEqual(['p.3', 'p.3', 'p.5']);
+    expect(chips.map((c) => c.textContent)).toEqual(['Rulebook, p.3', 'Rulebook, p.3', 'Rulebook, p.5']);
     chips.forEach((c) => expect(c).toHaveClass('h-8', 'max-sm:after:absolute'));
     expect(within(one!).getByRole('link')).toHaveClass('h-11');
   });

@@ -1,6 +1,10 @@
 import type { Page } from '@playwright/test';
+import { axeAfterEach } from './axe-check';
 import { test } from './fixtures';
 import { SCENARIOS, prepare, shoot, whyOf } from './visual';
+
+// Every state a visual test ends on is also scanned by axe (e2e/axe-check.ts).
+axeAfterEach(test);
 
 // Every screen, in both themes (dark first), on the desktop and on the
 // iPhone: the visual-* projects in playwright.config.ts both run this one

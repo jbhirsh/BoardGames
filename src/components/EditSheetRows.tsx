@@ -128,7 +128,6 @@ export function DescriptionsRow({
             type="button"
             className={wayInClass}
             aria-haspopup="dialog"
-            aria-label={openLong.name}
             onClick={(e) => {
               e.stopPropagation();
               openLong.onClick();
@@ -138,6 +137,7 @@ export function DescriptionsRow({
             <span className={stateClass} role="status">
               {state}
             </span>
+            <span className="sr-only">{`, ${openLong.name}`}</span>
           </button>
         ) : (
           <div className="min-w-0 flex-1">
@@ -331,13 +331,13 @@ export function RulebookRow({ target }: { target: EditTarget }) {
             href={openBook.href}
             target="_blank"
             rel="noreferrer"
-            aria-label={openBook.name}
             onClick={(e) => e.stopPropagation()}
           >
             <span className={labelClass}>Rulebook</span>
             <span className={stateClass} role="status">
               {state}
             </span>
+            <span className="sr-only">{`, ${openBook.name}`}</span>
           </a>
         ) : (
           <div className="min-w-0 flex-1">
@@ -477,7 +477,6 @@ export function AwardsRow({
           type="button"
           className="min-w-0 flex-1 cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-default"
           aria-haspopup="dialog"
-          aria-label={`Open the awards for ${target.name}`}
           disabled={generating || !matched}
           onClick={(e) => {
             e.stopPropagation();
@@ -488,6 +487,7 @@ export function AwardsRow({
           <span className={stateClass} role="status">
             {state}
           </span>
+          <span className="sr-only">{`, Open the awards for ${target.name}`}</span>
         </button>
         {generating ? (
           <button
@@ -575,7 +575,6 @@ export function ToolIdeasRow({ target }: { target: EditTarget }) {
         type="button"
         className={`${rowClass} ${openRowClass}`}
         aria-haspopup="dialog"
-        aria-label={`Open the tool ideas for ${target.name}`}
         onClick={() => setOpen(true)}
       >
         {wrenchIcon}
@@ -584,6 +583,7 @@ export function ToolIdeasRow({ target }: { target: EditTarget }) {
           <span className={stateClass} role="status">
             {state}
           </span>
+          <span className="sr-only">{`, Open the tool ideas for ${target.name}`}</span>
         </span>
       </button>
       {open && (

@@ -83,7 +83,7 @@ describe('SheetFrame', () => {
       </SheetFrame>,
     );
     let d = screen.getByRole('dialog');
-    expect(d.querySelector('h3')).toBeNull();
+    expect(d.querySelector('h2')).toBeNull();
     expect(screen.queryByRole('button', { name: /^Close/ })).toBeNull();
     expect(d.querySelector('.border-t')).toBeNull();
     a.unmount();
@@ -93,7 +93,7 @@ describe('SheetFrame', () => {
       </SheetFrame>,
     );
     d = screen.getByRole('dialog');
-    expect(d.querySelector('h3')).toHaveTextContent('T');
+    expect(d.querySelector('h2')).toHaveTextContent('T');
     expect(screen.getByRole('button', { name: 'Close T' })).toBeInTheDocument();
     expect(d.querySelector('.border-t')).toContainElement(screen.getByRole('button', { name: 'Go' }));
   });

@@ -48,7 +48,7 @@ describe('the campaign sheet', () => {
     const win = screen.getByRole('region', { name: 'Win or lose' });
     fireEvent.click(within(win).getByRole('button', { name: 'Win or lose' }));
     expect(within(win).getByText('You win if every player goes down the stairs')).toBeVisible();
-    expect(within(win).getByRole('link', { name: 'Rulebook, page 2' })).toBeInTheDocument();
+    expect(within(win).getByRole('link', { name: 'Rulebook, p.2' })).toBeInTheDocument();
   });
 
   it('names the party and sets the difficulty and the crawlers in one sheet, and keeps them', () => {

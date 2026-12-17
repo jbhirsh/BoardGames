@@ -12,11 +12,11 @@ const setup = (picked: string[], expansion = false) => {
 describe('the Kingdom cards pop-up', () => {
   it('counts the chosen cards beside the close button, and lists them alone on a tap', () => {
     const { dialog } = setup(['Cellar', 'Village']);
-    const count = within(dialog).getByRole('button', { name: 'Show only chosen cards' });
+    const count = within(dialog).getByRole('button', { name: /Show only chosen cards/ });
     expect(count).toHaveTextContent('2 of 10');
     expect(count).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(count);
-    const back = within(dialog).getByRole('button', { name: 'Show only chosen cards' });
+    const back = within(dialog).getByRole('button', { name: /Show only chosen cards/ });
     expect(back).toHaveAttribute('aria-pressed', 'true');
     expect(within(within(dialog).getByRole('group', { name: 'Cards' })).getAllByRole('button')).toHaveLength(2);
     fireEvent.click(back);
@@ -27,7 +27,11 @@ describe('the Kingdom cards pop-up', () => {
 
   it('draws the filter icon, and says the count aloud', () => {
     const { dialog } = setup(['Cellar']);
-    expect(within(dialog).getByRole('button', { name: 'Show only chosen cards' }).querySelector('svg')).not.toBeNull();
+    expect(
+      within(dialog)
+        .getByRole('button', { name: /Show only chosen cards/ })
+        .querySelector('svg'),
+    ).not.toBeNull();
     expect(within(dialog).getByRole('status')).toHaveTextContent('1 of 10 chosen');
   });
 

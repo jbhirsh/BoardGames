@@ -147,7 +147,7 @@ describe('the sub-pages without the collection', () => {
   it('runs a score pad with no answer: its header grey while loading, named from the pad if none comes', () => {
     const { unmount } = page(LOADING, '/score/7-wonders');
     expect(screen.getByRole('status')).toHaveTextContent('Loading…');
-    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1, name: 'Score Calculator' })).not.toBeInTheDocument();
     expect(screen.getAllByRole('textbox').length).toBeGreaterThan(0);
     unmount();
 

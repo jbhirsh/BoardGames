@@ -50,10 +50,10 @@ export function HomePage() {
             {!isPhone && <ActiveTags />}
           </div>
           {isPhone && <ActiveTags />}
-          <main className="mx-auto w-full max-w-340 flex-1 px-gutter pt-3.5 pb-12 sm:pt-7">
+          <div className="mx-auto w-full max-w-340 flex-1 px-gutter pt-3.5 pb-12 sm:pt-7">
             <GameCollection hidden={collection !== 'own'} />
             <Wishlist hidden={collection !== 'want'} />
-          </main>
+          </div>
           {/* Last, so its sticky bottom holds it on screen down the page. */}
           {isPhone && <PhoneNav />}
         </div>
@@ -77,7 +77,10 @@ export default function App() {
       <FilterProvider>
         <InstantRouteScroll />
         <ScrollRestoration />
-        <Outlet />
+        {/* The page's one main landmark, which takes no box of its own: each page lays itself out. */}
+        <main className="contents">
+          <Outlet />
+        </main>
         <Analytics beforeSend={(event) => ({ ...event, url: withoutToken(event.url) })} />
       </FilterProvider>
     </GamesProvider>

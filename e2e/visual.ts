@@ -182,6 +182,8 @@ export async function prepare(page: Page, theme: Theme): Promise<void> {
  * never scrolls to) and the fonts in. The projects' reduced motion holds the hero's row still.
  */
 export async function shoot(page: Page, name: string, fullPage = false): Promise<void> {
+  // A page still on its loading header (PageHeader's sr-only status) is no screen to shoot, unless the state is the loading one.
+  if (!name.includes('-loading')) await expect(page.getByRole('status').filter({ hasText: 'Loading…' })).toHaveCount(0);
   await settle(page);
   // Two shots in a row must match before one counts; a slow engine needs
   // longer than the default 5 s to get there.
@@ -526,6 +528,8 @@ const pollPage = (poll: unknown, extra?: (page: Page) => Promise<void>) => async
   await stubOperation(page, 'Poll', () => poll);
   await extra?.(page);
   await page.goto('/poll/0123456789abcdef');
+  // The loading header is a heading too (sr-only), so a heading alone says nothing about the poll having arrived.
+  await expect(page.getByText('Loading…')).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 };
 
@@ -1052,7 +1056,7 @@ group('GAMES_STATES', [
     open: async (page) => {
       await gamesNeverAnswer(page);
       await page.goto('/rules/catan');
-      await expect(page.getByRole('banner')).toHaveAttribute('aria-busy', 'true');
+      await expect(page.getByTestId('page-header')).toHaveAttribute('aria-busy', 'true');
     },
   },
   {
@@ -1069,7 +1073,7 @@ group('GAMES_STATES', [
     open: async (page) => {
       await gamesNeverAnswer(page);
       await page.goto('/score/7-wonders');
-      await expect(page.getByRole('banner')).toHaveAttribute('aria-busy', 'true');
+      await expect(page.getByTestId('page-header')).toHaveAttribute('aria-busy', 'true');
       await expect(page.getByRole('textbox').first()).toBeVisible();
     },
   },
@@ -1078,7 +1082,7 @@ group('GAMES_STATES', [
     open: async (page) => {
       await gamesNeverAnswer(page);
       await page.goto('/word-checker');
-      await expect(page.getByRole('banner')).toHaveAttribute('aria-busy', 'true');
+      await expect(page.getByTestId('page-header')).toHaveAttribute('aria-busy', 'true');
       await expect(page.getByPlaceholder('Enter a word...')).toBeVisible();
     },
   },
@@ -1467,7 +1471,7 @@ group('MORE', [
     name: 'wishlist-votes',
     open: async (page) => {
       await page.goto('/?c=want');
-      const heart = page.getByRole('button', { name: 'Vote for Splendor (3 votes)' });
+      const heart = page.getByRole('button', { name: /Vote for Splendor.*3 votes/ });
       await expect(heart).toBeEnabled();
       await heart.scrollIntoViewIfNeeded();
     },
@@ -1623,7 +1627,7 @@ group('MORE', [
     open: async (page) => {
       await openLoveLetter(page, ['Set Ana to 1 token']);
       await page.getByRole('button', { name: 'Scoring Rules' }).click();
-      await expect(page.getByRole('link', { name: 'Rulebook, page 6' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Rulebook, p.6' })).toBeVisible();
     },
   },
   {
@@ -1653,7 +1657,7 @@ group('MORE', [
     open: async (page) => {
       await openAnalyzeMe(page, ['Ana: Play']);
       await page.getByRole('button', { name: 'Scoring Rules' }).click();
-      await expect(page.getByRole('link', { name: 'Rulebook, page 4' }).first()).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Rulebook, p.4' }).first()).toBeVisible();
     },
   },
   {
@@ -1716,7 +1720,7 @@ group('MORE', [
     open: async (page) => {
       await playTaboo(page, false);
       await page.getByRole('button', { name: 'Scoring Rules' }).click();
-      await expect(page.getByRole('link', { name: 'Rulebook, page 2' }).first()).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Rulebook, p.2' }).first()).toBeVisible();
     },
   },
   {

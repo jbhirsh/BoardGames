@@ -107,9 +107,9 @@ export default function ToolIdeas({ gameId, name, note, onCount }: Props) {
 
   return (
     <section className={ideasClass} aria-label="Ideas for tools">
-      <h4 ref={headRef} className={ideasHeadClass} tabIndex={-1}>
+      <h3 ref={headRef} className={ideasHeadClass} tabIndex={-1}>
         Ideas for tools
-      </h4>
+      </h3>
       {ideas === null && <p className={ideasIntroClass}>Loading…</p>}
       {ideas !== null && ideas.length === 0 && !error && <p className={ideasIntroClass}>{nothing(note)}</p>}
       {error && <Notice tone="error">{error}</Notice>}
@@ -119,7 +119,7 @@ export default function ToolIdeas({ gameId, name, note, onCount }: Props) {
             <li key={idea.id} className={ideaCardClass}>
               <details open={i === 0}>
                 <summary className={ideaRowClass}>
-                  <h5 className={ideaNameClass}>{idea.name}</h5>
+                  <h4 className={ideaNameClass}>{idea.name}</h4>
                   <span className={ideaTextClass}>{idea.does}</span>
                 </summary>
                 <div className={ideaBodyClass}>

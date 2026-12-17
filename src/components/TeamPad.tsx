@@ -99,7 +99,7 @@ export default function TeamPad({
     return (
       <>
         <PlayersSetup
-          label="Setup"
+          label={preview ? undefined : 'Setup'}
           names={setup.names}
           placeholder={(i) => `${base} ${i + 1}`}
           onRename={(i, name) => patch({ names: i ? [setup.names[0], name] : [name, setup.names[1]] })}
@@ -218,9 +218,9 @@ export default function TeamPad({
         <section className={`${panelClass} flex flex-col gap-3`} aria-label="Turn">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <h3 className={`text-[16px] font-semibold ${TEAM_TEXT[side]}`}>
+              <h2 className={`text-[16px] font-semibold ${TEAM_TEXT[side]}`}>
                 <span className="min-w-0 wrap-anywhere">{shown[side]}</span>
-              </h3>
+              </h2>
               <p className="text-[12px] text-text3">
                 {standing.round > view.turns ? 'Tie-break round' : `Round ${standing.round} of ${standing.rounds}`}
               </p>
@@ -233,9 +233,6 @@ export default function TeamPad({
               <button
                 type="button"
                 className={`${pillPartClass} min-w-0 flex-1 gap-1.5 after:inset-x-0`}
-                aria-label={
-                  running ? 'Pause' : done ? 'Reset the timer' : idle ? 'Start the timer' : 'Resume the timer'
-                }
                 onClick={() => {
                   if (!preview) unlockSound();
                   if (running) timer.pause();
@@ -244,6 +241,9 @@ export default function TeamPad({
                 }}
               >
                 {done ? <ResetIcon /> : running ? <PauseIcon thin /> : <PlayIcon thin />}
+                <span className="sr-only">
+                  {running ? 'Pause' : done ? 'Reset the timer' : idle ? 'Start the timer' : 'Resume the timer'},
+                </span>{' '}
                 <span>{time}</span>
               </button>
               {!idle && !done && (

@@ -36,9 +36,9 @@ export default function ConfirmDeleteDialog({ name, busy, onDelete, onKeep }: Pr
         className="relative flex w-full max-w-80 flex-col gap-4 rounded-panel border border-border bg-surface p-5 shadow-(--shadow-dialog)"
       >
         <div className="flex flex-col gap-1.5">
-          <h3 id={titleId} className="text-[16px] font-bold text-dark">
+          <h2 id={titleId} className="text-[16px] font-bold text-dark">
             Delete {name}?
-          </h3>
+          </h2>
           <p id={bodyId} className="text-[14px] text-text2">
             Its rulebook, box art and write-up go with it. This can&apos;t be undone.
           </p>

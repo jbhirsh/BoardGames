@@ -125,7 +125,6 @@ export default function BggLinkSheet({ name, current, onPick, onClose }: Props) 
                 type="button"
                 aria-current={m.bggId === current ? 'true' : undefined}
                 className={`flex min-h-14 w-full cursor-pointer items-center gap-3 px-3 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue can-hover:hover:bg-bg2 ${m.bggId === current ? 'bg-blue-bg' : ''}`}
-                aria-label={`Use ${m.name}${m.year === undefined ? '' : ` (${m.year})`}, BGG ${m.bggId}`}
                 onClick={() => onPick(m)}
               >
                 {m.img ? (
@@ -134,10 +133,12 @@ export default function BggLinkSheet({ name, current, onPick, onClose }: Props) 
                   <span className="size-10 flex-none rounded-control bg-bg2" aria-hidden="true" />
                 )}
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[14px] font-semibold text-dark">{m.name}</span>
+                  <span className="sr-only">Use</span>{' '}
+                  <span className="block truncate text-[14px] font-semibold text-dark">{m.name}</span>{' '}
                   <span className="block truncate text-[12px] text-text2">
                     {[m.year, `${m.min === m.max ? m.min : `${m.min}–${m.max}`} players`].filter(Boolean).join(' · ')}
-                  </span>
+                  </span>{' '}
+                  <span className="sr-only">{`BGG ${m.bggId}`}</span>
                 </span>
                 {m.bggId === current && (
                   <svg

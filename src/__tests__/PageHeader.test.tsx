@@ -32,7 +32,7 @@ describe('PageHeader', () => {
         <button type="button">Vote</button>
       </PageHeader>,
     );
-    const header = screen.getByRole('banner');
+    const header = document.querySelector('header') as HTMLElement;
     const row = header.querySelector('.rules-title-row')!;
     expect(row).toHaveClass('flex-col', 'items-center', 'text-center');
     expect(screen.getByAltText('Catan box art')).toHaveClass('size-40');
@@ -42,12 +42,14 @@ describe('PageHeader', () => {
 
   it('keeps the art beside the title when not stacked', () => {
     renderRouted(<PageHeader title="Score Calculator" desc="Catan" art={CATAN} />);
-    expect(screen.getByRole('banner').querySelector('.rules-title-row')).not.toHaveClass('flex-col');
+    expect((document.querySelector('header') as HTMLElement).querySelector('.rules-title-row')).not.toHaveClass(
+      'flex-col',
+    );
   });
 
   it("shows the game's box art, the page's heading and the line under it, leaving Back to the frame", () => {
     renderRouted(<PageHeader title="Score Calculator" desc="Catan" art={CATAN} />);
-    const header = screen.getByRole('banner');
+    const header = document.querySelector('header') as HTMLElement;
     // PageFrame draws Back, outside the page's loading boundary.
     expect(screen.queryByRole('link')).toBeNull();
     expect(header).not.toHaveAttribute('aria-busy');
@@ -64,29 +66,31 @@ describe('PageHeader', () => {
         <button type="button">Ask</button>
       </PageHeader>,
     );
-    const row = screen.getByRole('banner').querySelector('.rules-title-row')!;
+    const row = (document.querySelector('header') as HTMLElement).querySelector('.rules-title-row')!;
     expect(row.lastElementChild).toBe(screen.getByRole('button', { name: 'Ask' }));
   });
 
   it('leaves out the box art when the page has none', () => {
     renderRouted(<PageHeader title="Owner sign-in" desc="Owner only" />);
-    expect(screen.getByRole('banner').querySelector('.rules-box-art')).toBeNull();
+    expect((document.querySelector('header') as HTMLElement).querySelector('.rules-box-art')).toBeNull();
   });
 
   it('while loading, draws the same header in grey bars, hidden from screen readers', () => {
     renderRouted(<PageHeader title="Score Calculator" desc="Catan" art={CATAN} />);
-    const loaded = shape(screen.getByRole('banner'));
+    const loaded = shape(document.querySelector('header') as HTMLElement);
     cleanup();
 
     renderRouted(<PageHeader title="Score Calculator" desc="Catan" art loading />);
-    const header = screen.getByRole('banner');
+    const header = document.querySelector('header') as HTMLElement;
     expect(shape(header)).toEqual(loaded);
     expect([...header.querySelectorAll('.skeleton-text')].map((bar) => bar.textContent)).toEqual([
       'Score Calculator',
       'Catan',
     ]);
     expect(header.querySelector('.rules-title-row')).toHaveAttribute('aria-hidden', 'true');
-    expect(screen.queryByRole('heading')).toBeNull();
+    // Its one heading is the page's, unseen, so the page never has none while it loads.
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Loading…');
+    expect(header.querySelector('.rules-title-row')?.querySelector('h1')).toBeNull();
     expect(screen.queryByRole('img')).toBeNull();
     expect(screen.getByRole('status')).toHaveTextContent('Loading…');
     expect(header).toHaveAttribute('aria-busy', 'true');
@@ -94,12 +98,12 @@ describe('PageHeader', () => {
 
   it("while loading, holds the art's place with a grey box even when given the game", () => {
     renderRouted(<PageHeader title="Catan" desc="Rules" art={CATAN} loading />);
-    expect(screen.getByRole('banner').querySelector('div.rules-box-art')).not.toBeNull();
+    expect((document.querySelector('header') as HTMLElement).querySelector('div.rules-box-art')).not.toBeNull();
     expect(screen.queryByRole('img')).toBeNull();
   });
   it('is as wide as the page by default, and keeps its title row narrow when asked', () => {
     renderRouted(<PageHeader title="Poll" desc="Closed" art={false} />);
-    const row = () => screen.getByRole('banner').querySelector('.rules-title-row')!;
+    const row = () => (document.querySelector('header') as HTMLElement).querySelector('.rules-title-row')!;
     expect(row()).not.toHaveClass('mx-auto', 'max-w-110');
     cleanup();
     renderRouted(<PageHeader title="Poll" desc="Closed" art={false} narrow />);

@@ -183,9 +183,9 @@ export default function TableRowCells({
         {arriving === undefined ? (
           play
         ) : (
-          <span className="relative inline-flex">
+          <span className="inline-flex items-center gap-2">
+            <ArrivingPill name={name} arriving={arriving} />
             {play}
-            <ArrivingPill corner={!!play} name={name} arriving={arriving} />
           </span>
         )}
       </td>

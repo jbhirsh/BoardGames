@@ -118,7 +118,8 @@ describe('the popover panel', () => {
     expect(group).toBe(panel());
     expect(container.contains(group)).toBe(false);
     expect(group.parentElement).toHaveAttribute('role', 'presentation');
-    expect(group.parentElement!.parentElement).toBe(document.body);
+    expect(group.parentElement!.parentElement!.tagName).toBe('ASIDE');
+    expect(group.parentElement!.parentElement!.parentElement).toBe(document.body);
     expect(button()).toHaveAttribute('aria-controls', group.id);
     expect(group.id).not.toBe('');
     expect(group).toHaveAttribute('aria-labelledby', `${group.id}-title`);

@@ -332,8 +332,8 @@ describe('the setup card on the rules page', () => {
   it('opens a line’s rulebook at its page with the rulebook’s words to mark, as a citation does', () => {
     const router = renderRules('/rules/catan?p=5');
     fireEvent.click(setupButton());
-    const chip = within(card()).getByRole('link', { name: '5–6 Player Extension, page 3' });
-    expect(chip).toHaveTextContent('5–6 p.3');
+    const chip = within(card()).getByRole('link', { name: '5–6 Player Extension, 5–6 p.3' });
+    expect(chip).toHaveTextContent('5–6 Player Extension, 5–6 p.3');
     expect(chip).toHaveAttribute('href', expect.stringMatching(/5-6-player-extension\.pdf#page=3$/));
     fireEvent.click(chip);
     expect(router.state.location.pathname).toBe('/rules/catan/5-6-player-extension');
@@ -351,21 +351,21 @@ describe('the setup card on the rules page', () => {
   it('names a line of the game’s own rulebook by its page alone', () => {
     renderRules('/rules/catan?p=4');
     fireEvent.click(setupButton());
-    const chip = within(card()).getAllByRole('link', { name: 'Base game, page 3' })[0];
-    expect(chip).toHaveTextContent(/^p\.3$/);
+    const chip = within(card()).getAllByRole('link', { name: 'Base game, p.3' })[0];
+    expect(chip).toHaveTextContent(/^Base game, p\.3$/);
   });
 
   it('leaves a click meant for a new tab to the browser', () => {
     const router = renderRules('/rules/catan?p=4');
     fireEvent.click(setupButton());
-    fireEvent.click(within(card()).getAllByRole('link', { name: 'Base game, page 3' })[0], { ctrlKey: true });
+    fireEvent.click(within(card()).getAllByRole('link', { name: 'Base game, p.3' })[0], { ctrlKey: true });
     expect(router.state.location.pathname).toBe('/rules/catan');
   });
 
   it('leaves any button but the main one, and any modifier, to the browser, and takes the main one itself', () => {
     const router = renderRules('/rules/catan?p=4');
     fireEvent.click(setupButton());
-    const chip = within(card()).getAllByRole('link', { name: 'Base game, page 3' })[0];
+    const chip = within(card()).getAllByRole('link', { name: 'Base game, p.3' })[0];
     for (const init of [{ button: 1 }, { button: 2 }, { metaKey: true }, { shiftKey: true }, { altKey: true }]) {
       expect(fireEvent.click(chip, init)).toBe(true);
       expect(router.state.location.search).toBe('?p=4');
@@ -380,7 +380,7 @@ describe('the setup card on the rules page', () => {
     reader.fails = true;
     const router = renderRules('/rules/catan?p=4');
     fireEvent.click(setupButton());
-    const chip = (await within(card()).findAllByRole('link', { name: 'Base game, page 3' }))[0];
+    const chip = (await within(card()).findAllByRole('link', { name: /^Base game, page 3: PDF/ }))[0];
     await vi.waitFor(() => expect(chip).toHaveTextContent('PDF ↗'));
     expect(chip).toHaveAttribute('target', '_blank');
     expect(chip).toHaveAttribute('href', expect.stringMatching(/catan\.pdf#page=3$/));
@@ -437,7 +437,7 @@ describe('the Kingdom cards step on the Dominion setup card', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(choose());
-    expect(within(sheet).getByRole('button', { name: 'Show only chosen cards' })).toHaveTextContent('1 of 10');
+    expect(within(sheet).getByRole('button', { name: /Show only chosen cards/ })).toHaveTextContent('1 of 10');
   });
 
   it('ticks the Kingdom step on Done once ten cards are chosen, and not before', () => {
@@ -511,7 +511,7 @@ describe('the Kingdom cards step on the Dominion setup card', () => {
     // The Intrigue step, not the base game's, takes the button, and counts Intrigue's cards too.
     fireEvent.click(choose());
     const sheet = screen.getByRole('dialog', { name: 'Kingdom cards' });
-    expect(within(sheet).getByRole('button', { name: 'Show only chosen cards' })).toHaveTextContent('2 of 10');
+    expect(within(sheet).getByRole('button', { name: /Show only chosen cards/ })).toHaveTextContent('2 of 10');
     expect(within(sheet).getByRole('group', { name: 'Sets' })).toBeInTheDocument();
     expect(within(sheet).getByRole('group', { name: 'Cards' }).querySelectorAll('button')).toHaveLength(52);
   });
@@ -523,7 +523,7 @@ describe('the Kingdom cards step on the Dominion setup card', () => {
     experienced();
     fireEvent.click(choose());
     const sheet = screen.getByRole('dialog', { name: 'Kingdom cards' });
-    expect(within(sheet).getByRole('button', { name: 'Show only chosen cards' })).toHaveTextContent('1 of 10');
+    expect(within(sheet).getByRole('button', { name: /Show only chosen cards/ })).toHaveTextContent('1 of 10');
   });
 
   it("shows the base game's cards alone on the Dominion card", () => {
@@ -545,7 +545,7 @@ describe('the Kingdom cards step on the Dominion setup card', () => {
     expect(window.localStorage.getItem('gameroom:score:dominion:deal')).toBe(JSON.stringify(FIRST_GAME));
     // The pop-up opens on them, so the table sees what was filled in.
     const sheet = screen.getByRole('dialog', { name: 'Kingdom cards' });
-    expect(within(sheet).getByRole('button', { name: 'Show only chosen cards' })).toHaveTextContent('10 of 10');
+    expect(within(sheet).getByRole('button', { name: /Show only chosen cards/ })).toHaveTextContent('10 of 10');
     fireEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
     experienced();
     expect(within(card()).queryByRole('checkbox', { name: /^For a first game/ })).toBeNull();

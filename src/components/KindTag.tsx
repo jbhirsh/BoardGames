@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
  * game's page. One look, so the places that show it can't drift apart.
  */
 export default function KindTag({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <span className={`shrink-0 text-[12px] font-bold text-gold uppercase ${className}`}>{children}</span>;
+  return <span className={`shrink-0 text-[12px] font-bold text-gold-text uppercase ${className}`}>{children}</span>;
 }
 
 /**

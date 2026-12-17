@@ -106,7 +106,7 @@ describe('CalculatorPreview', () => {
     expect(screen.queryByRole('region', { name: 'Scoring rules' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Start' }));
     expect(screen.queryByRole('region', { name: 'Scoring rules' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Start the timer' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Start the timer/ }));
     fireEvent.click(screen.getByRole('button', { name: /^End turn/ }));
     expect(sounds.unlockSound).not.toHaveBeenCalled();
     expect(sounds.playEnd).not.toHaveBeenCalled();

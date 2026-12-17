@@ -607,7 +607,7 @@ describe('EditGameSheet, what it sends and shows', () => {
     stubGraphql(stubs);
     const row = (place: EditTarget['place']) =>
       within(renderSheet({ ...fromWishlist(item), place }).sheet).queryByRole('button', {
-        name: /^Open the tool ideas for /,
+        name: /Open the tool ideas for /,
       });
     expect(row('wanted')).toBeNull();
     cleanup();

@@ -51,7 +51,7 @@ describe('WriteUpSheet', () => {
   it('opens as the text the card will show, its flagged words marked, with Publish and no Discard', () => {
     renderSheet({}, { edit: false });
     expect(within(sheet()).getByRole('heading', { name: 'Write-up: Suspicion' })).toHaveTextContent('Long description');
-    expect(within(sheet()).getByRole('heading', { level: 4, name: 'How It Plays' })).toBeInTheDocument();
+    expect(within(sheet()).getByRole('heading', { level: 3, name: 'How It Plays' })).toBeInTheDocument();
     expect(within(sheet()).getByRole('status')).toHaveTextContent('2 words aren’t in the sources');
     expect(within(sheet()).queryByLabelText('Heading')).toBeNull();
     expect(button('Publish')).toBeEnabled();
@@ -345,10 +345,10 @@ describe('WriteUpSheet, the text as the card shows it', () => {
     const spy = stubGraphql({ ToolIdeas: () => ({ toolIdeas: [] }), ...handlers });
     const callbacks = { onPublished: vi.fn(), onRedrafted: vi.fn(), onDiscarded: vi.fn(), onClose: vi.fn() };
     render(<WriteUpSheet gameId="suspicion" name="Suspicion" draft={sections} {...props} {...callbacks} />);
-    return { spy, ...callbacks, body: within(sheet()).getByRole('heading', { level: 4 }).parentElement! };
+    return { spy, ...callbacks, body: within(sheet()).getByRole('heading', { level: 3 }).parentElement! };
   }
   const one = (body: string, unsourced: string[] = []): DraftSection[] => [{ heading: 'Rules', body, unsourced }];
-  const section = () => within(sheet()).getByRole('heading', { level: 4 }).parentElement as HTMLElement;
+  const section = () => within(sheet()).getByRole('heading', { level: 3 }).parentElement as HTMLElement;
 
   it('shows **bold** and *italic* words as such, and nothing that only looks like them', () => {
     read(one('A **bold move** and *quiet ones*, 2 x 3 and a **dangling'));

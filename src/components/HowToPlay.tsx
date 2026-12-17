@@ -77,7 +77,7 @@ export default function HowToPlay({
         if (mine.length === 0) return null;
         return (
           <section key={key} aria-label={title}>
-            <h3 className="px-4 pt-4 pb-1 text-[16px] font-semibold text-text">{title}</h3>
+            <h2 className="px-4 pt-4 pb-1 text-[16px] font-semibold text-text">{title}</h2>
             <ul>
               {mine.map((l, i) => {
                 const cites = citesIn(l);
