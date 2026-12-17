@@ -587,7 +587,9 @@ test('the pencil on a deck’s card opens the cards of the game it shows, not th
   const reading = nextOperation(page, 'GameCards');
   await page.getByRole('button', { name: 'Edit Euchre' }).click();
   expect(await reading).toEqual({ id: 'card-deck', part: 'euchre' });
-  await expect(page.getByRole('dialog')).toBeVisible();
+  // Straight to Euchre's own cards, not Card Deck's edit sheet.
+  await expect(page.getByRole('dialog', { name: 'Edit Euchre' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Edit game' })).toHaveCount(0);
 });
 
 test('on a grid card the owner’s pencil never covers the art pager’s arrows', async ({ page }) => {

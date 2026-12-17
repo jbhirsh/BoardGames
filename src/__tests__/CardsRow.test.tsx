@@ -75,6 +75,27 @@ const show = (cards: ReturnType<typeof card>[], more = {}) => {
   return spy;
 };
 
+describe('opening at the start', () => {
+  it('opens the review at once when there is a card to see, as a sub-game’s pencil does', async () => {
+    stubGraphql({ GameCards: () => ({ gameCards: [card('setup', 'draft', SETUP)] }) });
+    render(<CardsRow target={target} openAtStart />);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('stays on the row, with Generate, when nothing is drafted yet', async () => {
+    stubGraphql({ GameCards: () => ({ gameCards: [] }) });
+    render(<CardsRow target={target} openAtStart />);
+    expect(await screen.findByText('Not drafted')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('does not open the review by itself otherwise', async () => {
+    show([card('setup', 'draft', SETUP)]);
+    expect(await screen.findByRole('button', { name: 'Review' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
 describe('the row states', () => {
   it('says nothing is drafted and has Generate, which asks nothing of Claude until it is tapped', async () => {
     const spy = show([]);
