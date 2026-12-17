@@ -17,6 +17,7 @@ vi.mock('../components/CardPopup', () => ({
 }));
 const pagerSeen = vi.hoisted(() => ({ go: undefined as ((to: number) => void) | undefined }));
 vi.mock('../components/PopupPager', () => ({
+  VersionDots: () => null,
   default: ({ pager }: { pager: { go: (to: number) => void } }) => {
     pagerSeen.go = pager.go;
     return null;
