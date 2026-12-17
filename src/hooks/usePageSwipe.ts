@@ -7,7 +7,8 @@ const SWIPE_PX = 30;
  * A swipe or a mouse drag across a picture's box turns the page (`go` takes
  * the page to show): on a card, a line, a row and the pop-up alike. The box is
  * the parent of the element `marker` is on, so a control that already lives
- * inside it (ArtPager, PopupPager) brings the swipe with it. The drag's own
+ * inside it (ArtPager, PopupPager) brings the swipe with it; a pop-up marks its
+ * whole body `data-swipe-box`, so a swipe anywhere on it turns the page. The drag's own
  * click, which would open whatever the box opens, is dropped.
  */
 export function usePageSwipe(
@@ -17,7 +18,7 @@ export function usePageSwipe(
   go: (to: number) => void,
 ) {
   useEffect(() => {
-    const box = marker.current?.parentElement;
+    const box = marker.current?.closest<HTMLElement>('[data-swipe-box]') ?? marker.current?.parentElement;
     if (!box || pages < 2) return;
     let from: number | null = null;
     // A mouse drag across a picture would otherwise paint a text selection over the page.
@@ -43,6 +44,8 @@ export function usePageSwipe(
     };
     const start = (e: PointerEvent) => {
       if (e.button !== 0) return;
+      // A field's own drag (selecting text, a slider) is not a page turn.
+      if ((e.target as Element).closest('input, textarea, select')) return;
       from = e.clientX;
       document.addEventListener('selectstart', noSelect);
       window.addEventListener('pointerup', end);
