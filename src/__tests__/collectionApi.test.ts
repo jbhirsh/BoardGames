@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import seed from '../../test-fixtures/game-room.fixture.json';
 import type { CollectionGame } from '../../api/_db/collectionRules';
 import { eq } from 'drizzle-orm';
-import { ownerAwards, rulebooks } from '../../api/_db/schema';
+import { games, ownerAwards, rulebooks } from '../../api/_db/schema';
 import { listGames } from '../../api/_resolvers/games';
 import { artPath } from '../../api/_lib/blobFiles';
 import { testApi, type TestApi } from './helpers/api';
@@ -68,6 +68,14 @@ describe("the games query's collection", () => {
     const shelf = (await answer()).collection;
     expect(shelf.find((g) => g.id === 'azul')!.rulebooks[0].url).toBe(`${BASE}/site/rules/azul.pdf`);
     expect(shelf.find((g) => g.id === 'catan')!.rulebooks[0].url).toBe(`${BASE}/rules/catan.pdf`);
+  });
+
+  it('gives a blank time for an owned game with none, rather than failing the whole answer', async () => {
+    await importCollection(db.db, COLLECTION);
+    await db.db.update(games).set({ dur: null, minutes: 0 }).where(eq(games.id, 'azul'));
+    const shelf = (await answer()).collection;
+    expect(shelf.find((g) => g.id === 'azul')!.dur).toBe('');
+    expect(shelf.find((g) => g.id === 'catan')!.dur).not.toBe('');
   });
 
   it('names no file where no store is configured, or until a file has been indexed', async () => {

@@ -138,7 +138,8 @@ async function collection(
     players: g.players,
     minPlayers: g.minPlayers,
     maxPlayers: g.maxPlayers,
-    dur: g.dur,
+    // A game moved from the wishlist can have no time yet; the answer says blank, since one null here would fail the whole games query.
+    dur: g.dur ?? '',
     minutes: g.minutes,
     short: g.short,
     description: g.description,
