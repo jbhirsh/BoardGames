@@ -99,6 +99,12 @@ const title = () => screen.getByRole('heading', { name: /Quick Game|Other Game/ 
 const sizes = () => ['16', '14', '12'].filter((s) => title().classList.contains(`text-[${s}px]!`));
 
 describe('CollectionCard name fitting', () => {
+  it('never animates the name, so each fit measures the size it just set (reduced motion makes every property transition)', () => {
+    layout({ none: 50 });
+    card();
+    expect(title()).toHaveClass('transition-none');
+  });
+
   it('leaves a name that fits in two lines at its own size, to the half line', () => {
     layout({ none: 50 });
     card();

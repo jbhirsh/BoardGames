@@ -110,8 +110,12 @@ export const cardHeadClass =
 /** The box art in a card's corner, its edge tinting blue while the card lifts. */
 export const cornerArtClass =
   'card-corner-img size-(--corner-art) shrink-0 rounded-[14px] border border-border bg-art-matte object-contain shadow-(--shadow-sm) filter-(--art-dim) group-has-focus-visible/card:border-blue-tint/25 can-hover:group-hover/card:border-blue-tint/25';
-/** A card's name. */
-export const cardNameClass = 'card-name text-[16px] leading-[1.2] font-bold text-dark';
+/**
+ * A card's name. No transition: the card steps its size down to fit (CollectionCard), measuring right after each
+ * change, and under reduced motion (a global 0.01ms transition on every property) a measure sees the size from
+ * before the change, so the fit undid itself on every pass and the name flickered between sizes.
+ */
+export const cardNameClass = 'card-name text-[16px] leading-[1.2] font-bold text-dark transition-none';
 /** A card's players, time and difficulty. */
 export const cardMetaClass = 'my-auto flex flex-wrap gap-x-3 gap-y-1 min-[521px]:max-[700px]:gap-x-2';
 /** A card's tags, under its meta (pt-2 and the corner's clearance on a card; mb-3.5 in an open line). */
