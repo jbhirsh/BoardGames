@@ -171,6 +171,7 @@ export default function CardPopup({
         <div
           ref={scrollRef}
           data-sheet-scroll
+          data-swipe-box
           className="flex min-h-0 flex-1 scrollbar-none flex-col overflow-y-auto overscroll-contain [&::-webkit-scrollbar]:hidden"
         >
           <TintedHeader
