@@ -30,7 +30,7 @@ import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { writeUpRuleProblems } from '../_db/collectionRules.js';
 import { games, writeUpDrafts } from '../_db/schema.js';
 import { WRITE_UP_PLACES, saveDraft, sourceOf } from '../_db/writeUpStore.js';
-import type { DraftKind } from '../_lib/cardDraft.js';
+import type { AskBacks, DraftKind } from '../_lib/cardDraft.js';
 import { SLUG_RE } from '../_lib/slug.js';
 import { sectionsProblem, trimmed, type DraftReply, type Section, type WriteUpSource } from '../_lib/writeUp.js';
 import { draftFrom, DraftRefused } from '../_lib/writeUpRun.js';
@@ -43,6 +43,8 @@ export interface WriteUpDeps {
   draft: (source: WriteUpSource, timeoutMs: number) => Promise<DraftReply>;
   /** One request for a game's cards (api/_lib/cardDraft.ts), on a client the API builds, timing out after `timeoutMs`. */
   draftCards: (source: WriteUpSource, kinds: readonly DraftKind[], timeoutMs: number) => Promise<DraftReply>;
+  /** The pass that has Claude say what each card quote backs (api/_lib/cardBacks.ts), on a client the API builds; none, and no quote is held to it. */
+  draftBacks?: AskBacks;
   /** The clock, in ms: a draft's time, and the deadline its retry shares. */
   now?: () => number;
   /** Test seam for the time the model gets, its retry included. */

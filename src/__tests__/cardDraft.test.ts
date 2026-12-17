@@ -38,6 +38,7 @@ const BOOK = [
   'player with the most points wins. Scores never go below zero.',
   'A de-',
   'velopment card is worth 4 points.',
+  'A team turn lasts 60 seconds and the team to reach 25 points wins.',
 ].join('\n');
 const SRC: WriteUpSource = { name: 'Azul', players: '2–4', dur: '30 min', description: 'Tiles.', rulebooks: [BOOK] };
 
@@ -45,6 +46,7 @@ const at = (page: number, quote: string, book = 1) => ({ book, page, quote });
 const Q_SETUP = 'Each player takes a board and 5 tiles.';
 const Q_FIRST = 'The youngest player goes first, then play passes left.';
 const Q_COINS = 'You score 1 point for every 3 coins you keep and 2 points for each building you built.';
+const Q_TEAM = 'A team turn lasts 60 seconds and the team to reach 25 points wins.';
 const Q_END = 'The game ends when a player has 30 points; the player with the most points wins.';
 
 const SETUP = {
@@ -71,7 +73,7 @@ const CALC = {
   start: 0,
   negatives: false,
   categories: [],
-  source: at(2, 'Scores never go below zero'),
+  source: at(2, Q_END),
 };
 const HOWTO = {
   lines: [
@@ -444,7 +446,7 @@ describe('verifyCards: the calculator', () => {
       negatives: false,
       targetByCount: null,
       tokens: null,
-      source: at(2, 'Scores never go below zero'),
+      source: at(2, Q_END),
     });
   });
   it('drops a scoreboard whose source fails or is missing, or that leaves out what the rulebook decides', () => {
@@ -458,7 +460,7 @@ describe('verifyCards: the calculator', () => {
     }
   });
   it('stores teams with their source', () => {
-    expect(run({ type: 'teams', target: 25, turnSeconds: 60 }).cards.calculator).toEqual({
+    expect(run({ type: 'teams', target: 25, turnSeconds: 60, source: at(2, Q_TEAM) }).cards.calculator).toEqual({
       type: 'teams',
       target: 25,
       turnSeconds: 60,
@@ -480,7 +482,7 @@ describe('verifyCards: the calculator', () => {
       names: null,
       bands: null,
       twoPlayer: null,
-      source: at(2, 'Scores never go below zero'),
+      source: at(2, Q_TEAM),
     });
     expect(run({ type: 'teams', source: null }).missing).toEqual(['calculator']);
   });
@@ -639,7 +641,7 @@ describe('verifyCards: the How to play lines', () => {
   it('drops a line whose quote is not on its page, whose blue markup is not closed or whose text is not plain', () => {
     const out = run([
       line({ quote: 'Nothing like this is written on the page at all.' }),
-      line({ text: 'Reach **30 points.' }),
+      line({ text: 'Reach **30 points.', ...at(2, Q_END) }),
       line({ text: 'See https://example.com now.' }),
       line({}),
     ]);
