@@ -98,6 +98,14 @@ describe('EditGameSheet', () => {
     expect(within(sheet).queryByLabelText('Arrives')).not.toBeInTheDocument();
   });
 
+  it('shows a saved role-playing item as matched when the sheet opens, without a board-game id', () => {
+    stubGraphql(stubs);
+    const { sheet } = renderSheet(fromWishlist({ ...item, bgg: undefined, rpg: 118267 }));
+    expect(within(sheet).getByRole('button', { name: 'BoardGameGeek: matched (rpg item 118267)' })).toBeInTheDocument();
+    // Awards still need a board-game id.
+    expect(within(sheet).getByText('Match on BoardGameGeek first')).toBeInTheDocument();
+  });
+
   it('says a game is not matched yet when it has no BoardGameGeek entry', () => {
     stubGraphql(stubs);
     const { sheet } = renderSheet(fromWishlist({ ...item, bgg: undefined }));

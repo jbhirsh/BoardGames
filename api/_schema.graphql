@@ -398,6 +398,8 @@ type CollectionGame {
   art: Art
   "Null for a deck of cards, whose games carry their own."
   bggId: Int
+  "The BoardGameGeek item of a role-playing game, which has no `bggId`: it only marks the match."
+  rpgId: Int
   "The owner's researched difficulty, 1 (light) to 5 (heavy), for a game BoardGameGeek has no weight for; BGG's own, in `bgg`, wins. Null when BGG's covers it."
   weight: Float
   "Its card takes BoardGameGeek's summary in place of `short`, where BGG has one."
@@ -654,6 +656,8 @@ type WishlistGame {
   "Its box art in storage, once the indexing run has seen it; null before."
   art: Art
   bggId: Int
+  "As `CollectionGame.rpgId`."
+  rpgId: Int
   year: Int
   "The one line its card shows; null until the owner or a move sets it, when the card reads BoardGameGeek's summary or the description's first sentence."
   short: String

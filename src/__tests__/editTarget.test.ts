@@ -116,6 +116,13 @@ describe('fromWishlist', () => {
     expect(target.hasWriteUp).toBe(false);
   });
 
+  it('carries a role-playing item, from a wishlist game and from a game, and only when it has one', () => {
+    expect(fromWishlist(bareItem({ rpg: 118267 })).rpg).toBe(118267);
+    expect('rpg' in fromWishlist(bareItem())).toBe(false);
+    expect(fromGame(bareGame({ rpg: 118267 })).rpg).toBe(118267);
+    expect('rpg' in fromGame(bareGame())).toBe(false);
+  });
+
   it('keeps a bgg id, year or size of zero, and skips empty art and rules', () => {
     const target = fromWishlist(bareItem({ bgg: 0, year: 0, rulesBytes: 0, img: '', rules: '', detail: [] }));
     expect(target.bgg).toBe(0);

@@ -49,6 +49,7 @@ query Games {
         edge
       }
       bggId
+      rpgId
       year
       short
       detail {
@@ -104,6 +105,7 @@ query Games {
         edge
       }
       bggId
+      rpgId
       weight
       bggSummary
       detail {

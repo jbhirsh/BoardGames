@@ -46,6 +46,9 @@ describe('collectionGame', () => {
       keywords: [],
       detail: [],
     };
+    expect(collectionGame({ ...first, rpgId: 118267 }).rpg).toBe(118267);
+    expect('rpg' in collectionGame({ ...first, rpgId: null })).toBe(false);
+    expect('rpg' in collectionGame(first)).toBe(false);
     const game = collectionGame({ ...first, weight: 1.1, subgames: [{ ...sub, weight: 1.2 }, sub] });
     expect(game.weight).toBe(1.1);
     expect(game.subgames?.map((s) => s.weight)).toEqual([1.2, undefined]);

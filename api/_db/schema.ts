@@ -129,6 +129,8 @@ export const games = sqliteTable(
     /** The colour of the art's outer edge, `#rrggbb`, which a pop-up's cover band takes; set with the hash by the indexing run. */
     artEdge: text('art_edge'),
     bggId: integer('bgg_id'),
+    /** A role-playing game's BoardGameGeek item id: numbered apart from board games, so never in `bggId`. */
+    rpgId: integer('rpg_id'),
     year: integer('year'),
     /** When it was added on the site, in ms; none for a hand-written entry. */
     createdAt: integer('created_at'),

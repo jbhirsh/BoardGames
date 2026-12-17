@@ -195,8 +195,9 @@ export default function EditGameSheet({ target, onClose }: Props) {
   const rank = ORDER.indexOf(target.place);
   // What a game still needs before it can move on: the move's own checks, said before Save.
   const lacks = [max > 0 ? '' : 'players', mins > 0 ? '' : 'minutes', img || art ? '' : 'box art'].filter(Boolean);
-  // A role-playing item picked here keeps no board-game id, but it is a match all the same.
-  const match = bgg ?? (picked ? `rpg item ${picked.bggId}` : undefined);
+  // A role-playing item keeps no board-game id, but it is a match all the same, picked now or saved.
+  const rpgNow = picked ? (picked.rpg ? picked.bggId : undefined) : target.rpg;
+  const match = bgg ?? (rpgNow === undefined ? undefined : `rpg item ${rpgNow}`);
   const linked = match !== undefined;
   // Awards and Generate need a board-game id, which a role-playing item doesn't have.
   const matched = bgg !== undefined;

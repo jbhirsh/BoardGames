@@ -132,6 +132,8 @@ export interface Filterable {
    * (`npm run box-art`).
    */
   bgg?: number;
+  /** A role-playing game's BoardGameGeek item id: no `bgg`, so none of what that id brings; it only marks the match. */
+  rpg?: number;
   /**
    * How heavy it is to learn: BoardGameGeek's community weight, 1 (light)
    * to 5 (heavy), set from `bgg` by the games query, never typed in; shown

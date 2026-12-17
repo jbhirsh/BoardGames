@@ -953,6 +953,15 @@ describe('previewBggId', () => {
     });
     expect(lookupById).toHaveBeenCalledWith(118267, true);
     expect(edited.bggId).toBeNull();
+    // Its item id is kept apart, so the match shows again when the sheet reopens.
+    expect(edited.rpgId).toBe(118267);
+  });
+
+  it('forgets a role-playing item when a board game is picked afterward', async () => {
+    seed(db.db, { gameRows: [curated({ bggId: null, rpgId: 118267 })] });
+    const lookupById = vi.fn<(bggId: number, rpg?: boolean) => Promise<LookupResult>>(async () => found(WINGSPAN));
+    const edited = await editedRow(deps({ lookupById }), { id: 'seti', details: { bgg: '266192' } });
+    expect([edited.bggId, edited.rpgId]).toEqual([WINGSPAN.bggId, null]);
   });
 
   it("never reads the old board game's id for awards saved with a move to a role-playing game", async () => {

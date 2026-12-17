@@ -63,6 +63,8 @@ export interface AnsweredSubGame extends AnsweredTable {
 /** A collection game as the games query answers it. */
 export interface AnsweredGame extends AnsweredTable {
   id: string;
+  /** A role-playing game's BoardGameGeek item, matched with no board-game id. */
+  rpgId?: number | null;
   status: 'OWNED' | 'ARRIVING';
   arriving: string | null;
   group: GroupId;
@@ -135,6 +137,7 @@ function subGame(s: AnsweredSubGame, books: AnsweredRulebook[]): SubGame {
 export function collectionGame(g: AnsweredGame): Game {
   return {
     ...table(g),
+    ...(g.rpgId == null ? {} : { rpg: g.rpgId }),
     slug: g.id,
     desc: g.description,
     kw: g.keywords.filter((k): k is KeywordId => Object.hasOwn(KW, k)),

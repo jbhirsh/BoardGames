@@ -74,6 +74,8 @@ describe('toWishlistItem', () => {
   });
 
   it("falls back to the description's first sentence, and files a game with no section under friends", () => {
+    expect(toWishlistItem({ ...game, rpgId: 118267, source: 'OWNER', note: '' }, new Map()).rpg).toBe(118267);
+    expect('rpg' in toWishlistItem({ ...game, rpgId: null, source: 'OWNER', note: '' }, new Map())).toBe(false);
     const item = toWishlistItem({ ...game, section: null, bggId: null, source: 'OWNER', note: '' }, new Map());
     expect(item).toMatchObject({ short: 'Woodland war.', type: 'suggested', source: 'owner', awards: [] });
     expect(item.weight).toBeUndefined();
