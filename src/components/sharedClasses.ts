@@ -76,7 +76,7 @@ export const pillTapClass =
  * stand the same size side by side: the radius, border, padding and line
  * height. Text size is the caller's (11.5px on a card, 11px in a list row).
  */
-export const pillShapeClass = 'rounded-md border px-2 py-0.5 leading-4';
+export const pillShapeClass = 'rounded-md border px-2 py-0.75 leading-4';
 
 /** A header's players or time, beside its icon: plain text, as on a row (only keywords are tags). */
 export const headerFactClass = `cmeta inline-flex items-center gap-1 text-[12px] text-text2 [&_svg]:shrink-0`;

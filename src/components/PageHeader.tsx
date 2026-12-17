@@ -140,11 +140,12 @@ export default function PageHeader({
       style={gameHeader ? ({ '--art-col': `${artCol}px` } as CSSProperties) : undefined}
       className={`${tight ? pageHeaderTightClass : pageHeaderClass} ${loading ? '[&_.rules-box-art]:bg-bg3 [&_.rules-title-row]:animate-fallback-pulse' : ''}`}
       aria-busy={loading || undefined}
+      data-testid="page-header"
     >
       {loading && (
-        <p className="sr-only" role="status">
-          Loading…
-        </p>
+        <h1 className="sr-only">
+          <span role="status">Loading…</span>
+        </h1>
       )}
       {/* On a phone the art and the title share a line, the buttons wrapping
           under them, so the description isn't squeezed into a word a line. */}

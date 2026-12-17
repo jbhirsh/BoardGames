@@ -119,7 +119,7 @@ describe('DescriptionsRow', () => {
   it('shows a draft waiting as ready to review, and closes the review without losing it', async () => {
     stubGraphql({ WriteUpDraft: () => draftAnswer, ToolIdeas: () => ({ toolIdeas: [] }) });
     render(<DescriptionsRow target={target()} onPublished={vi.fn()} onShort={vi.fn()} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Open the long description for Azul' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Open the long description for Azul/ }));
     await screen.findByRole('dialog', { name: 'Write-up: Azul' });
     fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Write-up: Azul' })).not.toBeInTheDocument());
@@ -165,7 +165,7 @@ describe('DescriptionsRow', () => {
       ToolIdeas: () => ({ toolIdeas: [] }),
     });
     render(<DescriptionsRow target={target()} onPublished={onPublished} onShort={vi.fn()} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Open the long description for Azul' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Open the long description for Azul/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Publish' }));
     await waitFor(() => expect(onPublished).toHaveBeenCalled());
     expect(screen.getByRole('status')).toHaveTextContent('Written');
@@ -178,7 +178,7 @@ describe('DescriptionsRow', () => {
       ToolIdeas: () => ({ toolIdeas: [] }),
     });
     render(<DescriptionsRow target={target()} onPublished={vi.fn()} onShort={vi.fn()} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Open the long description for Azul' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Open the long description for Azul/ }));
     await clearDraft();
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Not written'));
   });
@@ -221,7 +221,7 @@ describe('DescriptionsRow, Generate', () => {
   it('opens the published long description when the row is tapped, and nothing when none is written', async () => {
     stubGraphql({ WriteUpDraft: () => ({ writeUpDraft: null }), ToolIdeas: () => ({ toolIdeas: [] }) });
     const { unmount } = render(<DescriptionsRow target={target()} onPublished={vi.fn()} onShort={vi.fn()} />);
-    expect(screen.queryByRole('button', { name: 'Open the long description for Azul' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Open the long description for Azul/ })).not.toBeInTheDocument();
     unmount();
     render(
       <DescriptionsRow
@@ -230,7 +230,7 @@ describe('DescriptionsRow, Generate', () => {
         onShort={vi.fn()}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Open the long description for Azul' }));
+    fireEvent.click(screen.getByRole('button', { name: /Open the long description for Azul/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Write-up: Azul' });
     // A published write-up is not a draft: there is nothing to discard.
     expect(within(sheet).queryByRole('button', { name: /Discard/ })).not.toBeInTheDocument();
@@ -249,12 +249,12 @@ describe('DescriptionsRow, Generate', () => {
         onShort={vi.fn()}
       />,
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Open the long description for Azul' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Open the long description for Azul/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Publish' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: 'Open the long description for Azul' }));
+    fireEvent.click(screen.getByRole('button', { name: /Open the long description for Azul/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Write-up: Azul' });
-    expect(within(sheet).getByRole('heading', { level: 4, name: 'The Idea' })).toBeInTheDocument();
+    expect(within(sheet).getByRole('heading', { level: 3, name: 'The Idea' })).toBeInTheDocument();
     expect(within(sheet).queryByText('Old')).not.toBeInTheDocument();
   });
 });
@@ -400,7 +400,7 @@ describe('RulebookRow', () => {
     stubGraphql({ FillInRun: () => ({ fillInRun: run('NONE') }) });
     render(<RulebookRow target={target({ rules: 'https://x/rules/azul.pdf', rulesBytes: 2097152 })} />);
     expect(screen.getByRole('status')).toHaveTextContent('On the site · 2.0 MB');
-    const view = screen.getByRole('link', { name: 'Open the rulebook for Azul' });
+    const view = screen.getByRole('link', { name: /Open the rulebook for Azul/ });
     expect(view).toHaveAttribute('href', 'https://x/rules/azul.pdf');
     expect(screen.queryByRole('button', { name: 'Find' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'View the rulebook for Azul' })).not.toBeInTheDocument();
@@ -439,14 +439,14 @@ describe('DescriptionsRow, reads and resets', () => {
       ToolIdeas: () => ({ toolIdeas: [] }),
     });
     const { unmount } = render(<DescriptionsRow target={target()} onPublished={vi.fn()} onShort={vi.fn()} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Open the long description for Azul' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Open the long description for Azul/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Publish' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     unmount();
     render(<DescriptionsRow target={target()} onPublished={vi.fn()} onShort={vi.fn()} />);
-    expect(await screen.findByRole('button', { name: 'Open the long description for Azul' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Open the long description for Azul/ })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Open the long description for Azul' }));
+    fireEvent.click(screen.getByRole('button', { name: /Open the long description for Azul/ }));
     await clearDraft();
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
@@ -716,7 +716,7 @@ describe('ToolIdeasRow', () => {
     stubGraphql({ ToolIdeas: () => ({ toolIdeas: [idea] }) });
     render(<ToolIdeasRow target={target()} />);
     expect(await screen.findByText('1 idea')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Open the tool ideas for Azul' }));
+    fireEvent.click(screen.getByRole('button', { name: /Open the tool ideas for Azul/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Ideas for tools' });
     expect(await within(sheet).findByText('Round tracker')).toBeInTheDocument();
   });
@@ -728,7 +728,7 @@ describe('ToolIdeasRow', () => {
     });
     render(<ToolIdeasRow target={target()} />);
     expect(await screen.findByText('2 ideas')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Open the tool ideas for Azul' }));
+    fireEvent.click(screen.getByRole('button', { name: /Open the tool ideas for Azul/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Dismiss: Round tracker' }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('1 idea'));
   });
@@ -742,7 +742,7 @@ describe('ToolIdeasRow', () => {
     await waitFor(() => expect(answer).not.toBeUndefined());
     answer({ toolIdeas: [idea] });
     expect(await screen.findByText('1 idea')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Open the tool ideas for Azul' }));
+    fireEvent.click(screen.getByRole('button', { name: /Open the tool ideas for Azul/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Close Ideas for tools' }));
     expect(screen.queryByRole('dialog', { name: 'Ideas for tools' })).toBeNull();
   });

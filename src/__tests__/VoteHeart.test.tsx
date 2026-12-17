@@ -9,7 +9,7 @@ describe('VoteHeart', () => {
     render(<VoteHeart {...base} />);
     const heart = screen.getByRole('button', { name: 'Vote for Splendor (0 votes)' });
     expect(heart).toHaveAttribute('aria-pressed', 'false');
-    expect(heart).toHaveTextContent(/^$/);
+    expect(heart.querySelector('[aria-hidden="true"]')).toHaveTextContent(/^$/);
   });
 
   it('draws the count inside the button, capped at 99, and names it in full', () => {
@@ -19,6 +19,20 @@ describe('VoteHeart', () => {
     expect(screen.getByRole('button', { name: 'Vote for Splendor (12 votes)' })).toHaveTextContent('12');
     rerender(<VoteHeart {...base} voteCount={150} />);
     expect(screen.getByRole('button', { name: 'Vote for Splendor (150 votes)' })).toHaveTextContent('99');
+  });
+
+  it('splits its name around the visible count for 1 to 99 votes, and names itself whole outside them', () => {
+    const { rerender } = render(<VoteHeart {...base} voteCount={0} />);
+    const parts = () => screen.getByRole('button').querySelectorAll('.sr-only').length;
+    expect(parts()).toBe(1);
+    for (const [count, expected] of [
+      [1, 2],
+      [99, 2],
+      [100, 1],
+    ] as const) {
+      rerender(<VoteHeart {...base} voteCount={count} />);
+      expect(parts()).toBe(expected);
+    }
   });
 
   it('reads as voted once this viewer has voted', () => {

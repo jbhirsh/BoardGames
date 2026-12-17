@@ -77,7 +77,7 @@ describe('the Awards row', () => {
     stubGraphql(stubs);
     const { sheet } = renderSheet();
     expect(within(sheet).getByText('2 wins · 1 nomination')).toBeInTheDocument();
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Open the awards for Catan' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: /Open the awards for Catan/ }));
     const dialog = awardsSheet();
     const yours = within(within(dialog).getByRole('region', { name: 'Yours' }));
     expect(yours.getByText('Games Magazine Hall of Fame')).toBeInTheDocument();
@@ -91,7 +91,7 @@ describe('the Awards row', () => {
   it('saves a removal and an added nomination only when Save is tapped, sending the whole own list', async () => {
     const spy = stubGraphql(stubs);
     const { sheet, onClose } = renderSheet();
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Open the awards for Catan' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: /Open the awards for Catan/ }));
     const dialog = awardsSheet();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove Games Magazine Hall of Fame 2006' }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add award' }));
@@ -119,7 +119,7 @@ describe('the Awards row', () => {
   it('refuses an empty name, a bad year and an award BoardGameGeek already lists, in words', () => {
     stubGraphql(stubs);
     const { sheet } = renderSheet();
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Open the awards for Catan' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: /Open the awards for Catan/ }));
     fireEvent.click(within(awardsSheet()).getByRole('button', { name: 'Add award' }));
     const add = screen.getByRole('dialog', { name: 'Add award' });
     fireEvent.click(within(add).getByRole('button', { name: 'Add' }));
@@ -189,6 +189,6 @@ describe('the Awards row', () => {
     const { sheet } = renderSheet(fromWishlist({ ...item, bgg: undefined }));
     expect(within(sheet).getByText('Match on BoardGameGeek first')).toBeInTheDocument();
     expect(within(sheet).getByRole('button', { name: 'Regenerate awards' })).toBeDisabled();
-    expect(within(sheet).getByRole('button', { name: 'Open the awards for Catan' })).toBeDisabled();
+    expect(within(sheet).getByRole('button', { name: /Open the awards for Catan/ })).toBeDisabled();
   });
 });

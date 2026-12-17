@@ -78,7 +78,7 @@ describe('BggLinkSheet', () => {
     // A game listed twice is one row.
     expect(rows).toHaveLength(2);
     expect(rows.filter((r) => r.getAttribute('aria-current') === 'true')).toHaveLength(1);
-    expect(rows.find((r) => r.getAttribute('aria-current') === 'true')).toHaveAccessibleName(/BGG 2$/);
+    expect(rows.find((r) => r.getAttribute('aria-current') === 'true')).toHaveAccessibleName(/BGG 2Current match$/);
     expect(operations(spy).filter((o) => o.operationName === 'PreviewGame')).toHaveLength(1);
   });
 
@@ -150,7 +150,7 @@ describe('BggLinkSheet', () => {
     });
     const { search, onClose } = open();
     search('Root');
-    expect(await screen.findByRole('button', { name: /^Use Root \(2018\)/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^Use Root 2018/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(onClose).toHaveBeenCalled();
   });
@@ -232,13 +232,13 @@ describe('BggLinkSheet', () => {
     const { search } = open();
     search('x');
     await screen.findByRole('list', { name: 'Games found' });
-    const names = screen.getAllByRole('button', { name: /^Use / }).map((b) => b.getAttribute('aria-label'));
+    const names = screen.getAllByRole('button', { name: /^Use / }).map((b) => b.textContent);
     expect(names).toEqual([
-      'Use Four (2020), BGG 4',
-      'Use Two (2010), BGG 2',
-      'Use Three (2010), BGG 3',
-      'Use Five, BGG 5',
-      'Use Six, BGG 6',
+      'Use Four 2020 · 2 players BGG 4',
+      'Use Two 2010 · 2 players BGG 2',
+      'Use Three 2010 · 2 players BGG 3',
+      'Use Five 2 players BGG 5',
+      'Use Six 2 players BGG 6',
     ]);
   });
 
@@ -289,11 +289,15 @@ describe('BggLinkSheet', () => {
       const { search } = open();
       search('x');
       await screen.findByRole('list', { name: 'Games found' });
-      const order = screen.getAllByRole('button', { name: /^Use / }).map((b) => b.getAttribute('aria-label'));
+      const order = screen.getAllByRole('button', { name: /^Use / }).map((b) => b.textContent);
       cleanup();
       return order;
     };
-    const newestFirst = ['Use G2020 (2020), BGG 2020', 'Use G2015 (2015), BGG 2015', 'Use G2010 (2010), BGG 2010'];
+    const newestFirst = [
+      'Use G2020 2020 · 2 players BGG 2020',
+      'Use G2015 2015 · 2 players BGG 2015',
+      'Use G2010 2010 · 2 players BGG 2010',
+    ];
     expect(await names([2010, 2015, 2020])).toEqual(newestFirst);
     expect(await names([2020, 2015, 2010])).toEqual(newestFirst);
     expect(await names([2015, 2010, 2020])).toEqual(newestFirst);

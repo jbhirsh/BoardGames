@@ -71,7 +71,7 @@ describe('StorageContext', () => {
       </StorageContext.Provider>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Start' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Start the timer' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Start the timer/ }));
     fireEvent.click(screen.getByRole('button', { name: /^End turn/ }));
     expect((JSON.parse(memory.get('gameroom:score:preview')!) as { log: unknown[] }).log).toHaveLength(1);
     expect(memory.get('gameroom:timer:preview')).not.toBeNull();

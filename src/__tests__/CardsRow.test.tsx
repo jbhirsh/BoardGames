@@ -145,7 +145,7 @@ describe('the row states', () => {
     // With some parts written the row says Review; the missing part is generated from its own row in the sheet.
     expect(await screen.findByRole('button', { name: 'Review' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Generate setup and score' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /^Review the cards/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Review the cards/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Generate Score Calculator' }));
     await waitFor(() => expect(operations(spy).some((o) => o.operationName === 'GenerateGameCards')).toBe(true));
@@ -284,7 +284,7 @@ describe('Generate and the review sheet', () => {
         <CardsRow target={target} />
       </GamesContext.Provider>,
     );
-    fireEvent.click(await screen.findByRole('button', { name: /^Review the cards/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Review the cards/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
     expect(reload).not.toHaveBeenCalled();
     fireEvent.click(within(sheet).getByRole('button', { name: 'Approve all' }));
@@ -299,7 +299,7 @@ describe('Generate and the review sheet', () => {
         generateGameCards: { cards: approved, kept: ['setup'], notStored: [], unsourced: [] },
       }),
     });
-    fireEvent.click(await screen.findByRole('button', { name: /^Review the cards/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Review the cards/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Generate Scoring Rules' }));
     await waitFor(() => expect(within(sheet).queryByText('Drafting…')).not.toBeInTheDocument());
@@ -309,7 +309,7 @@ describe('Generate and the review sheet', () => {
 
   it('discards a part and stays in the sheet, offering Generate for what is left', async () => {
     const spy = show([card('setup', 'draft', SETUP)], { DiscardGameCard: () => ({ discardGameCard: true }) });
-    fireEvent.click(await screen.findByRole('button', { name: /^Review the cards/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Review the cards/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Discard all' }));
     expect(await within(sheet).findByRole('button', { name: 'Generate Setup' })).toBeInTheDocument();
@@ -332,7 +332,7 @@ describe('Generate and the review sheet', () => {
       ],
       { DiscardGameCard: () => ({ discardGameCard: true }) },
     );
-    fireEvent.click(await screen.findByRole('button', { name: /^Review the cards/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Review the cards/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
     fireEvent.click(within(sheet).getByRole('button', { name: /^Setup/ }));
     fireEvent.click(within(sheet).getByRole('button', { name: 'Discard setup' }));
@@ -358,7 +358,7 @@ describe('Generate and the review sheet', () => {
     const spy = show([card('setup', 'approved', SETUP), card('scoring', 'draft', SCORING)], {
       DiscardGameCard: () => ({ discardGameCard: true }),
     });
-    fireEvent.click(await screen.findByRole('button', { name: /^Review the cards/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Review the cards/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Discard all' }));
     expect(await screen.findByRole('dialog', { name: 'Discard all the cards?' })).toBeInTheDocument();
@@ -367,7 +367,7 @@ describe('Generate and the review sheet', () => {
 
   it('gives each part’s own buttons a 44px tap area around a smaller control', async () => {
     show([card('setup', 'draft', SETUP)]);
-    fireEvent.click(await screen.findByRole('button', { name: /^Review the cards/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Review the cards/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
     fireEvent.click(within(sheet).getByRole('button', { name: /^Setup/ }));
     for (const name of ['Discard setup', 'Approve setup']) {
@@ -380,7 +380,7 @@ describe('Generate and the review sheet', () => {
 
   it('offers no Approve for a part the page could not read, only Discard', async () => {
     show([card('setup', 'draft', '{"counts":[2],"lines":[]}')]);
-    fireEvent.click(await screen.findByRole('button', { name: /^Review the cards/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Review the cards/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
     expect(within(sheet).getByText('Not written: unreadable, discard it')).toBeInTheDocument();
     expect(within(sheet).getByRole('button', { name: 'Approve all' })).toBeDisabled();
@@ -395,7 +395,7 @@ describe('Generate and the review sheet', () => {
     });
     // Azul's setup card is written in code; its Scoring Rules are not.
     render(<CardsRow target={{ ...target, id: 'azul', name: 'Azul' }} />);
-    fireEvent.click(await screen.findByRole('button', { name: /^Review the cards/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Review the cards/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
     fireEvent.click(within(sheet).getByRole('button', { name: /^Setup/ }));
     expect(within(sheet).getByText(/already has its Setup written in code/)).toBeInTheDocument();
@@ -409,7 +409,7 @@ describe('Generate and the review sheet', () => {
     show([card('setup', 'draft', SETUP)], {
       SaveGameCard: () => gqlError('A card is written in code for this game.', 'CODE_CARD'),
     });
-    fireEvent.click(await screen.findByRole('button', { name: /^Review the cards/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Review the cards/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Approve all' }));
     expect(await within(sheet).findByRole('alert')).toHaveTextContent('A card is written in code for this game.');
@@ -453,7 +453,7 @@ describe('a game with its cards in code', () => {
     const spy = stubGraphql({ GameCards: () => ({ gameCards: [] }) });
     render(<CardsRow target={{ ...target, id: 'azul' }} />);
     expect(await screen.findByText('Written in code')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Review the cards for Azul' }));
+    fireEvent.click(screen.getByRole('button', { name: /Review the cards for Azul/ }));
     expect(screen.getByRole('dialog', { name: 'Review cards for Azul' })).toBeInTheDocument();
     expect(operations(spy).map((o) => o.operationName)).toEqual(['GameCards']);
   });
@@ -522,10 +522,10 @@ describe('reading the cards', () => {
       },
     });
     render(<CardsRow target={{ ...target, id: 'azul' }} />);
-    expect(screen.queryByRole('button', { name: 'Review the cards for Azul' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Review the cards for Azul/ })).not.toBeInTheDocument();
     gate.resolve();
     await screen.findByText('Written in code');
-    fireEvent.click(screen.getByRole('button', { name: 'Review the cards for Azul' }));
+    fireEvent.click(screen.getByRole('button', { name: /Review the cards for Azul/ }));
     const sheet = screen.getByRole('dialog', { name: 'Review cards for Azul' });
     expect(within(sheet).getByRole('button', { name: 'Discard all' })).toBeDisabled();
   });
@@ -543,7 +543,7 @@ describe('drafting', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Generate setup and score' }));
     expect(await screen.findByText('Drafting…')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Generating' })).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.queryByRole('button', { name: /^Review the cards/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Review the cards/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     fireEvent.click(screen.getByText('Setup and score'));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -627,14 +627,14 @@ describe('drafting', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Review' }));
     expect(screen.getByRole('dialog', { name: 'Review cards for Azul' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Close/ }));
-    fireEvent.click(screen.getByRole('button', { name: /^Review the cards/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Review the cards/ }));
     expect(screen.getByRole('dialog', { name: 'Review cards for Azul' })).toBeInTheDocument();
   });
 
   it('opens the review for a game with no cards, so each part can be generated on its own', async () => {
     show([]);
     await screen.findByText('Not drafted');
-    fireEvent.click(screen.getByRole('button', { name: /^Review the cards/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Review the cards/ }));
     expect(screen.getByRole('dialog', { name: 'Review cards for Azul' })).toBeInTheDocument();
   });
 
@@ -691,7 +691,7 @@ describe('what a draft leaves on the row', () => {
         return GENERATED([]);
       },
     });
-    fireEvent.click(await screen.findByRole('button', { name: /^Review the cards/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Review the cards/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Generate Scoring Rules' }));
     expect(await within(sheet).findByRole('button', { name: 'Generate Scoring Rules' })).toHaveTextContent('Drafting…');
@@ -734,7 +734,7 @@ describe('a part of the game', () => {
       operationName: 'GameCards',
       variables: { id: 'tiny-towns', part: 'hearts' },
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Review the cards for Hearts' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Review the cards for Hearts/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Review cards for Hearts' });
     expect(within(sheet).getByRole('heading', { name: 'Review cards · Hearts' })).toBeInTheDocument();
     fireEvent.click(within(sheet).getByRole('button', { name: 'Generate Scoring Rules' }));

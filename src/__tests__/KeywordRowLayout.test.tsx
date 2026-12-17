@@ -229,7 +229,7 @@ describe('KeywordRow fitting', () => {
     row();
     expect(document.querySelector('[data-kw]')?.className).toContain('shrink-0');
     expect(document.querySelector('[data-kw]')?.className).not.toContain('flex-1');
-    expect(document.querySelector('.h-5\\.5')).toBeNull();
+    expect(document.querySelector('.h-6')).toBeNull();
     cleanup();
     row({ spread: true });
     expect(document.querySelector('[data-kw]')?.className).toContain('sm:flex-1');
@@ -237,7 +237,7 @@ describe('KeywordRow fitting', () => {
     row({ spread: true, plain: true, tiny: true });
     expect(document.querySelector('[data-kw]')?.className).not.toContain('sm:flex-1');
     expect(document.querySelector('[data-kw]')?.className).toContain('flex-1');
-    expect(document.querySelector('.h-5\\.5')).not.toBeNull();
+    expect(document.querySelector('.h-6')).not.toBeNull();
   });
 });
 
@@ -381,7 +381,7 @@ describe('KeywordRow bubble', () => {
       // Cell 48: family (60) is too wide for a half and the 2nd row is its own, so "+N" has nothing beside it.
       stub({ client: 100, widths: { 'quick-play': 30, 'card-game': 30, family: 60, cooperative: 60 } });
       row({ grid: true, keywords: [...KEYS, 'family'] });
-      expect(screen.getByRole('button', { name: /more/ }).className).toContain('col-span-2');
+      expect(document.querySelector('[data-more]')!.className).toContain('col-span-2');
     });
 
     it('measures a pill against half the row less the gap between the columns', () => {
@@ -402,7 +402,7 @@ describe('KeywordRow bubble', () => {
       cleanup();
       stub({ client: 10 });
       row();
-      expect(screen.getByRole('button', { name: /more/ }).className).toContain('shrink-0');
+      expect(document.querySelector('[data-more]')!.className).toContain('shrink-0');
     });
   });
 

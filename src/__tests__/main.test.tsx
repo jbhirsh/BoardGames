@@ -177,11 +177,11 @@ describe("a page's loading header", () => {
     state.loading = new Promise<never>(() => {});
   });
 
-  // The header's words are laid out unseen (RouteFallback.tsx): no heading yet.
+  // The header's words are laid out unseen (RouteFallback.tsx): the only heading is the unseen Loading.
   const header = async () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Loading…');
-    expect(screen.queryByRole('heading')).toBeNull();
-    return screen.getByRole('banner');
+    expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(['Loading…']);
+    return document.querySelector('header') as HTMLElement;
   };
 
   it.each([

@@ -54,12 +54,12 @@ describe('the write-up sheet’s look', () => {
     const sheet = renderSheet(ART);
     fireEvent.error(sheet.querySelector('img')!);
     expect(sheet.querySelector('img')).toBeNull();
-    expect(within(sheet).getByRole('heading', { level: 3, name: 'Write-up: Suspicion' })).toBeInTheDocument();
+    expect(within(sheet).getByRole('heading', { level: 2, name: 'Write-up: Suspicion' })).toBeInTheDocument();
   });
 
   it('names its title in one line, "Write-up: <game>", though it shows in two', () => {
     const sheet = renderSheet();
-    const title = within(sheet).getByRole('heading', { level: 3, name: 'Write-up: Suspicion' });
+    const title = within(sheet).getByRole('heading', { level: 2, name: 'Write-up: Suspicion' });
     expect(within(title).getByText('Write-up')).toBeInTheDocument();
     expect(within(title).getByText('Suspicion')).toBeInTheDocument();
   });

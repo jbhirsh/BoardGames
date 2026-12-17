@@ -92,6 +92,8 @@
      extension's green) and the cart button's Amazon orange, by modifier:
      bg-gold/12. The same in both themes. */
   --color-gold: rgb(201 162 39);
+  /* The same gold as text on the page: 4.5:1 on white, where --color-gold is 2.4:1. */
+  --color-gold-text: #7a600f;
   /* Our own Estate, Duchy and Curse cards in the Kingdom picker: their colors, edges and name, lighter on a light page and darker on a dark one. */
   --color-duchy: #b9d4a0;
   --color-duchy-edge: #7d9b66;
@@ -116,7 +118,7 @@
   --color-extension-fg: #1a6b41;
   --color-version-fg: #0058b0;
   /* 4.5:1 or better on the word checker's green verdict tint; #2D8A4E was 3.9:1. */
-  --color-ok-fg: #297e48;
+  --color-ok-fg: #247743;
   /* The word checker's verdict tints, by modifier (bg-ok-tint/12): a word's
      green, no word's red, and grey for one nothing could check. The same in
      both themes. */
@@ -467,7 +469,7 @@
     --color-silver-edge: #80838b;
     --color-gold-card: #5b4b24;
     --color-gold-edge: #8a733c;
-    --color-band-ink: #a1a1a6;
+    --color-band-ink: #c7c7cc;
     --color-blue: #2997ff;
     --color-blue2: #47a6ff;
     --blue-rgb: 41, 151, 255;
@@ -486,6 +488,7 @@
     --color-extension-fg: #5fd39a;
     --color-version-fg: #6cb4ff;
     --color-ok-fg: #4ade80;
+    --color-gold-text: #c9a227;
     --color-bad-fg: #ff6b6b;
     --color-error-fg: #ff6b6b;
     --color-info-fg: #7dbdff;

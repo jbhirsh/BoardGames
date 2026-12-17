@@ -618,13 +618,15 @@ describe('the poll page: ordering, names and notices', () => {
       }),
     });
     const tied = renderPage();
-    expect(await screen.findByRole('status')).toHaveTextContent(`${second.name} · ${third.name} tied with 1 vote`);
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(`${second.name} · ${third.name} tied with 1 vote`),
+    );
     tied.unmount();
     vi.restoreAllMocks();
 
     answers();
     renderPage();
-    expect(await screen.findByRole('status')).toHaveTextContent(`${second.name} leads with 2 votes`);
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(`${second.name} leads with 2 votes`));
   });
 
   it('asks only for a first name at the first tick, with no line about the game ticked', async () => {

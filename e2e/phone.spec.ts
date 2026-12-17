@@ -318,9 +318,9 @@ test("a score pad's and the rules page's small controls take taps 44px each way"
   await page.goto('/score/taboo');
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Reset the timer' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Start the timer' }).click();
+  await page.getByRole('button', { name: /^Start the timer/ }).click();
   await takesTaps44([
-    page.getByRole('button', { name: 'Pause' }),
+    page.getByRole('button', { name: /^Pause/ }),
     page.getByRole('button', { name: 'Reset the timer' }),
     page.getByRole('button', { name: 'More Cards guessed' }),
     page.getByRole('button', { name: 'Fewer Cards guessed' }),
@@ -1015,7 +1015,7 @@ test('the table timer counts down, flashes Time’s up with Next team on it, and
   await page.getByRole('button', { name: 'Start' }).click();
   await page.clock.runFor(30_000);
   await expect(page.getByRole('timer')).toHaveAccessibleName('1:00');
-  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: /^Pause/ }).click();
   await page.clock.runFor(20_000);
   await expect(page.getByRole('timer')).toHaveAccessibleName('1:00');
   await page.getByRole('button', { name: 'Resume' }).click();
@@ -1060,7 +1060,7 @@ test('who goes first: the rulebook’s rule, the wheel, the cards and the finger
     Math.random = () => 0;
   });
   await page.goto('/first/poetry-for-neanderthals');
-  await expect(page.getByRole('link', { name: 'Rulebook, page 1' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Rulebook, p.1' })).toBeVisible();
 
   // The wheel: the first slice with Math.random pinned to 0.
   await page.getByRole('button', { name: 'Spin' }).click();
@@ -1098,7 +1098,7 @@ test('a game’s page opens Who goes first, which offers the timer after a pick'
   await page.getByRole('button', { name: 'Setup', exact: true }).click();
   await page.getByRole('link', { name: 'Pick a player' }).click();
   await expect(page).toHaveURL(/\/first\/poetry-for-neanderthals$/);
-  await expect(page.getByRole('link', { name: 'Rulebook, page 1' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Rulebook, p.1' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Start the timer' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Spin' }).click();
   await expect(page.getByRole('status')).toHaveText('Player 1 goes first', { timeout: 10_000 });
@@ -1240,13 +1240,13 @@ test("Dominion's Kingdom: a pop-up from the setup card, cards two across, Deal 1
   expect(second!.y).toBe(first!.y);
   expect(second!.x).toBeGreaterThan(first!.x + first!.width - 1);
   await cards.filter({ hasText: 'Smithy' }).tap();
-  await expect(panel.getByRole('button', { name: 'Show only chosen cards' })).toHaveText('1 of 10');
+  await expect(panel.getByRole('button', { name: 'Show only chosen cards' })).toContainText('1 of 10');
   // Every tap of Deal 10 asks which way, and a choice deals ten.
   await panel.getByRole('button', { name: 'Deal 10' }).tap();
   const menu = panel.getByRole('menu', { name: 'Deal 10' });
   await expect(menu).toBeInViewport({ ratio: 1 });
   await menu.getByRole('menuitem', { name: /^Even costs/ }).tap();
-  await expect(panel.getByRole('button', { name: 'Show only chosen cards' })).toHaveText('10 of 10');
+  await expect(panel.getByRole('button', { name: 'Show only chosen cards' })).toContainText('10 of 10');
   // An 11th card is refused with a dialog, and the filter lists only the ten chosen.
   await panel.getByRole('group', { name: 'Cards' }).getByRole('button', { pressed: false }).first().tap();
   await expect(page.getByRole('alertdialog', { name: "That's 10 cards" })).toBeVisible();
@@ -1267,7 +1267,7 @@ test("Dominion's Kingdom: a pop-up from the setup card, cards two across, Deal 1
   await page.reload();
   await page.getByRole('button', { name: 'Setup', exact: true }).tap();
   await page.getByRole('button', { name: /^Choose Kingdom cards/ }).tap();
-  await expect(panel.getByRole('button', { name: 'Show only chosen cards' })).toHaveText('10 of 10');
+  await expect(panel.getByRole('button', { name: 'Show only chosen cards' })).toContainText('10 of 10');
   await panel.getByRole('button', { name: 'Clear choices' }).tap();
-  await expect(panel.getByRole('button', { name: 'Show only chosen cards' })).toHaveText('0 of 10');
+  await expect(panel.getByRole('button', { name: 'Show only chosen cards' })).toContainText('0 of 10');
 });

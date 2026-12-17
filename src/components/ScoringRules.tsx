@@ -116,9 +116,9 @@ function RuleChip({
     <Link
       to={rulebookPath(slug, part, page)}
       state={{ ...cameFromPage(pathname), quote }}
-      aria-label={`Rulebook, page ${page}`}
       className={`flex ${stacked ? 'h-8' : 'h-11'} w-26 shrink-0 items-center justify-end pr-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue ${stacked ? tapTargetClass : ''}`}
     >
+      <span className="sr-only">Rulebook,</span>{' '}
       <span className="grid h-6 w-22 place-items-center rounded-control bg-blue-bg text-[12px] font-semibold text-blue">
         p.{page}
       </span>

@@ -38,9 +38,9 @@ export default function PageChip({
         e.preventDefault();
         onOpen();
       }}
-      aria-label={`${label}, page ${page}`}
       className={`flex ${stacked ? 'h-8' : 'h-11'} w-20 shrink-0 justify-end pr-2 ${top && !stacked ? 'items-start pt-1.5' : 'items-center'} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue ${stacked ? tapTargetClass : ''}`}
     >
+      <span className="sr-only">{readerFailed ? `${label}, page ${page}:` : `${label},`}</span>{' '}
       <span className="grid h-6 w-16 place-items-center rounded-control bg-blue-bg text-[12px] font-semibold text-blue">
         {readerFailed ? 'PDF ↗' : tag ? `${tag} p.${page}` : `p.${page}`}
       </span>

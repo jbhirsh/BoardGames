@@ -344,7 +344,7 @@ describe('RulesPage', () => {
 
     it("shows the game's players, time, difficulty and keywords under its line", () => {
       renderAt('/rules/catan', false);
-      const header = screen.getByRole('banner');
+      const header = document.querySelector('header') as HTMLElement;
       expect(within(header).getByText(/3–4|3–6/)).toBeInTheDocument();
       expect(within(header).getByText('Strategy')).toBeInTheDocument();
     });
@@ -359,7 +359,7 @@ describe('RulesPage', () => {
     });
     const difficulty = (path: string) => {
       renderAt(path, { collection: weighed });
-      return [...screen.getByRole('banner').querySelectorAll('.sr-only')]
+      return [...(document.querySelector('header') as HTMLElement).querySelectorAll('.sr-only')]
         .map((e) => e.textContent)
         .find((t) => t?.startsWith('Difficulty'));
     };
@@ -1501,7 +1501,7 @@ describe("RulesPage's reader", () => {
       expect(asks(post)).toEqual([`${SEVEN} ask`]);
       // In the reader's toolbar, beside Download PDF and Open PDF; nothing
       // in the header.
-      expect(screen.getByRole('banner')).not.toContainElement(button);
+      expect(document.querySelector('header') as HTMLElement).not.toContainElement(button);
       expect(links()).toContainElement(button);
     });
 
@@ -1733,7 +1733,7 @@ describe("RulesPage's pieces", () => {
     renderWith('/rules/catan', { collection: [], comingSoon: [], collectionStatus: 'loading' });
     expect(screen.queryByText('Game not found')).not.toBeInTheDocument();
     expect(screen.queryByText(/The rules didn't load/)).not.toBeInTheDocument();
-    expect(screen.getByRole('banner')).toHaveAttribute('aria-busy', 'true');
+    expect(document.querySelector('header') as HTMLElement).toHaveAttribute('aria-busy', 'true');
   });
 
   it('says the rules did not load when the collection failed, and tries again on a tap', () => {
@@ -2300,7 +2300,7 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
         </CollectionFixture>,
       );
       openHelper();
-      expect(fireEvent.click(card().getByRole('link', { name: /page 2$/ }))).toBe(false);
+      expect(fireEvent.click(card().getByRole('link', { name: /p\.2$/ }))).toBe(false);
       expect(router.state.historyAction).toBe('REPLACE');
       expect(router.state.location.search).toBe('?page=2');
       expect(entryState(router)).toMatchObject({ quote: 'Deal seven cards to each player' });

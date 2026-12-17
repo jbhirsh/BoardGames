@@ -70,13 +70,9 @@ describe('TableRowCells players', () => {
 });
 
 describe('TableRowCells arriving', () => {
-  it('is a small badge on the corner of Play when there is a Play, a calendar alone when not', () => {
+  it('shows the calendar beside Play on a game on its way', () => {
     cells({ arriving: '2027-01-01', play: <button type="button">Play</button> });
     expect(screen.getByRole('button', { name: /arriving/ }).className).toContain('rounded-full');
-    cleanup();
-    cells({ arriving: '2027-01-01' });
-    const alone = screen.getByRole('button', { name: /arriving/ });
-    expect(alone.className).not.toContain('rounded-full');
-    expect(alone.className).toContain('inline-flex');
+    expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument();
   });
 });

@@ -37,7 +37,7 @@ describe('ScoringRules', () => {
     const { unmount } = renderRules('taboo');
     fireEvent.click(screen.getByRole('button', { name: 'Scoring Rules' }));
     expect(screen.getAllByRole('link')).toHaveLength(1);
-    expect(screen.getByRole('link', { name: 'Rulebook, page 4' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Rulebook, p.4' })).toHaveAttribute(
       'href',
       expect.stringContaining('page=4'),
     );

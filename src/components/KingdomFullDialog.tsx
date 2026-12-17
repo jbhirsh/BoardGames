@@ -27,9 +27,9 @@ export default function KingdomFullDialog({ onClose }: { onClose: () => void }) 
         className="relative flex w-full max-w-80 flex-col gap-4 rounded-panel border border-border bg-surface p-5 shadow-(--shadow-dialog)"
       >
         <div className="flex flex-col gap-1.5">
-          <h3 id={titleId} className="text-[16px] font-bold text-dark">
+          <h2 id={titleId} className="text-[16px] font-bold text-dark">
             That&apos;s {KINGDOM_SIZE} cards
-          </h3>
+          </h2>
           <p id={bodyId} className="text-[14px] text-text2">
             A Kingdom has {KINGDOM_SIZE} cards. Tap one you picked to put it back first.
           </p>

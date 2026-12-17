@@ -33,9 +33,9 @@ function PagerArrow({ dir, onTurn }: { dir: 'left' | 'right'; onTurn: () => void
   );
 }
 
-// A dot's tap area reaches 44px up and down but only to its own 16px cell
-// across: on a 64px picture two dots 16px apart would otherwise overlap, and a
-// tap on one could land on the next.
+// A dot is 24px square (WCAG 2.5.8) and its tap area reaches 44px up and down
+// but only to its own 24px cell across: two dots side by side would otherwise
+// overlap, and a tap on one could land on the next.
 const dotTapClass =
   "max-sm:relative max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:inset-y-[min(0px,calc(50%-22px))] max-sm:after:content-['']";
 
@@ -86,7 +86,7 @@ export default function ArtPager({ pager }: { pager: PagerControls }) {
                 type="button"
                 aria-label={pageLabel(pager, i)}
                 aria-current={i === at}
-                className={`${dotTapClass} grid size-4 cursor-pointer place-items-center`}
+                className={`${dotTapClass} grid size-6 cursor-pointer place-items-center`}
                 onClick={(e) => {
                   e.stopPropagation();
                   go(i);

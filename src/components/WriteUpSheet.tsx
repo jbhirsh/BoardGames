@@ -234,9 +234,9 @@ export default function WriteUpSheet({
           <div className={sheetHeadClass}>
             {img && !artFailed && <img src={img} alt="" className={sheetArtClass} onError={() => setArtFailed(true)} />}
             {/* Named in one line, "Write-up: <name>", however its two parts are laid out. */}
-            <h3 className={sheetTitleClass} aria-label={`Write-up: ${name}`}>
+            <h2 className={sheetTitleClass} aria-label={`Write-up: ${name}`}>
               <span className={sheetEyebrowClass}>Write-up</span> <span className={sheetNameClass}>{name}</span>
-            </h3>
+            </h2>
             <button
               type="button"
               className={sheetCloseClass}
@@ -358,9 +358,9 @@ export default function WriteUpSheet({
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-5 pt-2 pb-5">
             <span className="mx-auto mb-4 h-1 w-9 flex-none rounded-full bg-border2" aria-hidden="true" />
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-[22px] font-bold text-dark" aria-label={`Write-up: ${name}`}>
+              <h2 className="text-[22px] font-bold text-dark" aria-label={`Write-up: ${name}`}>
                 Long description
-              </h3>
+              </h2>
               <div className="flex items-center gap-3">
                 <button
                   type="button"
@@ -393,7 +393,7 @@ export default function WriteUpSheet({
             <div className="flex flex-col gap-3">
               {sections.map((section, i) => (
                 <section key={i} className="flex flex-col gap-2">
-                  <h4 className="mt-2 text-[22px] font-bold text-dark">{section.heading}</h4>
+                  <h3 className="mt-2 text-[22px] font-bold text-dark">{section.heading}</h3>
                   <Rendered body={section.body} flags={flagsStillThere(section)} />
                 </section>
               ))}

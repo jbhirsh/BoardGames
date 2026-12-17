@@ -295,45 +295,45 @@ describe('the timer', () => {
     renderPad();
     press('Start');
     expect(sounds.unlockSound).not.toHaveBeenCalled();
-    press('Start the timer');
+    press(/^Start the timer/);
     expect(sounds.unlockSound).toHaveBeenCalledTimes(1);
-    press('Pause');
-    expect(screen.getByRole('button', { name: 'Resume the timer' })).toBeInTheDocument();
-    press('Resume the timer');
-    expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
+    press(/^Pause/);
+    expect(screen.getByRole('button', { name: /^Resume the timer/ })).toBeInTheDocument();
+    press(/^Resume the timer/);
+    expect(screen.getByRole('button', { name: /^Pause/ })).toBeInTheDocument();
     expect(sounds.unlockSound).toHaveBeenCalledTimes(3);
-    press('Reset the timer');
-    expect(screen.getByRole('button', { name: 'Start the timer' })).toHaveTextContent('1:00');
+    press(/^Reset the timer/);
+    expect(screen.getByRole('button', { name: /^Start the timer/ })).toHaveTextContent('1:00');
   });
 
   it("shows Time's up at the end, and pressing it starts the turn over", () => {
     vi.useFakeTimers();
     renderPad();
     press('Start');
-    press('Start the timer');
+    press(/^Start the timer/);
     act(() => vi.advanceTimersByTime(60_000));
     expect(sounds.playEnd).toHaveBeenCalledTimes(1);
-    const up = screen.getByRole('button', { name: 'Reset the timer' });
+    const up = screen.getByRole('button', { name: /^Reset the timer/ });
     expect(up).toHaveTextContent('0:00');
     expect(sounds.unlockSound).toHaveBeenCalledTimes(1);
     fireEvent.click(up);
-    expect(screen.getByRole('button', { name: 'Start the timer' })).toHaveTextContent('1:00');
+    expect(screen.getByRole('button', { name: /^Start the timer/ })).toHaveTextContent('1:00');
     expect(sounds.unlockSound).toHaveBeenCalledTimes(2);
   });
 
   it('is put back for the next team when a turn ends, and when a new game starts', () => {
     renderPad();
     press('Start');
-    press('Start the timer');
+    press(/^Start the timer/);
     expect(sounds.unlockSound).toHaveBeenCalledTimes(1);
     endTurn();
     expect(sounds.unlockSound).toHaveBeenCalledTimes(2);
-    expect(screen.getByRole('button', { name: 'Start the timer' })).toBeInTheDocument();
-    press('Start the timer');
+    expect(screen.getByRole('button', { name: /^Start the timer/ })).toBeInTheDocument();
+    press(/^Start the timer/);
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     press('New game');
     press('Start');
-    expect(screen.getByRole('button', { name: 'Start the timer' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Start the timer/ })).toBeInTheDocument();
   });
 });
 
@@ -367,7 +367,7 @@ describe('the timer pill', () => {
     press('Start');
     const pill = screen.getByRole('group', { name: 'Timer' });
     expect(pill.querySelectorAll('button')).toHaveLength(1);
-    press('Start the timer');
+    press(/^Start the timer/);
     expect(pill.querySelectorAll('button')).toHaveLength(2);
     act(() => vi.advanceTimersByTime(60_000));
     expect(pill.querySelectorAll('button')).toHaveLength(1);
@@ -379,16 +379,16 @@ describe('the timer pill', () => {
     press('Start');
     const pill = screen.getByRole('group', { name: 'Timer' });
     expect(pill).not.toHaveClass('animate-time-warn');
-    press('Start the timer');
+    press(/^Start the timer/);
     act(() => vi.advanceTimersByTime(49_000));
-    expect(screen.getByRole('button', { name: 'Pause' })).toHaveTextContent('0:11');
+    expect(screen.getByRole('button', { name: /^Pause/ })).toHaveTextContent('0:11');
     expect(pill).not.toHaveClass('animate-time-warn');
     act(() => vi.advanceTimersByTime(1000));
-    expect(screen.getByRole('button', { name: 'Pause' })).toHaveTextContent('0:10');
+    expect(screen.getByRole('button', { name: /^Pause/ })).toHaveTextContent('0:10');
     expect(pill).toHaveClass('animate-time-warn');
-    press('Pause');
+    press(/^Pause/);
     expect(pill).not.toHaveClass('animate-time-warn');
-    press('Resume the timer');
+    press(/^Resume the timer/);
     expect(pill).toHaveClass('animate-time-warn');
     act(() => vi.advanceTimersByTime(10_000));
     expect(pill).not.toHaveClass('animate-time-warn');
@@ -398,7 +398,7 @@ describe('the timer pill', () => {
   it('is not amber while idle or running with time to spare', () => {
     renderPad();
     press('Start');
-    press('Start the timer');
+    press(/^Start the timer/);
     expect(screen.getByRole('group', { name: 'Timer' })).not.toHaveClass('animate-time-warn');
     expect(screen.getByRole('group', { name: 'Timer' })).not.toHaveClass('text-error-fg');
   });
@@ -445,11 +445,11 @@ describe('Undo last turn', () => {
     vi.useFakeTimers();
     saveGame('taboo', { log: [[2, 0]] });
     renderPad();
-    press('Start the timer');
+    press(/^Start the timer/);
     act(() => vi.advanceTimersByTime(5000));
-    expect(screen.getByRole('button', { name: 'Pause' })).toHaveTextContent('0:55');
+    expect(screen.getByRole('button', { name: /^Pause/ })).toHaveTextContent('0:55');
     press('Undo last turn');
-    expect(screen.getByRole('button', { name: 'Start the timer' })).toHaveTextContent('1:00');
+    expect(screen.getByRole('button', { name: /^Start the timer/ })).toHaveTextContent('1:00');
   });
 
   it('is there on a finished game too, and reopens it', () => {

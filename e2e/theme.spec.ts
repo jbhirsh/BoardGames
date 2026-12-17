@@ -44,6 +44,8 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto(url);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      // The loading header has its own (screen-reader-only) h1: wait for the page itself.
+      await expect(page.getByText('Loading…')).toHaveCount(0);
       await page.addScriptTag({ content: axe.source });
       const failures = await page.evaluate(async () => {
         const { axe: injected } = window as unknown as { axe: Axe };

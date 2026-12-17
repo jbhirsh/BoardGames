@@ -232,7 +232,7 @@ function HowtoBody({ card, setupCounts }: { card: HowtoJson; setupCounts: readon
         const lines = shown.filter((l) => l.section === key);
         return (
           lines.length > 0 && (
-            <section key={key} aria-label={title}>
+            <section key={key}>
               <h4 className="border-t border-border px-4 pt-3 text-[14px] font-semibold text-text">{title}</h4>
               <ul>
                 {lines.map((l) => (

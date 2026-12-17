@@ -166,7 +166,7 @@ describe('RulesPage, a game inside the deck', () => {
     saveCount('card-deck.hearts', 4);
     renderRules('/rules/card-deck/hearts');
     expect(screen.getByRole('img', { name: 'Hearts box art' })).toBeInTheDocument();
-    const header = screen.getByRole('banner');
+    const header = document.querySelector('header') as HTMLElement;
     expect(within(header).getByText('3–5')).toBeInTheDocument();
     expect(within(header).getByText('30 min')).toBeInTheDocument();
   });
@@ -188,7 +188,7 @@ describe('RulesPage, a game with versions', () => {
 
   it('shows the facts of the version it is turned to', () => {
     renderRules('/rules/catan/cities-and-knights');
-    const header = screen.getByRole('banner');
+    const header = document.querySelector('header') as HTMLElement;
     expect(within(header).getByText('3–4')).toBeInTheDocument();
     expect(within(header).queryByText('3–6')).toBeNull();
   });

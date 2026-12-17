@@ -141,7 +141,7 @@ it('leaves a pill with no click looking like a label: no pointer, no hover, no t
 
 it('is the regular pill unless tiny is asked for', () => {
   const { rerender } = render(<KeywordPill keyword="strategy" />);
-  expect(screen.getByText('Strategy')).not.toHaveClass('h-5.5');
+  expect(screen.getByText('Strategy')).not.toHaveClass('h-6');
   rerender(<KeywordPill keyword="strategy" tiny />);
-  expect(screen.getByText('Strategy')).toHaveClass('h-5.5');
+  expect(screen.getByText('Strategy')).toHaveClass('h-6');
 });

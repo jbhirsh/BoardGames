@@ -4,13 +4,12 @@ import CardEditButton from './CardEditButton';
 import { fromGame } from '../utils/editTarget';
 import type { Game } from '../data/types';
 import { gameAnchor } from '../utils/heroCovers';
-import ArrivingPill from './ArrivingPill';
 import PhoneLine from './PhoneLine';
 import LineMeta from './LineMeta';
 import DifficultyMeta from './DifficultyMeta';
 import KeywordRow from './KeywordRow';
 import GamePopup from './GamePopup';
-import PlayLink from './PlayLink';
+import { PlayActions } from './PlayLink';
 import ArtPager from './ArtPager';
 import { useVersionPager } from '../hooks/useVersionPager';
 import { hasPlayPage } from '../utils/rulebooks';
@@ -44,7 +43,6 @@ function GameLine({ game, isOpen, onToggle }: Props) {
       artOverlay={<ArtPager pager={pager} />}
       name={shown.name}
       headingLevel={3}
-      badge={game.arriving !== undefined && <ArrivingPill corner name={game.name} arriving={game.arriving} />}
       meta={
         <LineMeta players={shown.players} dur={shown.dur} difficulty={<DifficultyMeta item={cur ?? game} bars />} />
       }
@@ -52,7 +50,7 @@ function GameLine({ game, isOpen, onToggle }: Props) {
       // The line runs 44px under the Play arrow, which sits above it, so one more pill fits at 375px (a short column from 600px takes that room).
       tags={<KeywordRow tiny keywords={cur?.kw ?? game.kw} className="mt-1.5 -mr-11 min-[600px]:mr-0" />}
       short={shown.short}
-      action={hasPlayPage(game) && <PlayLink game={game} />}
+      action={hasPlayPage(game) && <PlayActions game={game} />}
       isOpen={isOpen}
       onToggle={close}
     >

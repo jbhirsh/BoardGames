@@ -60,7 +60,7 @@ test('a rules page opened before the games query answers waits behind its grey h
   const release = await holdGames(page);
   await page.goto('/rules/catan');
   await expect(page.getByText('Loading…')).toBeAttached();
-  await expect(page.getByRole('banner')).toHaveAttribute('aria-busy', 'true');
+  await expect(page.getByTestId('page-header')).toHaveAttribute('aria-busy', 'true');
   await expect(page.getByRole('heading', { name: 'Game not found' })).toHaveCount(0);
   release();
   await expect(page.getByRole('heading', { level: 1, name: 'Catan' })).toBeVisible();
@@ -425,7 +425,7 @@ test("a game's setup card follows the player filter, ticks off, closes when done
   await expect(card.getByRole('button', { name: 'Experienced' })).toHaveAttribute('aria-pressed', 'true');
 
   // A chip opens the line's rulebook at its page.
-  await card.getByRole('link', { name: 'Base game, page 3' }).first().click();
+  await card.getByRole('link', { name: 'Base game, p.3' }).first().click();
   await expect(page).toHaveURL(/\/rules\/catan\?p=4&page=3$|\/rules\/catan\?page=3$/);
 
   // Every line ticked: the card closes and the button says so; a tap resets.

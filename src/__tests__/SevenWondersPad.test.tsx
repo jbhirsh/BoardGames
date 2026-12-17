@@ -118,7 +118,7 @@ describe('SevenWondersPad', () => {
     );
     showResults();
     fireEvent.click(screen.getByRole('button', { name: 'Scoring Rules' }));
-    fireEvent.click(screen.getAllByRole('link', { name: 'Rulebook, page 6' })[0]!);
+    fireEvent.click(screen.getAllByRole('link', { name: 'Rulebook, p.6' })[0]!);
     expect(seen).toEqual({
       backTo: '/score/7-wonders',
       quote: 'Each player adds their Victory and Defeat tokens (this total can be negative !).',
@@ -156,7 +156,7 @@ describe('SevenWondersPad', () => {
     for (const word of ['Military', 'Treasury', 'Wonder', 'Civilian', 'Science', 'Commercial', 'Guilds']) {
       expect(rules).toHaveTextContent(word);
     }
-    expect(within(rules).getAllByRole('link', { name: 'Rulebook, page 6' })).toHaveLength(8);
+    expect(within(rules).getAllByRole('link', { name: 'Rulebook, p.6' })).toHaveLength(8);
   });
 
   it('says nothing of ties, and crowns nobody, before anyone has scored', () => {

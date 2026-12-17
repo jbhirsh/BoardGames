@@ -126,7 +126,11 @@ describe('WishlistCard', () => {
 
   it('shows no count on an empty heart', () => {
     renderCard();
-    expect(screen.getByRole('button', { name: 'Vote for Test Wishlist Game (0 votes)' })).toHaveTextContent(/^$/);
+    expect(
+      screen
+        .getByRole('button', { name: 'Vote for Test Wishlist Game (0 votes)' })
+        .querySelector('[aria-hidden="true"]'),
+    ).toHaveTextContent(/^$/);
   });
 
   it('disables the vote heart when asked', () => {

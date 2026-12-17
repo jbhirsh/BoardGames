@@ -126,14 +126,10 @@ export default function CardsRow({
       >
         {docIcon}
         {opens ? (
-          <button
-            type="button"
-            className={wayInClass}
-            aria-haspopup="dialog"
-            aria-label={`Review the cards for ${target.part?.name ?? target.name}`}
-          >
+          <button type="button" className={wayInClass} aria-haspopup="dialog">
             <span className={labelClass}>Setup and score</span>
             {stateLine}
+            <span className="sr-only">{`, Review the cards for ${target.part?.name ?? target.name}`}</span>
           </button>
         ) : (
           <div className="min-w-0 flex-1">

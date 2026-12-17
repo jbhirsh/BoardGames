@@ -72,7 +72,7 @@ describe('DescriptionsRow, taps and what the row opens', () => {
   it('opens the published sections it was given', async () => {
     stubGraphql(stubs);
     render(<DescriptionsRow target={published()} onPublished={vi.fn()} onShort={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open the long description for Azul' }));
+    fireEvent.click(screen.getByRole('button', { name: /Open the long description for Azul/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Write-up: Azul' });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Edit' }));
     expect(within(sheet).getByDisplayValue('Zed idea')).toBeInTheDocument();
@@ -95,7 +95,7 @@ describe('DescriptionsRow, taps and what the row opens', () => {
     stubGraphql({ ...stubs, DraftWriteUp: () => pending.promise });
     const behindTap = vi.fn();
     behind(<DescriptionsRow target={published()} onPublished={vi.fn()} onShort={vi.fn()} />, behindTap);
-    fireEvent.click(screen.getByRole('button', { name: 'Open the long description for Azul' }));
+    fireEvent.click(screen.getByRole('button', { name: /Open the long description for Azul/ }));
     await screen.findByRole('dialog', { name: 'Write-up: Azul' });
     expect(behindTap).not.toHaveBeenCalled();
     fireEvent.keyDown(window, { key: 'Escape' });
@@ -144,7 +144,7 @@ describe('RulebookRow, taps and the search that asks again', () => {
     const row = screen.getByText('Rulebook').closest('[role="presentation"]') as HTMLElement;
     fireEvent.click(row);
     expect(open).toHaveBeenCalledExactlyOnceWith('https://x/rules/azul.pdf', '_blank', 'noopener,noreferrer');
-    fireEvent.click(screen.getByRole('link', { name: 'Open the rulebook for Azul' }));
+    fireEvent.click(screen.getByRole('link', { name: /Open the rulebook for Azul/ }));
     expect(open).toHaveBeenCalledTimes(1);
     expect(behindTap).toHaveBeenCalledTimes(1);
   });
@@ -284,7 +284,7 @@ describe('AwardsRow', () => {
         })}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Open the awards for Azul' }));
+    fireEvent.click(screen.getByRole('button', { name: /Open the awards for Azul/ }));
     const theirs = within(within(sheet()!).getByRole('region', { name: 'From BoardGameGeek' }));
     const names = theirs.getAllByText(/Prize/).map((n) => n.textContent);
     expect(names).toEqual(['New Prize', 'Old Prize', 'Undated Prize']);
@@ -311,7 +311,7 @@ describe('AwardsRow', () => {
     render(<AwardsRow {...props} matched={false} target={target()} />);
     fireEvent.click(screen.getByText('Awards').closest('[role="presentation"]') as HTMLElement);
     expect(sheet()).toBeNull();
-    expect(screen.getByRole('button', { name: 'Open the awards for Azul' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Open the awards for Azul/ })).toBeDisabled();
     expect(screen.getByRole('status')).toHaveTextContent('Match on BoardGameGeek first');
   });
 
@@ -319,7 +319,7 @@ describe('AwardsRow', () => {
     stubGraphql({ FindAwards: () => ({ findAwards: { gameId: 'azul', awards: [] } }) });
     const behindTap = vi.fn();
     behind(<AwardsRow {...props} target={target()} />, behindTap);
-    fireEvent.click(screen.getByRole('button', { name: 'Open the awards for Azul' }));
+    fireEvent.click(screen.getByRole('button', { name: /Open the awards for Azul/ }));
     expect(behindTap).not.toHaveBeenCalled();
     fireEvent.click(within(sheet()!).getByRole('button', { name: 'Done' }));
     behindTap.mockClear();
@@ -343,7 +343,7 @@ describe('AwardsRow', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Generate awards' }));
     expect(screen.getByRole('status')).toHaveTextContent('Looking…');
     expect(screen.queryByText('No luck')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Open the awards for Azul' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Open the awards for Azul/ })).toBeDisabled();
     fireEvent.click(screen.getByText('Awards').closest('[role="presentation"]') as HTMLElement);
     expect(sheet()).toBeNull();
     expect(operations(spy).filter((o) => o.operationName === 'FindAwards')).toHaveLength(2);

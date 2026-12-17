@@ -73,7 +73,7 @@ export default function PollPage() {
       <title>{`${poll?.title ?? 'Game night'} · The Game Room`}</title>
       <meta name="robots" content="noindex" />
       <meta name="referrer" content="no-referrer" />
-      <main className="flex flex-col gap-5 pb-8">
+      <div className="flex flex-col gap-5 pb-8">
         <header className="-mt-2 flex flex-col gap-2">
           <div className="flex items-center justify-between gap-3">
             <h1 className={`${pageTitleClass} mb-0!`}>{poll?.title ?? 'Game night'}</h1>
@@ -208,7 +208,7 @@ export default function PollPage() {
             )}
           </>
         )}
-      </main>
+      </div>
 
       {asking && (
         <VoterNameSheet

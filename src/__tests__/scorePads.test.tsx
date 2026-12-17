@@ -1253,7 +1253,7 @@ describe('Love Letter', () => {
     expect(within(rules).getByRole('button', { name: 'Scoring Rules' })).toHaveAttribute('aria-expanded', 'false');
     click('Scoring Rules');
     expect(within(rules).getByRole('button', { name: 'Scoring Rules' })).toHaveAttribute('aria-expanded', 'true');
-    expect(within(rules).getAllByRole('link', { name: 'Rulebook, page 7' })).toHaveLength(2);
+    expect(within(rules).getAllByRole('link', { name: 'Rulebook, p.7' })).toHaveLength(2);
   });
 
   const LL = 'gameroom:score:love-letter';
@@ -1456,13 +1456,13 @@ describe('the team pad', () => {
   it('lets the timer start, pause and reset, and keeps points addable', () => {
     renderPage('/score/taboo');
     click('Start');
-    expect(screen.queryByRole('button', { name: 'Reset the timer' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Start the timer' }));
-    expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
-    expect(screen.getByRole('button', { name: 'Resume the timer' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Reset the timer' }));
-    expect(screen.getByRole('button', { name: 'Start the timer' })).toHaveTextContent('1:00');
+    expect(screen.queryByRole('button', { name: /^Reset the timer/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Start the timer/ }));
+    expect(screen.getByRole('button', { name: /^Pause/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Pause/ }));
+    expect(screen.getByRole('button', { name: /^Resume the timer/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Reset the timer/ }));
+    expect(screen.getByRole('button', { name: /^Start the timer/ })).toHaveTextContent('1:00');
   });
 
   it("turns the timer amber for its last 10 seconds, then red at time's up", () => {
@@ -1470,7 +1470,7 @@ describe('the team pad', () => {
     try {
       renderPage('/score/taboo');
       click('Start');
-      fireEvent.click(screen.getByRole('button', { name: 'Start the timer' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Start the timer/ }));
       const pill = screen.getByRole('group', { name: 'Timer' });
       expect(pill).toHaveClass('bg-blue-bg');
       act(() => vi.advanceTimersByTime(49_000));
@@ -1490,7 +1490,7 @@ describe('the team pad', () => {
     click('Start');
     expect(screen.getByRole('button', { name: 'Scoring Rules' })).toHaveAttribute('aria-expanded', 'false');
     click('Scoring Rules');
-    expect(screen.getAllByRole('link', { name: 'Rulebook, page 2' })).toHaveLength(2);
+    expect(screen.getAllByRole('link', { name: 'Rulebook, p.2' })).toHaveLength(2);
   });
 
   it('keeps the turns between 1 and 9 and a count between 0 and 99', () => {
@@ -1678,7 +1678,7 @@ describe('the Analyze Me category pad', () => {
       'With 7 players, guess at least 4 right to win the card',
     );
     click('Start');
-    expect(screen.getByRole('link', { name: 'Rulebook, page 4' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Rulebook, p.4' })).toBeInTheDocument();
     expect(screen.queryByText(/guess every answer/)).not.toBeInTheDocument();
   });
 

@@ -255,9 +255,9 @@ export default function FirstPlayerPicker({
           {rulebookHref ? (
             <Link
               to={rulebookHref}
-              aria-label={`Rulebook, page ${rule.page}`}
               className="flex h-11 w-20 shrink-0 items-center justify-end pr-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue"
             >
+              <span className="sr-only">Rulebook,</span>{' '}
               <span className="grid h-6 w-16 place-items-center rounded-control bg-blue-bg text-[12px] font-semibold text-blue">
                 p.{rule.page}
               </span>

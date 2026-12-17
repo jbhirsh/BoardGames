@@ -384,5 +384,5 @@ test('7 Wonders, Ticket to Ride and Dominion show their Scoring Rules before Sta
 test("Europe's Ticket to Ride rules open Europe's rulebook", async ({ page }) => {
   await page.goto('/score/ticket-to-ride?map=europe');
   await page.getByRole('region', { name: 'Scoring rules' }).getByRole('button', { name: 'Scoring Rules' }).click();
-  await expect(page.getByRole('link', { name: 'Rulebook, page 4' }).first()).toHaveAttribute('href', /europe/);
+  await expect(page.getByRole('link', { name: 'Rulebook, p.4' }).first()).toHaveAttribute('href', /europe/);
 });

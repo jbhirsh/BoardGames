@@ -19,18 +19,9 @@ describe('ArrivingPill', () => {
     expect(screen.queryByText(/^Arriving/)).not.toBeInTheDocument();
   });
 
-  it('stands alone by default, and sits as a small round badge on a corner when asked', () => {
-    const alone = render(<ArrivingPill name="Catan" arriving="" />);
-    const standing = alone.getByRole('button');
-    expect(standing).toHaveClass('after:-inset-3', 'inline-flex');
-    expect(standing).not.toHaveClass('size-4');
-    expect(standing.parentElement).toHaveClass('relative');
-    alone.unmount();
-    const corner = render(<ArrivingPill corner name="Catan" arriving="" />);
-    const badge = corner.getByRole('button');
-    expect(badge).toHaveClass('size-4', 'rounded-full');
-    expect(badge).not.toHaveClass('after:-inset-3');
-    expect(badge.parentElement).toHaveClass('absolute');
+  it('is the same pill as the Play arrow it stands in for', () => {
+    render(<ArrivingPill name="Catan" arriving="" />);
+    expect(screen.getByRole('button')).toHaveClass('h-6', 'w-8', 'rounded-full');
   });
 });
 
@@ -77,5 +68,17 @@ describe('a game on its way in the list', () => {
     const pill = within(first).getByRole('button', { name: `${coming.name}: arriving ${coming.arriving}` });
     expect(pill.closest('.flex-none.flex-col')).not.toBeNull();
     expect(within(lines[1] as HTMLElement).queryByRole('button', { name: /: arriving/ })).not.toBeInTheDocument();
+  });
+
+  it('keeps the rules link beside the calendar of a game on its way, on a line, so Play still opens its rules', () => {
+    const { container } = renderIn(
+      <ul>
+        <GameLine game={coming} isOpen={false} onToggle={() => {}} />
+      </ul>,
+    );
+    const line = container.querySelector('li.line') as HTMLElement;
+    const calendar = within(line).getByRole('button', { name: `${coming.name}: arriving ${coming.arriving}` });
+    const play = within(line).getByRole('link', { name: `Play ${coming.name}` });
+    expect(play.parentElement).toContainElement(calendar);
   });
 });

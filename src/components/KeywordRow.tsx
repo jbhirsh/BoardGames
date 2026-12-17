@@ -149,7 +149,9 @@ export default function KeywordRow({
 
   const hidden = ordered.slice(shown);
   // The whole card or row opens a sheet through the title's overlay, so "+N" sits above it and keeps the tap.
-  const morePill = `${grid ? `w-full justify-center ${moreFull ? 'col-span-2' : ''}` : 'shrink-0'} group/more relative z-10 inline-flex cursor-pointer items-center before:absolute before:content-[''] max-sm:before:-inset-x-2.5 max-sm:before:-inset-y-[13px] ${tiny ? 'h-5.5 rounded-md border px-1.75' : pillShapeClass} border-tag-border bg-transparent text-[12px] text-text2 [transition:background_0.15s,color_0.15s,border-color_0.15s] can-hover:hover:border-blue-tint/30 can-hover:hover:bg-blue-bg can-hover:hover:text-blue`;
+  // The "+N" is a wrapper holding the button and, beside it, the bubble of pills (themselves buttons, so not inside it): hovering either keeps the bubble open.
+  const moreWrap = `${grid ? `w-full ${moreFull ? 'col-span-2' : ''}` : 'shrink-0'} group/more relative z-10 inline-flex`;
+  const morePill = `${grid ? 'w-full justify-center' : ''} relative inline-flex cursor-pointer items-center before:absolute before:content-[''] max-sm:before:-inset-x-2.5 max-sm:before:-inset-y-[13px] ${tiny ? 'h-6 rounded-md border px-1.75' : pillShapeClass} border-tag-border bg-transparent text-[12px] text-text2 [transition:background_0.15s,color_0.15s,border-color_0.15s] can-hover:group-hover/more:border-blue-tint/30 can-hover:group-hover/more:bg-blue-bg can-hover:group-hover/more:text-blue`;
 
   return (
     <div
@@ -173,18 +175,19 @@ export default function KeywordRow({
         </span>
       ))}
       {hidden.length > 0 && (
-        <button
-          type="button"
-          aria-label={`${hidden.length} more: ${hidden.map((k) => KW[k]).join(', ')}`}
-          aria-expanded={open}
-          data-more=""
-          className={morePill}
-          onClick={(e) => {
-            e.stopPropagation();
-            setOpen((o) => !o);
-          }}
-        >
-          +{hidden.length}
+        <span data-more="" className={moreWrap}>
+          <button
+            type="button"
+            aria-label={`${hidden.length} more: ${hidden.map((k) => KW[k]).join(', ')}`}
+            aria-expanded={open}
+            className={morePill}
+            onClick={(e) => {
+              e.stopPropagation();
+              setOpen((o) => !o);
+            }}
+          >
+            +{hidden.length}
+          </button>
           <span
             data-bubble=""
             className="pointer-events-none absolute -right-1 bottom-[calc(100%+6px)] z-30 flex w-max max-w-62.5 flex-wrap justify-end gap-1 group-data-open/pinned:pointer-events-auto before:absolute before:inset-x-0 before:top-full before:h-2 before:content-[''] can-hover:group-hover/more:pointer-events-auto"
@@ -204,7 +207,7 @@ export default function KeywordRow({
               </span>
             ))}
           </span>
-        </button>
+        </span>
       )}
     </div>
   );

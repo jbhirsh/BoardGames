@@ -323,7 +323,7 @@ export default function TableTimer({
                 <TeamDot team={i + 1} />
                 <b>{teamName(i + 1)}</b>
               </span>
-              <span className="text-[14px] text-text2">
+              <span className={`text-[14px] ${turn === 'now' ? 'text-text' : 'text-text2'}`}>
                 {turn === 'now' ? 'Playing now' : turn === 'next' ? 'Up next' : 'Played'}
               </span>
             </div>

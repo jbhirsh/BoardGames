@@ -207,8 +207,8 @@ test('the team pad scores a turn at a time with the timer, ends on equal turns, 
   await page.getByRole('button', { name: 'Fewer turns' }).click();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Owls' })).toBeVisible();
-  await page.getByRole('button', { name: 'Start the timer' }).click();
-  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+  await page.getByRole('button', { name: /^Start the timer/ }).click();
+  await expect(page.getByRole('button', { name: /^Pause/ })).toBeVisible();
   for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'More Cards guessed' }).click();
   await page.getByRole('button', { name: 'More Squeaked or skipped' }).click();
   await page.getByRole('button', { name: /^End turn/ }).click();
@@ -220,7 +220,7 @@ test('the team pad scores a turn at a time with the timer, ends on equal turns, 
   await page.getByRole('button', { name: /^End turn/ }).click();
   await expect(page.getByLabel('Owls: 4')).toBeVisible();
   // Ending a turn resets the timer for the next team.
-  await expect(page.getByRole('button', { name: 'Start the timer' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Start the timer/ })).toBeVisible();
   await page.reload();
   await expect(page.getByLabel('Owls: 4')).toBeVisible();
   await page.getByRole('button', { name: 'More Cards guessed' }).click();
