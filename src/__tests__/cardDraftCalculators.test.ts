@@ -362,19 +362,36 @@ describe('asking for all four parts', () => {
   const PARTS = { setup: { counts: [2], lines: [] }, scoring: { rules: [] }, calculator: CALC, howto: HOWTO };
   const answer = (kinds: readonly DraftKind[]) => ok(Object.fromEntries(kinds.map((k) => [k, PARTS[k]])));
 
-  it('asks for the calculator on its own, beside the other three, and keeps both answers', async () => {
+  it('asks for each part on its own, and keeps every answer', async () => {
     const ask = vi.fn(async (_src: WriteUpSource, kinds: readonly DraftKind[]) => answer(kinds));
     const out = await cardsFrom(ask, SRC, [...DRAFT_KINDS]);
-    expect(ask.mock.calls.map((c) => c[1])).toEqual([['setup', 'scoring', 'howto'], ['calculator']]);
+    expect(ask.mock.calls.map((c) => c[1])).toEqual(DRAFT_KINDS.map((k) => [k]));
     expect(Object.keys(out.cards).sort()).toEqual(['calculator', 'howto']);
     expect(out.missing.sort()).toEqual(['scoring', 'setup']);
   });
-  it('asks once for fewer parts', async () => {
-    const ask = vi.fn(async (_src: WriteUpSource, kinds: readonly DraftKind[]) => answer(kinds));
-    await cardsFrom(ask, SRC, ['scoring', 'calculator']);
+  it('waits for the first part before asking the rest, so they read the rulebook from the cache', async () => {
+    const order: string[] = [];
+    const ask = async (_src: WriteUpSource, kinds: readonly DraftKind[]) => {
+      order.push(`start ${kinds[0]}`);
+      await Promise.resolve();
+      order.push(`end ${kinds[0]}`);
+      return answer(kinds);
+    };
+    await cardsFrom(ask, SRC, ['setup', 'scoring', 'howto']);
+    expect(order.slice(0, 2)).toEqual(['start setup', 'end setup']);
+    expect(order.slice(2, 4)).toEqual(['start scoring', 'start howto']);
+  });
+  it('stops after the first part when it is refused', async () => {
+    const ask = vi.fn(async () => ({ text: '', stop: 'max_tokens', refusal: null }) as DraftReply);
+    await expect(cardsFrom(ask, SRC, ['setup', 'scoring'])).rejects.toMatchObject({ code: 'DRAFT_UNUSABLE' });
     expect(ask).toHaveBeenCalledTimes(1);
   });
-  it('is refused when either request is', async () => {
+  it('asks for only the parts named, each on its own', async () => {
+    const ask = vi.fn(async (_src: WriteUpSource, kinds: readonly DraftKind[]) => answer(kinds));
+    await cardsFrom(ask, SRC, ['scoring', 'calculator']);
+    expect(ask.mock.calls.map((c) => c[1])).toEqual([['scoring'], ['calculator']]);
+  });
+  it('is refused when any request is', async () => {
     const ask = async (_src: WriteUpSource, kinds: readonly DraftKind[]) =>
       kinds.includes('calculator') ? ({ text: '', stop: 'max_tokens', refusal: null } as DraftReply) : answer(kinds);
     await expect(cardsFrom(ask, SRC, [...DRAFT_KINDS])).rejects.toMatchObject({ code: 'DRAFT_UNUSABLE' });

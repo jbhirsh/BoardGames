@@ -680,7 +680,8 @@ describe('cardsFrom', () => {
     const model = ask(reply(ALL));
     const out = await cardsFrom(model, SRC, ['setup', 'scoring', 'calculator'], { now: () => 1000 });
     expect(Object.keys(out.cards)).toEqual(['setup', 'scoring', 'calculator']);
-    expect(model).toHaveBeenCalledWith(SRC, ['setup', 'scoring', 'calculator'], 40_000);
+    expect(model.mock.calls.map((c) => c[1])).toEqual([['setup'], ['scoring'], ['calculator']]);
+    expect(model).toHaveBeenCalledWith(SRC, ['setup'], 40_000);
   });
   it('is refused, without asking, for a game with no rulebook text', async () => {
     const model = ask(reply(ALL));
