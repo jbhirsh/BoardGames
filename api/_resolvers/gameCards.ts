@@ -215,7 +215,24 @@ async function isApproved(db: LibSQLDatabase, gameId: string, part: string, kind
 async function draftedCards(deps: WriteUpDeps, game: Parameters<typeof sourceOf>[1], kinds: DraftKind[], part: string) {
   try {
     const source = await sourceOf(await deps.db(), game, part);
-    return await cardsFrom((s, k, ms) => deps.draftCards(s, k, ms), source, kinds, deps);
+    const drafted = await cardsFrom((s, k, ms) => deps.draftCards(s, k, ms), source, kinds, deps);
+    // A calculator is held to the shape the page reads (hands' rules are lists Claude wrote as text): one that
+    // isn't is left out, as a line whose quote isn't on its page is.
+    const calculator = drafted.cards.calculator;
+    if (calculator) {
+      const checked = storedCard('calculator', calculator);
+      if ('problem' in checked) {
+        const cards = { ...drafted.cards };
+        delete cards.calculator;
+        const left: Dropped = { kind: 'calculator', text: 'Score Calculator', reason: checked.problem };
+        return {
+          cards,
+          unsourced: [...drafted.unsourced, left],
+          missing: [...drafted.missing, 'calculator' as const],
+        };
+      }
+    }
+    return drafted;
   } catch (err) {
     return asApiError(err);
   }
