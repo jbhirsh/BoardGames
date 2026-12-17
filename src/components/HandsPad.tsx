@@ -119,12 +119,13 @@ export default function HandsPad({
   const celebrate = useJustWon(over && editing === null);
   const finished = over && editing === null;
 
-  // A pick or a number is waiting for an answer; a tick is no until ticked.
-  const filled = (kind: string, text: string | undefined) => kind === 'tick' || (text ?? '') !== '';
+  // A pick or a number is waiting for an answer, one at the card's smallest or more; a tick is no until ticked.
+  const filled = (input: Hands['inputs'][number], text: string | undefined) =>
+    input.kind === 'tick' || ((text ?? '') !== '' && Number(text) >= input.min);
   const complete = rules.inputs.every((input) =>
     input.per === 'hand'
-      ? filled(input.kind, draft.hand[input.id])
-      : draft.seats.every((seat) => filled(input.kind, seat[input.id])),
+      ? filled(input, draft.hand[input.id])
+      : draft.seats.every((seat) => filled(input, seat[input.id])),
   );
   const toEntry = (): HandEntry => ({
     hand: Object.fromEntries(

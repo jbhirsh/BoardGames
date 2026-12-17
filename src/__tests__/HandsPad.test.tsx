@@ -50,6 +50,27 @@ describe('Euchre, a game with no seats', () => {
     expect(totals()[0]).toContain('3');
   });
 
+  it('waits for a number at its smallest or more, as the card says', () => {
+    show({
+      ...EUCHRE,
+      inputs: EUCHRE.inputs.map((i) => (i.id === 'tricks' ? { ...i, min: 2 } : i)),
+    });
+    press('Team 1');
+    expect(screen.getByRole('button', { name: /^Add hand 1/ })).toBeDisabled();
+    type('Tricks they took', '1');
+    expect(screen.getByRole('button', { name: /^Add hand 1/ })).toBeDisabled();
+    type('Tricks they took', '2');
+    expect(screen.getByRole('button', { name: /^Add hand 1/ })).toBeEnabled();
+  });
+
+  it('waits for a number even when the card allows none, a zero being an answer', () => {
+    show();
+    press('Team 1');
+    expect(screen.getByRole('button', { name: /^Add hand 1/ })).toBeDisabled();
+    type('Tricks they took', '0');
+    expect(screen.getByRole('button', { name: /^Add hand 1/ })).toBeEnabled();
+  });
+
   it('gives a march of five tricks two points, and four when one of them went alone', () => {
     show();
     press('Team 2');

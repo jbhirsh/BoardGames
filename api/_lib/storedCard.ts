@@ -63,6 +63,9 @@ const pointKind = cited({
 }).refine(wholeSource, halfGiven);
 // A team game's skill band: from this score up, this name.
 const band = z.object({ from: int(0), name: text(LABEL_MAX) });
+/** Hands are played by four in two partnerships: each side seats two, and together they seat 1 to 4 once each. */
+const partnerships = (sides: [number[], number[]]) =>
+  sides[0].length === 2 && [...sides[0], ...sides[1]].sort().join() === '1,2,3,4';
 const handInput = z
   .object({
     id: text(ID_MAX),
@@ -216,6 +219,7 @@ const SHAPES = {
           z.array(int(1).max(CARD_BOUNDS.countsMax)).max(CARD_BOUNDS.countsMax),
           z.array(int(1).max(CARD_BOUNDS.countsMax)).max(CARD_BOUNDS.countsMax),
         ])
+        .refine(partnerships, 'two partnerships of two, seating players 1 to 4 once each')
         .nullable(),
       inputs: z.array(handInput).max(8),
       rules: z.array(handRule).min(1).max(20),

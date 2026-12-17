@@ -415,6 +415,46 @@ describe('a hands card', () => {
     );
   });
 
+  it('seats exactly four players, two on each side, each once', () => {
+    for (const seats of [
+      [[1], [2]],
+      [[1, 2, 3], [4]],
+      [
+        [1, 3],
+        [2, 5],
+      ],
+      [
+        [1, 3],
+        [3, 4],
+      ],
+      [
+        [1, 2],
+        [2, 3],
+      ],
+      [[], [1, 2, 3, 4]],
+      [
+        [1, 3],
+        [2, 4, 5],
+      ],
+    ]) {
+      refused(hands({ seats }), 'seats');
+      expect(readCard('calculator', JSON.stringify(hands({ seats })))).toBeNull();
+    }
+    for (const seats of [
+      [
+        [1, 3],
+        [2, 4],
+      ],
+      [
+        [4, 1],
+        [3, 2],
+      ],
+    ]) {
+      kept(hands({ seats }));
+      expect(readCard('calculator', JSON.stringify(hands({ seats })))).not.toBeNull();
+    }
+  });
+
   it('refuses a card with a field missing or of the wrong type', () => {
     for (const key of Object.keys(HANDS).filter((k) => k !== 'type')) refused(without(HANDS, key), key);
     refused(hands({ sides: 'ab' }), 'sides');
@@ -439,20 +479,47 @@ describe('a hands card', () => {
     refused(hands({ sides: ['Us', text(41)] }), 'sides.1');
   });
 
-  it('keeps the seats of each side, up to 20 seats numbered 1 to 20, or null', () => {
-    kept(hands({ seats: [[], []] }));
-    kept(hands({ seats: [[1], [20]] }));
-    kept(hands({ seats: [many(20, 1), many(20, 2)] }));
-    refused(hands({ seats: [[1]] }), 'seats');
-    refused(hands({ seats: [[1], [2], [3]] }), 'seats');
-    refused(hands({ seats: [[0], [2]] }), 'seats.0.0');
-    refused(hands({ seats: [[1], [0]] }), 'seats.1.0');
-    refused(hands({ seats: [[21], [2]] }), 'seats.0.0');
-    refused(hands({ seats: [[1], [21]] }), 'seats.1.0');
-    refused(hands({ seats: [[1.5], [2]] }), 'seats.0.0');
-    refused(hands({ seats: [many(21, 1), [2]] }), 'seats.0');
-    refused(hands({ seats: [[1], many(21, 2)] }), 'seats.1');
+  it('keeps seats given as null or as numbers 1 to 4, and refuses what is not a number there', () => {
+    kept(hands({ seats: null }));
+    refused(
+      hands({
+        seats: [
+          [0, 2],
+          [1, 3],
+        ],
+      }),
+      'seats.0.0',
+    );
+    refused(
+      hands({
+        seats: [
+          [1, 3],
+          [2, 0],
+        ],
+      }),
+      'seats.1.1',
+    );
+    refused(
+      hands({
+        seats: [
+          [1.5, 3],
+          [2, 4],
+        ],
+      }),
+      'seats.0.0',
+    );
+    refused(
+      hands({
+        seats: [
+          [1, 3],
+          [2, 21],
+        ],
+      }),
+      'seats',
+    );
+    refused(hands({ seats: [[1, 2], 3] }), 'seats.1');
     refused(hands({ seats: [1, 2] }), 'seats.0');
+    refused(hands({ seats: [many(21, 1), [2]] }), 'seats.0');
   });
 
   it('keeps up to 8 inputs, and refuses 9', () => {

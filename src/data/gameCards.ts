@@ -298,6 +298,9 @@ export interface GameCards {
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown, max = 600): v is string => typeof v === 'string' && v.length > 0 && v.length <= max;
+/** Hands are played by four in two partnerships: each side seats two, and together they seat 1 to 4 once each (api/_lib/storedCard.ts says the same). */
+const partnerships = (sides: [number[], number[]]) =>
+  sides[0].length === 2 && [...sides[0], ...sides[1]].sort().join() === '1,2,3,4';
 const int = (v: unknown, min = 0): v is number =>
   Number.isInteger(v) && (v as number) >= min && (v as number) <= CARD_BOUNDS.intMax;
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -475,7 +478,8 @@ function readCalculator(v: unknown): CalculatorJson | null {
           v.seats,
           (q) =>
             list(q, (t) => list(t, (n) => int(n, 1) && (n as number) <= MAX_COUNT, MAX_COUNT), 2) &&
-            (q as unknown[]).length === 2,
+            (q as unknown[]).length === 2 &&
+            partnerships(q as [number[], number[]]),
         ) &&
         list(v.inputs, isInput, 8) &&
         list(v.rules, isHandRule, 20) &&
