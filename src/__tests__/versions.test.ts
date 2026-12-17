@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
+import type { Game, SubGame } from '../data/types';
 import { SHELF } from './helpers/collection';
-import { bookGroups, hasVersionPager } from '../utils/versions';
+import { blankVersions, bookGroups, hasVersionPager, versionPages } from '../utils/versions';
 
 describe('hasVersionPager', () => {
   it('covers the games with a base and add-ons, and leaves the tabbed ones alone', () => {
@@ -27,5 +28,25 @@ describe('bookGroups', () => {
 
   it('is nothing for a game that is not a series', () => {
     expect(bookGroups(SHELF.find((g) => g.slug === 'catan')!)).toBeNull();
+  });
+});
+
+describe('blankVersions and versionPages', () => {
+  const base = SHELF.find((g) => g.slug === 'catan')!;
+  const dunwich = { slug: 'dunwich', name: 'Dunwich', kind: 'expansion', min: 1, max: 8 } as SubGame;
+  const arkham = { ...base, slug: 'arkham', name: 'Arkham', min: 1, max: 8, subgames: [dunwich] } as Game;
+
+  it('makes an add-on with no rulebook one more page after the rulebooks', () => {
+    expect(blankVersions(arkham)).toEqual([dunwich]);
+    expect(hasVersionPager(arkham)).toBe(true);
+    expect(versionPages(arkham)).toEqual([
+      { part: undefined, label: 'Base game' },
+      { part: 'dunwich', label: 'Dunwich' },
+    ]);
+  });
+
+  it('leaves out an add-on with a rulebook of its own, and a game with no rulebook', () => {
+    expect(blankVersions({ ...arkham, subgames: [{ ...dunwich, rules: '/d.pdf' }] })).toEqual([]);
+    expect(blankVersions({ ...arkham, rules: undefined })).toEqual([]);
   });
 });
