@@ -102,6 +102,11 @@ describe('GamePopup, turned to a game inside it', () => {
     expect(p.imgEdge).toBe('#c23b4a');
   });
 
+  it('leads a version’s name with the game’s unless it already starts with it', () => {
+    expect(open(game({ subgames: [sub({ slug: 's1', name: 'One' })] }), 'One').name).toBe('Game: One');
+    expect(open(game({ subgames: [sub({ slug: 's2', name: 'Game Duel' })] }), 'Game Duel').name).toBe('Game Duel');
+  });
+
   it('names the kind in a tag, and its own keywords and words ahead of the game’s', () => {
     const own = sub({ slug: 's1', name: 'One', kw: ['party'], detail: 'Sub detail', short: 'Sub short' });
     let p = open(game({ subgames: [own] }), 'One');

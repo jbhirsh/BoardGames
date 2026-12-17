@@ -49,7 +49,10 @@ export default function GamePopup({ game, shown, onClose }: Props) {
   return (
     <CardPopup
       id={`pop-${game.slug}`}
-      name={cur && cur.kind !== 'card-game' ? `${game.name}: ${page.name}` : page.name}
+      // A version named for its game already says so ("7 Wonders Duel"); one that doesn't ("Cities & Knights") is led by the game's name.
+      name={
+        cur && cur.kind !== 'card-game' && !page.name.startsWith(game.name) ? `${game.name}: ${page.name}` : page.name
+      }
       img={art}
       imgEdge={art === game.img ? pageEdge : (cur!.imgEdge ?? deckIconEdge(cur!.slug))}
       turn={turn}
