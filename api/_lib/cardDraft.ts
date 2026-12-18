@@ -102,7 +102,7 @@ export const CARD_BOUNDS = {
   ratePointsMin: -100000,
   tokenMax: 20,
   segmentsMax: 60,
-  countsMax: 20,
+  countsMax: 30,
 } as const;
 const COUNT_MAX = CARD_BOUNDS.countsMax;
 

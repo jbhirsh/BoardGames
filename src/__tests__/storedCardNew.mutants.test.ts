@@ -53,8 +53,8 @@ describe('a scoreboard card', () => {
     kept({ ...BOARD, targetByCount: [{ players: 2, target: 5 }] });
     kept({ ...BOARD, targetByCount: [{ players: 1, target: 1 }] });
     kept({ ...BOARD, targetByCount: [{ players: MAX, target: MAX }] });
-    kept({ ...BOARD, targetByCount: many(20, { players: 2, target: 5 }) });
-    refused({ ...BOARD, targetByCount: many(21, { players: 2, target: 5 }) }, 'targetByCount');
+    kept({ ...BOARD, targetByCount: many(30, { players: 2, target: 5 }) });
+    refused({ ...BOARD, targetByCount: many(31, { players: 2, target: 5 }) }, 'targetByCount');
     refused({ ...BOARD, targetByCount: [{ players: 0, target: 5 }] }, 'targetByCount.0.players');
     refused({ ...BOARD, targetByCount: [{ players: 2, target: 0 }] }, 'targetByCount.0.target');
     refused({ ...BOARD, targetByCount: [{ players: MAX + 1, target: 5 }] }, 'targetByCount.0.players');
@@ -347,12 +347,12 @@ describe('a categories card', () => {
     refused(without(CATS, 'categories'), 'categories');
   });
 
-  it('keeps the players from 1 to 20, the most at least the fewest', () => {
+  it('keeps the players from 1 to 30, the most at least the fewest', () => {
     kept(cats({ minPlayers: 1, maxPlayers: 1 }));
-    kept(cats({ minPlayers: 20, maxPlayers: 20 }));
+    kept(cats({ minPlayers: 30, maxPlayers: 30 }));
     kept(cats({ minPlayers: 3, maxPlayers: 3 }));
     refused(cats({ minPlayers: 0 }), 'minPlayers');
-    refused(cats({ maxPlayers: 21 }), 'maxPlayers');
+    refused(cats({ maxPlayers: 31 }), 'maxPlayers');
     refused(cats({ maxPlayers: 0, minPlayers: 1 }), 'maxPlayers');
     refused(cats({ minPlayers: 1.5 }), 'minPlayers');
     refused(cats({ maxPlayers: '4' }), 'maxPlayers');
@@ -527,7 +527,7 @@ describe('a hands card', () => {
     );
     refused(hands({ seats: [[1, 2], 3] }), 'seats.1');
     refused(hands({ seats: [1, 2] }), 'seats.0');
-    refused(hands({ seats: [many(21, 1), [2]] }), 'seats.0');
+    refused(hands({ seats: [many(31, 1), [2]] }), 'seats.0');
   });
 
   it('keeps up to 8 inputs, and refuses 9', () => {

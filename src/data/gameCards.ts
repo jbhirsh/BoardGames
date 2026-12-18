@@ -52,7 +52,7 @@ export const CARD_BOUNDS = {
   /** The most segments (text and `{ n }`) a setup line holds. */
   segmentsMax: 60,
   /** The most player counts a card lists, and the greatest count. */
-  countsMax: 20,
+  countsMax: 30,
 } as const;
 export type CardKind = (typeof CARD_KINDS)[number];
 
@@ -390,7 +390,7 @@ const isBand = (v: unknown): boolean => obj(v) && int(v.from) && str(v.name, 80)
 const bands = (v: unknown): boolean => orNull(v, (b) => list(b, isBand, 12));
 const kinds = (v: unknown): boolean => list(v, isKind, 12) && (v as unknown[]).length > 0;
 
-const MAX_COUNT = 20;
+const MAX_COUNT = CARD_BOUNDS.countsMax;
 const isPlayersTarget = (v: unknown): boolean => obj(v) && int(v.players, 1) && int(v.target, 1);
 
 // A hand's values and conditions are a small tree: bounded in depth, so stored text can't be made to recurse forever.
