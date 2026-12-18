@@ -42,7 +42,12 @@ export interface WriteUpDeps {
   /** One draft request, on a client the API builds (api/_api.ts), timing out after `timeoutMs`. */
   draft: (source: WriteUpSource, timeoutMs: number) => Promise<DraftReply>;
   /** One request for a game's cards (api/_lib/cardDraft.ts), on a client the API builds, timing out after `timeoutMs`. */
-  draftCards: (source: WriteUpSource, kinds: readonly DraftKind[], timeoutMs: number) => Promise<DraftReply>;
+  draftCards: (
+    source: WriteUpSource,
+    kinds: readonly DraftKind[],
+    timeoutMs: number,
+    draft?: string,
+  ) => Promise<DraftReply>;
   /** The pass that has Claude say what each card quote backs (api/_lib/cardBacks.ts), on a client the API builds; none, and no quote is held to it. */
   draftBacks?: AskBacks;
   /** The clock, in ms: a draft's time, and the deadline its retry shares. */

@@ -98,7 +98,15 @@ const CALC = {
 const reply = (body: unknown): DraftReply => ({ text: JSON.stringify(body), stop: 'end_turn', refusal: null });
 const ANSWER = { setup: SETUP, scoring: SCORING, calculator: CALC, howto: HOWTO };
 
-type Ask = (source: WriteUpSource, kinds: readonly DraftKind[], timeoutMs: number) => Promise<DraftReply>;
+type Ask = (
+  source: WriteUpSource,
+  kinds: readonly DraftKind[],
+  timeoutMs: number,
+  draft?: string,
+) => Promise<DraftReply>;
+/** The requests for a first draft: each part is then asked again with that draft (the review), which these tests leave be. */
+const firsts = (draftCards: { mock: { calls: Parameters<Ask>[] } }) =>
+  draftCards.mock.calls.filter((c) => c[3] === undefined);
 
 let api: TestApi;
 afterEach(async () => {
@@ -123,15 +131,29 @@ const codeOf = (res: Awaited<ReturnType<TestApi['run']>>) => res.errors[0]?.exte
 const rows = async () => (await (await api.db()).select().from(gameCards)).map((r) => [r.kind, r.status, r.body]);
 
 describe('generateGameCards', () => {
+  it('asks again with the first draft of each part, and saves the second answer', async () => {
+    const second = { ...SETUP, lines: [{ ...SETUP.lines[0]!, text: 'Hand each player a board and {5} tiles.' }] };
+    const draftCards = await start(
+      vi.fn<Ask>(async (_s, _k, _ms, draft) => reply(draft === undefined ? ANSWER : { ...ANSWER, setup: second })),
+    );
+    await asOwner({ id: 'azul', kinds: ['setup'] });
+    expect(draftCards.mock.calls.some((c) => c[3] !== undefined)).toBe(true);
+    expect(JSON.stringify(await rows())).toContain('Hand each player a board');
+  });
+
   it('sends the rulebook text and the kinds, saves each part as a draft and answers them with what it left out', async () => {
     const draftCards = await start();
     const res = await asOwner({ id: 'azul' });
     expect(res.errors).toEqual([]);
-    const [source, kinds, ms] = draftCards.mock.calls[0];
+    const [source, kinds, ms] = firsts(draftCards)[0]!;
     expect(source.rulebooks).toEqual([BOOK]);
     // Each part is asked for on its own: three together can outgrow one answer, and all four are too large a grammar.
     expect(kinds).toEqual(['setup']);
-    expect(draftCards.mock.calls.map((c) => c[1][0]).toSorted()).toEqual(['calculator', 'howto', 'scoring', 'setup']);
+    expect(
+      firsts(draftCards)
+        .map((c) => c[1][0])
+        .toSorted(),
+    ).toEqual(['calculator', 'howto', 'scoring', 'setup']);
     expect(ms).toBeGreaterThan(30_000);
     const setup = {
       counts: [2, 3, 4],
@@ -194,10 +216,14 @@ describe('generateGameCards', () => {
     const draftCards = await start();
     const res = await asOwner({ id: 'azul', kinds: ['scoring', 'scoring'] });
     expect(res.errors).toEqual([]);
-    expect(draftCards.mock.calls[0][1]).toEqual(['scoring']);
+    expect(firsts(draftCards)[0]![1]).toEqual(['scoring']);
     expect((await rows()).map((r) => r[0])).toEqual(['scoring']);
     await asOwner({ id: 'azul', kinds: ['calculator', 'setup'] });
-    expect(draftCards.mock.calls.slice(1).map((c) => c[1])).toEqual([['setup'], ['calculator']]);
+    expect(
+      firsts(draftCards)
+        .slice(1)
+        .map((c) => c[1]),
+    ).toEqual([['setup'], ['calculator']]);
   });
 
   it('refuses a kind no part has, without asking the model', async () => {
@@ -222,7 +248,7 @@ describe('generateGameCards', () => {
     ).generateGameCards;
     expect(out.kept).toEqual(['scoring']);
     expect(
-      draftCards.mock.calls
+      firsts(draftCards)
         .slice(4)
         .map((c) => c[1][0])
         .toSorted(),
@@ -413,7 +439,7 @@ describe('generateGameCards', () => {
     draftCards.mockRejectedValueOnce(Object.assign(new Error('overloaded'), { status: 529 }));
     expect((await asOwner({ id: 'azul' })).errors).toEqual([]);
     // The failed request again, and the other three parts' requests beside it.
-    expect(draftCards).toHaveBeenCalledTimes(5);
+    expect(firsts(draftCards)).toHaveLength(5);
   });
 });
 

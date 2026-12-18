@@ -311,6 +311,14 @@ describe('the prompt and the request', () => {
     });
     expect(options).toEqual({ timeout: 1234 });
   });
+  it('adds the first draft to the ask only when there is one to review', () => {
+    const [shared, plain] = cardBlocks(SRC, ['setup']);
+    const [sharedAgain, reviewing] = cardBlocks(SRC, ['setup'], '{"setup":1}');
+    expect(plain).not.toContain('<first-draft>');
+    expect(reviewing).toContain('<first-draft>\n{"setup":1}\n</first-draft>');
+    expect(sharedAgain).toBe(shared);
+  });
+
   it('caches the game and its rulebooks, so another part of the same game reads them back', () => {
     const [shared, ask] = cardBlocks(SRC, ['setup']);
     expect(cardBlocks(SRC, ['scoring', 'calculator'])[0]).toBe(shared);
@@ -740,7 +748,7 @@ describe('cardsFrom', () => {
     const out = await cardsFrom(model, SRC, ['setup', 'scoring', 'calculator'], { now: () => 1000 });
     expect(Object.keys(out.cards)).toEqual(['setup', 'scoring', 'calculator']);
     expect(model.mock.calls.map((c) => c[1])).toEqual([['setup'], ['scoring'], ['calculator']]);
-    expect(model).toHaveBeenCalledWith(SRC, ['setup'], 40_000);
+    expect(model).toHaveBeenCalledWith(SRC, ['setup'], 40_000, undefined);
   });
   it('is refused, without asking, for a game with no rulebook text', async () => {
     const model = ask(reply(ALL));

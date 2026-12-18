@@ -451,3 +451,49 @@ describe('requestBacks', () => {
     expect(create).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('the review pass, a second answer to the first draft', () => {
+  const setupOf = async (ask: AskCards, review = true) =>
+    (await cardsFrom(ask, SRC, ['setup'], { review })).cards.setup?.lines.map((l) => l.text.join(' '));
+  const corrected = {
+    setup: { ...ANSWER.setup, lines: [{ ...ANSWER.setup.lines[0]!, text: 'Deal 5 tiles to each player.' }] },
+  };
+  const reviewing =
+    (second: (draft: string) => Promise<DraftReply>) =>
+    (_src: WriteUpSource, kinds: readonly DraftKind[], _ms: number, draft?: string) =>
+      draft === undefined ? asks(_src, kinds, _ms) : second(draft);
+
+  it('asks again with the first answer and keeps the second', async () => {
+    const seen: (string | undefined)[] = [];
+    const ask: AskCards = async (src, kinds, ms, draft) => {
+      seen.push(draft);
+      return draft === undefined
+        ? asks(src, kinds, ms)
+        : { text: JSON.stringify(corrected), stop: 'end_turn', refusal: null };
+    };
+    expect(await setupOf(ask)).toEqual(['Deal 5 tiles to each player.']);
+    expect(seen[0]).toBeUndefined();
+    expect(seen[1]).toBe(JSON.stringify({ setup: ANSWER.setup }));
+  });
+
+  it('asks only once when the review is not asked for', async () => {
+    const ask = vi.fn<AskCards>(asks);
+    expect(await setupOf(ask, false)).toHaveLength(3);
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the first draft when the second answer is cut off, though it reads as the cards', async () => {
+    const cut = reviewing(async () => ({ text: JSON.stringify(corrected), stop: 'max_tokens', refusal: null }));
+    expect(await setupOf(cut)).toHaveLength(3);
+  });
+
+  it('keeps the first draft when the second answer fails, is cut off, is refused or is not the cards', async () => {
+    const fail = reviewing(async () => {
+      throw new Error('boom');
+    });
+    const cut = reviewing(async () => ({ text: '{', stop: 'max_tokens', refusal: null }));
+    const declined = reviewing(async () => ({ text: '', stop: 'refusal', refusal: null }));
+    const junk = reviewing(async () => ({ text: '{"setup":5}', stop: 'end_turn', refusal: null }));
+    for (const ask of [fail, cut, declined, junk]) expect(await setupOf(ask)).toHaveLength(3);
+  });
+});

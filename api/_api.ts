@@ -259,9 +259,9 @@ function buildDeps(): ApiDeps {
         return phase('claude.write-up', () => requestDraft(client, source, { timeoutMs }));
       },
       // gameCards.ts retries at once, within the same budget.
-      draftCards: async (source, kinds, timeoutMs) => {
+      draftCards: async (source, kinds, timeoutMs, draft) => {
         const client = await claudeClient();
-        return phase('claude.cards', () => requestCards(client, source, kinds, { timeoutMs }));
+        return phase('claude.cards', () => requestCards(client, source, kinds, { timeoutMs, draft }));
       },
       // cardDraft.ts keeps the draft as it is when this fails.
       draftBacks: async (claims, timeoutMs) => {

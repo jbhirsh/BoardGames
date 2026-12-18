@@ -215,8 +215,9 @@ async function isApproved(db: LibSQLDatabase, gameId: string, part: string, kind
 async function draftedCards(deps: WriteUpDeps, game: Parameters<typeof sourceOf>[1], kinds: DraftKind[], part: string) {
   try {
     const source = await sourceOf(await deps.db(), game, part);
-    const drafted = await cardsFrom((s, k, ms) => deps.draftCards(s, k, ms), source, kinds, {
+    const drafted = await cardsFrom((s, k, ms, draft) => deps.draftCards(s, k, ms, draft), source, kinds, {
       now: deps.now,
+      review: true,
       budgetMs: deps.budgetMs,
       askBacks: deps.draftBacks,
     });
