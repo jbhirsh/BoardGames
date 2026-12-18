@@ -197,6 +197,12 @@ export async function settle(page: Page): Promise<void> {
   // starts on its own. Pages without the hero have no such list.
   const reel = page.getByRole('list', { name: /^(Collection|Wishlist) covers$/ });
   if ((await reel.count()) > 0) await expect(reel).toHaveAttribute('data-warm', 'true');
+  // A rulebook below the fold is fetched and drawn on its own schedule: a shot cut off at
+  // the fold caught its first page half in (cards-rules-quotes), and a longer page caught its
+  // note, so wait for the note to go and the first page's text to be laid over the drawing.
+  await expect(page.getByText('Loading the rulebook…')).toHaveCount(0);
+  const drawn = page.getByRole('group', { name: /^Page 1 of \d+$/ });
+  if ((await drawn.count()) > 0) await expect(drawn.getByText(/\S/).first()).toBeAttached({ timeout: 30_000 });
   await page.evaluate(async () => {
     for (const img of document.querySelectorAll('img')) img.loading = 'eager';
     await Promise.all([...document.images].map((img) => img.decode().catch(() => undefined)));
