@@ -1,7 +1,11 @@
 import type { Page } from '@playwright/test';
 import { axeViolations, describeViolations } from './axe-check';
 import { test } from './fixtures';
+import { motionAfterEach } from './motion-check';
 import { SCENARIOS, prepare, settle, shoot, whyOf } from './visual';
+
+// And checked for motion that ignores the reduced-motion setting (e2e/motion-check.ts).
+motionAfterEach(test);
 
 // Every screen, in both themes (dark first), on the desktop and on the
 // iPhone: the visual-* projects in playwright.config.ts both run this one
