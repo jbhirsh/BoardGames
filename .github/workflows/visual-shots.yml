@@ -161,7 +161,7 @@ jobs:
       # Take mode: each shot is written fresh, never compared. A mockup runs
       # the visual suite alone.
       - name: Run Playwright tests
-        run: npm run test:e2e -- --project='visual-*' --update-snapshots=all
+        run: npm run test:e2e -- --project='visual-*' --update-snapshots=all --workers=4
 
       # Does the run shoot everything the app offers (jbhirsh/ci's
       # visual-coverage, ci#317)? It reads what the crawl found and which
