@@ -287,13 +287,17 @@ const booksOf = (src: WriteUpSource) =>
 /** Whether the game has a rulebook's text to draft from (a description alone can't give a quote). */
 export const hasRulebook = (src: WriteUpSource): boolean => booksOf(src).length > 0;
 
+/** What a second request is asked about a first draft: the check that finds what the first left out. */
+const REVIEW_ASK =
+  'A first draft of this part follows, in the same format as your answer. Check it against the rulebook, then answer with the whole corrected part: add every step, rule and exception the rulebook gives that it leaves out, with the right player counts; fix any line that says more or less than its sources, any lines that contradict each other, any count the rulebook does not support and any repeat; keep every line that is right, with its sources. Then go down this list once more: every rule that ends the game, a loss included, has "end" true and no other does; setup holds only what is done before the first turn; a rule the rulebook calls optional or a variant is its own line saying so; no line says the same as another; every cost, limit and number the rulebook gives for what a line describes is in it.';
+
 /**
  * The request's one message in two blocks: the game's row with its rulebooks
  * and page markers (the same for every part of the game, so it is cached: Generate
  * for another part within the cache's few minutes reads it back at a fraction
  * of the price), then the parts asked for.
  */
-export function cardBlocks(src: WriteUpSource, kinds: readonly DraftKind[]): [string, string] {
+export function cardBlocks(src: WriteUpSource, kinds: readonly DraftKind[], draft?: string): [string, string] {
   const books = booksOf(src);
   const facts = [
     `Game: ${src.name}`,
@@ -305,7 +309,9 @@ export function cardBlocks(src: WriteUpSource, kinds: readonly DraftKind[]): [st
       facts.join('\n'),
       ...books.map((text, i) => `<rulebook n="${i + 1}" of="${books.length}">\n${numberedBook(text)}\n</rulebook>`),
     ].join('\n\n'),
-    `Fill in: ${kinds.join(', ')}, for ${src.name}.`,
+    draft === undefined
+      ? `Fill in: ${kinds.join(', ')}, for ${src.name}.`
+      : `Fill in: ${kinds.join(', ')}, for ${src.name}.\n\n${REVIEW_ASK}\n<first-draft>\n${draft}\n</first-draft>`,
   ];
 }
 
@@ -321,11 +327,11 @@ export async function requestCards(
   client: Anthropic,
   src: WriteUpSource,
   kinds: readonly DraftKind[],
-  { timeoutMs }: { timeoutMs: number },
+  { timeoutMs, draft }: { timeoutMs: number; draft?: string },
 ): Promise<DraftReply> {
   const timeout = Math.floor(timeoutMs);
   if (timeout < 1) throw Object.assign(new Error('no time left to draft'), { name: TIMEOUT_ERROR });
-  const [shared, ask] = cardBlocks(src, kinds);
+  const [shared, ask] = cardBlocks(src, kinds, draft);
   const response = await client.messages.create(
     {
       model: WRITE_UP_MODEL,
@@ -1160,7 +1166,12 @@ export function verifyCards(
 // Asking.
 
 /** How the cards are asked for: Claude's reply for `src` and `kinds`, within `timeoutMs`. */
-export type AskCards = (src: WriteUpSource, kinds: readonly DraftKind[], timeoutMs: number) => Promise<DraftReply>;
+export type AskCards = (
+  src: WriteUpSource,
+  kinds: readonly DraftKind[],
+  timeoutMs: number,
+  draft?: string,
+) => Promise<DraftReply>;
 
 /** The clock and the time Claude gets, each a seam for a test. */
 export interface CardOptions {
@@ -1168,6 +1179,8 @@ export interface CardOptions {
   budgetMs?: number;
   /** The pass that has Claude say what each quote backs (cardBacks.ts); none, and no line is held to it. */
   askBacks?: AskBacks;
+  /** Ask each part a second time with its first draft, to have Claude add what it left out; none, and the first draft stands. */
+  review?: boolean;
 }
 
 /** One request that has Claude say, for each claim, what its quote backs, within `timeoutMs`. */
@@ -1183,11 +1196,17 @@ const refusedAs = (
 ) => new DraftRefused(code, status, message, line, notice, cause === undefined ? undefined : { cause });
 
 /** Claude's reply, retried once at once if it failed for a moment, each other failure a refusal. */
-async function askClaude(ask: AskCards, src: WriteUpSource, kinds: readonly DraftKind[], options: CardOptions) {
+async function askClaude(
+  ask: AskCards,
+  src: WriteUpSource,
+  kinds: readonly DraftKind[],
+  options: CardOptions,
+  draft?: string,
+) {
   const now = options.now ?? Date.now;
   const deadline = now() + (options.budgetMs ?? CARD_TIMEOUT_MS);
   try {
-    return await onceMore(() => ask(src, kinds, Math.max(0, deadline - now())));
+    return await onceMore(() => ask(src, kinds, Math.max(0, deadline - now()), draft));
   } catch (err) {
     if (isSpentLimit(err)) {
       throw refusedAs(
@@ -1295,5 +1314,26 @@ async function answerFor(
       new Error(parsed.refused),
     );
   }
-  return parsed;
+  return options.review ? reviewed(ask, src, kinds, options, reply.text, parsed) : parsed;
+}
+
+/**
+ * The part after Claude has checked its first draft against the rulebook and answered again with what it left out added. A second
+ * answer that is refused, cut off, or isn't the cards leaves the first draft as it is.
+ */
+async function reviewed(
+  ask: AskCards,
+  src: WriteUpSource,
+  kinds: readonly DraftKind[],
+  options: CardOptions,
+  first: string,
+  parsed: Exclude<Parsed, { refused: string }>,
+): Promise<Exclude<Parsed, { refused: string }>> {
+  try {
+    const reply = await askClaude(ask, src, kinds, options, first);
+    const again = reply.stop === 'end_turn' ? parseCards(reply.text, kinds) : null;
+    return again && !('refused' in again) ? again : parsed;
+  } catch {
+    return parsed;
+  }
 }

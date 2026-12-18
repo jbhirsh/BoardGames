@@ -47,7 +47,7 @@ async function draftAndCheck(
       texts,
     );
     const drafted = await cardsFrom(
-      (src, kinds, timeoutMs) => requestCards(client, src, kinds, { timeoutMs }),
+      (src, kinds, timeoutMs, draft) => requestCards(client, src, kinds, { timeoutMs, draft }),
       source,
       ['scoring', 'calculator'],
     );
