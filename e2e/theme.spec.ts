@@ -26,45 +26,10 @@ test("follows the system's light setting", async ({ page }) => {
   await expect.poll(() => background(page), PAINTED).toBe(LIGHT);
 });
 
-// One test for each page, so a slow runner never runs a page's check out of the test's time.
-const PAGES = [
-  '/',
-  '/?v=grid',
-  '/?c=want',
-  '/rules/hogwarts-battle',
-  '/score/7-wonders',
-  '/timer/poetry-for-neanderthals',
-  '/first',
-  '/word-checker',
-];
-
-for (const scheme of ['light', 'dark'] as const) {
-  for (const url of PAGES) {
-    test(`text keeps a readable contrast in the ${scheme} theme: ${url}`, async ({ page }) => {
-      await page.emulateMedia({ colorScheme: scheme });
-      await page.goto(url);
-      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-      // The loading header has its own (screen-reader-only) h1: wait for the page itself.
-      await expect(page.getByText('Loading…')).toHaveCount(0);
-      await page.addScriptTag({ content: axe.source });
-      const failures = await page.evaluate(async () => {
-        const { axe: injected } = window as unknown as { axe: Axe };
-        // Measured at rest: the heading shows before the collection arrives, and
-        // a control fading in from its loading state would read mid-fade. Looping
-        // animations (a loading pulse) never finish, so they aren't waited for.
-        await Promise.allSettled(
-          document
-            .getAnimations()
-            .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
-            .map((a) => a.finished),
-        );
-        const result = await injected.run(document, { runOnly: ['color-contrast'] });
-        return result.violations.flatMap((v) => v.nodes.map((n) => n.target.join(' ')));
-      });
-      expect(failures, url).toEqual([]);
-    });
-  }
-}
+// The text contrast of whole pages is no longer checked here (ci#317): the visual run scans every
+// state it shoots in both themes with axe's full rule set, colour-contrast included. What stays
+// below is stricter than that scan: each test also fails on text axe could not measure
+// (`unmeasured`), which the scan lets pass, or reaches a state the visual run never opens.
 
 /**
  * axe's colour-contrast results inside `selector`, measured at rest as above:

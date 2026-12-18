@@ -394,15 +394,12 @@ test('a wishlist family is one line to turn through, and its page chooses betwee
   await expect(page.getByRole('button', { name: 'Wingspan', exact: true })).toHaveAttribute('aria-current', 'true');
 });
 
-// theme.spec.ts checks the desktop's pages; these are the phone's own: the
-// bar, the lines and an open one, in either list.
+// The phone's wishlist with a line open (ci#317): the collection's open line is the visual run's
+// `details-open`, which axe scans in both themes, so only the state it never shoots is held here.
 for (const scheme of ['light', 'dark'] as const) {
-  test(`the bar and the lines keep a readable contrast in the ${scheme} theme`, async ({ page }) => {
+  test(`the wishlist's bar and open line keep a readable contrast in the ${scheme} theme`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
-    for (const [url, open] of [
-      ['/', 'Catan'],
-      ['/?c=want', WISHLIST[0].name],
-    ] as const) {
+    for (const [url, open] of [['/?c=want', WISHLIST[0].name]] as const) {
       await page.goto(url);
       await page.getByRole('button', { name: `More about ${open}` }).click();
       await expect(page.getByRole('button', { name: `More about ${open}` })).toBeVisible();
