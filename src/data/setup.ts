@@ -252,7 +252,7 @@ const catan: SetupCard = {
             ),
             line(
               'number-spiral',
-              'Put token A on any corner hex, then go counter-clockwise in a spiral to the centre in letter order, skipping the desert.',
+              'Put token A on any corner hex, then go counter-clockwise in a spiral to the center in letter order, skipping the desert.',
               4,
               'Continue placing the tokens in alphabetical order along a spiral',
               EXTENSION,

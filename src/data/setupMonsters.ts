@@ -41,7 +41,7 @@ const monsterBox1 = box(BOX_1, [
   ),
   line(
     'encounters',
-    'Stack the 3 Box 1 Encounters face up in order in the centre of the game board.',
+    'Stack the 3 Box 1 Encounters face up in order in the center of the game board.',
     8,
     'Stack in order face up in the center of the game board.',
   ),
