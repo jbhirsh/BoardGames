@@ -163,6 +163,14 @@ jobs:
       - name: Run Playwright tests
         run: npm run test:e2e -- --project='visual-*' --update-snapshots=all
 
+      # Does the run shoot everything the app offers (jbhirsh/ci's
+      # visual-coverage, ci#317)? It reads what the crawl found and which
+      # page each shot is of, and prints the gaps in the job summary. It only
+      # reports for now; ci switches it to failing, for every app at once.
+      - name: Visual coverage
+        if: ${{ !cancelled() && env.MOCKUP != 'true' }}
+        uses: jbhirsh/ci/visual-coverage@main
+
       # cancelled() too, so a run that hits the timeout still leaves its traces.
       - name: Upload Playwright report
         if: (failure() || cancelled()) && env.MOCKUP != 'true'

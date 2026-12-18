@@ -119,6 +119,20 @@ async function playTaboo(page: Page, won: boolean): Promise<void> {
 
 export type Theme = 'light' | 'dark';
 
+/**
+ * Why a handwritten scenario exists beside the generated shots (the visual
+ * coverage check, ci#317): the crawl shoots every route and pop-up it can
+ * open, so a scenario is here for a state it can't reach, which its name
+ * says (loading, failed, empty), or else for one that needs data or a run of
+ * taps first ("filled").
+ */
+export function whyOf(name: string): 'error' | 'empty' | 'loading' | 'filled' {
+  if (name.includes('loading')) return 'loading';
+  if (/failed|error/.test(name)) return 'error';
+  if (name.includes('empty')) return 'empty';
+  return 'filled';
+}
+
 /** A state to shoot: `open` gets the page there and waits until it's up. */
 export interface Scenario {
   name: string;
