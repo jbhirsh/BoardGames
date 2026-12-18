@@ -77,7 +77,7 @@ function Field({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onBlur={(e) => onCursor(e.currentTarget.selectionStart)}
-        className={`relative block min-h-10 w-full resize-none overflow-hidden rounded-lg border border-border2 bg-bg text-transparent caret-text placeholder:text-text3 focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-bg2)] focus:outline-none ${FIELD_TEXT}`}
+        className={`relative block min-h-10 w-full resize-none overflow-hidden rounded-lg border border-field bg-bg text-transparent caret-text placeholder:text-text3 focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-bg2)] focus:outline-none ${FIELD_TEXT}`}
         style={{ backgroundColor: 'transparent' }}
       />
     </div>

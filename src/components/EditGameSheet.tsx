@@ -310,7 +310,7 @@ export default function EditGameSheet({ target, onClose }: Props) {
           )}
 
           {place === 'arriving' && (
-            <label className="relative flex min-h-12 items-center gap-3 rounded-xl border border-border bg-bg2 px-3 text-[14px] text-text focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-blue">
+            <label className="relative flex min-h-12 items-center gap-3 rounded-xl border border-field bg-bg2 px-3 text-[14px] text-text focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-blue">
               <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className="size-5 flex-none text-text3">
                 <path
                   d="M4 7h16v13H4zM4 11h16M8 3v4M16 3v4"

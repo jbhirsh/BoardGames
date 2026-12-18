@@ -38,11 +38,11 @@ describe('SevenWondersPad', () => {
       return (el.closest('.sc-field') ?? el) as HTMLElement;
     };
     const mix = (id: string) => box(id).style.getPropertyValue('--box-color');
-    expect(mix('sc-military')).toBe('color-mix(in srgb, #d44 60%, var(--color-border))');
-    expect(mix('sc-coins')).toBe('color-mix(in srgb, #c90 40%, var(--color-border))');
-    expect(mix('sc-tablets')).toBe('color-mix(in srgb, #22c55e 40%, var(--color-border))');
-    expect(mix('sc-coins-vp')).toBe('color-mix(in srgb, #c90 60%, var(--color-border))');
-    expect(mix('sc-science-vp')).toBe('color-mix(in srgb, #22c55e 60%, var(--color-border))');
+    expect(mix('sc-military')).toBe('color-mix(in srgb, #d44 60%, var(--color-field))');
+    expect(mix('sc-coins')).toBe('color-mix(in srgb, #c90 40%, var(--color-field))');
+    expect(mix('sc-tablets')).toBe('color-mix(in srgb, #22c55e 40%, var(--color-field))');
+    expect(mix('sc-coins-vp')).toBe('color-mix(in srgb, #c90 60%, var(--color-field))');
+    expect(mix('sc-science-vp')).toBe('color-mix(in srgb, #22c55e 60%, var(--color-field))');
   });
 
   it('works out points in a box of its own for Treasury and Science only', () => {

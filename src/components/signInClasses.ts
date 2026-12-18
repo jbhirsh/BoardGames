@@ -15,7 +15,7 @@ export const signInStatusClass = 'min-h-[1.5em] text-[14px] leading-normal text-
 export const signInLabelClass = 'text-[12px] font-medium text-text2';
 /** A text field, 16px so iOS doesn't zoom it. */
 export const signInInputClass =
-  'rounded-control border border-border2 bg-bg px-3.5 text-[16px] text-text outline-none [transition:border-color_0.15s,box-shadow_0.15s] focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-bg2)]';
+  'rounded-control border border-field bg-bg px-3.5 text-[16px] text-text outline-none [transition:border-color_0.15s,box-shadow_0.15s] focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-bg2)]';
 /** A button's shape; its colours are signInPrimaryClass, signInGhostClass or the caller's. */
 export const signInButtonClass = `cursor-pointer rounded-control px-4.5 text-[14px] font-semibold [transition:background_0.15s] disabled:cursor-wait disabled:opacity-60 ${tapTargetClass}`;
 /** The filled button. */

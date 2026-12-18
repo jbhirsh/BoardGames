@@ -18,7 +18,7 @@ export const fieldRowClass = 'flex gap-2 bg-bg';
  * default (min-w-0), so its button always fits beside it.
  */
 export const fieldClass =
-  'min-w-0 flex-1 rounded-control border border-border bg-surface px-3.5 py-2.5 text-[16px] leading-4.5 text-text outline-none [transition:border-color_0.15s] focus:border-blue disabled:opacity-60';
+  'min-w-0 flex-1 rounded-control border border-field bg-surface px-3.5 py-2.5 text-[16px] leading-4.5 text-text outline-none [transition:border-color_0.15s] focus:border-blue disabled:opacity-60';
 /** The field's button: Send, Check. */
 export const sendClass =
   'cursor-pointer rounded-control bg-blue-fill px-4.5 py-2.5 text-[14px] font-semibold text-on-fill [transition:background_0.15s] hover:not-disabled:bg-blue-fill-hover disabled:cursor-not-allowed disabled:opacity-50';
