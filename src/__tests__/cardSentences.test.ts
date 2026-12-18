@@ -1,6 +1,13 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { numberedBook, quoteOf, sentencePages, sentencesOf, SENTENCES_MAX } from '../../api/_lib/cardSentences.ts';
+import {
+  cutLong,
+  numberedBook,
+  quoteOf,
+  sentencePages,
+  sentencesOf,
+  SENTENCES_MAX,
+} from '../../api/_lib/cardSentences.ts';
 import { cardPrompt, verifyCards, parseCards } from '../../api/_lib/cardDraft.ts';
 
 describe('sentencesOf', () => {
@@ -39,6 +46,33 @@ describe('sentencesOf', () => {
 
   it('drops a block with no letter or figure', () => {
     expect(sentencesOf('— — —\n\nDraw.')).toEqual(['Draw.']);
+  });
+});
+
+describe('sentencesOf, a unit too long to cite', () => {
+  it('cuts it at a space into pieces of at most 300 characters', () => {
+    const words = Array.from({ length: 120 }, (_, i) => `word${i}`).join(' ');
+    const pieces = sentencesOf(words);
+    expect(pieces.length).toBeGreaterThan(1);
+    expect(pieces.every((p) => p.length <= 300)).toBe(true);
+    expect(pieces.join(' ')).toBe(words);
+  });
+
+  it('leaves a unit of exactly 300 characters whole', () => {
+    const unit = 'a'.repeat(300);
+    expect(sentencesOf(unit)).toEqual([unit]);
+    expect(cutLong(unit)).toEqual([unit]);
+  });
+
+  it('cuts at the last space within 300 characters and drops that space', () => {
+    expect(cutLong(`${'a'.repeat(250)} ${'b'.repeat(100)}`)).toEqual(['a'.repeat(250), 'b'.repeat(100)]);
+    expect(cutLong(`${'a'.repeat(299)} ${'b'.repeat(5)}`)).toEqual(['a'.repeat(299), 'b'.repeat(5)]);
+    expect(cutLong(`${'a'.repeat(300)} ${'b'.repeat(5)}`)).toEqual(['a'.repeat(300), 'b'.repeat(5)]);
+  });
+
+  it('cuts a 301-character word run that has no space at the limit', () => {
+    const unit = 'a'.repeat(301);
+    expect(sentencesOf(unit)).toEqual(['a'.repeat(300), 'a']);
   });
 });
 
@@ -152,7 +186,8 @@ describe('quoteOf', () => {
     expect(quoteOf(pages, 2, 1, 6)).toBe('A one. B two. C three. D four.');
     const long = sentencePages(`[Page 1]\n${'A'.repeat(200)}. ${'B'.repeat(200)}.\n\n${'C'.repeat(400)}.`);
     expect(quoteOf(long, 1, 1, 2)).toBe(`${'A'.repeat(200)}.`);
-    expect(quoteOf(long, 1, 3, 3)).toBe('');
+    expect(quoteOf(long, 1, 3, 3)).toBe('C'.repeat(300));
+    expect(quoteOf(long, 1, 4, 4)).toBe(`${'C'.repeat(100)}.`);
   });
 });
 
