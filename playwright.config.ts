@@ -6,8 +6,9 @@ const PORT = 4174;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 const CI = !!process.env.CI;
 // Visual regression (e2e/visual.spec.ts): every state, in both themes, on the
-// desktop and on the phone.
-const VISUAL = /visual\.spec\.ts$/;
+// desktop and on the phone, and the shots the coverage check generates of
+// everything the app offers (e2e/coverage/coverage.spec.ts).
+const VISUAL = /(visual|coverage)\.spec\.ts$/;
 // The phone project's own spec, e2e/phone.spec.ts.
 const PHONE = /(^|[\\/])phone\.spec\.ts$/;
 // A 13 inch MacBook Air's screen, as the visual suite's desktop (ci#247).

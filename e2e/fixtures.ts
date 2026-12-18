@@ -14,6 +14,7 @@ import { test as base, expect, type Page, type Request, type Route } from '@play
 /** The anonymous voter id the page finds in localStorage, so vote bodies are exact. */
 export const ANON_ID = 'e2e-anon-00000001';
 
+import { recordCoverage } from './coverage/record.ts';
 import { GAMES_ANSWER, SUGGESTION } from './games';
 
 export { SUGGESTION };
@@ -259,7 +260,16 @@ function OVERLAY_SCROLLBARS() {
     }).observe(document, { childList: true });
 }
 
-export const test = base.extend<{ api: ApiStubs }>({
+export const test = base.extend<{ api: ApiStubs; _coverage: void }>({
+  // The coverage check's record of each shot (e2e/coverage/record.ts).
+  _coverage: [
+    async ({ page }, use, info) => {
+      const start = Date.now();
+      await use();
+      await recordCoverage(page, info, start);
+    },
+    { auto: true },
+  ],
   api: [
     async ({ page, baseURL }, use) => {
       const unexpected: string[] = [];

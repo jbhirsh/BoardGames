@@ -11,6 +11,8 @@ node_modules
 dist
 dist-ssr
 coverage
+# The coverage check's spec and crawl (jbhirsh/ci's visual-coverage), synced here.
+!/e2e/coverage/
 *.local
 
 # Editor directories and files

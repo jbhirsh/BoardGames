@@ -153,6 +153,13 @@ export default defineConfig([
     },
   },
   {
+    // The coverage check's crawl (e2e/coverage, synced from jbhirsh/ci): it
+    // finds controls by their ARIA attributes (aria-haspopup, aria-expanded),
+    // which no role or label names, so it reads the DOM by selector.
+    files: ['e2e/coverage/**/*.ts'],
+    rules: { 'playwright/no-raw-locators': 'off' },
+  },
+  {
     // Plain Node CI helpers (.github/scripts) and the data scripts
     // (scripts/). Untyped JS.
     files: ['.github/scripts/**/*.mjs', 'scripts/**/*.mjs'],

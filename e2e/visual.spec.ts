@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test } from './fixtures';
-import { SCENARIOS, prepare, shoot } from './visual';
+import { SCENARIOS, prepare, shoot, whyOf } from './visual';
 
 // Every screen, in both themes (dark first), on the desktop and on the
 // iPhone: the visual-* projects in playwright.config.ts both run this one
@@ -16,8 +16,9 @@ for (const theme of ['dark', 'light'] as const) {
       };
       // A phone-only state is tagged, and the desktop project leaves out what
       // carries the tag (playwright.config.ts).
-      if (scenario.only === 'phone') test(scenario.name, { tag: '@phone' }, shot);
-      else test(scenario.name, shot);
+      const why = { type: 'why', description: whyOf(scenario.name) };
+      if (scenario.only === 'phone') test(scenario.name, { tag: '@phone', annotation: why }, shot);
+      else test(scenario.name, { annotation: why }, shot);
     }
   });
 }
