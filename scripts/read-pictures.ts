@@ -75,7 +75,7 @@ const RENDER_SCALE = 3;
 
 const ASK = `This is one page of a board game rulebook next to the text extracted from it. The text leaves out what is printed only as pictures: icons, symbols, numbers on tables or art, point values.
 Answer with ONLY a JSON array. Each item is one fact the pictures show that the text lacks: {"near": "<a few words of the text it sits beside>", "text": "<what the picture says, in words, at most ${READING_MAX} characters>", "box": [x0, y0, x1, y1]} where box is a tight rectangle around that picture as fractions of the image (0 to 1, from the top-left corner).
-Name an icon by what it is; give every number you can read; leave out what you cannot read; never repeat the text; never guess: if you cannot read a digit clearly, leave that value out, and never write a number you did not read.`;
+Name an icon by what it is; give every number you can read; leave out what you cannot read; leave out logos, titles, decoration, the look of components and anything that does not change how the game is played or scored; never repeat the text; never guess: if you cannot read a digit clearly, leave that value out, and never write a number you did not read.`;
 
 /** The request's text for a page whose own text is `pageText`. */
 export const askFor = (pageText: string): string => `${ASK}\n\n<text>\n${pageText}\n</text>`;
