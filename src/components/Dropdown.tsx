@@ -41,7 +41,7 @@ export default function Dropdown({
         onClick={() => setOpen(!open)}
         className={`${dropdownClass} ${open ? 'border-blue/40 bg-blue/12 text-blue' : 'border-border bg-bg2 text-text'}`}
       >
-        <span className={`inline-flex items-center ${fill ? 'gap-2.5' : 'gap-1.5'}`}>
+        <span className={`inline-flex items-center ${fill ? 'gap-3' : 'gap-2'}`}>
           {trigger}
           <DownIcon />
         </span>

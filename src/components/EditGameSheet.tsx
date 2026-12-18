@@ -228,7 +228,7 @@ export default function EditGameSheet({ target, onClose }: Props) {
         }
       >
         <form id={`${uid}-form`} className="contents" aria-label="Game details" onSubmit={(e) => void save(e)}>
-          <div className="mt-1.5 flex items-stretch gap-4">
+          <div className="mt-2 flex items-stretch gap-4">
             <div className="relative size-28 flex-none rounded-xl border border-border bg-art-matte">
               {img && <img className="size-full rounded-xl object-contain filter-(--art-dim)" src={img} alt="" />}
               <button

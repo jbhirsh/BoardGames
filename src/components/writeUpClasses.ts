@@ -17,7 +17,7 @@ import { tapTargetClass } from './sharedClasses';
  */
 
 /** A button of the box or the sheet: centred text, the caller's height, 44px to tap on a phone. */
-const buttonBaseClass = `inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border text-[14px] leading-none font-semibold whitespace-nowrap [transition:background_0.15s,border-color_0.15s,color_0.15s] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-wait disabled:opacity-60 ${tapTargetClass}`;
+const buttonBaseClass = `inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border text-[14px] leading-none font-semibold whitespace-nowrap [transition:background_0.15s,border-color_0.15s,color_0.15s] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-wait disabled:opacity-60 ${tapTargetClass}`;
 const primaryLookClass = 'border-blue-fill bg-blue-fill text-on-fill hover:not-disabled:bg-blue-fill-hover';
 /** Its header, a pale blue band: the game's art, the title, the Preview button and the ✕. */
 export const sheetHeadClass = 'flex items-center gap-3 border-b border-blue-tint/15 bg-blue-panel px-5 py-4';
@@ -25,7 +25,7 @@ export const sheetHeadClass = 'flex items-center gap-3 border-b border-blue-tint
 export const sheetArtClass =
   'size-12 shrink-0 rounded-lg border border-border bg-art-matte object-cover filter-(--art-dim)';
 /** The title: the game's name under a small "Write-up". */
-export const sheetTitleClass = 'mr-auto flex min-w-0 flex-col gap-0.5 text-dark';
+export const sheetTitleClass = 'mr-auto flex min-w-0 flex-col gap-1 text-dark';
 /** The title's "Write-up". */
 export const sheetEyebrowClass = 'font-sans text-[12px] leading-4 font-semibold tracking-[1.5px] text-text2 uppercase';
 /** The game's name, two lines at most. */
@@ -127,6 +127,6 @@ export const ideaTextClass = 'text-[14px] leading-normal text-text';
 export const ideaFactClass = 'text-[14px] leading-normal text-text';
 export const ideaFactLabelClass = 'font-bold text-text';
 /** Open in GitHub: a link the card's whole width, as tall as the sheet's footer buttons, outlined. */
-export const ideaOpenClass = `${buttonBaseClass} mt-1 h-10 w-full gap-1.5 px-4 ${quietClass}`;
+export const ideaOpenClass = `${buttonBaseClass} mt-1 h-10 w-full gap-2 px-4 ${quietClass}`;
 /** The card's ✕ (Dismiss), in its top right corner. */
 export const ideaDismissClass = 'absolute top-2 right-2 flex';

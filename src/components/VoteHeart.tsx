@@ -41,7 +41,7 @@ export default function VoteHeart({ itemName, voteCount, voted, onClick, disable
     >
       {/* Named by what it shows: the count is the visible text, so the words around it are read, not hidden. */}
       {voteCount > 0 && voteCount <= 99 ? (
-        <span className="flex items-center gap-0.5 text-[12px] leading-none font-medium tabular-nums">
+        <span className="flex items-center gap-1 text-[12px] leading-none font-medium tabular-nums">
           <span className="sr-only">{`${voted ? 'Voted' : 'Vote'} for ${itemName} (`}</span>
           <VoteHeartIcon filled={voted} size={12} />
           {voteCount} <span className="sr-only">{`${plural})`}</span>
@@ -53,7 +53,7 @@ export default function VoteHeart({ itemName, voteCount, voted, onClick, disable
           {voteCount > 0 ? (
             <span
               aria-hidden="true"
-              className="flex items-center gap-0.5 text-[12px] leading-none font-medium tabular-nums"
+              className="flex items-center gap-1 text-[12px] leading-none font-medium tabular-nums"
             >
               <VoteHeartIcon filled={voted} size={12} />
               99

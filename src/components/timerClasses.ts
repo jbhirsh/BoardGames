@@ -2,7 +2,7 @@
 export { heroQuietClass as timerQuietClass, heroMainClass as timerMainClass } from './formClasses';
 /** The small round chip a timer's settings sit behind: 32px tall, a 44px tap area around it. */
 export const iconChipClass =
-  "relative inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border bg-bg2 px-2.5 text-[14px] font-semibold text-text2 after:absolute after:-inset-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue";
+  "relative inline-flex h-8 cursor-pointer items-center justify-center gap-2 rounded-full border border-border bg-bg2 px-2.5 text-[14px] font-semibold text-text2 after:absolute after:-inset-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue";
 /**
  * A tool's panel: it takes what the screen leaves, but never less than 384px, so what it draws from its middle (the
  * potato's disc, the wheel, the team chips) is never cut off by the controls above it; a short screen scrolls instead.

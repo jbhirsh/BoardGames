@@ -270,7 +270,7 @@ function CodeBody({ gameId, part, kind }: { gameId: string; part: string; kind: 
   const pad = scorePadPath(gameId, part || undefined);
   return (
     <>
-      <p className="px-4 py-3 text-[12px] leading-4 text-text2">{IN_CODE}</p>
+      <p className="px-4 py-3 text-[14px] leading-5 text-text2">{IN_CODE}</p>
       {card && <CodeSetup card={card} />}
       {kind !== 'setup' && pad && (
         <div className="border-t border-border px-4 py-3 text-[14px] leading-5">
@@ -319,7 +319,7 @@ function CodeSetup({ card }: { card: SetupCard }) {
 }
 
 const headingClass = 'text-[14px] leading-5 font-semibold text-text';
-const hintClass = 'text-[12px] leading-4 text-text2';
+const hintClass = 'text-[14px] leading-5 text-text2';
 
 /**
  * What the Score Calculator would be: for a playable type, the calculator
@@ -724,7 +724,7 @@ export default function ReviewCardsSheet({
                   <div id={panel} hidden={!unfolded}>
                     {inCode && <CodeBody gameId={gameId} part={partSlug} kind={kind} />}
                     {inCode && (
-                      <p className="border-t border-border px-4 py-3 text-[12px] leading-4 text-text2">
+                      <p className="border-t border-border px-4 py-3 text-[14px] leading-5 text-text2">
                         The generated draft below is not shown to visitors.
                       </p>
                     )}
@@ -740,7 +740,7 @@ export default function ReviewCardsSheet({
                       <div className="border-t border-border px-4 py-3">
                         <OpenIssueLink
                           href={customCalculatorIssueUrl(name, custom.reason, custom.sources[0]?.page)}
-                          className={`${partButtonClass} flex w-full items-center justify-center gap-1.5 border-border bg-transparent text-dark`}
+                          className={`${partButtonClass} flex w-full items-center justify-center gap-2 border-border bg-transparent text-dark`}
                         />
                       </div>
                     )}
@@ -779,7 +779,7 @@ export default function ReviewCardsSheet({
                           </button>
                         )}
                         {part.status === 'draft' && part.card !== null && codeHasPart(gameId, kind, partSlug) && (
-                          <p className="min-w-0 flex-1 self-center text-[12px] leading-4 text-text2">
+                          <p className="min-w-0 flex-1 self-center text-[14px] leading-5 text-text2">
                             This game already has its {PART_NAMES[kind]} written in code, which wins, so this one can't
                             be approved.
                           </p>

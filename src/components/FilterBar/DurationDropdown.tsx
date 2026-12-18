@@ -22,7 +22,7 @@ export default function DurationDropdown({ isOpen, onToggle, fill, className, pa
           ) : state.duration === 'all' ? (
             <span className="ml-3 font-semibold text-blue">Any</span>
           ) : (
-            <span className="ml-3 inline-flex items-center gap-1.5 font-semibold text-blue">
+            <span className="ml-3 inline-flex items-center gap-2 font-semibold text-blue">
               <TimeOptionIcon value={state.duration} className="size-3.5 shrink-0 translate-y-px" />
               {timeLabel(0, state.duration)}
             </span>

@@ -79,7 +79,7 @@ export default function NoResults({ kind }: Props) {
           Clear filters
         </button>
       </div>
-      <div className="flex flex-wrap items-center justify-center gap-3.5">
+      <div className="flex flex-wrap items-center justify-center gap-4">
         {otherCount > 0 && (
           <button
             type="button"

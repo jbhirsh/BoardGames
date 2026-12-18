@@ -25,7 +25,7 @@ export const tapTargetClass =
 export const pickButtonClass =
   'inline-flex shrink-0 cursor-pointer items-center bg-blue-fill font-semibold whitespace-nowrap text-on-fill [transition:background_0.15s,transform_0.15s,opacity_0.15s] disabled:cursor-not-allowed disabled:opacity-[0.45] can-hover:hover:not-disabled:transform-[translateY(-1px)] can-hover:hover:not-disabled:bg-blue-fill-hover';
 /** The blue button's size on a section's heading line. */
-export const pickHeaderClass = 'h-8.5 gap-1.5 rounded-control px-3.5 text-[14px]';
+export const pickHeaderClass = 'h-8.5 gap-2 rounded-control px-3.5 text-[14px]';
 /**
  * The blue button's size in the middle of the phone's bar, where a thumb
  * rests; on the narrowest phones it drops its icon.
@@ -41,23 +41,23 @@ export const phoneActionClass =
 export const iconButtonClass = `inline-flex h-8.5 min-w-8.5 cursor-pointer items-center justify-center gap-1 rounded-xl px-2.5 text-[14px] font-semibold text-text2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue [&_svg]:size-5 ${tapTargetClass}`;
 
 /** A section's heading line: the title and its count, then its controls at the end. */
-export const sectionHeadClass = 'sec-hd mb-4 flex flex-wrap items-center justify-end gap-2.5 sm:mb-7 sm:gap-3.5';
+export const sectionHeadClass = 'sec-hd mb-4 flex flex-wrap items-center justify-end gap-3 sm:mb-7 sm:gap-4';
 /** The title and count at the start of a section's heading line, centred on each other. */
-export const sectionNameClass = 'mr-auto flex min-w-0 items-center gap-2.5';
+export const sectionNameClass = 'mr-auto flex min-w-0 items-center gap-3';
 /** A section's title, nudged up 1px from sm: so the weight of its lowercase letters, not its ascenders, sits on the buttons' centre line. */
 export const sectionTitleClass =
   'text-[22px] leading-[1.15] font-bold tracking-[-0.5px] text-dark sm:translate-y-[-1.5px] sm:text-[30px]';
 /** How many games a section holds, beside its title. */
 export const sectionCountClass = 'text-[12px] tracking-[1.5px] whitespace-nowrap text-text3 uppercase';
 /** The switches at the end of a section's heading line. */
-export const sectionSwitchClass = '-mr-2.5 flex items-center gap-1 sm:mr-0 sm:gap-2.5';
+export const sectionSwitchClass = '-mr-2.5 flex items-center gap-1 sm:mr-0 sm:gap-3';
 
 /**
  * A group's heading over its cards (a sort's group, Coming Soon), ruled off
  * to the right; with the `group-hd` hook the tests find.
  */
 export const groupHeadingClass =
-  "group-hd mt-3 flex items-center gap-3.5 pt-5 pb-3 text-[12px] font-semibold tracking-[2px] text-text3 uppercase after:h-px after:flex-1 after:bg-border after:content-[''] first:mt-0 first:pt-1";
+  "group-hd mt-3 flex items-center gap-4 pt-5 pb-3 text-[12px] font-semibold tracking-[2px] text-text3 uppercase after:h-px after:flex-1 after:bg-border after:content-[''] first:mt-0 first:pt-1";
 
 /** The cards' grid: as many 258px columns as fit, stretched to the row. */
 export const cardGridClass = '-mt-4 grid grid-cols-[repeat(auto-fill,minmax(258px,1fr))] gap-x-4 gap-y-0';
@@ -157,13 +157,13 @@ export const rowFootClass =
 /** A section of an open card, row or line: a heading over its paragraph. */
 export const detailSectionClass = 'detail-section mb-4.5';
 /** A detail section's heading. */
-export const detailHeadingClass = 'mb-1.5 text-[14px] font-bold tracking-[-0.2px] text-dark';
+export const detailHeadingClass = 'mb-2 text-[14px] font-bold tracking-[-0.2px] text-dark';
 /** A detail section's heading in an add-on's More, a size down. */
 export const smallDetailHeadingClass = 'mb-0.75 text-[12px] font-bold tracking-[-0.2px] text-dark';
 /** A detail section's paragraph. */
 export const detailTextClass = 'text-[14px] leading-[1.62] text-text2';
 /** A detail section's paragraph in an add-on's More, a size down. */
-export const smallDetailTextClass = 'text-[12px] leading-[1.6] text-text2';
+export const smallDetailTextClass = 'text-[14px] leading-[1.6] text-text2';
 
 /** A phone's list (PhoneListView, the wishlist's): a line a game, in one rounded panel. */
 export const linesClass = 'lines overflow-hidden rounded-panel border border-border bg-surface shadow-(--shadow-sm)';
@@ -197,7 +197,7 @@ export const pageHeaderTightClass = 'rules-header mb-4';
  * name is never cut short.
  */
 export const pageTitleClass =
-  'rules-game-name mb-1.5 text-[22px] leading-[1.2] font-bold text-dark sm:mb-1 sm:text-[30px]';
+  'rules-game-name mb-2 text-[22px] leading-[1.2] font-bold text-dark sm:mb-1 sm:text-[30px]';
 /** The line under a page's title. */
 export const pageDescClass = 'rules-game-desc text-[14px] leading-normal text-text2';
 /**
@@ -233,7 +233,7 @@ export const pdfNoteClass = 'py-6 text-center text-[14px] text-text2';
 export const fewerWordsClass =
   'max-md:[&_.rules-more]:sr-only [&_.rules-short]:hidden max-md:[&_.rules-short]:inline max-md:[&_.rules-wide]:hidden';
 /** The rules page's Save for offline item, in the reader's toolbar. */
-export const rulesLinkClass = `rules-download inline-flex items-center gap-1.5 text-[14px] font-medium text-blue [transition:opacity_0.15s] hover:opacity-70 max-xs:gap-1.25 ${tapTargetClass}`;
+export const rulesLinkClass = `rules-download inline-flex items-center gap-2 text-[14px] font-medium text-blue [transition:opacity_0.15s] hover:opacity-70 max-xs:gap-1.25 ${tapTargetClass}`;
 
 /** A rulebook toolbar icon: 32px to see, with the shared invisible tap area round it. */
 export const toolButtonClass =

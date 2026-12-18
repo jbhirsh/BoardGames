@@ -11,7 +11,7 @@ export default function SearchChips() {
   const { chips } = parseSearch(state.search);
   if (chips.length === 0) return null;
   return (
-    <ul aria-label="Search understood as" className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+    <ul aria-label="Search understood as" className="m-0 flex list-none flex-wrap gap-2 p-0">
       {chips.map((c, i) => (
         <li
           key={`${c.kind}-${i}`}

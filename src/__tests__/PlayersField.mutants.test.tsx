@@ -18,8 +18,10 @@ describe('PlayersField, exactly', () => {
     expect(label).not.toHaveClass('active');
     expect(label).not.toHaveClass('bg-blue-bg');
     expect(label).toHaveClass('bg-surface');
-    // Closed: its hairline is the plain one and no open ring is drawn.
-    expect(label).toHaveClass('border-border2');
+    // Closed: its outline is the field colour, which it keeps on hover, and no open ring is drawn.
+    expect(label).toHaveClass('border-field');
+    expect(label).not.toHaveClass('border-border2');
+    expect(label).not.toHaveClass('hover:border-border-hover');
     expect(label).not.toHaveClass('shadow-[0_0_0_3px_var(--color-blue-bg2)]');
   });
 });

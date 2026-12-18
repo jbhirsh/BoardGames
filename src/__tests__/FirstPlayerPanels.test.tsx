@@ -744,18 +744,18 @@ describe('the dropdown', () => {
     expect(right).not.toHaveClass('left-0');
   });
 
-  it('sets its label and arrow 6px apart, or 10px when told to fill', () => {
+  it('sets its label and arrow 8px apart, or 12px when told to fill', () => {
     const plain = menu();
-    expect(trigger().firstElementChild).toHaveClass('gap-1.5');
-    expect(trigger().firstElementChild).not.toHaveClass('gap-2.5');
+    expect(trigger().firstElementChild).toHaveClass('gap-2');
+    expect(trigger().firstElementChild).not.toHaveClass('gap-3');
     plain.unmount();
     render(
       <Dropdown label="Way" trigger="Wheel" width="w-full" fill>
         {() => null}
       </Dropdown>,
     );
-    expect(trigger().firstElementChild).toHaveClass('gap-2.5');
-    expect(trigger().firstElementChild).not.toHaveClass('gap-1.5');
+    expect(trigger().firstElementChild).toHaveClass('gap-3');
+    expect(trigger().firstElementChild).not.toHaveClass('gap-2');
     expect(trigger().firstElementChild!.lastElementChild!.tagName.toLowerCase()).toBe('svg');
   });
 

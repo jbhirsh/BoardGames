@@ -183,7 +183,7 @@ export default function FirstPlayerPicker({
         <Dropdown
           label={team ? `${teams} teams. Change` : `${players} players${within ? ' on the team' : ''}. Change`}
           trigger={
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-2">
               {team ? <PeopleIcon /> : <PersonIcon />}
               {team ? teams : players}
             </span>
@@ -204,7 +204,7 @@ export default function FirstPlayerPicker({
                   />
                 </Row>
               )}
-              <ul className="flex max-h-60 flex-col gap-1.5 overflow-y-auto" aria-label="Names">
+              <ul className="flex max-h-60 flex-col gap-2 overflow-y-auto" aria-label="Names">
                 {team &&
                   Array.from({ length: teams }, (_, t) => (
                     <li key={`t${t}`} className="flex">

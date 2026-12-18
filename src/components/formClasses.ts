@@ -13,7 +13,7 @@ import { tapTargetClass } from './sharedClasses';
  * reads as that field's, not the one above's.
  */
 export const fieldsClass =
-  'grid max-w-130 grid-cols-[1fr] items-center gap-x-3.5 gap-y-1.5 sm:grid-cols-[max-content_1fr] sm:gap-y-2.5 max-sm:[&>label:not(:first-child)]:mt-2.5';
+  'grid max-w-130 grid-cols-[1fr] items-center gap-x-4 gap-y-2 sm:grid-cols-[max-content_1fr] sm:gap-y-3 max-sm:[&>label:not(:first-child)]:mt-2';
 /** A field's label. */
 export const fieldLabelClass = 'text-[12px] font-medium text-text2';
 /** "(optional)" after a label. */
@@ -46,9 +46,9 @@ export const adminActionsClass = 'flex flex-wrap items-center gap-2';
 /** A quiet line or aside in the owner's tools. */
 export const adminMutedClass = 'text-[12px] text-text2';
 /** What went wrong, under the owner's form or row. */
-export const adminErrorClass = 'mt-2 text-[12px] text-error-fg';
+export const adminErrorClass = 'mt-2 text-[14px] text-error-fg';
 /** A heading inside the owner's tools. */
-export const adminSubtitleClass = 'mt-4 mb-2.5 text-[12px] font-semibold tracking-[2px] text-text3 uppercase';
+export const adminSubtitleClass = 'mt-4 mb-3 text-[12px] font-semibold tracking-[2px] text-text3 uppercase';
 
 // The one big button: Done, Save, Create poll and Show games on a sheet, Spin and Start on the table timer and the first-player picker,
 // Next and New game on the score pads. They share this shape and its two tones (main does it, quiet cancels), so none looks the lesser;
@@ -65,7 +65,7 @@ const heroButtonBase = `inline-flex h-16 w-full shrink-0 items-center justify-ce
 export const heroQuietClass = `${heroButtonBase} ${buttonQuietTone}`;
 export const heroMainClass = `${heroButtonBase} ${buttonMainTone}`;
 // The wheel's Spin again and Start the timer, after a pick: the two tones at 32px, a 48px tap area around, so the result line and the wheel carry the screen.
-const compactButton = `relative inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-5 text-[14px] font-semibold [transition:background_0.15s,border-color_0.15s] after:absolute after:-inset-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-wait disabled:opacity-60`;
+const compactButton = `relative inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border px-5 text-[14px] font-semibold [transition:background_0.15s,border-color_0.15s] after:absolute after:-inset-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-wait disabled:opacity-60`;
 export const compactQuietClass = `${compactButton} ${buttonQuietTone}`;
 export const compactMainClass = `${compactButton} ${buttonMainTone}`;
 // A score pad's Next, at the end of its row and on a phone the form's whole width.

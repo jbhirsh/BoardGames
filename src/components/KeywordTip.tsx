@@ -30,14 +30,14 @@ export default function KeywordTip({ id, anchor, tipId }: { id: KeywordId; ancho
       ref={ref}
       id={tipId}
       role="tooltip"
-      className="pointer-events-none fixed z-1100 flex animate-pop-in items-center gap-2.5 rounded-[20px] border border-border bg-surface px-3.5 py-3 shadow-(--shadow-md)"
+      className="pointer-events-none fixed z-1100 flex animate-pop-in items-center gap-3 rounded-[20px] border border-border bg-surface px-3.5 py-3 shadow-(--shadow-md)"
     >
       <span className="flex size-8 shrink-0 items-center justify-center rounded-control bg-blue-bg text-blue">
         <KeywordIcon keyword={id} />
       </span>
       <span className="min-w-0">
         <b className="block text-[14px] leading-4 font-semibold text-text">{KW[id]}</b>
-        <span className="mt-0.5 block text-[12px] leading-4 text-text2">{KW_HINT[id]}</span>
+        <span className="mt-1 block text-[12px] leading-4 text-text2">{KW_HINT[id]}</span>
       </span>
     </div>,
     document.body,

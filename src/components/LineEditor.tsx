@@ -239,7 +239,7 @@ export default function LineEditor({
       <div className="flex gap-2 border-t border-border px-4 py-3">
         <button
           type="button"
-          className={`${sheetQuietClass} flex items-center justify-center gap-1.5`}
+          className={`${sheetQuietClass} flex items-center justify-center gap-2`}
           aria-label={`Add ${word.toLowerCase()}`}
           onClick={onAdd}
         >
@@ -250,7 +250,7 @@ export default function LineEditor({
           <button
             type="button"
             aria-label="Pick a player link"
-            className={`${sheetQuietClass} flex items-center justify-center gap-1.5 whitespace-nowrap`}
+            className={`${sheetQuietClass} flex items-center justify-center gap-2 whitespace-nowrap`}
             onClick={() => {
               // At the cursor of the line last typed in, else the end of the last line.
               const found = cursor ? rows.findIndex((r) => r.key === cursor.key) : -1;

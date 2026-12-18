@@ -103,12 +103,12 @@ export default function PhoneLine({
           {tags}
         </div>
         {short && (
-          <p className="line-clamp-3 hidden w-2/5 shrink-0 text-[12px] leading-[1.45] text-text2 min-[600px]:block">
+          <p className="line-clamp-3 hidden w-2/5 shrink-0 text-[14px] leading-[1.45] text-text2 min-[600px]:block">
             {short}
           </p>
         )}
         {action && (
-          <span className="relative z-10 flex flex-none flex-col items-center justify-center gap-1.5 self-stretch">
+          <span className="relative z-10 flex flex-none flex-col items-center justify-center gap-2 self-stretch">
             {action}
           </span>
         )}

@@ -43,11 +43,12 @@ describe('GameDetail', () => {
     const { rerender } = render(<GameDetail sections={sections} />);
     expect(screen.getAllByRole('heading')[0]).toHaveClass('text-[14px]');
     expect(screen.getAllByRole('heading')[0]).not.toHaveClass('text-[12px]');
-    expect(screen.getByText('Everyone gets a secret role.')).toHaveClass('text-[14px]');
+    expect(screen.getByText('Everyone gets a secret role.')).toHaveClass('text-[14px]', 'leading-[1.62]');
     rerender(<GameDetail sections={sections} small />);
     expect(screen.getAllByRole('heading')[0]).toHaveClass('text-[12px]');
     expect(screen.getAllByRole('heading')[0]).not.toHaveClass('text-[14px]');
-    expect(screen.getByText('Everyone gets a secret role.')).toHaveClass('text-[12px]');
-    expect(screen.getByText('Everyone gets a secret role.')).not.toHaveClass('text-[14px]');
+    // The words stay at body size (14px) either way; only their line height and the heading come down.
+    expect(screen.getByText('Everyone gets a secret role.')).toHaveClass('text-[14px]', 'leading-[1.6]');
+    expect(screen.getByText('Everyone gets a secret role.')).not.toHaveClass('leading-[1.62]');
   });
 });

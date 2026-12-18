@@ -31,12 +31,11 @@ export const playerLabelClass = 'flex items-center gap-2 text-[14px] font-medium
  * them on the name's line, wrapping under it (in line with it) where the
  * row is too narrow.
  */
-export const labelTextClass =
-  'flex flex-wrap items-baseline gap-x-3 max-sm:flex-col max-sm:items-start max-sm:gap-y-0.5';
+export const labelTextClass = 'flex flex-wrap items-baseline gap-x-3 max-sm:flex-col max-sm:items-start max-sm:gap-y-1';
 /** The notes on a label's second line: what one is worth, and what they come to. */
 export const notesClass = 'flex flex-wrap items-baseline gap-x-3';
 /** A muted note: what a row is worth, what a group comes to. */
-export const noteClass = 'text-[12px] font-normal text-text3';
+export const noteClass = 'text-[14px] font-normal text-text3';
 /** A muted note after a title's text, on its line. */
 export const titleNoteClass = `${noteClass} ml-1`;
 /** A muted note in a label's text, kept on one line. */
@@ -44,7 +43,7 @@ export const labelNoteClass = `${noteClass} whitespace-nowrap`;
 /** A note's points, with room for two digits so a 9 going to 10 can't wrap it. */
 export const pointsClass = 'inline-block min-w-[7ch]';
 /** A box and the ± button before it. */
-export const inputWrapClass = 'flex items-center gap-1.5 [&>.sc-field]:flex-none';
+export const inputWrapClass = 'flex items-center gap-2 [&>.sc-field]:flex-none';
 /** A rule between a group and the next thing in the form. */
 export const dividedClass = 'border-t border-border pt-3';
 
@@ -109,7 +108,7 @@ export const groupClass = 'flex min-w-0 flex-col gap-3';
 export const groupTitleClass = 'mb-2 text-[14px] font-bold text-text';
 
 /** A row of choice buttons, one pressed at a time. */
-export const segClass = 'flex flex-wrap gap-1.5';
+export const segClass = 'flex flex-wrap gap-2';
 const segButtonBaseClass = choiceChipClass;
 /** A choice button. */
 export const segButtonClass = `${segButtonBaseClass} px-3.5`;

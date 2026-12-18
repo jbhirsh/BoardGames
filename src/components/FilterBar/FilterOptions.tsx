@@ -219,12 +219,12 @@ export function KeywordGroups({ fold = false }: { fold?: boolean }) {
                 <span className={`text-text3 [transition:transform_0.2s] ${open ? 'rotate-90' : ''}`}>{'\u203a'}</span>
               </button>
             ) : (
-              <p aria-hidden="true" className="mb-2.5 text-[14px] font-normal text-dark">
+              <p aria-hidden="true" className="mb-3 text-[14px] font-normal text-dark">
                 {g.title}
               </p>
             )}
             {open && (
-              <div className={`grid gap-1.5 ${fold ? 'grid-cols-3 px-3 pb-3' : 'grid-cols-2'}`}>
+              <div className={`grid gap-2 ${fold ? 'grid-cols-3 px-3 pb-3' : 'grid-cols-2'}`}>
                 {g.keywords.map((id) => (
                   <KeywordTile key={id} id={id} />
                 ))}
