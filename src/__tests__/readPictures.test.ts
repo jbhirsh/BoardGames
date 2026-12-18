@@ -264,14 +264,14 @@ describe('readPage', () => {
 });
 
 describe('claudeAsk', () => {
-  it('sends the picture and request to Haiku and joins the text blocks', async () => {
+  it('sends the picture and request to Claude and joins the text blocks', async () => {
     const create = vi.fn(async () => ({
       content: [{ type: 'text', text: 'a' }, { type: 'tool_use' }, { type: 'text', text: 'b' }],
     }));
     const answer = await claudeAsk({ messages: { create } } as never)(new Uint8Array([1, 2, 3]), 'ask');
     expect(answer).toBe('ab');
     expect(create).toHaveBeenCalledWith({
-      model: 'claude-haiku-5-5',
+      model: 'claude-sonnet-5-5',
       max_tokens: 6000,
       messages: [
         {

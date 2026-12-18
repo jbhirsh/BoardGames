@@ -67,15 +67,15 @@ const BACKGROUND_SHARE = 0.12;
 /** Most lines one reading is split into, so a tall narrow box does not make hundreds. */
 const LINES_MAX = 40;
 
-/** The model; its rates are api/_lib/spend.ts's. */
-const MODEL = 'claude-haiku-5-5';
+/** The model: a smaller one skipped tables and numbers in some pages (a deal table by player count), which a bigger one reads. */
+const MODEL = 'claude-sonnet-5-5';
 
 /** The scale a page is drawn at for the model: small print is lost at less. */
 const RENDER_SCALE = 3;
 
 const ASK = `This is one page of a board game rulebook next to the text extracted from it. The text leaves out what is printed only as pictures: icons, symbols, numbers on tables or art, point values.
 Answer with ONLY a JSON array. Each item is one fact the pictures show that the text lacks: {"near": "<a few words of the text it sits beside>", "text": "<what the picture says, in words, at most ${READING_MAX} characters>", "box": [x0, y0, x1, y1]} where box is a tight rectangle around that picture as fractions of the image (0 to 1, from the top-left corner).
-Name an icon by what it is; give every number you can read; leave out what you cannot read; leave out logos, titles, decoration, the look of components and anything that does not change how the game is played or scored; never repeat the text; never guess: if you cannot read a digit clearly, leave that value out, and never write a number you did not read.`;
+Tables and charts come first: give every row and column value (each player count's numbers, each colour's or card's value, each cost); a table too long for one item is several items of one row or a few rows each, all with the table's box, and each item says what the numbers are for. Then icons with numbers. Name an icon by what it is; give every number you can read; leave out what you cannot read; leave out logos, titles, decoration, the look of components and anything that does not change how the game is played or scored; never repeat the text; never guess: if you cannot read a digit clearly, leave that value out, and never write a number you did not read.`;
 
 /** The request's text for a page whose own text is `pageText`. */
 export const askFor = (pageText: string): string => `${ASK}\n\n<text>\n${pageText}\n</text>`;
