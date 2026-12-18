@@ -76,7 +76,7 @@ describe('a scoreboard’s target for each count', () => {
   });
   it('drops a count that is out of range, and all of them when one count repeats or none is left', () => {
     expect(card({ targetByCount: [{ players: 0, target: 8 }] })).toMatchObject({ targetByCount: null });
-    expect(card({ targetByCount: [{ players: 21, target: 8 }] })).toMatchObject({ targetByCount: null });
+    expect(card({ targetByCount: [{ players: 31, target: 8 }] })).toMatchObject({ targetByCount: null });
     expect(card({ targetByCount: [{ players: 3, target: 0 }] })).toMatchObject({ targetByCount: null });
     expect(
       card({
@@ -210,7 +210,7 @@ describe('the categories calculator', () => {
       { categoryNames: ['Person'] },
       { categoryNames: ['Person', 'Person'] },
       { minPlayers: null },
-      { maxPlayers: 21 },
+      { maxPlayers: 31 },
       { minPlayers: 5, maxPlayers: 3 },
       { minPlayers: 0 },
       { sources: [] },
@@ -612,7 +612,7 @@ describe('the categories calculator at its edges', () => {
     expect(why({ categoryNames: ['Person', ' Person '] })).toBe('two categories have the same name');
     expect(why({ minPlayers: null })).toBe('it does not say how many players');
     expect(why({ maxPlayers: null })).toBe('it does not say how many players');
-    for (const over of [{ minPlayers: 0 }, { maxPlayers: 21 }, { minPlayers: 5, maxPlayers: 4 }]) {
+    for (const over of [{ minPlayers: 0 }, { maxPlayers: 31 }, { minPlayers: 5, maxPlayers: 4 }]) {
       expect(why(over)).toBe('its player counts are out of range');
     }
   });

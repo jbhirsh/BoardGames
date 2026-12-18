@@ -184,9 +184,9 @@ describe('a setup card', () => {
     expect((out.cards.setup as { lines: { sources: { quote: string }[] }[] }).lines[0]!.sources[0]!.quote).toBe(Q);
   });
 
-  it('takes the counts from 1 to 20, and no others', () => {
-    const out = setup([setupLine('Deal tiles.')], [0, 1, 20, 21, -1]);
-    expect(out.cards.setup).toMatchObject({ counts: [1, 20] });
+  it('takes the counts from 1 to 30, and no others', () => {
+    const out = setup([setupLine('Deal tiles.')], [0, 1, 30, 31, -1]);
+    expect(out.cards.setup).toMatchObject({ counts: [1, 30] });
   });
 
   it('sorts a line’s own counts, once each, and keeps only those the card covers', () => {
@@ -305,7 +305,7 @@ describe('the counts a players line covers', () => {
   it('reads a number of any length, whole', () => {
     expect(playerCounts('10–12')).toEqual([10, 11, 12]);
     expect(playerCounts('4')).toEqual([4]);
-    expect(playerCounts('18–25')).toEqual([18, 19, 20]);
+    expect(playerCounts('28–35')).toEqual([28, 29, 30]);
   });
 
   it('has none for no line or a line with no number', () => {
@@ -337,8 +337,8 @@ describe('a scoring rule’s counts', () => {
   const rulesOf = (out: ReturnType<typeof verify>) =>
     (out.cards.scoring as { rules: { counts: number[] | null }[] }).rules;
 
-  it('may be for one player or for twenty, and no fewer or more', () => {
-    expect(rulesOf(scoring([0, 1, 20, 21]))[0]!.counts).toEqual([1, 20]);
+  it('may be for one player or for thirty, and no fewer or more', () => {
+    expect(rulesOf(scoring([0, 1, 30, 31]))[0]!.counts).toEqual([1, 30]);
   });
 
   it('are held to the setup card’s counts only when that card is drafted too', () => {
