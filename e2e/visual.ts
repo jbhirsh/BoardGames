@@ -1824,6 +1824,10 @@ async function helperOpen(page: Page, ...parts: Parameters<typeof withCards>) {
   await answer(page, 'Games', withCards(...parts));
   await page.goto(`/rules/${QUEST}`);
   await page.getByRole('button', { name: 'Rule Helper' }).click();
+  // The rulebook under the helper draws its first page after the helper opens, and the page
+  // font loads with it: a shot before that differed from main's (the pane blank, the text in
+  // a fallback font), so wait for the page the way the rulebook shots do.
+  await firstPageDrawn(page);
 }
 
 /**
