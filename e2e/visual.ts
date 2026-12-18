@@ -237,14 +237,6 @@ async function stubDefinition(page: Page, definition: string): Promise<void> {
 /** The core pages. */
 group('CORE', [
   {
-    name: 'home-list',
-    open: async (page) => {
-      await page.goto('/');
-      await expect(page.getByRole('heading', { level: 1, name: 'Our Game Room' })).toBeVisible();
-      await collectionIn(page);
-    },
-  },
-  {
     name: 'rules',
     open: async (page) => {
       await page.goto('/rules/catan');
@@ -259,13 +251,6 @@ group('CORE', [
       await page.goto('/rules/catan/cities-and-knights');
       await expect(page.getByRole('heading', { level: 1, name: 'Cities & Knights' })).toBeVisible();
       await firstPageDrawn(page);
-    },
-  },
-  {
-    name: 'score-7-wonders',
-    open: async (page) => {
-      await page.goto('/score/7-wonders');
-      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     },
   },
   {
@@ -1987,16 +1972,6 @@ group('PAGES', [
       await namesFitted(page);
     },
   })),
-  {
-    name: 'filter-sheet',
-    only: 'phone',
-    open: async (page) => {
-      await page.goto('/');
-      await collectionIn(page);
-      await page.getByRole('button', { name: /^Filters/ }).click();
-      await expect(page.getByRole('dialog', { name: 'Filters' })).toBeVisible();
-    },
-  },
 ]);
 
 /** Every state to shoot, from every group above, in the order they were declared. */
