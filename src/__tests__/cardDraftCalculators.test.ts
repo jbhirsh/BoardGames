@@ -1,13 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import {
-  cardsFrom,
-  DRAFT_KINDS,
-  parseCards,
-  sentenceProblem,
-  verifyCards,
-  type DraftKind,
-} from '../../api/_lib/cardDraft';
+import { cardsFrom, DRAFT_KINDS, parseCards, verifyCards, type DraftKind } from '../../api/_lib/cardDraft';
 import type { DraftReply } from '../../api/_lib/writeUp';
 import { storedCard } from '../../api/_lib/storedCard';
 import type { WriteUpSource } from '../../api/_lib/writeUp';
@@ -412,18 +405,6 @@ describe('asking for all four parts', () => {
   });
 });
 
-describe('a quote that ends in a table of numbers', () => {
-  it('is whole when a sentence leads into four figures or more', () => {
-    expect(sentenceProblem('Multiple players can win the game. 2 6 3 5 4 4 5 3 6 3')).toBeNull();
-    expect(sentenceProblem('The targets are 2 6 3 5')).toBeNull();
-  });
-  it('is cut off with fewer figures or words after a sentence', () => {
-    const cut = 'its quote is cut off before the end of its sentence';
-    expect(sentenceProblem('Multiple players can win the game. 2 6 3')).toBe(cut);
-    expect(sentenceProblem('Multiple players can win the game 2 6 then more')).toBe(cut);
-  });
-});
-
 describe('a field of the extras text that is null', () => {
   it('reads as left out', () => {
     const parsed = parseCards(
@@ -720,20 +701,5 @@ describe('the hands calculator at its edges', () => {
       expect(out.unsourced.map((u) => u.reason)).toEqual([why]);
       expect((out.cards.calculator as unknown as { rules: unknown[] }).rules).toHaveLength(1);
     }
-  });
-});
-
-describe('a quote that ends in a table, at its edges', () => {
-  it('reads a table of exactly four figures however it is spaced or numbered', () => {
-    expect(sentenceProblem('2 6 3 5')).toBeNull();
-    expect(sentenceProblem('The targets are 12 6 3 5')).toBeNull();
-    expect(sentenceProblem('The targets are 2 66 3 5')).toBeNull();
-    expect(sentenceProblem('The targets are 2  6 3 5')).toBeNull();
-    expect(sentenceProblem('The targets are 2 6 3 55')).toBeNull();
-  });
-  it('is cut off when words follow the figures or the figures are fewer', () => {
-    const cut = 'its quote is cut off before the end of its sentence';
-    expect(sentenceProblem('The targets are 2 6 3 5 and more')).toBe(cut);
-    expect(sentenceProblem('The targets are 2 6 35')).toBe(cut);
   });
 });
