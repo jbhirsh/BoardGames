@@ -275,8 +275,8 @@
       "question": "What are the four kinds of cards in Cranium?",
       "expected": "^(?=[\\s\\S]*creative cat)(?=[\\s\\S]*word worm)(?=[\\s\\S]*star performer)(?=[\\s\\S]*data head)",
       "matchType": "regex",
-      "sourceQuote": "3. Set out the four card boxes: Creative Cat, Word Worm, Star Performer, and Data Head.",
-      "notes": "All four card boxes must be named, in any order (#188). They are only in the hand transcription on [Page 5] of the rules text of cranium: the scan's own text layer is unreadable."
+      "sourceQuote": "Creative Cat”, Word Worm®,\nStar Performer®, and Data Head”.",
+      "notes": "All four card boxes must be named, in any order (#188). They are in the rules text of cranium, page 2, in the scan's OCR text."
     },
     {
       "id": "cranium-all-play-card",
@@ -284,8 +284,8 @@
       "question": "What happens when someone draws an all-play card in Cranium?",
       "expected": "The game pauses and every team competes at the same time. The first team to shout out the correct answer before time runs out wins an instant bonus roll and moves. Then the team whose turn it was when the all-play card was drawn takes its regular turn.",
       "matchType": "judge",
-      "sourceQuote": "An all-play card pauses the game and gives all the teams a chance to compete at the same time. The first team to\nshout out the correct answer before time runs out wins an instant bonus roll.",
-      "notes": "From the hand transcription on [Page 7] of the rules text of cranium (#188). Mentioning the Planet Cranium and fast-track cases is fine but not required; the answer must say the winner gets a bonus roll and the drawing team then takes its regular turn."
+      "sourceQuote": "out the correct answer before time runs\nout wins\nan\ninstant\nbonus\nroll.",
+      "notes": "From the OCR text on page 3 of the rules text of cranium (#188). Mentioning the Planet Cranium and fast-track cases is fine but not required; the answer must say the winner gets a bonus roll and the drawing team then takes its regular turn."
     },
     {
       "id": "dominion-festival-coins",
@@ -293,8 +293,8 @@
       "question": "What does Festival give me in Dominion?",
       "expected": "^(?=[\\s\\S]*\\b(2|two)\\s+actions\\b)(?=[\\s\\S]*\\b(1|one|an extra|a)\\s+buy\\b)(?=[\\s\\S]*(\\$\\s?2\\b|\\b(2|two)\\s+coins?\\b))",
       "matchType": "regex",
-      "sourceQuote": "Festival ($5) - Action\n+2 Actions\n+1 Buy\n+$2",
-      "notes": "+2 Actions, +1 Buy and +$2, all three required (#188). The printed book draws the $2 as a coin picture, so its own text reads \"+2 Actions, +1 Buy, and + .\"; the amount is only in the typed card text on [Page 18] of the rules text of dominion and the restated card note on [Page 20]. A wrong coin amount fails."
+      "sourceQuote": "Festival ($5) - Action\n+$2",
+      "notes": "+2 Actions, +1 Buy and +$2, all three required (#188). The printed book draws the $2 as a coin picture, so its own text reads \"+2 Actions, +1 Buy, and + .\"; the amount is written over the card picture in the rules text of dominion (\"Festival ($5) - Action\" then \"+$2\", and the restated card note). A wrong coin amount fails."
     }
   ]
 }
