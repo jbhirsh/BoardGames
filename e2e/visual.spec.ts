@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { axeViolations, describeViolations } from './axe-check';
+import { axeAfterEach, axeViolations, describeViolations } from './axe-check';
 import { test } from './fixtures';
 import { motionAfterEach } from './motion-check';
 import { SCENARIOS, prepare, settle, shoot, whyOf } from './visual';
@@ -15,8 +15,10 @@ motionAfterEach(test);
 // Each state is opened once: shot in dark, then in light after the open page's
 // colour scheme is switched (the app follows the system's setting live), which
 // saves running a scenario's clicks twice. Both shots come first and axe's
-// scans after, one for each theme (e2e/axe-check.ts): a scan moves sticky bars
-// out of place to measure them, so one before the light shot would change it.
+// scans after (e2e/axe-check.ts): a scan moves sticky bars out of place to
+// measure them, so one before the light shot would change it. The light scan
+// runs in the test; the dark one, and the keyboard walk, in axeAfterEach, on
+// the page the test ends on.
 
 /**
  * Switches the open page's colour scheme and waits until its colours have arrived: frames pass until two
@@ -55,6 +57,8 @@ async function scan(page: Page): Promise<void> {
   if (found.length) throw new Error(`axe found ${found.length} broken rule(s):\n${describeViolations(found)}`);
 }
 
+axeAfterEach(test);
+
 for (const scenario of SCENARIOS) {
   const bothThemes = async ({ page }: { page: Page }) => {
     // Two shots and two scans: the 30 s a test had for one theme, twice over.
@@ -65,8 +69,8 @@ for (const scenario of SCENARIOS) {
     await switchTheme(page, 'light');
     await shoot(page, `${scenario.name}-light`);
     await scan(page);
+    // the page ends dark, where axeAfterEach scans it once more and walks it with the keyboard
     await switchTheme(page, 'dark');
-    await scan(page);
   };
   // A phone-only state is tagged, and the desktop project leaves out what
   // carries the tag (playwright.config.ts).
