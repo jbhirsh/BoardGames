@@ -15,7 +15,6 @@ import {
   parseCards,
   requestCards,
   setupText,
-  sentenceProblem,
   sourceProblem,
   verifyCards,
   type DraftKind,
@@ -148,13 +147,7 @@ describe('checkSources, a line citing several quotes', () => {
 
   it('counts a repeat of the same words once, whatever its case and marks', () => {
     const again = at(1, 'each PLAYER takes a board, and 5 tiles');
-    expect(checkSources(books, [good, again], false).sources).toEqual([good]);
-  });
-
-  it('holds a line’s quotes to whole sentences but not a calculator’s', () => {
-    const cut = at(1, 'Each player takes a board');
-    expect(checkSources(books, [cut]).problem).toBe('its quote is cut off before the end of its sentence');
-    expect(checkSources(books, [cut], false)).toEqual({ sources: [cut], problem: null });
+    expect(checkSources(books, [good, again]).sources).toEqual([good]);
   });
 
   it('keeps at most six', () => {
@@ -223,8 +216,9 @@ describe('pagesOf and sourceProblem', () => {
     expect(sourceProblem(books, at(1, Q_SETUP, 2))).toBe('there is no rulebook 2');
     expect(sourceProblem(books, at(1, Q_SETUP, 0))).toBe('there is no rulebook 0');
     expect(sourceProblem(books, at(7, Q_SETUP))).toBe('rulebook 1 has no page 7');
-    expect(sourceProblem(books, at(1, 'a board and'))).toBe('its quote is too short to check');
-    expect(sourceProblem(books, at(1, 'tiles tiles tiles'))).toBe('its quote is too short to check');
+    expect(sourceProblem(books, at(1, ''))).toBe(
+      'its cited sentences are not on that page, or the first is over 300 characters',
+    );
     expect(sourceProblem(books, at(1, `${Q_SETUP} `.repeat(30)))).toContain('longer than 300');
   });
   it('takes a book with no page markers as one page', () => {
@@ -254,8 +248,8 @@ describe('the prompt and the request', () => {
       'setup',
     ]);
     expect(prompt).toContain('Game: Azul\nPlayers: 2–4\nPlaying time: 30 min');
-    expect(prompt).toContain('<rulebook n="1" of="2">\n[Page 1]\nEach player');
-    expect(prompt).toContain('<rulebook n="2" of="2">\nSecond book.\n</rulebook>');
+    expect(prompt).toContain('<rulebook n="1" of="2">\n[Page 1]\n[s1] Each player');
+    expect(prompt).toContain('<rulebook n="2" of="2">\n[Page 1]\n[s1] Second book.\n</rulebook>');
     expect(prompt.match(/<\/rulebook>/g)).toHaveLength(2);
     expect(prompt).toContain('Fill in: setup, for Azul.');
     expect(cardPrompt({ ...SRC, players: null, dur: null }, ['scoring', 'calculator'])).not.toContain('Players:');
@@ -817,29 +811,5 @@ describe('cardsFrom', () => {
     });
     await cardsFrom(model, SRC, ['setup'], { now: () => clock, budgetMs: 20_000 });
     expect(model.mock.calls.map((c) => c[2])).toEqual([20_000, 13_000]);
-  });
-});
-
-describe('sentenceProblem', () => {
-  it('accepts whole sentences, with a quote mark or bracket after the stop', () => {
-    expect(sentenceProblem('Each player takes a board.')).toBeNull();
-    expect(sentenceProblem('  Who goes first? The youngest!  ')).toBeNull();
-    expect(sentenceProblem('“Draw 2 cards.”')).toBeNull();
-    expect(sentenceProblem('(Draw 2 cards.)')).toBeNull();
-    expect(sentenceProblem('3 tiles go in the bag.')).toBeNull();
-  });
-
-  it('refuses a stretch that starts or ends mid-sentence', () => {
-    expect(sentenceProblem('If there are no tiles directly')).toBe(
-      'its quote is cut off before the end of its sentence',
-    );
-    expect(sentenceProblem('takes a board and 5 tiles.')).toBe('its quote does not begin a sentence');
-    expect(sentenceProblem('Each player takes a board, then')).toContain('cut off');
-  });
-
-  it('drops a generated line whose quote is on the page but is cut off', () => {
-    const cut = { ...SETUP.lines[0]!, sources: [at(1, 'Each player takes a board and 5 tiles')] };
-    const out = verify({ setup: { ...SETUP, lines: [cut, SETUP.lines[1]!] } }, ['setup']);
-    expect(JSON.stringify(out)).toContain('its quote is cut off before the end of its sentence');
   });
 });
