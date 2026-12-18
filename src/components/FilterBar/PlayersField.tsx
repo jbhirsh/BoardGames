@@ -15,7 +15,7 @@ export default function PlayersField({ className }: { className?: string }) {
     <div className={`relative ${className ?? ''}`} {...pad.hostProps}>
       <label
         htmlFor={id}
-        className={`${pillClass(false, false)} ${pillNudgeClass} relative w-full justify-center focus-within:border-blue focus-within:shadow-[0_0_0_3px_var(--color-blue-bg2)]`}
+        className={`${pillClass(false, false)} ${pillNudgeClass} relative w-full justify-center focus-within:border-blue focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-blue`}
       >
         <span className="font-semibold text-text">Players</span>
         <PlayersInput

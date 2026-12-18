@@ -8,7 +8,7 @@ const DOTS_SHOWN = 7;
 
 const label = (p: PagerControls, i: number) => (i === 0 ? p.name : (p.fitting[i - 1]?.name ?? ''));
 
-const arrowClass = `${tapTargetClass} absolute! bottom-0.5 z-5 grid size-8 cursor-pointer place-items-center rounded-full border border-white/30 bg-black/55 text-white backdrop-blur-[6px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white max-sm:hidden`;
+const arrowClass = `${tapTargetClass} absolute! bottom-0.5 z-5 grid size-8 cursor-pointer place-items-center rounded-full border border-white/30 bg-black/55 text-white backdrop-blur-[6px] focus-visible:shadow-[0_0_0_6px_var(--color-black)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white max-sm:hidden`;
 
 /**
  * The pop-up's version controls over its hero (CardPopup's `heroControls`):
