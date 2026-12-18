@@ -23,7 +23,7 @@ export const optionalClass = 'font-normal text-text3';
  * h-8.5 for a line, h-auto and py-2 for a text area.
  */
 export const fieldClass =
-  'min-w-0 rounded-lg border border-border2 bg-bg px-3 text-[16px] text-text placeholder:text-text3 placeholder:opacity-100 focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-bg2)] focus:outline-none';
+  'min-w-0 rounded-lg border border-field bg-bg px-3 text-[16px] text-text placeholder:text-text3 placeholder:opacity-100 focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-bg2)] focus:outline-none';
 /** The row of actions under a form's fields. */
 export const formActionsClass = 'mt-4 flex flex-wrap items-center gap-3';
 /** A form's submit button, which waits (dimmed) while sending. */

@@ -77,6 +77,8 @@
   --color-hero-glow: rgba(var(--blue-rgb), 0.05);
   --color-border: rgba(0, 0, 0, 0.08);
   --color-border2: rgba(0, 0, 0, 0.12);
+  /* The edge of a field, and of a switch or checkbox with no words on it: 3 to 1 against the page, which WCAG 1.4.11 needs to find one (--color-border is a hairline, 1.3 to 1). */
+  --color-field: rgba(0, 0, 0, 0.5);
   /* The hairline tag's outline (keyword, fact and +N tags): fainter than --color-border. */
   --color-tag-border: rgba(0, 0, 0, 0.045);
   --color-border-hover: rgba(0, 0, 0, 0.2);
@@ -476,6 +478,7 @@
     --color-cite-ring: #1a7fe6;
     --color-border: rgba(255, 255, 255, 0.1);
     --color-border2: rgba(255, 255, 255, 0.16);
+    --color-field: rgba(255, 255, 255, 0.5);
     --color-tag-border: rgba(255, 255, 255, 0.08);
     --color-border-hover: rgba(255, 255, 255, 0.28);
     --color-row-hover: #232326;

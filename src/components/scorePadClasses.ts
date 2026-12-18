@@ -50,7 +50,7 @@ export const dividedClass = 'border-t border-border pt-3';
 
 /** A box's frame: its category's colour (--box-color) or the plain border. */
 const boxFrameClass =
-  'rounded-control border-2 border-(--box-color,var(--color-border)) bg-bg [transition:border-color_0.15s,box-shadow_0.15s]';
+  'rounded-control border-2 border-(--box-color,var(--color-field)) bg-bg [transition:border-color_0.15s,box-shadow_0.15s]';
 const boxTextClass = 'text-[16px] text-text outline-none';
 /** 16px so iOS doesn't zoom: a pad has ten of these in a column. */
 const inputClass = `min-h-11 ${boxFrameClass} ${boxTextClass} focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-bg2)]`;

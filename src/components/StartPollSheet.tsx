@@ -79,7 +79,7 @@ export default function StartPollSheet({ games, onClose }: { games: readonly Gam
                 checked={!off.has(g.slug)}
                 onChange={() => flip(g.slug)}
               />
-              <span className="grid size-5.5 flex-none place-items-center rounded-md border border-border2 bg-surface text-on-fill peer-checked:border-blue-fill peer-checked:bg-blue-fill peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue [&_svg]:hidden [&_svg]:size-3 [&_svg]:fill-none [&_svg]:stroke-current [&_svg]:stroke-[1.8] peer-checked:[&_svg]:block">
+              <span className="grid size-5.5 flex-none place-items-center rounded-md border border-field bg-surface text-on-fill peer-checked:border-blue-fill peer-checked:bg-blue-fill peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue [&_svg]:hidden [&_svg]:size-3 [&_svg]:fill-none [&_svg]:stroke-current [&_svg]:stroke-[1.8] peer-checked:[&_svg]:block">
                 <CheckIcon />
               </span>
               <span className="min-w-0 flex-1 wrap-anywhere">{g.name}</span>

@@ -102,8 +102,8 @@ const ICON_FOR: Record<(typeof CATEGORIES)[number]['key'], ScoreIconKind> = {
   guilds: 'guilds',
 };
 
-/** A box's outline in its category's colour, softened toward the plain border: VP boxes at 60%, the coins and science entry boxes at 40%. */
-const mute = (color: string, pct: number) => `color-mix(in srgb, ${color} ${pct}%, var(--color-border))`;
+/** A box's outline in its category's colour, softened toward the field border: VP boxes at 60%, the coins and science entry boxes at 40%. */
+const mute = (color: string, pct: number) => `color-mix(in srgb, ${color} ${pct}%, var(--color-field))`;
 const VP_OUTLINE = 60;
 const ENTRY_OUTLINE = 40;
 

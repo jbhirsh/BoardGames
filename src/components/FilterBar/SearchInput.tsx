@@ -10,7 +10,7 @@ export default function SearchInput() {
       {/* autocorrect off so iOS does not rewrite game names mid-search */}
       <input
         type="text"
-        className="h-9 w-full rounded-[999px] border border-border2 bg-surface pr-3.5 pl-9.5 text-[16px] text-text shadow-(--shadow-sm) outline-none [transition:border-color_0.18s,box-shadow_0.18s] placeholder:text-text3 hover:border-border-hover focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-bg2)]"
+        className="h-9 w-full rounded-[999px] border border-field bg-surface pr-3.5 pl-9.5 text-[16px] text-text shadow-(--shadow-sm) outline-none [transition:border-color_0.18s,box-shadow_0.18s] placeholder:text-text3 focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-bg2)]"
         placeholder="Search games..."
         value={state.search}
         onChange={(e) => dispatch({ type: 'SET_SEARCH', payload: e.target.value })}

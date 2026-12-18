@@ -438,7 +438,7 @@ describe('ScoreCalculatorPage', () => {
     // score, a space and the unit.
     const treasury = box('Treasury').parentElement!;
     expect(treasury).toHaveClass('sc-field');
-    expect(treasury.style.getPropertyValue('--box-color')).toBe('color-mix(in srgb, #c90 40%, var(--color-border))');
+    expect(treasury.style.getPropertyValue('--box-color')).toBe('color-mix(in srgb, #c90 40%, var(--color-field))');
     expect(treasury.textContent).toBe(' coins');
     // An empty box still has room for its placeholder's 0.
     expect(chars(box('Treasury'))).toBe('1');
@@ -449,7 +449,7 @@ describe('ScoreCalculatorPage', () => {
     // A science box is a plain input, coloured itself.
     expect(box('gears')).not.toHaveAttribute('style', expect.stringContaining('--chars'));
     expect(box('gears').style.getPropertyValue('--box-color')).toBe(
-      'color-mix(in srgb, #22c55e 40%, var(--color-border))',
+      'color-mix(in srgb, #22c55e 40%, var(--color-field))',
     );
   });
 
