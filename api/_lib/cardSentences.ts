@@ -26,6 +26,22 @@ export function pageChunks(text: string): [number, string][] {
     : marks.map((mark, i) => [Number(mark[1]), text.slice(mark.index + mark[0].length, marks[i + 1]?.index)]);
 }
 
+/**
+ * A unit over QUOTE_CHARS_MAX (a table row, a merged heading or a list run on with no full stop) can never be cited whole, so it is cut
+ * into pieces that fit, each ending at a space, and a piece is a sentence of its own.
+ */
+export function cutLong(unit: string): string[] {
+  const pieces: string[] = [];
+  let rest = unit;
+  while (rest.length > QUOTE_CHARS_MAX) {
+    const space = rest.lastIndexOf(' ', QUOTE_CHARS_MAX);
+    const cut = space === -1 ? QUOTE_CHARS_MAX : space;
+    pieces.push(rest.slice(0, cut));
+    rest = rest.slice(cut).trimStart();
+  }
+  return [...pieces, rest];
+}
+
 /** One page's sentences, in the order of its text. */
 export function sentencesOf(chunk: string): string[] {
   const blocks: string[] = [];
@@ -43,6 +59,7 @@ export function sentencesOf(chunk: string): string[] {
   }
   return blocks
     .flatMap((block) => block.replace(/\s+/g, ' ').trim().split(SENTENCE_END_RE))
+    .flatMap(cutLong)
     .filter((sentence) => /[\p{L}\p{N}]/u.test(sentence));
 }
 
