@@ -150,7 +150,7 @@ function QueueRow({
 
   const notice = current && !current.details ? lookupNotice(current.outcome, current.game, 'queue') : null;
   return (
-    <li className="flex flex-col flex-nowrap items-stretch justify-between gap-1.5 rounded-lg border border-border bg-surface px-3 py-2.5">
+    <li className="flex flex-col flex-nowrap items-stretch justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <form
           className="flex min-w-0 flex-[1_1_220px] items-center gap-2"
@@ -223,7 +223,7 @@ function QueueRow({
           />
         )}
         {!lookingUp && notice && (
-          <Notice tone="warning" live={false} className="mt-0.5">
+          <Notice tone="warning" live={false} className="mt-1">
             {notice}
             {current?.matches && (
               <>
@@ -306,7 +306,7 @@ function PendingQueue() {
       )}
       {queue.kind === 'ready' && queue.items.length === 0 && <p className={adminMutedClass}>Nothing waiting.</p>}
       {queue.kind === 'ready' && queue.items.length > 0 && (
-        <ul className="flex flex-col gap-2.5">
+        <ul className="flex flex-col gap-3">
           {queue.items.map((item) => (
             <QueueRow
               key={item.id}
@@ -322,7 +322,7 @@ function PendingQueue() {
           region does it, so the notice doesn't announce itself too. */}
       <div aria-live="polite">
         {notice && (
-          <Notice tone="warning" live={false} className="mt-2.5">
+          <Notice tone="warning" live={false} className="mt-3">
             {notice}
           </Notice>
         )}
@@ -526,7 +526,7 @@ function AddGameForm() {
           />
         )}
         {notice && (
-          <Notice tone="warning" live={false} className="mt-2.5">
+          <Notice tone="warning" live={false} className="mt-3">
             {notice}
           </Notice>
         )}

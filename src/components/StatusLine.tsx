@@ -21,7 +21,7 @@ export default function StatusLine({
   live?: boolean;
 }) {
   return (
-    <span className={`flex items-center gap-1.5 text-[12px] ${TONES[tone]}`} role={live ? 'status' : undefined}>
+    <span className={`flex items-center gap-2 text-[12px] ${TONES[tone]}`} role={live ? 'status' : undefined}>
       {icon}
       <span className="min-w-0 truncate">{children}</span>
     </span>

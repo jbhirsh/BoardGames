@@ -83,7 +83,7 @@ export default function PreviewCard({
             open on, and More shows the description that gets saved. Without
             a summary, four lines of the description show. */}
         {details.summary ? (
-          <p className="text-[12px] leading-[1.45] text-text" id={descId}>
+          <p className="text-[14px] leading-[1.45] text-text" id={descId}>
             {moreOpen ? details.desc : details.summary}
             {details.desc && (
               <>
@@ -102,10 +102,10 @@ export default function PreviewCard({
             )}
           </p>
         ) : (
-          details.desc && <p className="line-clamp-4 text-[12px] leading-[1.45] text-text">{details.desc}</p>
+          details.desc && <p className="line-clamp-4 text-[14px] leading-[1.45] text-text">{details.desc}</p>
         )}
         {details.kw.length > 0 && (
-          <ul className="mt-0.5 flex flex-wrap gap-1.5" aria-label="Keywords">
+          <ul className="mt-1 flex flex-wrap gap-2" aria-label="Keywords">
             {details.kw.map((k) => (
               <li key={k} className="rounded-[20px] border border-border bg-bg2 px-2 py-0.5 text-[12px] text-text2">
                 {KW[k as keyof typeof KW] ?? k}

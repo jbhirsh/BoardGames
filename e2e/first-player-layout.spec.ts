@@ -2,7 +2,7 @@ import { test, expect } from './fixtures';
 
 // Measured, not eyeballed: a game's Who goes first page fills the page's
 // column as the page before it does; each button's label and arrow sit as a
-// group in the middle of it, 10px apart; and its menu is as wide as the
+// group in the middle of it, 12px apart; and its menu is as wide as the
 // button, with room between a row's text and its check.
 test('Who goes first fills the page and its buttons and menus are set as designed', async ({ page }) => {
   await page.setViewportSize({ width: 402, height: 874 });
@@ -46,7 +46,7 @@ test('Who goes first fills the page and its buttons and menus are set as designe
   expect(m.textToCheck).toBeGreaterThanOrEqual(10);
   expect(m.buttons).toHaveLength(3);
   for (const b of m.buttons) {
-    expect(Math.abs(b.gap - 10)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(b.gap - 12)).toBeLessThanOrEqual(0.5);
     expect(Math.abs(b.off)).toBeLessThanOrEqual(1);
   }
 });

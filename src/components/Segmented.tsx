@@ -40,7 +40,7 @@ export default function Segmented<K extends string>({
     <div
       role={radio ? 'radiogroup' : 'group'}
       aria-label={label}
-      className={`gap-0.5 rounded-control border border-border bg-bg2 p-0.5 ${fill ? 'grid' : 'flex w-max'}`}
+      className={`gap-1 rounded-control border border-border bg-bg2 p-0.5 ${fill ? 'grid' : 'flex w-max'}`}
       style={fill ? { gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` } : undefined}
     >
       {items.map((it) => {

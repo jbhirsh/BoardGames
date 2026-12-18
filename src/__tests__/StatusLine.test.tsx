@@ -9,7 +9,7 @@ describe('StatusLine', () => {
   it('is a status whose icon and words are centred on one line, the words truncating', () => {
     render(<StatusLine icon={statusCheck}>Created</StatusLine>);
     const line = screen.getByRole('status');
-    expect(line).toHaveClass('flex', 'items-center', 'gap-1.5', 'text-[12px]', 'text-text2');
+    expect(line).toHaveClass('flex', 'items-center', 'gap-2', 'text-[12px]', 'text-text2');
     expect(line.firstElementChild).toHaveClass('flex-none', 'text-ok-fg');
     expect(screen.getByText('Created')).toHaveClass('min-w-0', 'truncate');
   });

@@ -49,7 +49,7 @@ export default function ScoreCards({ cards, onSelect, label = 'Scores' }: Props)
         const body = (
           <>
             <span className="flex min-w-0 flex-col">
-              <span className="flex min-w-0 items-center gap-1.5 text-[16px] font-semibold text-text">
+              <span className="flex min-w-0 items-center gap-2 text-[16px] font-semibold text-text">
                 {(c.leads || c.crown) && <ScoreIcon kind="winner" className="size-4.5 flex-none text-award-fg" />}
                 <span className={`min-w-0 wrap-anywhere ${tone}`}>{c.name}</span>
               </span>

@@ -232,7 +232,7 @@ export default function TeamPad({
             >
               <button
                 type="button"
-                className={`${pillPartClass} min-w-0 flex-1 gap-1.5 after:inset-x-0`}
+                className={`${pillPartClass} min-w-0 flex-1 gap-2 after:inset-x-0`}
                 onClick={() => {
                   if (!preview) unlockSound();
                   if (running) timer.pause();

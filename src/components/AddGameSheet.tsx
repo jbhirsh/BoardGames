@@ -59,7 +59,7 @@ export default function AddGameSheet({
         Search BoardGameGeek for a game of yours. Everyone with the link can tick it.
       </p>
       {!known && (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <label className={fieldLabelClass} htmlFor={`${uid}-name`}>
             Your first name
           </label>
@@ -73,11 +73,11 @@ export default function AddGameSheet({
           />
         </div>
       )}
-      <form className="flex flex-col gap-1.5" onSubmit={search}>
+      <form className="flex flex-col gap-2" onSubmit={search}>
         <label className={fieldLabelClass} htmlFor={`${uid}-q`}>
           Search
         </label>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2">
           <input
             id={`${uid}-q`}
             className={`${sheetFieldClass} flex-1`}
@@ -122,10 +122,10 @@ export default function AddGameSheet({
                   {g.name}
                   {g.year ? <span className="font-sans text-[12px] font-normal text-text3"> ({g.year})</span> : null}
                 </div>
-                <div className="mt-0.5 text-[12px] text-text3">
+                <div className="mt-1 text-[12px] text-text3">
                   {g.players} players{g.dur ? ` · ${g.dur}` : ''}
                 </div>
-                {g.desc && <p className="mt-1 line-clamp-2 text-[12px] leading-normal text-text2">{g.desc}</p>}
+                {g.desc && <p className="mt-1 line-clamp-2 text-[14px] leading-normal text-text2">{g.desc}</p>}
               </div>
               <button
                 type="button"

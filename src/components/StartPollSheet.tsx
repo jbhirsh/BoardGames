@@ -52,7 +52,7 @@ export default function StartPollSheet({ games, onClose }: { games: readonly Gam
       <p className="-mt-2 text-[14px] text-text2">
         {picked.length} of {games.length} games ticked. Untick any to drop.
       </p>
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-2">
         <label className={fieldLabelClass} htmlFor="poll-title">
           Name
         </label>

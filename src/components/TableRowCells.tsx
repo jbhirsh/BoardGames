@@ -120,7 +120,7 @@ export default function TableRowCells({
               <span className={`col-name ${nameClass}`}>{name}</span>
             </button>
             {/* Folded under the name where the description column is gone. */}
-            <span className="mobile-short block font-sans text-[12px] leading-[1.35] font-normal whitespace-normal text-text2 xl:hidden">
+            <span className="mobile-short block font-sans text-[14px] leading-[1.35] font-normal whitespace-normal text-text2 xl:hidden">
               {short} {badges}
             </span>
           </div>
@@ -168,7 +168,7 @@ export default function TableRowCells({
         </td>
       )}
       <td
-        className={`col-hide col-short ${cellClass(isOpen)} hidden text-[12px] leading-[1.45] wrap-break-word text-text2 xl:table-cell`}
+        className={`col-hide col-short ${cellClass(isOpen)} hidden text-[14px] leading-[1.45] wrap-break-word text-text2 xl:table-cell`}
       >
         {short} {badges}
       </td>

@@ -114,7 +114,7 @@ export default function FilterSheet({
           title="Filters"
           onClose={close}
           footer={
-            <div className="flex gap-2.5">
+            <div className="flex gap-3">
               {on > 0 && (
                 <button type="button" className={sheetQuietClass} onClick={clearFilters}>
                   Clear all

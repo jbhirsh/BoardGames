@@ -43,7 +43,7 @@ const VIEWS: readonly { view: KingdomView; label: string }[] = [
 /** A tile's words show from the tablet up; on a phone its icon says it and the words stay for a screen reader. */
 const tileLabelClass = 'sr-only sm:not-sr-only';
 const tileClass =
-  'flex h-11 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-control border px-0.5 py-1 text-center text-[12px] leading-[1.15] font-medium text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue sm:h-13.5';
+  'flex h-11 cursor-pointer flex-col items-center justify-center gap-1 rounded-control border px-0.5 py-1 text-center text-[12px] leading-[1.15] font-medium text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue sm:h-13.5';
 const onClass = 'border-blue-tint/40 bg-blue-bg';
 const offClass = 'border-border bg-bg2';
 const menuClass =
@@ -137,7 +137,7 @@ function ShortBody({ info }: { info: KingdomCardInfo }) {
         ))
       )}
       {info.note && (
-        <span className="w-full text-center text-[12px] leading-4 text-text dark:text-text2">
+        <span className="w-full text-center text-[14px] leading-5 text-text dark:text-text2">
           <NoteText text={info.note} />
         </span>
       )}
@@ -148,19 +148,19 @@ function ShortBody({ info }: { info: KingdomCardInfo }) {
 /** Each pill with its sentence beside it, split down the middle of the card: the pills right-aligned to the line, the sentences left-aligned from it and wrapping, each pill centered on its sentence. */
 function LongBody({ info }: { info: KingdomCardInfo }) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-2.5">
-      <div className="grid w-full grid-cols-[minmax(max-content,1fr)_minmax(0,1fr)] items-center gap-x-2 gap-y-2.5">
+    <div className="flex flex-1 flex-col items-center justify-center gap-3">
+      <div className="grid w-full grid-cols-[minmax(max-content,1fr)_minmax(0,1fr)] items-center gap-x-2 gap-y-3">
         {pillsOf(info).map((p) => (
           <div key={p.label} className="contents">
             <div className="flex justify-end">
               <KingdomPill pill={p} />
             </div>
-            <div className="text-[12px] leading-4 text-text dark:text-text2">{p.label}</div>
+            <div className="text-[14px] leading-5 text-text dark:text-text2">{p.label}</div>
           </div>
         ))}
       </div>
       {info.note && (
-        <span className="max-w-full text-center text-[12px] leading-4 text-balance text-text dark:text-text2">
+        <span className="max-w-full text-center text-[14px] leading-5 text-balance text-text dark:text-text2">
           <NoteText text={info.note} />
         </span>
       )}
@@ -171,14 +171,14 @@ function LongBody({ info }: { info: KingdomCardInfo }) {
 /** Each pill's sentence on its own line, with no pills. */
 function WordsBody({ info }: { info: KingdomCardInfo }) {
   return (
-    <div className="flex flex-1 flex-col justify-center gap-1.5">
+    <div className="flex flex-1 flex-col justify-center gap-2">
       {pillsOf(info).map((p) => (
-        <p key={p.label} className="text-[12px] leading-4 text-text dark:text-text2">
+        <p key={p.label} className="text-[14px] leading-5 text-text dark:text-text2">
           {p.label}
         </p>
       ))}
       {info.note && (
-        <p className="text-[12px] leading-4 text-text dark:text-text2">
+        <p className="text-[14px] leading-5 text-text dark:text-text2">
           <NoteText text={info.note} />
         </p>
       )}
@@ -203,9 +203,9 @@ function KingdomCardTile({
       aria-pressed={picked}
       data-lint-ok="same-size: Jess 2026-12-15 asked that cards in one grid row share a height, rows may differ"
       onClick={onToggle}
-      className={`box-border flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-control border px-2.25 py-2.75 text-left text-text ${spanClass(info, view)} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue dark:text-text/80 ${picked ? 'border-blue/70 bg-blue-bg ring-1 ring-blue/70' : offClass}`}
+      className={`box-border flex min-w-0 cursor-pointer flex-col gap-2 rounded-control border px-2.25 py-2.75 text-left text-text ${spanClass(info, view)} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue dark:text-text/80 ${picked ? 'border-blue/70 bg-blue-bg ring-1 ring-blue/70' : offClass}`}
     >
-      <span className="flex items-start gap-1.5 text-[14px] font-medium">
+      <span className="flex items-start gap-2 text-[14px] font-medium">
         <span className="mr-auto">
           {info.name}
           {info.attack && <AttackIcon />}

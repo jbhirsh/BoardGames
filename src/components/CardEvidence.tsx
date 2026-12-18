@@ -6,7 +6,7 @@ import { tapTargetClass } from './sharedClasses';
 const chipClass =
   'inline-flex h-6 w-22 flex-none items-center justify-center gap-1 rounded-control bg-blue-bg text-[12px] font-semibold text-blue [&_svg]:size-3 [&_svg]:fill-none [&_svg]:stroke-current [&_svg]:stroke-2 [&_svg]:text-ok-fg';
 /** The rulebook's own words under a line, in italics so a quote reads as one. */
-const quoteClass = 'mt-1 block border-l-2 border-border2 pl-2 text-[12px] leading-4 text-text2 italic';
+const quoteClass = 'mt-1 block border-l-2 border-border2 pl-2 text-[14px] leading-5 text-text2 italic';
 export const noteClass = 'block text-[12px] leading-4 text-text2';
 
 /** Letters and digits only, lower case: two texts that differ only in quote marks, spacing or markup compare equal. */

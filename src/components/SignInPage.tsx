@@ -24,7 +24,7 @@ import {
 } from './signInClasses';
 
 /** A full-width button of the panel's, a thumb's height, its icon beside its label. */
-const buttonClass = `flex h-11 w-full items-center justify-center gap-2.5 ${signInButtonClass}`;
+const buttonClass = `flex h-11 w-full items-center justify-center gap-3 ${signInButtonClass}`;
 const ghostClass = `${buttonClass} ${signInGhostClass}`;
 /** The panel's buttons, one under another. */
 const stackClass = 'flex flex-col gap-3';

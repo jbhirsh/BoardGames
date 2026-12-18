@@ -158,9 +158,7 @@ export default function Popover({
               >
                 <div
                   id={`${id}-title`}
-                  className={
-                    quiet ? 'sr-only' : 'mb-1.5 text-[12px] font-semibold tracking-[0.6px] text-text3 uppercase'
-                  }
+                  className={quiet ? 'sr-only' : 'mb-2 text-[12px] font-semibold tracking-[0.6px] text-text3 uppercase'}
                 >
                   {title}
                 </div>

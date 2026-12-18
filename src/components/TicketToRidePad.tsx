@@ -155,7 +155,7 @@ function Form({
                 onChange={(e) => setTicket(i, { points: cleanInput(e.target.value, false, 99) })}
               />
               <div
-                className="flex flex-1 flex-nowrap gap-1.5 min-[600px]:flex-[0_1_auto]"
+                className="flex flex-1 flex-nowrap gap-2 min-[600px]:flex-[0_1_auto]"
                 role="group"
                 aria-label={`Ticket ${i + 1}`}
               >
