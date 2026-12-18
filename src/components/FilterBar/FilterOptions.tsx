@@ -97,7 +97,7 @@ export function PlayersBox() {
   return (
     <label
       htmlFor={id}
-      className={`inline-flex items-center rounded-full border border-border2 bg-bg2 px-0.5 focus-within:border-blue ${tapTargetClass}`}
+      className={`inline-flex items-center rounded-full border border-border2 bg-bg2 px-0.5 focus-within:border-blue focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-blue ${tapTargetClass}`}
     >
       <PlayersInput
         id={id}

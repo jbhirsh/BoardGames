@@ -2029,6 +2029,13 @@ describe("RulesPage's pieces", () => {
       expect(screen.getByRole('region', { name: 'Setup for Card Deck' })).toBeInTheDocument();
     });
 
+    it('hands focus to the Setup button when the pop-up closes, as nothing opened it', () => {
+      renderAt('/rules/card-deck/hearts');
+      expect(screen.getByRole('button', { name: 'Setup' })).not.toHaveFocus();
+      pick(4);
+      expect(screen.getByRole('button', { name: 'Setup' })).toHaveFocus();
+    });
+
     it("goes back from a deck game to the deck, and keeps the deck's own Back on the list", () => {
       localStorage.setItem('gameroom:players:card-deck.euchre', JSON.stringify({ players: 4, part: null }));
       render(

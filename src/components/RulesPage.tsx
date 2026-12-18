@@ -303,6 +303,14 @@ function RulesPageFor() {
     lastShape.current = setupShape;
     if (document.activeElement === document.body) focusTarget(document, 'setup');
   }, [setupShape]);
+  // The players pop-up opens with the page, so there is no opener to give focus back to: the Setup button takes it when the pop-up closes.
+  const popupOpen = Boolean(deckGame && gameCount === null && !dismissed && setup && countMatters(setup.card));
+  const wasOpen = useRef(popupOpen);
+  useEffect(() => {
+    const closed = wasOpen.current && !popupOpen;
+    wasOpen.current = popupOpen;
+    if (closed) focusTarget(document, 'setup');
+  }, [popupOpen]);
   // What the How to play card picked itself (#426): a count the Setup card can't show (it has none, or ignores the count) and the level where the Setup card has none. A count is kept only while the Setup card's own count is the one it was picked against.
   const [howtoOwn, setHowtoOwn] = useState<{ n: number; against: number | null } | null>(null);
   const [howtoExperienced, setHowtoExperienced] = useState(false);
@@ -806,7 +814,7 @@ function RulesPageFor() {
         rulebookSaved={saved}
       />
       {wordCheckerOpen && <WordChecker />}
-      {deckGame && gameCount === null && !dismissed && setup && countMatters(setup.card) && (
+      {popupOpen && deckGame && setup && (
         <PlayersPopup
           counts={Array.from({ length: deckGame.max - deckGame.min + 1 }, (_, i) => deckGame.min + i)}
           players={gameCount}

@@ -253,7 +253,7 @@ export default function EditGameSheet({ target, onClose }: Props) {
                 <textarea
                   id={`${uid}-name`}
                   rows={1}
-                  className="-my-2 field-sizing-content min-w-0 flex-initial resize-none bg-transparent py-2 text-[22px] leading-7 font-bold text-dark focus:outline-none"
+                  className="-my-2 field-sizing-content min-w-0 flex-initial resize-none bg-transparent py-2 text-[22px] leading-7 font-bold text-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
                   value={name}
                   onChange={(e) => setName(e.target.value.replace(/\n/g, ' '))}
                   onKeyDown={(e) => {
