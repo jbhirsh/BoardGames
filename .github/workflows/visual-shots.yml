@@ -89,7 +89,7 @@ jobs:
     if: needs.scope.outputs.ui != 'false'
     name: Visual Shots (Playwright)
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     env:
       # 'true' for a mockup: the steps below that aren't the shots skip.
       MOCKUP: ${{ github.event_name == 'workflow_dispatch' && inputs.mockup_patch != '' }}
