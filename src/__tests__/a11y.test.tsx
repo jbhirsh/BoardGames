@@ -1,27 +1,26 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
-import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router';
+import { createMemoryRouter, RouterProvider } from 'react-router';
 import { axe } from 'vitest-axe';
 import * as matchers from 'vitest-axe/matchers';
 import App, { HomePage } from '../App';
-import WordCheckerPage from '../components/WordCheckerPage';
 import { startPad, showResults } from './helpers/startPad';
 import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
 import SignInPage from '../components/SignInPage';
 import RulesPage from '../components/RulesPage';
-import PollPage from '../components/PollPage';
-import { Route, Routes } from 'react-router';
-import { CollectionFixture } from './helpers/GamesFixture';
-import { SHELF } from './helpers/collection';
 import SaveOffline from '../components/SaveOffline';
-import { WISHLIST, fewGamesAnswer, gamesAnswer, suggested } from './helpers/wishlist';
+import { WISHLIST, fewGamesAnswer } from './helpers/wishlist';
 import { collectionIn } from './helpers/collection';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
-import { FilterProvider } from '../context/FilterContext';
 import { graphqlFetch } from './helpers/graphqlFetch';
 import { AuthContext } from '../context/authContextValue';
 import type { AuthOutcome } from '../client/auth';
 
+// What jsdom still scans (ci#317): the visual run now runs axe in real WebKit on every state it
+// shoots, so the pages and sheets it opens (home, wishlist, filter sheets, word checker, score pads,
+// the poll, the award pop-up, house rules) are not scanned here again. These stay for states it
+// never opens: the version pager, a box-after-box rules page, a card paged to a game inside it, a
+// list row's pop-up, the offline item, and the phone's open line.
 expect.extend(matchers);
 
 // Better Auth's client (client/auth.ts), for the sign-in page's states.
@@ -60,60 +59,6 @@ const fewGames = () =>
 
 describe('accessibility', () => {
   afterEach(() => vi.restoreAllMocks());
-
-  it(
-    'home page (owned games) has no axe violations',
-    async () => {
-      const router = createMemoryRouter([{ element: <App />, children: [{ path: '/', element: <HomePage /> }] }]);
-      const { container } = render(<RouterProvider router={router} />);
-      await collectionIn();
-      const results = await axe(container, axeOptions);
-      expect(results).toHaveNoViolations();
-    },
-    TIMEOUT_MS,
-  );
-
-  it(
-    'time, players and keywords controls have no axe violations while open',
-    async () => {
-      fewGames();
-      const router = createMemoryRouter([{ element: <App />, children: [{ path: '/', element: <HomePage /> }] }], {
-        initialEntries: ['/?d=30'],
-      });
-      const { container } = render(<RouterProvider router={router} />);
-      await collectionIn();
-      fireEvent.click(screen.getByRole('button', { name: /^Time/ }));
-      expect(screen.getByRole('radiogroup', { name: 'Time available' })).toBeInTheDocument();
-      expect(await axe(container, axeOptions)).toHaveNoViolations();
-      expect(screen.getByRole('textbox', { name: 'Number of players' })).toBeInTheDocument();
-      expect(await axe(container, axeOptions)).toHaveNoViolations();
-      fireEvent.click(screen.getByRole('button', { name: /^Keywords/ }));
-      expect(screen.getByRole('switch', { name: 'Match all filters' })).toBeInTheDocument();
-      expect(await axe(container, axeOptions)).toHaveNoViolations();
-    },
-    TIMEOUT_MS,
-  );
-
-  it(
-    'phone filter sheet has no axe violations while open',
-    async () => {
-      fewGames();
-      stubMatchMedia(true);
-      try {
-        const router = createMemoryRouter([{ element: <App />, children: [{ path: '/', element: <HomePage /> }] }], {
-          initialEntries: ['/?d=30&k=party'],
-        });
-        render(<RouterProvider router={router} />);
-        await collectionIn();
-        fireEvent.click(screen.getByRole('button', { name: 'Filters 2' }));
-        expect(screen.getByRole('dialog', { name: 'Filters' })).toBeInTheDocument();
-        expect(await axe(document.body, bodyAxeOptions)).toHaveNoViolations();
-      } finally {
-        vi.unstubAllGlobals();
-      }
-    },
-    TIMEOUT_MS,
-  );
 
   it(
     'home page with a card paged to a game inside it has no axe violations',
@@ -181,21 +126,6 @@ describe('accessibility', () => {
   );
 
   it(
-    'rules page with house rules open has no axe violations',
-    async () => {
-      const router = createMemoryRouter(
-        [{ element: <App />, children: [{ path: '/rules/:slug/:part?', element: <RulesPage /> }] }],
-        { initialEntries: ['/rules/hogwarts-battle'] },
-      );
-      const { container } = render(<RouterProvider router={router} />);
-      (await screen.findByText('House rules')).closest('details')!.open = true;
-      const results = await axe(container, axeOptions);
-      expect(results).toHaveNoViolations();
-    },
-    TIMEOUT_MS,
-  );
-
-  it(
     'Save for offline item has no axe violations in any state',
     async () => {
       for (const state of ['unsaved', 'saving', 'saved', 'failed', 'full'] as const) {
@@ -211,98 +141,6 @@ describe('accessibility', () => {
       }
     },
     TIMEOUT_MS,
-  );
-
-  it(
-    'home page (wishlist) has no axe violations',
-    async () => {
-      const router = createMemoryRouter([{ element: <App />, children: [{ path: '/', element: <HomePage /> }] }], {
-        initialEntries: ['/?c=want'],
-      });
-      const { container } = render(<RouterProvider router={router} />);
-      // The wishlist body (cards, SuggestForm) mounts after the
-      // suggestions fetch settles; scan once it is in the DOM.
-      await screen.findByRole('form', { name: 'Suggest a game' });
-      const results = await axe(container, axeOptions);
-      expect(results).toHaveNoViolations();
-    },
-    TIMEOUT_MS,
-  );
-
-  it(
-    'home page (wishlist, signed in as the owner) has no axe violations',
-    async () => {
-      const fetchSpy = graphqlFetch({
-        Session: () => ({ session: { admin: true } }),
-        PendingSuggestions: () => ({
-          pendingSuggestions: [
-            { id: 'sug-p', game: 'Ark Nova', name: 'Sam', note: 'Zoo building' },
-            { id: 'sug-m', game: 'Arkham Horry', name: 'Robin', note: '' },
-          ],
-        }),
-        // The queue looks each one up: a preview card for one row, a miss notice for the other.
-        PreviewGame: ({ game }) => ({
-          previewGame:
-            game === 'Ark Nova'
-              ? {
-                  outcome: 'FOUND',
-                  details: {
-                    bggId: 342942,
-                    name: 'Ark Nova',
-                    year: 2021,
-                    min: 1,
-                    max: 4,
-                    mins: 150,
-                    desc: 'Plan and build a modern zoo.',
-                    kw: ['strategy'],
-                    img: 'https://cf.geekdo-images.com/ark.jpg',
-                    weight: 3.8,
-                    section: 'heavy',
-                    summary: null,
-                    honours: [],
-                  },
-                }
-              : { outcome: 'NO_MATCH', details: null },
-        }),
-        Games: () =>
-          gamesAnswer([
-            suggested({
-              id: 'sug-r',
-              name: 'Root',
-              suggestedBy: 'Alex',
-              minPlayers: 2,
-              maxPlayers: 4,
-              minutes: 90,
-              players: '2–4',
-              dur: '90 min',
-              description: 'Woodland war.',
-              keywords: ['strategy'],
-            }),
-          ]),
-        WishlistVotes: () => ({ wishlistVotes: { counts: [], myVotes: [] } }),
-      });
-      vi.spyOn(globalThis, 'fetch').mockImplementation(fetchSpy);
-      try {
-        const router = createMemoryRouter([{ element: <App />, children: [{ path: '/', element: <HomePage /> }] }], {
-          initialEntries: ['/?c=want'],
-        });
-        const { container } = render(<RouterProvider router={router} />);
-        // Role queries over the full page are slow in jsdom; give them room.
-        const slow = { timeout: OWNER_TIMEOUT_MS / 3 };
-        await screen.findByRole('button', { name: 'Approve Ark Nova' }, slow);
-        await screen.findByText('Plan and build a modern zoo.', undefined, slow);
-        await screen.findByText(/had no match for “Arkham Horry”/, undefined, slow);
-        // The edit sheet is the densest admin control; scan it open.
-        fireEvent.click(await screen.findByRole('button', { name: 'More about Root' }, slow));
-        fireEvent.click(await screen.findByRole('button', { name: 'Edit Root' }, slow));
-        await screen.findByRole('dialog', { name: 'Edit Root' }, slow);
-        const results = await axe(container, axeOptions);
-        expect(results).toHaveNoViolations();
-      } finally {
-        vi.restoreAllMocks();
-      }
-    },
-    OWNER_TIMEOUT_MS,
   );
 
   /** The sign-in page at `entry`, as the owner or not. */
@@ -408,59 +246,6 @@ describe('accessibility', () => {
     TIMEOUT_MS,
   );
 
-  it(
-    'award popover has no axe violations while open',
-    async () => {
-      fewGames();
-      const router = createMemoryRouter([{ element: <App />, children: [{ path: '/', element: <HomePage /> }] }]);
-      render(<RouterProvider router={router} />);
-      fireEvent.click(screen.getByRole('button', { name: 'Grid view' }));
-      // The awards come with the games query's answer.
-      fireEvent.click((await screen.findAllByRole('button', { name: /awards?, show which$/ }))[0]);
-      await screen.findByRole('group', { name: /awards/ });
-      // The panel is portalled onto the body, outside the render container.
-      const results = await axe(document.body, bodyAxeOptions);
-      expect(results).toHaveNoViolations();
-    },
-    TIMEOUT_MS,
-  );
-
-  it(
-    'word checker page has no axe violations',
-    async () => {
-      const { container } = render(
-        <MemoryRouter>
-          <WordCheckerPage />
-        </MemoryRouter>,
-      );
-      const results = await axe(container, axeOptions);
-      expect(results).toHaveNoViolations();
-    },
-    TIMEOUT_MS,
-  );
-
-  it(
-    'score calculator page has no axe violations, form and results',
-    async () => {
-      const router = createMemoryRouter([{ path: '/score/:slug', element: <ScoreCalculatorPage /> }], {
-        initialEntries: ['/score/7-wonders'],
-      });
-      const { container } = render(<RouterProvider router={router} />);
-      expect(screen.getByLabelText('Player 1 name')).toBeInTheDocument();
-      expect(await axe(container, axeOptions)).toHaveNoViolations();
-
-      startPad();
-      expect(screen.getByRole('list', { name: 'Players' })).toBeInTheDocument();
-      expect(await axe(container, axeOptions)).toHaveNoViolations();
-
-      fireEvent.change(screen.getByLabelText(/Civilian/), { target: { value: '5' } });
-      showResults();
-      expect(screen.getByRole('table', { name: 'Scores by category' })).toBeInTheDocument();
-      expect(await axe(container, axeOptions)).toHaveNoViolations();
-    },
-    TIMEOUT_MS,
-  );
-
   it.each(['/score/ticket-to-ride?map=europe', '/score/dominion'])(
     '%s has no axe violations, form and results',
     async (path) => {
@@ -554,63 +339,5 @@ describe('accessibility on a phone', () => {
       expect(await axe(container, axeOptions)).toHaveNoViolations();
     },
     OWNER_TIMEOUT_MS,
-  );
-
-  it(
-    'the game night poll page, with the name sheet and the add-game sheet, has no axe violations',
-    async () => {
-      vi.spyOn(globalThis, 'fetch').mockImplementation(
-        graphqlFetch({
-          Poll: () => ({
-            poll: {
-              id: '0123456789abcdef',
-              title: 'Friday night',
-              games: SHELF.slice(0, 3).map((g) => g.slug),
-              addedGames: [
-                {
-                  key: 'bgg:266192',
-                  name: 'Wingspan',
-                  players: '1–5',
-                  dur: '1 hr 10 min',
-                  img: null,
-                  addedBy: 'Dana',
-                  awards: [],
-                },
-              ],
-              closesAt: 1_900_000_000_000,
-              ballots: [{ name: 'Sam', picks: [SHELF[0].slug, 'bgg:266192'] }],
-              mine: null,
-            },
-          }),
-          SearchPollGames: () => ({
-            searchPollGames: [
-              { id: 1, name: 'Wingspan', year: 2019, players: '1–5', dur: '1 hr', desc: 'Birds.', img: null },
-            ],
-          }),
-        }),
-      );
-      const { container } = render(
-        <CollectionFixture>
-          <MemoryRouter initialEntries={['/poll/0123456789abcdef']}>
-            <FilterProvider>
-              <Routes>
-                <Route path="/poll/:id" element={<PollPage />} />
-              </Routes>
-            </FilterProvider>
-          </MemoryRouter>
-        </CollectionFixture>,
-      );
-      await screen.findByRole('heading', { level: 1, name: 'Friday night' });
-      expect(await axe(container, axeOptions)).toHaveNoViolations();
-      fireEvent.click(screen.getByRole('button', { name: `Vote for ${SHELF[0].name} (1 vote)` }));
-      expect(await axe(document.body, bodyAxeOptions)).toHaveNoViolations();
-      fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Add a game' }));
-      fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'wing' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Search' }));
-      await screen.findByRole('button', { name: 'Add Wingspan' });
-      expect(await axe(document.body, bodyAxeOptions)).toHaveNoViolations();
-    },
-    TIMEOUT_MS,
   );
 });
