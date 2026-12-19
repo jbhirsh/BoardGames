@@ -186,7 +186,9 @@ function Choice<T extends string | number>({
             aria-pressed={value === o.value}
             onClick={() => onChange(o.value)}
           >
-            <span className={o.tone}>{o.name}</span>
+            <span className={o.tone} data-lint-input={o.tone ? true : undefined}>
+              {o.name}
+            </span>
           </button>
         ))}
       </div>
@@ -407,7 +409,7 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
                     (n, i) =>
                       i !== draft.out && (
                         <div key={i} className={rowClass}>
-                          <label className={`${playerLabelClass} ${toneOf(i)}`} htmlFor={`rp-box-${i}`}>
+                          <label className={`${playerLabelClass} ${toneOf(i)}`} htmlFor={`rp-box-${i}`} data-lint-input>
                             {n}
                           </label>
                           <ScoreInput
@@ -435,7 +437,7 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
               {draft.moon === null ? (
                 shown.map((n, i) => (
                   <div key={i} className={rowClass}>
-                    <label className={`${playerLabelClass} ${toneOf(i)}`} htmlFor={`rp-box-${i}`}>
+                    <label className={`${playerLabelClass} ${toneOf(i)}`} htmlFor={`rp-box-${i}`} data-lint-input>
                       {n}
                     </label>
                     <ScoreInput
@@ -457,7 +459,7 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
           {game === 'golf' &&
             shown.map((n, i) => (
               <div key={i} className={rowClass}>
-                <label className={`${playerLabelClass} ${toneOf(i)}`} htmlFor={`rp-box-${i}`}>
+                <label className={`${playerLabelClass} ${toneOf(i)}`} htmlFor={`rp-box-${i}`} data-lint-input>
                   {n}
                 </label>
                 <div className={inputWrapClass}>
@@ -488,7 +490,9 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
                 </div>
                 {shown.map((n, i) => (
                   <div key={i} className={spadesRowClass}>
-                    <span className={`${labelClass} wrap-anywhere`}>{n}</span>
+                    <span className={`${labelClass} wrap-anywhere`} data-lint-input>
+                      {n}
+                    </span>
                     <ScoreInput
                       id={`rp-bid-${i}`}
                       label={`${n} bid`}

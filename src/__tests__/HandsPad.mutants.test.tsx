@@ -678,7 +678,7 @@ describe('a card with a pick, a number and a tick for each seat', () => {
         .getAllByRole('button')
         .map((b) => b.textContent),
     ).toEqual(['Al', 'Bo']);
-    expect(screen.getAllByText('Al: winner')).toHaveLength(1);
+    expect(screen.getAllByText((_, el) => el?.tagName === 'LABEL' && el.textContent === 'Al: winner')).toHaveLength(1);
     expect(screen.getByRole('spinbutton', { name: 'Al: bid' })).toBeInTheDocument();
   });
 

@@ -128,7 +128,11 @@ export default function CampaignSheetPad({ game }: { game: CampaignGameId }) {
       </section>
 
       <section className={panelClass} aria-label="Campaign sheet">
-        <Row label="Party" value={campaign.name.trim() || 'Name it'} onClick={() => setSheet({ kind: 'party' })} />
+        <Row
+          label="Party"
+          value={campaign.name.trim() ? <span data-lint-input>{campaign.name.trim()}</span> : 'Name it'}
+          onClick={() => setSheet({ kind: 'party' })}
+        />
         {crew.map((who) => {
           const crawler = campaign.crawlers[who];
           const stats = startingStats(crawler);

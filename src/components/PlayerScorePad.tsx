@@ -376,7 +376,7 @@ export function ScoreSheet({ players, rows, totals, scores, places, won, unit }:
               {players.map((p, i) => (
                 <th key={p.id} scope="col" className={`${sheetHeadClass} ${win(i)}`}>
                   {won[i] && <ScoreIcon kind="winner" className="mx-auto mb-0.5 size-7 text-crown" />}
-                  {p.name}
+                  <span data-lint-input>{p.name}</span>
                 </th>
               ))}
             </tr>

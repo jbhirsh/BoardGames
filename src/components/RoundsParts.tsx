@@ -124,7 +124,7 @@ export function RoundsTable({
                 <span className="sr-only">{round}</span>
               </th>
               {names.map((n, i) => (
-                <th key={i} scope="col" className={sheetHeadClass}>
+                <th key={i} scope="col" className={sheetHeadClass} data-lint-input>
                   {n}
                 </th>
               ))}

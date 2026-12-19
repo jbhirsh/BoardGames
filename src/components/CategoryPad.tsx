@@ -153,6 +153,7 @@ export default function CategoryPad({
                 )}
                 <span
                   className={`min-w-0 flex-1 text-[16px] font-semibold wrap-anywhere ${TEAM_TEXT[i % TEAM_TEXT.length]}`}
+                  data-lint-input
                 >
                   {shown[i]}
                 </span>

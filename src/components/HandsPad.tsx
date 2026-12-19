@@ -258,7 +258,7 @@ export default function HandsPad({
                 <div key={`${input.id}-${seat}`} className={rowClass}>
                   {input.kind !== 'tick' && (
                     <label className={playerLabelClass} htmlFor={`${formId}-${input.id}-${seat}`}>
-                      {n}: {input.label.toLowerCase()}
+                      <span data-lint-input>{n}</span>: {input.label.toLowerCase()}
                     </label>
                   )}
                   {box(

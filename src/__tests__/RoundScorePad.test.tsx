@@ -955,3 +955,13 @@ describe('RoundScorePad: each player in their own colour', () => {
     expect(within(moon).getByText('No')).not.toHaveClass(TEAM_TEXT[0]);
   });
 });
+
+describe('RoundScorePad: typed names marked for the layout lint', () => {
+  it('Hearts: marks a player’s name in the moon choice and on its box, never the moon’s No', () => {
+    mountPad(<RoundScorePad game="hearts" />);
+    const moon = group('Did anyone shoot the moon?');
+    expect(within(moon).getByText('Player 1')).toHaveAttribute('data-lint-input', 'true');
+    expect(screen.getByText('Player 1', { selector: 'label' })).toHaveAttribute('data-lint-input', 'true');
+    expect(within(moon).getByText('No')).not.toHaveAttribute('data-lint-input');
+  });
+});

@@ -43,6 +43,7 @@ export default function TokenHearts({
         <li key={i} className="flex flex-wrap items-center gap-x-2">
           <span
             className={`min-w-24 flex-1 translate-y-px text-[16px] font-semibold wrap-anywhere ${TEAM_TEXT[i % TEAM_TEXT.length]}`}
+            data-lint-input
           >
             {name}
           </span>

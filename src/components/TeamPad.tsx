@@ -229,7 +229,9 @@ export default function TeamPad({
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <h2 className={`text-[16px] font-semibold ${TEAM_TEXT[side]}`}>
-                <span className="min-w-0 wrap-anywhere">{shown[side]}</span>
+                <span className="min-w-0 wrap-anywhere" data-lint-input>
+                  {shown[side]}
+                </span>
               </h2>
               <p className="text-[12px] text-text3">
                 {standing.round > view.turns ? 'Tie-break round' : `Round ${standing.round} of ${standing.rounds}`}
