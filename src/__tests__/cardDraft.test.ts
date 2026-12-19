@@ -345,8 +345,62 @@ describe('parseCards', () => {
     expect(parseCards(JSON.stringify({ scoring: { rules: [{ text: 'x' }] } }), ['scoring'])).toEqual({
       refused: 'the answer is not the cards asked for',
     });
-    const many = { rules: Array.from({ length: 41 }, () => SCORING.rules[0]) };
-    expect(parseCards(JSON.stringify({ scoring: many }), ['scoring'])).toHaveProperty('refused');
+  });
+});
+
+describe('verifyCards: a part longer than its limit', () => {
+  /** A word for `n`, in letters: a figure in a line would have to be in its quote. */
+  const word = (n: number): string => (n < 26 ? '' : word(Math.floor(n / 26) - 1)) + String.fromCharCode(97 + (n % 26));
+  /** `n` copies of `line`, each with its own word in its text: "(a)", "(b)", … "(ba)". */
+  const numbered = <T extends { text: string }>(line: T, n: number) =>
+    Array.from({ length: n }, (_, i) => ({ ...line, text: `${line.text.replace(/\.$/, '')} (${word(i)}).` }));
+
+  it('keeps the first 80 setup lines and lists the rest as dropped, never losing the card', () => {
+    const lines = numbered({ ...SETUP.lines[0]!, text: 'Each player takes a board.' }, 82);
+    const { cards, unsourced, missing } = verify({ setup: { counts: [2, 3, 4], lines } }, ['setup']);
+    expect(missing).toEqual([]);
+    expect(cards.setup?.lines).toHaveLength(80);
+    expect(cards.setup?.lines.at(-1)?.text).toEqual(['Each player takes a board (cb).']);
+    expect(unsourced).toEqual([
+      { kind: 'setup', text: 'Each player takes a board (cc).', reason: "it is past the card's 80 lines" },
+      { kind: 'setup', text: 'Each player takes a board (cd).', reason: "it is past the card's 80 lines" },
+    ]);
+  });
+
+  it('keeps the first 40 scoring rules, the end rule among them, and lists the rest as dropped', () => {
+    const rules = [
+      ...numbered(SCORING.rules[0]!, 41),
+      { ...SCORING.rules[1]!, text: 'The game ends at **30** points.' },
+    ];
+    const { cards, unsourced } = verify({ scoring: { rules } }, ['scoring']);
+    expect(cards.scoring?.rules).toHaveLength(40);
+    expect(cards.scoring?.rules.at(-1)?.text).toBe('Score **1** point for every **3** coins (an).');
+    expect(unsourced.map((d) => [d.kind, d.text, d.reason])).toEqual([
+      ['scoring', 'Score **1** point for every **3** coins (ao).', "it is past the card's 40 lines"],
+      ['scoring', 'The game ends at **30** points.', "it is past the card's 40 lines"],
+    ]);
+  });
+
+  it('counts a dropped line against no limit: one that fails its check leaves room for the next', () => {
+    const bad = withSource(SCORING.rules[0]!, { quote: 'Not on the page at all, here.' });
+    const rules = [bad, ...numbered(SCORING.rules[0]!, 40)];
+    const { cards, unsourced } = verify({ scoring: { rules } }, ['scoring']);
+    expect(cards.scoring?.rules).toHaveLength(40);
+    expect(unsourced).toHaveLength(1);
+    expect(unsourced[0]?.reason).not.toContain('past');
+  });
+
+  it('keeps the first 40 How to play lines in section order and lists the rest as dropped', () => {
+    const forget = numbered({ ...HOWTO.lines[0]!, section: 'forget', text: 'Play passes to the left.' }, 40);
+    const goal = { ...HOWTO.lines[1]!, counts: null };
+    const { cards, unsourced, missing } = verify({ howto: { lines: [...forget, goal] } }, ['howto']);
+    expect(missing).toEqual([]);
+    expect(cards.howto?.lines).toHaveLength(40);
+    expect(cards.howto?.lines[0]).toMatchObject({ id: 'h1', section: 'goal' });
+    expect(cards.howto?.lines.at(-1)).toMatchObject({ id: 'h40', text: 'Play passes to the left (am).' });
+    expect(unsourced).toEqual([
+      { kind: 'howto', text: 'Play passes to the left (an).', reason: "it is past the card's 40 lines" },
+    ]);
   });
 });
 
