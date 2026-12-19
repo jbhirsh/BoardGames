@@ -53,10 +53,11 @@ updates:
         patterns:
           - typescript
       # @simplewebauthn/browser and /server are devDependencies only so the
-      # auth tests can mock what @better-auth/passkey calls. The plugin
-      # depends on ^13 (1.7.18, and 1.8.0-beta.9 in Nov 2026), so a 14 at the
-      # top level leaves it a nested 13 the mocks never reach, and the passkey
-      # tests run the real WebAuthn checks and fail. Wait for the plugin.
+      # auth tests can mock what @better-auth/passkey calls, so their major
+      # has to be the one the plugin depends on: another at the top level
+      # leaves it a nested copy the mocks never reach, and the passkey tests
+      # run the real WebAuthn checks and fail. The plugin took ^14 in
+      # 1.8.0-beta.13 (1.7.x stays on ^13); wait for it before a 15.
       blocked-simplewebauthn:
         update-types:
           - major

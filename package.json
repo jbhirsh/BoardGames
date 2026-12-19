@@ -40,16 +40,20 @@
     "jscpd": "jscpd",
     "test:e2e": "playwright test"
   },
+  "//pins": [
+    "better-auth: 1.8.0-beta.13 exactly, as a beta can change anything between releases; it is the first Better Auth whose passkey plugin takes @simplewebauthn 14. Move to a caret once 1.8 is released.",
+    "@better-auth/passkey: 1.8.0-beta.13 exactly, with better-auth, which it needs at the same beta; it takes @simplewebauthn ^14 where 1.7.x takes ^13 (see .github/dependabot.yml)."
+  ],
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
-    "@better-auth/passkey": "^1.7.29",
+    "@better-auth/passkey": "1.8.0-beta.13",
     "@graphql-yoga/plugin-csrf-prevention": "^4.1.1",
     "@libsql/client": "^0.18.0",
     "@sentry/node": "^11.23.0",
     "@sentry/react": "^11.23.0",
     "@vercel/analytics": "^2.0.1",
     "@vercel/blob": "^2.9.0",
-    "better-auth": "^1.7.18",
+    "better-auth": "1.8.0-beta.13",
     "drizzle-orm": "^0.45.4",
     "drizzle-zod": "^0.8.3",
     "graphql": "^17.1.0",
@@ -71,8 +75,8 @@
     "@napi-rs/canvas": "^1.2.1",
     "@playwright/test": "^1.65.2",
     "@sentry/vite-plugin": "^11.23.0",
-    "@simplewebauthn/browser": "^13.3.0",
-    "@simplewebauthn/server": "^13.3.3",
+    "@simplewebauthn/browser": "^14.0.0",
+    "@simplewebauthn/server": "^14.1.0",
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/vitest-runner": "^10.1.1",
     "@tailwindcss/vite": "^4.3.5",
