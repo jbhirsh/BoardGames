@@ -250,6 +250,16 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals());
 
+// jsdom 31.2 runs every animation frame and focus fixup from one timeout it
+// starts when one is first asked for, and starts no other until that fires. A
+// test on faked timers leaves it on a clock that stops with the test, so no
+// later frame (the jump's announcement) would ever run: let it fire first.
+async function drainRenderTimer() {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(20);
+  });
+}
+
 async function open(pages: string[][]) {
   pdf.pages = pages;
   const view = render(<PdfReader src="/rules/x.pdf" title="X rules" />);
@@ -1056,6 +1066,7 @@ describe('PdfReader', () => {
       });
       expect(scrolled).toHaveLength(2);
       expect(ringed()).toEqual(['2']);
+      await drainRenderTimer();
     });
 
     it('leaves the page where someone who took the scroll over put it', async () => {
@@ -1127,6 +1138,7 @@ describe('PdfReader', () => {
       });
       expect(ringed()).toEqual([]);
       expect(page(2)).toHaveFocus();
+      await drainRenderTimer();
     });
 
     it('keeps the ring its full time on a second tap of the same page', async () => {
@@ -1150,6 +1162,7 @@ describe('PdfReader', () => {
         await vi.advanceTimersByTimeAsync(600);
       });
       expect(ringed()).toEqual([]);
+      await drainRenderTimer();
     });
 
     it('jumps again for each new tap, and moves the ring to the page asked for', async () => {
