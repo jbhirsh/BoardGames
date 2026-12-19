@@ -6,7 +6,9 @@ import { OPS, getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createCanvas } from '@napi-rs/canvas';
+import { existsSync } from 'node:fs';
 import {
+  PDFJS_ASSETS,
   READING_MAX,
   askFor,
   claudeAsk,
@@ -97,6 +99,15 @@ describe('parseReadings', () => {
     ['inverted', '{"near":"","text":"a","box":[0.6,0,0.5,1]}'],
   ])('drops an item with %s', (_n, item) => {
     expect(parseReadings(`[${item}]`)).toEqual([]);
+  });
+});
+
+describe('PDFJS_ASSETS', () => {
+  it('points pdf.js at its JPEG 2000 decoder and standard fonts, without which such pictures draw blank', () => {
+    expect(existsSync(join(PDFJS_ASSETS.wasmUrl, 'openjpeg.wasm'))).toBe(true);
+    expect(existsSync(join(PDFJS_ASSETS.standardFontDataUrl, 'FoxitFixed.pfb'))).toBe(true);
+    expect(PDFJS_ASSETS.wasmUrl.endsWith('/')).toBe(true);
+    expect(PDFJS_ASSETS.standardFontDataUrl.endsWith('/')).toBe(true);
   });
 });
 
