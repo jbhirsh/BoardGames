@@ -202,7 +202,7 @@ export default function ScoreboardPad({
         >
           {shown.map((n, i) => (
             <div key={i} className={rowClass}>
-              <label className={`${playerLabelClass} ${toneOf(i)}`} htmlFor={`${formId}-box-${i}`}>
+              <label className={`${playerLabelClass} ${toneOf(i)}`} htmlFor={`${formId}-box-${i}`} data-lint-input>
                 {n}
               </label>
               <div className={inputWrapClass}>
