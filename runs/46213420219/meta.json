@@ -1,0 +1,12 @@
+{
+  "id": 46213420219,
+  "number": 448,
+  "workflow": "E2E",
+  "branch": "claude/gracious-gates-d1ccwf-profiling",
+  "sha": "faa68fb5769a4482ca451bf7b78dcaf860a47a02",
+  "created": "2026-11-29T01:55:59Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46213420219",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

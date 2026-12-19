@@ -1,0 +1,12 @@
+{
+  "id": 49431207895,
+  "number": 1815,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/offline-toolbar-poll",
+  "sha": "82c8c3a6487489ef9d363c3d466b6b157962098b",
+  "created": "2026-12-15T00:40:20Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/49431207895",
+  "jobs": [
+    "performance-probe"
+  ]
+}

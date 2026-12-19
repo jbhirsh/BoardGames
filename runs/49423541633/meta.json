@@ -1,0 +1,12 @@
+{
+  "id": 49423541633,
+  "number": 1132,
+  "workflow": "E2E",
+  "branch": "claude/offline-toolbar-poll",
+  "sha": "bd5cc6c0ebf5ac159cdcc1da258369379f1df266",
+  "created": "2026-12-14T23:51:50Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/49423541633",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 46549994294,
+  "number": 1197,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/container-awards-labels-y6p18l",
+  "sha": "f582704a231f13a09cffb25cdffca9055d3b2201",
+  "created": "2026-12-01T01:01:32Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46549994294",
+  "jobs": [
+    "performance-probe"
+  ]
+}

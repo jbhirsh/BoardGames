@@ -1,0 +1,12 @@
+{
+  "id": 46792886332,
+  "number": 681,
+  "workflow": "E2E",
+  "branch": "claude/project-thread-gjkamv",
+  "sha": "158d72df2ae28b32c87a46ca22a8c21325ed8869",
+  "created": "2026-12-02T02:09:24Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46792886332",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

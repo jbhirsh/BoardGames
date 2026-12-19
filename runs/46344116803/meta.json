@@ -1,0 +1,12 @@
+{
+  "id": 46344116803,
+  "number": 1171,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/wanted-to-owned-375",
+  "sha": "b40a3839b306b903b9516fd4e4e4cb8265a5a8a1",
+  "created": "2026-11-30T02:58:25Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46344116803",
+  "jobs": [
+    "performance-probe"
+  ]
+}

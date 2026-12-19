@@ -1,0 +1,12 @@
+{
+  "id": 50188767450,
+  "number": 402,
+  "workflow": "Visual shots",
+  "branch": "bot/sync-files",
+  "sha": "16d9f3136806b021afa9d927fe27da65a5715d6d",
+  "created": "2026-12-18T00:03:25Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/50188767450",
+  "jobs": [
+    "visual-shots-playwright"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 50402230845,
+  "number": 2094,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/american-spelling-317",
+  "sha": "cccdea81ac1fe111b8ad372b61262021187a252e",
+  "created": "2026-12-18T22:31:27Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/50402230845",
+  "jobs": [
+    "performance-probe"
+  ]
+}

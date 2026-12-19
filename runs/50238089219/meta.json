@@ -1,0 +1,12 @@
+{
+  "id": 50238089219,
+  "number": 1327,
+  "workflow": "E2E",
+  "branch": "claude/visual-timeout",
+  "sha": "4f500ef277ead8531da6739619acb8b1bb0f5854",
+  "created": "2026-12-18T06:12:17Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/50238089219",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

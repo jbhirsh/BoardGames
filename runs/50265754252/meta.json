@@ -1,0 +1,12 @@
+{
+  "id": 50265754252,
+  "number": 2054,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/focus-rings-317",
+  "sha": "7fd69f5868b67d02d730cdd68dff5e04fd8613e3",
+  "created": "2026-12-18T09:23:48Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/50265754252",
+  "jobs": [
+    "performance-probe"
+  ]
+}

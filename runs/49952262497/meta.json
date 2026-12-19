@@ -1,0 +1,12 @@
+{
+  "id": 49952262497,
+  "number": 1999,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/hands-four-players",
+  "sha": "89280f39daa3e7f1b0485250a93b9e0913ab3931",
+  "created": "2026-12-17T01:37:47Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/49952262497",
+  "jobs": [
+    "performance-probe"
+  ]
+}

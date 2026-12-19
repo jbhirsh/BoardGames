@@ -1,0 +1,12 @@
+{
+  "id": 46360218179,
+  "number": 24,
+  "workflow": "Cold-start bench",
+  "branch": "claude/wanted-to-owned-375",
+  "sha": "fd3988ef51e41d81fc5e17e3c602386300e5ee1c",
+  "created": "2026-11-30T05:31:58Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46360218179",
+  "jobs": [
+    "cold-start-bench"
+  ]
+}

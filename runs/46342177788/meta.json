@@ -1,0 +1,12 @@
+{
+  "id": 46342177788,
+  "number": 743,
+  "workflow": "CI",
+  "branch": "claude/wanted-to-owned-375",
+  "sha": "a99fd50e39d1ab76e5d47c71bdd74ebc5cf4c8e1",
+  "created": "2026-11-30T02:38:58Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46342177788",
+  "jobs": [
+    "ci"
+  ]
+}

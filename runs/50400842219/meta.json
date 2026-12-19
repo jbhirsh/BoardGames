@@ -1,0 +1,12 @@
+{
+  "id": 50400842219,
+  "number": 2092,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/project-thread-i6ytsa-axe-spec",
+  "sha": "238d1bea556da7f7e7a64d7f3c42d47164e2c2c6",
+  "created": "2026-12-18T22:22:25Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/50400842219",
+  "jobs": [
+    "performance-probe"
+  ]
+}

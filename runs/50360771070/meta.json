@@ -1,0 +1,12 @@
+{
+  "id": 50360771070,
+  "number": 538,
+  "workflow": "Cold-start bench",
+  "branch": "claude/card-prompt-gaps",
+  "sha": "4db91c3f09e6690f5ce297f35dacad95a5e40ef4",
+  "created": "2026-12-18T18:28:19Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/50360771070",
+  "jobs": [
+    "cold-start-bench"
+  ]
+}

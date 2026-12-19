@@ -1,0 +1,12 @@
+{
+  "id": 49392331234,
+  "number": 1804,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/card-name-fit-shot",
+  "sha": "075c223642566298de67c5d4bf407c9c2fc47dba",
+  "created": "2026-12-14T21:04:06Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/49392331234",
+  "jobs": [
+    "performance-probe"
+  ]
+}

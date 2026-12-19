@@ -1,0 +1,12 @@
+{
+  "id": 48132000911,
+  "number": 1524,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/project-thread-pfmbql",
+  "sha": "82e02c048079b2f7de3ee14095ec045f093e95d5",
+  "created": "2026-12-08T18:35:21Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/48132000911",
+  "jobs": [
+    "performance-probe"
+  ]
+}

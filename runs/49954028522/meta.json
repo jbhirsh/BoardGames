@@ -1,0 +1,12 @@
+{
+  "id": 49954028522,
+  "number": 370,
+  "workflow": "Visual shots",
+  "branch": "claude/hands-four-players",
+  "sha": "71d009b017f0a8ef8f21ecdbe4337e24319b41fe",
+  "created": "2026-12-17T01:49:49Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/49954028522",
+  "jobs": [
+    "visual-shots-playwright"
+  ]
+}

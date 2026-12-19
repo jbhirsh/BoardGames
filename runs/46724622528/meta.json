@@ -1,0 +1,12 @@
+{
+  "id": 46724622528,
+  "number": 1233,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/compassionate-knuth-6rov64",
+  "sha": "718a3c8900f2b29b3d53dc1a53dd06ee12eaa4c1",
+  "created": "2026-12-01T19:17:32Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46724622528",
+  "jobs": [
+    "performance-probe"
+  ]
+}

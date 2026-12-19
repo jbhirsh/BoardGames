@@ -1,0 +1,12 @@
+{
+  "id": 49029463511,
+  "number": 127,
+  "workflow": "Visual shots",
+  "branch": "claude/project-thread-3o4jvm",
+  "sha": "61a3e36f73a911f68fc0780a5d1e188c5915277e",
+  "created": "2026-12-12T21:37:55Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/49029463511",
+  "jobs": [
+    "visual-shots-playwright"
+  ]
+}

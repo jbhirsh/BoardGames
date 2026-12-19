@@ -1,0 +1,12 @@
+{
+  "id": 47015160845,
+  "number": 742,
+  "workflow": "E2E",
+  "branch": "claude/eval-exclude-rulebook",
+  "sha": "0f9d111c4bc73f04ef87bcfb933ad2e9c156154c",
+  "created": "2026-12-03T01:52:44Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/47015160845",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

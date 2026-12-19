@@ -1,0 +1,12 @@
+{
+  "id": 46545415267,
+  "number": 762,
+  "workflow": "CI",
+  "branch": "claude/chat-on-claude",
+  "sha": "e5818078cc018206aaeaf62c0b9ceebceebac02a",
+  "created": "2026-12-01T00:27:57Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46545415267",
+  "jobs": [
+    "ci"
+  ]
+}

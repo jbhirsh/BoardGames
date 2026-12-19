@@ -1,0 +1,12 @@
+{
+  "id": 49664659391,
+  "number": 1201,
+  "workflow": "E2E",
+  "branch": "claude/project-thread-liaizi",
+  "sha": "5d22581ff51846411a69bd8e410d0e32903c8d27",
+  "created": "2026-12-15T22:35:01Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/49664659391",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

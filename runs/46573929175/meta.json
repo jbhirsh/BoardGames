@@ -1,0 +1,12 @@
+{
+  "id": 46573929175,
+  "number": 54,
+  "workflow": "Cold-start bench",
+  "branch": "claude/fill-in-391-pr2",
+  "sha": "1d2042dd63fc420a56afb8ea6bc719df10b2635a",
+  "created": "2026-12-01T04:11:22Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46573929175",
+  "jobs": [
+    "cold-start-bench"
+  ]
+}

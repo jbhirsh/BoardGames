@@ -1,0 +1,12 @@
+{
+  "id": 50385451678,
+  "number": 2076,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/reduced-motion",
+  "sha": "ae7e6dcb269818e35031d1395e0b96075958f35f",
+  "created": "2026-12-18T20:49:02Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/50385451678",
+  "jobs": [
+    "performance-probe"
+  ]
+}
