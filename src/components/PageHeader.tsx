@@ -153,7 +153,7 @@ export default function PageHeader({
         edge={edge}
         fadeInto="var(--color-bg)"
         matte={false}
-        className={`rules-title-row relative ${gameHeader ? 'grid grid-cols-[var(--art-col,88px)_minmax(0,1fr)] gap-x-4 gap-y-3 sm:flex sm:flex-wrap sm:items-center sm:gap-5' : 'flex'} ${edge ? 'rounded-panel p-4 sm:p-5' : ''} ${stacked ? 'flex-col items-center gap-4 text-center' : gameHeader ? '' : 'flex-wrap items-start gap-3.5 sm:items-center sm:gap-5'} ${narrow ? 'mx-auto max-w-110' : ''}`}
+        className={`rules-title-row relative ${gameHeader ? 'grid grid-cols-[var(--art-col,88px)_minmax(0,1fr)] gap-x-4 gap-y-3 sm:flex sm:flex-wrap sm:items-center sm:gap-5' : 'flex'} ${edge ? 'rounded-panel p-4 sm:p-5' : ''} ${stacked ? 'flex-col items-center gap-4 text-center' : gameHeader ? '' : 'flex-wrap items-start gap-4 sm:items-center sm:gap-5'} ${narrow ? 'mx-auto max-w-110' : ''}`}
         aria-hidden={loading || undefined}
       >
         {art && (
@@ -182,7 +182,7 @@ export default function PageHeader({
         )}
         <div
           ref={infoRef}
-          className={`rules-title-info min-w-0 ${stacked ? 'w-full' : gameHeader ? 'max-sm:contents sm:flex sm:min-h-32 sm:min-w-48 sm:flex-[1_1_12rem] sm:flex-col sm:justify-between sm:*:m-0!' : 'flex-[1_1_calc(100%-78px)] sm:min-w-48 sm:flex-[1_1_12rem]'}`}
+          className={`rules-title-info min-w-0 ${stacked ? 'w-full' : gameHeader ? 'max-sm:contents sm:flex sm:min-h-32 sm:min-w-48 sm:flex-[1_1_12rem] sm:flex-col sm:justify-between sm:*:m-0!' : 'flex-[1_1_calc(100%-80px)] sm:min-w-48 sm:flex-[1_1_12rem]'}`}
         >
           {loading ? (
             <>

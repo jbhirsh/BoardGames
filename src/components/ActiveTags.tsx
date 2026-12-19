@@ -21,7 +21,7 @@ export default function ActiveTags() {
   return (
     <div className={`atags border-b border-border bg-bg2 py-2 ${hasAny ? 'show block' : 'hidden'}`}>
       {/* The strip runs the page's width; the tags are held to the filter bar's own column, so they line up with it. */}
-      <div className="mx-auto flex w-full max-w-340 flex-wrap items-center gap-1.75 px-gutter">
+      <div className="mx-auto flex w-full max-w-340 flex-wrap items-center gap-2 px-gutter">
         {hasDuration && (
           <button className={tagClass} onClick={() => dispatch({ type: 'SET_DURATION', payload: 'all' })}>
             {DUR_LABELS[state.duration]} {'\u2715'}
@@ -54,7 +54,7 @@ export default function ActiveTags() {
         {hasAny && (
           <button
             type="button"
-            className="cursor-pointer text-[12px] text-text3 [transition:color_0.15s] hover:text-text"
+            className="cursor-pointer px-2 py-1 text-[12px] font-medium text-text3 [transition:color_0.15s] hover:text-text"
             onClick={() => dispatch({ type: 'CLEAR_ALL' })}
           >
             Clear all

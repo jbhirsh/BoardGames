@@ -58,4 +58,20 @@ describe('Notice', () => {
       if (other !== border) expect(notice).not.toHaveClass(other);
     }
   });
+  it('centres the words and spreads the action across a line of its own when narrow, and only with an action', () => {
+    const { container, rerender } = render(
+      <Notice tone="warning" action={{ label: 'Try again', onClick: () => undefined }}>
+        Said.
+      </Notice>,
+    );
+    expect(container.querySelector('.notice-text')).toHaveClass('@max-[28rem]:text-center');
+    expect(container.querySelector('.notice-text')?.parentElement).toHaveClass('@max-[28rem]:justify-center');
+    expect(screen.getByRole('button', { name: 'Try again' })).toHaveClass(
+      '@max-[28rem]:basis-full',
+      '@max-[28rem]:grow',
+    );
+    rerender(<Notice tone="warning">Said.</Notice>);
+    expect(container.querySelector('.notice-text')).not.toHaveClass('@max-[28rem]:text-center');
+    expect(container.querySelector('.notice-text')?.parentElement).not.toHaveClass('@max-[28rem]:justify-center');
+  });
 });

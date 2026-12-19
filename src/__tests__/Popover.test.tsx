@@ -125,7 +125,7 @@ describe('the popover panel', () => {
     expect(group).toHaveAttribute('aria-labelledby', `${group.id}-title`);
     const title = within(group).getByText('Add-ons list');
     expect(title.id).toBe(`${group.id}-title`);
-    expect(title).toHaveClass('mb-1.5', 'text-[12px]', 'font-semibold', 'uppercase', 'text-text3');
+    expect(title).toHaveClass('mb-2', 'text-[12px]', 'font-semibold', 'uppercase', 'text-text3');
     expect(within(group).getByText('the body')).toBeInTheDocument();
     expect(group).toHaveClass('z-400', 'animate-pop-in', 'rounded-control', 'border', 'bg-surface', 'text-left');
     expect(button()).not.toHaveAttribute('aria-describedby');

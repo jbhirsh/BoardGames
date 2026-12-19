@@ -35,7 +35,7 @@ export default function VoterNameSheet({
   return (
     <SheetFrame title="Who's voting?" onClose={onClose}>
       <form className="flex flex-col gap-4" onSubmit={submit}>
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <label className="sr-only" htmlFor={id}>
             Your first name
           </label>

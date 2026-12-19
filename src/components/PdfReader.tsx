@@ -931,7 +931,7 @@ export default function PdfReader({
           inert={barHidden}
         >
           {searchOpen ? (
-            <form role="search" className="flex h-11 items-center gap-1.5 px-1.5" onSubmit={search}>
+            <form role="search" className="flex h-11 items-center gap-2 px-1.5" onSubmit={search}>
               <input
                 className="h-8 min-w-0 flex-1 rounded-control border border-border bg-bg px-3 text-[16px] text-text focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue"
                 type="search"

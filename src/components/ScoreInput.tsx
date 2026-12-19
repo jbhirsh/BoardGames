@@ -158,7 +158,7 @@ export function LockedField({ id, text, label }: { id: string; text: string; lab
       id={id}
       role="img"
       aria-label={`${label}: ${text}, worked out`}
-      className={`${fieldClass} flex min-h-11 items-center justify-center gap-1.5 border-dashed bg-bg2 text-text2`}
+      className={`${fieldClass} flex min-h-11 items-center justify-center gap-2 border-dashed bg-bg2 text-text2`}
     >
       <LockIcon className="size-3.5 flex-none" />
       <span className="tabular-nums">{text}</span>

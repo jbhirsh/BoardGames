@@ -194,7 +194,7 @@ export default function TableTimer({
 
   return (
     <>
-      <div className={`${panelClass} items-center justify-center`}>
+      <div className={`${panelClass} items-center justify-center pt-16! sm:min-h-0 sm:flex-none`}>
         <div className="absolute inset-x-4 top-4 z-10 flex items-center justify-between gap-2">
           {hasTeams ? (
             <button
@@ -242,7 +242,7 @@ export default function TableTimer({
             {running ? 'Pause' : state.status === 'paused' ? 'Resume' : 'Start'}
           </button>
           {!isIdle && (
-            <button type="button" className={`${iconChipClass} shrink-0`} onClick={reset}>
+            <button type="button" className={`${timerQuietClass} w-auto! shrink-0 px-5!`} onClick={reset}>
               <ResetIcon />
               Reset
             </button>

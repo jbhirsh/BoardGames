@@ -588,7 +588,7 @@ function RulesPageFor() {
           // reads as one that scrolls. A pixel past the last tab: WebKit
           // scrolls only whole pixels, so a tab ending part way into one
           // could never be scrolled wholly into view.
-          className={`rules-books mb-3.5 flex snap-x snap-proximity scroll-px-(--strip-fade) scrollbar-thin gap-1.5 overflow-x-auto pe-px pb-1 ${edges.start ? 'fade-start' : ''} ${edges.end ? 'fade-end' : ''} ${stripFadeClass}`}
+          className={`rules-books mb-3.5 flex snap-x snap-proximity scroll-px-(--strip-fade) scrollbar-thin gap-2 overflow-x-auto pe-px pb-1 ${edges.start ? 'fade-start' : ''} ${edges.end ? 'fade-end' : ''} ${stripFadeClass}`}
           style={{ '--strip-fade': `${STRIP_FADE}px` } as CSSProperties}
           aria-label="Rulebooks"
           // A tab reached by keyboard is brought clear of the faded edges:
@@ -604,7 +604,7 @@ function RulesPageFor() {
               state={arrival}
               // The open book's tab is drawn by its aria-current, so the look
               // and what a screen reader hears can't part.
-              className="rules-book group/book inline-flex shrink-0 snap-start items-center gap-1.75 rounded-control border border-border bg-bg2 px-3.5 py-2 text-[14px] font-medium whitespace-nowrap text-text2 [transition:background_0.15s,color_0.15s,border-color_0.15s] hover:not-aria-[current=page]:border-blue-tint/30 hover:not-aria-[current=page]:bg-blue-bg hover:not-aria-[current=page]:text-blue aria-[current=page]:border-dark aria-[current=page]:bg-dark aria-[current=page]:text-surface"
+              className="rules-book group/book inline-flex shrink-0 snap-start items-center gap-2 rounded-control border border-border bg-bg2 px-3.5 py-2 text-[14px] font-medium whitespace-nowrap text-text2 [transition:background_0.15s,color_0.15s,border-color_0.15s] hover:not-aria-[current=page]:border-blue-tint/30 hover:not-aria-[current=page]:bg-blue-bg hover:not-aria-[current=page]:text-blue aria-[current=page]:border-dark aria-[current=page]:bg-dark aria-[current=page]:text-surface"
               aria-current={b.pdf === book.pdf ? 'page' : undefined}
             >
               {b.label}
@@ -840,7 +840,7 @@ function RulesPageFor() {
           <dl className="flex flex-col gap-3 px-4 pt-1 pb-4">
             {game.houseRules.map((r) => (
               <div key={r.name}>
-                <dt className="mb-0.5 text-[14px] font-semibold text-text">{r.name}</dt>
+                <dt className="mb-1 text-[14px] font-semibold text-text">{r.name}</dt>
                 <dd className="text-[14px] leading-[1.6] text-text2">{r.text}</dd>
               </div>
             ))}

@@ -6,7 +6,7 @@ import { LaurelIcon, RosetteIcon } from './Icons';
 import { detailHeadingClass, detailSectionClass, pillShapeClass, pillTapClass, tapTargetClass } from './sharedClasses';
 
 /** A trophy tooltip's lines, in the pills' own type: the laurel and its wins, the ribbon and its nominations. */
-const tipClass = 'flex items-center gap-1.5 text-[14px] font-semibold whitespace-nowrap';
+const tipClass = 'flex items-center gap-2 text-[14px] font-semibold whitespace-nowrap';
 
 const winsText = (n: number) => `${n} ${n === 1 ? 'win' : 'wins'}`;
 const nominationsText = (n: number) => `${n} ${n === 1 ? 'nomination' : 'nominations'}`;
@@ -14,7 +14,7 @@ const nominationsText = (n: number) => `${n} ${n === 1 ? 'nomination' : 'nominat
 /** What a trophy's tooltip shows: the wins with the laurel, the other honours with the ribbon. */
 function Tip({ wins, others }: { wins: number; others: number }) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       {wins > 0 && (
         <p className={`${tipClass} text-award-fg`}>
           <LaurelIcon size={18} />
@@ -123,7 +123,7 @@ function CappedTiles({ awards, win, limit }: { awards: Award[]; win: boolean; li
   const shown = all ? awards : awards.slice(0, limit);
   const more = awards.length - shown.length;
   return (
-    <ul className="awards-list mt-1.5 grid grid-cols-2 gap-2">
+    <ul className="awards-list mt-2 grid grid-cols-2 gap-2">
       {shown.map((a) => (
         <AwardTile key={`${a.name}-${a.year}-${a.result}`} award={a} win={win} />
       ))}

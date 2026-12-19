@@ -74,7 +74,7 @@ export default function DifficultyMeta({
           setEnd((box.current?.getBoundingClientRect().left ?? 0) > window.innerWidth / 2);
         }}
         data-hover={hover || undefined}
-        className={`${metaClass} group/diff relative z-10 gap-0.5 can-hover:hover:z-30`}
+        className={`${metaClass} group/diff relative z-10 gap-1 can-hover:hover:z-30`}
       >
         <span className="sr-only">
           Difficulty: {label}
@@ -83,13 +83,13 @@ export default function DifficultyMeta({
         {!still && (
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute top-full z-30 mt-1.5 ${end ? 'right-0' : 'left-0'} hidden rounded-control border border-border ${labelled ? 'bg-black/85 text-on-fill' : 'bg-surface text-text'} px-3 py-2.5 text-[14px] font-semibold whitespace-nowrap shadow-(--shadow-lg) ${labelled ? 'group-data-hover/diff:block can-hover:group-hover/diff:block' : 'sm:group-data-hover/diff:block can-hover:sm:group-hover/diff:block'}`}
+            className={`pointer-events-none absolute top-full z-30 mt-2 ${end ? 'right-0' : 'left-0'} hidden rounded-control border border-border ${labelled ? 'bg-black/85 text-on-fill' : 'bg-surface text-text'} px-3 py-2.5 text-[14px] font-semibold whitespace-nowrap shadow-(--shadow-lg) ${labelled ? 'group-data-hover/diff:block can-hover:group-hover/diff:block' : 'sm:group-data-hover/diff:block can-hover:sm:group-hover/diff:block'}`}
           >
             {label}
           </span>
         )}
         {ends.map((w, i) => (
-          <span key={w} className={`inline-flex items-center gap-0.5 ${LEVEL_CLASS[w] ?? ''}`} aria-hidden="true">
+          <span key={w} className={`inline-flex items-center gap-1 ${LEVEL_CLASS[w] ?? ''}`} aria-hidden="true">
             {i > 0 && <span className="text-text3">–</span>}
             <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor">
               {[0, 1, 2].map((b) => (

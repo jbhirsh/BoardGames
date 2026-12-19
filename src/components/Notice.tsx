@@ -15,7 +15,7 @@ const toneClasses: Record<NoticeTone, string> = {
  * --color-info-, -warn- and -danger- tokens in index.css) with an icon, so colour
  * is never the only signal, and an optional action. Announced politely, or
  * at once for an error; `live` false leaves that to a live region around
- * it, which would otherwise announce it a second time. Use it rather than
+ * it, which would otherwise announce it a second time. Under 28rem wide an action sits on a line of its own, as wide as the notice, and the icon and words above it are centred together. Use it rather than
  * a one-off coloured box: noticeTokens.test.ts holds its tokens to 4.5:1 in
  * both themes.
  */
@@ -38,22 +38,28 @@ export default function Notice({
   if (live) role = tone === 'error' ? 'alert' : 'status';
   return (
     <div
-      className={`notice notice-${tone} flex items-center gap-2.5 rounded-control border px-3 py-2.5 text-[14px] leading-[1.45] ${toneClasses[tone]} ${className}`}
+      className={`notice @container notice-${tone} rounded-control border px-3 py-2.5 text-[14px] leading-[1.45] ${toneClasses[tone]} ${className}`}
       role={role}
     >
-      <span className="flex flex-none">
-        <Icon />
-      </span>
-      <span className="notice-text min-w-0 flex-1">{children}</span>
-      {action && (
-        <button
-          type="button"
-          className="flex-none cursor-pointer rounded-[999px] border border-current px-3 py-1.5 font-semibold hover:bg-current/10"
-          onClick={action.onClick}
+      <div className="flex flex-wrap items-center gap-3">
+        <div
+          className={`flex min-w-0 grow-100 basis-0 items-center gap-3 ${action ? '@max-[28rem]:justify-center' : ''}`}
         >
-          {action.label}
-        </button>
-      )}
+          <span className="flex flex-none">
+            <Icon />
+          </span>
+          <span className={`notice-text min-w-0 ${action ? '@max-[28rem]:text-center' : ''}`}>{children}</span>
+        </div>
+        {action && (
+          <button
+            type="button"
+            className="flex-none cursor-pointer rounded-[999px] border border-current px-3 py-1.5 text-center font-semibold hover:bg-current/10 @max-[28rem]:grow @max-[28rem]:basis-full"
+            onClick={action.onClick}
+          >
+            {action.label}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

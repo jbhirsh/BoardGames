@@ -18,7 +18,7 @@ interface Props {
  */
 export default function LineMeta({ players, dur, difficulty }: Props) {
   return (
-    <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
       {players && (
         <span className={`${metaClass} whitespace-nowrap`}>
           <UserIcon /> {players}

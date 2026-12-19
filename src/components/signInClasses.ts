@@ -23,4 +23,4 @@ export const signInPrimaryClass = 'bg-blue-fill text-on-fill hover:not-disabled:
 /** The plain button beside it. */
 export const signInGhostClass = 'border border-border2 bg-surface text-text hover:not-disabled:bg-bg2';
 /** The row of buttons. */
-export const signInActionsClass = 'flex flex-wrap items-center gap-2.5';
+export const signInActionsClass = 'flex flex-wrap items-center gap-3';

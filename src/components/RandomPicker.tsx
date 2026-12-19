@@ -205,12 +205,12 @@ export default function RandomPicker({
                 <img
                   src={current.img}
                   alt=""
-                  className={`mx-auto mb-3.5 block size-30 rounded-[14px] bg-art-matte object-cover filter-(--art-dim) [transition:transform_0.25s_ease] ${spinning ? 'animate-pick-shake' : ''}`}
+                  className={`mx-auto mb-4 block size-30 rounded-[14px] bg-art-matte object-cover filter-(--art-dim) [transition:transform_0.25s_ease] ${spinning ? 'animate-pick-shake' : ''}`}
                 />
               ) : (
-                <span className="mx-auto mb-3.5 block size-30 rounded-[14px] bg-bg2" aria-hidden="true" />
+                <span className="mx-auto mb-4 block size-30 rounded-[14px] bg-bg2" aria-hidden="true" />
               )}
-              <div className="pick-name mb-1.5 text-[22px] font-bold tracking-[-0.3px] text-dark">
+              <div className="pick-name mb-2 text-[22px] font-bold tracking-[-0.3px] text-dark">
                 {spinning ? current.name : playName}
               </div>
               {sub && (
@@ -230,7 +230,7 @@ export default function RandomPicker({
                 </>
               )}
               {!spinning && (
-                <div className="flex justify-center gap-2.5">
+                <div className="flex justify-center gap-3">
                   <button
                     type="button"
                     className="h-9 cursor-pointer rounded-control border border-border px-4 text-[14px] font-semibold text-text [transition:background_0.15s,border-color_0.15s] hover:border-text3"

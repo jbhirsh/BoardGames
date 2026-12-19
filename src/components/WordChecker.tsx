@@ -176,7 +176,7 @@ export default function WordChecker() {
         {result && result.status !== 'letters' && result.status !== 'short' && (
           <div>
             <div
-              className={`flex items-center gap-2.5 rounded-control border px-4 py-3 text-[14px] ${verdictClasses[result.status]}`}
+              className={`flex items-center gap-3 rounded-control border px-4 py-3 text-[14px] ${verdictClasses[result.status]}`}
             >
               <span className="w-5.5 text-center text-[22px] leading-none font-bold" aria-hidden="true">
                 {STATUS_ICON[result.status]}
@@ -224,9 +224,7 @@ export default function WordChecker() {
                     {meaning.definitions.slice(0, 2).map((def, k) => (
                       <div key={k} className="pl-1 text-[14px] leading-normal text-text">
                         <span className="font-semibold text-text3">{k + 1}.</span> {def.definition}
-                        {def.example && (
-                          <div className="mt-0.5 pl-4 text-[14px] text-text3 italic">"{def.example}"</div>
-                        )}
+                        {def.example && <div className="mt-1 pl-4 text-[14px] text-text3 italic">"{def.example}"</div>}
                       </div>
                     ))}
                   </div>

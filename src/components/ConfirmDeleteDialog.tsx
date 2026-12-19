@@ -35,7 +35,7 @@ export default function ConfirmDeleteDialog({ name, busy, onDelete, onKeep }: Pr
         tabIndex={-1}
         className="relative flex w-full max-w-80 flex-col gap-4 rounded-panel border border-border bg-surface p-5 shadow-(--shadow-dialog)"
       >
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <h2 id={titleId} className="text-[16px] font-bold text-dark">
             Delete {name}?
           </h2>
