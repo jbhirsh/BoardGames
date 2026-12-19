@@ -390,16 +390,16 @@ describe('verifyCards: a part longer than its limit', () => {
     expect(unsourced[0]?.reason).not.toContain('past');
   });
 
-  it('keeps the first 40 How to play lines in section order and lists the rest as dropped', () => {
-    const forget = numbered({ ...HOWTO.lines[0]!, section: 'forget', text: 'Play passes to the left.' }, 40);
+  it('keeps the first 60 How to play lines in section order and lists the rest as dropped', () => {
+    const forget = numbered({ ...HOWTO.lines[0]!, section: 'forget', text: 'Play passes to the left.' }, 60);
     const goal = { ...HOWTO.lines[1]!, counts: null };
     const { cards, unsourced, missing } = verify({ howto: { lines: [...forget, goal] } }, ['howto']);
     expect(missing).toEqual([]);
-    expect(cards.howto?.lines).toHaveLength(40);
+    expect(cards.howto?.lines).toHaveLength(60);
     expect(cards.howto?.lines[0]).toMatchObject({ id: 'h1', section: 'goal' });
-    expect(cards.howto?.lines.at(-1)).toMatchObject({ id: 'h40', text: 'Play passes to the left (am).' });
+    expect(cards.howto?.lines.at(-1)).toMatchObject({ id: 'h60', text: 'Play passes to the left (bg).' });
     expect(unsourced).toEqual([
-      { kind: 'howto', text: 'Play passes to the left (an).', reason: "it is past the card's 40 lines" },
+      { kind: 'howto', text: 'Play passes to the left (bh).', reason: "it is past the card's 60 lines" },
     ]);
   });
 });
