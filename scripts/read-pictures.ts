@@ -18,12 +18,28 @@
 //   npm run read-pictures -- <rulebook.pdf> <out folder> [first-last]
 //
 // writes `<out folder>/<name>.pdf`, the readings as JSON, and each page with its
-// boxes drawn on it, to look at before the PDF replaces anything.
+// boxes drawn on it, to look at before the PDF replaces anything. A page with no
+// picture but its background is not read, as it has nothing to read.
+//
+// The readings can also be made elsewhere, as in a Claude session on the
+// owner's subscription rather than on the API key, in two steps:
+//
+//   npm run read-pictures -- <rulebook.pdf> <out folder> [first-last] --pages
+//
+// writes each page that has pictures as `<name>-p<n>.page.png`, and
+// `<name>.pages.json` with each page's request (the same text the API is sent)
+// and its pictures' boxes, for whoever reads them; then
+//
+//   npm run read-pictures -- <rulebook.pdf> <out folder> --readings <file.json>
+//
+// writes the PDF from a file shaped as `<name>.readings.json` is (each page's
+// number and its readings), with the same checks, box snapping and pictures of
+// the boxes as the API's readings get.
 //
 // It runs only when executed directly; the tests import its functions.
 
 import Anthropic from '@anthropic-ai/sdk';
-import { createCanvas } from '@napi-rs/canvas';
+import { createCanvas, type Canvas } from '@napi-rs/canvas';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import {
@@ -88,12 +104,15 @@ export function parseReadings(raw: string): Reading[] {
   const from = raw.indexOf('[');
   const to = raw.lastIndexOf(']');
   if (from === -1 || to < from) return [];
-  let items: unknown;
   try {
-    items = JSON.parse(raw.slice(from, to + 1));
+    return readingsFrom(JSON.parse(raw.slice(from, to + 1)));
   } catch {
     return [];
   }
+}
+
+/** The readings in a list as the model answers it: those with words, a box and nothing past the page. */
+export function readingsFrom(items: unknown): Reading[] {
   if (!Array.isArray(items)) return [];
   const found: Reading[] = [];
   for (const item of items as unknown[]) {
@@ -279,9 +298,12 @@ export async function readPage(
   pageText: string,
   pictures: readonly Box[],
 ): Promise<Reading[]> {
-  const readings = parseReadings(await ask(png, askFor(pageText)));
-  return readings.map((reading) => ({ ...reading, box: snapBox(reading.box, pictures) }));
+  return snapAll(parseReadings(await ask(png, askFor(pageText))), pictures);
 }
+
+/** Each reading's box snapped to the PDF's own pictures. */
+export const snapAll = (readings: readonly Reading[], pictures: readonly Box[]): Reading[] =>
+  readings.map((reading) => ({ ...reading, box: snapBox(reading.box, pictures) }));
 
 /** The request to Claude with a page's image, as `Ask`. */
 export function claudeAsk(client: Anthropic): Ask {
@@ -314,49 +336,170 @@ export function pagesOf(range: string | undefined, total: number): number[] {
   return Array.from({ length: Math.max(0, last - first + 1) }, (_, i) => first + i);
 }
 
-/** Reads the pages of one PDF and writes the new PDF, its readings, and each page with its boxes drawn, into `out`. */
-export async function run(file: string, out: string, range: string | undefined, ask: Ask): Promise<void> {
-  const bytes = new Uint8Array(await readFile(file));
-  const doc = await getDocument({ data: bytes.slice(), verbosity: 0 }).promise;
-  await mkdir(out, { recursive: true });
-  const name = basename(file, '.pdf');
+/**
+ * The readings file of `--readings`, by page: each key a page number of a book
+ * of `total` pages, each value a list as the model answers it. A page outside
+ * the book, or a value that is not a list, is refused rather than skipped, so a
+ * slip in the file never writes a PDF with a page's readings missing.
+ */
+export function readingsFile(raw: string, total: number): Map<number, Reading[]> {
+  const parsed: unknown = JSON.parse(raw);
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed))
+    throw new Error('the readings file is an object of page numbers to lists of readings');
   const byPage = new Map<number, Reading[]>();
-  for (const number of pagesOf(range, doc.numPages)) {
-    const page = await doc.getPage(number);
-    const view = page.getViewport({ scale: 1 });
-    const text = (await page.getTextContent()).items
-      .map((item) => ('str' in item ? item.str + (item.hasEOL ? '\n' : '') : ''))
-      .join('');
+  for (const [key, items] of Object.entries(parsed as Record<string, unknown>)) {
+    const number = Number(key);
+    if (!Number.isInteger(number) || number < 1 || number > total)
+      throw new Error(`page ${key} is not a page of this ${total}-page book`);
+    if (!Array.isArray(items)) throw new Error(`page ${key}'s readings are not a list`);
+    const readings = readingsFrom(items);
+    if (readings.length < items.length) throw new Error(`page ${key} has a reading with no words or no box`);
+    byPage.set(number, readings);
+  }
+  return byPage;
+}
+
+type Doc = Awaited<ReturnType<typeof getDocument>['promise']>;
+
+/** A page drawn at the model's scale, with its own text and its pictures' boxes. */
+async function pageOf(doc: Doc, number: number) {
+  const page = await doc.getPage(number);
+  const view = page.getViewport({ scale: 1 });
+  const text = (await page.getTextContent()).items
+    .map((item) => ('str' in item ? item.str + (item.hasEOL ? '\n' : '') : ''))
+    .join('');
+  const pictures = pictureBoxes(await page.getOperatorList(), view.width, view.height);
+  const draw = async () => {
     const scaled = page.getViewport({ scale: RENDER_SCALE });
     const canvas = createCanvas(Math.ceil(scaled.width), Math.ceil(scaled.height));
     await page.render({ canvas: canvas as never, viewport: scaled }).promise;
-    const pictures = pictureBoxes(await page.getOperatorList(), view.width, view.height);
-    const readings = await readPage(ask, canvas.toBuffer('image/png'), text, pictures);
-    byPage.set(number, readings);
-    const context = canvas.getContext('2d');
-    context.lineWidth = 4;
-    context.strokeStyle = 'red';
-    for (const { box } of readings) {
-      context.strokeRect(
-        box[0] * canvas.width,
-        box[1] * canvas.height,
-        (box[2] - box[0]) * canvas.width,
-        (box[3] - box[1]) * canvas.height,
-      );
-    }
-    await writeFile(join(out, `${name}-p${number}.png`), canvas.toBuffer('image/png'));
-    console.log(`${name} p${number}: ${readings.length} readings`);
+    return canvas;
+  };
+  return { text, pictures, draw };
+}
+
+/** The page with each reading's box drawn on it, to look at before the PDF replaces anything. */
+function boxed(canvas: Canvas, readings: readonly Reading[]): Buffer {
+  const context = canvas.getContext('2d');
+  context.lineWidth = 4;
+  context.strokeStyle = 'red';
+  for (const { box } of readings) {
+    context.strokeRect(
+      box[0] * canvas.width,
+      box[1] * canvas.height,
+      (box[2] - box[0]) * canvas.width,
+      (box[3] - box[1]) * canvas.height,
+    );
   }
+  return canvas.toBuffer('image/png');
+}
+
+async function open(file: string, out: string) {
+  const bytes = new Uint8Array(await readFile(file));
+  const doc = await getDocument({ data: bytes.slice(), verbosity: 0 }).promise;
+  await mkdir(out, { recursive: true });
+  return { bytes, doc, name: basename(file, '.pdf') };
+}
+
+/** Writes the new PDF and its readings as JSON into `out`. */
+async function finish(bytes: Uint8Array, out: string, name: string, byPage: ReadonlyMap<number, readonly Reading[]>) {
   await writeFile(join(out, `${name}.pdf`), await writeReadings(bytes, byPage));
   await writeFile(join(out, `${name}.readings.json`), JSON.stringify(Object.fromEntries(byPage), null, 2));
 }
 
+/** Reads the pages of one PDF that have pictures and writes the new PDF, its readings, and each page read with its boxes drawn, into `out`. */
+export async function run(file: string, out: string, range: string | undefined, ask: Ask): Promise<void> {
+  const { bytes, doc, name } = await open(file, out);
+  const byPage = new Map<number, Reading[]>();
+  for (const number of pagesOf(range, doc.numPages)) {
+    const { text, pictures, draw } = await pageOf(doc, number);
+    if (pictures.length === 0) {
+      console.log(`${name} p${number}: no pictures`);
+      continue;
+    }
+    const canvas = await draw();
+    const readings = await readPage(ask, canvas.toBuffer('image/png'), text, pictures);
+    byPage.set(number, readings);
+    await writeFile(join(out, `${name}-p${number}.png`), boxed(canvas, readings));
+    console.log(`${name} p${number}: ${readings.length} readings`);
+  }
+  await finish(bytes, out, name, byPage);
+}
+
+/** What `--pages` writes for one page: the request and the boxes of the PDF's own pictures. */
+export interface PageToRead {
+  prompt: string;
+  pictures: Box[];
+}
+
+/** Writes each page of one PDF that has pictures, and `<name>.pages.json` with each one's request and pictures, into `out`, for reading elsewhere. */
+export async function writePages(file: string, out: string, range: string | undefined): Promise<void> {
+  const { doc, name } = await open(file, out);
+  const pages: Record<number, PageToRead> = {};
+  for (const number of pagesOf(range, doc.numPages)) {
+    const { text, pictures, draw } = await pageOf(doc, number);
+    if (pictures.length === 0) continue;
+    await writeFile(join(out, `${name}-p${number}.page.png`), (await draw()).toBuffer('image/png'));
+    pages[number] = { prompt: askFor(text), pictures };
+  }
+  await writeFile(join(out, `${name}.pages.json`), JSON.stringify(pages, null, 2));
+  console.log(`${name}: ${Object.keys(pages).length} of ${doc.numPages} pages have pictures`);
+}
+
+/** Writes the new PDF from readings made elsewhere, each box snapped to the page's pictures, its readings, and each page read with its boxes drawn, into `out`. */
+export async function runFromReadings(file: string, out: string, readings: string): Promise<void> {
+  const { bytes, doc, name } = await open(file, out);
+  const given = readingsFile(await readFile(readings, 'utf8'), doc.numPages);
+  const byPage = new Map<number, Reading[]>();
+  for (const [number, found] of [...given].sort(([a], [b]) => a - b)) {
+    const { pictures, draw } = await pageOf(doc, number);
+    const snapped = snapAll(found, pictures);
+    byPage.set(number, snapped);
+    await writeFile(join(out, `${name}-p${number}.png`), boxed(await draw(), snapped));
+    console.log(`${name} p${number}: ${snapped.length} readings`);
+  }
+  await finish(bytes, out, name, byPage);
+}
+
+/** What the command line asks for. */
+export type Command =
+  | { mode: 'ask' | 'pages'; file: string; out: string; range: string | undefined }
+  | { mode: 'readings'; file: string; out: string; readings: string };
+
+const USAGE =
+  'npm run read-pictures -- <rulebook.pdf> <out folder> [first-last] [--pages], or <rulebook.pdf> <out folder> --readings <file.json>';
+
+/** The command line's arguments as a command, or an error that says how to write them. */
+export function commandOf(args: readonly string[]): Command {
+  const plainArgs: string[] = [];
+  let pages = false;
+  let readings: string | undefined;
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i] as string;
+    if (arg === '--pages') pages = true;
+    else if (arg === '--readings') {
+      readings = args[++i];
+      if (!readings) throw new Error(`name the readings file after --readings: ${USAGE}`);
+    } else if (arg.startsWith('--')) throw new Error(`${arg} is not an option: ${USAGE}`);
+    else plainArgs.push(arg);
+  }
+  const [file, out, range, ...rest] = plainArgs;
+  if (!file || !out || rest.length > 0) throw new Error(`name the PDF and a folder for the result: ${USAGE}`);
+  if (readings !== undefined) {
+    if (pages || range !== undefined) throw new Error(`--readings takes no page range and no --pages: ${USAGE}`);
+    return { mode: 'readings', file, out, readings };
+  }
+  return { mode: pages ? 'pages' : 'ask', file, out, range };
+}
+
 if (import.meta.main) {
-  const [file, out, range] = process.argv.slice(2);
-  if (!file || !out)
-    throw new Error(
-      'name the PDF and a folder for the result: npm run read-pictures -- <rulebook.pdf> <out folder> [first-last]',
-    );
-  if (!process.env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY is not set');
-  await run(resolve(file), resolve(out), range, claudeAsk(new Anthropic()));
+  const command = commandOf(process.argv.slice(2));
+  const file = resolve(command.file);
+  const out = resolve(command.out);
+  if (command.mode === 'readings') await runFromReadings(file, out, resolve(command.readings));
+  else if (command.mode === 'pages') await writePages(file, out, command.range);
+  else {
+    if (!process.env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY is not set');
+    await run(file, out, command.range, claudeAsk(new Anthropic()));
+  }
 }

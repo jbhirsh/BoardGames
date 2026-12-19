@@ -5,10 +5,12 @@ import { join } from 'node:path';
 import { OPS, getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createCanvas } from '@napi-rs/canvas';
 import {
   READING_MAX,
   askFor,
   claudeAsk,
+  commandOf,
   layout,
   overlap,
   pagesOf,
@@ -16,8 +18,13 @@ import {
   pictureBoxes,
   plain,
   readPage,
+  readingsFile,
+  readingsFrom,
   run,
+  runFromReadings,
+  snapAll,
   snapBox,
+  writePages,
   writeReadings,
   type Ask,
   type Box,
@@ -30,14 +37,23 @@ const unit: Box = [0, 0, 1, 1];
 const reading = (text: string, box: Box = [0.1, 0.1, 0.5, 0.3]): Reading => ({ near: 'x', text, box });
 const wide = (t: string, s: number) => t.length * s * 0.5;
 
-async function samplePdf(pages = 2): Promise<Uint8Array> {
+/** A PDF of 400 by 600 pages; each page named in `withPicture` has a 100 by 60 picture at the top left (x 40, y 40 from the top). */
+async function samplePdf(pages = 2, withPicture: readonly number[] = []): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
+  const canvas = createCanvas(10, 6);
+  canvas.getContext('2d').fillRect(0, 0, 10, 6);
+  const image = await doc.embedPng(canvas.toBuffer('image/png'));
   for (let i = 1; i <= pages; i++) {
-    doc.addPage([400, 600]).drawText(`Page ${i} rules`, { x: 40, y: 500, size: 18, font });
+    const page = doc.addPage([400, 600]);
+    page.drawText(`Page ${i} rules`, { x: 40, y: 450, size: 18, font });
+    if (withPicture.includes(i)) page.drawImage(image, { x: 40, y: 500, width: 100, height: 60 });
   }
   return doc.save();
 }
+
+/** The sample's picture as fractions of its page. */
+const samplePicture: Box = [0.1, 40 / 600, 0.35, 100 / 600];
 
 async function textOf(bytes: Uint8Array, number: number): Promise<string> {
   const doc = await getDocument({ data: bytes.slice(), verbosity: 0 }).promise;
@@ -81,6 +97,38 @@ describe('parseReadings', () => {
     ['inverted', '{"near":"","text":"a","box":[0.6,0,0.5,1]}'],
   ])('drops an item with %s', (_n, item) => {
     expect(parseReadings(`[${item}]`)).toEqual([]);
+  });
+});
+
+describe('readingsFrom', () => {
+  it('keeps the valid readings of a list and gives none for anything else', () => {
+    expect(readingsFrom([{ near: 'a', text: 'b', box: [0, 0, 1, 1] }, { text: 'no box' }])).toEqual([
+      { near: 'a', text: 'b', box: [0, 0, 1, 1] },
+    ]);
+    expect(readingsFrom({ near: 'a' })).toEqual([]);
+  });
+});
+
+describe('readingsFile', () => {
+  const one = { near: 'a', text: '2 points', box: [0.1, 0.1, 0.2, 0.2] };
+  it('gives each page its readings', () => {
+    expect(readingsFile(JSON.stringify({ 2: [one], 3: [] }), 3)).toEqual(
+      new Map([
+        [2, [one]],
+        [3, []],
+      ]),
+    );
+  });
+  it.each([
+    ['a list', '[]', 'object of page numbers'],
+    ['null', 'null', 'object of page numbers'],
+    ['a page past the book', JSON.stringify({ 4: [one] }), 'page 4 is not a page of this 3-page book'],
+    ['page 0', JSON.stringify({ 0: [one] }), 'page 0 is not'],
+    ['a page that is not a number', JSON.stringify({ two: [one] }), 'page two is not'],
+    ['readings that are not a list', JSON.stringify({ 1: one }), "page 1's readings are not a list"],
+    ['a reading with no box', JSON.stringify({ 1: [one, { near: 'a', text: 'b' }] }), 'page 1 has a reading'],
+  ])('refuses %s', (_, raw, message) => {
+    expect(() => readingsFile(raw, 3)).toThrow(message);
   });
 });
 
@@ -263,6 +311,39 @@ describe('readPage', () => {
   });
 });
 
+describe('snapAll', () => {
+  it('snaps every box and keeps the words', () => {
+    const picture: Box = [0, 0, 1, 0.09];
+    expect(snapAll([reading('a', [0, 0, 1, 0.3]), reading('b', [0.5, 0.5, 0.6, 0.6])], [picture])).toEqual([
+      reading('a', picture),
+      reading('b', [0.5, 0.5, 0.6, 0.6]),
+    ]);
+  });
+});
+
+describe('commandOf', () => {
+  it.each([
+    [['a.pdf', 'out'], { mode: 'ask', file: 'a.pdf', out: 'out', range: undefined }],
+    [['a.pdf', 'out', '2-4'], { mode: 'ask', file: 'a.pdf', out: 'out', range: '2-4' }],
+    [['a.pdf', 'out', '--pages'], { mode: 'pages', file: 'a.pdf', out: 'out', range: undefined }],
+    [['--pages', 'a.pdf', 'out', '3'], { mode: 'pages', file: 'a.pdf', out: 'out', range: '3' }],
+    [['a.pdf', 'out', '--readings', 'r.json'], { mode: 'readings', file: 'a.pdf', out: 'out', readings: 'r.json' }],
+  ])('reads %j', (args, command) => {
+    expect(commandOf(args)).toEqual(command);
+  });
+  it.each([
+    [[], 'name the PDF'],
+    [['a.pdf'], 'name the PDF'],
+    [['a.pdf', 'out', '1', 'extra'], 'name the PDF'],
+    [['a.pdf', 'out', '--readings'], 'name the readings file'],
+    [['a.pdf', 'out', '2', '--readings', 'r.json'], 'no page range'],
+    [['a.pdf', 'out', '--pages', '--readings', 'r.json'], 'no --pages'],
+    [['a.pdf', 'out', '--page'], '--page is not an option'],
+  ])('refuses %j', (args, message) => {
+    expect(() => commandOf(args)).toThrow(message);
+  });
+});
+
 describe('claudeAsk', () => {
   it('sends the picture and request to Claude and joins the text blocks', async () => {
     const create = vi.fn(async () => ({
@@ -307,26 +388,83 @@ describe('run', () => {
     dir = '';
   });
 
-  it('writes the new PDF, the readings and a picture of each page read', async () => {
+  it('writes the new PDF, the readings and a picture of each page read, skipping a page with no pictures', async () => {
     dir = await mkdtemp(join(tmpdir(), 'read-pictures-'));
     const file = join(dir, 'book.pdf');
-    await writeFile(file, await samplePdf(2));
+    await writeFile(file, await samplePdf(3, [2]));
     const ask = vi.fn<Ask>(() =>
-      Promise.resolve('[{"near":"Page","text":"Icon means 5 points","box":[0.1,0.1,0.6,0.2]}]'),
+      Promise.resolve('[{"near":"Page","text":"Icon means 5 points","box":[0.5,0.5,0.9,0.6]}]'),
     );
     const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
-    await run(file, join(dir, 'out'), '2', ask);
+    await run(file, join(dir, 'out'), '1-2', ask);
     expect(ask).toHaveBeenCalledTimes(1);
     expect(ask.mock.calls[0]?.[1]).toContain('Page 2 rules');
+    expect(log).toHaveBeenCalledWith('book p1: no pictures');
     expect(log).toHaveBeenCalledWith('book p2: 1 readings');
     log.mockRestore();
     const out = new Uint8Array(await readFile(join(dir, 'out', 'book.pdf')));
     expect(await textOf(out, 2)).toContain('Icon means 5 points');
     expect(await textOf(out, 1)).not.toContain('Icon');
     expect(JSON.parse(await readFile(join(dir, 'out', 'book.readings.json'), 'utf8'))).toEqual({
-      '2': [{ near: 'Page', text: 'Icon means 5 points', box: [0.1, 0.1, 0.6, 0.2] }],
+      '2': [{ near: 'Page', text: 'Icon means 5 points', box: [0.5, 0.5, 0.9, 0.6] }],
     });
     const png = await readFile(join(dir, 'out', 'book-p2.png'));
     expect(png.subarray(1, 4).toString()).toBe('PNG');
+  });
+
+  it('writes each page with pictures and its request for reading elsewhere', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'read-pictures-'));
+    const file = join(dir, 'book.pdf');
+    await writeFile(file, await samplePdf(3, [1, 3]));
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    await writePages(file, join(dir, 'out'), undefined);
+    expect(log).toHaveBeenCalledWith('book: 2 of 3 pages have pictures');
+    log.mockRestore();
+    const pages = JSON.parse(await readFile(join(dir, 'out', 'book.pages.json'), 'utf8')) as Record<
+      string,
+      { prompt: string; pictures: Box[] }
+    >;
+    expect(Object.keys(pages)).toEqual(['1', '3']);
+    expect(pages['3']?.prompt).toBe(askFor('Page 3 rules'));
+    const [picture] = pages['3']?.pictures ?? [];
+    picture?.forEach((v, i) => expect(v).toBeCloseTo(samplePicture[i] ?? -1));
+    const png = await readFile(join(dir, 'out', 'book-p3.page.png'));
+    expect(png.subarray(1, 4).toString()).toBe('PNG');
+    await expect(readFile(join(dir, 'out', 'book-p2.page.png'))).rejects.toThrow();
+  });
+
+  it('writes the PDF from readings made elsewhere, snapping each box to its picture', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'read-pictures-'));
+    const file = join(dir, 'book.pdf');
+    await writeFile(file, await samplePdf(3, [3]));
+    const given = join(dir, 'given.json');
+    const loose: Box = [0.05, 0.04, 0.42, 0.25];
+    await writeFile(given, JSON.stringify({ 3: [{ near: 'Page', text: 'Icon means 5 points', box: loose }], 1: [] }));
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    await runFromReadings(file, join(dir, 'out'), given);
+    expect(log.mock.calls).toEqual([['book p1: 0 readings'], ['book p3: 1 readings']]);
+    log.mockRestore();
+    const out = new Uint8Array(await readFile(join(dir, 'out', 'book.pdf')));
+    expect(await textOf(out, 3)).toContain('Icon means 5 points');
+    expect(await textOf(out, 1)).not.toContain('Icon');
+    const written = JSON.parse(await readFile(join(dir, 'out', 'book.readings.json'), 'utf8')) as Record<
+      string,
+      Reading[]
+    >;
+    const box = written['3']?.[0]?.box ?? [];
+    expect(overlap(loose, samplePicture)).toBeGreaterThanOrEqual(0.2);
+    box.forEach((v, i) => expect(v).toBeCloseTo(samplePicture[i] ?? -1));
+    const png = await readFile(join(dir, 'out', 'book-p3.png'));
+    expect(png.subarray(1, 4).toString()).toBe('PNG');
+  });
+
+  it('refuses a readings file that names a page past the book, writing nothing', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'read-pictures-'));
+    const file = join(dir, 'book.pdf');
+    await writeFile(file, await samplePdf(1));
+    const given = join(dir, 'given.json');
+    await writeFile(given, JSON.stringify({ 2: [] }));
+    await expect(runFromReadings(file, join(dir, 'out'), given)).rejects.toThrow('page 2 is not');
+    await expect(readFile(join(dir, 'out', 'book.pdf'))).rejects.toThrow();
   });
 });
