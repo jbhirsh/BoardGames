@@ -41,7 +41,8 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { createCanvas, type Canvas } from '@napi-rs/canvas';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { basename, join, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { basename, dirname, join, resolve } from 'node:path';
 import {
   PDFDocument,
   StandardFonts,
@@ -57,6 +58,18 @@ import {
   type PDFOperator,
 } from 'pdf-lib';
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
+
+/**
+ * Where pdf.js finds its decoders and the standard fonts, which a page needs
+ * drawn: without them a JPEG 2000 picture (common in rulebooks) or a font the
+ * PDF doesn't embed draws blank, and the reader sees nothing to read there.
+ * The site passes the same two for the reader (src/pdfjs/documents.ts).
+ */
+const PDFJS = dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json'));
+export const PDFJS_ASSETS = {
+  wasmUrl: `${join(PDFJS, 'wasm')}/`,
+  standardFontDataUrl: `${join(PDFJS, 'standard_fonts')}/`,
+} as const;
 
 /** A rectangle as fractions of the page, from its top-left corner: [x0, y0, x1, y1]. */
 export type Box = readonly [number, number, number, number];
@@ -396,7 +409,7 @@ function boxed(canvas: Canvas, readings: readonly Reading[]): Buffer {
 
 async function open(file: string, out: string) {
   const bytes = new Uint8Array(await readFile(file));
-  const doc = await getDocument({ data: bytes.slice(), verbosity: 0 }).promise;
+  const doc = await getDocument({ data: bytes.slice(), verbosity: 0, ...PDFJS_ASSETS }).promise;
   await mkdir(out, { recursive: true });
   return { bytes, doc, name: basename(file, '.pdf') };
 }
