@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { list, put } from '@vercel/blob';
-import { vercelStore } from './blob-store.ts';
+import { cachedReads, limitedReads, vercelStore, type BlobFile, type BlobStore } from './blob-store.ts';
 
 vi.mock('@vercel/blob', () => ({ list: vi.fn(), put: vi.fn() }));
 
@@ -71,5 +71,51 @@ describe('vercelStore', () => {
       cacheControlMaxAge: 60,
     });
     expect(vi.mocked(put).mock.calls[1][2]).toMatchObject({ allowOverwrite: true });
+  });
+});
+
+describe('limitedReads and cachedReads', () => {
+  const file = (path: string, size: number): BlobFile => ({ path, url: `https://x/${path}`, size, uploadedAt: 1 });
+  const fake = (): { store: BlobStore; reads: string[] } => {
+    const reads: string[] = [];
+    const store: BlobStore = {
+      list: () => Promise.resolve([]),
+      read: (f) => (reads.push(f.path), Promise.resolve(new Uint8Array(f.size))),
+      write: () => Promise.resolve(),
+      remove: () => Promise.resolve(),
+    };
+    return { store, reads };
+  };
+
+  it('stops a run before the read that would take it past the limit, counting what it has read', async () => {
+    const { store, reads } = fake();
+    const limited = limitedReads(store, 10);
+
+    await limited.read(file('rules/a.pdf', 6));
+    await expect(limited.read(file('rules/b.pdf', 5))).rejects.toThrow(
+      'rules/b.pdf: reading it would take this run past 0 MB of downloads',
+    );
+    await limited.read(file('rules/c.pdf', 4));
+    expect(reads).toEqual(['rules/a.pdf', 'rules/c.pdf']);
+  });
+
+  it('reads a file once however often it is asked for, and again when it has changed', async () => {
+    const { store, reads } = fake();
+    const cached = cachedReads(store);
+
+    await cached.read(file('rules/a.pdf', 3));
+    await cached.read(file('rules/a.pdf', 3));
+    await cached.read({ ...file('rules/a.pdf', 3), uploadedAt: 2 });
+    expect(reads).toEqual(['rules/a.pdf', 'rules/a.pdf']);
+  });
+
+  it('forgets a read that failed, so a second try reads again', async () => {
+    const { store } = fake();
+    const failing = vi.fn().mockRejectedValueOnce(new Error('503')).mockResolvedValueOnce(new Uint8Array(1));
+    const cached = cachedReads({ ...store, read: failing });
+
+    await expect(cached.read(file('rules/a.pdf', 1))).rejects.toThrow('503');
+    await cached.read(file('rules/a.pdf', 1)).catch(() => {});
+    expect(failing).toHaveBeenCalledTimes(2);
   });
 });

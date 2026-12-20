@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { artPath, contentHash } from '../api/_lib/blobFiles.ts';
 import { fakeStore } from '../src/__tests__/helpers/blobStore.ts';
-import { parseArgs, REPLACE_WARNING, uploadFiles } from './upload-files.ts';
+import { parseArgs, REPLACE_WARNING, STORE_LIMIT_BYTES, uploadFiles } from './upload-files.ts';
 
 // The upload against an in-memory store and folders on disk.
 
@@ -129,7 +129,61 @@ describe('uploadFiles', () => {
   });
 });
 
+describe('uploadFiles without downloading the store’s copy', () => {
+  /** A store counting what it is asked to read. */
+  const counting = (files: Record<string, string>) => {
+    const store = fakeStore(files);
+    const reads: string[] = [];
+    const read = store.read;
+    store.read = (f) => (reads.push(f.path), read(f));
+    return { store, reads };
+  };
+
+  it('tells a different size apart without reading', async () => {
+    put('rules/azul.pdf', 'azul pdf, new edition');
+    const { store, reads } = counting({ 'rules/azul.pdf': 'azul pdf' });
+
+    await expect(uploadFiles(store, options())).rejects.toThrow('the store holds a different file');
+    expect(reads).toEqual([]);
+  });
+
+  it('compares the same size with the hash the database records, and reads nothing', async () => {
+    put('rules/azul.pdf', 'azul pdf');
+    put('rules/catan.pdf', 'catan 111');
+    const { store, reads } = counting({ 'rules/azul.pdf': 'azul pdf', 'rules/catan.pdf': 'catan 222' });
+    const recorded = new Map([
+      ['rules/azul.pdf', { size: 8, hash: hashOf('azul pdf') }],
+      ['rules/catan.pdf', { size: 9, hash: hashOf('catan 222') }],
+    ]);
+
+    await expect(uploadFiles(store, { ...options(), recorded })).rejects.toThrow('rules/catan.pdf: the store holds');
+    expect(lines).toContain('rules/azul.pdf: already there');
+    expect(reads).toEqual([]);
+  });
+
+  it('reads the store’s copy only where the same size has no recorded hash', async () => {
+    put('rules/azul.pdf', 'azul pdf');
+    const { store, reads } = counting({ 'rules/azul.pdf': 'azul pdf' });
+
+    expect(await uploadFiles(store, options())).toEqual([]);
+    expect(reads).toEqual(['rules/azul.pdf']);
+  });
+
+  it('refuses a run that would take the store past its limit, and writes nothing', async () => {
+    put('rules/azul.pdf', 'azul pdf');
+    const store = fakeStore({ 'rules/big.pdf': new Uint8Array(STORE_LIMIT_BYTES) });
+
+    await expect(uploadFiles(store, options())).rejects.toThrow('past 900 MB');
+    expect(store.writes).toEqual([]);
+  });
+});
+
 describe('parseArgs', () => {
+  it('reads the database to compare with', () => {
+    expect(parseArgs(['--rules', 'r', '--db', 'production']).db).toBe('production');
+    expect(() => parseArgs(['--rules', 'r', '--db', 'staging'])).toThrow('--db needs preview or production');
+  });
+
   it('reads the folders and the flag', () => {
     const options = parseArgs(['--rules', 'r', '--art', 'a', '--replace']);
     expect([options.rulesDir?.endsWith('/r'), options.artDir?.endsWith('/a'), options.replace]).toEqual([
