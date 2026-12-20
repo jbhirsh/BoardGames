@@ -313,6 +313,24 @@ describe('a run with nothing new', () => {
     expect(reads).toEqual([artPath('azul', contentHash(bytes('art of azul')))]);
   });
 
+  it('on a dry run says what it would read, with the problems it found, and reads and writes nothing', async () => {
+    await indexFiles(deps());
+    store.files.set('rules/azul.pdf', { bytes: bytes('a longer pdf of azul'), uploadedAt: 99 });
+    store.files.set('rules/stray.pdf', { bytes: bytes('x'), uploadedAt: 100 });
+    await db.db.update(games).set({ artEdge: null }).where(eq(games.id, 'catan'));
+    const before = await db.db.select().from(rulebooks);
+    const { reads, counted } = counting();
+
+    expect(await indexFiles(deps({ store: counted }), { dryRun: true })).toEqual({ rulebooks: 0, art: 0 });
+    expect(reads).toEqual([]);
+    expect(lines).toContain(`would read rules/azul.pdf (${bytes('a longer pdf of azul').length} bytes)`);
+    expect(lines).toContain(
+      `would read ${artPath('catan', contentHash(bytes('art of catan')))} (${bytes('art of catan').length} bytes)`,
+    );
+    expect(lines.some((l) => l.startsWith('problem: rules/stray.pdf is no rulebook'))).toBe(true);
+    expect(await db.db.select().from(rulebooks)).toEqual(before);
+  });
+
   it('always reads the rulebooks of the game it is asked for', async () => {
     await indexFiles(deps());
     const { reads, counted } = counting();
@@ -341,6 +359,7 @@ describe('run', () => {
     await expect(run({}, ['preview', 'preview'])).rejects.toThrow('unknown argument "preview"');
     expect(parseArgs(['production', '--game', 'sprawl'])).toEqual({ names: ['production'], game: 'sprawl' });
     expect(parseArgs(['preview', 'production'])).toEqual({ names: ['preview', 'production'] });
+    expect(parseArgs(['preview', '--dry-run'])).toEqual({ names: ['preview'], dryRun: true });
     expect(parseArgs(['--game', 'sprawl'])).toEqual({ names: [], game: 'sprawl' });
   });
 

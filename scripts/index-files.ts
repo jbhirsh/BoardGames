@@ -41,7 +41,9 @@
 // nothing. The Blob store's free transfer is 10 GB a month and every read
 // counts (the Dec 19 pause came from reading all of it on each run), so a
 // run is also held to MAX_READ_BYTES of reads, and naming both environments
-// reads each file once for both. `--game` always reads its game's rulebooks
+// reads each file once for both. `--dry-run` lists what a run would read
+// (a rulebook with its size, a picture) and reads and writes nothing, so a
+// run can be checked before it costs any transfer. `--game` always reads its game's rulebooks
 // (it is how a replaced file is picked up).
 //
 // With `--game`, only that game's rulebooks are read and written (no art,
@@ -85,6 +87,12 @@ export interface IndexDeps {
   /** A box art's edge colour from its bytes, as coverArt.ts's edgeColour. */
   edge: (bytes: Uint8Array) => Promise<string>;
   log?: (line: string) => void;
+}
+
+/** What a run may be asked beside its game: `dryRun` lists the files it would read and reads and writes nothing. */
+export interface IndexOptions {
+  game?: string;
+  dryRun?: boolean;
 }
 
 /** What a run wrote. */
@@ -192,6 +200,8 @@ async function artToWrite(
   expected: DbEnvironment | undefined,
   problems: string[],
   edgeOf: IndexDeps['edge'],
+  /** Given for a dry run: it says each picture it would read, and reads none. */
+  wouldRead?: (line: string) => void,
 ) {
   const { newest, problems: orphans } = artOf(
     pictures,
@@ -215,6 +225,10 @@ async function artToWrite(
     // The name holds the hash, so a picture the row already records was checked when it was written.
     const row = recorded.get(id);
     if (row?.artPath === file.path && row.artHash === hash && row.artEdge != null) continue;
+    if (wouldRead) {
+      wouldRead(`would read ${file.path} (${file.size} bytes)`);
+      continue;
+    }
     const bytes = await store.read(file);
     if (contentHash(bytes) === hash) art.push({ id, path: file.path, hash, edge: await edgeOf(bytes) });
     else problems.push(`${file.path}: its contents don't hash to the hash in its name`);
@@ -230,7 +244,7 @@ async function artToWrite(
  * their text is still held to the quality check, and compared with every
  * other rulebook's stored text (`rulebook_text`) rather than their PDFs.
  */
-export async function indexFiles(deps: IndexDeps, { game }: { game?: string } = {}): Promise<Indexed> {
+export async function indexFiles(deps: IndexDeps, { game, dryRun }: IndexOptions = {}): Promise<Indexed> {
   const { db, store, dictionary } = deps;
   const log = deps.log ?? (() => {});
   checkEnvironment(await recordedEnvironment(db), deps.expected);
@@ -283,7 +297,16 @@ export async function indexFiles(deps: IndexDeps, { game }: { game?: string } = 
     others = present.filter(unchanged).map((b) => [b.key, stored.get(b.key)!] as const);
     if (others.length > 0) log(`${others.length} rulebook(s) unchanged since they were indexed; not read.`);
     insideSubs = inside;
-    art = await artToWrite(store, shelf, inside, pictures, deps.expected, problems, deps.edge);
+    art = await artToWrite(
+      store,
+      shelf,
+      inside,
+      pictures,
+      deps.expected,
+      problems,
+      deps.edge,
+      dryRun ? log : undefined,
+    );
   } else {
     const [found, rows, stored] = await Promise.all([
       db.select({ id: games.id }).from(games).where(eq(games.id, game)),
@@ -304,6 +327,15 @@ export async function indexFiles(deps: IndexDeps, { game }: { game?: string } = 
     others = stored.filter((r) => r.gameId !== game).map((r) => [r.key, r.text] as const);
   }
 
+  if (dryRun) {
+    for (const { file } of books) log(`would read ${file.path} (${file.size} bytes)`);
+    const total = books.reduce((sum, b) => sum + b.file.size, 0);
+    for (const problem of problems) log(`problem: ${problem}`);
+    log(
+      `dry run: ${books.length} rulebook(s) (${total} bytes) and the pictures listed above would be read; nothing was read or written.`,
+    );
+    return { rulebooks: 0, art: 0 };
+  }
   const files: Array<{ key: string; size: number; hash: string; text: string }> = [];
   for (const { key, file } of books) {
     const bytes = await store.read(file);
@@ -344,8 +376,8 @@ export async function indexFiles(deps: IndexDeps, { game }: { game?: string } = 
 export const edgeOfBytes: IndexDeps['edge'] = async (bytes) => edgeColour(bytes, (await import('sharp')).default);
 
 /** The command's environments and game, from its arguments: `[preview|production ...] [--game <id>]`. */
-export function parseArgs(args: readonly string[]): { names: string[]; game?: string } {
-  const parsed: { names: string[]; game?: string } = { names: [] };
+export function parseArgs(args: readonly string[]): { names: string[]; game?: string; dryRun?: boolean } {
+  const parsed: { names: string[]; game?: string; dryRun?: boolean } = { names: [] };
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === '--game') {
@@ -354,8 +386,9 @@ export function parseArgs(args: readonly string[]): { names: string[]; game?: st
       if (id === undefined || !SLUG_RE.test(id))
         throw new Error('--game needs a game id: lowercase letters, digits and dashes');
       parsed.game = id;
-    } else if (arg.startsWith('-') || parsed.names.includes(arg)) {
-      throw new Error(`unknown argument "${arg}" (supported: preview|production, --game <id>)`);
+    } else if (arg === '--dry-run') parsed.dryRun = true;
+    else if (arg.startsWith('-') || parsed.names.includes(arg)) {
+      throw new Error(`unknown argument "${arg}" (supported: preview|production, --game <id>, --dry-run)`);
     } else parsed.names.push(arg);
   }
   return parsed;
@@ -366,7 +399,7 @@ export function parseArgs(args: readonly string[]): { names: string[]; game?: st
  * run of reads shared by all, held to MAX_READ_BYTES), and returns its log lines.
  */
 export async function run(env: Env, args: string[], log: (line: string) => void = console.log): Promise<string> {
-  const { names, game } = parseArgs(args);
+  const { names, game, dryRun } = parseArgs(args);
   const store = cachedReads(limitedReads(vercelStore(env.BLOB_READ_WRITE_TOKEN)));
   const dictionary = loadDictionary(join(import.meta.dirname, '..', 'public', 'words'));
   const done: string[] = [];
@@ -376,10 +409,12 @@ export async function run(env: Env, args: string[], log: (line: string) => void 
     try {
       const indexed = await indexFiles(
         { db, expected, store, dictionary, extract: rulesTextOf, edge: edgeOfBytes, log },
-        { game },
+        { game, dryRun },
       );
       done.push(
-        `index-files: ${indexed.rulebooks} rulebooks and ${indexed.art} pictures recorded in ${expected ?? 'the development database'}${game === undefined ? '' : `, for ${game} alone`}.`,
+        dryRun
+          ? `index-files: dry run for ${expected ?? 'the development database'}, nothing read or written.`
+          : `index-files: ${indexed.rulebooks} rulebooks and ${indexed.art} pictures recorded in ${expected ?? 'the development database'}${game === undefined ? '' : `, for ${game} alone`}.`,
       );
     } finally {
       client.close();
