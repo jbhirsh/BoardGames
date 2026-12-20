@@ -14,8 +14,10 @@ async function ready(page: Page): Promise<void> {
 
 /**
  * What the coverage check's generated shots (coverage.spec.ts) need from this
- * app: its own test (which stubs the API), the themes it shoots, and its own
- * helpers to prepare, settle and shoot a page.
+ * app: its own test (which stubs the API), the themes it shoots, its own
+ * helpers to prepare, settle and shoot a page, and what a phone that has been
+ * used keeps: the names it remembers (#626, src/client/playerNames.ts's key),
+ * so the crawl also opens a name box's list of them.
  */
 export const adapter: Adapter<Page> & { test: typeof test } = {
   test,
@@ -23,4 +25,5 @@ export const adapter: Adapter<Page> & { test: typeof test } = {
   prepare,
   ready,
   shoot: async (page, name) => shoot(page, name),
+  saved: { 'gameroom:player-names': JSON.stringify(['Priya', 'Leo', 'Maya', 'Ben', 'Maximiliana Okonkwo-Reed']) },
 };
