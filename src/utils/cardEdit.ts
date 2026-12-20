@@ -152,13 +152,14 @@ export function cardOf(kind: EditKind, stored: Part, rows: readonly Row[]): { ca
     return { card: { ...(stored as ScoringJson), rules } };
   }
   if (kind === 'howto') {
-    // A new line joins the section of the line above it (the first, Goal), so it reads in place.
+    // A new line joins the section and phase of the line above it (the first, Goal), so it reads in place.
     let section: HowtoLine['section'] = HOWTO_SECTIONS[0].key;
+    let phase: string | null = null;
     const howto = kept.map((r): HowtoLine => {
       const was = r.was as HowtoLine | null;
       const text = textToRule(r.text.trim());
-      if (was) section = was.section;
-      if (!was) return { id: r.key, section, text, level: null, ...mine, counts: r.counts };
+      if (was) [section, phase] = [was.section, was.phase ?? null];
+      if (!was) return { id: r.key, section, phase, text, level: null, ...mine, counts: r.counts };
       return text === was.text && sameCounts(r.counts, was.counts) ? was : { ...was, text, counts: r.counts };
     });
     return { card: { ...(stored as HowtoJson), lines: howto } };
@@ -184,7 +185,11 @@ export function isChanged(kind: EditKind, stored: Part, rows: readonly Row[]): b
 export function notesOf(kind: EditKind, line: SetupLine | Rule | HowtoLine | null): string[] {
   if (!line) return [];
   const notes: string[] = [];
-  if (kind === 'howto') notes.push(HOWTO_SECTIONS.find((s) => s.key === (line as HowtoLine).section)!.title);
+  if (kind === 'howto') {
+    notes.push(HOWTO_SECTIONS.find((s) => s.key === (line as HowtoLine).section)!.title);
+    const phase = (line as HowtoLine).phase;
+    if (phase) notes.push(phase);
+  }
   const level = kind === 'scoring' ? null : (line as SetupLine | HowtoLine).level;
   if (level !== null) notes.push(level === 'new' ? 'New players only' : 'Experienced players only');
   if (kind === 'setup' && (line as SetupLine).starts) notes.push('Says who starts');

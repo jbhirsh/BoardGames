@@ -14,6 +14,7 @@ import { textProblem } from './cardText.ts';
 
 const TEXT_MAX = 600;
 const LABEL_MAX = 80;
+const PHASE_MAX = 40;
 const ID_MAX = 60;
 const QUOTE_MAX = 1200;
 const LINES_MAX = 200;
@@ -139,6 +140,8 @@ const SHAPES = {
           text: text(TEXT_MAX),
           counts: counts.nullable(),
           level: z.enum(['new', 'experienced']).nullable(),
+          // A card drafted before phases has none.
+          phase: text(PHASE_MAX).nullable().default(null),
         }),
       )
       .max(LINES_MAX),
@@ -241,7 +244,11 @@ function wordsOf(kind: keyof typeof SHAPES, card: Record<string, unknown>): [str
       l.text.map((t) => (typeof t === 'string' ? t : 'n' in t ? t.n : t.pick)).join(''),
     ]);
   if (kind === 'scoring') return (card.rules as { text: string }[]).map((r) => ['a rule', r.text]);
-  if (kind === 'howto') return (card.lines as { text: string }[]).map((l) => ['a line', l.text]);
+  if (kind === 'howto')
+    return (card.lines as { text: string; phase: string | null }[]).flatMap((l): [string, string][] => [
+      ['a line', l.text],
+      ...(l.phase === null ? [] : [['its phase', l.phase] as [string, string]]),
+    ]);
   if (card.type === 'sheet') return (card.categories as { label: string }[]).map((c) => ['a category', c.label]);
   if (card.type === 'teams') {
     const two = card.twoPlayer as {

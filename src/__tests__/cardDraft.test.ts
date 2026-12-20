@@ -732,6 +732,7 @@ describe('verifyCards: the How to play lines', () => {
         {
           id: 'h1',
           section: 'goal',
+          phase: null,
           text: 'Reach **30** points first.',
           counts: [2, 9],
           level: null,
@@ -740,6 +741,7 @@ describe('verifyCards: the How to play lines', () => {
         {
           id: 'h2',
           section: 'turn',
+          phase: null,
           text: 'Play passes to the left.',
           counts: null,
           level: null,
@@ -873,5 +875,36 @@ describe('cardsFrom', () => {
     });
     await cardsFrom(model, SRC, ['setup'], { now: () => clock, budgetMs: 20_000 });
     expect(model.mock.calls.map((c) => c[2])).toEqual([20_000, 13_000]);
+  });
+});
+
+describe('verifyCards: How to play phases and lists', () => {
+  const run = (lines: Record<string, unknown>[]) => verify({ howto: { lines } }, ['howto']);
+  const line = (over: Record<string, unknown>) => ({ ...HOWTO.lines[0], ...over });
+  const stored = (out: ReturnType<typeof run>) =>
+    (out.cards.howto as { lines: { text: string; phase: string | null }[] }).lines;
+
+  it('keeps a turn line its phase, trimmed, and gives one elsewhere, or past 40 characters, none', () => {
+    const out = run([
+      line({ phase: ' Upkeep ' }),
+      line({ phase: 'Mythos', section: 'forget' }),
+      line({ phase: 'P'.repeat(41) }),
+      line({}),
+    ]);
+    expect(stored(out).map((l) => l.phase)).toEqual(['Upkeep', null, null, null]);
+  });
+
+  it('reads a step’s own number as no figure, but a number in the step’s words as one', () => {
+    const steps = 'Play passes to the left.\n1. First step.\n2. Second step.\n3. Third step.\n4. Fourth step.';
+    expect(stored(run([line({ text: steps })])).map((l) => l.text)).toEqual([steps]);
+    const out = run([line({ text: 'Play passes to the left.\n- Draw 4 cards.' })]);
+    expect(out.cards.howto).toBeUndefined();
+    expect(out.unsourced[0].reason).toBe('its 4 is not in its quote');
+  });
+
+  it('lets a How to play line with a list run to 400 characters', () => {
+    const text = (n: number) => `Play passes to the left.\n- ${'a'.repeat(n - 27)}`;
+    expect(stored(run([line({ text: text(400) })]))).toHaveLength(1);
+    expect(run([line({ text: text(401) })]).unsourced[0].reason).toBe('the line is longer than 400 characters');
   });
 });

@@ -134,6 +134,57 @@ export const HOWTO = {
   ],
 };
 
+/** A How to play card whose turn has phases, and whose lines lay out steps, a table of labels and a table. */
+export const HOWTO_LAID_OUT = {
+  lines: [
+    {
+      id: 'h1',
+      section: 'goal',
+      phase: null,
+      text: 'Reach the target score first.',
+      counts: null,
+      level: null,
+      ...source(2, 'Be the first to reach the target score.'),
+    },
+    {
+      id: 'h2',
+      section: 'turn',
+      phase: 'Morning',
+      text: 'Start the day:\n1. Ready your cards.\n2. Draw one card.',
+      counts: null,
+      level: null,
+      ...source(3, 'Each morning, ready your cards and draw one card.'),
+    },
+    {
+      id: 'h3',
+      section: 'turn',
+      phase: 'Morning',
+      text: 'Trade with the other players.',
+      counts: null,
+      level: null,
+      ...source(3, 'Offer any trade you like to the other players.'),
+    },
+    {
+      id: 'h4',
+      section: 'turn',
+      phase: 'Night',
+      text: 'Monsters move by their border:\n- Black: one space.\n- Red: two spaces.',
+      counts: null,
+      level: null,
+      ...source(4, 'Black monsters move one space; red monsters move two spaces.'),
+    },
+    {
+      id: 'h5',
+      section: 'forget',
+      phase: null,
+      text: 'The hand limit:\n| Players | Cards |\n| 2 | 8 |\n| 4 | 6 |',
+      counts: null,
+      level: null,
+      ...source(5, 'With 2 players keep 8 cards; with 4 players keep 6 cards.'),
+    },
+  ],
+};
+
 export const SCOREBOARD = {
   type: 'scoreboard',
   target: 50,

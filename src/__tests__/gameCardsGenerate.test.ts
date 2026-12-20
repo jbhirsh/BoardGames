@@ -172,7 +172,7 @@ describe('generateGameCards', () => {
     const scoring = { rules: [{ id: 'r1', ...SCORING.rules[0] }] };
     const none = { type: 'none', why: 'It has no points to add up.', sources: [] };
     const howto = {
-      lines: [{ id: 'h1', ...HOWTO.lines[0] }],
+      lines: HOWTO.lines.slice(0, 1).map(({ section, ...rest }) => ({ id: 'h1', section, phase: null, ...rest })),
     };
     expect(res.data).toEqual({
       generateGameCards: {
