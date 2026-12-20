@@ -16,6 +16,8 @@ import {
   games,
   meta,
   ownerAwards,
+  playPlayers,
+  plays,
   pollBallots,
   pollGames,
   polls,
@@ -183,6 +185,38 @@ describe('the committed migrations', () => {
     expect(column('status')).toMatchObject({ enumValues: [...CARD_STATUSES] });
     expect(column('body')).toMatchObject({ columnType: 'SQLiteTextJson' });
     expect(column('part')).toMatchObject({ notNull: true, default: '' });
+  });
+
+  it('keep a logged play by its id, indexed by its game and day, its players by place and gone with it', async () => {
+    const config = getTableConfig(plays);
+    expect(
+      config.indexes.map((i) => [i.config.name, i.config.columns.map((c) => (c as { name: string }).name)]),
+    ).toEqual([['plays_game_played_on', ['game_id', 'played_on']]]);
+    expect(getTableConfig(config.foreignKeys[0].reference().foreignTable).name).toBe('games');
+    const players = getTableConfig(playPlayers);
+    expect(players.primaryKeys[0].columns.map((c) => c.name)).toEqual(['play_id', 'position']);
+    expect(getTableConfig(players.foreignKeys[0].reference().foreignTable).name).toBe('plays');
+    expect(players.foreignKeys[0].onDelete).toBe('cascade');
+    current = await testDb();
+    const { db } = current;
+    await db.insert(games).values({
+      id: 'azul',
+      name: 'Azul',
+      status: 'owned',
+      source: 'curated',
+      minPlayers: 2,
+      maxPlayers: 4,
+      minutes: 45,
+      description: '',
+      keywords: [],
+    });
+    await db.insert(plays).values({ id: 'p1', gameId: 'azul', playedOn: '2026-12-19', createdAt: 1 });
+    const jess = { playId: 'p1', position: 0, name: 'Jess', won: true };
+    await db.insert(playPlayers).values(jess);
+    await expect(db.insert(playPlayers).values(jess)).rejects.toThrow();
+    await expect(db.insert(playPlayers).values({ ...jess, position: -1 })).rejects.toThrow();
+    await db.delete(plays).where(eq(plays.id, 'p1'));
+    expect(await db.select().from(playPlayers)).toEqual([]);
   });
 
   it("record what they applied in Drizzle's table, so a deploy applies each once", async () => {

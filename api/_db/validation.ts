@@ -28,6 +28,8 @@ import {
   bggInfo,
   games,
   ownerAwards,
+  playPlayers,
+  plays,
   pollBallots,
   pollGames,
   polls,
@@ -162,6 +164,48 @@ export const pollGameRow = createInsertSchema(pollGames, {
   name: nameOfGame,
   addedBy: (s) => s.regex(NAME_RE, "A voter's name is letters, digits, spaces and . ' -, up to 30"),
   img: (s) => s.regex(IMAGE_RE, 'Box art is a file the site serves or an https link').nullable(),
+});
+
+/** A played-on date: a real day, written `YYYY-MM-DD` (as the day it names writes itself again). */
+export const isIsoDay = (day: string): boolean => {
+  const at = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === day;
+};
+
+/** The longest name a score pad takes (PlayerNames.tsx), and so a logged play. */
+export const PLAY_NAME_MAX = 24;
+
+/** The most players one logged play holds. */
+export const PLAY_PLAYERS_MAX = 20;
+
+/** A logged play of a collection game (#627); its players are playPlayerRow's. */
+export const playRow = createInsertSchema(plays, {
+  id: (s) => s.regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, "A play's id is a UUID"),
+  gameId: (s) => s.regex(SLUG_RE, "A game's id is lowercase letters, digits and dashes"),
+  // Left out or null for the game itself, as GraphQL sends either.
+  part: () =>
+    z
+      .string()
+      .regex(/^$|^[a-z0-9][a-z0-9-]{0,63}$/, "A game's part is empty or a slug")
+      .nullish(),
+  playedOn: (s) => s.refine(isIsoDay, 'A date is a real day, written YYYY-MM-DD'),
+  createdAt: when,
+});
+
+/** One player of a logged play: a name as a pad takes it, a total or none, and whether they won. */
+export const playPlayerRow = createInsertSchema(playPlayers, {
+  position: (s) =>
+    s
+      .int('A place in the order is a whole number')
+      .min(0, 'A place in the order is 0 or more')
+      .max(PLAY_PLAYERS_MAX - 1, `A play has at most ${PLAY_PLAYERS_MAX} players`),
+  name: (s) =>
+    s
+      .min(1, 'Each player has a name')
+      .max(PLAY_NAME_MAX, `A name can be at most ${PLAY_NAME_MAX} characters`)
+      .refine((n) => n === n.trim(), "A name doesn't start or end with a space")
+      .refine((n) => !/\p{Cc}/u.test(n), 'A name is plain text'),
+  score: (s) => s.min(-1_000_000, 'A score is at least -1,000,000').max(1_000_000, 'A score is at most 1,000,000'),
 });
 
 /** What BoardGameGeek says about a game, by its id. */

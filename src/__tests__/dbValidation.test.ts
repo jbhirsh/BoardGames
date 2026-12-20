@@ -4,7 +4,10 @@ import {
   bggInfoRow,
   checked,
   gameRow,
+  isIsoDay,
   ownerAwardRow,
+  playPlayerRow,
+  playRow,
   pollBallotRow,
   pollGameRow,
   pollRow,
@@ -244,5 +247,40 @@ describe('the poll rows', () => {
 
   it('refuse a poll that lists a game twice', () => {
     expect(problems(pollRow, { ...poll, games: ['azul', 'azul'] })).toEqual(['  games: A game is listed once']);
+  });
+
+  it('hold a logged play to a UUID, a game, a part that is empty or a slug, and a real day', () => {
+    const uuid = '0b7f4c1e-6a1d-4c3a-9a55-1f2e3d4c5b6a';
+    const play = { id: uuid, gameId: 'azul', playedOn: '2026-12-19', createdAt: 1 };
+    expect(problems(playRow, play)).toEqual([]);
+    for (const part of ['', 'hearts', null, undefined]) expect(problems(playRow, { ...play, part })).toEqual([]);
+    for (const part of ['Hearts', '-hearts', 'hearts!', 'a b', 'x'.repeat(65)])
+      expect(problems(playRow, { ...play, part }), part).toEqual(["  part: A game's part is empty or a slug"]);
+    for (const id of [`x${uuid}`, `${uuid}x`, uuid.toUpperCase()])
+      expect(problems(playRow, { ...play, id }), id).toEqual(["  id: A play's id is a UUID"]);
+    expect(problems(playRow, { ...play, playedOn: '2026-02-30' })).toEqual([
+      '  playedOn: A date is a real day, written YYYY-MM-DD',
+    ]);
+  });
+
+  it('take a played-on date only as a real day, written YYYY-MM-DD', () => {
+    expect(['2026-12-19', '2024-02-29'].map(isIsoDay)).toEqual([true, true]);
+    expect(['2026-02-29', '2026-13-01', 'x2026-12-19', '2026-12-19x', '2026-12-1', '19/12/2026'].map(isIsoDay)).toEqual(
+      [false, false, false, false, false, false],
+    );
+  });
+
+  it("hold a play's player to a trimmed plain name of 1 to 24, a score within a million and a place below 20", () => {
+    const player = { playId: 'p', position: 19, name: 'Jess', score: -12.5, won: true };
+    expect(problems(playPlayerRow, player)).toEqual([]);
+    expect(problems(playPlayerRow, { ...player, score: null })).toEqual([]);
+    expect(problems(playPlayerRow, { ...player, position: 20 })).toEqual(['  position: A play has at most 20 players']);
+    expect(problems(playPlayerRow, { ...player, name: ' Jess' })).toEqual([
+      "  name: A name doesn't start or end with a space",
+    ]);
+    expect(problems(playPlayerRow, { ...player, name: 'Je\u0000ss' })).toEqual(['  name: A name is plain text']);
+    expect(problems(playPlayerRow, { ...player, score: -1_000_001 })).toEqual([
+      '  score: A score is at least -1,000,000',
+    ]);
   });
 });

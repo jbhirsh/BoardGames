@@ -169,6 +169,13 @@
       "when": 1797470228442,
       "tag": "0023_chunky_puma",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1797736306838,
+      "tag": "0024_play_log",
+      "breakpoints": true
     }
   ]
 }

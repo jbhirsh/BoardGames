@@ -76,6 +76,20 @@ function kindOf(kind: unknown): (typeof CARD_KINDS)[number] {
   return found;
 }
 
+/** Whether `part` is one of the game's parts: a sub-game's slug or a rulebook tab's (plays.ts asks too). */
+export async function gameHasPart(db: LibSQLDatabase, gameId: string, part: string): Promise<boolean> {
+  const [sub] = await db
+    .select({ slug: subGames.slug })
+    .from(subGames)
+    .where(and(eq(subGames.gameId, gameId), eq(subGames.slug, part)));
+  if (sub) return true;
+  const [tab] = await db
+    .select({ key: rulebooks.key })
+    .from(rulebooks)
+    .where(and(eq(rulebooks.gameId, gameId), eq(rulebooks.slug, part)));
+  return tab !== undefined;
+}
+
 /**
  * The part the game has, or INVALID_CARD: '' (the game itself), one of its
  * sub-games' slugs or one of its rulebook tabs' slugs.
@@ -84,16 +98,7 @@ async function partOf(db: LibSQLDatabase, gameId: string, part: unknown): Promis
   if (part === undefined || part === null || part === '') return '';
   const refused = new ApiError(400, 'The game has no such part.', { code: 'INVALID_CARD' });
   if (typeof part !== 'string') throw refused;
-  const [sub] = await db
-    .select({ slug: subGames.slug })
-    .from(subGames)
-    .where(and(eq(subGames.gameId, gameId), eq(subGames.slug, part)));
-  if (sub) return part;
-  const [tab] = await db
-    .select({ key: rulebooks.key })
-    .from(rulebooks)
-    .where(and(eq(rulebooks.gameId, gameId), eq(rulebooks.slug, part)));
-  if (!tab) throw refused;
+  if (!(await gameHasPart(db, gameId, part))) throw refused;
   return part;
 }
 

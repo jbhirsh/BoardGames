@@ -14,6 +14,8 @@ import {
   fillInRuns,
   games,
   ownerAwards,
+  playPlayers,
+  plays,
   rulebooks,
   rulebookText,
   subGames,
@@ -43,6 +45,9 @@ const OLD_ART = 'art/seti-ba9876543210.webp';
 const ANOTHER_GAMES = 'art/seti-2-0123456789ab.webp';
 const AZUL_ART = 'art/azul-0123456789ab.webp';
 const SETI_PDF = 'fill-in/seti/aaaa.pdf';
+const SETI_PLAY = '00000000-0000-4000-8000-000000000001';
+const SETI_PLAY_2 = '00000000-0000-4000-8000-000000000002';
+const AZUL_PLAY = '00000000-0000-4000-8000-000000000003';
 
 let db: TestDb;
 beforeEach(async () => {
@@ -95,6 +100,8 @@ async function left() {
     ideas: (await d.select({ id: toolIdeas.gameId }).from(toolIdeas)).map((r) => r.id).sort(),
     cards: (await d.select().from(gameCards)).map((r) => `${r.gameId}/${r.kind}`).sort(),
     runs: (await d.select({ id: fillInRuns.gameId }).from(fillInRuns)).map((r) => r.id).sort(),
+    plays: (await d.select({ id: plays.gameId }).from(plays)).map((r) => r.id).sort(),
+    players: (await d.select({ id: playPlayers.playId }).from(playPlayers)).map((r) => r.id).sort(),
   };
 }
 
@@ -130,7 +137,8 @@ const ideaFor = (gameId: string, dismissed = false) => ({
  * SETI on the shelf with a game inside it, two rulebooks (one the site
  * found) and their text, two votes, BGG's rows for its id, the game inside
  * it and the edition it borrows honours from, an award and a write-up
- * draft and a fill-in run (#391); Azul beside it with its own.
+ * draft and a fill-in run (#391), two logged plays (#627); Azul beside it
+ * with its own.
  */
 async function shelf(status: 'wanted' | 'arriving' | 'owned' = 'owned') {
   await seed(db.db, {
@@ -193,6 +201,19 @@ async function shelf(status: 'wanted' | 'arriving' | 'owned' = 'owned') {
     { gameId: 'seti', startedAt: 1, status: 'succeeded', pdfPath: SETI_PDF },
     { gameId: 'azul', startedAt: 1, status: 'succeeded', pdfPath: 'fill-in/azul/bbbb.pdf' },
   ]);
+  await db.db.insert(plays).values([
+    { id: SETI_PLAY, gameId: 'seti', playedOn: '2026-12-01', createdAt: 1 },
+    { id: SETI_PLAY_2, gameId: 'seti', playedOn: '2026-12-02', createdAt: 2 },
+    { id: AZUL_PLAY, gameId: 'azul', playedOn: '2026-12-03', createdAt: 3 },
+  ]);
+  await db.db.insert(playPlayers).values(
+    [SETI_PLAY, SETI_PLAY, SETI_PLAY_2, AZUL_PLAY].map((playId, i) => ({
+      playId,
+      position: i === 1 ? 1 : 0,
+      name: 'Sam',
+      won: true,
+    })),
+  );
 }
 
 describe('removeGame', () => {
@@ -212,6 +233,8 @@ describe('removeGame', () => {
       ideas: ['azul'],
       cards: ['azul/setup'],
       runs: ['azul'],
+      plays: ['azul'],
+      players: [AZUL_PLAY],
     });
   });
 

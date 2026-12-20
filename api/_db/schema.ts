@@ -471,6 +471,55 @@ export const votes = sqliteTable(
 );
 
 /**
+ * A play of a collection game the owner logged (#627): a pad's result,
+ * saved the moment its win shows, or one she logged by hand. Only the owner
+ * reads or writes it (api/_resolvers/plays.ts): apart from `games` for the
+ * same reason as `write_up_drafts`, as the games answer is the same for every
+ * caller. `id` is made on her phone, so a play sent twice (a retry, the
+ * offline queue) is saved once. `played_on` is the phone's own date, as
+ * `YYYY-MM-DD`, never a UTC day. No note, by the owner's decision. Removing a
+ * game deletes its plays (api/_resolvers/removal.ts).
+ */
+export const plays = sqliteTable(
+  'plays',
+  {
+    id: text('id').primaryKey(),
+    gameId: text('game_id')
+      .notNull()
+      .references(() => games.id),
+    /** The game inside the box that was played (`hearts` in the card deck); '' for the game itself. */
+    part: text('part').notNull().default(''),
+    playedOn: text('played_on').notNull(),
+    /** When it was first saved, in ms. */
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('plays_game_played_on').on(t.gameId, t.playedOn)],
+);
+
+/**
+ * One player of a logged play, in the pad's order: a name, a total (none
+ * when the play was logged without scores) and whether they won, of whom a
+ * play has at least one. Deleted with its play (the cascade), which keeps an
+ * edit or a delete one statement.
+ */
+export const playPlayers = sqliteTable(
+  'play_players',
+  {
+    playId: text('play_id')
+      .notNull()
+      .references(() => plays.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    name: text('name').notNull(),
+    score: real('score'),
+    won: integer('won', { mode: 'boolean' }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.playId, t.position] }),
+    check('play_players_position_counted', sql`${t.position} >= 0`),
+  ],
+);
+
+/**
  * What BoardGameGeek says about a game, by its BGG id, for the wishlist's
  * games and the collection's alike (#290's part 2b): its name, its one-line
  * summary, its honours and its weight. Filled when a game is approved or
