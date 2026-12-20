@@ -6,12 +6,12 @@ import StatusLine from '../components/StatusLine';
 // The state line under an edit-sheet row's name: its icon is centred on the words (measured in WebKit at 4x).
 
 describe('StatusLine', () => {
-  it('is a status whose icon and words are centred on one line, the words truncating', () => {
+  it('is a status whose icon and words are centred on one line, the words wrapping when they must', () => {
     render(<StatusLine icon={statusCheck}>Created</StatusLine>);
     const line = screen.getByRole('status');
     expect(line).toHaveClass('flex', 'items-center', 'gap-2', 'text-[12px]', 'text-text2');
     expect(line.firstElementChild).toHaveClass('flex-none', 'text-ok-fg');
-    expect(screen.getByText('Created')).toHaveClass('min-w-0', 'truncate');
+    expect(screen.getByText('Created')).toHaveClass('min-w-0', 'wrap-break-word');
   });
 
   it('has just its words when it has no icon', () => {

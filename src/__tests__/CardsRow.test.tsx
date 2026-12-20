@@ -215,7 +215,7 @@ describe('the status line', () => {
     expect((await status('0 of 4 approved')).querySelector('svg')).toHaveClass('text-warn-fg');
   });
 
-  it('keeps the words in one truncating span so a long state never pushes the pill out', async () => {
+  it('keeps the words in one span that wraps, so a long state never pushes the pill out', async () => {
     show([
       card('setup', 'draft', SETUP),
       card('scoring', 'draft', SCORING),
@@ -223,7 +223,7 @@ describe('the status line', () => {
       card('howto', 'draft', HOWTO),
     ]);
     const line = await status('Draft ready to review');
-    expect(screen.getByText('Draft ready to review')).toHaveClass('truncate', 'min-w-0');
+    expect(screen.getByText('Draft ready to review')).toHaveClass('wrap-break-word', 'min-w-0');
     expect(line).toHaveTextContent('Draft ready to review');
   });
 });
