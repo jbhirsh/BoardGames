@@ -196,6 +196,23 @@ describe('How to play rows', () => {
     });
   });
 
+  it('keeps a line its phase, gives a new line the phase of the line above it, and names the phase', () => {
+    const phased: HowtoJson = {
+      lines: [HOWTO.lines[0]!, { ...HOWTO.lines[1]!, phase: 'Upkeep' }],
+    };
+    const rows = addRow('howto', rowsOf('howto', phased), phased);
+    const edited = rows.map((r) =>
+      r.key === 'h2' ? { ...r, text: 'Roll twice.' } : r.was ? r : { ...r, text: 'Ready.' },
+    );
+    const card = (cardOf('howto', phased, edited) as { card: HowtoJson }).card;
+    expect(card.lines.map((l) => [l.id, l.phase])).toEqual([
+      ['h1', undefined],
+      ['h2', 'Upkeep'],
+      ['h3', 'Upkeep'],
+    ]);
+    expect(notesOf('howto', phased.lines[1]!)).toEqual(['A turn', 'Upkeep', 'New players only']);
+  });
+
   it('says where a line is and who it is for', () => {
     expect(notesOf('howto', HOWTO.lines[1]!)).toEqual(expect.arrayContaining(['A turn', 'New players only']));
     expect(cardOf('howto', HOWTO, [])).toEqual({ problem: 'Add at least one line, or discard the part.' });

@@ -6,6 +6,7 @@ import { GAMES, LOST_CITIES_DRAFT, LOST_CITIES_IDEAS, LOST_CITIES_REVIEW, movedA
 import {
   CUSTOM,
   HOWTO,
+  HOWTO_LAID_OUT,
   NONE,
   QUEST,
   owned,
@@ -1942,6 +1943,10 @@ group('CARDS', [
   },
   { name: 'cards-teams', open: (page) => cardsScore(page, TEAMS) },
   { name: 'helper-howto', open: (page) => helperOpen(page, ['setup', SETUP], ['howto', HOWTO]) },
+  {
+    name: 'helper-howto-laid-out',
+    open: (page) => helperOpen(page, ['setup', SETUP], ['howto', HOWTO_LAID_OUT]),
+  },
   {
     name: 'helper-ask',
     open: async (page) => {

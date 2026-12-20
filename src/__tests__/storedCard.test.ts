@@ -23,21 +23,23 @@ const VALID: Record<CardKind, object[]> = {
   howto: [
     {
       lines: [
-        { id: 'h1', section: 'goal', text: 'Find your agents first.', counts: null, level: null, ...AT },
+        { id: 'h1', section: 'goal', text: 'Find your agents first.', counts: null, level: null, phase: null, ...AT },
         {
           id: 'h2',
           section: 'turn',
           text: 'With **4** players, two on a team.',
           counts: [4],
           level: 'experienced',
+          phase: 'Night',
           ...AT,
         },
         {
           id: 'h3',
           section: 'forget',
-          text: 'A line the owner wrote.',
+          text: 'A line the owner wrote.\n- Pass: keep it.\n- Fail: lose it.',
           counts: null,
           level: null,
+          phase: null,
           sources: [],
         },
       ],
@@ -300,5 +302,14 @@ describe('a How to play line that is not plain text', () => {
       { id: 'h1', section: 'goal', text: 'See https://example.com now.', counts: null, level: null, ...AT },
     ];
     expect((storedCard('howto', { lines }) as { problem: string }).problem).toContain('a line');
+  });
+
+  it('gives a How to play line from before phases none, and holds a phase to the text rules', () => {
+    const old = { id: 'h1', section: 'turn', text: 'Roll.', counts: null, level: null, sources: [] };
+    expect(storedCard('howto', { lines: [old] })).toEqual({ card: { lines: [{ ...old, phase: null }] } });
+    expect((storedCard('howto', { lines: [{ ...old, phase: '<b>Day</b>' }] }) as { problem: string }).problem).toBe(
+      'its phase holds markup',
+    );
+    expect('problem' in storedCard('howto', { lines: [{ ...old, phase: 'P'.repeat(41) }] })).toBe(true);
   });
 });
