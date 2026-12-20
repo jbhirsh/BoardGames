@@ -89,7 +89,7 @@ export default function PhoneLine({
             {/* The line's one control, for a keyboard and a screen reader; a tap anywhere else on the line opens it too. */}
             <button
               type="button"
-              className="relative cursor-pointer text-left after:absolute after:-inset-3 after:content-[''] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue"
+              className="relative cursor-pointer text-left after:absolute after:-inset-x-3 after:inset-y-[min(-12px,calc(50%-22px))] after:content-[''] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue"
               data-focus-target="item"
               aria-haspopup="dialog"
               aria-expanded={isOpen}
