@@ -533,11 +533,13 @@ describe("the unseen copy of a row's pill, which keeps the words clear of it", (
     [...part(sheet, name).querySelectorAll('button [aria-hidden="true"].invisible')].map((e) => ({
       text: e.textContent,
       tight: e.classList.contains('gap-1'),
+      closer: e.classList.contains('-ml-1'),
     }));
 
   it('holds a draft row a copy of its Regenerate pill, and an approved row none', () => {
     const sheet = review([owner('setup', 'draft', SETUP), owner('scoring', 'approved', SCORING)]);
-    expect(unseen(sheet, 'Setup')).toEqual([{ text: 'Regenerate', tight: true }]);
+    // 4px into the row's gap, so the words come 8px from the pill
+    expect(unseen(sheet, 'Setup')).toEqual([{ text: 'Regenerate', tight: true, closer: true }]);
     expect(unseen(sheet, 'Scoring Rules')).toEqual([]);
   });
 
@@ -546,8 +548,8 @@ describe("the unseen copy of a row's pill, which keeps the words clear of it", (
       generating: true,
       drafting: ['scoring'],
     });
-    expect(unseen(sheet, 'Scoring Rules')).toEqual([{ text: 'Drafting…', tight: false }]);
-    expect(unseen(sheet, 'Score Calculator')).toEqual([{ text: 'Generate', tight: false }]);
+    expect(unseen(sheet, 'Scoring Rules')).toEqual([{ text: 'Drafting…', tight: false, closer: true }]);
+    expect(unseen(sheet, 'Score Calculator')).toEqual([{ text: 'Generate', tight: false, closer: true }]);
   });
 
   it('holds a part written in code no copy', () => {
