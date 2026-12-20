@@ -65,8 +65,17 @@ afterEach(() => {
 });
 
 describe('EditGameSheet short description', () => {
+  it('leaves its height to the browser where it sizes a field to its text', () => {
+    stubGraphql(stubs);
+    vi.spyOn(CSS, 'supports').mockImplementation((what: string) => what === 'field-sizing: content');
+    const { sheet } = renderSheet();
+    const short = within(sheet).getByRole('textbox', { name: 'Short description' });
+    expect(short.style.height).toBe('');
+  });
+
   it('grows to its text: scroll height plus the border, measured from auto', () => {
     stubGraphql(stubs);
+    vi.spyOn(CSS, 'supports').mockReturnValue(false);
     vi.spyOn(HTMLTextAreaElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
       this: HTMLTextAreaElement,
     ) {

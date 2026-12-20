@@ -48,15 +48,16 @@ function arrivesLabel(iso: string) {
 }
 
 /**
- * Sizes a textarea to its text, line by line, as it is typed in: `field-sizing`
- * does it only in the newest browsers, and an older Safari left the short
- * description as one line that scrolled sideways.
+ * Sizes a textarea to its text, line by line, as it is typed in, where the
+ * browser has no `field-sizing` to do it (an older Safari left the short
+ * description as one line that scrolled sideways).
  */
 function useAutosize(value: string) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    // where the browser sizes it to its text itself, it follows the text's size and the screen's width too
+    if (!el || (typeof CSS !== 'undefined' && CSS.supports('field-sizing: content'))) return;
     el.style.height = 'auto';
     el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
   }, [value]);
@@ -342,7 +343,7 @@ export default function EditGameSheet({ target, onClose }: Props) {
               id={`${uid}-short`}
               rows={1}
               ref={shortRef}
-              className={`${fieldClass} block min-h-11 w-full resize-none rounded-xl py-2.5 text-[14px]! leading-5`}
+              className={`${fieldClass} block min-h-11 w-full resize-none rounded-xl py-2.5 text-[14px]! leading-5 supports-[field-sizing:content]:field-sizing-content`}
               value={short}
               placeholder="Short description"
               maxLength={SHORT_MAX}
