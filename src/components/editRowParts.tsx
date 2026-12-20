@@ -24,8 +24,8 @@ export const rowClass = 'flex min-h-12 w-full items-center gap-3 px-3 py-2 text-
 // A row with something to open is tapped anywhere; its name and state are its keyboard and screen-reader way in, so no arrow is needed.
 export const openRowClass = 'cursor-pointer can-hover:hover:bg-bg3/50';
 
-export const wayInClass =
-  'min-w-0 flex-1 cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue';
+// Its 44px touch target reaches past the name and state, up to the row's own height (the row itself is tapped anywhere).
+export const wayInClass = `min-w-0 flex-1 cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass}`;
 
 export const labelClass = 'text-[14px] text-text';
 
