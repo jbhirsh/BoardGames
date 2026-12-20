@@ -727,7 +727,11 @@ group('TOOLS', [
   {
     name: 'picker-fingers',
     open: async (page) => {
+      // The clock stopped before the touches, so the 3-second hold can't end
+      // and pick a winner while the keyboard walk reads the page.
+      await page.clock.install({ time: TIMER_START });
       await pickerWay(page, 'Fingers');
+      await page.clock.pauseAt(new Date(TIMER_START.getTime() + 60_000));
       const pad = page.getByRole('group', { name: 'Touch area' });
       // Spread over the pad by its own size, so no two circles (80px) touch whatever the screen.
       const box = (await pad.boundingBox())!;
