@@ -654,8 +654,11 @@ describe('PdfReader', () => {
       // The warm's turn is timed from when it starts drawing, so the clock is
       // fake from the outset. Timeouts only: the flushes below yield to the
       // real event loop (as advancing the fake clock does), and RTL's async
-      // queries, which wait on a real timeout, aren't used.
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      // queries, which wait on a real timeout, aren't used. Animation frames
+      // are faked with them: jsdom 31.2 starts its frame timer from the global
+      // setTimeout on first use, so left real it would start on this fake
+      // clock, which stops with the test.
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] });
       const tick = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
       pdf.hangFrom = '/rules/y.pdf';
       pdf.away = true;
@@ -1035,11 +1038,14 @@ describe('PdfReader', () => {
     });
 
     it('stops waiting for a scroll that never says it ended', async () => {
-      // Timeouts only, here and in the ring tests below: jsdom runs every
-      // animation frame and focus fixup from one interval it starts on first
-      // use, so a faked setInterval left it on a clock that stops with the
-      // test, and no later test's frame (the jump's announcement) ever ran.
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      // Timeouts and frames only (no setInterval), here and in the ring tests
+      // below: jsdom runs every animation frame and focus fixup from one timer
+      // it starts on first use, from the global setTimeout (jsdom 31.2) or
+      // setInterval (older). Left real, a frame asked for here would start
+      // that timer on a clock that stops with the test, and no later test's
+      // frame (the jump's announcement) would ever run, so frames are faked
+      // with the timeouts.
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] });
       top = (p) => (p === '2' ? 400 : 0);
       pdf.pages = [['One'], ['Two']];
       render(<PdfReader src="/rules/x.pdf" title="X rules" jump={{ page: 2, key: key() }} />);
@@ -1110,7 +1116,7 @@ describe('PdfReader', () => {
     });
 
     it('lets the ring go after a moment, for the stylesheet to fade, and keeps focus there', async () => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] });
       pdf.pages = [['One'], ['Two']];
       const view = render(<PdfReader src="/rules/x.pdf" title="X rules" />);
       await act(async () => {
@@ -1130,7 +1136,7 @@ describe('PdfReader', () => {
     });
 
     it('keeps the ring its full time on a second tap of the same page', async () => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] });
       pdf.pages = [['One'], ['Two']];
       const view = render(<PdfReader src="/rules/x.pdf" title="X rules" />);
       await act(async () => {
