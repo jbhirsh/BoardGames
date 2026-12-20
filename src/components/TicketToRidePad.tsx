@@ -251,6 +251,7 @@ function Results({ map, players }: { map: TtrMap; players: TtrPlayer[] }) {
           cells: sheet.map((s) => showScore(s[row.key])),
         }))}
         totals={totals.map(showScore)}
+        scores={totals}
         places={placed.map((p) => (scored ? ordinal(p) : '–'))}
         won={placed.map((p) => scored && p === 1)}
         unit="points"

@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import ScoreboardPad from '../components/ScoreboardPad';
 import type { CalculatorJson } from '../data/gameCards';
 import type { RuleLine } from '../data/scoreCalculators';
+import { fakeLog, savedPlayers, withPadLog } from './helpers/padLog';
 
 // components/ScoreboardPad.tsx (#517): the Score Calculator of a game whose approved card is a
 // scoreboard, drawn on its own so each rule of the card shows in what the pad does.
@@ -442,5 +443,41 @@ describe('hearts with nothing to draw them from', () => {
     show({ target: null, targetByCount: [{ players: 3, target: 5 }], tokens: 'heart' });
     press('Start');
     expect(screen.getByRole('button', { name: /^Add round/ })).toBeInTheDocument();
+  });
+});
+
+describe('the play log (#627)', () => {
+  it('saves the result as its win shows, each player with their total, and a new play after New game', () => {
+    const log = fakeLog();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(withPadLog(pad(), log));
+    press('Start');
+    play('4', '3');
+    expect(log.log).not.toHaveBeenCalled();
+    play('7', '2');
+    expect(savedPlayers(log)).toEqual([
+      [
+        { name: 'Player 1', score: 11, won: true },
+        { name: 'Player 2', score: 5, won: false },
+      ],
+    ]);
+    press('New game');
+    press('Start');
+    play('10', '0');
+    expect(log.log).toHaveBeenCalledTimes(2);
+    expect(log.log.mock.calls[1][0].id).not.toBe(log.log.mock.calls[0][0].id);
+  });
+
+  it('crowns those who reach the hearts on a hearts card', () => {
+    const log = fakeLog();
+    render(withPadLog(pad({ tokens: 'heart', target: 3 }), log));
+    press('Start');
+    press('Set Player 1 to 3 tokens');
+    expect(savedPlayers(log)).toEqual([
+      [
+        { name: 'Player 1', score: 3, won: true },
+        { name: 'Player 2', score: 0, won: false },
+      ],
+    ]);
   });
 });

@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import SheetPad from '../components/SheetPad';
 import type { CalculatorJson } from '../data/gameCards';
 import type { RuleLine } from '../data/scoreCalculators';
+import { fakeLog, savedPlayers, withPadLog } from './helpers/padLog';
 
 // components/SheetPad.tsx (#517): the Score Calculator of a game whose approved card is a score
 // sheet, drawn on its own: a box a category, a rate worked out, and the results sheet.
@@ -271,5 +272,42 @@ describe('a held category (Longest Road)', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     press(/^Clear Player 1/);
     expect(JSON.parse(localStorage.getItem(`${KEY}:held`)!)).toEqual({});
+  });
+});
+
+describe('the play log (#627)', () => {
+  it('saves the results sheet’s winner with each total, and an edit when a score changes', () => {
+    const log = fakeLog();
+    render(
+      withPadLog(
+        <MemoryRouter>
+          <SheetPad slug="azul" rules={SHEET} seats={{ min: 2, max: 4 }} ruleLines={LINES} />
+        </MemoryRouter>,
+        log,
+      ),
+    );
+    press('Start');
+    type('Birds', '10');
+    pick(1);
+    type('Birds', '20');
+    press('See results');
+    expect(savedPlayers(log)).toEqual([
+      [
+        { name: 'Player 1', score: 10, won: false },
+        { name: 'Player 2', score: 20, won: true },
+      ],
+    ]);
+    pick(0);
+    type('Birds', '30');
+    pick(1);
+    press('See results');
+    expect(log.log).toHaveBeenCalledTimes(1);
+    expect(log.edit.mock.calls.at(-1)?.[0]).toMatchObject({
+      id: log.log.mock.calls[0][0].id,
+      players: [
+        { name: 'Player 1', score: 30, won: true },
+        { name: 'Player 2', score: 20, won: false },
+      ],
+    });
   });
 });

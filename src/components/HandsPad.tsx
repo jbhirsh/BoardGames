@@ -220,6 +220,14 @@ export default function HandsPad({
               celebrate={celebrate}
               headline={`${leaders.map((i) => sides[i]).join(' and ')} ${leaders.length > 1 ? 'tie for the win' : 'wins'}.`}
               detail={`${showScore(totals[leaders[0]])} pts`}
+              result={
+                // Sides of seats are their players, each logged with the side's total.
+                rules.seats
+                  ? rules.seats.flatMap((seats, side) =>
+                      seats.map((s) => ({ name: shown[s - 1], score: totals[side], won: leaders.includes(side) })),
+                    )
+                  : sides.map((name, i) => ({ name, score: totals[i], won: leaders.includes(i) }))
+              }
             />
           </div>
         )}

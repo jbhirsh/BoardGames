@@ -364,6 +364,12 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
               celebrate={celebrate}
               headline={`${winners.join(' and ')} ${winners.length > 1 ? 'tie for the win' : 'wins'}.`}
               detail={showScore(totals[result.leaders[0]])}
+              result={
+                // Spades' teams are its partners, each logged with the team's total.
+                game === 'spades'
+                  ? shown.map((name, i) => ({ name, score: totals[i % 2], won: result.leaders.includes(i % 2) }))
+                  : columnNames.map((name, i) => ({ name, score: totals[i], won: result.leaders.includes(i) }))
+              }
             />
           </div>
         ) : (

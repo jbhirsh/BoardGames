@@ -24,6 +24,7 @@ import Stepper from './Stepper';
 import { PauseIcon, PlayIcon, ResetIcon } from './TimerIcons';
 import WinBanner from './WinBanner';
 import { useJustWon } from '../hooks/useWin';
+import { useNewPlay } from '../hooks/useSaveToLog';
 import { TEAM_TEXT } from './timerClasses';
 import ScoreCards from './ScoreCards';
 import { finishedNewGameClass, panelClass, quietButtonClass, wideNextClass } from './scorePadClasses';
@@ -72,6 +73,7 @@ export default function TeamPad({
   preview?: boolean;
 }) {
   const { ask, dialog } = useConfirm();
+  const newPlay = useNewPlay();
   const storage = useStorage();
   // A game of the stored cards (data/gameCards.ts) brings its own rules; a code game's are TEAM_GAMES'.
   const rules = stored ?? TEAM_GAMES[game as TeamGameId];
@@ -173,6 +175,7 @@ export default function TeamPad({
 
   const newGame = () => {
     const start = () => {
+      newPlay();
       timer.reset();
       setDraftSetup({ ...save, log: [], draft: emptyTurn(rules, save.two) });
       setSave(null);
@@ -213,6 +216,12 @@ export default function TeamPad({
             celebrate={celebrate}
             headline={save.two ? rating : winLine}
             detail={save.two || !rules.bands ? undefined : rating}
+            // Two players play as one team, and share its rating: both are its winners.
+            result={[0, 1].map((i) => ({
+              name: shown[i],
+              score: standing.scores[i],
+              won: save.two || standing.winner === i,
+            }))}
           />
         </section>
       ) : (

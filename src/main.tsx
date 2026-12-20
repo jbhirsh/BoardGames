@@ -51,7 +51,8 @@ import { opensFirstPlayer, opensRulesPage, opensScorePad, opensTimer } from './u
 //                        from analytics and Sentry (see vercel.json, routes.ts)
 // The emailed links' pages read with a query and act only when their button
 // is pressed, since mail scanners follow every link. They and /sign-in each
-// sit in an AuthProvider (context/AuthContext.tsx).
+// sit in an AuthProvider (context/AuthContext.tsx), as the score pads do in a
+// remembered one, which asks only in a browser that was the owner's (#627).
 // Only the home page, and the not-found page the router's error page needs,
 // are in the main bundle. The rest load on first open (lazyPages.ts) in their
 // frame, the column and Back link (components/PageFrame.tsx), behind their
@@ -82,12 +83,15 @@ const router = createBrowserRouter(
         </PageFrame>
       ),
       score: (
-        <PageFrame
-          fallback={<RouteFallback title="Score Calculator" />}
-          opens={({ slug, part }, games) => opensScorePad(slug, part, games)}
-        >
-          <ScoreCalculatorPage />
-        </PageFrame>
+        // Remembered: it asks for the session only in a browser that was the owner's, for her play log.
+        <AuthProvider remembered>
+          <PageFrame
+            fallback={<RouteFallback title="Score Calculator" />}
+            opens={({ slug, part }, games) => opensScorePad(slug, part, games)}
+          >
+            <ScoreCalculatorPage />
+          </PageFrame>
+        </AuthProvider>
       ),
       timer: (
         <PageFrame fallback={<RouteFallback title="Table Timer" />} opens={({ slug }) => opensTimer(slug)}>

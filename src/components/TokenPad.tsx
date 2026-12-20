@@ -8,6 +8,7 @@ import TokenHearts from './TokenHearts';
 import ScoringRules from './ScoringRules';
 import WinBanner from './WinBanner';
 import { useJustWon } from '../hooks/useWin';
+import { useNewPlay } from '../hooks/useSaveToLog';
 import PlayersSetup from './PlayersSetup';
 import { renameSeat } from '../utils/renameSeat';
 import { finishedNewGameClass, panelClass, quietButtonClass } from './scorePadClasses';
@@ -62,6 +63,7 @@ function loadGame(game: TokenGameId): Saved {
  */
 export default function TokenPad({ game }: { game: TokenGameId }) {
   const { ask, dialog } = useConfirm();
+  const newPlay = useNewPlay();
   const rules = TOKEN_GAMES[game];
   const [initial] = useState(() => loadGame(game));
   const [names, setNames] = useState(initial.names);
@@ -100,6 +102,7 @@ export default function TokenPad({ game }: { game: TokenGameId }) {
 
   function newGame() {
     const start = () => {
+      newPlay();
       setTokens(Array<number>(names.length).fill(0));
       setHistory([]);
       setSaved(false);
@@ -147,6 +150,7 @@ export default function TokenPad({ game }: { game: TokenGameId }) {
               celebrate={celebrate}
               headline={`${list} ${winners.length > 1 ? 'win' : 'wins'}.`}
               detail={`${wonWith} tokens`}
+              result={shown.map((name, i) => ({ name, score: tokens[i], won: winners.includes(i) }))}
             />
           </div>
         )}

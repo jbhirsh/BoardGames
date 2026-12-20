@@ -100,6 +100,30 @@ export type MoveTarget =
   | 'ARRIVING'
   | 'OWNED';
 
+/** A logged play's new date, part and players. */
+export type PlayEdit = {
+  id: string;
+  part?: string | null | undefined;
+  playedOn: string;
+  players: Array<PlayPlayerInput>;
+};
+
+/** A play to log; part left out is the game itself. */
+export type PlayInput = {
+  gameId: string;
+  id: string;
+  part?: string | null | undefined;
+  playedOn: string;
+  players: Array<PlayPlayerInput>;
+};
+
+/** One player of a play to log: a name of 1 to 24 characters, a total or none, and whether they won. */
+export type PlayPlayerInput = {
+  name: string;
+  score?: number | null | undefined;
+  won: boolean;
+};
+
 export type Role =
   | 'MODEL'
   | 'USER';
@@ -307,6 +331,27 @@ export type DecideByLinkMutationVariables = Exact<{
 
 
 export type DecideByLinkMutation = { decideSuggestion: { lookup: LookupOutcome | null, item: { game: string } | null } };
+
+export type LogPlayMutationVariables = Exact<{
+  play: PlayInput;
+}>;
+
+
+export type LogPlayMutation = { logPlay: { id: string } };
+
+export type EditPlayMutationVariables = Exact<{
+  play: PlayEdit;
+}>;
+
+
+export type EditPlayMutation = { editPlay: { id: string } };
+
+export type DeletePlayMutationVariables = Exact<{
+  id: string;
+}>;
+
+
+export type DeletePlayMutation = { deletePlay: boolean };
 
 export type PollShownFragment = { id: string, title: string, games: Array<string>, closesAt: number, addedGames: Array<{ key: string, name: string, players: string, dur: string, img: string | null, addedBy: string, awards: Array<{ name: string, year: number | null, result: string }> }>, ballots: Array<{ name: string, picks: Array<string> }>, mine: { name: string, picks: Array<string> } | null };
 
@@ -940,6 +985,25 @@ export const DecideByLinkDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<DecideByLinkMutation, DecideByLinkMutationVariables>;
+export const LogPlayDocument = new TypedDocumentString(`
+    mutation LogPlay($play: PlayInput!) {
+  logPlay(play: $play) {
+    id
+  }
+}
+    `) as unknown as TypedDocumentString<LogPlayMutation, LogPlayMutationVariables>;
+export const EditPlayDocument = new TypedDocumentString(`
+    mutation EditPlay($play: PlayEdit!) {
+  editPlay(play: $play) {
+    id
+  }
+}
+    `) as unknown as TypedDocumentString<EditPlayMutation, EditPlayMutationVariables>;
+export const DeletePlayDocument = new TypedDocumentString(`
+    mutation DeletePlay($id: String!) {
+  deletePlay(id: $id)
+}
+    `) as unknown as TypedDocumentString<DeletePlayMutation, DeletePlayMutationVariables>;
 export const PollDocument = new TypedDocumentString(`
     query Poll($id: String!, $voterId: String) {
   poll(id: $id, voterId: $voterId) {

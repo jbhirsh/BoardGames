@@ -16,8 +16,11 @@
 //   recent-name      a name, or Clear all, in the list of remembered names
 //                    under a name box (RecentNames), which the arrow keys move
 //                    between
+//   play-line        the line under a pad's result that says it went to the
+//                    play log (#627), when its Undo or Try again goes
 
-export type FocusTarget = 'title' | 'item' | 'field' | 'own-toggle' | 'want-toggle' | 'setup' | 'recent-name';
+export type FocusTarget =
+  'title' | 'item' | 'field' | 'own-toggle' | 'want-toggle' | 'setup' | 'recent-name' | 'play-line';
 
 /** Focuses the element marked `target` inside `container`, if it has one. */
 export function focusTarget(container: ParentNode, target: FocusTarget, options?: FocusOptions): void {

@@ -97,6 +97,35 @@ async function openLoveLetter(page: Page, taps: string[]): Promise<void> {
   for (const tap of taps) await page.getByRole('button', { name: tap }).click();
 }
 
+/**
+ * The owner on a score pad (#627): a browser that was hers (useAuth's flag),
+ * the session saying so, LogPlay answered with `logged`, and the clock under
+ * the test's hand (winHeld).
+ */
+async function ownerPad(page: Page, logged: unknown): Promise<void> {
+  await page.addInitScript(() => localStorage.setItem('gameroom:owner', '1'));
+  await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
+  await stubOperation(page, 'LogPlay', () => logged);
+  await page.clock.install({ time: TIMER_START });
+}
+
+/** A route still answers while the context is offline: this cuts the play's save off as the network would. */
+async function cutOffSaves(page: Page): Promise<void> {
+  await page.route(
+    (url) => url.pathname === '/api/graphql',
+    (route) =>
+      (route.request().postDataJSON() as { operationName?: string } | null)?.operationName === 'LogPlay'
+        ? route.abort('internetdisconnected')
+        : route.fallback(),
+  );
+}
+
+/** Ana's winning token, with the clock stopped first, so the saved line can't fade before its shot. */
+async function winHeld(page: Page): Promise<void> {
+  await page.clock.pauseAt(new Date(TIMER_START.getTime() + 3_600_000));
+  await page.getByRole('button', { name: 'Set Ana to 4 tokens' }).click();
+}
+
 /** Analyze Me with Ana, Ben and Cy, saved, then the given taps. */
 async function openAnalyzeMe(page: Page, taps: string[]): Promise<void> {
   await page.goto('/score/analyze-me');
@@ -1654,6 +1683,36 @@ group('MORE', [
     open: async (page) => {
       await openLoveLetter(page, ['Set Ana to 4 tokens']);
       await expect(page.getByRole('status')).toContainText('Ana wins.');
+    },
+  },
+  {
+    // The owner's pad saving its result to her play log (#627), the line held before it fades.
+    name: 'score-play-saved',
+    open: async (page) => {
+      await ownerPad(page, { logPlay: { id: 'p' } });
+      await openLoveLetter(page, ['Set Ben to 1 token']);
+      await winHeld(page);
+      await expect(page.getByText('Saved to the log')).toBeVisible();
+    },
+  },
+  {
+    name: 'score-play-offline',
+    open: async (page) => {
+      await ownerPad(page, { logPlay: { id: 'p' } });
+      await cutOffSaves(page);
+      await openLoveLetter(page, ['Set Ben to 1 token']);
+      await page.context().setOffline(true);
+      await winHeld(page);
+      await expect(page.getByText('Saved on this phone, sends when online')).toBeVisible();
+    },
+  },
+  {
+    name: 'score-play-failed',
+    open: async (page) => {
+      await ownerPad(page, refusal(500, 'INTERNAL_SERVER_ERROR', 'Server error'));
+      await openLoveLetter(page, ['Set Ben to 1 token']);
+      await winHeld(page);
+      await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
     },
   },
   {

@@ -232,6 +232,7 @@ function Results({ players }: { players: PlayerScores[] }) {
           )),
         }))}
         totals={sheet.map((s) => s.total)}
+        scores={sheet.map((s) => s.total)}
         places={players.map((_, i) => (scored ? ordinal(placeOf.get(i)!) : '–'))}
         won={players.map((_, i) => scored && placeOf.get(i) === 1)}
         unit="VP"

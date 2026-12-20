@@ -8,6 +8,7 @@ import type { RuleLine } from '../data/scoreCalculators';
 import ScoreCards from './ScoreCards';
 import WinBanner from './WinBanner';
 import { useCelebrateOnMount } from '../hooks/useWin';
+import { useNewPlay } from '../hooks/useSaveToLog';
 import { ScoreIcon } from './ScoreIcons';
 import {
   formClass,
@@ -151,6 +152,7 @@ export default function PlayerScorePad<P extends PadPlayer>({
   onClear,
 }: Props<P>) {
   const { ask, dialog } = useConfirm();
+  const newPlay = useNewPlay();
   const storage = useStorage();
   const [initial] = useState(() => loadGame(storage, storageKey, minPlayers, maxPlayers, blank, valid));
   const [players, setPlayers] = useState<P[]>(initial.players);
@@ -197,6 +199,7 @@ export default function PlayerScorePad<P extends PadPlayer>({
   /** New game keeps the names, clears the scores and asks for the names again. */
   function startNewGame() {
     const start = () => {
+      newPlay();
       setPlayers((prev) => prev.map((p) => ({ ...p, ...blank() })));
       setActivePlayer(0);
       setShowSummary(false);
@@ -329,6 +332,8 @@ interface SheetProps {
   players: readonly PadPlayer[];
   rows: readonly SheetRow[];
   totals: readonly ReactNode[];
+  /** Each player's total as a number, for the owner's play log (#627). */
+  scores: readonly number[];
   /** Each player's place as shown ("1st"), or "–" before anyone has scored. */
   places: readonly string[];
   /** Who won, crowned and shaded: nobody before anyone has scored. */
@@ -342,9 +347,10 @@ interface SheetProps {
  * column per player, then Total and Place. The category column stays put
  * while the players scroll sideways on a phone.
  */
-export function ScoreSheet({ players, rows, totals, places, won, unit }: SheetProps) {
+export function ScoreSheet({ players, rows, totals, scores, places, won, unit }: SheetProps) {
   const win = (i: number) => (won[i] ? winClass : '');
-  const names = players.flatMap((p, i) => (won[i] ? [p.name.trim() || `Player ${i + 1}`] : []));
+  const shown = players.map((p, i) => p.name.trim() || `Player ${i + 1}`);
+  const names = shown.filter((_, i) => won[i]);
   const first = won.indexOf(true);
   const celebrate = useCelebrateOnMount(first >= 0);
   return (
@@ -355,6 +361,7 @@ export function ScoreSheet({ players, rows, totals, places, won, unit }: SheetPr
             celebrate={celebrate}
             headline={`${names.join(' and ')} ${names.length > 1 ? 'win' : 'wins'}.`}
             detail={`${totals[first]} ${unit}`}
+            result={shown.map((name, i) => ({ name, score: scores[i], won: won[i] }))}
           />
         </div>
       )}
