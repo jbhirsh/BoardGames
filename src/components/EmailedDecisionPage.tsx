@@ -142,7 +142,7 @@ function OwnersOnly({ title }: { title: string }) {
         <p className={signInStatusClass}>Sign in as the owner to see this suggestion and decide it.</p>
         <button
           type="button"
-          className={`h-11 w-full ${signInButtonClass} ${signInGhostClass}`}
+          className={`flex h-11 w-full items-center justify-center gap-3 ${signInButtonClass} ${signInGhostClass}`}
           disabled={busy !== null}
           onClick={() => void google()}
         >
@@ -151,7 +151,7 @@ function OwnersOnly({ title }: { title: string }) {
         </button>
         <button
           type="button"
-          className={`h-11 w-full ${signInButtonClass} ${signInGhostClass}`}
+          className={`flex h-11 w-full items-center justify-center gap-3 ${signInButtonClass} ${signInGhostClass}`}
           disabled={busy !== null}
           onClick={() => void passkey()}
         >
