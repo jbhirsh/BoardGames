@@ -1,0 +1,19 @@
+# The owner's play log (#627, api/_resolvers/plays.ts): a pad's result saved
+# by itself and sent from the queue (context/PlayLogContext.tsx). Owner only,
+# as JSON; the players' names go only as variables.
+
+mutation LogPlay($play: PlayInput!) {
+  logPlay(play: $play) {
+    id
+  }
+}
+
+mutation EditPlay($play: PlayEdit!) {
+  editPlay(play: $play) {
+    id
+  }
+}
+
+mutation DeletePlay($id: String!) {
+  deletePlay(id: $id)
+}

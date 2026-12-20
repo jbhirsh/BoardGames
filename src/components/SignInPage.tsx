@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useAuth } from '../context/useAuth';
+import { usePlayLog } from '../context/usePlayLog';
 import {
   addPasskey,
   signedInEmail,
@@ -13,6 +14,7 @@ import { hasPasskeyHere, rememberPasskeyHere } from '../client/passkeyHere';
 import { addPasskeyProblem, signInProblem, signOutProblem } from '../utils/signInErrors';
 import { GoogleIcon, KeyIcon } from './Icons';
 import Notice from './Notice';
+import { useConfirm } from './ConfirmSheet';
 import { SIGN_IN_INTRO, SIGN_IN_TITLE } from '../data/signIn';
 import { pageDescClass, pageHeaderClass, pageTitleClass } from './sharedClasses';
 import {
@@ -50,11 +52,14 @@ const PROBLEMS = { google: signInProblem, passkey: signInProblem, add: addPasske
  * everyone. Signed in as the owner, it offers the wishlist, a passkey on
  * this device (until the browser learns the device has one,
  * client/passkeyHere.ts; on a session over a day old, a Notice asks for
- * Google again first) and signing out. Nothing on the site links here: the owner
+ * Google again first) and signing out, which asks first while plays saved
+ * on this phone are still to send to her log (#627), as it deletes them. Nothing on the site links here: the owner
  * keeps it bookmarked.
  */
 export default function SignInPage() {
   const { admin, loaded, refresh } = useAuth();
+  const log = usePlayLog();
+  const { ask, dialog } = useConfirm();
   const [params, setParams] = useSearchParams();
   const [message, setMessage] = useState<Message>(() => {
     const code = params.get('error');
@@ -145,7 +150,22 @@ export default function SignInPage() {
       setMessage({ tone: 'added' });
       await refresh();
     });
-  const out = () => void run('out', signOut, reread);
+  // Once signed out, the phone forgets the log's queue and every pad's play, with the names in them.
+  const signOutNow = () =>
+    void run('out', signOut, async () => {
+      log.clear();
+      await reread();
+    });
+  const out = () => {
+    if (log.waiting === 0) return signOutNow();
+    ask({
+      title: 'Sign out and lose the plays not sent?',
+      body: `${log.waiting === 1 ? 'One play saved on this phone hasn’t' : `${log.waiting} plays saved on this phone haven’t`} reached your log yet. Signing out deletes ${log.waiting === 1 ? 'it' : 'them'}.`,
+      yes: 'Sign out',
+      danger: true,
+      run: signOutNow,
+    });
+  };
 
   const email = account?.asked === asked ? account.email : undefined;
   const error = message?.tone === 'error' && (
@@ -227,6 +247,7 @@ export default function SignInPage() {
 
   return (
     <>
+      {dialog}
       <title>Sign in · The Game Room</title>
       <header className={pageHeaderClass}>
         <div className="mx-auto max-w-110">

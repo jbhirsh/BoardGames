@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { cleanup, act, fireEvent, renderHook, screen, waitFor } from '@testing-library/react';
+import { cleanup, act, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react';
 import SignInPage from '../components/SignInPage';
 import { AuthContext } from '../context/authContextValue';
+import { PlayLogContext, type PlayLog } from '../context/playLogValue';
 import type { Auth } from '../hooks/useAuth';
 import { useAuth } from '../context/useAuth';
 import type { AuthOutcome } from '../client/auth';
@@ -421,5 +422,67 @@ describe('SignInPage', () => {
     cleanup();
     renderPage({ admin: true });
     expect(screen.getByRole('button', { name: 'Add a passkey on this device' })).toBeInTheDocument();
+  });
+});
+
+describe('signing out with plays not sent (#627)', () => {
+  const defaultLog: PlayLog = {
+    log: vi.fn(),
+    edit: vi.fn(),
+    remove: vi.fn(),
+    retry: vi.fn(),
+    clear: vi.fn(),
+    status: () => undefined,
+    waiting: 0,
+  };
+  /** The page with a play log whose `waiting` plays are still to send. */
+  function withQueue(waiting: number) {
+    const log = { ...defaultLog, waiting, clear: vi.fn() };
+    renderRouted(
+      <AuthContext.Provider value={{ admin: true, loaded: true, refresh: vi.fn(async () => {}) }}>
+        <PlayLogContext.Provider value={log}>
+          <SignInPage />
+        </PlayLogContext.Provider>
+      </AuthContext.Provider>,
+      ['/sign-in'],
+      '/sign-in',
+    );
+    return log;
+  }
+
+  it('asks first, says how many go, and deletes them only once signed out', async () => {
+    client.signOut.mockResolvedValue(OK);
+    const log = withQueue(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    expect(
+      await screen.findByText('2 plays saved on this phone haven’t reached your log yet. Signing out deletes them.'),
+    ).toBeInTheDocument();
+    expect(client.signOut).not.toHaveBeenCalled();
+    // Red, as it deletes them.
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Sign out' })).toHaveClass('text-danger-fg');
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(log.clear).toHaveBeenCalledTimes(1));
+    expect(client.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('signs out at once with nothing waiting, and forgets the pads’ plays', async () => {
+    client.signOut.mockResolvedValue(OK);
+    const log = withQueue(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(log.clear).toHaveBeenCalledTimes(1));
+    expect(client.signOut).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('keeps the plays when signing out fails, and says one play as one', async () => {
+    client.signOut.mockResolvedValue(failed('NETWORK'));
+    const log = withQueue(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    expect(
+      await screen.findByText('One play saved on this phone hasn’t reached your log yet. Signing out deletes it.'),
+    ).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(client.signOut).toHaveBeenCalledTimes(1));
+    expect(log.clear).not.toHaveBeenCalled();
   });
 });

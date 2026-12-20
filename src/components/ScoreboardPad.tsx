@@ -182,6 +182,7 @@ export default function ScoreboardPad({
               celebrate={celebrate}
               headline={`${winners.join(' and ')} ${winners.length > 1 ? 'tie for the win' : 'wins'}.`}
               detail={hearts ? `${totals[heartWinners[0]]} tokens` : `${showScore(totals[leaders[0]])} ${unit}`}
+              result={shown.map((name, i) => ({ name, score: totals[i], won: heartWinners.includes(i) }))}
             />
           </div>
         ) : (

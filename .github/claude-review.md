@@ -57,6 +57,9 @@ owner's own `owner_awards`, the `rate_limits` counters, the `meta` markers
 must work with the code already deployed.
 Each browser also keeps
 localStorage: the anonymous voter id (`wishlist:anonId`), which dedupes
-votes, and the remembered display name (`gameroom:name`). A renamed key or
+votes, the remembered display name (`gameroom:name`), and for the owner's
+play log (#627) the flag that this browser was hers (`gameroom:owner`), the
+plays still to send (`gameroom:plays:queue`) and each pad's play in progress
+(`gameroom:plays:current:<game>/<part>`), which signing out clears. A renamed key or
 changed shape orphans existing records or makes them unreadable, and a
 renamed voter id lets every browser vote again.

@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import HandsPad from '../components/HandsPad';
 import { EUCHRE, SPADES } from './helpers/handCards';
+import { fakeLog, savedPlayers, withPadLog } from './helpers/padLog';
 
 // components/HandsPad.tsx (#575): the Score Calculator of a game whose stored card is `hands`,
 // drawn on its own, with Euchre's and Spades' cards (the ones utils/handScore.ts is held to).
@@ -151,5 +152,60 @@ describe('Spades, a game with four seats and bags', () => {
     localStorage.setItem('gameroom:score:card:euchre', '{"names":"x"}');
     start();
     expect(screen.getAllByRole('spinbutton')).toHaveLength(8);
+  });
+});
+
+describe('the play log (#627)', () => {
+  it('saves each side with its total and the winner, once the game is over', () => {
+    const log = fakeLog();
+    render(
+      withPadLog(
+        <MemoryRouter>
+          <HandsPad slug="euchre" rules={EUCHRE} ruleLines={[]} />
+        </MemoryRouter>,
+        log,
+      ),
+    );
+    for (let i = 0; i < 5; i++) {
+      press('Team 1');
+      type('Tricks they took', '5');
+      press(/^Add hand/);
+    }
+    expect(savedPlayers(log)).toEqual([
+      [
+        { name: 'Team 1', score: 10, won: true },
+        { name: 'Team 2', score: 0, won: false },
+      ],
+    ]);
+  });
+
+  it('saves each player of a side of seats with the side’s total', () => {
+    const log = fakeLog();
+    render(
+      withPadLog(
+        <MemoryRouter>
+          <HandsPad slug="spades" rules={{ ...SPADES, target: 50 }} ruleLines={[]} />
+        </MemoryRouter>,
+        log,
+      ),
+    );
+    press('Start');
+    const seat = (n: number, bid: string, took: string) => {
+      type(`Player ${n}: bid`, bid);
+      type(`Player ${n}: tricks`, took);
+    };
+    seat(1, '3', '4');
+    seat(3, '2', '2');
+    seat(2, '4', '3');
+    seat(4, '3', '4');
+    press(/^Add hand 1/);
+    expect(savedPlayers(log)).toEqual([
+      [
+        { name: 'Player 1', score: 51, won: false },
+        { name: 'Player 3', score: 51, won: false },
+        { name: 'Player 2', score: 70, won: true },
+        { name: 'Player 4', score: 70, won: true },
+      ],
+    ]);
   });
 });

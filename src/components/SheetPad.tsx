@@ -171,6 +171,7 @@ export default function SheetPad({
               cells: sheets.map((s) => s.points[k]),
             }))}
             totals={totals}
+            scores={totals}
             places={placed.map((p) => (scored ? ordinal(p) : '–'))}
             won={placed.map((p) => scored && p === 1)}
             unit={unit}

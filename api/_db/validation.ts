@@ -176,7 +176,7 @@ export const isIsoDay = (day: string): boolean => {
 export const PLAY_NAME_MAX = 24;
 
 /** The most players one logged play holds. */
-export const PLAY_PLAYERS_MAX = 20;
+const PLAY_PLAYERS_MAX = 20;
 
 /** A logged play of a collection game (#627); its players are playPlayerRow's. */
 export const playRow = createInsertSchema(plays, {

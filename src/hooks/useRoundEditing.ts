@@ -1,5 +1,6 @@
 import { useState, type Dispatch, type SetStateAction } from 'react';
 import { unlockSound } from '../client/tableSound';
+import { useNewPlay } from './useSaveToLog';
 
 /** What a round pad asks the confirm sheet, as `useConfirm` gives it. */
 type Ask = (a: { title: string; body?: string; yes: string; run: () => void }) => void;
@@ -9,7 +10,8 @@ type Ask = (a: { title: string; body?: string; yes: string; run: () => void }) =
  * round in the form (adding it, or replacing the one being fixed), take one
  * back into the form to fix (`edit`) or to change and add again
  * (`undoRound`), Cancel and Delete (which asks first) out of fixing one,
- * and New game (which asks first when there are rounds), with the line a
+ * and New game (which asks first when there are rounds, and starts a new play
+ * for the owner's log), with the line a
  * screen reader hears about each. `editing` is the round being fixed, null
  * while none is. The pad says what its form's draft holds for a round
  * (`draftOf`), how to blank it (`emptyDraft`) and how its rounds are named.
@@ -36,6 +38,7 @@ export function useRoundEditing<Round, Draft>({
 }) {
   const [editing, setEditing] = useState<number | null>(null);
   const [said, setSaid] = useState('');
+  const newPlay = useNewPlay();
 
   const clearDraft = () => setDraft(emptyDraft());
 
@@ -80,6 +83,7 @@ export function useRoundEditing<Round, Draft>({
   /** New game keeps the names, clears the rounds and asks for the names again. */
   function newGame() {
     const start = () => {
+      newPlay();
       setRounds([]);
       setEditing(null);
       clearDraft();

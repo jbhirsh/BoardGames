@@ -95,6 +95,7 @@ function Results({ kingdom, players }: { kingdom: ReadonlySet<KingdomCard>; play
         players={players}
         rows={rows.map((r) => ({ key: r.key, label: r.label, cells: sheet.map((s) => showScore(s[r.key])) }))}
         totals={totals.map(showScore)}
+        scores={totals}
         places={placed.map((p) => (scored ? ordinal(p) : '–'))}
         won={placed.map((p) => scored && p === 1)}
         unit="VP"

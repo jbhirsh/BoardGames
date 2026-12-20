@@ -9,6 +9,7 @@ import { ScoreIcon } from './ScoreIcons';
 import ScoringRules from './ScoringRules';
 import WinBanner from './WinBanner';
 import { useJustWon } from '../hooks/useWin';
+import { useNewPlay } from '../hooks/useSaveToLog';
 import PlayersSetup from './PlayersSetup';
 import { renameSeat } from '../utils/renameSeat';
 import { finishedNewGameClass, panelClass, quietButtonClass } from './scorePadClasses';
@@ -73,6 +74,7 @@ export default function CategoryPad({
   startCount?: number;
 }) {
   const { ask, dialog } = useConfirm();
+  const newPlay = useNewPlay();
   const storage = useStorage();
   const [initial] = useState(() => loadGame(storage, game, rules, startCount));
   const [names, setNames] = useState(initial.names);
@@ -104,6 +106,7 @@ export default function CategoryPad({
 
   function newGame() {
     const start = () => {
+      newPlay();
       setWon(freshWon(rules, names.length));
       setSaved(false);
     };
@@ -181,6 +184,7 @@ export default function CategoryPad({
               celebrate={celebrate}
               headline={`${list} ${winners.length > 1 ? 'win' : 'wins'}.`}
               detail="A card from every category"
+              result={shown.map((name, i) => ({ name, score: categoriesWon(won[i]), won: winners.includes(i) }))}
             />
           </div>
         )}

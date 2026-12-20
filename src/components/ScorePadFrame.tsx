@@ -1,4 +1,5 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
+import { PadGameContext, type PadGame } from '../context/playLogValue';
 import type { Game } from '../data/types';
 import { digitNudge } from '../utils/digitNudge';
 import { useWakeLock } from '../hooks/useWakeLock';
@@ -31,6 +32,8 @@ interface Props {
   title?: string;
   /** The page's whole column, not 720px: for a page with no rows of labels and boxes (who goes first). */
   wide?: boolean;
+  /** The game the pad scores, for the owner's play log (#627): the score page's; none on another page, so nothing is logged. */
+  padGame?: PadGame;
   children: ReactNode;
 }
 
@@ -48,6 +51,7 @@ export default function ScorePadFrame({
   loading = false,
   title = 'Score Calculator',
   wide = false,
+  padGame,
   children,
 }: Props) {
   const [nudge] = useState(measureDigitNudge);
@@ -62,7 +66,7 @@ export default function ScorePadFrame({
         className={wide ? undefined : 'mx-auto max-w-180'}
         style={{ '--digit-nudge': `${nudge}px` } as CSSProperties}
       >
-        {children}
+        <PadGameContext.Provider value={padGame ?? null}>{children}</PadGameContext.Provider>
       </div>
     </>
   );

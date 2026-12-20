@@ -1,5 +1,6 @@
 import { useParams } from 'react-router';
 import { cardsOf, isNote, isPlayable, ruleLinesOf, seatsOf, teamRulesOf } from '../data/gameCards';
+import { useAuth } from '../context/useAuth';
 import { useGames } from '../context/useGames';
 import { usePadPlayers } from '../hooks/usePadPlayers';
 import {
@@ -74,6 +75,12 @@ const padName = (pad: ScorePad) =>
  * only its header waits for the game (its name and box art), grey while the
  * answer is out, and named from the pad itself if none comes. One from an
  * approved card needs the answer, which carries the cards.
+ *
+ * For the owner, a collection game's pad saves its result to her play log
+ * (#627): the page gives the frame the pad's game, which WinBanner's line
+ * reads, marked as logging once the session (asked only in a browser that
+ * was hers, main.tsx) says she's signed in and the answer has the game in
+ * the collection. Coming Soon's games aren't logged.
  */
 export default function ScoreCalculatorPage() {
   const { slug = '', part } = useParams<{ slug: string; part?: string }>();
@@ -88,6 +95,9 @@ export default function ScoreCalculatorPage() {
   const note = pad === undefined && isNote(cards?.calculator) ? cards.calculator : undefined;
   const seats = seatsOf(cards?.setup);
   const ruleLines = cards?.scoring ? ruleLinesOf(cards.scoring) : [];
+  const { admin } = useAuth();
+  const owned = games.collection.some((g) => g.slug === slug);
+  const padGame = { gameId: slug, part: part ?? '', logs: admin && owned };
   const startCount = usePadPlayers(
     slug,
     stored?.type === 'categories' ? { min: stored.minPlayers, max: stored.maxPlayers } : seats,
@@ -107,6 +117,7 @@ export default function ScoreCalculatorPage() {
       name={sub?.name ?? game?.name ?? (pad ? padName(pad) : '')}
       art={game}
       loading={!game && games.collectionStatus === 'loading'}
+      padGame={padGame}
     >
       {stored?.type === 'scoreboard' && (
         <ScoreboardPad

@@ -3,6 +3,7 @@ import { useRef } from 'react';
 import { Outlet, ScrollRestoration } from 'react-router';
 import { FilterProvider } from './context/FilterContext';
 import { GamesProvider } from './context/GamesContext';
+import { PlayLogProvider } from './context/PlayLogContext';
 import { WishlistProvider } from './context/WishlistContext';
 import { AuthProvider } from './context/AuthContext';
 import { useStickyOffset } from './hooks/useStickyOffset';
@@ -69,20 +70,24 @@ export function HomePage() {
  * mirrored to the URL so a view can be shared and Back restores it), scroll
  * restoration with smooth scrolling held off while the router moves the
  * page (InstantRouteScroll, which must come just before ScrollRestoration),
- * and Vercel Analytics, which never records an emailed link's token.
+ * and Vercel Analytics, which never records an emailed link's token. The
+ * owner's play log (PlayLogProvider, #627) is round them all, as a play saved
+ * offline goes on waiting to be sent whatever page is open.
  */
 export default function App() {
   return (
     <GamesProvider>
-      <FilterProvider>
-        <InstantRouteScroll />
-        <ScrollRestoration />
-        {/* The page's one main landmark, which takes no box of its own: each page lays itself out. */}
-        <main className="contents">
-          <Outlet />
-        </main>
-        <Analytics beforeSend={(event) => ({ ...event, url: withoutToken(event.url) })} />
-      </FilterProvider>
+      <PlayLogProvider>
+        <FilterProvider>
+          <InstantRouteScroll />
+          <ScrollRestoration />
+          {/* The page's one main landmark, which takes no box of its own: each page lays itself out. */}
+          <main className="contents">
+            <Outlet />
+          </main>
+          <Analytics beforeSend={(event) => ({ ...event, url: withoutToken(event.url) })} />
+        </FilterProvider>
+      </PlayLogProvider>
     </GamesProvider>
   );
 }

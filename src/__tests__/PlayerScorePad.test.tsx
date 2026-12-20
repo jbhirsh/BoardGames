@@ -436,6 +436,7 @@ describe('ScoreSheet', () => {
         ]}
         rows={[{ key: 'r', label: 'Row', cells: ['1', '2'] }]}
         totals={['1', '2']}
+        scores={[1, 2]}
         places={['2nd', '1st']}
         won={[false, true]}
         unit="points"
@@ -462,6 +463,7 @@ describe('ScoreSheet', () => {
         ]}
         rows={[{ key: 'r', label: 'Row', cells: ['1', '5', '5'] }]}
         totals={['1', '5', '5']}
+        scores={[1, 5, 5]}
         places={['3rd', '1st', '1st']}
         won={[false, true, true]}
         unit="points"
@@ -478,6 +480,7 @@ describe('ScoreSheet', () => {
       ]}
       rows={[{ key: 'r', label: 'Row', cells: ['1', '2'] }]}
       totals={['1', '2']}
+      scores={[1, 2]}
       places={['2nd', '1st']}
       won={won}
       unit="points"
