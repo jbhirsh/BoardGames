@@ -11,5 +11,6 @@ describe('PollVote', () => {
     const span = screen.getByRole('button').parentElement as HTMLElement;
     expect(fireEvent.contextMenu(span)).toBe(false);
     expect(screen.getByRole('tooltip')).toHaveTextContent('Ann, Bo');
+    expect(screen.getByRole('tooltip')).toHaveAttribute('data-lint-input');
   });
 });
