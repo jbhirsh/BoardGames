@@ -92,7 +92,7 @@ function LineWords({ line }: { line: HowtoLine }) {
   const { lead, block } = howtoLayout(line.text);
   return (
     <>
-      {lead !== '' && <Words text={lead} counted={line.counted} />}
+      <Words text={lead} counted={line.counted} />
       {block && <Block block={block} counted={line.counted} />}
     </>
   );
