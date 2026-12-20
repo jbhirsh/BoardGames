@@ -679,13 +679,20 @@ export default function ReviewCardsSheet({
                     onClick={() => setOpen(unfolded ? null : kind)}
                     className={`flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 px-4 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue disabled:cursor-default`}
                   >
-                    {/* The Regenerate pill sits left of the chevron: the words leave room for it. */}
-                    <span className={`min-w-0 leading-4 ${regenerates ? 'mr-30' : ''}`}>
+                    <span className="min-w-0 flex-1 leading-4">
                       <span className="block text-[16px] leading-5 text-text">{PART_NAMES[kind]}</span>
                       <StatusLine live={false} tone={status.tone} icon={status.mark ? MARKS[status.mark] : null}>
                         {status.text}
                       </StatusLine>
                     </span>
+                    {/* The Regenerate pill sits left of the chevron, and Generate at the row's end, laid over the row:
+                        an unseen copy of it here keeps the words clear of it at any text size. */}
+                    {(regenerates || (!part && !inCode)) && (
+                      <span aria-hidden="true" className={`${regenerates ? pillTightClass : pillBaseClass} invisible`}>
+                        {sparkle}
+                        {regenerates ? 'Regenerate' : generating && drafting.includes(kind) ? 'Drafting…' : 'Generate'}
+                      </span>
+                    )}
                     {(part || inCode) && <ChevronIcon open={unfolded} />}
                   </button>
                   {regenerates && (
