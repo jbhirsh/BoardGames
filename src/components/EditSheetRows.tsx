@@ -475,7 +475,7 @@ export function AwardsRow({
         {/* The row's way in for a keyboard or a screen reader: its name and state are the button, so no arrow is needed. */}
         <button
           type="button"
-          className="min-w-0 flex-1 cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-default"
+          className={`${wayInClass} disabled:cursor-default`}
           aria-haspopup="dialog"
           disabled={generating || !matched}
           onClick={(e) => {

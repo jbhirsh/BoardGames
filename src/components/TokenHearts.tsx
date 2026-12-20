@@ -5,7 +5,8 @@ function Heart({ filled }: { filled: boolean }) {
   return (
     <svg
       className={`size-5 flex-none ${filled ? 'text-vote' : 'text-text3'}`}
-      viewBox="0 0 24 24"
+      // The heart's ink runs from about y 4.7 to 22, its middle 1.35 below the box's: the view starts that far down so it sits in the middle
+      viewBox="0 1.35 24 24"
       fill={filled ? 'currentColor' : 'none'}
       stroke="currentColor"
       strokeWidth="2"
