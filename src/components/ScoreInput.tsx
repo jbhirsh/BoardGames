@@ -74,12 +74,12 @@ export default function ScoreInput({
   );
   if (!unit) return input;
   return (
-    <span className={fieldClass} style={color ? ({ '--box-color': color } as CSSProperties) : undefined}>
+    <label className={fieldClass} style={color ? ({ '--box-color': color } as CSSProperties) : undefined}>
       {input}{' '}
-      <span className="sc-unit text-text3" id={`${id}-unit`} aria-hidden="true">
+      <span className="sc-unit pointer-events-none text-text3" id={`${id}-unit`} aria-hidden="true">
         {unit}
       </span>
-    </span>
+    </label>
   );
 }
 
