@@ -32,6 +32,7 @@ import { removeGame } from './removal.js';
 import { dismissToolIdea, toolIdeas } from './toolIdeas.js';
 import * as suggestions from './suggestions.js';
 import { castVote, readVotes } from './votes.js';
+import { deletePlay, editPlay, lastPlays, listPlays, logPlay, type PlayEdit, type PlayInput } from './plays.js';
 import * as polls from './polls.js';
 import { findAwards } from './awards.js';
 import { discardGameCard, gameCardsOf, generateGameCards, saveGameCard } from './gameCards.js';
@@ -53,6 +54,7 @@ const WRITE_UP = ['write-up api error:', 50_000] as const;
 const AWARDS = ['awards api error:', 50_000] as const;
 // Two or three requests to GitHub, each ending within 8 s.
 const FILL_IN = ['fill-in api error:', 25_000] as const;
+const PLAYS = ['plays api error:', 15_000] as const;
 
 interface EmailedParent {
   item: suggestions.Suggestion;
@@ -86,6 +88,19 @@ const Query = {
     guarded(...SUGGESTIONS, async () => {
       await requireAdmin(ctx, false);
       return suggestions.pendingList(ctx.deps.suggestions);
+    }),
+
+  // The owner's alone and sent as JSON, as the names in it are her friends' (plays.ts).
+  plays: (_: unknown, args: { gameId?: Maybe<string> }, ctx: ApiContext) =>
+    guarded(...PLAYS, async () => {
+      await requireAdmin(ctx);
+      return listPlays(ctx.deps.suggestions, args.gameId);
+    }),
+
+  lastPlays: (_: unknown, __: unknown, ctx: ApiContext) =>
+    guarded(...PLAYS, async () => {
+      await requireAdmin(ctx);
+      return lastPlays(ctx.deps.suggestions);
     }),
 
   // A read, but it calls BoardGameGeek on the owner's behalf: JSON only, as
@@ -219,6 +234,24 @@ const Mutation = {
       await requireAdmin(ctx);
       await removeGame(ctx.deps.suggestions, args.id);
       return true;
+    }),
+
+  logPlay: (_: unknown, args: { play: PlayInput }, ctx: ApiContext) =>
+    guarded(...PLAYS, async () => {
+      await requireAdmin(ctx);
+      return logPlay(ctx.deps.suggestions, args.play);
+    }),
+
+  editPlay: (_: unknown, args: { play: PlayEdit }, ctx: ApiContext) =>
+    guarded(...PLAYS, async () => {
+      await requireAdmin(ctx);
+      return editPlay(ctx.deps.suggestions, args.play);
+    }),
+
+  deletePlay: (_: unknown, args: { id: string }, ctx: ApiContext) =>
+    guarded(...PLAYS, async () => {
+      await requireAdmin(ctx);
+      return deletePlay(ctx.deps.suggestions, args.id);
     }),
 
   moveGame: (_: unknown, args: MoveInput, ctx: ApiContext) =>

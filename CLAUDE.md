@@ -77,7 +77,12 @@ changing the module.
   previews). A new table keyed by a game's id (as `write_up_drafts` is), or a new kind of file
   named for one, goes into that removal too, under its conditional guard, or Remove leaves it
   behind (and `index files` refuses a file no row names); a table referencing `games` left out
-  makes every Remove of a game with a row there fail on the foreign key.
+  makes every Remove of a game with a row there fail on the foreign key. A table keyed by one of
+  those rows goes too, before it (`play_players`, by `plays`).
+- **The play log is the owner's alone** (#627, `api/_resolvers/plays.ts`): its operations all call
+  `requireAdmin`, the reads included, and none of it is in the games answer, which is the same for
+  every caller and kept by the service worker. Its names are her friends', so they travel only as
+  GraphQL variables (Sentry collects none) and no error message repeats one.
 - **A game night poll's link is its capability** (#291, `/poll/<16 hex>`): `vercel.json` sends it
   no referrer, asks search engines to skip it (`X-Robots-Tag`) and rewrites it to `poll.html`, a
   copy of `index.html`'s head that says "Game Room Poll" in a link preview (the preview reads the

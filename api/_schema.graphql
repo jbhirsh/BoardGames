@@ -75,6 +75,12 @@ type Query {
   """
   searchPollGames(query: String!): [GameMatch!]!
 
+  "Owner, as JSON: the plays logged (#627), newest first: one game's, or every game's when gameId is left out."
+  plays(gameId: String): [Play!]!
+
+  "Owner, as JSON: each game's latest logged play and how many it has, for its pop-up."
+  lastPlays: [LastPlay!]!
+
   """
   Owner, as JSON: the rulebook the game's latest fill-in run found and
   previewed, for the owner to approve; `waiting` is false when there is none.
@@ -83,6 +89,20 @@ type Query {
 }
 
 type Mutation {
+  """
+  Owner (JSON): saves a play of a collection game once by its id, which the
+  phone makes, and answers the play saved (the one saved before, for a repeated
+  send). Refused with INVALID_PLAY (no player, no winner, more than 20 players,
+  a date after today, a part the game hasn't), NO_GAME and NOT_IN_COLLECTION.
+  """
+  logPlay(play: PlayInput!): Play!
+
+  "Owner (JSON): replaces a logged play's date, part and players; NO_PLAY if it isn't in the log, and logPlay's refusals."
+  editPlay(play: PlayEdit!): Play!
+
+  "Owner (JSON): deletes a logged play; true whether or not it was still there."
+  deletePlay(id: String!): Boolean!
+
   """
   Owner (JSON): makes a poll of 1 to 40 games from the shelf, closing in 7
   days, and answers it. BAD_REQUEST for a game that isn't on the shelf.
@@ -471,6 +491,59 @@ type DraftSection {
   heading: String!
   body: String!
   unsourced: [String!]!
+}
+
+"A play of a collection game the owner logged (#627)."
+type Play {
+  "Made on the phone that logged it (a UUID)."
+  id: String!
+  gameId: String!
+  "The game inside the box that was played (a slug); empty for the game itself."
+  part: String!
+  "The day it was played, the phone's own, as YYYY-MM-DD."
+  playedOn: String!
+  "When it was first saved, in ms."
+  createdAt: Float!
+  "In the order they were logged."
+  players: [PlayPlayer!]!
+}
+
+"One player of a logged play: a total, or none when it was logged without scores."
+type PlayPlayer {
+  name: String!
+  score: Float
+  won: Boolean!
+}
+
+"A game's latest logged play and how many it has."
+type LastPlay {
+  gameId: String!
+  playedOn: String!
+  count: Int!
+}
+
+"One player of a play to log: a name of 1 to 24 characters, a total or none, and whether they won."
+input PlayPlayerInput {
+  name: String!
+  score: Float
+  won: Boolean!
+}
+
+"A play to log; part left out is the game itself."
+input PlayInput {
+  id: String!
+  gameId: String!
+  part: String
+  playedOn: String!
+  players: [PlayPlayerInput!]!
+}
+
+"A logged play's new date, part and players."
+input PlayEdit {
+  id: String!
+  part: String
+  playedOn: String!
+  players: [PlayPlayerInput!]!
 }
 
 "One part of a game's card, as the owner's sheet reads it."
