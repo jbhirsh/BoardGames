@@ -77,7 +77,7 @@ export default function PopupPager({ pager, footDots = false }: { pager: PagerCo
 }
 
 /**
- * The version dots: one dark pill over a hero's art (`plain` off), or plain dots on the page's own colour (`plain`, a pop-up's footer at every width). Every dot sits on one track that glides, so a window of dots moves with the page rather than jumping, and the chosen page's dot is one marker that slides to the next.
+ * The version dots: one dark pill over a hero's art (`plain` off), or plain dots on the page's own colour (`plain`, a pop-up's footer at every width). Every dot sits on one track that glides, so a window of dots moves with the page rather than jumping, and the chosen page's dot is one marker that slides to the next. The track is clipped across only (`overflow-x-clip`), so each dot's 44px tap area reaches above and below the 24px pill on a phone.
  */
 export function VersionDots({
   pager,
@@ -96,7 +96,7 @@ export function VersionDots({
     <div
       role="group"
       aria-label="Versions"
-      className={`${plain ? 'relative mx-auto mb-1 h-6' : 'absolute bottom-1.5 left-1/2 h-6 -translate-x-1/2 border border-white/30 bg-black/55 backdrop-blur-[6px]'} overflow-hidden rounded-full ${className}`}
+      className={`${plain ? 'relative mx-auto mb-1 h-6' : 'absolute bottom-1.5 left-1/2 h-6 -translate-x-1/2 border border-white/30 bg-black/55 backdrop-blur-[6px]'} overflow-x-clip rounded-full ${className}`}
       style={{ ...(plain ? {} : HEADER_PILLS), width: shown * 44 + (plain ? 0 : 2) }}
     >
       <div
@@ -111,7 +111,7 @@ export function VersionDots({
             aria-current={i === at ? 'true' : undefined}
             tabIndex={i >= first && i < first + shown ? undefined : -1}
             onClick={() => go(i)}
-            className={`group/dot grid h-full w-11 shrink-0 cursor-pointer place-items-center focus-visible:outline-2 focus-visible:-outline-offset-2 ${plain ? 'focus-visible:outline-blue' : 'focus-visible:outline-white'}`}
+            className={`${tapTargetClass} group/dot grid h-full w-11 shrink-0 cursor-pointer place-items-center focus-visible:outline-2 focus-visible:-outline-offset-2 ${plain ? 'focus-visible:outline-blue' : 'focus-visible:outline-white'}`}
           >
             <span className={`size-2 rounded-full ${plain ? 'bg-text3/60' : 'bg-white/60'}`} />
           </button>
