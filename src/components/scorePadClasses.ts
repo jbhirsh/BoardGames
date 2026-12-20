@@ -71,16 +71,17 @@ export const numberInputClass = `${inputClass} ${numberClass} px-2.5`;
  * score's input sized to its text, a space and the unit: "7 coins" is one
  * line in the boxes' 16px, the unit muted, centred in the box as a group
  * and on the score's baseline. The input reaches across the whole box
- * (padding it gives back as negative margin, clipped by the box), so a
- * tap anywhere in the box lands in it; nothing else in the box takes
- * taps. 5.5em fits "99 coins" and "107 VP" with about 8px to spare a side
+ * (padding it gives back as negative margin, clipped by the box), and the
+ * box is its label, so a tap anywhere in the box, its 2px border included,
+ * lands in it (the unit lets taps through to the input under it): the
+ * box's whole 44px is the tap area. 5.5em fits "99 coins" and "107 VP" with about 8px to spare a side
  * in the widest fallback font. Where the browser can't size the input to
  * its text, it is one ch per character (--chars; tabular digits are a ch
  * each).
  */
-export const fieldClass = `sc-field pointer-events-none block w-[5.5em] overflow-hidden text-center text-[16px] leading-[normal] whitespace-nowrap ${boxFrameClass} focus-within:border-blue focus-within:shadow-[0_0_0_3px_var(--color-blue-bg2)]`;
+export const fieldClass = `sc-field block w-[5.5em] overflow-hidden text-center text-[16px] leading-[normal] whitespace-nowrap ${boxFrameClass} focus-within:border-blue focus-within:shadow-[0_0_0_3px_var(--color-blue-bg2)]`;
 /** The input inside a field (fieldClass). */
-export const fieldInputClass = `${numberClass} ${boxTextClass} pointer-events-auto -mx-(--reach) min-h-10 w-[calc(var(--chars,1)*1ch+2*var(--reach))] px-(--reach) tabular-nums [--reach:6em] [transition:border-color_0.15s,box-shadow_0.15s] supports-[field-sizing:content]:field-sizing-content supports-[field-sizing:content]:w-auto`;
+export const fieldInputClass = `${numberClass} ${boxTextClass} -mx-(--reach) min-h-10 w-[calc(var(--chars,1)*1ch+2*var(--reach))] px-(--reach) tabular-nums [--reach:6em] [transition:border-color_0.15s,box-shadow_0.15s] supports-[field-sizing:content]:field-sizing-content supports-[field-sizing:content]:w-auto`;
 
 /** The player's total under their boxes. */
 export const totalClass =
