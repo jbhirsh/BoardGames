@@ -77,3 +77,45 @@ export function vercelStore(token: string | undefined, request: typeof fetch = f
     },
   };
 }
+
+/**
+ * The most bytes one run may read from the store. The free plan's transfer
+ * is 10 GB a month, and the Dec 19 pause came from runs that read every
+ * file; a run past this stops before reading more, naming the cap.
+ */
+const MAX_READ_BYTES = 250_000_000;
+
+/** `store`, refusing a read that would take a run past `limit` bytes in all. */
+export function limitedReads(store: BlobStore, limit = MAX_READ_BYTES): BlobStore {
+  let read = 0;
+  return {
+    ...store,
+    async read(file) {
+      if (read + file.size > limit)
+        throw new Error(
+          `${file.path}: reading it would take this run past ${Math.round(limit / 1e6)} MB of downloads from the store (${Math.round(read / 1e6)} MB so far); the free plan's transfer is 10 GB a month; index fewer games at a time with --game`,
+        );
+      const bytes = await store.read(file);
+      read += bytes.length;
+      return bytes;
+    },
+  };
+}
+
+/** `store`, reading each file once however many times it is asked for (the same path, size and time). */
+export function cachedReads(store: BlobStore): BlobStore {
+  const kept = new Map<string, Promise<Uint8Array>>();
+  return {
+    ...store,
+    read(file) {
+      const id = `${file.path}|${file.size}|${file.uploadedAt}`;
+      let bytes = kept.get(id);
+      if (bytes === undefined) {
+        bytes = store.read(file);
+        kept.set(id, bytes);
+        bytes.catch(() => kept.delete(id));
+      }
+      return bytes;
+    },
+  };
+}

@@ -277,6 +277,51 @@ describe('indexFiles for one game', () => {
   });
 });
 
+describe('a run with nothing new', () => {
+  /** A store that counts the bytes it is asked to read. */
+  const counting = () => {
+    const reads: string[] = [];
+    const counted = { ...store, read: (f: Parameters<typeof store.read>[0]) => (reads.push(f.path), store.read(f)) };
+    return { reads, counted };
+  };
+
+  it('reads no file the database already records, and still checks the others against its text', async () => {
+    await indexFiles(deps());
+    const { reads, counted } = counting();
+
+    expect(await indexFiles(deps({ store: counted }))).toEqual({ rulebooks: 0, art: 0 });
+    expect(reads).toEqual([]);
+    expect(lines).toContain(`${KEYS.length} rulebook(s) unchanged since they were indexed; not read.`);
+  });
+
+  it('reads a rulebook whose size in the store is not the one recorded, and one with no hash', async () => {
+    await indexFiles(deps());
+    store.files.set('rules/azul.pdf', { bytes: bytes('a longer pdf of azul'), uploadedAt: 99 });
+    await db.db.update(rulebooks).set({ hash: null }).where(eq(rulebooks.key, 'catan'));
+    const { reads, counted } = counting();
+
+    expect((await indexFiles(deps({ store: counted }))).rulebooks).toBe(2);
+    expect(reads.sort()).toEqual(['rules/azul.pdf', 'rules/catan.pdf']);
+  });
+
+  it('reads a picture whose game records another path, and a game never given an edge colour', async () => {
+    await indexFiles(deps());
+    await db.db.update(games).set({ artEdge: null }).where(eq(games.id, 'azul'));
+    const { reads, counted } = counting();
+
+    expect((await indexFiles(deps({ store: counted }))).art).toBe(1);
+    expect(reads).toEqual([artPath('azul', contentHash(bytes('art of azul')))]);
+  });
+
+  it('always reads the rulebooks of the game it is asked for', async () => {
+    await indexFiles(deps());
+    const { reads, counted } = counting();
+
+    await indexFiles(deps({ store: counted }), { game: 'azul' });
+    expect(reads).toEqual(['rules/azul.pdf']);
+  });
+});
+
 describe('run', () => {
   it('refuses a name before it opens anything or reads the store', async () => {
     await expect(run({ BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_abc_def' }, ['staging'])).rejects.toThrow(
@@ -293,9 +338,10 @@ describe('run', () => {
       await expect(run({}, args)).rejects.toThrow('--game needs a game id: lowercase letters, digits and dashes');
     }
     await expect(run({}, ['preview', '--all'])).rejects.toThrow('unknown argument "--all"');
-    await expect(run({}, ['preview', 'production'])).rejects.toThrow('unknown argument "production"');
-    expect(parseArgs(['production', '--game', 'sprawl'])).toEqual({ name: 'production', game: 'sprawl' });
-    expect(parseArgs(['--game', 'sprawl'])).toEqual({ game: 'sprawl' });
+    await expect(run({}, ['preview', 'preview'])).rejects.toThrow('unknown argument "preview"');
+    expect(parseArgs(['production', '--game', 'sprawl'])).toEqual({ names: ['production'], game: 'sprawl' });
+    expect(parseArgs(['preview', 'production'])).toEqual({ names: ['preview', 'production'] });
+    expect(parseArgs(['--game', 'sprawl'])).toEqual({ names: [], game: 'sprawl' });
   });
 
   it('indexes the development database named by DEV_DB_PATH, through the store the token belongs to', async () => {

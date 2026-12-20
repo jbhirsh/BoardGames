@@ -190,8 +190,13 @@ and hash, and each rulebook's extracted text (`rulebook_text`, never in the game
 
 To add or change a file, see "Adding or replacing a rulebook or box art" below.
 
-`index files` (`index-files.yml`, started by hand for `preview` or `production`) reads the store,
-checks every file (a rulebook with no PDF or a PDF under `rules/` with no rulebook, a picture no
+`index files` (`npm run index-files -- preview production`, started by hand; naming both reads each
+file once for both) lists the store and reads only what the database doesn't already record (a
+rulebook whose size is the recorded one, and a picture at the path its game records, are left
+alone, so a run with nothing new downloads nothing), up to 250 MB of reads a run. Every read from
+the store counts against the free plan's 10 GB of transfer a month (it was paused on Dec 19 after
+runs that read every file); `--game <id>` reads that game's rulebooks and is how to index in
+smaller steps. It checks every file (a rulebook with no PDF or a PDF under `rules/` with no rulebook, a picture no
 game owns, and the text quality: pages
 marked in order, real words, no OCR noise, no two books sharing most of their text), and only then
 writes each rulebook's size, hash and text and each game's art. A run that finds a problem writes
@@ -221,12 +226,11 @@ TURSO_TOKEN=...                             # its write token
 ```
 
 ```sh
-npm run upload-files -- --rules ./rules --art ./art    # to Blob; stops, writing nothing, if a rulebook differs
+npm run upload-files -- --rules ./rules --art ./art --db production  # to Blob; compares with the database's hashes, never downloads; stops, writing nothing, if a rulebook differs
 npm run index-files -- preview                          # records sizes, hashes, text, art; checks the database records "preview"
 ```
 
-or start the **Index files** Action (Actions, Index files, Run workflow, `preview` or
-`production`), which reads the secrets instead of `.env.local`. `npm run box-art -- preview
+`npm run box-art -- preview
 <game id>` cuts a cover from BoardGameGeek into `./box-art` to upload. Run `index files` again
 for each environment after any upload; it is safe to run again, and a run that finds a problem
 writes nothing.

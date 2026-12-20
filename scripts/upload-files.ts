@@ -4,7 +4,12 @@
 // until every file has been checked, and it never overwrites a file with
 // different bytes by accident:
 //
-//   - a rulebook already at its path with the same bytes is left alone; with
+//   - a rulebook already at its path with the same bytes is left alone (the
+//     store's file is never downloaded to find out: a different size is a
+//     different file, and the same size is compared with the hash the
+//     database records for it, `--db preview|production`; only a rulebook
+//     the database has no hash for is downloaded, as every read counts
+//     against the store's 10 GB monthly transfer); with
 //     different bytes the whole run is refused, naming each, unless
 //     `--replace` says the change is meant (a PDF given a text layer, a
 //     corrected edition). Saved copies on visitors' devices follow the new
@@ -20,7 +25,10 @@
 // straight after, and only for a file you mean to change. A new picture is
 // never this: its path is new.
 //
-//   BLOB_READ_WRITE_TOKEN=... node scripts/upload-files.ts --rules <folder> --art <folder> [--replace]
+//   BLOB_READ_WRITE_TOKEN=... node scripts/upload-files.ts --rules <folder> --art <folder> [--replace] [--db preview|production]
+//
+// Past STORE_LIMIT_BYTES in the store (the free plan holds 1 GB) a run that
+// would add files is refused, as is one whose files would take it past.
 //
 // The art folder holds `<game id>.webp` files, and may hold a `wishlist/`
 // folder of the same (where the repository kept the wishlist's, so a game
@@ -45,8 +53,15 @@ import {
   parseArtPath,
   parseRulebookPath,
   rulebookPath,
+  storedRulebookPath,
 } from '../api/_lib/blobFiles.ts';
-import { vercelStore, type BlobStore } from './blob-store.ts';
+import { open } from '../api/_db/connection.ts';
+import { rulebooks } from '../api/_db/schema.ts';
+import { vercelStore, type BlobFile, type BlobStore } from './blob-store.ts';
+import { databaseFor } from './db.ts';
+
+/** What a run may leave in the store: the free plan's 1 GB, less some room. */
+export const STORE_LIMIT_BYTES = 900_000_000;
 
 /** How long a rulebook may be kept by browsers and the edge: short, as it can be replaced at its path. */
 const RULEBOOK_MAX_AGE = 300;
@@ -62,6 +77,10 @@ export interface UploadOptions {
   artDir?: string;
   /** Overwrite a rulebook whose bytes differ from the store's. */
   replace?: boolean;
+  /** The size and hash a database records for each rulebook, by path: what stands in for downloading the store's copy. */
+  recorded?: ReadonlyMap<string, { size: number; hash: string }>;
+  /** The environment `recorded` came from, named in the log. */
+  db?: string;
   log?: (line: string) => void;
 }
 
@@ -88,6 +107,23 @@ async function filesIn(dir: string | undefined, ext: string): Promise<string[]> 
 /** The bytes in a file, as the Uint8Array the store takes. */
 const bytesOf = async (path: string): Promise<Uint8Array> => new Uint8Array(await readFile(path));
 
+/**
+ * Whether the store's file is these bytes, without downloading it where it
+ * can be told otherwise: a different size is a different file; the same size
+ * is checked against the hash the database records, and only a file with none
+ * recorded is read.
+ */
+async function sameAsStored(
+  store: BlobStore,
+  there: BlobFile,
+  bytes: Uint8Array,
+  recorded: { size: number; hash: string } | undefined,
+): Promise<boolean> {
+  if (there.size !== bytes.length) return false;
+  if (recorded && recorded.size === there.size) return recorded.hash === contentHash(bytes);
+  return contentHash(await store.read(there)) === contentHash(bytes);
+}
+
 /** Uploads what the folders hold that the store lacks; returns the paths it wrote. */
 export async function uploadFiles(store: BlobStore, options: UploadOptions): Promise<string[]> {
   const log = options.log ?? (() => {});
@@ -102,7 +138,7 @@ export async function uploadFiles(store: BlobStore, options: UploadOptions): Pro
       throw new Error(`${file} isn't named for a rulebook: <key>.pdf, letters, digits, dots and dashes`);
     const bytes = await bytesOf(join(options.rulesDir!, file));
     const there = stored.get(path);
-    if (there && contentHash(await store.read(there)) === contentHash(bytes)) {
+    if (there && (await sameAsStored(store, there, bytes, options.recorded?.get(path)))) {
       log(`${path}: already there`);
     } else if (there && !options.replace) {
       refused.push(`${path}: the store holds a different file; pass --replace to change it on purpose`);
@@ -140,6 +176,13 @@ export async function uploadFiles(store: BlobStore, options: UploadOptions): Pro
     }
   }
 
+  const [siteHave] = await Promise.all([store.list('site/rules/')]);
+  const held = [...rulesHave, ...artHave, ...siteHave].reduce((sum, f) => sum + f.size, 0);
+  const added = planned.reduce((sum, p) => sum + p.bytes.length - (stored.get(p.path)?.size ?? 0), 0);
+  if (added > 0 && held + added > STORE_LIMIT_BYTES)
+    refused.push(
+      `the store holds ${Math.round(held / 1e6)} MB and this adds ${Math.round(added / 1e6)} MB, past ${Math.round(STORE_LIMIT_BYTES / 1e6)} MB (the free plan holds 1 GB): shrink the PDFs or delete files first`,
+    );
   if (planned.some((p) => p.replace)) log(REPLACE_WARNING);
   if (refused.length > 0) throw new Error(`nothing was uploaded:\n${refused.map((r) => `  ${r}`).join('\n')}`);
   for (const { path, bytes, contentType, maxAge, replace } of planned) {
@@ -155,21 +198,46 @@ export function parseArgs(argv: string[]): UploadOptions {
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--replace') options.replace = true;
-    else if (arg === '--rules' || arg === '--art') {
+    else if (arg === '--db') {
+      const name = argv[++i];
+      if (name !== 'preview' && name !== 'production') throw new Error('--db needs preview or production');
+      options.db = name;
+    } else if (arg === '--rules' || arg === '--art') {
       const dir = argv[++i];
       if (dir === undefined || dir.startsWith('--')) throw new Error(`${arg} needs a folder`);
       if (arg === '--rules') options.rulesDir = resolve(dir);
       else options.artDir = resolve(dir);
-    } else throw new Error(`unknown argument "${arg}" (supported: --rules <folder>, --art <folder>, --replace)`);
+    } else
+      throw new Error(
+        `unknown argument "${arg}" (supported: --rules <folder>, --art <folder>, --replace, --db preview|production)`,
+      );
   }
   if (options.rulesDir === undefined && options.artDir === undefined)
     throw new Error('name a folder: --rules <folder> and/or --art <folder>');
   return options;
 }
 
+/** What a database records of each rulebook it has a hash for, by the path the store holds it at. */
+export async function recordedRulebooks(env: NodeJS.ProcessEnv, name: string) {
+  const { conn } = databaseFor(env, name);
+  const { db, client } = open(conn);
+  try {
+    const rows = await db.select().from(rulebooks);
+    return new Map(
+      rows.flatMap((r) =>
+        r.size != null && r.hash != null ? [[storedRulebookPath(r), { size: r.size, hash: r.hash }] as const] : [],
+      ),
+    );
+  } finally {
+    client.close();
+  }
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const options = parseArgs(process.argv.slice(2));
   const written = await uploadFiles(vercelStore(process.env.BLOB_READ_WRITE_TOKEN), {
-    ...parseArgs(process.argv.slice(2)),
+    ...options,
+    recorded: options.db ? await recordedRulebooks(process.env, options.db) : undefined,
     log: console.log,
   });
   console.log(`${written.length} file(s) written.`);
