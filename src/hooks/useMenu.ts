@@ -5,7 +5,9 @@ import { useEffect, useId, useRef, useState } from 'react';
  * picker's Sort and Deal 10): open or shut, Escape or a press outside
  * closes it, and focus goes back to the button when a choice shuts it.
  * Put `wrap` on the element holding both the button and the menu, `button`
- * on the button and `id` on the menu.
+ * on the button and `id` on the menu. A dialog opened over the menu (a
+ * confirm sheet from inside it, which a portal puts outside `wrap`) is the
+ * menu's own: a press or Escape there leaves the menu open.
  */
 export function useMenu() {
   const [open, setOpen] = useState(false);
@@ -20,7 +22,12 @@ export function useMenu() {
   }, [open]);
   useEffect(() => {
     if (!open) return;
+    const over = (target: EventTarget | null) => {
+      const dialog = target instanceof Element ? target.closest('[role="dialog"]') : null;
+      return dialog !== null && !dialog.contains(wrap.current);
+    };
     const outside = (e: PointerEvent) => {
+      if (over(e.target)) return;
       if (!wrap.current!.contains(e.target as Node)) {
         // Pressing elsewhere leaves focus where it went.
         wasOpen.current = false;
@@ -28,7 +35,7 @@ export function useMenu() {
       }
     };
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape' && !over(e.target)) setOpen(false);
     };
     document.addEventListener('pointerdown', outside);
     document.addEventListener('keydown', key);

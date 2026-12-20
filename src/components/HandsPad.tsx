@@ -147,6 +147,7 @@ export default function HandsPad({
           names={names}
           onRename={(i, name) => setNames(renameSeat(i, name))}
           onStart={() => setStarted(true)}
+          remember
           lines={ruleLines}
           slug={slug}
         />

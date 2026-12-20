@@ -161,3 +161,19 @@ export const winClass = 'sc-win bg-win/10';
 export const sheetSubClass = 'block text-[12px] text-text3';
 /** How a tie was broken, under the sheet. */
 export const tieNoteClass = 'mt-3 text-[14px] text-text';
+
+/** The list of remembered names under a name box (#626): the app's dropdown panel, as wide as the box but never narrower than 224px, so a long name in a half-width box (Who goes first's menu) keeps its ×. It grows toward the middle: from the left column's left edge, or the right column's right edge (each seat is a `group/seat` in PlayerNames' two-column grid). */
+export const recentListClass =
+  'absolute top-full z-10 mt-1 flex max-h-80 w-full min-w-56 flex-col overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface p-1 shadow-(--shadow-md) group-odd/seat:left-0 group-even/seat:right-0';
+/** One remembered name's row: the name to pick, and its × to forget it. A long name wraps. */
+export const recentRowClass = 'flex min-h-11 w-full items-center gap-2 rounded-lg';
+/** A remembered name, the row's pick: its text is its whole name, which wraps rather than cutting off. */
+export const recentNameClass =
+  'min-h-11 min-w-0 flex-1 cursor-pointer rounded-lg py-2 pl-2.5 text-left text-[16px] wrap-anywhere text-text focus-visible:outline-2 focus-visible:outline-blue can-hover:hover:bg-bg2';
+/** The small round × that forgets a name, with a 44px tap area. */
+export const recentForgetClass = `mr-2 grid size-6 shrink-0 cursor-pointer place-items-center rounded-full bg-bg2 text-text2 focus-visible:outline-2 focus-visible:outline-blue can-hover:hover:bg-bg3 can-hover:hover:text-text ${tapTargetClass}`;
+/** The list's foot: a divider over Clear all. */
+export const recentFootClass = 'mt-1 border-t border-border pt-1';
+/** Clear all, in danger text. */
+export const recentClearClass =
+  'flex min-h-11 w-full cursor-pointer items-center rounded-lg px-2.5 text-[16px] text-danger-fg focus-visible:outline-2 focus-visible:outline-blue can-hover:hover:bg-bg2';

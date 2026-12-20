@@ -59,6 +59,14 @@ describe('the wheel drawn at rest', () => {
     });
   });
 
+  it('says the pick landed once the wheel stops on it', () => {
+    const onPicked = vi.fn();
+    render(<WheelPanel players={4} teams={0} sound={false} random={() => 0} onPicked={onPicked} />);
+    expect(onPicked).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Spin' }));
+    expect(onPicked).toHaveBeenCalledOnce();
+  });
+
   it('draws the pointer at the top and the hub in the middle', () => {
     const { container } = render(<WheelPanel players={4} teams={0} sound random={() => 0} />);
     const pointer = Array.from(container.querySelectorAll('path')).at(-1)!;

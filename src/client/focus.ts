@@ -13,8 +13,11 @@
 //   want-toggle
 //   setup            the rules page's Setup button, which takes focus when the
 //                    setup card closes or swaps its list for the count picker
+//   recent-name      a name, or Clear all, in the list of remembered names
+//                    under a name box (RecentNames), which the arrow keys move
+//                    between
 
-export type FocusTarget = 'title' | 'item' | 'field' | 'own-toggle' | 'want-toggle' | 'setup';
+export type FocusTarget = 'title' | 'item' | 'field' | 'own-toggle' | 'want-toggle' | 'setup' | 'recent-name';
 
 /** Focuses the element marked `target` inside `container`, if it has one. */
 export function focusTarget(container: ParentNode, target: FocusTarget, options?: FocusOptions): void {

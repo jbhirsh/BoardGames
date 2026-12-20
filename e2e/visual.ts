@@ -40,6 +40,11 @@ async function saveCount(page: Page, key: string, players: number): Promise<void
   );
 }
 
+/** The names this phone remembers (#626), saved before the page opens. */
+async function saveNames(page: Page, names: string[]): Promise<void> {
+  await page.addInitScript((list) => localStorage.setItem('gameroom:player-names', JSON.stringify(list)), names);
+}
+
 /** Dominion's setup card, then its Choose cards pop-up with ten cards picked: the base game's, or on Intrigue's page both sets' (long descriptions, the way it opens, or short). */
 async function openKingdom(page: Page, { short = false, intrigue = false } = {}): Promise<void> {
   await page.goto(intrigue ? '/rules/dominion/intrigue?p=3' : '/rules/dominion?p=3');
@@ -266,6 +271,17 @@ group('CORE', [
       await page.goto('/score/7-wonders');
       await page.getByRole('button', { name: 'Start' }).click();
       await expect(page.getByRole('list', { name: 'Players' })).toBeVisible();
+    },
+  },
+  {
+    // The names this phone remembers (#626), in a list under the box tapped: a long name wraps.
+    name: 'score-7-wonders-remembered-names',
+    open: async (page) => {
+      await saveNames(page, ['Priya', 'Leo', 'Maya', 'Ben', 'Maximiliana Okonkwo-Reed']);
+      await page.goto('/score/7-wonders');
+      await page.getByRole('combobox', { name: 'Player 1 name' }).fill('Sam');
+      await page.getByRole('combobox', { name: 'Player 2 name' }).click();
+      await expect(page.getByRole('group', { name: 'Recent players' })).toBeVisible();
     },
   },
   {
@@ -653,6 +669,18 @@ group('TOOLS', [
       await pickerWay(page);
       await page.getByRole('button', { name: /players.*Change/ }).click();
       await expect(page.getByRole('button', { name: 'Add player' })).toBeVisible();
+    },
+  },
+  {
+    // The names this phone remembers (#626), under a half-width box in the players menu: the list keeps its 224px, so a long name's × stays on screen.
+    name: 'picker-players-remembered-names',
+    open: async (page) => {
+      await saveNames(page, ['Priya', 'Leo', 'Maya', 'Ben', 'Maximiliana Okonkwo-Reed']);
+      await pickerWay(page, undefined, '/first');
+      await page.getByRole('button', { name: /players.*Change/ }).click();
+      await page.getByRole('combobox', { name: 'Player 1 name' }).fill('Sam');
+      await page.getByRole('combobox', { name: 'Player 2 name' }).click();
+      await expect(page.getByRole('group', { name: 'Recent players' })).toBeVisible();
     },
   },
   { name: 'picker-potato', open: (page) => pickerWay(page, 'Hot potato') },

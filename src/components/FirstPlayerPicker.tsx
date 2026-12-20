@@ -10,6 +10,8 @@ import FingersPanel from './firstPlayer/FingersPanel';
 import PotatoPanel from './firstPlayer/PotatoPanel';
 import WheelPanel from './firstPlayer/WheelPanel';
 import PlayerNames from './PlayerNames';
+import { useRememberedNames } from '../hooks/useRememberedNames';
+import { namesToRemember } from '../utils/playerNames';
 import Stepper from './Stepper';
 import { CheckIcon, PeopleIcon, PersonIcon } from './TimerIcons';
 import { menuRowClass } from './timerClasses';
@@ -128,7 +130,27 @@ export default function FirstPlayerPicker({
   // In a team game the panels pick among the teams: a seat is a team, named as the team is.
   const seats = team ? teams : players;
   const seatNames = team ? Array.from({ length: teams }, (_, t) => teamName(teamNames, t)) : names;
-  const props = { players: seats, teams: teamCount, sound: true, random, timerHref, names: seatNames, teamNames };
+  const remembered = useRememberedNames();
+  // A pick remembers the players' names (#626); a team game's are the teams', which aren't people.
+  const onPicked = team
+    ? undefined
+    : () =>
+        remembered.remember(
+          namesToRemember(
+            Array.from({ length: players }, (_, i) => names[i] ?? ''),
+            (i) => playerName([], i),
+          ),
+        );
+  const props = {
+    players: seats,
+    teams: teamCount,
+    sound: true,
+    random,
+    timerHref,
+    names: seatNames,
+    teamNames,
+    onPicked,
+  };
   const key = `${shownWay}-${seats}-${teamCount}-${round}`;
   return (
     <>
@@ -242,6 +264,7 @@ export default function FirstPlayerPicker({
                       : undefined
                   }
                   onAdd={players < MAX_PLAYERS ? () => set({ players: clampPlayers(players + 1) }) : undefined}
+                  remembered={remembered}
                 />
               )}
             </>

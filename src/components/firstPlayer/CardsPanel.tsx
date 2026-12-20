@@ -12,7 +12,7 @@ import { playerName, type PanelProps } from './panelTypes';
  * ends the round. The first card is dealt before anyone taps, so the order
  * of picking can't change who is first.
  */
-export default function CardsPanel({ players, sound, random, timerHref, names }: PanelProps) {
+export default function CardsPanel({ players, sound, random, timerHref, names, onPicked }: PanelProps) {
   const [first, setFirst] = useState(() => dealCards(players, random));
   const [flips, setFlips] = useState<number[]>([]);
   const found = flips.includes(first);
@@ -30,6 +30,7 @@ export default function CardsPanel({ players, sound, random, timerHref, names }:
       else playPop();
     }
     setFlips([...flips, card]);
+    if (card === first) onPicked?.();
   }
 
   const words = found

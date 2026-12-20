@@ -16,11 +16,15 @@
 //     in its address, so every span, log, event and breadcrumb also goes
 //     through filterTokens, and span headers are cut to the exact names
 //     listed (dataCollection's list matches by substring).
+//   - A click's or an input's breadcrumb keeps the tapped element's labels
+//     out (withoutNamedAttributes), as a pad's labels can name its players
+//     (#626); replay already masks text, inputs and aria-labels.
 import * as Sentry from '@sentry/react';
 import type { ErrorEvent, Log, Span } from '@sentry/react';
 import { endStartupTrace, startupPath } from './client/graphql';
 import { routeName } from './routes';
 import { withoutToken, filterTokens } from './utils/emailedLinks';
+import { withoutNamedAttributes } from './utils/breadcrumbNames';
 
 export { captureException } from '@sentry/react';
 
@@ -250,6 +254,10 @@ Sentry.init({
     for (const key of ['from', 'to', 'url']) {
       const value = data?.[key];
       if (data && typeof value === 'string') data[key] = withoutToken(value);
+    }
+    // A tapped element's labels can name a player (#626): a click's or an input's message keeps the bare attribute.
+    if (breadcrumb.category?.startsWith('ui.') && typeof breadcrumb.message === 'string') {
+      breadcrumb.message = withoutNamedAttributes(breadcrumb.message);
     }
     return breadcrumb;
   },

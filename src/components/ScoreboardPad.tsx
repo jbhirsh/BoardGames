@@ -145,6 +145,7 @@ export default function ScoreboardPad({
           onAdd={addPlayer}
           onRemove={removePlayer}
           onStart={() => setStarted(true)}
+          remember
           lines={ruleLines}
           slug={slug}
         />

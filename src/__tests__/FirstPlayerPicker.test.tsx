@@ -209,6 +209,51 @@ describe('the wheel', () => {
     expect(screen.getByLabelText('Player 3 name')).toHaveValue('Maya');
   });
 
+  it('remembers the players typed when the pick lands, and offers them under a box (#626)', () => {
+    render(<FirstPlayerPicker random={rolls(0.6, 0)} />);
+    press(/players\. Change/);
+    fireEvent.change(screen.getByLabelText('Player 3 name'), { target: { value: 'Maya' } });
+    expect(localStorage.getItem('gameroom:player-names')).toBeNull();
+    press('Spin');
+    expect(JSON.parse(localStorage.getItem('gameroom:player-names')!)).toEqual(['Maya']);
+    fireEvent.change(screen.getByLabelText('Player 3 name'), { target: { value: '' } });
+    fireEvent.focus(screen.getByLabelText('Player 1 name'));
+    expect(
+      within(screen.getByRole('group', { name: 'Recent players' })).getByRole('button', { name: 'Maya' }),
+    ).toBeInTheDocument();
+  });
+
+  it('clears the names from inside the players menu, which stays open, and Escape closes only the list', () => {
+    localStorage.setItem('gameroom:player-names', JSON.stringify(['Maya', 'Leo']));
+    render(<FirstPlayerPicker random={rolls(0.6, 0)} />);
+    press(/players\. Change/);
+    const box = screen.getByLabelText('Player 1 name');
+    fireEvent.focus(box);
+    fireEvent.keyDown(box, { key: 'Escape' });
+    expect(screen.queryByRole('group', { name: 'Recent players' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Player 1 name')).toBeInTheDocument();
+    fireEvent.click(box);
+    const list = screen.getByRole('group', { name: 'Recent players' });
+    fireEvent.pointerDown(within(list).getByRole('button', { name: 'Clear all' }));
+    fireEvent.click(within(list).getByRole('button', { name: 'Clear all' }));
+    const sheet = screen.getByRole('dialog', { name: 'Clear all names?' });
+    const yes = within(sheet).getByRole('button', { name: 'Clear all' });
+    fireEvent.pointerDown(yes);
+    fireEvent.click(yes);
+    expect(localStorage.getItem('gameroom:player-names')).toBeNull();
+    // The menu is still open.
+    expect(screen.getByLabelText('Player 1 name')).toBeInTheDocument();
+  });
+
+  it("doesn't remember a team game's names", () => {
+    render(<FirstPlayerPicker random={rolls(0, 0)} />);
+    choose(/Who: Individual/, 'Team');
+    press(/2 teams\. Change/);
+    fireEvent.change(screen.getByLabelText('Team A name'), { target: { value: 'Owls' } });
+    press('Spin');
+    expect(localStorage.getItem('gameroom:player-names')).toBeNull();
+  });
+
   it('names a team, with its colour, beside the winner', () => {
     render(<FirstPlayerPicker random={rolls(0, 0)} />);
     choose(/Who: Individual/, 'Team');

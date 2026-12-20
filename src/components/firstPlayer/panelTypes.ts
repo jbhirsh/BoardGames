@@ -17,6 +17,8 @@ export interface PanelProps {
   names?: readonly string[];
   /** The teams' names, by team; a blank or missing one reads "Team A". */
   teamNames?: readonly string[];
+  /** Called once each round, as the pick lands (the players' names are remembered then, #626). */
+  onPicked?: () => void;
 }
 
 /** A player's name, or "Player 3" while it is blank. */

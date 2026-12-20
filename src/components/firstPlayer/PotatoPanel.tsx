@@ -12,7 +12,7 @@ import type { PanelProps } from './panelTypes';
  * holds its pace, so it never hints at the end, which is a buzz and a ping.
  * Whoever holds it goes first. The length is never shown, so nobody can time it.
  */
-export default function PotatoPanel({ sound, random, timerHref }: PanelProps) {
+export default function PotatoPanel({ sound, random, timerHref, onPicked }: PanelProps) {
   const [state, setState] = useState<'idle' | 'running' | 'ended'>('idle');
   const timer = useRef(0);
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -27,6 +27,7 @@ export default function PotatoPanel({ sound, random, timerHref }: PanelProps) {
       const elapsed = performance.now() - began;
       if (elapsed >= total) {
         setState('ended');
+        onPicked?.();
         if (sound) playPotatoEnd();
         return;
       }
