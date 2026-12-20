@@ -155,9 +155,10 @@ export default function SheetFrame({
                 data-sheet-grab
                 className={`flex flex-none items-center justify-between gap-3 px-5 ${centered ? 'min-h-13.25 pt-2.25 pb-1' : 'min-h-12 py-1 sm:min-h-13 sm:pt-2'}`}
               >
+                {/* a long title wraps (a word breaks if it must) rather than pushing the close off the screen */}
                 <h2
                   id={titleId}
-                  className={`flex items-center gap-2 text-dark ${quietTitle ? 'text-[16px] font-semibold' : 'text-[22px] leading-[1.2] font-bold'}`}
+                  className={`flex min-w-0 items-center gap-2 wrap-break-word text-dark ${quietTitle ? 'text-[16px] font-semibold' : 'text-[22px] leading-[1.2] font-bold'}`}
                 >
                   {icon !== undefined && (
                     <span aria-hidden="true" className="translate-y-[-0.5px] text-blue">
@@ -166,7 +167,7 @@ export default function SheetFrame({
                   )}
                   {title}
                 </h2>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-none items-center gap-3">
                   {aside}
                   {action}
                   <SheetClose label={`Close ${title}`} onClick={onClose} />
