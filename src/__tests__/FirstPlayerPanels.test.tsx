@@ -96,6 +96,16 @@ describe('cards', () => {
     expect(sounds.playFanfare).toHaveBeenCalledTimes(1);
   });
 
+  it('says once that the pick landed, when the 1st turns up', () => {
+    const onPicked = vi.fn();
+    render(<CardsPanel players={4} teams={0} sound={false} random={() => 0.55} onPicked={onPicked} />);
+    fireEvent.click(card('Card 1, face down'));
+    expect(onPicked).not.toHaveBeenCalled();
+    fireEvent.click(card('Card 3, face down'));
+    fireEvent.click(card('Card: Pass it on'));
+    expect(onPicked).toHaveBeenCalledOnce();
+  });
+
   it('colours the faces: grey down, red passed, gold for the 1st', () => {
     deal();
     fireEvent.click(card('Card 1, face down'));
@@ -256,6 +266,16 @@ describe('hot potato', () => {
     expect(sounds.playPotatoBeat).not.toHaveBeenCalled();
     expect(sounds.playPotatoEnd).not.toHaveBeenCalled();
     expect(screen.getByText('Boom!')).toBeInTheDocument();
+  });
+
+  it('says the pick landed when the potato ends, and not before', () => {
+    const onPicked = vi.fn();
+    render(<PotatoPanel players={4} teams={0} sound={false} random={() => 0} onPicked={onPicked} />);
+    start();
+    act(() => vi.advanceTimersByTime(5_000));
+    expect(onPicked).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(5_000));
+    expect(onPicked).toHaveBeenCalledOnce();
   });
 
   it('stops beating when it is taken away mid-game', () => {
@@ -513,6 +533,16 @@ describe('fingers', () => {
     expect(b).toHaveTextContent('1st');
     expect(b!.className).toContain('shadow-[0_0_0_6px');
     expect(a!.className).not.toContain('shadow-[0_0_0_6px');
+  });
+
+  it('says the pick landed once a finger is picked', () => {
+    const onPicked = vi.fn();
+    render(<FingersPanel players={2} teams={0} sound={false} random={() => 0.7} onPicked={onPicked} />);
+    vi.spyOn(area(), 'getBoundingClientRect').mockReturnValue({ left: 5, top: 7, width: 400, height: 500 } as DOMRect);
+    twoDown();
+    expect(onPicked).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(3_100));
+    expect(onPicked).toHaveBeenCalledOnce();
   });
 
   it('keeps each finger its turn’s colour after the pick', () => {

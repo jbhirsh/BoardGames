@@ -3,6 +3,8 @@ import PlayerNames from './PlayerNames';
 import ScoringRules from './ScoringRules';
 import type { RuleLine } from '../data/scoreCalculators';
 import { wideNextClass } from './scorePadClasses';
+import { useRememberedNames } from '../hooks/useRememberedNames';
+import { namesToRemember } from '../utils/playerNames';
 
 /**
  * The setup step every score pad shares: the players' names (PlayerNames,
@@ -11,6 +13,10 @@ import { wideNextClass } from './scorePadClasses';
  * pad with something more to ask puts it above the names (`before`) or
  * between them and Start (`between`); a pad whose rules have no lines
  * leaves the card out.
+ *
+ * Where the seats are people (`remember`), each box offers the names this
+ * phone remembers (#626), and Start remembers the names typed, leaving out
+ * blanks and the seats' default names ("Player 2").
  */
 export default function PlayersSetup({
   names,
@@ -27,6 +33,7 @@ export default function PlayersSetup({
   nameLabel,
   before,
   between,
+  remember = false,
 }: {
   names: readonly string[];
   onRename: (index: number, name: string) => void;
@@ -47,7 +54,14 @@ export default function PlayersSetup({
   nameLabel?: (index: number) => string;
   before?: ReactNode;
   between?: ReactNode;
+  /** The seats are people, whose names this phone remembers (#626); false for teams. */
+  remember?: boolean;
 }) {
+  const remembered = useRememberedNames();
+  const start = () => {
+    if (remember) remembered.remember(namesToRemember(names, placeholder));
+    onStart();
+  };
   return (
     <>
       <section className="flex flex-col gap-2" aria-label={label}>
@@ -59,9 +73,10 @@ export default function PlayersSetup({
           onRename={onRename}
           onAdd={onAdd && seats && names.length < seats.max ? onAdd : undefined}
           onRemove={onRemove && seats && names.length > seats.min ? onRemove : undefined}
+          remembered={remember ? remembered : undefined}
         />
         {between}
-        <button type="button" className={wideNextClass} onClick={onStart}>
+        <button type="button" className={wideNextClass} onClick={start}>
           Start
         </button>
       </section>

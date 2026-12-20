@@ -34,7 +34,16 @@ const point = (deg: number, radius: number) => {
  * it jump to the result. The angle is driven by hand each frame (not a CSS
  * transition) so a tick can sound exactly when a slice crosses the pointer.
  */
-export default function WheelPanel({ players, teams, sound, random, timerHref, names, teamNames }: PanelProps) {
+export default function WheelPanel({
+  players,
+  teams,
+  sound,
+  random,
+  timerHref,
+  names,
+  teamNames,
+  onPicked,
+}: PanelProps) {
   // A team game picks a team: one slice each, so slice i is team i.
   const split = teams > 0 ? Array.from({ length: players }, (_, i) => i) : null;
   const [winner, setWinner] = useState<number | null>(null);
@@ -66,6 +75,7 @@ export default function WheelPanel({ players, teams, sound, random, timerHref, n
       turnTo(pick.degrees % 360);
       setSpinning(false);
       setWinner(pick.index);
+      onPicked?.();
       if (sound) playFanfare();
     };
     if (reduced) {

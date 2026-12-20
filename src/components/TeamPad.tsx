@@ -104,6 +104,7 @@ export default function TeamPad({
           placeholder={(i) => `${base} ${i + 1}`}
           onRename={(i, name) => patch({ names: i ? [setup.names[0], name] : [name, setup.names[1]] })}
           onStart={() => setSave({ ...setup, draft: emptyTurn(rules, setup.two) })}
+          remember={setup.two}
           lines={preview ? undefined : setup.two && rules.twoPlayer ? rules.twoPlayer.rules : rules.rules}
           slug={game}
           before={

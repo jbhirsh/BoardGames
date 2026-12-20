@@ -130,6 +130,7 @@ export default function CategoryPad({
           onAdd={addPlayer}
           onRemove={removeAt}
           onStart={() => setSaved(true)}
+          remember
         />
         <ScoringRules lines={ruleLines} slug={game} />
       </>

@@ -328,6 +328,7 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
           onAdd={rules.teams ? undefined : addPlayer}
           onRemove={rules.teams ? undefined : removePlayer}
           onStart={() => setStarted(true)}
+          remember={game !== 'euchre'}
           lines={ruleLines(rules.rule)}
           label={game === 'euchre' ? 'Partnerships' : 'Players'}
           placeholder={(i) => (game === 'euchre' ? `Team ${i + 1}` : `Player ${i + 1}`)}

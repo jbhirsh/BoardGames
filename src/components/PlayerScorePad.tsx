@@ -252,6 +252,7 @@ export default function PlayerScorePad<P extends PadPlayer>({
             setActivePlayer(0);
             setStarted(true);
           }}
+          remember
           lines={rules.lines}
           slug={rules.slug}
           part={rules.part}

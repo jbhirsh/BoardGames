@@ -545,8 +545,9 @@ describe('New game', () => {
     fireEvent.change(screen.getAllByRole('textbox')[0]!, { target: { value: 'Ann' } });
     press('Start');
     press('New game');
-    expect(screen.getAllByRole('textbox')).toHaveLength(4);
-    expect(screen.getAllByRole('textbox')[0]).toHaveValue('Ann');
+    // Start remembered Ann (#626), so each box now offers her: a combobox.
+    expect(screen.getAllByRole('combobox')).toHaveLength(4);
+    expect(screen.getAllByRole('combobox')[0]).toHaveValue('Ann');
     expect(saved()).toEqual({ names: ['Ann', 'Player 2', 'Player 3', 'Player 4'], rounds: [], started: false });
   });
 });

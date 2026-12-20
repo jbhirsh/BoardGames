@@ -128,6 +128,7 @@ export default function TokenPad({ game }: { game: TokenGameId }) {
           onAdd={addPlayer}
           onRemove={removeAt}
           onStart={() => setSaved(true)}
+          remember
           lines={rules.rules}
           slug={game}
         />

@@ -361,6 +361,30 @@ test("the rules page's How to play card takes taps 44px each way", async ({ page
   ]);
 });
 
+test("a pad's players are offered under a box at the next pad, and never sent anywhere (#626)", async ({ page }) => {
+  const sent: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/api/')) sent.push(`${request.url()} ${request.postData() ?? ''}`);
+  });
+  await page.goto('/score/7-wonders');
+  await page.getByRole('textbox', { name: 'Player 1 name' }).fill('Sam');
+  await page.getByRole('textbox', { name: 'Player 2 name' }).fill('Priya');
+  await page.getByRole('button', { name: 'Start' }).tap();
+
+  await page.goto('/score/uno');
+  // With names to offer, a box is a combobox.
+  const second = page.getByRole('combobox', { name: 'Player 2 name' });
+  await second.tap();
+  const list = page.getByRole('group', { name: 'Recent players' });
+  // Newest first: the names as they were typed, in their seats' order.
+  await expect(list.getByRole('button')).toHaveText(['Sam', '', 'Priya', '', 'Clear all']);
+  await list.getByRole('button', { name: 'Priya', exact: true }).tap();
+  await expect(second).toHaveValue('Priya');
+  await expect(list).toBeHidden();
+  await expect(second).toBeFocused();
+  expect(sent.filter((line) => /Sam|Priya/.test(line))).toEqual([]);
+});
+
 test('a wishlist line votes from where it sits, without opening', async ({ page }) => {
   await page.goto('/?c=want');
   const name = WISHLIST[0].name;

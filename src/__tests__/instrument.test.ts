@@ -140,6 +140,14 @@ describe('instrument', () => {
       data: { from: '/', to: '/deny', url: 'https://games.example/approve?id=sug-1' },
     });
     expect(options.beforeBreadcrumb!({ category: 'ui.click' })).toEqual({ category: 'ui.click' });
+    // A tapped element's label can name a player (#626): a click keeps the bare attribute.
+    expect(
+      options.beforeBreadcrumb!({ category: 'ui.click', message: 'div > button.chip[aria-label="Priya: Grey"]' }),
+    ).toEqual({ category: 'ui.click', message: 'div > button.chip[aria-label]' });
+    expect(options.beforeBreadcrumb!({ category: 'console', message: '[title="kept"]' })).toEqual({
+      category: 'console',
+      message: '[title="kept"]',
+    });
     expect(options.beforeBreadcrumb!({ category: 'fetch', data: { status_code: 200 } })).toEqual({
       category: 'fetch',
       data: { status_code: 200 },

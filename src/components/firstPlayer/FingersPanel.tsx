@@ -28,7 +28,7 @@ const COLOURS = ['bg-team-1', 'bg-team-2', 'bg-team-3', 'bg-team-4', 'bg-team-5'
  * waits for every player's finger. More than 5 won't fit on a phone, so the
  * picker offers this way only up to 5 players, and never in a team game.
  */
-export default function FingersPanel({ players, sound, random, timerHref }: PanelProps) {
+export default function FingersPanel({ players, sound, random, timerHref, onPicked }: PanelProps) {
   const [fingers, setFingers] = useState<Finger[]>([]);
   const [winner, setWinner] = useState<number | null>(null);
   // The finger the highlight is on while it runs round, until the pick lands.
@@ -46,6 +46,7 @@ export default function FingersPanel({ players, sound, random, timerHref }: Pane
   }
   function land(chosen: Finger) {
     setWinner(chosen.id);
+    onPicked?.();
     if (sound) playFanfare();
   }
   /** Runs the highlight round the fingers twice and on to the pick, each step slower. */
