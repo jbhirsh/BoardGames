@@ -201,6 +201,18 @@ describe('HowToPlay, phases and lists', () => {
     expect(screen.getByText('2', { selector: 'dd b' })).toHaveClass('text-blue');
   });
 
+  it('rules a line between the rows of a table of labels, not above the first', () => {
+    setup({ lines: [{ id: 'a', section: 'forget', text: 'Cases:\n- Pass: keep.\n- Fail: lose.', counted: false }] });
+    const rows = [...document.querySelectorAll('dl > div')];
+    expect(rows.map((r) => r.classList.contains('border-t'))).toEqual([false, true]);
+  });
+
+  it('draws the lines of a line that is no list as paragraphs under its first', () => {
+    setup({ lines: [{ id: 'a', section: 'forget', text: 'First.\nSecond.\nThird.', counted: false }] });
+    expect([...document.querySelectorAll('p')].map((p) => p.textContent)).toEqual(['Second.', 'Third.']);
+    expect(document.querySelector('table')).toBeNull();
+  });
+
   it('draws a "|" table with its headings, and bullets for a plain list', () => {
     setup({
       lines: [

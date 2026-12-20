@@ -57,6 +57,28 @@ describe('howtoLayout', () => {
     });
   });
 
+  it('reads each kind only at the start of a line, and an item past any run of spaces', () => {
+    expect(howtoLayout('First.\nSee rule 2. Then stop.').block?.kind).toBe('paragraphs');
+    expect(howtoLayout('First.\nNote - not a list.').block?.kind).toBe('paragraphs');
+    expect(howtoLayout('First.\nx | a | b |\n| 1 | 2 |').block?.kind).toBe('paragraphs');
+    expect(howtoLayout('First.\n| a | b |\n| 1 | 2 | x').block?.kind).toBe('paragraphs');
+    expect(howtoLayout('Do:\n  9.  Ninth.\n10. Tenth.').block).toEqual({ kind: 'steps', items: ['Ninth.', 'Tenth.'] });
+    expect(howtoLayout('Do:\n-  One.\n- Two.').block).toEqual({ kind: 'bullets', items: ['One.', 'Two.'] });
+    expect(howtoLayout('Do:\n- Pass :  keep it.\n- Fail: lose it.').block).toEqual({
+      kind: 'labels',
+      rows: [
+        { label: 'Pass', text: 'keep it.' },
+        { label: 'Fail', text: 'lose it.' },
+      ],
+    });
+  });
+
+  it('wants a table to have a row under its headings, every row as wide as they are', () => {
+    expect(howtoLayout('Limits:\n| A | B |').block?.kind).toBe('paragraphs');
+    expect(howtoLayout('Limits:\n| A | B |\nplain').block?.kind).toBe('paragraphs');
+    expect(howtoLayout('Limits:\n| A | B |\n| 1 | 2 |\n| 3 |').block?.kind).toBe('paragraphs');
+  });
+
   it('keeps mixed or plain lines as paragraphs, skipping blank ones', () => {
     expect(howtoLayout('First.\n\n1. A step.\n- A bullet.')).toEqual({
       lead: 'First.',

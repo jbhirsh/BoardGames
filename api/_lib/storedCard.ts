@@ -245,10 +245,12 @@ function wordsOf(kind: keyof typeof SHAPES, card: Record<string, unknown>): [str
     ]);
   if (kind === 'scoring') return (card.rules as { text: string }[]).map((r) => ['a rule', r.text]);
   if (kind === 'howto')
-    return (card.lines as { text: string; phase: string | null }[]).flatMap((l): [string, string][] => [
-      ['a line', l.text],
-      ...(l.phase === null ? [] : [['its phase', l.phase] as [string, string]]),
-    ]);
+    return (card.lines as { text: string; phase: string | null }[])
+      .flatMap((l) => [
+        ['a line', l.text],
+        ['its phase', l.phase],
+      ])
+      .filter((w): w is [string, string] => w[1] !== null);
   if (card.type === 'sheet') return (card.categories as { label: string }[]).map((c) => ['a category', c.label]);
   if (card.type === 'teams') {
     const two = card.twoPlayer as {

@@ -623,8 +623,16 @@ const textOf = (text: string, what: string, max = TEXT_MAX) => {
   return { trimmed, problem: textProblem(trimmed, what, max) };
 };
 
-/** A How to play line's text with each step's own number ("1. ") taken off, as that number orders a step and is no figure of a rule. */
-const withoutStepNumbers = (text: string): string => text.replace(/^[ \t]*\d{1,2}[.)][ \t]+/gm, '');
+/** A How to play line's text with each of its lines trimmed and its blank ones dropped, as the card draws it. */
+const tidyLines = (text: string): string =>
+  text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l !== '')
+    .join('\n');
+
+/** A tidied How to play line with each step's own number ("1. ") taken off, as that number orders a step and is no figure of a rule. */
+const withoutStepNumbers = (text: string): string => text.replace(/^\d{1,2}[.)] /gm, '');
 
 /** `{5}` in a setup line as `{ n: '5' }` segments between its plain text. */
 export function setupText(text: string): SetupText {
@@ -699,7 +707,7 @@ function checkedLine(
   counts: readonly number[] | null,
   howto = false,
 ) {
-  const { trimmed, problem } = textOf(text, 'the line', howto ? HOWTO_TEXT_MAX : TEXT_MAX);
+  const { trimmed, problem } = howto ? textOf(tidyLines(text), 'the line', HOWTO_TEXT_MAX) : textOf(text, 'the line');
   const { sources, problem: sourcesProblem } = checkSources(books, given);
   const missing = missingFigure(
     sources.map((s) => s.quote),
@@ -815,8 +823,7 @@ function howtoCard(
     }
     // A phase heads only a turn's lines, and one that isn't a short plain name is left off rather than losing the line.
     const named = line.phase?.trim() ?? '';
-    const phase =
-      line.section === 'turn' && named !== '' && textProblem(named, 'the phase', PHASE_MAX) === null ? named : null;
+    const phase = line.section === 'turn' && textProblem(named, 'the phase', PHASE_MAX) === null ? named : null;
     return [{ section: line.section, phase, text: trimmed, counts: own, level: line.level, sources }];
   });
   const ordered = HOWTO_SECTIONS.flatMap((section) => kept.filter((l) => l.section === section));
