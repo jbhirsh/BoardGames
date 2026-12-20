@@ -686,9 +686,13 @@ export default function ReviewCardsSheet({
                       </StatusLine>
                     </span>
                     {/* The Regenerate pill sits left of the chevron, and Generate at the row's end, laid over the row:
-                        an unseen copy of it here keeps the words clear of it at any text size. */}
+                        an unseen copy of it here keeps the words clear of it at any text size, 8px from it
+                        (the row's gap less 4px) so a short status such as "Needs a custom calculator" stays on one line. */}
                     {(regenerates || (!part && !inCode)) && (
-                      <span aria-hidden="true" className={`${regenerates ? pillTightClass : pillBaseClass} invisible`}>
+                      <span
+                        aria-hidden="true"
+                        className={`${regenerates ? pillTightClass : pillBaseClass} invisible -ml-1`}
+                      >
                         {sparkle}
                         {regenerates ? 'Regenerate' : generating && drafting.includes(kind) ? 'Drafting…' : 'Generate'}
                       </span>
