@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { ErrorIcon, InfoIcon, WarningIcon } from './Icons';
+import { tapTargetClass } from './sharedClasses';
 
 export type NoticeTone = 'info' | 'warning' | 'error';
 
@@ -53,7 +54,7 @@ export default function Notice({
         {action && (
           <button
             type="button"
-            className="flex-none cursor-pointer rounded-[999px] border border-current px-3 py-1.5 text-center font-semibold hover:bg-current/10 @max-[28rem]:grow @max-[28rem]:basis-full"
+            className={`flex-none cursor-pointer rounded-[999px] border border-current px-3 py-1.5 text-center font-semibold hover:bg-current/10 @max-[28rem]:grow @max-[28rem]:basis-full ${tapTargetClass}`}
             onClick={action.onClick}
           >
             {action.label}

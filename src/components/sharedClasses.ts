@@ -66,10 +66,10 @@ export const cardGridClass = '-mt-4 grid grid-cols-[repeat(auto-fill,minmax(258p
  * The small pills that filter or list (keywords, the add-ons tag, the award
  * count, a row's duration) answer to an area 3px taller and 2px wider than
  * they look, at every width (WCAG 2.5.8's 24px), as far as the gap between
- * rows allows.
+ * rows allows; on a phone, 44px each way, however small the pill is drawn.
  */
 export const pillTapClass =
-  "relative after:absolute after:-inset-x-0.5 after:-inset-y-0.75 after:content-[''] max-sm:after:-inset-y-3";
+  "relative after:absolute after:-inset-x-0.5 after:-inset-y-0.75 after:content-[''] max-sm:after:inset-x-[min(-2px,calc(50%-22px))] max-sm:after:inset-y-[min(-12px,calc(50%-22px))]";
 
 /**
  * A pill's shape, shared by the keyword pills and the award pills so they
