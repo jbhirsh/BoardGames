@@ -59,7 +59,7 @@ const cases: [string, () => React.JSX.Element, number, string][] = [
       '<circle cx="2.3" cy="12" r=".6"></circle>',
   ],
   ['CheckIcon', CheckIcon, 16, '<path d="M3 8.5l3.2 3.2L13 4.8"></path>'],
-  ['DownIcon', DownIcon, 10, '<path d="M4 6l4 4 4-4"></path>'],
+  ['DownIcon', DownIcon, 12, '<path d="M4 6l4 4 4-4"></path>'],
   [
     'DiceIcon',
     DiceIcon,

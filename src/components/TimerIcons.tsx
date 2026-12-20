@@ -94,7 +94,7 @@ export const ListIcon = () =>
     </>,
   );
 export const CheckIcon = () => icon(<path d="M3 8.5l3.2 3.2L13 4.8" />, 16);
-export const DownIcon = () => icon(<path d="M4 6l4 4 4-4" />, 10);
+export const DownIcon = () => icon(<path d="M4 6l4 4 4-4" />, 12);
 
 /** A dice: a random pick of who starts. */
 export const DiceIcon = () =>
