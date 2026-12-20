@@ -43,10 +43,11 @@ export const docIcon = (
   </svg>
 );
 
+/** A four-pointed sparkle, drawn round its box's middle (12, 12) so it sits on the words beside it. */
 export const sparkle = (
   <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className="size-4">
     <path
-      d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"
+      d="M12 5l1.8 5.2L19 12l-5.2 1.8L12 19l-1.8-5.2L5 12l5.2-1.8z"
       stroke="currentColor"
       strokeWidth="1.6"
       strokeLinejoin="round"
