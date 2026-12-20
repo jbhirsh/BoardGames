@@ -16,12 +16,11 @@ import { FROM_LIST } from '../utils/fromList';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { useScrollLock } from '../hooks/useScrollLock';
 import { DiceIcon } from './Icons';
-import { phoneActionClass, pickButtonClass, pickHeaderClass } from './sharedClasses';
+import { phoneActionClass, pickButtonClass, pickHeaderClass, tapTargetClass } from './sharedClasses';
 import { timeLabel } from '../utils/timeLabel';
 
 // The pick's filled button, View rules.
-const viewRulesClass =
-  'inline-flex h-9 cursor-pointer items-center rounded-control bg-blue-fill px-4 text-[14px] font-semibold text-on-fill [transition:background_0.15s,border-color_0.15s] hover:bg-blue-fill-hover';
+const viewRulesClass = `inline-flex h-9 cursor-pointer items-center rounded-control bg-blue-fill px-4 text-[14px] font-semibold text-on-fill [transition:background_0.15s,border-color_0.15s] hover:bg-blue-fill-hover ${tapTargetClass}`;
 
 const SPIN_MS = 1400;
 const TICK_MS = 75;
@@ -233,7 +232,7 @@ export default function RandomPicker({
                 <div className="flex justify-center gap-3">
                   <button
                     type="button"
-                    className="h-9 cursor-pointer rounded-control border border-border px-4 text-[14px] font-semibold text-text [transition:background_0.15s,border-color_0.15s] hover:border-text3"
+                    className={`h-9 cursor-pointer rounded-control border border-border px-4 text-[14px] font-semibold text-text [transition:background_0.15s,border-color_0.15s] hover:border-text3 ${tapTargetClass}`}
                     onClick={pick}
                   >
                     Pick again
@@ -266,7 +265,7 @@ export default function RandomPicker({
               )}
               <button
                 type="button"
-                className="absolute top-2.5 right-2.5 size-7 cursor-pointer rounded-[50%] text-[14px] text-text3 [transition:background_0.15s,color_0.15s] hover:bg-bg2 hover:text-text"
+                className={`absolute top-2.5 right-2.5 size-7 cursor-pointer rounded-[50%] text-[14px] text-text3 [transition:background_0.15s,color_0.15s] after:absolute after:-inset-2 after:content-[''] hover:bg-bg2 hover:text-text`}
                 onClick={close}
                 aria-label="Close"
               >
