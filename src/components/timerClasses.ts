@@ -11,7 +11,7 @@ export const panelClass =
   'relative flex min-h-96 flex-1 flex-col overflow-hidden rounded-panel border border-border bg-surface p-4';
 /** The three dropdown buttons and the two tabs: 36px tall, a 44px tap area around. */
 export const dropdownClass =
-  "relative inline-flex h-9 w-full cursor-pointer items-center justify-center rounded-control border pt-[1.5px] text-[14px] font-semibold after:absolute after:-inset-1 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue";
+  "relative inline-flex h-9 w-full cursor-pointer items-center justify-center rounded-control border text-[14px] font-semibold after:absolute after:-inset-1 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue";
 export const menuRowClass =
   'flex h-11 w-full cursor-pointer items-center justify-between rounded-lg px-1.5 text-[14px] text-text';
 export const TEAM_COLOURS = ['bg-team-1', 'bg-team-2', 'bg-team-3', 'bg-team-4', 'bg-team-5', 'bg-team-6'] as const;
