@@ -284,10 +284,25 @@ describe('the How to play card', () => {
     expect(lines[2]?.text).toBe('For 2 or 3 players: Take 2 cards.');
   });
 
+  it('reads a turn line’s phase, a card from before phases as having none, and refuses a phase past 40 characters', () => {
+    const phased = { lines: [line('a', { phase: 'Upkeep' }), line('d', { section: 'first', phase: 'Upkeep' })] };
+    expect(howtoLinesOf(phased, null).map((l) => l.phase)).toEqual(['Upkeep', null]);
+    expect(howtoLinesOf(HOWTO, null).map((l) => l.phase)).toEqual([null, null, null, null]);
+    const read = (lines: unknown[]) => readCard('howto', JSON.stringify({ lines }));
+    expect(read([line('a', { phase: 'Upkeep' })])).not.toBeNull();
+    expect(read([line('a', { phase: 'P'.repeat(41) })])).toBeNull();
+  });
+
   it('at a count, keeps the lines for it and draws their numbers blue', () => {
     const lines = howtoLinesOf(HOWTO, 4);
     expect(lines.map((l) => l.id)).toEqual(['a', 'b', 'd']);
-    expect(lines[1]).toEqual({ id: 'b', section: 'turn', text: 'With **4** players, pair up.', counted: true });
+    expect(lines[1]).toEqual({
+      id: 'b',
+      section: 'turn',
+      text: 'With **4** players, pair up.',
+      counted: true,
+      phase: null,
+    });
     expect(lines[0]).toMatchObject({ page: 3, quote: 'Roll the dice.' });
   });
 

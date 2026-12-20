@@ -8,6 +8,7 @@ import {
   HEARTS,
   HELD,
   HOWTO,
+  HOWTO_LAID_OUT,
   NONE,
   SCOREBOARD,
   SCORING,
@@ -526,6 +527,18 @@ test("the Rule Helper opens on How to play: its count is the Setup card's, a lin
   await page.getByRole('button', { name: 'Rule Helper' }).click();
   await helper.getByRole('button', { name: 'Ask AI', exact: true }).click();
   await expect(page.getByPlaceholder('Ask a rules question...')).toBeVisible();
+});
+
+test('the How to play card heads its turn by phase and lays out steps and tables', async ({ page }) => {
+  await stubOperation(page, 'Games', () => withCards(['setup', SETUP], ['howto', HOWTO_LAID_OUT]));
+  await page.goto(`/rules/${QUEST}`);
+  await page.getByRole('button', { name: 'Rule Helper' }).click();
+  const turn = page.getByLabel('How to play', { exact: true }).getByRole('region', { name: 'A turn' });
+  await expect(turn.getByRole('heading', { level: 3 })).toHaveText(['Morning', 'Night']);
+  await expect(turn.getByRole('listitem').filter({ hasText: 'Draw one card.' }).last()).toHaveText('Draw one card.');
+  await expect(turn.getByRole('term')).toHaveText(['Black', 'Red']);
+  const forget = page.getByLabel('How to play', { exact: true }).getByRole('region', { name: 'Don’t forget' });
+  await expect(forget.getByRole('columnheader')).toHaveText(['Players', 'Cards']);
 });
 
 test('a game with no How to play card has the Rule Helper chat alone', async ({ page }) => {

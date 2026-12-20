@@ -160,6 +160,8 @@ export interface HowtoLineCard extends Cited {
   counts: number[] | null;
   /** New players or Experienced, for a line the rulebook gives to one of those two ways of playing; null for both. */
   level: 'new' | 'experienced' | null;
+  /** The phase of a round a turn line is in, as the rulebook names it ("Upkeep"); null for a line in none or outside A turn. */
+  phase: string | null;
 }
 
 export interface HowtoCardBody {

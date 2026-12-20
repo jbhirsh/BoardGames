@@ -162,3 +162,54 @@ describe('the Rule Helper tabs', () => {
     expect(screen.getByText('The card')).toBeInTheDocument();
   });
 });
+
+describe('HowToPlay, phases and lists', () => {
+  it('heads a turn’s lines with their phase and numbers each phase from 1', () => {
+    setup({
+      lines: [
+        { id: 'a', section: 'turn', text: 'Each round has two phases.', counted: false },
+        { id: 'b', section: 'turn', text: 'Ready your cards.', counted: false, phase: 'Upkeep' },
+        { id: 'c', section: 'turn', text: 'Gain focus.', counted: false, phase: 'Upkeep' },
+        { id: 'd', section: 'turn', text: 'Draw a Mythos card.', counted: false, phase: 'Mythos' },
+      ],
+    });
+    const turn = within(screen.getByRole('region', { name: 'A turn' }));
+    expect(turn.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Upkeep', 'Mythos']);
+    expect(turn.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      '1Each round has two phases.',
+      '1Ready your cards.',
+      '2Gain focus.',
+      '1Draw a Mythos card.',
+    ]);
+  });
+
+  it('draws a line’s steps numbered, its labels as a table of terms, and a counted number in them blue', () => {
+    setup({
+      lines: [
+        { id: 'a', section: 'turn', text: 'Spawn a gate:\n1. Draw a gate.\n2. Advance doom.', counted: false },
+        {
+          id: 'b',
+          section: 'forget',
+          text: 'Monster types:\n- Normal: move 1 space.\n- Fast: move **2** spaces.',
+          counted: true,
+        },
+      ],
+    });
+    const steps = screen.getByText('Spawn a gate:').parentElement!.querySelector('ol')!;
+    expect([...steps.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['Draw a gate.', 'Advance doom.']);
+    expect([...document.querySelectorAll('dt')].map((d) => d.textContent)).toEqual(['Normal', 'Fast']);
+    expect(screen.getByText('2', { selector: 'dd b' })).toHaveClass('text-blue');
+  });
+
+  it('draws a "|" table with its headings, and bullets for a plain list', () => {
+    setup({
+      lines: [
+        { id: 'a', section: 'forget', text: 'Outskirts limit:\n| Players | Limit |\n| 1 | 7 |', counted: false },
+        { id: 'b', section: 'forget', text: 'Discard:\n- every Rumor\n- every Environment', counted: false },
+      ],
+    });
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Players', 'Limit']);
+    expect(screen.getAllByRole('cell').map((c) => c.textContent)).toEqual(['1', '7']);
+    expect(screen.getByText('every Rumor').closest('ul')).toHaveClass('list-disc');
+  });
+});

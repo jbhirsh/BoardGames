@@ -123,6 +123,11 @@ interface HowtoLineJson extends Cited {
   counts: number[] | null;
   /** New players or Experienced only; null for both. */
   level: 'new' | 'experienced' | null;
+  /**
+   * The phase of a round a turn line is in, as the rulebook names it ("Upkeep", "Mythos"), which the card
+   * heads it with; null, or missing in a card drafted before phases, for a line in none.
+   */
+  phase?: string | null;
 }
 
 /** The How to play card: its lines, in the order of the sections. */
@@ -357,7 +362,8 @@ const isHowtoLine = (l: unknown): boolean =>
   str(l.text) &&
   isCited(l) &&
   orNull(l.counts, (c) => list(c, (n) => int(n, 1), CARD_BOUNDS.countsMax)) &&
-  orNull(l.level, (x) => x === 'new' || x === 'experienced');
+  orNull(l.level, (x) => x === 'new' || x === 'experienced') &&
+  (l.phase === undefined || orNull(l.phase, (p) => str(p, 40)));
 
 function readHowto(v: unknown): HowtoJson | null {
   return obj(v) && list(v.lines, isHowtoLine) ? (v as unknown as HowtoJson) : null;
@@ -663,6 +669,8 @@ export interface HowtoLine extends Cites {
   text: string;
   /** The line is for some counts only, so its `**n**` numbers are blue. */
   counted: boolean;
+  /** The phase heading a turn line sits under; none (null or missing) for a line in no phase. */
+  phase?: string | null;
 }
 
 /**
@@ -691,6 +699,7 @@ export function howtoLinesOf(json: HowtoJson, players: number | null, experience
         section: l.section,
         text,
         counted,
+        phase: l.section === 'turn' ? (l.phase ?? null) : null,
         ...citesOf(l.sources),
       };
     });
