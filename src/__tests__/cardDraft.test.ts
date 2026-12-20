@@ -902,6 +902,25 @@ describe('verifyCards: How to play phases and lists', () => {
     expect(out.unsourced[0].reason).toBe('its 4 is not in its quote');
   });
 
+  it('reads only a number that opens a line as a step’s, of up to two digits, and tidies the lines', () => {
+    expect(run([line({ text: 'Play passes to the left.\nDraw 4. Then pass.' })]).unsourced[0].reason).toBe(
+      'its 4 is not in its quote',
+    );
+    const ten = stored(run([line({ text: 'Play passes to the left.\n\n  9. Ninth step.\n10) Tenth step.' })]));
+    expect(ten.map((l) => l.text)).toEqual(['Play passes to the left.\n9. Ninth step.\n10) Tenth step.']);
+  });
+
+  it('holds a setup or scoring line to 240 characters, and reads its numbers as figures', () => {
+    const long = { ...SCORING.rules[0], text: `${SCORING.rules[0]!.text} ${'a'.repeat(250)}` };
+    expect(verify({ scoring: { rules: [long] } }, ['scoring']).unsourced[0].reason).toBe(
+      'the line is longer than 240 characters',
+    );
+    const stepped = { ...SCORING.rules[0], text: `${SCORING.rules[0]!.text}\n4. Then more.` };
+    expect(verify({ scoring: { rules: [stepped] } }, ['scoring']).unsourced[0].reason).toBe(
+      'its 4 is not in its quote',
+    );
+  });
+
   it('lets a How to play line with a list run to 400 characters', () => {
     const text = (n: number) => `Play passes to the left.\n- ${'a'.repeat(n - 27)}`;
     expect(stored(run([line({ text: text(400) })]))).toHaveLength(1);

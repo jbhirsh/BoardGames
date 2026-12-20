@@ -29,11 +29,12 @@ export interface HowtoLayout {
   block: HowtoBlock | null;
 }
 
-const STEP = /^\d{1,2}[.)]\s+(.+)$/;
-const ITEM = /^[-•]\s+(.+)$/;
+// Each line is trimmed first, so an item runs to its line's end.
+const STEP = /^\d{1,2}[.)]\s+(.+)/;
+const ITEM = /^[-•]\s+(.+)/;
 const ROW = /^\|(.+)\|$/;
 // A label before a colon is a table's label only when it is short (at most 40 characters) and no sentence of its own.
-const LABEL = /^([^:.!?]{1,40}):\s+(.+)$/;
+const LABEL = /^([^:.!?]{1,40}):\s+(.+)/;
 
 const cellsOf = (row: string) => row.split('|').map((c) => c.trim());
 
@@ -44,13 +45,14 @@ function blockOf(lines: readonly string[]): HowtoBlock {
   if (items.every((s) => s !== undefined)) {
     const labelled = (items as string[]).map((i) => LABEL.exec(i));
     return labelled.every((m) => m !== null)
-      ? { kind: 'labels', rows: labelled.map((m) => ({ label: m![1].trim(), text: m![2].trim() })) }
+      ? { kind: 'labels', rows: labelled.map((m) => ({ label: m![1].trim(), text: m![2] })) }
       : { kind: 'bullets', items: items as string[] };
   }
   const rows = lines.map((l) => ROW.exec(l)?.[1]);
-  if (lines.length >= 2 && rows.every((r) => r !== undefined)) {
+  if (rows.every((r) => r !== undefined)) {
     const [head, ...body] = (rows as string[]).map(cellsOf);
-    if (body.every((r) => r.length === head.length)) return { kind: 'table', head, rows: body };
+    // A table has a row under its headings, each with as many cells.
+    if (body.length > 0 && body.every((r) => r.length === head.length)) return { kind: 'table', head, rows: body };
   }
   return { kind: 'paragraphs', items: [...lines] };
 }
