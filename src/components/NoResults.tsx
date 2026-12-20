@@ -5,6 +5,7 @@ import { useGames } from '../context/useGames';
 import { filterGames, filterWishlist } from '../utils/filterGames';
 import { activeFilters, listFilters, relaxations } from '../utils/relaxFilters';
 import { focusSection } from '../client/focus';
+import { tapTargetClass } from './sharedClasses';
 
 interface Props {
   /** Which list came up empty; the other one is offered when it has matches. */
@@ -61,7 +62,7 @@ export default function NoResults({ kind }: Props) {
               <li key={r.id} className="grid">
                 <button
                   type="button"
-                  className="cursor-pointer rounded-[20px] border border-blue-tint/30 bg-blue-bg px-3.5 py-2 text-[14px] font-semibold text-blue hover:bg-blue-bg2"
+                  className={`cursor-pointer rounded-[20px] border border-blue-tint/30 bg-blue-bg px-3.5 py-2 text-[14px] font-semibold text-blue hover:bg-blue-bg2 ${tapTargetClass}`}
                   aria-label={`Drop ${r.label}, ${plural(r.count)}`}
                   onClick={() => dispatch({ type: 'SET_FILTERS', payload: r.without })}
                 >
@@ -73,7 +74,7 @@ export default function NoResults({ kind }: Props) {
         )}
         <button
           type="button"
-          className="cursor-pointer rounded-[20px] bg-blue-fill px-5.5 py-2.25 text-[14px] text-on-fill [transition:background_0.2s] hover:bg-blue-fill-hover"
+          className={`cursor-pointer rounded-[20px] bg-blue-fill px-5.5 py-2.25 text-[14px] text-on-fill [transition:background_0.2s] hover:bg-blue-fill-hover ${tapTargetClass}`}
           onClick={() => dispatch({ type: 'CLEAR_ALL' })}
         >
           Clear filters
@@ -83,7 +84,7 @@ export default function NoResults({ kind }: Props) {
         {otherCount > 0 && (
           <button
             type="button"
-            className="cursor-pointer px-0.5 py-1.5 text-[14px] font-semibold text-blue hover:underline"
+            className={`cursor-pointer px-0.5 py-1.5 text-[14px] font-semibold text-blue hover:underline ${tapTargetClass}`}
             onClick={() => dispatch({ type: 'SET_COLLECTION', payload: kind === 'games' ? 'want' : 'own' })}
           >
             {kind === 'games'
