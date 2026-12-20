@@ -528,6 +528,37 @@ describe('the pickers the parts have in the app', () => {
   });
 });
 
+describe("the unseen copy of a row's pill, which keeps the words clear of it", () => {
+  const unseen = (sheet: HTMLElement, name: string) =>
+    [...part(sheet, name).querySelectorAll('button [aria-hidden="true"].invisible')].map((e) => ({
+      text: e.textContent,
+      tight: e.classList.contains('gap-1'),
+    }));
+
+  it('holds a draft row a copy of its Regenerate pill, and an approved row none', () => {
+    const sheet = review([owner('setup', 'draft', SETUP), owner('scoring', 'approved', SCORING)]);
+    expect(unseen(sheet, 'Setup')).toEqual([{ text: 'Regenerate', tight: true }]);
+    expect(unseen(sheet, 'Scoring Rules')).toEqual([]);
+  });
+
+  it('holds a row with no part a copy of its Generate pill, saying Drafting while that part is drafted', () => {
+    const sheet = review([owner('setup', 'approved', SETUP)], [], 'azul-test', {
+      generating: true,
+      drafting: ['scoring'],
+    });
+    expect(unseen(sheet, 'Scoring Rules')).toEqual([{ text: 'Drafting…', tight: false }]);
+    expect(unseen(sheet, 'Score Calculator')).toEqual([{ text: 'Generate', tight: false }]);
+  });
+
+  it('holds a part written in code no copy', () => {
+    expect(unseen(review([], [], 'azul'), 'Setup')).toEqual([]);
+  });
+
+  it('holds a part written in code no copy when a draft goes with it', () => {
+    expect(unseen(review([owner('setup', 'draft', SETUP)], [], 'azul'), 'Setup')).toEqual([]);
+  });
+});
+
 describe('a part the game already has in code', () => {
   it('shows the code setup read-only, with no draft to go with it', () => {
     const sheet = review([], [], 'azul');

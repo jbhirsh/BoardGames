@@ -57,7 +57,7 @@ function useAutosize(value: string) {
   useLayoutEffect(() => {
     const el = ref.current;
     // where the browser sizes it to its text itself, it follows the text's size and the screen's width too
-    if (!el || (typeof CSS !== 'undefined' && CSS.supports('field-sizing: content'))) return;
+    if (!el || CSS.supports('field-sizing: content')) return;
     el.style.height = 'auto';
     el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
   }, [value]);
