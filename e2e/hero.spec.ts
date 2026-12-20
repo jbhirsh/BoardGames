@@ -160,9 +160,22 @@ test('pulled left, the row turns to glide left, coming round its loop', async ({
     row.evaluate((el, t) => {
       el.parentElement!.getAnimations()[0].currentTime = t;
     }, ms);
+  // The animation's time, once the row is drawn where that time puts it.
   // Between finishing and being wound round, the row has no animation for
-  // a frame: no time, which the poll waits out.
-  const time = () => row.evaluate((el) => Number(el.parentElement!.getAnimations()[0]?.currentTime));
+  // a frame: no time. And for the frame after it is wound, its time is
+  // already the lap's end while the row is still drawn at the start of
+  // the lap (a transform the poll would take as the row's place to move
+  // on from): NaN for both, which the poll waits out.
+  const time = () =>
+    row.evaluate((el) => {
+      const track = el.parentElement!;
+      const anim = track.getAnimations()[0];
+      if (!anim) return NaN;
+      const now = Number(anim.currentTime);
+      const lap = Number(anim.effect!.getComputedTiming().duration);
+      const drawn = new DOMMatrixReadOnly(getComputedStyle(track).transform).m41;
+      return Math.abs(drawn + (track.offsetWidth / 2) * (1 - now / lap)) < 1 ? now : NaN;
+    });
   const lapOf = () =>
     row.evaluate((el) => Number(el.parentElement!.getAnimations()[0]?.effect?.getComputedTiming().duration));
   // Just after the page loads, the row may not be animating yet.
