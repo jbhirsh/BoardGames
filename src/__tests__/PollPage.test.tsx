@@ -187,7 +187,9 @@ describe('the poll page', () => {
     expect(ballot.variables).toMatchObject({ pollId: ID, name: 'Jordan', picks: [first.slug] });
     expect(String(ballot.variables.voterId)).toMatch(/^[a-zA-Z0-9-]{8,64}$/);
     expect(localStorage.getItem('gameroom:name')).toBe('Jordan');
-    expect(await screen.findByRole('button', { name: 'Voting as Jordan. Change name' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Voting as Jordan. Change name' })).toHaveAttribute(
+      'data-lint-input',
+    );
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 

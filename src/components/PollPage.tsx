@@ -103,6 +103,7 @@ export default function PollPage() {
                       type="button"
                       className={`cursor-pointer font-semibold text-blue ${tapTargetClass}`}
                       aria-label={`Voting as ${mine.name}. Change name`}
+                      data-lint-input
                       onClick={() => setAsking('change')}
                     >
                       {mine.name}
