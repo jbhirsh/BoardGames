@@ -39,12 +39,16 @@ const SIZES = { md: 'sm:max-w-120', lg: 'sm:max-w-160', xl: 'sm:max-w-240' } as 
 const panelClass =
   'relative flex max-h-[88dvh] w-full flex-col overflow-hidden border border-border bg-surface shadow-(--shadow-dialog)';
 
-/** A round 24px button for a sheet's header, with a 44px tap area; `pressed` makes it a toggle. */
+/**
+ * A round button for a sheet's header, 24px unless `size` says otherwise (the ✕ is 28px, as tall
+ * as the pills and links beside it), with a 44px tap area; `pressed` makes it a toggle.
+ */
 export function SheetIconButton({
   label,
   onClick,
   disabled,
   pressed,
+  size = 'size-6',
   className = '',
   children,
 }: {
@@ -52,13 +56,14 @@ export function SheetIconButton({
   onClick: () => void;
   disabled?: boolean;
   pressed?: boolean;
+  size?: 'size-6' | 'size-7';
   className?: string;
   children: ReactNode;
 }) {
   return (
     <button
       type="button"
-      className={`flex size-6 flex-none cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-default disabled:opacity-50 ${pressed ? 'bg-blue-bg text-blue' : 'bg-bg2 text-text2'} ${tapTargetClass} ${className}`}
+      className={`flex ${size} flex-none cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-default disabled:opacity-50 ${pressed ? 'bg-blue-bg text-blue' : 'bg-bg2 text-text2'} ${tapTargetClass} ${className}`}
       aria-label={label}
       aria-pressed={pressed}
       disabled={disabled}
@@ -69,7 +74,7 @@ export function SheetIconButton({
   );
 }
 
-/** The ✕ every sheet closes with: 24px, a 44px tap area, top right. */
+/** The ✕ every sheet closes with: 28px, a 44px tap area, top right. */
 export function SheetClose({
   label,
   onClick,
@@ -82,7 +87,7 @@ export function SheetClose({
   className?: string;
 }) {
   return (
-    <SheetIconButton label={label} onClick={onClick} disabled={disabled} className={className}>
+    <SheetIconButton label={label} onClick={onClick} disabled={disabled} size="size-7" className={className}>
       <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="size-3.5">
         <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
       </svg>
