@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { byMonth, lastPlayed, playDay, playsCount, winnersFirst, withPending, type ShownPlay } from '../utils/playLog';
+import { byMonth, playDay, playsCount, winnersFirst, withPending, type ShownPlay } from '../utils/playLog';
 import { playGameOf, playGames } from '../utils/playGames';
 import type { Game } from '../data/types';
 import type { QueueItem } from '../utils/playQueue';
@@ -117,26 +117,6 @@ describe('playDay', () => {
     expect(playDay('2026-12-20', '2026-12-21')).toBe('Dec 20');
     expect(playDay('2026-01-05', '2026-12-21')).toBe('Jan 5');
     expect(playDay('2025-12-31', '2026-01-02')).toBe('Dec 31, 2025');
-  });
-});
-
-describe('lastPlayed', () => {
-  it('counts days for four weeks, then gives the date', () => {
-    expect(lastPlayed('2026-12-21', '2026-12-21')).toBe('today');
-    expect(lastPlayed('2026-12-20', '2026-12-21')).toBe('yesterday');
-    expect(lastPlayed('2026-12-19', '2026-12-21')).toBe('2 days ago');
-    expect(lastPlayed('2026-11-24', '2026-12-21')).toBe('27 days ago');
-    expect(lastPlayed('2026-11-23', '2026-12-21')).toBe('Nov 23');
-    expect(lastPlayed('2025-12-01', '2026-12-21')).toBe('Dec 1, 2025');
-  });
-
-  it('counts across a month and a year’s end', () => {
-    expect(lastPlayed('2026-11-30', '2026-12-02')).toBe('2 days ago');
-    expect(lastPlayed('2025-12-31', '2026-01-02')).toBe('2 days ago');
-  });
-
-  it('reads a day after today (another time zone’s) as today', () => {
-    expect(lastPlayed('2026-12-22', '2026-12-21')).toBe('today');
   });
 });
 

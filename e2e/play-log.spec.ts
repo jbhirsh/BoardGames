@@ -135,24 +135,6 @@ function plays() {
   ];
 }
 
-test("a game's pop-up says when it was last played, and opens the log on its plays", async ({ page }) => {
-  await asOwner(page);
-  await stubOperation(page, 'LastPlays', () => ({
-    lastPlays: [{ gameId: 'azul', playedOn: plays()[0].playedOn, count: 4 }],
-  }));
-  await stubOperation(page, 'Plays', () => ({ plays: plays() }));
-  // The owner's collection asks for the wishlist suggestions waiting on her.
-  await stubOperation(page, 'PendingSuggestions', () => ({ pendingSuggestions: [] }));
-  await page.goto('/');
-  await page.getByRole('button', { name: 'More about Azul' }).first().click();
-  await page.getByRole('link', { name: 'Played today · 4 plays' }).click();
-  await expect(page).toHaveURL(/\/plays\?game=azul$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Plays' })).toBeVisible();
-  await expect(page.getByRole('listitem')).toHaveText(['AzulMaya 81, Jess 78Today']);
-  await page.getByRole('button', { name: "Showing Azul's plays: show every game's" }).click();
-  await expect(page.getByRole('listitem')).toHaveCount(2);
-});
-
 test('a play logged from the log page goes to the log, and an edit and a delete after it', async ({ page }) => {
   await asOwner(page);
   const sent: { op: string; vars: unknown }[] = [];

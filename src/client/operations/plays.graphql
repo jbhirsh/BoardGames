@@ -34,12 +34,3 @@ query Plays {
     }
   }
 }
-
-# A game's pop-up line (components/GamePopup.tsx): each game's latest play and count.
-query LastPlays {
-  lastPlays {
-    gameId
-    playedOn
-    count
-  }
-}

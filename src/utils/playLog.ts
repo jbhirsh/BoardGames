@@ -85,10 +85,6 @@ export function byMonth(plays: readonly ShownPlay[], today: string): PlayMonth[]
   return months;
 }
 
-/** A YYYY-MM-DD day as a count of days, to take one from another. */
-const dayNumber = (day: string) =>
-  Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10))) / 86_400_000;
-
 /** "Dec 14", with the year after it for a day of another year than today's. */
 function shortDate(day: string, today: string): string {
   const month = MONTHS[Number(day.slice(5, 7)) - 1].slice(0, 3);
@@ -98,18 +94,6 @@ function shortDate(day: string, today: string): string {
 
 /** A play's day in the log's list: "Today", else "Dec 14". */
 export const playDay = (day: string, today: string): string => (day === today ? 'Today' : shortDate(day, today));
-
-/** The days within which a last play is counted in days; after four weeks it reads as its date. */
-const DAYS_COUNTED = 28;
-
-/** When a game was last played, in its pop-up's line: "today", "yesterday", "5 days ago", then "Nov 2" after four weeks. */
-export function lastPlayed(day: string, today: string): string {
-  const ago = dayNumber(today) - dayNumber(day);
-  if (ago <= 0) return 'today';
-  if (ago === 1) return 'yesterday';
-  if (ago < DAYS_COUNTED) return `${ago} days ago`;
-  return shortDate(day, today);
-}
 
 /** "3 plays", "1 play". */
 export const playsCount = (n: number): string => `${n} ${n === 1 ? 'play' : 'plays'}`;

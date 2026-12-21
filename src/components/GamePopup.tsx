@@ -16,12 +16,9 @@ import CardEditButton from './CardEditButton';
 import { fromGame } from '../utils/editTarget';
 import { ArrowRightIcon } from './TimerIcons';
 import { useAuth } from '../context/useAuth';
-import { useLastPlay } from '../hooks/useLastPlay';
-import { lastPlayed, playsCount } from '../utils/playLog';
-import { localDay } from '../utils/playQueue';
 import LogPlayFlow from './LogPlayFlow';
 import { playGames } from '../utils/playGames';
-import { ArrowRightSmallIcon, CalendarLineIcon, CalendarPlusIcon } from './PlayLogIcons';
+import { CalendarPlusIcon } from './PlayLogIcons';
 
 interface Props {
   game: Game;
@@ -42,9 +39,7 @@ const playClass =
  * It opens on the page its card was on.
  *
  * For the owner (#627) a calendar beside the ✕ logs a play of the page it's
- * turned to (LogPlaySheet), and a line under the keywords says when the
- * game was last played and how often, and opens her log on its plays: the
- * way to the log, as nothing on the collection leads there.
+ * turned to (LogPlaySheet).
  */
 export default function GamePopup({ game, shown, onClose }: Props) {
   const filter = useItemFilter();
@@ -59,7 +54,6 @@ export default function GamePopup({ game, shown, onClose }: Props) {
   const pageEdge = game.imgEdge && at > 0 ? shiftHue(game.imgEdge, at * PAGE_HUE) : game.imgEdge;
   const kind = cur && shownKind(cur.name, cur.kind);
   const { admin } = useAuth();
-  const last = useLastPlay(admin ? game.slug : null);
   const [logging, setLogging] = useState(false);
   // A version named for its game already says so ("7 Wonders Duel"); one that doesn't ("Cities & Knights") is led by the game's name.
   const name =
@@ -85,21 +79,6 @@ export default function GamePopup({ game, shown, onClose }: Props) {
             >
               <CalendarPlusIcon />
             </button>
-          )
-        }
-        heroLine={
-          last && (
-            <Link
-              className="-my-2.5 flex min-h-11 items-center gap-1.5 text-[14px] text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
-              to={`/plays?game=${encodeURIComponent(game.slug)}`}
-              state={FROM_LIST}
-            >
-              <CalendarLineIcon className="size-3.5 text-text2" />
-              <span className="min-w-0 flex-1">
-                {`Played ${lastPlayed(last.playedOn, localDay(new Date()))} · ${playsCount(last.count)}`}
-              </span>
-              <ArrowRightSmallIcon className="size-4 text-text2" />
-            </Link>
           )
         }
         players={page.players}

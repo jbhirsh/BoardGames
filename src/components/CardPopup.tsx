@@ -24,8 +24,6 @@ interface Props {
   heroControls?: ReactNode;
   /** A round button beside the ✕, drawn with `popupHeadButtonClass` (the owner's Log a play). */
   action?: ReactNode;
-  /** A line across the hero under the keywords (the owner's last played, which opens her log). */
-  heroLine?: ReactNode;
   /** Which way the page just turned (1 forward, -1 back, 0 none): the text slides in from that side. */
   turn?: number;
   players: string;
@@ -92,7 +90,6 @@ export default function CardPopup({
   artEdit,
   heroControls,
   action,
-  heroLine,
   turn = 0,
   players,
   dur,
@@ -211,7 +208,6 @@ export default function CardPopup({
               />
               <KeywordsLine lead={lead} kw={kw} className="col-span-2 row-start-3 sm:col-span-1 sm:col-start-2" />
             </div>
-            {heroLine}
             {heroControls}
           </TintedHeader>
           <div key={name} className={`flex flex-col gap-3 p-5 ${slideClass(turn)}`}>

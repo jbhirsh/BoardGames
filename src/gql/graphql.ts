@@ -358,11 +358,6 @@ export type PlaysQueryVariables = Exact<{ [key: string]: never; }>;
 
 export type PlaysQuery = { plays: Array<{ id: string, gameId: string, part: string, playedOn: string, createdAt: number, players: Array<{ name: string, score: number | null, won: boolean }> }> };
 
-export type LastPlaysQueryVariables = Exact<{ [key: string]: never; }>;
-
-
-export type LastPlaysQuery = { lastPlays: Array<{ gameId: string, playedOn: string, count: number }> };
-
 export type PollShownFragment = { id: string, title: string, games: Array<string>, closesAt: number, addedGames: Array<{ key: string, name: string, players: string, dur: string, img: string | null, addedBy: string, awards: Array<{ name: string, year: number | null, result: string }> }>, ballots: Array<{ name: string, picks: Array<string> }>, mine: { name: string, picks: Array<string> } | null };
 
 export type PollQueryVariables = Exact<{
@@ -1030,15 +1025,6 @@ export const PlaysDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<PlaysQuery, PlaysQueryVariables>;
-export const LastPlaysDocument = new TypedDocumentString(`
-    query LastPlays {
-  lastPlays {
-    gameId
-    playedOn
-    count
-  }
-}
-    `) as unknown as TypedDocumentString<LastPlaysQuery, LastPlaysQueryVariables>;
 export const PollDocument = new TypedDocumentString(`
     query Poll($id: String!, $voterId: String) {
   poll(id: $id, voterId: $voterId) {

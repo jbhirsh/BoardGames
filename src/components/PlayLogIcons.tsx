@@ -30,7 +30,7 @@ export function CalendarPlusIcon({ className = 'size-4' }: { className?: string 
   );
 }
 
-/** A calendar: the pop-up's last played line, and the log page with no plays yet. */
+/** A calendar: the log page with no plays yet. */
 export function CalendarLineIcon({ className = 'size-4' }: { className?: string }) {
   return (
     <svg className={`flex-none ${className}`} viewBox="0 0 16 16" fill="none" aria-hidden="true">

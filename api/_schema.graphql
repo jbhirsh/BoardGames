@@ -78,9 +78,6 @@ type Query {
   "Owner, as JSON: the plays logged (#627), newest first: one game's, or every game's when gameId is left out."
   plays(gameId: String): [Play!]!
 
-  "Owner, as JSON: each game's latest logged play and how many it has, for its pop-up."
-  lastPlays: [LastPlay!]!
-
   """
   Owner, as JSON: the rulebook the game's latest fill-in run found and
   previewed, for the owner to approve; `waiting` is false when there is none.
@@ -513,13 +510,6 @@ type PlayPlayer {
   name: String!
   score: Float
   won: Boolean!
-}
-
-"A game's latest logged play and how many it has."
-type LastPlay {
-  gameId: String!
-  playedOn: String!
-  count: Int!
 }
 
 "One player of a play to log: a name of 1 to 24 characters, a total or none, and whether they won."

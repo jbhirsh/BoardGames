@@ -32,7 +32,7 @@ import { removeGame } from './removal.js';
 import { dismissToolIdea, toolIdeas } from './toolIdeas.js';
 import * as suggestions from './suggestions.js';
 import { castVote, readVotes } from './votes.js';
-import { deletePlay, editPlay, lastPlays, listPlays, logPlay, type PlayEdit, type PlayInput } from './plays.js';
+import { deletePlay, editPlay, listPlays, logPlay, type PlayEdit, type PlayInput } from './plays.js';
 import * as polls from './polls.js';
 import { findAwards } from './awards.js';
 import { discardGameCard, gameCardsOf, generateGameCards, saveGameCard } from './gameCards.js';
@@ -98,12 +98,6 @@ const Query = {
     guarded(...PLAYS, async () => {
       await requireAdmin(ctx);
       return listPlays(ctx.deps.suggestions, args.gameId);
-    }),
-
-  lastPlays: (_: unknown, __: unknown, ctx: ApiContext) =>
-    guarded(...PLAYS, async () => {
-      await requireAdmin(ctx);
-      return lastPlays(ctx.deps.suggestions);
     }),
 
   // A read, but it calls BoardGameGeek on the owner's behalf: JSON only, as
