@@ -321,7 +321,7 @@ test('the list sorts by difficulty from its column header', async ({ page }) => 
   );
 });
 
-test("an open pop-up turns to a game's add-ons with arrows on its art and dots in its foot", async ({ page }) => {
+test("an open pop-up turns to a game's add-ons with the dots in its foot, no arrows", async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'More about One Night Werewolf' }).click();
   const popup = page.getByRole('dialog');
@@ -336,10 +336,9 @@ test("an open pop-up turns to a game's add-ons with arrows on its art and dots i
   expect(pill.height).toBeLessThanOrEqual(44);
   await expect(popup.getByRole('list', { name: 'One Night Werewolf expansions' })).toHaveCount(0);
 
-  await expect(popup.getByRole('button', { name: /^Previous/ })).toHaveCount(0);
-  await popup.getByRole('button', { name: /^Next: Daybreak/ }).click();
+  await expect(popup.getByRole('button', { name: /^(Previous|Next):/ })).toHaveCount(0);
+  await dots.nth(1).click();
   await expect(popup.getByRole('heading', { level: 2, name: /Daybreak/ })).toBeVisible();
-  await expect(popup.getByRole('button', { name: /^Previous/ })).toBeVisible();
   await dots.first().click();
   await expect(popup.getByRole('heading', { level: 2, name: 'One Night Werewolf' })).toBeVisible();
 });

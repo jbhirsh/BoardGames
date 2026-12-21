@@ -51,14 +51,6 @@ describe('WishPopup, exactly', () => {
     expect(screen.getByRole('dialog')).not.toHaveTextContent('already own');
   });
 
-  it('makes room for the pager only when there is more than one page', () => {
-    renderPopup();
-    expect(document.querySelector('.sm\\:pb-11')).toBeNull();
-    cleanup();
-    renderPopup({ family: { pages: [base, riverfolk], counts: {}, myVotes: new Set() } });
-    expect(document.querySelector('.sm\\:pb-11')).not.toBeNull();
-  });
-
   it('tags an expansion in a family with its kind, and nothing else', () => {
     const family = (head: WishlistItem) => ({ pages: [head, riverfolk], counts: {}, myVotes: new Set<string>() });
     const exp = { ...base, expands: 'Catan' };

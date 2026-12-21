@@ -209,23 +209,22 @@ describe('GameRow', () => {
     },
   );
 
-  it('turns the pop-up to each game inside it, with dots and arrows on its art', () => {
+  it('turns the pop-up to each game inside it, with dots under its text', () => {
     renderRow(deckGame, true);
     const pop = within(screen.getByRole('dialog'));
     expect(pop.queryByRole('heading', { name: 'Games in this deck' })).not.toBeInTheDocument();
     expect(within(pop.getByRole('group', { name: 'Versions' })).getAllByRole('button')).toHaveLength(
       deckGame.subgames!.length + 1,
     );
-    expect(pop.queryByRole('button', { name: /^Previous/ })).not.toBeInTheDocument();
-    fireEvent.click(pop.getByRole('button', { name: /^Next:/ }));
+    expect(pop.queryByRole('button', { name: /^(Previous|Next):/ })).not.toBeInTheDocument();
+    fireEvent.click(within(pop.getByRole('group', { name: 'Versions' })).getAllByRole('button')[1]!);
     expect(pop.getByRole('heading', { level: 2, name: deckGame.subgames![0].name })).toBeInTheDocument();
-    expect(pop.getByRole('button', { name: /^Previous/ })).toBeInTheDocument();
   });
 
   it('plays the rulebook of the page the pop-up is turned to', () => {
     renderRow(addonGame, true);
     const pop = within(screen.getByRole('dialog'));
-    fireEvent.click(pop.getByRole('button', { name: /^Next:/ }));
+    fireEvent.click(within(pop.getByRole('group', { name: 'Versions' })).getAllByRole('button')[1]!);
     const sub = addonGame.subgames![0];
     expect(pop.getByRole('link', { name: `Play ${addonGame.name}` })).toHaveAttribute(
       'href',
@@ -248,7 +247,9 @@ describe('GameRow', () => {
 
   it('tags an expansion’s page as one, and has no dots without any', () => {
     renderRow(addonGame, true);
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Next:/ }));
+    fireEvent.click(
+      within(within(screen.getByRole('dialog')).getByRole('group', { name: 'Versions' })).getAllByRole('button')[1]!,
+    );
     expect(within(screen.getByRole('dialog')).getByText('expansion')).toBeInTheDocument();
     cleanup();
     renderRow(quickGame, true);

@@ -222,7 +222,11 @@ describe('WishlistCard', () => {
       expect(within(dialog).getByRole('heading', { level: 2 })).toHaveTextContent('Second Game');
       expect(within(dialog).getByText('version')).toBeInTheDocument();
       expect(within(dialog).queryByText('Version of Test Wishlist Game')).not.toBeInTheDocument();
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Previous: Test Wishlist Game' }));
+      fireEvent.click(
+        within(within(dialog).getByRole('group', { name: 'Versions' })).getByRole('button', {
+          name: 'Test Wishlist Game',
+        }),
+      );
       expect(within(dialog).getByRole('heading', { level: 2 })).toHaveTextContent('Test Wishlist Game');
     });
   });

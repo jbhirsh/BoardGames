@@ -86,7 +86,7 @@ describe('accessibility', () => {
       await collectionIn();
       fireEvent.click(screen.getByRole('button', { name: 'More about Catan' }));
       const popup = screen.getByRole('dialog', { name: 'About Catan' });
-      fireEvent.click(within(popup).getByRole('button', { name: /^Next:/ }));
+      fireEvent.click(within(within(popup).getByRole('group', { name: 'Versions' })).getAllByRole('button')[1]!);
       expect(screen.getByRole('heading', { level: 2, name: /^Catan: Cities & Knights/ })).toBeInTheDocument();
       // The pop-up is portalled onto the body, outside the render container.
       const results = await axe(document.body, bodyAxeOptions);

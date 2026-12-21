@@ -48,7 +48,11 @@ describe('GameLine', () => {
   it('pages through the games inside it in the pop-up, once open and when they fit', () => {
     renderLine(addonGame, true);
     expect(subgames()).toBeInTheDocument();
-    expect(within(screen.getByRole('dialog')).getByRole('button', { name: /^Next: Big Box/ })).toBeInTheDocument();
+    expect(
+      within(within(screen.getByRole('dialog')).getByRole('group', { name: 'Versions' })).getByRole('button', {
+        name: 'Big Box',
+      }),
+    ).toBeInTheDocument();
   });
 
   it('keeps the pop-up out while the line is shut', () => {

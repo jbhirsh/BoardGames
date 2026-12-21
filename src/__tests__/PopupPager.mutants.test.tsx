@@ -29,6 +29,11 @@ describe('PopupPager', () => {
     expect(p.go).toHaveBeenCalledWith(2);
   });
 
+  it('draws no arrows when a pop-up keeps its dots in the footer', () => {
+    render(<PopupPager pager={pager(4, 2)} footDots />);
+    expect(screen.queryByRole('button', { name: /^(Previous|Next): / })).toBeNull();
+  });
+
   it('names its arrows for the pages they go to, and turns to them', () => {
     const p = pager(4, 2);
     render(<PopupPager pager={p} />);
