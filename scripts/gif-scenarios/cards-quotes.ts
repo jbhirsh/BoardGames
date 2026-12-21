@@ -7,7 +7,7 @@
 // It needs this change's fold, so main's recording ("before") fails and PR GIFs leaves it out.
 import { movedAnswer } from '../../e2e/games.ts';
 import { SCORING_QUOTES, owned } from '../../e2e/cards.ts';
-import { asOwner, clickInShot } from '../gif-shots.ts';
+import { IDLE_SHEET, asOwner, clickInShot } from '../gif-shots.ts';
 import type { Scenario } from '../gif-types.ts';
 
 const GAME = 'Lost Cities';
@@ -20,8 +20,7 @@ export default {
   setup: async (page) => {
     await asOwner(page, {
       Games: () => movedAnswer('lost-cities', { status: 'OWNED', group: 'strat' }),
-      WriteUpDraft: () => ({ writeUpDraft: null }),
-      FillInRun: () => ({ fillInRun: { available: true, state: 'NONE', url: null, jobs: [] } }),
+      ...IDLE_SHEET,
       GameCards: () => ({ gameCards: [owned('scoring', SCORING_QUOTES, 'draft')] }),
     });
   },

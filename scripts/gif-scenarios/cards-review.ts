@@ -9,7 +9,7 @@
 // ("before") fails and PR GIFs leaves it out.
 import { movedAnswer } from '../../e2e/games.ts';
 import { SCOREBOARD, owned, allParts } from '../../e2e/cards.ts';
-import { asOwner, clickInShot } from '../gif-shots.ts';
+import { IDLE_SHEET, asOwner, clickInShot } from '../gif-shots.ts';
 import type { Scenario } from '../gif-types.ts';
 
 const GAME = 'Lost Cities';
@@ -23,9 +23,7 @@ export default {
     let stored: ReturnType<typeof owned>[] = [];
     await asOwner(page, {
       Games: () => movedAnswer('lost-cities', { status: 'OWNED', group: 'strat' }),
-      WriteUpDraft: () => ({ writeUpDraft: null }),
-      // Where the rulebook's Fill in run stands: no run.
-      FillInRun: () => ({ fillInRun: { available: true, state: 'NONE', url: null, jobs: [] } }),
+      ...IDLE_SHEET,
       GameCards: () => ({ gameCards: stored }),
       GenerateGameCards: () => {
         stored = allParts(SCOREBOARD, 'draft');

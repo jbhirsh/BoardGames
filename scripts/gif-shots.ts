@@ -13,6 +13,12 @@ const answer = (data: unknown) => ({
   body: JSON.stringify({ data }),
 });
 
+/** The edit sheet's two reads with nothing in them: no write-up draft, and no Fill in run. */
+export const IDLE_SHEET = {
+  WriteUpDraft: () => ({ writeUpDraft: null }),
+  FillInRun: () => ({ fillInRun: { available: true, state: 'NONE', url: null, jobs: [] } }),
+};
+
 /**
  * Signs the page in as the owner, with nothing waiting in the queue, and
  * answers each operation `answers` names with the data it returns for the

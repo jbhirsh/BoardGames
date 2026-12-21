@@ -6,7 +6,7 @@
 // The page is signed in as the owner, and the API's answers are the e2e stubs' (e2e/games.ts), with Lost Cities
 // on its way. It needs this change's sheet, so main's recording ("before") fails and PR GIFs leaves it out.
 import { movedAnswer } from '../../e2e/games.ts';
-import { asOwner, clickInShot } from '../gif-shots.ts';
+import { IDLE_SHEET, asOwner, clickInShot } from '../gif-shots.ts';
 import type { Scenario } from '../gif-types.ts';
 
 const GAME = 'Lost Cities';
@@ -17,7 +17,7 @@ export default {
   setup: async (page) => {
     await asOwner(page, {
       Games: () => movedAnswer('lost-cities', { status: 'ARRIVING', group: 'strat', arriving: '2026-12-24' }),
-      WriteUpDraft: () => ({ writeUpDraft: null }),
+      ...IDLE_SHEET,
     });
   },
   ready: async (page) => {
