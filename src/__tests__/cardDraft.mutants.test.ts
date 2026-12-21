@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type Anthropic from '@anthropic-ai/sdk';
 import {
   cardPrompt,
-  cardSchema,
+  CARD_TOOLS,
   cardsFrom,
   DRAFT_KINDS,
   pagesOf,
@@ -86,14 +86,16 @@ describe('the prompt', () => {
     expect(prompt).toContain('<rulebook n="1" of="1">\n[Page 1]\n[s1] A fake and and x\n</rulebook>');
   });
 
-  it('holds the whole answer, not only each part, to its schema', () => {
-    expect(cardSchema(['setup']).additionalProperties).toBe(false);
+  it('holds each tool input to its schema', () => {
+    expect(
+      CARD_TOOLS.every((t) => (t.input_schema as { additionalProperties?: boolean }).additionalProperties === false),
+    ).toBe(true);
   });
 });
 
 describe('the request', () => {
   const sends = async (timeoutMs: number) => {
-    const create = vi.fn().mockResolvedValue({ content: [], stop_reason: 'end_turn' });
+    const create = vi.fn().mockResolvedValue({ content: [], stop_reason: 'refusal' });
     await requestCards({ messages: { create } } as unknown as Anthropic, SRC, ['setup'], { timeoutMs }).catch(
       () => null,
     );

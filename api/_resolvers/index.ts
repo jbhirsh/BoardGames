@@ -51,7 +51,7 @@ const AUTH = ['auth api error:', 15_000] as const;
 // the 50 s below; the rest is the database's.
 const POLLS = ['polls api error:', 15_000] as const;
 const WRITE_UP = ['write-up api error:', 50_000] as const;
-// A card draft is up to three Claude requests in a row (cardDraft.ts's CARD_TIMEOUT_MS), within the
+// A card draft shares one deadline across its Claude requests (cardDraft.ts's CARD_TIMEOUT_MS), within the
 // function's 300 s (vercel.json).
 const GAME_CARDS = ['game-cards api error:', 270_000] as const;
 const AWARDS = ['awards api error:', 50_000] as const;
