@@ -3,7 +3,7 @@
 // and approve part by part. Generate in the edit sheet
 // (api/_resolvers/gameCards.ts) calls it, once, when the owner taps.
 //
-//   - The model is Claude Haiku 5.5 at low effort, its answer held to a JSON
+//   - The model is Claude Sonnet 5.5 at low effort, its answer held to a JSON
 //     schema (structured outputs) with only the parts asked for.
 //   - Every rulebook with text goes to the model in full, its `[Page n]`
 //     markers kept and each page cut into numbered sentences (cardSentences.ts),
@@ -39,14 +39,7 @@ import { figuresOfText, missingFigure } from './cardNumbers.ts';
 import { numberedBook, pageChunks, QUOTE_CHARS_MAX, quoteOf, sentencePages } from './cardSentences.ts';
 import { SOURCES_MAX } from './cardSources.ts';
 import { textProblem, TIMEOUT_ERROR } from './cardText.ts';
-import {
-  isTimedOut,
-  replyOf,
-  WRITE_UP_MODEL,
-  WRITE_UP_TIMEOUT_MS,
-  type DraftReply,
-  type WriteUpSource,
-} from './writeUp.ts';
+import { isTimedOut, replyOf, type DraftReply, type WriteUpSource } from './writeUp.ts';
 import { DraftRefused } from './writeUpRun.ts';
 import {
   DRAFT_KINDS,
@@ -71,10 +64,19 @@ import {
 } from './cardBodies.ts';
 export { DRAFT_KINDS, type CalculatorBody, type Drafted, type DraftKind, type Dropped, type SetupText };
 
-/** How long one request may take, retry included: inside the function's 60 s, as a write-up's. */
-const CARD_TIMEOUT_MS = WRITE_UP_TIMEOUT_MS;
-// Room for Haiku's thinking at low effort and the three parts as JSON.
-const CARD_MAX_TOKENS = 10240;
+/**
+ * Claude Sonnet 5.5 (#646): Haiku skipped the rules a review was shown it had left out, and its how-to-play draft
+ * ran past any token limit on the longest rulebook once the prompt asked for every rule.
+ */
+const CARD_MODEL = 'claude-sonnet-5-5';
+/**
+ * How long one request may take, retry included. Three requests run in a row (the first draft alone, the other
+ * drafts side by side, the reviews) and the quote check takes up to 12 s, so 3 x 80 s + 12 s stays inside the
+ * function's 300 s.
+ */
+const CARD_TIMEOUT_MS = 80_000;
+// Room for Sonnet's thinking at low effort and the parts as JSON.
+const CARD_MAX_TOKENS = 16_000;
 
 const LINES_MAX = 80;
 const RULES_MAX = 40;
@@ -350,7 +352,7 @@ export async function requestCards(
   const [shared, ask] = cardBlocks(src, kinds, draft, coverage);
   const response = await client.messages.create(
     {
-      model: WRITE_UP_MODEL,
+      model: CARD_MODEL,
       max_tokens: CARD_MAX_TOKENS,
       system: CARD_SYSTEM,
       output_config: { effort: 'low', format: { type: 'json_schema', schema: cardSchema(kinds) } },

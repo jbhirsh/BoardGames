@@ -288,7 +288,7 @@ describe('the prompt and the request', () => {
     expect(line.properties.starts).toEqual({ type: 'boolean' });
     expect(line.required).toContain('starts');
   });
-  it('asks Haiku at low effort and answers its text, why it stopped and a refusal', async () => {
+  it('asks Sonnet at low effort and answers its text, why it stopped and a refusal', async () => {
     const create = vi.fn(async () => ({
       content: [{ type: 'text', text: '{"scoring":' }, { type: 'thinking' }, { type: 'text', text: '1}' }],
       stop_reason: 'refusal',
@@ -300,7 +300,7 @@ describe('the prompt and the request', () => {
     expect(got).toEqual({ text: '{"scoring":1}', stop: 'refusal', refusal: 'cyber' });
     const [body, options] = create.mock.calls[0] as unknown as [Record<string, unknown>, unknown];
     expect(body).toMatchObject({
-      model: 'claude-haiku-5-5',
+      model: 'claude-sonnet-5-5',
       output_config: { effort: 'low', format: { type: 'json_schema' } },
       messages: [
         {
@@ -829,7 +829,7 @@ describe('cardsFrom', () => {
     const out = await cardsFrom(model, SRC, ['setup', 'scoring', 'calculator'], { now: () => 1000 });
     expect(Object.keys(out.cards)).toEqual(['setup', 'scoring', 'calculator']);
     expect(model.mock.calls.map((c) => c[1])).toEqual([['setup'], ['scoring'], ['calculator']]);
-    expect(model).toHaveBeenCalledWith(SRC, ['setup'], 40_000, undefined, undefined);
+    expect(model).toHaveBeenCalledWith(SRC, ['setup'], 80_000, undefined, undefined);
   });
   describe('with a review', () => {
     // Each part is asked once for its draft, then once more with that draft; the answer is the part's own.
