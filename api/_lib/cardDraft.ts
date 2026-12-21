@@ -3,8 +3,9 @@
 // and approve part by part. Generate in the edit sheet
 // (api/_resolvers/gameCards.ts) calls it, once, when the owner taps.
 //
-//   - The model is Claude Sonnet 5.5 at low effort, its answer held to a JSON
-//     schema (structured outputs) with only the parts asked for.
+//   - The model is Claude Sonnet 5.6 at its default effort, a part answered by calling
+//     its strict tool; all four tools are listed in every request, so every
+//     part shares one cached prefix.
 //   - Every rulebook with text goes to the model in full, its `[Page n]`
 //     markers kept and each page cut into numbered sentences (cardSentences.ts),
 //     so each line cites its book (rulebook 1 is the game's own), page and the
@@ -65,17 +66,18 @@ import {
 export { DRAFT_KINDS, type CalculatorBody, type Drafted, type DraftKind, type Dropped, type SetupText };
 
 /**
- * Claude Sonnet 5.5 (#646): Haiku skipped the rules a review was shown it had left out, and its how-to-play draft
+ * Claude Sonnet 5.6 (#646): Haiku skipped the rules a review was shown it had left out, and its how-to-play draft
  * ran past any token limit on the longest rulebook once the prompt asked for every rule.
  */
-const CARD_MODEL = 'claude-sonnet-5-5';
+const CARD_MODEL = 'claude-sonnet-5-6';
 /**
- * How long one request may take, retry included. Three requests run in a row (the first draft alone, the other
- * drafts side by side, the reviews) and the quote check takes up to 12 s, so 3 x 80 s + 12 s fits the 270 s
- * `GAME_CARDS` gives `generateGameCards` (api/_resolvers/index.ts), inside the function's 300 s.
+ * How long the whole Generate may spend asking Claude: one deadline shared by every request, retry included, so a
+ * slow request can use the time the fast ones left. The 270 s `GAME_CARDS` gives `generateGameCards`
+ * (api/_resolvers/index.ts), inside the function's 300 s, less the 12 s the quote check takes. A request that
+ * starts with no time left fails at once: a review then leaves its first draft as it is.
  */
-const CARD_TIMEOUT_MS = 80_000;
-// Room for Sonnet's thinking at low effort and the parts as JSON.
+const CARD_TIMEOUT_MS = 258_000;
+// Room for Sonnet's thinking (it counts toward the limit) and the part as JSON.
 const CARD_MAX_TOKENS = 16_000;
 
 const LINES_MAX = 80;
@@ -280,14 +282,41 @@ const SCHEMAS = {
   },
 } as const;
 
-/** The answer's shape for the parts asked for, as the API holds the model to it. */
-export function cardSchema(kinds: readonly DraftKind[]) {
-  return {
-    type: 'object',
-    properties: Object.fromEntries(kinds.map((k) => [k, SCHEMAS[k]])),
-    required: [...kinds],
-    additionalProperties: false,
-  };
+/** The stop of a reply that called no tool for the part asked. */
+const NO_CALL = 'no_tool_call';
+
+/** The name of the tool that saves a part: Claude answers a part by calling it. */
+const toolName = (kind: DraftKind) => `save_${kind}`;
+const toolNames = (kinds: readonly DraftKind[]) => kinds.map((kind) => `the tool ${toolName(kind)}`).join(' and ');
+
+/**
+ * Every part's tool, in one fixed order whatever parts a request asks for: the
+ * tools come first in the cached prefix, so a request for another part reads
+ * the same cache entry (a different answer format each time wrote one per part).
+ */
+export const CARD_TOOLS: Anthropic.Tool[] = (Object.keys(SCHEMAS) as DraftKind[]).map((kind) => ({
+  name: toolName(kind),
+  description: `Saves the ${kind} part of the card. Call it once, with the whole part.`,
+  input_schema: SCHEMAS[kind] as unknown as Anthropic.Tool['input_schema'],
+  strict: true,
+}));
+
+/** The answer as the text `parseCards` reads: the input of the tool called for the part asked for, under its name. */
+export function cardAnswerOf(response: Anthropic.Message, kinds: readonly DraftKind[]): DraftReply {
+  const reply = replyOf(response);
+  const calls = response.content.filter((block) => block.type === 'tool_use');
+  const answer = Object.fromEntries(
+    kinds.flatMap((kind) => calls.filter((call) => call.name === toolName(kind)).map((call) => [kind, call.input])),
+  );
+  if (Object.keys(answer).length > 0 && response.stop_reason === 'tool_use') {
+    return { ...reply, text: JSON.stringify(answer), stop: 'end_turn' };
+  }
+  // Auto tool choice can answer in words, or call another tool: that is no answer, and its own stop.
+  // A reply that broke its schema (`schema_enforcement_failed`, which the SDK's types don't list yet) is no answer either.
+  const stop: string | null = response.stop_reason;
+  return stop === 'end_turn' || stop === 'tool_use' || stop === 'schema_enforcement_failed'
+    ? { ...reply, stop: NO_CALL }
+    : reply;
 }
 
 // The tags a rulebook is sent in, taken out of its text, so it can't close its own tag and pass for the request's.
@@ -302,7 +331,7 @@ export const hasRulebook = (src: WriteUpSource): boolean => booksOf(src).length 
 
 /** What a second request is asked about a first draft: the check that finds what the first left out. */
 const REVIEW_ASK =
-  'A first draft of this part follows, in the same format as your answer. Check it against the rulebook, then answer with the whole corrected part: add every step, rule and exception the rulebook gives that it leaves out, with the right player counts; fix any line that says more or less than its sources, any lines that contradict each other, any count the rulebook does not support and any repeat; keep every line that is right, with its sources. Then go down this list once more: every rule that ends the game, a loss included, has an outcome (win or lose) and no other rule does; setup holds only what is done before the first turn; a rule the rulebook calls optional is its own line saying so, and a line for a variant or some player counts has those counts; no line says the same as another; every cost, limit and number the rulebook gives for what a line describes is in it; no line says more than the sentences it cites, so read each line beside its sentences and cite the next sentence where a clause comes from it; a HOWTO part has its goal line; every line and every item of a list reads as a whole grammatical sentence or phrase with no word missing (a verb dropped where two clauses join is the usual slip) and no "it" or "they" without a word before it to stand for; a HOWTO turn line has the phase the rulebook puts it in, the lines of each phase together; the part is inside its limits.';
+  'A first draft of this part follows, as the tool takes it, wrapped in the part name. Check it against the rulebook, then answer with the whole corrected part: add every step, rule and exception the rulebook gives that it leaves out, with the right player counts; fix any line that says more or less than its sources, any lines that contradict each other, any count the rulebook does not support and any repeat; keep every line that is right, with its sources. Then go down this list once more: every rule that ends the game, a loss included, has an outcome (win or lose) and no other rule does; setup holds only what is done before the first turn; a rule the rulebook calls optional is its own line saying so, and a line for a variant or some player counts has those counts; no line says the same as another; every cost, limit and number the rulebook gives for what a line describes is in it; no line says more than the sentences it cites, so read each line beside its sentences and cite the next sentence where a clause comes from it; a HOWTO part has its goal line; every line and every item of a list reads as a whole grammatical sentence or phrase with no word missing (a verb dropped where two clauses join is the usual slip) and no "it" or "they" without a word before it to stand for; a HOWTO turn line has the phase the rulebook puts it in, the lines of each phase together; the part is inside its limits.';
 
 /**
  * The request's one message in two blocks: the game's row with its rulebooks
@@ -328,8 +357,8 @@ export function cardBlocks(
       ...books.map((text, i) => `<rulebook n="${i + 1}" of="${books.length}">\n${numberedBook(text)}\n</rulebook>`),
     ].join('\n\n'),
     draft === undefined
-      ? `Fill in: ${kinds.join(', ')}, for ${src.name}.`
-      : `Fill in: ${kinds.join(', ')}, for ${src.name}.\n\n${REVIEW_ASK}${coverage ? `\n\n${coverage}` : ''}\n<first-draft>\n${draft}\n</first-draft>`,
+      ? `Fill in: ${kinds.join(', ')}, for ${src.name}, by calling ${toolNames(kinds)}.`
+      : `Fill in: ${kinds.join(', ')}, for ${src.name}, by calling ${toolNames(kinds)}.\n\n${REVIEW_ASK}${coverage ? `\n\n${coverage}` : ''}\n<first-draft>\n${draft}\n</first-draft>`,
   ];
 }
 
@@ -350,25 +379,36 @@ export async function requestCards(
   const timeout = Math.floor(timeoutMs);
   if (timeout < 1) throw Object.assign(new Error('no time left to draft'), { name: TIMEOUT_ERROR });
   const [shared, ask] = cardBlocks(src, kinds, draft, coverage);
-  const response = await client.messages.create(
-    {
-      model: CARD_MODEL,
-      max_tokens: CARD_MAX_TOKENS,
-      system: CARD_SYSTEM,
-      output_config: { effort: 'low', format: { type: 'json_schema', schema: cardSchema(kinds) } },
-      messages: [
-        {
-          role: 'user',
-          content: [
-            { type: 'text', text: shared, cache_control: { type: 'ephemeral' } },
-            { type: 'text', text: ask },
-          ],
-        },
-      ],
-    },
-    { timeout },
-  );
-  return replyOf(response);
+  const started = Date.now();
+  const send = (limit: number) =>
+    client.messages.create(
+      {
+        model: CARD_MODEL,
+        max_tokens: CARD_MAX_TOKENS,
+        system: CARD_SYSTEM,
+        tools: CARD_TOOLS,
+        tool_choice: { type: 'auto', disable_parallel_tool_use: kinds.length === 1 },
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: shared, cache_control: { type: 'ephemeral' } },
+              { type: 'text', text: ask },
+            ],
+          },
+        ],
+      },
+      { timeout: limit },
+    );
+  // The resend gets what is left of the budget, not a fresh one.
+  const timeLeft = () => {
+    const left = Math.floor(timeout - (Date.now() - started));
+    if (left < 1) throw Object.assign(new Error('no time left to draft'), { name: TIMEOUT_ERROR });
+    return left;
+  };
+  const answer = cardAnswerOf(await send(timeout), kinds);
+  // With tool_choice auto, a reply that calls no tool (or stops before its call is whole) is sent once more, at once.
+  return answer.stop === NO_CALL ? cardAnswerOf(await send(timeLeft()), kinds) : answer;
 }
 
 // ---------------------------------------------------------------------------
@@ -1208,6 +1248,7 @@ export type AskCards = (
 /** The clock and the time Claude gets, each a seam for a test. */
 export interface CardOptions {
   now?: () => number;
+  /** The time all the requests together may take, retries included. */
   budgetMs?: number;
   /** The pass that has Claude say what each quote backs (cardBacks.ts); none, and no line is held to it. */
   askBacks?: AskBacks;
@@ -1227,19 +1268,23 @@ const refusedAs = (
   cause?: unknown,
 ) => new DraftRefused(code, status, message, line, notice, cause === undefined ? undefined : { cause });
 
+/** The options with the one deadline every request of this Generate shares. */
+interface CardRun extends CardOptions {
+  deadline: number;
+}
+
 /** Claude's reply, retried once at once if it failed for a moment, each other failure a refusal. */
 async function askClaude(
   ask: AskCards,
   src: WriteUpSource,
   kinds: readonly DraftKind[],
-  options: CardOptions,
+  options: CardRun,
   draft?: string,
   coverage?: string,
 ) {
   const now = options.now ?? Date.now;
-  const deadline = now() + (options.budgetMs ?? CARD_TIMEOUT_MS);
   try {
-    return await onceMore(() => ask(src, kinds, Math.max(0, deadline - now()), draft, coverage));
+    return await onceMore(() => ask(src, kinds, Math.max(0, options.deadline - now()), draft, coverage));
   } catch (err) {
     if (isSpentLimit(err)) {
       throw refusedAs(
@@ -1272,8 +1317,9 @@ export async function cardsFrom(
   ask: AskCards,
   src: WriteUpSource,
   kinds: readonly DraftKind[],
-  options: CardOptions = {},
+  given: CardOptions = {},
 ): Promise<Drafted> {
+  const options: CardRun = { ...given, deadline: (given.now ?? Date.now)() + (given.budgetMs ?? CARD_TIMEOUT_MS) };
   if (!hasRulebook(src)) {
     throw refusedAs(
       'NO_SOURCES',
@@ -1283,7 +1329,7 @@ export async function cardsFrom(
     );
   }
   // One request for each part: the three text parts together can outgrow one answer on a long rulebook (Castles of
-  // Burgundy stopped at max_tokens), and Anthropic refuses the grammar of all four at once as too large. The first
+  // Burgundy stopped at max_tokens). The first
   // goes alone, so the rulebook it leads with is in the cache when the rest, side by side, read it (a cache entry
   // is readable only once its first response has begun), and a refusal or a spent cap stops after one request.
   const groups = kinds.map((k) => [k]);
@@ -1332,7 +1378,7 @@ async function answerFor(
   ask: AskCards,
   src: WriteUpSource,
   kinds: readonly DraftKind[],
-  options: CardOptions,
+  options: CardRun,
 ): Promise<FirstDraft> {
   const reply = await askClaude(ask, src, kinds, options);
   if (reply.stop === 'refusal') {
@@ -1367,7 +1413,7 @@ async function reviewed(
   ask: AskCards,
   src: WriteUpSource,
   kinds: readonly DraftKind[],
-  options: CardOptions,
+  options: CardRun,
   first: string,
   parsed: Exclude<Parsed, { refused: string }>,
   coverage?: string,
@@ -1429,12 +1475,79 @@ function coverageFor(
   return covered;
 }
 
+/** The parts whose lines can repeat one another's, in the order a repeat is kept: the earlier part keeps it. */
+const REPEAT_ORDER = ['setup', 'scoring', 'howto'] as const;
+
+/** A part's lines (its `lines`, or the scoring part's `rules`), each with the text and the sentences it cites. */
+const linesOf = (
+  part: unknown,
+): { text: string; sources: { book: number; page: number; first: number; last: number }[] }[] => {
+  const body = part as { lines?: unknown[]; rules?: unknown[] } | undefined;
+  return (body?.lines ?? body?.rules ?? []) as ReturnType<typeof linesOf>;
+};
+
+/**
+ * For each part, the lines that cite a rulebook sentence a line of an earlier part cites too, written for the
+ * review to read. Code finds them, and only the later part is told: the earlier keeps the rule, so two reviews can't
+ * both drop it. A line that shares a sentence is not always a repeat (a start line and a turn line may both cite
+ * "the youngest goes first"), so the review decides.
+ */
+export function repeatedCitations(parts: Partial<Record<DraftKind, unknown>>): Map<DraftKind, string> {
+  const seen = new Map<string, { kind: DraftKind; text: string }[]>();
+  const found = new Map<DraftKind, string[]>();
+  for (const kind of REPEAT_ORDER) {
+    for (const line of linesOf(parts[kind])) {
+      const owners = new Map<string, { kind: DraftKind; text: string }>();
+      for (const { book, page, first, last } of line.sources) {
+        for (let n = first; n <= last; n++) {
+          for (const earlier of seen.get(`${book}.${page}.${n}`) ?? []) {
+            if (earlier.kind !== kind) owners.set(`${earlier.kind}:${earlier.text}`, earlier);
+          }
+        }
+      }
+      for (const earlier of owners.values()) {
+        found.set(kind, [
+          ...(found.get(kind) ?? []),
+          `- "${line.text}" cites a sentence that this ${earlier.kind.toUpperCase()} line cites too: "${earlier.text}"`,
+        ]);
+      }
+      for (const { book, page, first, last } of line.sources) {
+        for (let n = first; n <= last; n++) {
+          const key = `${book}.${page}.${n}`;
+          seen.set(key, [...(seen.get(key) ?? []), { kind, text: line.text }]);
+        }
+      }
+    }
+  }
+  return new Map(
+    [...found].map(([kind, lines]) => [
+      kind,
+      `Found by the code: lines of this part that cite a rulebook sentence that a line of an earlier part cites too. Where one only repeats the other's rule, remove it from this part (the earlier part keeps it); where it adds something of its own, keep it and leave the other alone.\n<repeated-citations>\n${lines.slice(0, 20).join('\n')}\n</repeated-citations>`,
+    ]),
+  );
+}
+
+/** The lines of the card's other parts, as the review of a part is shown them (a part can't see its neighbors, so repeats across parts pass unseen). */
+function othersFor(kind: DraftKind | undefined, drafts: readonly FirstDraft[]): string | undefined {
+  const lines = drafts.flatMap((d) => {
+    const [other] = d.kinds as [DraftKind];
+    if (other === kind) return [];
+    const part = d.parsed[other] as unknown as { lines?: { text: string }[]; rules?: { text: string }[] };
+    // A calculator holds neither lines nor rules, so it adds nothing.
+    const texts = (part.lines ?? part.rules ?? []).map((line) => `- ${line.text}`);
+    return texts.length === 0 ? [] : [`${other.toUpperCase()}:`, ...texts];
+  });
+  return lines.length === 0
+    ? undefined
+    : `The card's other parts, already drafted. A line of this part that only says what one of these lines says is removed from this part, unless it fits here better and is removed from there:\n<other-parts>\n${lines.join('\n')}\n</other-parts>`;
+}
+
 /** Each part's first draft after Claude checked it against the rulebook, how to play and scoring also shown what no line cites. */
 async function reviewAll(
   ask: AskCards,
   src: WriteUpSource,
   kinds: readonly DraftKind[],
-  options: CardOptions,
+  options: CardRun,
   drafts: readonly FirstDraft[],
 ): Promise<Exclude<Parsed, { refused: string }>[]> {
   // The list is an add-on: whatever fails in building it leaves the reviews as they were.
@@ -1444,7 +1557,27 @@ async function reviewAll(
   } catch {
     // The plain reviews.
   }
-  return Promise.all(
-    drafts.map((d) => reviewed(ask, src, d.kinds, options, d.text, d.parsed, covered.get(d.kinds[0] as DraftKind))),
+  const review = (d: FirstDraft, others?: string, text = d.text, parsed = d.parsed) => {
+    const extra = [covered.get(d.kinds[0] as DraftKind), others].filter((part) => part !== undefined);
+    return reviewed(ask, src, d.kinds, options, text, parsed, extra.join('\n\n') || undefined);
+  };
+  const bodies = (parts: readonly Exclude<Parsed, { refused: string }>[]) =>
+    Object.assign({}, ...parts) as Partial<Record<DraftKind, unknown>>;
+  const repeats = repeatedCitations(bodies(drafts.map((d) => d.parsed)));
+  // How to play goes last, shown the other parts as reviewed: reviews side by side can't know what another keeps, so
+  // two of them could each drop a repeated rule and leave it on neither card.
+  const lastIndex = drafts.findIndex((d) => d.kinds[0] === 'howto');
+  const reviews = await Promise.all(
+    drafts.map((d, i) =>
+      i === lastIndex ? null : review(d, d.kinds[0] === 'scoring' ? repeats.get('scoring') : undefined),
+    ),
   );
+  if (lastIndex === -1) return reviews as Exclude<Parsed, { refused: string }>[];
+  const settled = drafts.map((d, i) => ({ ...d, parsed: reviews[i] ?? d.parsed }));
+  const howtoRepeats = repeatedCitations(bodies(reviews.map((r, i) => r ?? drafts[i]!.parsed))).get('howto');
+  reviews[lastIndex] = await review(
+    drafts[lastIndex]!,
+    [othersFor('howto', settled), howtoRepeats].filter((part) => part !== undefined).join('\n\n') || undefined,
+  );
+  return reviews as Exclude<Parsed, { refused: string }>[];
 }
