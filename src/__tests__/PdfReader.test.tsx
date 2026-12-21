@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
+import { startTransition } from 'react';
+import { createRoot } from 'react-dom/client';
 
 // A stand-in for pdf.js, which needs a real browser: pages of text items,
 // and a text layer that draws one span per item as the real one does.
@@ -373,6 +375,38 @@ describe('PdfReader', () => {
     const { unmount } = await open([['x']]);
     unmount();
     expect(pdf.destroyed).toBe(1);
+  });
+
+  it('ignores a scroll that arrives as the reader goes away', async () => {
+    pdf.pages = [['x']];
+    const host = document.createElement('div');
+    document.body.append(host);
+    const actEnv = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    const wasAct = actEnv.IS_REACT_ACT_ENVIRONMENT;
+    const errors: unknown[] = [];
+    const onError = (e: ErrorEvent) => errors.push(e.message);
+    window.addEventListener('error', onError);
+    const root = createRoot(host);
+    await act(async () => root.render(<PdfReader src="/rules/x.pdf" title="X rules" />));
+    await screen.findAllByRole('group');
+    // A page change commits in a transition: the reader leaves the page and
+    // React clears its ref at once, but drops the scroll listener a task
+    // later. A scroll between the two finds no reader.
+    actEnv.IS_REACT_ACT_ENVIRONMENT = false;
+    const gone = new Promise<void>((resolve) => {
+      new MutationObserver((_, watch) => {
+        watch.disconnect();
+        window.dispatchEvent(new Event('scroll'));
+        resolve();
+      }).observe(host, { childList: true });
+    });
+    startTransition(() => root.render(null));
+    await gone;
+    actEnv.IS_REACT_ACT_ENVIRONMENT = wasAct;
+    await act(async () => root.unmount());
+    window.removeEventListener('error', onError);
+    host.remove();
+    expect(errors).toEqual([]);
   });
 
   it('stops listening to the shared worker for failure once it goes away', async () => {
