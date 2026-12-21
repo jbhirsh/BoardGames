@@ -15,7 +15,7 @@ export function oddDrafts(
 ): string[] {
   const odd: string[] = [];
   if (asked.includes('scoring') && !cards.scoring) odd.push('no scoring rules');
-  if (cards.scoring && !cards.scoring.rules.some((r) => r.end))
+  if (cards.scoring && !cards.scoring.rules.some((r) => r.end || r.outcome))
     odd.push('the scoring rules never say when the game ends');
   if (asked.includes('calculator') && !cards.calculator) odd.push('no calculator');
   const calc = cards.calculator;

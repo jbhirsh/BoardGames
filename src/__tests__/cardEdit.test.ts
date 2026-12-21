@@ -32,8 +32,8 @@ const SETUP: SetupCardJson = {
 };
 const SCORING: ScoringJson = {
   rules: [
-    { id: 'r1', text: 'A row is **2** points', counts: null, end: false, ...SRC },
-    { id: 'r3', text: 'The game ends with a full row.', counts: [3], end: true, ...SRC },
+    { id: 'r1', text: 'A row is **2** points', counts: null, outcome: null, ...SRC },
+    { id: 'r3', text: 'The game ends with a full row.', counts: [3], outcome: 'win', ...SRC },
   ],
 };
 
@@ -121,7 +121,7 @@ describe('the part saved from its rows', () => {
       id: 'r4',
       text: 'A coin is **1**.',
       counts: null,
-      end: false,
+      outcome: null,
       sources: [],
     });
   });
@@ -163,7 +163,7 @@ describe('notes under a line', () => {
     expect(notesOf('setup', { ...SETUP.lines[1]!, level: 'experienced', starts: false })).toEqual([
       'Experienced players only',
     ]);
-    expect(notesOf('scoring', SCORING.rules[1]!)).toEqual(['When the game ends']);
+    expect(notesOf('scoring', SCORING.rules[1]!)).toEqual(['You win']);
     expect(notesOf('scoring', SCORING.rules[0]!)).toEqual([]);
     expect(notesOf('scoring', null)).toEqual([]);
   });
@@ -235,7 +235,7 @@ describe('How to play rows', () => {
     expect(notesOf('howto', { ...HOWTO.lines[1]!, level: 'experienced' })).toContain('Experienced players only');
     expect(notesOf('howto', { ...HOWTO.lines[1]!, level: 'new' })).toContain('New players only');
     expect(notesOf('howto', HOWTO.lines[0]!)).toEqual(['Goal']);
-    expect(notesOf('scoring', SCORING.rules[1]!)).toContain('When the game ends');
+    expect(notesOf('scoring', SCORING.rules[1]!)).toContain('You win');
     expect(notesOf('scoring', SCORING.rules[0]!)).toEqual([]);
     expect(notesOf('setup', SETUP.lines[1]!)).toEqual(['New players only', 'Says who starts']);
   });
@@ -328,7 +328,7 @@ describe('the counts toggled stay in order', () => {
 
 describe('what counts as the same counts when a part is saved', () => {
   const rule = (counts: number[] | null): ScoringJson => ({
-    rules: [{ id: 'r1', text: 'One', counts, end: false, ...SRC }],
+    rules: [{ id: 'r1', text: 'One', counts, outcome: null, ...SRC }],
   });
   const saved = (stored: number[] | null, now: number[] | null, text = 'One') => {
     const part = rule(stored);
@@ -375,7 +375,7 @@ describe('what counts as the same counts when a part is saved', () => {
 
   it('puts both the new text and the new counts in an edited rule', () => {
     const { result } = saved([2, 3], [3], 'Two {2}');
-    expect(result.card.rules[0]).toEqual({ id: 'r1', text: 'Two **2**', counts: [3], end: false, ...SRC });
+    expect(result.card.rules[0]).toEqual({ id: 'r1', text: 'Two **2**', counts: [3], outcome: null, ...SRC });
   });
 });
 

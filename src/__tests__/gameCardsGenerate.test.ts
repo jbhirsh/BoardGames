@@ -32,8 +32,8 @@ const GENERATE = `mutation($id: String!, $kinds: [String!]) {
   }
 }`;
 const AT = { sources: [{ book: 1, page: 1, quote: 'Each player takes a board' }] };
-const SCORING_BODY = { rules: [{ id: 'r1', text: 'A tile is **1** point.', counts: null, end: false, ...AT }] };
-const SCORING_BODY2 = { rules: [{ id: 'r1', text: 'A tile is **2** points.', counts: null, end: false, ...AT }] };
+const SCORING_BODY = { rules: [{ id: 'r1', text: 'A tile is **1** point.', counts: null, outcome: null, ...AT }] };
+const SCORING_BODY2 = { rules: [{ id: 'r1', text: 'A tile is **2** points.', counts: null, outcome: null, ...AT }] };
 const json = (card: object) => JSON.stringify(card);
 const SAVE = `mutation($id: String!, $kind: String!, $body: String!, $approve: Boolean!) {
   saveGameCard(id: $id, kind: $kind, body: $body, approve: $approve) { kind }
@@ -170,7 +170,7 @@ describe('generateGameCards', () => {
       ],
     };
     const { text, counts, outcome, sources } = SCORING.rules[0];
-    const scoring = { rules: [{ id: 'r1', text, counts, end: true, outcome, sources }] };
+    const scoring = { rules: [{ id: 'r1', text, counts, outcome, sources }] };
     const none = { type: 'none', why: 'It has no points to add up.', sources: [] };
     const howto = {
       lines: HOWTO.lines.slice(0, 1).map(({ section, ...rest }) => ({ id: 'h1', section, phase: null, ...rest })),

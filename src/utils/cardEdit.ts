@@ -146,7 +146,7 @@ export function cardOf(kind: EditKind, stored: Part, rows: readonly Row[]): { ca
     const rules = kept.map((r): Rule => {
       const was = r.was as Rule | null;
       const text = textToRule(r.text.trim());
-      if (!was) return { id: r.key, text, end: false, ...mine, counts: r.counts };
+      if (!was) return { id: r.key, text, outcome: null, ...mine, counts: r.counts };
       return text === was.text && sameCounts(r.counts, was.counts) ? was : { ...was, text, counts: r.counts };
     });
     return { card: { ...(stored as ScoringJson), rules } };
@@ -193,6 +193,10 @@ export function notesOf(kind: EditKind, line: SetupLine | Rule | HowtoLine | nul
   const level = kind === 'scoring' ? null : (line as SetupLine | HowtoLine).level;
   if (level !== null) notes.push(level === 'new' ? 'New players only' : 'Experienced players only');
   if (kind === 'setup' && (line as SetupLine).starts) notes.push('Says who starts');
-  if (kind === 'scoring' && (line as Rule).end) notes.push('When the game ends');
+  if (kind === 'scoring') {
+    const rule = line as Rule;
+    const outcome = rule.outcome ?? (rule.end ? 'neither' : null);
+    if (outcome) notes.push(outcome === 'win' ? 'You win' : outcome === 'lose' ? 'You lose' : 'When the game ends');
+  }
   return notes;
 }

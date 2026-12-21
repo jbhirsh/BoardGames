@@ -41,7 +41,7 @@ const SETUP = {
   levels: false,
   lines: [{ id: 'a', text: ['Deal ', { n: '5' }, ' tiles.'], counts: null, level: null, starts: false, ...SRC }],
 };
-const SCORING = { rules: [{ id: 'r', text: 'A row is **2** points', end: false, ...SRC }] };
+const SCORING = { rules: [{ id: 'r', text: 'A row is **2** points', outcome: null, ...SRC }] };
 const HOWTO = {
   lines: [
     { id: 'h1', section: 'goal', text: 'Fill your rows first.', counts: null, level: null, ...SRC },
@@ -465,9 +465,9 @@ describe('the pickers the parts have in the app', () => {
   describe('the Scoring Rules for some counts', () => {
     const RULES = {
       rules: [
-        { id: 'a', text: 'Everyone scores **2** per row.', counts: null, end: false, ...SRC },
-        { id: 'b', text: 'Two players score **3** per row.', counts: [2], end: false, ...SRC },
-        { id: 'c', text: 'Three or four score **1** per row.', counts: [3, 4], end: false, ...SRC },
+        { id: 'a', text: 'Everyone scores **2** per row.', counts: null, outcome: null, ...SRC },
+        { id: 'b', text: 'Two players score **3** per row.', counts: [2], outcome: null, ...SRC },
+        { id: 'c', text: 'Three or four score **1** per row.', counts: [3, 4], outcome: null, ...SRC },
       ],
     };
     const counted = (setup: object = SETUP) =>
@@ -859,7 +859,7 @@ describe('the setup card’s pickers, one at a time', () => {
 
 describe('the Scoring Rules’ picker edges', () => {
   it('starts at the lowest count, which is not always two', () => {
-    const rules = { rules: [line('a', 'Three players only', { counts: [3], text: 'Three **3**', end: false })] };
+    const rules = { rules: [line('a', 'Three players only', { counts: [3], text: 'Three **3**', outcome: null })] };
     const { dialog } = reviewWith([
       owner('setup', 'draft', { ...SETUP, counts: [4, 3] }),
       owner('scoring', 'draft', rules),
@@ -870,7 +870,7 @@ describe('the Scoring Rules’ picker edges', () => {
 
   it('marks each starred number in a rule for some counts, and nothing between them', () => {
     const rules = {
-      rules: [{ ...line('a', ''), counts: [2], text: 'Take **2** and then **3** more cards.', end: false }],
+      rules: [{ ...line('a', ''), counts: [2], text: 'Take **2** and then **3** more cards.', outcome: null }],
     };
     const { dialog } = reviewWith([owner('setup', 'draft', SETUP), owner('scoring', 'draft', rules)]);
     open(dialog, 'Scoring Rules');
@@ -881,14 +881,14 @@ describe('the Scoring Rules’ picker edges', () => {
   });
 
   it('marks a starred number of any length', () => {
-    const rules = { rules: [{ ...line('a', ''), counts: [2], text: 'Score **12** points.', end: false }] };
+    const rules = { rules: [{ ...line('a', ''), counts: [2], text: 'Score **12** points.', outcome: null }] };
     const { dialog } = reviewWith([owner('setup', 'draft', SETUP), owner('scoring', 'draft', rules)]);
     open(dialog, 'Scoring Rules');
     expect(within(part(dialog, 'Scoring Rules')).getByText('12', { selector: 'b' })).toBeVisible();
   });
 
   it('keeps the rule’s own words when it starts with a marked number', () => {
-    const rules = { rules: [{ ...line('a', ''), counts: [2], text: '**2** points each.', end: false }] };
+    const rules = { rules: [{ ...line('a', ''), counts: [2], text: '**2** points each.', outcome: null }] };
     const { dialog } = reviewWith([owner('setup', 'draft', SETUP), owner('scoring', 'draft', rules)]);
     open(dialog, 'Scoring Rules');
     expect(within(part(dialog, 'Scoring Rules')).getByText('2', { selector: 'b' })).toHaveClass('text-blue');
@@ -897,20 +897,20 @@ describe('the Scoring Rules’ picker edges', () => {
   it('says when the game ends, only for a rule that does', () => {
     const rules = {
       rules: [
-        { ...line('a', ''), text: 'Ends the game', end: true },
-        { ...line('b', ''), text: 'Keeps going', end: false },
+        { ...line('a', ''), text: 'Ends the game', outcome: 'win' },
+        { ...line('b', ''), text: 'Keeps going', outcome: null },
       ],
     };
     const { dialog } = reviewWith([owner('scoring', 'draft', rules)]);
     open(dialog, 'Scoring Rules');
     const rows = within(part(dialog, 'Scoring Rules')).getAllByRole('listitem');
-    expect(within(rows[0]!).getByText('When the game ends')).toBeVisible();
-    expect(within(rows[1]!).queryByText('When the game ends')).not.toBeInTheDocument();
+    expect(within(rows[0]!).getByText('You win')).toBeVisible();
+    expect(within(rows[1]!).queryByText('You win')).not.toBeInTheDocument();
   });
 
   it('follows the rules when they change under it', () => {
     const at = (counts: number[]) =>
-      owner('scoring', 'draft', { rules: [{ ...line('a', ''), counts, text: 'For some', end: false }] });
+      owner('scoring', 'draft', { rules: [{ ...line('a', ''), counts, text: 'For some', outcome: null }] });
     const { dialog, rerender } = reviewWith([at([2, 3])]);
     open(dialog, 'Scoring Rules');
     rerender([at([5, 6])]);
@@ -923,7 +923,7 @@ describe('the Scoring Rules’ picker edges', () => {
   });
 
   it('follows the setup card’s counts when they change under it', () => {
-    const rules = owner('scoring', 'draft', { rules: [{ ...line('a', ''), counts: [2], text: 'x', end: false }] });
+    const rules = owner('scoring', 'draft', { rules: [{ ...line('a', ''), counts: [2], text: 'x', outcome: null }] });
     const { dialog, rerender } = reviewWith([owner('setup', 'draft', { ...SETUP, counts: [2, 3] }), rules]);
     open(dialog, 'Scoring Rules');
     rerender([owner('setup', 'draft', { ...SETUP, counts: [2, 6] }), rules]);

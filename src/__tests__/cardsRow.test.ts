@@ -63,7 +63,7 @@ describe('partSummary, by calculator type', () => {
     const line = { id: 'a', text: ['x'], counts: null, level: null, starts: false, ...SRC };
     expect(partSummary('setup', { counts: [2], levels: false, lines: [line] })).toBe('1 step');
     expect(partSummary('setup', { counts: [2], levels: false, lines: [line, line] })).toBe('2 steps');
-    const rule = { id: 'a', text: 'x', end: false, counts: null, ...SRC };
+    const rule = { id: 'a', text: 'x', outcome: null, counts: null, ...SRC };
     expect(partSummary('scoring', { rules: [rule] })).toBe('1 rule');
     expect(partSummary('scoring', { rules: [rule, rule] })).toBe('2 rules');
   });

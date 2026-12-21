@@ -493,7 +493,6 @@ describe('verifyCards: the scoring rules', () => {
           id: 'r1',
           text: 'Score **1** point for every **3** coins.',
           counts: null,
-          end: false,
           outcome: null,
           sources: [{ book: 1, page: 2, quote: Q_COINS }],
         },
@@ -501,7 +500,6 @@ describe('verifyCards: the scoring rules', () => {
           id: 'r2',
           text: 'The game ends at **30** points.',
           counts: null,
-          end: true,
           outcome: 'win',
           sources: [{ book: 1, page: 2, quote: Q_END }],
         },
@@ -538,15 +536,12 @@ describe('verifyCards: the scoring rules', () => {
     };
     expect(stored.rules.map((r) => r.counts)).toEqual([null, null]);
   });
-  it('keeps every line that ends the game, with its outcome', () => {
-    const rules = SCORING.rules.map((r) => ({ ...r, outcome: 'lose' }));
+  it('keeps the outcome of every line that ends the game, a second one too', () => {
+    const rules = SCORING.rules.map((r, i) => ({ ...r, outcome: i === 0 ? 'win' : 'lose' }));
     const stored = verify({ scoring: { rules } }, ['scoring']).cards.scoring as {
-      rules: { end: boolean; outcome: string | null }[];
+      rules: { outcome: string | null }[];
     };
-    expect(stored.rules.map((r) => [r.end, r.outcome])).toEqual([
-      [true, 'lose'],
-      [true, 'lose'],
-    ]);
+    expect(stored.rules.map((r) => r.outcome)).toEqual(['win', 'lose']);
   });
   it('drops a rule with a quote that fails or markup that is not closed', () => {
     const rules = [

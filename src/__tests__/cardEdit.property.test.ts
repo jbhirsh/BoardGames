@@ -10,7 +10,7 @@ const part = (n: number): ScoringJson => ({
     id: `r${i + 1}`,
     text: `Rule ${i + 1}`,
     counts: null,
-    end: false,
+    outcome: null,
     sources: [{ book: 1, page: 2, quote: 'q' }],
   })),
 });

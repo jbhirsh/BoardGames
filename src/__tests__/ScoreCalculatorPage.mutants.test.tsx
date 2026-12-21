@@ -32,7 +32,7 @@ const setup = (counts: number[]) => ({
 const scoring = {
   gameId: 'azul',
   kind: 'scoring',
-  body: JSON.stringify({ rules: [{ id: 'end', text: 'First to **15** wins', end: true, ...SRC }] }),
+  body: JSON.stringify({ rules: [{ id: 'end', text: 'First to **15** wins', outcome: 'win', ...SRC }] }),
 };
 const calc = (body: object) => ({ gameId: 'azul', kind: 'calculator', body: JSON.stringify(body) });
 const board = {

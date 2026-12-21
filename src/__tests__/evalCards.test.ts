@@ -146,7 +146,7 @@ describe('main', () => {
       const e = game.expect;
       return {
         cards: {
-          scoring: { rules: [{ end: true }] },
+          scoring: { rules: [{ outcome: 'win' }] },
           calculator: {
             type: e.type,
             target: e.target,
@@ -176,7 +176,7 @@ describe('main', () => {
     it('fails for a game with no rule that ends the game, one that errors, and one that is wrong', async () => {
       const log = quiet();
       draftedBy.fn.mockImplementation(async (name) => {
-        if (name === 'Uno') return { cards: { ...right(name).cards, scoring: { rules: [{ end: false }] } } };
+        if (name === 'Uno') return { cards: { ...right(name).cards, scoring: { rules: [{ outcome: null }] } } };
         if (name === 'Taboo') throw new Error('boom');
         if (name === 'Golf') return { cards: {} };
         return right(name);
