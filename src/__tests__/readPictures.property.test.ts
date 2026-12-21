@@ -12,7 +12,12 @@ const box = fc
     fc.double({ min: 0, max: 1, noNaN: true }),
     fc.double({ min: 0, max: 1, noNaN: true }),
   )
-  .map(([a, b, c, d]): Box => [Math.min(a, c), Math.min(b, d), Math.max(a, c) + 0.001, Math.max(b, d) + 0.001]);
+  .map(([a, b, c, d]): Box => [
+    Math.min(a, c),
+    Math.min(b, d),
+    Math.min(1, Math.max(a, c) + 0.001),
+    Math.min(1, Math.max(b, d) + 0.001),
+  ]);
 
 describe('parseReadings (property)', () => {
   it('never throws and keeps only readings with words and a box on the page', () => {
