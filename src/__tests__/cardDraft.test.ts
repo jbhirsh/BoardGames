@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type Anthropic from '@anthropic-ai/sdk';
 import { CARD_KINDS } from '../../api/_db/schema';
 import {
+  CARD_SYSTEM,
+  citedIn,
   cardBlocks,
   checkSources,
   cardPrompt,
@@ -19,6 +21,7 @@ import {
   verifyCards,
   type DraftKind,
 } from '../../api/_lib/cardDraft';
+import { tokensOf } from '../../api/_lib/cardCoverage';
 import { CARD_BOUNDS } from '../data/gameCards';
 import { DraftRefused } from '../../api/_lib/writeUpRun';
 import type { DraftReply, WriteUpSource } from '../../api/_lib/writeUp';
@@ -796,6 +799,21 @@ describe('verifyCards: the How to play lines', () => {
   });
 });
 
+describe('citedIn', () => {
+  const a = at(1, 'A.');
+  const b = at(2, 'B.');
+  const c = at(3, 'C.', 2);
+  it('finds the places under every sources list, however deep', () => {
+    const cards = { setup: { lines: [{ sources: [a, b] }, { sources: [] }] }, calculator: { sources: [c] } };
+    expect(citedIn(cards)).toEqual([a, b, c]);
+  });
+  it('takes only a sources list: other arrays, and a sources that is not a list, are not places', () => {
+    expect(citedIn({ counts: [1, 2], sources: 'abc', nested: { sources: { book: 1 } }, text: 'sources' })).toEqual([]);
+    expect(citedIn(null)).toEqual([]);
+    expect(citedIn('sources')).toEqual([]);
+  });
+});
+
 describe('cardsFrom', () => {
   const ask = (answer: DraftReply) => vi.fn<AskCards>(async () => answer);
 
@@ -804,7 +822,130 @@ describe('cardsFrom', () => {
     const out = await cardsFrom(model, SRC, ['setup', 'scoring', 'calculator'], { now: () => 1000 });
     expect(Object.keys(out.cards)).toEqual(['setup', 'scoring', 'calculator']);
     expect(model.mock.calls.map((c) => c[1])).toEqual([['setup'], ['scoring'], ['calculator']]);
-    expect(model).toHaveBeenCalledWith(SRC, ['setup'], 40_000, undefined);
+    expect(model).toHaveBeenCalledWith(SRC, ['setup'], 40_000, undefined, undefined);
+  });
+  describe('with a review', () => {
+    // Each part is asked once for its draft, then once more with that draft; the answer is the part's own.
+    const BODIES: Record<string, unknown> = { setup: SETUP, scoring: SCORING, calculator: CALC, howto: HOWTO };
+    const reviewing = () => vi.fn<AskCards>(async (_src, kinds) => reply({ [kinds[0]!]: BODIES[kinds[0]!] }));
+    const KINDS: DraftKind[] = ['setup', 'scoring', 'calculator', 'howto'];
+
+    it('asks every first draft before any review, then each part with its own draft', async () => {
+      const model = reviewing();
+      await cardsFrom(model, SRC, KINDS, { now: () => 1000, review: true });
+      expect(model.mock.calls.map((c) => [c[1][0], c[3] !== undefined])).toEqual([
+        ['setup', false],
+        ['scoring', false],
+        ['calculator', false],
+        ['howto', false],
+        ['setup', true],
+        ['scoring', true],
+        ['calculator', true],
+        ['howto', true],
+      ]);
+    });
+    it('shows how to play and scoring the rule-like sentences no line cites, and the other parts nothing', async () => {
+      const model = reviewing();
+      await cardsFrom(model, SRC, KINDS, { now: () => 1000, review: true });
+      const coverage = Object.fromEntries(model.mock.calls.filter((c) => c[3]).map((c) => [c[1][0], c[4]]));
+      expect(coverage.setup).toBeUndefined();
+      expect(coverage.calculator).toBeUndefined();
+      for (const kind of ['howto', 'scoring']) {
+        // Not cited by any line of any part, and rule-like.
+        expect(coverage[kind]).toContain('book 1, page 2, [s3] Scores never go below zero.');
+        expect(coverage[kind]).toContain('[s4] A development card is worth 4 points.');
+        // Cited by a line of another part, so not listed for this one either.
+        expect(coverage[kind]).not.toContain('The youngest player goes first');
+        expect(coverage[kind]).not.toContain('Each player takes a board');
+      }
+      expect(coverage.howto).toContain('The draft has 2 of the 60 lines');
+      expect(coverage.scoring).toContain('The draft has 2 of the 40 lines');
+    });
+    it('shows nothing when every rule-like sentence is cited', async () => {
+      const model = reviewing();
+      const only = {
+        name: 'A',
+        players: '2',
+        dur: '1',
+        description: '',
+        rulebooks: ['[Page 1]\nThe youngest player goes first, then play passes left.'],
+      };
+      await cardsFrom(model, only, ['howto'], { now: () => 1000, review: true });
+      expect(model.mock.calls[1]![4]).toBeUndefined();
+    });
+    const bigGame = (chars: number): WriteUpSource => ({
+      ...SRC,
+      rulebooks: [
+        `[Page 1]\n${Array.from({ length: Math.ceil(chars / 36) }, (_, n) => `Players must do thing ${n} right now.`).join(' ')}`,
+      ],
+    });
+    const howtoCited = {
+      howto: {
+        lines: [
+          {
+            section: 'goal',
+            text: 'Do it.',
+            counts: null,
+            level: null,
+            sources: [at(1, 'Players must do thing 0 right now.')],
+          },
+        ],
+      },
+    };
+    it('trims the list to fill the review prompt up to the cap, and gives a game of huge rulebooks none', async () => {
+      const ask1 = async (src: WriteUpSource) => {
+        const model = vi.fn<AskCards>(async () => reply(howtoCited));
+        await cardsFrom(model, src, ['howto'], { now: () => 1000, review: true });
+        return model.mock.calls[1]![4];
+      };
+      const src = bigGame(150_000);
+      const trimmed = await ask1(src);
+      expect(trimmed).toContain('<uncited-sentences>');
+      const [shared, ask] = cardBlocks(src, ['howto'], reply(howtoCited).text, trimmed);
+      const total = tokensOf(CARD_SYSTEM.length + shared.length + ask.length);
+      expect(total).toBeLessThanOrEqual(85_000);
+      expect(total).toBeGreaterThan(85_000 - 100);
+      expect(await ask1(bigGame(200_000))).toBeUndefined();
+    });
+    it('asks no review when a first draft is refused', async () => {
+      const model = vi.fn<AskCards>(async () => reply({}, { stop: 'refusal', refusal: 'cyber' }));
+      await expect(cardsFrom(model, SRC, KINDS, { now: () => 1000, review: true })).rejects.toBeInstanceOf(
+        DraftRefused,
+      );
+      expect(model).toHaveBeenCalledTimes(1);
+    });
+    it('puts the list in the ask block only, so the cached rulebook block is the same', () => {
+      const plain = cardBlocks(SRC, ['howto'], '{"howto":1}');
+      const listed = cardBlocks(SRC, ['howto'], '{"howto":1}', '<uncited-sentences>\nx\n</uncited-sentences>');
+      expect(listed[0]).toBe(plain[0]);
+      expect(listed[1]).toContain('<uncited-sentences>\nx\n</uncited-sentences>\n<first-draft>');
+      expect(plain[1]).not.toContain('uncited');
+    });
+    it('reviews without a list when building it fails', async () => {
+      const model = reviewing();
+      let thrown = false;
+      const rulebooks = new Proxy([BOOK], {
+        get(target: string[], key: string | symbol, receiver: unknown) {
+          if (key === 'map' && model.mock.calls.length >= 4 && !thrown) {
+            thrown = true;
+            throw new Error('boom');
+          }
+          return Reflect.get(target, key, receiver);
+        },
+      });
+      const out = await cardsFrom(model, { ...SRC, rulebooks }, KINDS, { now: () => 1000, review: true });
+      expect(Object.keys(out.cards)).toHaveLength(4);
+      expect(model.mock.calls.filter((c) => c[3] !== undefined)).toHaveLength(4);
+      expect(model.mock.calls.filter((c) => c[4] !== undefined)).toHaveLength(0);
+    });
+    it('keeps the first draft when its review fails', async () => {
+      const model = vi.fn<AskCards>(async (_s, kinds, _ms, draft) => {
+        if (draft !== undefined) throw new Error('boom');
+        return reply({ [kinds[0]!]: BODIES[kinds[0]!] });
+      });
+      const out = await cardsFrom(model, SRC, ['setup'], { now: () => 1000, review: true });
+      expect(Object.keys(out.cards)).toEqual(['setup']);
+    });
   });
   it('is refused, without asking, for a game with no rulebook text', async () => {
     const model = ask(reply(ALL));
