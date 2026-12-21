@@ -47,6 +47,7 @@ export interface WriteUpDeps {
     kinds: readonly DraftKind[],
     timeoutMs: number,
     draft?: string,
+    coverage?: string,
   ) => Promise<DraftReply>;
   /** The pass that has Claude say what each card quote backs (api/_lib/cardBacks.ts), on a client the API builds; none, and no quote is held to it. */
   draftBacks?: AskBacks;
