@@ -39,7 +39,7 @@ export function PlayActions({ game }: { game: Game }) {
   const onItsWay = game.arriving !== undefined;
   if (!onItsWay) return <PlayLink game={game} />;
   return (
-    <span className="relative z-10 inline-flex items-center gap-2">
+    <span className="relative z-10 inline-flex items-center gap-3">
       <ArrivingPill name={game.name} arriving={game.arriving!} />
       <PlayLink game={game} />
     </span>
