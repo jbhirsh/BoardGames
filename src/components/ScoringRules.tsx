@@ -4,7 +4,6 @@ import { cameFromPage } from '../utils/fromList';
 import { rulebookPath } from '../utils/rulebooks';
 import type { RuleLine } from '../data/scoreCalculators';
 import { citesIn } from '../data/setupTypes';
-import { tapTargetClass } from './sharedClasses';
 
 /**
  * How a pad scores, in a card every score pad shares: closed to a title
@@ -73,15 +72,8 @@ export default function ScoringRules({
             </span>
             {slug && citesIn(line).length > 0 && (
               <div className="flex shrink-0 flex-col">
-                {citesIn(line).map((c, i, all) => (
-                  <RuleChip
-                    key={`${i} ${c.page}`}
-                    slug={slug}
-                    part={part}
-                    page={c.page}
-                    quote={c.quote}
-                    stacked={all.length > 1}
-                  />
+                {citesIn(line).map((c, i) => (
+                  <RuleChip key={`${i} ${c.page}`} slug={slug} part={part} page={c.page} quote={c.quote} />
                 ))}
               </div>
             )}
@@ -95,28 +87,17 @@ export default function ScoringRules({
 /**
  * A rule's page chip. Back on the rules page comes home to the pad it was
  * opened from, and the quote is what the reader marks there (a router
- * hook, so only a pad that has a rulebook to link to renders it).
+ * hook, so only a pad that has a rulebook to link to renders it). It is 44px
+ * tall alone or one of several in a column, so stacked chips (20px apart)
+ * never share a tap.
  */
-function RuleChip({
-  slug,
-  part,
-  page,
-  quote,
-  stacked,
-}: {
-  slug: string;
-  part?: string;
-  page: number;
-  quote?: string;
-  /** One of several in a column: the link is 32px tall, so the pills sit 8px apart. */
-  stacked: boolean;
-}) {
+function RuleChip({ slug, part, page, quote }: { slug: string; part?: string; page: number; quote?: string }) {
   const { pathname } = useLocation();
   return (
     <Link
       to={rulebookPath(slug, part, page)}
       state={{ ...cameFromPage(pathname), quote }}
-      className={`flex ${stacked ? 'h-8' : 'h-11'} w-26 shrink-0 items-center justify-end pr-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue ${stacked ? tapTargetClass : ''}`}
+      className="flex h-11 w-26 shrink-0 items-center justify-end pr-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue"
     >
       <span className="sr-only">Rulebook,</span>{' '}
       <span className="grid h-6 w-22 place-items-center rounded-control bg-blue-bg text-[12px] font-semibold text-blue">

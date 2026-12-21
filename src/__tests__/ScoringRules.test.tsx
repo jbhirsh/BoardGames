@@ -36,7 +36,7 @@ describe('the Scoring Rules card', () => {
     expect(screen.queryByRole('region')).toBeNull();
   });
 
-  it('draws one chip for each source, stacked 8px apart, and a lone chip at the full tap height', () => {
+  it('draws one chip for each source, each stacked chip as tall to tap as a lone one, sharing no tap', () => {
     const lines = [
       { text: 'Two sources', page: 3, quote: 'a', more: [{ page: 3, quote: 'b' }, { page: 5 }] },
       { text: 'One source', page: 4 },
@@ -50,7 +50,10 @@ describe('the Scoring Rules card', () => {
     const [many, one] = screen.getAllByRole('listitem');
     const chips = within(many!).getAllByRole('link');
     expect(chips.map((c) => c.textContent)).toEqual(['Rulebook, p.3', 'Rulebook, p.3', 'Rulebook, p.5']);
-    chips.forEach((c) => expect(c).toHaveClass('h-8', 'max-sm:after:absolute'));
+    chips.forEach((c) => {
+      expect(c).toHaveClass('h-11');
+      expect(c).not.toHaveClass('max-sm:after:absolute');
+    });
     expect(within(one!).getByRole('link')).toHaveClass('h-11');
   });
 
