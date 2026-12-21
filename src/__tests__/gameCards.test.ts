@@ -158,7 +158,7 @@ describe('reading the stored cards', () => {
       {
         gameId: 'azul',
         kind: 'scoring',
-        body: JSON.stringify({ rules: [{ id: 'r', text: 'Most **15** wins', end: true, ...SRC }] }),
+        body: JSON.stringify({ rules: [{ id: 'r', text: 'Most **15** wins', outcome: 'win', ...SRC }] }),
       },
       {
         gameId: 'azul',
@@ -182,7 +182,7 @@ describe('reading the stored cards', () => {
     expect([...cards.keys()]).toEqual(['azul']);
     expect(Object.keys(cards.get('azul')!)).toEqual(['setup', 'scoring', 'calculator']);
     expect(ruleLinesOf(cards.get('azul')!.scoring!)).toEqual([
-      { text: 'Most 15 wins', page: 2, quote: SRC.sources[0]!.quote },
+      { text: 'Most 15 wins', outcome: 'win', page: 2, quote: SRC.sources[0]!.quote },
     ]);
     expect(seatsOf(cards.get('azul')!.setup)).toEqual({ min: 2, max: 4 });
     expect(seatsOf(undefined)).toEqual({ min: 2, max: 6 });
@@ -202,7 +202,7 @@ describe('reading the stored cards', () => {
 });
 
 describe('count-aware scoring rules', () => {
-  const rule = (extra: object) => ({ id: 'r', text: 'Most **15** wins', end: false, ...SRC, ...extra });
+  const rule = (extra: object) => ({ id: 'r', text: 'Most **15** wins', outcome: null, ...SRC, ...extra });
   const read = (rules: object[]) => readCard('scoring', JSON.stringify({ rules })) as ScoringJson | null;
 
   it('reads a stored rule with no counts as for every count, and keeps those it has', () => {
@@ -246,7 +246,7 @@ describe('a line the owner wrote', () => {
       levels: false,
       lines: [{ id: 's1', text: ['Shuffle.'], counts: null, level: null, starts: false, ...NONE }],
     };
-    const rules = { rules: [{ id: 'r1', text: 'A coin is **1** point.', counts: null, end: false, ...NONE }] };
+    const rules = { rules: [{ id: 'r1', text: 'A coin is **1** point.', counts: null, outcome: null, ...NONE }] };
     const [line] = setupCardOf(readCard('setup', JSON.stringify(setup)) as SetupCardJson).lines(2);
     expect(line).toEqual({ id: 's1', text: ['Shuffle.'] });
     expect(ruleLinesOf(readCard('scoring', JSON.stringify(rules)) as ScoringJson)[0]).toEqual({
@@ -411,7 +411,7 @@ describe('a line with several sources, as the page reads it', () => {
     { book: 2, page: 5, quote: 'Third quote here.' },
   ];
   it('makes the first the page and quote, and the rest `more`, on a rule', () => {
-    const [rule] = ruleLinesOf({ rules: [{ id: 'r', text: 'Score it.', counts: null, end: false, sources }] });
+    const [rule] = ruleLinesOf({ rules: [{ id: 'r', text: 'Score it.', counts: null, outcome: null, sources }] });
     expect(rule).toEqual({
       text: 'Score it.',
       page: 3,
@@ -436,7 +436,7 @@ describe('a line with several sources, as the page reads it', () => {
     expect(line).toMatchObject({ page: 3, part: 'five-six', more: [{ page: 5, part: 'five-six' }, { page: 5 }] });
     expect(line!.more![1]).not.toHaveProperty('part');
     const [rule] = ruleLinesOf({
-      rules: [{ id: 'r', text: 'x', counts: null, end: false, sources: sources.slice(0, 1) }],
+      rules: [{ id: 'r', text: 'x', counts: null, outcome: null, sources: sources.slice(0, 1) }],
     });
     expect(rule).not.toHaveProperty('more');
   });

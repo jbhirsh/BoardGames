@@ -10,9 +10,9 @@ import type { ScoringJson, SetupCardJson } from '../data/gameCards';
 const SRC = { sources: [{ book: 1, page: 4, quote: 'Deal five tiles' }] };
 const SCORING: ScoringJson = {
   rules: [
-    { id: 'r1', text: 'One', counts: null, end: false, ...SRC },
-    { id: 'r2', text: 'Two', counts: null, end: false, ...SRC },
-    { id: 'r3', text: 'Three', counts: [3], end: true, ...SRC },
+    { id: 'r1', text: 'One', counts: null, outcome: null, ...SRC },
+    { id: 'r2', text: 'Two', counts: null, outcome: null, ...SRC },
+    { id: 'r3', text: 'Three', counts: [3], outcome: 'win', ...SRC },
   ],
 };
 const SETUP: SetupCardJson = {
@@ -248,7 +248,7 @@ describe('LineEditor', () => {
     );
     const notes = (li: HTMLElement) => [...li.querySelectorAll('span.leading-4')].map((n) => n.textContent);
     expect(notes(lines()[0]!)).toEqual(['No page or quote']);
-    expect(notes(lines()[1]!)).toEqual(['When the game ends']);
+    expect(notes(lines()[1]!)).toEqual(['You win']);
   });
 
   it('takes the braces out of a line before comparing it with its rulebook quote', () => {
@@ -256,7 +256,7 @@ describe('LineEditor', () => {
       id: 'r1',
       text: 'Take 5 tokens',
       counts: null,
-      end: false,
+      outcome: null,
       sources: [{ book: 1, page: 4, quote: 'Take 5 tokens' }],
     };
     render(<Held kind="scoring" start={[{ key: 'r1', text: 'Take {5} tokens', counts: null, was }]} fresh={null} />);
@@ -269,7 +269,7 @@ describe('LineEditor', () => {
       id: 'r1',
       text: 'Take {5} tokens.',
       counts: null,
-      end: false,
+      outcome: null,
       sources: [
         { book: 1, page: 2, quote: 'Something else entirely.' },
         { book: 1, page: 3, quote: 'Take 5 tokens.' },

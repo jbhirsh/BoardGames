@@ -27,8 +27,8 @@ const SETUP = {
 };
 const SCORING = {
   rules: [
-    { id: 'r1', text: 'A row is **2** points', counts: null, end: false, ...SRC },
-    { id: 'r2', text: 'The game ends with a full row.', counts: null, end: true, ...SRC },
+    { id: 'r1', text: 'A row is **2** points', counts: null, outcome: null, ...SRC },
+    { id: 'r2', text: 'The game ends with a full row.', counts: null, outcome: 'win', ...SRC },
   ],
 };
 const BOARD = {
@@ -131,12 +131,12 @@ describe('a line with no source', () => {
     const { dialog } = review([
       owner('scoring', 'draft', {
         rules: [
-          { id: 'a', text: 'Unsourced rule.', counts: null, end: false, ...NO_SRC },
+          { id: 'a', text: 'Unsourced rule.', counts: null, outcome: null, ...NO_SRC },
           {
             id: 'b',
             text: 'Sourced rule.',
             counts: null,
-            end: false,
+            outcome: null,
             sources: [{ book: 1, page: 4, quote: 'Complete a horizontal row' }],
           },
         ],
@@ -318,7 +318,7 @@ describe('while a part is edited', () => {
 
   it('puts no focus on a line added in an earlier edit when the part is edited again', async () => {
     const more = {
-      rules: [...SCORING.rules, { id: 'r3', text: 'A coin is **1** point.', counts: null, end: false, ...NO_SRC }],
+      rules: [...SCORING.rules, { id: 'r3', text: 'A coin is **1** point.', counts: null, outcome: null, ...NO_SRC }],
     };
     const { rerender } = review(drafts());
     unfold(screen.getByRole('dialog', { name: 'Review cards for Azul' }), 'Scoring Rules');

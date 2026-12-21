@@ -2101,7 +2101,7 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
                   {
                     id: 'r',
                     text: 'Most points wins',
-                    end: true,
+                    outcome: 'win',
                     sources: [{ book: 1, page: 2, quote: 'The player with the most points wins' }],
                   },
                 ],

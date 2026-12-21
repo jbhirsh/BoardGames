@@ -52,8 +52,9 @@ async function draftAndCheck(
       ['scoring', 'calculator'],
     );
     result.problems = problemsOf((drafted.cards.calculator ?? null) as Drafted | null, game.expect);
-    const scoring = drafted.cards.scoring as { rules?: { end: boolean }[] } | undefined;
-    if (!scoring?.rules?.some((r) => r.end)) result.problems.push('its scoring rules have no rule that ends the game');
+    const scoring = drafted.cards.scoring as { rules?: { end?: boolean; outcome?: string | null }[] } | undefined;
+    if (!scoring?.rules?.some((r) => r.end || r.outcome))
+      result.problems.push('its scoring rules have no rule that ends the game');
   } catch (err) {
     result.error = errorMessage(err);
   }

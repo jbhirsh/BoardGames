@@ -101,9 +101,13 @@ interface ScoringRuleJson extends Cited {
   text: string;
   /** The player counts the rule is for; null for every count. */
   counts: number[] | null;
-  /** The line that says when the game ends (at most one). */
-  end: boolean;
+  /** How the game ends by this line: the players win, lose, or it just ends; null for a rule that is not an ending. */
+  outcome?: Outcome | null;
+  /** Before `outcome`: the one line that said when the game ends. Read as a neutral ending. */
+  end?: boolean;
 }
+
+export type Outcome = 'win' | 'lose' | 'neither';
 
 /** The sections of a How to play card, in the order they show, with the title each has. */
 export const HOWTO_SECTIONS = [
@@ -351,7 +355,12 @@ const isRule = (r: unknown): boolean =>
   obj(r) &&
   str(r.id, 60) &&
   str(r.text) &&
-  typeof r.end === 'boolean' &&
+  (r.end === undefined || typeof r.end === 'boolean') &&
+  (r.outcome === undefined ||
+    r.outcome === null ||
+    r.outcome === 'win' ||
+    r.outcome === 'lose' ||
+    r.outcome === 'neither') &&
   isCited(r) &&
   (r.counts === undefined || orNull(r.counts, (c) => list(c, (n) => int(n, 1), CARD_BOUNDS.countsMax)));
 
@@ -371,7 +380,13 @@ function readHowto(v: unknown): HowtoJson | null {
 
 function readScoring(v: unknown): ScoringJson | null {
   if (!obj(v) || !list(v.rules, isRule)) return null;
-  return { rules: (v.rules as ScoringRuleJson[]).map((r) => ({ ...r, counts: r.counts ?? null })) };
+  return {
+    rules: (v.rules as ScoringRuleJson[]).map((r) => ({
+      ...r,
+      counts: r.counts ?? null,
+      outcome: r.outcome ?? (r.end ? 'neither' : null),
+    })),
+  };
 }
 
 const isCategory = (v: unknown): boolean =>
@@ -709,6 +724,7 @@ export function howtoLinesOf(json: HowtoJson, players: number | null, experience
 export const ruleLinesOf = (json: ScoringJson): RuleLine[] =>
   json.rules.map((r) => ({
     text: r.counts === null ? plainRule(r.text) : `${forCounts(r.counts)}${r.text}`,
+    ...((r.outcome ?? (r.end ? 'neither' : null)) && { outcome: r.outcome ?? 'neither' }),
     ...citesOf(r.sources),
   }));
 

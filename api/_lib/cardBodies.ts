@@ -42,15 +42,14 @@ export interface SetupCardBody {
 /**
  * A scoring rule; `text` marks a number in blue with `**n**` only in a rule
  * that is for some player counts (`counts`, null for every count), the number
- * the player picker changes. `end` is the line that says when the game ends.
+ * the player picker changes. `outcome` says the rule is a way the game ends: the players win, lose, or it just ends (`end`, before it, was the one such line).
  */
 export interface RuleCard extends Cited {
   id: string;
   text: string;
   counts: number[] | null;
-  end: boolean;
-  /** Set when a draft says how the line ends the game; the Game end build (#624) replaces `end` with it. */
-  outcome?: 'win' | 'lose' | null;
+  outcome?: 'win' | 'lose' | 'neither' | null;
+  end?: boolean;
 }
 
 export interface ScoringCardBody {

@@ -126,7 +126,8 @@ const SHAPES = {
           id: text(ID_MAX),
           text: text(TEXT_MAX),
           counts: counts.nullable().default(null),
-          end: z.boolean(),
+          outcome: z.enum(['win', 'lose', 'neither']).nullable().default(null),
+          end: z.boolean().optional(),
         }),
       )
       .max(LINES_MAX),

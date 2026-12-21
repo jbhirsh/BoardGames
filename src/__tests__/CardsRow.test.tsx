@@ -17,7 +17,7 @@ const SETUP = JSON.stringify({
   levels: false,
   lines: [{ id: 'a', text: ['Deal ', { n: '5' }, ' tiles.'], counts: null, level: null, starts: false, ...SRC }],
 });
-const SCORING = JSON.stringify({ rules: [{ id: 'r', text: 'A row is **2** points', end: false, ...SRC }] });
+const SCORING = JSON.stringify({ rules: [{ id: 'r', text: 'A row is **2** points', outcome: null, ...SRC }] });
 const BOARD = JSON.stringify({
   type: 'scoreboard',
   targetByCount: null,

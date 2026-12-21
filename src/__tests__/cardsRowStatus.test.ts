@@ -20,7 +20,7 @@ const setup = (steps: number): SetupCardJson => ({
   })),
 });
 const scoring = (rules: number): ScoringJson => ({
-  rules: Array.from({ length: rules }, (_, i) => ({ id: `r${i}`, text: 'x', counts: null, end: false, ...SRC })),
+  rules: Array.from({ length: rules }, (_, i) => ({ id: `r${i}`, text: 'x', counts: null, outcome: null, ...SRC })),
 });
 const part = (kind: PartView['kind'], status: PartView['status'], card: PartView['card']): PartView => ({
   kind,

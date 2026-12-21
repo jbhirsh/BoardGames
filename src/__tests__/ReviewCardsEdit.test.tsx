@@ -25,8 +25,8 @@ const SETUP = {
 };
 const SCORING = {
   rules: [
-    { id: 'r1', text: 'A row is **2** points', counts: null, end: false, ...SRC },
-    { id: 'r2', text: 'The game ends with a full row.', counts: null, end: true, ...SRC },
+    { id: 'r1', text: 'A row is **2** points', counts: null, outcome: null, ...SRC },
+    { id: 'r2', text: 'The game ends with a full row.', counts: null, outcome: 'win', ...SRC },
   ],
 };
 const BOARD = {
@@ -113,9 +113,9 @@ describe('edit mode', () => {
   it('offers a step the counts of the setup and of every rule, once each and in order', () => {
     const scoring = {
       rules: [
-        { id: 'r1', text: 'A row is **2** points', counts: [5, 3], end: false, ...SRC },
-        { id: 'r2', text: 'A column is **7** points', counts: null, end: false, ...SRC },
-        { id: 'r3', text: 'The game ends with a full row.', counts: [4], end: true, ...SRC },
+        { id: 'r1', text: 'A row is **2** points', counts: [5, 3], outcome: null, ...SRC },
+        { id: 'r2', text: 'A column is **7** points', counts: null, outcome: null, ...SRC },
+        { id: 'r3', text: 'The game ends with a full row.', counts: [4], outcome: 'win', ...SRC },
       ],
     };
     review('draft', [owner('setup', 'draft', SETUP), owner('scoring', 'draft', scoring)]);
@@ -212,7 +212,7 @@ describe('edit mode', () => {
       id: 'r3',
       text: 'A coin is **1** point.',
       counts: null,
-      end: false,
+      outcome: null,
       sources: [],
     });
   });

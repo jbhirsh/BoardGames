@@ -49,7 +49,7 @@ describe('upgradeSources', () => {
 
   it('holds the same cap of six on both sides', () => {
     const rules = (n: number) => ({
-      rules: [{ id: 'a', text: 'x', counts: null, end: false, sources: Array.from({ length: n }, () => SRC) }],
+      rules: [{ id: 'a', text: 'x', counts: null, outcome: null, sources: Array.from({ length: n }, () => SRC) }],
     });
     expect(SOURCES_MAX).toBe(6);
     expect(readCard('scoring', JSON.stringify(rules(6)))).not.toBeNull();
@@ -67,11 +67,11 @@ describe('upgradeSources', () => {
         id: fc.constant('a'),
         text: fc.constant('x'),
         counts: fc.constant(null),
-        end: fc.constant(false),
+        outcome: fc.constant(null),
         sources: fc.array(source, { maxLength: 6 }),
       }),
-      source.map((s) => ({ id: 'a', text: 'x', counts: null, end: false, ...s })),
-      fc.constant({ id: 'a', text: 'x', counts: null, end: false, book: null, page: null, quote: null }),
+      source.map((s) => ({ id: 'a', text: 'x', counts: null, outcome: null, ...s })),
+      fc.constant({ id: 'a', text: 'x', counts: null, outcome: null, book: null, page: null, quote: null }),
     );
     fc.assert(
       fc.property(fc.array(line, { maxLength: 4 }), (rules) => {

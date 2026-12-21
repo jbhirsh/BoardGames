@@ -64,7 +64,7 @@ describe('GamesProvider', () => {
           {
             gameId: 'azul',
             kind: 'scoring',
-            body: '{"rules":[{"id":"r","text":"Most points wins","end":true,"book":1,"page":6,"quote":"The most points wins"}]}',
+            body: '{"rules":[{"id":"r","text":"Most points wins","outcome":"win","book":1,"page":6,"quote":"The most points wins"}]}',
           },
           { gameId: 'risk', kind: 'calculator', body: '{"type":"sheet"}' },
         ]),

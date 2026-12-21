@@ -22,7 +22,7 @@ const SETUP = {
   levels: false,
   lines: [{ id: 's1', text: ['Deal ', { n: '5' }], counts: null, level: null, starts: false, ...AT }],
 };
-const SCORING = { rules: [{ id: 'r1', text: 'A coin is **1** point.', end: false, ...AT }] };
+const SCORING = { rules: [{ id: 'r1', text: 'A coin is **1** point.', outcome: null, ...AT }] };
 const NONE = { type: 'none', why: 'It has no score.', sources: [] };
 const json = (card: object) => JSON.stringify(card);
 const LIST = `query($id: String!) { gameCards(id: $id) { kind status body updatedAt } }`;

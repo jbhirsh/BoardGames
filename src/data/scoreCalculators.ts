@@ -58,6 +58,8 @@ interface PointKind {
 /** A line of the Scoring Rules card, with the rulebook page it comes from (the PDF's own number) where there is one. */
 export interface RuleLine extends Cites {
   text: string;
+  /** How the game ends by this line (win, lose, or just ends); absent for a line that is not an ending. */
+  outcome?: 'win' | 'lose' | 'neither' | null;
 }
 
 /** A rule's sentences as lines of the Scoring Rules card, for the pads whose rule is one text. */

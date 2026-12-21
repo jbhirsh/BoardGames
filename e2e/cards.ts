@@ -49,7 +49,7 @@ export const SCORING_QUOTES = {
     {
       id: 'r1',
       text: 'Hold a continent: **3** points a turn',
-      end: false,
+      outcome: null,
       counts: null,
       sources: [
         source(5, 'Hold a continent for three points a turn.'),
@@ -61,7 +61,7 @@ export const SCORING_QUOTES = {
     {
       id: 'r2',
       text: 'The game ends when a player holds every territory',
-      end: true,
+      outcome: 'win',
       counts: null,
       sources: [source(6, 'The game ends when a player holds every territory.')],
     },
@@ -73,13 +73,13 @@ export const SCORING = {
     {
       id: 'r1',
       text: 'Hold a continent: **3** points a turn',
-      end: false,
+      outcome: null,
       ...source(5, 'Hold a continent for three points a turn.'),
     },
     {
       id: 'r2',
       text: 'The game ends when a player holds every territory',
-      end: true,
+      outcome: 'win',
       ...source(6, 'The game ends when a player holds every territory.'),
     },
   ],

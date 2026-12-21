@@ -26,7 +26,7 @@ const calculator = (body: object, scoring = true, gameId = 'azul') =>
           {
             gameId,
             kind: 'scoring',
-            body: JSON.stringify({ rules: [{ id: 'end', text: 'First to **15** wins', end: true, ...SRC }] }),
+            body: JSON.stringify({ rules: [{ id: 'end', text: 'First to **15** wins', outcome: 'win', ...SRC }] }),
           },
         ]
       : []),

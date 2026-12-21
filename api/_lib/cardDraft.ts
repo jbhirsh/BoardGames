@@ -799,11 +799,11 @@ function scoringCard(
       dropped.push({ kind: 'scoring', text: trimmed, reason: why });
       continue;
     }
+    // Every way the game ends keeps its outcome.
     rules.push({
       id: `r${rules.length + 1}`,
       text: trimmed,
       counts: own,
-      end: rule.outcome !== null,
       outcome: rule.outcome,
       sources,
     });

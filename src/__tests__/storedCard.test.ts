@@ -19,7 +19,7 @@ const VALID: Record<CardKind, object[]> = {
       ],
     },
   ],
-  scoring: [{ rules: [{ id: 'r1', text: 'A coin is **1** point.', counts: null, end: true, ...AT }] }],
+  scoring: [{ rules: [{ id: 'r1', text: 'A coin is **1** point.', counts: null, outcome: 'win', ...AT }] }],
   howto: [
     {
       lines: [
@@ -144,7 +144,7 @@ describe('storedCard', () => {
   });
 
   it('keeps the counts of a rule, and reads one with none as for every count', () => {
-    const rule = { id: 'r', text: 'A coin is **1** point.', end: false, ...AT };
+    const rule = { id: 'r', text: 'A coin is **1** point.', outcome: null, ...AT };
     expect(storedCard('scoring', { rules: [{ ...rule, counts: [2, 3] }] })).toEqual({
       card: { rules: [{ ...rule, counts: [2, 3] }] },
     });
@@ -155,7 +155,7 @@ describe('storedCard', () => {
 
   it('accepts a line with no sources at all, and refuses a source that is not whole', () => {
     const NONE = { sources: [] };
-    const rule = { id: 'r', text: 'A coin is **1** point.', end: false, counts: null };
+    const rule = { id: 'r', text: 'A coin is **1** point.', outcome: null, counts: null };
     const line = { id: 's', text: ['Shuffle.'], counts: null, level: null, starts: false };
     const setup = (l: object) => ({ counts: [2], levels: false, lines: [l] });
     expect(storedCard('scoring', { rules: [{ ...rule, ...NONE }] })).toEqual({
@@ -174,7 +174,7 @@ describe('storedCard', () => {
   });
 
   it('keeps up to six sources on a line and refuses a seventh', () => {
-    const rule = { id: 'r', text: 'A coin is **1** point.', end: false, counts: null };
+    const rule = { id: 'r', text: 'A coin is **1** point.', outcome: null, counts: null };
     const at = (page: number) => ({ book: 1, page, quote: `Quote ${page}.` });
     const six = [1, 2, 3, 4, 5, 6].map(at);
     expect(storedCard('scoring', { rules: [{ ...rule, sources: six }] })).toEqual({
@@ -187,22 +187,22 @@ describe('storedCard', () => {
     const old = {
       id: 'r',
       text: 'A coin is **1** point.',
-      end: false,
+      outcome: null,
       counts: null,
       sources: [{ book: 1, page: 3, quote: 'Q.' }],
     };
-    const none = { id: 'n', text: 'A coin.', end: false, counts: null, sources: [] };
+    const none = { id: 'n', text: 'A coin.', outcome: null, counts: null, sources: [] };
     expect(storedCard('scoring', { rules: [old, none] })).toEqual({
       card: {
         rules: [
           {
             id: 'r',
             text: 'A coin is **1** point.',
-            end: false,
+            outcome: null,
             counts: null,
             sources: [{ book: 1, page: 3, quote: 'Q.' }],
           },
-          { id: 'n', text: 'A coin.', end: false, counts: null, sources: [] },
+          { id: 'n', text: 'A coin.', outcome: null, counts: null, sources: [] },
         ],
       },
     });
@@ -210,7 +210,9 @@ describe('storedCard', () => {
 
   it('refuses markup, a link or an @name in a line of a card', () => {
     for (const words of ['<b>bold</b>', 'See www.example.com', 'Ask @someone', 'mail me@x.io']) {
-      expect(storedCard('scoring', { rules: [{ id: 'r', text: words, end: false, ...AT }] })).toHaveProperty('problem');
+      expect(storedCard('scoring', { rules: [{ id: 'r', text: words, outcome: null, ...AT }] })).toHaveProperty(
+        'problem',
+      );
       expect(storedCard('calculator', { type: 'none', why: words, sources: [] })).toHaveProperty('problem');
       expect(
         storedCard('setup', {
@@ -232,7 +234,7 @@ describe('storedCard', () => {
     expect(storedCard('setup', setup(['Deal ', { n: 'x.com' }]))).toEqual({ problem: `a setup line ${link}` });
     expect(storedCard('setup', setup(['Deal ', { n: '5' }]))).toHaveProperty('card');
     expect(storedCard('setup', setup(['<b>', { n: 'x' }, '</b>']))).toEqual({ problem: 'a setup line holds markup' });
-    expect(storedCard('scoring', { rules: [{ id: 'r', text: 'See x.com', end: false, ...AT }] })).toEqual({
+    expect(storedCard('scoring', { rules: [{ id: 'r', text: 'See x.com', outcome: null, ...AT }] })).toEqual({
       problem: `a rule ${link}`,
     });
     const sheet = (label: string) => ({
@@ -258,7 +260,7 @@ describe('storedCard', () => {
       'problem',
       expect.stringMatching(/^the card is not a scoring card \(its body: .+\)$/) as string,
     );
-    expect(storedCard('scoring', { rules: [{ id: 'r', text: '', end: false, ...AT }] })).toHaveProperty(
+    expect(storedCard('scoring', { rules: [{ id: 'r', text: '', outcome: null, ...AT }] })).toHaveProperty(
       'problem',
       expect.stringMatching(/^the card is not a scoring card \(rules\.0\.text: .+\)$/) as string,
     );
