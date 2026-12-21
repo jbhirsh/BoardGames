@@ -107,9 +107,9 @@ describe('addGame with a picked cover', () => {
     expect(f.covers).toHaveBeenCalledWith(92415, expect.any(AbortSignal));
     expect(f.art.locate).toHaveBeenCalledWith({ image: COVER.image }, expect.any(AbortSignal));
     expect(f.art.convert).toHaveBeenCalledWith(new Uint8Array([9, 9]), { zoom: 0.6, x: 0.25, y: 0.75 });
-    const path = artPath('sug-bbbbbb', HASH);
+    const path = artPath('skull', HASH);
     expect(f.art.put).toHaveBeenCalledWith(path, WEBP, expect.any(AbortSignal));
-    expect(await rowOf('sug-bbbbbb')).toMatchObject({ artPath: path, artHash: HASH, bggId: 92415 });
+    expect(await rowOf('skull')).toMatchObject({ artPath: path, artHash: HASH, bggId: 92415 });
     expect(f.files.del).not.toHaveBeenCalled();
   });
 
@@ -124,10 +124,10 @@ describe('addGame with a picked cover', () => {
     });
     expect(f.covers).not.toHaveBeenCalled();
     expect(f.art.locate).toHaveBeenCalledWith({ item: 92415 }, expect.any(AbortSignal));
-    const path = artPath('sug-bbbbbb', HASH);
+    const path = artPath('skull', HASH);
     expect(f.art.put).toHaveBeenCalledWith(path, WEBP, expect.any(AbortSignal));
-    expect(await rowOf('sug-bbbbbb')).toMatchObject({ artPath: path, artHash: HASH });
-    expect(await rowOf('sug-cccccc')).toMatchObject({ artPath: artPath('sug-cccccc', HASH), artHash: HASH });
+    expect(await rowOf('skull')).toMatchObject({ artPath: path, artHash: HASH });
+    expect(await rowOf('pandemic')).toMatchObject({ artPath: artPath('pandemic', HASH), artHash: HASH });
   });
 
   it.each([
@@ -159,7 +159,7 @@ describe('addGame with a picked cover', () => {
     const [status, message] = await refusal(addGame(deps(f), { game: 'Skull', name: 'Jess', details: DETAILS }));
     expect([status, message]).toEqual([502, "Skull wasn't saved: its box art took too long. Try again in a minute."]);
     await nothingStored();
-    expect(f.files.del).toHaveBeenCalledWith([artPath('sug-bbbbbb', HASH)]);
+    expect(f.files.del).toHaveBeenCalledWith([artPath('skull', HASH)]);
   });
 
   it('lets a fault of ours through, such as a refused store token, storing nothing', async () => {
@@ -175,15 +175,15 @@ describe('addGame with a picked cover', () => {
     await addGame(deps(f), { game: 'Skull', name: 'Jess', details: { ...DETAILS, bggId: undefined } });
     await addGame(deps(null, { randomId: () => 'sug-cccccc' }), { game: 'Pandemic', name: 'Jess', details: DETAILS });
     expect(f.art.locate).not.toHaveBeenCalled();
-    expect(await rowOf('sug-bbbbbb')).toMatchObject({ artPath: null });
-    expect(await rowOf('sug-cccccc')).toMatchObject({ artPath: null });
+    expect(await rowOf('skull')).toMatchObject({ artPath: null });
+    expect(await rowOf('pandemic')).toMatchObject({ artPath: null });
   });
 
   it("saves the entry's main picture too when an approval picks no cover", async () => {
     const f = fakes();
     await seed(db.db, { suggestionRows: [pendingRow({ id: 'sug-dddddd', gameName: 'Skull' })] });
     await decideSuggestion(deps(f), { id: 'sug-dddddd', decision: 'approve', details: DETAILS });
-    expect(await rowOf('sug-dddddd')).toMatchObject({ artPath: artPath('sug-dddddd', HASH), artHash: HASH });
+    expect(await rowOf('skull')).toMatchObject({ artPath: artPath('skull', HASH), artHash: HASH });
   });
 
   it.each([['a cover that is not one of its editions', { ...PICK, imageId: 99 }]])(
@@ -268,7 +268,7 @@ describe('addGame with a picked cover', () => {
     });
     expect((await refusal(add(f)))[0]).toBe(502);
     await nothingStored();
-    expect(f.files.del).toHaveBeenCalledWith([artPath('sug-bbbbbb', HASH)]);
+    expect(f.files.del).toHaveBeenCalledWith([artPath('skull', HASH)]);
   });
 
   it('leaves the file alone where files are not deleted (a preview)', async () => {
@@ -284,22 +284,20 @@ describe('addGame with a picked cover', () => {
   });
 
   it('drops the file when the write fails, unless a game row names it already', async () => {
-    const path = artPath('sug-dddddd', HASH);
-    await seed(db.db, {
-      gameRows: [
-        curated({ id: 'sug-dddddd', name: 'First', artPath: path, artHash: HASH }),
-        curated({ id: 'sug-eeeeee', name: 'Second' }),
-      ],
-    });
-    // The new game takes the id of one that exists: the insert fails, and the path is that game's.
+    const path = artPath('skull', HASH);
+    await seed(db.db, { gameRows: [curated({ id: 'other', name: 'First', artPath: path, artHash: HASH })] });
+    // The write fails, and the path is another game's: it stays.
+    const failing = vi.spyOn(db.db, 'transaction').mockRejectedValueOnce(new Error('write failed'));
     const f = fakes();
-    await expect(add(f, PICK, { randomId: () => 'sug-dddddd' })).rejects.toThrow();
+    await expect(add(f)).rejects.toThrow('write failed');
     expect(f.art.put).toHaveBeenCalledWith(path, WEBP, expect.any(AbortSignal));
     expect(f.files.del).not.toHaveBeenCalled();
     // The same failure with no row naming the path drops it.
+    await db.db.delete(games).where(eq(games.id, 'other'));
+    failing.mockRejectedValueOnce(new Error('write failed'));
     const g = fakes();
-    await expect(add(g, PICK, { randomId: () => 'sug-eeeeee' })).rejects.toThrow();
-    expect(g.files.del).toHaveBeenCalledWith([artPath('sug-eeeeee', HASH)]);
+    await expect(add(g)).rejects.toThrow('write failed');
+    expect(g.files.del).toHaveBeenCalledWith([path]);
   });
 
   it('stores no file for a game whose own rows would be refused', async () => {
@@ -314,10 +312,19 @@ describe('decideSuggestion with a picked cover', () => {
   const approve = (f: Fakes, art: unknown = PICK, d = deps(f)) =>
     decideSuggestion(d, { id: 'sug-aaaaaa', decision: 'approve', game: 'Wingspan', details: DETAILS, art });
 
-  it("stores the art under the suggestion's id, which is the game's", async () => {
+  it("stores the art under the game's readable id", async () => {
     const f = fakes();
     await approve(f);
-    expect(await rowOf('sug-aaaaaa')).toMatchObject({ artPath: artPath('sug-aaaaaa', HASH), artHash: HASH });
+    expect(await rowOf('wingspan')).toMatchObject({ artPath: artPath('wingspan', HASH), artHash: HASH });
+  });
+
+  it('refuses a picked cover, as for an add, when the approval has no details to find it by', async () => {
+    const f = fakes();
+    const [status] = await refusal(
+      decideSuggestion(deps(f), { id: 'sug-aaaaaa', decision: 'approve', game: 'Wingspan', details: null, art: PICK }),
+    );
+    expect(status).toBe(400);
+    expect(f.art.put).not.toHaveBeenCalled();
   });
 
   it('refuses art with a denial', async () => {
@@ -335,7 +342,7 @@ describe('decideSuggestion with a picked cover', () => {
     });
     const [status, message] = await refusal(approve(f));
     expect([status, message]).toEqual([409, 'Wingspan was already denied']);
-    expect(f.files.del).toHaveBeenCalledWith([artPath('sug-aaaaaa', HASH)]);
+    expect(f.files.del).toHaveBeenCalledWith([artPath('wingspan', HASH)]);
     await nothingStored();
   });
 });

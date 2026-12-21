@@ -312,7 +312,7 @@ describe('removeGame', () => {
       vi.setSystemTime(123_456);
       await seed(db.db, { suggestionRows: [pendingRow()] });
       await decideSuggestion(deps(), { id: 'sug-aaaaaa', decision: 'approve', details: null });
-      await removeGame(deps({ now: undefined }), 'sug-aaaaaa');
+      await removeGame(deps({ now: undefined }), 'wingspan');
       expect(await db.db.select().from(suggestions)).toMatchObject([{ status: 'removed', decidedAt: 123_456 }]);
     } finally {
       vi.useRealTimers();
@@ -379,8 +379,8 @@ describe('removeGame', () => {
   it('keeps the suggestion a game came from, with no game, so its emailed links say it was removed', async () => {
     await seed(db.db, { suggestionRows: [pendingRow()] });
     await decideSuggestion(deps(), { id: 'sug-aaaaaa', decision: 'approve', details: null });
-    await db.db.insert(votes).values({ gameId: 'sug-aaaaaa', anonId: 'browser-aaaa' });
-    await removeGame(deps(), 'sug-aaaaaa');
+    await db.db.insert(votes).values({ gameId: 'wingspan', anonId: 'browser-aaaa' });
+    await removeGame(deps(), 'wingspan');
     expect((await left()).games).toEqual([]);
     expect(await db.db.select().from(suggestions)).toMatchObject([
       { id: 'sug-aaaaaa', gameName: 'Wingspan', status: 'removed', gameId: null, decidedAt: 9000 },

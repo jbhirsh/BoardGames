@@ -310,7 +310,7 @@ describe('decideSuggestion', () => {
       info,
     } = await rows();
     expect(game).toMatchObject({
-      id: 'sug-aaaaaa',
+      id: 'wingspan',
       name: 'Wingspan',
       status: 'wanted',
       source: 'friend',
@@ -321,7 +321,7 @@ describe('decideSuggestion', () => {
       bggId: 266192,
       image: 'https://cf.geekdo-images.com/w.jpg',
     });
-    expect(s.gameId).toBe('sug-aaaaaa');
+    expect(s.gameId).toBe('wingspan');
     expect(info).toEqual([
       {
         bggId: 266192,
@@ -541,8 +541,14 @@ describe('addGame', () => {
       games: [game],
       suggestions: [s],
     } = await rows();
-    expect(game).toMatchObject({ source: 'owner', suggestedBy: null, section: 'strategy', createdAt: 5000 });
-    expect(s).toMatchObject({ gameId: 'sug-bbbbbb', note: 'Ours' });
+    expect(game).toMatchObject({
+      id: 'wingspan',
+      source: 'owner',
+      suggestedBy: null,
+      section: 'strategy',
+      createdAt: 5000,
+    });
+    expect(s).toMatchObject({ gameId: 'wingspan', note: 'Ours' });
     const dup = await refusal(
       addGame(deps({ lookup, randomId: () => 'sug-cccccc' }), { game: 'WINGSPAN', name: 'Jess' }),
     );
@@ -700,12 +706,12 @@ describe('editGame', () => {
   it('edits the note of the suggestion a game came from, and refuses one for a written entry', async () => {
     await seed(db.db, { suggestionRows: [pendingRow({ note: 'Old' })] });
     await decideSuggestion(deps(), { id: 'sug-aaaaaa', decision: 'approve', details: null });
-    expect(await editedRow(deps(), { id: 'sug-aaaaaa', note: '  Calm   one ' })).toMatchObject({ note: 'Calm one' });
-    expect((await editedRow(deps(), { id: 'sug-aaaaaa', note: '' })).note).toBe('');
+    expect(await editedRow(deps(), { id: 'wingspan', note: '  Calm   one ' })).toMatchObject({ note: 'Calm one' });
+    expect((await editedRow(deps(), { id: 'wingspan', note: '' })).note).toBe('');
     for (const [input, message] of [
       [{ id: 'seti', note: 'Hers' }, 'only a game suggested on the site has a note'],
-      [{ id: 'sug-aaaaaa', note: null }, `note must be at most ${NOTE_MAX} characters`],
-      [{ id: 'sug-aaaaaa', note: 'x'.repeat(NOTE_MAX + 1) }, `note must be at most ${NOTE_MAX} characters`],
+      [{ id: 'wingspan', note: null }, `note must be at most ${NOTE_MAX} characters`],
+      [{ id: 'wingspan', note: 'x'.repeat(NOTE_MAX + 1) }, `note must be at most ${NOTE_MAX} characters`],
     ] as const) {
       const err = await refusal(editGame(deps(), input));
       expect([err.status, err.message]).toEqual([400, message]);
@@ -1025,7 +1031,7 @@ describe('a name several BoardGameGeek games share', () => {
       decision: 'approve',
       details: { bggId: 2, year: 2026, min: 1, max: 5, mins: 70, desc: 'Birds.', kw: [], section: 'strategy' },
     });
-    expect((await rows()).games).toMatchObject([{ id: 'sug-aaaaaa', bggId: 2, year: 2026 }]);
+    expect((await rows()).games).toMatchObject([{ id: 'wingspan', bggId: 2, year: 2026 }]);
   });
 });
 
@@ -1080,14 +1086,14 @@ describe('listGames', () => {
     const answer = await listGames(deps(), null);
     expect(answer.wishlist.map((g) => [g.id, g.note])).toEqual([
       ['seti', ''],
-      ['sug-aaaaaa', 'Lovely'],
+      ['wingspan', 'Lovely'],
     ]);
     await addGame(deps({ now: () => 9000, randomId: () => 'sug-newest' }), {
       game: 'Azul',
       name: 'Jess',
       details: null,
     });
-    expect((await listGames(deps(), null)).wishlist.map((g) => g.id)).toEqual(['seti', 'sug-newest', 'sug-aaaaaa']);
+    expect((await listGames(deps(), null)).wishlist.map((g) => g.id)).toEqual(['seti', 'azul', 'wingspan']);
     expect(answer.bgg).toEqual([
       { bggId: 36218, name: 'Dominion', summary: null, weight: null, honours: [winner] },
       {
@@ -1297,6 +1303,20 @@ describe('the details an add or an approval is sent with', () => {
   });
 });
 
+describe("a game's readable id", () => {
+  it('is its name, numbered when a game or suggestion already has it', async () => {
+    await seed(db.db, { suggestionRows: [pendingRow({ id: 'cat-in-the-box', gameName: 'Something else' })] });
+    await addGame(deps({ lookup: null }), { game: 'Cat in the Box', name: 'Jess' });
+    expect((await rows()).games.map((g) => g.id)).toEqual(['cat-in-the-box-2']);
+    expect((await rows()).suggestions.map((x) => x.gameId)).toContain('cat-in-the-box-2');
+  });
+
+  it('falls back to the suggestion id for a name with no letter or digit', async () => {
+    await addGame(deps({ lookup: null, randomId: () => 'sug-zzzzzz' }), { game: '!!!', name: 'Jess' });
+    expect((await rows()).games.map((g) => g.id)).toEqual(['sug-zzzzzz']);
+  });
+});
+
 describe('what an approval or add does when nothing was looked up', () => {
   it('saves a game with no details when there is no lookup, saying nothing of one', async () => {
     const added = await addGame(deps({ lookup: null }), { game: 'Azul', name: 'Jess' });
@@ -1317,8 +1337,8 @@ describe('what an approval or add does when nothing was looked up', () => {
     expect(decided.lookup).toBeUndefined();
     expect(decided.item?.status).toBe('approved');
     expect((await rows()).games.map((g) => [g.id, g.bggId])).toEqual([
-      ['sug-bbbbbb', null],
-      ['sug-aaaaaa', null],
+      ['azul', null],
+      ['wingspan', null],
     ]);
   });
 
@@ -1329,7 +1349,7 @@ describe('what an approval or add does when nothing was looked up', () => {
     ]);
     await seed(db.db, { suggestionRows: [pendingRow({ id: 'sug-cccccc', gameName: 'Azul', source: 'owner' })] });
     await decideSuggestion(deps(), { id: 'sug-cccccc', decision: 'approve' });
-    expect((await rows()).games.find((g) => g.id === 'sug-cccccc')?.suggestedBy).toBeNull();
+    expect((await rows()).games.find((g) => g.id === 'azul')?.suggestedBy).toBeNull();
   });
 
   it('refuses a decided suggestion before looking anything up', async () => {

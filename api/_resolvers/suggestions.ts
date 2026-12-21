@@ -77,7 +77,7 @@ import {
   WISHLIST_SECTION_IDS,
   type WishlistSection,
 } from '../_lib/limits.js';
-import { SLUG_RE, isSuggestionId } from '../_lib/slug.js';
+import { SLUG_RE, freeSlug, isSuggestionId, slugOfName } from '../_lib/slug.js';
 import { button, escapeHtml, mailLayout, type Mail, type Mailer } from '../_lib/mail.js';
 import { bggInfo, games, suggestions } from '../_db/schema.js';
 import { bggInfoRow, checked as row, gameRow, suggestionRow } from '../_db/validation.js';
@@ -768,6 +768,22 @@ function cleanNote(v: unknown): string | null {
 
 const mintId = (deps: SuggestionsDeps) => (deps.randomId ?? (() => `sug-${randomBytes(6).toString('hex')}`))();
 
+/**
+ * The id a game gets when it joins the wishlist: its name as a readable slug (`spirit-island`),
+ * numbered when a game or suggestion already has it. A name with no letter or digit falls back to
+ * the suggestion's own id. Read-then-write like the duplicate check: the id is the primary key, so a
+ * second game taking it in the same instant fails its insert rather than overwriting.
+ */
+async function mintGameId(db: LibSQLDatabase, game: string, fallback: string): Promise<string> {
+  const slug = slugOfName(game);
+  if (!slug) return fallback;
+  const used = await Promise.all([
+    db.select({ id: games.id }).from(games),
+    db.select({ id: suggestions.id }).from(suggestions),
+  ]);
+  return freeSlug(slug, new Set(used.flat().map((r) => r.id)));
+}
+
 function validateGame(v: unknown): { ok: true; game: string } | { ok: false; error: string } {
   const game = typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : '';
   if (game.length < GAME_MIN || game.length > GAME_MAX || /[\p{C}]/u.test(game)) {
@@ -902,13 +918,13 @@ export async function decideSuggestion(
       input.details === undefined ? undefined : input.details === null ? null : ok(previewedDetails(input.details));
     saved = await detailsFor(deps, game, given);
   }
-  // The suggestion's id is the game's, so the file is named for it.
-  const picked =
-    pick && deadline
-      ? await pickArt(deps, { gameId: item.id, bggId: saved?.details?.bggId, name: game }, pick, deadline)
-      : saved
-        ? await mainArt(deps, { gameId: item.id, bggId: saved.details?.bggId, name: game }, mainDeadline)
-        : null;
+  // The game gets a readable id from its name, and its art file is named for it.
+  const gameId = saved ? await mintGameId(db, game, item.id) : item.id;
+  const picked = !saved
+    ? null
+    : pick && deadline
+      ? await pickArt(deps, { gameId, bggId: saved.details?.bggId, name: game }, pick, deadline)
+      : await mainArt(deps, { gameId, bggId: saved.details?.bggId, name: game }, mainDeadline);
 
   const at = now();
   const status = input.decision === 'approve' ? 'approved' : 'denied';
@@ -921,20 +937,15 @@ export async function decideSuggestion(
         .returning();
       if (!updated) return null;
       if (!saved) return updated;
-      // The game's row takes the suggestion's id, so the votes and links
-      // that name it keep working.
+      // The suggestion keeps its own id (the emailed links name it); the game has its own.
       await tx
         .insert(games)
         .values(
-          gameFrom(item.id, game, item.source, item.source === 'friend' ? item.name : null, saved.details, at, picked),
+          gameFrom(gameId, game, item.source, item.source === 'friend' ? item.name : null, saved.details, at, picked),
         );
       const info = saveInfo(tx, game, saved, at);
       if (info) await info;
-      const [linked] = await tx
-        .update(suggestions)
-        .set({ gameId: item.id })
-        .where(eq(suggestions.id, item.id))
-        .returning();
+      const [linked] = await tx.update(suggestions).set({ gameId }).where(eq(suggestions.id, item.id)).returning();
       return linked;
     });
   const decided = await writing(deps, db, picked, game, async () => {
@@ -1005,12 +1016,23 @@ export async function addGame(deps: SuggestionsDeps, input: AddInput): Promise<D
   if (dup) throw alreadyListed(dup, 'list');
   const saved = await detailsFor(deps, game, given);
 
-  const id = mintId(deps);
+  const suggestionId = mintId(deps);
+  const id = await mintGameId(db, game, suggestionId);
   const at = now();
   // Checked before any art is stored: nothing after the store's write may refuse without dropping it.
   const suggestion = row(
     suggestionRow,
-    { id, gameName: game, name, note, status: 'approved', source: 'owner', gameId: id, createdAt: at, decidedAt: at },
+    {
+      id: suggestionId,
+      gameName: game,
+      name,
+      note,
+      status: 'approved',
+      source: 'owner',
+      gameId: id,
+      createdAt: at,
+      decidedAt: at,
+    },
     `${game}'s suggestion`,
   );
   const picked =
@@ -1025,7 +1047,7 @@ export async function addGame(deps: SuggestionsDeps, input: AddInput): Promise<D
       if (info) await info;
     }),
   );
-  const [stored] = await db.select().from(suggestions).where(eq(suggestions.id, id));
+  const [stored] = await db.select().from(suggestions).where(eq(suggestions.id, suggestionId));
   return { item: view(stored), ...(saved.lookup ? { lookup: saved.lookup } : {}) };
 }
 
