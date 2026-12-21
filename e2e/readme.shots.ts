@@ -59,7 +59,7 @@ test('rules assistant', async ({ page }) => {
   await saveTable(page, 'catan', 4);
   await page.goto('/rules/catan');
   await page.getByRole('button', { name: 'Ask AI' }).click();
-  await page.getByPlaceholder('Ask AI about the rules').fill('What happens when a 7 is rolled?');
+  await page.getByPlaceholder('Ask a question').fill('What happens when a 7 is rolled?');
   await page.getByRole('button', { name: 'Send' }).click();
   await expect(page.getByText('The robber stays put until the next 7 is rolled')).toBeVisible();
   // The reader below, loaded rather than "Loading the rulebook...".

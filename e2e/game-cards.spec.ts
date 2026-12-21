@@ -540,7 +540,7 @@ test("the Rule Helper's How to play tab: its count is the Setup card's, a line f
   ).toHaveAttribute('aria-pressed', 'true');
   // Asking the AI is the pill, and the chat opens beside the card.
   await page.getByRole('button', { name: 'Ask AI' }).click();
-  await expect(page.getByPlaceholder('Ask AI about the rules')).toBeVisible();
+  await expect(page.getByPlaceholder('Ask a question')).toBeVisible();
   await expect(helper.getByRole('button', { name: 'How to play' })).toBeVisible();
 });
 
@@ -567,7 +567,7 @@ test('a game with no How to play card has no How to play tab, and the chat still
   await expect(helper.getByRole('button', { name: 'Setup' })).toBeVisible();
   await expect(helper.getByRole('button', { name: 'How to play' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Ask AI' }).click();
-  await expect(page.getByPlaceholder('Ask AI about the rules')).toBeVisible();
+  await expect(page.getByPlaceholder('Ask a question')).toBeVisible();
 });
 
 test('a How to play card with no Setup card keeps its own count and its level switch', async ({ page }) => {

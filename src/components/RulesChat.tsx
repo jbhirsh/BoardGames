@@ -633,7 +633,7 @@ export function RulesChatPanel({
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask AI about the rules"
+          placeholder="Ask a question"
           disabled={isLoading}
         />
         <button
