@@ -7,9 +7,10 @@ import type { SetupCardState } from '../hooks/useSetupCard';
 import { countMatters } from '../data/setup';
 import { citesIn, type Cite } from '../data/setupTypes';
 import { rulebooks } from '../utils/rulebooks';
+import { useState } from 'react';
 import { CheckIcon } from './Icons';
 import Segmented from './Segmented';
-import { choiceChipClass } from './sharedClasses';
+import { choiceChipClass, tapTargetClass } from './sharedClasses';
 
 const boxClass = (on: boolean) =>
   `grid size-6 shrink-0 place-items-center rounded-control border-2 [transition:background_0.15s,border-color_0.15s] [&_svg]:size-2.75 [&_svg]:fill-none [&_svg]:stroke-current [&_svg]:stroke-2 ${on ? 'border-blue-fill bg-blue-fill text-on-fill' : 'border-text3 bg-surface text-transparent'}`;
@@ -54,6 +55,7 @@ export default function SetupCard({
   bookChoice,
   chooseCards,
   firstGame,
+  onNext,
   onOpen,
 }: {
   game: Game;
@@ -78,9 +80,13 @@ export default function SetupCard({
   chooseCards?: { lineId: string | undefined; onOpen: () => void };
   /** A step that names a ready-made choice (Dominion's first game): the step's id and what the button under its words does. */
   firstGame?: { lineId: string | undefined; onUse: () => void };
+  /** Where to go once every step is ticked (the How to play tab), when there is one: the button on the Setup done card. */
+  onNext?: () => void;
   onOpen: (cite: Cite) => void;
 }) {
   const books = rulebooks(game);
+  const [showSteps, setShowSteps] = useState(false);
+  const folded = setup.done && !showSteps;
   return (
     <section id="setup-card" aria-label={`Setup for ${game.name}`}>
       {bookChoice && bookChoice.items.length > 1 && (
@@ -129,7 +135,39 @@ export default function SetupCard({
               />
             </div>
           )}
-          <ul>
+          {folded && (
+            <div aria-label="Setup done" role="group" className="flex flex-col gap-3 border-t border-border p-4">
+              <div className="flex items-center gap-3">
+                <span
+                  aria-hidden="true"
+                  className="grid size-6 shrink-0 place-items-center rounded-full bg-ok-tint/20 text-ok-fg [&_svg]:size-3 [&_svg]:fill-none [&_svg]:stroke-current [&_svg]:stroke-2"
+                >
+                  <CheckIcon />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[16px] font-semibold text-text">Setup done</p>
+                  <p className="text-[14px] text-text2">All {setup.lines.length} steps ticked</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowSteps(true)}
+                  className={`${tapTargetClass} text-[14px] font-semibold text-blue`}
+                >
+                  Show steps
+                </button>
+              </div>
+              {onNext && (
+                <button
+                  type="button"
+                  onClick={onNext}
+                  className="flex min-h-11 items-center justify-center rounded-control border border-blue/35 bg-blue/10 text-[14px] font-semibold text-blue"
+                >
+                  Go to How to play
+                </button>
+              )}
+            </div>
+          )}
+          <ul hidden={folded}>
             {setup.lines.map((l) => {
               const on = setup.ticked.has(l.id);
               const choose = chooseCards?.lineId === l.id;

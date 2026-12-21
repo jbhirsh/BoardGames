@@ -10,6 +10,7 @@ import {
   streamRefusal,
   CHAT_ANSWER,
   openSetup,
+  openGameEnd,
 } from './fixtures';
 import { saveTable } from './table';
 
@@ -158,6 +159,8 @@ test('a starter question asks itself, and a game with a calculator links to it',
   expect(await sent).toEqual({ slug: '7-wonders', message: 'How does a turn go?', history: [] });
   await expect(page.getByText('Yes. Every player answers each question, then you vote.')).toBeVisible();
   await expect(starters).toHaveCount(0);
+
+  await openGameEnd(page);
 
   await page.getByRole('link', { name: 'Score', exact: true }).click();
   await expect(page).toHaveURL(/\/score\/7-wonders$/);
@@ -429,8 +432,10 @@ test("a game's setup card follows the player filter, ticks off, and a chip opens
   await card.getByRole('link', { name: 'Base game, p.3' }).first().click();
   await expect(page).toHaveURL(/\/rules\/catan\?p=4&page=3$|\/rules\/catan\?page=3$/);
 
-  // Every line ticked: they all read as done, and the card stays for the table to look at.
+  // Every line ticked: the steps fold into Setup done, and Show steps brings them back, all read as done.
   for (const box of await card.getByRole('checkbox').all()) await box.click();
+  await expect(card.getByRole('group', { name: 'Setup done' })).toBeVisible();
+  await card.getByRole('button', { name: 'Show steps' }).click();
   await expect(card.getByRole('checkbox', { checked: true })).toHaveCount(6);
 });
 

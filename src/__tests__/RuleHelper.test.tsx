@@ -18,6 +18,18 @@ describe('RuleHelperToggle', () => {
 });
 
 describe('RuleHelper', () => {
+  it('lists Setup first, and marks it with a check once every step is ticked', () => {
+    const { rerender, container } = render(<RuleHelper tabs={tabs} tab="setup" onTab={vi.fn()} />);
+    const names = () =>
+      within(screen.getByRole('group', { name: 'Rule Helper' }))
+        .getAllByRole('button')
+        .map((b) => b.textContent);
+    expect(names()).toEqual(['Setup', 'How to play', 'Game end']);
+    expect(container.querySelector('svg')).toBeNull();
+    rerender(<RuleHelper tabs={tabs} tab="setup" onTab={vi.fn()} setupDone />);
+    expect(screen.getByRole('button', { name: 'Setup' }).querySelector('svg')).not.toBeNull();
+  });
+
   it('shows the tutorial link under the tabs only when it is given one', () => {
     const { rerender } = render(<RuleHelper tabs={tabs} tab="setup" onTab={vi.fn()} />);
     expect(screen.queryByRole('link', { name: 'Tutorial' })).toBeNull();

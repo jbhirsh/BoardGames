@@ -563,15 +563,7 @@ function RulesPageFor() {
   const hasTab: Record<HelperTab, boolean> = { howto: Boolean(howtoJson), setup: Boolean(setupHere), end: gameEnd };
   // A tab picked on another rulebook part may not exist on this one: the card then opens on its first.
   const helperTab: HelperTab =
-    helperTabChoice && hasTab[helperTabChoice]
-      ? helperTabChoice
-      : firstSetupOpen && setupHere
-        ? 'setup'
-        : howtoJson
-          ? 'howto'
-          : setupHere
-            ? 'setup'
-            : 'end';
+    helperTabChoice && hasTab[helperTabChoice] ? helperTabChoice : setupHere ? 'setup' : howtoJson ? 'howto' : 'end';
   // The Tutorial sits under How to play's choices; a game with no How to play card has it under the Rule Helper's tabs. Score is a button at the end of Game end.
   const headerButtonCount =
     [!fixedFirstPlayer(game.slug) && !setupHere, timerPreset(game.slug), game.slug === WORD_CHECKER_GAME].filter(
@@ -691,6 +683,7 @@ function RulesPageFor() {
         {hasHelper && helperOpen && (
           <RuleHelper
             tutorial={tutorial && !howtoJson ? ytURL(tutorial) : undefined}
+            setupDone={setupHere?.done}
             tab={helperTab}
             onTab={setHelperTab}
             tabs={{
@@ -749,6 +742,7 @@ function RulesPageFor() {
                         }
                       : undefined
                   }
+                  onNext={howtoJson ? () => setHelperTab('howto') : undefined}
                   chooseCards={{
                     lineId: KINGDOM_STEPS[cardKey],
                     onOpen: () => setKingdomStep(KINGDOM_STEPS[cardKey]!),

@@ -422,6 +422,7 @@ test('a game with only approved cards shows its setup card and Scoring Rules, an
   await expect(card.getByRole('checkbox', { name: /Each player takes 35 armies/ })).toBeVisible();
   await expect(card.getByRole('checkbox', { name: /Put the board in the middle/ })).toBeVisible();
   await expect(card.getByRole('link', { name: /p\.2/ }).first()).toBeVisible();
+  await openGameEnd(page);
   await page.getByRole('link', { name: 'Score', exact: true }).click();
   await expect(page).toHaveURL(/\/score\/fixture-quest$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Score Calculator', exact: true })).toBeVisible();

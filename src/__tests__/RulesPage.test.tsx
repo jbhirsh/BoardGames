@@ -2252,10 +2252,22 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
       expect(screen.getByRole('button', { name: 'Rule Helper' })).toHaveAttribute('aria-expanded', 'false');
     });
 
-    it('opens on How to play when there is one and the setup does not ask for a count', () => {
+    it('opens on Setup, the first tab, when the card is opened, even with a How to play card', () => {
       renderBare(undefined, true, howto);
       fireEvent.click(screen.getByRole('button', { name: 'Rule Helper' }));
+      expect(pressed()).toEqual(['Setup']);
+    });
+
+    it('folds a finished setup into a Setup done card whose button goes to How to play', () => {
+      window.localStorage.clear();
+      renderBare(undefined, true, howto, [setupLine('a', null)]);
+      fireEvent.click(screen.getByRole('button', { name: 'Rule Helper' }));
+      for (const box of screen.getAllByRole('checkbox')) fireEvent.click(box);
+      const done = screen.getByRole('group', { name: 'Setup done' });
+      expect(screen.getByRole('button', { name: 'Setup' }).querySelector('svg')).not.toBeNull();
+      fireEvent.click(within(done).getByRole('button', { name: 'Go to How to play' }));
       expect(pressed()).toEqual(['How to play']);
+      window.localStorage.clear();
     });
 
     it('opens on Setup, already open, when the setup asks for a count, even with a How to play card', () => {
