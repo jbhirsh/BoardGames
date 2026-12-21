@@ -70,7 +70,7 @@ function Dial({
   if (light) digits = 'text-on-fill';
   else if (idle) digits = 'text-text2';
   return (
-    <div className="relative mx-auto aspect-square w-full max-w-85">
+    <div className="@container relative mx-auto aspect-square w-full max-w-85">
       <svg viewBox="0 0 340 340" className="absolute inset-0 size-full" aria-hidden>
         <circle
           cx="170"
@@ -95,11 +95,11 @@ function Dial({
         )}
       </svg>
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-        {/* text-[96px] is a display override Jess approved, not part of the type scale. */}
+        {/* 96px is a display override Jess approved, not part of the type scale; it shrinks with the ring so a zoomed page keeps the digits inside it. */}
         <div
           role="timer"
           aria-label={time}
-          className={`text-[96px] leading-none font-bold tracking-[-0.02em] whitespace-nowrap ${digits}`}
+          className={`text-[min(96px,28.6cqw)] leading-none font-bold tracking-[-0.02em] whitespace-nowrap ${digits}`}
         >
           <Digits time={time} />
         </div>
