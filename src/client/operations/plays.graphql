@@ -1,6 +1,7 @@
 # The owner's play log (#627, api/_resolvers/plays.ts): a pad's result saved
-# by itself and sent from the queue (context/PlayLogContext.tsx). Owner only,
-# as JSON; the players' names go only as variables.
+# by itself and sent from the queue (context/PlayLogContext.tsx), and read
+# back by the log page and a game's pop-up. Owner only, as JSON; the
+# players' names go only as variables.
 
 mutation LogPlay($play: PlayInput!) {
   logPlay(play: $play) {
@@ -16,4 +17,29 @@ mutation EditPlay($play: PlayEdit!) {
 
 mutation DeletePlay($id: String!) {
   deletePlay(id: $id)
+}
+
+# The log page (components/PlaysPage.tsx): every play, newest first.
+query Plays {
+  plays {
+    id
+    gameId
+    part
+    playedOn
+    createdAt
+    players {
+      name
+      score
+      won
+    }
+  }
+}
+
+# A game's pop-up line (components/GamePopup.tsx): each game's latest play and count.
+query LastPlays {
+  lastPlays {
+    gameId
+    playedOn
+    count
+  }
 }

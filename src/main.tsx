@@ -13,6 +13,7 @@ import {
   EmailedDecisionPage,
   PollPage,
   WishPage,
+  PlaysPage,
 } from './lazyPages';
 import NotFoundPage, { RouteError } from './components/NotFoundPage';
 import PageFrame from './components/PageFrame';
@@ -46,6 +47,8 @@ import { opensFirstPlayer, opensRulesPage, opensScorePad, opensTimer } from './u
 //   /approve, /deny      where a suggestion email's links lead
 //                        (components/EmailedDecisionPage.tsx)
 //   /wish/:id            a wishlist game's own page (components/WishPage.tsx)
+//   /plays               the owner's play log (components/PlaysPage.tsx), which
+//                        a game's pop-up opens; the not-found page for anyone else
 //   /poll/:id            a game night poll (components/PollPage.tsx): its id is
 //                        the link, so it is no-referrer, noindex and scrubbed
 //                        from analytics and Sentry (see vercel.json, routes.ts)
@@ -132,6 +135,14 @@ const router = createBrowserRouter(
               <WishPage />
             </PageFrame>
           </WishlistProvider>
+        </AuthProvider>
+      ),
+      plays: (
+        // Remembered, as the score pads are: a visitor's page never asks for the session, and reads as not found.
+        <AuthProvider remembered>
+          <PageFrame fallback={<RouteFallback title="Plays" desc="" art={false} />}>
+            <PlaysPage />
+          </PageFrame>
         </AuthProvider>
       ),
       notFound: <NotFoundPage />,

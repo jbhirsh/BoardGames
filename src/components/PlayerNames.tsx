@@ -20,11 +20,13 @@ interface Props {
   onAdd?: () => void;
   /** The names this phone remembers (#626), offered under a box when it's tapped; absent where the seats aren't people. */
   remembered?: RememberedNames;
+  /** One box to a row, the sheet's whole width (the play log's Players sheet), not two. */
+  stacked?: boolean;
 }
 
 /**
  * Who's playing, the way every score pad asks before it starts: a name box
- * for each, two to a row, a small − on each while the table can
+ * for each, two to a row (one, `stacked`, in the play log's sheet), a small − on each while the table can
  * shrink and a dashed + after it while it can grow. The team pads, the card
  * games and the player-at-a-time pads all draw this, so asking for names
  * looks the same on each. Once the game starts the pad hides it: the names
@@ -44,6 +46,7 @@ export default function PlayerNames({
   onRemove,
   onAdd,
   remembered,
+  stacked = false,
 }: Props) {
   const listId = useId();
   const [open, setOpen] = useState<number | null>(null);
@@ -92,7 +95,7 @@ export default function PlayerNames({
   }
 
   return (
-    <div className="grid grid-cols-2 gap-3">
+    <div className={`grid gap-3 ${stacked ? 'grid-cols-1' : 'grid-cols-2'}`}>
       {names.map((name, i) => {
         const offer = open === i ? offered(i) : [];
         const shown = remembered !== undefined && offer.length > 0;

@@ -2046,6 +2046,138 @@ group('CARDS', [
   },
 ]);
 
+/** The log's plays, the day the clock is held at (PLAY_DAY) and before it: as the review page's mockups drew them. */
+const PLAY_DAY = new Date('2026-12-21T20:00:00Z');
+function loggedPlays() {
+  const day = (ago: number) => new Date(PLAY_DAY.getTime() - ago * 86_400_000).toISOString().slice(0, 10);
+  const P = (name: string, score: number | null, won = false) => ({ name, score, won });
+  const rows: [string, number, ReturnType<typeof P>[]][] = [
+    ['7-wonders', 0, [P('Maya', 99, true), P('Jess', 97), P('Sam', 65)]],
+    ['azul', 6, [P('Jess', 78, true), P('Sam', 64)]],
+    ['bananagrams', 6, [P('Sam', null, true), P('Jess', null), P('Maya', null), P('Leo', null)]],
+    ['catan', 14, [P('Leo', null, true), P('Jess', null), P('Sam', null), P('Priya', null)]],
+    [
+      'codenames',
+      22,
+      [P('Sam', null, true), P('Leo', null, true), P('Ana', null, true), P('Jess', null), P('Maya', null)],
+    ],
+    ['7-wonders', 29, [P('Jess', 71, true), P('Maya', 66), P('Sam', 58)]],
+    ['azul', 35, [P('Maya', null, true), P('Jess', null)]],
+  ];
+  return rows.map(([gameId, ago, players], i) => ({
+    id: `00000000-0000-4000-8000-00000000000${i}`,
+    gameId,
+    part: '',
+    playedOn: day(ago),
+    createdAt: 100 - i,
+    players,
+  }));
+}
+
+/** The owner's log page (#627), its plays answered by `plays`, the clock held at PLAY_DAY. */
+async function ownerLog(page: Page, plays = loggedPlays(), path = '/plays'): Promise<void> {
+  await page.addInitScript(() => localStorage.setItem('gameroom:owner', '1'));
+  await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
+  await stubOperation(page, 'Plays', () => ({ plays }));
+  await page.clock.install({ time: PLAY_DAY });
+  await page.goto(path);
+  await expect(page.getByRole('heading', { level: 1, name: 'Plays' })).toBeVisible();
+}
+
+/** The collection for the owner, each game's last play answered by `lastPlays`, the clock held at PLAY_DAY. */
+async function ownerHome(page: Page, lastPlays: { gameId: string; playedOn: string; count: number }[]): Promise<void> {
+  await page.addInitScript(() => localStorage.setItem('gameroom:owner', '1'));
+  await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
+  await stubOperation(page, 'LastPlays', () => ({ lastPlays }));
+  await stubOperation(page, 'PendingSuggestions', () => ({ pendingSuggestions: [] }));
+  await page.clock.install({ time: PLAY_DAY });
+  await page.goto('/');
+}
+
+/** The owner's play log (#627): its page, its sheet, and a game's pop-up line that opens it. */
+group('PLAY_LOG', [
+  {
+    name: 'plays-page',
+    open: async (page) => {
+      await ownerLog(page);
+      await expect(page.getByRole('heading', { name: 'November' })).toBeVisible();
+    },
+  },
+  {
+    name: 'plays-game',
+    open: async (page) => {
+      await ownerLog(page, loggedPlays(), '/plays?game=7-wonders');
+      await expect(page.getByText('2 plays')).toBeVisible();
+    },
+  },
+  {
+    name: 'plays-empty',
+    open: async (page) => {
+      await ownerLog(page, []);
+      await expect(page.getByText('No plays yet')).toBeVisible();
+    },
+  },
+  {
+    name: 'plays-pick-game',
+    open: async (page) => {
+      await ownerLog(page);
+      await page.getByRole('button', { name: 'Log a play' }).click();
+      await expect(page.getByRole('searchbox', { name: 'Search games' })).toBeVisible();
+    },
+  },
+  {
+    name: 'plays-sheet-new',
+    open: async (page) => {
+      await ownerLog(page);
+      await page.getByRole('button', { name: 'Log a play' }).click();
+      await page
+        .getByRole('dialog', { name: 'Log a play' })
+        .getByRole('button', { name: '7 Wonders', exact: true })
+        .click();
+      await expect(page.getByRole('dialog', { name: 'Log a play of 7 Wonders' })).toBeVisible();
+    },
+  },
+  {
+    name: 'plays-sheet-edit',
+    open: async (page) => {
+      await ownerLog(page);
+      await page.getByRole('button', { name: /^7 Wonders.*Today/ }).click();
+      await expect(page.getByRole('button', { name: 'Delete play' })).toBeVisible();
+    },
+  },
+  {
+    name: 'plays-sheet-players',
+    open: async (page) => {
+      await saveNames(page, ['Leo', 'Lena', 'Priya']);
+      await ownerLog(page);
+      await page.getByRole('button', { name: /^7 Wonders.*Today/ }).click();
+      await page.getByRole('button', { name: /^Players/ }).click();
+      const players = page.getByRole('dialog', { name: 'Players' });
+      await players.getByRole('button', { name: 'Add player' }).click();
+      await players.getByRole('combobox').nth(3).fill('L');
+      await expect(page.getByRole('group', { name: 'Recent players' })).toBeVisible();
+    },
+  },
+  {
+    name: 'plays-sheet-winner',
+    open: async (page) => {
+      await ownerLog(page);
+      await page.getByRole('button', { name: /^Codenames/ }).click();
+      await page.getByRole('button', { name: /^Winner/ }).click();
+      await expect(page.getByRole('checkbox', { name: 'Ana' })).toBeChecked();
+    },
+  },
+  {
+    name: 'details-played',
+    open: async (page) => {
+      await ownerHome(page, [{ gameId: 'catan', playedOn: '2026-12-16', count: 3 }]);
+      await page.getByRole('button', { name: 'More about Catan' }).click();
+      await expect(page.getByRole('link', { name: 'Played 5 days ago · 3 plays' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Log a play of Catan' })).toBeVisible();
+    },
+  },
+]);
+
 /**
  * The foot of each long page, one screen like every other shot (the top of
  * each is in CORE and GRID; a whole-page capture runs 3800px tall, ci#247),

@@ -13,6 +13,7 @@ export function fakeLog() {
     clear: vi.fn(),
     status: () => undefined,
     waiting: 0,
+    pending: [],
   } satisfies PlayLog;
 }
 

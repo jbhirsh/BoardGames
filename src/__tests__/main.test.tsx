@@ -91,6 +91,7 @@ vi.mock('../lazyPages', () => ({
   EmailedDecisionPage: stand('EmailedDecisionPage'),
   PollPage: stand('PollPage'),
   WishPage: stand('WishPage'),
+  PlaysPage: stand('PlaysPage'),
 }));
 
 /** Loads main.tsx afresh at `path`, rendering into a new #root. */
@@ -135,6 +136,7 @@ describe('the routes', () => {
     ['/approve', 'EmailedDecisionPage'],
     ['/deny', 'EmailedDecisionPage'],
     ['/poll/0123456789abcdef', 'PollPage'],
+    ['/plays', 'PlaysPage'],
   ])('%s shows %s, inside the layout', async (path, page) => {
     await open(path);
     expect(await heading()).toHaveTextContent(page);
@@ -148,6 +150,18 @@ describe('the routes', () => {
   ])("checks the owner's session for %s", async (path, page) => {
     await open(path);
     expect(await screen.findByRole('heading', { name: `${page} admin` })).toBeInTheDocument();
+  });
+
+  it("asks after the owner's session for the play log only in a browser that was hers", async () => {
+    // An earlier page's answer marked this browser as hers.
+    localStorage.removeItem('gameroom:owner');
+    await open('/plays');
+    expect(await heading()).toHaveTextContent(/^PlaysPage$/);
+    expect(operations(vi.mocked(fetch)).map((op) => op.operationName)).toEqual(['Games']);
+    localStorage.setItem('gameroom:owner', '1');
+    await open('/plays');
+    expect(await screen.findByRole('heading', { name: 'PlaysPage admin' })).toBeInTheDocument();
+    localStorage.removeItem('gameroom:owner');
   });
 
   it('checks no session for the pages that need none, and asks the games query as it loads', async () => {
@@ -194,6 +208,7 @@ describe("a page's loading header", () => {
     ['/approve', 'Approve'],
     ['/deny', 'Deny'],
     ['/poll/0123456789abcdef', 'Game night'],
+    ['/plays', 'Plays'],
   ])('%s shows the header of %s while its code loads', async (path, title) => {
     await open(path);
     expect(await header()).toHaveTextContent(title);

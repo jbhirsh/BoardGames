@@ -1,5 +1,5 @@
 import { createContext } from 'react';
-import type { LoggedPlay } from '../utils/playQueue';
+import type { LoggedPlay, QueueItem } from '../utils/playQueue';
 
 /**
  * Where a play the page saved stands (#627), as its pad's line says it:
@@ -29,6 +29,8 @@ export interface PlayLog {
   status: (id: string) => PlayStatus | undefined;
   /** How many saves, edits and deletes are still to send. */
   waiting: number;
+  /** What is still to send, oldest first: the log page lays it over the server's plays (utils/playLog.ts). */
+  pending: readonly QueueItem[];
 }
 
 /** No log: outside its provider nothing is saved or sent (a score pad's preview, a test). */
@@ -40,6 +42,7 @@ export const PlayLogContext = createContext<PlayLog>({
   clear: () => {},
   status: () => undefined,
   waiting: 0,
+  pending: [],
 });
 
 /**
