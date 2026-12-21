@@ -115,7 +115,7 @@ export const ideaListClass = 'm-0 flex list-none flex-col gap-3 p-0';
 export const ideaCardClass = 'relative min-w-0 rounded-xl border border-border bg-bg2 px-3.5';
 /** A row's always-shown part: the name over one line, as tall as a tap target. */
 export const ideaRowClass =
-  'flex min-h-11 cursor-pointer flex-col justify-center gap-1 py-2.5 pr-9 marker:content-none';
+  'mr-9 flex min-h-11 cursor-pointer flex-col justify-center gap-1 py-2.5 marker:content-none';
 /** What a row opens to: how, why and the buttons. */
 export const ideaBodyClass = 'flex flex-col gap-2 pb-3.5';
 /** An idea's name. */
