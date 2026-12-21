@@ -481,7 +481,7 @@ function AddGameForm() {
         </label>
         <input
           id={`${uid}-game`}
-          className={`${fieldClass} h-8.5`}
+          className={`${fieldClass} h-11`}
           value={game}
           onChange={(e) => setGame(e.target.value)}
           required
@@ -494,7 +494,7 @@ function AddGameForm() {
         </label>
         <input
           id={`${uid}-name`}
-          className={`${fieldClass} h-8.5`}
+          className={`${fieldClass} h-11`}
           value={name}
           onChange={(e) => setName(e.target.value)}
           required
@@ -505,7 +505,7 @@ function AddGameForm() {
         </label>
         <input
           id={`${uid}-note`}
-          className={`${fieldClass} h-8.5`}
+          className={`${fieldClass} h-11`}
           value={note}
           onChange={(e) => setNote(e.target.value)}
           maxLength={NOTE_MAX}
