@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from 'react';
 import type { RuleLine } from '../data/scoreCalculators';
 import { citesIn, type Cite } from '../data/setupTypes';
+import ChipColumn from './ChipColumn';
 import PageChip from './PageChip';
 
 /** A line's text with a `**number**` drawn blue, the numbers a count changes. */
@@ -78,7 +79,7 @@ function Line({
         </span>
       </span>
       {cites.length > 0 && (
-        <div className="flex shrink-0 flex-col">
+        <ChipColumn>
           {cites.map((c, i, all) => (
             <PageChip
               key={`${i} ${c.page}`}
@@ -90,7 +91,7 @@ function Line({
               onOpen={() => onOpen(c)}
             />
           ))}
-        </div>
+        </ChipColumn>
       )}
     </li>
   );
