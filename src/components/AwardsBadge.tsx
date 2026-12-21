@@ -3,7 +3,13 @@ import type { Award } from '../data/types';
 import { honoursSummary, splitHonours } from '../utils/honours';
 import Popover from './Popover';
 import { LaurelIcon, RosetteIcon } from './Icons';
-import { detailHeadingClass, detailSectionClass, pillShapeClass, pillTapClass, tapTargetClass } from './sharedClasses';
+import {
+  detailHeadingClass,
+  detailSectionClass,
+  pillShapeClass,
+  pillTapBorderedClass,
+  tapTargetBorderedClass,
+} from './sharedClasses';
 
 /** A trophy tooltip's lines, in the pills' own type: the laurel and its wins, the ribbon and its nominations. */
 const tipClass = 'flex items-center gap-2 text-[14px] font-semibold whitespace-nowrap';
@@ -175,11 +181,11 @@ function Trophy({ count, iconOnly }: { count: number; iconOnly: boolean }) {
 const awardsButtonBaseClass = `inline-flex cursor-pointer items-center gap-1 [transition:background_0.2s,border-color_0.2s] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue`;
 
 /**
- * The sticker's tap area: 44px on a phone (tapTargetClass), where nothing
+ * The sticker's tap area: 44px on a phone (tapTargetBorderedClass), where nothing
  * else is near it on the art, and the pills' own from sm: up, where
  * tapTargetClass stops.
  */
-const stickerTapClass = `${tapTargetClass} sm:relative sm:after:absolute sm:after:-inset-x-0.5 sm:after:-inset-y-0.75 sm:after:content-['']`;
+const stickerTapClass = `${tapTargetBorderedClass} sm:relative sm:after:absolute sm:after:-inset-x-0.5 sm:after:-inset-y-0.75 sm:after:content-['']`;
 
 /** The gold trophy pill, deeper while hovered or open. */
 function awardsButtonClass(open: boolean, tap: string, shape: string): string {
@@ -212,7 +218,7 @@ export default function AwardsBadge({ itemName, awards = [], sticker = false, ic
   const { wins, others } = splitHonours(awards);
   if (awards.length === 0) return null;
   const rest = honoursSummary(others);
-  const tap = sticker ? stickerTapClass : pillTapClass;
+  const tap = sticker ? stickerTapClass : pillTapBorderedClass;
   // On a card's art the rosette alone is a 24px circle, the size of the owner's pencil beside it.
   const shape = sticker && iconOnly ? 'size-6 justify-center rounded-full border p-0' : pillShapeClass;
   if (wins.length === 0) {
