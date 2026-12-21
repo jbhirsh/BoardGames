@@ -1,8 +1,11 @@
 import { useId, useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
 import type { RuleLine } from '../data/scoreCalculators';
 import { citesIn, type Cite } from '../data/setupTypes';
 import ChipColumn from './ChipColumn';
+import { CalculatorIcon } from './Icons';
 import PageChip from './PageChip';
+import { headerButtonClass, headerButtonLiveClass } from './sharedClasses';
 
 /** A line's text with a `**number**` drawn blue, the numbers a count changes. */
 function Words({ text }: { text: string }) {
@@ -109,6 +112,7 @@ export default function GameEnd({
   lines,
   intro,
   extra,
+  score,
   pdf,
   label,
   readerFailed,
@@ -119,6 +123,8 @@ export default function GameEnd({
   intro?: string;
   /** What follows the Scoring Rules (the link to open an issue for a calculator a game needs). */
   extra?: ReactNode;
+  /** The game's score pad, when it has one: a button at the end of the card. */
+  score?: { to: string; state: unknown };
   pdf: string;
   /** The rulebook's name, for each chip's label. */
   label: string;
@@ -190,6 +196,15 @@ export default function GameEnd({
         </section>
       )}
       {extra}
+      {score && (
+        <Link
+          to={score.to}
+          state={score.state}
+          className={`${headerButtonClass} ${headerButtonLiveClass} w-full justify-center`}
+        >
+          <CalculatorIcon /> Score
+        </Link>
+      )}
     </div>
   );
 }

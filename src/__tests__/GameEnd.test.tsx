@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import GameEnd from '../components/GameEnd';
 import type { RuleLine } from '../data/scoreCalculators';
@@ -13,12 +14,33 @@ const lines: RuleLine[] = [
 function renderEnd(props: Partial<React.ComponentProps<typeof GameEnd>> = {}) {
   const onOpen = vi.fn();
   render(
-    <GameEnd lines={lines} pdf="/rules/x.pdf" label="Base game" readerFailed={false} onOpen={onOpen} {...props} />,
+    <MemoryRouter>
+      <GameEnd lines={lines} pdf="/rules/x.pdf" label="Base game" readerFailed={false} onOpen={onOpen} {...props} />
+    </MemoryRouter>,
   );
   return onOpen;
 }
 
 describe('GameEnd', () => {
+  it('ends with a full-width Score button when the game has a score pad, and has none otherwise', () => {
+    const { unmount } = render(
+      <MemoryRouter>
+        <GameEnd
+          lines={lines}
+          score={{ to: '/score/x', state: null }}
+          pdf="/rules/x.pdf"
+          label="Base game"
+          readerFailed={false}
+          onOpen={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: 'Score' })).toHaveAttribute('href', '/score/x');
+    unmount();
+    renderEnd();
+    expect(screen.queryByRole('link', { name: 'Score' })).toBeNull();
+  });
+
   it('sorts the ways the game ends into a card for each outcome, and the point lines into Scoring Rules', () => {
     renderEnd();
     expect(within(screen.getByRole('region', { name: 'You win when' })).getByText(/Cure all/)).toBeInTheDocument();

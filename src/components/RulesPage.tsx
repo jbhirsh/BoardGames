@@ -22,7 +22,6 @@ import PlayersPopup from './PlayersPopup';
 import { blankVersions, bookGroups, hasVersionPager, versionPages } from '../utils/versions';
 import BlankVersionPage from './BlankVersionPage';
 import type { PagerControls } from '../hooks/useVersionPager';
-import TutorialButton from './TutorialButton';
 import PopupPager from './PopupPager';
 import { FactPills, KeywordsLine } from './HeaderFacts';
 import DifficultyMeta from './DifficultyMeta';
@@ -35,7 +34,6 @@ import { rulebooks, rulebookPath, chatParts, chatScope, citedPageParam, starterQ
 import { citationsIn, citedPage, linkCitations, mentionedRulebooks } from '../utils/citations';
 import { scorePadLink } from '../data/scoreCalculators';
 import { WORD_CHECKER_GAME } from '../data/wordChecker';
-import { CalculatorIcon } from './Icons';
 import { ytURL } from '../utils/urls';
 import { ClockIcon, DiceIcon } from './TimerIcons';
 import { timerPreset } from '../data/timers';
@@ -559,7 +557,7 @@ function RulesPageFor() {
   // The header's facts are the game's, or those of the game inside it the page is turned to.
   const sub = game.subgames?.find((s) => s.slug === part);
   const facts = sub ?? game;
-  const gameEnd = rulesHere.length > 0 || calculatorNote !== undefined;
+  const gameEnd = rulesHere.length > 0 || calculatorNote !== undefined || scorePath !== null;
   const hasHelper = Boolean(howtoJson || setupHere || gameEnd);
   const helperOpen = helperChoice ?? firstSetupOpen;
   const hasTab: Record<HelperTab, boolean> = { howto: Boolean(howtoJson), setup: Boolean(setupHere), end: gameEnd };
@@ -574,16 +572,11 @@ function RulesPageFor() {
           : setupHere
             ? 'setup'
             : 'end';
-  // The Tutorial sits under How to play's choices; a game with no How to play card keeps it in the header.
-  const tutorialInHeader = Boolean(tutorial) && !howtoJson;
+  // The Tutorial sits under How to play's choices; a game with no How to play card has it under the Rule Helper's tabs. Score is a button at the end of Game end.
   const headerButtonCount =
-    [
-      tutorialInHeader,
-      !fixedFirstPlayer(game.slug) && !setupHere,
-      timerPreset(game.slug),
-      scorePath,
-      game.slug === WORD_CHECKER_GAME,
-    ].filter(Boolean).length + (hasHelper ? 1 : 0);
+    [!fixedFirstPlayer(game.slug) && !setupHere, timerPreset(game.slug), game.slug === WORD_CHECKER_GAME].filter(
+      Boolean,
+    ).length + (hasHelper ? 1 : 0);
 
   return (
     <RulesChatProvider isOpen={chatOpen} toggle={toggleChat}>
@@ -664,7 +657,6 @@ function RulesPageFor() {
             make a centred two-column block, the assistant alone on the last
             row when the count is odd. */}
         <div className={`${headerActionsClass(headerButtonCount)}`}>
-          {tutorial && tutorialInHeader && <TutorialButton href={ytURL(tutorial)} />}
           {/* With a setup card, Pick a player is a button under its steps; only a game with none keeps it here. */}
           {!fixedFirstPlayer(game.slug) && !setupHere && (
             <Link
@@ -684,15 +676,6 @@ function RulesPageFor() {
               <ClockIcon /> Start the timer
             </Link>
           )}
-          {scorePath && (
-            <Link
-              className={`${headerButtonClass} ${headerButtonLiveClass}`}
-              to={scorePath}
-              state={cameFromPage(pathname)}
-            >
-              <CalculatorIcon /> Score
-            </Link>
-          )}
           {game.slug === WORD_CHECKER_GAME && (
             <button
               className={`${headerButtonClass} ${headerButtonLiveClass}`}
@@ -707,6 +690,7 @@ function RulesPageFor() {
       <div className="mb-4 flex flex-wrap items-start gap-4">
         {hasHelper && helperOpen && (
           <RuleHelper
+            tutorial={tutorial && !howtoJson ? ytURL(tutorial) : undefined}
             tab={helperTab}
             onTab={setHelperTab}
             tabs={{
@@ -798,6 +782,7 @@ function RulesPageFor() {
               end: gameEnd && (
                 <GameEnd
                   lines={rulesHere}
+                  score={scorePath ? { to: scorePath, state: cameFromPage(pathname) } : undefined}
                   intro={calculatorNote?.type === 'none' ? 'No points are kept. You win or lose together.' : undefined}
                   extra={
                     calculatorNote?.type === 'needs-custom' ? (
