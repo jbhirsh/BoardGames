@@ -2330,6 +2330,61 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
     );
   });
 
+  it('takes a Game end citation to its rulebook and page by a replace that leaves the window where it is', () => {
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/rules/:slug/:part?',
+          element: (
+            <FilterProvider>
+              <RulesPage />
+            </FilterProvider>
+          ),
+        },
+      ],
+      { initialEntries: [`/rules/${bare.slug}`] },
+    );
+    render(
+      <CollectionFixture collection={[...SHELF, bare]} cards={cards(undefined)}>
+        <RouterProvider router={router} />
+      </CollectionFixture>,
+    );
+    openGameEnd();
+    const rules = within(screen.getByRole('region', { name: 'Scoring rules' }));
+    expect(fireEvent.click(rules.getAllByRole('link')[0]!)).toBe(false);
+    expect(router.state.historyAction).toBe('REPLACE');
+    expect(router.state.location.search).toBe('?page=2');
+    expect(router.state.location.pathname).toBe(`/rules/${bare.slug}`);
+    expect(router.state.preventScrollReset).toBe(true);
+  });
+
+  it('keeps a Game end citation on the rulebook the card is shown on', () => {
+    const sub = bare.subgames![0]!.slug;
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/rules/:slug/:part?',
+          element: (
+            <FilterProvider>
+              <RulesPage />
+            </FilterProvider>
+          ),
+        },
+      ],
+      { initialEntries: [`/rules/${bare.slug}/${sub}`] },
+    );
+    render(
+      <CollectionFixture collection={[...SHELF, bare]} cards={cards(undefined)}>
+        <RouterProvider router={router} />
+      </CollectionFixture>,
+    );
+    openGameEnd();
+    const rules = within(screen.getByRole('region', { name: 'Scoring rules' }));
+    fireEvent.click(rules.getAllByRole('link')[0]!);
+    expect(router.state.location.pathname).toBe(`/rules/${bare.slug}/${sub}`);
+    expect(router.state.location.search).toBe('?page=2');
+  });
+
   describe('its How to play card in the Rule Helper (#426)', () => {
     const hline = (id: string, text: string, counts: number[] | null, level: 'new' | 'experienced' | null = null) => ({
       id,

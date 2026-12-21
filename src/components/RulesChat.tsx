@@ -125,7 +125,7 @@ function textBefore(link: HTMLElement): string {
   // The line the chips sit on is a break, not the end of the sentence before it.
   for (const br of words.querySelectorAll('br')) {
     const after = br.nextSibling!;
-    after.textContent = after.textContent!.replace(/^\n/, ' ');
+    after.textContent = after.textContent!.replaceAll('\n', ' ');
   }
   return words.textContent;
 }
@@ -196,7 +196,7 @@ function chipCitations(markdown: string): string {
     const before = markdown.slice(from, open).trimEnd();
     from = at + 1;
     if (markdown[from] === '.' && (from + 1 === markdown.length || /\s/.test(markdown[from + 1]!))) from += 1;
-    out += `${before}${before === '' ? '' : '  \n'}${links.join(' ')}`;
+    out += `${before}  \n${links.join(' ')}`;
   }
   return out + markdown.slice(from);
 }

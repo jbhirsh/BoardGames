@@ -28,6 +28,8 @@ describe('RuleHelper', () => {
     expect(container.querySelector('svg')).toBeNull();
     rerender(<RuleHelper tabs={tabs} tab="setup" onTab={vi.fn()} setupDone />);
     expect(screen.getByRole('button', { name: 'Setup' }).querySelector('svg')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'How to play' }).querySelector('svg')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Game end' }).querySelector('svg')).toBeNull();
   });
 
   it('shows the tutorial link under the tabs only when it is given one', () => {

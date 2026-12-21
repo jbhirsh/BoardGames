@@ -83,8 +83,12 @@ describe('GameEnd', () => {
         { text: 'The players lose if 8 outbreaks occur.', outcome: 'lose' },
         { text: 'You lose when the deck runs out.', outcome: 'lose' },
         { text: 'The players lose if the clock runs down.', outcome: 'neither' },
+        { text: 'Player win if the bank is empty.', outcome: 'win' },
+        { text: 'The player lose when the bell rings.', outcome: 'lose' },
       ],
     });
+    expect(screen.getByText('The bank is empty.')).toBeInTheDocument();
+    expect(screen.getByText('The bell rings.')).toBeInTheDocument();
     expect(screen.getByText(/^Cures to all/)).toBeInTheDocument();
     expect(screen.getByText('8 outbreaks occur.')).toBeInTheDocument();
     expect(screen.getByText('The deck runs out.')).toBeInTheDocument();

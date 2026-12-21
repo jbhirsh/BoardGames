@@ -535,9 +535,7 @@ function useScrollHidden(on: boolean, reader: RefObject<HTMLElement | null>) {
     const onScroll = () => {
       const y = window.scrollY;
       // The page can scroll as a tab changes, while the reader is not on it.
-      const top = reader.current?.getBoundingClientRect().top;
-      if (top === undefined) return;
-      const stuck = top < -8;
+      const stuck = (reader.current?.getBoundingClientRect().top ?? 0) < -8;
       if (y > last + 6 && stuck) setHidden(true);
       else if (y < last - 3 || !stuck) setHidden(false);
       last = y;

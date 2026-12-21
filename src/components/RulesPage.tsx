@@ -37,7 +37,7 @@ import { WORD_CHECKER_GAME } from '../data/wordChecker';
 import { ytURL } from '../utils/urls';
 import { ClockIcon, DiceIcon } from './TimerIcons';
 import { timerPreset } from '../data/timers';
-import { deckLeaderFixed, fixedFirstPlayer } from '../data/firstPlayerRules';
+import { fixedFirstPlayer } from '../data/firstPlayerRules';
 import { shownKind } from '../utils/subgames';
 import RulesChatProvider, { AskAiPill, RulesChatPanel } from './RulesChat';
 import RuleHelper, { RuleHelperToggle, type HelperTab } from './RuleHelper';
@@ -754,14 +754,10 @@ function RulesPageFor() {
                       setKingdomStep(FIRST_GAME_STEPS[cardKey]!);
                     },
                   }}
-                  whoStarts={
-                    fixedFirstPlayer(game.slug) || (deckGame && deckLeaderFixed(deckGame.slug))
-                      ? undefined
-                      : {
-                          to: `/first/${game.slug}${deckGame ? `?game=${deckGame.slug}` : ''}`,
-                          state: cameFromPage(pathname),
-                        }
-                  }
+                  whoStarts={{
+                    to: `/first/${game.slug}${deckGame ? `?game=${deckGame.slug}` : ''}`,
+                    state: cameFromPage(pathname),
+                  }}
                   onOpen={(c) =>
                     // The same jump as a rules chat citation: the line's rulebook at
                     // its page, with the rulebook's own words marked (showCited).
