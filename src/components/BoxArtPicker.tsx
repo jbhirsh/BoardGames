@@ -218,7 +218,7 @@ function Picker({ bggId, name, onChange, open, onClose, onCover }: Props & { bgg
               <label key={cover.imageId} className="relative flex-none cursor-pointer" title={label(cover)}>
                 <input
                   type="radio"
-                  className="peer absolute inset-x-[min(0px,calc(50%-22px))] inset-y-0 z-1 m-0 cursor-pointer opacity-0"
+                  className="peer absolute top-0 left-[min(0px,calc(50%-22px))] z-1 m-0 h-full w-[max(100%,44px)] cursor-pointer opacity-0"
                   name={`${uid}-cover`}
                   checked={selected?.imageId === cover.imageId}
                   onChange={() => choose(cover)}
