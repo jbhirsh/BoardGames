@@ -68,6 +68,36 @@ export const SCORING_QUOTES = {
   ],
 };
 
+/** Scoring rules with every kind of ending (#624): a win, a loss, one that is neither, and a point line. */
+export const SCORING_ENDS = {
+  rules: [
+    {
+      id: 'r1',
+      text: 'A player holds every territory',
+      outcome: 'win',
+      ...source(6, 'The game ends when a player holds every territory.'),
+    },
+    {
+      id: 'r2',
+      text: 'Your last army is removed',
+      outcome: 'lose',
+      ...source(6, 'A player with no armies left is out of the game.'),
+    },
+    {
+      id: 'r3',
+      text: 'The last round is played',
+      outcome: 'neither',
+      ...source(7, 'The game ends after the last round.'),
+    },
+    {
+      id: 'r4',
+      text: 'Hold a continent: **3** points a turn',
+      outcome: null,
+      ...source(5, 'Hold a continent for three points a turn.'),
+    },
+  ],
+};
+
 export const SCORING = {
   rules: [
     {
