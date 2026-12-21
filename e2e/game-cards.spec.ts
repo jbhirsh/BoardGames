@@ -235,6 +235,9 @@ test('a rule citing several quotes has a page chip for each on its rules page', 
   await page.goto(`/rules/${QUEST}`);
   await openGameEnd(page);
   const rule = page.getByRole('region', { name: 'Scoring rules' }).getByRole('listitem').first();
+  // Two chips, then +2 for the rest.
+  await expect(rule.getByRole('link')).toHaveText(['Base game, p.5', 'Base game, p.5']);
+  await rule.getByRole('button', { name: '+2' }).click();
   await expect(rule.getByRole('link')).toHaveText([
     'Base game, p.5',
     'Base game, p.5',

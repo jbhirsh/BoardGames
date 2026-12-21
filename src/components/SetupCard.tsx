@@ -1,3 +1,4 @@
+import ChipColumn from './ChipColumn';
 import PageChip from './PageChip';
 import { onBackgroundTap } from '../utils/backgroundTap';
 import { Link } from 'react-router';
@@ -231,7 +232,7 @@ export default function SetupCard({
                     </button>
                   )}
                   {cites.length > 0 && (
-                    <div className="flex shrink-0 flex-col">
+                    <ChipColumn>
                       {cites.map((c, i) => {
                         const book = books.find((b) => b.part === c.part);
                         return (
@@ -249,7 +250,7 @@ export default function SetupCard({
                           )
                         );
                       })}
-                    </div>
+                    </ChipColumn>
                   )}
                 </li>
               );

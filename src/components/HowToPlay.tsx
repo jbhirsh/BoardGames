@@ -3,6 +3,7 @@ import { citesIn, type Cite } from '../data/setupTypes';
 import { howtoLayout, type HowtoBlock } from '../utils/howtoLayout';
 import { CountChips } from './SetupCard';
 import TutorialButton from './TutorialButton';
+import ChipColumn from './ChipColumn';
 import PageChip from './PageChip';
 import Segmented from './Segmented';
 
@@ -207,7 +208,7 @@ export default function HowToPlay({
                           </div>
                         </span>
                         {cites.length > 0 && (
-                          <div className="flex shrink-0 flex-col">
+                          <ChipColumn>
                             {cites.map((c, i, all) => (
                               <PageChip
                                 key={`${i} ${c.page}`}
@@ -219,7 +220,7 @@ export default function HowToPlay({
                                 onOpen={() => onOpen(c)}
                               />
                             ))}
-                          </div>
+                          </ChipColumn>
                         )}
                       </li>
                     );
