@@ -34,6 +34,7 @@ describe('the route list', () => {
     ['/deny', '/deny'],
     ['/poll/0123456789abcdef', '/poll/:id'],
     ['/wish/splendor', '/wish/:id'],
+    ['/plays', '/plays'],
     ['/timer', '*'],
     ['/rules', '*'],
     ['/rules/catan/seafarers/more', '*'],

@@ -158,6 +158,7 @@ export function PlayLogProvider({ children }: { children: ReactNode }) {
       // A play saved on an earlier visit and still waiting reads as queued until this visit tries it.
       status: (id: string) => statuses[id] ?? (waitingFor(pending, id) ? 'queued' : undefined),
       waiting: pending.length,
+      pending,
     }),
     [add, pump, statuses, pending, write],
   );

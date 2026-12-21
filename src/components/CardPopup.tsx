@@ -22,6 +22,10 @@ interface Props {
   artEdit?: ReactNode;
   /** The hero's pager (PopupPager): it makes the band taller, and sits on it. */
   heroControls?: ReactNode;
+  /** A round button beside the ✕, drawn with `popupHeadButtonClass` (the owner's Log a play). */
+  action?: ReactNode;
+  /** A line across the hero under the keywords (the owner's last played, which opens her log). */
+  heroLine?: ReactNode;
   /** Which way the page just turned (1 forward, -1 back, 0 none): the text slides in from that side. */
   turn?: number;
   players: string;
@@ -45,7 +49,10 @@ interface Props {
   onClose: () => void;
 }
 
-const closeClass = `${tapTargetClass} absolute! top-3 right-3 z-10 grid size-8 cursor-pointer place-items-center rounded-full border border-border bg-bg2 text-text2 hover:bg-bg3 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue`;
+const headButtonClass = `${tapTargetClass} absolute! top-3 z-10 grid size-8 cursor-pointer place-items-center rounded-full border border-border bg-bg2 text-text2 hover:bg-bg3 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue`;
+const closeClass = `${headButtonClass} right-3`;
+/** A button beside the ✕ (CardPopup's `action`): the same round button, 8px to its left. */
+export const popupHeadButtonClass = `${headButtonClass} right-13`;
 
 /** The custom scroll indicator's gap from the sheet's top and bottom, and above the foot bar. */
 const SCROLL_INSET = 20;
@@ -84,6 +91,8 @@ export default function CardPopup({
   imgEdge,
   artEdit,
   heroControls,
+  action,
+  heroLine,
   turn = 0,
   players,
   dur,
@@ -163,6 +172,8 @@ export default function CardPopup({
         tabIndex={-1}
         className="relative flex max-h-[88dvh] w-full animate-sheet-up flex-col overflow-hidden rounded-t-panel border border-border bg-surface shadow-(--shadow-dialog) outline-none sm:max-w-160 sm:animate-pop-in sm:rounded-panel"
       >
+        {/* Before the ✕ it's drawn to the left of, so Tab meets them as they're read. */}
+        {action}
         <button type="button" className={closeClass} aria-label="Close" onClick={animClose}>
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
             <path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
@@ -193,7 +204,7 @@ export default function CardPopup({
                   {artEdit}
                 </div>
               )}
-              <div className="col-start-2 row-start-1 pr-9">
+              <div className={`col-start-2 row-start-1 ${action ? 'pr-19' : 'pr-9'}`}>
                 <TitleRow name={name} tag={tag} />
               </div>
               <FactPills
@@ -204,6 +215,7 @@ export default function CardPopup({
               />
               <KeywordsLine lead={lead} kw={kw} className="col-span-2 row-start-3 sm:col-span-1 sm:col-start-2" />
             </div>
+            {heroLine}
             {heroControls}
           </TintedHeader>
           <div key={name} className={`flex flex-col gap-3 p-5 ${slideClass(turn)}`}>

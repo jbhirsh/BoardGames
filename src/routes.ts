@@ -23,6 +23,7 @@ export const ROUTES = {
   deny: '/deny',
   poll: '/poll/:id',
   wish: '/wish/:id',
+  plays: '/plays',
   notFound: '*',
 } as const;
 

@@ -81,3 +81,18 @@ describe('PlayerNames: the − button', () => {
     for (const box of screen.getAllByRole('textbox')) expect(box).not.toHaveClass('pr-10');
   });
 });
+
+describe('PlayerNames, laid out', () => {
+  const seat = (i: number) => `Player ${i + 1}`;
+
+  it('sets the boxes two to a row, as every pad asks', () => {
+    const { container } = render(<PlayerNames names={['', '']} placeholder={seat} onRename={vi.fn()} />);
+    expect(container.firstElementChild).toHaveClass('grid-cols-2');
+  });
+
+  it('sets them one to a row, stacked, for the play log’s sheet', () => {
+    const { container } = render(<PlayerNames stacked names={['', '']} placeholder={seat} onRename={vi.fn()} />);
+    expect(container.firstElementChild).toHaveClass('grid-cols-1');
+    expect(container.firstElementChild).not.toHaveClass('grid-cols-2');
+  });
+});

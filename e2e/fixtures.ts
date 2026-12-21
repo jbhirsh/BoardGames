@@ -226,6 +226,8 @@ async function stubBackend(page: Page, baseURL: string, unexpected: string[]): P
   await stubOperation(page, 'FillInRun', () => ({ fillInRun: NO_RUN }));
   // The owner's box art picker (#408) asks which covers a game's editions offer: none, unless a spec says otherwise.
   await stubOperation(page, 'BoxArtCovers', () => ({ boxArtCovers: { outcome: 'none', covers: [] } }));
+  // The owner's pop-up asks when each game was last played (#627): never, unless a spec says otherwise.
+  await stubOperation(page, 'LastPlays', () => ({ lastPlays: [] }));
 }
 
 /** A game with no fill-in run, as the owner's query answers it. */

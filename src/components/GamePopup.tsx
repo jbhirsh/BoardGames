@@ -8,13 +8,20 @@ import { useVersionPager } from '../hooks/useVersionPager';
 import { FROM_LIST } from '../utils/fromList';
 import { hasPlayPage, rulebookPath, rulesPathFor } from '../utils/rulebooks';
 import { useState } from 'react';
-import CardPopup from './CardPopup';
+import CardPopup, { popupHeadButtonClass } from './CardPopup';
 import DifficultyMeta from './DifficultyMeta';
 import { deckIconEdge, pageArt } from '../data/deckIcons';
 import PopupPager, { VersionDots } from './PopupPager';
 import CardEditButton from './CardEditButton';
 import { fromGame } from '../utils/editTarget';
 import { ArrowRightIcon } from './TimerIcons';
+import { useAuth } from '../context/useAuth';
+import { useLastPlay } from '../hooks/useLastPlay';
+import { lastPlayed, playsCount } from '../utils/playLog';
+import { localDay } from '../utils/playQueue';
+import LogPlayFlow from './LogPlayFlow';
+import { playGames } from '../utils/playGames';
+import { ArrowRightSmallIcon, CalendarLineIcon, CalendarPlusIcon } from './PlayLogIcons';
 
 interface Props {
   game: Game;
@@ -33,6 +40,11 @@ const playClass =
  * hero turn to them, the hero's colour, the name, the facts and the line
  * turning with the page.
  * It opens on the page its card was on.
+ *
+ * For the owner (#627) a calendar beside the ✕ logs a play of the page it's
+ * turned to (LogPlaySheet), and a line under the keywords says when the
+ * game was last played and how often, and opens her log on its plays: the
+ * way to the log, as nothing on the collection leads there.
  */
 export default function GamePopup({ game, shown, onClose }: Props) {
   const filter = useItemFilter();
@@ -46,44 +58,84 @@ export default function GamePopup({ game, shown, onClose }: Props) {
   const art = pageArt(game, cur);
   const pageEdge = game.imgEdge && at > 0 ? shiftHue(game.imgEdge, at * PAGE_HUE) : game.imgEdge;
   const kind = cur && shownKind(cur.name, cur.kind);
+  const { admin } = useAuth();
+  const last = useLastPlay(admin ? game.slug : null);
+  const [logging, setLogging] = useState(false);
+  // A version named for its game already says so ("7 Wonders Duel"); one that doesn't ("Cities & Knights") is led by the game's name.
+  const name =
+    cur && cur.kind !== 'card-game' && !namesGame(page.name, game.name) ? `${game.name}: ${page.name}` : page.name;
   return (
-    <CardPopup
-      id={`pop-${game.slug}`}
-      // A version named for its game already says so ("7 Wonders Duel"); one that doesn't ("Cities & Knights") is led by the game's name.
-      name={
-        cur && cur.kind !== 'card-game' && !namesGame(page.name, game.name) ? `${game.name}: ${page.name}` : page.name
-      }
-      img={art}
-      imgEdge={art === game.img ? pageEdge : (cur!.imgEdge ?? deckIconEdge(cur!.slug))}
-      turn={turn}
-      artEdit={<CardEditButton name={game.name} target={() => fromGame(game, cur)} large />}
-      heroControls={pager.pages > 1 && <PopupPager pager={pager} footDots />}
-      players={page.players}
-      dur={page.dur}
-      difficulty={<DifficultyMeta item={cur ?? game} bars labelled />}
-      tag={kind && <KindTag>{kind}</KindTag>}
-      kw={cur?.kw ?? game.kw}
-      short={page.short}
-      detail={page.detail ?? game.detail}
-      awards={cur ? undefined : game.awards}
-      foot={
-        (pager.pages > 1 || hasPlayPage(game)) && (
-          <>
-            <VersionDots pager={pager} plain />
-            {hasPlayPage(game) && (
-              <Link
-                className={playClass}
-                to={cur?.rules ? rulebookPath(game.slug, cur.slug) : rulesPathFor(game, filter)}
-                state={FROM_LIST}
-                aria-label={`Play ${game.name}`}
-              >
-                Play <ArrowRightIcon />
-              </Link>
-            )}
-          </>
-        )
-      }
-      onClose={onClose}
-    />
+    <>
+      <CardPopup
+        id={`pop-${game.slug}`}
+        name={name}
+        img={art}
+        imgEdge={art === game.img ? pageEdge : (cur!.imgEdge ?? deckIconEdge(cur!.slug))}
+        turn={turn}
+        artEdit={<CardEditButton name={game.name} target={() => fromGame(game, cur)} large />}
+        heroControls={pager.pages > 1 && <PopupPager pager={pager} footDots />}
+        action={
+          admin && (
+            <button
+              type="button"
+              className={popupHeadButtonClass}
+              aria-label={`Log a play of ${name}`}
+              aria-haspopup="dialog"
+              onClick={() => setLogging(true)}
+            >
+              <CalendarPlusIcon />
+            </button>
+          )
+        }
+        heroLine={
+          last && (
+            <Link
+              className="-my-2.5 flex min-h-11 items-center gap-1.5 text-[14px] text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+              to={`/plays?game=${encodeURIComponent(game.slug)}`}
+              state={FROM_LIST}
+            >
+              <CalendarLineIcon className="size-3.5 text-text2" />
+              <span className="min-w-0 flex-1">
+                {`Played ${lastPlayed(last.playedOn, localDay(new Date()))} · ${playsCount(last.count)}`}
+              </span>
+              <ArrowRightSmallIcon className="size-4 text-text2" />
+            </Link>
+          )
+        }
+        players={page.players}
+        dur={page.dur}
+        difficulty={<DifficultyMeta item={cur ?? game} bars labelled />}
+        tag={kind && <KindTag>{kind}</KindTag>}
+        kw={cur?.kw ?? game.kw}
+        short={page.short}
+        detail={page.detail ?? game.detail}
+        awards={cur ? undefined : game.awards}
+        foot={
+          (pager.pages > 1 || hasPlayPage(game)) && (
+            <>
+              <VersionDots pager={pager} plain />
+              {hasPlayPage(game) && (
+                <Link
+                  className={playClass}
+                  to={cur?.rules ? rulebookPath(game.slug, cur.slug) : rulesPathFor(game, filter)}
+                  state={FROM_LIST}
+                  aria-label={`Play ${game.name}`}
+                >
+                  Play <ArrowRightIcon />
+                </Link>
+              )}
+            </>
+          )
+        }
+        onClose={onClose}
+      />
+      {logging && (
+        <LogPlayFlow
+          // The page it's turned to, or on a box of games' own page, which of the games inside it.
+          games={cur ? [{ gameId: game.slug, part: cur.slug, name, img: art }] : playGames([game])}
+          onClose={() => setLogging(false)}
+        />
+      )}
+    </>
   );
 }

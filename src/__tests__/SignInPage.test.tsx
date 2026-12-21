@@ -434,6 +434,7 @@ describe('signing out with plays not sent (#627)', () => {
     clear: vi.fn(),
     status: () => undefined,
     waiting: 0,
+    pending: [],
   };
   /** The page with a play log whose `waiting` plays are still to send. */
   function withQueue(waiting: number) {
