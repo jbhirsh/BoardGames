@@ -28,7 +28,7 @@
 import type { Page } from '@playwright/test';
 
 /** One thing still moving, in words a person can act on. */
-export type MotionProblem = { what: string; where: string };
+type MotionProblem = { what: string; where: string };
 
 /**
  * Every animation the browser is playing that a person can see, as a name and a place. Run in the
@@ -68,13 +68,13 @@ const MOVING = `(() => {
 })()`;
 
 /** Turns reduced motion on and reports what still moves. */
-export async function motionProblems(page: Page): Promise<MotionProblem[]> {
+async function motionProblems(page: Page): Promise<MotionProblem[]> {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   return page.evaluate<MotionProblem[]>(MOVING);
 }
 
 /** A check's problems as the text a failing test shows. */
-export function describeProblems(found: readonly MotionProblem[]): string {
+function describeProblems(found: readonly MotionProblem[]): string {
   return found.map((p) => `WCAG 2.3.3: ${p.where} ${p.what}`).join('\n');
 }
 
