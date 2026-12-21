@@ -815,6 +815,9 @@ describe('PdfReader', () => {
     afterEach(() => {
       delete (Element.prototype as Partial<Element>).scrollIntoView;
       vi.restoreAllMocks();
+      // jsdom's frame scheduler holds one timer at a time: one left pending on
+      // a fake clock that is then dropped would stop every later frame.
+      if (vi.isFakeTimers()) vi.runOnlyPendingTimers();
       vi.useRealTimers();
     });
 
