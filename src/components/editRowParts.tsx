@@ -19,7 +19,8 @@ export const pillTightClass = pillBaseClass.replace('gap-2', 'gap-1').replace('p
 /** The small pill a row ends in (Draft, Find): one width, so the rows' pills line up. */
 export const pillClass = `${pillBaseClass} w-30`;
 
-export const rowClass = 'flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left';
+/** An edit sheet row: 48px tall with one line or two, as tall as the Keywords row above the rest. */
+export const rowClass = 'flex min-h-12 w-full items-center gap-3 px-3 py-1.5 text-left';
 
 // A row with something to open is tapped anywhere; its name and state are its keyboard and screen-reader way in, so no arrow is needed.
 export const openRowClass = 'cursor-pointer can-hover:hover:bg-bg3/50';
