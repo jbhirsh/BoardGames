@@ -59,13 +59,18 @@ const SCROLL_GAP = 8;
 /** The slide a turned page comes in with (a class literal each, so Tailwind finds them). */
 const slideClass = (turn: number) => (turn > 0 ? 'animate-page-next' : turn < 0 ? 'animate-page-prev' : '');
 
-/** The name across the whole width, its tag on the end of its last line. */
-function TitleRow({ name, tag }: { name: string; tag?: ReactNode }) {
+/** A name longer than this steps down from 30px to 22px, so it wraps to fewer lines beside the art. */
+const LONG_NAME = 16;
+
+/** The name beside the art, its tag on the end of its last line; `reserve` keeps the first line clear of the corner buttons. */
+function TitleRow({ name, tag, reserve }: { name: string; tag?: ReactNode; reserve: string }) {
   return (
     <h2
-      className="text-[22px] leading-[1.15] font-bold text-dark"
+      className={`${name.length > LONG_NAME ? 'text-[22px]' : 'text-[30px]'} leading-[1.1] font-bold text-dark`}
       style={{ '--color-gold': 'var(--color-dark)' } as CSSProperties}
     >
+      {/* the corner controls sit over the first line only: a float leaves the lines below their full width */}
+      <span className={`float-right h-lh ${reserve}`} aria-hidden="true" />
       <NameWithTag name={name} tag={tag} />
     </h2>
   );
@@ -189,24 +194,23 @@ export default function CardPopup({
             />
             <div
               key={name}
-              className={`grid grid-cols-[var(--corner-art)_minmax(0,1fr)] grid-rows-[auto_1fr_auto] gap-x-4 gap-y-3 [--corner-art:88px] sm:grid-rows-[auto_auto_auto] sm:items-start sm:gap-y-2 sm:[--corner-art:112px] ${slideClass(turn)}`}
+              className={`flex items-stretch gap-4 [--corner-art:88px] sm:[--corner-art:112px] ${slideClass(turn)}`}
             >
               {img && (
-                <div className="relative row-span-2 sm:row-span-3 sm:self-center">
-                  <img src={img} alt={`${name} box art`} className={`${cornerArtClass} border-0! shadow-none!`} />
+                <div className="relative w-(--corner-art) flex-none">
+                  <img
+                    src={img}
+                    alt={`${name} box art`}
+                    className={`${cornerArtClass} size-full! min-h-(--corner-art) border-0! shadow-none!`}
+                  />
                   {artEdit}
                 </div>
               )}
-              <div className={`col-start-2 row-start-1 ${action ? 'pr-19' : 'pr-9'}`}>
-                <TitleRow name={name} tag={tag} />
+              <div className="flex min-w-0 flex-1 flex-col justify-center gap-2">
+                <TitleRow name={name} tag={tag} reserve={action ? 'w-19' : 'w-9'} />
+                <FactPills players={players} dur={dur} difficulty={difficulty} />
+                <KeywordsLine lead={lead} kw={kw} />
               </div>
-              <FactPills
-                players={players}
-                dur={dur}
-                difficulty={difficulty}
-                className="col-start-2 row-start-2 self-stretch sm:self-auto"
-              />
-              <KeywordsLine lead={lead} kw={kw} className="col-span-2 row-start-3 sm:col-span-1 sm:col-start-2" />
             </div>
             {heroControls}
           </TintedHeader>

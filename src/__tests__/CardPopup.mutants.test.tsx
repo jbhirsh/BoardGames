@@ -162,7 +162,7 @@ describe('CardPopup content', () => {
 
 describe('CardPopup, turning its page', () => {
   const body = () => document.querySelector<HTMLElement>('p.text-text2')!.parentElement!;
-  const hero = () => document.querySelector<HTMLElement>('.rules-title-row, [class*="grid-cols-[var(--corner-art)"]')!;
+  const hero = () => document.querySelector<HTMLElement>('.rules-title-row, [class*="[--corner-art:88px]"]')!;
 
   it('slides the text in from the side the page turned from, and not at all on opening', () => {
     popup({ turn: 1 });
@@ -186,5 +186,30 @@ describe('CardPopup, turning its page', () => {
   it('draws no detail section when it has none', () => {
     popup();
     expect(document.querySelector('.detail-section')).toBeNull();
+  });
+});
+
+describe('CardPopup, its title', () => {
+  const title = () => screen.getByRole('heading', { level: 2 });
+
+  it('is 30px, and steps down to 22px only once the name is longer than 16 characters', () => {
+    popup({ name: 'Sixteen letters!' });
+    expect(title()).toHaveClass('text-[30px]');
+    expect(title()).not.toHaveClass('text-[22px]');
+    cleanup();
+    popup({ name: 'Seventeen letters!' });
+    expect(title()).toHaveClass('text-[22px]');
+    expect(title()).not.toHaveClass('text-[30px]');
+  });
+
+  it('keeps room for the corner buttons on its first line only, more with a Log a play button', () => {
+    popup({});
+    const gap = () => title().querySelector<HTMLElement>('span[aria-hidden]')!;
+    expect(gap()).toHaveClass('float-right', 'w-9');
+    expect(gap()).not.toHaveClass('w-19');
+    cleanup();
+    popup({ action: <button type="button">Log</button> });
+    expect(gap()).toHaveClass('w-19');
+    expect(gap()).not.toHaveClass('w-9');
   });
 });
