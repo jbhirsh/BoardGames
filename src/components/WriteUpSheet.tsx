@@ -364,7 +364,7 @@ export default function WriteUpSheet({
               <div className="flex items-center gap-3">
                 <button
                   type="button"
-                  className={`flex cursor-pointer items-center gap-1 pb-[1.25px] text-[16px] text-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass}`}
+                  className={`flex h-7 cursor-pointer items-center gap-1 text-[16px] text-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass}`}
                   onClick={() => setEditing(true)}
                 >
                   <PencilIcon />
