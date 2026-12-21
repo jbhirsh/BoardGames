@@ -29,9 +29,9 @@ export const sheetTitleClass = 'mr-auto flex min-w-0 flex-col gap-1 text-dark';
 /** The title's "Write-up". */
 export const sheetEyebrowClass = 'font-sans text-[12px] leading-4 font-semibold tracking-[1.5px] text-text2 uppercase';
 /** The game's name, two lines at most. */
-export const sheetNameClass = 'line-clamp-2 text-[22px] leading-6 font-bold';
+export const sheetNameClass = 'text-[22px] leading-6 font-bold';
 /** Preview, beside the header's ✕. */
-export const sheetCloseClass = `${buttonBaseClass} h-8 px-3.5 ${quietClass}`;
+export const sheetCloseClass = `${buttonBaseClass} h-7 px-3.5 ${quietClass}`;
 /** The sections, which scroll between the header and the footer. */
 export const sheetBodyClass = 'flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 pt-4 pb-5';
 /** The line over the sections saying what the draft is. */

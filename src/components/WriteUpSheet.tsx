@@ -290,7 +290,7 @@ export default function WriteUpSheet({
                 </span>
                 <textarea
                   id={`${uid}-b${i}`}
-                  className={`${fieldClass} min-h-28 py-2 leading-normal ${sectionFieldClass}`}
+                  className={`${fieldClass} field-sizing-content min-h-28 py-2 leading-normal ${sectionFieldClass}`}
                   maxLength={BODY_MAX}
                   value={section.body}
                   onChange={(e) => setSections((s) => withSection(s, i, { body: e.target.value }))}
