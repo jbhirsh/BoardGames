@@ -124,7 +124,9 @@ describe('abbreviations and planted tags', () => {
     const parsed = parseCards(
       JSON.stringify({
         scoring: {
-          rules: [{ text: 'Rule three.', counts: null, end: true, sources: [{ book: 1, page: 1, first: 3, last: 3 }] }],
+          rules: [
+            { text: 'Rule three.', counts: null, outcome: 'win', sources: [{ book: 1, page: 1, first: 3, last: 3 }] },
+          ],
         },
       }),
       ['scoring'],
@@ -206,7 +208,7 @@ describe('a cited range in an answer', () => {
           {
             text: 'The game ends at 30 points.',
             counts: null,
-            end: true,
+            outcome: 'win',
             sources: [{ book: 1, page: 3, first, last }],
           },
         ],

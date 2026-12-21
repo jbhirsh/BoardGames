@@ -56,7 +56,7 @@ describe('the figures of a setup line, a scoring rule and a how-to line', () => 
     ]);
   });
   it('holds a scoring rule and a how-to line to the same', () => {
-    const rule = (text: string) => ({ text, counts: null, end: true, sources: [at(Q_PLAY)] });
+    const rule = (text: string) => ({ text, counts: null, outcome: 'win', sources: [at(Q_PLAY)] });
     expect(reasons(run({ scoring: { rules: [rule('The game ends at 30 points.')] } }, ['scoring']))).toEqual([]);
     expect(reasons(run({ scoring: { rules: [rule('The game ends at 25 points.')] } }, ['scoring']))).toEqual([
       'its 25 is not in its quote',

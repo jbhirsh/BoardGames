@@ -330,7 +330,7 @@ describe('a scoring rule’s counts', () => {
     verify(
       {
         ...(kinds.includes('setup') ? { setup: { counts: [2], lines: [setupLine('Deal tiles.')] } } : {}),
-        scoring: { rules: [{ text: 'Score coins.', counts, end: false, sources: [at(2, Q_COINS)] }] },
+        scoring: { rules: [{ text: 'Score coins.', counts, outcome: null, sources: [at(2, Q_COINS)] }] },
       },
       kinds,
     );

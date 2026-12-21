@@ -67,8 +67,8 @@ const SETUP = {
 };
 const SCORING = {
   rules: [
-    { text: 'Score **1** point for every **3** coins.', counts: null, end: false, sources: [at(2, Q_COINS)] },
-    { text: 'The game ends at **30** points.', counts: null, end: true, sources: [at(2, Q_END)] },
+    { text: 'Score **1** point for every **3** coins.', counts: null, outcome: null, sources: [at(2, Q_COINS)] },
+    { text: 'The game ends at **30** points.', counts: null, outcome: 'win', sources: [at(2, Q_END)] },
   ],
 };
 const CALC = {
@@ -494,6 +494,7 @@ describe('verifyCards: the scoring rules', () => {
           text: 'Score **1** point for every **3** coins.',
           counts: null,
           end: false,
+          outcome: null,
           sources: [{ book: 1, page: 2, quote: Q_COINS }],
         },
         {
@@ -501,6 +502,7 @@ describe('verifyCards: the scoring rules', () => {
           text: 'The game ends at **30** points.',
           counts: null,
           end: true,
+          outcome: 'win',
           sources: [{ book: 1, page: 2, quote: Q_END }],
         },
       ],
@@ -536,10 +538,15 @@ describe('verifyCards: the scoring rules', () => {
     };
     expect(stored.rules.map((r) => r.counts)).toEqual([null, null]);
   });
-  it('keeps only the first line that says the game ends as the end', () => {
-    const rules = SCORING.rules.map((r) => ({ ...r, end: true }));
-    const stored = verify({ scoring: { rules } }, ['scoring']).cards.scoring as { rules: { end: boolean }[] };
-    expect(stored.rules.map((r) => r.end)).toEqual([true, false]);
+  it('keeps every line that ends the game, with its outcome', () => {
+    const rules = SCORING.rules.map((r) => ({ ...r, outcome: 'lose' }));
+    const stored = verify({ scoring: { rules } }, ['scoring']).cards.scoring as {
+      rules: { end: boolean; outcome: string | null }[];
+    };
+    expect(stored.rules.map((r) => [r.end, r.outcome])).toEqual([
+      [true, 'lose'],
+      [true, 'lose'],
+    ]);
   });
   it('drops a rule with a quote that fails or markup that is not closed', () => {
     const rules = [
@@ -858,7 +865,7 @@ describe('cardsFrom', () => {
         expect(coverage[kind]).not.toContain('The youngest player goes first');
         expect(coverage[kind]).not.toContain('Each player takes a board');
       }
-      expect(coverage.howto).toContain('The draft has 2 of the 60 lines');
+      expect(coverage.howto).toContain('The draft has 2 of the 80 lines');
       expect(coverage.scoring).toContain('The draft has 2 of the 40 lines');
     });
     it('shows nothing when every rule-like sentence is cited', async () => {
