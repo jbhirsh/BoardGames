@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { cleanup, render, screen, fireEvent } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import WishPopup from '../components/WishPopup';
 import { FilterProvider } from '../context/FilterContext';
@@ -60,7 +60,7 @@ describe('WishPopup', () => {
     const { onVote } = renderPopup({
       family: { pages: [base, riverfolk], counts: { root: 3, 'root-riverfolk': 1 }, myVotes: new Set() },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Next/ }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Versions' })).getAllByRole('button')[1]!);
     expect(screen.getByRole('dialog')).toHaveTextContent('Otters arrive.');
     fireEvent.click(screen.getByRole('button', { name: /^Vote for/ }));
     expect(onVote).toHaveBeenCalledWith('root-riverfolk');

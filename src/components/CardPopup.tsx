@@ -20,7 +20,7 @@ interface Props {
   imgEdge?: string;
   /** The owner's pencil on the art's top-right corner (CardEditButton, large). */
   artEdit?: ReactNode;
-  /** The hero's pager (PopupPager): it makes the band taller, and sits on it. */
+  /** The hero's pager (PopupPager): it draws nothing over the band (the dots are in the footer) and only turns the page on a swipe. */
   heroControls?: ReactNode;
   /** A round button beside the ✕, drawn with `popupHeadButtonClass` (the owner's Log a play). */
   action?: ReactNode;
@@ -185,11 +185,7 @@ export default function CardPopup({
           data-swipe-box
           className="flex min-h-0 flex-1 scrollbar-none flex-col overflow-y-auto overscroll-contain [&::-webkit-scrollbar]:hidden"
         >
-          <TintedHeader
-            grab
-            edge={imgEdge}
-            className={`relative flex shrink-0 flex-col gap-3 p-5 pt-6 ${heroControls ? 'sm:pb-11' : ''} sm:gap-4`}
-          >
+          <TintedHeader grab edge={imgEdge} className="relative flex shrink-0 flex-col gap-3 p-5 pt-6 sm:gap-4">
             <div
               className="absolute top-2 left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-black/25 sm:hidden"
               aria-hidden="true"

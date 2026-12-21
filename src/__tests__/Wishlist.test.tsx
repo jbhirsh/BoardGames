@@ -488,8 +488,9 @@ describe('Wishlist engagement', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     // Wingspan is itself on the wishlist, not in the collection, and Dragon Academy is one of its versions: a page of its card.
     const wingspan = await open('Wingspan');
-    fireEvent.click(within(wingspan).getByRole('button', { name: 'Next: Wyrmspan' }));
-    fireEvent.click(within(wingspan).getByRole('button', { name: 'Next: Wyrmspan: Dragon Academy' }));
+    const dots = within(within(wingspan).getByRole('group', { name: 'Versions' }));
+    fireEvent.click(dots.getByRole('button', { name: 'Wyrmspan' }));
+    fireEvent.click(dots.getByRole('button', { name: 'Wyrmspan: Dragon Academy' }));
     expect(within(wingspan).getByRole('heading', { level: 2 })).toHaveTextContent('Wyrmspan: Dragon Academy');
     expect(within(wingspan).getByText('version')).toBeInTheDocument();
     expect(within(wingspan).queryByText('Version of Wingspan', { exact: false })).not.toBeInTheDocument();
