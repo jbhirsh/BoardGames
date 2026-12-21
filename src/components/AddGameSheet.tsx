@@ -125,7 +125,7 @@ export default function AddGameSheet({
                 <div className="mt-1 text-[12px] text-text3">
                   {g.players} players{g.dur ? ` · ${g.dur}` : ''}
                 </div>
-                {g.desc && <p className="mt-1 line-clamp-2 text-[14px] leading-normal text-text2">{g.desc}</p>}
+                {g.desc && <p className="mt-1 text-[14px] leading-normal text-text2">{g.desc}</p>}
               </div>
               <button
                 type="button"
