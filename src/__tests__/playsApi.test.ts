@@ -15,7 +15,6 @@ import { curated, seed } from './helpers/rows';
 
 const PLAY = `fragment P on Play { id gameId part playedOn createdAt players { name score won } }`;
 const LIST = `query($gameId: String) { plays(gameId: $gameId) { ...P } } ${PLAY}`;
-const LAST = `{ lastPlays { gameId playedOn count } }`;
 const LOG = `mutation($play: PlayInput!) { logPlay(play: $play) { ...P } } ${PLAY}`;
 const EDIT = `mutation($play: PlayEdit!) { editPlay(play: $play) { ...P } } ${PLAY}`;
 const DELETE = `mutation($id: String!) { deletePlay(id: $id) }`;
@@ -291,8 +290,8 @@ describe('a play’s part and names', () => {
   });
 });
 
-describe('plays and lastPlays', () => {
-  it('list the plays newest first, of one game or every game, and each game’s latest', async () => {
+describe('plays', () => {
+  it('list the plays newest first, of one game or every game', async () => {
     await shelf();
     await owner(LOG, { play: play() });
     await owner(LOG, { play: play({ id: ID_2, gameId: 'card-deck', playedOn: '2026-12-20' }) });
@@ -307,19 +306,11 @@ describe('plays and lastPlays', () => {
     ]);
     const azul = await owner(LIST, { gameId: 'azul' });
     expect((azul.data?.plays as { gameId: string }[]).map((p) => p.gameId)).toEqual(['azul', 'azul']);
-    const last = await owner(LAST);
-    expect(last.data?.lastPlays).toEqual(
-      expect.arrayContaining([
-        { gameId: 'azul', playedOn: '2026-12-19', count: 2 },
-        { gameId: 'card-deck', playedOn: '2026-12-20', count: 1 },
-      ]),
-    );
   });
 
   it('answer an empty log', async () => {
     await shelf();
     expect((await owner(LIST)).data).toEqual({ plays: [] });
-    expect((await owner(LAST)).data).toEqual({ lastPlays: [] });
   });
 });
 
@@ -366,7 +357,6 @@ describe('editPlay and deletePlay', () => {
 describe('every play operation', () => {
   it.each([
     ['plays', LIST, {}],
-    ['lastPlays', LAST, {}],
     ['logPlay', LOG, { play: play() }],
     ['editPlay', EDIT, { play: { id: ID, playedOn: '2026-12-18', players } }],
     ['deletePlay', DELETE, { id: ID }],

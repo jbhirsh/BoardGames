@@ -1,7 +1,7 @@
 // @vitest-environment node
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { byMonth, lastPlayed, withPending, type ShownPlay } from '../utils/playLog';
+import { byMonth, withPending, type ShownPlay } from '../utils/playLog';
 import { idOf, type QueueItem } from '../utils/playQueue';
 
 const day = fc
@@ -53,14 +53,6 @@ describe('withPending, for any plays and queue', () => {
       fc.property(served, day, (plays, today) => {
         const shown = withPending(plays, []);
         expect(byMonth(shown, today).flatMap((m) => m.plays)).toEqual(shown);
-      }),
-    );
-  });
-
-  it('says when any day was last played without throwing', () => {
-    fc.assert(
-      fc.property(day, day, (a, b) => {
-        expect(lastPlayed(a, b)).toMatch(/^(today|yesterday|\d+ days ago|[A-Z][a-z]{2} \d{1,2}(, \d{4})?)$/);
       }),
     );
   });

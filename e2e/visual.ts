@@ -2089,17 +2089,7 @@ async function ownerLog(page: Page, plays = loggedPlays(), path = '/plays'): Pro
   await expect(page.getByRole('heading', { level: 1, name: 'Plays' })).toBeVisible();
 }
 
-/** The collection for the owner, each game's last play answered by `lastPlays`, the clock held at PLAY_DAY. */
-async function ownerHome(page: Page, lastPlays: { gameId: string; playedOn: string; count: number }[]): Promise<void> {
-  await page.addInitScript(() => localStorage.setItem('gameroom:owner', '1'));
-  await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
-  await stubOperation(page, 'LastPlays', () => ({ lastPlays }));
-  await stubOperation(page, 'PendingSuggestions', () => ({ pendingSuggestions: [] }));
-  await page.clock.install({ time: PLAY_DAY });
-  await page.goto('/');
-}
-
-/** The owner's play log (#627): its page, its sheet, and a game's pop-up line that opens it. */
+/** The owner's play log (#627): its page and its sheet. */
 group('PLAY_LOG', [
   {
     name: 'plays-page',
@@ -2170,15 +2160,6 @@ group('PLAY_LOG', [
       await page.getByRole('button', { name: /^Codenames/ }).click();
       await page.getByRole('button', { name: /^Winner/ }).click();
       await expect(page.getByRole('checkbox', { name: 'Ana' })).toBeChecked();
-    },
-  },
-  {
-    name: 'details-played',
-    open: async (page) => {
-      await ownerHome(page, [{ gameId: 'catan', playedOn: '2026-12-16', count: 3 }]);
-      await page.getByRole('button', { name: 'More about Catan' }).click();
-      await expect(page.getByRole('link', { name: 'Played 5 days ago · 3 plays' })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Log a play of Catan' })).toBeVisible();
     },
   },
 ]);

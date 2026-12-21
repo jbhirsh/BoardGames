@@ -58,7 +58,7 @@ const today = () => new Date().toLocaleDateString('en-CA');
 describe('the play-log scenario', () => {
   it('opens the collection at phone size, in a browser that was the owner’s', async () => {
     const { page, scripts } = fakes();
-    expect([scenario.path, scenario.viewport]).toEqual(['/', { width: 402, height: 874 }]);
+    expect([scenario.path, scenario.viewport]).toEqual(['/plays', { width: 402, height: 874 }]);
     await scenario.setup!(page);
     const stored = new Map<string, string>();
     vi.stubGlobal('localStorage', { setItem: (k: string, v: string) => stored.set(k, v) });
@@ -79,30 +79,23 @@ describe('the play-log scenario', () => {
     const ago = (p: Play) => Math.round((Date.parse(today()) - Date.parse(p.playedOn)) / 86_400_000);
     expect(plays.map(ago)).toEqual([5, 9, 30]);
     expect(plays.every((p) => /^00000000-0000-4000-8000-00000000000\d$/.test(p.id))).toBe(true);
-    expect(shots.answers.LastPlays({})).toEqual({
-      lastPlays: [{ gameId: 'catan', playedOn: plays[0].playedOn, count: 2 }],
-    });
     const fresh = { id: 'n', gameId: 'azul', part: '', playedOn: today(), players: [] };
     expect(shots.answers.LogPlay({ play: fresh })).toEqual({ logPlay: { id: 'n' } });
     const after = (shots.answers.Plays({}) as { plays: Play[] }).plays;
     expect(after[0]).toEqual({ ...fresh, createdAt: 20 });
     expect(after).toHaveLength(4);
-    expect(shots.answers.LastPlays({})).toEqual({ lastPlays: [{ gameId: 'catan', playedOn: today(), count: 2 }] });
   });
 
-  it('is ready once the collection shows Catan', async () => {
+  it('is ready once the log page shows', async () => {
     const { page, log } = fakes();
     await scenario.ready!(page);
-    expect(log).toEqual(['waitFor button More about Catan (first)']);
+    expect(log).toEqual(['waitFor heading Plays']);
   });
 
-  it('opens the log from the pop-up, clears its chip, then logs a play of Azul', async () => {
+  it('logs a play of Azul on the log page', async () => {
     const { page, gif, log } = fakes();
     await scenario.play(page, gif);
     expect(shots.clicked).toEqual([
-      'button More about Catan (first)',
-      'link /^Played/',
-      'button /^Showing Catan/',
       'button Log a play',
       'button Azul',
       'button /^Players/',
@@ -113,8 +106,6 @@ describe('the play-log scenario', () => {
       'button Save',
     ]);
     expect(log).toEqual([
-      'wait 1500',
-      'waitFor heading Plays',
       'wait 1500',
       'fill searchbox Search games Azul',
       'fill dialog Players > textbox undefined (first) Jess',

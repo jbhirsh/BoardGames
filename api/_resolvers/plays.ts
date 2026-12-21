@@ -1,8 +1,7 @@
 // The owner's play log (#627): the plays of her collection's games, each a
 // date and its players' names, totals and winners. A score pad saves its
 // result the moment the win shows, and she logs a play by hand from the log
-// page or a game's pop-up; she reads them on the log page, and a game's
-// pop-up says when it was last played.
+// page or a game's pop-up; she reads them on the log page.
 //
 // Every operation here is the owner's alone, the reads included, and sent as
 // JSON (index.ts calls requireAdmin first): the names are her friends', so
@@ -11,12 +10,12 @@
 // which Sentry doesn't collect, and no message here repeats one.
 //
 // Query.plays lists the plays, newest first, of one game or of all;
-// Query.lastPlays gives each game's latest date and count, for the pop-up.
 // Mutation.logPlay saves a play once by its id, which the phone makes, so a
 // send repeated by a retry or the offline queue answers the play already
 // saved; editPlay replaces a play's date, part and players; deletePlay
 // deletes one, and answers true whether or not it was still there, so an Undo
 // sent twice is no error.
+//
 // Nothing remembers a deleted play, so a send of it that comes after its
 // delete saves it again: the page's queue drops a play's unsent save when its
 // Undo is tapped, rather than sending both.
@@ -35,7 +34,7 @@
 // inside the box, or a rulebook tab) or '' for the game itself. A removed
 // game's plays go with it (removal.ts).
 
-import { desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { desc, eq, inArray, type SQL } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import type { z } from 'zod';
 import { games, playPlayers, plays } from '../_db/schema.js';
@@ -75,13 +74,6 @@ export interface PlayAnswer {
   playedOn: string;
   createdAt: number;
   players: { name: string; score: number | null; won: boolean }[];
-}
-
-/** A game's latest play and how many it has, for its pop-up. */
-export interface LastPlay {
-  gameId: string;
-  playedOn: string;
-  count: number;
 }
 
 const DAY_MS = 86_400_000;
@@ -190,19 +182,6 @@ export async function listPlays(deps: PlaysDeps, gameId?: string | null): Promis
   const which = gameId == null ? undefined : eq(plays.gameId, gameId);
   const rows = await db.select().from(plays).where(which).orderBy(desc(plays.playedOn), desc(plays.createdAt));
   return answers(db, rows, which);
-}
-
-/** Each game's latest play and count. */
-export async function lastPlays(deps: PlaysDeps): Promise<LastPlay[]> {
-  const db = await deps.db();
-  return db
-    .select({
-      gameId: plays.gameId,
-      playedOn: sql<string>`max(${plays.playedOn})`,
-      count: sql<number>`count(*)`,
-    })
-    .from(plays)
-    .groupBy(plays.gameId);
 }
 
 /** Saves a play once by its id, answering the one saved. */

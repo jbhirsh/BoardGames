@@ -1,7 +1,6 @@
-// The owner's play log (#627): a game's pop-up saying when it was last
-// played, its line opening the log on that game's plays, the chip cleared to
-// every game's, then Log a play: the game picked, the players named, the
-// winner ticked, and the play saved to the top of the list.
+// The owner's play log (#627): the log page, then Log a play: the game
+// picked, the players named, the winner ticked, and the play saved to the
+// top of the list.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/play-log.ts
 //
@@ -48,14 +47,13 @@ function startingLog(): Logged[] {
 
 export default {
   name: 'play-log',
-  path: '/',
+  path: '/plays',
   viewport: { width: 402, height: 874 },
   setup: async (page) => {
     await page.addInitScript(() => localStorage.setItem('gameroom:owner', '1'));
     let plays = startingLog();
     await asOwner(page, {
       Plays: () => ({ plays }),
-      LastPlays: () => ({ lastPlays: [{ gameId: 'catan', playedOn: plays[0].playedOn, count: 2 }] }),
       LogPlay: (v) => {
         const play = v.play as Logged;
         plays = [{ ...play, createdAt: 20 }, ...plays];
@@ -64,18 +62,11 @@ export default {
     });
   },
   ready: async (page) => {
-    await page.getByRole('button', { name: 'More about Catan' }).first().waitFor();
+    await page.getByRole('heading', { level: 1, name: 'Plays' }).waitFor();
   },
   play: async (page, gif) => {
-    await clickInShot(page, gif, page.getByRole('button', { name: 'More about Catan' }).first());
-    // Held for the viewer to read the pop-up, and long enough for it to finish
-    // sliding in: a line measured mid-slide is below the window, and scrolling
-    // to it would send it past the top.
+    // Held for the viewer to read the log.
     await page.waitForTimeout(1500);
-    await clickInShot(page, gif, page.getByRole('link', { name: /^Played/ }));
-    await page.getByRole('heading', { level: 1, name: 'Plays' }).waitFor();
-    await page.waitForTimeout(1500);
-    await clickInShot(page, gif, page.getByRole('button', { name: /^Showing Catan/ }));
     await clickInShot(page, gif, page.getByRole('button', { name: 'Log a play' }));
     await page.getByRole('searchbox', { name: 'Search games' }).fill('Azul');
     await clickInShot(page, gif, page.getByRole('button', { name: 'Azul', exact: true }));
