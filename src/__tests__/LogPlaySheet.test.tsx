@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router';
 import LogPlaySheet from '../components/LogPlaySheet';
 import { PlayLogContext } from '../context/playLogValue';
 import { rememberedNames } from '../client/playerNames';
@@ -37,9 +38,11 @@ afterEach(() => vi.restoreAllMocks());
 
 function renderSheet(play?: ShownPlay, game = GAME) {
   return render(
-    <PlayLogContext.Provider value={log}>
-      <LogPlaySheet game={game} play={play} onClose={onClose} />
-    </PlayLogContext.Provider>,
+    <MemoryRouter>
+      <PlayLogContext.Provider value={log}>
+        <LogPlaySheet game={game} play={play} onClose={onClose} />
+      </PlayLogContext.Provider>
+    </MemoryRouter>,
   );
 }
 
@@ -69,6 +72,14 @@ function crown(...winners: string[]) {
 }
 
 describe('a new play', () => {
+  it('links to the game’s plays on the log page, closing the sheet', () => {
+    renderSheet();
+    const link = screen.getByRole('link', { name: 'View this game’s plays' });
+    expect(link).toHaveAttribute('href', '/plays?game=azul');
+    fireEvent.click(link);
+    expect(onClose).toHaveBeenCalled();
+  });
+
   it('asks for the players, then a winner, before it saves', () => {
     renderSheet();
     expect(sheet('Log a play of Azul')).toBeInTheDocument();
@@ -197,6 +208,11 @@ describe('a new play', () => {
 });
 
 describe('a play from the log', () => {
+  it('has no link to the log, as it is already there', () => {
+    renderSheet(PLAY);
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
   it('shows its day, players winners first, winner and scores', () => {
     renderSheet(PLAY);
     expect(sheet('Edit a play of Azul')).toBeInTheDocument();

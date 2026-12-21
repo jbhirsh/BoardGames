@@ -1,10 +1,12 @@
 import { useId, useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
 import SheetFrame from './SheetFrame';
 import PickerSheet from './PickerSheet';
 import PlayerNames from './PlayerNames';
 import { useConfirm } from './ConfirmSheet';
 import { ScoreIcon } from './ScoreIcons';
 import { ArrowRightSmallIcon } from './PlayLogIcons';
+import { tapTargetClass } from './sharedClasses';
 import { sheetButtonBase, sheetFieldClass, sheetMainClass } from './formClasses';
 import { playRowClass, playRowLabelClass, playRowValueClass, rowsBoxClass } from './playLogClasses';
 import { usePlayLog } from '../context/usePlayLog';
@@ -214,6 +216,15 @@ export default function LogPlaySheet({ game, play, onQueued, onClose }: Props) {
           <p className="text-[12px] text-text2" role="status">
             {missing}
           </p>
+        )}
+        {!play && (
+          <Link
+            to={`/plays?game=${encodeURIComponent(game.gameId)}`}
+            className={`${tapTargetClass} self-center text-[14px] font-semibold text-blue`}
+            onClick={onClose}
+          >
+            View this game’s plays
+          </Link>
         )}
       </SheetFrame>
 
