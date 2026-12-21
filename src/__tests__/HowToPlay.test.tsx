@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent, within } from '@testing-library/react';
 import HowToPlay from '../components/HowToPlay';
-import RulesChatProvider, { RulesChatPanel, RulesChatToggle } from '../components/RulesChat';
 import type { HowtoLine } from '../data/gameCards';
 
 const LINES: HowtoLine[] = [
@@ -103,6 +102,14 @@ describe('HowToPlay', () => {
     expect(screen.queryByRole('button', { name: 'Experienced' })).toBeNull();
   });
 
+  it('draws the tutorial as a link under the choices, only for a game that has one', () => {
+    setup({ tutorial: 'https://www.youtube.com/watch?v=x' });
+    expect(screen.getByRole('link', { name: /Tutorial/ })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=x');
+    cleanup();
+    setup({});
+    expect(screen.queryByRole('link', { name: /Tutorial/ })).toBeNull();
+  });
+
   it('switches between New players and Experienced', () => {
     const onChange = vi.fn();
     setup({ levels: { experienced: false, onChange } });
@@ -142,24 +149,6 @@ describe('HowToPlay details', () => {
     fireEvent.click(screen.getByRole('button', { name: 'New players' }));
     expect(onChange).toHaveBeenCalledWith(false);
     expect(screen.getByRole('button', { name: 'Experienced' })).toHaveAttribute('aria-pressed', 'true');
-  });
-});
-
-describe('the Rule Helper tabs', () => {
-  it('opens on How to play, and Ask shows the chat while keeping the card', () => {
-    render(
-      <RulesChatProvider>
-        <RulesChatToggle />
-        <RulesChatPanel slug="catan" gameName="Catan" howto={<p>The card</p>} />
-      </RulesChatProvider>,
-    );
-    fireEvent.click(screen.getByRole('button', { name: /^rule helper$/i }));
-    expect(screen.getByText('The card')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
-    expect(screen.queryByText('The card')).toBeNull();
-    expect(screen.getByPlaceholderText('Ask a rules question...')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'How to play' }));
-    expect(screen.getByText('The card')).toBeInTheDocument();
   });
 });
 

@@ -19,10 +19,20 @@ function fakes(side: 'before' | 'after') {
     evaluate: vi.fn(() => Promise.resolve()),
     getByRole: vi.fn((_role: string, opts: { name: unknown }) => control(opts.name)),
   };
-  const heading = { waitFor: vi.fn(() => Promise.resolve()), click: vi.fn(() => Promise.resolve()) };
+  const heading = {
+    waitFor: vi.fn(() => Promise.resolve()),
+    click: vi.fn(() => Promise.resolve()),
+    isVisible: vi.fn(() => Promise.resolve(true)),
+    or: () => heading,
+    getByRole: () => heading,
+  };
   const page = {
     getByRole: vi.fn((role: string, opts: { name: unknown }) =>
-      role === 'region' || opts.name === 'Setup' ? heading : role === 'dialog' ? panel : control(opts.name),
+      role === 'region' || opts.name === 'Setup' || opts.name === 'Rule Helper'
+        ? heading
+        : role === 'dialog'
+          ? panel
+          : control(opts.name),
     ),
     waitForTimeout: vi.fn(() => Promise.resolve()),
   };

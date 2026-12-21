@@ -49,6 +49,42 @@ describe('SheetFrame', () => {
     expect(header).not.toHaveClass('min-h-12', 'py-1');
   });
 
+  it('sets a quiet title at 16px semibold and the usual one at 22px bold', () => {
+    const { unmount } = render(
+      <SheetFrame title="Chat" quietTitle onClose={() => {}}>
+        <p>Inside</p>
+      </SheetFrame>,
+    );
+    expect(screen.getByRole('heading', { name: 'Chat' })).toHaveClass('text-[16px]', 'font-semibold');
+    expect(screen.getByRole('heading', { name: 'Chat' })).not.toHaveClass('text-[22px]');
+    unmount();
+    render(
+      <SheetFrame title="Form" onClose={() => {}}>
+        <p>Inside</p>
+      </SheetFrame>,
+    );
+    expect(screen.getByRole('heading', { name: 'Form' })).toHaveClass('text-[22px]', 'font-bold');
+    expect(screen.getByRole('heading', { name: 'Form' })).not.toHaveClass('text-[16px]');
+  });
+
+  it('draws a title icon before the heading, hidden from assistive tech, and none when there is no icon', () => {
+    const { unmount } = render(
+      <SheetFrame title="Ask" icon={<svg data-testid="pic" />} onClose={() => {}}>
+        <p>Inside</p>
+      </SheetFrame>,
+    );
+    const heading = screen.getByRole('heading', { name: 'Ask' });
+    expect(heading).toContainElement(screen.getByTestId('pic'));
+    expect(screen.getByTestId('pic').parentElement).toHaveAttribute('aria-hidden', 'true');
+    unmount();
+    render(
+      <SheetFrame title="Plain" onClose={() => {}}>
+        <p>Inside</p>
+      </SheetFrame>,
+    );
+    expect(screen.getByRole('heading', { name: 'Plain' }).children).toHaveLength(0);
+  });
+
   it('closes on Escape', () => {
     const onClose = vi.fn();
     render(

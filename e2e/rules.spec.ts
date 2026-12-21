@@ -9,6 +9,7 @@ import {
   answerStream,
   streamRefusal,
   CHAT_ANSWER,
+  openSetup,
 } from './fixtures';
 import { saveTable } from './table';
 
@@ -37,11 +38,11 @@ test('a rules page shows the rulebook and the assistant answers a question', asy
   expect(pdf.headers()['content-type']).toBe('application/pdf');
   await expect(page.getByRole('link', { name: 'Download PDF' })).toHaveAttribute('href', `/rules/${SLUG}.pdf`);
 
-  await page.getByRole('button', { name: 'Rule Helper' }).click();
+  await page.getByRole('button', { name: 'Ask AI' }).click();
   await expect(page.getByText(`Hi! Ask me anything about the rules for ${GAME}.`)).toBeVisible();
 
   const question = 'Does everyone answer each question?';
-  await page.getByPlaceholder('Ask a rules question...').fill(question);
+  await page.getByPlaceholder('Ask AI about the rules').fill(question);
   const sent = nextOperation(page, 'AskRules');
   await page.getByRole('button', { name: 'Send' }).click();
 
@@ -51,7 +52,7 @@ test('a rules page shows the rulebook and the assistant answers a question', asy
   await expect(page.getByText('Yes. Every player answers each question, then you vote.')).toBeVisible();
   await expect(page.getByText('Every player', { exact: true })).toHaveRole('strong');
   await expect(page.getByText(CHAT_ANSWER)).toHaveCount(0);
-  await expect(page.getByPlaceholder('Ask a rules question...')).toHaveValue('');
+  await expect(page.getByPlaceholder('Ask AI about the rules')).toHaveValue('');
 });
 
 test('a rules page opened before the games query answers waits behind its grey header, then opens the book', async ({
@@ -94,9 +95,9 @@ test('a rate-limited question comes back to the box and Retry asks it again', as
     asked++ === 0 ? streamRefusal(429, 'RATE_LIMITED', 'Too many requests.') : answerStream(CHAT_ANSWER),
   );
   await page.goto(`/rules/${SLUG}`);
-  await page.getByRole('button', { name: 'Rule Helper' }).click();
+  await page.getByRole('button', { name: 'Ask AI' }).click();
 
-  const box = page.getByPlaceholder('Ask a rules question...');
+  const box = page.getByPlaceholder('Ask AI about the rules');
   const question = 'Does everyone answer each question?';
   await box.fill(question);
   await page.getByRole('button', { name: 'Send' }).click();
@@ -115,8 +116,8 @@ test('the daily cap says the assistant is resting for today, by the box, not to 
     streamRefusal(429, 'DAILY_LIMIT', 'The rules assistant has reached its limit for today.'),
   );
   await page.goto(`/rules/${SLUG}`);
-  await page.getByRole('button', { name: 'Rule Helper' }).click();
-  await page.getByPlaceholder('Ask a rules question...').fill('Does everyone answer each question?');
+  await page.getByRole('button', { name: 'Ask AI' }).click();
+  await page.getByPlaceholder('Ask AI about the rules').fill('Does everyone answer each question?');
   await page.getByRole('button', { name: 'Send' }).click();
 
   // Said by the chat's live region by the box, its notice no live region of its own.
@@ -125,7 +126,7 @@ test('the daily cap says the assistant is resting for today, by the box, not to 
   ).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Retry' })).toHaveCount(0);
-  await expect(page.getByPlaceholder('Ask a rules question...')).toHaveValue('Does everyone answer each question?');
+  await expect(page.getByPlaceholder('Ask AI about the rules')).toHaveValue('Does everyone answer each question?');
 });
 
 test('under a players filter, Rules opens the rulebook the game fits through', async ({ page }) => {
@@ -139,8 +140,8 @@ test('an answer that names another rulebook links to its tab', async ({ page }) 
   await stubOperation(page, 'AskRules', () => answerStream("That's in the 5 6 Player Extension."));
   await saveTable(page, 'catan', 4);
   await page.goto('/rules/catan');
-  await page.getByRole('button', { name: 'Rule Helper' }).click();
-  await page.getByPlaceholder('Ask a rules question...').fill('How do we play with five?');
+  await page.getByRole('button', { name: 'Ask AI' }).click();
+  await page.getByPlaceholder('Ask AI about the rules').fill('How do we play with five?');
   await page.getByRole('button', { name: 'Send' }).click();
 
   await page.getByRole('link', { name: 'Open 5–6 Player Extension' }).click();
@@ -149,7 +150,7 @@ test('an answer that names another rulebook links to its tab', async ({ page }) 
 
 test('a starter question asks itself, and a game with a calculator links to it', async ({ page }) => {
   await page.goto('/rules/7-wonders');
-  await page.getByRole('button', { name: 'Rule Helper' }).click();
+  await page.getByRole('button', { name: 'Ask AI' }).click();
   const starters = page.getByRole('group', { name: 'Try asking' });
   const sent = nextOperation(page, 'AskRules');
   await starters.getByRole('button', { name: 'How does a turn go?' }).click();
@@ -227,8 +228,8 @@ test("an answer's page citations open their rulebook at that page", async ({ pag
   );
   await saveTable(page, 'ticket-to-ride', 4, 'europe');
   await page.goto('/rules/ticket-to-ride/europe');
-  await page.getByRole('button', { name: 'Rule Helper' }).click();
-  await page.getByPlaceholder('Ask a rules question...').fill('How many stations can I build?');
+  await page.getByRole('button', { name: 'Ask AI' }).click();
+  await page.getByPlaceholder('Ask AI about the rules').fill('How many stations can I build?');
   await page.getByRole('button', { name: 'Send' }).click();
 
   // Each named page opens its own rulebook there, shown by its tab label.
@@ -260,8 +261,8 @@ test("on a phone a citation of another tab's rulebook opens that tab at the page
   await stubOperation(page, 'AskRules', () => answerStream(answer));
   await saveTable(page, 'catan', 4, 'cities-and-knights');
   await page.goto('/rules/catan/cities-and-knights');
-  await page.getByRole('button', { name: 'Rule Helper' }).click();
-  await page.getByPlaceholder('Ask a rules question...').fill('What happens on a 7?');
+  await page.getByRole('button', { name: 'Ask AI' }).click();
+  await page.getByPlaceholder('Ask AI about the rules').fill('What happens on a 7?');
   await page.getByRole('button', { name: 'Send' }).click();
 
   // On Cities & Knights the assistant reads Catan too, so it cites it.
@@ -276,14 +277,16 @@ test("on a phone a citation of another tab's rulebook opens that tab at the page
   await expect(cited).toBeInViewport();
   // Within a pixel: the scroll position is a whole number, and the layout above the reader has half-pixel heights.
   await expect.poll(() => offTarget(cited)).toBeLessThanOrEqual(1);
-  // The conversation stays, its links as they were on the tab it was asked
-  // on, and the chat now says what it reads for this tab.
+  // The sheet stepped aside for the page; opening it again shows the conversation
+  // as it was, its links as they were on the tab it was asked on, and what the chat
+  // now reads for this tab.
+  await page.getByRole('button', { name: 'Ask AI' }).click();
   await expect(page.getByText('a 7 still moves the robber', { exact: false })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Cities & Knights p. 4', exact: true })).toHaveAttribute(
     'href',
     '/rules/catan.cities-and-knights.pdf#page=4',
   );
-  await expect(page.getByText('Reading: Base game.')).toBeAttached();
+  await expect(page.getByText('Reading Base game…')).toBeAttached();
 });
 
 test('on a phone a jump lands on its page in a rulebook of mixed page sizes', async ({ page }) => {
@@ -295,8 +298,8 @@ test('on a phone a jump lands on its page in a rulebook of mixed page sizes', as
   await expect(
     page.getByRole('region', { name: 'Cranium rules' }).getByRole('button', { name: 'Search the rulebook' }),
   ).toBeEnabled();
-  await page.getByRole('button', { name: 'Rule Helper' }).click();
-  await page.getByPlaceholder('Ask a rules question...').fill('How do we move?');
+  await page.getByRole('button', { name: 'Ask AI' }).click();
+  await page.getByPlaceholder('Ask AI about the rules').fill('How do we move?');
   await page.getByRole('button', { name: 'Send' }).click();
   await page.getByRole('link', { name: 'p. 7, Cranium rulebook', exact: true }).click();
 
@@ -326,8 +329,8 @@ test('on a desktop a citation opens its page in place and marks the passage it p
   await stubOperation(page, 'AskRules', () => answerStream(ROBBER_ANSWER));
   await saveTable(page, 'catan', 4);
   await page.goto('/rules/catan');
-  await page.getByRole('button', { name: 'Rule Helper' }).click();
-  await page.getByPlaceholder('Ask a rules question...').fill('What happens on a 7?');
+  await page.getByRole('button', { name: 'Ask AI' }).click();
+  await page.getByPlaceholder('Ask AI about the rules').fill('What happens on a 7?');
   await page.getByRole('button', { name: 'Send' }).click();
   await page.getByRole('link', { name: 'p. 5, Base game', exact: true }).click();
 
@@ -365,8 +368,8 @@ test("on a phone a citation marks the passage it points to, on another tab's rul
   await stubOperation(page, 'AskRules', () => answerStream(ROBBER_ANSWER.replace('(p. 5)', '(Catan p. 5)')));
   await saveTable(page, 'catan', 4, 'cities-and-knights');
   await page.goto('/rules/catan/cities-and-knights');
-  await page.getByRole('button', { name: 'Rule Helper' }).click();
-  await page.getByPlaceholder('Ask a rules question...').fill('What happens on a 7?');
+  await page.getByRole('button', { name: 'Ask AI' }).click();
+  await page.getByPlaceholder('Ask AI about the rules').fill('What happens on a 7?');
   await page.getByRole('button', { name: 'Send' }).click();
   await page.getByRole('link', { name: 'Base game p. 5', exact: true }).click();
 
@@ -383,8 +386,8 @@ test('the cited mark covers the words it marks on the page image', async ({ page
   await stubOperation(page, 'AskRules', () => answerStream(ROBBER_ANSWER));
   await saveTable(page, 'catan', 4);
   await page.goto('/rules/catan');
-  await page.getByRole('button', { name: 'Rule Helper' }).click();
-  await page.getByPlaceholder('Ask a rules question...').fill('What happens on a 7?');
+  await page.getByRole('button', { name: 'Ask AI' }).click();
+  await page.getByPlaceholder('Ask AI about the rules').fill('What happens on a 7?');
   await page.getByRole('button', { name: 'Send' }).click();
   await page.getByRole('link', { name: 'p. 5, Base game', exact: true }).click();
   const cited = page.getByRole('region', { name: 'Catan rules' }).getByRole('group', { name: /^Page 5 of \d+$/ });
@@ -407,12 +410,10 @@ test('the cited mark covers the words it marks on the page image', async ({ page
   expect(Math.abs(edges.end)).toBeLessThanOrEqual(0.5);
 });
 
-test("a game's setup card follows the player filter, ticks off, closes when done and resets, and a chip opens its page", async ({
-  page,
-}) => {
+test("a game's setup card follows the player filter, ticks off, and a chip opens its page", async ({ page }) => {
   await saveTable(page, 'catan', 4);
   await page.goto('/rules/catan?p=4');
-  await page.getByRole('button', { name: 'Setup', exact: true }).click();
+  await openSetup(page);
   const card = page.getByRole('region', { name: 'Setup for Catan' });
   // Four players: the saved table's count, with no extension's lines.
   await expect(card.getByRole('checkbox')).toHaveCount(5);
@@ -428,17 +429,9 @@ test("a game's setup card follows the player filter, ticks off, closes when done
   await card.getByRole('link', { name: 'Base game, p.3' }).first().click();
   await expect(page).toHaveURL(/\/rules\/catan\?p=4&page=3$|\/rules\/catan\?page=3$/);
 
-  // Every line ticked: the card closes and the button says so; a tap resets.
+  // Every line ticked: they all read as done, and the card stays for the table to look at.
   for (const box of await card.getByRole('checkbox').all()) await box.click();
-  await expect(card).toHaveCount(0);
-  const done = page.getByRole('button', { name: /^Set up, done/ });
-  await expect(done).toBeVisible();
-  await page.reload();
-  await expect(page.getByRole('button', { name: /^Set up, done/ })).toBeVisible();
-  await page.getByRole('button', { name: /^Set up, done/ }).click();
-  await expect(
-    page.getByRole('region', { name: 'Setup for Catan' }).getByRole('checkbox', { checked: true }),
-  ).toHaveCount(0);
+  await expect(card.getByRole('checkbox', { checked: true })).toHaveCount(6);
 });
 
 // A game with every header button (Love Letter has a score pad) at the narrowest

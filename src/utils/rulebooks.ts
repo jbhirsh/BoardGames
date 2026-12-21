@@ -105,11 +105,11 @@ export function chatParts(game: Game, shown: Rulebook): string[] {
 export function chatScope(game: Game, shown: Rulebook): string {
   const books = rulebooks(game);
   const sent = [books[0], ...chatParts(game, shown).map((p) => books.find((b) => b.part === p)!)];
-  if (isDeck(game.subgames) && shown.kind !== undefined) return `Reading: ${shown.label}.`;
+  if (isDeck(game.subgames) && shown.kind !== undefined) return `Reading ${shown.label}…`;
   const others = numberRuns(sent.filter((b) => b.part !== shown.part).map((b) => b.label));
-  if (others.length === 0) return books.length === 1 ? `Reading: ${game.name} Rulebook.` : `Reading: ${shown.label}.`;
+  if (others.length === 0) return books.length === 1 ? `Reading ${game.name} Rulebook…` : `Reading ${shown.label}…`;
   const list = others.length === 1 ? others[0] : `${others.slice(0, -1).join(', ')} and ${others.at(-1)}`;
-  return `Reading: ${shown.label}, plus ${list}.`;
+  return `Reading ${shown.label}, plus ${list}…`;
 }
 
 /** Runs consecutive numbered labels together: Game 1, Game 2, Game 3 become "Game 1–3". */

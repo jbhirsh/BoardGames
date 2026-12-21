@@ -301,3 +301,34 @@ export async function nextOperation(page: Page, name: string): Promise<Record<st
   const request = await page.waitForRequest((req) => operationOf(req)?.operationName === name);
   return operationOf(request)?.variables ?? {};
 }
+
+/**
+ * Opens the Rule Helper card if it is closed, then its Setup tab: the way to a game's setup card (#624).
+ * `tap` is for the phone project, where a click would not be a touch.
+ */
+export async function openSetup(page: Page, tap = false): Promise<void> {
+  const press = (button: ReturnType<Page['getByRole']>) => (tap ? button.tap() : button.click());
+  const toggle = page.getByRole('button', { name: 'Rule Helper', exact: true });
+  const tab = page.getByRole('group', { name: 'Rule Helper' }).getByRole('button', { name: 'Setup', exact: true });
+  // The toggle says Rule Helper while the card is closed; a card that asks for a count opens by itself.
+  await toggle.or(tab).waitFor();
+  if (await toggle.isVisible()) await press(toggle);
+  await press(tab);
+}
+
+/** Opens the Rule Helper card if it is closed, then its Game end tab, where the Scoring Rules of a game with no pad are (#624). */
+export async function openGameEnd(page: Page): Promise<void> {
+  const toggle = page.getByRole('button', { name: 'Rule Helper', exact: true });
+  const tab = page.getByRole('group', { name: 'Rule Helper' }).getByRole('button', { name: 'Game end', exact: true });
+  await toggle.or(tab).waitFor();
+  if (await toggle.isVisible()) await toggle.click();
+  await tab.click();
+}
+
+/** Opens the Rule Helper card if it is closed (a card that asks for a count opens by itself). */
+export async function openRuleHelper(page: Page): Promise<void> {
+  const toggle = page.getByRole('button', { name: 'Rule Helper', exact: true });
+  const group = page.getByRole('group', { name: 'Rule Helper' });
+  await toggle.or(group).waitFor();
+  if (await toggle.isVisible()) await toggle.click();
+}

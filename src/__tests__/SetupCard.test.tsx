@@ -62,7 +62,12 @@ function renderRules(path: string, collection: Game[] = TABBED) {
   return router;
 }
 
-const setupButton = () => screen.getByRole('button', { name: /^(Close setup|Setup)$/ });
+/** The Setup tab of the Rule Helper card, which this opens first if it is closed (the first thing a visit does to reach the card). */
+const setupButton = () => {
+  const toggle = screen.queryByRole('button', { name: 'Rule Helper' });
+  if (toggle) fireEvent.click(toggle);
+  return within(screen.getByRole('group', { name: 'Rule Helper' })).getByRole('button', { name: 'Setup' });
+};
 const card = () => screen.getByRole('region', { name: /^Setup for / });
 const boxes = () => within(card()).getAllByRole('checkbox');
 
@@ -72,19 +77,17 @@ describe('the setup card on the rules page', () => {
     expect(screen.queryByRole('button', { name: 'Setup' })).toBeNull();
   });
 
-  it('shows the Setup button, and the card with the filter’s count only once it is opened', () => {
+  it('shows the Setup tab, and the card with the filter’s count only once the Rule Helper is opened', () => {
     renderRules('/rules/exploding-kittens?p=4');
     expect(screen.queryByRole('region', { name: /^Setup for / })).toBeNull();
-    expect(setupButton()).toHaveAttribute('aria-expanded', 'false');
-    expect(setupButton()).toHaveTextContent(/^Setup$/);
+    expect(screen.getByRole('button', { name: 'Rule Helper' })).toHaveAttribute('aria-expanded', 'false');
 
     fireEvent.click(setupButton());
+    expect(screen.getByRole('button', { name: 'Close Rule Helper' })).toHaveAttribute('aria-expanded', 'true');
     expect(within(screen.getByRole('group', { name: 'Players' })).getByRole('button', { name: '4' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    expect(setupButton()).toHaveAttribute('aria-expanded', 'true');
-    expect(setupButton()).toHaveTextContent(/^Close setup$/);
     expect(boxes().map((b) => b.textContent || b.getAttribute('aria-label'))).toEqual([
       'Take out the 4 Exploding Kittens and set them aside.',
       'Take out the 6 Defuse cards and deal 1 to each player.',
@@ -94,7 +97,7 @@ describe('the setup card on the rules page', () => {
       'Shuffle the deck facedown as the Draw Pile, with room for a discard pile.',
       'Pick a player to go first.',
     ]);
-    fireEvent.click(setupButton());
+    fireEvent.click(screen.getByRole('button', { name: 'Close Rule Helper' }));
     expect(screen.queryByRole('region', { name: /^Setup for / })).toBeNull();
   });
 
@@ -264,31 +267,14 @@ describe('the setup card on the rules page', () => {
     expect(boxes().filter((b) => b.getAttribute('aria-checked') === 'true')).toHaveLength(0);
   });
 
-  it('closes the card on the last tick and turns the button into a green Set up, which a tap resets', () => {
+  it('keeps the card open when the last line is ticked, and unticking starts again', () => {
     renderRules('/rules/bananagrams?p=4');
     fireEvent.click(setupButton());
     for (const box of boxes()) fireEvent.click(box);
-    expect(screen.queryByRole('region', { name: /^Setup for / })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Setup' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Players:/ })).toBeNull();
-    const done = screen.getByRole('button', { name: /^Set up, done/ });
-    expect(done).toHaveTextContent('Set up');
-
-    fireEvent.click(done);
-    expect(screen.getByRole('button', { name: 'Close setup' })).toBeInTheDocument();
+    expect(boxes().every((b) => b.getAttribute('aria-checked') === 'true')).toBe(true);
+    for (const box of boxes()) fireEvent.click(box);
     expect(boxes().filter((b) => b.getAttribute('aria-checked') === 'true')).toHaveLength(0);
     expect(JSON.parse(window.localStorage.getItem('gameroom:setup:bananagrams')!)).toEqual([]);
-  });
-
-  it('hands focus to the Done button when the last tick unmounts what had it', () => {
-    renderRules('/rules/bananagrams?p=4');
-    fireEvent.click(setupButton());
-    const all = boxes();
-    all.slice(0, -1).forEach((b) => fireEvent.click(b));
-    const last = boxes().at(-1)!;
-    last.focus();
-    fireEvent.click(last);
-    expect(screen.getByRole('button', { name: /^Set up, done/ })).toHaveFocus();
   });
 
   it('takes no focus when the page opens', () => {
@@ -308,20 +294,14 @@ describe('the setup card on the rules page', () => {
     elsewhere.remove();
   });
 
-  it('is done again on a visit when every line was ticked, without opening', () => {
-    window.localStorage.setItem('gameroom:setup:bananagrams', JSON.stringify(['bunch', 'tiles@4', 'split']));
-    renderRules('/rules/bananagrams?p=4');
-    expect(screen.getByRole('button', { name: /^Set up, done/ })).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: /^Setup for / })).toBeNull();
-  });
-
-  it('is not done for a count whose lines are not all ticked: a change of count keeps only what still applies', () => {
+  it('keeps every tick on a visit, and a change of count keeps only what still applies', () => {
     window.localStorage.setItem(
       'gameroom:setup:love-letter',
       JSON.stringify(['reference', 'deck', 'aside', 'deal', 'first-player', 'tokens-to-win@3']),
     );
     renderRules('/rules/love-letter?p=3');
-    expect(screen.getByRole('button', { name: /^Set up, done/ })).toBeInTheDocument();
+    fireEvent.click(setupButton());
+    expect(boxes().every((b) => b.getAttribute('aria-checked') === 'true')).toBe(true);
     // Two players has one more line and its own token count, so it isn't done: only the lines that don't change stay ticked.
     cleanupAndRender('/rules/love-letter?p=2');
     fireEvent.click(setupButton());

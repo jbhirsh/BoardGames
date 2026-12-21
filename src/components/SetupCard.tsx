@@ -79,14 +79,9 @@ export default function SetupCard({
   firstGame?: { lineId: string | undefined; onUse: () => void };
   onOpen: (cite: Cite) => void;
 }) {
-  if (!setup.open) return null;
   const books = rulebooks(game);
   return (
-    <section
-      id="setup-card"
-      aria-label={`Setup for ${game.name}`}
-      className="mb-4 overflow-hidden rounded-control border border-border bg-surface"
-    >
+    <section id="setup-card" aria-label={`Setup for ${game.name}`}>
       {bookChoice && bookChoice.items.length > 1 && (
         <div className="px-4 pt-3 pb-2">
           <p className="mb-2 text-[14px] text-text2">{bookChoice.ask}</p>

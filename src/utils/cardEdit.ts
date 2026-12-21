@@ -181,6 +181,13 @@ export function isChanged(kind: EditKind, stored: Part, rows: readonly Row[]): b
   return !('card' in next) || JSON.stringify(linesOf(kind, next.card)) !== JSON.stringify(linesOf(kind, stored));
 }
 
+/** What a rule says about the game's end, for a line of the Scoring Rules: null for a rule that only gives points. */
+export function outcomeNote(rule: Pick<Rule, 'outcome' | 'end'>): string | null {
+  const outcome = rule.outcome ?? (rule.end ? 'neither' : null);
+  if (outcome === null) return null;
+  return outcome === 'win' ? 'You win' : outcome === 'lose' ? 'You lose' : 'When the game ends';
+}
+
 /** What a stored line has that the editor doesn't change, in words under its text. */
 export function notesOf(kind: EditKind, line: SetupLine | Rule | HowtoLine | null): string[] {
   if (!line) return [];
@@ -194,9 +201,8 @@ export function notesOf(kind: EditKind, line: SetupLine | Rule | HowtoLine | nul
   if (level !== null) notes.push(level === 'new' ? 'New players only' : 'Experienced players only');
   if (kind === 'setup' && (line as SetupLine).starts) notes.push('Says who starts');
   if (kind === 'scoring') {
-    const rule = line as Rule;
-    const outcome = rule.outcome ?? (rule.end ? 'neither' : null);
-    if (outcome) notes.push(outcome === 'win' ? 'You win' : outcome === 'lose' ? 'You lose' : 'When the game ends');
+    const note = outcomeNote(line as Rule);
+    if (note) notes.push(note);
   }
   return notes;
 }

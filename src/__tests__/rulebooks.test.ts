@@ -189,14 +189,14 @@ describe('a deck, whatever else the game has', () => {
     };
     const speed = rulebooks(deck).find((b) => b.part === 'speed')!;
     expect(chatParts(deck, speed)).toEqual(['speed']);
-    expect(chatScope(deck, speed)).toBe(`Reading: ${speed.label}.`);
+    expect(chatScope(deck, speed)).toBe(`Reading ${speed.label}…`);
   });
 
   it("names the game's own rulebook for a deck overview when it is the only one", () => {
     const deck: Game = { ...quickGame, subgames: [sub({ slug: 'speed' }), sub({ slug: 'golf' })] };
     const books = rulebooks(deck);
     expect(books).toHaveLength(1);
-    expect(chatScope(deck, books[0])).toBe('Reading: Quick Game Rulebook.');
+    expect(chatScope(deck, books[0])).toBe('Reading Quick Game Rulebook…');
   });
 });
 
@@ -253,21 +253,21 @@ describe("an add-on's further rulebooks", () => {
 
   it('say what the assistant is reading, numbered tabs run together', () => {
     const books = rulebooks(game);
-    expect(chatScope(game, books[0])).toBe('Reading: Game 1.');
-    expect(chatScope(game, books[1])).toBe('Reading: Game 2, plus Game 1.');
-    expect(chatScope(game, books[4])).toBe('Reading: Box 3, plus Game 1–2 and Box 1–2.');
+    expect(chatScope(game, books[0])).toBe('Reading Game 1…');
+    expect(chatScope(game, books[1])).toBe('Reading Game 2, plus Game 1…');
+    expect(chatScope(game, books[4])).toBe('Reading Box 3, plus Game 1–2 and Box 1–2…');
   });
 });
 
 describe('chatScope', () => {
   it('names the game when it has one rulebook', () => {
-    expect(chatScope(quickGame, rulebooks(quickGame)[0])).toBe(`Reading: ${quickGame.name} Rulebook.`);
+    expect(chatScope(quickGame, rulebooks(quickGame)[0])).toBe(`Reading ${quickGame.name} Rulebook…`);
   });
 
   it('lists unnumbered rulebooks by name', () => {
     const exp = sub({ name: 'Knights', slug: 'knights', kind: 'expansion', rules: '/rules/quick-game.knights.pdf' });
     const game: Game = { ...quickGame, subgames: [exp] };
-    expect(chatScope(game, rulebooks(game)[1])).toBe('Reading: Knights, plus Base game.');
+    expect(chatScope(game, rulebooks(game)[1])).toBe('Reading Knights, plus Base game…');
   });
 
   it('names the open game for a deck', () => {
@@ -279,7 +279,7 @@ describe('chatScope', () => {
       ],
     };
     const books = rulebooks(deck);
-    expect(chatScope(deck, books[1])).toBe(`Reading: ${books[1].label}.`);
+    expect(chatScope(deck, books[1])).toBe(`Reading ${books[1].label}…`);
   });
 
   it('keeps a gap in the numbers as separate runs', () => {
@@ -291,7 +291,7 @@ describe('chatScope', () => {
         { slug: 'p4', label: 'Part 4', pdf: '/rules/quick-game.p4.pdf' },
       ],
     };
-    expect(chatScope(game, rulebooks(game)[2])).toBe('Reading: Part 4, plus Part 1 and Part 3.');
+    expect(chatScope(game, rulebooks(game)[2])).toBe('Reading Part 4, plus Part 1 and Part 3…');
   });
 });
 
@@ -485,8 +485,8 @@ describe('chatScope wording', () => {
       moreRules: [more('beta', 'Beta'), more('gamma', 'Gamma'), more('delta', 'Delta')],
     };
     const books = rulebooks(game);
-    expect(chatScope(game, books[3])).toBe('Reading: Delta, plus Alpha, Beta and Gamma.');
-    expect(chatScope(game, books[2])).toBe('Reading: Gamma, plus Alpha and Beta.');
+    expect(chatScope(game, books[3])).toBe('Reading Delta, plus Alpha, Beta and Gamma…');
+    expect(chatScope(game, books[2])).toBe('Reading Gamma, plus Alpha and Beta…');
   });
 
   it('runs two-digit numbers together', () => {
@@ -495,7 +495,7 @@ describe('chatScope wording', () => {
       rulesLabel: 'Game 8',
       moreRules: [more('g9', 'Game 9'), more('g10', 'Game 10'), more('g11', 'Game 11'), more('g12', 'Game 12')],
     };
-    expect(chatScope(game, rulebooks(game)[4])).toBe('Reading: Game 12, plus Game 8–11.');
+    expect(chatScope(game, rulebooks(game)[4])).toBe('Reading Game 12, plus Game 8–11…');
   });
 
   it('only runs together labels with the same words before the number', () => {
@@ -504,7 +504,7 @@ describe('chatScope wording', () => {
       rulesLabel: 'Game 1',
       moreRules: [more('box-2', 'Box 2'), more('box-3', 'Box 3')],
     };
-    expect(chatScope(game, rulebooks(game)[2])).toBe('Reading: Box 3, plus Game 1 and Box 2.');
+    expect(chatScope(game, rulebooks(game)[2])).toBe('Reading Box 3, plus Game 1 and Box 2…');
   });
 
   it('leaves a label that only has a number inside it as it is', () => {
@@ -513,9 +513,7 @@ describe('chatScope wording', () => {
       rulesLabel: 'Base',
       moreRules: [more('x1', 'Game 1 Extra'), more('x2', 'Game 2 Extra'), more('x3', 'Game 3 Extra')],
     };
-    expect(chatScope(game, rulebooks(game)[3])).toBe(
-      'Reading: Game 3 Extra, plus Base, Game 1 Extra and Game 2 Extra.',
-    );
+    expect(chatScope(game, rulebooks(game)[3])).toBe('Reading Game 3 Extra, plus Base, Game 1 Extra and Game 2 Extra…');
   });
 });
 

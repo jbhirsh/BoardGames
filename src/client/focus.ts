@@ -11,8 +11,8 @@
 //   field            the first field of a form
 //   own-toggle,      the Own/Want toggle's buttons
 //   want-toggle
-//   setup            the rules page's Setup button, which takes focus when the
-//                    setup card closes or swaps its list for the count picker
+//   setup            the rules page's Rule Helper button, which takes focus when the
+//                    setup card swaps its list for the count picker
 //   recent-name      a name, or Clear all, in the list of remembered names
 //                    under a name box (RecentNames), which the arrow keys move
 //                    between

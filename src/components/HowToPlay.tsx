@@ -2,6 +2,7 @@ import { HOWTO_SECTIONS, type HowtoLine } from '../data/gameCards';
 import { citesIn, type Cite } from '../data/setupTypes';
 import { howtoLayout, type HowtoBlock } from '../utils/howtoLayout';
 import { CountChips } from './SetupCard';
+import TutorialButton from './TutorialButton';
 import PageChip from './PageChip';
 import Segmented from './Segmented';
 
@@ -126,6 +127,7 @@ export default function HowToPlay({
   players,
   onPlayers,
   levels,
+  tutorial,
   pdf,
   label,
   readerFailed,
@@ -138,6 +140,8 @@ export default function HowToPlay({
   onPlayers: (n: number) => void;
   /** The New players / Experienced choice, where the setup card has one. */
   levels?: { experienced: boolean; onChange: (experienced: boolean) => void };
+  /** The game's tutorial video, if it has one: a link under the choices. */
+  tutorial?: string;
   pdf: string;
   /** The rulebook's name, for each chip's label. */
   label: string;
@@ -166,6 +170,11 @@ export default function HowToPlay({
           />
         </div>
       )}
+      {tutorial && (
+        <div className="mx-4 mt-3 mb-1 [&_a]:w-full [&_a]:justify-center">
+          <TutorialButton href={tutorial} />
+        </div>
+      )}
       {HOWTO_SECTIONS.map(({ key, title }) => {
         const mine = lines.filter((l) => l.section === key);
         if (mine.length === 0) return null;
@@ -181,7 +190,7 @@ export default function HowToPlay({
                   {run.lines.map((l, i) => {
                     const cites = citesIn(l);
                     return (
-                      <li key={l.id} className="flex items-start pl-4">
+                      <li key={l.id} className="flex items-center pl-4">
                         <span className="flex min-w-0 flex-1 items-start gap-3 py-2">
                           {key === 'turn' && (
                             <span
@@ -192,7 +201,9 @@ export default function HowToPlay({
                             </span>
                           )}
                           <div className="min-w-0 flex-1 text-[14px] leading-[1.4] text-text2">
-                            <LineWords line={l} />
+                            <div className="max-w-[70ch]">
+                              <LineWords line={l} />
+                            </div>
                           </div>
                         </span>
                         {cites.length > 0 && (
@@ -203,7 +214,6 @@ export default function HowToPlay({
                                 pdf={pdf}
                                 label={label}
                                 page={c.page}
-                                top
                                 stacked={all.length > 1}
                                 readerFailed={readerFailed}
                                 onOpen={() => onOpen(c)}

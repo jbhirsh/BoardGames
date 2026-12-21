@@ -509,7 +509,7 @@ test('offline on a rules page, the chat says the assistant needs a connection an
   ).toBeEnabled();
   await saveForOffline(page);
   await saved(page, '/rules/catan.pdf');
-  await page.getByRole('button', { name: 'Rule Helper' }).click();
+  await page.getByRole('button', { name: 'Ask AI' }).click();
   const send = page.getByRole('button', { name: 'Send' });
   const starter = page.getByRole('group', { name: 'Try asking' }).getByRole('button').first();
   await expect(starter).toBeEnabled();
@@ -517,7 +517,7 @@ test('offline on a rules page, the chat says the assistant needs a connection an
   await goOffline(context);
   const reason = "You're offline — the assistant needs a connection. The rulebook below still works.";
   await expect(page.getByText(reason)).toBeVisible();
-  await page.getByPlaceholder('Ask a rules question...').fill('Can I build on the coast?');
+  await page.getByPlaceholder('Ask AI about the rules').fill('Can I build on the coast?');
   await expect(send).toBeDisabled();
   await expect(send).toHaveAccessibleDescription(reason);
   await expect(starter).toBeDisabled();

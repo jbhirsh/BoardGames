@@ -410,6 +410,20 @@ describe('a line with several sources, as the page reads it', () => {
     { book: 1, page: 5, quote: 'Second quote here.' },
     { book: 2, page: 5, quote: 'Third quote here.' },
   ];
+  it('carries each rule’s outcome to its line, and reads an old `end` flag as an ending that is neither', () => {
+    const rule = (extra: object) => ({ id: 'r', text: 'Rule.', counts: null, outcome: null, sources, ...extra });
+    const outcomes = ruleLinesOf({
+      rules: [
+        rule({ outcome: 'win' }),
+        rule({ outcome: 'lose' }),
+        rule({ outcome: null }),
+        rule({ outcome: undefined, end: true }),
+        rule({ outcome: undefined, end: false }),
+      ],
+    }).map((l) => l.outcome);
+    expect(outcomes).toEqual(['win', 'lose', undefined, 'neither', undefined]);
+  });
+
   it('makes the first the page and quote, and the rest `more`, on a rule', () => {
     const [rule] = ruleLinesOf({ rules: [{ id: 'r', text: 'Score it.', counts: null, outcome: null, sources }] });
     expect(rule).toEqual({

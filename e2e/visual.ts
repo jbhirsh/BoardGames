@@ -1,5 +1,15 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, CHAT_ANSWER, authRefusal, operationOf, refusal, stubAuth, stubOperation } from './fixtures';
+import {
+  expect,
+  CHAT_ANSWER,
+  authRefusal,
+  openGameEnd,
+  openSetup,
+  operationOf,
+  refusal,
+  stubAuth,
+  stubOperation,
+} from './fixtures';
 import { artPath } from './fixtures/files';
 import { coverUrl, serveCovers } from './covers';
 import { GAMES, LOST_CITIES_DRAFT, LOST_CITIES_IDEAS, LOST_CITIES_REVIEW, movedAnswer } from './games';
@@ -49,7 +59,7 @@ async function saveNames(page: Page, names: string[]): Promise<void> {
 /** Dominion's setup card, then its Choose cards pop-up with ten cards picked: the base game's, or on Intrigue's page both sets' (long descriptions, the way it opens, or short). */
 async function openKingdom(page: Page, { short = false, intrigue = false } = {}): Promise<void> {
   await page.goto(intrigue ? '/rules/dominion/intrigue?p=3' : '/rules/dominion?p=3');
-  await page.getByRole('button', { name: 'Setup', exact: true }).click();
+  await openSetup(page);
   // Intrigue's own card has no new-player switch.
   if (!intrigue) await page.getByRole('button', { name: 'Experienced' }).click();
   await page.getByRole('button', { name: /^Choose Kingdom cards/ }).click();
@@ -1452,7 +1462,7 @@ group('SETUP', [
     name: 'rules-setup-dominion',
     open: async (page) => {
       await page.goto('/rules/dominion?p=3');
-      await page.getByRole('button', { name: 'Setup', exact: true }).click();
+      await openSetup(page);
       await expect(page.getByRole('region', { name: 'Setup for Dominion' })).toBeVisible();
       await firstPageDrawn(page);
     },
@@ -1464,7 +1474,7 @@ group('SETUP', [
     name: 'rules-setup',
     open: async (page) => {
       await page.goto('/rules/catan?p=5');
-      await page.getByRole('button', { name: 'Setup', exact: true }).click();
+      await openSetup(page);
       await expect(page.getByRole('region', { name: 'Setup for Catan' })).toBeVisible();
       await firstPageDrawn(page);
     },
@@ -1473,7 +1483,7 @@ group('SETUP', [
     name: 'rules-setup-experienced',
     open: async (page) => {
       await page.goto('/rules/catan?p=5');
-      await page.getByRole('button', { name: 'Setup', exact: true }).click();
+      await openSetup(page);
       await page.getByRole('region', { name: 'Setup for Catan' }).getByRole('button', { name: 'Experienced' }).click();
       await expect(page.getByRole('button', { name: 'Experienced' })).toHaveAttribute('aria-pressed', 'true');
       await firstPageDrawn(page);
@@ -1483,7 +1493,7 @@ group('SETUP', [
     name: 'rules-setup-count',
     open: async (page) => {
       await page.goto('/rules/catan?p=4');
-      await page.getByRole('button', { name: 'Setup', exact: true }).click();
+      await openSetup(page);
       await expect(page.getByRole('region', { name: 'Setup for Catan' })).toBeVisible();
       await firstPageDrawn(page);
     },
@@ -1494,17 +1504,6 @@ group('SETUP', [
     open: async (page) => {
       await page.goto('/rules/catan');
       await expect(page.getByRole('group', { name: 'Players' })).toBeVisible();
-      await firstPageDrawn(page);
-    },
-  },
-  {
-    name: 'rules-setup-done',
-    open: async (page) => {
-      await page.goto('/rules/catan?p=4');
-      await page.getByRole('button', { name: 'Setup', exact: true }).click();
-      const card = page.getByRole('region', { name: 'Setup for Catan' });
-      for (const box of await card.getByRole('checkbox').all()) await box.click();
-      await expect(page.getByRole('button', { name: /^Set up, done/ })).toBeVisible();
       await firstPageDrawn(page);
     },
   },
@@ -1602,8 +1601,8 @@ group('MORE', [
     name: 'rules-chat',
     open: async (page) => {
       await page.goto('/rules/catan');
-      await page.getByRole('button', { name: 'Rule Helper' }).click();
-      await page.getByPlaceholder('Ask a rules question...').fill('What happens when a 7 is rolled?');
+      await page.getByRole('button', { name: 'Ask AI' }).click();
+      await page.getByPlaceholder('Ask AI about the rules').fill('What happens when a 7 is rolled?');
       await page.getByRole('button', { name: 'Send' }).click();
       await expect(page.getByText(CHAT_ANSWER.replace(/\*\*/g, ''))).toBeVisible();
       await firstPageDrawn(page);
@@ -1635,7 +1634,7 @@ group('MORE', [
     open: async (page) => {
       await saveCount(page, 'card-deck.hearts', 4);
       await page.goto('/rules/card-deck/hearts');
-      await page.getByRole('button', { name: 'Setup' }).click();
+      await openSetup(page);
       await expect(
         page.getByRole('group', { name: 'Players' }).getByRole('button', { name: '4', exact: true }),
       ).toBeVisible();
@@ -1982,7 +1981,7 @@ group('CARDS', [
     open: async (page) => {
       await answer(page, 'Games', withCards(['scoring', SCORING_QUOTES]));
       await page.goto(`/rules/${QUEST}`);
-      await page.getByRole('button', { name: 'Scoring Rules' }).click();
+      await openGameEnd(page);
       await settle(page);
     },
   },
@@ -2042,11 +2041,8 @@ group('CARDS', [
     name: 'helper-ask',
     open: async (page) => {
       await helperOpen(page, ['setup', SETUP], ['howto', HOWTO]);
-      await page
-        .getByRole('group', { name: 'Rule Helper' })
-        .getByRole('button', { name: 'Ask AI', exact: true })
-        .click();
-      await expect(page.getByPlaceholder('Ask a rules question...')).toBeVisible();
+      await page.getByRole('button', { name: 'Ask AI', exact: true }).click();
+      await expect(page.getByPlaceholder('Ask AI about the rules')).toBeVisible();
     },
   },
 ]);

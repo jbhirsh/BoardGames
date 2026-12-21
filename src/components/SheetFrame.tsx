@@ -9,6 +9,10 @@ interface Props {
   label?: string;
   /** The heading: Title case, 22px, with the ✕ on its right. Left out, the sheet draws its own header and `bare` is set. */
   title?: string;
+  /** A small picture before the heading (the Ask AI sheet's icon); decorative, so the heading's text is still the name. */
+  icon?: ReactNode;
+  /** A quieter heading (16px semibold, like the desktop Ask AI panel's) for a sheet that is a conversation, not a form. */
+  quietTitle?: boolean;
   onClose: () => void;
   /** A short note beside the ✕ in the header (a count). */
   aside?: ReactNode;
@@ -96,6 +100,8 @@ export function SheetClose({
 export default function SheetFrame({
   label,
   title,
+  icon,
+  quietTitle,
   onClose,
   aside,
   footer,
@@ -149,7 +155,15 @@ export default function SheetFrame({
                 data-sheet-grab
                 className={`flex flex-none items-center justify-between gap-3 px-5 ${centered ? 'min-h-13.25 pt-2.25 pb-1' : 'min-h-12 py-1 sm:min-h-13 sm:pt-2'}`}
               >
-                <h2 id={titleId} className="text-[22px] leading-[1.2] font-bold text-dark">
+                <h2
+                  id={titleId}
+                  className={`flex items-center gap-2 text-dark ${quietTitle ? 'text-[16px] font-semibold' : 'text-[22px] leading-[1.2] font-bold'}`}
+                >
+                  {icon !== undefined && (
+                    <span aria-hidden="true" className="text-blue">
+                      {icon}
+                    </span>
+                  )}
                   {title}
                 </h2>
                 <div className="flex items-center gap-3">

@@ -107,7 +107,7 @@ interface ScoringRuleJson extends Cited {
   end?: boolean;
 }
 
-export type Outcome = 'win' | 'lose' | 'neither';
+type Outcome = 'win' | 'lose' | 'neither';
 
 /** The sections of a How to play card, in the order they show, with the title each has. */
 export const HOWTO_SECTIONS = [

@@ -42,24 +42,23 @@ function fakes() {
 }
 
 describe('the setup card scenario', () => {
-  it('opens Catan’s rules page at five players, once the Setup button is there', async () => {
+  it('opens Catan’s rules page at five players, once the Rule Helper button is there', async () => {
     const { page, log } = fakes();
     expect(setupCard.path).toBe('/rules/catan?p=5');
     await setupCard.ready!(page);
-    expect(log).toEqual([['waitFor', 'button Setup']]);
+    expect(log).toEqual([['waitFor', 'button Rule Helper']]);
   });
 
-  it('opens the card, changes the count, picks Experienced, ticks every line, and taps the done button to reset', async () => {
+  it('opens the card, changes the count, picks Experienced, and ticks every line', async () => {
     const { page, gif, log } = fakes();
     await setupCard.play(page, gif);
     expect(log.filter(([what]) => what === 'click').map(([, name]) => name)).toEqual([
-      'button Setup',
+      'button Rule Helper',
+      'group Rule Helper > button Setup',
       'group Players > button 4',
       'region Setup for Catan > button Experienced',
       'region Setup for Catan > checkbox #1',
       'region Setup for Catan > checkbox #2',
-      'button /^Set up, done/',
     ]);
-    expect(log).toContainEqual(['waitFor', 'button /^Set up, done/']);
   });
 });

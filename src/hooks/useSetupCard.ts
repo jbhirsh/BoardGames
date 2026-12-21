@@ -2,14 +2,12 @@ import { useMemo, useState } from 'react';
 import { countMatters, setupCardFor, supportedCount, type SetupCard, type SetupLine } from '../data/setup';
 import { useSavedState } from './useSavedState';
 
-/** What a game's setup card shows, and what its button and card do (#424). */
+/** What a game's setup card shows and does (#424), a tab of the Rule Helper card (#624). */
 export interface SetupCardState {
   card: SetupCard;
-  /** The card is open under the header. */
-  open: boolean;
   /** The count the lines are for, or null until one is known: the filter's, else the one tapped on the card. */
   players: number | null;
-  /** The card is asking for the count: none is known, or the button's count was tapped. */
+  /** The card is asking for the count: none is known (Catan's asks, and opens the Rule Helper on it). */
   picking: boolean;
   /** The card has a New players / Experienced choice (Catan, Pandemic). */
   hasLevels: boolean;
@@ -19,15 +17,9 @@ export interface SetupCardState {
   setExperienced: (experienced: boolean) => void;
   lines: readonly SetupLine[];
   ticked: ReadonlySet<string>;
-  /** Every line ticked: the list has closed and the button says so. */
-  done: boolean;
-  /** The Setup button: opens or closes the card, or, once done, unticks everything and reopens it. */
-  toggle: () => void;
-  /** Close the card (the assistant opening). */
-  close: () => void;
-  /** A count tapped on the picker: the card's alone, never the filter's. It opens the card unless `reveal` is false (the rules page's table picker sets the count and leaves the card as it is). */
-  choose: (players: number, reveal?: boolean) => void;
-  /** A line ticked or unticked; the last tick closes the card. */
+  /** A count tapped on the picker: the card's alone, never the filter's. */
+  choose: (players: number) => void;
+  /** A line ticked or unticked. */
   tick: (id: string) => void;
 }
 
@@ -64,8 +56,6 @@ export function useSetupCard(slug: string, filterPlayers: number, stored?: Setup
   // A card written in code wins over the one the owner approved (data/gameCards.ts).
   const card = setupCardFor(slug) ?? stored;
   const [saved, setSaved] = useTicks(slug, card);
-  // null until the visitor opens or closes the card: a card that asks (Catan's) then opens by itself while no count is known.
-  const [openChoice, setOpen] = useState<boolean | null>(null);
   const [chosen, setChosen] = useState<number | null>(null);
   const [level, setLevel] = useSavedState<boolean>(`gameroom:setup:${slug}:experienced`, false, (stored) =>
     typeof stored === 'boolean' ? stored : null,
@@ -78,45 +68,28 @@ export function useSetupCard(slug: string, filterPlayers: number, stored?: Setup
 
   // A card whose steps are the same at every count has none to ask for.
   const players = countMatters(card) ? (chosen ?? supportedCount(card, filterPlayers) ?? lastUsed) : card.counts[0]!;
-  const open = openChoice ?? (card.asks === true && players === null);
   const hasLevels = card.levels === true;
   const experienced = hasLevels && level;
   const lines = players === null ? [] : card.lines(players, experienced);
   const ticked = new Set(saved);
-  const done = lines.length > 0 && lines.every((l) => ticked.has(l.id));
 
   return {
     card,
-    open,
     players,
-    picking: open && players === null,
+    picking: card.asks === true && players === null,
     hasLevels,
     experienced,
     setExperienced: setLevel,
     lines,
     ticked,
-    done,
-    close: () => setOpen(false),
-    toggle: () => {
-      if (done) {
-        // Done: the button unticks this count's lines and opens the card again.
-        const these = new Set(lines.map((l) => l.id));
-        setSaved(saved.filter((id) => !these.has(id)));
-        setOpen(true);
-        return;
-      }
-      setOpen(!open);
-    },
-    choose: (n, reveal = true) => {
+    choose: (n) => {
       setChosen(n);
-      if (reveal) setOpen(true);
       setLastUsed(n);
     },
     tick: (id) => {
       const next = ticked.has(id) ? saved.filter((t) => t !== id) : [...saved, id];
       setSaved(next);
       setLastUsed(players);
-      if (lines.every((l) => next.includes(l.id))) setOpen(false);
     },
   };
 }

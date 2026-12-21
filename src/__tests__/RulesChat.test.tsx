@@ -2,9 +2,10 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import * as Sentry from '../client/sentry';
 import { MemoryRouter } from 'react-router';
-import RulesChatProvider, { HISTORY_SENT, RulesChatToggle, RulesChatPanel } from '../components/RulesChat';
+import RulesChatProvider, { HISTORY_SENT, AskAiPill as RulesChatToggle, RulesChatPanel } from '../components/RulesChat';
 import { FROM_LIST } from '../utils/fromList';
 import { renderRouted } from './routed';
+import { stubMatchMedia } from './helpers/stubMatchMedia';
 
 /** The variables the chat sent with its askRules subscription on a fetch call. */
 interface ChatBody {
@@ -68,15 +69,15 @@ function setup(parts?: string[], scope?: string) {
  * one live region for that, so the notice in it isn't one as well.
  */
 function statusRegion(): HTMLElement {
-  return screen.getByPlaceholderText('Ask a rules question...').closest('form')!.previousElementSibling as HTMLElement;
+  return screen.getByPlaceholderText('Ask AI about the rules').closest('form')!.previousElementSibling as HTMLElement;
 }
 
 function openPanel() {
-  fireEvent.click(screen.getByRole('button', { name: /^rule helper$/i }));
+  fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
 }
 
 function send(question: string) {
-  fireEvent.change(screen.getByPlaceholderText('Ask a rules question...'), {
+  fireEvent.change(screen.getByPlaceholderText('Ask AI about the rules'), {
     target: { value: question },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Send' }));
@@ -99,10 +100,10 @@ function frameAtOnce() {
 describe('RulesChat', () => {
   it('hides the panel until toggled open, then shows the welcome message', () => {
     setup();
-    expect(screen.queryByPlaceholderText('Ask a rules question...')).toBeNull();
+    expect(screen.queryByPlaceholderText('Ask AI about the rules')).toBeNull();
     openPanel();
     expect(screen.getByText('Hi! Ask me anything about the rules for Cranium.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /close rule helper/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Close Ask AI' })).toBeInTheDocument();
   });
 
   it('sends only the last HISTORY_SENT messages of a long conversation', async () => {
@@ -114,7 +115,7 @@ describe('RulesChat', () => {
     for (let q = 1; q <= 5; q++) {
       send(`Question ${q}?`);
       expect(await screen.findByText(`Answer ${q}.`)).toBeInTheDocument();
-      await waitFor(() => expect(screen.getByPlaceholderText('Ask a rules question...')).toBeEnabled());
+      await waitFor(() => expect(screen.getByPlaceholderText('Ask AI about the rules')).toBeEnabled());
     }
     // Four exchanges before the fifth question: eight messages, the newest kept.
     const body = sentBody(fetchMock, 4);
@@ -127,7 +128,7 @@ describe('RulesChat', () => {
     setup();
     openPanel();
     expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
-    fireEvent.change(screen.getByPlaceholderText('Ask a rules question...'), {
+    fireEvent.change(screen.getByPlaceholderText('Ask AI about the rules'), {
       target: { value: 'How many players?' },
     });
     expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled();
@@ -153,7 +154,7 @@ describe('RulesChat', () => {
     expect((JSON.parse(String(posted.body)) as { operationName: string }).operationName).toBe('AskRules');
     const body = sentBody(fetchMock, 0);
     expect(body).toEqual({ slug: 'cranium', message: 'How many players?', history: [] });
-    await waitFor(() => expect(screen.getByPlaceholderText('Ask a rules question...')).toBeEnabled());
+    await waitFor(() => expect(screen.getByPlaceholderText('Ask AI about the rules')).toBeEnabled());
   });
 
   it('hands on each answer once it is whole, with the tab it was asked on', async () => {
@@ -196,7 +197,7 @@ describe('RulesChat', () => {
     await act(async () => finish());
     await waitFor(() => expect(onAnswer).toHaveBeenCalledWith('Robber moves (Catan p. 5).', 'cities-and-knights'));
     // Once, however often the panel draws again.
-    fireEvent.change(screen.getByPlaceholderText('Ask a rules question...'), { target: { value: 'And then?' } });
+    fireEvent.change(screen.getByPlaceholderText('Ask AI about the rules'), { target: { value: 'And then?' } });
     expect(onAnswer).toHaveBeenCalledTimes(1);
   });
 
@@ -287,9 +288,9 @@ describe('RulesChat', () => {
   });
 
   it('says what it is reading when told, and nothing when not', () => {
-    setup(['game-2'], 'Reading: Game 2, plus Game 1.');
+    setup(['game-2'], 'Reading Game 2, plus Game 1…');
     openPanel();
-    expect(screen.getByText('Reading: Game 2, plus Game 1.')).toHaveClass('rules-chat-scope');
+    expect(screen.getByText('Reading Game 2, plus Game 1…')).toHaveClass('rules-chat-scope');
   });
 
   it('shows no reading line without a scope', () => {
@@ -414,6 +415,159 @@ describe('RulesChat', () => {
     const faq = screen.getByRole('link', { name: 'the FAQ' });
     expect(faq).toHaveAttribute('title', 'Our FAQ');
     expect(faq).not.toHaveAttribute('aria-label');
+  });
+
+  it('draws a page citation as a chip, with no parentheses round it', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => streamResponse(['You win together (p. 4, 9). Then (p. 2).'])),
+    );
+    const citeLinks = (answer: string) =>
+      answer.replace('(p. 4, 9)', '([p. 4](/rules/catan.pdf#page=4), [p. 9](/rules/catan.pdf#page=9))');
+    render(
+      <RulesChatProvider>
+        <RulesChatToggle />
+        <RulesChatPanel slug="catan" gameName="Catan" citeLinks={citeLinks} isCitation={(h) => h.includes('#page=')} />
+      </RulesChatProvider>,
+    );
+    openPanel();
+    send('How do we win?');
+    const four = await screen.findByRole('link', { name: 'p. 4' });
+    const bubble = four.closest('.rules-chat-bubble')!;
+    expect(four).toHaveAttribute('data-cite');
+    expect(screen.getByRole('link', { name: 'p. 9' })).toHaveAttribute('data-cite');
+    expect(bubble.textContent).toBe('You win together\np. 4 p. 9 Then (p. 2).');
+  });
+
+  it('takes the parentheses and full stop only from a group of citations that closes there', async () => {
+    const answer = [
+      'A ([p. 4](/x.pdf#page=4)) and ([p. 5](/x.pdf#page=5)).',
+      'B ([p. 6](/x.pdf#page=6)).x',
+      'C ([p. 7](/x.pdf#page=7)) tail ([p. 8](/x.pdf#page=8) plus words) () (no)',
+      'D ([p. 1](/x.pdf#page=1  "Two spaces"), [p. 2](/x.pdf#page=2) and [p. 3](/x.pdf#page=3)).  E',
+      'F ([p. 9](/x.pdf#page=9)).',
+      'G ([p. 1](/x.pdf#page=1))  x',
+      'H ([p. 2](/x.pdf#page=2))x',
+    ].join('\n\n');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => streamResponse(['ignored'])),
+    );
+    render(
+      <RulesChatProvider>
+        <RulesChatToggle />
+        <RulesChatPanel
+          slug="catan"
+          gameName="Catan"
+          citeLinks={() => answer}
+          isCitation={(h) => h.includes('#page=')}
+        />
+      </RulesChatProvider>,
+    );
+    openPanel();
+    send('Where?');
+    const bubble = (await screen.findByRole('link', { name: 'p. 4' })).closest('.rules-chat-bubble')!;
+    const paragraphs = [...bubble.querySelectorAll('p')].map((el) => el.textContent);
+    expect(paragraphs).toEqual([
+      'A\np. 4 and\np. 5',
+      'B\np. 6.x',
+      'C\np. 7 tail (p. 8 plus words) () (no)',
+      'D\np. 1 p. 2 p. 3  E',
+      'F\np. 9',
+      'G\np. 1  x',
+      'H\np. 2x',
+    ]);
+  });
+
+  it('takes the Ask AI pill away while the chat is open', () => {
+    render(
+      <RulesChatProvider>
+        <RulesChatToggle />
+        <RulesChatPanel slug="catan" gameName="Catan" />
+      </RulesChatProvider>,
+    );
+    expect(screen.getByRole('button', { name: 'Ask AI' })).toBeInTheDocument();
+    openPanel();
+    expect(screen.queryByRole('button', { name: 'Ask AI' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Close Ask AI' }));
+    expect(screen.getByRole('button', { name: 'Ask AI' })).toHaveFocus();
+  });
+
+  it('hands focus back to the pill when the phone sheet closes', () => {
+    stubMatchMedia(true);
+    render(
+      <RulesChatProvider>
+        <RulesChatToggle />
+        <RulesChatPanel slug="catan" gameName="Catan" />
+      </RulesChatProvider>,
+    );
+    openPanel();
+    fireEvent.click(screen.getByRole('button', { name: 'Close Ask AI' }));
+    expect(screen.getByRole('button', { name: 'Ask AI' })).toHaveFocus();
+  });
+
+  describe('on a phone', () => {
+    async function openCited(onCite: (href: string, quote: string) => boolean) {
+      stubMatchMedia(true);
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => streamResponse(['Roll (p. 4).'])),
+      );
+      render(
+        <RulesChatProvider>
+          <RulesChatToggle />
+          <RulesChatPanel
+            slug="catan"
+            gameName="Catan"
+            citeLinks={(a) => a.replace('(p. 4)', '([p. 4](/x.pdf#page=4))')}
+            isCitation={(h) => h.includes('#page=')}
+            onCite={onCite}
+          />
+        </RulesChatProvider>,
+      );
+      openPanel();
+      send('How?');
+      return screen.findByRole('link', { name: 'p. 4' });
+    }
+
+    it('opens as a sheet that closes when a citation takes the reader to its page', async () => {
+      const link = await openCited(() => true);
+      expect(screen.getByRole('dialog', { name: 'Ask AI' })).toBeInTheDocument();
+      fireEvent.click(link);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Ask AI' })).toBeInTheDocument();
+    });
+
+    it('stays open for a citation the page does not take', async () => {
+      const link = await openCited(() => false);
+      fireEvent.click(link);
+      expect(screen.getByRole('dialog', { name: 'Ask AI' })).toBeInTheDocument();
+    });
+  });
+
+  it('is a card, not a sheet, wider than a phone, and stays open when a citation is taken', async () => {
+    stubMatchMedia(false);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => streamResponse(['Roll (p. 4).'])),
+    );
+    render(
+      <RulesChatProvider>
+        <RulesChatToggle />
+        <RulesChatPanel
+          slug="catan"
+          gameName="Catan"
+          citeLinks={(a) => a.replace('(p. 4)', '([p. 4](/x.pdf#page=4))')}
+          isCitation={(h) => h.includes('#page=')}
+          onCite={() => true}
+        />
+      </RulesChatProvider>,
+    );
+    openPanel();
+    send('How?');
+    fireEvent.click(await screen.findByRole('link', { name: 'p. 4' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByPlaceholderText('Ask AI about the rules')).toBeInTheDocument();
   });
 
   it('lets the page take a citation it can show in place, and leaves the rest to open the PDF', async () => {
@@ -547,8 +701,6 @@ describe('RulesChat', () => {
       </RulesChatProvider>,
     );
     openPanel();
-    const panel = document.querySelector('.rules-chat-panel')!;
-    expect(panel).toHaveClass('rules-chat-panel-fresh');
     expect(screen.getByRole('group', { name: 'Try asking' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'How do we set up for 4 players?' }));
 
@@ -556,9 +708,8 @@ describe('RulesChat', () => {
     const body = sentBody(fetchMock, 0);
     expect(body).toEqual({ slug: 'uno', message: 'How do we set up for 4 players?', history: [] });
     expect(screen.queryByRole('group', { name: 'Try asking' })).toBeNull();
-    expect(panel).not.toHaveClass('rules-chat-panel-fresh');
     // The tapped button is gone; focus comes back to the box.
-    await waitFor(() => expect(screen.getByPlaceholderText('Ask a rules question...')).toHaveFocus());
+    await waitFor(() => expect(screen.getByPlaceholderText('Ask AI about the rules')).toHaveFocus());
   });
 
   it('leaves a half-typed question in the box when a starter is tapped', async () => {
@@ -573,10 +724,10 @@ describe('RulesChat', () => {
       </RulesChatProvider>,
     );
     openPanel();
-    fireEvent.change(screen.getByPlaceholderText('Ask a rules question...'), { target: { value: 'Can I stack' } });
+    fireEvent.change(screen.getByPlaceholderText('Ask AI about the rules'), { target: { value: 'Can I stack' } });
     fireEvent.click(screen.getByRole('button', { name: 'How do you win?' }));
     await screen.findByText('Sure.');
-    expect(screen.getByPlaceholderText('Ask a rules question...')).toHaveValue('Can I stack');
+    expect(screen.getByPlaceholderText('Ask AI about the rules')).toHaveValue('Can I stack');
   });
 
   it('shows no starters when given none', () => {
@@ -649,7 +800,7 @@ describe('RulesChat', () => {
     send('How many players?');
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Sorry, something went wrong. Please try again.');
-    expect(screen.getByPlaceholderText('Ask a rules question...')).toHaveValue('How many players?');
+    expect(screen.getByPlaceholderText('Ask AI about the rules')).toHaveValue('How many players?');
     // The question comes out of the transcript so a retry doesn't show it twice.
     expect(screen.queryByText('How many players?', { selector: '.rules-chat-bubble' })).not.toBeInTheDocument();
 
@@ -695,7 +846,7 @@ describe('RulesChat', () => {
     // Asking again today won't help, so there is no Retry; the question
     // is back in the box, and Send stays for later in the day.
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
-    expect(screen.getByPlaceholderText('Ask a rules question...')).toHaveValue('How many players?');
+    expect(screen.getByPlaceholderText('Ask AI about the rules')).toHaveValue('How many players?');
     expect(screen.queryByText('How many players?', { selector: '.rules-chat-bubble' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled();
     expect(vi.mocked(Sentry.captureMessage)).not.toHaveBeenCalled();
@@ -741,7 +892,7 @@ describe('RulesChat', () => {
 
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(screen.queryByText('Partial ans')).not.toBeInTheDocument();
-    expect(screen.getByPlaceholderText('Ask a rules question...')).toHaveValue('How many players?');
+    expect(screen.getByPlaceholderText('Ask AI about the rules')).toHaveValue('How many players?');
   });
 
   it('gives up on a request that never answers', async () => {
@@ -768,7 +919,7 @@ describe('RulesChat', () => {
 
       expect(screen.getByRole('alert')).toHaveTextContent('That took too long to answer. Please try again.');
       expect(screen.queryByText('Thinking...')).not.toBeInTheDocument();
-      expect(screen.getByPlaceholderText('Ask a rules question...')).toBeEnabled();
+      expect(screen.getByPlaceholderText('Ask AI about the rules')).toBeEnabled();
       expect(vi.mocked(Sentry.captureMessage)).toHaveBeenCalledWith(
         'rules chat request timed out',
         expect.objectContaining({ level: 'warning', tags: { slug: 'cranium' } }),
@@ -834,7 +985,7 @@ describe('RulesChat', () => {
     openPanel();
     send('How many players?');
     await screen.findByRole('alert');
-    await waitFor(() => expect(screen.getByPlaceholderText('Ask a rules question...')).toHaveFocus());
+    await waitFor(() => expect(screen.getByPlaceholderText('Ask AI about the rules')).toHaveFocus());
   });
 
   it('hands focus back to the box after a failure', async () => {
@@ -846,7 +997,7 @@ describe('RulesChat', () => {
     openPanel();
     send('How many players?');
     await screen.findByRole('alert');
-    await waitFor(() => expect(screen.getByPlaceholderText('Ask a rules question...')).toHaveFocus());
+    await waitFor(() => expect(screen.getByPlaceholderText('Ask AI about the rules')).toHaveFocus());
   });
 
   it('hands focus back without scrolling, and not when it has gone elsewhere meanwhile', async () => {
@@ -896,11 +1047,11 @@ describe('RulesChat', () => {
     expect(document.activeElement).toBe(document.body);
     await act(async () => fail());
     await runFrames();
-    expect(screen.getByPlaceholderText('Ask a rules question...')).toHaveFocus();
+    expect(screen.getByPlaceholderText('Ask AI about the rules')).toHaveFocus();
     expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
 
     // Focus still in the panel counts as not having moved on.
-    screen.getByPlaceholderText('Ask a rules question...').focus();
+    screen.getByPlaceholderText('Ask AI about the rules').focus();
     focus.mockClear();
     send('How many players?');
     await act(async () => fail());
@@ -984,7 +1135,7 @@ describe("RulesChat when the assistant can't answer", () => {
     // Said once, by the region: the notice in it is no live region of its own.
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(statusRegion().firstElementChild).toHaveClass('notice', 'notice-info');
-    fireEvent.change(screen.getByPlaceholderText('Ask a rules question...'), { target: { value: 'How many cards?' } });
+    fireEvent.change(screen.getByPlaceholderText('Ask AI about the rules'), { target: { value: 'How many cards?' } });
     const sendButton = screen.getByRole('button', { name: 'Send' });
     expect(sendButton).toBeDisabled();
     expect(sendButton).toHaveAccessibleDescription(OFFLINE);
@@ -995,7 +1146,7 @@ describe("RulesChat when the assistant can't answer", () => {
     fireEvent.submit(sendButton.closest('form')!);
     expect(fetchMock).not.toHaveBeenCalled();
     // The question typed stays for later; nothing to retry.
-    expect(screen.getByPlaceholderText('Ask a rules question...')).toHaveValue('How many cards?');
+    expect(screen.getByPlaceholderText('Ask AI about the rules')).toHaveValue('How many cards?');
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   });
 
@@ -1047,7 +1198,7 @@ describe("RulesChat when the assistant can't answer", () => {
 
   it('follows the browser offline and back online', () => {
     withStarters();
-    fireEvent.change(screen.getByPlaceholderText('Ask a rules question...'), { target: { value: 'How many cards?' } });
+    fireEvent.change(screen.getByPlaceholderText('Ask AI about the rules'), { target: { value: 'How many cards?' } });
     expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled();
 
     goOnline(false);
@@ -1064,7 +1215,7 @@ describe("RulesChat when the assistant can't answer", () => {
 
   it('moves focus to the box from a button that going offline turns off', () => {
     withStarters();
-    const box = screen.getByPlaceholderText('Ask a rules question...');
+    const box = screen.getByPlaceholderText('Ask AI about the rules');
     fireEvent.change(box, { target: { value: 'How many cards?' } });
     screen.getByRole('button', { name: 'Send' }).focus();
     goOnline(false);
@@ -1090,7 +1241,7 @@ describe("RulesChat when the assistant can't answer", () => {
     expect(elsewhere).toHaveFocus();
     // Nor from the box itself, which stays on.
     goOnline(true);
-    const box = screen.getByPlaceholderText('Ask a rules question...');
+    const box = screen.getByPlaceholderText('Ask AI about the rules');
     box.focus();
     goOnline(false);
     expect(box).toHaveFocus();
@@ -1108,14 +1259,14 @@ describe("RulesChat when the assistant can't answer", () => {
 
     await waitFor(() => expect(statusRegion()).toHaveTextContent(OFFLINE));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.getByPlaceholderText('Ask a rules question...')).toHaveValue('How many cards?');
+    expect(screen.getByPlaceholderText('Ask AI about the rules')).toHaveValue('How many cards?');
     // The visitor's connection, not a fault of ours.
     expect(vi.mocked(Sentry.captureException)).not.toHaveBeenCalled();
     // A captive Wi-Fi still says online, so Send stays.
     expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled();
 
     // Asked as typed, less the spaces around it.
-    fireEvent.change(screen.getByPlaceholderText('Ask a rules question...'), {
+    fireEvent.change(screen.getByPlaceholderText('Ask AI about the rules'), {
       target: { value: ' How many cards? ' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
@@ -1132,7 +1283,7 @@ describe("RulesChat when the assistant can't answer", () => {
     send('How many cards?');
     await waitFor(() => expect(statusRegion()).toHaveTextContent(OFFLINE));
     expect(within(statusRegion()).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
-    fireEvent.change(screen.getByPlaceholderText('Ask a rules question...'), { target: { value: '   ' } });
+    fireEvent.change(screen.getByPlaceholderText('Ask AI about the rules'), { target: { value: '   ' } });
     expect(statusRegion()).toHaveTextContent(OFFLINE);
     expect(within(statusRegion()).queryByRole('button')).not.toBeInTheDocument();
   });
@@ -1161,7 +1312,7 @@ describe("RulesChat when the assistant can't answer", () => {
     openPanel();
     send('How many cards?');
     await waitFor(() => expect(statusRegion()).toHaveTextContent(OFFLINE));
-    fireEvent.change(screen.getByPlaceholderText('Ask a rules question...'), { target: { value: '  ' } });
+    fireEvent.change(screen.getByPlaceholderText('Ask AI about the rules'), { target: { value: '  ' } });
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
     expect(statusRegion()).toHaveTextContent(OFFLINE);
   });
@@ -1262,7 +1413,7 @@ describe("RulesChat when the assistant can't answer", () => {
 
     expect(statusRegion()).toHaveTextContent(OFFLINE);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.getByPlaceholderText('Ask a rules question...')).toHaveValue('How many cards?');
+    expect(screen.getByPlaceholderText('Ask AI about the rules')).toHaveValue('How many cards?');
     expect(vi.mocked(Sentry.captureException)).not.toHaveBeenCalled();
   });
 
@@ -1294,7 +1445,7 @@ describe("RulesChat when the assistant can't answer", () => {
   it('hands focus to the box without scrolling, and touches no focus it need not', async () => {
     const focus = vi.spyOn(HTMLElement.prototype, 'focus');
     withStarters();
-    const box = screen.getByPlaceholderText('Ask a rules question...');
+    const box = screen.getByPlaceholderText('Ask AI about the rules');
     fireEvent.change(box, { target: { value: 'How many cards?' } });
     screen.getByRole('button', { name: 'Send' }).focus();
     focus.mockClear();
@@ -1318,7 +1469,7 @@ describe("RulesChat when the assistant can't answer", () => {
       vi.fn(() => new Promise<Response>(() => {})),
     );
     withStarters();
-    const box = screen.getByPlaceholderText('Ask a rules question...');
+    const box = screen.getByPlaceholderText('Ask AI about the rules');
     box.focus();
     send('How many cards?');
     expect(box).toBeDisabled();
@@ -1393,7 +1544,7 @@ function liveStream(signal: AbortSignal) {
 }
 
 describe('RulesChat: what each condition guards', () => {
-  const box = () => screen.getByPlaceholderText('Ask a rules question...');
+  const box = () => screen.getByPlaceholderText('Ask AI about the rules');
 
   afterEach(() => {
     vi.restoreAllMocks();
@@ -1450,6 +1601,73 @@ describe('RulesChat: what each condition guards', () => {
     send('How do turns go?');
     fireEvent.click(await screen.findByRole('link', { name: 'p. 3' }));
     expect(onCite).toHaveBeenLastCalledWith('/rules/catan.pdf#page=3', 'Roll two dice');
+  });
+
+  describe('citation chips', () => {
+    async function answerText(answer: string) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => streamResponse([answer])),
+      );
+      const citeLinks = (text: string) => text.replace(/\(p\. (\d)\)/g, '([p. $1](/rules/catan.pdf#page=$1))');
+      render(
+        <RulesChatProvider>
+          <RulesChatToggle />
+          <RulesChatPanel
+            slug="catan"
+            gameName="Catan"
+            citeLinks={citeLinks}
+            isCitation={(href) => href.includes('#page=')}
+          />
+        </RulesChatProvider>,
+      );
+      openPanel();
+      send('How do turns go?');
+      const chip = await screen.findByRole('link', { name: 'p. 3' });
+      return chip.closest('.rules-chat-bubble') as HTMLElement;
+    }
+
+    it('drops the full stop closing a sentence, also at the very end of the answer, and only a full stop', async () => {
+      const bubble = await answerText('Roll the dice (p. 3). Then trade, (p. 4), and build (p. 5).');
+      expect(bubble.textContent!.replace(/p\. \d/g, '')).not.toContain('.');
+    });
+
+    it('keeps a comma or a decimal point after the chips', async () => {
+      const bubble = await answerText('Roll (p. 3), then 2.5 turns (p. 4).5 more');
+      expect(bubble.textContent).toContain('p. 3');
+      expect(bubble.textContent).toMatch(/p\. 3\s*,/);
+      expect(bubble.textContent).toMatch(/p\. 4\s*\.5 more/);
+    });
+
+    it('puts no line break before chips that open the answer', async () => {
+      const bubble = await answerText('(p. 3)');
+      expect(bubble.querySelector('br')).toBeNull();
+    });
+  });
+
+  it('reads a citation’s clause across a line break the answer made', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => streamResponse(['Roll the dice  \nthen move (p. 3).'])),
+    );
+    const citeLinks = (text: string) => text.replace(/\(p\. (\d)\)/g, '([p. $1](/rules/catan.pdf#page=$1))');
+    const onCite = vi.fn(() => true);
+    render(
+      <RulesChatProvider>
+        <RulesChatToggle />
+        <RulesChatPanel
+          slug="catan"
+          gameName="Catan"
+          citeLinks={citeLinks}
+          isCitation={(href) => href.includes('#page=')}
+          onCite={onCite}
+        />
+      </RulesChatProvider>,
+    );
+    openPanel();
+    send('How do turns go?');
+    fireEvent.click(await screen.findByRole('link', { name: 'p. 3' }));
+    expect(onCite).toHaveBeenLastCalledWith('/rules/catan.pdf#page=3', 'Roll the dice then move');
   });
 
   it('hands on the tab an answer was asked on, though the page has moved to another since', async () => {
@@ -1759,7 +1977,7 @@ describe('RulesChat: what each condition guards', () => {
     await waitFor(() => expect(asked).toHaveLength(1));
     screen.getByRole('button', { name: 'Elsewhere' }).focus();
     // The panel is closed before the frame comes.
-    fireEvent.click(screen.getByRole('button', { name: /close rule helper/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close Ask AI' }));
     expect(() => act(() => asked[0](0))).not.toThrow();
     expect(screen.getByRole('button', { name: 'Elsewhere' })).toHaveFocus();
   });
@@ -1796,9 +2014,9 @@ describe('RulesChat: what each condition guards', () => {
         <RulesChatPanel slug="uno" gameName="UNO" />
       </>,
     );
-    expect(screen.getByRole('button', { name: 'Rule Helper' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Rule Helper' }));
-    expect(screen.getByRole('button', { name: 'Rule Helper' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ask AI' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
+    expect(screen.getByRole('button', { name: 'Ask AI' })).toBeInTheDocument();
     expect(container.querySelector('.rules-chat-panel')).toBeNull();
   });
 
