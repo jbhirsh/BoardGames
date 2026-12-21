@@ -268,7 +268,7 @@ describe('the log page', () => {
     render(page());
     fireEvent.click(await screen.findByRole('button', { name: /^Catan/ }));
     const sheet = screen.getByRole('dialog', { name: 'Edit a play of Catan' });
-    expect(within(sheet).getByRole('button', { name: /^Players/ })).toHaveTextContent('Leo, Sam');
+    expect(within(sheet).getByRole('button', { name: /^Who played/ })).toHaveTextContent('Leo,Sam');
     fireEvent.click(within(sheet).getByRole('button', { name: 'Close Edit play' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });

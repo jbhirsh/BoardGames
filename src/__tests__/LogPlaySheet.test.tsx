@@ -56,8 +56,8 @@ function done() {
 }
 
 function name(players: string[]) {
-  fireEvent.click(row('Players'));
-  const boxes = () => within(sheet('Players')).getAllByRole('textbox');
+  fireEvent.click(row('Who played'));
+  const boxes = () => within(sheet('Who played')).getAllByRole('textbox');
   players.forEach((n, i) => {
     if (i >= boxes().length) fireEvent.click(screen.getByRole('button', { name: 'Add player' }));
     fireEvent.change(boxes()[i], { target: { value: n } });
@@ -66,8 +66,8 @@ function name(players: string[]) {
 }
 
 function crown(...winners: string[]) {
-  fireEvent.click(row('Winner'));
-  for (const w of winners) fireEvent.click(within(sheet('Winner')).getByRole('checkbox', { name: w }));
+  fireEvent.click(row('Who played'));
+  for (const w of winners) fireEvent.click(within(sheet('Who played')).getByRole('checkbox', { name: w }));
   done();
 }
 
@@ -86,7 +86,7 @@ describe('a new play', () => {
     const save = screen.getByRole('button', { name: 'Save' });
     expect(save).toBeDisabled();
     expect(screen.getByRole('status')).toHaveTextContent('Add who played to save the play');
-    expect(row('Players')).toHaveTextContent('None yet');
+    expect(row('Who played')).toHaveTextContent('None yet');
     name(['Jess', 'Sam']);
     expect(save).toBeDisabled();
     expect(screen.getByRole('status')).toHaveTextContent('Pick who won to save the play');
@@ -99,9 +99,8 @@ describe('a new play', () => {
     renderSheet();
     name(['  Jess ', '', 'Sam', 'Leo']);
     crown('Sam', 'Leo');
-    expect(row('Players')).toHaveTextContent(/^PlayersSam, Leo, Jess$/);
-    expect(row('Winner')).toHaveTextContent(/^WinnerSam,Leo$/);
-    expect(row('Winner').querySelectorAll('svg.text-crown')).toHaveLength(2);
+    expect(row('Who played')).toHaveTextContent(/^Who playedSam,Leo,Jess$/);
+    expect(row('Who played').querySelectorAll('svg.text-crown')).toHaveLength(2);
     expect(screen.queryByRole('button', { name: /^Scores/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(log.log).toHaveBeenCalledTimes(1);
@@ -154,6 +153,13 @@ describe('a new play', () => {
     expect(within(sheet('Log a play of Azul')).getByText('Azul')).toBeInTheDocument();
   });
 
+  it('centers a small piece of art beside the name', () => {
+    renderSheet();
+    const row = within(sheet('Log a play of Azul')).getByText('Azul').parentElement!;
+    expect(row).toHaveClass('justify-center');
+    expect(row.querySelector('img')!.parentElement).toHaveClass('size-16');
+  });
+
   it('opens the phone’s own date picker on a tap', () => {
     renderSheet();
     const date = screen.getByLabelText<HTMLInputElement>(/^Date/);
@@ -163,16 +169,19 @@ describe('a new play', () => {
     expect(showPicker).toHaveBeenCalledTimes(1);
   });
 
-  it('asks for players before a winner', () => {
+  it('offers the winners once there are names', () => {
     renderSheet();
-    fireEvent.click(row('Winner'));
-    expect(within(sheet('Winner')).getByText('Add who played first')).toBeInTheDocument();
+    fireEvent.click(row('Who played'));
+    expect(within(sheet('Who played')).queryByRole('group', { name: 'Who won' })).toBeNull();
+    fireEvent.change(within(sheet('Who played')).getAllByRole('textbox')[0], { target: { value: 'Jess' } });
+    expect(within(sheet('Who played')).getByRole('group', { name: 'Who won' })).toBeInTheDocument();
+    expect(within(sheet('Who played')).getByRole('checkbox', { name: 'Jess' })).toBeInTheDocument();
   });
 
   it('takes the player tapped away', () => {
     renderSheet(PLAY);
-    fireEvent.click(row('Players'));
-    const players = sheet('Players');
+    fireEvent.click(row('Who played'));
+    const players = sheet('Who played');
     expect(
       within(players)
         .getAllByRole('textbox')
@@ -188,8 +197,8 @@ describe('a new play', () => {
 
   it('takes a player away, never the last, and adds up to 20', () => {
     renderSheet();
-    fireEvent.click(row('Players'));
-    const players = sheet('Players');
+    fireEvent.click(row('Who played'));
+    const players = sheet('Who played');
     expect(within(players).getAllByRole('textbox')).toHaveLength(2);
     fireEvent.click(within(players).getByRole('button', { name: 'Remove Player 2' }));
     expect(within(players).getAllByRole('textbox')).toHaveLength(1);
@@ -217,8 +226,8 @@ describe('a play from the log', () => {
     renderSheet(PLAY);
     expect(sheet('Edit a play of Azul')).toBeInTheDocument();
     expect(screen.getByLabelText(/^Date/).closest('label')).toHaveTextContent(/Dec 14/);
-    expect(row('Players')).toHaveTextContent('Maya, Jess, Sam');
-    expect(row('Winner')).toHaveTextContent('Maya');
+    expect(row('Who played')).toHaveTextContent('Maya,Jess,Sam');
+    expect(row('Who played').querySelectorAll('svg.text-crown')).toHaveLength(1);
     expect(row('Scores')).toHaveTextContent('Maya 99 · Jess 97 · Sam 65');
   });
 
@@ -248,12 +257,12 @@ describe('a play from the log', () => {
 
   it('takes a winner’s tick off again', () => {
     renderSheet(PLAY);
-    fireEvent.click(row('Winner'));
-    const maya = within(sheet('Winner')).getByRole('checkbox', { name: 'Maya' });
+    fireEvent.click(row('Who played'));
+    const maya = within(sheet('Who played')).getByRole('checkbox', { name: 'Maya' });
     expect(maya).toBeChecked();
     expect(maya.closest('label')!.querySelector('svg')).not.toBeNull();
     expect(
-      within(sheet('Winner')).getByRole('checkbox', { name: 'Jess' }).closest('label')!.querySelector('svg'),
+      within(sheet('Who played')).getByRole('checkbox', { name: 'Jess' }).closest('label')!.querySelector('svg'),
     ).toBeNull();
     fireEvent.click(maya);
     expect(maya).not.toBeChecked();
@@ -268,8 +277,8 @@ describe('a play from the log', () => {
     ['Bartholomew Fitzgerald  Smythe', 'Bartholomew Fitzgerald'],
   ])('cuts a pasted name, %j, to the longest the log takes', (typed, saved) => {
     renderSheet(PLAY);
-    fireEvent.click(row('Players'));
-    const box = within(sheet('Players')).getAllByRole('textbox')[0] as HTMLInputElement;
+    fireEvent.click(row('Who played'));
+    const box = within(sheet('Who played')).getAllByRole('textbox')[0] as HTMLInputElement;
     // A paste can be longer than the box's maxLength allows a typist.
     box.removeAttribute('maxLength');
     fireEvent.change(box, { target: { value: typed } });
@@ -307,7 +316,7 @@ describe('a play from the log', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['Players', 'Winner', 'Scores'])('keeps every name out of an aria-label with %s open (#354)', (open) => {
+  it.each(['Who played', 'Scores'])('keeps every name out of an aria-label with %s open (#354)', (open) => {
     const { baseElement } = renderSheet(PLAY);
     fireEvent.click(row(open));
     const labels = [...baseElement.querySelectorAll('[aria-label]')].map((e) => e.getAttribute('aria-label'));
