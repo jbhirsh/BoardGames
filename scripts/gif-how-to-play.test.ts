@@ -86,6 +86,6 @@ describe('the how-to-play scenario', () => {
       `${card} > button 4`,
       'button Ask AI',
     ]);
-    expect(log.at(-1)).toEqual(['waitFor', 'placeholder Ask AI about the rules']);
+    expect(log.at(-1)).toEqual(['waitFor', 'placeholder Ask a question']);
   });
 });

@@ -40,7 +40,7 @@ export default {
     await gif.click(page, players.getByRole('button', { name: '4', exact: true }));
     await page.waitForTimeout(1500);
     await gif.click(page, page.getByRole('button', { name: 'Ask AI', exact: true }));
-    await page.getByPlaceholder('Ask AI about the rules').waitFor();
+    await page.getByPlaceholder('Ask a question').waitFor();
     await page.waitForTimeout(1500);
   },
 } satisfies Scenario;

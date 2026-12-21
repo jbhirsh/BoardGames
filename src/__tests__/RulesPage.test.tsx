@@ -295,11 +295,11 @@ describe('RulesPage', () => {
       expect(screen.getByRole('heading', { level: 1, name: 'Catan' })).toBeInTheDocument();
     });
 
-    it('tightens the header while the setup card is open, and loosens it when closed', () => {
+    it('keeps the header 16px above the card or the rulebook, open or closed', () => {
       renderAt('/rules/catan', false);
       expect(screen.getByRole('banner')).toHaveClass('mb-4');
       fireEvent.click(screen.getByRole('button', { name: 'Close Rule Helper' }));
-      expect(screen.getByRole('banner')).toHaveClass('mb-8');
+      expect(screen.getByRole('banner')).toHaveClass('mb-4');
     });
 
     it('pages to an add-on with no rulebook, whose page says so, and back', async () => {
@@ -611,7 +611,7 @@ describe('RulesPage', () => {
       try {
         renderAt('/rules/catan/cities-and-knights');
         fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
-        fireEvent.change(screen.getByPlaceholderText('Ask AI about the rules'), { target: { value: 'Barbarians?' } });
+        fireEvent.change(screen.getByPlaceholderText('Ask a question'), { target: { value: 'Barbarians?' } });
         fireEvent.click(screen.getByRole('button', { name: 'Send' }));
         await screen.findByText(/something went wrong/);
         expect(body(fetchMock)).toMatchObject({ slug: 'catan', parts: ['cities-and-knights'] });
@@ -627,7 +627,7 @@ describe('RulesPage', () => {
         renderAt('/rules/hogwarts-battle/monster-box-3');
         fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
         expect(screen.getByText('Reading Monster Box 3, plus Game 1–7 and Monster Box 1–2…')).toBeInTheDocument();
-        fireEvent.change(screen.getByPlaceholderText('Ask AI about the rules'), { target: { value: 'Patronus?' } });
+        fireEvent.change(screen.getByPlaceholderText('Ask a question'), { target: { value: 'Patronus?' } });
         fireEvent.click(screen.getByRole('button', { name: 'Send' }));
         await screen.findByText(/something went wrong/);
         expect(body(fetchMock).parts).toEqual([
@@ -672,7 +672,7 @@ describe('RulesPage', () => {
           '/rules/:slug/:part?',
         );
         fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
-        fireEvent.change(screen.getByPlaceholderText('Ask AI about the rules'), { target: { value: 'Knights?' } });
+        fireEvent.change(screen.getByPlaceholderText('Ask a question'), { target: { value: 'Knights?' } });
         fireEvent.click(screen.getByRole('button', { name: 'Send' }));
         fireEvent.click(await screen.findByRole('link', { name: /Open Cities & Knights/ }));
         expect(router.state.historyAction).toBe('REPLACE');
@@ -705,7 +705,7 @@ describe('RulesPage', () => {
       try {
         renderAt('/rules/catan/cities-and-knights');
         fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
-        fireEvent.change(screen.getByPlaceholderText('Ask AI about the rules'), { target: { value: 'Robber?' } });
+        fireEvent.change(screen.getByPlaceholderText('Ask a question'), { target: { value: 'Robber?' } });
         fireEvent.click(screen.getByRole('button', { name: 'Send' }));
         expect(await screen.findByRole('link', { name: 'Base game p. 11' })).toHaveAttribute(
           'href',
@@ -856,7 +856,7 @@ describe("RulesPage's reader", () => {
     };
     /** The chat's live region by its box, where it says why it can't answer. */
     const chatSays = () =>
-      screen.getByPlaceholderText('Ask AI about the rules').closest('form')!.previousElementSibling as HTMLElement;
+      screen.getByPlaceholderText('Ask a question').closest('form')!.previousElementSibling as HTMLElement;
     const tab = (name: RegExp) =>
       within(screen.getByRole('navigation', { name: 'Rulebooks' })).getByRole('link', { name });
 
@@ -1131,7 +1131,7 @@ describe("RulesPage's reader", () => {
     });
   const ask = () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
-    fireEvent.change(screen.getByPlaceholderText('Ask AI about the rules'), { target: { value: 'Robber?' } });
+    fireEvent.change(screen.getByPlaceholderText('Ask a question'), { target: { value: 'Robber?' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
   };
 
@@ -1966,7 +1966,7 @@ describe("RulesPage's pieces", () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
     await act(async () => {});
     const says = () =>
-      screen.getByPlaceholderText('Ask AI about the rules').closest('form')!.previousElementSibling as HTMLElement;
+      screen.getByPlaceholderText('Ask a question').closest('form')!.previousElementSibling as HTMLElement;
     // Both change in one step: this tab's rulebook is asked after, and the browser goes offline.
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     act(() => {

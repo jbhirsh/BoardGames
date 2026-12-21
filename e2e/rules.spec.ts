@@ -42,7 +42,7 @@ test('a rules page shows the rulebook and the assistant answers a question', asy
   await expect(page.getByText(`Hi! Ask me anything about the rules for ${GAME}.`)).toBeVisible();
 
   const question = 'Does everyone answer each question?';
-  await page.getByPlaceholder('Ask AI about the rules').fill(question);
+  await page.getByPlaceholder('Ask a question').fill(question);
   const sent = nextOperation(page, 'AskRules');
   await page.getByRole('button', { name: 'Send' }).click();
 
@@ -52,7 +52,7 @@ test('a rules page shows the rulebook and the assistant answers a question', asy
   await expect(page.getByText('Yes. Every player answers each question, then you vote.')).toBeVisible();
   await expect(page.getByText('Every player', { exact: true })).toHaveRole('strong');
   await expect(page.getByText(CHAT_ANSWER)).toHaveCount(0);
-  await expect(page.getByPlaceholder('Ask AI about the rules')).toHaveValue('');
+  await expect(page.getByPlaceholder('Ask a question')).toHaveValue('');
 });
 
 test('a rules page opened before the games query answers waits behind its grey header, then opens the book', async ({
@@ -97,7 +97,7 @@ test('a rate-limited question comes back to the box and Retry asks it again', as
   await page.goto(`/rules/${SLUG}`);
   await page.getByRole('button', { name: 'Ask AI' }).click();
 
-  const box = page.getByPlaceholder('Ask AI about the rules');
+  const box = page.getByPlaceholder('Ask a question');
   const question = 'Does everyone answer each question?';
   await box.fill(question);
   await page.getByRole('button', { name: 'Send' }).click();
@@ -117,7 +117,7 @@ test('the daily cap says the assistant is resting for today, by the box, not to 
   );
   await page.goto(`/rules/${SLUG}`);
   await page.getByRole('button', { name: 'Ask AI' }).click();
-  await page.getByPlaceholder('Ask AI about the rules').fill('Does everyone answer each question?');
+  await page.getByPlaceholder('Ask a question').fill('Does everyone answer each question?');
   await page.getByRole('button', { name: 'Send' }).click();
 
   // Said by the chat's live region by the box, its notice no live region of its own.
@@ -126,7 +126,7 @@ test('the daily cap says the assistant is resting for today, by the box, not to 
   ).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Retry' })).toHaveCount(0);
-  await expect(page.getByPlaceholder('Ask AI about the rules')).toHaveValue('Does everyone answer each question?');
+  await expect(page.getByPlaceholder('Ask a question')).toHaveValue('Does everyone answer each question?');
 });
 
 test('under a players filter, Rules opens the rulebook the game fits through', async ({ page }) => {
@@ -141,7 +141,7 @@ test('an answer that names another rulebook links to its tab', async ({ page }) 
   await saveTable(page, 'catan', 4);
   await page.goto('/rules/catan');
   await page.getByRole('button', { name: 'Ask AI' }).click();
-  await page.getByPlaceholder('Ask AI about the rules').fill('How do we play with five?');
+  await page.getByPlaceholder('Ask a question').fill('How do we play with five?');
   await page.getByRole('button', { name: 'Send' }).click();
 
   await page.getByRole('link', { name: 'Open 5–6 Player Extension' }).click();
@@ -229,7 +229,7 @@ test("an answer's page citations open their rulebook at that page", async ({ pag
   await saveTable(page, 'ticket-to-ride', 4, 'europe');
   await page.goto('/rules/ticket-to-ride/europe');
   await page.getByRole('button', { name: 'Ask AI' }).click();
-  await page.getByPlaceholder('Ask AI about the rules').fill('How many stations can I build?');
+  await page.getByPlaceholder('Ask a question').fill('How many stations can I build?');
   await page.getByRole('button', { name: 'Send' }).click();
 
   // Each named page opens its own rulebook there, shown by its tab label.
@@ -262,7 +262,7 @@ test("on a phone a citation of another tab's rulebook opens that tab at the page
   await saveTable(page, 'catan', 4, 'cities-and-knights');
   await page.goto('/rules/catan/cities-and-knights');
   await page.getByRole('button', { name: 'Ask AI' }).click();
-  await page.getByPlaceholder('Ask AI about the rules').fill('What happens on a 7?');
+  await page.getByPlaceholder('Ask a question').fill('What happens on a 7?');
   await page.getByRole('button', { name: 'Send' }).click();
 
   // On Cities & Knights the assistant reads Catan too, so it cites it.
@@ -299,7 +299,7 @@ test('on a phone a jump lands on its page in a rulebook of mixed page sizes', as
     page.getByRole('region', { name: 'Cranium rules' }).getByRole('button', { name: 'Search the rulebook' }),
   ).toBeEnabled();
   await page.getByRole('button', { name: 'Ask AI' }).click();
-  await page.getByPlaceholder('Ask AI about the rules').fill('How do we move?');
+  await page.getByPlaceholder('Ask a question').fill('How do we move?');
   await page.getByRole('button', { name: 'Send' }).click();
   await page.getByRole('link', { name: 'p. 7, Cranium rulebook', exact: true }).click();
 
@@ -330,7 +330,7 @@ test('on a desktop a citation opens its page in place and marks the passage it p
   await saveTable(page, 'catan', 4);
   await page.goto('/rules/catan');
   await page.getByRole('button', { name: 'Ask AI' }).click();
-  await page.getByPlaceholder('Ask AI about the rules').fill('What happens on a 7?');
+  await page.getByPlaceholder('Ask a question').fill('What happens on a 7?');
   await page.getByRole('button', { name: 'Send' }).click();
   await page.getByRole('link', { name: 'p. 5, Base game', exact: true }).click();
 
@@ -369,7 +369,7 @@ test("on a phone a citation marks the passage it points to, on another tab's rul
   await saveTable(page, 'catan', 4, 'cities-and-knights');
   await page.goto('/rules/catan/cities-and-knights');
   await page.getByRole('button', { name: 'Ask AI' }).click();
-  await page.getByPlaceholder('Ask AI about the rules').fill('What happens on a 7?');
+  await page.getByPlaceholder('Ask a question').fill('What happens on a 7?');
   await page.getByRole('button', { name: 'Send' }).click();
   await page.getByRole('link', { name: 'Base game p. 5', exact: true }).click();
 
@@ -387,7 +387,7 @@ test('the cited mark covers the words it marks on the page image', async ({ page
   await saveTable(page, 'catan', 4);
   await page.goto('/rules/catan');
   await page.getByRole('button', { name: 'Ask AI' }).click();
-  await page.getByPlaceholder('Ask AI about the rules').fill('What happens on a 7?');
+  await page.getByPlaceholder('Ask a question').fill('What happens on a 7?');
   await page.getByRole('button', { name: 'Send' }).click();
   await page.getByRole('link', { name: 'p. 5, Base game', exact: true }).click();
   const cited = page.getByRole('region', { name: 'Catan rules' }).getByRole('group', { name: /^Page 5 of \d+$/ });

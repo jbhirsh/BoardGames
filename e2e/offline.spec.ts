@@ -517,7 +517,7 @@ test('offline on a rules page, the chat says the assistant needs a connection an
   await goOffline(context);
   const reason = "You're offline — the assistant needs a connection. The rulebook below still works.";
   await expect(page.getByText(reason)).toBeVisible();
-  await page.getByPlaceholder('Ask AI about the rules').fill('Can I build on the coast?');
+  await page.getByPlaceholder('Ask a question').fill('Can I build on the coast?');
   await expect(send).toBeDisabled();
   await expect(send).toHaveAccessibleDescription(reason);
   await expect(starter).toBeDisabled();

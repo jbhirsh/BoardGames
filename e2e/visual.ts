@@ -1602,7 +1602,7 @@ group('MORE', [
     open: async (page) => {
       await page.goto('/rules/catan');
       await page.getByRole('button', { name: 'Ask AI' }).click();
-      await page.getByPlaceholder('Ask AI about the rules').fill('What happens when a 7 is rolled?');
+      await page.getByPlaceholder('Ask a question').fill('What happens when a 7 is rolled?');
       await page.getByRole('button', { name: 'Send' }).click();
       await expect(page.getByText(CHAT_ANSWER.replace(/\*\*/g, ''))).toBeVisible();
       await firstPageDrawn(page);
@@ -2042,7 +2042,7 @@ group('CARDS', [
     open: async (page) => {
       await helperOpen(page, ['setup', SETUP], ['howto', HOWTO]);
       await page.getByRole('button', { name: 'Ask AI', exact: true }).click();
-      await expect(page.getByPlaceholder('Ask AI about the rules')).toBeVisible();
+      await expect(page.getByPlaceholder('Ask a question')).toBeVisible();
     },
   },
 ]);

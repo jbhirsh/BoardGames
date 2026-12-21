@@ -630,7 +630,7 @@ function RulesPageFor() {
         title={deckGame ? deckGame.name : aloneBook ? book.name : game.name}
         desc={book.short}
         art={deckGame ? { name: deckGame.name, img: pageArt(game, deckGame) } : game}
-        tight={hasHelper && helperOpen}
+        tight={hasHelper}
         pills={
           <FactPills
             players={facts.players}
