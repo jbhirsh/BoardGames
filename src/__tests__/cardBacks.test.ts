@@ -47,8 +47,8 @@ const ANSWER = {
   },
   scoring: {
     rules: [
-      { text: 'Earn rewards.', counts: null, end: false, sources: [at(2, Q_COINS)] },
-      { text: 'Stop playing.', counts: null, end: true, sources: [at(2, Q_END)] },
+      { text: 'Earn rewards.', counts: null, outcome: null, sources: [at(2, Q_COINS)] },
+      { text: 'Stop playing.', counts: null, outcome: 'win', sources: [at(2, Q_END)] },
     ],
   },
   howto: { lines: [{ section: 'goal', text: 'Be quickest.', counts: null, level: null, sources: [at(2, Q_END)] }] },
@@ -363,8 +363,8 @@ describe('a line citing several quotes', () => {
     text: JSON.stringify({
       scoring: {
         rules: [
-          { text: 'Gather wooden pieces.', counts: null, end: false, sources: [at(2, Q_COINS), at(1, Q_HIDDEN)] },
-          { text: 'Stop playing.', counts: null, end: true, sources: [at(2, Q_END)] },
+          { text: 'Gather wooden pieces.', counts: null, outcome: null, sources: [at(2, Q_COINS), at(1, Q_HIDDEN)] },
+          { text: 'Stop playing.', counts: null, outcome: 'win', sources: [at(2, Q_END)] },
         ],
       },
     }),

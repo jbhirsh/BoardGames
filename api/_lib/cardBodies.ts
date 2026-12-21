@@ -49,6 +49,8 @@ export interface RuleCard extends Cited {
   text: string;
   counts: number[] | null;
   end: boolean;
+  /** Set when a draft says how the line ends the game; the Game end build (#624) replaces `end` with it. */
+  outcome?: 'win' | 'lose' | null;
 }
 
 export interface ScoringCardBody {

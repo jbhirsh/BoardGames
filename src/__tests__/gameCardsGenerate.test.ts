@@ -66,7 +66,7 @@ const SCORING = {
     {
       text: 'The game ends at **30** points.',
       counts: null,
-      end: true,
+      outcome: 'win',
       sources: [{ book: 1, page: 4, quote: END_QUOTE }],
     },
   ],
@@ -169,7 +169,8 @@ describe('generateGameCards', () => {
         },
       ],
     };
-    const scoring = { rules: [{ id: 'r1', ...SCORING.rules[0] }] };
+    const { text, counts, outcome, sources } = SCORING.rules[0];
+    const scoring = { rules: [{ id: 'r1', text, counts, end: true, outcome, sources }] };
     const none = { type: 'none', why: 'It has no points to add up.', sources: [] };
     const howto = {
       lines: HOWTO.lines.slice(0, 1).map(({ section, ...rest }) => ({ id: 'h1', section, phase: null, ...rest })),
