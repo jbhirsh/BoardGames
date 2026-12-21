@@ -492,6 +492,22 @@ describe('generateGameCards for a part', () => {
     expect(draftCards).not.toHaveBeenCalled();
   });
 
+  it('gives a draft the 270 s of three requests in a row before it answers that it took too long', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      await start(vi.fn<Ask>(() => new Promise<DraftReply>(() => {})));
+      let res: Awaited<ReturnType<typeof asOwner>> | undefined;
+      const run = asOwner({ id: 'azul' }).then((r) => (res = r));
+      await vi.advanceTimersByTimeAsync(269_000);
+      expect(res).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(2_000);
+      await run;
+      expect(res?.errors[0]?.message).toBe('That took too long. Please try again.');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('refuses a part the game does not have', async () => {
     await start();
     expect(codeOf(await part({ id: 'azul', part: 'nope' }))).toBe('INVALID_CARD');

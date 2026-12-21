@@ -47,10 +47,13 @@ const typeDefs = readFileSync(join(process.cwd(), 'api/_schema.graphql'), 'utf8'
 const VOTES = ['votes api error:', 10_000] as const;
 const SUGGESTIONS = ['suggestions api error:', 15_000] as const;
 const AUTH = ['auth api error:', 15_000] as const;
-// A draft waits up to WRITE_UP_TIMEOUT_MS (40 s) for Claude, within the
-// function's 60 s (vercel.json); the rest is the database's.
+// A write-up draft waits up to WRITE_UP_TIMEOUT_MS (40 s) for Claude, within
+// the 50 s below; the rest is the database's.
 const POLLS = ['polls api error:', 15_000] as const;
 const WRITE_UP = ['write-up api error:', 50_000] as const;
+// A card draft is up to three Claude requests in a row (cardDraft.ts's CARD_TIMEOUT_MS), within the
+// function's 300 s (vercel.json).
+const GAME_CARDS = ['game-cards api error:', 270_000] as const;
 const AWARDS = ['awards api error:', 50_000] as const;
 // Two or three requests to GitHub, each ending within 8 s.
 const FILL_IN = ['fill-in api error:', 25_000] as const;
@@ -300,7 +303,7 @@ const Mutation = {
     args: { id: string; kinds?: string[] | null; part?: string | null },
     ctx: ApiContext,
   ) =>
-    guarded(...WRITE_UP, async () => {
+    guarded(...GAME_CARDS, async () => {
       await requireAdmin(ctx);
       return generateGameCards(ctx.deps.writeUp, args.id, args.kinds, args.part);
     }),
