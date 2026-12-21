@@ -96,7 +96,7 @@ function Players({ play }: { play: ShownPlay }) {
  * month, each with its game, its players' totals (the winners first,
  * crowned) and its day, and a tap opens it to edit or delete
  * (LogPlaySheet). Log a play asks which game, then opens the sheet. A
- * game's pop-up opens it on that game's plays (`?game=`), with a chip that
+ * game's Log a play sheet opens it on that game's plays (`?game=`), with a chip that
  * clears to every game's. What this phone hasn't sent yet shows as if it
  * had (utils/playLog.ts), and the list is asked for again each time the
  * queue moves, so a play shows once the server has it.

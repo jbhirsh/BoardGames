@@ -48,7 +48,7 @@ import { opensFirstPlayer, opensRulesPage, opensScorePad, opensTimer } from './u
 //                        (components/EmailedDecisionPage.tsx)
 //   /wish/:id            a wishlist game's own page (components/WishPage.tsx)
 //   /plays               the owner's play log (components/PlaysPage.tsx), which
-//                        a game's pop-up opens; the not-found page for anyone else
+//                        a game's Log a play sheet links to; the not-found page for anyone else
 //   /poll/:id            a game night poll (components/PollPage.tsx): its id is
 //                        the link, so it is no-referrer, noindex and scrubbed
 //                        from analytics and Sentry (see vercel.json, routes.ts)
