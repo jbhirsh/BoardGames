@@ -71,8 +71,8 @@ export const GAME_SOURCES = ['curated', 'friend', 'owner'] as const;
 /**
  * Every game, one row each (#290): today the wishlist's, the hand-written
  * entries and the approved suggestions alike. `id` is the entry's id as the
- * site and the votes know it: a slug for a hand-written entry, `sug-…` for
- * a suggestion. `players` and `dur` are the words a card shows ("2–4",
+ * site and the votes know it: a slug (a hand-written entry's, or a name's readable one), `sug-…` for an older
+ * suggestion. `players` and `dur` are the words a card shows ("2–4",
  * "30–45 min"), none where they aren't known; `minPlayers`, `maxPlayers`
  * and `minutes` are what the filters read (1, 99 and 0 when unknown, which
  * every filter lets through). Its weight, summary and awards are BoardGameGeek's,
@@ -428,7 +428,7 @@ export const SUGGESTION_SOURCES = ['friend', 'owner'] as const;
 /**
  * Every suggestion, kept after it's decided so an old emailed link can
  * still say what became of it. `gameId` is the game an approval put on the
- * wishlist: its own `sug-…` row, or the game it duplicates; none before an
+ * wishlist: a row with a readable id from its name (`spirit-island`; older ones kept a `sug-…` id), or the game it duplicates; none before an
  * approval, and none again once Remove has deleted that game. What the game
  * is like (players, time, description, art) lives on that row alone. The
  * emailed links' token isn't kept: from #290's part 2b, the owner's session
