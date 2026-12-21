@@ -1,4 +1,4 @@
-import { test, expect, openSetup } from './fixtures';
+import { test, expect, openSetup, openGameEnd } from './fixtures';
 
 // The pads past 7 Wonders (score.spec.ts has those), on a phone, as they're
 // played at the table.
@@ -9,6 +9,7 @@ test("a deck's Hearts is scored hand by hand from its rules page, to the end", a
   // Hearts asks how many are playing first: tapping a count keeps it.
   const count = page.getByRole('dialog', { name: 'How many are playing?' });
   await count.getByRole('button', { name: '4', exact: true }).click();
+  await openGameEnd(page);
   await page.getByRole('link', { name: 'Score', exact: true }).click();
   await expect(page).toHaveURL(/\/score\/card-deck\/hearts$/);
   await expect(page.getByText('Hearts', { exact: true })).toBeVisible();
@@ -50,6 +51,7 @@ test("Uno's Score Calculator opens its pad, and the first to 500 wins", async ({
   // waits for the list to land on Uno, so a tap never meets a list still changing under it.
   await expect(page.getByRole('button', { name: /^More about / })).toHaveCount(1);
   await page.getByRole('link', { name: 'Play Uno' }).click();
+  await openGameEnd(page);
   await page.getByRole('link', { name: 'Score', exact: true }).click();
   await expect(page).toHaveURL(/\/score\/uno$/);
   await page.getByRole('button', { name: 'Start' }).click();

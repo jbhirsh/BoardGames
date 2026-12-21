@@ -17,6 +17,8 @@ export interface SetupCardState {
   setExperienced: (experienced: boolean) => void;
   lines: readonly SetupLine[];
   ticked: ReadonlySet<string>;
+  /** Every line of the count in view is ticked. */
+  done: boolean;
   /** A count tapped on the picker: the card's alone, never the filter's. */
   choose: (players: number) => void;
   /** A line ticked or unticked. */
@@ -82,6 +84,7 @@ export function useSetupCard(slug: string, filterPlayers: number, stored?: Setup
     setExperienced: setLevel,
     lines,
     ticked,
+    done: lines.length > 0 && lines.every((l) => ticked.has(l.id)),
     choose: (n) => {
       setChosen(n);
       setLastUsed(n);

@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
-import { AiRulesIcon } from './Icons';
+import { AiRulesIcon, CheckIcon } from './Icons';
 import TutorialButton from './TutorialButton';
 import Segmented from './Segmented';
 import { headerButtonClass, headerButtonLiveClass } from './sharedClasses';
 
 export type HelperTab = 'howto' | 'setup' | 'end';
 
-const TITLES: Record<HelperTab, string> = { howto: 'How to play', setup: 'Setup', end: 'Game end' };
+const TITLES: Record<HelperTab, string> = { setup: 'Setup', howto: 'How to play', end: 'Game end' };
 
 /** The header's one button: it opens and closes the Rule Helper card. */
 export function RuleHelperToggle({ open, onClick }: { open: boolean; onClick: () => void }) {
@@ -33,6 +33,7 @@ export default function RuleHelper({
   tab,
   onTab,
   tutorial,
+  setupDone,
 }: {
   /** The tabs the game has, each with its content. */
   tabs: Partial<Record<HelperTab, ReactNode>>;
@@ -40,6 +41,8 @@ export default function RuleHelper({
   onTab: (tab: HelperTab) => void;
   /** The game's tutorial video when it has no How to play tab to hold it: a button under the tabs. */
   tutorial?: string;
+  /** Every Setup step is ticked: a green check on the Setup tab. */
+  setupDone?: boolean;
 }) {
   const keys = (Object.keys(TITLES) as HelperTab[]).filter((k) => Boolean(tabs[k]));
   return (
@@ -54,7 +57,24 @@ export default function RuleHelper({
             label="Rule Helper"
             value={tab}
             onChange={onTab}
-            items={keys.map((k) => ({ key: k, label: TITLES[k], focusTarget: k === 'setup' ? 'setup' : undefined }))}
+            items={keys.map((k) => ({
+              key: k,
+              label:
+                k === 'setup' && setupDone ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      aria-hidden="true"
+                      className="grid size-4 place-items-center rounded-full bg-ok-tint/20 text-ok-fg [&_svg]:size-2.5 [&_svg]:fill-none [&_svg]:stroke-current [&_svg]:stroke-2"
+                    >
+                      <CheckIcon />
+                    </span>
+                    {TITLES[k]}
+                  </span>
+                ) : (
+                  TITLES[k]
+                ),
+              focusTarget: k === 'setup' ? 'setup' : undefined,
+            }))}
           />
         </div>
       </div>

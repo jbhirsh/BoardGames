@@ -267,10 +267,15 @@ describe('the setup card on the rules page', () => {
     expect(boxes().filter((b) => b.getAttribute('aria-checked') === 'true')).toHaveLength(0);
   });
 
-  it('keeps the card open when the last line is ticked, and unticking starts again', () => {
+  it('folds the steps into a Setup done card when the last line is ticked, and unticking starts again', () => {
     renderRules('/rules/bananagrams?p=4');
     fireEvent.click(setupButton());
+    expect(screen.queryByRole('group', { name: 'Setup done' })).toBeNull();
     for (const box of boxes()) fireEvent.click(box);
+    const done = screen.getByRole('group', { name: 'Setup done' });
+    expect(done).toHaveTextContent(/All \d+ steps ticked/);
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+    fireEvent.click(within(done).getByRole('button', { name: 'Show steps' }));
     expect(boxes().every((b) => b.getAttribute('aria-checked') === 'true')).toBe(true);
     for (const box of boxes()) fireEvent.click(box);
     expect(boxes().filter((b) => b.getAttribute('aria-checked') === 'true')).toHaveLength(0);
@@ -301,6 +306,7 @@ describe('the setup card on the rules page', () => {
     );
     renderRules('/rules/love-letter?p=3');
     fireEvent.click(setupButton());
+    fireEvent.click(screen.getByRole('button', { name: 'Show steps' }));
     expect(boxes().every((b) => b.getAttribute('aria-checked') === 'true')).toBe(true);
     // Two players has one more line and its own token count, so it isn't done: only the lines that don't change stay ticked.
     cleanupAndRender('/rules/love-letter?p=2');
