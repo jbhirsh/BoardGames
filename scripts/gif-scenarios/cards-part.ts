@@ -6,7 +6,7 @@
 // The page is signed in as the owner, and the API's answers are the e2e stubs' (e2e/cards.ts), with nothing paid.
 // It needs this change's part-aware sheet and arrow, so main's recording ("before") fails and PR GIFs leaves it out.
 import { SCOREBOARD, allParts } from '../../e2e/cards.ts';
-import { asOwner } from '../gif-shots.ts';
+import { IDLE_SHEET, asOwner } from '../gif-shots.ts';
 import type { Scenario } from '../gif-types.ts';
 
 export default {
@@ -17,8 +17,7 @@ export default {
   setup: async (page) => {
     let stored: ReturnType<typeof allParts> = [];
     await asOwner(page, {
-      WriteUpDraft: () => ({ writeUpDraft: null }),
-      FillInRun: () => ({ fillInRun: { available: true, state: 'NONE', url: null, jobs: [] } }),
+      ...IDLE_SHEET,
       GameCards: () => ({ gameCards: stored }),
       GenerateGameCards: () => {
         stored = allParts(SCOREBOARD, 'draft');

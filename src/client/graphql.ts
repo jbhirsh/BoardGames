@@ -285,12 +285,22 @@ export async function request<TResult, TVariables>(
       body: body(document, variables),
       ...(signal ? { signal } : {}),
     });
-    const json: unknown = await response.json().catch(() => undefined);
-    return settle(readAnswer<TResult>(json), response, document.toString());
+    return await readResponse<TResult>(response, document);
   } catch (thrown) {
-    reportThrown(document.toString(), thrown);
-    return { ok: false, error: GENERIC_ERROR };
+    return failed(document, thrown);
   }
+}
+
+/** Reads a response's JSON body into a Result. */
+async function readResponse<TResult>(response: Response, document: { toString(): string }): Promise<Result<TResult>> {
+  const json: unknown = await response.json().catch(() => undefined);
+  return settle(readAnswer<TResult>(json), response, document.toString());
+}
+
+/** The Result of a request that threw: reported, with the generic error. */
+function failed(document: { toString(): string }, thrown: unknown): { ok: false; error: typeof GENERIC_ERROR } {
+  reportThrown(document.toString(), thrown);
+  return { ok: false, error: GENERIC_ERROR };
 }
 
 /**
@@ -326,10 +336,8 @@ export async function query<TResult, TVariables>(
     });
     // The service worker's saved answer, in place of the network's (#360).
     if (response.headers.get('X-From-Cache')) reporter?.tagVisit('games_from_cache', 'true');
-    const json: unknown = await response.json().catch(() => undefined);
-    return settle(readAnswer<TResult>(json), response, document.toString());
+    return await readResponse<TResult>(response, document);
   } catch (thrown) {
-    reportThrown(document.toString(), thrown);
-    return { ok: false, error: GENERIC_ERROR };
+    return failed(document, thrown);
   }
 }
