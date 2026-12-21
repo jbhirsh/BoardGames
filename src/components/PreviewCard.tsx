@@ -102,7 +102,7 @@ export default function PreviewCard({
             )}
           </p>
         ) : (
-          details.desc && <p className="line-clamp-4 text-[14px] leading-[1.45] text-text">{details.desc}</p>
+          details.desc && <p className="text-[14px] leading-[1.45] text-text">{details.desc}</p>
         )}
         {details.kw.length > 0 && (
           <ul className="mt-1 flex flex-wrap gap-2" aria-label="Keywords">
