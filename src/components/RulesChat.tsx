@@ -9,9 +9,10 @@ import { citingClause } from '../utils/citeMatch';
 import { useOnline } from '../hooks/useOnline';
 import { errorCode, openStream, readEvents } from '../client/graphql';
 import { AskRulesDocument, type AskRulesSubscription } from '../gql/graphql';
-import { fieldClass, fieldRowClass, panelClass, sendClass } from './chatClasses';
-import { headerButtonClass, headerButtonLiveClass } from './sharedClasses';
-import Segmented from './Segmented';
+import { fieldClass, fieldRowClass, panelClass, checkClass } from './chatClasses';
+import { tapTargetClass } from './sharedClasses';
+import SheetFrame, { SheetClose } from './SheetFrame';
+import { useIsPhone } from '../hooks/useIsPhone';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -61,12 +62,32 @@ interface RulesChatContext {
 
 const ChatContext = createContext<RulesChatContext>({ isOpen: false, toggle: () => {} });
 
-export function RulesChatToggle() {
+/**
+ * The Ask AI pill (#624): floats in the page column, bottom right, while the
+ * chat is closed (the chat has its own ✕). Inside the column, not the window's
+ * edge, so on a wide screen it stays by the content.
+ */
+export function AskAiPill() {
   const { isOpen, toggle } = useContext(ChatContext);
+  const button = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+  // The chat's own close button goes away with it: focus comes back to the pill that opened it.
+  useEffect(() => {
+    if (wasOpen.current && !isOpen && (!document.activeElement || document.activeElement === document.body)) {
+      button.current!.focus();
+    }
+    wasOpen.current = isOpen;
+  }, [isOpen]);
+  if (isOpen) return null;
   return (
-    <button className={`${headerButtonClass} ${headerButtonLiveClass}`} onClick={toggle}>
+    <button
+      ref={button}
+      type="button"
+      onClick={toggle}
+      className="fixed right-4 bottom-8.5 z-50 inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border border-blue-tint/40 bg-blue-fill px-5 text-[14px] font-semibold text-on-fill shadow-(--shadow-md) [transition:background_0.15s] hover:bg-blue-fill-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue sm:right-[max(24px,calc((100vw-960px)/2+48px))] sm:bottom-6"
+    >
       <AiRulesIcon size={16} />
-      {isOpen ? 'Close Rule Helper' : 'Rule Helper'}
+      Ask AI
     </button>
   );
 }
@@ -98,7 +119,15 @@ function textBefore(link: HTMLElement): string {
   const range = document.createRange();
   range.setStart(link.closest('p, li') ?? link.parentElement!, 0);
   range.setEndBefore(link);
-  return range.toString();
+  // Another citation's chip reads as the parenthesis it was, which ends the words before it.
+  const words = range.cloneContents();
+  for (const chip of words.querySelectorAll('a[data-cite]')) chip.replaceWith(`(${chip.textContent})`);
+  // The line the chips sit on is a break, not the end of the sentence before it.
+  for (const br of words.querySelectorAll('br')) {
+    const after = br.nextSibling!;
+    after.textContent = after.textContent!.replace(/^\n/, ' ');
+  }
+  return words.textContent;
 }
 
 /**
@@ -123,6 +152,8 @@ function AnswerLink({ href, title, children }: ComponentProps<'a'>) {
       href={href}
       title={cite ? undefined : title}
       aria-label={cite ? title : undefined}
+      className={cite ? citationChipClass : undefined}
+      data-cite={cite ? '' : undefined}
       target="_blank"
       rel="noopener noreferrer"
       onClick={click}
@@ -130,6 +161,44 @@ function AnswerLink({ href, title, children }: ComponentProps<'a'>) {
       {children}
     </a>
   );
+}
+
+/** A page citation in an answer: the page chip the cards use, after the words it closes. */
+const citationChipClass = `mx-0.5 my-1 inline-flex h-6 items-center rounded-control bg-blue-bg px-2.5 align-middle text-[12px] font-semibold text-blue no-underline! [word-spacing:-0.2em] ${tapTargetClass}`;
+
+/**
+ * An answer's citation links drawn as chips: the parentheses `linkCitations`
+ * left round them go, and the full stop after them: the chips sit on a line of
+ * their own under the sentence they close.
+ */
+function chipCitations(markdown: string): string {
+  const link = /\[[^\]]+\]\([^()\s]+(?:\s+"[^"]*")?\)/y;
+  const gap = /\s*(?:[,;&]|and)?\s*/y;
+  let out = '';
+  let from = 0;
+  for (let open = markdown.indexOf('('); open !== -1; open = markdown.indexOf('(', from)) {
+    const links: string[] = [];
+    let at = open + 1;
+    for (;;) {
+      link.lastIndex = at;
+      const found = link.exec(markdown);
+      if (!found) break;
+      links.push(found[0]);
+      gap.lastIndex = link.lastIndex;
+      gap.exec(markdown);
+      at = gap.lastIndex;
+    }
+    if (links.length === 0 || markdown[at] !== ')') {
+      out += markdown.slice(from, open + 1);
+      from = open + 1;
+      continue;
+    }
+    const before = markdown.slice(from, open).trimEnd();
+    from = at + 1;
+    if (markdown[from] === '.' && (from + 1 === markdown.length || /\s/.test(markdown[from + 1]!))) from += 1;
+    out += `${before}${before === '' ? '' : '  \n'}${links.join(' ')}`;
+  }
+  return out + markdown.slice(from);
 }
 
 const ANSWER_COMPONENTS: Components = { a: AnswerLink };
@@ -190,7 +259,6 @@ export function RulesChatPanel({
   starters = [],
   rulebookFailed = false,
   rulebookSaved = false,
-  howto,
 }: {
   slug: string;
   gameName: string;
@@ -205,11 +273,9 @@ export function RulesChatPanel({
   starters?: string[];
   rulebookFailed?: boolean;
   rulebookSaved?: boolean | 'asking';
-  /** The game's How to play card (#426): with it the panel opens on a How to play tab beside Ask AI; the chat keeps its conversation while the other tab shows. */
-  howto?: ReactNode;
 }) {
-  const { isOpen } = useContext(ChatContext);
-  const [view, setView] = useState<'howto' | 'ask'>('howto');
+  const { isOpen, toggle } = useContext(ChatContext);
+  const phone = useIsPhone();
   const [messages, setMessages] = useState<Message[]>([
     { role: 'assistant', content: 'Hi! Ask me anything about the rules for ' + gameName + '.' },
   ]);
@@ -424,169 +490,180 @@ export function RulesChatPanel({
   // already up keeps what it said meanwhile.
   const holding = shown === 'offline' && rulebookSaved === 'asking' && unavailable !== 'offline';
   const stillWorks = !rulebookFailed && (shown === 'resting' || rulebookSaved === true);
-  // The Ask tab, or the chat alone when the game has no card.
-  const asking = !howto || view === 'ask';
+  // A phone's chat is a sheet over the page, so a link that goes to the rulebook closes it (the conversation stays for when it opens again).
+  const stepAside = () => {
+    if (phone) toggle();
+  };
+  const citeAndStep = (href: string, quote: string) => {
+    const handled = onCite!(href, quote);
+    if (handled) stepAside();
+    return handled;
+  };
 
-  return (
-    // Unused, the panel is just the greeting and the starters, not 420px of
-    // blank. On a phone a hard 420px is taller than the room left under the
-    // header, which pushed the field off the screen: svh (not vh or dvh)
-    // sizes against the screen with the browser's bars showing, so the panel
-    // fits without resizing as they collapse, the cap keeping it from growing
-    // on larger phones.
-    <div
-      ref={panelRef}
-      className={`${panelClass} ${fresh || !asking ? 'rules-chat-panel-fresh h-auto' : 'h-[min(420px,60svh)] sm:h-105'}`}
-    >
-      {howto && (
-        <div className="border-b border-border bg-bg px-4 py-2.5 sm:px-5">
-          <Segmented
-            fill
-            label="Rule Helper"
-            value={view}
-            onChange={setView}
-            items={[
-              { key: 'howto', label: 'How to play' },
-              { key: 'ask', label: 'Ask AI' },
-            ]}
-          />
-        </div>
-      )}
-      {howto && !asking && howto}
-      <div className={asking ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}>
+  const header = (
+    <div className="flex items-center justify-between gap-3 px-4 pt-3 sm:px-5">
+      <h2 className="flex items-center gap-2 text-[16px] font-semibold text-text">
+        <span className="text-blue">
+          <AiRulesIcon size={18} />
+        </span>
+        Ask AI
+      </h2>
+      <SheetClose label="Close Ask AI" onClick={toggle} />
+    </div>
+  );
+
+  const body = (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div
+        className={`flex flex-1 flex-col gap-3 overflow-y-auto p-4 sm:p-5 ${phone ? 'h-[min(360px,45svh)]' : ''}`}
+        ref={messagesContainerRef}
+      >
         {scope && (
-          <p
-            className="rules-chat-scope border-b border-border bg-bg px-4 py-2.5 text-[12px] font-medium text-text2 sm:px-5"
-            aria-live="polite"
-          >
+          <p className="rules-chat-scope text-[14px] text-text2" aria-live="polite">
             {scope}
           </p>
         )}
-        <div
-          className={`flex flex-col gap-3 overflow-y-auto p-4 sm:p-5 ${fresh ? 'flex-none' : 'flex-1'}`}
-          ref={messagesContainerRef}
-        >
-          {messages.map((msg, i) => (
-            // A notice gets its own key so it mounts fresh and its alert is announced.
-            <div
-              key={msg.error ? 'error' : i}
-              className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
-            >
-              {msg.error ? (
-                <div className={`${bubbleClass(msg.role)} flex flex-col items-start gap-2`}>
-                  <p role="alert">{msg.content}</p>
-                  <button
-                    type="button"
-                    className="cursor-pointer rounded-control border border-blue-tint/35 bg-surface px-3.5 py-1.5 text-[14px] font-semibold text-blue hover:not-disabled:bg-blue-bg disabled:cursor-default disabled:opacity-50"
-                    onClick={() => void ask(input.trim())}
-                    disabled={!input.trim() || !online}
-                    aria-describedby={online ? undefined : statusId}
-                  >
-                    Retry
-                  </button>
-                </div>
-              ) : (
-                <div className={bubbleClass(msg.role)}>
-                  {msg.role === 'assistant' ? (
-                    <CitationContext.Provider value={{ isCitation, onCite }}>
-                      <Markdown components={ANSWER_COMPONENTS}>
-                        {citeLinks?.(msg.content, msg.tab ?? tab) ?? msg.content}
-                      </Markdown>
-                    </CitationContext.Provider>
-                  ) : (
-                    msg.content
-                  )}
-                  {/* Once the answer is whole, so links don't come and go mid-stream. */}
-                  {msg.role === 'assistant' &&
-                    i > 0 &&
-                    !(isLoading && i === messages.length - 1) &&
-                    linksFor?.(msg.content, msg.tab ?? tab).map((l) => (
-                      <Link
-                        key={l.to}
-                        className="mt-2 inline-block font-semibold text-blue hover:underline [&+&]:ml-3"
-                        to={l.to}
-                        replace
-                        state={l.state}
-                      >
-                        Open {l.label} <span aria-hidden="true">→</span>
-                      </Link>
-                    ))}
-                </div>
-              )}
-            </div>
-          ))}
-          {fresh && starters.length > 0 && (
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Try asking">
-              {starters.map((q) => (
+        {messages.map((msg, i) => (
+          // A notice gets its own key so it mounts fresh and its alert is announced.
+          <div
+            key={msg.error ? 'error' : i}
+            className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+          >
+            {msg.error ? (
+              <div className={`${bubbleClass(msg.role)} flex flex-col items-start gap-2`}>
+                <p role="alert">{msg.content}</p>
                 <button
-                  key={q}
                   type="button"
-                  className="cursor-pointer rounded-[999px] border border-blue-tint/30 bg-surface px-3 py-1.75 text-left text-[14px] font-medium text-blue hover:not-disabled:bg-blue-bg disabled:cursor-not-allowed disabled:opacity-50"
-                  onClick={() => void ask(q, false)}
-                  disabled={!online}
+                  className="cursor-pointer rounded-control border border-blue-tint/35 bg-surface px-3.5 py-1.5 text-[14px] font-semibold text-blue hover:not-disabled:bg-blue-bg disabled:cursor-default disabled:opacity-50"
+                  onClick={() => void ask(input.trim())}
+                  disabled={!input.trim() || !online}
                   aria-describedby={online ? undefined : statusId}
                 >
-                  {q}
+                  Retry
                 </button>
-              ))}
-            </div>
-          )}
-          {isLoading && last.role !== 'assistant' && (
-            <div className="flex justify-start">
-              <div className={`${bubbleClass('assistant')} text-text3 italic`}>Thinking...</div>
-            </div>
-          )}
-        </div>
-        {/* In the panel while empty too, so what it comes to say is read out:
-          the one live region for it, so its notice isn't one as well. */}
-        {/* Why the assistant can't answer, on the box's own strip above it;
-          empty, it takes no room but stays in the page, a live region. */}
-        <div
-          id={statusId}
-          className="border-t border-border bg-bg px-4 pt-2.5 empty:border-t-0 empty:p-0 sm:px-5 sm:pt-3"
-          aria-live="polite"
-        >
-          {shown && !holding && (
-            <Notice
-              tone="info"
-              live={false}
-              // Retry for a request that found no network while the browser
-              // said it had one (a captive or dead Wi-Fi), which may come back
-              // without telling it.
-              action={
-                shown === 'offline' && online && input.trim()
-                  ? { label: 'Retry', onClick: () => void ask(input.trim()) }
-                  : undefined
-              }
-            >
-              {UNAVAILABLE[shown]}
-              {stillWorks && STILL_WORKS}
-            </Notice>
-          )}
-        </div>
-        <form
-          className={`${fieldRowClass} px-4 pt-2.5 pb-[max(10px,env(safe-area-inset-bottom))] sm:px-5 sm:py-3 ${shown && !holding ? '' : 'border-t border-border'}`}
-          onSubmit={handleSend}
-        >
-          <input
-            className={fieldClass}
-            ref={inputRef}
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask a rules question..."
-            disabled={isLoading}
-          />
-          <button
-            type="submit"
-            className={sendClass}
-            disabled={!input.trim() || isLoading || !online}
-            aria-describedby={online ? undefined : statusId}
-          >
-            Send
-          </button>
-        </form>
+              </div>
+            ) : (
+              <div className={bubbleClass(msg.role)}>
+                {msg.role === 'assistant' ? (
+                  <CitationContext.Provider value={{ isCitation, onCite: onCite && citeAndStep }}>
+                    <Markdown components={ANSWER_COMPONENTS}>
+                      {chipCitations(citeLinks?.(msg.content, msg.tab ?? tab) ?? msg.content)}
+                    </Markdown>
+                  </CitationContext.Provider>
+                ) : (
+                  msg.content
+                )}
+                {/* Once the answer is whole, so links don't come and go mid-stream. */}
+                {msg.role === 'assistant' &&
+                  i > 0 &&
+                  !(isLoading && i === messages.length - 1) &&
+                  linksFor?.(msg.content, msg.tab ?? tab).map((l) => (
+                    <Link
+                      key={l.to}
+                      className="mt-2 inline-block font-semibold text-blue hover:underline [&+&]:ml-3"
+                      to={l.to}
+                      replace
+                      state={l.state}
+                      onClick={stepAside}
+                    >
+                      Open {l.label} <span aria-hidden="true">→</span>
+                    </Link>
+                  ))}
+              </div>
+            )}
+          </div>
+        ))}
+        {fresh && starters.length > 0 && (
+          <div className="flex flex-wrap gap-x-2 gap-y-3" role="group" aria-label="Try asking">
+            {starters.map((q) => (
+              <button
+                key={q}
+                type="button"
+                className={`cursor-pointer rounded-[999px] border border-blue-tint/30 bg-surface px-3 py-1.75 text-left text-[14px] font-medium text-blue hover:not-disabled:bg-blue-bg disabled:cursor-not-allowed disabled:opacity-50 ${tapTargetClass}`}
+                onClick={() => void ask(q, false)}
+                disabled={!online}
+                aria-describedby={online ? undefined : statusId}
+              >
+                {q}
+              </button>
+            ))}
+          </div>
+        )}
+        {isLoading && last.role !== 'assistant' && (
+          <div className="flex justify-start">
+            <div className={`${bubbleClass('assistant')} text-text3 italic`}>Thinking...</div>
+          </div>
+        )}
       </div>
+      {/* In the panel while empty too, so what it comes to say is read out:
+          the one live region for it, so its notice isn't one as well. */}
+      {/* Why the assistant can't answer, on the box's own strip above it;
+          empty, it takes no room but stays in the page, a live region. */}
+      <div
+        id={statusId}
+        className="border-t border-border bg-bg px-4 pt-2.5 empty:border-t-0 empty:p-0 sm:px-5 sm:pt-3"
+        aria-live="polite"
+      >
+        {shown && !holding && (
+          <Notice
+            tone="info"
+            live={false}
+            // Retry for a request that found no network while the browser
+            // said it had one (a captive or dead Wi-Fi), which may come back
+            // without telling it.
+            action={
+              shown === 'offline' && online && input.trim()
+                ? { label: 'Retry', onClick: () => void ask(input.trim()) }
+                : undefined
+            }
+          >
+            {UNAVAILABLE[shown]}
+            {stillWorks && STILL_WORKS}
+          </Notice>
+        )}
+      </div>
+      <form
+        aria-label="Ask AI"
+        className={`${fieldRowClass} px-4 pt-2.5 pb-[max(10px,env(safe-area-inset-bottom))] sm:px-5 sm:py-3 ${shown && !holding ? '' : 'border-t border-border'}`}
+        onSubmit={handleSend}
+      >
+        <input
+          className={`${fieldClass} max-sm:min-h-11`}
+          ref={inputRef}
+          type="text"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder="Ask AI about the rules"
+          disabled={isLoading}
+        />
+        <button
+          type="submit"
+          className={checkClass}
+          disabled={!input.trim() || isLoading || !online}
+          aria-describedby={online ? undefined : statusId}
+        >
+          Send
+        </button>
+      </form>
+    </div>
+  );
+
+  // A phone's chat is a sheet over the page; wider, a card beside the Rule Helper's, above the rulebook.
+  if (phone)
+    return (
+      <SheetFrame title="Ask AI" icon={<AiRulesIcon size={18} />} quietTitle onClose={toggle}>
+        <div ref={panelRef} className="rules-chat-panel -mx-5 -mb-5 flex flex-col">
+          {body}
+        </div>
+      </SheetFrame>
+    );
+  return (
+    <div
+      ref={panelRef}
+      className={`${panelClass} h-[min(560px,70svh)] min-w-0 flex-[1_1_20rem] sm:mb-0 sm:h-auto sm:max-h-[max(560px,90svh)] sm:min-h-[min(560px,70svh)] sm:self-stretch`}
+    >
+      {header}
+      {body}
     </div>
   );
 }

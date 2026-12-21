@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, openSetup } from './fixtures';
 
 // The pads past 7 Wonders (score.spec.ts has those), on a phone, as they're
 // played at the table.
@@ -124,7 +124,7 @@ test('Dominion counts only the Kingdom cards picked', async ({ page }) => {
   await expect(page.getByRole('spinbutton', { name: 'Gardens' })).toHaveCount(0);
   // The table picks its Kingdom on the setup card, in the Choose Kingdom cards pop-up.
   await page.goto('/rules/dominion?p=3');
-  await page.getByRole('button', { name: 'Setup', exact: true }).click();
+  await openSetup(page);
   await page.getByRole('button', { name: 'Experienced' }).click();
   await page.getByRole('button', { name: /^Choose Kingdom cards/ }).click();
   await page

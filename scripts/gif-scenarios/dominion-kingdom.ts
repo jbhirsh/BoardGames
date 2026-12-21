@@ -12,7 +12,11 @@ export default {
   path: '/rules/dominion?p=3',
   viewport: { width: 402, height: 874 },
   ready: async (page) => {
-    await page.getByRole('button', { name: 'Setup', exact: true }).click();
+    const toggle = page.getByRole('button', { name: 'Rule Helper', exact: true });
+    const tab = page.getByRole('group', { name: 'Rule Helper' }).getByRole('button', { name: 'Setup', exact: true });
+    await toggle.or(tab).waitFor();
+    if (await toggle.isVisible()) await toggle.click();
+    await tab.click();
     await page.getByRole('region', { name: 'Setup for Dominion' }).waitFor();
   },
   play: async (page, gif) => {

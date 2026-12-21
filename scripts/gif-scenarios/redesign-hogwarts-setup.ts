@@ -10,11 +10,19 @@ export default {
   viewport: { width: 402, height: 874 },
   colorScheme: 'dark',
   ready: async (page) => {
-    await page.getByRole('button', { name: 'Setup', exact: true }).waitFor();
+    await page
+      .getByRole('button', { name: 'Rule Helper', exact: true })
+      .or(page.getByRole('group', { name: 'Rule Helper' }))
+      .waitFor();
   },
   play: async (page, gif) => {
     await page.waitForTimeout(1200);
-    await gif.click(page, page.getByRole('button', { name: 'Setup', exact: true }));
+    const toggle = page.getByRole('button', { name: 'Rule Helper', exact: true });
+    if (await toggle.isVisible()) await gif.click(page, toggle);
+    await gif.click(
+      page,
+      page.getByRole('group', { name: 'Rule Helper' }).getByRole('button', { name: 'Setup', exact: true }),
+    );
     const card = page.getByRole('region', { name: /^Setup for/ });
     await card.waitFor();
     await page.waitForTimeout(1500);

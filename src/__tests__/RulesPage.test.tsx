@@ -1,3 +1,4 @@
+import { openSetup } from './helpers/ruleHelper';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within, act, cleanup, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, type Location } from 'react-router';
@@ -157,18 +158,19 @@ describe('RulesPage', () => {
     expect(screen.queryByRole('link', { name: 'Score' })).toBeNull();
   });
 
-  it('puts the tutorial first and the AI assistant last, the odd count leaving the assistant a row to itself', () => {
+  it('puts the Rule Helper last in the header, the odd count leaving the Rule Helper a row to itself', () => {
     renderAt('/rules/7-wonders');
     const box = screen.getByRole('button', { name: 'Rule Helper' }).parentElement!;
     const names = Array.from(box.children).map((el) => el.textContent!.trim());
-    expect(names[0]).toBe('Tutorial');
     expect(names.at(-1)).toBe('Rule Helper');
-    expect(screen.getByRole('link', { name: 'Tutorial' })).toHaveAttribute(
-      'href',
-      expect.stringContaining('youtube.com'),
-    );
     expect(box.classList.contains('*:last:col-span-2')).toBe(box.children.length > 2 && box.children.length % 2 === 1);
     expect(box).toHaveClass(box.children.length > 2 ? 'grid' : 'flex');
+  });
+
+  it('keeps the tutorial in the header of a game with no How to play card', () => {
+    renderAt('/rules/7-wonders');
+    const header = screen.getByRole('button', { name: 'Rule Helper' }).parentElement!;
+    expect(within(header).getByRole('link', { name: 'Tutorial' })).toBeInTheDocument();
   });
 
   it("links a deck's game to its own pad, and a game's other rulebooks to the game's", () => {
@@ -187,7 +189,7 @@ describe('RulesPage', () => {
 
   it('offers starter questions shaped by the tab on screen', () => {
     renderAt('/rules/catan/5-6-player-extension');
-    fireEvent.click(screen.getByRole('button', { name: /Rule Helper/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
     expect(screen.getByRole('button', { name: 'What does 5–6 Player Extension change?' })).toBeInTheDocument();
   });
 
@@ -241,7 +243,7 @@ describe('RulesPage', () => {
   describe('a game on box after box', () => {
     it('asks which game in its setup, switching the rulebook, and turns to the Monster Box with the header pager', async () => {
       renderAt('/rules/hogwarts-battle');
-      fireEvent.click(screen.getByRole('button', { name: /^Setup/ }));
+      openSetup();
       const games = within(screen.getByRole('group', { name: 'Which game are you playing?' }));
       expect(games.getAllByRole('button')).toHaveLength(7);
       // The tabs give way to the question while the setup is open.
@@ -280,8 +282,11 @@ describe('RulesPage', () => {
       expect(screen.getByRole('heading', { level: 1, name: 'Cities & Knights' })).toBeInTheDocument();
       expect(dot('Cities & Knights')).toHaveAttribute('aria-current', 'true');
       // Its own tutorial and its own setup, never the base game's.
-      expect(screen.getByRole('link', { name: /Tutorial/ })).toHaveAttribute('href', expect.stringContaining('Cities'));
-      fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+      expect(screen.getAllByRole('link', { name: /Tutorial/ })[0]).toHaveAttribute(
+        'href',
+        expect.stringContaining('Cities'),
+      );
+      openSetup();
       expect(screen.getByRole('checkbox', { name: /barbarian ship on its space/ })).toBeInTheDocument();
       expect(screen.queryByText(/Add the 4 small sea frames/)).not.toBeInTheDocument();
 
@@ -293,7 +298,7 @@ describe('RulesPage', () => {
     it('tightens the header while the setup card is open, and loosens it when closed', () => {
       renderAt('/rules/catan', false);
       expect(screen.getByRole('banner')).toHaveClass('mb-4');
-      fireEvent.click(screen.getByRole('button', { name: 'Close setup' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Close Rule Helper' }));
       expect(screen.getByRole('banner')).toHaveClass('mb-8');
     });
 
@@ -336,7 +341,7 @@ describe('RulesPage', () => {
       renderAt('/rules/catan/cities-and-knights', false);
       expect(dot('Cities & Knights')).toHaveAttribute('aria-current', 'true');
       expect(await viewer()).toHaveAttribute('data-src', '/rules/catan.cities-and-knights.pdf');
-      fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+      openSetup();
       const card = screen.getByRole('region', { name: 'Setup for Catan' });
       expect(within(card).getByRole('checkbox', { name: /barbarian ship on its space/ })).toBeInTheDocument();
       expect(within(card).queryByText(/sea frames/)).not.toBeInTheDocument();
@@ -421,7 +426,7 @@ describe('RulesPage', () => {
       const { unmount } = renderAt('/rules/card-deck/euchre');
       // The count is set under the title, never on the button.
       expect(screen.queryByRole('button', { name: /^Players:/ })).not.toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+      openSetup();
       expect(screen.getByRole('checkbox', { name: /Use 24 cards/ })).toBeInTheDocument();
       unmount();
       renderAt('/rules/card-deck');
@@ -605,8 +610,8 @@ describe('RulesPage', () => {
       vi.stubGlobal('fetch', fetchMock);
       try {
         renderAt('/rules/catan/cities-and-knights');
-        fireEvent.click(screen.getByRole('button', { name: /^rule helper$/i }));
-        fireEvent.change(screen.getByPlaceholderText('Ask a rules question...'), { target: { value: 'Barbarians?' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
+        fireEvent.change(screen.getByPlaceholderText('Ask AI about the rules'), { target: { value: 'Barbarians?' } });
         fireEvent.click(screen.getByRole('button', { name: 'Send' }));
         await screen.findByText(/something went wrong/);
         expect(body(fetchMock)).toMatchObject({ slug: 'catan', parts: ['cities-and-knights'] });
@@ -620,9 +625,9 @@ describe('RulesPage', () => {
       vi.stubGlobal('fetch', fetchMock);
       try {
         renderAt('/rules/hogwarts-battle/monster-box-3');
-        fireEvent.click(screen.getByRole('button', { name: /^rule helper$/i }));
-        expect(screen.getByText('Reading: Monster Box 3, plus Game 1–7 and Monster Box 1–2.')).toBeInTheDocument();
-        fireEvent.change(screen.getByPlaceholderText('Ask a rules question...'), { target: { value: 'Patronus?' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
+        expect(screen.getByText('Reading Monster Box 3, plus Game 1–7 and Monster Box 1–2…')).toBeInTheDocument();
+        fireEvent.change(screen.getByPlaceholderText('Ask AI about the rules'), { target: { value: 'Patronus?' } });
         fireEvent.click(screen.getByRole('button', { name: 'Send' }));
         await screen.findByText(/something went wrong/);
         expect(body(fetchMock).parts).toEqual([
@@ -666,8 +671,8 @@ describe('RulesPage', () => {
           ['/?p=3', { pathname: '/rules/catan', state: FROM_LIST }],
           '/rules/:slug/:part?',
         );
-        fireEvent.click(screen.getByRole('button', { name: /^rule helper$/i }));
-        fireEvent.change(screen.getByPlaceholderText('Ask a rules question...'), { target: { value: 'Knights?' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
+        fireEvent.change(screen.getByPlaceholderText('Ask AI about the rules'), { target: { value: 'Knights?' } });
         fireEvent.click(screen.getByRole('button', { name: 'Send' }));
         fireEvent.click(await screen.findByRole('link', { name: /Open Cities & Knights/ }));
         expect(router.state.historyAction).toBe('REPLACE');
@@ -699,8 +704,8 @@ describe('RulesPage', () => {
       );
       try {
         renderAt('/rules/catan/cities-and-knights');
-        fireEvent.click(screen.getByRole('button', { name: /^rule helper$/i }));
-        fireEvent.change(screen.getByPlaceholderText('Ask a rules question...'), { target: { value: 'Robber?' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
+        fireEvent.change(screen.getByPlaceholderText('Ask AI about the rules'), { target: { value: 'Robber?' } });
         fireEvent.click(screen.getByRole('button', { name: 'Send' }));
         expect(await screen.findByRole('link', { name: 'Base game p. 11' })).toHaveAttribute(
           'href',
@@ -763,7 +768,7 @@ describe("RulesPage's reader", () => {
     headWith({});
     renderAt('/rules/truth-or-dare-tower?p=4');
     expect(screen.queryByRole('link', { name: 'Pick a player' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+    openSetup();
     const link = screen.getByRole('link', { name: 'Pick a player' });
     expect(link).toHaveAttribute('href', '/first/truth-or-dare-tower');
     expect(link.closest('li')).toHaveTextContent('Pick a player to go first.');
@@ -774,7 +779,7 @@ describe("RulesPage's reader", () => {
     headWith({});
     for (const slug of ['analyze-me', '7-wonders', 'uno']) {
       renderAt(`/rules/${slug}?p=4`);
-      fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+      openSetup();
       expect(screen.queryByRole('link', { name: 'Pick a player' })).not.toBeInTheDocument();
       cleanup();
     }
@@ -783,7 +788,7 @@ describe("RulesPage's reader", () => {
   it('keeps Pick a player inside the step where the rulebook leaves the choice to the players', () => {
     headWith({});
     renderAt('/rules/taboo?p=4');
-    fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+    openSetup();
     const links = screen.getAllByRole('link', { name: 'Pick a player' });
     expect(links).toHaveLength(1);
     expect(links[0]!.closest('li')).toHaveTextContent('Pick a player to decide which team goes first.');
@@ -792,6 +797,7 @@ describe("RulesPage's reader", () => {
   it('has no Pick a player where the rulebook fixes the first player', () => {
     headWith({});
     renderAt('/rules/azul');
+    openSetup();
     expect(screen.queryByRole('link', { name: 'Pick a player' })).not.toBeInTheDocument();
   });
 
@@ -850,7 +856,7 @@ describe("RulesPage's reader", () => {
     };
     /** The chat's live region by its box, where it says why it can't answer. */
     const chatSays = () =>
-      screen.getByPlaceholderText('Ask a rules question...').closest('form')!.previousElementSibling as HTMLElement;
+      screen.getByPlaceholderText('Ask AI about the rules').closest('form')!.previousElementSibling as HTMLElement;
     const tab = (name: RegExp) =>
       within(screen.getByRole('navigation', { name: 'Rulebooks' })).getByRole('link', { name });
 
@@ -874,7 +880,7 @@ describe("RulesPage's reader", () => {
       expect(screen.queryByRole('link', { name: 'Open PDF' })).not.toBeInTheDocument();
       expect(screen.queryByText(/To print this rulebook/)).not.toBeInTheDocument();
       // The chat's own notice doesn't send them to it.
-      fireEvent.click(screen.getByRole('button', { name: /^rule helper$/i }));
+      fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
       expect(screen.getByText(OFFLINE, { exact: true })).toBeInTheDocument();
     });
 
@@ -893,7 +899,7 @@ describe("RulesPage's reader", () => {
       );
       expect(screen.queryByText(NOT_SAVED)).not.toBeInTheDocument();
       expect(screen.getByRole('link', { name: DOWNLOAD })).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: /^rule helper$/i }));
+      fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
       await vi.waitFor(() => expect(chatSays()).toHaveTextContent(OFFLINE + STILL_WORKS));
     });
 
@@ -903,7 +909,7 @@ describe("RulesPage's reader", () => {
       const match = savedHere();
       renderAt('/rules/catan');
       await screen.findByRole('region', { name: 'Catan rules' });
-      fireEvent.click(screen.getByRole('button', { name: /^rule helper$/i }));
+      fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
       await vi.waitFor(() => expect(match).toHaveBeenCalledWith('/rules/catan.pdf', expect.anything()));
       await vi.waitFor(() => expect(chatSays()).toHaveTextContent(new RegExp(`^${OFFLINE}$`)));
     });
@@ -912,7 +918,7 @@ describe("RulesPage's reader", () => {
       headWith({});
       renderAt('/rules/catan');
       await screen.findByRole('region', { name: 'Catan rules' });
-      fireEvent.click(screen.getByRole('button', { name: /^rule helper$/i }));
+      fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
       await act(async () => {});
       // Saved in the background since it was opened.
       const match = savedHere('/rules/catan.pdf');
@@ -930,7 +936,7 @@ describe("RulesPage's reader", () => {
       savedHere('/rules/catan.pdf');
       renderAt('/rules/catan');
       await screen.findByRole('region', { name: 'Catan rules' });
-      fireEvent.click(screen.getByRole('button', { name: /^rule helper$/i }));
+      fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
       await vi.waitFor(() => expect(chatSays()).toHaveTextContent(OFFLINE + STILL_WORKS));
 
       vi.stubGlobal('caches', {
@@ -963,7 +969,7 @@ describe("RulesPage's reader", () => {
       expect(await screen.findByRole('region', { name: /Vampire rules/ })).toHaveAttribute('data-src', VAMPIRE);
       expect(screen.queryByText(NOT_SAVED)).not.toBeInTheDocument();
       expect(screen.getByRole('link', { name: DOWNLOAD })).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: /^rule helper$/i }));
+      fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
       await vi.waitFor(() => expect(chatSays()).toHaveTextContent(OFFLINE + STILL_WORKS));
     });
 
@@ -1016,7 +1022,7 @@ describe("RulesPage's reader", () => {
       });
       renderAt('/rules/catan');
       await screen.findByRole('region', { name: 'Catan rules' });
-      fireEvent.click(screen.getByRole('button', { name: /^rule helper$/i }));
+      fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
       fireEvent.click(tab(/Cities & Knights/));
       await vi.waitFor(() => expect(chatSays()).toHaveTextContent(new RegExp(`^${OFFLINE}$`)));
       await act(async () => late(true));
@@ -1124,8 +1130,8 @@ describe("RulesPage's reader", () => {
       } as unknown as Response;
     });
   const ask = () => {
-    fireEvent.click(screen.getByRole('button', { name: /^rule helper$/i }));
-    fireEvent.change(screen.getByPlaceholderText('Ask a rules question...'), { target: { value: 'Robber?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
+    fireEvent.change(screen.getByPlaceholderText('Ask AI about the rules'), { target: { value: 'Robber?' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
   };
 
@@ -1158,7 +1164,7 @@ describe("RulesPage's reader", () => {
     expect(reader).toHaveAttribute('data-quote', 'A 7 moves the robber');
     expect(entryState(router)).toEqual({ fromList: true, quote: 'A 7 moves the robber' });
     expect(screen.getByText(/A 7 moves the robber/)).toBeInTheDocument();
-    expect(screen.getByText('Reading: Base game.')).toBeInTheDocument();
+    expect(screen.getByText('Reading Base game…')).toBeInTheDocument();
     // The answer still reads as it was asked, on Cities & Knights: its own
     // page stays a link, and a bare page, which could have been either
     // rulebook there, stays text rather than turning into Catan's.
@@ -1957,10 +1963,10 @@ describe("RulesPage's pieces", () => {
     });
     renderWith('/rules/catan');
     await screen.findByRole('region', { name: 'Catan rules' });
-    fireEvent.click(screen.getByRole('button', { name: /^rule helper$/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
     await act(async () => {});
     const says = () =>
-      screen.getByPlaceholderText('Ask a rules question...').closest('form')!.previousElementSibling as HTMLElement;
+      screen.getByPlaceholderText('Ask AI about the rules').closest('form')!.previousElementSibling as HTMLElement;
     // Both change in one step: this tab's rulebook is asked after, and the browser goes offline.
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     act(() => {
@@ -2006,7 +2012,7 @@ describe("RulesPage's pieces", () => {
       renderAt('/rules/card-deck/hearts');
       // The count is the first row of Setup, not a line under the title.
       expect(screen.queryByRole('group', { name: 'Players' })).not.toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+      openSetup();
       expect(within(screen.getByRole('group', { name: 'Players' })).getByRole('button', { name: '3' })).toHaveAttribute(
         'aria-pressed',
         'true',
@@ -2025,15 +2031,15 @@ describe("RulesPage's pieces", () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(saved('card-deck.hearts')).toEqual({ players: 5, part: null });
       expect(saved('card-deck')).toBeNull();
-      fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+      openSetup();
       expect(screen.getByRole('region', { name: 'Setup for Card Deck' })).toBeInTheDocument();
     });
 
-    it('hands focus to the Setup button when the pop-up closes, as nothing opened it', () => {
+    it('hands focus to the Rule Helper button when the pop-up closes, as nothing opened it', () => {
       renderAt('/rules/card-deck/hearts');
-      expect(screen.getByRole('button', { name: 'Setup' })).not.toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Rule Helper' })).not.toHaveFocus();
       pick(4);
-      expect(screen.getByRole('button', { name: 'Setup' })).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Rule Helper' })).toHaveFocus();
     });
 
     it("goes back from a deck game to the deck, and keeps the deck's own Back on the list", () => {
@@ -2101,7 +2107,7 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
                   {
                     id: 'r',
                     text: 'Most points wins',
-                    outcome: 'win',
+                    outcome: null,
                     sources: [{ book: 1, page: 2, quote: 'The player with the most points wins' }],
                   },
                 ],
@@ -2117,9 +2123,10 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
     extra: { kind: string; body: string }[] = [],
     setupLines?: ReturnType<typeof setupLine>[] | null,
     path = `/rules/${bare.slug}`,
+    game: typeof bare = bare,
   ) =>
     render(
-      <CollectionFixture collection={[...SHELF, bare]} cards={cards(calculator, scoring, extra, setupLines)}>
+      <CollectionFixture collection={[...SHELF, game]} cards={cards(calculator, scoring, extra, setupLines)}>
         <MemoryRouter initialEntries={[path]}>
           <Routes>
             <Route
@@ -2150,37 +2157,159 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
     expect(screen.getByRole('link', { name: /Score/ })).toHaveAttribute('href', `/score/${bare.slug}`);
     // The pad has the Scoring Rules, so the page doesn't show them as well.
     expect(screen.queryByRole('region', { name: 'Scoring rules' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+    openSetup();
     expect(screen.getByRole('checkbox', { name: /Deal 7 cards each/ })).toBeInTheDocument();
   });
 
-  it('shows its Scoring Rules on the page, with no Score link, where there is no calculator to play', () => {
+  /** Opens the Rule Helper on its Game end tab. */
+  const openGameEnd = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Rule Helper' }));
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Rule Helper' })).getByRole('button', { name: 'Game end' }),
+    );
+  };
+
+  it('shows its Scoring Rules in the Game end tab, with no Score link, where there is no calculator to play', () => {
     renderBare({ type: 'none', why: 'A co-op.', sources: [] });
     expect(screen.queryByRole('link', { name: /Score/ })).not.toBeInTheDocument();
+    openGameEnd();
     expect(screen.getByRole('region', { name: 'Scoring rules' })).toBeInTheDocument();
   });
 
-  it('shows its Scoring Rules with no note when it has no calculator card at all, and nothing when it has no rules either', () => {
+  it('shows its Scoring Rules with no note when it has no calculator card at all, and no Game end tab when it has no rules either', () => {
     const { unmount } = renderBare(undefined);
+    openGameEnd();
     expect(screen.getByRole('region', { name: 'Scoring rules' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Open issue/ })).not.toBeInTheDocument();
     unmount();
     renderBare(undefined, false);
-    expect(screen.queryByRole('region', { name: 'Scoring rules' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Rule Helper' }));
+    expect(screen.queryByRole('button', { name: 'Game end' })).not.toBeInTheDocument();
   });
 
-  it('tells a visitor why there is no calculator', () => {
+  it('tells a visitor no points are kept where there is no calculator, as the first of the Scoring Rules', () => {
     renderBare({ type: 'none', why: 'A co-op: you win or lose together.', sources: [] });
-    expect(screen.getByText('A co-op: you win or lose together.')).toBeInTheDocument();
+    openGameEnd();
+    expect(screen.getByText('No points are kept. You win or lose together.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Open issue/ })).not.toBeInTheDocument();
   });
 
   it('tells a visitor a custom calculator is wanted, with a link to open an issue', () => {
     renderBare({ type: 'needs-custom', reason: 'Sets are scored each round.', sources: [] });
+    openGameEnd();
     expect(screen.getByText('Sets are scored each round.')).toBeInTheDocument();
     const link = screen.getByRole('link', { name: /Open issue/ });
     expect(link.getAttribute('href')).toContain('https://github.com/jbhirsh/BoardGames/issues/new?');
     expect(screen.getByRole('region', { name: 'Scoring rules' })).toBeInTheDocument();
+  });
+
+  it('shows no "No points are kept" line for a game whose calculator scores points, or that has none at all', () => {
+    const { unmount } = renderBare(undefined);
+    openGameEnd();
+    expect(screen.queryByText(/No points are kept/)).toBeNull();
+    unmount();
+    renderBare({ type: 'needs-custom', reason: 'Sets are scored each round.', sources: [] });
+    openGameEnd();
+    expect(screen.queryByText(/No points are kept/)).toBeNull();
+  });
+
+  it('has a Game end tab for a game with a calculator note even when no rule line is its own', () => {
+    renderBare({ type: 'none', why: 'A co-op.', sources: [] }, false);
+    fireEvent.click(screen.getByRole('button', { name: 'Rule Helper' }));
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Rule Helper' })).getByRole('button', { name: 'Game end' }),
+    );
+    expect(screen.getByText('No points are kept. You win or lose together.')).toBeInTheDocument();
+  });
+
+  it('opens the Rule Helper shut on a game that does not ask for a count, and on Setup when it does', () => {
+    const { unmount } = renderBare(undefined);
+    expect(screen.getByRole('button', { name: 'Rule Helper' })).toHaveAttribute('aria-expanded', 'false');
+    unmount();
+    renderBare(undefined, true, [], [setupLine('a', [2])]);
+    expect(screen.getByRole('button', { name: 'Close Rule Helper' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Setup' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  describe('which tab the Rule Helper opens on', () => {
+    const howto = [
+      {
+        kind: 'howto',
+        body: JSON.stringify({
+          lines: [{ id: 'a', section: 'turn', text: 'Draw.', counts: null, level: null, sources: [] }],
+        }),
+      },
+    ];
+    const pressed = () =>
+      within(screen.getByRole('group', { name: 'Rule Helper' }))
+        .getAllByRole('button', { pressed: true })
+        .map((b) => b.textContent);
+
+    it('stays shut on a game with no setup card', () => {
+      renderBare(undefined, true, [], null);
+      expect(screen.getByRole('button', { name: 'Rule Helper' })).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('opens on How to play when there is one and the setup does not ask for a count', () => {
+      renderBare(undefined, true, howto);
+      fireEvent.click(screen.getByRole('button', { name: 'Rule Helper' }));
+      expect(pressed()).toEqual(['How to play']);
+    });
+
+    it('opens on Setup, already open, when the setup asks for a count, even with a How to play card', () => {
+      renderBare(undefined, true, howto, [setupLine('a', [2])]);
+      expect(pressed()).toEqual(['Setup']);
+    });
+
+    it('falls back to a tab the rulebook on screen has when the one picked is not on it', async () => {
+      renderBare(undefined, true, howto);
+      fireEvent.click(screen.getByRole('button', { name: 'Rule Helper' }));
+      fireEvent.click(
+        within(screen.getByRole('group', { name: 'Rule Helper' })).getByRole('button', { name: 'Setup' }),
+      );
+      fireEvent.click(
+        within(screen.getByRole('group', { name: 'Versions' })).getByRole('button', { name: 'Cities & Knights' }),
+      );
+      await screen.findByRole('heading', { level: 1, name: 'Cities & Knights' });
+      expect(pressed()).toHaveLength(1);
+    });
+  });
+
+  it('keeps the tutorial under How to play when the game has that card, and in the header only without it', () => {
+    const lines = [{ id: 'a', section: 'turn', text: 'Draw.', counts: null, level: null, sources: [] }];
+    const howto = [{ kind: 'howto', body: JSON.stringify({ lines }) }];
+    const { unmount } = renderBare(undefined, true, howto);
+    const header = () => screen.getByRole('button', { name: /Rule Helper/ }).parentElement!;
+    expect(within(header()).queryByRole('link', { name: 'Tutorial' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Rule Helper' }));
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Rule Helper' })).getByRole('button', { name: 'How to play' }),
+    );
+    expect(screen.getByRole('link', { name: 'Tutorial' })).toBeInTheDocument();
+    unmount();
+    renderBare(undefined);
+    expect(within(header()).getByRole('link', { name: 'Tutorial' })).toBeInTheDocument();
+  });
+
+  it('has no tutorial anywhere for a game without one', () => {
+    const lines = [{ id: 'a', section: 'turn', text: 'Draw.', counts: null, level: null, sources: [] }];
+    const howto = [{ kind: 'howto', body: JSON.stringify({ lines }) }];
+    const { unmount } = renderBare(undefined, true, howto, undefined, undefined, { ...bare, yt: undefined } as never);
+    expect(screen.queryByRole('link', { name: /Tutorial/ })).toBeNull();
+    unmount();
+    renderBare(undefined, true, [], undefined, undefined, { ...bare, yt: undefined } as never);
+    expect(screen.queryByRole('link', { name: /Tutorial/ })).toBeNull();
+  });
+
+  it('opens a cited rulebook page from Game end in the reader, with the line’s words marked', async () => {
+    renderBare(undefined);
+    openGameEnd();
+    const rules = within(screen.getByRole('region', { name: 'Scoring rules' }));
+    fireEvent.click(rules.getAllByRole('link')[0]!);
+    expect(await screen.findByRole('region', { name: `${bare.name} rules` })).toHaveAttribute(
+      'data-quote',
+      'The player with the most points wins',
+    );
   });
 
   describe('its How to play card in the Rule Helper (#426)', () => {
@@ -2194,7 +2323,14 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
     });
     const howto = (...lines: object[]) => [{ kind: 'howto', body: JSON.stringify({ lines }) }];
     beforeEach(() => localStorage.clear());
-    const openHelper = () => fireEvent.click(screen.getByRole('button', { name: 'Rule Helper' }));
+    /** Opens the Rule Helper if it is closed, on its How to play tab. */
+    const openHelper = () => {
+      const toggle = screen.queryByRole('button', { name: 'Rule Helper' });
+      if (toggle) fireEvent.click(toggle);
+      fireEvent.click(
+        within(screen.getByRole('group', { name: 'Rule Helper' })).getByRole('button', { name: 'How to play' }),
+      );
+    };
     const card = () => within(screen.getByLabelText('How to play', { selector: 'div' }));
 
     it('opens on the card on the game’s own rulebook, and not on another of its tabs', () => {
@@ -2209,7 +2345,8 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
         undefined,
         `/rules/${bare.slug}/cities-and-knights`,
       );
-      openHelper();
+      fireEvent.click(screen.getByRole('button', { name: 'Rule Helper' }));
+      expect(screen.queryByRole('button', { name: 'How to play' })).toBeNull();
       expect(screen.queryByText('Draw a card.')).toBeNull();
     });
 
@@ -2242,7 +2379,7 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
       openHelper();
       fireEvent.click(within(card().getByRole('group', { name: 'Players' })).getByRole('button', { name: '3' }));
       expect(card().getByText('Three draw.')).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+      openSetup();
       const setupPlayers = within(
         screen.getByRole('region', { name: /^Setup for/ }).querySelector('[role=group]') as HTMLElement,
       );
@@ -2377,7 +2514,7 @@ describe('a game inside a game, with a card of its own (#575)', () => {
 
   it('shows the card kept for it under game.part, its own book’s chip tagged with the tab’s name', () => {
     open(`catan.${part}`);
-    fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+    openSetup();
     expect(screen.getByRole('checkbox', { name: /Use the frame pieces/ })).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: /Deal the base cards/ })).toBeInTheDocument();
     expect(screen.getByText(/p\.2/)).toHaveTextContent(/^\S.*p\.2/);
@@ -2419,7 +2556,7 @@ describe('which rulebook a stored card’s own book is, and what it is called', 
         </MemoryRouter>
       </CollectionFixture>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+    openSetup();
   };
 
   it('tags the chip of an extension’s own book with the label of that extension, not another game inside', () => {

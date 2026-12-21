@@ -1,3 +1,4 @@
+import { openSetup } from './helpers/ruleHelper';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within, cleanup } from '@testing-library/react';
 import { RouterProvider, createMemoryRouter, type InitialEntry } from 'react-router';
@@ -54,7 +55,7 @@ describe('RulesPage, a game inside the deck', () => {
   it('asks no count of a game whose setup is the same at every count, and shows the count row for one that is not', () => {
     renderRules('/rules/card-deck/golf');
     expect(pop()).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+    openSetup();
     const card = screen.getByRole('region', { name: 'Setup for Card Deck' });
     expect(within(card).queryByRole('group', { name: 'Players' })).toBeNull();
     expect(within(card).getAllByRole('checkbox').length).toBeGreaterThan(0);
@@ -62,7 +63,7 @@ describe('RulesPage, a game inside the deck', () => {
     saveCount('card-deck.hearts', 4);
     renderRules('/rules/card-deck/hearts');
     expect(pop()).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+    openSetup();
     expect(
       within(screen.getByRole('region', { name: 'Setup for Card Deck' })).getByRole('group', { name: 'Players' }),
     ).toBeInTheDocument();
@@ -82,7 +83,7 @@ describe('RulesPage, a game inside the deck', () => {
     renderRules('/rules/card-deck/hearts');
     fireEvent.keyDown(pop()!, { key: 'Escape' });
     expect(pop()).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+    openSetup();
     const counts = within(screen.getByRole('group', { name: 'Players' }));
     expect(counts.getAllByRole('button').map((b) => b.getAttribute('aria-pressed'))).toEqual([
       'false',
@@ -104,7 +105,7 @@ describe('RulesPage, a game inside the deck', () => {
     ] as const) {
       saveCount('card-deck.hearts', count);
       const { unmount } = renderRules('/rules/card-deck/hearts');
-      fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+      openSetup();
       const chips = within(screen.getByRole('region', { name: 'Setup for Card Deck' }))
         .getByRole('group', { name: 'Players' })
         .querySelectorAll('button');
@@ -129,7 +130,7 @@ describe('RulesPage, a game inside the deck', () => {
     saveCount('card-deck.hearts', 4);
     renderRules('/rules/card-deck/hearts');
     expect(pop()).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+    openSetup();
     const counts = within(screen.getByRole('group', { name: 'Players' }));
     expect(counts.getByRole('button', { name: '4' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(counts.getByRole('button', { name: '5' }));
@@ -141,7 +142,7 @@ describe('RulesPage, a game inside the deck', () => {
   it('sets up for the count it was saved with, never for a count to choose again', () => {
     saveCount('card-deck.hearts', 4);
     renderRules('/rules/card-deck/hearts');
-    fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+    openSetup();
     expect(screen.queryByText('How many are playing?')).toBeNull();
     expect(within(screen.getByRole('group', { name: 'Players' })).getByRole('button', { name: '4' })).toHaveAttribute(
       'aria-pressed',
@@ -153,7 +154,7 @@ describe('RulesPage, a game inside the deck', () => {
     const steps = (count: number) => {
       saveCount('card-deck.hearts', count);
       const { unmount } = renderRules('/rules/card-deck/hearts');
-      fireEvent.click(screen.getByRole('button', { name: /^Setup$/ }));
+      openSetup();
       const text = screen.getByRole('region', { name: 'Setup for Card Deck' }).textContent;
       unmount();
       return text;
@@ -182,8 +183,12 @@ describe('RulesPage, a game with versions', () => {
   it('keeps the base game’s title, tutorial and setup on an extension of it', () => {
     renderRules('/rules/catan/5-6-player-extension');
     expect(screen.getByRole('heading', { level: 1, name: 'Catan' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Tutorial/ })).toHaveAttribute('href', expect.stringContaining('Settlers'));
-    expect(screen.getByRole('button', { name: /setup/i })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /Tutorial/ })[0]).toHaveAttribute(
+      'href',
+      expect.stringContaining('Settlers'),
+    );
+    openSetup();
+    expect(screen.getByRole('region', { name: /^Setup for / })).toBeInTheDocument();
   });
 
   it('shows the facts of the version it is turned to', () => {
@@ -211,7 +216,7 @@ describe('RulesPage, a game with versions', () => {
     };
     renderRules('/rules/ticket-to-ride/europe-plain', [bare]);
     expect(screen.getByRole('heading', { level: 1, name: 'Europe' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /setup/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /rule helper/i })).toBeNull();
   });
 });
 
@@ -230,7 +235,7 @@ describe('RulesPage, a game on box after box', () => {
 
   it('switches game from the setup card in place, with the way back kept', () => {
     const { router } = renderRules({ pathname: '/rules/hogwarts-battle', state: FROM_LIST });
-    fireEvent.click(screen.getByRole('button', { name: /^Setup/ }));
+    openSetup();
     const games = within(screen.getByRole('group', { name: 'Which game are you playing?' }));
     fireEvent.click(games.getAllByRole('button')[3]!);
     expect(router.state.historyAction).toBe('REPLACE');
@@ -240,7 +245,8 @@ describe('RulesPage, a game on box after box', () => {
 
   it('keeps the setup card on a game’s own page though its tab has no card of its own', () => {
     renderRules('/rules/hogwarts-battle/game-4');
-    expect(screen.getByRole('button', { name: /^Setup/ })).toBeInTheDocument();
+    openSetup();
+    expect(screen.getByRole('region', { name: /^Setup for / })).toBeInTheDocument();
   });
 
   it('sends a tab it does not have to the game’s own rulebook', () => {
@@ -277,7 +283,7 @@ describe('RulesPage, the header’s buttons', () => {
     'lays out one button more than the controls it draws, for %s',
     (slug) => {
       renderRules(`/rules/${slug}`);
-      const toggle = screen.getByRole('button', { name: 'Rule Helper' });
+      const toggle = screen.getByRole('button', { name: /Rule Helper/ });
       const actions = toggle.parentElement as HTMLElement;
       expect(actions.className).toBe(headerActionsClass(actions.children.length));
     },
@@ -288,11 +294,11 @@ describe('RulesPage, the header’s buttons', () => {
     const plain: Game = { ...azul, slug: 'azul-plain' };
     renderRules('/rules/azul-plain', [plain]);
     expect(screen.getByRole('link', { name: /Pick a player/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /setup/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /rule helper/i })).toBeNull();
     cleanup();
     renderRules('/rules/azul');
     expect(screen.queryByRole('link', { name: /Pick a player/ })).toBeNull();
-    expect(screen.getByRole('button', { name: /setup/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Rule Helper' })).toBeInTheDocument();
   });
 
   it('lays out every control a plain or fixed-first-player game draws, Pick a player included', () => {
@@ -300,41 +306,32 @@ describe('RulesPage, the header’s buttons', () => {
     for (const slug of ['azul-plain', 'seti']) {
       const g: Game = { ...azul, slug };
       renderRules(`/rules/${slug}`, [g]);
-      const toggle = screen.getByRole('button', { name: 'Rule Helper' });
-      const actions = toggle.parentElement as HTMLElement;
+      const actions = (
+        screen.queryByRole('link', { name: /Pick a player/ }) ?? screen.getByRole('link', { name: /Tutorial/ })
+      ).parentElement as HTMLElement;
       expect(actions.className, slug).toBe(headerActionsClass(actions.children.length));
       cleanup();
     }
   });
 
-  it('opens the Rule Helper on a game with no setup card to close', () => {
-    const azul = SHELF.find((g) => g.slug === 'azul')!;
-    renderRules('/rules/azul-plain', [{ ...azul, slug: 'azul-plain' }]);
-    fireEvent.click(screen.getByRole('button', { name: 'Rule Helper' }));
-    expect(screen.getByRole('button', { name: 'Close Rule Helper' })).toBeInTheDocument();
-  });
-
   it('gives the Setup button the focus a closing picker leaves, and takes nothing from a control that has it', () => {
     renderRules('/rules/azul');
-    fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
-    const helper = screen.getByRole('button', { name: 'Rule Helper' });
+    openSetup();
+    const helper = screen.getByRole('button', { name: 'Close Rule Helper' });
     helper.focus();
     fireEvent.click(within(screen.getByRole('group', { name: 'Players' })).getByRole('button', { name: '4' }));
     expect(helper).toHaveFocus();
   });
 
-  it('closes the Rule Helper when the setup opens, and the setup when the Rule Helper opens', () => {
+  it('opens the Rule Helper on its tabs, and closes it again', () => {
     renderRules('/rules/azul');
-    const setup = () => screen.getByRole('button', { name: /^(Close )?setup$/i });
+    expect(screen.queryByRole('group', { name: 'Rule Helper' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Rule Helper' }));
-    expect(screen.getByRole('button', { name: 'Close Rule Helper' })).toBeInTheDocument();
-    expect(setup()).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(setup());
-    expect(screen.getByRole('button', { name: 'Rule Helper' })).toBeInTheDocument();
-    expect(setup()).toHaveAttribute('aria-expanded', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Rule Helper' }));
-    expect(screen.getByRole('button', { name: 'Close Rule Helper' })).toBeInTheDocument();
-    expect(setup()).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: 'Close Rule Helper' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('group', { name: 'Rule Helper' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close Rule Helper' }));
+    expect(screen.getByRole('button', { name: 'Rule Helper' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('group', { name: 'Rule Helper' })).toBeNull();
   });
 });
 
@@ -362,7 +359,7 @@ describe('RulesPage, the way back kept across a version', () => {
 describe('RulesPage, the rules chat names what it is reading', () => {
   const greeting = (url: string) => {
     renderRules(url);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Rule Helper' })[0]!);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Ask AI' })[0]!);
     return screen.getByText(/^Hi! Ask me anything about the rules for /).textContent;
   };
 
@@ -385,7 +382,7 @@ describe('RulesPage, who starts in a deck game’s setup', () => {
   const pickLinks = (game: string) => {
     saveCount(`card-deck.${game}`, 4);
     renderRules(`/rules/card-deck/${game}`);
-    fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
+    openSetup();
     return screen.queryAllByRole('link', { name: 'Pick a player' });
   };
 

@@ -10,23 +10,32 @@ const showCards: Step = {
   tap: [(p) => p.getByRole('button', { name: 'Show as cards' }), (p) => p.getByRole('button', { name: 'Grid view' })],
 };
 
-/** A game's Setup, by the player count on the old page or the Setup button on the new one. */
-const openSetup: Step = {
-  tap: [
-    (p) => p.getByRole('button', { name: '4', exact: true }),
-    (p) => p.getByRole('button', { name: 'Setup', exact: true }),
-  ],
-};
-
-/** Poetry for Neanderthals' Setup, then Pick a player: who goes first. */
-export const toFirstPlayer: Step[] = [
-  ...toGame('Poetry for Neanderthals'),
+/**
+ * A game's Setup: the Rule Helper button, if the card is closed (a card that asks for a count opens by itself), then
+ * its Setup tab. The old page had a Setup button and its player count, which the same picks reach.
+ */
+const openSetup: Step[] = [
   {
     tap: [
       (p) => p.getByRole('button', { name: 'Setup', exact: true }),
       (p) => p.getByRole('button', { name: '4', exact: true }),
+      (p) => p.getByRole('button', { name: 'Rule Helper', exact: true }),
     ],
   },
+  {
+    tap: [
+      (p) => p.getByRole('group', { name: 'Rule Helper' }).getByRole('button', { name: 'Setup', exact: true }),
+      (p) => p.getByRole('button', { name: '4', exact: true }),
+      // On the old page the first tap already opened the card.
+      (p) => p.getByRole('region', { name: /^Setup for / }),
+    ],
+  },
+];
+
+/** Poetry for Neanderthals' Setup, then Pick a player: who goes first. */
+export const toFirstPlayer: Step[] = [
+  ...toGame('Poetry for Neanderthals'),
+  ...openSetup,
   {
     tap: [
       (p) => p.getByRole('link', { name: /Pick a player/ }),
@@ -63,7 +72,7 @@ const FLOWS = {
   timer: {
     steps: [
       ...toGame('Poetry for Neanderthals'),
-      openSetup,
+      ...openSetup,
       { tap: [(p) => p.getByRole('link', { name: /Pick a player/ })] },
       { tap: [(p) => p.getByRole('button', { name: 'Spin' })] },
       { tap: [(p) => p.getByRole('link', { name: 'Start the timer' })] },
@@ -81,22 +90,13 @@ const FLOWS = {
             p.getByRole('dialog', { name: 'How many are playing?' }).getByRole('button', { name: '4', exact: true }),
         ],
       },
-      { tap: [(p) => p.getByRole('button', { name: 'Setup' })] },
+      ...openSetup,
     ],
     end: [(p) => p.getByRole('group', { name: 'Players' }).getByRole('button', { name: '4', exact: true })],
   },
   // Hogwarts Battle's game picker.
   hogwarts: {
-    steps: [
-      ...toGame('Hogwarts Battle'),
-      {
-        tap: [
-          (p) => p.getByRole('button', { name: 'Setup', exact: true }),
-          (p) => p.getByRole('button', { name: '4', exact: true }),
-        ],
-      },
-      { tap: [(p) => p.getByRole('button', { name: /^Game 2/ })] },
-    ],
+    steps: [...toGame('Hogwarts Battle'), ...openSetup, { tap: [(p) => p.getByRole('button', { name: /^Game 2/ })] }],
     end: [(p) => p.getByRole('region', { name: /^Setup for / })],
   },
   // The way to who goes first.
@@ -121,7 +121,7 @@ const FLOWS = {
   },
   // Catan's setup card.
   setup: {
-    steps: [...toGame('Catan'), openSetup],
+    steps: [...toGame('Catan'), ...openSetup],
     end: [(p) => p.getByRole('region', { name: 'Setup for Catan' })],
   },
 } satisfies Record<string, Def>;

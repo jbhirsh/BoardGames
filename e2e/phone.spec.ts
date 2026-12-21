@@ -11,7 +11,17 @@ import {
   withWriteUp,
 } from './games';
 import type { Locator, Page } from '@playwright/test';
-import { test, expect, authRefusal, refusal, stubAuth, stubOperation, type AuthRequest } from './fixtures';
+import {
+  test,
+  expect,
+  authRefusal,
+  openRuleHelper,
+  openSetup,
+  refusal,
+  stubAuth,
+  stubOperation,
+  type AuthRequest,
+} from './fixtures';
 import { REGISTER_OPTIONS } from './visual';
 import { saveTable } from './table';
 import { HOWTO, QUEST, SETUP, withCards } from './cards';
@@ -340,9 +350,9 @@ test("the rules page's setup card takes taps 44px each way", async ({ page }) =>
   await saveTable(page, 'catan', 5);
   await page.goto('/rules/catan?p=5');
   await expect(page.getByRole('button', { name: 'Search the rulebook' })).toBeVisible();
-  const setup = page.getByRole('button', { name: 'Setup', exact: true });
-  await takesTaps44([setup]);
-  await setup.click();
+  await takesTaps44([page.getByRole('button', { name: 'Rule Helper', exact: true })]);
+  await openSetup(page);
+  await takesTaps44([page.getByRole('group', { name: 'Rule Helper' }).getByRole('button', { name: 'Setup' })]);
   const card = page.getByRole('region', { name: 'Setup for Catan' });
   await takesTaps44([card.getByRole('checkbox').first(), card.getByRole('link').first()]);
 });
@@ -350,12 +360,13 @@ test("the rules page's setup card takes taps 44px each way", async ({ page }) =>
 test("the rules page's How to play card takes taps 44px each way", async ({ page }) => {
   await stubOperation(page, 'Games', () => withCards(['setup', SETUP], ['howto', HOWTO]));
   await page.goto(`/rules/${QUEST}`);
-  await page.getByRole('button', { name: 'Rule Helper' }).click();
+  await openRuleHelper(page);
   const helper = page.getByRole('group', { name: 'Rule Helper' });
+  await helper.getByRole('button', { name: 'How to play' }).tap();
   const card = page.getByLabel('How to play', { exact: true });
   await takesTaps44([
     helper.getByRole('button', { name: 'How to play' }),
-    helper.getByRole('button', { name: 'Ask AI', exact: true }),
+    page.getByRole('button', { name: 'Ask AI', exact: true }),
     card.getByRole('group', { name: 'Players' }).getByRole('button').first(),
     card.getByRole('link').first(),
   ]);
@@ -1116,7 +1127,7 @@ test('a game’s page opens Who goes first, which offers the timer after a pick'
   });
   await page.goto('/rules/poetry-for-neanderthals');
   // A step of the setup that lets the table choose is a link to the picker.
-  await page.getByRole('button', { name: 'Setup', exact: true }).click();
+  await openSetup(page);
   await page.getByRole('link', { name: 'Pick a player' }).click();
   await expect(page).toHaveURL(/\/first\/poetry-for-neanderthals$/);
   await expect(page.getByRole('link', { name: 'Rulebook, p.1' })).toBeVisible();
@@ -1216,7 +1227,7 @@ test('the Card Deck lists every game, and each game asks how many are playing in
   await popup.getByRole('button', { name: '4', exact: true }).tap();
   await expect(popup).toBeHidden();
   // The game keeps the count it was chosen with, the first thing in its Setup.
-  await page.getByRole('button', { name: 'Setup' }).tap();
+  await openSetup(page, true);
   await expect(
     page.getByRole('group', { name: 'Players' }).getByRole('button', { name: '4', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
@@ -1241,7 +1252,7 @@ test("Dominion's Kingdom: a pop-up from the setup card, cards two across, Deal 1
   page,
 }) => {
   await page.goto('/rules/dominion?p=3');
-  await page.getByRole('button', { name: 'Setup', exact: true }).tap();
+  await openSetup(page, true);
   await page.getByRole('button', { name: 'Experienced' }).tap();
   await page.getByRole('button', { name: /^Choose Kingdom cards/ }).tap();
   const panel = page.getByRole('dialog', { name: 'Kingdom cards' });
@@ -1286,7 +1297,7 @@ test("Dominion's Kingdom: a pop-up from the setup card, cards two across, Deal 1
   await panel.getByRole('button', { name: 'Done' }).tap();
   await expect(panel).toBeHidden();
   await page.reload();
-  await page.getByRole('button', { name: 'Setup', exact: true }).tap();
+  await openSetup(page, true);
   await page.getByRole('button', { name: /^Choose Kingdom cards/ }).tap();
   await expect(panel.getByRole('button', { name: 'Show only chosen cards' })).toContainText('10 of 10');
   await panel.getByRole('button', { name: 'Clear choices' }).tap();

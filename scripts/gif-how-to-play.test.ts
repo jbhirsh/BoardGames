@@ -8,6 +8,7 @@ import howto from './gif-scenarios/how-to-play.ts';
 function locator(log: unknown[][], name: string): Record<string, unknown> {
   return {
     name,
+    isVisible: () => Promise.resolve(true),
     waitFor: () => {
       log.push(['waitFor', name]);
       return Promise.resolve();
@@ -71,7 +72,7 @@ describe('the how-to-play scenario', () => {
   it('is ready once the Rule Helper shows', async () => {
     const { page, log } = fakes();
     await howto.ready(page);
-    expect(log).toEqual([['waitFor', 'button Rule Helper']]);
+    expect(log).toEqual([['waitFor', 'button /Rule Helper/']]);
   });
 
   it('taps one control at a time: the helper, a count and another, then Ask', async () => {
@@ -80,10 +81,11 @@ describe('the how-to-play scenario', () => {
     const card = 'label How to play > group Players';
     expect(log.filter(([what]) => what === 'click').map(([, name]) => name)).toEqual([
       'button Rule Helper',
+      'group Rule Helper > button How to play',
       `${card} > button 3`,
       `${card} > button 4`,
-      'group Rule Helper > button Ask AI',
+      'button Ask AI',
     ]);
-    expect(log.at(-1)).toEqual(['waitFor', 'placeholder Ask a rules question...']);
+    expect(log.at(-1)).toEqual(['waitFor', 'placeholder Ask AI about the rules']);
   });
 });

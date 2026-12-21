@@ -1,5 +1,14 @@
 import type { Page } from '@playwright/test';
-import { test, expect, nextOperation, refusal, stubOperation } from './fixtures';
+import {
+  test,
+  expect,
+  nextOperation,
+  openGameEnd,
+  openRuleHelper,
+  openSetup,
+  refusal,
+  stubOperation,
+} from './fixtures';
 import { movedAnswer } from './games';
 import {
   CATEGORIES,
@@ -224,9 +233,14 @@ test('a rule citing four quotes shows the second beside it and folds the other t
 test('a rule citing several quotes has a page chip for each on its rules page', async ({ page }) => {
   await stubOperation(page, 'Games', () => withCards(['scoring', SCORING_QUOTES]));
   await page.goto(`/rules/${QUEST}`);
-  await page.getByRole('button', { name: 'Scoring Rules' }).click();
+  await openGameEnd(page);
   const rule = page.getByRole('region', { name: 'Scoring rules' }).getByRole('listitem').first();
-  await expect(rule.getByRole('link')).toHaveText(['Rulebook, p.5', 'Rulebook, p.5', 'Rulebook, p.7', 'Rulebook, p.8']);
+  await expect(rule.getByRole('link')).toHaveText([
+    'Base game, p.5',
+    'Base game, p.5',
+    'Base game, p.7',
+    'Base game, p.8',
+  ]);
 });
 
 test('Discard drops one part, and Discard all the rest, which closes the sheet to Not drafted', async ({ page }) => {
@@ -399,7 +413,7 @@ test('a game with only approved cards shows its setup card and Scoring Rules, an
     withCards(['setup', SETUP], ['scoring', SCORING], ['calculator', SCOREBOARD]),
   );
   await page.goto(`/rules/${QUEST}?p=3`);
-  await page.getByRole('button', { name: 'Setup', exact: true }).click();
+  await openSetup(page);
   const card = page.getByRole('region', { name: 'Setup for Fixture Quest' });
   // Three players: the steps for everyone, and the one for three.
   await expect(card.getByRole('checkbox', { name: /Each player takes 35 armies/ })).toBeVisible();
@@ -473,11 +487,10 @@ test('a teams card opens the team calculator, and a none card shows its Scoring 
   await stubOperation(page, 'Games', () => withCards(['scoring', SCORING], ['calculator', NONE]));
   await page.goto(`/rules/${QUEST}`);
   await expect(page.getByRole('link', { name: 'Score', exact: true })).toHaveCount(0);
-  const rules = page.getByRole('region', { name: 'Scoring rules' });
-  await rules.getByRole('button', { name: 'Scoring Rules' }).click();
-  await expect(rules.getByText('The game ends when a player holds every territory')).toBeVisible();
-  // Its own page says why, with the rules, rather than a not-found page.
-  await expect(page.getByText(NONE.why)).toBeVisible();
+  await openGameEnd(page);
+  await expect(page.getByText('The game ends when a player holds every territory')).toBeVisible();
+  // The Scoring Rules start with why no points are kept, rather than a not-found page.
+  await expect(page.getByText('No points are kept. You win or lose together.')).toBeVisible();
   await page.goto(`/score/${QUEST}`);
   await expect(page.getByRole('heading', { name: 'No score calculator' })).toHaveCount(0);
   await expect(page.getByText(NONE.why)).toBeVisible();
@@ -490,7 +503,7 @@ test('needs-custom approved: visitors get the Scoring Rules and no calculator', 
   await stubOperation(page, 'Games', () => withCards(['scoring', SCORING], ['calculator', CUSTOM]));
   await page.goto(`/rules/${QUEST}`);
   await expect(page.getByRole('link', { name: 'Score', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'Scoring rules' })).toBeVisible();
+  await openGameEnd(page);
   await expect(page.getByText(CUSTOM.reason)).toBeVisible();
   await expect(page.getByRole('link', { name: 'Open issue' })).toBeVisible();
   // Its score page says the same, not NotFound.
@@ -500,13 +513,15 @@ test('needs-custom approved: visitors get the Scoring Rules and no calculator', 
   await expect(page.getByRole('link', { name: 'Open issue' })).toBeVisible();
 });
 
-test("the Rule Helper opens on How to play: its count is the Setup card's, a line for four shows only at four, the other tab asks", async ({
+test("the Rule Helper's How to play tab: its count is the Setup card's, a line for four shows only at four, the other tab asks", async ({
   page,
 }) => {
   await stubOperation(page, 'Games', () => withCards(['setup', SETUP], ['howto', HOWTO]));
   await page.goto(`/rules/${QUEST}`);
-  await page.getByRole('button', { name: 'Rule Helper' }).click();
+  await openRuleHelper(page);
   const helper = page.getByRole('group', { name: 'Rule Helper' });
+  // A Setup card that asks for a count opens the helper on Setup; How to play is the tab beside it.
+  await helper.getByRole('button', { name: 'How to play' }).click();
   await expect(helper.getByRole('button', { name: 'How to play' })).toHaveAttribute('aria-pressed', 'true');
   const card = page.getByLabel('How to play', { exact: true });
   // The steps of a turn are numbered, and every line has its page.
@@ -519,20 +534,21 @@ test("the Rule Helper opens on How to play: its count is the Setup card's, a lin
   await card.getByRole('group', { name: 'Players' }).getByRole('button', { name: '4', exact: true }).click();
   await expect(card.getByText('With 4 players, play two to a team.')).toBeVisible();
   // The count carries into the Setup card.
-  await page.getByRole('button', { name: 'Setup', exact: true }).click();
+  await openSetup(page);
   await expect(
     page.getByLabel('Setup for Fixture Quest').getByRole('button', { name: '4', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
-  // The other tab is the chat.
-  await page.getByRole('button', { name: 'Rule Helper' }).click();
-  await helper.getByRole('button', { name: 'Ask AI', exact: true }).click();
-  await expect(page.getByPlaceholder('Ask a rules question...')).toBeVisible();
+  // Asking the AI is the pill, and the chat opens beside the card.
+  await page.getByRole('button', { name: 'Ask AI' }).click();
+  await expect(page.getByPlaceholder('Ask AI about the rules')).toBeVisible();
+  await expect(helper.getByRole('button', { name: 'How to play' })).toBeVisible();
 });
 
 test('the How to play card heads its turn by phase and lays out steps and tables', async ({ page }) => {
   await stubOperation(page, 'Games', () => withCards(['setup', SETUP], ['howto', HOWTO_LAID_OUT]));
   await page.goto(`/rules/${QUEST}`);
-  await page.getByRole('button', { name: 'Rule Helper' }).click();
+  await openRuleHelper(page);
+  await page.getByRole('group', { name: 'Rule Helper' }).getByRole('button', { name: 'How to play' }).click();
   const turn = page.getByLabel('How to play', { exact: true }).getByRole('region', { name: 'A turn' });
   await expect(turn.getByRole('heading', { level: 3 })).toHaveText(['Morning', 'Night']);
   await expect(turn.getByRole('listitem').filter({ hasText: 'Draw one card.' }).last()).toHaveText('Draw one card.');
@@ -541,12 +557,17 @@ test('the How to play card heads its turn by phase and lays out steps and tables
   await expect(forget.getByRole('columnheader')).toHaveText(['Players', 'Cards']);
 });
 
-test('a game with no How to play card has the Rule Helper chat alone', async ({ page }) => {
+test('a game with no How to play card has no How to play tab, and the chat still opens from its pill', async ({
+  page,
+}) => {
   await stubOperation(page, 'Games', () => withCards(['setup', SETUP]));
   await page.goto(`/rules/${QUEST}`);
-  await page.getByRole('button', { name: 'Rule Helper' }).click();
-  await expect(page.getByPlaceholder('Ask a rules question...')).toBeVisible();
-  await expect(page.getByRole('group', { name: 'Rule Helper' })).toHaveCount(0);
+  await openRuleHelper(page);
+  const helper = page.getByRole('group', { name: 'Rule Helper' });
+  await expect(helper.getByRole('button', { name: 'Setup' })).toBeVisible();
+  await expect(helper.getByRole('button', { name: 'How to play' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Ask AI' }).click();
+  await expect(page.getByPlaceholder('Ask AI about the rules')).toBeVisible();
 });
 
 test('a How to play card with no Setup card keeps its own count and its level switch', async ({ page }) => {

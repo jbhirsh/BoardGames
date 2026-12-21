@@ -19,6 +19,8 @@ function locator(log: string[], name: string, hasMatch: boolean): Record<string,
       return Promise.resolve();
     },
     count: () => Promise.resolve(hasMatch ? 1 : 0),
+    isVisible: () => Promise.resolve(true),
+    or: () => child('or'),
     boundingBox: () => Promise.resolve({ x: 10, y: 20, width: 100, height: 60 }),
     getByRole: (role: string, options?: { name: string | RegExp }) => child(options ? `${role} ${options.name}` : role),
     locator: (css: string) => child(css),
@@ -111,7 +113,7 @@ describe('the redesign scenarios', () => {
   });
 
   it('pick another Hogwarts game, and follow a Pick a player link where a step has one', async () => {
-    expect((await play(hogwarts, true)).filter((line) => line.startsWith('click')).length).toBe(3);
-    expect((await play(hogwarts, false)).filter((line) => line.startsWith('click')).length).toBe(2);
+    expect((await play(hogwarts, true)).filter((line) => line.startsWith('click')).length).toBe(4);
+    expect((await play(hogwarts, false)).filter((line) => line.startsWith('click')).length).toBe(3);
   });
 });

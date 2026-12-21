@@ -16,7 +16,7 @@ import { scorePadPath } from '../data/scoreCalculators';
 import { setupCardFor } from '../data/setup';
 import type { SetupCard } from '../data/setupTypes';
 import { useConfirm } from './ConfirmSheet';
-import { addRow, cardOf, isChanged, rowsOf, type EditKind, type Row } from '../utils/cardEdit';
+import { addRow, cardOf, isChanged, outcomeNote, rowsOf, type EditKind, type Row } from '../utils/cardEdit';
 import { calculatorInputs, customOf, PART_NAMES, partStatus, type PartStatus } from '../utils/cardsRow';
 import CalculatorNote from './CalculatorNote';
 import OpenIssueLink from './OpenIssueLink';
@@ -199,11 +199,7 @@ function ScoringBody({ card, setupCounts }: { card: ScoringJson; setupCounts: re
           <li key={r.id} className={lineClass}>
             <span className="min-w-0 flex-1">
               {r.counts === null ? plainRule(r.text) : <Marked text={r.text} />}
-              {(r.outcome ?? (r.end ? 'neither' : null)) && (
-                <span className={noteClass}>
-                  {r.outcome === 'win' ? 'You win' : r.outcome === 'lose' ? 'You lose' : 'When the game ends'}
-                </span>
-              )}
+              {outcomeNote(r) && <span className={noteClass}>{outcomeNote(r)}</span>}
               {r.sources[0] && <Quote quote={r.sources[0].quote} line={r.text} />}
             </span>
             {r.sources[0] && <Chip page={r.sources[0].page} />}

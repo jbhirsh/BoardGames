@@ -9,6 +9,7 @@ import {
   moveRow,
   newId,
   notesOf,
+  outcomeNote,
   removeRow,
   rowsOf,
   insertPick,
@@ -164,6 +165,8 @@ describe('notes under a line', () => {
       'Experienced players only',
     ]);
     expect(notesOf('scoring', SCORING.rules[1]!)).toEqual(['You win']);
+    expect(notesOf('scoring', { ...SCORING.rules[1]!, outcome: 'lose' })).toEqual(['You lose']);
+    expect(notesOf('scoring', { ...SCORING.rules[1]!, outcome: 'neither' })).toEqual(['When the game ends']);
     expect(notesOf('scoring', SCORING.rules[0]!)).toEqual([]);
     expect(notesOf('scoring', null)).toEqual([]);
   });
@@ -406,5 +409,18 @@ describe('How to play lines saved from their rows', () => {
     expect(lines[0]).toEqual({ ...HOWTO.lines[0]!, counts: [2] });
     expect(lines[1]).toBe(HOWTO.lines[1]);
     expect(save((rows) => setRowCounts(rows, 1, [3]))[1]).toEqual({ ...HOWTO.lines[1]!, counts: [3] });
+  });
+});
+
+describe('outcomeNote', () => {
+  it('says what a rule does to the game, reading an old end flag as the game ending', () => {
+    expect(outcomeNote({ outcome: 'win' })).toBe('You win');
+    expect(outcomeNote({ outcome: 'lose' })).toBe('You lose');
+    expect(outcomeNote({ outcome: 'neither' })).toBe('When the game ends');
+    expect(outcomeNote({ end: true })).toBe('When the game ends');
+    expect(outcomeNote({ outcome: null, end: true })).toBe('When the game ends');
+    expect(outcomeNote({ outcome: null, end: false })).toBeNull();
+    expect(outcomeNote({})).toBeNull();
+    expect(outcomeNote({ outcome: 'lose', end: true })).toBe('You lose');
   });
 });

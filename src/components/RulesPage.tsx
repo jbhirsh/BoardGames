@@ -30,7 +30,6 @@ import { difficultyOf } from '../utils/difficulty';
 import { countMatters, setupCardFor } from '../data/setup';
 import { cardsOf, howtoLinesOf, isNote, isPlayable, ruleLinesOf, setupCardOf } from '../data/gameCards';
 import CalculatorNote from './CalculatorNote';
-import ScoringRules from './ScoringRules';
 import { findGame } from '../utils/subPages';
 import { rulebooks, rulebookPath, chatParts, chatScope, citedPageParam, starterQuestions } from '../utils/rulebooks';
 import { citationsIn, citedPage, linkCitations, mentionedRulebooks } from '../utils/citations';
@@ -42,9 +41,10 @@ import { ClockIcon, DiceIcon } from './TimerIcons';
 import { timerPreset } from '../data/timers';
 import { deckLeaderFixed, fixedFirstPlayer } from '../data/firstPlayerRules';
 import { shownKind } from '../utils/subgames';
-import RulesChatProvider, { RulesChatToggle, RulesChatPanel } from './RulesChat';
+import RulesChatProvider, { AskAiPill, RulesChatPanel } from './RulesChat';
+import RuleHelper, { RuleHelperToggle, type HelperTab } from './RuleHelper';
+import GameEnd from './GameEnd';
 import WordChecker from './WordChecker';
-import SetupButton from './SetupButton';
 import SetupCard from './SetupCard';
 import HowToPlay from './HowToPlay';
 import KingdomSheet from './KingdomSheet';
@@ -270,6 +270,9 @@ function RulesPageFor() {
   // The game's setup card, for the saved table's count, else the player filter's (null for a game with none). A version with a card of its own has it on its tab (Cities & Knights).
   const ownCard = setupCardFor(`${slug}.${part}`) !== undefined;
   const [chatOpen, setChatOpen] = useState(false);
+  // The Rule Helper card (#624): open when asked, or at first when the setup card asks for a count (Catan's) before anything else.
+  const [helperChoice, setHelperChoice] = useState<boolean | null>(null);
+  const [helperTabChoice, setHelperTab] = useState<HelperTab | null>(null);
   // The setup step the Kingdom pop-up was opened from, while it is open.
   const [kingdomStep, setKingdomStep] = useState<string | null>(null);
   const cardKey = `${slug}${part === undefined ? '' : `.${part}`}`;
@@ -294,16 +297,17 @@ function RulesPageFor() {
     deckGame ? (gameCount ?? 0) : filterPlayers,
     storedSetup,
   );
-  // The count picker swapping for the list, or the card closing, unmounts the
-  // control that had focus: the Setup button takes it then, if nothing else has.
-  const setupShape = setup ? `${setup.picking}${setup.done}` : null;
+  const [firstSetupOpen] = useState(setup?.picking ?? false);
+  // The count picker swapping for the list unmounts the
+  // control that had focus: the Rule Helper button takes it then, if nothing else has.
+  const setupShape = setup ? `${setup.picking}` : null;
   const lastShape = useRef(setupShape);
   useEffect(() => {
     if (lastShape.current === setupShape) return;
     lastShape.current = setupShape;
     if (document.activeElement === document.body) focusTarget(document, 'setup');
   }, [setupShape]);
-  // The players pop-up opens with the page, so there is no opener to give focus back to: the Setup button takes it when the pop-up closes.
+  // The players pop-up opens with the page, so there is no opener to give focus back to: the Rule Helper button takes it when the pop-up closes.
   const popupOpen = Boolean(deckGame && gameCount === null && !dismissed && setup && countMatters(setup.card));
   const wasOpen = useRef(popupOpen);
   useEffect(() => {
@@ -453,7 +457,7 @@ function RulesPageFor() {
     scorePadLink(game.slug, book.part) ?? (isPlayable(stored?.calculator) ? `/score/${game.slug}` : null);
   // A game with no playable calculator shows its Scoring Rules here, since no pad has them (a co-op's, a game that keeps its own score), under the note of why it has no calculator.
   const noCalculator = scorePath === null;
-  const rulesHere = noCalculator && stored?.scoring ? ruleLinesOf(stored.scoring) : [];
+  const rulesHere = stored?.scoring ? ruleLinesOf(stored.scoring) : [];
   const calculatorNote = noCalculator && isNote(stored?.calculator) ? stored.calculator : undefined;
 
   // This tab's rulebook, if it couldn't be shown (failure is only ever this
@@ -539,17 +543,7 @@ function RulesPageFor() {
   // own tutorial, and with its own setup card or none (never the base game's).
   const aloneBook = versioned && book.kind !== undefined && book.kind !== 'extension';
   const tutorial = aloneBook ? game.subgames!.find((s) => s.slug === book.part)!.yt || game.yt : game.yt;
-  // The setup card and the assistant are never open together: opening one closes the other, and the ticks stay saved.
-  const setupHere =
-    aloneBook && !ownCard && !partCards?.setup
-      ? null
-      : setup && {
-          ...setup,
-          toggle: () => {
-            setChatOpen(false);
-            setup.toggle();
-          },
-        };
+  const setupHere = aloneBook && !ownCard && !partCards?.setup ? null : setup;
   // The How to play tab of the Rule Helper (#426): the game's own approved card, on its own rulebook's tab. Its count and New players / Experienced choice are the Setup card's where the game has one (picked on either, shown on both), else its own count.
   const howtoJson = book.part === undefined ? stored?.howto : undefined;
   const howtoPlayers =
@@ -561,22 +555,35 @@ function RulesPageFor() {
         (x, y) => x - y,
       )
     : null;
-  const toggleChat = () => {
-    setup?.close();
-    setChatOpen(!chatOpen);
-  };
+  const toggleChat = () => setChatOpen(!chatOpen);
   // The header's facts are the game's, or those of the game inside it the page is turned to.
   const sub = game.subgames?.find((s) => s.slug === part);
   const facts = sub ?? game;
+  const gameEnd = rulesHere.length > 0 || calculatorNote !== undefined;
+  const hasHelper = Boolean(howtoJson || setupHere || gameEnd);
+  const helperOpen = helperChoice ?? firstSetupOpen;
+  const hasTab: Record<HelperTab, boolean> = { howto: Boolean(howtoJson), setup: Boolean(setupHere), end: gameEnd };
+  // A tab picked on another rulebook part may not exist on this one: the card then opens on its first.
+  const helperTab: HelperTab =
+    helperTabChoice && hasTab[helperTabChoice]
+      ? helperTabChoice
+      : firstSetupOpen && setupHere
+        ? 'setup'
+        : howtoJson
+          ? 'howto'
+          : setupHere
+            ? 'setup'
+            : 'end';
+  // The Tutorial sits under How to play's choices; a game with no How to play card keeps it in the header.
+  const tutorialInHeader = Boolean(tutorial) && !howtoJson;
   const headerButtonCount =
     [
-      tutorial,
-      setupHere,
+      tutorialInHeader,
       !fixedFirstPlayer(game.slug) && !setupHere,
       timerPreset(game.slug),
       scorePath,
       game.slug === WORD_CHECKER_GAME,
-    ].filter(Boolean).length + 1;
+    ].filter(Boolean).length + (hasHelper ? 1 : 0);
 
   return (
     <RulesChatProvider isOpen={chatOpen} toggle={toggleChat}>
@@ -623,7 +630,7 @@ function RulesPageFor() {
         title={deckGame ? deckGame.name : aloneBook ? book.name : game.name}
         desc={book.short}
         art={deckGame ? { name: deckGame.name, img: pageArt(game, deckGame) } : game}
-        tight={!!setupHere?.open}
+        tight={hasHelper && helperOpen}
         pills={
           <FactPills
             players={facts.players}
@@ -657,8 +664,7 @@ function RulesPageFor() {
             make a centred two-column block, the assistant alone on the last
             row when the count is odd. */}
         <div className={`${headerActionsClass(headerButtonCount)}`}>
-          {tutorial && <TutorialButton href={ytURL(tutorial)} />}
-          {setupHere && <SetupButton setup={setupHere} />}
+          {tutorial && tutorialInHeader && <TutorialButton href={ytURL(tutorial)} />}
           {/* With a setup card, Pick a player is a button under its steps; only a game with none keeps it here. */}
           {!fixedFirstPlayer(game.slug) && !setupHere && (
             <Link
@@ -695,124 +701,147 @@ function RulesPageFor() {
               {wordCheckerOpen ? 'Close Word Checker' : 'Word Checker'}
             </button>
           )}
-          <RulesChatToggle />
+          {hasHelper && <RuleHelperToggle open={helperOpen} onClick={() => setHelperChoice(!helperOpen)} />}
         </div>
       </PageHeader>
-      {setupHere && (
-        <SetupCard
-          game={game}
-          setup={setupHere}
-          readerFailed={failed}
-          fixedCount={deckGame !== undefined}
-          deckCount={
-            deckGame && countMatters(setupHere.card)
-              ? {
-                  counts: Array.from({ length: deckGame.max - deckGame.min + 1 }, (_, i) => deckGame.min + i),
-                  players: gameCount,
-                  onChoose: setDeckCount,
-                }
-              : undefined
+      <div className="mb-4 flex flex-wrap items-start gap-4">
+        {hasHelper && helperOpen && (
+          <RuleHelper
+            tab={helperTab}
+            onTab={setHelperTab}
+            tabs={{
+              howto: howtoJson && (
+                <HowToPlay
+                  lines={howtoLinesOf(howtoJson, howtoPlayers, howtoExperiencedNow)}
+                  counts={howtoCounts}
+                  players={howtoPlayers}
+                  onPlayers={(n) => {
+                    if (setup?.card.counts.includes(n)) setup.choose(n);
+                    setHowtoOwn({ n, against: setup?.players ?? null });
+                  }}
+                  tutorial={tutorial ? ytURL(tutorial) : undefined}
+                  levels={
+                    howtoHasLevels
+                      ? {
+                          experienced: howtoExperiencedNow,
+                          onChange: setup?.hasLevels ? setup.setExperienced : setHowtoExperienced,
+                        }
+                      : undefined
+                  }
+                  pdf={book.pdf}
+                  label={book.label}
+                  readerFailed={failed}
+                  onOpen={(c) =>
+                    navigate(rulebookPath(game.slug, book.part, c.page), {
+                      replace: true,
+                      state: { ...arrival, quote: c.quote },
+                      preventScrollReset: true,
+                    })
+                  }
+                />
+              ),
+              setup: setupHere && (
+                <SetupCard
+                  game={game}
+                  setup={setupHere}
+                  readerFailed={failed}
+                  fixedCount={deckGame !== undefined}
+                  deckCount={
+                    deckGame && countMatters(setupHere.card)
+                      ? {
+                          counts: Array.from({ length: deckGame.max - deckGame.min + 1 }, (_, i) => deckGame.min + i),
+                          players: gameCount,
+                          onChoose: setDeckCount,
+                        }
+                      : undefined
+                  }
+                  bookChoice={
+                    group && group.ask
+                      ? {
+                          ask: group.ask,
+                          items: group.books,
+                          current: book.part,
+                          onPick: (to) => navigate(rulebookPath(game.slug, to), { replace: true, state: arrival }),
+                        }
+                      : undefined
+                  }
+                  chooseCards={{
+                    lineId: KINGDOM_STEPS[cardKey],
+                    onOpen: () => setKingdomStep(KINGDOM_STEPS[cardKey]!),
+                  }}
+                  firstGame={{
+                    lineId: FIRST_GAME_STEPS[cardKey],
+                    onUse: () => {
+                      setKingdomPicked([...FIRST_GAME]);
+                      setKingdomStep(FIRST_GAME_STEPS[cardKey]!);
+                    },
+                  }}
+                  whoStarts={
+                    fixedFirstPlayer(game.slug) || (deckGame && deckLeaderFixed(deckGame.slug))
+                      ? undefined
+                      : {
+                          to: `/first/${game.slug}${deckGame ? `?game=${deckGame.slug}` : ''}`,
+                          state: cameFromPage(pathname),
+                        }
+                  }
+                  onOpen={(c) =>
+                    // The same jump as a rules chat citation: the line's rulebook at
+                    // its page, with the rulebook's own words marked (showCited).
+                    navigate(rulebookPath(game.slug, c.part, c.page), {
+                      replace: true,
+                      state: { ...arrival, quote: c.quote },
+                      preventScrollReset: true,
+                    })
+                  }
+                />
+              ),
+              end: gameEnd && (
+                <GameEnd
+                  lines={rulesHere}
+                  intro={calculatorNote?.type === 'none' ? 'No points are kept. You win or lose together.' : undefined}
+                  extra={
+                    calculatorNote?.type === 'needs-custom' ? (
+                      <CalculatorNote game={game.name} slug={game.slug} calculator={calculatorNote} ruleLines={[]} />
+                    ) : undefined
+                  }
+                  pdf={book.pdf}
+                  label={book.label}
+                  readerFailed={failed}
+                  onOpen={(c) =>
+                    navigate(rulebookPath(game.slug, c.part ?? book.part, c.page), {
+                      replace: true,
+                      state: { ...arrival, quote: c.quote },
+                      preventScrollReset: true,
+                    })
+                  }
+                />
+              ),
+            }}
+          />
+        )}
+        <RulesChatPanel
+          slug={game.slug}
+          gameName={book.kind === undefined ? game.name : book.label}
+          parts={chatParts(game, book)}
+          scope={chatScope(game, book)}
+          tab={book.part ?? ''}
+          linksFor={(answer, tab) =>
+            mentionedRulebooks(answer, game, askedOn(tab)).map((b) => ({
+              label: b.label,
+              to: rulebookPath(game.slug, b.part),
+              state: arrival,
+            }))
           }
-          bookChoice={
-            group && group.ask
-              ? {
-                  ask: group.ask,
-                  items: group.books,
-                  current: book.part,
-                  onPick: (to) => navigate(rulebookPath(game.slug, to), { replace: true, state: arrival }),
-                }
-              : undefined
-          }
-          chooseCards={{
-            lineId: KINGDOM_STEPS[cardKey],
-            onOpen: () => setKingdomStep(KINGDOM_STEPS[cardKey]!),
-          }}
-          firstGame={{
-            lineId: FIRST_GAME_STEPS[cardKey],
-            onUse: () => {
-              setKingdomPicked([...FIRST_GAME]);
-              setKingdomStep(FIRST_GAME_STEPS[cardKey]!);
-            },
-          }}
-          whoStarts={
-            fixedFirstPlayer(game.slug) || (deckGame && deckLeaderFixed(deckGame.slug))
-              ? undefined
-              : { to: `/first/${game.slug}${deckGame ? `?game=${deckGame.slug}` : ''}`, state: cameFromPage(pathname) }
-          }
-          onOpen={(c) =>
-            // The same jump as a rules chat citation: the line's rulebook at
-            // its page, with the rulebook's own words marked (showCited).
-            navigate(rulebookPath(game.slug, c.part, c.page), {
-              replace: true,
-              state: { ...arrival, quote: c.quote },
-              preventScrollReset: true,
-            })
-          }
+          citeLinks={(answer, tab) => linkCitations(answer, game, askedOn(tab))}
+          isCitation={(href) => citedPage(href, game) !== null}
+          onCite={failed ? undefined : showCited}
+          onAnswer={warmCited}
+          starters={starterQuestions(game, book)}
+          rulebookFailed={failed}
+          rulebookSaved={saved}
         />
-      )}
-      {calculatorNote ? (
-        <div className="mb-4 flex flex-col [&>section]:mt-3">
-          <CalculatorNote game={game.name} slug={game.slug} calculator={calculatorNote} ruleLines={rulesHere} />
-        </div>
-      ) : (
-        rulesHere.length > 0 && (
-          <div className="mb-4 [&>section]:mt-0">
-            <ScoringRules slug={game.slug} part={book.part} lines={rulesHere} />
-          </div>
-        )
-      )}
-      <RulesChatPanel
-        slug={game.slug}
-        gameName={book.kind === undefined ? game.name : book.label}
-        parts={chatParts(game, book)}
-        scope={chatScope(game, book)}
-        tab={book.part ?? ''}
-        linksFor={(answer, tab) =>
-          mentionedRulebooks(answer, game, askedOn(tab)).map((b) => ({
-            label: b.label,
-            to: rulebookPath(game.slug, b.part),
-            state: arrival,
-          }))
-        }
-        citeLinks={(answer, tab) => linkCitations(answer, game, askedOn(tab))}
-        isCitation={(href) => citedPage(href, game) !== null}
-        onCite={failed ? undefined : showCited}
-        onAnswer={warmCited}
-        starters={starterQuestions(game, book)}
-        howto={
-          howtoJson && (
-            <HowToPlay
-              lines={howtoLinesOf(howtoJson, howtoPlayers, howtoExperiencedNow)}
-              counts={howtoCounts}
-              players={howtoPlayers}
-              onPlayers={(n) => {
-                if (setup?.card.counts.includes(n)) setup.choose(n, false);
-                setHowtoOwn({ n, against: setup?.players ?? null });
-              }}
-              levels={
-                howtoHasLevels
-                  ? {
-                      experienced: howtoExperiencedNow,
-                      onChange: setup?.hasLevels ? setup.setExperienced : setHowtoExperienced,
-                    }
-                  : undefined
-              }
-              pdf={book.pdf}
-              label={book.label}
-              readerFailed={failed}
-              onOpen={(c) =>
-                navigate(rulebookPath(game.slug, book.part, c.page), {
-                  replace: true,
-                  state: { ...arrival, quote: c.quote },
-                  preventScrollReset: true,
-                })
-              }
-            />
-          )
-        }
-        rulebookFailed={failed}
-        rulebookSaved={saved}
-      />
+      </div>
+      <AskAiPill />
       {wordCheckerOpen && <WordChecker />}
       {popupOpen && deckGame && setup && (
         <PlayersPopup
