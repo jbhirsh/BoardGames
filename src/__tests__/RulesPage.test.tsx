@@ -1,4 +1,4 @@
-import { openSetup } from './helpers/ruleHelper';
+import { openGameEnd, openSetup } from './helpers/ruleHelper';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within, act, cleanup, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, type Location } from 'react-router';
@@ -152,6 +152,8 @@ describe('RulesPage', () => {
 
   it('links to the score calculator from a game that has one, and only there', () => {
     const { unmount } = renderAt('/rules/7-wonders');
+    expect(screen.queryByRole('link', { name: 'Score' })).toBeNull();
+    openGameEnd();
     expect(screen.getByRole('link', { name: 'Score' })).toHaveAttribute('href', '/score/7-wonders');
     unmount();
     renderAt('/rules/catan');
@@ -167,20 +169,27 @@ describe('RulesPage', () => {
     expect(box).toHaveClass(box.children.length > 2 ? 'grid' : 'flex');
   });
 
-  it('keeps the tutorial in the header of a game with no How to play card', () => {
+  it('puts the tutorial under the Rule Helper tabs for a game with no How to play card, and not in the header', () => {
     renderAt('/rules/7-wonders');
     const header = screen.getByRole('button', { name: 'Rule Helper' }).parentElement!;
-    expect(within(header).getByRole('link', { name: 'Tutorial' })).toBeInTheDocument();
+    expect(within(header).queryByRole('link', { name: 'Tutorial' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Rule Helper' }));
+    expect(
+      within(screen.getByRole('region', { name: 'Rule Helper' })).getByRole('link', { name: 'Tutorial' }),
+    ).toBeInTheDocument();
   });
 
   it("links a deck's game to its own pad, and a game's other rulebooks to the game's", () => {
     const { unmount } = renderAt('/rules/card-deck/hearts');
+    openGameEnd();
     expect(screen.getByRole('link', { name: 'Score' })).toHaveAttribute('href', '/score/card-deck/hearts');
     unmount();
     const again = renderAt('/rules/dominion/intrigue');
+    openGameEnd();
     expect(screen.getByRole('link', { name: 'Score' })).toHaveAttribute('href', '/score/dominion');
     again.unmount();
     const europe = renderAt('/rules/ticket-to-ride/europe');
+    openGameEnd();
     expect(screen.getByRole('link', { name: 'Score' })).toHaveAttribute('href', '/score/ticket-to-ride?map=europe');
     europe.unmount();
     renderAt('/rules/card-deck/spoons');
@@ -2154,20 +2163,13 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
       negatives: false,
       sources: [{ book: 1, page: 1, quote: 'q' }],
     });
+    openGameEnd();
     expect(screen.getByRole('link', { name: /Score/ })).toHaveAttribute('href', `/score/${bare.slug}`);
-    // The pad has the Scoring Rules, so the page doesn't show them as well.
-    expect(screen.queryByRole('region', { name: 'Scoring rules' })).not.toBeInTheDocument();
+    // The Scoring Rules sit in the same tab, above the Score button.
+    expect(screen.getByRole('region', { name: 'Scoring rules' })).toBeInTheDocument();
     openSetup();
     expect(screen.getByRole('checkbox', { name: /Deal 7 cards each/ })).toBeInTheDocument();
   });
-
-  /** Opens the Rule Helper on its Game end tab. */
-  const openGameEnd = () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Rule Helper' }));
-    fireEvent.click(
-      within(screen.getByRole('group', { name: 'Rule Helper' })).getByRole('button', { name: 'Game end' }),
-    );
-  };
 
   it('shows its Scoring Rules in the Game end tab, with no Score link, where there is no calculator to play', () => {
     renderBare({ type: 'none', why: 'A co-op.', sources: [] });
@@ -2275,7 +2277,7 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
     });
   });
 
-  it('keeps the tutorial under How to play when the game has that card, and in the header only without it', () => {
+  it('keeps the tutorial under How to play when the game has that card, and under the tabs only without it', () => {
     const lines = [{ id: 'a', section: 'turn', text: 'Draw.', counts: null, level: null, sources: [] }];
     const howto = [{ kind: 'howto', body: JSON.stringify({ lines }) }];
     const { unmount } = renderBare(undefined, true, howto);
@@ -2288,7 +2290,11 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
     expect(screen.getByRole('link', { name: 'Tutorial' })).toBeInTheDocument();
     unmount();
     renderBare(undefined);
-    expect(within(header()).getByRole('link', { name: 'Tutorial' })).toBeInTheDocument();
+    expect(within(header()).queryByRole('link', { name: 'Tutorial' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Rule Helper' }));
+    expect(
+      within(screen.getByRole('region', { name: 'Rule Helper' })).getByRole('link', { name: 'Tutorial' }),
+    ).toBeInTheDocument();
   });
 
   it('has no tutorial anywhere for a game without one', () => {

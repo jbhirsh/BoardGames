@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { AiRulesIcon } from './Icons';
+import TutorialButton from './TutorialButton';
 import Segmented from './Segmented';
 import { headerButtonClass, headerButtonLiveClass } from './sharedClasses';
 
@@ -31,11 +32,14 @@ export default function RuleHelper({
   tabs,
   tab,
   onTab,
+  tutorial,
 }: {
   /** The tabs the game has, each with its content. */
   tabs: Partial<Record<HelperTab, ReactNode>>;
   tab: HelperTab;
   onTab: (tab: HelperTab) => void;
+  /** The game's tutorial video when it has no How to play tab to hold it: a button under the tabs. */
+  tutorial?: string;
 }) {
   const keys = (Object.keys(TITLES) as HelperTab[]).filter((k) => Boolean(tabs[k]));
   return (
@@ -54,6 +58,11 @@ export default function RuleHelper({
           />
         </div>
       </div>
+      {tutorial && (
+        <div className="px-4 pt-3 [&_a]:w-full [&_a]:justify-center">
+          <TutorialButton href={tutorial} />
+        </div>
+      )}
       {tabs[tab]}
     </section>
   );

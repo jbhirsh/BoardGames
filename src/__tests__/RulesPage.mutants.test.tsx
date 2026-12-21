@@ -216,7 +216,9 @@ describe('RulesPage, a game with versions', () => {
     };
     renderRules('/rules/ticket-to-ride/europe-plain', [bare]);
     expect(screen.getByRole('heading', { level: 1, name: 'Europe' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /rule helper/i })).toBeNull();
+    // Its only card is the score pad's button, under Game end: no Setup tab of the base game's.
+    fireEvent.click(screen.getByRole('button', { name: 'Rule Helper' }));
+    expect(screen.queryByRole('button', { name: 'Setup' })).toBeNull();
   });
 });
 
@@ -306,10 +308,11 @@ describe('RulesPage, the header’s buttons', () => {
     for (const slug of ['azul-plain', 'seti']) {
       const g: Game = { ...azul, slug };
       renderRules(`/rules/${slug}`, [g]);
-      const actions = (
-        screen.queryByRole('link', { name: /Pick a player/ }) ?? screen.getByRole('link', { name: /Tutorial/ })
-      ).parentElement as HTMLElement;
-      expect(actions.className, slug).toBe(headerActionsClass(actions.children.length));
+      // A fixed-first-player game with no cards draws no control at all.
+      const control = screen.queryByRole('link', { name: /Pick a player/ });
+      const actions = control?.parentElement as HTMLElement | undefined;
+      expect(actions === undefined, slug).toBe(slug === 'seti');
+      if (actions) expect(actions.className, slug).toBe(headerActionsClass(actions.children.length));
       cleanup();
     }
   });

@@ -18,6 +18,13 @@ describe('RuleHelperToggle', () => {
 });
 
 describe('RuleHelper', () => {
+  it('shows the tutorial link under the tabs only when it is given one', () => {
+    const { rerender } = render(<RuleHelper tabs={tabs} tab="setup" onTab={vi.fn()} />);
+    expect(screen.queryByRole('link', { name: 'Tutorial' })).toBeNull();
+    rerender(<RuleHelper tabs={tabs} tab="setup" onTab={vi.fn()} tutorial="https://youtu.be/x" />);
+    expect(screen.getByRole('link', { name: 'Tutorial' })).toHaveAttribute('href', 'https://youtu.be/x');
+  });
+
   it('shows a tab for each card the game has and the content of the chosen one', () => {
     const onTab = vi.fn();
     render(<RuleHelper tabs={{ ...tabs, setup: null }} tab="end" onTab={onTab} />);
