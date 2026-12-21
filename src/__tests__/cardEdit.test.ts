@@ -169,6 +169,8 @@ describe('notes under a line', () => {
     expect(notesOf('scoring', { ...SCORING.rules[1]!, outcome: 'neither' })).toEqual(['When the game ends']);
     expect(notesOf('scoring', SCORING.rules[0]!)).toEqual([]);
     expect(notesOf('scoring', null)).toEqual([]);
+    // Only a scoring rule carries an outcome note.
+    expect(notesOf('setup', { ...SETUP.lines[0]!, outcome: 'win' } as never)).toEqual([]);
   });
 });
 

@@ -9,13 +9,32 @@ import { headerActionsClass } from '../components/sharedClasses';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { SHELF, COMING_SOON } from './helpers/collection';
 import type { Game } from '../data/types';
+import { TIMER_PRESETS } from '../data/timers';
+import { readCards } from '../data/gameCards';
 
 // pdf.js needs a real browser; PdfReader.test.tsx covers the reader itself.
 vi.mock('../components/PdfReader', () => ({
   default: ({ src, title }: { src: string; title: string }) => <section aria-label={title} data-src={src} />,
 }));
 
-function renderRules(entry: InitialEntry, collection: Game[] = SHELF, comingSoon?: Game[]) {
+/** A How to play card for a game, so the Rule Helper is there. */
+const howtoCard = (slug: string) =>
+  readCards([
+    {
+      gameId: slug,
+      kind: 'howto',
+      body: JSON.stringify({
+        lines: [{ id: 'a', section: 'turn', text: 'Draw.', counts: null, level: null, sources: [] }],
+      }),
+    },
+  ]);
+
+function renderRules(
+  entry: InitialEntry,
+  collection: Game[] = SHELF,
+  comingSoon?: Game[],
+  cards?: ReturnType<typeof readCards>,
+) {
   const router = createMemoryRouter(
     [
       {
@@ -31,7 +50,7 @@ function renderRules(entry: InitialEntry, collection: Game[] = SHELF, comingSoon
     { initialEntries: [entry] },
   );
   const view = render(
-    <CollectionFixture collection={collection} {...(comingSoon ? { comingSoon } : {})}>
+    <CollectionFixture collection={collection} {...(comingSoon ? { comingSoon } : {})} {...(cards ? { cards } : {})}>
       <RouterProvider router={router} />
     </CollectionFixture>,
   );
@@ -290,6 +309,30 @@ describe('RulesPage, the header’s buttons', () => {
       expect(actions.className).toBe(headerActionsClass(actions.children.length));
     },
   );
+
+  it('sizes the buttons row to the controls a game draws, and switches to a grid past two', () => {
+    const azul = SHELF.find((g) => g.slug === 'azul')!;
+    // No game draws three at once yet: lend two a timer, so Pick a player or the Word Checker
+    // and the timer join the Rule Helper.
+    const lent = ['azul-plain', 'bananagrams'];
+    for (const slug of lent) TIMER_PRESETS[slug] = { seconds: 60, source: 'a test' };
+    try {
+      const counts: Record<string, number> = {};
+      for (const slug of ['azul-plain', 'azul-pick', 'bananagrams', 'catan', 'taboo']) {
+        const g: Game = SHELF.find((x) => x.slug === slug) ?? { ...azul, slug };
+        renderRules(`/rules/${slug}`, [g], undefined, howtoCard(slug));
+        const row = document.querySelector<HTMLElement>('[class*="*:justify-center"]')!;
+        counts[slug] = row.children.length;
+        expect(row.className, slug).toBe(headerActionsClass(row.children.length));
+        cleanup();
+      }
+      // Pick a player, the timer and the Rule Helper; the Word Checker, the timer and the Rule Helper;
+      // Pick a player and the Rule Helper; the Rule Helper alone; the timer and the Rule Helper.
+      expect(counts).toEqual({ 'azul-plain': 3, 'azul-pick': 2, bananagrams: 3, catan: 1, taboo: 2 });
+    } finally {
+      for (const slug of lent) delete TIMER_PRESETS[slug];
+    }
+  });
 
   it('offers Pick a player in the header only to a game with neither a setup card nor a fixed first player', () => {
     const azul = SHELF.find((g) => g.slug === 'azul')!;
