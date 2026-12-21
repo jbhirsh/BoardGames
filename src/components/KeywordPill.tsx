@@ -1,7 +1,7 @@
 import { KW } from '../data/keywords';
 import type { KeywordId } from '../data/types';
 import { KeywordIcon } from './KeywordIcon';
-import { pillShapeClass, pillTapClass } from './sharedClasses';
+import { pillShapeClass, pillTapBorderedClass } from './sharedClasses';
 
 interface Props {
   keyword: KeywordId;
@@ -17,7 +17,7 @@ interface Props {
 
 const pillLabelClass = `kw-pill inline-flex w-max max-w-32 shrink-0 grow-0 items-center justify-center gap-1 ${pillShapeClass} text-center select-none`;
 
-const pillBaseClass = `${pillLabelClass} cursor-pointer [transition:background_0.13s,color_0.13s,border-color_0.13s,transform_0.12s] can-hover:hover:transform-[scale(1.05)] ${pillTapClass}`;
+const pillBaseClass = `${pillLabelClass} cursor-pointer [transition:background_0.13s,color_0.13s,border-color_0.13s,transform_0.12s] can-hover:hover:transform-[scale(1.05)] ${pillTapBorderedClass}`;
 
 const tinyClass =
   "kw-pill relative inline-flex h-6 w-max max-w-32 shrink-0 items-center justify-center gap-1 rounded-md border px-1.75 text-center whitespace-nowrap select-none before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-[''] max-sm:before:-inset-y-3";

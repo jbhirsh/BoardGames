@@ -5,7 +5,7 @@ import { useGames } from '../context/useGames';
 import { filterGames, filterWishlist } from '../utils/filterGames';
 import { activeFilters, listFilters, relaxations } from '../utils/relaxFilters';
 import { focusSection } from '../client/focus';
-import { tapTargetClass } from './sharedClasses';
+import { tapTargetBorderedClass, tapTargetClass } from './sharedClasses';
 
 interface Props {
   /** Which list came up empty; the other one is offered when it has matches. */
@@ -62,7 +62,7 @@ export default function NoResults({ kind }: Props) {
               <li key={r.id} className="grid">
                 <button
                   type="button"
-                  className={`cursor-pointer rounded-[20px] border border-blue-tint/30 bg-blue-bg px-3.5 py-2 text-[14px] font-semibold text-blue hover:bg-blue-bg2 ${tapTargetClass}`}
+                  className={`cursor-pointer rounded-[20px] border border-blue-tint/30 bg-blue-bg px-3.5 py-2 text-[14px] font-semibold text-blue hover:bg-blue-bg2 ${tapTargetBorderedClass}`}
                   aria-label={`Drop ${r.label}, ${plural(r.count)}`}
                   onClick={() => dispatch({ type: 'SET_FILTERS', payload: r.without })}
                 >

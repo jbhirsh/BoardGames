@@ -18,6 +18,14 @@ export const tapTargetClass =
   "max-sm:relative max-sm:after:absolute max-sm:after:inset-[min(0px,calc(50%-22px))] max-sm:after:content-['']";
 
 /**
+ * tapTargetClass for a control with a 1px border: an absolutely placed
+ * ::after starts at the padding edge, inside the border, so without this it
+ * reaches 2px short of 44px (42px around a 36px pill). A margin of -1px on
+ * the ::after takes it out to the border's own edge.
+ */
+export const tapTargetBorderedClass = `${tapTargetClass} max-sm:after:-m-px`;
+
+/**
  * The strong blue button (Pick for us, Suggest a game, the not-found page's
  * way home), which lifts a pixel under a mouse. Its size is the caller's:
  * pickHeaderClass on a section's heading, phoneActionClass in the phone's bar.
@@ -70,6 +78,9 @@ export const cardGridClass = '-mt-4 grid grid-cols-[repeat(auto-fill,minmax(258p
  */
 export const pillTapClass =
   "relative after:absolute after:-inset-x-0.5 after:-inset-y-0.75 after:content-[''] max-sm:after:inset-x-[min(-2px,calc(50%-22px))] max-sm:after:inset-y-[min(-12px,calc(50%-22px))]";
+
+/** pillTapClass for a pill with a 1px border, whose ::after starts inside it (see tapTargetBorderedClass). */
+export const pillTapBorderedClass = `${pillTapClass} max-sm:after:-m-px`;
 
 /**
  * A pill's shape, shared by the keyword pills and the award pills so they

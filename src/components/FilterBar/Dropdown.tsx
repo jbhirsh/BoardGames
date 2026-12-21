@@ -1,5 +1,5 @@
 import { pillClass, pillNudgeClass } from './pillClasses';
-import { tapTargetClass } from '../sharedClasses';
+import { tapTargetBorderedClass } from '../sharedClasses';
 import { useRef, useCallback, useEffect, useId, type ReactNode } from 'react';
 import { useClickOutside } from '../../hooks/useClickOutside';
 
@@ -76,7 +76,7 @@ export default function Dropdown({
         type="button"
         aria-expanded={isOpen}
         aria-controls={isOpen ? panelId : undefined}
-        className={`${pillClass(isActive, isOpen)} ${pillNudgeClass} ${tapTargetClass} ${fill ? 'relative w-full justify-center' : ''}`}
+        className={`${pillClass(isActive, isOpen)} ${pillNudgeClass} ${tapTargetBorderedClass} ${fill ? 'relative w-full justify-center' : ''}`}
         onClick={onToggle}
       >
         {label}
