@@ -79,7 +79,10 @@ export default function ArtPager({ pager }: { pager: PagerControls }) {
             {at + 1}/{pages}
           </span>
         ) : (
-          <span className="flex rounded-full bg-black/45 px-0.5">
+          <span
+            className="flex rounded-full bg-black/45 px-0.5"
+            data-lint-ok="tap-area: Jess 2026-12-21 kept the dots side by side, as a tap on either half of the cover turns it too; overlapping: the dots sit over the cover's two halves, which turn the same pages"
+          >
             {Array.from({ length: pages }, (_, i) => (
               <button
                 key={i}

@@ -283,7 +283,7 @@ export function ListBadge({
     <Popover
       className="absolute -top-1.5 -left-1.5 z-10 font-sans text-[12px] font-normal text-text2"
       buttonClassName={() =>
-        `relative grid size-6 cursor-pointer place-items-center rounded-full border text-[12px] leading-none shadow-(--shadow-md) after:absolute after:-inset-2.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${won ? 'border-gold/60 bg-surface' : 'border-border-hover bg-surface text-text2'}`
+        `relative grid size-6 cursor-pointer place-items-center rounded-full border text-[12px] leading-none shadow-(--shadow-md) after:absolute after:-inset-2.75 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${won ? 'border-gold/60 bg-surface' : 'border-border-hover bg-surface text-text2'}`
       }
       label={`${itemName}: ${count}`}
       title={`${itemName}: ${count}`}

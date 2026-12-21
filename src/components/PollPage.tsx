@@ -88,7 +88,7 @@ export default function PollPage() {
             )}
           </div>
           {poll && (
-            <p className="mt-2.25 flex flex-wrap items-center justify-center gap-x-2 text-[12px] text-text2 sm:justify-start">
+            <p className="mt-3.25 flex flex-wrap items-center justify-center gap-x-2 text-[12px] text-text2 sm:justify-start">
               <span>{ballots.length} voted</span>
               <span aria-hidden="true">·</span>
               <span>

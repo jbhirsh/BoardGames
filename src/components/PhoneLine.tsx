@@ -69,7 +69,7 @@ export default function PhoneLine({
       <div
         role="presentation"
         onClick={onBackgroundTap(onToggle)}
-        className="relative flex min-h-18 cursor-pointer items-center gap-3 px-3 py-2.5 group-[.jump-arrive]/line:animate-row-arrive max-xs:gap-2 max-xs:pl-2.5"
+        className="relative flex min-h-18 cursor-pointer items-center gap-3 py-2.5 pr-3 pl-4 group-first/line:pt-4 group-[.jump-arrive]/line:animate-row-arrive max-xs:gap-2 max-xs:pl-3.5"
       >
         <span className="group/art relative z-10 shrink-0">
           {img ? (
