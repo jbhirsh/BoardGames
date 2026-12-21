@@ -2146,10 +2146,12 @@ group('PLAY_LOG', [
       await saveNames(page, ['Leo', 'Lena', 'Priya']);
       await ownerLog(page);
       await page.getByRole('button', { name: /^7 Wonders.*Today/ }).click();
-      await page.getByRole('button', { name: /^Players/ }).click();
-      const players = page.getByRole('dialog', { name: 'Players' });
+      await page.getByRole('button', { name: /^Who played/ }).click();
+      const players = page.getByRole('dialog', { name: 'Who played' });
       await players.getByRole('button', { name: 'Add player' }).click();
       await players.getByRole('combobox').nth(3).fill('L');
+      // the centered sheet grew under the pointer, which would hover whatever slid beneath it
+      await page.mouse.move(0, 0);
       await expect(page.getByRole('group', { name: 'Recent players' })).toBeVisible();
     },
   },
@@ -2158,7 +2160,7 @@ group('PLAY_LOG', [
     open: async (page) => {
       await ownerLog(page);
       await page.getByRole('button', { name: /^Codenames/ }).click();
-      await page.getByRole('button', { name: /^Winner/ }).click();
+      await page.getByRole('button', { name: /^Who played/ }).click();
       await expect(page.getByRole('checkbox', { name: 'Ana' })).toBeChecked();
     },
   },

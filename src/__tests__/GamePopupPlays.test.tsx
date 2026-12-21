@@ -58,13 +58,11 @@ describe('a game’s pop-up, for the owner', () => {
     render(popup(AZUL, true));
     fireEvent.click(screen.getByRole('button', { name: 'Log a play of Azul' }));
     const sheet = screen.getByRole('dialog', { name: 'Log a play of Azul' });
-    fireEvent.click(within(sheet).getByRole('button', { name: /^Players/ }));
-    const players = screen.getByRole('dialog', { name: 'Players' });
+    fireEvent.click(within(sheet).getByRole('button', { name: /^Who played/ }));
+    const players = screen.getByRole('dialog', { name: 'Who played' });
     fireEvent.change(within(players).getAllByRole('textbox')[0], { target: { value: 'Jess' } });
+    fireEvent.click(within(players).getByRole('checkbox', { name: 'Jess' }));
     fireEvent.click(within(players).getByRole('button', { name: 'Done' }));
-    fireEvent.click(within(sheet).getByRole('button', { name: /^Winner/ }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Jess' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
     expect((log.log as ReturnType<typeof fakeLog>['log']).mock.calls[0][0]).toMatchObject({
       gameId: 'azul',

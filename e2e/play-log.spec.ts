@@ -163,14 +163,12 @@ test('a play logged from the log page goes to the log, and an edit and a delete 
   await page.getByRole('searchbox', { name: 'Search games' }).fill('7 Won');
   await page.getByRole('button', { name: '7 Wonders' }).click();
   const sheet = page.getByRole('dialog', { name: 'Log a play of 7 Wonders' });
-  await sheet.getByRole('button', { name: /^Players/ }).click();
-  const players = page.getByRole('dialog', { name: 'Players' });
+  await sheet.getByRole('button', { name: /^Who played/ }).click();
+  const players = page.getByRole('dialog', { name: 'Who played' });
   await players.getByRole('textbox').nth(0).fill('Ana');
   await players.getByRole('textbox').nth(1).fill('Ben');
-  await players.getByRole('button', { name: 'Done' }).click();
-  await sheet.getByRole('button', { name: /^Winner/ }).click();
   await page.getByRole('checkbox', { name: 'Ben' }).check();
-  await page.getByRole('dialog', { name: 'Winner' }).getByRole('button', { name: 'Done' }).click();
+  await players.getByRole('button', { name: 'Done' }).click();
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('listitem').first()).toHaveText(/^7 WondersBen, AnaToday/);
   expect(sent).toEqual([
@@ -191,9 +189,9 @@ test('a play logged from the log page goes to the log, and an edit and a delete 
 
   await page.getByRole('button', { name: /^Catan/ }).click();
   const edit = page.getByRole('dialog', { name: 'Edit a play of Catan' });
-  await edit.getByRole('button', { name: /^Winner/ }).click();
+  await edit.getByRole('button', { name: /^Who played/ }).click();
   await page.getByRole('checkbox', { name: 'Sam' }).check();
-  await page.getByRole('dialog', { name: 'Winner' }).getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('dialog', { name: 'Who played' }).getByRole('button', { name: 'Done' }).click();
   await edit.getByRole('button', { name: 'Save' }).click();
   await expect.poll(() => sent.map((s) => s.op)).toEqual(['LogPlay', 'EditPlay']);
   await expect(page.getByRole('button', { name: /^Catan/ })).toHaveText(/Sam, Leo/);

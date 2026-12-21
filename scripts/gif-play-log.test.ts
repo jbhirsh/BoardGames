@@ -98,18 +98,16 @@ describe('the play-log scenario', () => {
     expect(shots.clicked).toEqual([
       'button Log a play',
       'button Azul',
-      'button /^Players/',
-      'dialog Players > button Done',
-      'button /^Winner/',
+      'button /^Who played/',
       'checkbox Priya',
-      'dialog Winner > button Done',
+      'dialog Who played > button Done',
       'button Save',
     ]);
     expect(log).toEqual([
       'wait 1500',
       'fill searchbox Search games Azul',
-      'fill dialog Players > textbox undefined (first) Jess',
-      'fill dialog Players > textbox undefined (last) Priya',
+      'fill dialog Who played > textbox undefined (first) Jess',
+      'fill dialog Who played > textbox undefined (last) Priya',
       'waitFor text Today',
       'wait 3000',
     ]);

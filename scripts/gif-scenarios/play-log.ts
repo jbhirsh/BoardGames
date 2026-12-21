@@ -70,14 +70,12 @@ export default {
     await clickInShot(page, gif, page.getByRole('button', { name: 'Log a play' }));
     await page.getByRole('searchbox', { name: 'Search games' }).fill('Azul');
     await clickInShot(page, gif, page.getByRole('button', { name: 'Azul', exact: true }));
-    await clickInShot(page, gif, page.getByRole('button', { name: /^Players/ }));
-    const players = page.getByRole('dialog', { name: 'Players' });
+    await clickInShot(page, gif, page.getByRole('button', { name: /^Who played/ }));
+    const players = page.getByRole('dialog', { name: 'Who played' });
     await players.getByRole('textbox').first().fill('Jess');
     await players.getByRole('textbox').last().fill('Priya');
-    await clickInShot(page, gif, players.getByRole('button', { name: 'Done' }));
-    await clickInShot(page, gif, page.getByRole('button', { name: /^Winner/ }));
     await clickInShot(page, gif, page.getByRole('checkbox', { name: 'Priya' }));
-    await clickInShot(page, gif, page.getByRole('dialog', { name: 'Winner' }).getByRole('button', { name: 'Done' }));
+    await clickInShot(page, gif, players.getByRole('button', { name: 'Done' }));
     await clickInShot(page, gif, page.getByRole('button', { name: 'Save' }));
     await page.getByText('Today').waitFor();
     await page.waitForTimeout(3000);

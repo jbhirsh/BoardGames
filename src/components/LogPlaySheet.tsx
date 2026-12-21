@@ -92,7 +92,7 @@ export default function LogPlaySheet({ game, play, onQueued, onClose }: Props) {
   const [seats, setSeats] = useState<Seat[]>(
     () => play?.players.map((p) => ({ ...p })) ?? [0, 1].map(() => ({ name: '', score: null, won: false })),
   );
-  const [open, setOpen] = useState<'players' | 'winner' | 'scores' | null>(null);
+  const [open, setOpen] = useState<'players' | 'scores' | null>(null);
 
   const named = seats.filter((s) => logName(s.name) !== '');
   const shown = winnersFirst(named);
@@ -159,8 +159,8 @@ export default function LogPlaySheet({ game, play, onQueued, onClose }: Props) {
           </div>
         }
       >
-        <div className="mt-2 flex items-center gap-4">
-          <div className="size-28 flex-none overflow-hidden rounded-xl border border-border bg-art-matte">
+        <div className="mt-2 flex items-center justify-center gap-3">
+          <div className="size-16 flex-none overflow-hidden rounded-xl border border-border bg-art-matte">
             {game.img && <img className="size-full object-contain filter-(--art-dim)" src={game.img} alt="" />}
           </div>
           <p className="min-w-0 text-[22px] leading-[1.2] font-bold text-dark">{game.name}</p>
@@ -185,24 +185,19 @@ export default function LogPlaySheet({ game, play, onQueued, onClose }: Props) {
             />
           </label>
           <Row
-            label="Players"
-            value={shown.length ? shown.map((s) => logName(s.name)).join(', ') : none}
-            onClick={() => setOpen('players')}
-          />
-          <Row
-            label="Winner"
+            label="Who played"
             value={
-              winners.length
-                ? winners.map((s, i) => (
+              shown.length
+                ? shown.map((s, i) => (
                     <span key={i} className="inline-flex items-center gap-1">
-                      {crown}
+                      {s.won && crown}
                       {logName(s.name)}
-                      {i < winners.length - 1 && ','}
+                      {i < shown.length - 1 && ','}
                     </span>
                   ))
                 : none
             }
-            onClick={() => setOpen('winner')}
+            onClick={() => setOpen('players')}
           />
           {scored && (
             <Row
@@ -229,7 +224,7 @@ export default function LogPlaySheet({ game, play, onQueued, onClose }: Props) {
       </SheetFrame>
 
       {open === 'players' && (
-        <PickerSheet title="Players" onClose={() => setOpen(null)}>
+        <PickerSheet title="Who played" onClose={() => setOpen(null)}>
           <PlayerNames
             stacked
             names={seats.map((s) => s.name)}
@@ -243,30 +238,29 @@ export default function LogPlaySheet({ game, play, onQueued, onClose }: Props) {
                 : undefined
             }
           />
-        </PickerSheet>
-      )}
-      {open === 'winner' && (
-        <PickerSheet title="Winner" onClose={() => setOpen(null)}>
-          {named.length === 0 ? (
-            <p className="py-4 text-center text-[14px] text-text2">Add who played first</p>
-          ) : (
-            <fieldset className={rowsBoxClass}>
+          {named.length > 0 && (
+            <fieldset className="mt-4 flex flex-col gap-2">
               <legend className="sr-only">Who won</legend>
-              {seats.map(
-                (s, i) =>
-                  logName(s.name) && (
-                    <label key={i} className={playRowClass}>
-                      <input
-                        type="checkbox"
-                        className="size-4.5 flex-none accent-blue-fill"
-                        checked={s.won}
-                        onChange={(e) => change(i, { won: e.target.checked })}
-                      />
-                      <span className="min-w-0 flex-1 text-[14px] text-text">{logName(s.name)}</span>
-                      {s.won && crown}
-                    </label>
-                  ),
-              )}
+              <p className="px-1 text-[12px] text-text2" aria-hidden="true">
+                Tap the winner
+              </p>
+              <div className={rowsBoxClass}>
+                {seats.map(
+                  (s, i) =>
+                    logName(s.name) && (
+                      <label key={i} className={playRowClass}>
+                        <input
+                          type="checkbox"
+                          className="size-4.5 flex-none accent-blue-fill"
+                          checked={s.won}
+                          onChange={(e) => change(i, { won: e.target.checked })}
+                        />
+                        <span className="min-w-0 flex-1 text-[14px] text-text">{logName(s.name)}</span>
+                        {s.won && crown}
+                      </label>
+                    ),
+                )}
+              </div>
             </fieldset>
           )}
         </PickerSheet>
