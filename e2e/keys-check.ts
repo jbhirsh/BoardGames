@@ -142,7 +142,7 @@ type Layer = {
   behind: Rgba;
 };
 /** What the walk reads of a control: while it has focus, and again once focus has moved on. */
-type Look= { who: string; image: boolean; layers: Layer[] };
+type Look = { who: string; image: boolean; layers: Layer[] };
 
 const over = (top: Rgba, under: Rgba): Rgba => [
   top[0] * top[3] + under[0] * (1 - top[3]),
