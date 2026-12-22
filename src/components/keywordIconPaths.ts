@@ -34,6 +34,24 @@ export const KEYWORD_ICON_PATHS: Record<KeywordId, string> = {
   'quick-play': '<circle cx="12" cy="14" r="7"/><path d="M12 10v4l2 2M9 2h6"/>',
 };
 
+/**
+ * Where a drawing's ink sits off the 24px box's middle (Lucide draws some icons low or high), as units to
+ * move it back by: a pill centres the box, so an icon with its ink off the middle reads as off-centre.
+ * Measured on the rendered ink, at 10x.
+ */
+const INK_OFFSETS: Partial<Record<KeywordId, readonly [number, number]>> = {
+  deduction: [-0.75, -0.75],
+  strategy: [0, -0.5],
+  'card-game': [0, -1],
+  word: [0, 0.5],
+  family: [0, 0.5],
+  thematic: [0, -0.5],
+  'quick-play': [0, 0.5],
+  classic: [-2.8, 0],
+};
+for (const [id, [dx, dy]] of Object.entries(INK_OFFSETS) as [KeywordId, readonly [number, number]][])
+  KEYWORD_ICON_PATHS[id] = `<g transform="translate(${dx} ${dy})">${KEYWORD_ICON_PATHS[id]}</g>`;
+
 export const TIME_ICON_PATHS = {
   infinity:
     '<path d="M12 12c-2-2.67-4-4-6-4a4 4 0 1 0 0 8c2 0 4-1.33 6-4Zm0 0c2 2.67 4 4 6 4a4 4 0 0 0 0-8c-2 0-4 1.33-6 4Z" />',
