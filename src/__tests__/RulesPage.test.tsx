@@ -2406,6 +2406,14 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
     };
     const card = () => within(screen.getByLabelText('How to play', { selector: 'div' }));
 
+    it('gives a line no chip for a source in a book the page does not hold', () => {
+      const far = { ...hline('a', 'Draw a card.', null), sources: [{ book: 9, page: 7, quote: 'Draw a card' }] };
+      renderBare(undefined, true, howto(far));
+      openHelper();
+      expect(card().getByText('Draw a card.')).toBeInTheDocument();
+      expect(card().queryByText(/p\.7/)).not.toBeInTheDocument();
+    });
+
     it('opens on the card on the game’s own rulebook, and not on another of its tabs', () => {
       const { unmount } = renderBare(undefined, true, howto(hline('a', 'Draw a card.', null)));
       openHelper();
@@ -2611,10 +2619,15 @@ describe('which rulebook a stored card’s own book is, and what it is called', 
   const [daybreak, vampire] = werewolf.subgames!;
   // An extension is played on top of the game; an expansion has no setup card on its tab but one in code.
   const extended = { ...werewolf, subgames: [daybreak!, { ...vampire!, kind: 'extension' as const }] };
-  const open = (path: string, kept: string, collection = SHELF) => {
+  const open = (
+    path: string,
+    kept: string,
+    collection = SHELF,
+    cards = readCards([{ gameId: kept, kind: 'setup', body }]),
+  ) => {
     reader.broken = null;
     render(
-      <CollectionFixture collection={collection} cards={readCards([{ gameId: kept, kind: 'setup', body }])}>
+      <CollectionFixture collection={collection} cards={cards}>
         <MemoryRouter initialEntries={[path]}>
           <Routes>
             <Route
@@ -2653,6 +2666,32 @@ describe('which rulebook a stored card’s own book is, and what it is called', 
     open('/rules/night/vampire', 'night.vampire', [alone]);
     expect(screen.queryByText(/\S p\.2$/)).not.toBeInTheDocument();
     expect(screen.getByText('p.2').closest('a')).toHaveAttribute('href', `${werewolf.rules}#page=2`);
+  });
+
+  it('shows no chip for a source in a book the page does not hold, on a part’s card or the game’s', () => {
+    const far = readCards([
+      {
+        gameId: 'night',
+        kind: 'setup',
+        body: JSON.stringify({
+          counts: [3, 4],
+          levels: false,
+          lines: [
+            {
+              id: 'a',
+              text: ['Shuffle the base deck.'],
+              counts: null,
+              level: null,
+              starts: false,
+              sources: [{ book: 9, page: 7, quote: 'Shuffle the base deck' }],
+            },
+          ],
+        }),
+      },
+    ]);
+    open('/rules/night/vampire', 'night.other', [extended], far);
+    expect(screen.getByRole('checkbox', { name: /Shuffle the base deck/ })).toBeInTheDocument();
+    expect(screen.queryByText(/p\.7/)).not.toBeInTheDocument();
   });
 
   it('tags nothing when the card kept is the game’s own, shown on a tab with no card of its own', () => {

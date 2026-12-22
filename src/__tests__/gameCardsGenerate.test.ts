@@ -483,6 +483,14 @@ describe('generateGameCards for a part', () => {
     expect(draftCards.mock.calls[0]![0].rulebooks).toEqual(['[Page 1]\nExtension.', '[Page 1]\nBase.']);
   });
 
+  it('reads the base game’s rulebook after an expansion’s own, where the expansion is a game of its own', async () => {
+    const draftCards = await start();
+    await text('catan', '[Page 1]\nBase.');
+    await (await api.db()).update(games).set({ expands: 'Catan' }).where(eq(games.id, 'azul'));
+    await asOwner({ id: 'azul', kinds: ['setup'] });
+    expect(draftCards.mock.calls[0]![0].rulebooks).toEqual([BOOK, '[Page 1]\nBase.']);
+  });
+
   it('is refused, without asking the model, for a part with no rulebook text of its own', async () => {
     const draftCards = await start(undefined, null);
     await text('card-deck', '[Page 1]\nThe base text.');

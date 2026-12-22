@@ -455,3 +455,33 @@ describe('a line with several sources, as the page reads it', () => {
     expect(rule).not.toHaveProperty('more');
   });
 });
+
+describe('a source in a book the page has no tab for', () => {
+  const rules = {
+    rules: [
+      {
+        id: 'r',
+        text: 'Score it.',
+        counts: null,
+        outcome: null,
+        sources: [
+          { book: 2, page: 3, quote: 'base' },
+          { book: 1, page: 4, quote: 'own' },
+        ],
+      },
+    ],
+  } as unknown as ScoringJson;
+
+  it('has no chip, rather than one opening the wrong PDF', () => {
+    expect(ruleLinesOf(rules, [undefined])[0]).toMatchObject({ page: 4, quote: 'own' });
+    expect(ruleLinesOf(rules, [undefined])[0]!.more).toBeUndefined();
+  });
+
+  it('opens its own tab where the page has that book', () => {
+    expect(ruleLinesOf(rules, ['box-2', 'box'])[0]).toMatchObject({
+      page: 3,
+      part: 'box',
+      more: [{ page: 4, part: 'box-2' }],
+    });
+  });
+});

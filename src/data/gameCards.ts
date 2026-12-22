@@ -16,8 +16,8 @@
  *   calculator CalculatorJson: the Score Calculator's type and what the
  *              rulebook sets for it (target, rounds, categories, ...).
  *
- * Every line cites its `sources`, up to six: the rulebook (`book`, 1 the game's own; Generate
- * takes nothing from another), the `page` and the `quote`, which the server
+ * Every line cites its `sources`, up to six: the rulebook (`book`, 1 the card's own, then the
+ * ones it builds on: rulebooks' cardBooks), the `page` and the `quote`, which the server
  * checked word for word against that page before storing it. In a scoring
  * rule is plain words (blue marks only what changes with the player picker), and in a setup step a number that changes
  * with the count is `{ n }` and the link to the first-player picker `{ pick }`. Every reader returns null for JSON that isn't the
@@ -607,21 +607,22 @@ const forEveryCount = (l: { counts: number[] | null }, all: readonly number[]): 
   l.counts === null || all.every((n) => l.counts!.includes(n));
 
 /**
- * A line's sources as the page draws them: the first one's page and quote (and its rulebook tab, for a line of a
- * tab's own book, whose chip says the tab's short name), the rest as `more`. A line with no sources has none.
+ * A line's sources as the page draws them: the first one's page and quote (and its rulebook tab, whose chip says
+ * the tab's short name), the rest as `more`. `books` is the tab of each rulebook the card was drafted from
+ * (rulebooks' cardBooks): a source in a book past the list is in none the page can open, so it has no chip. With
+ * no list, every source is in the game's own. A line with no sources left has no chip.
  */
 function citesOf(
   sources: readonly Source[],
-  tab?: { slug: string },
+  books?: readonly (string | undefined)[],
 ): { page?: number; quote?: string; part?: string; more?: Cite[] } {
-  const [first, ...rest] = sources;
-  if (!first) return {};
-  const cite = (s: Source): Cite => ({
-    page: s.page,
-    quote: s.quote,
-    ...(tab && s.book === 1 ? { part: tab.slug } : {}),
+  const [first, ...rest] = sources.flatMap((s): Cite[] => {
+    if (books && s.book > books.length) return [];
+    const part = books?.[s.book - 1];
+    return [{ page: s.page, quote: s.quote, ...(part === undefined ? {} : { part }) }];
   });
-  return { ...cite(first), ...(rest.length > 0 ? { more: rest.map(cite) } : {}) };
+  if (!first) return {};
+  return { ...first, ...(rest.length > 0 ? { more: rest } : {}) };
 }
 
 /**
@@ -633,9 +634,14 @@ function citesOf(
  * changes with the player picker, so a line for every count is drawn plain.
  * A card with a line for some counts only opens on the count picker (`asks`).
  * `tab` is the rulebook tab the card is for: its lines cite that tab's book
- * (book 1), so their chips say its short name before the page.
+ * (book 1), so their chips say its short name before the page. `books` is the
+ * tab of each book the card was drafted from, in their numbers' order.
  */
-export function setupCardOf(json: SetupCardJson, tab?: { slug: string; label: string }): SetupCard {
+export function setupCardOf(
+  json: SetupCardJson,
+  tab?: { slug: string; label: string },
+  books: readonly (string | undefined)[] | undefined = tab && [tab.slug, undefined],
+): SetupCard {
   const card: SetupCard = {
     counts: json.counts,
     tags: tab ? { [tab.slug]: tab.label } : {},
@@ -653,7 +659,7 @@ export function setupCardOf(json: SetupCardJson, tab?: { slug: string; label: st
           return {
             id: l.id,
             text: plain ? l.text.map((t) => (typeof t !== 'string' && 'n' in t ? t.n : t)) : (l.text as SetupText),
-            ...citesOf(l.sources, tab),
+            ...citesOf(l.sources, books),
           };
         }),
   };
@@ -694,7 +700,12 @@ export interface HowtoLine extends Cites {
  * numbers blue; with no count picked every line shows, one for some counts
  * saying which ("For 2 or 3 players: ") with no blue. A line for one level shows only at that level (`experienced`).
  */
-export function howtoLinesOf(json: HowtoJson, players: number | null, experienced = false): HowtoLine[] {
+export function howtoLinesOf(
+  json: HowtoJson,
+  players: number | null,
+  experienced = false,
+  books?: readonly (string | undefined)[],
+): HowtoLine[] {
   return json.lines
     .filter(
       (l) =>
@@ -715,17 +726,17 @@ export function howtoLinesOf(json: HowtoJson, players: number | null, experience
         text,
         counted,
         phase: l.section === 'turn' ? (l.phase ?? null) : null,
-        ...citesOf(l.sources),
+        ...citesOf(l.sources, books),
       };
     });
 }
 
 /** The Scoring Rules lines the page reads, from a stored card; a rule for some counts says which. */
-export const ruleLinesOf = (json: ScoringJson): RuleLine[] =>
+export const ruleLinesOf = (json: ScoringJson, books?: readonly (string | undefined)[]): RuleLine[] =>
   json.rules.map((r) => ({
     text: r.counts === null ? plainRule(r.text) : `${forCounts(r.counts)}${r.text}`,
     ...((r.outcome ?? (r.end ? 'neither' : null)) && { outcome: r.outcome ?? 'neither' }),
-    ...citesOf(r.sources),
+    ...citesOf(r.sources, books),
   }));
 
 /** The players a calculator seats: the setup card's counts, else two to six. */

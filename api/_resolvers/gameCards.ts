@@ -219,7 +219,7 @@ async function isApproved(db: LibSQLDatabase, gameId: string, part: string, kind
 /** Claude's cards for the game, each refusal an ApiError with its code. */
 async function draftedCards(deps: WriteUpDeps, game: Parameters<typeof sourceOf>[1], kinds: DraftKind[], part: string) {
   try {
-    const source = await sourceOf(await deps.db(), game, part);
+    const source = await sourceOf(await deps.db(), game, part, { withBase: true });
     const drafted = await cardsFrom(
       (s, k, ms, draft, coverage) => deps.draftCards(s, k, ms, draft, coverage),
       source,

@@ -6,6 +6,7 @@
 
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
+import { alias } from 'drizzle-orm/sqlite-core';
 import { games, rulebooks, rulebookText, subGames, writeUpDrafts } from './schema.ts';
 import { writeUpSource, type Section, type WriteUpSource } from '../_lib/writeUp.ts';
 
@@ -27,6 +28,7 @@ export async function sourceOf(
   db: LibSQLDatabase,
   game: Pick<WriteUpSource, 'name' | 'players' | 'dur' | 'description'> & { id: string },
   part = '',
+  { withBase = false }: { withBase?: boolean } = {},
 ): Promise<WriteUpSource> {
   const rows = await db
     .select({
@@ -34,6 +36,7 @@ export async function sourceOf(
       text: rulebookText.text,
       subSlug: rulebooks.subSlug,
       slug: rulebooks.slug,
+      label: rulebooks.label,
     })
     .from(rulebooks)
     .innerJoin(rulebookText, eq(rulebookText.key, rulebooks.key))
@@ -43,27 +46,67 @@ export async function sourceOf(
   // expansion, an extension) has the game's own rulebooks after it as book 2, for the steps it sends
   // you back to; a game inside a deck, or a version that stands alone, reads its own only. A part with
   // no rulebook text of its own has no source at all, so Generate refuses it (NO_SOURCES).
-  const mine = (row: (typeof rows)[number]) => row.subSlug === part || (row.subSlug === null && row.slug === part);
-  const own = rows.filter(mine);
+  // A game inside it may have tabs of its own that build on each other (the Monster Box's Boxes 2 to
+  // 4): such a tab reads its own book, then the game inside's earlier ones, then the game's; the game
+  // inside itself reads its first book only, without the later tabs.
+  const tab = rows.some((row) => row.subSlug === null && row.slug === part)
+    ? undefined
+    : rows.find((row) => row.slug === part);
+  const inside = tab?.subSlug ?? part;
+  const chain = rows.filter((row) => row.subSlug === inside);
+  const first = chain.filter((row) => row.slug === null);
+  const own = tab
+    ? [tab, ...chain.slice(0, chain.indexOf(tab))]
+    : first.length > 0
+      ? first
+      : chain.length > 0
+        ? chain
+        : rows.filter((row) => row.subSlug === null && row.slug === part);
   const [sub] = await db
     .select({ kind: subGames.kind, name: subGames.name, players: subGames.players, dur: subGames.dur })
     .from(subGames)
-    .where(and(eq(subGames.gameId, game.id), eq(subGames.slug, part)));
+    .where(and(eq(subGames.gameId, game.id), eq(subGames.slug, inside)));
   const addsToGame = sub === undefined || sub.kind === 'expansion' || sub.kind === 'extension';
   // Only rulebooks with text are read (inner join), so a part with none of its own is empty here.
-  const used =
+  let used =
     part === ''
       ? rows
       : own.length > 0 && addsToGame
-        ? [...own, ...rows.filter((row) => !mine(row) && row.subSlug === null)]
+        ? [...own, ...rows.filter((row) => row.subSlug === null && !own.includes(row))]
         : own;
+  // An expansion kept as a game of its own (Dominion: Prosperity) sends you to the base game for
+  // everything it doesn't change, so a card (not a write-up) has the base game's rulebooks after its
+  // own. A version that stands alone reads its own only.
+  if (withBase && part === '' && used.length > 0) used = [...used, ...(await baseBooks(db, game.id))];
   const texts = new Map(used.map((row) => [row.key, row.text] as const));
   // The card is the sub-game's, so the model is told its name, players and time, not the game's.
   return writeUpSource(
-    sub ? { ...game, name: sub.name, players: sub.players, dur: sub.dur } : game,
+    sub ? { ...game, name: tab?.label ?? sub.name, players: sub.players, dur: sub.dur } : game,
     used.map((row) => row.key),
     texts,
   );
+}
+
+/** The rulebooks with text of the game that `gameId` expands (none for a version), in their tabs' order. */
+function baseBooks(db: LibSQLDatabase, gameId: string) {
+  const expansion = alias(games, 'expansion');
+  return db
+    .select({
+      key: rulebooks.key,
+      text: rulebookText.text,
+      subSlug: rulebooks.subSlug,
+      slug: rulebooks.slug,
+      label: rulebooks.label,
+    })
+    .from(rulebooks)
+    .innerJoin(rulebookText, eq(rulebookText.key, rulebooks.key))
+    .innerJoin(games, eq(games.id, rulebooks.gameId))
+    .innerJoin(
+      expansion,
+      and(eq(expansion.expands, games.name), eq(expansion.id, gameId), isNull(expansion.expandsKind)),
+    )
+    .where(isNull(rulebooks.subSlug))
+    .orderBy(asc(rulebooks.position));
 }
 
 /** A draft as it is saved. */

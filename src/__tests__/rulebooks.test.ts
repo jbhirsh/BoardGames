@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import {
+  cardBooks,
   rulebooks,
   rulebookPath,
   citedPageParam,
@@ -526,5 +527,57 @@ describe('rulesPathFor for a deck that does not fit', () => {
       subgames: [sub({ slug: 'big', kind: 'card-game', min: 5, max: 8, rules: '/rules/q.big.pdf' })],
     };
     expect(rulesPathFor(deck, { ...initialFilterState, players: 8 })).toBe('/rules/quick-game');
+  });
+});
+
+describe('cardBooks', () => {
+  const extra = (slug: string) => ({ slug, label: slug, pdf: `/${slug}.pdf` });
+  const game: Game = {
+    ...quickGame,
+    moreRules: [extra('five-six')],
+    subgames: [
+      sub({ slug: 'box', kind: 'expansion', rules: '/box.pdf', moreRules: [extra('box-2'), extra('box-3')] }),
+      sub({ slug: 'deck-game', rules: '/deck.pdf' }),
+    ],
+  };
+
+  it("numbers the game's own books for the game", () => {
+    expect(cardBooks(game)).toEqual([undefined, 'five-six']);
+  });
+
+  it("puts a tab's own book first, then the game's", () => {
+    expect(cardBooks(game, 'five-six')).toEqual(['five-six', undefined]);
+    expect(cardBooks(game, 'box')).toEqual(['box', undefined, 'five-six']);
+  });
+
+  it('puts the earlier boxes before the game for a later box', () => {
+    expect(cardBooks(game, 'box-3')).toEqual(['box-3', 'box', 'box-2', undefined, 'five-six']);
+  });
+
+  it('lists none for a game inside a deck, or an unknown part', () => {
+    expect(cardBooks(game, 'deck-game')).toBeUndefined();
+    expect(cardBooks(game, 'nowhere')).toBeUndefined();
+  });
+});
+
+describe('cardBooks at its edges', () => {
+  it('lists the game’s own book alone for a game with no tabs, and nothing for a part it has not got', () => {
+    expect(cardBooks(quickGame)).toEqual([undefined]);
+    expect(cardBooks(quickGame, 'nowhere')).toBeUndefined();
+  });
+
+  it('reads an extension like an expansion, with or without tabs of its own', () => {
+    const game = { ...quickGame, subgames: [sub({ slug: 'five-six', kind: 'extension', rules: '/x.pdf' })] };
+    expect(cardBooks(game, 'five-six')).toEqual(['five-six', undefined]);
+  });
+
+  it('puts only the tabs before it behind the tab of a game inside that is no add-on', () => {
+    const extra = (slug: string) => ({ slug, label: slug, pdf: `/${slug}.pdf` });
+    const game = {
+      ...quickGame,
+      subgames: [sub({ slug: 'deck-game', rules: '/d.pdf', moreRules: [extra('two'), extra('three')] })],
+    };
+    expect(cardBooks(game, 'two')).toEqual(['two', 'deck-game']);
+    expect(cardBooks(game, 'three')).toEqual(['three', 'deck-game', 'two']);
   });
 });

@@ -19,6 +19,26 @@ export interface Rulebook {
 export const hasPlayPage = (game: Game): boolean => Boolean(game.rules) || game.arriving !== undefined;
 
 /**
+ * The tab of each rulebook a stored card for `part` was drafted from, in the order its sources number them
+ * (book 1 first; undefined is the game's own), as the server puts them together (writeUpStore's sourceOf): the
+ * part's own book, then the ones it builds on. A source numbered past the list is in a book this page doesn't
+ * hold (the base game of an expansion kept as its own game). Undefined for a game inside that is no add-on,
+ * whose chips the page leaves to the game's own book.
+ */
+export function cardBooks(game: Game, part?: string): (string | undefined)[] | undefined {
+  const own: (string | undefined)[] = [undefined];
+  game.moreRules?.forEach((r) => own.push(r.slug));
+  if (own.includes(part)) return [part, ...own.filter((p) => p !== part)];
+  const s = game.subgames?.find((sub) => sub.slug === part || sub.moreRules?.some((r) => r.slug === part));
+  if (!s) return undefined;
+  const addOn = s.kind === 'expansion' || s.kind === 'extension';
+  if (s.slug === part) return addOn ? [part, ...own] : undefined;
+  const tabs = s.moreRules!.map((r) => r.slug);
+  const chain = [part, s.slug, ...tabs.slice(0, tabs.indexOf(part!))];
+  return addOn ? [...chain, ...own] : chain;
+}
+
+/**
  * Every rulebook a game's rules page can show: its own first (where it has
  * one: a game on its way, or one the owner moved on the site, may not), then its
  * further rulebooks (moreRules), then each game inside it that has a bundled
