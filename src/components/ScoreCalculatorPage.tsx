@@ -127,7 +127,9 @@ export default function ScoreCalculatorPage() {
   // A switched pad with no approved setup card keeps the seats it had in code.
   const seats = (!cards?.setup && switched && inCode && codeSeats(inCode)) || seatsOf(cards?.setup);
   const books = game && cardBooks(game, games.cards?.get(`${slug}.${part}`)?.scoring ? part : undefined);
-  const ruleLines = cards?.scoring ? ruleLinesOf(cards.scoring, books) : [];
+  // The rules for the table's own count, which each pad knows (null: not known, so every rule shows).
+  const scoring = cards?.scoring;
+  const ruleLines = (players: number | null) => (scoring ? ruleLinesOf(scoring, players, books) : []);
   const { admin } = useAuth();
   const owned = games.collection.some((g) => g.slug === slug);
   const padGame = { gameId: slug, part: part ?? '', logs: admin && owned };
@@ -195,12 +197,12 @@ export default function ScoreCalculatorPage() {
             minPlayers: stored.minPlayers,
             maxPlayers: stored.maxPlayers,
             categories: stored.categories,
-            rules: () => ruleLines,
+            rules: ruleLines,
           }}
           startCount={startCount}
         />
       )}
-      {note && <CalculatorNote game={gameName} slug={slug} calculator={note} ruleLines={ruleLines} />}
+      {note && <CalculatorNote game={gameName} slug={slug} calculator={note} ruleLines={ruleLines(null)} />}
       {pad?.kind === 'seven-wonders' && <SevenWondersPad />}
       {pad?.kind === 'ticket-to-ride' && <TicketToRidePad />}
       {pad?.kind === 'dominion' && <DominionPad />}

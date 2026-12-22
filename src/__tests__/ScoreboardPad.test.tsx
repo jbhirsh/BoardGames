@@ -35,7 +35,7 @@ const KEY = 'gameroom:score:card:azul';
 
 const pad = (rules: Partial<Board> = {}, seats = { min: 2, max: 4 }, lines: RuleLine[] = LINES) => (
   <MemoryRouter>
-    <ScoreboardPad slug="azul" rules={{ ...BOARD, ...rules }} seats={seats} ruleLines={lines} />
+    <ScoreboardPad slug="azul" rules={{ ...BOARD, ...rules }} seats={seats} ruleLines={() => lines} />
   </MemoryRouter>
 );
 const show = (...args: Parameters<typeof pad>) => render(pad(...args));
@@ -398,7 +398,7 @@ describe('a target by player count and the hearts look (Love Letter)', () => {
   it('starts with the count it is given', () => {
     render(
       <MemoryRouter>
-        <ScoreboardPad slug="azul" rules={BOARD} seats={{ min: 2, max: 4 }} startCount={3} ruleLines={LINES} />
+        <ScoreboardPad slug="azul" rules={BOARD} seats={{ min: 2, max: 4 }} startCount={3} ruleLines={() => LINES} />
       </MemoryRouter>,
     );
     expect(screen.getAllByRole('textbox')).toHaveLength(3);

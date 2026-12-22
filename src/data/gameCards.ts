@@ -93,6 +93,8 @@ export interface SetupCardJson {
   /** Some line is for one level only: the card has a New players / Experienced choice. */
   levels: boolean;
   lines: SetupLineJson[];
+  /** The game has no first player, so the card adds no step that picks one. */
+  nobodyStarts?: boolean;
 }
 
 interface ScoringRuleJson extends Cited {
@@ -178,6 +180,10 @@ interface HandInputJson {
   per: 'hand' | 'seat';
   min: number;
   max: number;
+  /** What the input adds to over a whole hand (Spades' 13 tricks); the pad warns when it doesn't. */
+  total?: number;
+  /** Drawn as a button for each number from `min` to `max` (Euchre's tricks). */
+  buttons?: boolean;
 }
 
 /**
@@ -218,6 +224,9 @@ interface HandCounterJson {
   points: number;
 }
 
+/** What a scoreboard may call a round (api/_lib/storedCard.ts says the same). */
+const ROUND_NAMES = ['Round', 'Hand', 'Hole'] as const;
+
 export type CalculatorJson =
   | {
       type: 'scoreboard';
@@ -233,6 +242,12 @@ export type CalculatorJson =
       negatives: boolean;
       /** Drawn as that many icons, one a point, rather than as a number (Love Letter's hearts); null for numbers. */
       tokens: 'heart' | null;
+      /** What one is called (Hearts' "Hand", Golf's "Hole"); a round when missing. */
+      roundName?: (typeof ROUND_NAMES)[number];
+      /** A round asks who went out, and that player scores what the others are left holding. */
+      wentOut?: boolean;
+      /** The points a hand holds, warned about when a round doesn't add to it; with `moon`, one player can take them all. */
+      handTotal?: { points: number; moon: boolean };
       sources: Source[];
     }
   | { type: 'sheet'; direction: 'high' | 'low'; categories: SheetCategoryJson[] }
@@ -318,6 +333,7 @@ const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinit
 const list = (v: unknown, ok: (x: unknown) => boolean, max = 200): boolean =>
   Array.isArray(v) && v.length <= max && v.every(ok);
 const orNull = (v: unknown, ok: (x: unknown) => boolean): boolean => v === null || ok(v);
+const optional = (v: unknown, ok: (x: unknown) => boolean): boolean => v === undefined || ok(v);
 
 const isSource = (v: unknown): boolean => obj(v) && int(v.book, 1) && int(v.page, 1) && str(v.quote, 1200);
 /** A line's sources: none (a line the owner wrote), or up to six, each whole. */
@@ -345,7 +361,8 @@ function readSetup(v: unknown): SetupCardJson | null {
     list(v.counts, (n) => int(n, 1), CARD_BOUNDS.countsMax) &&
     (v.counts as unknown[]).length > 0 &&
     typeof v.levels === 'boolean' &&
-    list(v.lines, isLine)
+    list(v.lines, isLine) &&
+    optional(v.nobodyStarts, (b) => typeof b === 'boolean')
     ? (v as unknown as SetupCardJson)
     : null;
 }
@@ -442,7 +459,9 @@ const isInput = (v: unknown): boolean =>
   (v.per === 'hand' || v.per === 'seat') &&
   int(v.min) &&
   int(v.max) &&
-  (v.max as number) >= (v.min as number);
+  (v.max as number) >= (v.min as number) &&
+  optional(v.total, (n) => int(n, 1)) &&
+  optional(v.buttons, (b) => typeof b === 'boolean');
 const isHandRule = (v: unknown): boolean =>
   obj(v) &&
   str(v.id, 60) &&
@@ -465,6 +484,9 @@ function readCalculator(v: unknown): CalculatorJson | null {
         direction(v.direction) &&
         num(v.start) &&
         typeof v.negatives === 'boolean' &&
+        optional(v.roundName, (n) => (ROUND_NAMES as readonly unknown[]).includes(n)) &&
+        optional(v.wentOut, (b) => typeof b === 'boolean') &&
+        optional(v.handTotal, (t) => obj(t) && int(t.points, 1) && typeof t.moon === 'boolean') &&
         isCitedOnce(v)
         ? (v as unknown as CalculatorJson)
         : null;
@@ -664,7 +686,24 @@ export function setupCardOf(
         }),
   };
   const picks = (l: SetupCardJson['lines'][number]) => l.text.some((t) => typeof t !== 'string' && 'pick' in t);
-  return json.lines.some((l) => l.starts || picks(l)) ? card : withPickFirst(card);
+  return json.nobodyStarts || json.lines.some((l) => l.starts || picks(l)) ? card : withPickFirst(card);
+}
+
+/**
+ * A base game's setup card with an extension's for the counts only the
+ * extension seats (Catan's 5 and 6): at those, the extension's steps, which
+ * are the whole setup for that table.
+ */
+export function withExtension(base: SetupCard, extension: SetupCard): SetupCard {
+  const more = extension.counts.filter((n) => !base.counts.includes(n));
+  if (more.length === 0) return base;
+  return {
+    counts: [...base.counts, ...more].sort((a, b) => a - b),
+    tags: { ...base.tags, ...extension.tags },
+    ...((base.levels || extension.levels) && { levels: true }),
+    asks: true,
+    lines: (players, experienced) => (more.includes(players) ? extension : base).lines(players, experienced),
+  };
 }
 
 /**
@@ -731,13 +770,29 @@ export function howtoLinesOf(
     });
 }
 
-/** The Scoring Rules lines the page reads, from a stored card; a rule for some counts says which. */
-export const ruleLinesOf = (json: ScoringJson, books?: readonly (string | undefined)[]): RuleLine[] =>
-  json.rules.map((r) => ({
-    text: r.counts === null ? plainRule(r.text) : `${forCounts(r.counts)}${r.text}`,
-    ...((r.outcome ?? (r.end ? 'neither' : null)) && { outcome: r.outcome ?? 'neither' }),
-    ...citesOf(r.sources, books),
-  }));
+/**
+ * The Scoring Rules lines the page reads for `players`, from a stored card. A
+ * rule for some counts shows only at one of them, its changing numbers blue;
+ * with no count known (null) every rule shows, one for some counts saying
+ * which ("For 2 or 3 players: ") with no blue.
+ */
+export const ruleLinesOf = (
+  json: ScoringJson,
+  players: number | null,
+  books?: readonly (string | undefined)[],
+): RuleLine[] =>
+  json.rules
+    .filter((r) => r.counts === null || players === null || r.counts.includes(players))
+    .map((r) => ({
+      text:
+        r.counts === null
+          ? plainRule(r.text)
+          : players === null
+            ? `${forCounts(r.counts)}${plainRule(r.text)}`
+            : r.text,
+      ...((r.outcome ?? (r.end ? 'neither' : null)) && { outcome: r.outcome ?? 'neither' }),
+      ...citesOf(r.sources, books),
+    }));
 
 /** The players a calculator seats: the setup card's counts, else two to six. */
 export function seatsOf(setup: SetupCardJson | undefined): { min: number; max: number } {
@@ -753,7 +808,7 @@ export function seatsOf(setup: SetupCardJson | undefined): { min: number; max: n
 export function teamRulesOf(
   json: Extract<CalculatorJson, { type: 'teams' }>,
   name: string,
-  rules: readonly RuleLine[],
+  rules: (players: number | null) => readonly RuleLine[],
 ): TeamGameRules {
   return {
     name,
@@ -762,9 +817,12 @@ export function teamRulesOf(
     turns: json.turns,
     turnsLabel: json.turnsLabel,
     kinds: json.kinds,
-    rules,
+    // Sides of any size, so no count; the two-player way is for two.
+    rules: rules(null),
     ...(json.names && { teamNames: json.names }),
     ...(json.bands && { bands: json.bands }),
-    ...(json.twoPlayer && { twoPlayer: { kinds: json.twoPlayer.kinds, turnsLabel: json.twoPlayer.turnsLabel, rules } }),
+    ...(json.twoPlayer && {
+      twoPlayer: { kinds: json.twoPlayer.kinds, turnsLabel: json.twoPlayer.turnsLabel, rules: rules(2) },
+    }),
   };
 }

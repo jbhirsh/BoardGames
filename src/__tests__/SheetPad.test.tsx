@@ -34,7 +34,7 @@ const KEY = 'gameroom:score:card:azul';
 const show = (rules: Partial<Sheet> = {}, lines: RuleLine[] = LINES, seats = { min: 2, max: 4 }) =>
   render(
     <MemoryRouter>
-      <SheetPad slug="azul" rules={{ ...SHEET, ...rules }} seats={seats} ruleLines={lines} />
+      <SheetPad slug="azul" rules={{ ...SHEET, ...rules }} seats={seats} ruleLines={() => lines} />
     </MemoryRouter>,
   );
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
@@ -281,7 +281,7 @@ describe('the play log (#627)', () => {
     render(
       withPadLog(
         <MemoryRouter>
-          <SheetPad slug="azul" rules={SHEET} seats={{ min: 2, max: 4 }} ruleLines={LINES} />
+          <SheetPad slug="azul" rules={SHEET} seats={{ min: 2, max: 4 }} ruleLines={() => LINES} />
         </MemoryRouter>,
         log,
       ),
@@ -309,5 +309,22 @@ describe('the play log (#627)', () => {
         { name: 'Player 2', score: 20, won: false },
       ],
     });
+  });
+});
+
+describe('the Scoring Rules of a sheet pad whose rules change with the count', () => {
+  const lines = (players: number) => [{ text: `Rules for ${players}.`, page: 1 }];
+  it.each([
+    ['the fewest it seats, before enough names are in', { min: 3, max: 5 }, 'Rules for 3.'],
+    ['the most it seats, for a game of one', { min: 1, max: 1 }, 'Rules for 1.'],
+    ['the two a new game starts with', { min: 2, max: 4 }, 'Rules for 2.'],
+  ])('are for %s', (_, seats, text) => {
+    localStorage.clear();
+    render(
+      <MemoryRouter>
+        <SheetPad slug="azul" rules={SHEET} seats={seats} ruleLines={lines} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(text)).toBeInTheDocument();
   });
 });

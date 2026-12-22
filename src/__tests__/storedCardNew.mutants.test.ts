@@ -804,3 +804,38 @@ describe('a hand rule value', () => {
     refused(points(deep({ in: 'x' })));
   });
 });
+
+describe('what a stored card can say, as a code card does', () => {
+  const HANDS_TOTAL = { points: 26, moon: true };
+
+  it('keeps a scoreboard’s round name, who went out and the hand’s total, and refuses others', () => {
+    kept({ ...BOARD, roundName: 'Hole', wentOut: true, handTotal: HANDS_TOTAL });
+    refused({ ...BOARD, roundName: 'Turn' }, 'roundName');
+    refused({ ...BOARD, wentOut: 'yes' }, 'wentOut');
+    refused({ ...BOARD, handTotal: { points: 0, moon: true } }, 'handTotal.points');
+    refused({ ...BOARD, handTotal: { points: 26 } }, 'handTotal.moon');
+    expect(readCard('calculator', JSON.stringify({ ...BOARD, roundName: 'Turn' }))).toBeNull();
+    expect(readCard('calculator', JSON.stringify({ ...BOARD, wentOut: 1 }))).toBeNull();
+    expect(readCard('calculator', JSON.stringify({ ...BOARD, handTotal: { points: 26 } }))).toBeNull();
+  });
+
+  it('keeps a hand input’s total and buttons', () => {
+    kept(input({ total: 13, buttons: true }));
+    refused(input({ total: 1.5 }), 'inputs.0.total');
+    refused(input({ buttons: 'yes' }), 'inputs.0.buttons');
+    expect(readCard('calculator', JSON.stringify(input({ total: 'all' })))).toBeNull();
+    expect(readCard('calculator', JSON.stringify(input({ buttons: 1 })))).toBeNull();
+  });
+
+  it('keeps a setup card’s word that nobody starts', () => {
+    const setup = {
+      counts: [2],
+      levels: false,
+      nobodyStarts: true,
+      lines: [{ id: 's', text: ['Shuffle.'], counts: null, level: null, starts: false, ...AT }],
+    };
+    expect(storedCard('setup', setup)).toEqual({ card: setup });
+    expect(readCard('setup', JSON.stringify(setup))).not.toBeNull();
+    expect(readCard('setup', JSON.stringify({ ...setup, nobodyStarts: 'yes' }))).toBeNull();
+  });
+});

@@ -46,7 +46,7 @@ const show = (rules: Partial<Board> = {}, seats = { min: 2, max: 3 }, startCount
         rules={{ ...BOARD, ...rules }}
         seats={seats}
         startCount={startCount}
-        ruleLines={[{ text: 'First to win.', page: 3 }]}
+        ruleLines={() => [{ text: 'First to win.', page: 3 }]}
       />
     </MemoryRouter>,
   );

@@ -35,7 +35,7 @@ const HELD = `${KEY}:held`;
 const show = (rules: Partial<Sheet> = {}) =>
   render(
     <MemoryRouter>
-      <SheetPad slug="azul" rules={{ ...SHEET, ...rules }} seats={{ min: 2, max: 4 }} ruleLines={[]} />
+      <SheetPad slug="azul" rules={{ ...SHEET, ...rules }} seats={{ min: 2, max: 4 }} ruleLines={() => []} />
     </MemoryRouter>,
   );
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));

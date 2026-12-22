@@ -50,12 +50,14 @@ export default function HandsPad({
   /** The game inside `slug` these are for, when it has cards of its own (#575). */
   part?: string;
   rules: Hands;
-  ruleLines: readonly RuleLine[];
+  ruleLines: (players: number | null) => readonly RuleLine[];
 }) {
   const { ask, dialog } = useConfirm();
   const storage = useStorage();
   const key = `gameroom:score:card:${part ? `${slug}.${part}` : slug}`;
   const seatCount = Math.max(0, ...(rules.seats?.flat() ?? []));
+  // A card with seats is played by four; named sides alone are of any size.
+  const lines = ruleLines(rules.seats ? 4 : null);
   const [initial] = useState(() => {
     try {
       const saved = readHandsSave(JSON.parse(storage.get(key) ?? 'null'), seatCount);
@@ -151,7 +153,7 @@ export default function HandsPad({
           onRename={(i, name) => setNames(renameSeat(i, name))}
           onStart={() => setStarted(true)}
           remember
-          lines={ruleLines}
+          lines={lines}
           slug={slug}
           part={part}
         />
@@ -301,7 +303,7 @@ export default function HandsPad({
         />
       )}
 
-      {!finished && <ScoringRules slug={slug} part={part} lines={ruleLines} />}
+      {!finished && <ScoringRules slug={slug} part={part} lines={lines} />}
       <RoundsFooter
         undoLabel={rounds.length > 0 && editing === null ? `Undo last ${round.toLowerCase()}` : null}
         onUndo={undoRound}

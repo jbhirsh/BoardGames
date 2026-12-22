@@ -108,8 +108,15 @@ interface Props<P extends PadPlayer> {
   unit: string;
   /** The Results panel's contents. */
   results: (players: P[]) => ReactNode;
-  /** How the game is scored: its Scoring Rules card sits under Start, then under the player's form and the Results. */
-  rules: { lines: readonly RuleLine[]; slug: string; part?: string };
+  /**
+   * How the game is scored: its Scoring Rules card sits under Start, then under the player's form and the Results.
+   * Lines that change with the count are a function of it.
+   */
+  rules: {
+    lines: readonly RuleLine[] | ((players: number) => readonly RuleLine[]);
+    slug: string;
+    part?: string;
+  };
   /** What the whole table shares, above the players (the map played, the Kingdom). */
   setup?: ReactNode;
   /** Called when a new game starts, for the pad to reset what `setup` holds. */
@@ -239,6 +246,9 @@ export default function PlayerScorePad<P extends PadPlayer>({
   }
 
   const next = players[activePlayer + 1];
+  // A new game starts with two names, whatever the game seats.
+  const seated = Math.min(Math.max(players.length, minPlayers), maxPlayers);
+  const lines = typeof rules.lines === 'function' ? rules.lines(seated) : rules.lines;
 
   if (!started) {
     return (
@@ -256,7 +266,7 @@ export default function PlayerScorePad<P extends PadPlayer>({
             setStarted(true);
           }}
           remember
-          lines={rules.lines}
+          lines={lines}
           slug={rules.slug}
           part={rules.part}
         />
@@ -305,7 +315,7 @@ export default function PlayerScorePad<P extends PadPlayer>({
         </div>
       )}
 
-      <ScoringRules lines={rules.lines} slug={rules.slug} part={rules.part} />
+      <ScoringRules lines={lines} slug={rules.slug} part={rules.part} />
 
       <div className="mt-3 flex gap-3 max-sm:mt-6 max-sm:pb-[env(safe-area-inset-bottom,0px)]">
         {!showSummary && (

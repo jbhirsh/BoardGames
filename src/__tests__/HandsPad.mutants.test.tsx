@@ -82,7 +82,7 @@ const LINES: RuleLine[] = [{ text: 'First to ten wins.', page: 2 }];
 const show = (rules: Hands, lines: readonly RuleLine[] = []) =>
   render(
     <MemoryRouter>
-      <HandsPad slug="g" rules={rules} ruleLines={lines} />
+      <HandsPad slug="g" rules={rules} ruleLines={() => lines} />
     </MemoryRouter>,
   );
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));

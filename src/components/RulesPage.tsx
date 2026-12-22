@@ -27,7 +27,7 @@ import { FactPills, KeywordsLine } from './HeaderFacts';
 import DifficultyMeta from './DifficultyMeta';
 import { difficultyOf } from '../utils/difficulty';
 import { countMatters, setupCardFor } from '../data/setup';
-import { cardsOf, howtoLinesOf, isNote, isPlayable, ruleLinesOf, setupCardOf } from '../data/gameCards';
+import { cardsOf, howtoLinesOf, isNote, isPlayable, ruleLinesOf, setupCardOf, withExtension } from '../data/gameCards';
 import CalculatorNote from './CalculatorNote';
 import { findGame } from '../utils/subPages';
 import {
@@ -302,7 +302,21 @@ function RulesPageFor() {
   const booksOf = (own: unknown) => game && cardBooks(game, own ? part : undefined);
   // A part's own approved card, else (where the part has no card in code) the game's (#575).
   const approvedSetup = partCards?.setup ?? (ownCard ? undefined : stored?.setup);
-  const storedSetup = approvedSetup ? setupCardOf(approvedSetup, tab, booksOf(partCards?.setup)) : undefined;
+  const ownSetup = approvedSetup ? setupCardOf(approvedSetup, tab, booksOf(partCards?.setup)) : undefined;
+  // The game's own tab also seats the counts only its extension does, with the extension's steps (Catan's 5 and 6).
+  const extension = part === undefined ? game?.subgames?.find((s) => s.kind === 'extension') : undefined;
+  const extensionSetup = extension && games.cards?.get(`${slug}.${extension.slug}`)?.setup;
+  const storedSetup =
+    ownSetup && extension && extensionSetup
+      ? withExtension(
+          ownSetup,
+          setupCardOf(
+            extensionSetup,
+            { slug: extension.slug, label: extension.rulesLabel ?? extension.name },
+            cardBooks(game!, extension.slug),
+          ),
+        )
+      : ownSetup;
   const setup = useSetupCard(
     ownCard || partCards?.setup ? `${slug}.${part}` : (slug ?? ''),
     deckGame ? (gameCount ?? 0) : filterPlayers,
@@ -468,7 +482,6 @@ function RulesPageFor() {
     scorePadLink(game.slug, book.part) ?? (isPlayable(stored?.calculator) ? `/score/${game.slug}` : null);
   // A game with no playable calculator shows its Scoring Rules here, since no pad has them (a co-op's, a game that keeps its own score), under the note of why it has no calculator.
   const noCalculator = scorePath === null;
-  const rulesHere = stored?.scoring ? ruleLinesOf(stored.scoring, booksOf(partCards?.scoring)) : [];
   const calculatorNote = noCalculator && isNote(stored?.calculator) ? stored.calculator : undefined;
 
   // This tab's rulebook, if it couldn't be shown (failure is only ever this
@@ -566,6 +579,9 @@ function RulesPageFor() {
         (x, y) => x - y,
       )
     : null;
+  // The scoring rules are for the count picked on the Rule Helper's cards, where one can be picked; else every rule.
+  const rulesPlayers = howtoOwn ? howtoPlayers : setup && countMatters(setup.card) ? setup.players : null;
+  const rulesHere = stored?.scoring ? ruleLinesOf(stored.scoring, rulesPlayers, booksOf(partCards?.scoring)) : [];
   const toggleChat = () => setChatOpen(!chatOpen);
   // The header's facts are the game's, or those of the game inside it the page is turned to.
   const sub = game.subgames?.find((s) => s.slug === part);

@@ -21,7 +21,7 @@ const KEY = 'gameroom:score:card:euchre';
 const show = (rules = EUCHRE) =>
   render(
     <MemoryRouter>
-      <HandsPad slug="euchre" rules={rules} ruleLines={[]} />
+      <HandsPad slug="euchre" rules={rules} ruleLines={() => []} />
     </MemoryRouter>,
   );
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
@@ -161,7 +161,7 @@ describe('the play log (#627)', () => {
     render(
       withPadLog(
         <MemoryRouter>
-          <HandsPad slug="euchre" rules={EUCHRE} ruleLines={[]} />
+          <HandsPad slug="euchre" rules={EUCHRE} ruleLines={() => []} />
         </MemoryRouter>,
         log,
       ),
@@ -184,7 +184,7 @@ describe('the play log (#627)', () => {
     render(
       withPadLog(
         <MemoryRouter>
-          <HandsPad slug="spades" rules={{ ...SPADES, target: 50 }} ruleLines={[]} />
+          <HandsPad slug="spades" rules={{ ...SPADES, target: 50 }} ruleLines={() => []} />
         </MemoryRouter>,
         log,
       ),
@@ -207,5 +207,21 @@ describe('the play log (#627)', () => {
         { name: 'Player 4', score: 70, won: true },
       ],
     ]);
+  });
+});
+
+describe('the Scoring Rules of a hands pad', () => {
+  it.each([
+    ['four, where the card seats them', 4, SPADES],
+    ['no count, where it only names the sides', null, EUCHRE],
+  ])('are asked for %s', (_, count, rules) => {
+    localStorage.clear();
+    const ruleLines = vi.fn(() => []);
+    render(
+      <MemoryRouter>
+        <HandsPad slug="euchre" rules={rules} ruleLines={ruleLines} />
+      </MemoryRouter>,
+    );
+    expect(ruleLines).toHaveBeenLastCalledWith(count);
   });
 });

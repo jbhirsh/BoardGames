@@ -68,6 +68,8 @@ const handInput = z
     per: z.enum(['hand', 'seat']),
     min: int(0),
     max: int(0),
+    total: int(1).optional(),
+    buttons: z.boolean().optional(),
   })
   .refine((i) => i.max >= i.min, { message: 'its largest is below its smallest', path: ['max'] });
 // A hand's value and condition are a small tree, bounded in depth like the page's reader (src/data/gameCards.ts).
@@ -118,6 +120,7 @@ const SHAPES = {
     counts: counts.min(1),
     levels: z.boolean(),
     lines: z.array(setupLine).max(LINES_MAX),
+    nobodyStarts: z.boolean().optional(),
   }),
   scoring: z.object({
     rules: z
@@ -160,6 +163,9 @@ const SHAPES = {
       start: z.number(),
       negatives: z.boolean(),
       tokens: z.literal('heart').nullable(),
+      roundName: z.enum(['Round', 'Hand', 'Hole']).optional(),
+      wentOut: z.boolean().optional(),
+      handTotal: z.object({ points: int(1), moon: z.boolean() }).optional(),
       sources: sources.min(1),
     }),
     z.object({
