@@ -39,7 +39,7 @@ describe('StorageContext', () => {
     );
     render(
       <MemoryRouter>
-        <ScoreboardPad slug="azul" rules={BOARD} seats={{ min: 2, max: 4 }} ruleLines={[]} />
+        <ScoreboardPad slug="azul" rules={BOARD} seats={{ min: 2, max: 4 }} ruleLines={() => []} />
       </MemoryRouter>,
     );
     expect(screen.getByRole('textbox', { name: 'Player 1 name' })).toHaveValue('Ava');
@@ -51,7 +51,7 @@ describe('StorageContext', () => {
     render(
       <StorageContext.Provider value={memory}>
         <MemoryRouter>
-          <ScoreboardPad slug="azul" rules={BOARD} seats={{ min: 2, max: 4 }} ruleLines={[]} />
+          <ScoreboardPad slug="azul" rules={BOARD} seats={{ min: 2, max: 4 }} ruleLines={() => []} />
         </MemoryRouter>
       </StorageContext.Provider>,
     );

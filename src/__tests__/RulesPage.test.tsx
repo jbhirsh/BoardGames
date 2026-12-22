@@ -2151,6 +2151,33 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
       </CollectionFixture>,
     );
 
+  it('shows the Scoring Rules for the count picked, and every rule where none can be', () => {
+    const rule = (id: string, text: string, counts: number[]) => ({
+      id,
+      text,
+      counts,
+      outcome: null,
+      sources: [{ book: 1, page: 2, quote: 'The player with the most points wins' }],
+    });
+    const scoring = {
+      kind: 'scoring',
+      body: JSON.stringify({ rules: [rule('a', 'Two score.', [2]), rule('b', 'Three score.', [3])] }),
+    };
+    const { unmount } = renderBare(undefined, false, [scoring], [setupLine('s2', [2]), setupLine('s3', [3])]);
+    openSetup();
+    fireEvent.click(within(screen.getByRole('region', { name: /^Setup for/ })).getByRole('button', { name: '2' }));
+    openGameEnd();
+    const rules = () => within(screen.getByRole('region', { name: 'Scoring rules' }));
+    expect(rules().getByText(/Two score/)).toBeInTheDocument();
+    expect(rules().queryByText(/Three score/)).toBeNull();
+    unmount();
+    localStorage.clear();
+    renderBare(undefined, false, [scoring], null);
+    openGameEnd();
+    expect(rules().getByText(/For 2 players: Two score/)).toBeInTheDocument();
+    expect(rules().getByText(/For 3 players: Three score/)).toBeInTheDocument();
+  });
+
   it('shows its setup card, and a Score link where the calculator can be played', () => {
     renderBare({
       type: 'scoreboard',
@@ -2738,5 +2765,88 @@ describe("RulesPage's differences from our box", () => {
     renderAt('/rules/7-wonders', { collection: SHELF });
     await screen.findByRole('region', { name: '7 Wonders rules' });
     expect(buttons()).toHaveLength(0);
+  });
+});
+
+describe('a game whose extension seats more players (Catan’s 5 and 6)', () => {
+  const step = (text: string) => ({ id: text, text: [text], counts: null, level: null, starts: false, book: 1 });
+  // A step for each count, so the card asks how many are playing.
+  const card = (gameId: string, counts: number[], text: string) => ({
+    gameId,
+    kind: 'setup',
+    body: JSON.stringify({
+      counts,
+      levels: false,
+      lines: counts.map((n) => ({ ...step(`${text} ${n}`), counts: [n], page: 1, quote: text })),
+    }),
+  });
+  // Renamed, so no setup card in code answers for it or its tabs.
+  const werewolf = { ...SHELF.find((g) => g.slug === 'one-night-werewolf')!, slug: 'night' };
+  const [daybreak, vampire] = werewolf.subgames!;
+  let label: string | undefined;
+  beforeEach(() => {
+    label = 'Vamps';
+  });
+  const game = (kind: 'extension' | 'expansion') => ({
+    ...werewolf,
+    subgames: [daybreak!, { ...vampire!, kind, rulesLabel: label }],
+  });
+  const base = card('night', [3, 4], 'Deal the base cards');
+  const more = card('night.vampire', [5, 6], 'Deal the extension cards');
+  const counts = (path: string, rows: ReturnType<typeof card>[], kind: 'extension' | 'expansion' = 'extension') => {
+    localStorage.clear();
+    render(
+      <CollectionFixture collection={[game(kind)]} cards={readCards(rows)}>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route
+              path="/rules/:slug/:part?"
+              element={
+                <FilterProvider>
+                  <RulesPage />
+                </FilterProvider>
+              }
+            />
+          </Routes>
+        </MemoryRouter>
+      </CollectionFixture>,
+    );
+    if (!rows.some((r) => r.gameId === 'night')) return null;
+    openSetup();
+    const region = screen.getByRole('region', { name: /^Setup for/ });
+    return within(region.querySelector('[role=group]') as HTMLElement)
+      .getAllByRole('button')
+      .map((b) => b.textContent);
+  };
+
+  it('offers them on the game’s own tab, with the extension’s steps', () => {
+    expect(counts('/rules/night', [base, more])).toEqual(['3', '4', '5', '6']);
+    fireEvent.click(screen.getByRole('button', { name: '5' }));
+    expect(screen.getByRole('checkbox', { name: /Deal the extension cards/ })).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: /Deal the base cards/ })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['its rulebook’s label', 'Vamps'],
+    ['its name, where it has none', undefined],
+  ])('tags those steps’ pages with %s', (_, own) => {
+    label = own;
+    counts('/rules/night', [base, more]);
+    fireEvent.click(screen.getByRole('button', { name: '5' }));
+    expect(screen.getByText(`${own ?? vampire!.name} p.1`)).toBeInTheDocument();
+  });
+
+  it('does not offer them on another add-on’s own tab', () => {
+    const own = card(`night.${daybreak!.slug}`, [1, 2], 'Deal the daybreak cards');
+    expect(counts(`/rules/night/${daybreak!.slug}`, [own, base, more])).toEqual(['1', '2']);
+  });
+
+  it('does not offer an expansion’s counts', () => {
+    expect(counts('/rules/night', [base, more], 'expansion')).toEqual(['3', '4']);
+  });
+
+  it('needs a card of the game’s own to add them to', () => {
+    counts('/rules/night', [more]);
+    expect(screen.queryByRole('tab', { name: 'Setup' })).not.toBeInTheDocument();
   });
 });

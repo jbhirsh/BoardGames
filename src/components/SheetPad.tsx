@@ -65,7 +65,7 @@ export default function SheetPad({
   part?: string;
   rules: Sheet;
   seats: { min: number; max: number };
-  ruleLines: readonly RuleLine[];
+  ruleLines: (players: number) => readonly RuleLine[];
 }) {
   const unit = 'pts';
   const form = useId();

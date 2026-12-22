@@ -54,7 +54,7 @@ export default function ScoreboardPad({
   seats: { min: number; max: number };
   /** The players a new game starts with (usePadPlayers): the setup card's count, within the seats. */
   startCount?: number;
-  ruleLines: readonly RuleLine[];
+  ruleLines: (players: number) => readonly RuleLine[];
 }) {
   const { ask, dialog } = useConfirm();
   const storage = useStorage();
@@ -149,7 +149,7 @@ export default function ScoreboardPad({
           onRemove={removePlayer}
           onStart={() => setStarted(true)}
           remember
-          lines={ruleLines}
+          lines={ruleLines(players)}
           slug={slug}
           part={part}
         />
@@ -248,7 +248,7 @@ export default function ScoreboardPad({
         />
       )}
 
-      {!finished && <ScoringRules slug={slug} part={part} lines={ruleLines} />}
+      {!finished && <ScoringRules slug={slug} part={part} lines={ruleLines(players)} />}
       <RoundsFooter
         undoLabel={
           rounds.length > 0 && editing === null ? (hearts ? 'Undo' : `Undo last ${round.toLowerCase()}`) : null
