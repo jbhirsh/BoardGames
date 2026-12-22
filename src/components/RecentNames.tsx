@@ -3,6 +3,7 @@ import {
   recentClearClass,
   recentFootClass,
   recentForgetClass,
+  recentForgetDotClass,
   recentListClass,
   recentNameClass,
   recentRowClass,
@@ -101,9 +102,11 @@ export default function RecentNames({ id, names, onPick, onForget, onClearAll, o
               onMouseDown={keepFocus}
               onClick={() => onForget(name)}
             >
-              <svg width="8" height="8" viewBox="0 0 10 10" aria-hidden="true">
-                <path d="M2 2l6 6M8 2l-6 6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-              </svg>
+              <span className={recentForgetDotClass}>
+                <svg width="8" height="8" viewBox="0 0 10 10" aria-hidden="true">
+                  <path d="M2 2l6 6M8 2l-6 6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                </svg>
+              </span>
             </button>
           )}
         </div>
