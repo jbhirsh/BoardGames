@@ -30,7 +30,13 @@ function AnyGame() {
     <>
       <title>Who goes first · The Game Room</title>
       <PageHeader title="Who goes first" desc="Pick who starts, for any game" art={false} />
-      <div ref={ref} className="-mt-2 flex flex-col gap-4" style={{ minHeight: height }}>
+      <div
+        ref={ref}
+        className="-mt-2 flex flex-col gap-4"
+        style={{ minHeight: height }}
+        role="group"
+        aria-label="Who goes first"
+      >
         <FirstPlayerPicker />
       </div>
     </>
@@ -52,7 +58,13 @@ function GamesFirstPlayer({ slug }: { slug: string }) {
       title="Who goes first"
       wide
     >
-      <div ref={ref} className="-mt-2 flex flex-col gap-4" style={{ minHeight: height }}>
+      <div
+        ref={ref}
+        className="-mt-2 flex flex-col gap-4"
+        style={{ minHeight: height }}
+        role="group"
+        aria-label="Who goes first"
+      >
         <FirstPlayerPicker
           rule={firstPlayerRule(slug)}
           rulebookHref={rulebookPath(slug, undefined, firstPlayerRule(slug)?.page)}
