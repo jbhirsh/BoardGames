@@ -4,6 +4,13 @@
 # its own, so a pull request waits for the slower of the two rather than for
 # both in turn.
 #
+# The suite is split across four machines (Playwright's --shard), as one took
+# half an hour or more: each `part` job takes a quarter of the shots and
+# uploads them, and `shots`, the required check, fails if any part did, joins
+# them (jbhirsh/ci's visual-shots/join), checks the coverage over all of them
+# and uploads them as one run's. The number of parts is written three times
+# below: the matrix, --shard and the join's `parts`.
+#
 # The shots are taken, never compared here: --update-snapshots=all writes
 # each one fresh into /visual-shots, which git ignores, so a changed look
 # never fails this job, while a page that breaks still does. The last step,
@@ -14,7 +21,7 @@
 # Mockups: run by hand on main with mockup_patch (a base64 `git diff
 # --binary`, of only the paths `visual-review.mockupPaths` allows) and
 # mockup_issue (the plan's issue), the run applies the patch after
-# installing, takes only the shots, and visual-review puts the table in the
+# installing (in every part), takes only the shots, and visual-review puts the table in the
 # issue. The patch is code on no branch, so that run uses no secret, writes
 # no cache and skips everything but the shots; its inputs reach a step only
 # as an action's input or through env, never spliced into a script.
@@ -84,31 +91,25 @@ jobs:
       - id: scope
         uses: jbhirsh/ci/ui-scope@main
 
-  shots:
+  part:
     needs: scope
     if: needs.scope.outputs.ui != 'false'
-    name: Visual Shots (Playwright)
+    name: Visual Shots part ${{ matrix.part }} of 4
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      # Every part runs to its end, so one run shows every failing shot.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     env:
       # 'true' for a mockup: the steps below that aren't the shots skip.
       MOCKUP: ${{ github.event_name == 'workflow_dispatch' && inputs.mockup_patch != '' }}
-    # actions: read lets the job summary read the run's steps and earlier runs.
-    permissions:
-      contents: read
-      actions: read
     steps:
-      # The job summary's report charts the machine's CPU across the job:
-      # first, so the chart covers every step (jbhirsh/ci's sample-load).
-      - uses: jbhirsh/ci/job-summary/sample-load@main
-        if: env.MOCKUP != 'true'
-
       # A mockup's patch is code on no branch: leave it no token in
-      # .git/config. Depth 2: visual-shots reads a PR's head and
-      # base as its merge commit's parents.
+      # .git/config.
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 2
           persist-credentials: ${{ env.MOCKUP != 'true' }}
 
       # No npm cache for a mockup: its run must write none.
@@ -135,67 +136,109 @@ jobs:
       - name: Install browsers
         uses: jbhirsh/ci/playwright-install@main
 
-      # What a slow or flaky run's report is worth seeing beside its tests:
-      # the Playwright release and the browsers it drove, with their
-      # versions (a dry run prints them, without installing anything). Never
-      # fails the job: a missing note only leaves the report without it.
-      - name: Read the Playwright and browser versions
-        id: playwright
-        if: env.MOCKUP != 'true'
-        continue-on-error: true
-        run: |
-          echo "version=$(npx playwright --version | sed 's/^Version //')" >> "$GITHUB_OUTPUT"
-          echo "browsers=$(npx playwright install --dry-run webkit | awk '/^[^ ]/ && !/^FFmpeg/ { sub(/ \(playwright.*/, ""); printf "%s%s", sep, $0; sep = ", " }')" >> "$GITHUB_OUTPUT"
-
-      # Shown in the report's Environment, with the machine the first note
-      # adds (jbhirsh/ci's job-summary/note).
-      - name: Note them for the job summary
-        if: env.MOCKUP != 'true'
-        uses: jbhirsh/ci/job-summary/note@main
-        with:
-          notes: |
-            Playwright: ${{ steps.playwright.outputs.version }}
-            Browsers: ${{ steps.playwright.outputs.browsers }}
-
       # playwright.config.ts builds the app and serves it with vite preview.
       # Take mode: each shot is written fresh, never compared. A mockup runs
       # the visual suite alone.
       - name: Run Playwright tests
-        run: npm run test:e2e -- --project='visual-*' --update-snapshots=all
-
-      # Does the run shoot everything the app offers (jbhirsh/ci's
-      # visual-coverage, ci#317)? It reads what the crawl found and which
-      # page each shot is of, and prints the gaps in the job summary. It only
-      # reports for now; ci switches it to failing, for every app at once.
-      - name: Visual coverage
-        if: ${{ !cancelled() && env.MOCKUP != 'true' }}
-        uses: jbhirsh/ci/visual-coverage@main
+        run: npm run test:e2e -- --project='visual-*' --shard=${{ matrix.part }}/4 --update-snapshots=all
 
       # cancelled() too, so a run that hits the timeout still leaves its traces.
       - name: Upload Playwright report
         if: (failure() || cancelled()) && env.MOCKUP != 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.part }}
           path: |
             playwright-report/
             test-results/
           retention-days: 14
 
-      # The job's summary and report (jbhirsh/ci's job-summary): its steps
-      # and tests (each named with its Playwright project, as the visual
-      # suite runs the same tests in several) beside its recent runs,
-      # published on the repository's Pages by the Job reports workflow (job-reports.yml).
+      # This part's results, after a failure too, for the job summary of the
+      # job below to name the failing tests.
+      - name: Upload this part's test results
+        if: ${{ !cancelled() && env.MOCKUP != 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: visual-shots-junit-${{ matrix.part }}
+          path: test-results/junit.xml
+          overwrite: true
+          retention-days: 7
+
+      # Last, and only from a part whose tests passed.
+      - name: Upload this part's shots
+        uses: jbhirsh/ci/visual-shots/part@main
+        with:
+          part: ${{ matrix.part }}
+
+  shots:
+    needs: [scope, part]
+    # Also after a part fails or the run is cancelled, to fail with it: a
+    # skipped job would pass the required check.
+    if: ${{ always() && needs.scope.outputs.ui != 'false' }}
+    name: Visual Shots (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      MOCKUP: ${{ github.event_name == 'workflow_dispatch' && inputs.mockup_patch != '' }}
+    # actions: read lets the job summary read the run's steps and earlier runs.
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      # Depth 2: visual-shots reads a PR's head and base as its merge
+      # commit's parents.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: ${{ env.MOCKUP != 'true' }}
+
+      - name: Fetch the parts' test results
+        if: env.MOCKUP != 'true'
+        uses: actions/download-artifact@v8
+        with:
+          pattern: visual-shots-junit-*
+          path: test-results/parts
+
+      - name: Every part passed
+        if: needs.part.result != 'success'
+        run: |
+          echo "::error::A visual shots part didn't pass: see the 'Visual Shots part' jobs."
+          exit 1
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: ${{ env.MOCKUP != 'true' && 'npm' || '' }}
+          package-manager-cache: ${{ env.MOCKUP != 'true' }}
+
+      # The coverage check reads GraphQL answers with the app's own `graphql`.
+      - run: npm ci
+        if: env.MOCKUP != 'true'
+
+      - name: Join the parts' shots
+        uses: jbhirsh/ci/visual-shots/join@main
+        with:
+          parts: 4
+
+      # Does the run shoot everything the app offers (jbhirsh/ci's
+      # visual-coverage, ci#317)? It reads what the crawl found and which
+      # page each shot is of, and prints the gaps in the job summary.
+      - name: Visual coverage
+        if: env.MOCKUP != 'true'
+        uses: jbhirsh/ci/visual-coverage@main
+
+      # The job's summary and report (jbhirsh/ci's job-summary): every part's
+      # tests (each named with its Playwright project), published on the
+      # repository's Pages by the Job reports workflow (job-reports.yml).
       - name: Job summary
         if: ${{ !cancelled() && env.MOCKUP != 'true' }}
         uses: jbhirsh/ci/job-summary@main
         with:
           job: Visual Shots (Playwright)
-          junit: test-results/junit.xml
+          junit: test-results/parts/**/junit.xml
 
-      # The shots, for visual review (visual-review.yml reads them): only
-      # from a run whose tests passed, as a failed one's may be of a broken
-      # page. Last, so nothing after it can change them.
+      # The shots, for visual review (visual-review.yml reads them). Last, so
+      # nothing after it can change them.
       - name: Upload the shots for visual review
         uses: jbhirsh/ci/visual-shots@main
         with:
