@@ -680,3 +680,17 @@ test('the pop-up has the owner’s pencil, and a visitor sees none', async ({ pa
   await pop.getByRole('button', { name: 'Edit Azul' }).click();
   await expect(page.getByRole('dialog', { name: 'Edit Azul' })).toBeVisible();
 });
+
+test('on a phone an unwritten part’s Generate sits at its row’s end, clear of the words', async ({ page }) => {
+  await page.setViewportSize({ width: 402, height: 681 });
+  await open(page, { cards: allParts(SCOREBOARD, 'draft').filter((c) => c.kind !== 'howto') });
+  await sheet(page).getByRole('button', { name: 'Review', exact: true }).click();
+  const row = (await review(page)
+    .getByRole('button', { name: /^How to play/ })
+    .boundingBox())!;
+  const words = (await review(page).getByText('Not written', { exact: true }).boundingBox())!;
+  const generate = (await review(page).getByRole('button', { name: 'Generate How to play' }).boundingBox())!;
+  expect(generate.x).toBeGreaterThan(words.x + words.width);
+  expect(row.x + row.width - (generate.x + generate.width)).toBeCloseTo(16, 0);
+  expect(generate.y + generate.height / 2).toBeCloseTo(row.y + row.height / 2, 0);
+});
