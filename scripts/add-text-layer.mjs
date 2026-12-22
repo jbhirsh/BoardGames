@@ -8,8 +8,10 @@
 // first (the page's /Rotate is set, so the reader shows it that way and the
 // words come out in reading order). A page laid out in columns, such as a
 // folded brochure's panels, is read a column at a time, or a line would run
-// across them and the words interleave: give `--columns <json file>`, which
-// names the cuts as fractions of each page's width:
+// across them and the words interleave. The columns are found from where the
+// words sit (`gutters`); for a page where that is wrong or misses, give
+// `--columns <json file>`, which names the cuts as fractions of each page's
+// width (`[]` reads the page whole):
 //
 //   { "cranium.pdf": { "1": [0.3, 0.57, 0.78], "2": [0.43] } }
 //
@@ -106,6 +108,57 @@ async function renderPage(page, viewport, canvasFactory) {
 export function strips(width, cuts = []) {
   const edges = [0, ...cuts.map((c) => Math.round(c * width)), width];
   return edges.slice(0, -1).map((x, k) => [x, edges[k + 1]]);
+}
+
+// A gutter is looked for in this many slices of the page's width, between the
+// margins, and is at least GUTTER_BINS wide.
+const BINS = 200;
+const MARGIN = 0.2;
+const GUTTER_BINS = 2;
+// A gutter is crossed by at most this share of the words a slice usually is:
+// a heading that spans the page.
+const GUTTER_SHARE = 0.15;
+// A column is at least this share of the page wide and holds this many words,
+// so a table's cells or a margin note aren't taken for one.
+const COLUMN_WIDTH = 0.2;
+const COLUMN_WORDS = 30;
+
+/**
+ * Where the columns of a page read whole end, as `strips` cuts: the middle of
+ * each upright band that (almost) no word sits on, with a column's worth of
+ * words either side. Only a cut that some line read runs across is kept, since
+ * without one tesseract already read the columns apart.
+ */
+export function gutters(lines, width) {
+  const words = lines.flatMap((l) => l.words).filter((w) => w.confidence >= 60 && /[\p{L}\p{N}]/u.test(w.text));
+  const cover = new Array(BINS).fill(0);
+  for (const { bbox } of words) {
+    const from = Math.max(0, Math.floor((bbox.x0 / width) * BINS));
+    const to = Math.min(BINS, Math.ceil((bbox.x1 / width) * BINS));
+    for (let b = from; b < to; b++) cover[b]++;
+  }
+  const filled = cover.filter((n) => n > 0).sort((a, b) => a - b);
+  const limit = (filled[Math.floor(filled.length / 2)] ?? 0) * GUTTER_SHARE;
+  const bands = [];
+  let start = null;
+  for (let b = Math.round(MARGIN * BINS); b <= Math.round((1 - MARGIN) * BINS); b++) {
+    const clear = b < Math.round((1 - MARGIN) * BINS) && cover[b] <= limit;
+    if (clear) start ??= b;
+    else if (start !== null) {
+      if (b - start >= GUTTER_BINS) bands.push({ size: b - start, cut: (start + b) / 2 / BINS });
+      start = null;
+    }
+  }
+  const centre = (w) => (w.bbox.x0 + w.bbox.x1) / 2;
+  const column = ([x0, x1]) =>
+    x1 - x0 >= COLUMN_WIDTH * width && words.filter((w) => centre(w) >= x0 && centre(w) < x1).length >= COLUMN_WORDS;
+  let cuts = [];
+  for (const { cut } of bands.sort((a, b) => b.size - a.size)) {
+    const next = [...cuts, cut].sort((a, b) => a - b);
+    if (strips(width, next).every(column)) cuts = next;
+  }
+  const across = (l, x) => l.words.some((w) => centre(w) < x) && l.words.some((w) => centre(w) > x);
+  return cuts.filter((c) => lines.some((l) => across(l, c * width)));
 }
 
 /** The columns between x0 and x1 of a rendered page, as a PNG. */
@@ -302,12 +355,24 @@ export async function addTextLayer(file, worker, rulesDir, columns = {}, icons =
     const viewport = source.getViewport({ scale, rotation: (source.rotate + turn) % 360 });
     const toPdf = (x, y) => viewport.convertToPdfPoint(x, y);
     const full = await renderPage(source, viewport, doc.canvasFactory);
-    const lines = [];
-    for (const [x0, x1] of strips(viewport.width, columns[i + 1])) {
-      const image = x1 - x0 === viewport.width ? full.png : strip(doc.canvasFactory, full.canvas, x0, x1);
+    const read = async (image) => {
       const { data } = await worker.recognize(image, {}, { blocks: true });
-      for (const line of data.blocks.flatMap((b) => b.paragraphs.flatMap((p) => p.lines)))
-        lines.push(shifted(line, x0));
+      return data.blocks.flatMap((b) => b.paragraphs.flatMap((p) => p.lines));
+    };
+    let cuts = columns[i + 1];
+    let lines = cuts?.length ? [] : await read(full.png);
+    if (!cuts) {
+      cuts = gutters(lines, viewport.width);
+      if (cuts.length > 0) {
+        lines = [];
+        console.log(`${file}: page ${i + 1} read in columns, cut at ${cuts.join(', ')}`);
+      }
+    }
+    if (cuts.length > 0) {
+      for (const [x0, x1] of strips(viewport.width, cuts)) {
+        const image = strip(doc.canvasFactory, full.canvas, x0, x1);
+        for (const line of await read(image)) lines.push(shifted(line, x0));
+      }
     }
     withIcons(lines, icons[i + 1], viewport);
     for (const fix of withFixes(lines, fixes[i + 1]))

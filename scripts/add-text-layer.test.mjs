@@ -9,6 +9,7 @@ import { createWorker } from 'tesseract.js';
 import {
   addTextLayer,
   baselineAt,
+  gutters,
   run,
   shifted,
   strips,
@@ -158,6 +159,34 @@ describe('addTextLayer', () => {
   });
 });
 
+describe('addTextLayer on a page in columns', () => {
+  /** Ten lines, each running across two columns of five words (in image pixels, on a 1800px wide page). */
+  const across = Array.from({ length: 10 }, (_, row) =>
+    line({
+      top: 100 + row * 100,
+      baseline: 130 + row * 100,
+      words: [90, 250, 410, 570, 730, 940, 1100, 1260, 1420, 1580].map((x) => ['word', 90, x, x + 120]),
+    }),
+  );
+
+  it('reads it again a column at a time, unless the page is given no columns', async () => {
+    await writePdf('two.pdf', ['']);
+    const worker = fakeWorker(across);
+    await addTextLayer('two.pdf', worker, dir);
+    expect(console.log).toHaveBeenCalledWith(
+      expect.stringMatching(/^two\.pdf: page 1 read in columns, cut at 0\.(4|5)\d*$/),
+    );
+    const reads = worker.recognize.mock.calls.length;
+
+    await writePdf('whole.pdf', ['']);
+    const other = fakeWorker(across);
+    await addTextLayer('whole.pdf', other, dir, { 1: [] });
+    // One read fewer than the three of a page found to be in two columns: the whole page, once.
+    expect(other.recognize.mock.calls.length).toBe(reads - 2);
+    expect(console.log).not.toHaveBeenCalledWith(expect.stringMatching(/^whole\.pdf: .*read in columns/));
+  });
+});
+
 describe('strips', () => {
   it('cuts a page into the columns between its cuts, or reads it whole', () => {
     expect(strips(1000)).toEqual([[0, 1000]]);
@@ -166,6 +195,85 @@ describe('strips', () => {
       [300, 600],
       [600, 1000],
     ]);
+  });
+});
+
+describe('gutters', () => {
+  /** Lines of five words in each of the given x ranges, one line running across them all unless `apart`. */
+  const page = (ranges, { rows = 10, apart = false, headings = 0 } = {}) => {
+    const words = ([from, to]) =>
+      Array.from({ length: 5 }, (_, k) => {
+        const w = (to - from) / 5;
+        return ['word', 90, from + k * w, from + k * w + w * 0.9];
+      });
+    const lines = [];
+    for (let row = 0; row < rows; row++) {
+      const each = ranges.map(words);
+      for (const group of apart ? each : [each.flat()])
+        lines.push(line({ top: row * 40, baseline: row * 40 + 30, words: group }));
+    }
+    for (let h = 0; h < headings; h++) lines.push(line({ top: 0, baseline: 30, words: [['HEADING', 90, 300, 700]] }));
+    return lines;
+  };
+
+  it('cuts between columns that lines run across, in the middle of the clear band', () => {
+    const [cut, ...rest] = gutters(
+      page([
+        [50, 470],
+        [530, 950],
+      ]),
+      1000,
+    );
+    expect(rest).toEqual([]);
+    expect(cut).toBeGreaterThan(0.47);
+    expect(cut).toBeLessThan(0.53);
+  });
+
+  it('finds three columns, past a heading that spans the page', () => {
+    const cuts = gutters(
+      page(
+        [
+          [20, 310],
+          [350, 640],
+          [690, 980],
+        ],
+        { headings: 1 },
+      ),
+      1000,
+    );
+    expect(cuts).toHaveLength(2);
+  });
+
+  it('leaves a page whole when there is one column, or the columns were already read apart', () => {
+    expect(gutters(page([[50, 950]]), 1000)).toEqual([]);
+    expect(
+      gutters(
+        page(
+          [
+            [50, 470],
+            [530, 950],
+          ],
+          { apart: true },
+        ),
+        1000,
+      ),
+    ).toEqual([]);
+    expect(gutters([], 1000)).toEqual([]);
+  });
+
+  it('takes no cut with too little on one side, such as a table or a margin note', () => {
+    expect(
+      gutters(
+        page(
+          [
+            [50, 470],
+            [530, 950],
+          ],
+          { rows: 3 },
+        ),
+        1000,
+      ),
+    ).toEqual([]);
   });
 });
 
