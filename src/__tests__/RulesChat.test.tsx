@@ -914,7 +914,7 @@ describe('RulesChat', () => {
       expect(screen.getByText('Thinking...')).toBeInTheDocument();
 
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(30_000);
+        await vi.advanceTimersByTimeAsync(50_000);
       });
 
       expect(screen.getByRole('alert')).toHaveTextContent('That took too long to answer. Please try again.');
@@ -1927,7 +1927,7 @@ describe('RulesChat: what each condition guards', () => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
-    it('gives up thirty seconds after the last chunk', async () => {
+    it('gives up fifty seconds after the last chunk', async () => {
       vi.useFakeTimers();
       let stream: ReturnType<typeof liveStream> | undefined;
       vi.stubGlobal(
@@ -1945,7 +1945,7 @@ describe('RulesChat: what each condition guards', () => {
       });
       await act(async () => stream!.chunk('One, '));
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(29_999);
+        await vi.advanceTimersByTimeAsync(49_999);
       });
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       await act(async () => {

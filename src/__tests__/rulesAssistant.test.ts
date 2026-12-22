@@ -195,7 +195,7 @@ describe('assembleRulesText', () => {
 });
 
 describe('streamRulesAnswer', () => {
-  it('sends the production request: the model, the system instruction, low effort and the messages', async () => {
+  it('sends the production request: the model, the system instruction, the default effort and the messages', async () => {
     const { client, stream } = fakeClient([]);
     await collect(
       await streamRulesAnswer(client, {
@@ -205,13 +205,12 @@ describe('streamRulesAnswer', () => {
       }),
     );
 
-    expect(RULES_ASSISTANT_MODEL).toBe('claude-haiku-5-5');
+    expect(RULES_ASSISTANT_MODEL).toBe('claude-sonnet-5-6');
     expect(stream).toHaveBeenCalledWith(
       {
         model: RULES_ASSISTANT_MODEL,
         max_tokens: 4096,
         system: RULES_ASSISTANT_SYSTEM_INSTRUCTION,
-        output_config: { effort: 'low' },
         messages: buildMessages('RULES TEXT', [{ role: 'user', content: 'earlier' }], 'the question'),
       },
       {},

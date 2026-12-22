@@ -579,8 +579,8 @@ describe('the rules assistant spend budget', () => {
       })(),
     );
     await ask(api, question);
-    // 10,000 input at $0.10 and 200 output at $0.50 a million tokens, in micro-dollars.
-    await vi.waitFor(() => expect(added).toEqual([1100]));
+    // 10,000 input at $2 and 200 output at $10 a million tokens, in micro-dollars.
+    await vi.waitFor(() => expect(added).toEqual([22_000]));
     expect(api.deferred.length).toBeGreaterThan(0);
   });
 
@@ -624,8 +624,8 @@ describe('the rules assistant spend budget', () => {
     const reader = res.body!.getReader();
     await reader.read();
     await reader.cancel();
-    // 20,000 input at $0.10 and the 4096-token cap at $0.50 a million, in micro-dollars.
-    await vi.waitFor(() => expect(added).toEqual([4048]));
+    // 20,000 input at $2 and the 4096-token cap at $10 a million, in micro-dollars.
+    await vi.waitFor(() => expect(added).toEqual([80_960]));
   });
 
   it('charges each attempt, the failed one at its output cap and the retry as it used', async () => {
@@ -644,7 +644,7 @@ describe('the rules assistant spend budget', () => {
       })(),
     );
     expect((await ask(api, question)).chunks).toEqual(['Hi']);
-    await vi.waitFor(() => expect(added).toEqual([2148, 105]));
+    await vi.waitFor(() => expect(added).toEqual([42_960, 2100]));
   });
 
   it('reports a charge that fails, and still answers', async () => {
@@ -818,7 +818,7 @@ describe('askRules called directly', () => {
     expect(await collect(askRules(direct(chunks, { spend }).deps, 'ip', { slug: 'catan', message: 'hi' }))).toEqual([
       'Seven.',
     ]);
-    await vi.waitFor(() => expect(added).toEqual([1100]));
+    await vi.waitFor(() => expect(added).toEqual([22_000]));
     // No meter: the same answer is simply not charged.
     expect(await collect(askRules(direct(chunks).deps, 'ip', { slug: 'catan', message: 'hi' }))).toEqual(['Seven.']);
     // A stream with no `return`, as a plain iterator has none.
@@ -840,7 +840,7 @@ describe('askRules called directly', () => {
     const { deps } = direct([{ usage: usage(10_000, 200), stop: 'end_turn' }], { spend });
     const defer = vi.fn();
     expect(await collect(askRules(deps, 'ip', { slug: 'catan', message: 'hi' }, defer))).toEqual([]);
-    expect(added).toEqual([1100]);
+    expect(added).toEqual([22_000]);
     expect(defer).toHaveBeenCalledTimes(1);
   });
 
