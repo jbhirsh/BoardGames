@@ -91,7 +91,7 @@ vi.mock('@anthropic-ai/sdk', async (importOriginal) => {
           id: 'msg_1',
           type: 'message',
           role: 'assistant',
-          model: 'claude-haiku-5-5',
+          model: 'claude-sonnet-5-6',
           content: [],
           stop_reason: null,
           usage,

@@ -13,7 +13,7 @@ on a phone and works offline.
 - **Shareable filtering.** Time budget, player count, keywords, full-text search and several
   sorts, kept in the URL, so any filtered view can be copied and shared.
 - **AI rules assistant.** Each game's rulebook PDF is extracted to text, kept in the database,
-  and given to Claude (Haiku), which answers from that game's rules only and streams the reply as
+  and given to Claude (Sonnet), which answers from that game's rules only and streams the reply as
   it writes.
 - **Score pads.** 7 Wonders with its full scoring model (the quadratic science formula
   included), Ticket to Ride (US and Europe), Dominion with Intrigue's Victory cards, and

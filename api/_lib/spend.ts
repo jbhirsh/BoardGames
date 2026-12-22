@@ -18,25 +18,21 @@ export interface TokenUsage {
 
 export const NO_USAGE: TokenUsage = { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 };
 
-// Claude Haiku 5.5's rates, in micro-dollars a token: $0.10 / $0.50 per
-// million input / output tokens when the prompt is 100K tokens or fewer, and
-// $0.50 / $2.50 when it is longer; a 5-minute cache write is 1.25 times the
-// input rate and a cache read 0.1 times it.
+// Claude Sonnet 5.6's rates, in micro-dollars a token: $2 / $10 per million
+// input / output tokens, at any prompt length; a 5-minute cache write is
+// $2.50 and a cache read $0.10.
 // https://platform.claude.com/docs/en/about-claude/pricing
-const SHORT = { input: 0.1, output: 0.5 };
-const LONG = { input: 0.5, output: 2.5 };
-const LONG_PROMPT_TOKENS = 100_000;
-const CACHE_WRITE = 1.25;
-const CACHE_READ = 0.1;
+// Held in tenths of a micro-dollar, so the sum is exact.
+const RATE = { input: 20, cacheWrite: 25, cacheRead: 1, output: 100 };
 
 /** What an answer that used `usage` costs, in whole micro-dollars, rounded up. */
 export function answerCost(usage: TokenUsage): number {
-  const prompt = usage.input + usage.cacheWrite + usage.cacheRead;
-  const rate = prompt > LONG_PROMPT_TOKENS ? LONG : SHORT;
-  const cost =
-    rate.input * (usage.input + CACHE_WRITE * usage.cacheWrite + CACHE_READ * usage.cacheRead) +
-    rate.output * usage.output;
-  return Math.ceil(cost);
+  const tenths =
+    RATE.input * usage.input +
+    RATE.cacheWrite * usage.cacheWrite +
+    RATE.cacheRead * usage.cacheRead +
+    RATE.output * usage.output;
+  return Math.ceil(tenths / 10);
 }
 
 /** How much the chat may spend, in micro-dollars, in a month and in a day. */

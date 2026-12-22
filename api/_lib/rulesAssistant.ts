@@ -18,8 +18,8 @@ import type Anthropic from '@anthropic-ai/sdk';
 import type { MessageParam, MessageStreamEvent } from '@anthropic-ai/sdk/resources/messages';
 import type { TokenUsage } from './spend.js';
 
-/** Model used for every rules-assistant call (#339). */
-export const RULES_ASSISTANT_MODEL = 'claude-haiku-5-5';
+/** Model used for every rules-assistant call (#339). Its rates are in _lib/spend.ts. */
+export const RULES_ASSISTANT_MODEL = 'claude-sonnet-5-6';
 
 /**
  * How long an answer is meant to be, in tokens: about 700 words, ample for a
@@ -28,8 +28,8 @@ export const RULES_ASSISTANT_MODEL = 'claude-haiku-5-5';
  */
 export const RULES_ANSWER_TOKENS = 1024;
 
-// The request's output cap. Haiku 5.5 thinks before it answers (adaptive
-// thinking, its default), and the thinking counts against max_tokens, so the
+// The request's output cap. Sonnet 5.6 thinks before it answers (adaptive
+// thinking at its default effort, which the request leaves unset), and the thinking counts against max_tokens, so the
 // cap leaves it room above the answer's own length; the chat's spend limit,
 // not this, bounds what a day of answers costs. Applied to production and
 // the eval alike.
@@ -246,8 +246,6 @@ export async function streamRulesAnswer(
       model: RULES_ASSISTANT_MODEL,
       max_tokens: RULES_ASSISTANT_MAX_TOKENS,
       system: RULES_ASSISTANT_SYSTEM_INSTRUCTION,
-      // Low effort: a short think before the first word, as the chat is read live.
-      output_config: { effort: 'low' },
       messages: buildMessages(options.rulesText, options.history, options.message),
     },
     options.timeoutMs !== undefined

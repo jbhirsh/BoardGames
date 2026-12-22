@@ -26,8 +26,11 @@ interface Message {
   tab?: string;
 }
 
-// Give up when the reply hasn't started, or has stalled, for this long.
-const STALL_MS = 30_000;
+// Give up when the reply hasn't started, or has stalled, for this long. It
+// starts only once the model has done its thinking, so this outlasts the
+// time the server gives the model (MODEL_BUDGET_MS, api/_resolvers/chat.ts):
+// giving up sooner would drop an answer that is still coming, and paid for.
+const STALL_MS = 50_000;
 
 // The most earlier messages sent with a question (the last three
 // exchanges), as context for a follow-up. The API (api/_resolvers/chat.ts)

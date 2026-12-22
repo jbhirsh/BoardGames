@@ -3,22 +3,19 @@ import { describe, expect, it } from 'vitest';
 import { answerCost, NO_USAGE, spendBudget, spendWindows } from '../../api/_lib/spend';
 
 describe('answerCost', () => {
-  it("prices Haiku 5.5's tokens in micro-dollars, cache writes at 1.25 times and reads at a tenth", () => {
+  it("prices Sonnet 5.6's tokens in micro-dollars, cache writes at 2.5 and reads at 0.1", () => {
     expect(answerCost(NO_USAGE)).toBe(0);
-    expect(answerCost({ input: 10_000, cacheWrite: 0, cacheRead: 0, output: 200 })).toBe(1100);
-    expect(answerCost({ input: 0, cacheWrite: 10_000, cacheRead: 0, output: 0 })).toBe(1250);
-    expect(answerCost({ input: 0, cacheWrite: 0, cacheRead: 10_000, output: 0 })).toBe(100);
+    expect(answerCost({ input: 10_000, cacheWrite: 0, cacheRead: 0, output: 200 })).toBe(22_000);
+    expect(answerCost({ input: 0, cacheWrite: 10_000, cacheRead: 0, output: 0 })).toBe(25_000);
+    expect(answerCost({ input: 0, cacheWrite: 0, cacheRead: 10_000, output: 0 })).toBe(1000);
   });
 
-  it('prices a prompt over 100K tokens at the longer rate, five times over', () => {
-    expect(answerCost({ input: 100_000, cacheWrite: 0, cacheRead: 0, output: 0 })).toBe(10_000);
-    expect(answerCost({ input: 100_001, cacheWrite: 0, cacheRead: 0, output: 100 })).toBe(Math.ceil(50_000.5 + 250));
-    // The cached part counts toward the prompt's length.
-    expect(answerCost({ input: 1, cacheWrite: 0, cacheRead: 100_000, output: 0 })).toBe(Math.ceil(0.5 + 5000));
+  it('charges a long prompt at the same rates', () => {
+    expect(answerCost({ input: 200_000, cacheWrite: 0, cacheRead: 0, output: 0 })).toBe(400_000);
   });
 
   it('rounds a fraction of a micro-dollar up, so spend is never under-counted', () => {
-    expect(answerCost({ input: 1, cacheWrite: 0, cacheRead: 0, output: 0 })).toBe(1);
+    expect(answerCost({ input: 0, cacheWrite: 0, cacheRead: 1, output: 0 })).toBe(1);
   });
 });
 
