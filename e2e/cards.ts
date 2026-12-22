@@ -69,7 +69,7 @@ export const SCORING_QUOTES = {
 };
 
 /** Scoring rules with every kind of ending (#624): a win, a loss, one that is neither, and a point line. */
-export const SCORING_ENDS = {
+const SCORING_ENDS = {
   rules: [
     {
       id: 'r1',
@@ -363,3 +363,33 @@ export function withCards(...parts: Array<[Part, unknown]>) {
     },
   };
 }
+
+/**
+ * The default Games answer's stored cards (ci#362): a game of each calculator kind (and the first with every kind of ending) with the
+ * four parts, so the visual coverage crawl (which visits a route's first twelve pages) opens its Rule Helper, every tab and its Score
+ * Calculator by itself, with no scenario. A new kind of card or calculator gets a game here
+ * (the coverage check fails an answer that lacks one). The quotes are made up, as above.
+ */
+const DEFAULT_CARDS: Array<[string, unknown, unknown]> = [
+  ['azul', SHEET, SCORING_ENDS],
+  ['caroling-charades', SCOREBOARD, SCORING],
+  ['cranium', TEAMS, SCORING],
+  ['bananagrams', NONE, SCORING],
+  ['exploding-kittens', CUSTOM, SCORING],
+];
+
+export const GAMES_WITH_CARDS = {
+  games: {
+    ...GAMES_ANSWER.games,
+    cards: DEFAULT_CARDS.flatMap(([gameId, calculator, scoring]) =>
+      (
+        [
+          ['setup', SETUP],
+          ['howto', HOWTO],
+          ['scoring', scoring],
+          ['calculator', calculator],
+        ] as const
+      ).map(([kind, body]) => ({ gameId, kind, body: JSON.stringify(body) })),
+    ),
+  },
+};

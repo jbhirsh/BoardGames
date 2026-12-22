@@ -125,7 +125,7 @@ test('the Own/Want toggle switches to the wishlist', async ({ page }) => {
   // The compiled-in list plus the approved suggestion from the stub.
   const total = wishEntries([...WISHLIST, { name: SUGGESTION.game }]);
   await expect(page.getByText(`${total} games`, { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Vote for / })).toHaveCount(total);
+  await expect(page.getByRole('button', { name: /^Voted? for / })).toHaveCount(total);
   await expect(page.getByRole('button', { name: `More about ${SUGGESTION.game}` })).toBeVisible();
 
   await page.getByRole('button', { name: 'Collection' }).click();

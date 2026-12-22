@@ -15,12 +15,16 @@ import { test as base, expect, type Page, type Request, type Route } from '@play
 export const ANON_ID = 'e2e-anon-00000001';
 
 import { recordCoverage } from './coverage/record.ts';
-import { GAMES_ANSWER, SUGGESTION } from './games';
+import { GAMES_WITH_CARDS } from './cards';
+import { SUGGESTION } from './games';
 
 export { SUGGESTION };
 
 /** Stored vote counts; wishlistVotes reports 0 for every other id it is asked about. */
 const VOTE_COUNTS: Record<string, number> = { splendor: 3, [SUGGESTION.id]: 1 };
+
+/** The entries this visitor has voted for, so a voted heart is in the default answer too (ci#362's fixture check). */
+const MY_VOTES = new Set(['wingspan']);
 
 /** The rules assistant's stubbed reply, in Markdown as the model writes it. */
 export const CHAT_ANSWER = 'Yes. **Every player** answers each question, then you vote.';
@@ -201,13 +205,13 @@ async function stubBackend(page: Page, baseURL: string, unexpected: string[]): P
   await stubOperation(page, 'Session', () => ({ session: { admin: false } }));
   // Signed out: no Better Auth session either.
   await stubAuth(page, '/get-session', () => null);
-  await stubOperation(page, 'Games', () => GAMES_ANSWER);
+  await stubOperation(page, 'Games', () => GAMES_WITH_CARDS);
   // A count for every id asked about, zeros included; a vote answers the
   // entry's new count.
   await stubOperation(page, 'WishlistVotes', ({ ids }) => ({
     wishlistVotes: {
       counts: (Array.isArray(ids) ? ids : []).map((id: unknown) => ({ id, count: VOTE_COUNTS[String(id)] ?? 0 })),
-      myVotes: [],
+      myVotes: (Array.isArray(ids) ? ids : []).filter((id: unknown) => MY_VOTES.has(String(id))),
     },
   }));
   await stubOperation(page, 'Vote', ({ itemId, vote }) => ({
