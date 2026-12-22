@@ -37,38 +37,18 @@
 // ready on the load state.
 
 import { keyOf } from './keys.ts';
-import type { Open } from './keys.ts';
+import type { Locator, Offered, Open, Page, Scope, Step } from './keys.ts';
+export type { Offered, Page, Step } from './keys.ts';
+import { MAX_PAGES_PER_ROUTE, panelPass, panelStep } from './panels.ts';
+import type { Core } from './panels.ts';
 import { inferPatterns, patternOf } from './patterns.ts';
-
-/**
- * The part of Playwright's `Page` the crawl uses, so this file type-checks in
- * ci (which has `playwright`) and in an app (which has `@playwright/test`)
- * alike, and a test can hand it a real page from either.
- */
-export interface Page {
-  goto(
-    url: string,
-    options?: { waitUntil?: 'load' },
-  ): Promise<{ headers(): Record<string, string> } | null>;
-  evaluate(expression: string): Promise<unknown>;
-  locator(selector: string): Locator;
-  waitForFunction(
-    expression: string,
-    arg: undefined,
-    options: { timeout: number },
-  ): Promise<unknown>;
-}
-interface Locator {
-  locator(selector: string): Locator;
-  nth(n: number): Locator;
-  last(): Locator;
-  click(options?: { timeout: number }): Promise<void>;
-}
 
 const MAX_PAGES = 120;
 const MAX_TRIGGERS = 60;
 /** How many controls that look alike are probed. */
 const PER_LOOK = 2;
+/** Rounds of pages found inside panels, each looked at in turn, before the crawl stops following them. */
+const PANEL_ROUNDS = 3;
 const DEPTH = 2;
 /** How long a click waits for a pop-up before the control counts as opening none: a limit, never the success path. */
 const OPEN_LIMIT_MS = 1500;
@@ -82,31 +62,6 @@ const TRIGGERS = '[aria-haspopup]:not([aria-haspopup="false"]), [aria-expanded],
 const POPUPS = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]';
 /** A box whose list is open: what its `aria-controls` names is a pop-up too. */
 const EXPANDED_BOX = '[role="combobox"][aria-expanded="true"][aria-controls]';
-
-/** Where a trigger is looked for: the whole page, or the innermost open pop-up. */
-type Scope = 'body' | 'popup';
-
-/** One step of a click path: the nth trigger of the page, or of the pop-up opened by the step before. */
-export interface Step {
-  /** where the trigger lives: the page, or the pop-up opened by the step before */
-  scope: Scope;
-  /** the trigger's index among `TRIGGERS` inside the scope */
-  nth: number;
-  /** the trigger's name, for the report */
-  name: string;
-}
-
-export interface Offered {
-  key: string;
-  route: string;
-  /** the concrete path the route's representative lives at */
-  path: string;
-  open: Open[];
-  /** how it was reached: the clicks, from a fresh load of `path` */
-  steps: Step[];
-  /** reached only with the app's `saved` data in storage, so shot with it too */
-  saved?: true;
-}
 
 export interface Crawl {
   offered: Offered[];
@@ -130,6 +85,8 @@ export interface Seams {
    * those keys too.
    */
   saved?: Readonly<Record<string, string>>;
+  /** pass 4, the panels, tabs and flows (panels.ts): on unless false, which only a test of another pass sets */
+  panels?: boolean;
 }
 
 // What runs in the page is text, not a function: Stryker instruments a
@@ -217,10 +174,7 @@ export async function openNow(page: Page): Promise<Open[]> {
 }
 
 /** The visible triggers inside `scope`: each one's name, and whether it sits in an alert dialog. */
-async function triggersOf(
-  page: Page,
-  scope: Scope,
-): Promise<{ name: string; inAlert: boolean; sig: string }[]> {
+async function triggersOf(page: Page, scope: Scope): Promise<{ name: string; inAlert: boolean; sig: string }[]> {
   return (await page.evaluate(triggersExpression(scope))) as {
     name: string;
     inAlert: boolean;
@@ -237,8 +191,7 @@ async function triggerLocator(page: Page, scope: Scope, nth: number): Promise<Lo
       timeout: CLICK_LIMIT_MS,
     });
     const at = (await page.evaluate(INNERMOST)) as { id: string } | { nth: number };
-    root =
-      'id' in at ? page.locator(`[id=${JSON.stringify(at.id)}]`) : page.locator(POPUPS).nth(at.nth);
+    root = 'id' in at ? page.locator(`[id=${JSON.stringify(at.id)}]`) : page.locator(POPUPS).nth(at.nth);
   }
   return root.locator(TRIGGERS).locator('visible=true').nth(nth);
 }
@@ -266,19 +219,11 @@ async function goto(page: Page, url: string): Promise<void> {
   const response = await page.goto(url, { waitUntil: 'load' });
   // A download (no response), or anything that is not a page: never taken for one.
   if (!response) throw new Error('a download');
-  if (!/html/i.test(response.headers()['content-type'] ?? 'text/html'))
-    throw new Error('not a page');
-  if (response.headers()['content-disposition']?.startsWith('attachment'))
-    throw new Error('a download');
+  if (!/html/i.test(response.headers()['content-type'] ?? 'text/html')) throw new Error('not a page');
+  if (response.headers()['content-disposition']?.startsWith('attachment')) throw new Error('a download');
 }
 
-async function load(
-  page: Page,
-  origin: string,
-  path: string,
-  seams: Seams,
-  saved: boolean,
-): Promise<void> {
+async function load(page: Page, origin: string, path: string, seams: Seams, saved = false): Promise<void> {
   await seams.prepare?.(page);
   const url = new URL(path, origin).href;
   await goto(page, url);
@@ -307,8 +252,10 @@ export async function replay(
   saved = false,
 ): Promise<void> {
   await load(page, origin, path, seams, saved);
-  for (const step of steps)
-    await (await triggerLocator(page, step.scope, step.nth)).click({ timeout: CLICK_LIMIT_MS });
+  for (const step of steps) {
+    if (step.kind) await panelStep(page, step);
+    else await (await triggerLocator(page, step.scope, step.nth)).click({ timeout: CLICK_LIMIT_MS });
+  }
 }
 
 /**
@@ -327,14 +274,12 @@ export async function crawl(page: Page, origin: string, seams: Seams = {}): Prom
     const path = queue.shift()!;
     if (seen.has(path)) continue;
     if (seen.size >= MAX_PAGES) {
-      capped.push(
-        `pages: stopped at ${MAX_PAGES}, ${path} and ${queue.length} more were not loaded`,
-      );
+      capped.push(`pages: stopped at ${MAX_PAGES}, ${path} and ${queue.length} more were not loaded`);
       break;
     }
     seen.add(path);
     try {
-      await load(page, origin, path, seams, false);
+      await load(page, origin, path, seams);
     } catch (error) {
       // A link to a download, or a page that will not load: noted, and the crawl goes on.
       const why = String(error instanceof Error ? error.message : error).split('\n')[0];
@@ -344,7 +289,7 @@ export async function crawl(page: Page, origin: string, seams: Seams = {}): Prom
     }
     queue.push(...(await linksOf(page, origin)));
   }
-  const patterns = inferPatterns([...seen]);
+  let patterns = inferPatterns([...seen]);
   const offered: Offered[] = [];
   const known = new Set<string>();
   const add = (o: Offered) => {
@@ -353,20 +298,111 @@ export async function crawl(page: Page, origin: string, seams: Seams = {}): Prom
     offered.push(o);
     return true;
   };
-  const sink = { skipped, capped, add };
+  const inert = new Map<string, Set<number>>();
+  /** the body triggers of a page that the pop-up pass saw open nothing */
+  const inertAt = (path: string): Set<number> => {
+    if (!inert.has(path)) inert.set(path, new Set());
+    return inert.get(path)!;
+  };
+  const sink = { skipped, capped, add, inertAt };
   const routes: { route: string; path: string }[] = [];
-  for (const route of patterns) {
+  const visit = async (route: string) => {
     const path = [...seen].find((p) => patternOf(p, patterns) === route) ?? route;
     routes.push({ route, path });
     add({ key: keyOf(route), route, path, open: [], steps: [] });
     await probe(page, origin, { ...startOf(route, path), saved: false }, seams, sink);
+  };
+  for (const route of patterns) await visit(route);
+  if (seams.panels !== false) {
+    const withPanels = new Set<string>();
+    const found = new Set<string>();
+    /** the body triggers that opened a panel on a route's first page: the only ones its other pages need clicking */
+    const openers = new Map<string, Set<number>>();
+    const pass4 = async (route: string, path: string, base: Open[], only: Set<number>) => {
+      const res = await panelPass(page, coreOf(page, origin, path, seams, add), {
+        route,
+        path,
+        base,
+        only,
+      });
+      if (res.found) withPanels.add(route);
+      if (base.length === 0) openers.set(route, res.openers);
+      for (const l of res.links) found.add(l);
+    };
+    for (const { route, path } of routes) await pass4(route, path, [], inertAt(path));
+    /** the pages of a route with a panel that pass 4 has looked at after its first */
+    const looked = new Set<string>();
+    // Pages linked only from inside a panel or a tab (a game's calculator, say) join the crawl, on whichever page
+    // of a route they were found; the pages of their routes are looked at in their turn.
+    for (let round = 0; round < PANEL_ROUNDS; round++) {
+      const linked = [...found];
+      found.clear();
+      for (const path of linked) {
+        try {
+          await load(page, origin, path, seams);
+          seen.add(path);
+        } catch {
+          // A link that is not a page: left out, as in pass 1.
+        }
+      }
+      patterns = inferPatterns([...seen]);
+      for (const route of patterns) {
+        // Folding the new pages changed a route's name: the page already visited is not visited again.
+        const first = [...seen].find((p) => patternOf(p, patterns) === route)!;
+        if (routes.some((r) => r.path === first)) continue;
+        await visit(route);
+        const { path } = routes[routes.length - 1];
+        await pass4(route, path, [], inertAt(path));
+      }
+      // A route with a panel is visited on its other pages too, each keyed by what fills the route's parameters.
+      for (const route of withPanels) {
+        const first = routes.find((r) => r.route === route)!.path;
+        const now = patternOf(first, patterns);
+        const others = [...seen].filter((p) => patternOf(p, patterns) === now && p !== first);
+        for (const path of others.slice(0, MAX_PAGES_PER_ROUTE - 1).filter((p) => !looked.has(p))) {
+          looked.add(path);
+          await pass4(route, path, [{ role: 'page', name: pageName(now, path) }], openers.get(route)!);
+        }
+      }
+    }
+    for (const route of withPanels) {
+      const first = routes.find((r) => r.route === route)!.path;
+      const now = patternOf(first, patterns);
+      const pages = [...seen].filter((p) => patternOf(p, patterns) === now).length;
+      if (pages > MAX_PAGES_PER_ROUTE) capped.push(`${route}: only ${MAX_PAGES_PER_ROUTE} of ${pages} pages visited`);
+    }
   }
   // Pass 3, after the blank one, so a pop-up both reach is kept as a first visit's.
   if (savesAny(seams))
     for (const { route, path } of routes)
       await probe(page, origin, { ...startOf(route, path), saved: true }, seams, sink);
-  // The saved pass meets the same controls again: each is named once.
-  return { offered, skipped: [...new Set(skipped)], capped: [...new Set(capped)] };
+  // A route named when it had one page is named again when pages found later fold into its pattern: the keys follow.
+  const named = new Map<string, Offered>();
+  for (const o of offered) {
+    const route = patternOf(o.path, patterns);
+    const key = keyOf(route, o.open);
+    named.set(key, { ...o, route, key });
+  }
+  // Two names that fold into one are one control.
+  return { offered: [...named.values()], skipped: [...new Set(skipped)], capped: [...new Set(capped)] };
+}
+
+/** What fills a route's parameters in a path (`card-deck/spades` for `/rules/:param/:param`), which names the page. */
+function pageName(route: string, path: string): string {
+  const want = route.split('/').filter(Boolean);
+  const got = path.split('/').filter(Boolean);
+  return got.filter((_, i) => want[i].startsWith(':')).join('/');
+}
+
+/** What panels.ts takes from the crawl, for one page. */
+function coreOf(page: Page, origin: string, path: string, seams: Seams, add: (o: Offered) => boolean): Core {
+  return {
+    replayTo: (steps) => replay(page, origin, path, steps, seams),
+    triggers: () => triggersOf(page, 'body'),
+    clickTrigger: async (nth) => (await triggerLocator(page, 'body', nth)).click({ timeout: CLICK_LIMIT_MS }),
+    links: () => linksOf(page, origin),
+    add,
+  };
 }
 
 interface Frame {
@@ -394,7 +430,7 @@ async function probe(
   origin: string,
   at: Frame,
   seams: Seams,
-  sink: { skipped: string[]; capped: string[]; add: (o: Offered) => boolean },
+  sink: { skipped: string[]; capped: string[]; add: (o: Offered) => boolean; inertAt: (path: string) => Set<number> },
 ): Promise<void> {
   if (at.depth >= DEPTH) return;
   await replay(page, origin, at.path, at.steps, seams, at.saved);
@@ -404,9 +440,7 @@ async function probe(
   let looked = 0;
   for (const [nth, t] of all.entries()) {
     if (t.inAlert || UNSAFE.test(t.name)) {
-      sink.skipped.push(
-        `${at.route}: "${t.name}" (${t.inAlert ? 'inside an alert dialog' : 'a destructive name'})`,
-      );
+      sink.skipped.push(`${at.route}: "${t.name}" (${t.inAlert ? 'inside an alert dialog' : 'a destructive name'})`);
       continue;
     }
     // Controls that look alike (a row's buttons) are probed twice, not once a row.
@@ -436,10 +470,10 @@ async function probe(
       opened = false;
     }
     if (!opened) {
+      if (at.depth === 0) sink.inertAt(at.path).add(nth);
       // A control that opens nothing may still have changed the page (a toggle, a link): start again if it did.
       const now = await triggersOf(page, at.scope);
-      if (now.map((n) => n.name).join('|') !== names)
-        await replay(page, origin, at.path, at.steps, seams, at.saved);
+      if (now.map((n) => n.name).join('|') !== names) await replay(page, origin, at.path, at.steps, seams, at.saved);
       continue;
     }
     const now = await openNow(page);
@@ -456,13 +490,7 @@ async function probe(
     if (at.saved) found.saved = true;
     // With saved data, a pop-up a first visit found is looked inside again: a box in it may offer a list now.
     if (sink.add(found) || at.saved) {
-      await probe(
-        page,
-        origin,
-        { ...at, open, steps, scope: 'popup', depth: at.depth + 1 },
-        seams,
-        sink,
-      );
+      await probe(page, origin, { ...at, open, steps, scope: 'popup', depth: at.depth + 1 }, seams, sink);
     }
     // What is open now is not the page we were probing: back to it.
     await replay(page, origin, at.path, at.steps, seams, at.saved);
