@@ -71,7 +71,7 @@ tests a push can affect plus the build on push; both do nothing when `$CI` is se
 | Claude Review (`claude-review.yml`) | jbhirsh/ci's AI review, skipped (and passing) on a draft until the `claude-review` label is added, then on every push of a ready PR; this repo's guide is `.github/claude-review.md` |
 | StrykerJS (`mutation.yml`) | mutation testing of the lines a PR changed; the monthly full sweep (`mutation-sweep.yml`) isn't a PR check |
 | E2E Tests (Playwright) (`e2e.yml`) | the e2e suite in WebKit, on a desktop and an iPhone |
-| Visual Shots (Playwright) (`visual-shots.yml`) | the screenshots visual review compares, of every page on a desktop and an iPhone in both themes; taken in four parts on four machines, beside E2E, then joined by this job |
+| Visual Shots (Playwright) (`visual-shots.yml`) | the screenshots visual review compares, of every page on a desktop and an iPhone in both themes; a commit status, set by a run that E2E's first job starts, so the four machines that take them show no rows on the PR |
 | Answer-Quality Eval (`eval.yml`) | the rules assistant against the golden set, the write-up drafts against ten games' sources (at least 8 of 10 grounded) and the tool suggestions for ten games (at least 80% of the tools sound), each when its own code changes |
 | `Description Check` (`pr-description.yml`, the row `PR / Description Check`) | the PR's description held to the shared shape (jbhirsh/ci's `pr-template`) |
 | `Visual changes` (`pr-screens.yml`'s `PR / Screens Check` and `visual-review.yml`) | visual review: this PR's screenshots against main's, with the before/after table in its description; a commit status from GitHub Actions, not a check run |
@@ -138,6 +138,10 @@ The CI tooling is shared with fog-and-frontier and sift from
   Actions, General: "Allow GitHub Actions to create and approve pull requests". PR GIFs uses
   it to attach GIFs, from `pr-gif-attach.yml` and from a run by hand, since GitHub refuses the Actions
   token for attachments.
+- **The CI app** (a GitHub App on the owner's account, installed here, with Actions, Pull
+  requests and Issues read and write): the variable `CI_APP_CLIENT_ID`, and the secret
+  `CI_APP_PRIVATE_KEY` in both the Actions and the Dependabot secrets. It writes the PR's
+  description, and starts the screenshot run.
 - **Claude Review, the autofix workflows and the weekly Semgrep autofix** sign in by workload
   identity federation: they pass the IDs of a rule in the Anthropic Console (Workload identity).
   The IDs aren't secret. Review and autofix run on the Agent SDK (`"engine": "sdk"` in

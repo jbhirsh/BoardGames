@@ -3,16 +3,18 @@
 # through the flows people use: browsing and filtering the collection, the
 # wishlist and its votes, the random picker, a rules page and its assistant,
 # the score calculator and the word checker. The screenshots visual review
-# compares are Visual shots (visual-shots.yml), which runs beside this on a
-# machine of its own.
+# compares are Visual shots (visual-shots.yml), which runs beside this on
+# machines of its own: a pull request's run of it is started by the first job
+# here.
 #
 # Every /api call is stubbed (e2e/fixtures.ts, which also aborts any request
 # off the preview origin) and a spec that needs the dictionary API stubs it
-# itself, so the job needs no secrets and touches no live service.
+# itself, so the tests need no secrets and touch no live service. Only the
+# first job holds the CI app's key, and it checks nothing out.
 #
 # It also runs on every push to main, so the job's report (jbhirsh/ci's
-# job-summary) has main's runs to compare a pull request's with. Nothing in
-# it reads a pull request or writes anything back.
+# job-summary) has main's runs to compare a pull request's with. It writes
+# one thing back: the screenshot run's status.
 name: E2E
 
 on:
@@ -51,15 +53,58 @@ jobs:
     timeout-minutes: 5
     permissions:
       pull-requests: read
+      statuses: write
     outputs:
       ui: ${{ steps.scope.outputs.ui }}
     steps:
       - id: scope
         uses: jbhirsh/ci/ui-scope@main
 
+      # The PR's screenshot run (visual-shots.yml), started from here so it
+      # shows one row, its status, not a row for each part. No job of its own,
+      # which would be a row, and none of these steps fails this one: E2E
+      # skips when it fails, and a skipped job passes. A run that didn't start
+      # leaves the required status failing. The CI app's token, since a run the
+      # Actions token starts wakes nothing after it (visual review, job
+      # reports, autofix). Dependabot's runs read the key from Dependabot's
+      # secrets. A fork's PR has neither, and gets no status.
+      - name: Sign in to the CI app
+        id: app
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.CI_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
+          permission-actions: write
+
+      - name: Start the screenshot run
+        id: start
+        if: steps.app.outcome == 'success'
+        continue-on-error: true
+        uses: jbhirsh/ci/visual-shots/start@main
+        with:
+          token: ${{ steps.app.outputs.token }}
+          workflow: visual-shots.yml
+          context: Visual Shots (Playwright)
+
+      - name: Say that the screenshot run can't start
+        continue-on-error: true
+        if: steps.app.outcome == 'failure' || steps.start.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD" -f state=failure \
+            -f context="Visual Shots (Playwright)" \
+            -f description="The screenshot run didn't start: see E2E's first job; rebase or re-run all" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --silent
+          exit 0
+
   e2e:
     needs: scope
-    if: needs.scope.outputs.ui != 'false'
+    # Also when the first job fails: a skipped job passes its required check.
+    if: ${{ !cancelled() && needs.scope.outputs.ui != 'false' }}
     name: E2E Tests (Playwright)
     runs-on: ubuntu-latest
     timeout-minutes: 25
