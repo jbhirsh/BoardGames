@@ -314,7 +314,7 @@ export default function EditGameSheet({ target, onClose }: Props) {
             <label className="relative flex min-h-12 items-center gap-3 rounded-xl border border-field bg-bg2 px-3 text-[14px] text-text focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-blue">
               <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className="size-5 flex-none text-text3">
                 <path
-                  d="M4 7h16v13H4zM4 11h16M8 3v4M16 3v4"
+                  d="M4 7.5h16v13H4zM4 11.5h16M8 3.5v4M16 3.5v4"
                   stroke="currentColor"
                   strokeWidth="1.6"
                   strokeLinecap="round"
