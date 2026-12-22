@@ -47,7 +47,7 @@ function fontSizesIn(source: string): { size: number; text: string }[] {
   // text-[...] whose content starts with a digit or a function is a size, not a colour.
   for (const m of source.matchAll(/text-\[((?:\d|clamp\(|calc\(|min\(|max\()[^\]]*)\]/g)) {
     // A parenthesised term (the 146px of `(100vw-146px)/8`) is a width, not a font size.
-    const inner = m[1]!.replace(/\([^()]*\)/g, '');
+    const inner = m[1]!.replace(/(?<![a-z])\([^()]*\)/g, '');
     const sizes = [...inner.matchAll(px)].map((p) => Number(p[1]));
     // A size in any other unit (rem, em, vw alone) has no px to check: report it as unknown.
     if (sizes.length === 0) found.push({ size: Number.NaN, text: m[0] });

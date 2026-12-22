@@ -503,7 +503,7 @@ describe('adding a game', () => {
     const rows = await within(sheet).findAllByRole('listitem');
     const described = within(rows[0]!).getByText('Birds.');
     expect(described.tagName).toBe('P');
-    expect(described).toHaveClass('line-clamp-2');
+    expect(described).not.toHaveClass('line-clamp-2');
     expect(rows[1]!.querySelector('p')).toBeNull();
   });
 

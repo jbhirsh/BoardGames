@@ -32,7 +32,7 @@ const cases: [string, () => React.JSX.Element, number, string][] = [
     '<rect x="3" y="2" width="3.4" height="12" rx="1" fill="currentColor"></rect>' +
       '<rect x="9.6" y="2" width="3.4" height="12" rx="1" fill="currentColor"></rect>',
   ],
-  ['PlayIcon', PlayIcon, 15, '<path d="M4 2v12l9-6z" fill="currentColor"></path>'],
+  ['PlayIcon', PlayIcon, 15, '<path d="M1.5 2v12l9-6z" fill="currentColor"></path>'],
   ['ClockIcon', ClockIcon, 15, '<circle cx="8" cy="8" r="6"></circle><path d="M8 4.5V8l2.2 1.5"></path>'],
   [
     'PersonIcon',

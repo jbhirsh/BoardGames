@@ -132,7 +132,7 @@ describe('AddGameSheet', () => {
     expect(within(first).getByText('1–5 players · 1 hr 10 min')).toBeInTheDocument();
     const desc = within(first).getByText('Birds.');
     expect(desc.tagName).toBe('P');
-    expect(desc).toHaveClass('line-clamp-2');
+    expect(desc).not.toHaveClass('line-clamp-2');
     // No photo, year, time or description: nothing stands in for them but a blank matte.
     expect(second.querySelector('img')).toBeNull();
     expect(second.querySelector('span[aria-hidden="true"]')).toHaveClass('size-16', 'bg-art-matte');
