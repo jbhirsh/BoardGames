@@ -60,7 +60,7 @@ export const PauseIcon = ({ thin }: { thin?: boolean } = {}) =>
 export const PlayIcon = ({ thin }: { thin?: boolean } = {}) =>
   thin
     ? icon(<path d="M4.5 3v10l8-5z" fill="currentColor" />, 14, 0.8)
-    : icon(<path d="M4 2v12l9-6z" fill="currentColor" />);
+    : icon(<path d="M1.5 2v12l9-6z" fill="currentColor" />);
 export const ClockIcon = () =>
   icon(
     <>
