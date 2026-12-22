@@ -159,6 +159,31 @@ describe('addTextLayer', () => {
   });
 });
 
+describe('addTextLayer on a textured page', () => {
+  it('keeps only the sure words of a line tesseract has little faith in', async () => {
+    await writePdf('cover.pdf', ['']);
+    const worker = fakeWorker([
+      {
+        ...line({
+          top: 600,
+          baseline: 708,
+          words: [
+            ['oro', 46, 60, 200],
+            ['MONSTERS', 91, 220, 600],
+          ],
+        }),
+        confidence: 24,
+      },
+      { ...line({ top: 1200, baseline: 1308, words: [['Contents', 55, 60, 300]] }), confidence: 73 },
+    ]);
+
+    await addTextLayer('cover.pdf', worker, dir);
+
+    const [words] = await textOf(readFileSync(join(dir, 'cover.pdf')));
+    expect(words.map((w) => w.str)).toEqual(['MONSTERS', 'Contents']);
+  });
+});
+
 describe('addTextLayer on a page in columns', () => {
   /** Ten lines, each running across two columns of five words (in image pixels, on a 1800px wide page). */
   const across = Array.from({ length: 10 }, (_, row) =>

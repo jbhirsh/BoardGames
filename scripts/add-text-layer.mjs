@@ -75,6 +75,11 @@ const TARGET_PX = 3000;
 const MIN_SCALE = 4;
 // Below this, a "word" is usually a smudge or a bit of artwork.
 const MIN_CONFIDENCE = 40;
+// A textured background (a fabric back cover) is read as lines of scattered
+// letters, which tesseract itself has little faith in: in a line under
+// LINE_CONFIDENCE, only a word it is this sure of is kept.
+const LINE_CONFIDENCE = 40;
+const SURE = 70;
 // Helvetica's cap height as a share of its size: turns a line's height above
 // its baseline into a font size.
 const CAP_HEIGHT = 0.72;
@@ -390,6 +395,7 @@ export async function addTextLayer(file, worker, rulesDir, columns = {}, icons =
         const spoken = encodable(font, word.text.trim());
         const text = word.padded ? ` ${spoken} ` : spoken;
         if (word.confidence < MIN_CONFIDENCE || !/[\p{L}\p{N}]/u.test(text)) continue;
+        if (line.confidence < LINE_CONFIDENCE && word.confidence < SURE) continue;
         const { x0, x1 } = word.bbox;
         // The word's baseline, start to end, and the line's height above it,
         // all in PDF space (on a rotated page they don't run along x and y).
