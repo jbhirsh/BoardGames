@@ -389,30 +389,14 @@ describe('Generate and the review sheet', () => {
     expect(within(sheet).getByRole('button', { name: 'Discard setup' })).toBeInTheDocument();
   });
 
-  it('offers no Approve for a part the game has written in code, and says why', async () => {
-    stubGraphql({
-      GameCards: () => ({ gameCards: [card('setup', 'draft', SETUP), card('scoring', 'draft', SCORING)] }),
-    });
-    // Azul's setup card is written in code; its Scoring Rules are not.
-    render(<CardsRow target={{ ...target, id: 'azul', name: 'Azul' }} />);
-    fireEvent.click(await screen.findByRole('button', { name: /Review the cards/ }));
-    const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
-    fireEvent.click(within(sheet).getByRole('button', { name: /^Setup/ }));
-    expect(within(sheet).getByText(/already has its Setup written in code/)).toBeInTheDocument();
-    expect(within(sheet).queryByRole('button', { name: 'Approve setup' })).not.toBeInTheDocument();
-    expect(within(sheet).getByRole('button', { name: 'Discard setup' })).toBeInTheDocument();
-    fireEvent.click(within(sheet).getByRole('button', { name: /^Scoring Rules/ }));
-    expect(within(sheet).getByRole('button', { name: 'Approve rules' })).toBeInTheDocument();
-  });
-
   it('says the refusal and keeps the part when a save is refused', async () => {
     show([card('setup', 'draft', SETUP)], {
-      SaveGameCard: () => gqlError('A card is written in code for this game.', 'CODE_CARD'),
+      SaveGameCard: () => gqlError('That card could not be saved.', 'BAD_USER_INPUT'),
     });
     fireEvent.click(await screen.findByRole('button', { name: /Review the cards/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Approve all' }));
-    expect(await within(sheet).findByRole('alert')).toHaveTextContent('A card is written in code for this game.');
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent('That card could not be saved.');
   });
 });
 
@@ -449,10 +433,10 @@ describe('what the row and review say of the parts', () => {
 });
 
 describe('a game with its cards in code', () => {
-  it('says so and opens the review with no card saved', async () => {
+  it('reads Not drafted and opens the review with no card saved', async () => {
     const spy = stubGraphql({ GameCards: () => ({ gameCards: [] }) });
     render(<CardsRow target={{ ...target, id: 'azul' }} />);
-    expect(await screen.findByText('Written in code')).toBeInTheDocument();
+    expect(await screen.findByText('Not drafted')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Review the cards for Azul/ }));
     expect(screen.getByRole('dialog', { name: 'Review cards for Azul' })).toBeInTheDocument();
     expect(operations(spy).map((o) => o.operationName)).toEqual(['GameCards']);
@@ -524,7 +508,7 @@ describe('reading the cards', () => {
     render(<CardsRow target={{ ...target, id: 'azul' }} />);
     expect(screen.queryByRole('button', { name: /Review the cards for Azul/ })).not.toBeInTheDocument();
     gate.resolve();
-    await screen.findByText('Written in code');
+    await screen.findByText('Not drafted');
     fireEvent.click(screen.getByRole('button', { name: /Review the cards for Azul/ }));
     const sheet = screen.getByRole('dialog', { name: 'Review cards for Azul' });
     expect(within(sheet).getByRole('button', { name: 'Discard all' })).toBeDisabled();
@@ -702,8 +686,7 @@ describe('what a draft leaves on the row', () => {
 });
 
 describe('a part written in code', () => {
-  it('counts as written, so a game with the rest approved says Approved', async () => {
-    // Azul's setup card is written in code, so with its Scoring Rules, calculator and How to play approved nothing is unwritten.
+  it('counts for nothing until it has a card of its own (#575)', async () => {
     stubGraphql({
       GameCards: () => ({
         gameCards: [
@@ -714,8 +697,7 @@ describe('a part written in code', () => {
       }),
     });
     render(<CardsRow target={{ ...target, id: 'azul', name: 'Azul' }} />);
-    expect(await screen.findByText('Approved')).toBeInTheDocument();
-    expect(screen.queryByText(/parts written/)).not.toBeInTheDocument();
+    expect(await screen.findByText('3 of 4 parts written')).toBeInTheDocument();
   });
 });
 

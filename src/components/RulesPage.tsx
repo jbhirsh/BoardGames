@@ -284,7 +284,7 @@ function RulesPageFor() {
   const [kingdomStep, setKingdomStep] = useState<string | null>(null);
   const cardKey = `${slug}${part === undefined ? '' : `.${part}`}`;
   const [kingdomPicked, setKingdomPicked] = useKingdomPicks();
-  // The cards the owner approved for the game (#517): its setup card where none is written in code.
+  // The cards the owner approved for the game (#517): its setup card, which replaces one written in code.
   // A game inside it, or a tab, may have a card of its own (#575), kept under `game.part`; a part with none shows the game's.
   const partCards = games.cards?.get(`${slug}.${part}`);
   const stored = cardsOf(games.cards, slug ?? '', part);
@@ -300,7 +300,9 @@ function RulesPageFor() {
   const tab = partCards?.setup ? tabAt : undefined;
   // A part with no card of its own shows the game's, drafted from the game's books.
   const booksOf = (own: unknown) => game && cardBooks(game, own ? part : undefined);
-  const storedSetup = stored?.setup ? setupCardOf(stored.setup, tab, booksOf(partCards?.setup)) : undefined;
+  // A part's own approved card, else (where the part has no card in code) the game's (#575).
+  const approvedSetup = partCards?.setup ?? (ownCard ? undefined : stored?.setup);
+  const storedSetup = approvedSetup ? setupCardOf(approvedSetup, tab, booksOf(partCards?.setup)) : undefined;
   const setup = useSetupCard(
     ownCard || partCards?.setup ? `${slug}.${part}` : (slug ?? ''),
     deckGame ? (gameCount ?? 0) : filterPlayers,

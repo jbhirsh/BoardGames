@@ -10,11 +10,9 @@ import {
   type ScoringJson,
   type SetupCardJson,
 } from '../data/gameCards';
-import { Link } from 'react-router';
 import { codeHasPart } from '../data/codeCards';
-import { scorePadPath } from '../data/scoreCalculators';
-import { setupCardFor } from '../data/setup';
-import type { SetupCard } from '../data/setupTypes';
+import { lacksKingdom, padSwitches, staysInCode } from '../data/padSwitch';
+import { scorePadFor } from '../data/scoreCalculators';
 import { useConfirm } from './ConfirmSheet';
 import { addRow, cardOf, isChanged, outcomeNote, rowsOf, type EditKind, type Row } from '../utils/cardEdit';
 import { calculatorInputs, customOf, PART_NAMES, partStatus, type PartStatus } from '../utils/cardsRow';
@@ -257,67 +255,6 @@ function HowtoBody({ card, setupCounts }: { card: HowtoJson; setupCounts: readon
   );
 }
 
-const IN_CODE = 'Written in code. This is what visitors see.';
-
-/**
- * A part the game already has in code, read-only: its setup lines (the
- * card's first player count), or a link to its live pad for the Scoring
- * Rules and calculator. Code wins over a database card, so this is what
- * visitors see whatever the draft below says.
- */
-function CodeBody({ gameId, part, kind }: { gameId: string; part: string; kind: CardKind }) {
-  const card = kind === 'setup' ? setupCardFor(part ? `${gameId}.${part}` : gameId) : undefined;
-  const pad = scorePadPath(gameId, part || undefined);
-  return (
-    <>
-      <p className="px-4 py-3 text-[14px] leading-5 text-text2">{IN_CODE}</p>
-      {card && <CodeSetup card={card} />}
-      {kind !== 'setup' && pad && (
-        <div className="border-t border-border px-4 py-3 text-[14px] leading-5">
-          <Link to={pad} className="font-semibold text-blue">
-            Open the live pad
-          </Link>
-        </div>
-      )}
-    </>
-  );
-}
-
-/** A code setup card's pickers and its lines, at the chosen count (the first one to start). */
-function CodeSetup({ card }: { card: SetupCard }) {
-  const [chosen, setChosen] = useState<number | null>(null);
-  const [experienced, setExperienced] = useState(false);
-  const players = chosen ?? card.counts[0]!;
-  return (
-    <>
-      {(card.counts.length > 1 || card.levels) && (
-        <div className="flex flex-col gap-2 px-4 pb-3">
-          {card.counts.length > 1 && <CountPicker counts={card.counts} value={players} onChange={setChosen} />}
-          {card.levels && <LevelPicker experienced={experienced} onChange={setExperienced} />}
-        </div>
-      )}
-      <ul>
-        {card.lines(players, experienced).map((l) => (
-          <li key={l.id} className={lineClass}>
-            <span className="min-w-0 flex-1">
-              {l.text.map((t, i) =>
-                typeof t === 'string' ? (
-                  t
-                ) : (
-                  <b key={i} className="font-semibold text-blue">
-                    {'n' in t ? t.n : t.pick}
-                  </b>
-                ),
-              )}
-            </span>
-            {l.page !== undefined && <Chip page={l.page} />}
-          </li>
-        ))}
-      </ul>
-    </>
-  );
-}
-
 const headingClass = 'text-[14px] leading-5 font-semibold text-text';
 const hintClass = 'text-[14px] leading-5 text-text2';
 
@@ -436,8 +373,26 @@ export default function ReviewCardsSheet({
   const [fresh, setFresh] = useState<string | null>(null);
   const byKind = new Map(cards.map((c) => [c.kind, c]));
   // A part the page can't read (card null) is only ever discarded: approving it would show visitors nothing.
-  // A part the game has written in code is never approved either: code wins (data/codeCards.ts).
-  const drafts = cards.filter((c) => c.status === 'draft' && c.card !== null && !codeHasPart(gameId, c.kind, partSlug));
+  // Nor is a Dominion setup card that would drop its Choose Kingdom cards button (data/padSwitch.ts).
+  const blocked = (c: OwnerCard) =>
+    c.kind === 'setup' && c.card !== null && lacksKingdom(gameId, partSlug, c.card as SetupCardJson);
+  const drafts = cards.filter((c) => c.status === 'draft' && c.card !== null && !blocked(c));
+  // The pad written in code for this game or part, which an approved card reaches only as data/padSwitch.ts says.
+  const codePad = scorePadFor(gameId, partSlug || undefined);
+  /** Whether visitors see the approved `kind` card among `list`. */
+  const reaches = (kind: CardKind, list: readonly OwnerCard[]) => {
+    if (!codePad || (kind !== 'scoring' && kind !== 'calculator')) return true;
+    if (staysInCode(codePad)) return false;
+    const approved = Object.fromEntries(list.filter((c) => c.status === 'approved').map((c) => [c.kind, c.card]));
+    return padSwitches(approved);
+  };
+  /** Whether the code pad stays whatever else is approved: it always does, or both halves are in and can't replace it. */
+  const keepsItsPad = (list: readonly OwnerCard[]) =>
+    staysInCode(codePad!) ||
+    ['scoring', 'calculator'].every((k) => list.some((c) => c.kind === k && c.status === 'approved'));
+  /** Why an approved part of a code pad isn't on it yet. */
+  const notOnPad = (kind: CardKind) =>
+    keepsItsPad(cards) ? 'not on the pad yet' : `waiting for ${kind === 'scoring' ? 'calculator' : 'rules'}`;
   const setupCard = byKind.get('setup')?.card as SetupCardJson | null | undefined;
   const setupCounts = setupCard?.counts ?? [];
   const seats = setupCard ? seatsOf(setupCard) : undefined;
@@ -532,11 +487,15 @@ export default function ReviewCardsSheet({
     }
     setBusy(false);
     // After a refusal only the error shows (the parts saved before it are in `onChange`'s cards).
-    setStatus(
-      done < kinds.length
-        ? null
-        : `${approve ? 'Saved. Visitors now see' : 'Discarded'} ${kinds.map((k) => PART_NAMES[k]).join(', ')}.`,
-    );
+    const named = (list: readonly CardKind[]) => list.map((k) => PART_NAMES[k]).join(', ');
+    const seen = kinds.filter((k) => reaches(k, now));
+    let said = `Discarded ${named(kinds)}.`;
+    if (approve && seen.length > 0) said = `Saved. Visitors now see ${named(seen)}.`;
+    else if (approve)
+      said = keepsItsPad(now)
+        ? 'Saved. The pad keeps its own rules for now.'
+        : 'Saved. The pad switches when both are approved.';
+    setStatus(done < kinds.length ? null : said);
     // A part just approved or discarded folds shut: it is done.
     if (done > 0) setOpen(null);
     onChange(now);
@@ -549,7 +508,9 @@ export default function ReviewCardsSheet({
     const names = shown.map((k) => PART_NAMES[k]).join(', ');
     ask({
       title: kinds.length > 1 ? 'Discard all the cards?' : `Discard ${PART_NAMES[kinds[0]!]}?`,
-      body: `Visitors stop seeing ${names} as soon as it is gone, and it has to be generated again.`,
+      body: shown.some((k) => codeHasPart(gameId, k, partSlug))
+        ? `Visitors go back to the old version of ${names} where there is one, as soon as it is gone.`
+        : `Visitors stop seeing ${names} as soon as it is gone, and it has to be generated again.`,
       yes: 'Discard',
       danger: true,
       run: () => void settle(kinds, false),
@@ -659,14 +620,14 @@ export default function ReviewCardsSheet({
             const part = byKind.get(kind);
             const left = unsourced.filter((u) => u.kind === kind);
             const panel = `${id}-${kind}`;
-            const inCode = codeHasPart(gameId, kind, partSlug);
-            const status: PartStatus = inCode
-              ? { tone: 'ok', mark: 'check', text: 'Written in code' }
-              : partStatus(kind, part, left.length);
-            const unfolded = open === kind && (part !== undefined || inCode);
+            const status: PartStatus =
+              part?.status === 'approved' && part.card !== null && !reaches(kind, cards)
+                ? { tone: 'warn', mark: 'dot', text: `Approved · ${notOnPad(kind)}` }
+                : partStatus(kind, part, left.length);
+            const unfolded = open === kind && part !== undefined;
             const custom = part ? customOf([part]) : null;
-            // A draft can be drafted again; an approved part is never replaced (discard it first); a part in code wins.
-            const regenerates = part?.status === 'draft' && part.card !== null && !inCode;
+            // A draft can be drafted again; an approved part is never replaced (discard it first).
+            const regenerates = part?.status === 'draft' && part.card !== null;
             return (
               <section key={kind} aria-label={PART_NAMES[kind]}>
                 {/* The row's own box: its buttons centre on this header, never on the part's open panel below. */}
@@ -675,7 +636,7 @@ export default function ReviewCardsSheet({
                     type="button"
                     aria-expanded={unfolded}
                     aria-controls={panel}
-                    disabled={(part === undefined && !inCode) || editing === kind}
+                    disabled={part === undefined || editing === kind}
                     onClick={() => setOpen(unfolded ? null : kind)}
                     className={`flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 px-4 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue disabled:cursor-default`}
                   >
@@ -688,7 +649,7 @@ export default function ReviewCardsSheet({
                     {/* The Regenerate pill sits left of the chevron, and Generate at the row's end, laid over the row:
                         an unseen copy of it here keeps the words clear of it at any text size, 8px from it
                         (the row's gap less 4px) so a short status such as "Needs a custom calculator" stays on one line. */}
-                    {(regenerates || (!part && !inCode)) && (
+                    {(regenerates || !part) && (
                       <span
                         aria-hidden="true"
                         className={`${regenerates ? pillTightClass : pillBaseClass} invisible -ml-1`}
@@ -697,7 +658,7 @@ export default function ReviewCardsSheet({
                         {regenerates ? 'Regenerate' : generating && drafting.includes(kind) ? 'Drafting…' : 'Generate'}
                       </span>
                     )}
-                    {(part || inCode) && <ChevronIcon open={unfolded} />}
+                    {part && <ChevronIcon open={unfolded} />}
                   </button>
                   {regenerates && (
                     <span className="absolute top-1/2 right-11 -translate-y-1/2">
@@ -713,7 +674,7 @@ export default function ReviewCardsSheet({
                       </button>
                     </span>
                   )}
-                  {!part && !inCode && (
+                  {!part && (
                     <button
                       type="button"
                       className={`${pillBaseClass} absolute top-1/2 right-4 -translate-y-1/2`}
@@ -726,19 +687,8 @@ export default function ReviewCardsSheet({
                     </button>
                   )}
                 </div>
-                {inCode && !part && (
-                  <div id={panel} hidden={!unfolded}>
-                    <CodeBody gameId={gameId} part={partSlug} kind={kind} />
-                  </div>
-                )}
                 {part && (
                   <div id={panel} hidden={!unfolded}>
-                    {inCode && <CodeBody gameId={gameId} part={partSlug} kind={kind} />}
-                    {inCode && (
-                      <p className="border-t border-border px-4 py-3 text-[14px] leading-5 text-text2">
-                        The generated draft below is not shown to visitors.
-                      </p>
-                    )}
                     {body(kind, part)}
                     {left.length > 0 && (
                       <div className="border-t border-border px-4 py-3">
@@ -789,13 +739,12 @@ export default function ReviewCardsSheet({
                             {kind === 'calculator' ? 'Discard' : `Discard ${SHORT[kind]}`}
                           </button>
                         )}
-                        {part.status === 'draft' && part.card !== null && codeHasPart(gameId, kind, partSlug) && (
+                        {part.status === 'draft' && blocked(part) && (
                           <p className="min-w-0 flex-1 self-center text-[14px] leading-5 text-text2">
-                            This game already has its {PART_NAMES[kind]} written in code, which wins, so this one can't
-                            be approved.
+                            Can’t be approved yet: it would drop the Choose Kingdom cards button.
                           </p>
                         )}
-                        {part.status === 'draft' && part.card !== null && !codeHasPart(gameId, kind, partSlug) && (
+                        {part.status === 'draft' && part.card !== null && !blocked(part) && (
                           <button
                             type="button"
                             className={`${partButtonClass} ${cursor} min-w-0 flex-1 border-blue-fill bg-blue-fill text-on-fill`}

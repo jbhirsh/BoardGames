@@ -13,8 +13,10 @@
 // be the shape the part has, the shape the page reads, with plain text in
 // every line, and only that shape's fields are stored.
 //
-// Approving a part the game has written in code is refused with CODE_CARD
-// (409), since code wins (api/_lib/codeCards.ts).
+// An approved card replaces one written in code (#575). The one refusal:
+// approving a Dominion setup card with no `kingdom` line, NEEDS_KINGDOM (409),
+// which would drop its Choose Kingdom cards button (src/data/padSwitch.ts has
+// the page's copy of the check).
 //
 // Refusals: INVALID_CARD (400) for a kind no part has, a body that isn't
 // a JSON object within MAX_CARD_CHARS, or one that isn't its part's card; NOT_LISTED (409) and the unknown or
@@ -35,20 +37,12 @@ import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { CARD_KINDS, gameCards, games, rulebooks, subGames } from '../_db/schema.js';
 import { WRITE_UP_PLACES, sourceOf } from '../_db/writeUpStore.js';
 import { cardsFrom, type DraftKind, type Dropped } from '../_lib/cardDraft.js';
-import { codeHasPart } from '../_lib/codeCards.js';
 import { storedCard } from '../_lib/storedCard.js';
 import { ApiError } from './errors.js';
 import { asApiError, writeUpGame, type WriteUpDeps } from './writeUps.js';
 
 /** The most a card's JSON may hold: a setup card of 40 lines with quotes is about 10 000. */
 export const MAX_CARD_CHARS = 30_000;
-
-const PART_NAMES = {
-  setup: 'setup card',
-  scoring: 'Scoring Rules',
-  calculator: 'Score Calculator',
-  howto: 'How to play card',
-} as const;
 
 /** A card as the owner's sheet reads it. */
 export interface CardAnswer {
@@ -68,6 +62,12 @@ const answerOf = (row: typeof gameCards.$inferSelect): CardAnswer => ({
   body: JSON.stringify(row.body),
   updatedAt: row.updatedAt,
 });
+
+/** Whether approving this Dominion setup card would drop the Choose Kingdom cards button, on the line id `kingdom`. */
+function lacksKingdom(gameId: string, part: string, card: object): boolean {
+  if (gameId !== 'dominion' || (part !== '' && part !== 'intrigue')) return false;
+  return !(card as { lines: { id: string }[] }).lines.some((l) => l.id === 'kingdom');
+}
 
 /** The kind `kind` names, or INVALID_CARD. */
 function kindOf(kind: unknown): (typeof CARD_KINDS)[number] {
@@ -144,17 +144,13 @@ export async function saveGameCard(
   const game = await writeUpGame(db, id);
   const which = await partOf(db, game.id, partName);
   const part = kindOf(kind);
-  if (approve && codeHasPart(game.id, part, which)) {
-    throw new ApiError(
-      409,
-      `${game.name} has its ${PART_NAMES[part]} written in code, which wins: discard this card.`,
-      {
-        code: 'CODE_CARD',
-      },
-    );
-  }
   const checked = storedCard(part, bodyOf(text));
   if ('problem' in checked) throw new ApiError(400, `Not saved: ${checked.problem}.`, { code: 'INVALID_CARD' });
+  if (approve && part === 'setup' && lacksKingdom(game.id, which, checked.card)) {
+    throw new ApiError(409, 'Not approved: this card would drop the Choose Kingdom cards button.', {
+      code: 'NEEDS_KINGDOM',
+    });
+  }
   const row = {
     gameId: game.id,
     part: which,
