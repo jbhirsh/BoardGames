@@ -44,7 +44,7 @@ export default function PollGameRow({
         game ? (
           <KeywordRow tiny keywords={game.kw} className="mt-2" />
         ) : entry.addedBy ? (
-          <p className="mt-2 truncate text-[12px] text-text3">Added by {entry.addedBy}</p>
+          <p className="mt-2 text-[12px] wrap-anywhere text-text3">Added by {entry.addedBy}</p>
         ) : undefined
       }
       action={<PollVote name={entry.name} voters={voters} ticked={ticked} onTick={onTick} />}
