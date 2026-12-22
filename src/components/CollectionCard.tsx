@@ -166,6 +166,7 @@ export default function CollectionCard({
             <img
               src={art}
               alt={`${name} box art`}
+              data-lint-ok="buried: Jess 2026-12-22 approved the page dots sitting over the box art, as the awards sticker does"
               className={`${cornerArtClass} ${awarded ? 'outline-2 -outline-offset-2 outline-gold' : ''}`}
               loading="lazy"
             />
