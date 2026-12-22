@@ -99,6 +99,7 @@
       "e2e/axe-check.ts: the axe scan the visual run ends on, a copy of the file in jbhirsh/ci that its own tests cover, which unit coverage doesn't run",
       "e2e/motion-check.ts: the reduced-motion check the visual run ends on, a copy of the file in jbhirsh/ci that its own tests cover, which unit coverage doesn't run",
       "e2e/keys-check.ts: the keyboard walk the visual run ends on, a copy of the file in jbhirsh/ci that its own tests cover, which unit coverage doesn't run",
+      "e2e/layout-check.ts: the layout lint the visual run ends on, a copy of the file in jbhirsh/ci that its own tests cover, which unit coverage doesn't run",
       "e2e/cards.ts: Playwright support for the e2e suite (the stubbed setup, scoring and calculator cards), which unit coverage doesn't run",
       "e2e/table.ts: Playwright support for the e2e suite (a game's saved table, set before its page opens), which unit coverage doesn't run"
     ]
