@@ -171,8 +171,11 @@ export const recentRowClass = 'flex min-h-11 w-full items-center gap-2 rounded-l
 /** A remembered name, the row's pick: its text is its whole name, which wraps rather than cutting off. */
 export const recentNameClass =
   'min-h-11 min-w-0 flex-1 cursor-pointer rounded-lg py-2 pl-2.5 text-left text-[16px] wrap-anywhere text-text focus-visible:outline-2 focus-visible:outline-blue can-hover:hover:bg-bg2';
-/** The small round × that forgets a name, with a 44px tap area. */
-export const recentForgetClass = `mr-2 grid size-6 shrink-0 cursor-pointer place-items-center rounded-full bg-bg2 text-text2 focus-visible:outline-2 focus-visible:outline-blue can-hover:hover:bg-bg3 can-hover:hover:text-text ${tapTargetClass}`;
+/** The × that forgets a name: the button is the row's own 44px, its circle drawn small inside it. */
+export const recentForgetClass =
+  'group/forget -mr-0.5 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-blue';
+export const recentForgetDotClass =
+  'grid size-6 place-items-center rounded-full bg-bg2 text-text2 can-hover:group-hover/forget:bg-bg3 can-hover:group-hover/forget:text-text';
 /** The list's foot: a divider over Clear all. */
 export const recentFootClass = 'mt-1 border-t border-border pt-1';
 /** Clear all, in danger text. */
