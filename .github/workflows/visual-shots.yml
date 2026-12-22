@@ -166,7 +166,7 @@ jobs:
 
       # Last, and only from a part whose tests passed.
       - name: Upload this part's shots
-        uses: jbhirsh/ci/visual-shots/part@main
+        uses: jbhirsh/ci/visual-shots/part@claude/project-thread-p95psj
         with:
           part: ${{ matrix.part }}
 
@@ -216,7 +216,7 @@ jobs:
         if: env.MOCKUP != 'true'
 
       - name: Join the parts' shots
-        uses: jbhirsh/ci/visual-shots/join@main
+        uses: jbhirsh/ci/visual-shots/join@claude/project-thread-p95psj
         with:
           parts: 4
 
