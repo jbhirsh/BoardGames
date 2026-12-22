@@ -1,85 +1,75 @@
-44
-settinG up the Game
-Sort the resource cards into 5 stacks, 1 for each resource. Place
-them face-up near the island.
-Sort the new commodity cards into 3 stacks, one for each
-commodity. Place them face-up by the resource cards.
-Divide the progress cards into 3 stacks by the flag color on the
-back of each card (green, blue, and yellow). Shuffle each stack
-separately and place them face down near the island.
-Place the 3 metropolises, the merchant cone, the 3 dice
-(1 yellow, 1 red, and 1 event die), and the “Longest Road” card
-near the island.
-Place the black wooden ship on the “barbarian ship” space on
-the Barbarian Tile. The barbarian ship moves along this track on
-its way to Catan.
-Place the robber on the desert hex.
-Each player selects a color and takes all of the pieces of that
-color. Each player receives:
-• 5 settlements, 4 cities, and 15 roads
-(all from the Catan base game);
-• 6 knights (2 each of basic, strong, and mighty knights);
-• 3 city walls; and
-• 1 development flip-chart.
-set-up phase
-Once you’ve constructed the board and arranged the pieces,
-begin the set-up phase. Now the players place their initial
-settlements, cities, and roads. Each player rolls the dice; the
-player with the highest roll begins.
-Starting with the first player and continuing clockwise around
-the table, each player places 1
-settlement and 1 road (as in basic
-Catan).
-Then, the second placement
-round begins with the last player
-to place a settlement. It continues
-counterclockwise around the
-table (so the first player to place
-a settlement will be the last to
-place). Each player now places 1
-city and 1 road, following all of
-the normal rules for placement
-described in the Catan base game
-(i.e., no city may be placed fewer
-than 2 spaces away from all
-settlements, etc.).
-You receive your first
-resources immediately after you
-place your city. You get 1 resource
-for each terrain that your city is
-adjacent to.
-Place your development flip-
-chart in front of you with the
-first page showing (indicating
-that you have not built any city
-improvements).
-55••••••••
-22
-••
-1010••••••
-1010••••••
-88••••••••••
-1212
-••99••••••••
-33••••
-66••••••••••
-55••••••••
-1111••••
-1111••••
-33••••
-66••••••••••
-99••••••••
-44••••••
-44••••••
-88••••••••••
-Illustration D
-Starting Map
-for Beginners
-Beginners should set up
-the game according to
-the example shown here.
-Place the barbarian tile
-beside the board.
-Place the barbarian
-ship here.
-
+4
+Activate the robber.
+KNIGHT
+©
+2025
+CATAN
+GmbH
+Activate the robber.
+KNIGHT
+©
+2025
+CATAN
+GmbH
+Activate the robber.
+KNIGHT
+©
+2025
+CATAN
+GmbH
+CN3081
+CATAN
+5 of 5
+v6.250401
+LONGEST ROUTE
+The first player to build 5 continuous roads
+receives this tile. If another player builds
+more, they immediately receive this tile.
+LARGEST ARMY
+The first player to play 3 Knight cards receives
+this tile. If another player plays more Knight
+cards, they immediately receive this tile.
+3:
+1
+2
+:1
+2
+:1
+6
+5
+5
+4
+1 Assemble the Frame
+Assemble the frame as shown. Be sure to use the sea frame 1-2 from Cities & Knights that shows
+the barbarian track.
+2 Place the Hexes and Number Discs
+If this is your first time playing Cities & Knights, we recommend placing the hexes and number discs in the frame
+as shown. It provides a balanced set of starting positions for your first experience.
+If you are ready for some variety
+in your board setup, follow the
+instructions in CATAN for creating
+a variable board.
+SETUP
+3 Create the Supply
+Sort the resource cards and commodity
+cards by type and place them in eight
+faceup stacks in the card trays. Sort the
+progress cards by type, then shuffle
+each stack. Place the three stacks face
+down in the remaining card tray. Finally,
+place the VP tokens in a pile within
+easy reach.
+4 Place Remaining
+Components
+Place the 3 metropolises, the
+merchant piece, the 3 dice, and the
+Longest Route tile next to the game
+board. Place the barbarian ship on
+the starting space of the barbarian
+track. Place the robber next to the
+final space of the barbarian track.
+2
+1
+3
+4
+
