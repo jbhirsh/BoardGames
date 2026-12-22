@@ -459,7 +459,9 @@ const catan: SetupCard = {
 /**
  * Cities & Knights, a version of Catan with its own rulebook: the card is
  * kept under `catan.cities-and-knights` and the rules page shows it on that
- * tab, in place of Catan's. 3 or 4 players, the beginners' map.
+ * tab, in place of Catan's. 3 or 4 players, the beginners' map. The rulebook
+ * is the 2025 one; our box is the 2015 expansion, so a line names our piece
+ * where the book shows another (the barbarian tile, Defender cards, flip-charts).
  */
 const CK = 'cities-and-knights';
 const citiesKnights: SetupCard = {
@@ -467,73 +469,80 @@ const citiesKnights: SetupCard = {
   tags: {},
   lines: () => [
     line(
-      'ck-labels',
-      'First game only: stick the labels on the 24 knights and pull the flip-chart pages apart.',
+      'ck-aside',
+      "Put CATAN's development cards, building costs cards and Largest Army card back in the box.",
       3,
-      'Before you play Cities & Knights for the first time, you need to label all 24 knight tokens',
+      'Return the development cards, sea frame 1-2, and the Largest Army tile to the CATAN box.',
       CK,
     ),
     line(
       'ck-map',
-      "Lay out the beginners' map (Illustration D), with the barbarian tile beside the board.",
+      'Lay out the recommended first-game board, with our barbarian tile (the barbarian track) beside it.',
       4,
-      'Beginners should set up the game according to the example shown here.',
+      'If this is your first time playing Cities & Knights, we recommend placing the hexes and number discs in the frame as shown.',
       CK,
     ),
     line(
       'ck-stacks',
       'Sort the resource cards into 5 stacks and the commodity cards into 3, face up.',
       4,
-      'Sort the new commodity cards into 3 stacks, one for each commodity.',
+      'Sort the resource cards and commodity cards by type and place them in eight faceup stacks',
       CK,
     ),
     line(
       'ck-progress',
-      'Divide the progress cards into 3 stacks by flag colour, shuffle each and place them facedown.',
+      'Shuffle each type of progress card and place the 3 stacks facedown.',
       4,
-      'Divide the progress cards into 3 stacks by the flag color on the back of each card',
+      'Sort the progress cards by type, then shuffle each stack.',
+      CK,
+    ),
+    line(
+      'ck-vp',
+      'Put the Defender of Catan cards (our VP tokens) within easy reach.',
+      4,
+      'Finally, place the VP tokens in a pile within easy reach.',
       CK,
     ),
     line(
       'ck-board-pieces',
-      'Put the 3 metropolises, the merchant, the 3 dice (yellow, red, event) and the Longest Road card by the island.',
+      'Put the 3 metropolises, the merchant, the 3 dice and the Longest Road card (Longest Route) by the island.',
       4,
-      'Place the 3 metropolises, the merchant cone, the 3 dice',
+      'Place the 3 metropolises, the merchant piece, the 3 dice',
       CK,
     ),
     line(
       'ck-ship',
-      'Put the barbarian ship on its space on the barbarian tile, and the robber on the desert.',
+      'Put the barbarian ship on the starting space of our barbarian tile, and the robber next to its last space.',
       4,
-      'Place the black wooden ship on the “barbarian ship” space on the Barbarian Tile.',
+      'Place the barbarian ship on the starting space of the barbarian track.',
       CK,
     ),
     line(
       'ck-pieces',
       'Each player takes a color: 5 settlements, 4 cities, 15 roads, 6 knights (2 basic, 2 strong, 2 mighty), 3 city walls and a flip-chart.',
-      4,
-      'Each player selects a color and takes all of the pieces of that color.',
+      5,
+      'Then each player selects a color and takes the roads, buildings, city walls, and knights in that color',
       CK,
     ),
     line(
       'ck-first',
       'Each player rolls the dice: the highest roll starts.',
-      4,
-      'Each player rolls the dice; the player with the highest roll begins.',
+      5,
+      'The player with the highest roll is the first player.',
       CK,
     ),
     line(
       'ck-placement',
       'Place 1 settlement and 1 road each, clockwise; then 1 city and 1 road each, starting with the last player and going counterclockwise.',
-      4,
-      'Each player now places 1 city and 1 road',
+      5,
+      'Starting with the last player and going in reverse order, each player places 1 city',
       CK,
     ),
     line(
       'ck-resources',
       'Take 1 resource for each terrain your city touches, and put your flip-chart in front of you on its first page.',
-      4,
-      'You get 1 resource for each terrain that your city is adjacent to.',
+      5,
+      'Each player takes 1 matching resource card from the supply for each hex adjacent to their city.',
       CK,
     ),
   ],

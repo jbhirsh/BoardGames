@@ -296,7 +296,7 @@ describe('RulesPage', () => {
         expect.stringContaining('Cities'),
       );
       openSetup();
-      expect(screen.getByRole('checkbox', { name: /barbarian ship on its space/ })).toBeInTheDocument();
+      expect(screen.getByRole('checkbox', { name: /barbarian ship on the starting space/ })).toBeInTheDocument();
       expect(screen.queryByText(/Add the 4 small sea frames/)).not.toBeInTheDocument();
 
       fireEvent.click(dot('Base game'));
@@ -352,7 +352,7 @@ describe('RulesPage', () => {
       expect(await viewer()).toHaveAttribute('data-src', '/rules/catan.cities-and-knights.pdf');
       openSetup();
       const card = screen.getByRole('region', { name: 'Setup for Catan' });
-      expect(within(card).getByRole('checkbox', { name: /barbarian ship on its space/ })).toBeInTheDocument();
+      expect(within(card).getByRole('checkbox', { name: /barbarian ship on the starting space/ })).toBeInTheDocument();
       expect(within(card).queryByText(/small frame pieces/)).not.toBeInTheDocument();
     });
 
