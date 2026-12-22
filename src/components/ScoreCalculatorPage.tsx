@@ -1,4 +1,5 @@
 import { useParams } from 'react-router';
+import { cardBooks } from '../utils/rulebooks';
 import { cardsOf, isNote, isPlayable, ruleLinesOf, seatsOf, teamRulesOf } from '../data/gameCards';
 import { useAuth } from '../context/useAuth';
 import { useGames } from '../context/useGames';
@@ -94,7 +95,8 @@ export default function ScoreCalculatorPage() {
   const stored = pad === undefined && isPlayable(cards?.calculator) ? cards.calculator : undefined;
   const note = pad === undefined && isNote(cards?.calculator) ? cards.calculator : undefined;
   const seats = seatsOf(cards?.setup);
-  const ruleLines = cards?.scoring ? ruleLinesOf(cards.scoring) : [];
+  const books = game && cardBooks(game, games.cards?.get(`${slug}.${part}`)?.scoring ? part : undefined);
+  const ruleLines = cards?.scoring ? ruleLinesOf(cards.scoring, books) : [];
   const { admin } = useAuth();
   const owned = games.collection.some((g) => g.slug === slug);
   const padGame = { gameId: slug, part: part ?? '', logs: admin && owned };

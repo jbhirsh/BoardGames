@@ -241,3 +241,25 @@ describe('the other cards draw no hands pad', () => {
     expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
   });
 });
+
+describe('a scoring rule’s chip', () => {
+  it('is left off for a source in a book the game’s page does not hold', () => {
+    const far = {
+      gameId: 'azul',
+      kind: 'scoring',
+      body: JSON.stringify({
+        rules: [
+          {
+            id: 'end',
+            text: 'Most points wins',
+            outcome: 'win',
+            sources: [{ book: 9, page: 7, quote: 'most points wins the game' }],
+          },
+        ],
+      }),
+    };
+    open([far, calc({ type: 'none', why: 'It has no points to add up.', sources: [] })]);
+    expect(screen.getByText(/Most points wins/)).toBeInTheDocument();
+    expect(screen.queryByText(/p\.7/)).not.toBeInTheDocument();
+  });
+});

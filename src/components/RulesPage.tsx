@@ -30,7 +30,15 @@ import { countMatters, setupCardFor } from '../data/setup';
 import { cardsOf, howtoLinesOf, isNote, isPlayable, ruleLinesOf, setupCardOf } from '../data/gameCards';
 import CalculatorNote from './CalculatorNote';
 import { findGame } from '../utils/subPages';
-import { rulebooks, rulebookPath, chatParts, chatScope, citedPageParam, starterQuestions } from '../utils/rulebooks';
+import {
+  cardBooks,
+  rulebooks,
+  rulebookPath,
+  chatParts,
+  chatScope,
+  citedPageParam,
+  starterQuestions,
+} from '../utils/rulebooks';
 import { citationsIn, citedPage, linkCitations, mentionedRulebooks } from '../utils/citations';
 import { scorePadLink } from '../data/scoreCalculators';
 import { WORD_CHECKER_GAME } from '../data/wordChecker';
@@ -289,7 +297,9 @@ function RulesPageFor() {
         ? undefined
         : moreRules && { slug: moreRules.slug, label: moreRules.label };
   const tab = partCards?.setup ? tabAt : undefined;
-  const storedSetup = stored?.setup ? setupCardOf(stored.setup, tab) : undefined;
+  // A part with no card of its own shows the game's, drafted from the game's books.
+  const booksOf = (own: unknown) => game && cardBooks(game, own ? part : undefined);
+  const storedSetup = stored?.setup ? setupCardOf(stored.setup, tab, booksOf(partCards?.setup)) : undefined;
   const setup = useSetupCard(
     ownCard || partCards?.setup ? `${slug}.${part}` : (slug ?? ''),
     deckGame ? (gameCount ?? 0) : filterPlayers,
@@ -455,7 +465,7 @@ function RulesPageFor() {
     scorePadLink(game.slug, book.part) ?? (isPlayable(stored?.calculator) ? `/score/${game.slug}` : null);
   // A game with no playable calculator shows its Scoring Rules here, since no pad has them (a co-op's, a game that keeps its own score), under the note of why it has no calculator.
   const noCalculator = scorePath === null;
-  const rulesHere = stored?.scoring ? ruleLinesOf(stored.scoring) : [];
+  const rulesHere = stored?.scoring ? ruleLinesOf(stored.scoring, booksOf(partCards?.scoring)) : [];
   const calculatorNote = noCalculator && isNote(stored?.calculator) ? stored.calculator : undefined;
 
   // This tab's rulebook, if it couldn't be shown (failure is only ever this
@@ -689,7 +699,7 @@ function RulesPageFor() {
             tabs={{
               howto: howtoJson && (
                 <HowToPlay
-                  lines={howtoLinesOf(howtoJson, howtoPlayers, howtoExperiencedNow)}
+                  lines={howtoLinesOf(howtoJson, howtoPlayers, howtoExperiencedNow, game && cardBooks(game))}
                   counts={howtoCounts}
                   players={howtoPlayers}
                   onPlayers={(n) => {
