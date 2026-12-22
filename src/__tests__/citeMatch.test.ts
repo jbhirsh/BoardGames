@@ -132,7 +132,7 @@ describe('citingClause', () => {
 });
 
 describe('findCited', () => {
-  const catan5 = page('catan', 5);
+  const catan5 = page('catan-2021', 5);
   const ttr3 = page('ticket-to-ride', 3);
 
   it.each([

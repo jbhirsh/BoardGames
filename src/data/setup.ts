@@ -19,7 +19,9 @@
  *
  * Editions follow the owner's collection: Love Letter is Z-Man's, with the
  * Chancellor and Spy (21 cards, 13 tokens), Exploding Kittens the original
- * base game, Catan the base game with the 5–6 extension for 5 or 6.
+ * base game, Catan the base game with the 5–6 extension for 5 or 6. Catan's
+ * stored books are the 2025 edition while the box is older (the 2015 base
+ * game): a line naming something it lacks or calls otherwise says ours.
  */
 import { deckSetupCardFor } from './deckSetup';
 import { boxGameCards } from './setupGames';
@@ -223,153 +225,235 @@ const bananagrams: SetupCard = {
   ],
 };
 
+/** New players lay out the book's Fixed Setup; experienced ones its Variable Setup. */
 const catan: SetupCard = {
   counts: range(3, 6),
   tags: { [EXTENSION]: '5–6' },
   levels: true,
   asks: true,
-  lines: (n, experienced = false) => [
-    ...(n >= 5
-      ? [
-          line(
-            'sea-frames',
-            'Add the 4 small sea frames to the frame.',
-            3,
-            'Assemble the frame as specified in CATAN and add the 4 small sea frame pieces from CATAN 5-6',
-            EXTENSION,
-          ),
-        ]
-      : []),
-    ...(experienced
-      ? n >= 5
+  lines: (n, experienced = false) => {
+    const big = n >= 5;
+    const discs = line(
+      'extension-discs',
+      "Put the base game's number discs back in the box; use the 5–6 extension's instead.",
+      1,
+      'Return the number discs from CATAN to the box, as you will use the ones from CATAN 5–6 instead.',
+      EXTENSION,
+    );
+    const board = experienced
+      ? big
         ? [
             line(
-              'hexes-tokens',
-              "Shuffle all 30 terrain hexes face down in the frame, turn them up, and take the extension's number tokens (brown letters on the back).",
+              'sea-frames-experienced',
+              'Shuffle the sea frame pieces and put the 4 small ones between the larger ones.',
               4,
-              'Shuffle all 30 terrain hexes face down and place them face down inside the frame.',
+              'Insert the smaller pieces between the larger CATAN frame pieces.',
+              EXTENSION,
+            ),
+            discs,
+            line(
+              'hexes-tokens',
+              'Place all 30 terrain hexes face up at random inside the frame.',
+              4,
+              'Randomly place the terrain hexes face up inside the frame.',
               EXTENSION,
             ),
             line(
               'number-spiral',
-              'Put token A on any corner hex, then go counter-clockwise in a spiral to the center in letter order, skipping the desert.',
+              'Stack the number discs face down from A to Zc, place them counterclockwise from any corner, skipping both deserts, then turn them face up.',
               4,
-              'Continue placing the tokens in alphabetical order along a spiral',
+              'place the number discs on the hexes counterclockwise, skipping both deserts.',
               EXTENSION,
             ),
           ]
         : [
             line(
               'variable-board',
-              "Lay the board out at random: the variable set-up in the Almanac's Set-Up, Variable.",
-              3,
-              'It is more fun to play with a variable game board',
+              'Shuffle the sea frame pieces and connect them.',
+              11,
+              'Shuffle and connect the puzzle piece ends of the sea frame pieces to assemble the coast of Catan.',
+            ),
+            line(
+              'variable-hexes',
+              'Place the hexes face up at random inside the frame.',
+              11,
+              'Randomly place the hexes face up inside the frame.',
+            ),
+            line(
+              'variable-spiral',
+              'Stack the number discs face down in A-B-C order, place them counterclockwise from any corner, skipping the desert, then turn them face up.',
+              11,
+              'place the number discs on the hexes counterclockwise, skipping the desert.',
             ),
           ]
-      : n >= 5
+      : big
         ? [
             line(
+              'sea-frames',
+              'Put the 4 small frame pieces between the larger ones, matching the numbers.',
+              2,
+              'Take the four small frame pieces from CATAN 5–6 and insert them between the larger CATAN frame pieces',
+              EXTENSION,
+            ),
+            discs,
+            line(
               'new-map',
-              "Lay out the Starting Set-up for 5-6 New Players (the picture on the extension's page 5).",
+              "Lay the hexes and number discs as pictured in the extension's Fixed Setup.",
+              2,
+              'Place the terrain hexes and number discs inside the frame as shown.',
+              EXTENSION,
+            ),
+          ]
+        : [
+            line(
+              'board',
+              'Assemble the sea frame, matching the numbers.',
               4,
-              'Use the Starting Set-up for 5-6 New Players',
+              'Match the numbers at the puzzle piece ends of the sea frame pieces to assemble the coast of Catan.',
+            ),
+            line(
+              'beginner-map',
+              'Lay the hexes and number discs as pictured in the Fixed Setup.',
+              4,
+              'Place the terrain hexes and number discs inside the frame as shown.',
+            ),
+          ];
+    const supply = [
+      ...(big
+        ? [
+            line(
+              experienced ? 'extension-cards-experienced' : 'extension-cards',
+              "Shuffle the extension's 25 resource and 9 development cards into the base game's decks.",
+              experienced ? 4 : 2,
+              'Shuffle the 25 resource cards and 9 development cards into their respective decks from CATAN.',
               EXTENSION,
             ),
           ]
         : []),
-    ...(n >= 5
+      line(
+        experienced ? 'stacks-experienced' : 'stacks',
+        'Sort the resource cards into 5 faceup stacks; shuffle the development cards into a facedown stack.',
+        experienced ? 11 : 4,
+        'Sort the resource cards by type and place them in five faceup stacks in the card trays.',
+      ),
+      line(
+        experienced ? 'special-cards-experienced' : 'special-cards',
+        'Put the Longest Route (our Longest Road card) and Largest Army by the board.',
+        experienced ? 11 : 4,
+        'Place the Longest Route and Largest Army tiles near the game board.',
+      ),
+    ];
+    const robber = line(
+      experienced ? 'robber-experienced' : 'robber',
+      ['Put the robber on the desert', ...(big && experienced ? [{ n: ' (either desert)' }] : []), '.'],
+      experienced ? 11 : 5,
+      'Place the robber on the desert hex.',
+    );
+    const pieces = line(
+      experienced ? 'pieces-experienced' : 'pieces',
+      'Each player takes a color: 5 settlements, 4 cities, 15 roads and a player aid (our building costs card).',
+      experienced ? 12 : 5,
+      'takes the roads and buildings (settlements and cities) in that color along with a player aid.',
+    );
+    const paired = big
       ? [
           line(
-            'extension-cards',
-            "Add the extension's 25 resource and 9 development cards to the supply.",
-            4,
-            'Add the 25 resource cards and 9 development cards to the cards for 3-4 players.',
+            experienced ? 'paired-players-experienced' : 'paired-players',
+            'The first player is player 1, the third player to their left player 2 (use the paired player markers, or two coins if the box has none, and move both one seat left after each paired turn).',
+            experienced ? 4 : 2,
+            experienced
+              ? 'The third person to the left of the first player receives the player 2 marker.'
+              : 'The third person to the left of the starting player receives the player 2 marker.',
             EXTENSION,
           ),
         ]
-      : []),
-    line(
-      'pieces',
-      'Each player takes a color: 5 settlements, 4 cities, 15 roads and a building costs card.',
-      3,
-      'Select a color and take your 5 settlements, 4 cities, and 15 roads (no more and no less!).',
-    ),
-    ...(n === 3 && !experienced
-      ? [
-          line(
-            'three-players',
-            "Three players on the beginners' map: nobody uses the red start position.",
-            3,
-            'Note: If you are playing a 3-player game, nobody plays the red position indicated on the starting map.',
-          ),
-        ]
-      : []),
-    ...(n === 5
-      ? [
-          line(
-            'inactive-color',
-            "First 5-player game: one color stays inactive. Hide 1 road of each color in a hand, each player draws one, and the leftover road's color is it. Leave its settlements, remove its roads.",
-            5,
-            'Leave that color’s settlements on the board as inactive settlements, but remove the roads.',
-            EXTENSION,
-          ),
-        ]
-      : []),
-    line(
-      'stacks',
-      'Sort the resource cards into 5 stacks; shuffle the development cards facedown.',
-      12,
-      'Sort the resource cards into 5 stacks and place them face up beside the board.',
-    ),
-    line(
-      'special-cards',
-      [
-        'Put the Longest Road and Largest Army cards and the dice by the board; the robber goes on the desert',
-        ...(n >= 5 && experienced ? [{ n: ' (either desert)' }] : []),
-        '.',
-      ],
-      12,
-      'Place the 2 special cards and the dice beside the board. Place the robber in the desert.',
-    ),
-    line(
-      'starting-player',
-      'Each player rolls both dice: the highest roll is the starting player.',
-      12,
-      'Each player rolls both dice. The player who rolls highest is the starting player and begins.',
-    ),
-    experienced
-      ? line(
-          'starting-pieces-experienced',
-          'Take turns placing your 2 settlements and 2 roads, then take resources from the hexes around your second settlement.',
+      : [];
+    if (experienced) {
+      return [
+        ...board,
+        robber,
+        ...supply,
+        line(
+          'starting-player-experienced',
+          'Each player rolls the dice: the highest roll is the first player.',
           12,
-          'Each player receives their starting resources immediately after building their second settlement.',
-        )
-      : n >= 5
+          'Each player rolls the dice. The player with the highest roll is the first player.',
+        ),
+        ...paired,
+        pieces,
+        line(
+          'starting-pieces-experienced',
+          'Place 1 settlement and 1 road each, clockwise; then a second of each in reverse order.',
+          12,
+          'Starting with the last player and going in reverse order, each player places 1 settlement',
+        ),
+        line(
+          'starting-resources-experienced',
+          'Take 1 resource card for each hex next to your second settlement.',
+          12,
+          'Each player takes 1 matching resource card from the supply for each hex adjacent to their second settlement.',
+        ),
+      ];
+    }
+    return [
+      ...board,
+      ...supply,
+      robber,
+      pieces,
+      ...(n === 3
+        ? [
+            line(
+              'three-players',
+              'Three players: nobody uses the white pieces.',
+              5,
+              'In a 3-player game, do not use the white pieces.',
+            ),
+          ]
+        : []),
+      ...(n === 5
+        ? [
+            line(
+              'inactive-color',
+              "Take 1 road of each color and draw in turn: the one left over isn't used. Put its settlements on the board without roads.",
+              2,
+              'The final road piece is the color that is not used. Place the settlements of that color on the board without roads.',
+              EXTENSION,
+            ),
+          ]
+        : []),
+      big
         ? line(
             'starting-pieces-new-map',
-            'Place the starting roads and settlements as drawn on that map, then take resources from the white-star settlements.',
-            4,
-            'give each player their starting resources',
+            "Place each color's starting settlements and roads as pictured, then take the starting resources shown beside the map.",
+            2,
+            'The starting resources for each color are shown to the right',
             EXTENSION,
           )
         : line(
             'starting-pieces',
-            "Place the starting roads and settlements as drawn on the beginners' map, then take resources from the white-star hexes.",
-            3,
-            'Place your 2 roads and your 2 settlements on the game board.',
+            "Place each player's 2 starting settlements and 2 roads as pictured.",
+            5,
+            'Place 2 starting settlements and roads for each player as shown.',
           ),
-    ...(n >= 5
-      ? [
-          line(
-            'paired-players',
-            'Starting player takes the player 1 marker; the third player to their left takes player 2.',
-            6,
-            'If you are the starting player, place the player 1 marker in front of yourself. Place the player 2 marker in front of the third player to the left of player 1.',
-            EXTENSION,
-          ),
-        ]
-      : []),
-  ],
+      ...(big
+        ? []
+        : [
+            line(
+              'starting-resources',
+              'Take the resource cards for the hexes next to your second settlement (highlighted in black).',
+              5,
+              'match the hexes adjacent to their second settlement, highlighted in black.',
+            ),
+          ]),
+      line(
+        'starting-player',
+        'Each player rolls the dice: the highest roll is the first player.',
+        5,
+        'Each player rolls the dice. The player with the highest roll is the first player.',
+      ),
+      ...paired,
+    ];
+  },
 };
 
 /**

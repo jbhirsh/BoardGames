@@ -248,7 +248,7 @@ export async function settle(page: Page): Promise<void> {
   // note, so wait for the note to go and the first page's text to be laid over the drawing.
   await expect(page.getByText('Loading the rulebook…')).toHaveCount(0);
   const drawn = page.getByRole('group', { name: /^Page 1 of \d+$/ });
-  if ((await drawn.count()) > 0) await expect(drawn.getByText(/\S/).first()).toBeAttached({ timeout: 30_000 });
+  if ((await drawn.count()) > 0) await expectFirstPageText(drawn);
   await page.evaluate(async () => {
     for (const img of document.querySelectorAll('img')) img.loading = 'eager';
     await Promise.all([...document.images].map((img) => img.decode().catch(() => undefined)));
@@ -275,7 +275,17 @@ async function firstPageDrawn(page: Page): Promise<void> {
   // hidden from the accessibility tree, so the text is all the page holds).
   // WebKit draws Catan's first page in about 3 s, but past 15 s on a busy
   // runner (two workers shooting at once).
-  await expect(first.getByText(/\S/).first()).toBeAttached({ timeout: 30_000 });
+  await expectFirstPageText(first);
+}
+
+/**
+ * Waits for the text of a rulebook's first page, if the page is near enough the screen to be
+ * drawn: the reader draws no page further than 1000px off it (PdfReader's `NEAR`), as a long
+ * setup card pushes the first one.
+ */
+async function expectFirstPageText(first: Locator): Promise<void> {
+  if (await first.evaluate((el) => el.getBoundingClientRect().top < window.innerHeight + 1000))
+    await expect(first.getByText(/\S/).first()).toBeAttached({ timeout: 30_000 });
 }
 
 /** Answers every dictionary lookup with one English noun sense. */

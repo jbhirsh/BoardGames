@@ -239,6 +239,7 @@ describe('the setup cards', () => {
           .map((l) => l.id);
       expect(own(false)).toEqual([
         'sea-frames',
+        'extension-discs',
         'new-map',
         'extension-cards',
         ...(n === 5 ? ['inactive-color'] : []),
@@ -246,12 +247,12 @@ describe('the setup cards', () => {
         'paired-players',
       ]);
       expect(own(true)).toEqual([
-        'sea-frames',
+        'sea-frames-experienced',
+        'extension-discs',
         'hexes-tokens',
         'number-spiral',
-        'extension-cards',
-        ...(n === 5 ? ['inactive-color'] : []),
-        'paired-players',
+        'extension-cards-experienced',
+        'paired-players-experienced',
       ]);
     }
     expect(ids(3)).toContain('three-players');
@@ -266,9 +267,11 @@ describe('the setup cards', () => {
         expect.arrayContaining(['variable-board', 'starting-pieces-experienced']),
       );
     }
-    expect(said(linesOf('catan', 6, true).find((l) => l.id.startsWith('special-cards'))!)).toContain('(either desert)');
-    expect(said(linesOf('catan', 6).find((l) => l.id.startsWith('special-cards'))!)).not.toContain('either');
-    expect(said(linesOf('catan', 4, true).find((l) => l.id.startsWith('special-cards'))!)).not.toContain('either');
+    const robber = (n: number, experienced: boolean) =>
+      said(linesOf('catan', n, experienced).find((l) => l.id.startsWith('robber'))!);
+    expect(robber(6, true)).toContain('(either desert)');
+    expect(robber(6, false)).not.toContain('either');
+    expect(robber(4, true)).not.toContain('either');
   });
 
   it('give Pandemic four Epidemic cards to new players, five or six to experienced ones', () => {

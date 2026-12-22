@@ -153,9 +153,7 @@ describe('the setup card on the rules page', () => {
 
     fireEvent.click(within(picker).getByRole('button', { name: '3' }));
     expect(screen.queryByText('How many are playing?')).toBeNull();
-    expect(boxes().map((b) => b.textContent)).toContain(
-      "Three players on the beginners' map: nobody uses the red start position.",
-    );
+    expect(boxes().map((b) => b.textContent)).toContain('Three players: nobody uses the white pieces.');
     expect(within(screen.getByRole('group', { name: 'Players' })).getByRole('button', { name: '3' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -209,7 +207,7 @@ describe('the setup card on the rules page', () => {
       boxes()
         .map((b) => b.textContent)
         .join(' '),
-    ).not.toContain('sea frames');
+    ).not.toContain('small frame pieces');
 
     const picker = screen.getByRole('group', { name: 'Players' });
     expect(within(picker).getByRole('button', { name: '4' })).toHaveAttribute('aria-pressed', 'true');
@@ -219,7 +217,7 @@ describe('the setup card on the rules page', () => {
       boxes()
         .map((b) => b.textContent)
         .join(' '),
-    ).toContain('Add the 4 small sea frames to the frame.');
+    ).toContain('Put the 4 small frame pieces between the larger ones');
     expect(within(picker).getByRole('button', { name: '5' })).toHaveAttribute('aria-pressed', 'true');
     expect(router.state.location.search).toBe('?p=4');
   });
@@ -318,15 +316,15 @@ describe('the setup card on the rules page', () => {
   it('opens a line’s rulebook at its page with the rulebook’s words to mark, as a citation does', () => {
     const router = renderRules('/rules/catan?p=5');
     fireEvent.click(setupButton());
-    const chip = within(card()).getByRole('link', { name: '5–6 Player Extension, 5–6 p.3' });
-    expect(chip).toHaveTextContent('5–6 Player Extension, 5–6 p.3');
-    expect(chip).toHaveAttribute('href', expect.stringMatching(/5-6-player-extension\.pdf#page=3$/));
+    const chip = within(card()).getAllByRole('link', { name: '5–6 Player Extension, 5–6 p.2' })[0]!;
+    expect(chip).toHaveTextContent('5–6 Player Extension, 5–6 p.2');
+    expect(chip).toHaveAttribute('href', expect.stringMatching(/5-6-player-extension\.pdf#page=2$/));
     fireEvent.click(chip);
     expect(router.state.location.pathname).toBe('/rules/catan/5-6-player-extension');
-    expect(router.state.location.search).toBe('?page=3');
+    expect(router.state.location.search).toBe('?page=2');
     expect(router.state.location).toMatchObject({
       state: {
-        quote: 'Assemble the frame as specified in CATAN and add the 4 small sea frame pieces from CATAN 5-6',
+        quote: 'Take the four small frame pieces from CATAN 5–6 and insert them between the larger CATAN frame pieces',
       },
     });
     expect(router.state.historyAction).toBe('REPLACE');
@@ -337,28 +335,28 @@ describe('the setup card on the rules page', () => {
   it('names a line of the game’s own rulebook by its page alone', () => {
     renderRules('/rules/catan?p=4');
     fireEvent.click(setupButton());
-    const chip = within(card()).getAllByRole('link', { name: 'Base game, p.3' })[0];
-    expect(chip).toHaveTextContent(/^Base game, p\.3$/);
+    const chip = within(card()).getAllByRole('link', { name: 'Base game, p.4' })[0];
+    expect(chip).toHaveTextContent(/^Base game, p\.4$/);
   });
 
   it('leaves a click meant for a new tab to the browser', () => {
     const router = renderRules('/rules/catan?p=4');
     fireEvent.click(setupButton());
-    fireEvent.click(within(card()).getAllByRole('link', { name: 'Base game, p.3' })[0], { ctrlKey: true });
+    fireEvent.click(within(card()).getAllByRole('link', { name: 'Base game, p.4' })[0], { ctrlKey: true });
     expect(router.state.location.pathname).toBe('/rules/catan');
   });
 
   it('leaves any button but the main one, and any modifier, to the browser, and takes the main one itself', () => {
     const router = renderRules('/rules/catan?p=4');
     fireEvent.click(setupButton());
-    const chip = within(card()).getAllByRole('link', { name: 'Base game, p.3' })[0];
+    const chip = within(card()).getAllByRole('link', { name: 'Base game, p.4' })[0];
     for (const init of [{ button: 1 }, { button: 2 }, { metaKey: true }, { shiftKey: true }, { altKey: true }]) {
       expect(fireEvent.click(chip, init)).toBe(true);
       expect(router.state.location.search).toBe('?p=4');
     }
     // A plain click is the page's: the browser's own navigation is stopped.
     expect(fireEvent.click(chip)).toBe(false);
-    expect(router.state.location.search).toBe('?page=3');
+    expect(router.state.location.search).toBe('?page=4');
   });
 
   it('opens the PDF itself, in a new tab, when the reader failed', async () => {
@@ -366,10 +364,10 @@ describe('the setup card on the rules page', () => {
     reader.fails = true;
     const router = renderRules('/rules/catan?p=4');
     fireEvent.click(setupButton());
-    const chip = (await within(card()).findAllByRole('link', { name: /^Base game, page 3: PDF/ }))[0];
+    const chip = (await within(card()).findAllByRole('link', { name: /^Base game, page 4: PDF/ }))[0];
     await vi.waitFor(() => expect(chip).toHaveTextContent('PDF ↗'));
     expect(chip).toHaveAttribute('target', '_blank');
-    expect(chip).toHaveAttribute('href', expect.stringMatching(/catan\.pdf#page=3$/));
+    expect(chip).toHaveAttribute('href', expect.stringMatching(/catan\.pdf#page=4$/));
     fireEvent.click(chip);
     expect(router.state.location.search).toBe('?p=4');
   });

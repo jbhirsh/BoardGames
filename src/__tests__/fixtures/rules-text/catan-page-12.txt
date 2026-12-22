@@ -1,169 +1,128 @@
 12
-12
-Example: See Illustration M. Olivia, the blue player, wants
-to build a new settlement. She may only do so at one of the
-intersections marked “B”. She cannot build on “A” because
-of the Distance Rule, nor on “C” because no blue road leads
-to this intersection.
-Note: If you have built all 5 of your settlements, you must
-upgrade 1 of your settlements to a city before you can build
-another settlement. You will then have the settlement in your
-supply, so you can build another settlement.
-Set-Up Phase
-Begin the “set-up
-phase” after you
-build the game map
-(see Illustration
-N and Set-up,
-VariableY).
-Everyone chooses
-a color and takes the
-corresponding game
-pieces:
-• 5 settlements;
-• 4 cities;
-• 15 roads; and
-• 1 building costs card.
-Sort the resource cards into 5 stacks and place them face up
-beside the board.
-Shuffle the development cardsY and place them face down
-beside the resource cards.
-Place the 2 special cards and the dice beside the board.
-Place the robber in the desert.
-The set-up phase has 2 rounds. Each player builds 1 road and
-1 settlement per round.
-Round One
-Each player rolls both dice. The
-player who rolls highest is the starting
-player and begins.
-The starting player places a
-settlement on an unoccupied
-intersectionY of their choice, then
-places a road adjacent to this settlement.
-The other players then follow clockwise.
-Everyone places 1 settlement and 1 adjoining road.
-Important: When placing all other settlements, the Distance
-RuleY (see page 7) always applies!
-Round Two
-Once all players have built their first settlement, the player
-who went last in the first round begins round two. That player
-builds their second settlement and its adjacent road.
-Important: After the starting player builds, the other players
-follow counterclockwise, so the starting player in round
-one places their second settlement last.
-The second settlement can be placed on any unoccupied
-intersection, as long as the Distance Rule is observed. It
-doesn’t have to connect to the first settlement. The second road
-must attach to the second settlement (pointing in any of the 3
-directions).
-Each player receives their starting resources immediately after
-building their second settlement. For each terrain hex adjacent
-to this second settlement, take a corresponding resource card
-from the supply.
-Note: The starting player (the last to place their second
-settlement) begins the game: That player rolls both dice for
-resource production. You can find helpful tips about the set-
-up phase under “Tactics.”
-Set-Up, Variable
-Assemble the frame as outlined on pages 2-3.
-Note: If you want to vary relative harbor locations slightly,
-just shuffle the order of the frame pieces and do not place
-the random harbor
-pieces as outlined
-below in point 2.
-Turn the terrain hexes
-face down. Shuffle the
-terrain hexes.
-1. Randomly place
-the terrain tiles face
-up inside the frame
-arranged as shown in
-Illustration O.
-Illustration M
-Suggested Beginners’ Map Set-up
-Illustration N
-9
-9
-••••
-••••
+©
+2025
+CATAN
+GmbH
+©
+2025
+CATAN
+GmbH
+©
+2025
+CATAN
+GmbH
+4
+©
+2025
+CATAN
+GmbH
+©
+2025
+CATAN
+GmbH
+©
+2025
+CATAN
+GmbH
+1 2 3 4
+©
+2025
+CATAN
+GmbH
+©
+2025
+CATAN
+GmbH
+©
+2025
+CATAN
+GmbH
+©
+2025
+CATAN
+GmbH
+©
+2025
+CATAN
+GmbH
+3
 2
-2
-•
-•
+1 5
+Example: If the players’ 2nd settlements are the ones shown
+to the left, they would collect the resources shown below:
 8
-8
-•••••
-•••••
-10
-10
-•••
-•••
-5
-5
-••••
-••••
-12
-12
-•
-•
-5
-5
-••••
-••••
-4
-4
-•••
-•••
-11
-11
-••
-••
-10
-10
-•••
-•••
-11
-11
-••
-••
+7
 6
-6
-•••••
-•••••
-4
-4
-•••
-•••
-9
-9
-••••
-••••
-6
-6
-•••••
-•••••
-3
-3
-••
-••
-3
-3
-••
-••
-8
-8
-•••••
-•••••
-Illustration O
-A
-A
-C
-C
-B
-B
-B
-B
-B
-B
-A
-A
+Designed by: Klaus Teuber (1952-2023)
+Ongoing design: Benjamin Teuber
+Development team: Jasmin Balle, Arnd Beenen,
+Morgan Dontanville, Arnd Fischer,
+Bianca Freund, and Sonja Krützfeldt
+Art: Quentin Regnes (cover),
+Eric Hibbeler with assistance from Kin Wald (interior)
+Graphic design: Az Sperry (ENG),
+Michaela Kienle (GER)
+3D Graphics: Alex Colón Hernández
+Lead editor & rules redesign for 6th Edition
+(ENG): Anne Reynolds
+Lead editor & rules redesign for 6th Edition
+(GER): Tina Landwehr-Rödde
+Editor of 1st Edition: Reiner Müller
+Producer: Ron Magin
+Special thanks: Brea Blankenfeld, Sebastian
+Castro Casas, Nadine Fiedler, Caroline Fischer,
+Kevin Hovdestad, Riley Jouppi, Aud Ketilsdatter
+(LSKC/345-2), Stephanie Newman, Donna Prior,
+Sabrina Risch, Kelli Schmitz, and especially
+Guido Teuber
+Technical editing/proofreading support (ENG):
+Steven Kimball, Jason D. Kingsley
+Production team (US): Justin Anger,
+Emily Frenchik, Estelle Gavin, Chris Jensen, and
+Austin Litzler
+Head of CATAN Studio: Pete Fenlon
+You have purchased a game of the highest
+quality. However, if you find any components
+missing or damaged, please visit:
+catanstudio.com/support
+For all other inquiries, contact us at:
+info@catanstudio.com
+Copyright © 2025 CATAN GmbH and CATAN Studio. CATAN, the
+“CATAN Sun,” the CATAN Brand logo, and the CATAN Hex Icon
+—and all other marks herein—are trademarks of CATAN
+GmbH (catan.com) in various territories of the world and are
+used under license from CATAN GmbH. “Gamegenic” and the
+“Gamegenic logo” are TM & © Gamegenic GmbH, Germany. All
+rights reserved. Published by CATAN Studio, 1995 W. County Rd.
+B2, Roseville, MN 55113 USA. Phone +1.651.639.1905.
+7 Place Your Starting Pieces
+8 Collect Your Starting Resources
+Each player takes 1 matching resource card from the supply for each hex adjacent to their second settlement.
+Keep these resource cards hidden in your hand.
+ROUND 2
+Starting with the last player and going in
+reverse order, each player places
+1 settlement on an empty intersection of their
+choice and their second road on an empty
+adjacent edge.
+As before, when placing a settlement, stay
+two edges away from all other settlements.
+ROUND 1
+The first player places 1 settlement on an
+empty intersection of their choice. Then they
+place 1 road on an empty edge next to that
+settlement. The next player to the left does
+the same until all players have 1 settlement
+and 1 road on the board.
+Important: When placing a settlement, stay
+two edges away from all other settlements.
+CREDITS
+6 Choose the First Player
+Each player rolls the dice. The player with the highest roll is the first player.
+Then each player selects a color and takes the roads and buildings (settlements
+and cities) in that color along with a player aid.
+Studio™
+catanstudio.com
+®
+catan.com
+

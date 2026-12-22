@@ -13,7 +13,7 @@ import { prose } from '../src/__tests__/helpers/rulesProse.ts';
 import { testDb, type TestDb } from '../src/__tests__/helpers/testDb.ts';
 import { recordEnvironment } from './db.ts';
 import { indexFiles, LEFT_OVER, parseArgs, run, type IndexDeps } from './index-files.ts';
-import { loadDictionary } from './rules-text-quality.ts';
+import { loadDictionary, NOISE_OK } from './rules-text-quality.ts';
 
 // The indexing run over a migrated test database, an in-memory store and a
 // made-up extractor: a few of the seed's games, whose rulebooks and art the
@@ -41,8 +41,15 @@ beforeEach(async () => {
 });
 afterEach(() => db.close());
 
-/** Each key's own made-up text, from its own seed, so no two share anything. */
-const extract: IndexDeps['extract'] = (_, key) => Promise.resolve(prose(2, 120, KEYS.indexOf(key) + 1));
+/**
+ * Each key's own made-up text, from its own seed, so no two share anything. A key the quality
+ * check lists as noisy reads as noisy (broken words between the real ones), as in the store.
+ */
+const textOf = (key: string) => {
+  const text = prose(2, 120, KEYS.indexOf(key) + 1);
+  return key in NOISE_OK ? text.replace(/(\S+ \S+) /g, '$1 Settlem ') : text;
+};
+const extract: IndexDeps['extract'] = (_, key) => Promise.resolve(textOf(key));
 const deps = (over: Partial<IndexDeps> = {}): IndexDeps => ({
   db: db.db,
   store,
