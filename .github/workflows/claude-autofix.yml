@@ -35,7 +35,11 @@ env:
 jobs:
   autofix:
     name: Auto-Fix Unresolved Review Comments
-    if: github.event.workflow_run.event == 'pull_request'
+    # Or a screenshot run a PR's job started, which names the PR in its title.
+    if: >-
+      github.event.workflow_run.event == 'pull_request' ||
+      (github.event.workflow_run.event == 'workflow_dispatch' &&
+      contains(github.event.workflow_run.display_title, ' · PR #'))
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:

@@ -11,6 +11,13 @@
 # and uploads them as one run's. The number of parts is written three times
 # below: the matrix, --shard and the join's `parts`.
 #
+# A pull request's run is started by E2E's first job (e2e.yml, jbhirsh/ci's
+# visual-shots/start), not by the pull request itself, so the parts stay out
+# of its checks list: it shows one row, the commit status
+# `Visual Shots (Playwright)`, which the last job sets. That run takes the PR
+# branch's copy of this file, with `pr` and `merge_sha` (the commit its shots
+# are of), and names the PR in its title. No job here has the status's name.
+#
 # The shots are taken, never compared here: --update-snapshots=all writes
 # each one fresh into /visual-shots, which git ignores, so a changed look
 # never fails this job, while a page that breaks still does. The last step,
@@ -36,12 +43,10 @@
 # anything back.
 name: Visual shots
 
+# Quoted: unquoted, ` #` starts a comment.
+run-name: "${{ inputs.pr && format('Visual shots · PR #{0}', inputs.pr) || '' }}"
+
 on:
-  # No `paths:` filter: Visual Shots (Playwright) is a required status check on
-  # main, and a workflow skipped by path filtering never reports, which
-  # leaves the PR pending forever. Nor a `branches:` filter on pull_request: a
-  # stacked PR's base is another branch, and the same rule applies.
-  pull_request:
   push:
     branches: [main]
   workflow_dispatch:
@@ -54,6 +59,14 @@ on:
         description: The mockup's issue, for its before/after table
         type: string
         default: ""
+      pr:
+        description: The PR's number, set by the job that starts its run
+        type: string
+        default: ""
+      merge_sha:
+        description: The PR's merge commit, set with `pr`
+        type: string
+        default: ""
 
 # Only a PR's run is superseded by its next push. Each push to main has a
 # group of its own, so none is cancelled or dropped while waiting (GitHub
@@ -61,11 +74,11 @@ on:
 # mockup has its own too, so it never holds up or cancels main's.
 concurrency:
   group: >-
-    visual-shots-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number)
+    visual-shots-${{ inputs.pr && format('pr-{0}', inputs.pr)
     || github.event_name == 'push' && format('push-{0}', github.sha)
     || inputs.mockup_patch != '' && format('mockup-{0}', github.run_id)
     || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ inputs.pr != '' && inputs.pr != null }}
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -77,8 +90,8 @@ jobs:
   # Whether the PR can change a screen (jbhirsh/ci's ui-scope: false only when
   # every file it changes is one no browser loads, such as the API, a script,
   # a unit test or a document). The job below skips on false; a skipped job
-  # passes its required check, which a trigger-level `paths:` filter would
-  # leave waiting forever. A push to main and a run by hand always run.
+  # leaves the status passing. A push to main and a run by hand with no PR
+  # always run.
   scope:
     name: Does the PR touch the UI
     runs-on: ubuntu-latest
@@ -90,6 +103,8 @@ jobs:
     steps:
       - id: scope
         uses: jbhirsh/ci/ui-scope@main
+        with:
+          pr: ${{ inputs.pr }}
 
   part:
     needs: scope
@@ -110,6 +125,7 @@ jobs:
       # .git/config.
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.merge_sha || github.sha }}
           persist-credentials: ${{ env.MOCKUP != 'true' }}
 
       # No npm cache for a mockup: its run must write none.
@@ -172,10 +188,9 @@ jobs:
 
   shots:
     needs: [scope, part]
-    # Also after a part fails or the run is cancelled, to fail with it: a
-    # skipped job would pass the required check.
+    # Also after a part fails or the run is cancelled, to fail with it.
     if: ${{ always() && needs.scope.outputs.ui != 'false' }}
-    name: Visual Shots (Playwright)
+    name: Join the screenshots
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -189,6 +204,7 @@ jobs:
       # commit's parents.
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.merge_sha || github.sha }}
           fetch-depth: 2
           persist-credentials: ${{ env.MOCKUP != 'true' }}
 
@@ -226,6 +242,8 @@ jobs:
       - name: Visual coverage
         if: env.MOCKUP != 'true'
         uses: jbhirsh/ci/visual-coverage@main
+        with:
+          pr: ${{ inputs.pr }}
 
       # The job's summary and report (jbhirsh/ci's job-summary): every part's
       # tests (each named with its Playwright project), published on the
@@ -234,7 +252,7 @@ jobs:
         if: ${{ !cancelled() && env.MOCKUP != 'true' }}
         uses: jbhirsh/ci/job-summary@main
         with:
-          job: Visual Shots (Playwright)
+          job: Join the screenshots
           junit: test-results/parts/**/junit.xml
 
       # The shots, for visual review (visual-review.yml reads them). Last, so
@@ -243,3 +261,22 @@ jobs:
         uses: jbhirsh/ci/visual-shots@main
         with:
           mockup-issue: ${{ env.MOCKUP == 'true' && inputs.mockup_issue || '' }}
+          pr: ${{ inputs.pr }}
+
+  # The PR's one row. It checks nothing out and runs none of the PR's code, so
+  # it alone may write a status.
+  status:
+    needs: [scope, part, shots]
+    if: ${{ always() && inputs.pr != '' }}
+    name: Set the PR's status
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - uses: jbhirsh/ci/visual-shots/status@main
+        with:
+          context: Visual Shots (Playwright)
+          merge-sha: ${{ inputs.merge_sha }}
+          results: ${{ toJSON(needs.*.result) }}
