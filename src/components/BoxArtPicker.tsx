@@ -190,7 +190,7 @@ function Picker({ bggId, name, onChange, open, onClose, onCover }: Props & { bgg
             {[0, 1, 2, 3, 4, 5].map((i) => (
               <div
                 key={i}
-                className="h-14 w-10.5 flex-none animate-pulse rounded-md bg-bg3 motion-reduce:animate-none"
+                className="h-14 max-w-10.5 min-w-0 flex-1 animate-pulse rounded-md bg-bg3 motion-reduce:animate-none"
               />
             ))}
           </div>
