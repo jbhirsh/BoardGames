@@ -65,7 +65,7 @@ export function MoreEvidence({ sources, line }: { sources: readonly Evidence[]; 
       {rest.length > 0 && (
         <details className="basis-full">
           <summary
-            className={`block cursor-pointer text-[12px] leading-4 text-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass}`}
+            className={`block cursor-pointer text-[12px] leading-[1.334] text-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass}`}
           >
             {rest.length} more {rest.length === 1 ? 'quote' : 'quotes'}
             <span aria-hidden="true" className="ml-1">

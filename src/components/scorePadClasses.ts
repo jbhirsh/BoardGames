@@ -167,7 +167,7 @@ export const tieNoteClass = 'mt-3 text-[14px] text-text';
 export const recentListClass =
   'absolute top-full z-10 mt-1 flex max-h-80 w-full min-w-56 flex-col overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface p-1 shadow-(--shadow-md) group-odd/seat:left-0 group-even/seat:right-0';
 /** One remembered name's row: the name to pick, and its × to forget it. A long name wraps. */
-export const recentRowClass = 'flex min-h-11 w-full items-center gap-2 rounded-lg';
+export const recentRowClass = 'flex min-h-11 w-full shrink-0 items-center gap-2 rounded-lg';
 /** A remembered name, the row's pick: its text is its whole name, which wraps rather than cutting off. */
 export const recentNameClass =
   'min-h-11 min-w-0 flex-1 cursor-pointer rounded-lg py-2 pl-2.5 text-left text-[16px] wrap-anywhere text-text focus-visible:outline-2 focus-visible:outline-blue can-hover:hover:bg-bg2';

@@ -167,7 +167,7 @@ export default function WheelPanel({
           {words}
         </b>
         {/* Before a pick, Spin is the panel's one full-size button; after it, a game with a timer gets the compact pair. */}
-        <div className="flex items-center justify-center gap-3">
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-4">
           <button
             type="button"
             className={afterPick ? compactQuietClass : timerMainClass}
