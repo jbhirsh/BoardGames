@@ -174,9 +174,12 @@ export default function CollectionCard({
           )}
           {/* The picture is the pager: its right and left halves, its dots and a swipe move between the game and what is inside it. */}
           {pager && <ArtPager pager={pager} />}
-          <div className={cardAwardCornerClass}>
+          <span
+            className={cardAwardCornerClass}
+            data-lint-ok="overlapping: Jess 2026-12-21 approved the gold awards sticker sitting over the cover's two halves, as the dots do; tap-area: the same exception"
+          >
             <AwardsBadge itemName={name} awards={awarded ? awards : undefined} sticker iconOnly />
-          </div>
+          </span>
           {editTarget && <CardEditButton name={name} target={editTarget} />}
         </div>
       </div>

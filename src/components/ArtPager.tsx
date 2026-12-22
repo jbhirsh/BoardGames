@@ -63,6 +63,7 @@ export default function ArtPager({ pager }: { pager: PagerControls }) {
             <button
               type="button"
               aria-label={`${dir === 'left' ? 'Previous' : 'Next'}: ${pageLabel(pager, (to + pages) % pages)}`}
+              data-lint-ok="overlapping: Jess 2026-12-21 approved the dots and the gold awards sticker sitting over the cover's two halves, which turn the same pages"
               className={`absolute inset-y-0 z-5 w-1/2 cursor-pointer ${dir === 'left' ? 'left-0 after:right-0 after:-left-1' : 'right-0 after:-right-1 after:left-0'} after:absolute after:inset-y-0 after:content-['']`}
               onClick={(e) => {
                 e.stopPropagation();
