@@ -216,7 +216,11 @@ export function KeywordGroups({ fold = false }: { fold?: boolean }) {
               >
                 <span className="flex-1">{g.title}</span>
                 {count > 0 && <b className="text-[14px] font-semibold text-blue">{count}</b>}
-                <span className={`text-text3 [transition:transform_0.2s] ${open ? 'rotate-90' : ''}`}>{'\u203a'}</span>
+                <span
+                  className={`grid size-[1em] place-items-center leading-none text-text3 [transition:transform_0.2s] ${open ? 'rotate-90' : ''}`}
+                >
+                  {'\u203a'}
+                </span>
               </button>
             ) : (
               <p aria-hidden="true" className="mb-3 text-[14px] font-normal text-dark">
