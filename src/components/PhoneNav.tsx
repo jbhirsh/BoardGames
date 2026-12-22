@@ -50,7 +50,7 @@ export default function PhoneNav() {
 
   return (
     <nav
-      className="sticky bottom-0 z-150 grid grid-cols-[1fr_auto_1fr] items-center gap-2 bg-bg px-gutter pt-2 pb-[max(8px,env(safe-area-inset-bottom))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-[linear-gradient(to_bottom,transparent,var(--color-bg))] before:content-[''] supports-[-webkit-touch-callout:none]:pb-[max(0px,env(safe-area-inset-bottom)-8px)] [body:has(:is(input:not([type=checkbox],[type=radio]),textarea):focus)_&]:invisible"
+      className="sticky bottom-0 z-150 grid grid-cols-[1fr_auto_1fr] items-center gap-1 bg-bg px-gutter pt-2 pb-[max(8px,env(safe-area-inset-bottom))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-[linear-gradient(to_bottom,transparent,var(--color-bg))] before:content-[''] supports-[-webkit-touch-callout:none]:pb-[max(0px,env(safe-area-inset-bottom)-8px)] [body:has(:is(input:not([type=checkbox],[type=radio]),textarea):focus)_&]:invisible"
       aria-label="Which games to show"
       data-phone-nav
     >
