@@ -13,11 +13,15 @@ name: Deployment Smoke Test
 #
 # 2. schedule — the same probes run against production twice a day, catching
 #    drift between deploys: revoked/quota-exhausted API keys, model
-#    retirements, or provider outages. Cost is negligible: the chat probe asks
-#    about the collection's smallest rulebook (cranium, ~1.4 KB of grounding
-#    text), so a month of scheduled runs is well under one cent of Claude
-#    usage (each counted in the chat's own spend budget), and Actions
-#    minutes are free on public repos.
+#    retirements, or provider outages. The chat probe asks about the
+#    collection's smallest rulebook (cranium, ~5 KB of grounding text), under
+#    a cent of Claude usage a run (counted in the chat's own spend budget),
+#    and Actions minutes are free on public repos.
+#
+# A preview's chat probe asks no model: previews deploy many times a day and
+# share a $1 a month chat budget (api/_lib/spend.ts). It asks about a game
+# with no rulebook instead, which reaches the function and its database and
+# answers 404.
 #
 # The performance probe (perf-probe, jbhirsh/ci's probe/web, #354) runs on
 # deployments only, before the smoke test: it loads the app's pages in
@@ -192,9 +196,24 @@ jobs:
           # POSTs, as every POST to it must be. The votes probe asks about an
           # id no game has (`smoke-probe`), which counts 0 whatever the owner
           # removes. The games query goes over GET, with Yoga's CSRF header.
-          probe "chat" '"askRules"' -X POST "$TARGET_URL/api/graphql" \
-            -H 'Content-Type: application/json' -H 'Accept: text/event-stream' \
-            -d '{"query":"subscription Smoke($slug: String!, $message: String!) { askRules(slug: $slug, message: $message) }","variables":{"slug":"cranium","message":"How many players can play this game?"}}' || fail=1
+          chat_query='subscription Smoke($slug: String!, $message: String!) { askRules(slug: $slug, message: $message) }'
+          chat_body() {
+            printf '{"query":"%s","variables":{"slug":"%s","message":"How many players can play this game?"}}' "$chat_query" "$1"
+          }
+          if [ "$ENVIRONMENT" = "Preview" ]; then
+            code=$(curl -sS -o body.txt -w '%{http_code}' --max-time 90 "${curl_args[@]}" -X POST "$TARGET_URL/api/graphql" \
+              -H 'Content-Type: application/json' -H 'Accept: text/event-stream' -d "$(chat_body smoke-probe)") || code=000
+            if [ "$code" = "404" ] && grep -q 'Rules not found' body.txt; then
+              echo "chat OK: HTTP 404, no model asked on a preview"
+            else
+              cat body.txt 2>/dev/null || true
+              echo "::error::chat smoke test failed (HTTP $code, body above): the deployed chat endpoint didn't answer as expected"
+              fail=1
+            fi
+          else
+            probe "chat" '"askRules"' -X POST "$TARGET_URL/api/graphql" \
+              -H 'Content-Type: application/json' -H 'Accept: text/event-stream' -d "$(chat_body cranium)" || fail=1
+          fi
           probe "votes" '"counts"' -X POST "$TARGET_URL/api/graphql" \
             -H 'Content-Type: application/json' \
             -d '{"query":"query Smoke { wishlistVotes(ids: [\"smoke-probe\"]) { counts { id count } } }"}' || fail=1
