@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { KW } from '../data/keywords';
 import type { PreviewDetails } from '../utils/lookupNotice';
 import { adminMutedClass } from './formClasses';
-import { cardMoreClass } from './sharedClasses';
+import { cardMoreClass, tapTargetClass } from './sharedClasses';
 import { timeLabel } from '../utils/timeLabel';
 
 const playersText = (min: number, max: number) => (min === max ? `${min}` : max >= 99 ? `${min}+` : `${min}–${max}`);
@@ -90,7 +90,7 @@ export default function PreviewCard({
                 {' '}
                 <button
                   type="button"
-                  className={cardMoreClass}
+                  className={`${cardMoreClass} ${tapTargetClass}`}
                   aria-expanded={moreOpen}
                   aria-controls={descId}
                   aria-label={`${moreOpen ? 'Less' : 'More'} about ${details.name}`}
