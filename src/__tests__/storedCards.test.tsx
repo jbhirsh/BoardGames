@@ -302,12 +302,6 @@ describe('the page of a stored card, named for its game', () => {
     renderCard(calculator(custom, true, 'gone-game'), '/score/gone-game');
     expect(issue().searchParams.get('title')).toBe('gone-game: Custom Score Calculator');
   });
-
-  it('still opens the pad written in code for a category game', () => {
-    renderCard(calculator(board, true, 'analyze-me'), '/score/analyze-me');
-    expect(screen.getAllByRole('button', { name: 'Start' })).toHaveLength(1);
-    expect(screen.getByText(/Question Card/)).toBeInTheDocument();
-  });
 });
 
 describe('the new calculator types from a stored card (#575)', () => {

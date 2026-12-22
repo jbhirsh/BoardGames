@@ -65,6 +65,7 @@ export default function CategoryPad({
   game,
   rules,
   startCount = rules.minPlayers,
+  saveAs = game,
 }: {
   /** The game's slug: where its game in progress is kept, and whose Scoring Rules page chips open. */
   game: string;
@@ -72,18 +73,20 @@ export default function CategoryPad({
   rules: CategoryGameRules;
   /** The players a new game starts with (usePadPlayers): the setup card's count, within the seats. */
   startCount?: number;
+  /** Where the game in progress is kept, when not under `game` (a pad that replaced one written in code). */
+  saveAs?: string;
 }) {
   const { ask, dialog } = useConfirm();
   const newPlay = useNewPlay();
   const storage = useStorage();
-  const [initial] = useState(() => loadGame(storage, game, rules, startCount));
+  const [initial] = useState(() => loadGame(storage, saveAs, rules, startCount));
   const [names, setNames] = useState(initial.names);
   const [won, setWon] = useState(initial.won);
   const [saved, setSaved] = useState(initial.saved);
 
   useEffect(() => {
-    storage.set(`gameroom:score:${game}`, JSON.stringify({ names, won, saved }));
-  }, [storage, game, names, won, saved]);
+    storage.set(`gameroom:score:${saveAs}`, JSON.stringify({ names, won, saved }));
+  }, [storage, saveAs, names, won, saved]);
 
   const ruleLines = rules.rules(names.length);
   const shown = names.map((n, i) => n.trim() || `Player ${i + 1}`);

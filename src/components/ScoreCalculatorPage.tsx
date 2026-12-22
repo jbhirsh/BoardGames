@@ -1,4 +1,7 @@
+import { useMemo } from 'react';
 import { useParams } from 'react-router';
+import { padSwitches, staysInCode } from '../data/padSwitch';
+import { codePadInProgress } from '../hooks/codePadInProgress';
 import { cardBooks } from '../utils/rulebooks';
 import { cardsOf, isNote, isPlayable, ruleLinesOf, seatsOf, teamRulesOf } from '../data/gameCards';
 import { useAuth } from '../context/useAuth';
@@ -35,6 +38,16 @@ const OWN_PADS: Record<Exclude<ScorePad['kind'], 'rounds' | 'tokens' | 'teams' |
   'ticket-to-ride': 'Ticket to Ride',
   dominion: 'Dominion',
 };
+/** The players a card or token pad written in code seats; the others carry their own. */
+const codeSeats = (pad: ScorePad) => {
+  // Only a pad that can switch asks (data/padSwitch.ts), and each of those names its game.
+  const { game } = pad as { game: string };
+  const rules =
+    (CARD_GAMES as Record<string, { minPlayers: number; maxPlayers: number } | undefined>)[game] ??
+    (TOKEN_GAMES as Record<string, { minPlayers: number; maxPlayers: number } | undefined>)[game];
+  return rules && { min: rules.minPlayers, max: rules.maxPlayers };
+};
+
 const padName = (pad: ScorePad) =>
   pad.kind === 'rounds'
     ? CARD_GAMES[pad.game].name
@@ -72,7 +85,10 @@ const padName = (pad: ScorePad) =>
  *   - Taboo, Poetry for Neanderthals and Caroling Charades keep two teams'
  *     scores a turn at a time, with the table timer (TeamPad).
  *
- * A pad in code is by slug, so it works with no games query answer at all:
+ * The approved cards replace a pad in code once they can (data/padSwitch.ts),
+ * so such a pad waits for the games query answer, and shows if none comes.
+ *
+ * A pad that stays in code works with no answer at all:
  * only its header waits for the game (its name and box art), grey while the
  * answer is out, and named from the pad itself if none comes. One from an
  * approved card needs the answer, which carries the cards.
@@ -88,13 +104,28 @@ export default function ScoreCalculatorPage() {
   const games = useGames();
   const game = findGame(games, slug);
   const sub = game?.subgames?.find((s) => s.slug === part);
-  const pad = scorePadFor(slug, part);
+  const gameName = game?.name ?? slug;
+  const inCode = scorePadFor(slug, part);
+  // A pad that can switch to the approved cards (data/padSwitch.ts), unless a game is under way on it here.
+  const canSwitch = useMemo(() => {
+    const found = scorePadFor(slug, part);
+    return found !== undefined && !staysInCode(found) && !codePadInProgress(found);
+  }, [slug, part]);
+  const switched = canSwitch && padSwitches(games.cards?.get(part ? `${slug}.${part}` : slug));
+  // Until the answer says which pad it is, neither is drawn (a failed answer shows the code pad).
+  const waiting = canSwitch && games.collectionStatus === 'loading';
+  const pad = switched || waiting ? undefined : inCode;
+  // A stored pad of a game inside one saves and cites under that part.
+  const storedPart = switched ? part : undefined;
+  // And a switched team or category pad saves apart from the code pad, whose key it would otherwise take.
+  const saveAs = switched ? `card:${part ? `${slug}.${part}` : slug}` : undefined;
   // No pad in code: the Score Calculator the owner approved for the game (waiting for the answer, while it is out).
   // A game inside it keeps its own cards under `game.part` (#575); one with none shows the game's.
   const cards = cardsOf(games.cards, slug, part);
-  const stored = pad === undefined && isPlayable(cards?.calculator) ? cards.calculator : undefined;
-  const note = pad === undefined && isNote(cards?.calculator) ? cards.calculator : undefined;
-  const seats = seatsOf(cards?.setup);
+  const stored = pad === undefined && !waiting && isPlayable(cards?.calculator) ? cards.calculator : undefined;
+  const note = inCode === undefined && isNote(cards?.calculator) ? cards.calculator : undefined;
+  // A switched pad with no approved setup card keeps the seats it had in code.
+  const seats = (!cards?.setup && switched && inCode && codeSeats(inCode)) || seatsOf(cards?.setup);
   const books = game && cardBooks(game, games.cards?.get(`${slug}.${part}`)?.scoring ? part : undefined);
   const ruleLines = cards?.scoring ? ruleLinesOf(cards.scoring, books) : [];
   const { admin } = useAuth();
@@ -118,13 +149,14 @@ export default function ScoreCalculatorPage() {
     <ScorePadFrame
       name={sub?.name ?? game?.name ?? (pad ? padName(pad) : '')}
       art={game}
-      loading={!game && games.collectionStatus === 'loading'}
+      loading={waiting || (!game && games.collectionStatus === 'loading')}
       padGame={padGame}
     >
       {stored?.type === 'scoreboard' && (
         <ScoreboardPad
-          key={slug}
+          key={`${slug}/${part}`}
           slug={slug}
+          part={storedPart}
           rules={stored}
           seats={seats}
           startCount={startCount}
@@ -132,18 +164,34 @@ export default function ScoreCalculatorPage() {
         />
       )}
       {stored?.type === 'sheet' && (
-        <SheetPad key={slug} slug={slug} rules={stored} seats={seats} ruleLines={ruleLines} />
+        <SheetPad
+          key={`${slug}/${part}`}
+          slug={slug}
+          part={storedPart}
+          rules={stored}
+          seats={seats}
+          ruleLines={ruleLines}
+        />
       )}
       {stored?.type === 'teams' && (
-        <TeamPad key={slug} game={slug} stored={teamRulesOf(stored, game?.name ?? slug, ruleLines)} />
+        <TeamPad
+          key={`${slug}/${part}`}
+          game={slug}
+          part={storedPart}
+          saveAs={saveAs}
+          stored={teamRulesOf(stored, gameName, ruleLines)}
+        />
       )}
-      {stored?.type === 'hands' && <HandsPad key={slug} slug={slug} rules={stored} ruleLines={ruleLines} />}
+      {stored?.type === 'hands' && (
+        <HandsPad key={`${slug}/${part}`} slug={slug} part={storedPart} rules={stored} ruleLines={ruleLines} />
+      )}
       {stored?.type === 'categories' && (
         <CategoryPad
           key={slug}
           game={slug}
+          saveAs={saveAs}
           rules={{
-            name: game?.name ?? slug,
+            name: gameName,
             minPlayers: stored.minPlayers,
             maxPlayers: stored.maxPlayers,
             categories: stored.categories,
@@ -152,7 +200,7 @@ export default function ScoreCalculatorPage() {
           startCount={startCount}
         />
       )}
-      {note && <CalculatorNote game={game?.name ?? slug} slug={slug} calculator={note} ruleLines={ruleLines} />}
+      {note && <CalculatorNote game={gameName} slug={slug} calculator={note} ruleLines={ruleLines} />}
       {pad?.kind === 'seven-wonders' && <SevenWondersPad />}
       {pad?.kind === 'ticket-to-ride' && <TicketToRidePad />}
       {pad?.kind === 'dominion' && <DominionPad />}

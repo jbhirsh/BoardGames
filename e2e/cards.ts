@@ -372,7 +372,7 @@ export function withCards(...parts: Array<[Part, unknown]>) {
  */
 const DEFAULT_CARDS: Array<[string, unknown, unknown]> = [
   ['azul', SHEET, SCORING_ENDS],
-  ['caroling-charades', SCOREBOARD, SCORING],
+  ['codenames', SCOREBOARD, SCORING],
   ['cranium', TEAMS, SCORING],
   ['bananagrams', NONE, SCORING],
   ['exploding-kittens', CUSTOM, SCORING],

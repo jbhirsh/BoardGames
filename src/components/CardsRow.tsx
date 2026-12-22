@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { generateCards, loadCards, type Generated, type OwnerCard } from '../client/gameCardsApi';
 import { CARD_KINDS, type CardKind } from '../data/gameCards';
-import { codeHasPart } from '../data/codeCards';
 import { useGames } from '../context/useGames';
 import { missingKinds, rowState } from '../utils/cardsRow';
 import type { EditTarget } from '../utils/editTarget';
@@ -92,28 +91,24 @@ export default function CardsRow({
 
   const { reload } = useGames();
   const parts = cards ?? [];
-  const inCode = CARD_KINDS.some((k) => codeHasPart(target.id, k, part));
   const state = rowState(parts);
   // What Generate would ask Claude for: every part when none exists, else only the parts with no card, so it never
   // replaces a draft under review and never runs (or says Regenerate) when every part is approved.
   const missing = missingKinds(parts);
-  // Parts with no card and none in code: the row can't say Approved while one of these is missing.
-  const unwritten = missing.filter((k) => !codeHasPart(target.id, k, part));
   let icon: ReactNode = null;
   let status = 'Not drafted';
   if (generating) status = 'Drafting…';
   else if (cards === null && error === null) status = 'Reading…';
-  else if (state !== 'custom' && state !== 'none' && unwritten.length > 0)
+  else if (state !== 'custom' && state !== 'none' && missing.length > 0)
     [icon, status] = [
       statusAlert,
-      `${state === 'draft' ? 'Draft: ' : ''}${CARD_KINDS.length - unwritten.length} of ${CARD_KINDS.length} parts written`,
+      `${state === 'draft' ? 'Draft: ' : ''}${CARD_KINDS.length - missing.length} of ${CARD_KINDS.length} parts written`,
     ];
   else if (state === 'draft') [icon, status] = [statusDot, 'Draft ready to review'];
   else if (state === 'custom')
     // The calculator is the part that can't be approved, so the others' count is what stands: the review says why.
     [icon, status] = [statusAlert, `${parts.length - 1} of ${CARD_KINDS.length} approved`];
   else if (state === 'approved') [icon, status] = [statusCheck, 'Approved'];
-  else if (inCode) [icon, status] = [statusCheck, 'Written in code'];
   const stateLine = <StatusLine icon={icon}>{status}</StatusLine>;
   const opens = cards !== null && !generating;
 

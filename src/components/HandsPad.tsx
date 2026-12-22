@@ -42,16 +42,19 @@ const round = 'Hand';
  */
 export default function HandsPad({
   slug,
+  part,
   rules,
   ruleLines,
 }: {
   slug: string;
+  /** The game inside `slug` these are for, when it has cards of its own (#575). */
+  part?: string;
   rules: Hands;
   ruleLines: readonly RuleLine[];
 }) {
   const { ask, dialog } = useConfirm();
   const storage = useStorage();
-  const key = `gameroom:score:card:${slug}`;
+  const key = `gameroom:score:card:${part ? `${slug}.${part}` : slug}`;
   const seatCount = Math.max(0, ...(rules.seats?.flat() ?? []));
   const [initial] = useState(() => {
     try {
@@ -150,6 +153,7 @@ export default function HandsPad({
           remember
           lines={ruleLines}
           slug={slug}
+          part={part}
         />
       </>
     );
@@ -297,7 +301,7 @@ export default function HandsPad({
         />
       )}
 
-      {!finished && <ScoringRules slug={slug} lines={ruleLines} />}
+      {!finished && <ScoringRules slug={slug} part={part} lines={ruleLines} />}
       <RoundsFooter
         undoLabel={rounds.length > 0 && editing === null ? `Undo last ${round.toLowerCase()}` : null}
         onUndo={undoRound}

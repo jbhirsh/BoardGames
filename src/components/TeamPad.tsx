@@ -66,10 +66,16 @@ function load(storage: SafeStorage, game: string, rules: TeamGameRules): TeamSav
 export default function TeamPad({
   game,
   stored,
+  part,
+  saveAs = game,
   preview = false,
 }: {
   game: TeamGameId | string;
   stored?: TeamGameRules;
+  /** The game inside `game` these are for, when it has cards of its own (#575). */
+  part?: string;
+  /** Where the game in progress is kept, when not under `game` (a pad that replaced one written in code). */
+  saveAs?: string;
   preview?: boolean;
 }) {
   const { ask, dialog } = useConfirm();
@@ -77,15 +83,15 @@ export default function TeamPad({
   const storage = useStorage();
   // A game of the stored cards (data/gameCards.ts) brings its own rules; a code game's are TEAM_GAMES'.
   const rules = stored ?? TEAM_GAMES[game as TeamGameId];
-  const [save, setSave] = useState<TeamSave | null>(() => load(storage, game, rules));
+  const [save, setSave] = useState<TeamSave | null>(() => load(storage, saveAs, rules));
   // The setup's own fields, until Start.
   const [draftSetup, setDraftSetup] = useState<TeamSave>(() => freshSave(rules));
-  const timer = useTableTimer(`gameroom:timer:${game}`, rules.seconds, preview ? noSound : playEnd);
+  const timer = useTableTimer(`gameroom:timer:${saveAs}`, rules.seconds, preview ? noSound : playEnd);
 
   useEffect(() => {
-    if (save) storage.set(`gameroom:score:${game}`, JSON.stringify(save));
-    else storage.remove(`gameroom:score:${game}`);
-  }, [storage, game, save]);
+    if (save) storage.set(`gameroom:score:${saveAs}`, JSON.stringify(save));
+    else storage.remove(`gameroom:score:${saveAs}`);
+  }, [storage, saveAs, save]);
 
   const two = (save ?? draftSetup).two;
   const view = save ?? draftSetup;
@@ -109,6 +115,7 @@ export default function TeamPad({
           remember={setup.two}
           lines={preview ? undefined : setup.two && rules.twoPlayer ? rules.twoPlayer.rules : rules.rules}
           slug={game}
+          part={part}
           before={
             rules.twoPlayer && (
               <div className="flex min-h-8 items-center justify-between gap-3">
@@ -305,7 +312,7 @@ export default function TeamPad({
         </section>
       )}
 
-      {!standing.over && !preview && <ScoringRules lines={lines} slug={game} />}
+      {!standing.over && !preview && <ScoringRules lines={lines} slug={game} part={part} />}
       <div className="mt-3 flex gap-3 max-sm:pb-[env(safe-area-inset-bottom,0px)]">
         {save.log.length > 0 && (
           <button type="button" className={`${quietButtonClass} flex-1`} onClick={undoTurn}>

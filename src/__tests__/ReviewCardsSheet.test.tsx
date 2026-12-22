@@ -12,22 +12,6 @@ vi.mock('../client/gameCardsApi', async (importOriginal) => ({
   discardCard: api.discardCard,
 }));
 
-// A game whose one-count code setup card is the review sheet's own stand-in (the real cards all have several counts).
-vi.mock('../data/setup', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../data/setup')>();
-  const solo = {
-    counts: [3],
-    levels: false,
-    lines: () => [{ id: 's', text: ['Deal ', { n: '4' }, ' cards.'], page: 2, quote: 'Deal four' }],
-  };
-  return {
-    ...real,
-    SETUP_GAMES: [...real.SETUP_GAMES, 'solo-test', 'solo-levels-test'],
-    setupCardFor: (slug: string) =>
-      slug === 'solo-test' ? solo : slug === 'solo-levels-test' ? { ...solo, levels: true } : real.setupCardFor(slug),
-  };
-});
-
 // The review sheet's parts (#517): what each says under its name, the calculator's live preview and Inputs.
 
 afterEach(() => {
@@ -551,64 +535,139 @@ describe("the unseen copy of a row's pill, which keeps the words clear of it", (
     expect(unseen(sheet, 'Scoring Rules')).toEqual([{ text: 'Drafting…', tight: false, closer: true }]);
     expect(unseen(sheet, 'Score Calculator')).toEqual([{ text: 'Generate', tight: false, closer: true }]);
   });
-
-  it('holds a part written in code no copy', () => {
-    expect(unseen(review([], [], 'azul'), 'Setup')).toEqual([]);
-  });
-
-  it('holds a part written in code no copy when a draft goes with it', () => {
-    expect(unseen(review([owner('setup', 'draft', SETUP)], [], 'azul'), 'Setup')).toEqual([]);
-  });
 });
 
-describe('a part the game already has in code', () => {
-  it('shows the code setup read-only, with no draft to go with it', () => {
-    const sheet = review([], [], 'azul');
-    expect(within(part(sheet, 'Setup')).getByText('Written in code')).toBeInTheDocument();
-    open(sheet, 'Setup');
-    expect(within(sheet).getByText('Written in code. This is what visitors see.')).toBeInTheDocument();
-    expect(within(part(sheet, 'Setup')).getAllByRole('listitem').length).toBeGreaterThan(3);
-    expect(within(part(sheet, 'Setup')).queryByRole('button', { name: /Approve/ })).toBeNull();
-  });
-
-  it('lets the code setup be read for each player count, and says the draft below it is not shown', () => {
+describe('a part the game also has in code (#575)', () => {
+  it('reads like any other draft, and can be approved', () => {
     const sheet = review([owner('setup', 'draft', SETUP)], [], 'azul');
     open(sheet, 'Setup');
     const setup = part(sheet, 'Setup');
-    const lines = () =>
-      within(setup)
-        .getAllByRole('listitem')
-        .map((li) => li.textContent);
-    const first = lines();
-    const picker = within(setup).getAllByRole('group', { name: 'Players' })[0]!;
-    fireEvent.click(within(picker).getAllByRole('button').at(-1)!);
-    expect(lines()).not.toEqual(first);
-    expect(within(setup).getByText('The generated draft below is not shown to visitors.')).toBeVisible();
+    expect(within(setup).queryByText(/Written in code/)).toBeNull();
+    expect(within(setup).getByRole('button', { name: 'Approve setup' })).toBeVisible();
   });
 
-  it('links a code pad, and keeps a draft below it that cannot be approved', () => {
+  it('has nothing to open with no card, and offers to generate one', () => {
+    const sheet = review([], [], 'azul');
+    expect(within(part(sheet, 'Setup')).getByRole('button', { name: /^Setup/ })).toBeDisabled();
+    expect(within(part(sheet, 'Setup')).getByRole('button', { name: 'Generate Setup' })).toBeVisible();
+  });
+
+  it('says one approved half of a pad waits for the other', () => {
+    const sheet = review([owner('scoring', 'approved', SCORING)], [], 'love-letter');
+    expect(within(part(sheet, 'Scoring Rules')).getByText('Approved · waiting for calculator')).toBeVisible();
+    cleanup();
+    const other = review([owner('calculator', 'approved', BOARD)], [], 'love-letter');
+    expect(within(part(other, 'Score Calculator')).getByText('Approved · waiting for rules')).toBeVisible();
+  });
+
+  it('says a pad that stays in code has neither half on it', () => {
+    const sheet = review(
+      [owner('scoring', 'approved', SCORING), owner('calculator', 'approved', SHEET)],
+      [],
+      'dominion',
+    );
+    expect(within(part(sheet, 'Scoring Rules')).getByText('Approved · not on the pad yet')).toBeVisible();
+    expect(within(part(sheet, 'Score Calculator')).getByText('Approved · not on the pad yet')).toBeVisible();
+  });
+
+  it('says a pad keeps its own rules once both are approved and the calculator can’t replace it', () => {
+    const sheet = review(
+      [owner('scoring', 'approved', SCORING), owner('calculator', 'approved', NONE)],
+      [],
+      'love-letter',
+    );
+    expect(within(part(sheet, 'Scoring Rules')).getByText('Approved · not on the pad yet')).toBeVisible();
+  });
+
+  it('keeps a Dominion setup card without its Kingdom step from being approved', () => {
+    const sheet = review([owner('setup', 'draft', SETUP)], [], 'dominion');
+    open(sheet, 'Setup');
+    expect(within(part(sheet, 'Setup')).getByText(/would drop the Choose Kingdom cards button/)).toBeVisible();
+    expect(within(part(sheet, 'Setup')).queryByRole('button', { name: /^Approve/ })).toBeNull();
+    expect(within(sheet).getByRole('button', { name: 'Approve all' })).toBeDisabled();
+  });
+
+  it('counts only approved halves, and only the two of the pad', () => {
+    const sheet = review(
+      [owner('scoring', 'approved', SCORING), owner('calculator', 'draft', BOARD), owner('howto', 'approved', HOWTO)],
+      [],
+      'love-letter',
+    );
+    expect(within(part(sheet, 'Scoring Rules')).getByText('Approved · waiting for calculator')).toBeVisible();
+    expect(within(part(sheet, 'Score Calculator')).getByText('Draft: Scoreboard')).toBeVisible();
+    expect(within(part(sheet, 'How to play')).getByText('Approved: 4 lines')).toBeVisible();
+  });
+
+  it('says both halves plainly once the pad has switched', () => {
+    const sheet = review(
+      [owner('scoring', 'approved', SCORING), owner('calculator', 'approved', BOARD)],
+      [],
+      'love-letter',
+    );
+    expect(within(sheet).queryByText(/waiting for|not on the pad/)).toBeNull();
+  });
+
+  it('knows the pad of a game inside', () => {
+    const sheet = review([owner('scoring', 'approved', SCORING)], [], 'card-deck', { part: 'hearts' });
+    expect(within(part(sheet, 'Scoring Rules')).getByText('Approved · waiting for calculator')).toBeVisible();
+  });
+
+  it('says nothing of the pad for a draft, or for a card the page cannot read', () => {
     const sheet = review([owner('scoring', 'draft', SCORING)], [], 'love-letter');
-    open(sheet, 'Scoring Rules');
-    const rules = part(sheet, 'Scoring Rules');
-    expect(within(rules).getByRole('link', { name: 'Open the live pad' })).toHaveAttribute(
-      'href',
-      '/score/love-letter',
-    );
-    expect(within(rules).getByText(/already has its Scoring Rules written in code/)).toBeInTheDocument();
+    expect(within(sheet).queryByText(/waiting for/)).toBeNull();
+    cleanup();
+    const unread = review([owner('scoring', 'approved', '{"nope":1}')], [], 'love-letter');
+    expect(within(unread).queryByText(/waiting for/)).toBeNull();
   });
 
-  it('links the live pad of a game inside a game, not the game’s own', () => {
-    const sheet = review([], [], 'card-deck', { part: 'hearts' });
-    open(sheet, 'Scoring Rules');
-    expect(within(part(sheet, 'Scoring Rules')).getByRole('link', { name: 'Open the live pad' })).toHaveAttribute(
-      'href',
-      '/score/card-deck/hearts',
-    );
+  it('keeps the Kingdom note to a Dominion draft that lacks the step', () => {
+    const other = review([owner('setup', 'draft', SETUP)], [], 'azul');
+    open(other, 'Setup');
+    expect(within(other).queryByText(/Choose Kingdom/)).toBeNull();
+    cleanup();
+    const approved = review([owner('setup', 'approved', SETUP)], [], 'dominion');
+    open(approved, 'Setup');
+    expect(within(approved).queryByText(/Choose Kingdom/)).toBeNull();
+    cleanup();
+    const unread = review([owner('setup', 'draft', '{"nope":1}')], [], 'dominion');
+    expect(within(unread).queryByText(/Choose Kingdom/)).toBeNull();
   });
 
-  it('leaves a part with no code and no card closed and empty', () => {
-    const sheet = review([owner('setup', 'draft', SETUP)], [], 'azul-test');
-    expect(within(part(sheet, 'Scoring Rules')).getByRole('button', { name: /^Scoring Rules/ })).toBeDisabled();
+  it('says the old version comes back when any discarded card replaced one', () => {
+    const sheet = review([owner('setup', 'approved', SETUP), owner('howto', 'approved', HOWTO)], [], 'azul');
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Discard all' }));
+    expect(screen.getByText(/go back to the old version of Setup, How to play/i)).toBeVisible();
+  });
+
+  it('asks before a discard with words that say the old version comes back', () => {
+    const sheet = review([owner('setup', 'approved', SETUP)], [], 'azul');
+    open(sheet, 'Setup');
+    fireEvent.click(within(part(sheet, 'Setup')).getByRole('button', { name: 'Discard setup' }));
+    expect(screen.getByText(/go back to the old version of Setup/i)).toBeVisible();
+  });
+
+  it.each([
+    ['love-letter', 'Saved. The pad switches when both are approved.'],
+    ['dominion', 'Saved. The pad keeps its own rules for now.'],
+    ['azul-test', 'Saved. Visitors now see Scoring Rules.'],
+  ])('says after approving the rules of %s what visitors now see', async (gameId, said) => {
+    const draft = owner('scoring', 'draft', SCORING);
+    api.saveCard.mockReset();
+    api.saveCard.mockResolvedValue({ ok: true, data: { ...draft, status: 'approved' } });
+    const sheet = review([draft], [], gameId);
+    open(sheet, 'Scoring Rules');
+    fireEvent.click(within(part(sheet, 'Scoring Rules')).getByRole('button', { name: 'Approve rules' }));
+    expect(await within(sheet).findByText(said)).toBeVisible();
+  });
+
+  it('says visitors see How to play, which no pad in code holds back', async () => {
+    const draft = owner('howto', 'draft', HOWTO);
+    api.saveCard.mockReset();
+    api.saveCard.mockResolvedValue({ ok: true, data: { ...draft, status: 'approved' } });
+    const sheet = review([draft], [], 'dominion');
+    open(sheet, 'How to play');
+    fireEvent.click(within(part(sheet, 'How to play')).getByRole('button', { name: /^Approve/ }));
+    expect(await within(sheet).findByText('Saved. Visitors now see How to play.')).toBeVisible();
   });
 });
 
@@ -992,96 +1051,6 @@ describe('what the calculator is given from the other parts', () => {
   });
 });
 
-describe('a part the game has in code, read closely', () => {
-  it('lists the code setup’s lines at the first count, each with its page', () => {
-    const { dialog } = reviewWith([], { gameId: 'azul' });
-    open(dialog, 'Setup');
-    const setup = part(dialog, 'Setup');
-    const first = within(setup).getAllByRole('listitem')[0]!;
-    expect(first.textContent).toMatch(/\S/);
-    expect(within(first).getByText(/^p\.\d+/)).toBeVisible();
-    expect(within(setup).getByRole('button', { name: '2' })).toHaveAttribute('aria-pressed', 'true');
-  });
-
-  it('offers the level switch of a code card that has one, and switches', () => {
-    const { dialog } = reviewWith([], { gameId: 'pandemic' });
-    open(dialog, 'Setup');
-    const setup = part(dialog, 'Setup');
-    expect(pickerNames(setup)).toEqual(['Players', 'Setup for']);
-    expect(within(setup).getByRole('button', { name: 'New players' })).toHaveAttribute('aria-pressed', 'true');
-    const before = within(setup)
-      .getAllByRole('listitem')
-      .map((li) => li.textContent);
-    fireEvent.click(within(setup).getByRole('button', { name: 'Experienced' }));
-    expect(within(setup).getByRole('button', { name: 'Experienced' })).toHaveAttribute('aria-pressed', 'true');
-    expect(
-      within(setup)
-        .getAllByRole('listitem')
-        .map((li) => li.textContent),
-    ).not.toEqual(before);
-    fireEvent.click(within(setup).getByRole('button', { name: 'New players' }));
-    expect(
-      within(setup)
-        .getAllByRole('listitem')
-        .map((li) => li.textContent),
-    ).toEqual(before);
-  });
-
-  it('offers no picker, not even an empty frame, for a code card of one count', () => {
-    const { dialog } = reviewWith([], { gameId: 'solo-test' });
-    open(dialog, 'Setup');
-    const body = part(dialog, 'Setup').lastElementChild!;
-    expect(pickerNames(body as HTMLElement)).toEqual([]);
-    expect(body.querySelector('ul')!.previousElementSibling!.tagName).toBe('P');
-    expect(body.textContent).toContain('Deal 4 cards.');
-  });
-
-  it('offers only the level switch for a code card of one count with levels', () => {
-    const { dialog } = reviewWith([], { gameId: 'solo-levels-test' });
-    open(dialog, 'Setup');
-    expect(pickerNames(part(dialog, 'Setup'))).toEqual(['Setup for']);
-  });
-
-  it('shows the code setup lines only under Setup', () => {
-    const { dialog } = reviewWith([], { gameId: 'love-letter' });
-    open(dialog, 'Scoring Rules');
-    const rules = part(dialog, 'Scoring Rules');
-    expect(within(rules).queryAllByRole('listitem')).toHaveLength(0);
-    expect(pickerNames(rules)).toEqual([]);
-  });
-
-  it('offers no level switch for a code card without one', () => {
-    const { dialog } = reviewWith([], { gameId: 'azul' });
-    open(dialog, 'Setup');
-    expect(pickerNames(part(dialog, 'Setup'))).toEqual(['Players']);
-  });
-
-  it('shows a code line with no page without a chip', () => {
-    const { dialog } = reviewWith([], { gameId: 'dungeon-crawler-carl-unstoppable' });
-    open(dialog, 'Setup');
-    fireEvent.click(within(part(dialog, 'Setup')).getByRole('button', { name: '2' }));
-    const lines = within(part(dialog, 'Setup')).getAllByRole('listitem');
-    const chips = lines.filter((li) => within(li).queryByText(/^p\./));
-    expect(chips.length).toBeLessThan(lines.length);
-  });
-
-  it('links the live pad for the rules and the calculator, never for the setup', () => {
-    const { dialog } = reviewWith([], { gameId: 'love-letter' });
-    for (const name of ['Setup', 'Scoring Rules', 'Score Calculator']) {
-      open(dialog, name);
-      const link = within(part(dialog, name)).queryByRole('link', { name: 'Open the live pad' });
-      if (name === 'Setup') expect(link).toBeNull();
-      else expect(link).toHaveAttribute('href', '/score/love-letter');
-    }
-  });
-
-  it('has no pad link for a game with no pad', () => {
-    const { dialog } = reviewWith([], { gameId: 'azul' });
-    open(dialog, 'Scoring Rules');
-    expect(within(dialog).queryByRole('link', { name: 'Open the live pad' })).toBeNull();
-  });
-});
-
 describe('the setup card’s frame', () => {
   it('has no frame for the pickers when neither picker is offered', () => {
     const { dialog } = reviewWith([owner('setup', 'draft', { ...SETUP, counts: [2] })]);
@@ -1108,7 +1077,7 @@ describe('opening and closing a part', () => {
     expect(button).toBeDisabled();
   });
 
-  it('has no such note over a draft the page cannot read', () => {
+  it('has no can’t-approve note over a draft the page cannot read', () => {
     const { dialog } = reviewWith([owner('scoring', 'draft', '{"nope":1}')], { gameId: 'love-letter' });
     open(dialog, 'Scoring Rules');
     expect(within(part(dialog, 'Scoring Rules')).queryByText(/can't be approved/)).toBeNull();
@@ -1129,7 +1098,7 @@ describe('opening and closing a part', () => {
     expect(expanded('Scoring Rules')).toBe('false');
   });
 
-  it('shows no chevron on a part with no card and nothing in code, and one on the rest', () => {
+  it('shows no chevron on a part with no card and one on the rest', () => {
     const { dialog } = reviewWith([owner('setup', 'draft', SETUP)]);
     expect(
       within(part(dialog, 'Scoring Rules'))
@@ -1141,39 +1110,6 @@ describe('opening and closing a part', () => {
         .getByRole('button', { name: /^Setup/ })
         .querySelector('.row-chevron'),
     ).not.toBeNull();
-  });
-
-  it('opens a code part that has no card at all', () => {
-    const { dialog } = reviewWith([], { gameId: 'azul' });
-    expect(
-      within(part(dialog, 'Setup'))
-        .getByRole('button', { name: /^Setup/ })
-        .querySelector('.row-chevron'),
-    ).not.toBeNull();
-    open(dialog, 'Setup');
-    expect(within(part(dialog, 'Setup')).getByRole('button', { name: /Setup/ })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
-    expect(within(part(dialog, 'Setup')).queryByRole('button', { name: /Discard/ })).toBeNull();
-  });
-
-  it('says a draft over a code part is not shown, and keeps it from being approved', () => {
-    const { dialog } = reviewWith([owner('scoring', 'draft', SCORING)], { gameId: 'love-letter' });
-    open(dialog, 'Scoring Rules');
-    const rules = part(dialog, 'Scoring Rules');
-    expect(within(rules).getByText(/which wins, so this one can't be approved/)).toBeVisible();
-    expect(within(rules).queryByRole('button', { name: /Approve/ })).toBeNull();
-    expect(within(rules).getByRole('button', { name: 'Discard rules' })).toBeVisible();
-    expect(within(dialog).getByRole('button', { name: 'Approve all' })).toBeDisabled();
-  });
-
-  it('has no such note over an approved code part, nor an Approve button', () => {
-    const { dialog } = reviewWith([owner('scoring', 'approved', SCORING)], { gameId: 'love-letter' });
-    open(dialog, 'Scoring Rules');
-    const rules = part(dialog, 'Scoring Rules');
-    expect(within(rules).queryByText(/can't be approved/)).toBeNull();
-    expect(within(rules).queryByRole('button', { name: /Approve/ })).toBeNull();
   });
 
   it('offers Approve on a readable draft, and only Discard on an approved or unreadable part', () => {

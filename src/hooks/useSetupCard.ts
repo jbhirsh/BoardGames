@@ -27,22 +27,22 @@ export interface SetupCardState {
 
 /**
  * The ticks, kept per game on this device (`gameroom:setup:<slug>`) as the
- * ids of the lines ticked. An id no line of any count has (a line the card
- * has since dropped) is left out when it is read, so a stale tick never
- * counts towards done.
+ * ids of the lines ticked. They are kept as stored: the card in view may
+ * still be the one written in code while the approved one is on its way
+ * (#575), so dropping the ids it lacks would lose the approved card's ticks.
  */
-function useTicks(slug: string, card: SetupCard | undefined) {
-  const known = useMemo(() => {
-    const ids = new Set<string>();
-    for (const n of card?.counts ?? [])
-      for (const experienced of [false, true]) for (const l of card!.lines(n, experienced)) ids.add(l.id);
-    return ids;
-  }, [card]);
+function useTicks(slug: string) {
   return useSavedState<string[]>(`gameroom:setup:${slug}`, [], (stored) =>
-    Array.isArray(stored)
-      ? stored.filter((id: unknown): id is string => typeof id === 'string' && known.has(id))
-      : null,
+    Array.isArray(stored) ? stored.filter((id: unknown): id is string => typeof id === 'string') : null,
   );
+}
+
+/** Every line id of `card`, at any count and level: a tick for any other id is no tick of its. */
+function idsOf(card: SetupCard | undefined): ReadonlySet<string> {
+  const ids = new Set<string>();
+  for (const n of card?.counts ?? [])
+    for (const experienced of [false, true]) for (const l of card!.lines(n, experienced)) ids.add(l.id);
+  return ids;
 }
 
 /**
@@ -55,25 +55,33 @@ function useTicks(slug: string, card: SetupCard | undefined) {
  * whether or not the game has a card.
  */
 export function useSetupCard(slug: string, filterPlayers: number, stored?: SetupCard): SetupCardState | null {
-  // A card written in code wins over the one the owner approved (data/gameCards.ts).
-  const card = setupCardFor(slug) ?? stored;
-  const [saved, setSaved] = useTicks(slug, card);
+  // The card the owner approved wins over the one written in code (#575), and asks for a count on
+  // opening only where that one did: switching a card must not start opening the Rule Helper.
+  const code = setupCardFor(slug);
+  const card = useMemo(
+    () => (stored && code ? { ...stored, asks: code.asks === true } : (stored ?? code)),
+    [stored, code],
+  );
+  const [saved, setSaved] = useTicks(slug);
+  const known = useMemo(() => idsOf(card), [card]);
   const [chosen, setChosen] = useState<number | null>(null);
   const [level, setLevel] = useSavedState<boolean>(`gameroom:setup:${slug}:experienced`, false, (stored) =>
     typeof stored === 'boolean' ? stored : null,
   );
   const [lastUsed, setLastUsed] = useSavedState<number | null>(`gameroom:setup:${slug}:players`, null, (stored) =>
-    typeof stored === 'number' && card?.counts.includes(stored) ? stored : null,
+    typeof stored === 'number' ? stored : null,
   );
 
   if (!card) return null;
 
   // A card whose steps are the same at every count has none to ask for.
-  const players = countMatters(card) ? (chosen ?? supportedCount(card, filterPlayers) ?? lastUsed) : card.counts[0]!;
+  const players = countMatters(card)
+    ? (chosen ?? supportedCount(card, filterPlayers) ?? (card.counts.includes(lastUsed!) ? lastUsed : null))
+    : card.counts[0]!;
   const hasLevels = card.levels === true;
   const experienced = hasLevels && level;
   const lines = players === null ? [] : card.lines(players, experienced);
-  const ticked = new Set(saved);
+  const ticked = new Set(saved.filter((id) => known.has(id)));
 
   return {
     card,
@@ -90,7 +98,7 @@ export function useSetupCard(slug: string, filterPlayers: number, stored?: Setup
       setLastUsed(n);
     },
     tick: (id) => {
-      const next = ticked.has(id) ? saved.filter((t) => t !== id) : [...saved, id];
+      const next = ticked.has(id) ? [...ticked].filter((t) => t !== id) : [...ticked, id];
       setSaved(next);
       setLastUsed(players);
     },

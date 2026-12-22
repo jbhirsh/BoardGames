@@ -203,14 +203,16 @@ test('the review sheet edits the rules: change one, add one, drag them into orde
 test('the review sheet says why when Approve is refused, and keeps the part a draft', async ({ page }) => {
   await open(page, { cards: allParts(SCOREBOARD, 'draft') });
   await stubOperation(page, 'SaveGameCard', () =>
-    refusal(409, 'CODE_CARD', 'Lost Cities already has a setup card written in code.'),
+    refusal(409, 'NEEDS_KINGDOM', 'Not approved: this card would drop the Choose Kingdom cards button.'),
   );
   await sheet(page).getByRole('button', { name: 'Review', exact: true }).click();
   await review(page)
     .getByRole('button', { name: /^Setup/ })
     .click();
   await review(page).getByRole('button', { name: 'Approve setup' }).click();
-  await expect(review(page).getByText('Lost Cities already has a setup card written in code.')).toBeVisible();
+  await expect(
+    review(page).getByText('Not approved: this card would drop the Choose Kingdom cards button.'),
+  ).toBeVisible();
   await expect(review(page).getByRole('button', { name: 'Approve setup' })).toBeVisible();
 });
 

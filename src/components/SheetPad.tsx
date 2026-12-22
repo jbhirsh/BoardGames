@@ -55,11 +55,14 @@ function readHeld(text: string | null, rules: Sheet): Record<string, number> {
  */
 export default function SheetPad({
   slug,
+  part,
   rules,
   seats,
   ruleLines,
 }: {
   slug: string;
+  /** The game inside `slug` these are for, when it has cards of its own (#575). */
+  part?: string;
   rules: Sheet;
   seats: { min: number; max: number };
   ruleLines: readonly RuleLine[];
@@ -67,7 +70,8 @@ export default function SheetPad({
   const unit = 'pts';
   const form = useId();
   const storage = useStorage();
-  const heldKey = `gameroom:score:card:${slug}:held`;
+  const saveAs = part ? `${slug}.${part}` : slug;
+  const heldKey = `gameroom:score:card:${saveAs}:held`;
   // Who holds each held category (Longest Road), by player id: one player at a time, so a tick moves it.
   const [held, setHeld] = useState<Record<string, number>>(() => readHeld(storage.get(heldKey), rules));
   useEffect(() => {
@@ -85,7 +89,7 @@ export default function SheetPad({
   const holdsOf = (id: number) => Object.keys(held).filter((c) => held[c] === id);
   return (
     <PlayerScorePad<SheetPlayer>
-      storageKey={`gameroom:score:card:${slug}`}
+      storageKey={`gameroom:score:card:${saveAs}`}
       minPlayers={seats.min}
       maxPlayers={seats.max}
       blank={blank}
@@ -178,7 +182,7 @@ export default function SheetPad({
           />
         );
       }}
-      rules={{ lines: ruleLines, slug }}
+      rules={{ lines: ruleLines, slug, part }}
     />
   );
 }

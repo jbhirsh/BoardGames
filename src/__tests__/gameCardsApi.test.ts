@@ -67,16 +67,23 @@ describe('saveGameCard and gameCards', () => {
     expect((list.data as { gameCards: unknown[] }).gameCards).toHaveLength(2);
   });
 
-  it('refuses to approve a part the game has written in code, and still saves it as a draft', async () => {
+  it('approves a part the game also has in code (#575)', async () => {
     await start();
-    // Azul has its setup card in code, 7 Wonders its Scoring Rules and Score Calculator.
-    const refused = await save('setup', json(SETUP), true, 'azul');
-    expect([refused.status, codeOf(refused)]).toEqual([409, 'CODE_CARD']);
-    expect((await save('setup', json(SETUP), false, 'azul')).errors).toEqual([]);
-    expect(codeOf(await save('calculator', json(NONE), true, '7-wonders'))).toBe('CODE_CARD');
-    expect(codeOf(await save('scoring', json(SCORING), true, '7-wonders'))).toBe('CODE_CARD');
-    // A part the code lacks for the game is free: Azul has no pad in code.
-    expect((await save('scoring', json(SCORING), true, 'azul')).errors).toEqual([]);
+    expect((await save('setup', json(SETUP), true, 'azul')).errors).toEqual([]);
+    expect((await save('scoring', json(SCORING), true, '7-wonders')).errors).toEqual([]);
+  });
+
+  it('refuses to approve a Dominion setup card that would drop its Kingdom step, and saves it as a draft', async () => {
+    await start();
+    const refused = await save('setup', json(SETUP), true, 'dominion');
+    expect([refused.status, codeOf(refused)]).toEqual([409, 'NEEDS_KINGDOM']);
+    expect((await save('setup', json(SETUP), false, 'dominion')).errors).toEqual([]);
+    const withStep = { ...SETUP, lines: [{ ...SETUP.lines[0]!, id: 'kingdom' }, ...SETUP.lines] };
+    expect((await save('setup', json(withStep), true, 'dominion')).errors).toEqual([]);
+    // Only the setup card holds that step.
+    expect((await save('scoring', json(SCORING), true, 'dominion')).errors).toEqual([]);
+    const intrigue = { id: 'dominion', part: 'intrigue', kind: 'setup', body: json(SETUP), approve: true };
+    expect(codeOf(await asOwner(SAVE_PART, intrigue))).toBe('NEEDS_KINGDOM');
   });
 
   it('stamps the time of the save from the API’s clock', async () => {
@@ -237,30 +244,6 @@ describe('a game’s parts', () => {
     );
     // Another game's part is no part of this one.
     expect(codeOf(await asOwner(LIST_PART, { id: 'card-deck', part: 'cities-and-knights' }))).toBe('INVALID_CARD');
-  });
-
-  it('refuses to approve a part written in code, under its own key, and approves one that is not', async () => {
-    await start();
-    const inCode = await asOwner(SAVE_PART, {
-      id: 'catan',
-      part: 'cities-and-knights',
-      kind: 'setup',
-      body: json(SETUP),
-      approve: true,
-    });
-    expect(codeOf(inCode)).toBe('CODE_CARD');
-    const free = await asOwner(SAVE_PART, {
-      id: 'catan',
-      part: '5-6-player-extension',
-      kind: 'scoring',
-      body: json(SCORING),
-      approve: true,
-    });
-    expect(free.errors).toEqual([]);
-    // The game's own setup is written in code too, a different key from its tab's.
-    expect(codeOf(await asOwner(SAVE_PART, { id: 'catan', kind: 'setup', body: json(SETUP), approve: true }))).toBe(
-      'CODE_CARD',
-    );
   });
 
   it('answers an approved part’s card to everyone under the game, a dot and the part', async () => {

@@ -41,12 +41,15 @@ const SCORE_MAX = 9999;
  */
 export default function ScoreboardPad({
   slug,
+  part,
   rules,
   seats,
   startCount = seats.min,
   ruleLines,
 }: {
   slug: string;
+  /** The game inside `slug` these are for, when it has cards of its own (#575). */
+  part?: string;
   rules: Scoreboard;
   seats: { min: number; max: number };
   /** The players a new game starts with (usePadPlayers): the setup card's count, within the seats. */
@@ -55,7 +58,7 @@ export default function ScoreboardPad({
 }) {
   const { ask, dialog } = useConfirm();
   const storage = useStorage();
-  const key = `gameroom:score:card:${slug}`;
+  const key = `gameroom:score:card:${part ? `${slug}.${part}` : slug}`;
   const round = 'Round';
   const unit = 'pts';
   const [initial] = useState(() => {
@@ -148,6 +151,7 @@ export default function ScoreboardPad({
           remember
           lines={ruleLines}
           slug={slug}
+          part={part}
         />
       </>
     );
@@ -244,7 +248,7 @@ export default function ScoreboardPad({
         />
       )}
 
-      {!finished && <ScoringRules slug={slug} lines={ruleLines} />}
+      {!finished && <ScoringRules slug={slug} part={part} lines={ruleLines} />}
       <RoundsFooter
         undoLabel={
           rounds.length > 0 && editing === null ? (hearts ? 'Undo' : `Undo last ${round.toLowerCase()}`) : null
