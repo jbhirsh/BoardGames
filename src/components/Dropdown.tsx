@@ -41,7 +41,7 @@ export default function Dropdown({
         onClick={() => setOpen(!open)}
         className={`${dropdownClass} ${open ? 'border-blue/40 bg-blue/12 text-blue' : 'border-border bg-bg2 text-text'}`}
       >
-        <span className={`inline-flex items-center [&>svg:last-child]:-mr-0.5 ${fill ? 'gap-3' : 'gap-2'}`}>
+        <span className={`inline-flex items-center [&>svg:last-child]:mr-[-1.5px] ${fill ? 'gap-3' : 'gap-2'}`}>
           {trigger}
           <DownIcon />
         </span>

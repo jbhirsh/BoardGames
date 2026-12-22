@@ -251,7 +251,7 @@ export default function LogPlaySheet({ game, play, onQueued, onClose }: Props) {
                       <label key={i} className={playRowClass}>
                         <input
                           type="checkbox"
-                          className="size-4.5 flex-none accent-blue-fill"
+                          className="mx-px size-4.5 flex-none accent-blue-fill"
                           checked={s.won}
                           onChange={(e) => change(i, { won: e.target.checked })}
                         />
