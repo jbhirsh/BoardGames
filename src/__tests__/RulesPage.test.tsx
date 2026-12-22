@@ -342,7 +342,7 @@ describe('RulesPage', () => {
       renderAt('/rules/catan', false);
       expect(screen.getByText('How many are playing?')).toBeInTheDocument();
       fireEvent.click(within(screen.getByRole('group', { name: 'Players' })).getByRole('button', { name: '5' }));
-      expect(screen.getByRole('checkbox', { name: /sea frames/ })).toBeInTheDocument();
+      expect(screen.getByRole('checkbox', { name: /4 small frame pieces/ })).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /^Change:/ })).not.toBeInTheDocument();
     });
 
@@ -353,7 +353,7 @@ describe('RulesPage', () => {
       openSetup();
       const card = screen.getByRole('region', { name: 'Setup for Catan' });
       expect(within(card).getByRole('checkbox', { name: /barbarian ship on its space/ })).toBeInTheDocument();
-      expect(within(card).queryByText(/sea frames/)).not.toBeInTheDocument();
+      expect(within(card).queryByText(/small frame pieces/)).not.toBeInTheDocument();
     });
 
     it("shows the game's players, time, difficulty and keywords under its line", () => {

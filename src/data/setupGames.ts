@@ -6,7 +6,7 @@
  * through `perCount`, so a line with a `{ n }` segment gets an id for each count.
  *
  * Where the rulebook fixes who starts, it is the card's last line (Codenames:
- * the key card; Risk: whoever placed the first army). Where it leaves it to
+ * the key card; Risk: whoever placed the first troop). Where it leaves it to
  * the table or a judgement (the most experienced traveler, the most recent
  * visitor to Portugal), the line says so in the rulebook's words.
  */
@@ -365,6 +365,7 @@ const dominion: SetupCard = {
 
 const RISK_ARMIES = { 3: 35, 4: 30, 5: 25 } as const;
 
+/** Two players: the book's "RISK for 2 Players". Three to five: its "Classic RISK" (not Secret Mission). */
 const risk: SetupCard = {
   counts: range(2, 5),
   tags: {},
@@ -373,71 +374,71 @@ const risk: SetupCard = {
       ? [
           line(
             'two-sets',
-            'You and your opponent each take a set of armies, and a third set is the neutral one. Take 40 Infantry from each set.',
-            11,
-            'Take 40 Infantry pieces from each of the 3 sets',
+            'You and your opponent each pick an army, and a third color is neutral. Set aside 40 Infantry from each.',
+            7,
+            'Then either of you selects a third army color to be “neutral.” Once three armies have been selected, set aside 40 Infantry pieces from each.',
           ),
           line(
             'two-piles',
-            'Take the Secret Mission cards and the 2 wild cards out of the Risk cards, shuffle the rest and deal 3 equal piles face down. You and your opponent each take one; the third is neutral.',
-            11,
-            'Remove the Secret Mission cards and the 2',
+            'Take out the Secret Mission cards and the 2 wild cards, shuffle the rest and deal 3 equal piles of 14 face down: one for you, one for your opponent and one for the neutral army.',
+            7,
+            'Remove the Secret Mission cards and the two “wild” cards. Then shuffle and deal the remaining cards, facedown, into three equal piles',
           ),
           line(
             'two-claim',
-            'Put 1 Infantry on each territory on the cards in your pile; your opponent does the same, and 1 neutral Infantry goes on each of the 14 neutral territories.',
-            11,
-            'Place one of your Infantry onto each of the 14',
+            'Put 1 Infantry on each territory on the cards in your pile; your opponent does the same. Then 1 neutral Infantry goes on each of the 14 neutral territories.',
+            7,
+            'place one of your Infantry onto each of the 14 territories shown on the cards you received. Your opponent does the same.',
           ),
           line(
             'two-rest',
-            'Take turns putting 2 Infantry on 1 or 2 of your territories, then 1 neutral army on any neutral territory.',
-            11,
-            'Place 2 Infantry onto any 1 or 2 of the territories you occupy.',
+            'Take turns putting 2 Infantry on 1 or 2 of your territories until your 40 are used. Then take turns putting 1 neutral Infantry on any neutral territory until those are used.',
+            7,
+            'place two troops onto any one or two of the territories you occupy, until you have run out of your initial 40 Infantry pieces. Then, take turns placing one neutral troop',
           ),
           line(
             'two-wilds',
-            'Put the 2 wild cards back in the Risk cards and shuffle them.',
-            11,
-            'After all the armies have been placed on the board, return the two',
+            'Put the 2 wild cards back in the deck, shuffle and begin to play.',
+            7,
+            'return the two “wild” cards to the deck, shuffle, and begin to play.',
           ),
         ]
       : [
           line(
             'armies',
             ['Each player picks a color and counts out ', { n: String(RISK_ARMIES[n as 3 | 4 | 5]) }, ' Infantry.'],
-            5,
-            `If ${n} are playing, each player counts out ${RISK_ARMIES[n as 3 | 4 | 5]} Infantry.`,
+            7,
+            `${n} Players Each player starts with ${RISK_ARMIES[n as 3 | 4 | 5]} Infantry`,
           ),
           line(
             'roll',
-            'Roll one die. The highest roller places 1 Infantry on any territory.',
-            5,
-            'Roll one die. Whoever rolls the highest number takes one Infantry piece',
+            'Each player rolls one die. The highest roller places 1 Infantry on any territory.',
+            7,
+            'Each player rolls one die, and the highest roller places one Infantry onto any territory on the gameboard they choose.',
           ),
           line(
             'claim',
-            'Going to the left, everyone places 1 army on an unoccupied territory until all 42 are claimed.',
-            5,
-            'Starting to the left of the first player, everyone in turn places one army onto any unoccupied territory.',
+            'Going to the left, everyone places 1 Infantry on an unoccupied territory until all 42 are claimed.',
+            7,
+            'Then, starting to the left, all players take turns placing one Infantry onto any unoccupied territory.',
           ),
           line(
             'reinforce',
-            'Then each player in turn places 1 more army on a territory they hold, until everyone is out of armies.',
-            5,
-            'each player in turn places one additional army onto any territory he or she already occupies.',
+            'Then take turns placing 1 more Infantry on a territory you claimed, until everyone is out of Infantry.',
+            7,
+            'each player takes turns placing one additional Infantry onto any territory he or she already claimed.',
           ),
           line(
             'cards',
-            'Shuffle the Risk cards without the Mission cards and put them face down beside the board as the draw pile.',
-            5,
-            'Shuffle the pack of RISK cards (remove the Mission cards) and place it, face down, by the side of the board.',
+            'Shuffle the territory cards without the Secret Mission cards and put them face down beside the board.',
+            7,
+            'shuffle the deck of territory cards (don’t forget to remove the Secret Mission cards) and place them, facedown, by the side of the board.',
           ),
           line(
             'first-player',
-            'Whoever placed the first army takes the first turn.',
-            5,
-            'Whoever placed the first army takes the first turn.',
+            'Whoever placed the first troop takes the first turn.',
+            7,
+            'Whoever placed the first troop takes the first turn.',
           ),
         ],
 };

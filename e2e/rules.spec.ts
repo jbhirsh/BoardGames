@@ -419,24 +419,24 @@ test("a game's setup card follows the player filter, ticks off, and a chip opens
   await openSetup(page);
   const card = page.getByRole('region', { name: 'Setup for Catan' });
   // Four players: the saved table's count, with no extension's lines.
-  await expect(card.getByRole('checkbox')).toHaveCount(5);
-  await expect(card.getByRole('checkbox', { name: /sea frames/ })).toHaveCount(0);
+  await expect(card.getByRole('checkbox')).toHaveCount(9);
+  await expect(card.getByRole('checkbox', { name: /small frame pieces/ })).toHaveCount(0);
 
   // Experienced players: the board laid out at random, in place of the beginners' map.
   await card.getByRole('button', { name: 'Experienced' }).click();
-  await expect(card.getByRole('checkbox')).toHaveCount(6);
-  await expect(card.getByRole('checkbox', { name: /out at random/ })).toBeVisible();
+  await expect(card.getByRole('checkbox')).toHaveCount(10);
+  await expect(card.getByRole('checkbox', { name: /up at random/ })).toBeVisible();
   await expect(card.getByRole('button', { name: 'Experienced' })).toHaveAttribute('aria-pressed', 'true');
 
   // A chip opens the line's rulebook at its page.
-  await card.getByRole('link', { name: 'Base game, p.3' }).first().click();
-  await expect(page).toHaveURL(/\/rules\/catan\?p=4&page=3$|\/rules\/catan\?page=3$/);
+  await card.getByRole('link', { name: 'Base game, p.11' }).first().click();
+  await expect(page).toHaveURL(/\/rules\/catan\?p=4&page=11$|\/rules\/catan\?page=11$/);
 
   // Every line ticked: the steps fold into Setup done, and Show steps brings them back, all read as done.
   for (const box of await card.getByRole('checkbox').all()) await box.click();
   await expect(card.getByRole('group', { name: 'Setup done' })).toBeVisible();
   await card.getByRole('button', { name: 'Show steps' }).click();
-  await expect(card.getByRole('checkbox', { checked: true })).toHaveCount(6);
+  await expect(card.getByRole('checkbox', { checked: true })).toHaveCount(10);
 });
 
 // A game with every header button (Love Letter has a score pad) at the narrowest

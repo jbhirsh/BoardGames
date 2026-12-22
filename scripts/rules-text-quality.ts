@@ -54,10 +54,11 @@ export const FEW_WORDS_OK: Readonly<Record<string, string>> = {
   'taco-vs-burrito': 'a printed web page, mostly pictures',
 };
 export const NOISE_OK: Readonly<Record<string, string>> = {
-  // None now: One Night Ultimate Vampire's scan, whose OCR had 71% dictionary
-  // words, has a text layer in its PDF (npm run rules-text-layer) whose words
-  // pass. A rulebook whose OCR is noisy around readable rules goes here, with
-  // the reason, or gets a hand transcription as Cranium has.
+  'catan.5-6-player-extension':
+    'the 2025 book is mostly component lists and building cost tables ("2x hills"), its real text read in full',
+  // One Night Ultimate Vampire's scan, once listed here, has a text layer in its PDF (npm run
+  // rules-text-layer) whose words pass. A rulebook whose text is noisy around readable rules goes
+  // here, with the reason, or gets a hand transcription as Cranium has.
 };
 
 // Two different rulebooks that really restate most of the same sentences, by

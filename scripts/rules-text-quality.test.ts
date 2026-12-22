@@ -88,7 +88,7 @@ describe('textProblems', () => {
       'rulebook noisy-scan now passes: take it off NOISE_OK',
     ]);
     expect(Object.keys(FEW_WORDS_OK)).toEqual(['taco-vs-burrito']);
-    expect(Object.keys(NOISE_OK)).toEqual([]);
+    expect(Object.keys(NOISE_OK)).toEqual(['catan.5-6-player-extension']);
   });
 });
 
