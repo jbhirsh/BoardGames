@@ -96,13 +96,14 @@ function Dial({
       </svg>
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
         {/* 96px is a display override Jess approved, not part of the type scale; it shrinks with the ring so a zoomed page keeps the digits inside it. */}
-        <div
+        <span
           role="timer"
           aria-label={time}
-          className={`text-[min(96px,28.6cqw)] leading-none font-bold tracking-[-0.02em] whitespace-nowrap ${digits}`}
+          data-lint-ok="on-screen: Jess 2026-12-21 said to skip the big timer digits, as the 200% test doubles their size but not the ring, which page zoom shrinks with them; hidden-part: the same exception; overlapping: the same exception"
+          className={`block text-[min(96px,28.6cqw)] leading-none font-bold tracking-[-0.02em] whitespace-nowrap ${digits}`}
         >
           <Digits time={time} />
-        </div>
+        </span>
         {sub && <div className="mt-2 text-[16px] font-bold">{sub}</div>}
       </div>
     </div>
