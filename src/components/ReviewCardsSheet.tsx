@@ -675,16 +675,18 @@ export default function ReviewCardsSheet({
                     </span>
                   )}
                   {!part && (
-                    <button
-                      type="button"
-                      className={`${pillBaseClass} absolute top-1/2 right-4 -translate-y-1/2`}
-                      aria-label={`Generate ${PART_NAMES[kind]}`}
-                      disabled={locked}
-                      onClick={() => onGenerate(kind)}
-                    >
-                      {sparkle}
-                      {generating && drafting.includes(kind) ? 'Drafting…' : 'Generate'}
-                    </button>
+                    <span className="absolute top-1/2 right-4 -translate-y-1/2">
+                      <button
+                        type="button"
+                        className={pillBaseClass}
+                        aria-label={`Generate ${PART_NAMES[kind]}`}
+                        disabled={locked}
+                        onClick={() => onGenerate(kind)}
+                      >
+                        {sparkle}
+                        {generating && drafting.includes(kind) ? 'Drafting…' : 'Generate'}
+                      </button>
+                    </span>
                   )}
                 </div>
                 {part && (
