@@ -18,7 +18,9 @@ export default function EmailedLinkPage({ title, children }: { title: string; ch
       <header className={pageHeaderClass}>
         <h1 className={`${pageTitleClass} mx-auto max-w-110`}>{title}</h1>
       </header>
-      <div className={`${signInPanelClass} mx-auto`}>{children}</div>
+      <div className={`${signInPanelClass} mx-auto`} role="group" aria-label={title}>
+        {children}
+      </div>
     </>
   );
 }
