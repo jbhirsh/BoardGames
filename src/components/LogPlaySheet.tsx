@@ -163,7 +163,7 @@ export default function LogPlaySheet({ game, play, onQueued, onClose }: Props) {
           <div className="size-16 flex-none overflow-hidden rounded-xl border border-border bg-art-matte">
             {game.img && <img className="size-full object-contain filter-(--art-dim)" src={game.img} alt="" />}
           </div>
-          <p className="min-w-0 text-[22px] leading-[1.2] font-bold text-dark">{game.name}</p>
+          <p className="min-w-0 text-[16px] leading-[1.2] font-semibold text-dark">{game.name}</p>
         </div>
         <div className={`${rowsBoxClass} flex-none`}>
           <label
