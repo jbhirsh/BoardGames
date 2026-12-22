@@ -59,7 +59,7 @@ export default function PhoneNav() {
         <RandomPicker variant="bar" hidden={collection !== 'own'} />
         <button
           type="button"
-          className={`pick-btn phone-action ${pickButtonClass} ${phoneActionClass}`}
+          className={`pick-btn phone-action ${pickButtonClass} ${phoneActionClass} pr-[22.5px] max-xs:pr-3.5`}
           hidden={collection !== 'want'}
           disabled={!loaded}
           onClick={goToSuggest}

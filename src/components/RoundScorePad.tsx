@@ -182,7 +182,7 @@ function Choice<T extends string | number>({
           <button
             key={o.value}
             type="button"
-            className={`${segButtonClass} flex-[1_0_auto]`}
+            className={`${segButtonClass} min-w-fit flex-1`}
             aria-pressed={value === o.value}
             onClick={() => onChange(o.value)}
           >

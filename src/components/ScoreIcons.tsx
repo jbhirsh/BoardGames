@@ -19,13 +19,13 @@ const PATHS = {
   // The three science symbols, drawn with more of the cards' detail: a
   // carved stone tablet, a drafting compass, a toothed cog.
   tablets: (
-    <>
+    <g transform="translate(0 0.75)">
       <path d="M5.5 21.5V7.5a6.5 6.5 0 0 1 13 0v14z" />
       <path
         d="M8.5 9.5h1.5M11.5 9.5h4M8.5 12.5h3.5M13.5 12.5h2M8.5 15.5h1.5M11.5 15.5h1.5M14.5 15.5h1M8.5 18.5h4"
         strokeWidth="1.4"
       />
-    </>
+    </g>
   ),
   compasses: (
     <>
