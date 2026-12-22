@@ -503,7 +503,7 @@ export function RulesChatPanel({
   const header = (
     <div className="flex items-center justify-between gap-3 px-4 pt-3 sm:px-5">
       <h2 className="flex items-center gap-2 text-[16px] font-semibold text-text">
-        <span className="text-blue">
+        <span className="translate-y-[-0.5px] text-blue">
           <AiRulesIcon size={18} />
         </span>
         Ask AI
@@ -515,7 +515,7 @@ export function RulesChatPanel({
   const body = (
     <div className="flex min-h-0 flex-1 flex-col">
       <div
-        className={`flex flex-1 flex-col gap-3 overflow-y-auto p-4 sm:p-5 ${phone ? 'h-[min(360px,45svh)]' : ''}`}
+        className={`flex flex-1 flex-col gap-3 overflow-y-auto px-4 pb-4 sm:px-5 sm:pt-2 sm:pb-5 ${phone ? 'h-[min(360px,45svh)]' : ''}`}
         ref={messagesContainerRef}
       >
         {scope && (

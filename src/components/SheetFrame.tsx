@@ -160,7 +160,7 @@ export default function SheetFrame({
                   className={`flex items-center gap-2 text-dark ${quietTitle ? 'text-[16px] font-semibold' : 'text-[22px] leading-[1.2] font-bold'}`}
                 >
                   {icon !== undefined && (
-                    <span aria-hidden="true" className="text-blue">
+                    <span aria-hidden="true" className="translate-y-[-0.5px] text-blue">
                       {icon}
                     </span>
                   )}
