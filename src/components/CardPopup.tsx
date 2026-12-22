@@ -201,6 +201,7 @@ export default function CardPopup({
                   <img
                     src={img}
                     alt={`${name} box art`}
+                    data-lint-ok="buried: Jess 2026-12-22 approved the page dots sitting over the box art, as the awards sticker does"
                     className={`${cornerArtClass} size-full! min-h-(--corner-art) border-0! shadow-none!`}
                   />
                   {artEdit}

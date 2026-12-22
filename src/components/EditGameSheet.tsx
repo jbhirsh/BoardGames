@@ -322,7 +322,7 @@ export default function EditGameSheet({ target, onClose }: Props) {
                 />
               </svg>
               <span className="flex-1">Arrives</span>
-              {arriving && <span className="text-text2">{arrivesLabel(arriving)}</span>}
+              {arriving && <span className="translate-y-[-0.5px] text-text2">{arrivesLabel(arriving)}</span>}
               <input
                 type="date"
                 aria-label="Arrives"
