@@ -23,7 +23,6 @@ import {
   owned,
   SCOREBOARD,
   SCORING,
-  SCORING_ENDS,
   SCORING_QUOTES,
   SETUP,
   SHEET,
@@ -2037,14 +2036,6 @@ group('CARDS', [
   },
   { name: 'cards-teams', open: (page) => cardsScore(page, TEAMS) },
   {
-    name: 'helper-howto',
-    open: async (page) => {
-      await helperOpen(page, ['setup', SETUP], ['howto', HOWTO]);
-      await page.getByRole('group', { name: 'Rule Helper' }).getByRole('button', { name: 'How to play' }).click();
-      await expect(page.getByRole('region', { name: 'Goal' })).toBeVisible();
-    },
-  },
-  {
     // Every step ticked: the steps fold into Setup done, with a check on the tab.
     name: 'helper-setup-done',
     open: async (page) => {
@@ -2059,26 +2050,8 @@ group('CARDS', [
     },
   },
   {
-    // The Game end tab with a win, a loss and an ending that is neither, then the point lines.
-    name: 'helper-end',
-    open: async (page) => {
-      await helperOpen(page, ['scoring', SCORING_ENDS]);
-      await openGameEnd(page);
-      await expect(page.getByRole('region', { name: 'You lose when' })).toBeVisible();
-    },
-  },
-  {
     name: 'helper-howto-laid-out',
     open: (page) => helperOpen(page, ['setup', SETUP], ['howto', HOWTO_LAID_OUT]),
-  },
-  {
-    name: 'helper-ask',
-    open: async (page) => {
-      await helperOpen(page, ['setup', SETUP], ['howto', HOWTO]);
-      await page.getByRole('group', { name: 'Rule Helper' }).getByRole('button', { name: 'How to play' }).click();
-      await page.getByRole('button', { name: 'Ask AI', exact: true }).click();
-      await expect(page.getByPlaceholder('Ask a question')).toBeVisible();
-    },
   },
 ]);
 

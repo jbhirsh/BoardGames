@@ -83,6 +83,7 @@ export function AskAiPill() {
     <button
       ref={button}
       type="button"
+      aria-expanded="false"
       onClick={toggle}
       className="fixed right-4 bottom-8.5 z-50 inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border border-blue-tint/40 bg-blue-fill px-5 text-[14px] font-semibold text-on-fill shadow-(--shadow-md) [transition:background_0.15s] hover:bg-blue-fill-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue sm:right-[max(24px,calc((100vw-960px)/2+48px))] sm:bottom-6"
     >
@@ -660,6 +661,8 @@ export function RulesChatPanel({
   return (
     <div
       ref={panelRef}
+      role="region"
+      aria-label="Ask AI"
       className={`${panelClass} h-[min(560px,70svh)] min-w-0 flex-[1_1_20rem] sm:mb-0 sm:h-auto sm:max-h-[max(560px,90svh)] sm:min-h-[min(560px,70svh)] sm:self-stretch`}
     >
       {header}
