@@ -17,11 +17,11 @@ const FARAWAY: PreviewDetails = {
 };
 
 describe('PreviewCard', () => {
-  it('shows four lines of the description when BoardGameGeek has no summary', () => {
+  it('shows the whole description when BoardGameGeek has no summary', () => {
     render(<PreviewCard details={FARAWAY} />);
     const desc = screen.getByText('Explore Alula backwards.');
     expect(desc.tagName).toBe('P');
-    expect(desc).toHaveClass('line-clamp-4');
+    expect(desc).not.toHaveClass('line-clamp-4');
     expect(screen.queryByRole('button', { name: /^(More|Less) about/ })).toBeNull();
   });
 
