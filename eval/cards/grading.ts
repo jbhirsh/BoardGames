@@ -1,13 +1,13 @@
-// The cards eval's games and what each must come out as (#517): the calculator
-// and the scoring rules Generate (api/_lib/cardDraft.ts) drafts for ten games
-// whose score pad the site already has, held to what that pad says. The checks
-// are exact (no judge): a type, a target, a direction, a number of rounds, a
-// target for each count, a counter, the categories, the kinds of point.
-// The rulebooks are the preview database's, as the other evals read them.
+// The cards eval's games and what each must come out as (#517): the calculator and the scoring rules Generate
+// (api/_lib/cardDraft.ts) drafts from a short made-up rulebook (rulebooks.ts), and for one game the setup card,
+// whose sentence cut by a page break must be cited across both pages (#594). The games are the fewest that reach
+// each calculator type and each thing a calculator holds. The checks are exact (no judge).
+
+import { FOUR_JARS, FULL_PLATE, LANTERN_WALK, MUD_STOMP, SHOUT_IT_OUT, TIDE_TRICKS } from './rulebooks.ts';
 
 /** What a game's drafted calculator must hold; a field left out is not checked. */
 export interface Expect {
-  type: 'scoreboard' | 'teams' | 'categories' | 'hands';
+  type: 'scoreboard' | 'sheet' | 'teams' | 'categories' | 'hands';
   target?: number;
   direction?: 'high' | 'low';
   rounds?: number;
@@ -20,101 +20,48 @@ export interface Expect {
   counter?: { at: number; points: number };
 }
 
-/** A game asked about: its row's words, the rulebook it is drafted from and the part it is. */
+/** What a game's drafted setup card must hold. */
+export interface ExpectSetup {
+  counts: number[];
+  /** The first of the two pages a page break cuts a setup sentence across. */
+  cutAfter: number;
+}
+
+/** A game asked about: its name and players line, its rulebook and what its cards must come out as. */
 export interface CardsGame {
-  /** The game's id, and its part ('' for the game). */
-  id: string;
-  part: string;
   name: string;
   players: string;
-  /** The rulebook's key in `rulebook_text`. */
-  key: string;
+  book: string;
   expect: Expect;
+  /** Set for a game whose setup card is drafted too. */
+  setup?: ExpectSetup;
 }
 
 export const CARDS_GAMES: CardsGame[] = [
   {
-    id: 'uno',
-    part: '',
-    name: 'Uno',
-    players: '2–10',
-    key: 'uno',
-    expect: { type: 'scoreboard', target: 500, direction: 'high' },
-  },
-  {
-    id: 'love-letter',
-    part: '',
-    name: 'Love Letter',
-    players: '2–6',
-    key: 'love-letter',
+    name: 'Lantern Walk',
+    players: '2–4',
+    book: LANTERN_WALK,
     expect: {
       type: 'scoreboard',
       targetByCount: [
-        [2, 6],
-        [3, 5],
-        [4, 4],
-        [5, 3],
-        [6, 3],
+        [2, 40],
+        [3, 35],
+        [4, 30],
       ],
     },
+    setup: { counts: [2, 3, 4], cutAfter: 2 },
   },
+  { name: 'Mud Stomp', players: '2–6', book: MUD_STOMP, expect: { type: 'scoreboard', rounds: 7, direction: 'low' } },
   {
-    id: 'card-deck',
-    part: 'euchre',
-    name: 'Euchre',
+    name: 'Tide Tricks',
     players: '4',
-    key: 'card-deck.euchre',
-    expect: { type: 'hands', target: 10, direction: 'high' },
+    book: TIDE_TRICKS,
+    expect: { type: 'hands', target: 300, direction: 'high', counter: { at: 5, points: -50 } },
   },
-  {
-    id: 'card-deck',
-    part: 'spades',
-    name: 'Spades',
-    players: '4',
-    key: 'card-deck.spades',
-    expect: { type: 'hands', target: 500, direction: 'high', counter: { at: 10, points: -100 } },
-  },
-  {
-    id: 'card-deck',
-    part: 'hearts',
-    name: 'Hearts',
-    players: '3–6',
-    key: 'card-deck.hearts',
-    expect: { type: 'scoreboard', target: 100, direction: 'low' },
-  },
-  {
-    id: 'card-deck',
-    part: 'golf',
-    name: 'Golf',
-    players: '2–6',
-    key: 'card-deck.golf',
-    expect: { type: 'scoreboard', rounds: 9, direction: 'low' },
-  },
-  { id: 'taboo', part: '', name: 'Taboo', players: '4–10', key: 'taboo', expect: { type: 'teams', kinds: 2 } },
-  {
-    id: 'poetry-for-neanderthals',
-    part: '',
-    name: 'Poetry for Neanderthals',
-    players: '2+',
-    key: 'poetry-for-neanderthals',
-    expect: { type: 'teams', kinds: 2 },
-  },
-  {
-    id: 'caroling-charades',
-    part: '',
-    name: 'Caroling Charades',
-    players: '2–8',
-    key: 'caroling-charades',
-    expect: { type: 'teams' },
-  },
-  {
-    id: 'analyze-me',
-    part: '',
-    name: 'Analyze Me',
-    players: '3–10',
-    key: 'analyze-me',
-    expect: { type: 'categories', categories: 4 },
-  },
+  { name: 'Shout It Out', players: '4+', book: SHOUT_IT_OUT, expect: { type: 'teams', kinds: 2 } },
+  { name: 'Four Jars', players: '2–5', book: FOUR_JARS, expect: { type: 'sheet', categories: 4 } },
+  { name: 'Full Plate', players: '3–8', book: FULL_PLATE, expect: { type: 'categories', categories: 4 } },
 ];
 
 /** A drafted calculator as far as the checks read it (any type's fields, each optional). */
@@ -153,6 +100,28 @@ export function problemsOf(card: Drafted | null, expect: Expect): string[] {
   return problems;
 }
 
+/** A drafted setup card as far as the checks read it. */
+export interface DraftedSetup {
+  counts?: number[];
+  lines?: { counts?: number[] | null; starts?: boolean; sources?: { page: number; endPage?: number }[] }[];
+}
+
+/** What is wrong with a drafted setup card against what it must be; empty when it is right. */
+export function setupProblemsOf(card: DraftedSetup | null, expect: ExpectSetup): string[] {
+  if (card === null) return ['no setup card was drafted'];
+  const lines = card.lines ?? [];
+  const problems: string[] = [];
+  if (card.counts?.join() !== expect.counts.join())
+    problems.push(`the player counts are "${card.counts?.join(' ') ?? ''}", not "${expect.counts.join(' ')}"`);
+  if (!lines.some((l) => l.counts)) problems.push('no step is for some player counts only');
+  if (!lines.some((l) => l.starts)) problems.push('no step says who goes first');
+  const cut = (x: { page: number; endPage?: number }) =>
+    x.page === expect.cutAfter && x.endPage === expect.cutAfter + 1;
+  if (!lines.some((l) => l.sources?.some(cut)))
+    problems.push(`no step cites pages ${expect.cutAfter} and ${expect.cutAfter + 1} together`);
+  return problems;
+}
+
 /** One game's result: how long it took, what it drafted and what was wrong, or the error that stopped it. */
 export interface CardsResult {
   game: string;
@@ -173,5 +142,5 @@ export function formatScorecard(results: readonly CardsResult[]): string {
     return `${ok ? 'PASS' : 'FAIL'}  ${r.game.padEnd(28)} ${String(r.ms).padStart(6)} ms${note ? `  ${note}` : ''}`;
   });
   const right = results.filter((r) => r.error === null && r.problems.length === 0).length;
-  return [...lines, '', `${right} of ${results.length} games came out as their pad has them.`].join('\n');
+  return [...lines, '', `${right} of ${results.length} games came out as their rulebooks have them.`].join('\n');
 }
