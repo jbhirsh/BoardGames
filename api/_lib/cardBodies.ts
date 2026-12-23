@@ -10,6 +10,8 @@ export type DraftKind = (typeof DRAFT_KINDS)[number];
 export interface Source {
   book: number;
   page: number;
+  /** Set only for a quote cut by a page break: the page after `page`, where it ends. */
+  endPage?: number;
   quote: string;
 }
 

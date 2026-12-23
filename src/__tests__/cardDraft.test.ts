@@ -905,6 +905,86 @@ describe('citedIn', () => {
   });
 });
 
+describe('a source that crosses a page break', () => {
+  const books = [
+    pagesOf(
+      [
+        '[Page 9]',
+        'Draw two cards. When the deck of',
+        'action cards runs',
+        'PAGE FOOTER',
+        '[Page 10]',
+        'out, shuffle the discard pile into a new deck. Then draw.',
+      ].join('\n'),
+    ),
+  ];
+  const over = (quote: string, page = 9) => ({ book: 1, page, endPage: page + 1, quote });
+  const whole = 'When the deck of action cards runs out, shuffle the discard pile into a new deck.';
+
+  it('stands when its words run over the break, a footer between them or not', () => {
+    expect(sourceProblem(books, over(whole))).toBeNull();
+    expect(sourceProblem(books, over('runs PAGE FOOTER out'))).toBeNull();
+  });
+
+  it('fails when its words are all on one side of the break', () => {
+    for (const quote of ['Draw two cards.', 'shuffle the discard pile into a new deck.', 'Then draw.']) {
+      expect(sourceProblem(books, over(quote))).toBe('its quote is not across pages 9 and 10 of rulebook 1');
+    }
+  });
+
+  it('fails when a page is missing', () => {
+    expect(sourceProblem(books, over(whole, 8))).toBe('rulebook 1 has no page 8');
+    expect(sourceProblem(books, over(whole, 10))).toBe('rulebook 1 has no page 11');
+  });
+
+  it('keeps its second page when it stands', () => {
+    expect(checkSources(books, [over(whole)])).toEqual({ sources: [over(whole)], problem: null });
+  });
+
+  it('counts its sentences on both pages against a repeat, and as cited on both', () => {
+    const found = repeatedCitations({
+      setup: { lines: [{ text: 'A', sources: [{ book: 1, page: 9, first: 2, endPage: 10, last: 1 }] }] },
+      scoring: {
+        rules: [
+          { text: 'B', sources: [{ book: 1, page: 10, first: 1, last: 1 }] },
+          { text: 'C', sources: [{ book: 1, page: 9, first: 2, last: 2 }] },
+          { text: 'D', sources: [{ book: 1, page: 10, first: 2, last: 2 }] },
+        ],
+      },
+    });
+    expect(found.get('scoring')).toContain('- "B"');
+    expect(found.get('scoring')).toContain('- "C"');
+    expect(found.get('scoring')).not.toContain('- "D"');
+  });
+});
+
+describe('a source that crosses a page break, read both ways', () => {
+  const books = [
+    pagesOf('[Page 1]\nShuffle the dis-\ncard pile, then ev-\n[Page 2]\nery player draws from the sup-\nply twice.'),
+  ];
+
+  it('closes up words hyphenated inside either page and at the break', () => {
+    const quote = 'Shuffle the discard pile, then every player draws from the supply twice.';
+    expect(sourceProblem(books, { book: 1, page: 1, endPage: 2, quote })).toBeNull();
+  });
+
+  it('trims its quote, and a one-page source gains no second page', () => {
+    const quote = 'Shuffle the discard pile, then';
+    expect(checkSources(books, [{ book: 1, page: 1, quote: ` ${quote} ` }]).sources).toStrictEqual([
+      { book: 1, page: 1, quote },
+    ]);
+  });
+
+  it('keeps the words it was given where the answer names no first or last sentence', () => {
+    const quote = 'Each player takes a board and 5 tiles.';
+    for (const range of [{ first: 1 }, { last: 1 }]) {
+      const line = { ...SETUP.lines[0]!, sources: [{ ...at(1, quote), ...range }] };
+      const drafted = verify({ setup: { ...SETUP, lines: [line] } }, ['setup']);
+      expect(drafted.cards.setup?.lines[0]?.sources).toStrictEqual([{ book: 1, page: 1, quote }]);
+    }
+  });
+});
+
 describe('repeatedCitations', () => {
   const src = (first: number, last = first, page = 1) => [{ book: 1, page, first, last }];
   const line = (text: string, sources: ReturnType<typeof src>) => ({ text, sources });
