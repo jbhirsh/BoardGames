@@ -29,6 +29,23 @@ async function holdTimerClock(page: Page): Promise<void> {
   }, Date.parse('2026-12-21T20:00:00Z'));
 }
 
+/** What a phone that has been used keeps: the names it remembers (#626, src/client/playerNames.ts's key). */
+const saved = { 'gameroom:player-names': JSON.stringify(['Priya', 'Leo', 'Maya', 'Ben', 'Maximiliana Okonkwo-Reed']) };
+
+/**
+ * Starts every load from a blank device. The crawl loads hundreds of states in one page, so what an
+ * earlier one left in storage changed a later one: a timer's turn started minutes before opened on
+ * "Time's up", whose flash blocks the page, so its shot failed on that run and not the next. The
+ * `saved` keys stay (the crawl puts them in and takes them out itself), and so does the visitor
+ * id the `api` fixture seeds.
+ */
+async function blankStorage(page: Page): Promise<void> {
+  await page.addInitScript((kept) => {
+    for (const key of Object.keys(localStorage)) if (!kept.includes(key)) localStorage.removeItem(key);
+    sessionStorage.clear();
+  }, [...Object.keys(saved), 'wishlist:anonId']);
+}
+
 /**
  * What the coverage check's generated shots (coverage.spec.ts) need from this
  * app: its own test (which stubs the API), the themes it shoots, its own
@@ -40,10 +57,12 @@ export const adapter: Adapter<Page> & { test: typeof test } = {
   test,
   themes: ['dark', 'light'],
   prepare: async (page, theme) => {
+    // First, so what `prepare` puts in storage is put back after it.
+    await blankStorage(page);
     await prepare(page, theme as Parameters<typeof prepare>[1]);
     await holdTimerClock(page);
   },
   ready,
   shoot: async (page, name) => shoot(page, name),
-  saved: { 'gameroom:player-names': JSON.stringify(['Priya', 'Leo', 'Maya', 'Ben', 'Maximiliana Okonkwo-Reed']) },
+  saved,
 };
