@@ -910,9 +910,9 @@ describe('the Who goes first page', () => {
           </Routes>
         </MemoryRouter>,
       );
-      const picker = container.querySelector('.grid.items-center.gap-2')!.className;
+      const buttons = container.querySelector('.flex-wrap.items-center.gap-2')!.children.length;
       unmount();
-      return picker.includes('grid-cols-3') ? 3 : 2;
+      return buttons;
     };
     expect(columns('/first/card-deck?game=euchre')).toBe(3);
     expect(columns('/first/card-deck?game=hearts')).toBe(2);
