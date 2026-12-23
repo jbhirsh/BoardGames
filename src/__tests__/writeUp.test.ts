@@ -78,6 +78,7 @@ describe('the house style', () => {
   });
 
   it('reaches the model in its instruction, beside the rules it must keep', () => {
+    expect(WRITE_UP_SYSTEM).toContain('Use American spelling');
     expect(WRITE_UP_SYSTEM).toContain('Example, Bananagrams:');
     expect(WRITE_UP_SYSTEM).toContain('not a restatement of the rules');
     expect(WRITE_UP_SYSTEM).toContain('Use only what the sources given say');
