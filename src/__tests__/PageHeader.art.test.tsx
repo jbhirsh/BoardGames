@@ -101,6 +101,20 @@ describe('a game header’s box art', () => {
     expect(col()).toBe('128px');
   });
 
+  it('takes the larger phone square when two sizes each fit their own rows, however it got there', () => {
+    stub();
+    // Beside 128px the text wraps to rows taller than it; beside anything narrower they are 120px.
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      if (this.classList.contains('rules-title-info')) return infoHeight;
+      return this.closest('header')!.style.getPropertyValue('--art-col') === '128px' ? 138 : 120;
+    });
+    renderRouted(<PageHeader title="President" desc="d" art={CATAN} pills={<span>4–8</span>} />);
+    const col = () => document.querySelector('header')!.style.getPropertyValue('--art-col');
+    expect(col()).toBe('128px');
+    act(() => observers[1]!.cb());
+    expect(col()).toBe('128px');
+  });
+
   it('is left to its own size on a header that is not a game’s', () => {
     stub();
     infoHeight = 161;
