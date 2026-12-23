@@ -115,11 +115,23 @@ export default function PageHeader({
   }, [gameHeader]);
   // On a phone the art is a square the height of the title, line and facts beside it (88px at least, 128px at most): its box stretches to those rows, and its width follows.
   const artRef = useRef<HTMLDivElement>(null);
-  const [artCol, setArtCol] = useState(88);
   useLayoutEffect(() => {
     const box = artRef.current;
     if (!gameHeader || !box) return;
-    const fit = () => setArtCol(Math.min(128, Math.max(88, Math.round(box.offsetHeight))));
+    // The text beside the art wraps to the width the art leaves it, so two sizes can each fit
+    // their own rows (the President's description: 3 lines beside 120px, 4 beside 128px), and
+    // which one a page got depended on when it was measured. Always trying 128px first and
+    // stepping down gives the largest, every time.
+    const header = box.closest('header')!;
+    const fit = () => {
+      let col = 128;
+      for (;;) {
+        header.style.setProperty('--art-col', `${col}px`);
+        const rows = Math.max(88, Math.round(box.offsetHeight));
+        if (rows >= col) break;
+        col = rows;
+      }
+    };
     fit();
     // The column's width changes the rows' height, which this watches: the next frame again, as above.
     let frame = 0;
@@ -137,7 +149,6 @@ export default function PageHeader({
     // Loading, it all pulses in grey, the header restyling its parts so they
     // are the very ones the page draws.
     <header
-      style={gameHeader ? ({ '--art-col': `${artCol}px` } as CSSProperties) : undefined}
       className={`${tight ? pageHeaderTightClass : pageHeaderClass} ${loading ? '[&_.rules-box-art]:bg-bg3 [&_.rules-title-row]:animate-fallback-pulse' : ''}`}
       aria-busy={loading || undefined}
       data-testid="page-header"
