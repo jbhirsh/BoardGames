@@ -27,7 +27,16 @@ import { FactPills, KeywordsLine } from './HeaderFacts';
 import DifficultyMeta from './DifficultyMeta';
 import { difficultyOf } from '../utils/difficulty';
 import { countMatters } from '../data/setupLines';
-import { cardsOf, howtoLinesOf, isNote, ruleLinesOf, setupCardOf, withExtension } from '../data/gameCards';
+import {
+  cardsOf,
+  howtoLinesOf,
+  isNote,
+  ruleCountsOf,
+  ruleLinesOf,
+  seatsOfGame,
+  setupCardOf,
+  withExtension,
+} from '../data/gameCards';
 import CalculatorNote from './CalculatorNote';
 import { findGame, scoreLink } from '../utils/subPages';
 import {
@@ -344,8 +353,8 @@ function RulesPageFor() {
     wasOpen.current = popupOpen;
     if (closed) focusTarget(document, 'setup');
   }, [popupOpen]);
-  // What the How to play card picked itself (#426): a count the Setup card can't show (it has none, or ignores the count) and the level where the Setup card has none. A count is kept only while the Setup card's own count is the one it was picked against.
-  const [howtoOwn, setHowtoOwn] = useState<{ n: number; against: number | null } | null>(null);
+  // What was picked beside the Setup card, on How to play or Game end (#426): a count the Setup card can't show (it has none, or ignores the count), and How to play's level where the Setup card has none. A count is kept only while the Setup card's own count is the one it was picked against, on the rulebook tab it was picked on.
+  const [howtoOwn, setHowtoOwn] = useState<{ n: number; against: number | null; part?: string } | null>(null);
   const [howtoExperienced, setHowtoExperienced] = useState(false);
   // The rulebook that couldn't be shown, and whether that was for want of a
   // network (outOfReach): undefined until that is known. Forgotten when the
@@ -580,14 +589,28 @@ function RulesPageFor() {
         (x, y) => x - y,
       )
     : null;
-  // The scoring rules are for the count picked on the Rule Helper's cards, where one can be picked; else every rule.
-  const rulesPlayers = howtoOwn ? howtoPlayers : setup && countMatters(setup.card) ? setup.players : null;
-  const rulesHere = stored?.scoring ? ruleLinesOf(stored.scoring, rulesPlayers, booksOf(partCards?.scoring)) : [];
-  const toggleChat = () => setChatOpen(!chatOpen);
+  // Once the Setup card's count or the rulebook tab changes, a count picked beside it is forgotten, so it never comes back.
+  if (howtoOwn && (howtoOwn.against !== (setup?.players ?? null) || howtoOwn.part !== part)) setHowtoOwn(null);
+  const choosePlayers = (n: number) => {
+    // A game inside a deck has its one count, the table's.
+    if (deckGame) return setDeckCount(n);
+    if (setup?.card.counts.includes(n)) setup.choose(n);
+    setHowtoOwn({ n, against: setup?.players ?? null, part });
+  };
   // The header's facts are the game's, or those of the game inside it the page is turned to.
   const sub = game.subgames?.find((s) => s.slug === part);
   const facts = sub ?? game;
-  const gameEnd = rulesHere.length > 0 || calculatorNote !== undefined || scorePath !== null;
+  // Game end reads the rules for the one count picked on any of the Rule Helper's tabs, and asks for it where the rules differ by count.
+  // A game inside a deck is played only at its own seats.
+  const ruleCounts = stored?.scoring
+    ? ruleCountsOf(stored.scoring, setup?.card.counts ?? seatsOfGame(sub ?? game), deckGame)
+    : null;
+  // A setup card whose lines are the same at every count stands at its first one, which nobody picked.
+  const cardPlayers = howtoOwn ? howtoPlayers : setup && countMatters(setup.card) ? setup.players : null;
+  const rulesPlayers = deckGame ? gameCount : cardPlayers;
+  const rulesHere = stored?.scoring ? ruleLinesOf(stored.scoring, rulesPlayers, booksOf(partCards?.scoring)) : [];
+  const toggleChat = () => setChatOpen(!chatOpen);
+  const gameEnd = (stored?.scoring?.rules.length ?? 0) > 0 || calculatorNote !== undefined || scorePath !== null;
   const hasHelper = Boolean(howtoJson || setupHere || gameEnd);
   const helperOpen = helperChoice ?? firstSetupOpen;
   const hasTab: Record<HelperTab, boolean> = { howto: Boolean(howtoJson), setup: Boolean(setupHere), end: gameEnd };
@@ -723,10 +746,7 @@ function RulesPageFor() {
                   lines={howtoLinesOf(howtoJson, howtoPlayers, howtoExperiencedNow, game && cardBooks(game))}
                   counts={howtoCounts}
                   players={howtoPlayers}
-                  onPlayers={(n) => {
-                    if (setup?.card.counts.includes(n)) setup.choose(n);
-                    setHowtoOwn({ n, against: setup?.players ?? null });
-                  }}
+                  onPlayers={choosePlayers}
                   tutorial={tutorial ? ytURL(tutorial) : undefined}
                   levels={
                     howtoHasLevels
@@ -803,6 +823,11 @@ function RulesPageFor() {
               end: gameEnd && (
                 <GameEnd
                   lines={rulesHere}
+                  picker={
+                    ruleCounts?.differ
+                      ? { counts: ruleCounts.counts, players: rulesPlayers, onChoose: choosePlayers }
+                      : undefined
+                  }
                   score={scorePath ? { to: scorePath, state: cameFromPage(pathname) } : undefined}
                   intro={calculatorNote?.type === 'none' ? 'No points are kept. You win or lose together.' : undefined}
                   extra={

@@ -781,6 +781,28 @@ export function howtoLinesOf(
     });
 }
 
+/** Every count a game seats, for one with no setup card to say; none for a range too wide to be a row of chips. */
+export function seatsOfGame({ min, max }: { min: number; max: number }): number[] {
+  return max - min < 10 ? Array.from({ length: max - min + 1 }, (_, i) => min + i) : [];
+}
+
+/**
+ * The counts a card's Scoring Rules can be picked for: the setup card's and the rules' own. `differ` says
+ * whether any two of them read different rules, which is when a picker is worth showing.
+ * `seats` leaves out the counts outside it, for a game that takes no other (one inside a deck).
+ */
+export function ruleCountsOf(
+  json: ScoringJson,
+  setupCounts: readonly number[] = [],
+  seats?: { min: number; max: number },
+): { counts: number[]; differ: boolean } {
+  const counts = [...new Set([...setupCounts, ...json.rules.flatMap((r) => r.counts ?? [])])]
+    .filter((n) => !seats || (n >= seats.min && n <= seats.max))
+    .sort((x, y) => x - y);
+  const at = (n: number) => json.rules.map((r) => r.counts === null || r.counts.includes(n)).join();
+  return { counts, differ: counts.some((n) => at(n) !== at(counts[0]!)) };
+}
+
 /**
  * The Scoring Rules lines the page reads for `players`, from a stored card. A
  * rule for some counts shows only at one of them, its changing numbers blue;
