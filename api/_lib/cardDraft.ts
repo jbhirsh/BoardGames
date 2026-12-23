@@ -72,8 +72,8 @@ const CARD_MODEL = 'claude-sonnet-5-6';
 /**
  * How long the whole Generate may spend asking Claude: one deadline shared by every request, retry included, so a
  * slow request can use the time the fast ones left. The 270 s `GAME_CARDS` gives `generateGameCards`
- * (api/_resolvers/index.ts), inside the function's 300 s, less the 30 s the quote check takes. A request that
- * starts with no time left fails at once: a review then leaves its first draft as it is.
+ * (api/_resolvers/index.ts), inside the function's 300 s, less the 30 s the quote check takes and 10 s for the
+ * database. A request that starts with no time left fails at once: a review then leaves its first draft as it is.
  */
 const CARD_TIMEOUT_MS = 230_000;
 // Room for Sonnet's thinking (it counts toward the limit) and the part as JSON.
