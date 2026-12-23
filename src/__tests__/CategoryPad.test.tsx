@@ -65,6 +65,13 @@ describe('a saved Analyze Me game', () => {
 });
 
 describe('the Analyze Me setup', () => {
+  it('shows the Scoring Rules once, under Start', () => {
+    mount();
+    const rules = screen.getByRole('region', { name: 'Scoring rules' });
+    const start = screen.getByRole('button', { name: 'Start' });
+    expect(start.compareDocumentPosition(rules) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('takes players away from the end, keeping the first ones and their names', () => {
     mount();
     fireEvent.change(screen.getByLabelText('Player 1 name'), { target: { value: 'Ana' } });

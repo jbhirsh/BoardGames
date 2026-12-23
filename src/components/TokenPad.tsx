@@ -10,7 +10,6 @@ import WinBanner from './WinBanner';
 import { useJustWon } from '../hooks/useWin';
 import { useNewPlay } from '../hooks/useSaveToLog';
 import PlayersSetup from './PlayersSetup';
-import { renameSeat } from '../utils/renameSeat';
 import { finishedNewGameClass, panelClass, quietButtonClass } from './scorePadClasses';
 
 /** The game in progress: each player's name and favor tokens, and whether the players are saved. */
@@ -126,7 +125,7 @@ export default function TokenPad({ game }: { game: TokenGameId }) {
         {dialog}
         <PlayersSetup
           names={names}
-          onRename={(i, name) => setNames(renameSeat(i, name))}
+          setNames={setNames}
           seats={{ min: rules.minPlayers, max: rules.maxPlayers }}
           onAdd={addPlayer}
           onRemove={removeAt}

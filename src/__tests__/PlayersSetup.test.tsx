@@ -112,4 +112,20 @@ describe('PlayersSetup', () => {
     expect(screen.queryByRole('button', { name: 'Add player' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
   });
+
+  it('renames that seat through setNames when there is no onRename', () => {
+    const setNames = vi.fn<(update: (names: string[]) => string[]) => void>();
+    show({ onRename: undefined, setNames });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Player 2 name' }), { target: { value: 'Bob' } });
+    expect(setNames).toHaveBeenCalledTimes(1);
+    expect(setNames.mock.calls[0]![0](['Ann', 'Bo'])).toEqual(['Ann', 'Bob']);
+  });
+
+  it('leaves setNames alone when onRename is given', () => {
+    const setNames = vi.fn();
+    const props = show({ setNames });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Player 2 name' }), { target: { value: 'Bob' } });
+    expect(props.onRename).toHaveBeenCalledWith(1, 'Bob');
+    expect(setNames).not.toHaveBeenCalled();
+  });
 });

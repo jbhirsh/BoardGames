@@ -11,7 +11,6 @@ import WinBanner from './WinBanner';
 import { useJustWon } from '../hooks/useWin';
 import { useNewPlay } from '../hooks/useSaveToLog';
 import PlayersSetup from './PlayersSetup';
-import { renameSeat } from '../utils/renameSeat';
 import { finishedNewGameClass, panelClass, quietButtonClass } from './scorePadClasses';
 import { choiceChipClass } from './sharedClasses';
 import { TEAM_TEXT } from './timerClasses';
@@ -131,7 +130,7 @@ export default function CategoryPad({
         {dialog}
         <PlayersSetup
           names={names}
-          onRename={(i, name) => setNames(renameSeat(i, name))}
+          setNames={setNames}
           seats={{ min: rules.minPlayers, max: rules.maxPlayers }}
           onAdd={addPlayer}
           onRemove={removeAt}
