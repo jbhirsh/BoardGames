@@ -181,6 +181,11 @@ export default function KeywordRow({
             aria-label={`${hidden.length} more: ${hidden.map((k) => KW[k]).join(', ')}`}
             aria-expanded={open}
             className={morePill}
+            data-lint-ok={
+              tiny
+                ? 'tap-area: Jess 2026-12-22 accepted keeping the small +1 on list rows, as a 44px one would make every row taller'
+                : undefined
+            }
             onClick={(e) => {
               e.stopPropagation();
               setOpen((o) => !o);
