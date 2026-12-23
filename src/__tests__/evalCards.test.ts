@@ -1,28 +1,23 @@
 // @vitest-environment node
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   allRight,
   CARDS_GAMES,
   formatScorecard,
   problemsOf,
+  setupProblemsOf,
   type CardsResult,
   type Expect,
 } from '../../eval/cards/grading';
+import { sentencePages } from '../../api/_lib/cardSentences';
 import { main } from '../../eval/cards/run';
+import type Anthropic from '@anthropic-ai/sdk';
 
 const draftedBy = vi.hoisted(() => ({ fn: vi.fn<(name: string) => Promise<unknown>>() }));
-const closed = vi.hoisted(() => vi.fn<() => void>());
 vi.mock('../../api/_lib/cardDraft.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../api/_lib/cardDraft.ts')>()),
   cardsFrom: (_ask: unknown, source: { name: string }) => draftedBy.fn(source.name),
 }));
-vi.mock('../../eval/rulesDb.ts', () => ({
-  openRulesText: async () => ({
-    reader: { texts: async (keys: string[]) => new Map(keys.map((k) => [k, `[Page 1]\n${k} rules.`])) },
-    close: closed,
-  }),
-}));
-
 // The cards eval (eval/cards/): what each game must come out as and how a drafted calculator is held to it.
 
 const result = (over: Partial<CardsResult> = {}): CardsResult => ({
@@ -34,14 +29,41 @@ const result = (over: Partial<CardsResult> = {}): CardsResult => ({
 });
 
 describe('the games', () => {
-  it('are ten, each from a rulebook of its own, the sub-games with their part', () => {
-    expect(CARDS_GAMES).toHaveLength(10);
-    expect(new Set(CARDS_GAMES.map((g) => g.key)).size).toBe(10);
-    expect(CARDS_GAMES.filter((g) => g.part !== '').map((g) => g.key)).toEqual([
-      'card-deck.euchre',
-      'card-deck.spades',
-      'card-deck.hearts',
-      'card-deck.golf',
+  it('are six, one for each calculator type and a second scoreboard, one with its setup card', () => {
+    expect(CARDS_GAMES).toHaveLength(6);
+    expect(new Set(CARDS_GAMES.map((g) => g.expect.type))).toEqual(
+      new Set(['scoreboard', 'hands', 'teams', 'sheet', 'categories']),
+    );
+    expect(CARDS_GAMES.filter((g) => g.setup).map((g) => g.name)).toEqual(['Lantern Walk']);
+  });
+  it('cut the setup sentence across the pages its game names, the running header and page numbers aside', () => {
+    const game = CARDS_GAMES.find((g) => g.setup)!;
+    const pages = sentencePages(game.book);
+    const after = game.setup!.cutAfter;
+    expect(pages.get(after)?.at(-1)).toBe('Then each player takes one brass key and places it beside');
+    expect(pages.get(after + 1)?.[0]).toBe('their own gate, where it stays until the first street is finished.');
+  });
+});
+
+describe('setupProblemsOf', () => {
+  const want = { counts: [2, 3], cutAfter: 2 };
+  it('finds nothing wrong with a card that has a count step, a first player and the cut sentence', () => {
+    const lines = [{ counts: [2] }, { starts: true }, { sources: [{ page: 2, endPage: 3 }] }];
+    expect(setupProblemsOf({ counts: [2, 3], lines }, want)).toEqual([]);
+  });
+  it('says each thing a card lacks', () => {
+    expect(setupProblemsOf(null, want)).toEqual(['no setup card was drafted']);
+    expect(setupProblemsOf({}, want)).toEqual([
+      'the player counts are "", not "2 3"',
+      'no step is for some player counts only',
+      'no step says who goes first',
+      'no step cites pages 2 and 3 together',
+    ]);
+    const lines = [{ counts: null, starts: true, sources: [{ page: 2 }, { page: 1, endPage: 2 }] }];
+    expect(setupProblemsOf({ counts: [2], lines }, want)).toEqual([
+      'the player counts are "2", not "2 3"',
+      'no step is for some player counts only',
+      'no step cites pages 2 and 3 together',
     ]);
   });
 });
@@ -119,11 +141,16 @@ describe('the scorecard', () => {
     expect(card).toContain('FAIL  euchre');
     expect(card).toContain('x');
     expect(card).toContain('boom');
-    expect(card).toContain('1 of 3 games came out as their pad has them.');
+    expect(card).toContain('1 of 3 games came out as their rulebooks have them.');
   });
 });
 
 describe('main', () => {
+  // No API sign-in, whatever this machine has: a run is on the plan alone.
+  beforeEach(() => {
+    vi.stubEnv('ANTHROPIC_API_KEY', '');
+    vi.stubEnv('ANTHROPIC_FEDERATION_RULE_ID', '');
+  });
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
@@ -133,11 +160,15 @@ describe('main', () => {
     expect(await main(['--all'])).toBe(1);
     expect(err).toHaveBeenCalledWith('npm run eval:cards takes no arguments (got --all)');
   });
-  it('says so when no key is set', async () => {
-    vi.stubEnv('ANTHROPIC_API_KEY', '');
+  it('signs in to the API before drafting, and stops when that fails', async () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', 'k');
     const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    expect(await main([])).toBe(1);
-    expect(err.mock.calls[0]?.[0]).toContain('ANTHROPIC_API_KEY');
+    const retrieve = vi.fn(async () => {
+      throw new Error('token expired');
+    });
+    const api = { models: { retrieve } } as unknown as Anthropic;
+    expect(await main([], undefined, () => api)).toBe(1);
+    expect(err).toHaveBeenCalledWith('Could not sign in to Claude (api key): token expired');
   });
   describe('with the games drafted', () => {
     /** A calculator that is just what the pad says, for the game of that name. */
@@ -146,6 +177,10 @@ describe('main', () => {
       const e = game.expect;
       return {
         cards: {
+          setup: {
+            counts: game.setup?.counts,
+            lines: [{ counts: [2], starts: true, sources: [{ page: 2, endPage: 3 }] }],
+          },
           scoring: { rules: [{ outcome: 'win' }] },
           calculator: {
             type: e.type,
@@ -161,24 +196,21 @@ describe('main', () => {
       };
     };
     const quiet = () => {
-      vi.stubEnv('ANTHROPIC_API_KEY', 'test-key');
       const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
-      closed.mockClear();
       return log;
     };
-    it('passes when every game comes out as its pad, and lets the rulebooks go', async () => {
+    it('passes when every game comes out as its rulebook has it', async () => {
       const log = quiet();
       draftedBy.fn.mockImplementation(async (name) => right(name));
       expect(await main([])).toBe(0);
-      expect(closed).toHaveBeenCalledTimes(1);
-      expect(log.mock.calls.map((c) => String(c[0])).join('\n')).toContain('10 of 10 games came out');
+      expect(log.mock.calls.map((c) => String(c[0])).join('\n')).toContain('6 of 6 games came out');
     });
     it('fails for a game with no rule that ends the game, one that errors, and one that is wrong', async () => {
       const log = quiet();
       draftedBy.fn.mockImplementation(async (name) => {
-        if (name === 'Uno') return { cards: { ...right(name).cards, scoring: { rules: [{ outcome: null }] } } };
-        if (name === 'Taboo') throw new Error('boom');
-        if (name === 'Golf') return { cards: {} };
+        if (name === 'Mud Stomp') return { cards: { ...right(name).cards, scoring: { rules: [{ outcome: null }] } } };
+        if (name === 'Four Jars') throw new Error('boom');
+        if (name === 'Lantern Walk') return { cards: {} };
         return right(name);
       });
       expect(await main([])).toBe(1);
@@ -186,8 +218,8 @@ describe('main', () => {
       expect(out).toContain('its scoring rules have no rule that ends the game');
       expect(out).toContain('boom');
       expect(out).toContain('no calculator was drafted');
-      expect(out).toContain('7 of 10 games came out');
-      expect(closed).toHaveBeenCalledTimes(1);
+      expect(out).toContain('no setup card was drafted');
+      expect(out).toContain('3 of 6 games came out');
     });
   });
 });
