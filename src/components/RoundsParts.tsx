@@ -3,7 +3,6 @@ import { showScore } from '../utils/scoreInput';
 import {
   finishedNewGameClass,
   formClass,
-  hintClass,
   nextClass,
   panelClass,
   quietButtonClass,
@@ -43,24 +42,22 @@ export function RoundForm({
   );
 }
 
-/** Delete and Cancel while a round is being fixed, then Add or Save, and what is missing under them. */
+/** Delete and Cancel while a round is being fixed, then Add or Save. */
 export function RoundActions({
   editing,
   onDelete,
   onCancel,
   onSave,
   addLabel,
-  missing,
-  formId,
+  incomplete,
 }: {
   editing: boolean;
   onDelete: () => void;
   onCancel: () => void;
   onSave: () => void;
   addLabel: string;
-  /** What is left to enter, when the round can't be saved yet. */
-  missing: string | false;
-  formId: string;
+  /** Something is still to be entered, so the round can't be saved yet. */
+  incomplete: boolean;
 }) {
   return (
     <>
@@ -79,17 +76,11 @@ export function RoundActions({
           type="button"
           className={`${nextClass} min-h-12 flex-[1_1_100%] disabled:cursor-default disabled:opacity-50 min-[600px]:flex-none`}
           onClick={onSave}
-          disabled={missing !== false}
-          aria-describedby={missing ? `${formId}-missing` : undefined}
+          disabled={incomplete}
         >
           {editing ? 'Save' : addLabel}
         </button>
       </div>
-      {missing && (
-        <p className={`${hintClass} text-right`} id={`${formId}-missing`}>
-          {missing}
-        </p>
-      )}
     </>
   );
 }

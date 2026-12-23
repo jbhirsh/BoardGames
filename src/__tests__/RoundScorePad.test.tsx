@@ -61,24 +61,9 @@ describe('RoundScorePad: opening a round to fix loads it back into the form', ()
     expect(box('Cy').value).toBe('10');
   });
 
-  it("Uno and Rummy each say how their cards count, and Rummy's isn't Uno's", () => {
-    const { unmount } = mountPad(<RoundScorePad game="uno" />);
-    press('Player 1', group('Who went out?'));
-    expect(screen.getByText(/^Points left in each hand:/).textContent).toBe(
-      'Points left in each hand: number cards their face value, Draw Two, Reverse and Skip 20, Wilds 50.',
-    );
-    unmount();
-    mountPad(<RoundScorePad game="rummy" />);
-    press('Player 1', group('Who went out?'));
-    expect(screen.getByText(/^Points left in each hand:/).textContent).toBe(
-      'Points left in each hand: face cards 10, aces 1, the rest their face value.',
-    );
-  });
-
   it('Uno: nothing to enter until someone has gone out, and the pad is not the other games', () => {
     mountPad(<RoundScorePad game="uno" />);
     expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
-    expect(screen.queryByText(/^Points left in each hand/)).not.toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Did anyone shoot the moon?' })).not.toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Who chose trump?' })).not.toBeInTheDocument();
   });
@@ -162,10 +147,8 @@ describe('RoundScorePad: what a round is saved as', () => {
     mountPad(<RoundScorePad game="golf" />);
     type('Player 1', '4');
     expect(screen.getByRole('button', { name: 'Add hole 1' })).toBeDisabled();
-    expect(screen.getByText("Enter every player's score, 0 included.")).toBeInTheDocument();
     type('Player 2', '0');
     expect(screen.getByRole('button', { name: 'Add hole 1' })).toBeEnabled();
-    expect(screen.queryByText("Enter every player's score, 0 included.")).not.toBeInTheDocument();
   });
 
   it('a first round says it was added, a later one its own number, a fixed one that it was saved', () => {
@@ -518,24 +501,13 @@ describe('RoundScorePad: the form of each game', () => {
 });
 
 describe('RoundScorePad: what is said while a Hearts hand is typed in', () => {
-  it('shows nothing for the round until it can be scored', () => {
+  it('counts the hand so far once a box has points in it', () => {
     mountPad(<RoundScorePad game="hearts" />);
-    expect(screen.queryByText(/ · /)).not.toBeInTheDocument();
-    expect(screen.queryByText('Enter the points each player took.')).not.toBeInTheDocument();
     expect(screen.queryByText(/so far/)).not.toBeInTheDocument();
     type('Player 1', '0');
     expect(screen.queryByText(/so far/)).not.toBeInTheDocument();
     type('Player 1', '10');
     expect(screen.getByText("10 of the hand's 26 points so far.")).toBeInTheDocument();
-    expect(screen.queryByText(/ · /)).toBeInTheDocument();
-  });
-
-  it('shows the score a round will make once it is complete', () => {
-    mountPad(<RoundScorePad game="uno" />);
-    expect(screen.queryByText(/ · /)).not.toBeInTheDocument();
-    press('Player 1', group('Who went out?'));
-    type('Player 2', '12');
-    expect(screen.getByText('Player 1 +12 · Player 2 0')).toBeInTheDocument();
   });
 
   it('is progress, not a warning, until the hand is 26 or the last box is in', () => {
@@ -581,17 +553,14 @@ const warnings = () => document.querySelectorAll('.notice-warning');
 const standing = (i: number) => within(standings()).getAllByRole('listitem')[i];
 
 describe('RoundScorePad: Spades', () => {
-  it('waits for every bid and every trick count, and says so until they are in', () => {
+  it('waits for every bid and every trick count', () => {
     mountPad(<RoundScorePad game="spades" />);
     const add = () => screen.getByRole('button', { name: 'Add hand 1' });
-    const missing = "Enter every bid (0 for nil) and every player's tricks.";
     expect(add()).toBeDisabled();
-    expect(screen.getByText(missing)).toBeInTheDocument();
     type('Player 1 bid', '3');
     expect(add()).toBeDisabled();
     fillSpades([3, 2, 4, 1], [4, 3, 3, 3]);
     expect(add()).toBeEnabled();
-    expect(screen.queryByText(missing)).not.toBeInTheDocument();
     // Any one box left empty holds the round back, a bid or a trick count.
     fireEvent.change(box('Player 4 tricks'), { target: { value: '' } });
     expect(add()).toBeDisabled();
@@ -603,7 +572,6 @@ describe('RoundScorePad: Spades', () => {
   it('scores the partnerships, seats 1 and 3 against 2 and 4, and keeps what it entered', () => {
     mountPad(<RoundScorePad game="spades" />);
     fillSpades([3, 2, 4, 1], [4, 3, 3, 3]);
-    expect(screen.getByText('Player 1 & Player 3 +70 · Player 2 & Player 4 +33')).toBeInTheDocument();
     expect(warnings()).toHaveLength(0);
     press('Add hand 1');
     expect(saved('spades').rounds).toEqual([{ game: 'spades', bids: [3, 2, 4, 1], tricks: [4, 3, 3, 3] }]);
@@ -650,13 +618,11 @@ describe('RoundScorePad: Euchre', () => {
     mountPad(<RoundScorePad game="euchre" />);
     const add = () => screen.getByRole('button', { name: 'Add hand 1' });
     expect(add()).toBeDisabled();
-    expect(screen.getByText('Choose who chose trump.')).toBeInTheDocument();
     const trump = group('Who chose trump?');
     press('Team 2', trump);
     expect(pressed('Team 2', trump)).toBe('true');
     expect(pressed('Team 1', trump)).toBe('false');
     expect(add()).toBeDisabled();
-    expect(screen.getByText('Choose how many tricks they took.')).toBeInTheDocument();
     const tricks = group('Tricks they took');
     expect(
       within(tricks)
@@ -666,12 +632,10 @@ describe('RoundScorePad: Euchre', () => {
     press('5', tricks);
     expect(pressed('5', tricks)).toBe('true');
     expect(add()).toBeEnabled();
-    expect(screen.getByText('Team 1 0 · Team 2 +2')).toBeInTheDocument();
     const alone = screen.getByRole('checkbox', { name: 'One of them went alone' });
     expect(alone).not.toBeChecked();
     fireEvent.click(alone);
     expect(alone).toBeChecked();
-    expect(screen.getByText('Team 1 0 · Team 2 +4')).toBeInTheDocument();
     press('Add hand 1');
     expect(saved('euchre').rounds).toEqual([{ game: 'euchre', makers: 1, tricks: 5, alone: true }]);
     // The next hand starts clean: nobody chose, no tricks, nobody alone.
@@ -686,7 +650,9 @@ describe('RoundScorePad: Euchre', () => {
     mountPad(<RoundScorePad game="euchre" />);
     press('Team 1', group('Who chose trump?'));
     press('2', group('Tricks they took'));
-    expect(screen.getByText('Team 1 0 · Team 2 +2')).toBeInTheDocument();
+    press('Add hand 1');
+    expect(standing(0)).toHaveTextContent('Team 1 0');
+    expect(standing(1)).toHaveTextContent('Team 2 2');
   });
 });
 
@@ -781,15 +747,11 @@ describe('RoundScorePad: Undo and New game', () => {
 });
 
 describe('RoundScorePad: Golf', () => {
-  it('flips a score to its minus and back from the ± button, and takes a minus where Uno does not', () => {
+  it('takes a typed minus, up to −99, with no sign button', () => {
     mountPad(<RoundScorePad game="golf" />);
     expect(box('Player 1')).not.toHaveAttribute('min');
-    type('Player 1', '5');
-    press("± Switch Player 1's sign");
-    expect(box('Player 1').value).toBe('-5');
-    press("± Switch Player 1's sign");
-    expect(box('Player 1').value).toBe('5');
-    expect(box('Player 2').value).toBe('');
+    expect(box('Player 1')).not.toHaveAttribute('inputmode');
+    expect(screen.queryByRole('button', { name: /sign/ })).not.toBeInTheDocument();
     type('Player 2', '-7');
     expect(box('Player 2').value).toBe('-7');
     type('Player 2', '-700');
@@ -908,18 +870,8 @@ describe('RoundScorePad: a game that is over', () => {
   });
 });
 
-describe('RoundScorePad: what the Add button points to', () => {
-  it('names the missing line while the round cannot be added, and nothing once it can', () => {
-    mountPad(<RoundScorePad game="golf" />);
-    const add = screen.getByRole('button', { name: 'Add hole 1' });
-    const id = add.getAttribute('aria-describedby')!;
-    expect(document.getElementById(id)).toHaveTextContent("Enter every player's score, 0 included.");
-    type('Player 1', '10');
-    type('Player 2', '4');
-    expect(screen.getByRole('button', { name: 'Add hole 1' })).not.toHaveAttribute('aria-describedby');
-  });
-
-  it('Hearts says nothing of what to enter: the boxes say it', () => {
+describe('RoundScorePad: the Add button', () => {
+  it('waits for a Hearts box, with no line under it saying so', () => {
     mountPad(<RoundScorePad game="hearts" />);
     expect(screen.getByRole('button', { name: 'Add hand 1' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Add hand 1' })).not.toHaveAttribute('aria-describedby');

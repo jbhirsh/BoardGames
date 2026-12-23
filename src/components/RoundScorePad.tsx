@@ -14,7 +14,7 @@ import {
 } from '../utils/cardGameScores';
 import { cleanInput, num, showScore } from '../utils/scoreInput';
 import { safeStorage } from '../client/safeStorage';
-import ScoreInput, { SignButton } from './ScoreInput';
+import ScoreInput from './ScoreInput';
 import Notice from './Notice';
 import { RoundActions, RoundForm, RoundsFooter, RoundsTable } from './RoundsParts';
 import ScoreCards from './ScoreCards';
@@ -27,7 +27,6 @@ import {
   checkClass,
   checkboxClass,
   hintClass,
-  inputWrapClass,
   labelClass,
   playerLabelClass,
   rowClass,
@@ -104,31 +103,24 @@ function draftOf(round: Round, players: number): Draft {
   }
 }
 
-/** The round a draft makes, or what's still missing before it makes one. */
-function roundOf(game: CardGameId, d: Draft): Round | string {
+/** The round a draft makes, or null while something is still missing. */
+function roundOf(game: CardGameId, d: Draft): Round | null {
   const nums = (list: string[]) => list.map(num);
   switch (game) {
     case 'uno':
     case 'rummy':
-      return d.out === null
-        ? 'Choose who went out.'
-        : { game, out: d.out, hands: nums(d.boxes).map((h, i) => (i === d.out ? 0 : h)) };
+      return d.out === null ? null : { game, out: d.out, hands: nums(d.boxes).map((h, i) => (i === d.out ? 0 : h)) };
     case 'hearts':
       if (d.moon !== null) return { game, moon: d.moon, taken: d.boxes.map(() => 0) };
-      return d.boxes.every((b) => b === '') ? '' : { game, moon: null, taken: nums(d.boxes) };
+      return d.boxes.every((b) => b === '') ? null : { game, moon: null, taken: nums(d.boxes) };
     case 'golf':
-      return d.boxes.some((b) => b === '')
-        ? "Enter every player's score, 0 included."
-        : { game, scores: nums(d.boxes) };
+      return d.boxes.some((b) => b === '') ? null : { game, scores: nums(d.boxes) };
     case 'spades':
       return [...d.bids, ...d.tricks].some((b) => b === '')
-        ? "Enter every bid (0 for nil) and every player's tricks."
+        ? null
         : { game, bids: nums(d.bids), tricks: nums(d.tricks) };
     case 'euchre':
-      if (d.makers === null) return 'Choose who chose trump.';
-      return d.taken === null
-        ? 'Choose how many tricks they took.'
-        : { game, makers: d.makers, tricks: d.taken, alone: d.alone };
+      return d.makers === null || d.taken === null ? null : { game, makers: d.makers, tricks: d.taken, alone: d.alone };
   }
 }
 
@@ -153,8 +145,6 @@ function loadGame(game: CardGameId, rules: CardGameRules): Saved {
     return fresh;
   }
 }
-
-const signed = (n: number) => (n > 0 ? `+${n}` : showScore(n));
 
 /** Two-way or many-way choice buttons, one pressed at a time. */
 /** A player's colour: the one their score card has. */
@@ -209,9 +199,9 @@ function Choice<T extends string | number>({
  *   - The next round's entry, its form the game's own: who went out and
  *     the points left in each hand (Uno, Rummy); the points each player
  *     took, or who shot the moon (Hearts); each player's hole (Golf, its
- *     minus from a ± button); each player's bid and tricks (Spades); who
+ *     minus typed on the keyboard); each player's bid and tricks (Spades); who
  *     chose trump, their tricks, and whether one went alone (Euchre).
- *     What's missing is said under the button; what doesn't add up once
+ *     Add waits until it's all entered; what doesn't add up once
  *     it's all in (a Hearts hand that isn't 26, a Spades hand that isn't
  *     13 tricks) is said too, but doesn't stop the round going in. A Hearts
  *     hand part-way in says how far it's come instead.
@@ -283,9 +273,7 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
     game === 'hearts' && draft.moon === null && draft.boxes.some((b) => b === '')
       ? draft.boxes.reduce((sum, b) => sum + num(b), 0)
       : null;
-  const issue =
-    typeof made === 'string' || (heartsSoFar !== null && heartsSoFar < HEARTS_HAND) ? null : roundIssue(made);
-  const preview = typeof made === 'string' ? null : scoreRounds([made], columns).points[0];
+  const issue = made === null || (heartsSoFar !== null && heartsSoFar < HEARTS_HAND) ? null : roundIssue(made);
 
   const setBox = (field: 'boxes' | 'bids' | 'tricks', i: number, text: string) =>
     setDraft((d) => ({ ...d, [field]: d[field].map((b, j) => (j === i ? text : b)) }));
@@ -305,8 +293,8 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
   }
 
   function save() {
-    // Add is disabled while `made` is a message, so a press always has a round.
-    saveRound(made as Exclude<typeof made, string>);
+    // Add is disabled while `made` is null, so a press always has a round.
+    saveRound(made!);
   }
 
   const winners = result.leaders.map((i) => columnNames[i]);
@@ -399,12 +387,6 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
               />
               {draft.out !== null && (
                 <>
-                  <p className={hintClass}>
-                    Points left in each hand:{' '}
-                    {game === 'uno'
-                      ? 'number cards their face value, Draw Two, Reverse and Skip 20, Wilds 50.'
-                      : 'face cards 10, aces 1, the rest their face value.'}
-                  </p>
                   {shown.map(
                     (n, i) =>
                       i !== draft.out && (
@@ -462,26 +444,18 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
                 <label className={`${playerLabelClass} ${toneOf(i)}`} htmlFor={`rp-box-${i}`} data-lint-input>
                   {n}
                 </label>
-                <div className={inputWrapClass}>
-                  <SignButton
-                    label={`± Switch ${n}'s sign`}
-                    value={num(draft.boxes[i])}
-                    onFlip={() => setBox('boxes', i, String(-num(draft.boxes[i])))}
-                  />
-                  <ScoreInput
-                    id={`rp-box-${i}`}
-                    unit="pts"
-                    negative
-                    value={draft.boxes[i]}
-                    onChange={(e) => setBox('boxes', i, cleanInput(e.target.value, true, 99))}
-                  />
-                </div>
+                <ScoreInput
+                  id={`rp-box-${i}`}
+                  unit="pts"
+                  negative
+                  value={draft.boxes[i]}
+                  onChange={(e) => setBox('boxes', i, cleanInput(e.target.value, true, 99))}
+                />
               </div>
             ))}
 
           {game === 'spades' && (
             <>
-              <p className={hintClass}>Bid 0 for nil.</p>
               <div className="flex flex-col gap-2">
                 <div className={spadesRowClass} aria-hidden="true">
                   <span />
@@ -537,11 +511,6 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
             </>
           )}
 
-          {preview && (
-            <p className="text-[14px] font-semibold text-blue tabular-nums">
-              {columnNames.map((n, i) => `${n} ${signed(preview[i])}`).join(' · ')}
-            </p>
-          )}
           {heartsSoFar !== null && heartsSoFar > 0 && heartsSoFar < HEARTS_HAND && (
             <p className={hintClass}>
               {heartsSoFar} of the hand&apos;s {HEARTS_HAND} points so far.
@@ -555,8 +524,7 @@ export default function RoundScorePad({ game }: { game: CardGameId }) {
             onCancel={cancel}
             onSave={save}
             addLabel={`Add ${roundName(rounds.length).toLowerCase()}`}
-            missing={typeof made === 'string' && made}
-            formId={formId}
+            incomplete={made === null}
           />
         </RoundForm>
       )}

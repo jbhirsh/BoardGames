@@ -277,8 +277,7 @@ export default function HandsPad({
             onCancel={cancel}
             onSave={() => saveRound(toEntry())}
             addLabel={`Add ${roundName(rounds.length).toLowerCase()}`}
-            missing={!complete && ''}
-            formId={formId}
+            incomplete={!complete}
           />
         </RoundForm>
       )}

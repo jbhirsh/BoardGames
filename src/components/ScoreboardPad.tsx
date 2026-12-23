@@ -11,12 +11,12 @@ import PlayersSetup from './PlayersSetup';
 import { renameSeat } from '../utils/renameSeat';
 import { RoundActions, RoundForm, RoundsFooter, RoundsTable } from './RoundsParts';
 import ScoreCards from './ScoreCards';
-import ScoreInput, { SignButton } from './ScoreInput';
+import ScoreInput from './ScoreInput';
 import ScoringRules from './ScoringRules';
 import TokenHearts from './TokenHearts';
 import WinBanner from './WinBanner';
 import { TEAM_TEXT } from './timerClasses';
-import { inputWrapClass, playerLabelClass, rowClass } from './scorePadClasses';
+import { playerLabelClass, rowClass } from './scorePadClasses';
 
 type Scoreboard = Extract<CalculatorJson, { type: 'scoreboard' }>;
 
@@ -205,26 +205,17 @@ export default function ScoreboardPad({
               <label className={`${playerLabelClass} ${toneOf(i)}`} htmlFor={`${formId}-box-${i}`} data-lint-input>
                 {n}
               </label>
-              <div className={inputWrapClass}>
-                {rules.negatives && (
-                  <SignButton
-                    label={`± Switch ${n}'s sign`}
-                    value={num(draft[i])}
-                    onFlip={() => setDraft((d) => d.map((b, j) => (j === i ? String(-num(b)) : b)))}
-                  />
-                )}
-                <ScoreInput
-                  id={`${formId}-box-${i}`}
-                  unit={unit}
-                  negative={rules.negatives}
-                  value={draft[i]}
-                  onChange={(e) =>
-                    setDraft((d) =>
-                      d.map((b, j) => (j === i ? cleanInput(e.target.value, rules.negatives === true, SCORE_MAX) : b)),
-                    )
-                  }
-                />
-              </div>
+              <ScoreInput
+                id={`${formId}-box-${i}`}
+                unit={unit}
+                negative={rules.negatives}
+                value={draft[i]}
+                onChange={(e) =>
+                  setDraft((d) =>
+                    d.map((b, j) => (j === i ? cleanInput(e.target.value, rules.negatives === true, SCORE_MAX) : b)),
+                  )
+                }
+              />
             </div>
           ))}
           <RoundActions
@@ -233,9 +224,7 @@ export default function ScoreboardPad({
             onCancel={cancel}
             onSave={save}
             addLabel={`Add ${roundName(rounds.length).toLowerCase()}`}
-            // Add waits for every box, which needs no words here: the empty boxes are on screen.
-            missing={!complete && ''}
-            formId={formId}
+            incomplete={!complete}
           />
         </RoundForm>
       )}

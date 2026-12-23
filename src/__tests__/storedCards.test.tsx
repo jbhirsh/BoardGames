@@ -87,22 +87,15 @@ describe('a scoreboard from a stored card', () => {
     expect(screen.queryByRole('button', { name: /^Add round/ })).not.toBeInTheDocument();
   });
 
-  it('takes a round back, and offers a minus only where the card allows below zero', () => {
+  it('takes a round back', () => {
     renderCard(calculator({ ...board, negatives: true }));
     press('Start');
-    expect(screen.getAllByRole('button', { name: /Switch .* sign/ })).toHaveLength(2);
     type('Player 1', '4');
     type('Player 2', '3');
     press('Add round 1');
     press('Undo last round');
     expect(field('Player 1')).toHaveValue(4);
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
-  });
-
-  it('has no minus on a card that does not allow it', () => {
-    renderCard(calculator(board));
-    press('Start');
-    expect(screen.queryByRole('button', { name: /Switch .* sign/ })).not.toBeInTheDocument();
   });
 });
 
