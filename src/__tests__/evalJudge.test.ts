@@ -29,14 +29,14 @@ const sdkError = (fields: { name?: string; status?: number; type?: string }) =>
   Object.assign(new Error('failed'), fields);
 
 describe('judgeAnswer', () => {
-  it('asks Haiku for a structured verdict at medium effort, with the server falling back on a refusal', async () => {
+  it('asks Sonnet for a structured verdict at medium effort, with the server falling back on a refusal', async () => {
     const { client: c, create } = client(verdict('{"verdict":"PASS","reason":"ok"}'));
 
     expect(await judgeAnswer(c, 'the prompt')).toBe('{"verdict":"PASS","reason":"ok"}');
 
-    expect(JUDGE_MODEL).toBe('claude-haiku-5-5');
+    expect(JUDGE_MODEL).toBe('claude-sonnet-5-6');
     expect(create).toHaveBeenCalledWith({
-      model: 'claude-haiku-5-5',
+      model: 'claude-sonnet-5-6',
       max_tokens: 16384,
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',

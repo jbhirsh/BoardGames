@@ -41,8 +41,8 @@ export interface Found {
   candidates: Candidate[];
 }
 
-const FIND_MODEL = 'claude-haiku-5-5';
-const FIND_MAX_TOKENS = 8000;
+const FIND_MODEL = 'claude-sonnet-5-6';
+const FIND_MAX_TOKENS = 16_000;
 /** Search and fetch limits, from the plan: at most 5 searches and 4 PDFs. */
 const MAX_SEARCHES = 5;
 const MAX_FETCHES = 4;

@@ -5,7 +5,7 @@
 // fill-in run's script both call it, so the prompt, the schema and the
 // checks are written once, here.
 //
-//   - The model is Claude Haiku 5.5 at low effort, its answer held to a JSON
+//   - The model is Claude Sonnet 5.6 at low effort, its answer held to a JSON
 //     schema ({ sections: [{ heading, body }] }, structured outputs). Its
 //     thinking counts against max_tokens, so the cap leaves room above the
 //     answer's own length.
@@ -13,7 +13,7 @@
 //     first, as plain prose (plainRulesText: the PDF's page markers and
 //     broken lines tidied, only spacing changed): nothing is cut (the owner's
 //     decision), though a game with many
-//     rulebooks can pass the 100k tokens past which Haiku's price doubles.
+//     rulebooks can send well over 100k tokens.
 //   - The request times out at WRITE_UP_TIMEOUT_MS (#211), within the
 //     function's 60 s; the caller shares that budget with its one immediate
 //     retry, through api/_lib/claude.ts's onceMore.
@@ -41,13 +41,13 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 
 /** The model every draft is written by. */
-export const WRITE_UP_MODEL = 'claude-haiku-5-5';
+export const WRITE_UP_MODEL = 'claude-sonnet-5-6';
 
 /** How long one request may take, retry included (#211): well inside the function's 60 s. */
 export const WRITE_UP_TIMEOUT_MS = 40_000;
 
-// Room for Haiku's thinking at low effort and four sections of 90 words as JSON.
-const WRITE_UP_MAX_TOKENS = 4096;
+// Room for Sonnet's thinking at low effort and four sections of 90 words as JSON.
+const WRITE_UP_MAX_TOKENS = 8192;
 
 /** BoardGameGeek's description as the wishlist kept it is at most this long; a longer one is cut here. */
 export const DESCRIPTION_MAX = 5000;

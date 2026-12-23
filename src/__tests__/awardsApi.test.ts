@@ -153,7 +153,7 @@ describe('findAwards', () => {
     });
     expect(search.mock.calls[0]).toMatchObject([
       { name: 'Catan', bggId: 13, known: [{ name: 'Keep', year: 2001 }] },
-      40_000,
+      120_000,
     ]);
     expect(await stored()).toEqual([['Keep', 2001, 'Winner']]);
   });

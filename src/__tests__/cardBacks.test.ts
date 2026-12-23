@@ -425,7 +425,7 @@ describe('keepBacked', () => {
 describe('requestBacks', () => {
   const claims: Claim[] = [{ kind: 'setup', id: 'setup:s1', line: 'setup:s1', text: 'Deal 5 tiles.', quote: Q_SETUP }];
   const clientOf = (create: ReturnType<typeof vi.fn>) => ({ messages: { create } }) as unknown as Anthropic;
-  it('asks Haiku at low effort, with only the id, line and quote of each claim', async () => {
+  it('asks Sonnet at low effort, with only the id, line and quote of each claim', async () => {
     const create = vi.fn(async () => ({
       content: [{ type: 'text', text: '{"items":[]}' }],
       stop_reason: 'end_turn',
@@ -436,14 +436,14 @@ describe('requestBacks', () => {
     const [body, options] = create.mock.calls[0] as unknown as [Record<string, unknown>, { timeout: number }];
     expect(options).toEqual({ timeout: 12_345 });
     expect(body).toMatchObject({
-      model: 'claude-haiku-5-5',
+      model: 'claude-sonnet-5-6',
       output_config: { effort: 'low', format: { type: 'json_schema', schema: BACKS_SCHEMA } },
       messages: [
         { role: 'user', content: JSON.stringify([{ id: 'setup:s1', text: 'Deal 5 tiles.', quote: Q_SETUP }]) },
       ],
     });
     expect(String(body.system)).toContain('empty string');
-    expect(body.thinking).toEqual({ type: 'disabled' });
+    expect(body.thinking).toBeUndefined();
   });
   it('sends with a whole millisecond left', async () => {
     const create = vi.fn(async () => ({ content: [], stop_reason: 'end_turn', stop_details: null }));

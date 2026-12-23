@@ -145,7 +145,7 @@ describe('findAwards, how it fails', () => {
     ]);
     const search = vi.fn(async () => ({ awards: [] }));
     await findAwards(make(search), 'catan');
-    expect(search.mock.calls[0]).toMatchObject([{ known: [{ name: 'Borrowed', year: 1996 }] }, 40_000]);
+    expect(search.mock.calls[0]).toMatchObject([{ known: [{ name: 'Borrowed', year: 1996 }] }, 120_000]);
     await db.db.update(bggInfo).set({ honoursFrom: 99 }).where(eq(bggInfo.bggId, 13));
     const none = vi.fn(async () => ({ awards: [] }));
     await findAwards(make(none), 'catan');
