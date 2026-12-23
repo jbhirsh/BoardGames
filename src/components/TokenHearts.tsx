@@ -53,7 +53,7 @@ export default function TokenHearts({
             {winners.includes(i) && <ScoreIcon kind="winner" className="size-4.5 text-award-fg" />}
           </span>
           <span
-            className="ml-auto flex flex-none"
+            className="ml-auto flex max-w-full flex-none flex-wrap justify-end"
             role="group"
             aria-label={`${name} has ${tokens[i]} of ${target} tokens`}
           >
@@ -61,7 +61,7 @@ export default function TokenHearts({
               <button
                 key={h}
                 type="button"
-                className="inline-flex h-11 w-9 flex-none cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue"
+                className="inline-flex size-11 flex-none cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue"
                 aria-label={`Set ${name} to ${h + 1} ${h === 0 ? 'token' : 'tokens'}`}
                 aria-pressed={h < tokens[i]}
                 onClick={() => onSet(i, tokens[i] === h + 1 ? h : h + 1)}
