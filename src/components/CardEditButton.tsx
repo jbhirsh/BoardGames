@@ -1,9 +1,13 @@
-import { useState } from 'react';
+import { lazy, useState } from 'react';
 import { useAuth } from '../context/useAuth';
 import type { EditTarget } from '../utils/editTarget';
-import EditGameSheet from './EditGameSheet';
-import PartCardsSheet from './PartCardsSheet';
+import LazySheet from './LazySheet';
 import { PencilIcon } from './Icons';
+
+// The owner's sheets, fetched when first opened: they bring pdf.js with them (the rulebook review), which
+// every visitor would otherwise download with the home page (#689).
+const EditGameSheet = lazy(() => import('./EditGameSheet'));
+const PartCardsSheet = lazy(() => import('./PartCardsSheet'));
 
 /**
  * The owner's way into the edit sheet from a game card: a round pencil on the
@@ -54,7 +58,7 @@ export default function CardEditButton({
       {/* The sheet's events bubble through React to a row's own click, which would open its pop-up. */}
       {changing && (
         <div onClick={(e) => e.stopPropagation()} role="presentation">
-          {sheet}
+          <LazySheet onClose={() => setChanging(false)}>{sheet}</LazySheet>
         </div>
       )}
     </>

@@ -106,7 +106,7 @@ describe('WishLine, closed', () => {
 });
 
 describe('WishLine, for the owner', () => {
-  it("opens the edit sheet from the line's pencil", () => {
+  it("opens the edit sheet from the line's pencil", async () => {
     render(
       <AuthContext.Provider value={{ admin: true, loaded: true, refresh: async () => {} }}>
         <MemoryRouter>
@@ -129,6 +129,6 @@ describe('WishLine, for the owner', () => {
       </AuthContext.Provider>,
     );
     fireEvent.click(screen.getByRole('button', { name: `Edit ${bare.name}` }));
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 });

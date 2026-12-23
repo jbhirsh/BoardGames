@@ -10,7 +10,7 @@ import { stubGraphql } from './helpers/graphqlFetch';
 afterEach(() => vi.restoreAllMocks());
 
 describe('GameRow, for the owner', () => {
-  it("opens the edit sheet for this game from the row's pencil, not the row's pop-up", () => {
+  it("opens the edit sheet for this game from the row's pencil, not the row's pop-up", async () => {
     stubGraphql({
       DraftWriteUpDraft: () => ({ writeUpDraft: null }),
       FillInRun: () => ({ fillInRun: { available: true, state: 'NONE', url: null, jobs: [] } }),
@@ -31,7 +31,7 @@ describe('GameRow, for the owner', () => {
       </AuthContext.Provider>,
     );
     fireEvent.click(screen.getByRole('button', { name: `Edit ${quickGame.name}` }));
-    const sheet = screen.getByRole('dialog', { name: `Edit ${quickGame.name}` });
+    const sheet = await screen.findByRole('dialog', { name: `Edit ${quickGame.name}` });
     expect(within(sheet).getByRole('textbox', { name: 'Name' })).toHaveValue(quickGame.name);
     expect(onToggle).not.toHaveBeenCalled();
   });

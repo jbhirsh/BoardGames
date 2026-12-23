@@ -70,7 +70,7 @@ describe('WishPopup, exactly', () => {
 });
 
 describe('WishPopup, the owner’s pencil', () => {
-  it('opens the edit sheet for the very game the pop-up shows', () => {
+  it('opens the edit sheet for the very game the pop-up shows', async () => {
     render(
       <MemoryRouter>
         <AuthContext.Provider value={{ admin: true, loaded: true, refresh: vi.fn(async () => {}) }}>
@@ -89,6 +89,6 @@ describe('WishPopup, the owner’s pencil', () => {
       </MemoryRouter>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Edit Root' }));
-    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Root');
+    expect(await screen.findByRole('textbox', { name: 'Name' })).toHaveValue('Root');
   });
 });

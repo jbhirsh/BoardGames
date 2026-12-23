@@ -31,7 +31,7 @@ describe('CardEditButton', () => {
     stubGraphql({ GameCards: () => ({ gameCards: [] }) });
     renderButton(true, vi.fn(), false, { slug: 'euchre', name: 'Euchre' });
     fireEvent.click(screen.getByRole('button', { name: 'Edit Root' }));
-    expect(screen.getByRole('dialog', { name: 'Edit Euchre' })).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: 'Edit Euchre' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Edit cards' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Edit game' })).toBeNull();
     expect(await screen.findByText('Not drafted')).toBeTruthy();
@@ -42,17 +42,17 @@ describe('CardEditButton', () => {
     expect(screen.queryByRole('button', { name: 'Edit Root' })).toBeNull();
   });
 
-  it('opens the edit sheet for the owner', () => {
+  it('opens the edit sheet for the owner', async () => {
     renderButton(true);
     fireEvent.click(screen.getByRole('button', { name: 'Edit Root' }));
-    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(await screen.findByRole('dialog')).toBeTruthy();
   });
 
-  it('closes the sheet, and neither it nor the pencil reaches the row behind', () => {
+  it('closes the sheet, and neither it nor the pencil reaches the row behind', async () => {
     const onRowClick = vi.fn();
     renderButton(true, onRowClick);
     fireEvent.click(screen.getByRole('button', { name: 'Edit Root' }));
-    fireEvent.click(screen.getByRole('dialog'));
+    fireEvent.click(await screen.findByRole('dialog'));
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(onRowClick).not.toHaveBeenCalled();

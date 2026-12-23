@@ -154,10 +154,10 @@ describe('WishlistCard', () => {
     expect(screen.getByRole('button', { name: 'Edit Test Wishlist Game' })).toBeInTheDocument();
   });
 
-  it("opens the edit sheet from the owner's pencil", () => {
+  it("opens the edit sheet from the owner's pencil", async () => {
     renderCard({ item: { ...testItem, img: '/art.webp' } }, { admin: true });
     fireEvent.click(screen.getByRole('button', { name: 'Edit Test Wishlist Game' }));
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 
   it('shows a visitor no pencil', () => {
