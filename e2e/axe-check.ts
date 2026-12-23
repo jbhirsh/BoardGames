@@ -35,7 +35,7 @@ export type Violation = {
 };
 
 /** axe's `wcag143` tag as "1.4.3". Tags that don't name a criterion (`wcag2a`, `cat.aria`) give null. */
-function criterion(tag: string): string | null {
+export function criterion(tag: string): string | null {
   const m = /^wcag(\d)(\d)(\d+)$/.exec(tag);
   return m ? `${m[1]}.${m[2]}.${m[3]}` : null;
 }
