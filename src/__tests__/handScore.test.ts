@@ -82,7 +82,9 @@ describe('readHandsSave', () => {
     expect(readHandsSave(saved, 2)).toEqual(saved);
   });
   it('reads the saved game of a card with no seats', () => {
-    expect(readHandsSave({ names: [], rounds: [{ hand: { makers: 1 }, seats: [] }], started: true }, 0)).not.toBeNull();
+    expect(
+      readHandsSave({ names: ['A', 'B'], rounds: [{ hand: { makers: 1 }, seats: [] }], started: true }, 0),
+    ).not.toBeNull();
   });
   it('refuses anything else', () => {
     for (const bad of [

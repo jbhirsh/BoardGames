@@ -149,12 +149,14 @@ const isNumberRecord = (v: unknown): v is Record<string, number> =>
 export function readHandsSave(
   v: unknown,
   seatCount: number,
+  /** The names kept: one a seat, or one a side for a game with no seats. */
+  nameCount = seatCount || 2,
 ): { names: string[]; rounds: HandEntry[]; started: boolean } | null {
   if (typeof v !== 'object' || v === null) return null;
   const { names, rounds, started } = v as Record<string, unknown>;
   if (
     !Array.isArray(names) ||
-    names.length !== seatCount ||
+    names.length !== nameCount ||
     !names.every((n: unknown): n is string => typeof n === 'string') ||
     !Array.isArray(rounds) ||
     typeof started !== 'boolean'

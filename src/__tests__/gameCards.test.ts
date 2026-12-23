@@ -382,6 +382,16 @@ describe('teamRulesOf', () => {
     expect(got.twoPlayer).toEqual({ kinds: [kind], turnsLabel: 'Turns as Poet', rules: two });
     expect(got.rules).toBe(lines);
   });
+  it('asks for the lines of four players where there is a two-player way, else of any number', () => {
+    const asked: (number | null)[] = [];
+    const ask = (players: number | null) => {
+      asked.push(players);
+      return [];
+    };
+    teamRulesOf(teams, 'Taboo', ask);
+    teamRulesOf({ ...teams, twoPlayer: { kinds: [kind], turnsLabel: 'T', bands: null } }, 'Poetry', ask);
+    expect(asked).toEqual([null, 4, 2]);
+  });
 });
 
 describe('a hands card from stored text', () => {

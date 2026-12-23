@@ -16,7 +16,7 @@ import { cleanInput, num, showScore } from '../utils/scoreInput';
 import { safeStorage } from '../client/safeStorage';
 import ScoreInput from './ScoreInput';
 import Notice from './Notice';
-import { RoundActions, RoundForm, RoundsFooter, RoundsTable } from './RoundsParts';
+import { Choice, RoundActions, RoundForm, RoundsFooter, RoundsTable } from './RoundsParts';
 import ScoreCards from './ScoreCards';
 import ScoringRules from './ScoringRules';
 import PlayersSetup from './PlayersSetup';
@@ -30,8 +30,6 @@ import {
   labelClass,
   playerLabelClass,
   rowClass,
-  segButtonClass,
-  segClass,
   sheetSubClass,
 } from './scorePadClasses';
 
@@ -146,45 +144,8 @@ function loadGame(game: CardGameId, rules: CardGameRules): Saved {
   }
 }
 
-/** Two-way or many-way choice buttons, one pressed at a time. */
 /** A player's colour: the one their score card has. */
 const toneOf = (i: number) => TEAM_TEXT[i % TEAM_TEXT.length];
-
-function Choice<T extends string | number>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: readonly { value: T; name: string; tone?: string }[];
-  value: T | null;
-  onChange: (value: T) => void;
-}) {
-  const id = useId();
-  return (
-    <div className="flex flex-col gap-2">
-      <span className={labelClass} id={id}>
-        {label}
-      </span>
-      <div className={segClass} role="group" aria-labelledby={id}>
-        {options.map((o) => (
-          <button
-            key={o.value}
-            type="button"
-            className={`${segButtonClass} min-w-fit flex-1`}
-            aria-pressed={value === o.value}
-            onClick={() => onChange(o.value)}
-          >
-            <span className={o.tone} data-lint-input={o.tone ? true : undefined}>
-              {o.name}
-            </span>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 /**
  * The round-by-round pad the card games share (CARD_GAMES in

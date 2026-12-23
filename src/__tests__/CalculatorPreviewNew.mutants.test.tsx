@@ -41,8 +41,10 @@ beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 
 describe('CalculatorPreview, a hands card', () => {
-  it('draws the hands pad, on its first hand, with no Scoring Rules of its own', () => {
+  it('draws the hands pad, its partnerships then its first hand, with no Scoring Rules of its own', () => {
     show(EUCHRE);
+    expect(within(live()).getByRole('region', { name: 'Partnerships' })).toBeInTheDocument();
+    fireEvent.click(within(live()).getByRole('button', { name: 'Start' }));
     expect(within(live()).getByRole('heading', { name: 'Hand 1' })).toBeInTheDocument();
     expect(within(live()).getByRole('button', { name: 'Team 1' })).toBeInTheDocument();
     expect(within(live()).getByRole('button', { name: 'Team 2' })).toBeInTheDocument();
@@ -52,6 +54,7 @@ describe('CalculatorPreview, a hands card', () => {
 
   it('plays a hand in memory, and saves nothing', () => {
     show(EUCHRE);
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
     fireEvent.click(screen.getByRole('button', { name: 'Team 1' }));
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Tricks they took' }), { target: { value: '3' } });
     fireEvent.click(screen.getByRole('button', { name: /^Add hand 1/ }));
@@ -73,7 +76,7 @@ describe('CalculatorPreview, a hands card', () => {
 
   it('draws neither the categories pad nor the scoreboard', () => {
     show(EUCHRE);
-    expect(screen.queryByRole('button', { name: 'Start' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
     expect(screen.queryByRole('button', { name: /^Start the timer/ })).not.toBeInTheDocument();
   });
 });

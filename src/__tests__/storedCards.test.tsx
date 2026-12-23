@@ -384,6 +384,7 @@ describe('the new calculator types from a stored card (#575)', () => {
         ...SRC,
       }),
     );
+    press('Start');
     press('Reds');
     press('Add hand 1');
     expect(screen.getByRole('table')).toHaveTextContent('Reds');

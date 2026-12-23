@@ -8,6 +8,8 @@ import {
   rateNote,
   readBoardSave,
   sheetTotals,
+  handIssue,
+  moonShooter,
 } from '../utils/generatedPads';
 import type { CalculatorJson } from '../data/gameCards';
 import { opensScorePad } from '../utils/subPages';
@@ -253,5 +255,30 @@ describe('sheetTotals with a held category', () => {
   it('counts a held category only for the player who holds it, whatever was typed', () => {
     expect(sheetTotals(sheet, { a: '3', road: '9' }, ['road'])).toEqual({ points: [3, 2], total: 5 });
     expect(sheetTotals(sheet, { a: '3', road: '9' })).toEqual({ points: [3, 0], total: 3 });
+  });
+});
+
+describe('a hand of a set total', () => {
+  const total = { points: 26, moon: true };
+
+  it('names a shooter only for a hand where one scores nothing and everyone else the whole', () => {
+    expect(moonShooter([26, 0, 26], 26)).toBe(1);
+    for (const round of [
+      [0, 26, 13],
+      [0, 0, 26],
+      [26, 26, 26],
+    ])
+      expect(moonShooter(round, 26), round.join()).toBeNull();
+  });
+
+  it('waits on a blank box only while the hand is short of its total', () => {
+    expect(handIssue(['1', ''], total)).toBeNull();
+    expect(handIssue(['', ''], total)).toBeNull();
+    expect(handIssue(['1', '2'], total)).toBe('These add up to 3. A hand holds 26.');
+  });
+
+  it('asks about the moon when one box holds the whole hand', () => {
+    expect(handIssue(['26', '0', '0', '0'], total)).toContain('did they shoot the moon?');
+    expect(handIssue(['26', '', '', ''], total)).toContain('did they shoot the moon?');
   });
 });

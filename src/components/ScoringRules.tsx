@@ -5,6 +5,24 @@ import { rulebookPath } from '../utils/rulebooks';
 import type { RuleLine } from '../data/scoreCalculators';
 import { citesIn } from '../data/setupTypes';
 
+const ENDINGS = { win: 'You win when', lose: 'You lose when', neither: 'The game ends when' } as const;
+
+/**
+ * The lines in the order drawn: those that only score, then each kind of
+ * ending under its heading (on its first line), as the rules page's game end
+ * card heads them, so a condition reads as one ("A player has 6 tokens").
+ */
+function grouped(lines: readonly RuleLine[]): [RuleLine, string | null][] {
+  return [
+    ...lines.filter((l) => !l.outcome).map((l): [RuleLine, null] => [l, null]),
+    ...(['win', 'lose', 'neither'] as const).flatMap((outcome) =>
+      lines
+        .filter((l) => l.outcome === outcome)
+        .map((l, i): [RuleLine, string | null] => [l, i === 0 ? ENDINGS[outcome] : null]),
+    ),
+  ];
+}
+
 /**
  * How a pad scores, in a card every score pad shares: closed to a title
  * and a chevron, open to a line a rule, each with the rulebook page it
@@ -57,8 +75,9 @@ export default function ScoringRules({
         </svg>
       </button>
       <ul id={id} hidden={!open}>
-        {lines.map((line) => (
-          <li key={line.text} className="flex items-center border-t border-border first:border-t-0">
+        {grouped(lines).map(([line, heading]) => (
+          <li key={line.text} className="flex flex-wrap items-center border-t border-border first:border-t-0">
+            {heading && <p className="w-full px-4 pt-3 text-[14px] font-semibold text-text2">{heading}</p>}
             <span className="min-w-0 flex-1 py-3 pr-2 pl-4 text-[16px] leading-[1.4] text-text">
               {line.text.split(/\*\*(.+?)\*\*/).map((part, i) =>
                 i % 2 ? (

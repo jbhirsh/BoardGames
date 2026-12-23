@@ -817,8 +817,8 @@ export function teamRulesOf(
     turns: json.turns,
     turnsLabel: json.turnsLabel,
     kinds: json.kinds,
-    // Sides of any size, so no count; the two-player way is for two.
-    rules: rules(null),
+    // Sides of any size, so no count, but with a two-player way the teams' rules are those for four (two a side).
+    rules: rules(json.twoPlayer ? 4 : null),
     ...(json.names && { teamNames: json.names }),
     ...(json.bands && { bands: json.bands }),
     ...(json.twoPlayer && {
