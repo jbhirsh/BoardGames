@@ -113,6 +113,9 @@ export interface FoundAwards {
   awards: AwardCandidate[];
 }
 
+// An aborted search: the SDK's own error for the signal, or the signal's.
+const TIMEOUT_NAMES = ['TimeoutError', 'AbortError', 'APIUserAbortError'];
+
 /** Asks Claude for honours the game doesn't show yet and answers them, writing nothing. */
 export async function findAwards(deps: AwardsDeps, id: unknown): Promise<FoundAwards> {
   if (typeof id !== 'string' || !SLUG_RE.test(id)) throw new ApiError(400, 'invalid id');
@@ -126,14 +129,19 @@ export async function findAwards(deps: AwardsDeps, id: unknown): Promise<FoundAw
   const known: KnownAward[] = [...(await bggHonours(db, game.bggId)), ...own];
   const now = deps.now ?? Date.now;
   let reported: unknown;
+  // One budget for the search, its retry included: a second try gets what is left, so both end inside the guard.
+  const deadline = now() + AWARDS_SEARCH_MS;
   try {
     reported = await onceMore(() =>
-      deps.search({ name: game.name, bggId: game.bggId as number, year: game.year, known }, AWARDS_SEARCH_MS),
+      deps.search(
+        { name: game.name, bggId: game.bggId as number, year: game.year, known },
+        Math.max(0, deadline - now()),
+      ),
     );
   } catch (err) {
     if (isSpentLimit(err))
       throw new ApiError(429, 'The Claude spend limit is reached: try again later', { code: 'SPEND_LIMIT' }, err);
-    if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError'))
+    if (err instanceof Error && TIMEOUT_NAMES.includes(err.name))
       throw new ApiError(504, 'Looking for awards took too long: try again', { code: 'AWARDS_TIMEOUT' }, err);
     throw err;
   }

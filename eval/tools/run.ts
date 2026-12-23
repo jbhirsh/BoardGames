@@ -23,7 +23,7 @@
 // changes), and reads the rulebooks' text from the preview database with a
 // read-only token (TURSO_DATABASE_URL and TURSO_READ_TOKEN,
 // eval/rulesDb.ts) or DEV_DB_PATH. Each run is real Claude calls: about 10
-// requests and 10 judgements, all by Sonnet, well under a dollar.
+// requests and 10 judgements, all by Sonnet, about half a dollar to a dollar.
 //
 // The run happens only when this file is executed; importing it, as its test
 // does, runs nothing.

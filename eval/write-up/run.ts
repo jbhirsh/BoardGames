@@ -21,7 +21,7 @@
 // read-only token (TURSO_DATABASE_URL and TURSO_READ_TOKEN,
 // eval/rulesDb.ts) or DEV_DB_PATH.
 // Each run is real Claude calls: about 10 drafts by Sonnet and 10 judgements
-// by Sonnet at medium effort, about half a dollar.
+// by Sonnet at medium effort, about half a dollar to a dollar.
 //
 // The run happens only when this file is executed; importing it, as its
 // test does, runs nothing.

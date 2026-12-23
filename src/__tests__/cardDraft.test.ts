@@ -1048,7 +1048,7 @@ describe('cardsFrom', () => {
     const out = await cardsFrom(model, SRC, ['setup', 'scoring', 'calculator'], { now: () => 1000 });
     expect(Object.keys(out.cards)).toEqual(['setup', 'scoring', 'calculator']);
     expect(model.mock.calls.map((c) => c[1])).toEqual([['setup'], ['scoring'], ['calculator']]);
-    expect(model).toHaveBeenCalledWith(SRC, ['setup'], 240_000, undefined, undefined);
+    expect(model).toHaveBeenCalledWith(SRC, ['setup'], 230_000, undefined, undefined);
   });
   describe('with a review', () => {
     // Each part is asked once for its draft, then once more with that draft; the answer is the part's own.

@@ -15,7 +15,7 @@
 //     decision), though a game with many
 //     rulebooks can send well over 100k tokens.
 //   - The request times out at WRITE_UP_TIMEOUT_MS (#211), within the
-//     function's 60 s; the caller shares that budget with its one immediate
+//     function's 300 s; the caller shares that budget with its one immediate
 //     retry, through api/_lib/claude.ts's onceMore.
 //   - parseDraft() reads the model's answer as the owner's own input would
 //     be read: never trusted, never throwing, and held to the section rules
@@ -43,8 +43,8 @@ import { z } from 'zod';
 /** The model every draft is written by. */
 export const WRITE_UP_MODEL = 'claude-sonnet-5-6';
 
-/** How long one request may take, retry included (#211): well inside the function's 60 s. */
-export const WRITE_UP_TIMEOUT_MS = 40_000;
+/** How long one request may take, retry included (#211): well inside the function's 300 s. */
+export const WRITE_UP_TIMEOUT_MS = 90_000;
 
 // Room for Sonnet's thinking at low effort and four sections of 90 words as JSON.
 const WRITE_UP_MAX_TOKENS = 8192;
@@ -268,7 +268,7 @@ export interface DraftReply {
  * the SDK throws. The SDK takes only whole milliseconds, so the time left is
  * rounded down; with under one left (a first try that spent the whole
  * budget) no request is sent at all, and it fails as a timeout would: a
- * timeout of 0 could read as none, past the function's 60 s.
+ * timeout of 0 could read as none, past the function's 300 s.
  */
 export async function requestDraft(
   client: Anthropic,
