@@ -46,6 +46,13 @@ import { saveTable } from './table';
  * (visual-review.yml): nothing is committed, and merging accepts a change.
  */
 
+/** Bananagrams' rules page with its word checker open. */
+async function openWordChecker(page: Page): Promise<void> {
+  await page.goto('/rules/bananagrams');
+  await page.getByRole('button', { name: 'Word Checker', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Word Checker' })).toBeVisible();
+}
+
 /** How many are playing at a Card Deck table (the deck's, or `card-deck.<game>`), saved before the page opens. */
 async function saveCount(page: Page, key: string, players: number): Promise<void> {
   await page.addInitScript(
@@ -378,10 +385,7 @@ group('CORE', [
   },
   {
     name: 'word-checker',
-    open: async (page) => {
-      await page.goto('/word-checker');
-      await expect(page.getByRole('heading', { level: 1, name: 'Word Checker' })).toBeVisible();
-    },
+    open: openWordChecker,
   },
 ]);
 
@@ -1193,15 +1197,6 @@ group('GAMES_STATES', [
     },
   },
   {
-    name: 'word-checker-loading',
-    open: async (page) => {
-      await gamesNeverAnswer(page);
-      await page.goto('/word-checker');
-      await expect(page.getByTestId('page-header')).toHaveAttribute('aria-busy', 'true');
-      await expect(page.getByPlaceholder('Enter a word...')).toBeVisible();
-    },
-  },
-  {
     name: 'wishlist-loading',
     open: async (page) => {
       await gamesNeverAnswer(page);
@@ -1855,10 +1850,9 @@ group('MORE', [
     name: 'word-checked',
     open: async (page) => {
       await stubDefinition(page, 'A curved fruit.');
-      await page.goto('/word-checker');
-      await expect(page.getByRole('heading', { level: 1, name: 'Word Checker' })).toBeVisible();
+      await openWordChecker(page);
       await page.getByPlaceholder('Enter a word...').fill('banana');
-      await page.getByRole('button', { name: 'Check' }).click();
+      await page.getByRole('button', { name: 'Check', exact: true }).click();
       await expect(page.getByText('A curved fruit.')).toBeVisible();
     },
   },

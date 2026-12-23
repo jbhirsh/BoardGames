@@ -228,15 +228,16 @@ test('after a first visit, the installed site lists the collection, checks words
   await expect.poll(() => box.evaluate((cover) => cover.querySelector('img')?.naturalWidth ?? 0)).toBeGreaterThan(0);
 
   // A page not opened yet still loads: every page is the same saved app.
-  await page.goto('/word-checker');
+  await page.goto('/rules/bananagrams');
+  await page.getByRole('button', { name: 'Word Checker', exact: true }).click();
   await page.getByPlaceholder('Enter a word...').fill('banana');
-  await page.getByRole('button', { name: 'Check' }).click();
+  await page.getByRole('button', { name: 'Check', exact: true }).click();
   // The dictionary is out of reach; the saved word list answers.
   await expect(page.getByText('Valid word', { exact: true })).toBeVisible();
 
   // So does the saved list of newer words ENABLE predates.
   await page.getByPlaceholder('Enter a word...').fill('qi');
-  await page.getByRole('button', { name: 'Check' }).click();
+  await page.getByRole('button', { name: 'Check', exact: true }).click();
   await expect(page.getByText('qi', { exact: true })).toBeVisible();
   await expect(page.getByText('Valid word', { exact: true })).toBeVisible();
 

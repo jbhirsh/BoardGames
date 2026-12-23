@@ -86,7 +86,6 @@ vi.mock('../lazyPages', () => ({
   ScoreCalculatorPage: stand('ScoreCalculatorPage'),
   TimerPage: stand('TimerPage'),
   FirstPlayerPage: stand('FirstPlayerPage'),
-  WordCheckerPage: stand('WordCheckerPage'),
   SignInPage: stand('SignInPage'),
   EmailedDecisionPage: stand('EmailedDecisionPage'),
   PollPage: stand('PollPage'),
@@ -132,7 +131,6 @@ describe('the routes', () => {
     ['/score/card-deck/hearts', 'ScoreCalculatorPage card-deck hearts'],
     ['/timer/poetry-for-neanderthals', 'TimerPage poetry-for-neanderthals'],
     ['/first', 'FirstPlayerPage'],
-    ['/word-checker', 'WordCheckerPage'],
     ['/approve', 'EmailedDecisionPage'],
     ['/deny', 'EmailedDecisionPage'],
     ['/poll/0123456789abcdef', 'PollPage'],
@@ -165,8 +163,8 @@ describe('the routes', () => {
   });
 
   it('checks no session for the pages that need none, and asks the games query as it loads', async () => {
-    await open('/word-checker');
-    expect(await heading()).toHaveTextContent('WordCheckerPage');
+    await open('/first');
+    expect(await heading()).toHaveTextContent('FirstPlayerPage');
     expect(operations(vi.mocked(fetch)).map((op) => op.operationName)).toEqual(['Games']);
   });
 
@@ -203,7 +201,6 @@ describe("a page's loading header", () => {
     ['/score/7-wonders', 'Score Calculator'],
     ['/timer/poetry-for-neanderthals', 'Table Timer'],
     ['/first', 'Who goes first'],
-    ['/word-checker', 'Word Checker'],
     ['/sign-in', SIGN_IN_TITLE],
     ['/approve', 'Approve'],
     ['/deny', 'Deny'],
@@ -228,7 +225,6 @@ describe("a page's frame", () => {
     ['/score/7-wonders', '/rules/7-wonders'],
     ['/timer/poetry-for-neanderthals', '/rules/poetry-for-neanderthals'],
     ['/first', '/'],
-    ['/word-checker', '/'],
     ['/sign-in', '/'],
     ['/approve', '/'],
     ['/poll/0123456789abcdef', '/'],

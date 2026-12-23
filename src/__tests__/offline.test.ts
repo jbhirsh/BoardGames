@@ -84,7 +84,7 @@ describe('routeFor', () => {
   it('answers pages from the network with the saved app behind it', () => {
     expect(route('/', 'GET', 'navigate')).toBe('page');
     expect(route('/rules/catan', 'GET', 'navigate')).toBe('page');
-    expect(route('/word-checker?w=qi', 'GET', 'navigate')).toBe('page');
+    expect(route('/first?w=qi', 'GET', 'navigate')).toBe('page');
   });
 
   it('takes a rulebook as a rulebook, even opened as a page of its own, and its HEAD too', () => {

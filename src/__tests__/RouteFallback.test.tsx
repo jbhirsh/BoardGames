@@ -10,7 +10,7 @@ const bars = (container: HTMLElement) =>
 
 describe('RouteFallback', () => {
   it('says the page is loading', () => {
-    renderRouted(<RouteFallback title="Word Checker" />, ['/word-checker'], '/word-checker');
+    renderRouted(<RouteFallback title="Table Timer" />, ['/timer/catan'], '/timer/:slug');
     expect(screen.getByRole('status')).toHaveTextContent('Loading…');
     expect(document.querySelector('header') as HTMLElement).toHaveAttribute('aria-busy', 'true');
   });

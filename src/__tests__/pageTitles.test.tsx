@@ -3,7 +3,6 @@ import { render } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import RulesPage from '../components/RulesPage';
 import { FilterProvider } from '../context/FilterContext';
-import WordCheckerPage from '../components/WordCheckerPage';
 import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
 import NotFoundPage from '../components/NotFoundPage';
 import { CollectionFixture } from './helpers/GamesFixture';
@@ -24,7 +23,6 @@ function renderAt(path: string) {
             }
           />
           <Route path="/score/:slug" element={<ScoreCalculatorPage />} />
-          <Route path="/word-checker" element={<WordCheckerPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </MemoryRouter>
@@ -48,12 +46,9 @@ describe('page titles', () => {
     expect(document.title).toBe('Game not found · The Game Room');
   });
 
-  it('names the score calculator and the word checker', () => {
-    const { unmount } = renderAt('/score/7-wonders');
+  it('names the score calculator', () => {
+    renderAt('/score/7-wonders');
     expect(document.title).toBe('7 Wonders score · The Game Room');
-    unmount();
-    renderAt('/word-checker');
-    expect(document.title).toBe('Word Checker · The Game Room');
   });
 
   it('says an unknown address is not found', () => {

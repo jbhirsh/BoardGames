@@ -88,9 +88,10 @@ test('word checker', async ({ page }) => {
       }),
     }),
   );
-  await page.goto('/word-checker');
+  await page.goto('/rules/bananagrams');
+  await page.getByRole('button', { name: 'Word Checker', exact: true }).click();
   await page.getByPlaceholder('Enter a word...').fill('quixotic');
-  await page.getByRole('button', { name: 'Check' }).click();
+  await page.getByRole('button', { name: 'Check', exact: true }).click();
   await expect(page.getByText('Impulsive and often rashly unpredictable.')).toBeVisible();
   await shot(page, 'word-checker');
 });

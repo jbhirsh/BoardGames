@@ -8,7 +8,6 @@ import {
   ScoreCalculatorPage,
   TimerPage,
   FirstPlayerPage,
-  WordCheckerPage,
   SignInPage,
   EmailedDecisionPage,
   PollPage,
@@ -40,7 +39,6 @@ import { opensFirstPlayer, opensRulesPage, opensScorePad, opensTimer } from './u
 //   /score/:slug/:part?  the score pad for a game, or a game inside one (a
 //                        deck's Hearts), in data/scoreCalculators.ts
 //                        (components/ScoreCalculatorPage.tsx)
-//   /word-checker        components/WordCheckerPage.tsx
 //   /sign-in             the owner's sign-in, with Google or a passkey
 //                        (components/SignInPage.tsx), which nothing on the
 //                        site links to: the owner keeps it bookmarked
@@ -107,11 +105,6 @@ const router = createBrowserRouter(
           opens={({ slug }, games) => opensFirstPlayer(slug, games)}
         >
           <FirstPlayerPage />
-        </PageFrame>
-      ),
-      wordChecker: (
-        <PageFrame fallback={<RouteFallback title="Word Checker" />}>
-          <WordCheckerPage />
         </PageFrame>
       ),
       signIn: (
