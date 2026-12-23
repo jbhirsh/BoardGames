@@ -28,6 +28,8 @@ export interface Uncited {
 export interface CitedPlace {
   book: number;
   page: number;
+  /** The quote ends on this page, the next one: it counts as cited on both. */
+  endPage?: number;
   quote: string;
 }
 
@@ -51,9 +53,11 @@ export function uncitedSentences(
   cited: readonly CitedPlace[],
 ): Uncited[] {
   const quoted = new Map<string, string>();
-  for (const { book, page, quote } of cited) {
-    const key = `${book}:${page}`;
-    quoted.set(key, `${quoted.get(key) ?? ''}\n${quote}`);
+  for (const { book, page, endPage, quote } of cited) {
+    for (const on of [page, endPage ?? page]) {
+      const key = `${book}:${on}`;
+      quoted.set(key, `${quoted.get(key) ?? ''}\n${quote}`);
+    }
   }
   return books.flatMap((pages, i) =>
     [...pages].flatMap(([page, sentences]) =>

@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   cutLong,
   numberedBook,
+  pageChunks,
+  quoteAcross,
   quoteOf,
   sentencePages,
   sentencesOf,
@@ -231,5 +233,135 @@ describe('a cited range in an answer', () => {
     const drafted = run(5, 5);
     expect(drafted.cards.scoring).toBeUndefined();
     expect(drafted.unsourced).toHaveLength(1);
+  });
+});
+
+describe('page furniture', () => {
+  const book = (pages: string[]) => pages.map((text, i) => `[Page ${i + 8}]\n${text}`).join('\n\n');
+
+  it('takes off the header, footer and number that three pages share, and nothing else', () => {
+    const chunks = pageChunks(
+      book([
+        'CITIES RULES\nBuild a road. A knight can\nCities & Knights\n8',
+        'CITIES RULES\nact again.\nCities & Knights\n9\n',
+        'CITIES RULES\nThe end.\nCities & Knights\n10',
+      ]),
+    );
+    expect(chunks).toEqual([
+      [8, 'Build a road. A knight can'],
+      [9, 'act again.'],
+      [10, 'The end.'],
+    ]);
+  });
+
+  it('keeps a line that only two pages share', () => {
+    expect(pageChunks(book(['Setup\nDeal.', 'Setup\nPlay.'])).map(([, text]) => text.trim())).toEqual([
+      'Setup\nDeal.',
+      'Setup\nPlay.',
+    ]);
+  });
+});
+
+describe('quoteAcross, a sentence a page break cuts', () => {
+  const pages = sentencePages(
+    '[Page 9]\nDraw two cards. When the deck\n[Page 10]\nruns out, shuffle the discards. Then draw.',
+  );
+
+  it('joins the end of one page to the start of the next', () => {
+    expect(quoteAcross(pages, 9, 2, 10, 1)).toBe('When the deck runs out, shuffle the discards.');
+    expect(quoteAcross(pages, 9, 1, 10, 1)).toBe('Draw two cards. When the deck runs out, shuffle the discards.');
+    expect(quoteAcross(pages, 9, 2, 10, 9)).toBe('When the deck runs out, shuffle the discards. Then draw.');
+  });
+
+  it('closes up a word the break hyphenated', () => {
+    const split = sentencePages('[Page 1]\nA knight can per-\n[Page 2]\nform an action.');
+    expect(quoteAcross(split, 1, 1, 2, 1)).toBe('A knight can perform an action.');
+  });
+
+  it('is empty when the pages are not one after the other, or a side of the break is not there', () => {
+    expect(quoteAcross(pages, 9, 2, 9, 1)).toBe('');
+    expect(quoteAcross(pages, 9, 2, 11, 1)).toBe('');
+    expect(quoteAcross(pages, 10, 1, 11, 1)).toBe('');
+    expect(quoteAcross(pages, 8, 1, 9, 1)).toBe('');
+    expect(quoteAcross(pages, 9, 0, 10, 1)).toBe('');
+    expect(quoteAcross(pages, 9, 3, 10, 1)).toBe('');
+    expect(quoteAcross(pages, 9, 2, 10, 0)).toBe('');
+    expect(quoteAcross(pages, 9, 2, 10, -1)).toBe('');
+  });
+
+  it('counts the sentences and characters of both pages together, and is empty when none of the next page fits', () => {
+    const many = sentencePages('[Page 1]\nOne a. Two b. Three c. Four d\n[Page 2]\ne. Five f.');
+    expect(quoteAcross(many, 1, 2, 2, 2)).toBe('Two b. Three c. Four d e.');
+    expect(quoteAcross(many, 1, 1, 2, 2)).toBe('');
+    const long = sentencePages(`[Page 1]\n${'A'.repeat(200)}\n[Page 2]\n${'B'.repeat(48)}. ${'C'.repeat(48)}. Dee.`);
+    expect(quoteAcross(long, 1, 1, 2, 3)).toBe(`${'A'.repeat(200)} ${'B'.repeat(48)}. ${'C'.repeat(48)}.`);
+    const over = sentencePages(`[Page 1]\n${'A'.repeat(250)}\n[Page 2]\n${'B'.repeat(99)}.`);
+    expect(quoteAcross(over, 1, 1, 2, 1)).toBe('');
+  });
+});
+
+describe('a sentence cited across a page break in an answer', () => {
+  const src = {
+    name: 'G',
+    players: '2-4',
+    dur: null,
+    description: '',
+    rulebooks: [
+      [
+        '[Page 8]\nBuild a road.\n8',
+        '[Page 9]\nDraw two cards. The game ends when a player\n9',
+        '[Page 10]\nreaches 30 points. Most points wins.\n10',
+      ].join('\n\n'),
+    ],
+  } as unknown as Parameters<typeof verifyCards>[1];
+  const run = (source: Record<string, number>) => {
+    const rule = { text: 'The game ends at 30 points.', counts: null, outcome: 'win', sources: [source] };
+    const parsed = parseCards(JSON.stringify({ scoring: { rules: [rule] } }), ['scoring']);
+    if ('refused' in parsed) throw new Error(parsed.refused);
+    return verifyCards(parsed, src, ['scoring']);
+  };
+
+  it('is stored once, without the printed page number, with both pages and the whole sentence', () => {
+    const drafted = run({ book: 1, page: 9, first: 2, endPage: 10, last: 1 });
+    expect(drafted.cards.scoring?.rules[0]?.sources).toEqual([
+      { book: 1, page: 9, endPage: 10, quote: 'The game ends when a player reaches 30 points.' },
+    ]);
+  });
+
+  it('reads an end page that is its own page as a one-page source', () => {
+    const drafted = run({ book: 1, page: 10, first: 1, endPage: 10, last: 1 });
+    expect(drafted.cards.scoring?.rules[0]?.sources).toEqual([{ book: 1, page: 10, quote: 'reaches 30 points.' }]);
+  });
+
+  it('drops a line that names one page only for a figure that is on the next', () => {
+    expect(run({ book: 1, page: 9, first: 2, last: 2 }).cards.scoring).toBeUndefined();
+  });
+
+  it('drops a line whose second half is not there', () => {
+    expect(run({ book: 1, page: 9, first: 2, endPage: 11, last: 1 }).unsourced).toHaveLength(1);
+  });
+});
+
+describe('page furniture, at its edges', () => {
+  const pages = (texts: string[]) =>
+    pageChunks(texts.map((text, i) => `[Page ${i + 1}]\n${text}`).join('\n')).map(([, text]) => text);
+
+  it('looks past blank lines, spaces included, for the lines at the edges', () => {
+    expect(pages(['  \nOne.\n7\n   ', '\t\nTwo.\n8\n ', ' \nSix.\n9\n  '])).toEqual(['One.', 'Two.', 'Six.']);
+  });
+
+  it('leaves a line that is third from both edges, and a page of nothing but furniture empty', () => {
+    const three = ['a\nb\nShared\nc\nd', 'e\nf\nShared\ng\nh', 'i\nj\nShared\nk\nl'];
+    expect(pages(three)).toEqual(three);
+    expect(pages(['7', '8', '9'])).toEqual(['', '', '']);
+  });
+});
+
+describe('quoteAcross, what is and is not a hyphenated word', () => {
+  const quote = (a: string, b: string) => quoteAcross(sentencePages(`[Page 1]\n${a}\n[Page 2]\n${b}`), 1, 1, 2, 1);
+
+  it('keeps a hyphen inside the last word group, and one before a capital', () => {
+    expect(quote('A two-player game ends when', 'a player wins.')).toBe('A two-player game ends when a player wins.');
+    expect(quote('Draw from the Anne-', 'Marie deck.')).toBe('Draw from the Anne- Marie deck.');
   });
 });
