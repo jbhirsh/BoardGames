@@ -367,6 +367,16 @@ export function withCards(...parts: Array<[Part, unknown]>) {
   };
 }
 
+/** SETUP with its last step's quote cut by a page break, so its chip names both pages (#594). */
+const SETUP_CUT = {
+  ...SETUP,
+  lines: SETUP.lines.map((l) => {
+    if (l.id !== 's3') return l;
+    const { book, page, quote, ...line } = l;
+    return { ...line, sources: [{ book, page, endPage: page + 1, quote }] };
+  }),
+};
+
 /**
  * The default Games answer's stored cards (ci#362): a game of each calculator kind (and the first with every kind of ending) with the
  * four parts, so the visual coverage crawl (which visits a route's first twelve pages) opens its Rule Helper, every tab and its Score
@@ -392,7 +402,7 @@ export const GAMES_WITH_CARDS = {
       ...DEFAULT_CARDS.flatMap(([gameId, calculator, scoring]) =>
         (
           [
-            ['setup', SETUP],
+            ['setup', gameId === 'cranium' ? SETUP_CUT : SETUP],
             ['howto', HOWTO],
             ['scoring', scoring],
             ['calculator', calculator],
@@ -430,7 +440,7 @@ export const GAMES_ADJUSTED = {
 };
 
 /** A setup step whose one quote a page break cuts, from page 5 to 6 of the page-break stand-in (#594). */
-export const SETUP_ACROSS = {
+const SETUP_ACROSS = {
   counts: [2, 3, 4],
   levels: false,
   lines: [
