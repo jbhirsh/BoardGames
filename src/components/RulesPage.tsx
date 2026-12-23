@@ -254,6 +254,7 @@ function RulesPageFor() {
   const backTo = backToPage(state);
   const arrival = cameFromList(state) ? FROM_LIST : backTo === undefined ? undefined : cameFromPage(backTo);
   const quote = (state as { quote?: unknown } | null)?.quote;
+  const endPage = (state as { endPage?: unknown } | null)?.endPage;
   const navigate = useNavigate();
   // The page a citation asked the reader to show (see showCited). The
   // location's key tells one tap from the next, so a second tap on the same
@@ -741,7 +742,7 @@ function RulesPageFor() {
                   onOpen={(c) =>
                     navigate(rulebookPath(game.slug, book.part, c.page), {
                       replace: true,
-                      state: { ...arrival, quote: c.quote },
+                      state: { ...arrival, quote: c.quote, endPage: c.endPage },
                       preventScrollReset: true,
                     })
                   }
@@ -793,7 +794,7 @@ function RulesPageFor() {
                     // its page, with the rulebook's own words marked (showCited).
                     navigate(rulebookPath(game.slug, c.part, c.page), {
                       replace: true,
-                      state: { ...arrival, quote: c.quote },
+                      state: { ...arrival, quote: c.quote, endPage: c.endPage },
                       preventScrollReset: true,
                     })
                   }
@@ -815,7 +816,7 @@ function RulesPageFor() {
                   onOpen={(c) =>
                     navigate(rulebookPath(game.slug, c.part ?? book.part, c.page), {
                       replace: true,
-                      state: { ...arrival, quote: c.quote },
+                      state: { ...arrival, quote: c.quote, endPage: c.endPage },
                       preventScrollReset: true,
                     })
                   }
@@ -927,6 +928,8 @@ function RulesPageFor() {
                     key,
                     place: books.length > 1 ? book.label : undefined,
                     quote: typeof quote === 'string' && quote !== '' ? quote : undefined,
+                    // Only the page after the jump's: a quote that a page break cuts.
+                    endPage: endPage === citedAt + 1 ? citedAt + 1 : undefined,
                   }
             }
             warm={warm}

@@ -220,7 +220,7 @@ export default function LineEditor({
                     <span className="min-w-0 flex-1">
                       <Quote quote={row.was.sources[0].quote} line={row.text.replace(/[{}]/g, '')} />
                     </span>
-                    <Chip page={row.was.sources[0].page} />
+                    <Chip page={row.was.sources[0].page} endPage={row.was.sources[0].endPage} />
                     <MoreEvidence sources={row.was.sources} line={row.text.replace(/[{}]/g, '')} />
                   </div>
                 ) : (

@@ -1,7 +1,16 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
-import { citingClause, findCited, lineBreaks, passageStart, stem, words, type StyledRun } from '../utils/citeMatch';
+import {
+  citingClause,
+  findCited,
+  findCitedAcross,
+  lineBreaks,
+  passageStart,
+  stem,
+  words,
+  type StyledRun,
+} from '../utils/citeMatch';
 import { pageText } from '../utils/pdfSearch';
 
 /**
@@ -391,5 +400,87 @@ describe('passageStart', () => {
 
   it('gives a short passage whole', () => {
     expect(passageStart('Each city is worth 2')).toBe('Each city is worth 2');
+  });
+});
+
+describe('findCitedAcross', () => {
+  // The rulebook sentence #594 was planned on: its second half repeats "knight", "perform" and "action".
+  const HEAD = 'A knight can, however, perform';
+  const TAIL =
+    'an action and then be activated again later on the same turn (although this knight cannot perform another action on the same turn).';
+  const marked = (first: string, next: string, quote = `${HEAD} ${TAIL}`) => {
+    const at = findCitedAcross(first, next, quote);
+    return at && [at.match && first.slice(...at.match), at.next && next.slice(...at.next), at.passage];
+  };
+
+  it('marks each half on its page, the whole of it', () => {
+    expect(marked(`Recruit a knight. ${HEAD}`, `${TAIL} Then draw.`)).toEqual([HEAD, TAIL, `${HEAD} ${TAIL}`]);
+  });
+
+  it('marks a passage said on both pages on the second only', () => {
+    expect(marked(HEAD, HEAD, HEAD)).toEqual([null, HEAD, HEAD]);
+  });
+
+  it('gives a word both pages could hold to the second', () => {
+    const quote = 'Draw two cards then discard one.';
+    expect(marked('Draw two cards then', 'then discard one.', quote)).toEqual([
+      'Draw two cards',
+      'then discard one.',
+      quote,
+    ]);
+  });
+
+  it('marks the one of two equal places that is nearest the page break', () => {
+    const twice = 'Draw a card. Later draw a card.';
+    const nearer = findCitedAcross(twice, 'zulu', 'Draw a card');
+    expect(nearer?.match).toEqual([twice.lastIndexOf('draw'), twice.length]);
+    expect(findCitedAcross('zulu', twice, 'Draw a card')?.next).toEqual([0, 'Draw a card.'.length]);
+  });
+
+  it('marks through words of the page that are not the quote’s', () => {
+    const first = 'alpha bravo one two three charlie delta';
+    expect(marked(first, 'zulu', 'alpha bravo charlie delta')?.[0]).toBe(first);
+  });
+
+  it('marks a quote found by just enough of it, and not by less', () => {
+    const quote = 'alpha bravo charlie delta echo';
+    // All five words, less one for each word of the page between them: six is the least that marks.
+    const enough = 'alpha x bravo x charlie x delta x echo';
+    expect(marked(enough, 'zulu', quote)?.[0]).toBe(enough);
+    expect(marked('alpha x bravo x charlie x delta x x echo', 'zulu', quote)).toBeNull();
+  });
+
+  it('leaves a page number and a running foot between the halves unmarked', () => {
+    expect(marked(`${HEAD}\n9 Cities and Knights`, `Rules 10\n${TAIL}`)).toEqual([HEAD, TAIL, `${HEAD} ${TAIL}`]);
+  });
+
+  it('leaves a foot that repeats the last word of the first half unmarked', () => {
+    const quote = 'Each activated mounted knight and repels barbarian attackers.';
+    expect(
+      marked('Each activated mounted knight\n9 Cities and Knights', 'and repels barbarian attackers.', quote),
+    ).toEqual(['Each activated mounted knight', 'and repels barbarian attackers.', quote]);
+  });
+
+  it('keeps the quote mark or bracket a half opens with', () => {
+    expect(marked(`“${HEAD}`, TAIL)![0]).toBe(`“${HEAD}`);
+  });
+
+  it('has no part for a page the passage is not on', () => {
+    const first = `${HEAD} nothing else. Shuffle the deck.`;
+    expect(marked(first, 'Discard unused trade tokens.', 'Shuffle the deck.')).toEqual([
+      'Shuffle the deck.',
+      null,
+      'Shuffle the deck.',
+    ]);
+    expect(marked(first, 'Discard unused trade tokens.', 'Discard unused trade tokens.')).toEqual([
+      null,
+      'Discard unused trade tokens.',
+      'Discard unused trade tokens.',
+    ]);
+  });
+
+  it('finds nothing where neither page has most of the words, or the quote has none', () => {
+    expect(marked(HEAD, TAIL, 'Move the robber to another hex and steal.')).toBeNull();
+    expect(marked(HEAD, TAIL, '—')).toBeNull();
   });
 });

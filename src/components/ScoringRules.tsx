@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { cameFromPage } from '../utils/fromList';
 import { rulebookPath } from '../utils/rulebooks';
+import { pageLabel, pageSpoken } from '../utils/pageLabel';
 import type { RuleLine } from '../data/scoreCalculators';
 import { citesIn } from '../data/setupTypes';
 
@@ -92,7 +93,14 @@ export default function ScoringRules({
             {slug && citesIn(line).length > 0 && (
               <div className="flex shrink-0 flex-col">
                 {citesIn(line).map((c, i) => (
-                  <RuleChip key={`${i} ${c.page}`} slug={slug} part={part} page={c.page} quote={c.quote} />
+                  <RuleChip
+                    key={`${i} ${c.page}`}
+                    slug={slug}
+                    part={part}
+                    page={c.page}
+                    endPage={c.endPage}
+                    quote={c.quote}
+                  />
                 ))}
               </div>
             )}
@@ -110,17 +118,33 @@ export default function ScoringRules({
  * tall alone or one of several in a column, so stacked chips (20px apart)
  * never share a tap.
  */
-function RuleChip({ slug, part, page, quote }: { slug: string; part?: string; page: number; quote?: string }) {
+function RuleChip({
+  slug,
+  part,
+  page,
+  endPage,
+  quote,
+}: {
+  slug: string;
+  part?: string;
+  page: number;
+  endPage?: number;
+  quote?: string;
+}) {
   const { pathname } = useLocation();
   return (
     <Link
       to={rulebookPath(slug, part, page)}
-      state={{ ...cameFromPage(pathname), quote }}
+      state={{ ...cameFromPage(pathname), quote, endPage }}
       className="flex h-11 w-26 shrink-0 items-center justify-end pr-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue"
     >
       <span className="sr-only">Rulebook,</span>{' '}
-      <span className="grid h-6 w-22 place-items-center rounded-control bg-blue-bg text-[12px] font-semibold text-blue">
-        p.{page}
+      {endPage !== undefined && <span className="sr-only">{pageSpoken(page, endPage)}</span>}
+      <span
+        aria-hidden={endPage !== undefined ? true : undefined}
+        className="grid h-6 w-22 place-items-center rounded-control bg-blue-bg text-[12px] font-semibold text-blue"
+      >
+        {pageLabel(page, endPage)}
       </span>
     </Link>
   );

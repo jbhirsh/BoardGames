@@ -59,6 +59,8 @@ export type CardKind = (typeof CARD_KINDS)[number];
 export interface Source {
   book: number;
   page: number;
+  /** Set only for a quote cut by a page break (#594): the page after `page`, where it ends. */
+  endPage?: number;
   quote: string;
 }
 
@@ -334,7 +336,12 @@ const list = (v: unknown, ok: (x: unknown) => boolean, max = 200): boolean =>
 const orNull = (v: unknown, ok: (x: unknown) => boolean): boolean => v === null || ok(v);
 const optional = (v: unknown, ok: (x: unknown) => boolean): boolean => v === undefined || ok(v);
 
-const isSource = (v: unknown): boolean => obj(v) && int(v.book, 1) && int(v.page, 1) && str(v.quote, 1200);
+const isSource = (v: unknown): boolean =>
+  obj(v) &&
+  int(v.book, 1) &&
+  int(v.page, 1) &&
+  (v.endPage === undefined || v.endPage === (v.page as number) + 1) &&
+  str(v.quote, 1200);
 /** A line's sources: none (a line the owner wrote), or up to six, each whole. */
 const isCited = (v: unknown): boolean => obj(v) && list(v.sources, isSource, SOURCES_MAX);
 /** A calculator's or sheet box's sources: at least one. */
@@ -636,11 +643,18 @@ const forEveryCount = (l: { counts: number[] | null }, all: readonly number[]): 
 function citesOf(
   sources: readonly Source[],
   books?: readonly (string | undefined)[],
-): { page?: number; quote?: string; part?: string; more?: Cite[] } {
+): { page?: number; endPage?: number; quote?: string; part?: string; more?: Cite[] } {
   const [first, ...rest] = sources.flatMap((s): Cite[] => {
     if (books && s.book > books.length) return [];
     const part = books?.[s.book - 1];
-    return [{ page: s.page, quote: s.quote, ...(part === undefined ? {} : { part }) }];
+    return [
+      {
+        page: s.page,
+        ...(s.endPage === undefined ? {} : { endPage: s.endPage }),
+        quote: s.quote,
+        ...(part === undefined ? {} : { part }),
+      },
+    ];
   });
   if (!first) return {};
   return { ...first, ...(rest.length > 0 ? { more: rest } : {}) };

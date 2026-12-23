@@ -22,6 +22,10 @@ import {
   SCOREBOARD,
   SCORING,
   SCORING_QUOTES,
+  GAMES_ACROSS,
+  SCORING_SIX,
+  SETUP_SIX,
+  HOWTO_SIX,
   SETUP,
   SHEET,
   TEAMS,
@@ -695,4 +699,51 @@ test('on a phone an unwritten part’s Generate sits at its row’s end, clear o
   expect(generate.x).toBeGreaterThan(words.x + words.width);
   expect(row.x + row.width - (generate.x + generate.width)).toBeCloseTo(16, 0);
   expect(generate.y + generate.height / 2).toBeCloseTo(row.y + row.height / 2, 0);
+});
+
+test('a quote cut by a page break has one chip, which marks both halves and brings them on screen', async ({
+  page,
+}) => {
+  // A phone, as this project is a desktop's: the two halves have to fit its screen.
+  await page.setViewportSize({ width: 402, height: 874 });
+  await stubOperation(page, 'Games', () => GAMES_ACROSS);
+  await page.goto(`/rules/${QUEST}`);
+  await openSetup(page);
+  const chip = page.getByRole('link', { name: /pages 5 to 6/ });
+  await expect(chip).toHaveText(/pp\. 5–6/);
+  await chip.click();
+  await expect(page).toHaveURL(/\?page=5$/);
+  // Each half is marked on its page, the page number between them left alone.
+  const first = page
+    .getByRole('group', { name: 'Page 5 of 6' })
+    .getByText('Every mounted knight guards one village', { exact: true });
+  const second = page
+    .getByRole('group', { name: 'Page 6 of 6' })
+    .getByText('and repels barbarian attackers without moving.', { exact: true });
+  await expect(first).toHaveClass(/pdf-hit--cited/);
+  await expect(second).toHaveClass(/pdf-hit--cited/);
+  await expect(first).toBeInViewport({ ratio: 1 });
+  await expect(second).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText(/Highlighted across pages 5 and 6: Every mounted knight/)).toBeAttached();
+});
+
+test('a line citing six places shows two chips and folds the other four, on Setup, How to play and Game end', async ({
+  page,
+}) => {
+  await stubOperation(page, 'Games', () =>
+    withCards(['setup', SETUP_SIX], ['scoring', SCORING_SIX], ['howto', HOWTO_SIX]),
+  );
+  await page.goto(`/rules/${QUEST}`);
+  await openSetup(page);
+  const step = page.getByRole('region', { name: 'Setup for Fixture Quest' }).getByRole('listitem').first();
+  await expect(step.getByRole('link')).toHaveCount(2);
+  await expect(step.getByRole('button', { name: '+4' })).toBeVisible();
+  await page.getByRole('group', { name: 'Rule Helper' }).getByRole('button', { name: 'How to play' }).click();
+  const how = page.getByLabel('How to play', { exact: true }).getByRole('listitem').first();
+  await expect(how.getByRole('link')).toHaveCount(2);
+  await expect(how.getByRole('button', { name: '+4' })).toBeVisible();
+  await openGameEnd(page);
+  const rule = page.getByRole('region', { name: 'Scoring rules' }).getByRole('listitem').first();
+  await expect(rule.getByRole('link')).toHaveCount(2);
+  await expect(rule.getByRole('button', { name: '+4' })).toBeVisible();
 });

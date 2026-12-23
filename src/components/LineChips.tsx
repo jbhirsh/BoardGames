@@ -30,6 +30,7 @@ export default function LineChips({
           pdf={pdf}
           label={label}
           page={c.page}
+          endPage={c.endPage}
           readerFailed={readerFailed}
           onOpen={() => onOpen(c)}
         />

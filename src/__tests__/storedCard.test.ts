@@ -314,4 +314,18 @@ describe('a How to play line that is not plain text', () => {
     );
     expect('problem' in storedCard('howto', { lines: [{ ...old, phase: 'P'.repeat(41) }] })).toBe(true);
   });
+
+  it('takes a second page only just after the first', () => {
+    const at = (endPage: number) =>
+      storedCard('scoring', {
+        rules: [
+          { id: 'a', text: 'x', counts: null, outcome: null, sources: [{ book: 1, page: 2, endPage, quote: 'q' }] },
+        ],
+      });
+    expect(at(3)).toHaveProperty('card');
+    expect(at(4)).toEqual({
+      problem: 'the card is not a scoring card (rules.0.sources.0.endPage: a quote crosses one page break)',
+    });
+    expect(at(2)).toHaveProperty('problem');
+  });
 });

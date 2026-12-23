@@ -280,6 +280,7 @@ export default function SetupCard({
                               pdf={book.pdf}
                               label={book.label}
                               page={c.page}
+                              endPage={c.endPage}
                               tag={c.part === undefined ? undefined : setup.card.tags[c.part]}
                               stacked={cites.length > 1}
                               readerFailed={readerFailed}
