@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { ClaudeFailed, formatTally, newTally } from '../../eval/plan';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MockInstance } from 'vitest';
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'fs';
@@ -443,5 +444,35 @@ describe('run', () => {
     vi.stubEnv('GITHUB_STEP_SUMMARY', '/tmp/summary.md');
     expect(await main(['--threshold', '0.75'])).toBe(0);
     expect(appendFileSync).toHaveBeenCalledExactlyOnceWith('/tmp/summary.md', expect.stringContaining('tokens in all'));
+  });
+});
+
+describe('main on the plan', () => {
+  it('answers on the plan, signed in for when its limit is reached, and says what it spent', async () => {
+    const plan = { run: vi.fn(), tally: newTally() };
+    expect(await main(['--threshold', '0'], { plan })).toBe(0);
+    expect(signIn).toHaveBeenCalledOnce();
+    expect(vi.mocked(askRulesAssistant).mock.calls.every(([c]) => c !== anthropicClients[0])).toBe(true);
+    expect(log).toHaveBeenCalledWith(`\n${formatTally(plan.tally)}`);
+  });
+
+  it('goes to the signed-in API once the plan is at its limit', async () => {
+    const run = async () => {
+      throw new ClaudeFailed('claude ended with 1: usage limit', 'not json');
+    };
+    const create = vi.fn(async () => ({ content: [{ type: 'text', text: 'Five' }], stop_reason: 'end_turn' }));
+    vi.mocked(askRulesAssistant).mockImplementation(async (client) => {
+      Object.assign(anthropicClients[0] as object, { messages: { create } });
+      await client.messages.create({ model: 'test-model', max_tokens: 1, messages: [] });
+      return 'five';
+    });
+    expect(await main(['--threshold', '0'], { plan: { run, tally: newTally() } })).toBe(0);
+    expect(create).toHaveBeenCalled();
+  });
+
+  it('runs on the plan alone with no API sign-in', async () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', undefined);
+    expect(await main(['--threshold', '0'], { plan: { run: vi.fn(), tally: newTally() } })).toBe(0);
+    expect(anthropicClients).toHaveLength(0);
   });
 });

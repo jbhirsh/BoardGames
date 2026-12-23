@@ -44,6 +44,7 @@ import type { RulesTextReader } from '../../api/_lib/rulesAssistant.ts';
 import { openRulesText } from '../rulesDb.ts';
 import { askJudge, JUDGE_MODEL } from '../judge.ts';
 import { errorMessage, exitWith, runEach, signedInClient, writeReport } from '../shared.ts';
+import { formatTally, onThePlan, type Plan } from '../plan.ts';
 import {
   buildJudgePrompt,
   contentBreaks,
@@ -141,12 +142,14 @@ async function draftAndJudge(client: Anthropic, game: SeedGame, reader: RulesTex
 export interface WriteUpEvalDeps {
   openRulesText?: typeof openRulesText;
   claude?: () => Anthropic;
+  /** Set for a run of the file itself: answer on the owner's plan (../plan.ts). */
+  plan?: Plan;
   writeResults?: (json: string) => void;
 }
 
 /** One eval run; resolves to the exit code. */
 export async function main(argv: string[], deps: WriteUpEvalDeps = {}): Promise<number> {
-  const signedIn = await signedInClient('eval:write-up', argv, JUDGE_MODEL, deps.claude);
+  const signedIn = await signedInClient('eval:write-up', argv, JUDGE_MODEL, deps.claude, deps.plan);
   if (signedIn === 1) return 1;
   const { client, signIn } = signedIn;
   const seed = JSON.parse(readFileSync(SEED_PATH, 'utf8')) as { collection: SeedGame[] };
@@ -176,8 +179,9 @@ export async function main(argv: string[], deps: WriteUpEvalDeps = {}): Promise<
     summary,
     results,
   };
+  if (deps.plan) console.log(`\n${formatTally(deps.plan.tally)}`);
   writeReport(report, RESULTS_PATH, deps.writeResults);
   return summary.ok ? 0 : 1;
 }
 
-if (import.meta.main) exitWith(() => main(process.argv.slice(2)));
+if (import.meta.main) exitWith(() => main(process.argv.slice(2), { plan: onThePlan() }));

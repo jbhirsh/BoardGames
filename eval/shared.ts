@@ -8,20 +8,25 @@ import Anthropic from '@anthropic-ai/sdk';
 import { CLAUDE_MAX_RETRIES } from '../api/_lib/claude.ts';
 import type { z } from 'zod';
 import { claudeSignIn } from './cli.ts';
+import { planClient, type Plan } from './plan.ts';
 
 export const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /**
- * The client of a run, signed in, or the exit code with the reason printed.
- * No key is passed: the SDK signs in from the environment, and keeps the token
- * for every call. Reading a model (no tokens) signs in first, so a federated
- * sign-in fails here, saying why, rather than in every game.
+ * The client of a run, or the exit code with the reason printed. With a
+ * `plan`, requests go to the owner's plan first (plan.ts) and to the API only
+ * once it is at its limit; a machine with no API sign-in runs on the plan
+ * alone. No key is passed: the SDK signs in from the environment, and keeps
+ * the token for every call. Reading a model (no tokens) signs in first, so a
+ * federated sign-in fails here, saying why, rather than in every game, and its
+ * short-lived identity token is traded before it expires.
  */
 export async function signedInClient(
   command: string,
   argv: string[],
   judgeModel: string,
   claude?: () => Anthropic,
+  plan?: Plan,
 ): Promise<{ client: Anthropic; signIn: string } | 1> {
   if (argv.length > 0) {
     console.error(`npm run ${command} takes no arguments (got ${argv.join(' ')})`);
@@ -29,17 +34,19 @@ export async function signedInClient(
   }
   const signIn = claudeSignIn(process.env);
   if (!signIn) {
+    if (plan) return { client: planClient(plan.run, undefined, plan.tally), signIn: 'the plan alone' };
     console.error('ANTHROPIC_API_KEY (or the workload identity variables) not set: export it or add it to .env.local.');
     return 1;
   }
-  const client = claude?.() ?? new Anthropic({ maxRetries: CLAUDE_MAX_RETRIES });
+  const api = claude?.() ?? new Anthropic({ maxRetries: CLAUDE_MAX_RETRIES });
   try {
-    await client.models.retrieve(judgeModel);
+    await api.models.retrieve(judgeModel);
   } catch (err) {
     console.error(`Could not sign in to Claude (${signIn}): ${errorMessage(err)}`);
     return 1;
   }
-  return { client, signIn };
+  if (!plan) return { client: api, signIn };
+  return { client: planClient(plan.run, async () => api, plan.tally), signIn: `the plan, then ${signIn}` };
 }
 
 /** Writes a run's report (to `path`, or to the test's `write`) as JSON. */

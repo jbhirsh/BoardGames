@@ -17,6 +17,9 @@ import {
 } from '../../eval/plan';
 import { requestBacks } from '../../api/_lib/cardBacks';
 import { CARD_SYSTEM, requestCards } from '../../api/_lib/cardDraft';
+import { streamRulesAnswer } from '../../api/_lib/rulesAssistant';
+import { judgeAnswer } from '../../eval/judge';
+import { signedInClient } from '../../eval/shared';
 
 // An eval's Claude on the plan (eval/plan.ts): the site's own requests, answered by `claude -p`.
 
@@ -183,10 +186,136 @@ describe('the tally', () => {
   });
 });
 
+/** The rules chat's answer on `client`, as its eval collects it. */
+async function chatAnswer(client: Anthropic) {
+  const chunks = [];
+  for await (const chunk of await streamRulesAnswer(client, { rulesText: 'Play.', message: 'How?' }))
+    chunks.push(chunk);
+  return { text: chunks.map((c) => c.text ?? '').join(''), stop: chunks.at(-1)?.stop, usage: chunks.at(-1)?.usage };
+}
+
+describe('planClient for the other evals', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const spent: RunClaude = async () => {
+    throw new ClaudeFailed('claude ended with 1', limited);
+  };
+  const usage = { input_tokens: 2, output_tokens: 3 };
+
+  it('answers the rules chat in text, with no schema, at the model’s default effort', async () => {
+    const run = vi.fn<RunClaude>(async () => JSON.stringify({ result: 'Roll (p. 1).', usage }));
+    expect(await chatAnswer(planClient(run))).toEqual({
+      text: 'Roll (p. 1).',
+      stop: 'end_turn',
+      usage: { input: 2, cacheWrite: 0, cacheRead: 0, output: 3 },
+    });
+    const [args = [], prompt] = run.mock.calls[0] ?? [];
+    expect(args).not.toContain('--json-schema');
+    expect(args[args.indexOf('--effort') + 1]).toBe('medium');
+    expect(prompt).toContain('Play.\n\nHow?');
+  });
+
+  it('answers the judge through its beta call, held to the verdict’s schema', async () => {
+    const verdict = { verdict: 'PASS', reason: 'ok' };
+    const run = vi.fn<RunClaude>(async () => JSON.stringify({ structured_output: verdict }));
+    expect(JSON.parse(await judgeAnswer(planClient(run), 'grade this'))).toEqual(verdict);
+    expect(run.mock.calls[0]?.[0]).toContain('--json-schema');
+  });
+
+  it('sends the chat and the judge to the API too once the plan is at its limit', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const message = { content: [{ type: 'text', text: 'Five.' }], stop_reason: 'end_turn', usage };
+    const finalMessage = async () => message;
+    const api = {
+      messages: { stream: () => ({ finalMessage }) },
+      beta: { messages: { create: async () => message } },
+    } as unknown as Anthropic;
+    const tally = newTally();
+    const client = planClient(spent, async () => api, tally);
+    expect((await chatAnswer(client)).text).toBe('Five.');
+    expect(await judgeAnswer(client, 'grade this')).toBe('Five.');
+    expect(tally.api.requests).toBe(2);
+  });
+
+  it('keeps a refusal a refusal, and takes an error claude printed as no answer', async () => {
+    const refused = planClient(async () => JSON.stringify({ result: '', stop_reason: 'refusal' }));
+    expect((await chatAnswer(refused)).stop).toBe('refusal');
+    const failed = planClient(async () => JSON.stringify({ result: 'API Error: 500', is_error: true }));
+    await expect(chatAnswer(failed)).rejects.toThrow('claude gave no answer');
+  });
+
+  it('fails the chat’s request itself when claude does', async () => {
+    await expect(chatAnswer(planClient(async () => JSON.stringify({})))).rejects.toThrow('claude gave no answer');
+  });
+});
+
+describe('signedInClient on the plan', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  const plan = () => ({
+    run: vi.fn<RunClaude>(async () => JSON.stringify({ result: 'yes' })),
+    tally: newTally(),
+  });
+  const ask = { model: 'm', max_tokens: 1, messages: [] };
+
+  it('signs in to the API first, then asks the plan', async () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', 'test-key');
+    const retrieve = vi.fn(async () => ({}));
+    const onIt = plan();
+    const signedIn = await signedInClient(
+      'eval',
+      [],
+      'judge',
+      () => ({ models: { retrieve } }) as unknown as Anthropic,
+      onIt,
+    );
+    if (signedIn === 1) throw new Error('not signed in');
+    expect(signedIn.signIn).toBe('the plan, then api key');
+    expect(retrieve).toHaveBeenCalledWith('judge');
+    await signedIn.client.messages.create(ask);
+    expect(onIt.run).toHaveBeenCalledOnce();
+  });
+
+  it('goes to that signed-in API once the plan is at its limit', async () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', 'test-key');
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const create = vi.fn(async () => ({ content: [], stop_reason: 'end_turn' }));
+    const api = { models: { retrieve: async () => ({}) }, messages: { create } } as unknown as Anthropic;
+    const spent: RunClaude = async () => {
+      throw new ClaudeFailed('claude ended with 1', limited);
+    };
+    const signedIn = await signedInClient('eval', [], 'judge', () => api, { run: spent, tally: newTally() });
+    if (signedIn === 1) throw new Error('not signed in');
+    await signedIn.client.messages.create(ask);
+    expect(create).toHaveBeenCalledOnce();
+  });
+
+  it('runs on the plan alone where there is no API sign-in', async () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', '');
+    vi.stubEnv('ANTHROPIC_FEDERATION_RULE_ID', '');
+    const onIt = plan();
+    const signedIn = await signedInClient('eval', [], 'judge', undefined, onIt);
+    if (signedIn === 1) throw new Error('not signed in');
+    expect(signedIn.signIn).toBe('the plan alone');
+    await signedIn.client.messages.create(ask);
+    expect(onIt.run).toHaveBeenCalledOnce();
+  });
+});
+
 describe('planEnv', () => {
   it('drops every API key, so claude signs in with the plan', () => {
     expect(
-      planEnv({ PATH: 'p', CLAUDE_CODE_OAUTH_TOKEN: 't', ANTHROPIC_API_KEY: 'k', EVAL_ANTHROPIC_KEY: 'e' }),
+      planEnv({
+        PATH: 'p',
+        CLAUDE_CODE_OAUTH_TOKEN: 't',
+        ANTHROPIC_API_KEY: 'k',
+        EVAL_ANTHROPIC_KEY: 'e',
+        TURSO_READ_TOKEN: 'r',
+        ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'j',
+      }),
     ).toEqual({ PATH: 'p', CLAUDE_CODE_OAUTH_TOKEN: 't' });
   });
 });

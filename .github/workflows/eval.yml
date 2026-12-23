@@ -97,7 +97,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
           node .github/scripts/eval-should-grade.mjs
-          api/_lib/rulesAssistant.ts api/_db/rulesText.ts eval/ask.ts eval/grading.ts eval/golden-set.json eval/judge.ts
+          api/_lib/rulesAssistant.ts api/_db/rulesText.ts eval/ask.ts eval/grading.ts eval/golden-set.json eval/judge.ts eval/plan.ts
           >> "$GITHUB_OUTPUT"
 
       # The write-up drafts: the drafting module (api/_lib/writeUp.ts, its
@@ -121,7 +121,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
           node .github/scripts/eval-should-grade.mjs
-          eval/write-up eval/judge.ts api/_lib/writeUp.ts api/_db/rulesText.ts
+          eval/write-up eval/judge.ts eval/plan.ts api/_lib/writeUp.ts api/_db/rulesText.ts
           test-fixtures/game-room.fixture.json
           >> "$GITHUB_OUTPUT"
 
@@ -148,7 +148,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
           node .github/scripts/eval-should-grade.mjs
-          eval/tools eval/judge.ts api/_lib/toolIdeas.ts api/_lib/writeUp.ts api/_db/rulesText.ts
+          eval/tools eval/judge.ts eval/plan.ts api/_lib/toolIdeas.ts api/_lib/writeUp.ts api/_db/rulesText.ts
           test-fixtures/game-room.fixture.json
           >> "$GITHUB_OUTPUT"
 
@@ -214,6 +214,14 @@ jobs:
       - run: npm ci
         if: steps.gate.outputs.available == 'true'
 
+      # The evals run on the owner's Claude plan through Claude Code
+      # (eval/plan.ts), and spend API credits only once the plan is at its
+      # usage limit. Claude Code is installed for them alone, at one version,
+      # and leaves the lockfile as it is.
+      - name: Install Claude Code
+        if: steps.gate.outputs.available == 'true'
+        run: npm install --no-save --no-package-lock @anthropic-ai/claude-code@2.1.357
+
       # Each eval's identity token is fetched just before it runs, and written
       # where only this job reads it: the SDK trades it once for a Claude
       # token that lasts an hour, longer than a run, and the Console refuses
@@ -239,6 +247,7 @@ jobs:
           ANTHROPIC_SERVICE_ACCOUNT_ID: svac_01WU7sUmtPabMX6FRkeAhyaS
           ANTHROPIC_WORKSPACE_ID: wrkspc_01EE5J3kTeDnWXbGmR9TaixU
           ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/anthropic-identity.jwt
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_READ_TOKEN: ${{ secrets.TURSO_READ_TOKEN }}
         run: npm run eval
@@ -265,6 +274,7 @@ jobs:
           ANTHROPIC_SERVICE_ACCOUNT_ID: svac_01WU7sUmtPabMX6FRkeAhyaS
           ANTHROPIC_WORKSPACE_ID: wrkspc_01EE5J3kTeDnWXbGmR9TaixU
           ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/anthropic-identity.jwt
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_READ_TOKEN: ${{ secrets.TURSO_READ_TOKEN }}
         run: npm run eval:write-up
@@ -288,20 +298,13 @@ jobs:
           ANTHROPIC_SERVICE_ACCOUNT_ID: svac_01WU7sUmtPabMX6FRkeAhyaS
           ANTHROPIC_WORKSPACE_ID: wrkspc_01EE5J3kTeDnWXbGmR9TaixU
           ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/anthropic-identity.jwt
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_READ_TOKEN: ${{ secrets.TURSO_READ_TOKEN }}
         run: npm run eval:tools
 
       # Likewise after the tools eval; its gate (every game comes out right)
-      # fails the job too. This one runs on the owner's Claude plan, through
-      # Claude Code (eval/plan.ts), with the subscription token Claude
-      # Review signs in with, and spends API credits only once the plan is at its
-      # usage limit, signed in as the others are. Claude Code is installed for
-      # this step alone, at one version, and leaves the lockfile as it is.
-      - name: Install Claude Code for the cards eval
-        if: ${{ !cancelled() && steps.gate.outputs.available == 'true' && steps.cards.outputs.run == 'true' }}
-        run: npm install --no-save --no-package-lock @anthropic-ai/claude-code@2.1.357
-
+      # fails the job too.
       - name: Fetch an identity token for the cards eval, should it need the API
         if: ${{ !cancelled() && steps.gate.outputs.available == 'true' && steps.cards.outputs.run == 'true' }}
         run: |
