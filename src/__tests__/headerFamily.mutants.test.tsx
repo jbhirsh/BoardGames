@@ -191,20 +191,20 @@ describe('the owner’s pencil on a card and a line', () => {
       </MemoryRouter>,
     );
 
-  it('opens the edit sheet on the card’s game', () => {
+  it('opens the edit sheet on the card’s game', async () => {
     asOwner(<GameCard game={quickGame} />);
     fireEvent.click(screen.getByRole('button', { name: `Edit ${quickGame.name}` }));
-    expect(screen.getByRole('dialog', { name: `Edit ${quickGame.name}` })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: `Edit ${quickGame.name}` })).toBeInTheDocument();
   });
 
-  it('opens the edit sheet on the line’s game', () => {
+  it('opens the edit sheet on the line’s game', async () => {
     asOwner(
       <ul>
         <GameLine game={quickGame} isOpen={false} onToggle={vi.fn()} />
       </ul>,
     );
     fireEvent.click(screen.getByRole('button', { name: `Edit ${quickGame.name}` }));
-    expect(screen.getByRole('dialog', { name: `Edit ${quickGame.name}` })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: `Edit ${quickGame.name}` })).toBeInTheDocument();
   });
 
   it('marks a game on its way with a calendar, and a game on the shelf with none', () => {

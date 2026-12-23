@@ -106,6 +106,7 @@ const PRECACHE_PUBLIC: Record<string, (file: string) => boolean> = {
 // not upload then anyway. The rest of Sentry's SDK is saved at install like
 // any chunk; that it stays out of the entry is checked below.
 const NOT_PRECACHED = [fileURLToPath(new URL('./src/sentryReplay.ts', import.meta.url))];
+const PDFJS_CODE = /[\\/]node_modules[\\/]pdfjs-dist[\\/]/;
 const SENTRY_CODE = /[\\/]node_modules[\\/](@sentry|@sentry-internal)[\\/]/;
 const REPLAY_CODE =
   /[\\/]node_modules[\\/](@sentry[\\/]replay|@sentry-internal[\\/]replay|@sentry-internal[\\/]rrweb|rrweb)[\\/-]/;
@@ -194,6 +195,9 @@ function serviceWorker(): Plugin {
           .map(([id]) => id);
         if (sentry.length)
           throw new Error(`Sentry's SDK is in ${name}, which every visit downloads: ${sentry.slice(0, 3).join(', ')}`);
+        // Nor pdf.js (#689): the rulebook reader and the owner's sheets load it when opened.
+        if (Object.entries(file.modules).some(([id, module]) => PDFJS_CODE.test(id) && module.renderedLength > 0))
+          throw new Error(`pdf.js is in ${name}, which every visit downloads: something imports it statically`);
       }
       const files = new Map<string, string | Uint8Array>();
       const reader = new Map<string, string | Uint8Array>();
