@@ -200,9 +200,7 @@ export default function HowToPlay({
                             </span>
                           )}
                           <div className="min-w-0 flex-1 text-[14px] leading-[1.4] text-text2">
-                            <div className="max-w-[70ch]">
-                              <LineWords line={l} />
-                            </div>
+                            <LineWords line={l} />
                           </div>
                         </span>
                         <LineChips

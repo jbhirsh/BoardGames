@@ -43,16 +43,17 @@ export default function TokenHearts({
       {names.map((name, i) => (
         <li key={i} className="flex flex-wrap items-center gap-x-2">
           <span
-            className={`min-w-12 flex-1 translate-y-px text-[16px] font-semibold wrap-anywhere ${TEAM_TEXT[i % TEAM_TEXT.length]}`}
+            className={`min-w-12 flex-1 text-[16px] font-semibold wrap-anywhere ${TEAM_TEXT[i % TEAM_TEXT.length]}`}
             data-lint-input
           >
             {name}
           </span>
-          <span className="inline-flex size-4.5 flex-none items-center justify-center">
+          {/* The crown's ink sits about half a pixel above its box's middle */}
+          <span className="inline-flex size-4.5 flex-none translate-y-[0.5px] items-center justify-center">
             {winners.includes(i) && <ScoreIcon kind="winner" className="size-4.5 text-award-fg" />}
           </span>
           <span
-            className="ml-auto flex flex-none -translate-y-px"
+            className="ml-auto flex flex-none"
             role="group"
             aria-label={`${name} has ${tokens[i]} of ${target} tokens`}
           >

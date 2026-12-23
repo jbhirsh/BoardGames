@@ -75,9 +75,7 @@ function Line({
   return (
     <li className="flex items-center border-t border-border pl-4 first:border-t-0">
       <span className="min-w-0 flex-1 py-3 pr-2 text-[14px] leading-[1.4] text-text">
-        <span className="block max-w-[70ch]">
-          <Words text={conditionOf(line)} />
-        </span>
+        <Words text={conditionOf(line)} />
       </span>
       <LineChips cites={citesIn(line)} pdf={pdf} label={label} readerFailed={readerFailed} onOpen={onOpen} />
     </li>
