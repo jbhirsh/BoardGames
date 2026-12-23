@@ -66,6 +66,11 @@ describe('uncitedSentences', () => {
     ];
     expect(uncitedSentences(pages, cited).map((e) => `${e.book}.${e.page}`)).toEqual(['1.2', '2.1']);
   });
+  it('counts a quote that crosses a page break as cited on both its pages', () => {
+    const quote = 'Each player must take a board. Never show your hand to the others.';
+    const cited = [{ book: 1, page: 1, endPage: 2, quote }];
+    expect(uncitedSentences(pages, cited).map((e) => `${e.book}.${e.page}`)).toEqual(['2.1']);
+  });
   it('lists everything rule-like when nothing is cited', () => {
     expect(uncitedSentences(pages, [])).toHaveLength(3);
   });
