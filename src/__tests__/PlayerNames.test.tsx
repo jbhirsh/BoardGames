@@ -87,12 +87,12 @@ describe('PlayerNames, laid out', () => {
 
   it('sets the boxes two to a row, as every pad asks', () => {
     const { container } = render(<PlayerNames names={['', '']} placeholder={seat} onRename={vi.fn()} />);
-    expect(container.firstElementChild).toHaveClass('grid-cols-2');
+    expect(container.firstElementChild).toHaveClass('grid-cols-[repeat(auto-fill,minmax(max(7em,40%),1fr))]');
   });
 
   it('sets them one to a row, stacked, for the play log’s sheet', () => {
     const { container } = render(<PlayerNames stacked names={['', '']} placeholder={seat} onRename={vi.fn()} />);
     expect(container.firstElementChild).toHaveClass('grid-cols-1');
-    expect(container.firstElementChild).not.toHaveClass('grid-cols-2');
+    expect(container.firstElementChild).not.toHaveClass('grid-cols-[repeat(auto-fill,minmax(max(7em,40%),1fr))]');
   });
 });

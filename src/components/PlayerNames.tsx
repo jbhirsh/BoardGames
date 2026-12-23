@@ -26,7 +26,7 @@ interface Props {
 
 /**
  * Who's playing, the way every score pad asks before it starts: a name box
- * for each, two to a row (one, `stacked`, in the play log's sheet), a small − on each while the table can
+ * for each, two to a row where two fit (one, `stacked`, in the play log's sheet), a small − on each while the table can
  * shrink and a dashed + after it while it can grow. The team pads, the card
  * games and the player-at-a-time pads all draw this, so asking for names
  * looks the same on each. Once the game starts the pad hides it: the names
@@ -95,7 +95,10 @@ export default function PlayerNames({
   }
 
   return (
-    <div className={`grid gap-3 ${stacked ? 'grid-cols-1' : 'grid-cols-2'}`}>
+    <div
+      // two to a row, or one where a name box would be under 7 letter-heights wide, as at a large text size
+      className={`grid gap-3 ${stacked ? 'grid-cols-1' : 'grid-cols-[repeat(auto-fill,minmax(max(7em,40%),1fr))]'}`}
+    >
       {names.map((name, i) => {
         const offer = open === i ? offered(i) : [];
         const shown = remembered !== undefined && offer.length > 0;

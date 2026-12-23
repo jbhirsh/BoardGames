@@ -154,7 +154,8 @@ export default function FirstPlayerPicker({
   const key = `${shownWay}-${seats}-${teamCount}-${round}`;
   return (
     <>
-      <div className={`grid items-center gap-2 ${individualOnly ? 'grid-cols-2' : 'grid-cols-3'}`}>
+      {/* equal widths in one row; a button whose words would not fit its share, as at a large text size, takes the next line */}
+      <div className="flex flex-wrap items-center gap-2 *:min-w-fit *:flex-1 *:basis-0">
         <Dropdown label={`Way to pick: ${WAY_NAMES[shownWay]}`} trigger={WAY_NAMES[shownWay]} width="w-full" fill>
           {(close) =>
             ways.map((w) => (
