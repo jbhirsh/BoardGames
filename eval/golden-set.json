@@ -133,16 +133,16 @@
       "question": "How many victory points do I need to win Catan?",
       "expected": "\\b(10|ten)\\b",
       "matchType": "regex",
-      "sourceQuote": "If you have 10 or more victory points during your turn,\nthe game ends and you are the winner!"
+      "sourceQuote": "The first player to reach 10 victory points (VPs) on their turn wins."
     },
     {
       "id": "catan-roll-seven",
       "game": "catan",
       "question": "What happens when someone rolls a 7 in Catan?",
-      "expected": "No one receives any resources. Every player who has more than 7 resource cards must select half of their resource cards (rounded down) and return them to the bank. Then the player who rolled must move the robber.",
+      "expected": "No one receives any resources. Every player who has more than 7 resource cards must select half of their resource cards (rounded down) and return them to the supply. Then the player who rolled must move the robber.",
       "matchType": "judge",
-      "sourceQuote": "If you roll a “7,” no one receives any resources.\nInstead, every player who has more than 7 resource cards\nmust select half (rounded down) of their resource cards and\nreturn them to the bank.\nThen you must move the robber Y.",
-      "notes": "The rulebook goes on to say the roller then steals 1 random resource card from a player with a settlement or city on the robber's new hex, and that the robber blocks that hex's production. Either is correct and acceptable, but not required."
+      "sourceQuote": "When you roll a 7, hexes do not produce\nany resources. Instead:\n1. DISCARD RESOURCES\nEach player who has more than 7 resource cards\nmust choose half (rounded down) of their resource\ncards and return them to the supply.\nExample: White has 9 resource cards\nin hand. When a 7 is rolled, they must\ndiscard 4 cards.\n2. ACTIVATE THE ROBBER\nYou must move the robber to a new hex.",
+      "notes": "The rulebook goes on to say the roller then steals 1 random resource card from a player with a building on the robber's new hex, and that the robber blocks that hex's production. Either is correct and acceptable, but not required."
     },
     {
       "id": "catan-longest-road-length",
@@ -150,7 +150,7 @@
       "question": "How many road segments does my continuous road need before I can claim the Longest Road card in Catan?",
       "expected": "\\b(5|five)\\b",
       "matchType": "regex",
-      "sourceQuote": "The first player to build a continuous\nroad (not counting forks) of at least 5\nroad segments receives the special card"
+      "sourceQuote": "The first player to have 5 continuous roads in play receives this\ntile."
     },
     {
       "id": "codenames-starting-team-words",
