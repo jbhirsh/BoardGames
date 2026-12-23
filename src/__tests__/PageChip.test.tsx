@@ -14,7 +14,7 @@ describe('PageChip', () => {
     expect(screen.getByRole('link')).not.toHaveClass('max-sm:after:absolute');
     cleanup();
     chip({ stacked: true });
-    expect(screen.getByRole('link')).toHaveClass('h-8', 'items-center', 'max-sm:after:absolute');
+    expect(screen.getByRole('link')).toHaveClass('h-11', 'items-center');
   });
 
   it('sits at the top only when asked and alone', () => {

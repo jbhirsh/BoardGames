@@ -26,7 +26,7 @@ function setup(over: Partial<React.ComponentProps<typeof HowToPlay>> = {}) {
 }
 
 describe('HowToPlay, a line with several sources', () => {
-  it('draws a chip for each, 32px tall, and opens the reader on the one pressed', () => {
+  it('draws a chip for each, 44px tall, and opens the reader on the one pressed', () => {
     const more = [{ page: 5, quote: 'Second.' }];
     const lines: HowtoLine[] = [
       { id: 'a', section: 'turn', text: 'Roll.', counted: false, page: 3, quote: 'First.', more },
@@ -34,8 +34,8 @@ describe('HowToPlay, a line with several sources', () => {
     ];
     const { onOpen } = setup({ lines });
     const [first, second] = screen.getAllByRole('link', { name: /^Rulebook, p\.[35]$/ });
-    expect(first).toHaveClass('h-8');
-    expect(second).toHaveClass('h-8');
+    expect(first).toHaveClass('h-11');
+    expect(second).toHaveClass('h-11');
     expect(screen.getByRole('link', { name: 'Rulebook, p.8' })).toHaveClass('h-11');
     fireEvent.click(second!);
     expect(onOpen).toHaveBeenCalledWith({ page: 5, quote: 'Second.' });

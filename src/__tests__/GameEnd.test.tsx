@@ -138,13 +138,13 @@ describe('GameEnd', () => {
     expect(win.querySelectorAll('li > div')).toHaveLength(1);
   });
 
-  it('packs the chips of a line with several pages close, and gives a lone chip its full height', () => {
+  it('gives every chip its full height, alone or one of several', () => {
     renderEnd();
     const win = within(screen.getByRole('region', { name: 'You win when' })).getByRole('link', { name: /p\.5/ });
     const [first, second] = within(screen.getByRole('region', { name: 'You lose when' })).getAllByRole('link');
     expect(win).toHaveClass('h-11');
-    expect(first).toHaveClass('h-8');
-    expect(second).toHaveClass('h-8');
+    expect(first).toHaveClass('h-11');
+    expect(second).toHaveClass('h-11');
   });
 
   it('folds and opens the Scoring Rules from their title', () => {
