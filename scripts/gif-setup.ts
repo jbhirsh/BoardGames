@@ -10,6 +10,7 @@ import type { Page, Request, Route } from '@playwright/test';
 import seed from '../test-fixtures/game-room.fixture.json' with { type: 'json' };
 import { GAMES_ANSWER } from '../e2e/games.ts';
 import { rulebookFile } from '../e2e/fixtures/files.ts';
+import { SETUP_CARDS } from '../test-fixtures/setupCards.ts';
 import type { Setup } from './gif-types.ts';
 
 /** The live site, whose wishlist and votes the recordings show (smoke.yml's TARGET_URL). */
@@ -84,6 +85,8 @@ const STUB_GAMES = {
         subgames: g.subgames.map((sub) => ({ ...sub, keywords: CARD_KEYWORDS[sub.slug] ?? [] })),
         rulebooks: RULEBOOKS.get(g.id)!,
       })),
+      // The setup cards, as the live site's database holds them.
+      cards: SETUP_CARDS,
     },
   },
 };

@@ -634,16 +634,23 @@ describe('a part the game also has in code (#575)', () => {
   });
 
   it('says the old version comes back when any discarded card replaced one', () => {
-    const sheet = review([owner('setup', 'approved', SETUP), owner('howto', 'approved', HOWTO)], [], 'azul');
+    const sheet = review([owner('setup', 'approved', SETUP), owner('scoring', 'approved', SCORING)], [], 'love-letter');
     fireEvent.click(within(sheet).getByRole('button', { name: 'Discard all' }));
-    expect(screen.getByText(/go back to the old version of Setup, How to play/i)).toBeVisible();
+    expect(screen.getByText(/go back to the old version of Setup, Scoring Rules/i)).toBeVisible();
   });
 
   it('asks before a discard with words that say the old version comes back', () => {
+    const sheet = review([owner('scoring', 'approved', SCORING)], [], 'love-letter');
+    open(sheet, 'Scoring Rules');
+    fireEvent.click(within(part(sheet, 'Scoring Rules')).getByRole('button', { name: 'Discard rules' }));
+    expect(screen.getByText(/go back to the old version of Scoring Rules/i)).toBeVisible();
+  });
+
+  it('says a discarded setup card has to be generated again, as none is in code', () => {
     const sheet = review([owner('setup', 'approved', SETUP)], [], 'azul');
     open(sheet, 'Setup');
     fireEvent.click(within(part(sheet, 'Setup')).getByRole('button', { name: 'Discard setup' }));
-    expect(screen.getByText(/go back to the old version of Setup/i)).toBeVisible();
+    expect(screen.getByText(/has to be generated again/i)).toBeVisible();
   });
 
   it.each([

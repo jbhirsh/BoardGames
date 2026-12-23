@@ -2251,13 +2251,9 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
     expect(screen.getByText('No points are kept. You win or lose together.')).toBeInTheDocument();
   });
 
-  it('opens the Rule Helper shut on a game that does not ask for a count, and on Setup when it does', () => {
-    const { unmount } = renderBare(undefined);
-    expect(screen.getByRole('button', { name: 'Rule Helper' })).toHaveAttribute('aria-expanded', 'false');
-    unmount();
+  it('opens the Rule Helper shut, though the card’s steps differ by count', () => {
     renderBare(undefined, true, [], [setupLine('a', [2])]);
-    expect(screen.getByRole('button', { name: 'Close Rule Helper' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Setup' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Rule Helper' })).toHaveAttribute('aria-expanded', 'false');
   });
 
   describe('which tab the Rule Helper opens on', () => {
@@ -2295,11 +2291,6 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
       fireEvent.click(within(done).getByRole('button', { name: 'Go to How to play' }));
       expect(pressed()).toEqual(['How to play']);
       window.localStorage.clear();
-    });
-
-    it('opens on Setup, already open, when the setup asks for a count, even with a How to play card', () => {
-      renderBare(undefined, true, howto, [setupLine('a', [2])]);
-      expect(pressed()).toEqual(['Setup']);
     });
 
     it('falls back to a tab the rulebook on screen has when the one picked is not on it', async () => {

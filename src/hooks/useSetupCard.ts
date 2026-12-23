@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { countMatters, setupCardFor, supportedCount, type SetupCard, type SetupLine } from '../data/setup';
+import { countMatters, supportedCount } from '../data/setupLines';
+import type { SetupCard, SetupLine } from '../data/setupTypes';
 import { useSavedState } from './useSavedState';
 
 /** What a game's setup card shows and does (#424), a tab of the Rule Helper card (#624). */
@@ -27,9 +28,8 @@ export interface SetupCardState {
 
 /**
  * The ticks, kept per game on this device (`gameroom:setup:<slug>`) as the
- * ids of the lines ticked. They are kept as stored: the card in view may
- * still be the one written in code while the approved one is on its way
- * (#575), so dropping the ids it lacks would lose the approved card's ticks.
+ * ids of the lines ticked. They are kept as stored: the card may still be on
+ * its way, so dropping the ids it lacks would lose its ticks.
  */
 function useTicks(slug: string) {
   return useSavedState<string[]>(`gameroom:setup:${slug}`, [], (stored) =>
@@ -54,14 +54,7 @@ function idsOf(card: SetupCard | undefined): ReadonlySet<string> {
  * is the card's alone: the filter keeps its own. Every hook is called
  * whether or not the game has a card.
  */
-export function useSetupCard(slug: string, filterPlayers: number, stored?: SetupCard): SetupCardState | null {
-  // The card the owner approved wins over the one written in code (#575), and asks for a count on
-  // opening only where that one did: switching a card must not start opening the Rule Helper.
-  const code = setupCardFor(slug);
-  const card = useMemo(
-    () => (stored && code ? { ...stored, asks: code.asks === true } : (stored ?? code)),
-    [stored, code],
-  );
+export function useSetupCard(slug: string, filterPlayers: number, card?: SetupCard): SetupCardState | null {
   const [saved, setSaved] = useTicks(slug);
   const known = useMemo(() => idsOf(card), [card]);
   const [chosen, setChosen] = useState<number | null>(null);

@@ -22,9 +22,9 @@
 // the site found itself (`rulebooks.in_site`), else `rules/<key>.pdf`. A rulebook's text is never in the
 // answer: the rules assistant reads it from its own table.
 //
-// The cards the owner approved (#517, game_cards) ride along, so a game with
-// no card written in code gets its setup card, Scoring Rules and Score
-// Calculator from them, offline too; a draft never leaves the table.
+// The cards the owner approved (#517, game_cards) ride along, so a game gets
+// its setup card, Scoring Rules and Score Calculator from them, offline too;
+// a draft never leaves the table.
 //
 // The answer is the same for every caller, signed in or not, so it can be
 // served over GET and kept by the service worker; it reads no session.
@@ -237,7 +237,7 @@ export async function listGames(deps: Pick<SuggestionsDeps, 'db'>, base: BlobBas
     bgg,
     collection: shelf,
     // Only an approved card: a draft is the owner's alone (gameCards.ts).
-    // A part's card is keyed `game.part` (`card-deck.hearts`), as the code's setup cards are.
+    // A part's card is keyed `game.part` (`card-deck.hearts`).
     cards: approved.map((c) => ({
       gameId: c.part === '' ? c.gameId : `${c.gameId}.${c.part}`,
       kind: c.kind,

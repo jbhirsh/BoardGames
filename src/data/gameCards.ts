@@ -1,12 +1,11 @@
 /**
  * A game's cards stored in the database (#517, game_cards): the JSON each part
- * holds, its readers and the adapters into what the page already draws. The
- * cards are code for the games that have them (setup.ts, scoreCalculators.ts),
- * and these are the same things as data, for every other game: Generate
- * (api/_lib/cardDraft.ts, whose shapes these are) drafts them from the
+ * holds, its readers and the adapters into what the page already draws.
+ * Generate (api/_lib/cardDraft.ts, whose shapes these are) drafts them from the
  * rulebook, the owner approves each part on its own, and the games answer
- * carries the approved ones (GamesProvider), so they work offline like the
- * code cards. A code card for the same game wins.
+ * carries the approved ones (GamesProvider), so they work offline. Setup cards
+ * are only these; score pads are also written in code (scoreCalculators.ts),
+ * and an approved card replaces the code pad (#575).
  *
  * Three parts, one row each (`kind`); `body` is one of:
  *
@@ -654,7 +653,6 @@ function citesOf(
  * A line of the card with `{ pick }` in its words is that link already, so the
  * card never adds the automatic step too. Blue marks only a number that
  * changes with the player picker, so a line for every count is drawn plain.
- * A card with a line for some counts only opens on the count picker (`asks`).
  * `tab` is the rulebook tab the card is for: its lines cite that tab's book
  * (book 1), so their chips say its short name before the page. `books` is the
  * tab of each book the card was drafted from, in their numbers' order.
@@ -668,7 +666,6 @@ export function setupCardOf(
     counts: json.counts,
     tags: tab ? { [tab.slug]: tab.label } : {},
     ...(json.levels ? { levels: true } : {}),
-    ...(json.lines.some((l) => !forEveryCount(l, json.counts)) ? { asks: true } : {}),
     lines: (players, experienced = false) =>
       json.lines
         .filter(

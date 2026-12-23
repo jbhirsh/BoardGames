@@ -364,7 +364,7 @@ type Games {
   bgg: [BggInfo!]!
   "The collection, on the shelf and on its way, in the owner's order."
   collection: [CollectionGame!]!
-  "The cards the owner approved (#517), each replacing one written in code (#575)."
+  "The cards the owner approved (#517); a score pad card replaces the pad written in code (#575)."
   cards: [ApprovedCard!]!
 }
 

@@ -4,7 +4,7 @@ import { onBackgroundTap } from '../utils/backgroundTap';
 import { Link } from 'react-router';
 import type { Game } from '../data/types';
 import type { SetupCardState } from '../hooks/useSetupCard';
-import { countMatters } from '../data/setup';
+import { countMatters } from '../data/setupLines';
 import { citesIn, type Cite } from '../data/setupTypes';
 import { rulebooks } from '../utils/rulebooks';
 import { useState } from 'react';

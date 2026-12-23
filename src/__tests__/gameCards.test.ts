@@ -101,10 +101,9 @@ describe('the setup card’s blue, asks, tags and pick link', () => {
     expect(some!.text).toEqual(['Remove ', { n: '1' }, ' card.']);
   });
 
-  it('asks for the count first only when a line is for some counts', () => {
-    const base = { counts: [2, 3], levels: false };
-    expect(setupCardOf({ ...base, lines: [line('a', null, ['x']), line('b', [2, 3], ['y'])] }).asks).toBeUndefined();
-    expect(setupCardOf({ ...base, lines: [line('a', null, ['x']), line('b', [3], ['y'])] }).asks).toBe(true);
+  it('leaves the Rule Helper shut, whatever counts its lines are for', () => {
+    const card = setupCardOf({ counts: [2, 3], levels: false, lines: [line('a', [3], ['y'])] });
+    expect(card.asks).toBeUndefined();
   });
 
   it('tags a tab’s lines with the tab’s name, and leaves the game’s own lines alone', () => {
