@@ -32,11 +32,10 @@ interface Props {
  * A score pad's number box, with its unit inside in muted text that screen
  * readers get as the box's description. A phone opens its number pad for
  * it; a box that takes a minus asks for the number-and-punctuation
- * keyboard instead (no inputMode), whose minus key the number pad lacks, or a
- * ± button beside it (SignButton). With a unit, the box is a
- * wrapper holding the score's input, as wide as its text, then a space and
- * the unit: "7 coins" reads as one line of text centred in the box. --chars
- * sizes the input where the browser can't size it to its text
+ * keyboard instead (no inputMode), whose minus key the number pad lacks.
+ * With a unit, the box is a wrapper holding the score's input, as wide as its
+ * text, then a space and the unit: "7 coins" reads as one line of text centred
+ * in the box. --chars sizes the input where the browser can't size it to its text
  * (scorePadClasses.ts' fieldClass).
  */
 export default function ScoreInput({
@@ -128,22 +127,6 @@ export function CountRow({ id, label, worth, unit, value, points, className = ''
         onChange={(e) => onChange(e.target.value)}
       />
     </div>
-  );
-}
-
-/** The ± beside a box that can go below zero, off until there's a number to flip. */
-export function SignButton({ label, value, onFlip }: { label: string; value: number; onFlip: () => void }) {
-  return (
-    <button
-      type="button"
-      className="size-11 cursor-pointer rounded-control border border-border bg-bg2 text-[22px] font-semibold text-text2 hover:not-disabled:bg-bg3 hover:not-disabled:text-text disabled:cursor-default disabled:opacity-45"
-      aria-label={label}
-      title={value === 0 ? 'Type the number first' : undefined}
-      disabled={value === 0}
-      onClick={onFlip}
-    >
-      &plusmn;
-    </button>
   );
 }
 

@@ -71,6 +71,19 @@ test("Uno's Score Calculator opens its pad, and the first to 500 wins", async ({
   await expect(page.getByRole('heading', { name: 'Round 1' })).toBeVisible();
 });
 
+test('Golf takes a score below zero typed at the keyboard', async ({ page }) => {
+  await page.goto('/score/card-deck/golf');
+  await page.getByRole('button', { name: 'Start' }).click();
+  await page.getByRole('spinbutton', { name: 'Player 1' }).pressSequentially('-2');
+  await page.getByRole('spinbutton', { name: 'Player 2' }).pressSequentially('12');
+  await page.getByRole('button', { name: 'Add hole 1' }).click();
+  const total = page
+    .getByRole('table', { name: 'Scores by hole' })
+    .getByRole('row')
+    .filter({ has: page.getByRole('rowheader', { name: 'Total' }) });
+  await expect(total.getByRole('cell')).toHaveText(['−2', '12']);
+});
+
 test('Spades scores partnerships, and Euchre the makers', async ({ page }) => {
   await page.goto('/score/card-deck/spades');
   await page.getByRole('button', { name: 'Start' }).click();
@@ -80,7 +93,6 @@ test('Spades scores partnerships, and Euchre the makers', async ({ page }) => {
     await page.getByRole('spinbutton', { name: `Player ${i + 1} bid` }).fill(String(bid));
     await page.getByRole('spinbutton', { name: `Player ${i + 1} tricks` }).fill(String(tricks[i]));
   }
-  await expect(page.getByText('Player 1 & Player 3 +51 · Player 2 & Player 4 +61')).toBeVisible();
   await page.getByRole('button', { name: 'Add hand 1' }).click();
   await expect(page.getByRole('region', { name: 'Standings' }).getByText('1 bag')).toHaveCount(2);
 

@@ -42,7 +42,7 @@ export const titleNoteClass = `${noteClass} ml-1`;
 export const labelNoteClass = `${noteClass} whitespace-nowrap`;
 /** A note's points, with room for two digits so a 9 going to 10 can't wrap it. */
 export const pointsClass = 'inline-block min-w-[7ch]';
-/** A box and the ± button before it. */
+/** A box and what sits beside it. */
 export const inputWrapClass = 'flex items-center gap-2 [&>.sc-field]:flex-none';
 /** A rule between a group and the next thing in the form. */
 export const dividedClass = 'border-t border-border pt-3';

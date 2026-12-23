@@ -176,19 +176,14 @@ describe('a round', () => {
     expect(screen.getByRole('spinbutton', { name: 'Player 2' })).toHaveValue(0);
   });
 
-  it('offers a minus where the card allows it: each box flips on its own, and takes it up to −9999', () => {
+  it('takes a typed minus where the card allows it, up to −9999, with no sign button', () => {
     show({ negatives: true });
     press('Start');
-    expect(screen.getByRole('button', { name: "± Switch Player 1's sign" })).toBeDisabled();
-    type('Player 1', '5');
-    type('Player 2', '7');
-    press("± Switch Player 1's sign");
+    expect(screen.queryByRole('button', { name: /sign/ })).not.toBeInTheDocument();
+    type('Player 1', '-5');
     expect(screen.getByRole('spinbutton', { name: 'Player 1' })).toHaveValue(-5);
-    expect(screen.getByRole('spinbutton', { name: 'Player 2' })).toHaveValue(7);
     type('Player 2', '-12345');
     expect(screen.getByRole('spinbutton', { name: 'Player 2' })).toHaveValue(-9999);
-    press("± Switch Player 1's sign");
-    expect(screen.getByRole('spinbutton', { name: 'Player 1' })).toHaveValue(5);
   });
 
   it('keeps Add off, with no words, until every box is filled in, 0 included', () => {

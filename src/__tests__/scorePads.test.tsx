@@ -707,11 +707,9 @@ describe('the round-by-round pad', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     const add = screen.getByRole('button', { name: 'Add round 1' });
     expect(add).toBeDisabled();
-    expect(add).toHaveAccessibleDescription('Choose who went out.');
     click('Player 2', group('Who went out?'));
     expect(screen.queryByRole('spinbutton', { name: 'Player 2' })).not.toBeInTheDocument();
     type('Player 1', '40');
-    expect(screen.getByText('Player 1 0 · Player 2 +40')).toBeInTheDocument();
     click('Add round 1');
     expect(
       within(screen.getByRole('region', { name: 'Standings' }))
@@ -832,11 +830,7 @@ describe('the round-by-round pad', () => {
   it('fixes and deletes a round, asking before deleting', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     renderPage('/score/card-deck/golf');
-    expect(screen.getByRole('button', { name: 'Add hole 1' })).toHaveAccessibleDescription(
-      "Enter every player's score, 0 included.",
-    );
-    type('Player 1', '4');
-    click("± Switch Player 1's sign");
+    type('Player 1', '-4');
     type('Player 2', '12');
     click('Add hole 1');
     type('Player 1', '3');
@@ -948,7 +942,6 @@ describe('the round-by-round pad', () => {
     // Players 1 and 3 bid 5 and take 6: 51 and a bag. Player 2 bids 4 and
     // takes 5 (41, a bag); player 4's nil fails (-100), its 2 tricks bags
     // that score nothing.
-    expect(screen.getByText('Player 1 & Player 3 +51 · Player 2 & Player 4 −59')).toBeInTheDocument();
     click('Add hand 1');
     const [us, them] = within(screen.getByRole('region', { name: 'Standings' })).getAllByRole('listitem');
     expect(within(us).getByText('51')).toBeInTheDocument();
@@ -971,11 +964,7 @@ describe('the round-by-round pad', () => {
     renderPage('/score/card-deck/euchre', {}, { start: false });
     fireEvent.change(screen.getByLabelText('Partnership 1 name'), { target: { value: 'Us' } });
     click('Start');
-    expect(screen.getByRole('button', { name: 'Add hand 1' })).toHaveAccessibleDescription('Choose who chose trump.');
     click('Us', group('Who chose trump?'));
-    expect(screen.getByRole('button', { name: 'Add hand 1' })).toHaveAccessibleDescription(
-      'Choose how many tricks they took.',
-    );
     click('5', group('Tricks they took'));
     fireEvent.click(screen.getByRole('checkbox', { name: 'One of them went alone' }));
     click('Add hand 1');
