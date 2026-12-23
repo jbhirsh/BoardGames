@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup, waitFor, within } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor, within, act } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import App, { HomePage } from '../App';
 import { SHELF } from './helpers/collection';
@@ -47,12 +47,13 @@ describe('App', () => {
     expect(sent).toEqual({ type: 'pageview', url: 'https://games.example/approve/sug-aaaaaa?x=1' });
   });
 
-  it("publishes the sticky header's height for the table head to park under", () => {
+  it("publishes the sticky header's height for the table head to park under", async () => {
     const observer = stubResizeObserver();
     try {
       document.documentElement.style.removeProperty('--thead-top');
       renderApp();
       observer.resize(0);
+      await act(() => new Promise((done) => requestAnimationFrame(done)));
       expect(document.documentElement.style.getPropertyValue('--thead-top')).toBe('0px');
     } finally {
       vi.unstubAllGlobals();

@@ -14,12 +14,18 @@ export function useStickyOffset(ref: RefObject<HTMLElement | null>) {
     const el = ref.current;
     if (!el) return;
 
+    // Written on the next frame: it restyles the page, and doing so inside the observer can end the frame with "ResizeObserver loop completed with undelivered notifications".
+    let frame = 0;
     const ro = new ResizeObserver(([entry]) => {
       const height = entry.borderBoxSize?.[0]?.blockSize ?? entry.target.getBoundingClientRect().height;
-      document.documentElement.style.setProperty('--thead-top', `${height}px`);
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => document.documentElement.style.setProperty('--thead-top', `${height}px`));
     });
 
     ro.observe(el, { box: 'border-box' });
-    return () => ro.disconnect();
+    return () => {
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+    };
   }, [ref]);
 }
