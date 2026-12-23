@@ -54,6 +54,8 @@
      deeper blue, 4.0:1 on the page, 4.7:1 on --color-bg. */
   --color-cite-ring: #0066cc;
   --color-on-fill: #ffffff;
+  /* The dark behind a white icon on a picture: the same in both themes, as the picture is. */
+  --color-scrim: #1d1d1f;
   /* White in every theme and over every header tint, for marks on a black glass pill (the pop-up's pager): --color-on-fill turns black under a dark header's ink. */
   --color-white: #ffffff;
   /* Opaque, for the edges a mask fades and the scrim behind a dialog. */
