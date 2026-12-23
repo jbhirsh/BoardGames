@@ -509,7 +509,7 @@ function AddGameForm() {
           value={note}
           onChange={(e) => setNote(e.target.value)}
           maxLength={NOTE_MAX}
-          placeholder="Shows on the card in quotes"
+          placeholder="Shown in quotes"
         />
       </div>
       {/* One live region for the lookup's answer, so the notice in it doesn't announce itself twice. */}
