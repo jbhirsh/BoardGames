@@ -158,6 +158,17 @@ describe('findAwards', () => {
     expect(await stored()).toEqual([['Keep', 2001, 'Winner']]);
   });
 
+  it('gives a second try only what is left of the search’s budget', async () => {
+    let clock = 0;
+    const search = vi.fn(async () => {
+      if (search.mock.calls.length > 1) return report;
+      clock = 50_000;
+      throw Object.assign(new Error('overloaded'), { status: 529 });
+    });
+    await findAwards({ ...make(search), now: () => clock }, 'catan');
+    expect(search.mock.calls.map((c) => (c as unknown[])[1])).toEqual([120_000, 70_000]);
+  });
+
   it('refuses an unknown, removed or unmatched game, and bad ids', async () => {
     await seed(db.db, {
       gameRows: [

@@ -75,7 +75,7 @@ const CARD_MODEL = 'claude-sonnet-5-6';
  * (api/_resolvers/index.ts), inside the function's 300 s, less the 30 s the quote check takes. A request that
  * starts with no time left fails at once: a review then leaves its first draft as it is.
  */
-const CARD_TIMEOUT_MS = 240_000;
+const CARD_TIMEOUT_MS = 230_000;
 // Room for Sonnet's thinking (it counts toward the limit) and the part as JSON.
 const CARD_MAX_TOKENS = 16_000;
 

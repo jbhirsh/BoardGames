@@ -144,7 +144,10 @@ describe('findAwards, how it fails', () => {
       { bggId: 14, name: 'Catan 2', honours: [honour('Borrowed', 1996)], fetchedAt: 1 },
     ]);
     const search = vi.fn(async () => ({ awards: [] }));
-    await findAwards(make(search), 'catan');
+    await findAwards(
+      make(search, () => 0),
+      'catan',
+    );
     expect(search.mock.calls[0]).toMatchObject([{ known: [{ name: 'Borrowed', year: 1996 }] }, 120_000]);
     await db.db.update(bggInfo).set({ honoursFrom: 99 }).where(eq(bggInfo.bggId, 13));
     const none = vi.fn(async () => ({ awards: [] }));
@@ -194,7 +197,7 @@ describe('findAwards, how it fails', () => {
   });
 
   it('answers a timeout or an abort as a slow search, with its cause', async () => {
-    for (const name of ['TimeoutError', 'AbortError']) {
+    for (const name of ['TimeoutError', 'AbortError', 'APIUserAbortError']) {
       const slow = Object.assign(new Error('late'), { name });
       const err = await refusal(
         findAwards(
