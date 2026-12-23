@@ -2,9 +2,8 @@ import { useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { RuleLine } from '../data/scoreCalculators';
 import { citesIn, type Cite } from '../data/setupTypes';
-import ChipColumn from './ChipColumn';
 import { CalculatorIcon } from './Icons';
-import PageChip from './PageChip';
+import LineChips from './LineChips';
 import { headerButtonClass, headerButtonLiveClass } from './sharedClasses';
 
 /** A line's text with a `**number**` drawn blue, the numbers a count changes. */
@@ -73,7 +72,6 @@ function Line({
   readerFailed: boolean;
   onOpen: (cite: Cite) => void;
 }) {
-  const cites = citesIn(line);
   return (
     <li className="flex items-center border-t border-border pl-4 first:border-t-0">
       <span className="min-w-0 flex-1 py-3 pr-2 text-[14px] leading-[1.4] text-text">
@@ -81,21 +79,7 @@ function Line({
           <Words text={conditionOf(line)} />
         </span>
       </span>
-      {cites.length > 0 && (
-        <ChipColumn>
-          {cites.map((c, i, all) => (
-            <PageChip
-              key={`${i} ${c.page}`}
-              pdf={pdf}
-              label={label}
-              page={c.page}
-              stacked={all.length > 1}
-              readerFailed={readerFailed}
-              onOpen={() => onOpen(c)}
-            />
-          ))}
-        </ChipColumn>
-      )}
+      <LineChips cites={citesIn(line)} pdf={pdf} label={label} readerFailed={readerFailed} onOpen={onOpen} />
     </li>
   );
 }
