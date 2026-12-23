@@ -56,7 +56,7 @@ export default function PreviewCard({
               onClick={onEditArt}
             >
               <span
-                className="absolute right-0.5 bottom-0.5 flex size-5 items-center justify-center rounded-full bg-dark/70 text-on-fill"
+                className="absolute right-0.5 bottom-0.5 flex size-5 items-center justify-center rounded-full bg-scrim/70 text-on-fill"
                 aria-hidden="true"
               >
                 <svg viewBox="0 0 16 16" fill="none" className="size-3">
