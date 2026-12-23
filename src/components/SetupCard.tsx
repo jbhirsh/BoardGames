@@ -192,7 +192,7 @@ export default function SetupCard({
                         aria-checked={on}
                         aria-label={said}
                         onClick={() => setup.tick(l.id)}
-                        className={`${boxClass(on)} relative cursor-pointer after:absolute after:-inset-2.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue`}
+                        className={`${boxClass(on)} relative cursor-pointer after:absolute after:-inset-3 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue`}
                       >
                         <CheckIcon />
                       </button>

@@ -15,7 +15,7 @@ import PollGameRow from './PollGameRow';
 import VoterNameSheet from './VoterNameSheet';
 import {
   cardGridClass,
-  linesClass,
+  openLinesClass,
   pageDescClass,
   pageHeaderClass,
   pageTitleClass,
@@ -172,7 +172,7 @@ export default function PollPage() {
               </div>
             )}
             {isPhone ? (
-              <ul className={linesClass}>
+              <ul className={openLinesClass}>
                 {shown.map((entry) => (
                   <PollGameRow
                     key={entry.key}

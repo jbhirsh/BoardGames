@@ -176,8 +176,10 @@ export const detailTextClass = 'text-[14px] leading-[1.62] text-text2';
 /** A detail section's paragraph in an add-on's More, a size down. */
 export const smallDetailTextClass = 'text-[14px] leading-[1.6] text-text2';
 
+/** The rounded panel of a phone's list, unclipped, for a poll's: a row's who-voted bubble may reach past it. */
+export const openLinesClass = 'lines rounded-panel border border-border bg-surface shadow-(--shadow-sm)';
 /** A phone's list (PhoneListView, the wishlist's): a line a game, in one rounded panel. */
-export const linesClass = 'lines overflow-hidden rounded-panel border border-border bg-surface shadow-(--shadow-sm)';
+export const linesClass = `${openLinesClass} overflow-hidden`;
 
 /** A wishlist group (and its heading), spaced from the one before it. */
 export const wishGroupClass = '[&+&]:mt-3';
