@@ -132,7 +132,7 @@ const LOOK = `((e) => {
 
 type Rgba = [number, number, number, number];
 /** What the walk reads of one element: what could show focus, and what is behind it. */
-type Layer = {
+export type Layer = {
   /** 'auto' is the browser's own focus ring, whose colour a page can't read */
   outline: Rgba | 'auto' | null;
   shadows: { text: string; color: Rgba }[];
@@ -142,7 +142,7 @@ type Layer = {
   behind: Rgba;
 };
 /** What the walk reads of a control: while it has focus, and again once focus has moved on. */
-type Look = { who: string; image: boolean; layers: Layer[] };
+export type Look = { who: string; image: boolean; layers: Layer[] };
 
 const over = (top: Rgba, under: Rgba): Rgba => [
   top[0] * top[3] + under[0] * (1 - top[3]),
@@ -158,7 +158,7 @@ const luminance = ([r, g, b]: Rgba): number => {
   return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
 };
 /** WCAG's contrast ratio of two colours (the first drawn over the second when it is see-through). */
-function contrast(a: Rgba, b: Rgba): number {
+export function contrast(a: Rgba, b: Rgba): number {
   const [hi, lo] = [luminance(over(a, b)), luminance(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 }
@@ -170,7 +170,7 @@ const differs = (a: Rgba, b: Rgba) => a.some((v, i) => Math.abs(v - b[i]) > 1);
  * 'text' for an underline that appeared or the browser's own ring (which counts, unmeasured), or null when nothing shows. A sign is an outline, a shadow
  * that was not there, a border or fill that changed.
  */
-function indicator(on: Look, off: Look): { sign: Rgba; against: Rgba } | 'text' | null {
+export function indicator(on: Look, off: Look): { sign: Rgba; against: Rgba } | 'text' | null {
   const found: { sign: Rgba; against: Rgba }[] = [];
   // the browser's own ring is a sign, however the page's other styles change on focus
   if (on.layers.some((l) => l.outline === 'auto')) return 'text';
@@ -193,10 +193,10 @@ function indicator(on: Look, off: Look): { sign: Rgba; against: Rgba } | 'text' 
 }
 
 /** The least contrast a focus sign may have against what is behind it (WCAG 1.4.11). */
-const RING_MIN = 3;
+export const RING_MIN = 3;
 
 /** Whether a sign of focus is too faint against what is behind it. */
-const tooFaint = (ratio: number): boolean => ratio < RING_MIN;
+export const tooFaint = (ratio: number): boolean => ratio < RING_MIN;
 
 /** Tab through the page and the modal over it, and report what a person using only a keyboard would hit. */
 export async function keyboardProblems(page: Page): Promise<KeyProblem[]> {
