@@ -49,8 +49,10 @@ function atRest(row: Locator): Promise<boolean> {
  * right from one copy's width left of there) and held, so the covers stay
  * where they are measured.
  */
-function windToCovers(row: Locator): Promise<void> {
-  return row.evaluate((el) => {
+async function windToCovers(row: Locator): Promise<void> {
+  // The reel's animation is there only once the covers have rendered.
+  await expect.poll(() => playState(row)).toBeDefined();
+  await row.evaluate((el) => {
     const anim = el.parentElement!.getAnimations()[0];
     anim.playbackRate = 0;
     anim.currentTime = Number(anim.effect!.getComputedTiming().duration) - 1;
@@ -71,7 +73,8 @@ test("the hero's covers glide sideways, and stop when paused", async ({ page }) 
   await page.getByRole('button', { name: 'Pause cover carousel' }).click();
   // Away from the row, so it isn't hover that holds it.
   await page.mouse.move(0, 0);
-  await expect.poll(() => playState(row)).toBe('paused');
+  // At rest, not just paused: a pause still waiting for its frame moves on.
+  await expect.poll(() => atRest(row)).toBe(true);
   const held = await slid(row);
   await expect(page.getByRole('button', { name: 'Play cover carousel' })).toBeVisible();
   expect(await slid(row)).toBe(held);
@@ -97,8 +100,6 @@ test('only a cover holds the row still, not the gaps or the room round it', asyn
   await page.goto('/');
   const row = track(page);
   const covers = row.getByRole('button');
-  // The row's animation starts once the covers are drawn, so wait for it.
-  await expect.poll(() => row.evaluate((el) => el.parentElement!.getAnimations().length)).toBeGreaterThan(0);
   // Held in place, so the covers stay where they were measured; the play
   // state still follows the stylesheet.
   await windToCovers(row);
