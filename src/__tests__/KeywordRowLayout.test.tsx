@@ -97,6 +97,9 @@ function row(props: Partial<Parameters<typeof KeywordRow>[0]> = {}, url = '/', c
 const pills = () => Array.from(document.querySelectorAll('[data-kw]')).map((el) => el.textContent);
 const rowEl = () => document.querySelector('.card-kw') as HTMLElement;
 
+/** The row refits on the frame after it is told of a resize. */
+const nextFrame = () => act(() => new Promise((done) => requestAnimationFrame(done)));
+
 describe('KeywordRow fitting', () => {
   it('keeps pills out of sight until there is room to measure, and while there is none', () => {
     stub({ client: 0 });
@@ -202,17 +205,34 @@ describe('KeywordRow fitting', () => {
     expect(pills()).toHaveLength(3);
   });
 
-  it('refits as the row resizes, and stops watching when it goes', () => {
+  it('refits as the row resizes, and stops watching when it goes', async () => {
     stub({ client: 128 });
     const { unmount } = row();
     expect(observers.every((o) => o.target === rowEl())).toBe(true);
     expect(pills()).toHaveLength(3);
     layout.client = 112;
     act(() => observers.filter((o) => o.target).forEach((o) => o.cb()));
+    await nextFrame();
     expect(pills()).toHaveLength(2);
     unmount();
     expect(observers.length).toBeGreaterThan(1);
     expect(observers.every((o) => o.disconnect.mock.calls.length > 0)).toBe(true);
+  });
+
+  it('keeps one refit waiting at a time, and drops it when it goes', () => {
+    stub({ client: 128 });
+    let id = 0;
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => ++id);
+    const cancel = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+    const { unmount } = row();
+    const mine = observers.find((o) => o.target)!;
+    act(() => mine.cb());
+    const first = id;
+    act(() => mine.cb());
+    expect(cancel).toHaveBeenCalledWith(first);
+    const second = id;
+    unmount();
+    expect(cancel).toHaveBeenCalledWith(second);
   });
 
   it('lists the lit ones first, then by length', () => {

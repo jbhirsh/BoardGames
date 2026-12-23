@@ -105,9 +105,17 @@ export default function KeywordRow({
       setShown(Math.max(n, 0));
     };
     fit();
-    const ro = new ResizeObserver(fit);
+    // Fitting changes the row it watches, so it waits for the next frame: inside the observer it would end the frame with "ResizeObserver loop completed with undelivered notifications".
+    let frame = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    });
     ro.observe(row);
-    return () => ro.disconnect();
+    return () => {
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+    };
   }, [ordered, spread, grid]);
 
   // The bubble hangs from "+N" but never past the card's edge, which clips it: it narrows to the card, and slides right until it fits.

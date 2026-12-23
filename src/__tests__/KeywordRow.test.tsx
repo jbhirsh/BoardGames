@@ -22,6 +22,9 @@ function renderRow(keywords: KeywordId[], url = '/') {
 
 const pills = () => Array.from(document.querySelectorAll('[data-kw]')).map((el) => el.textContent);
 
+/** The row refits on the frame after it is told of a resize. */
+const nextFrame = () => act(() => new Promise((done) => requestAnimationFrame(done)));
+
 describe('KeywordRow', () => {
   it('lists every keyword, shortest label first, where there is no layout to measure', () => {
     stubResizeObserver();
@@ -66,7 +69,7 @@ describe('KeywordRow', () => {
     document.body.removeEventListener('click', onCard);
   });
 
-  it('shows all when they fit, and refits when the row is resized', () => {
+  it('shows all when they fit, and refits when the row is resized', async () => {
     const { resize } = stubResizeObserver();
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(50);
     const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400);
@@ -74,6 +77,7 @@ describe('KeywordRow', () => {
     expect(pills()).toHaveLength(3);
     width.mockReturnValue(60);
     act(() => resize(60));
+    await nextFrame();
     expect(pills()).toHaveLength(0);
     expect(screen.getByRole('button', { name: /^3 more: / })).toBeInTheDocument();
   });

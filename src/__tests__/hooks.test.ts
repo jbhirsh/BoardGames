@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { useClickOutside } from '../hooks/useClickOutside';
 import { useStickyOffset } from '../hooks/useStickyOffset';
 
@@ -45,8 +45,10 @@ describe('useClickOutside', () => {
   });
 });
 
+const nextFrame = () => act(() => new Promise((done) => requestAnimationFrame(done)));
+
 describe('useStickyOffset', () => {
-  it('creates a ResizeObserver, sets CSS var on resize, and cleans up on unmount', () => {
+  it('creates a ResizeObserver, sets CSS var on resize, and cleans up on unmount', async () => {
     const observeSpy = vi.fn();
     const disconnectSpy = vi.fn();
     let capturedCb: ResizeObserverCallback | undefined;
@@ -73,15 +75,23 @@ describe('useStickyOffset', () => {
       [{ borderBoxSize: [{ blockSize: 42, inlineSize: 300 }], target: div } as unknown as ResizeObserverEntry],
       {} as ResizeObserver,
     );
+    await nextFrame();
     expect(document.documentElement.style.getPropertyValue('--thead-top')).toBe('42px');
 
+    // a frame still waiting when the header goes writes nothing
+    capturedCb!(
+      [{ borderBoxSize: [{ blockSize: 7, inlineSize: 300 }], target: div } as unknown as ResizeObserverEntry],
+      {} as ResizeObserver,
+    );
     unmount();
+    await nextFrame();
+    expect(document.documentElement.style.getPropertyValue('--thead-top')).toBe('42px');
     expect(disconnectSpy).toHaveBeenCalled();
 
     globalThis.ResizeObserver = OriginalRO;
   });
 
-  it('falls back to the bounding rect when borderBoxSize is unavailable', () => {
+  it('falls back to the bounding rect when borderBoxSize is unavailable', async () => {
     let capturedCb: ResizeObserverCallback | undefined;
 
     const OriginalRO = globalThis.ResizeObserver;
@@ -101,6 +111,7 @@ describe('useStickyOffset', () => {
     renderHook(() => useStickyOffset(ref));
 
     capturedCb!([{ target: div } as unknown as ResizeObserverEntry], {} as ResizeObserver);
+    await nextFrame();
     expect(document.documentElement.style.getPropertyValue('--thead-top')).toBe('91px');
 
     globalThis.ResizeObserver = OriginalRO;

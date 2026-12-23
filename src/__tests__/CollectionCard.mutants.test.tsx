@@ -182,7 +182,8 @@ describe('CollectionCard name fitting', () => {
     const waiting = rafs[0]!.id;
     unmount();
     expect(mine.d).toHaveBeenCalled();
-    expect(cancelAnimationFrame).toHaveBeenLastCalledWith(waiting);
+    // not the last call: the keyword row under the card drops its own frame too
+    expect(cancelAnimationFrame).toHaveBeenCalledWith(waiting);
   });
 });
 
