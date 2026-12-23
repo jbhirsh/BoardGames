@@ -231,6 +231,13 @@ export async function shoot(page: Page, name: string, fullPage = false): Promise
   // A page still on its loading header (PageHeader's sr-only status) is no screen to shoot, unless the state is the loading one.
   if (!name.includes('-loading')) await expect(page.getByRole('status').filter({ hasText: 'Loading…' })).toHaveCount(0);
   await settle(page);
+  // On a page barely taller than the window, the click that reached a state (a score pad's Start)
+  // can leave it a few px down, and not every run does: the Golf pad was shot at 0 once and 3px
+  // down the next, shifting the whole shot. Too small a scroll to be any state of its own, so
+  // shoot from the top.
+  await page.evaluate(() => {
+    if (window.scrollY > 0 && window.scrollY < 8) window.scrollTo({ top: 0, behavior: 'instant' });
+  });
   // Two shots in a row must match before one counts; a slow engine needs
   // longer than the default 5 s to get there.
   await expect(page).toHaveScreenshot(`${name}.png`, { fullPage, timeout: 15_000 });
