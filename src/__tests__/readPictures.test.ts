@@ -363,8 +363,9 @@ describe('claudeAsk', () => {
     const answer = await claudeAsk({ messages: { create } } as never)(new Uint8Array([1, 2, 3]), 'ask');
     expect(answer).toBe('ab');
     expect(create).toHaveBeenCalledWith({
-      model: 'claude-sonnet-5-5',
-      max_tokens: 6000,
+      model: 'claude-sonnet-5-6',
+      max_tokens: 16_000,
+      output_config: { effort: 'medium' },
       messages: [
         {
           role: 'user',

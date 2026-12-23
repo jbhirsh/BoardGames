@@ -54,7 +54,8 @@ const WRITE_UP = ['write-up api error:', 50_000] as const;
 // A card draft shares one deadline across its Claude requests (cardDraft.ts's CARD_TIMEOUT_MS), within the
 // function's 300 s (vercel.json).
 const GAME_CARDS = ['game-cards api error:', 270_000] as const;
-const AWARDS = ['awards api error:', 50_000] as const;
+// An awards search waits up to AWARDS_SEARCH_MS (120 s) for Claude's searches, within the 130 s below.
+const AWARDS = ['awards api error:', 130_000] as const;
 // Two or three requests to GitHub, each ending within 8 s.
 const FILL_IN = ['fill-in api error:', 25_000] as const;
 const PLAYS = ['plays api error:', 15_000] as const;

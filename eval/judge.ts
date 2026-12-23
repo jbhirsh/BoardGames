@@ -1,10 +1,8 @@
-// The one judge every eval shares: Claude Haiku 5.5 at medium effort, grading
-// an item against its reference (#339). Measured on the write-up eval's drafts
-// against Sonnet 5.5 at medium: both caught every planted false claim, Haiku at
-// about 40% less cost; at low effort it flagged a fair paraphrase twice, so
-// medium is the floor (and the same effort at which a stronger model's low
-// effort once missed rules in long rulebooks). It is the same model as the
-// write-up drafter's, which the owner accepted for the cost. Its verdict
+// The one judge every eval shares: Claude Sonnet 5.6 at medium effort, grading
+// an item against its reference (#339). At low effort the judge before it
+// flagged a fair paraphrase twice, so medium is the floor (and the same effort
+// at which a stronger model's low effort once missed rules in long rulebooks).
+// It is the same model as the drafters', by the owner's choice. Its verdict
 // comes back as structured output in the caller's schema, so nothing parses
 // PASS or FAIL out of free text. A refusal falls back on the server
 // (`fallbacks: "default"`); one that still refuses, or a reply that stopped
@@ -18,7 +16,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { onceMore } from '../api/_lib/claude.ts';
 
 /** The judge's model, for every eval. */
-export const JUDGE_MODEL = 'claude-haiku-5-5';
+export const JUDGE_MODEL = 'claude-sonnet-5-6';
 
 // Room for the judge's thinking (it counts against max_tokens) and its answer.
 const JUDGE_MAX_TOKENS = 16384;

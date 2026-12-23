@@ -7,7 +7,7 @@
 // write-up sheet and opens a GitHub issue for the ones they want by their own
 // hand (src/utils/toolIdeaIssue.ts); nothing here writes to GitHub.
 //
-//   - The model is Claude Haiku 5.5 at low effort, its answer held to a JSON
+//   - The model is Claude Sonnet 5.6 at low effort, its answer held to a JSON
 //     schema ({ ideas: [{ name, does, how, why }] }, structured
 //     outputs).
 //   - It reads the game's rulebooks and description (the write-up's sources,
@@ -35,13 +35,13 @@ import { z } from 'zod';
 import { DESCRIPTION_MAX, plainRulesText, replyOf, type DraftReply, type WriteUpSource } from './writeUp.ts';
 
 /** The model every suggestion is made by. */
-export const TOOLS_MODEL = 'claude-haiku-5-5';
+export const TOOLS_MODEL = 'claude-sonnet-5-6';
 
 /** How long one request may take: it runs in an Action, so only a hang is ended. */
 export const TOOLS_TIMEOUT_MS = 90_000;
 
-// Room for Haiku's thinking at low effort and three ideas as JSON.
-const TOOLS_MAX_TOKENS = 4096;
+// Room for Sonnet's thinking at low effort and three ideas as JSON.
+const TOOLS_MAX_TOKENS = 8192;
 
 /** The most ideas a run saves. */
 export const IDEAS_MAX = 3;

@@ -97,7 +97,7 @@ const BACKGROUND_SHARE = 0.12;
 const LINES_MAX = 40;
 
 /** The model: a smaller one skipped tables and numbers in some pages (a deal table by player count), which a bigger one reads. */
-const MODEL = 'claude-sonnet-5-5';
+const MODEL = 'claude-sonnet-5-6';
 
 /** The scale a page is drawn at for the model: small print is lost at less. */
 const RENDER_SCALE = 3;
@@ -323,7 +323,9 @@ export function claudeAsk(client: Anthropic): Ask {
   return async (png, prompt) => {
     const reply = await client.messages.create({
       model: MODEL,
-      max_tokens: 6000,
+      // Room for Sonnet's thinking, which counts toward the limit, and the readings.
+      max_tokens: 16_000,
+      output_config: { effort: 'medium' },
       messages: [
         {
           role: 'user',

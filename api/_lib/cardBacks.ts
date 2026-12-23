@@ -1,5 +1,5 @@
 // Does a card line's quote back what the line says? (#517) The quote check proves the words are on the
-// rulebook's page; this one proves they are about the line. One cheap Claude Haiku request per Generate,
+// rulebook's page; this one proves they are about the line. One Claude Sonnet request per Generate,
 // with no rulebook in it, only each line beside its own quote, asks which specific part of the line the
 // quote states (a number, a condition, an action). A quote that backs nothing specific (a real sentence
 // about another rule, a heading, filler) leaves its line out, and a part left with no line is left out.
@@ -158,8 +158,8 @@ export function keepBacked(
 // ---------------------------------------------------------------------------
 // Asking.
 
-/** How long the pass may take: after the draft's own 40 s, inside the function's 60 s. */
-export const BACKS_TIMEOUT_MS = 12_000;
+/** How long the pass may take, after the draft's own budget (cardDraft.ts's CARD_TIMEOUT_MS). */
+export const BACKS_TIMEOUT_MS = 30_000;
 const BACKS_MAX_TOKENS = 8192;
 
 const BACKS_SYSTEM =
@@ -198,8 +198,6 @@ export async function requestBacks(
       model: WRITE_UP_MODEL,
       max_tokens: BACKS_MAX_TOKENS,
       system: BACKS_SYSTEM,
-      // A short judgement for each line: thinking would cost ten times the answer.
-      thinking: { type: 'disabled' },
       output_config: { effort: 'low', format: { type: 'json_schema', schema: BACKS_SCHEMA } },
       messages: [{ role: 'user', content: JSON.stringify(claims.map(({ id, text, quote }) => ({ id, text, quote }))) }],
     },

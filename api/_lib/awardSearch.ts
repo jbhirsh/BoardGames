@@ -45,8 +45,9 @@ export interface AwardCandidate {
   source: string;
 }
 
-const AWARDS_MODEL = 'claude-haiku-5-5';
-const AWARDS_MAX_TOKENS = 4000;
+const AWARDS_MODEL = 'claude-sonnet-5-6';
+// Room for Sonnet's thinking between searches and the report.
+const AWARDS_MAX_TOKENS = 16_000;
 /** At most this many searches, from the plan. */
 const MAX_SEARCHES = 6;
 /** How many turns the conversation may take (pauses for the server tool included). */
@@ -54,7 +55,7 @@ const MAX_TURNS = 6;
 /** How many candidates are kept. */
 export const CANDIDATES_MAX = 12;
 /** The whole search's limit, short of the endpoint's; it only ends a hang. */
-export const AWARDS_SEARCH_MS = 40_000;
+export const AWARDS_SEARCH_MS = 120_000;
 
 const NAME_MAX = 200;
 

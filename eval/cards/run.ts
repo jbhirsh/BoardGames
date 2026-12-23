@@ -8,7 +8,7 @@
 // Usage: `npm run eval:cards`, signed in as the other evals are (the eval's
 // own ANTHROPIC_API_KEY, in the environment or .env.local), reading the
 // rulebooks with TURSO_DATABASE_URL and TURSO_READ_TOKEN or DEV_DB_PATH
-// (eval/rulesDb.ts). Each run is ten real Claude requests by Haiku, about
+// (eval/rulesDb.ts). Each run is ten real Claude requests by Sonnet, about
 // 30 cents. It runs only by hand: no workflow calls it.
 //
 // The run happens only when this file is executed; importing it, as its test
@@ -77,7 +77,7 @@ export async function main(argv: string[]): Promise<number> {
   const rules = await openRulesText(process.env);
   try {
     const texts = await rules.reader.texts(CARDS_GAMES.map((g) => g.key));
-    console.log(`Drafting with Haiku, signed in by ${signIn}`);
+    console.log(`Drafting with Sonnet, signed in by ${signIn}`);
     const results = await Promise.all(CARDS_GAMES.map((game) => draftAndCheck(client, game, texts)));
     console.log(`\n${formatScorecard(results)}`);
     return allRight(results) ? 0 : 1;

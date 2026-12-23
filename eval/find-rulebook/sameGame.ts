@@ -23,12 +23,14 @@ export const isSameGame = (answer: string) => /^\s*SAME\b/i.test(answer);
 export function realJudge(client: Anthropic) {
   return async (name: string, stored: string, found: string): Promise<boolean> => {
     const response = await client.messages.create({
-      model: 'claude-haiku-5-5',
-      max_tokens: 10,
+      model: 'claude-sonnet-5-6',
+      // Room for Sonnet's thinking, which counts toward the limit, and the one word.
+      max_tokens: 2048,
+      output_config: { effort: 'low' },
       system: SYSTEM,
       messages: [{ role: 'user', content: sameGamePrompt(name, stored, found) }],
     });
-    const block = response.content[0];
+    const block = response.content.find((b) => b.type === 'text');
     return block?.type === 'text' && isSameGame(block.text);
   };
 }

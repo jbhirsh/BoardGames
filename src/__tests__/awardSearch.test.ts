@@ -64,7 +64,7 @@ describe('realAwardSearch', () => {
     ]);
     expect(await realAwardSearch(client)(wanted, 1000)).toEqual(input);
     const [body, options] = create.mock.calls[0] as unknown as [Record<string, unknown>, { signal: AbortSignal }];
-    expect(body.model).toBe('claude-haiku-5-5');
+    expect(body.model).toBe('claude-sonnet-5-6');
     expect((body.tools as { name: string }[]).map((t) => t.name)).toEqual(['web_search', 'report_awards']);
     expect(JSON.stringify(body.messages)).toContain('Catan');
     expect(JSON.stringify(body.messages)).toContain('Fan, 2000 (Winner)');

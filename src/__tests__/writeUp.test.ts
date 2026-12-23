@@ -169,7 +169,7 @@ describe('hasSources', () => {
 });
 
 describe('requestDraft', () => {
-  it('asks Haiku at low effort for JSON held to the schema, within the time it is given', async () => {
+  it('asks Sonnet at low effort for JSON held to the schema, within the time it is given', async () => {
     const create = vi.fn(async () => ({
       content: [
         { type: 'thinking', thinking: '' },

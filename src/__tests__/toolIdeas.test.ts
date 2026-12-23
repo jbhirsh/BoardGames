@@ -297,7 +297,7 @@ describe('what the site has', () => {
 describe('requestIdeas', () => {
   const client = (create: ReturnType<typeof vi.fn>) => ({ messages: { create } }) as unknown as Anthropic;
 
-  it('asks Haiku at low effort for fields only, and answers its text and why it stopped', async () => {
+  it('asks Sonnet at low effort for fields only, and answers its text and why it stopped', async () => {
     const create = vi.fn(async () => ({
       content: [{ type: 'text', text: '{"ideas":[]}' }],
       stop_reason: 'end_turn',
