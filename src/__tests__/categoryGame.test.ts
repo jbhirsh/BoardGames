@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { CATEGORY_GAMES } from '../data/scoreCalculators';
+import { CATEGORY_GAMES } from './helpers/padRules';
 import { categoriesWon, categoryStanding, isCategoryTable } from '../utils/categoryGame';
 
 const row = fc.array(fc.boolean(), { minLength: 4, maxLength: 4 });

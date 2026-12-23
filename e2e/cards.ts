@@ -1,4 +1,5 @@
 import { GAMES_ANSWER } from './games';
+import { SCORE_PAD_CARDS } from '../test-fixtures/scorePadCards';
 import { SETUP_CARDS } from '../test-fixtures/setupCards';
 
 /**
@@ -385,6 +386,8 @@ export const GAMES_WITH_CARDS = {
     cards: [
       // Every other game's setup card (test-fixtures/setup-cards.json).
       ...SETUP_CARDS.filter((c) => !DEFAULT_CARDS.some(([id]) => id === c.gameId)),
+      // The score cards of the games whose pads were once written in code (test-fixtures/score-pads.json).
+      ...SCORE_PAD_CARDS.filter((c) => !DEFAULT_CARDS.some(([id]) => id === c.gameId)),
       ...DEFAULT_CARDS.flatMap(([gameId, calculator, scoring]) =>
         (
           [

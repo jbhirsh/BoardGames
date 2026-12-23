@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import CategoryPad from '../components/CategoryPad';
-import { CATEGORY_GAMES } from '../data/scoreCalculators';
+import { CATEGORY_GAMES } from './helpers/padRules';
 import { TEAM_TEXT } from '../components/timerClasses';
 import { removeLast } from './helpers/removeLast';
 

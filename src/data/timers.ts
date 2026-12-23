@@ -12,6 +12,10 @@
 export interface TimerPreset {
   /** Turn length, in seconds. */
   seconds: number;
+  /** A game of two teams, which its rulebook names: its timer has no Teams setting. */
+  teams?: true;
+  /** Its two teams' own names, where the rulebook gives them; else Team 1 and Team 2. */
+  teamNames?: readonly [string, string];
   /** Where the length is stated, for whoever checks it. */
   source: string;
 }
@@ -19,11 +23,14 @@ export interface TimerPreset {
 export const TIMER_PRESETS: Record<string, TimerPreset> = {
   'poetry-for-neanderthals': {
     seconds: 90,
+    teams: true,
+    teamNames: ['Team Glad', 'Team Mad'],
     source:
       'Poetry for Neanderthals instructions (Exploding Kittens, Jan 2024), page 1: "90-Second Sand Timer" in the parts list',
   },
   taboo: {
     seconds: 60,
+    teams: true,
     source:
       'Taboo\'s sand timer is one minute; the owner\'s rulebook (page 2) says "until time runs out" without a length',
   },
@@ -39,6 +46,7 @@ export const TIMER_PRESETS: Record<string, TimerPreset> = {
   },
   'caroling-charades': {
     seconds: 60,
+    teams: true,
     source: 'Caroling Charades rulebook, page 1: "start the timer (a minute works well)"',
   },
 };

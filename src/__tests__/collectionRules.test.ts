@@ -12,7 +12,7 @@ import { SUB_GAME_KINDS as COLUMN_KINDS } from '../../api/_db/schema';
 import { KEYWORD_IDS } from '../../api/_lib/limits';
 import { SLUG_RE } from '../../api/_lib/slug';
 import { GROUP_ORDER } from '../data/keywords';
-import { SCORE_CALCULATORS } from '../data/scoreCalculators';
+import { SCORE_PAD_KEYS } from '../data/scoreCalculators';
 import { WORD_CHECKER_GAME } from '../data/wordChecker';
 
 const KNOWN = { keywords: KEYWORD_IDS, slug: SLUG_RE };
@@ -41,7 +41,7 @@ describe("the seed's collection", () => {
   });
 
   // api can't import src, so the games the code keys by slug are checked here.
-  it.each([...SCORE_CALCULATORS])('holds score calculator %s', (slug) => {
+  it.each([...SCORE_PAD_KEYS])('holds score calculator %s', (slug) => {
     expect(seed.collection.map((g) => g.id)).toContain(slug);
   });
 

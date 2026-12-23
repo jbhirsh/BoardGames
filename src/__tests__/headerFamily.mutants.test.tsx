@@ -5,7 +5,6 @@ import PageHeader from '../components/PageHeader';
 import { RulesFallback } from '../components/RouteFallback';
 import Popover from '../components/Popover';
 import { useConfirm } from '../components/ConfirmSheet';
-import TokenPad from '../components/TokenPad';
 import { ArrowRightIcon } from '../components/TimerIcons';
 import GameCard from '../components/GameCard';
 import GameLine from '../components/GameLine';
@@ -15,7 +14,6 @@ import { headerActionsClass } from '../components/sharedClasses';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { addonGame, quickGame } from './testData';
 import { renderRouted } from './routed';
-import { removeLast } from './helpers/removeLast';
 
 afterEach(() => {
   cleanup();
@@ -171,24 +169,6 @@ describe('ConfirmSheet, the line under the title', () => {
     render(<Host />);
     fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
     expect(screen.getByRole('dialog').querySelectorAll('p')).toHaveLength(0);
-  });
-});
-
-describe('TokenPad, taking a player away', () => {
-  it('goes back to two players’ tokens, so the hearts to win are the two-player six', () => {
-    render(
-      <MemoryRouter>
-        <TokenPad game="love-letter" />
-      </MemoryRouter>,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Add player' }));
-    removeLast();
-    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
-    expect(screen.getByRole('group', { name: 'Player 1 has 0 of 6 tokens' })).toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: /Player 3/ })).toBeNull();
-    expect((JSON.parse(localStorage.getItem('gameroom:score:love-letter')!) as { tokens: number[] }).tokens).toEqual([
-      0, 0,
-    ]);
   });
 });
 

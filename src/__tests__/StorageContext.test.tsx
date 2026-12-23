@@ -5,7 +5,7 @@ import ScoreboardPad from '../components/ScoreboardPad';
 import TeamPad from '../components/TeamPad';
 import { createMemoryStorage } from '../client/safeStorage';
 import { StorageContext } from '../context/storageContextValue';
-import { TEAM_GAMES } from '../data/scoreCalculators';
+import { TEAM_GAMES } from './helpers/padRules';
 import type { PlayableCalculator } from '../data/gameCards';
 
 // Where a score pad keeps its game (StorageContext): localStorage, or the memory a preview hands down.
@@ -66,7 +66,7 @@ describe('StorageContext', () => {
     render(
       <StorageContext.Provider value={memory}>
         <MemoryRouter>
-          <TeamPad game="preview" preview stored={{ ...rulesOfTaboo(), seconds: 30 }} />
+          <TeamPad game="preview" preview rules={{ ...rulesOfTaboo(), seconds: 30 }} />
         </MemoryRouter>
       </StorageContext.Provider>,
     );
@@ -82,7 +82,7 @@ describe('StorageContext', () => {
   it('still unlocks the sound on a team pad that is not a preview', () => {
     render(
       <MemoryRouter>
-        <TeamPad game="taboo" />
+        <TeamPad game="taboo" rules={TEAM_GAMES.taboo} />
       </MemoryRouter>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Start' }));

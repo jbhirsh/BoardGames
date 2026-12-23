@@ -166,7 +166,7 @@ async function playTaboo(page: Page, won: boolean): Promise<void> {
   if (won) for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Fewer turns' }).click();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   const guess = async (n: number) => {
-    for (let i = 0; i < n; i++) await page.getByRole('button', { name: 'More Cards guessed' }).click();
+    for (let i = 0; i < n; i++) await page.getByRole('button', { name: 'More Guessed' }).click();
   };
   await guess(won ? 7 : 5);
   await page.getByRole('button', { name: /^End turn/ }).click();
@@ -1719,7 +1719,7 @@ group('MORE', [
     open: async (page) => {
       await openLoveLetter(page, ['Set Ana to 1 token']);
       await page.getByRole('button', { name: 'Scoring Rules' }).click();
-      await expect(page.getByRole('link', { name: 'Rulebook, p.6' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Rulebook, p.6' }).first()).toBeVisible();
     },
   },
   {
@@ -1858,7 +1858,7 @@ group('MORE', [
       await page.goto('/score/poetry-for-neanderthals');
       await page.getByRole('switch', { name: 'Two players' }).click();
       await page.getByRole('button', { name: 'Start', exact: true }).click();
-      for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'More 3-point phrases' }).click();
+      for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'More 3-point phrase' }).click();
       await page.getByRole('button', { name: 'More Skipped' }).click();
       await page.getByRole('button', { name: /^End turn/ }).click();
       await expect(page.getByLabel('Player 1: 8')).toBeVisible();
@@ -1872,7 +1872,7 @@ group('MORE', [
       await page.getByRole('button', { name: 'Fewer turns' }).click();
       await page.getByRole('button', { name: 'Fewer turns' }).click();
       await page.getByRole('button', { name: 'Start', exact: true }).click();
-      for (let i = 0; i < 7; i++) await page.getByRole('button', { name: 'More 3-point phrases' }).click();
+      for (let i = 0; i < 7; i++) await page.getByRole('button', { name: 'More 3-point phrase' }).click();
       await page.getByRole('button', { name: /^End turn/ }).click();
       await page.getByRole('button', { name: 'End the game' }).click();
       await expect(page.getByRole('status')).toContainText('Player 1 Is So-So At Make Words');

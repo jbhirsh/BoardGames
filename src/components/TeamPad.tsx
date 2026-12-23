@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useConfirm } from './ConfirmSheet';
 import { playEnd, unlockSound } from '../client/tableSound';
 import type { SafeStorage } from '../client/safeStorage';
-import { TEAM_GAMES, type TeamGameId, type TeamGameRules } from '../data/scoreCalculators';
+import type { TeamGameRules } from '../data/scoreCalculators';
 import { useStorage } from '../hooks/useStorage';
 import { useTableTimer } from '../hooks/useTableTimer';
 import { clock, secondsLeft } from '../utils/tableTimer';
@@ -44,9 +44,9 @@ function load(storage: SafeStorage, game: string, rules: TeamGameRules): TeamSav
 }
 
 /**
- * The pad for Taboo, Poetry for Neanderthals and Caroling Charades
- * (TEAM_GAMES in data/scoreCalculators.ts says how each is scored;
- * utils/teamPad.ts scores it). Top to bottom:
+ * The Score Calculator of a game whose stored card is `teams`, as Taboo's,
+ * Poetry for Neanderthals' and Caroling Charades' are (utils/teamPad.ts
+ * scores it). Top to bottom:
  *   - Setup, until Start: the names (faded placeholders to type over), the
  *     turns each team plays, and for Poetry a switch to its two-player way
  *     (one slate, each player the Poet in turn, a rating by the total).
@@ -65,24 +65,23 @@ function load(storage: SafeStorage, game: string, rules: TeamGameRules): TeamSav
  */
 export default function TeamPad({
   game,
-  stored,
+  rules,
   part,
   saveAs = game,
   preview = false,
 }: {
-  game: TeamGameId | string;
-  stored?: TeamGameRules;
+  game: string;
+  /** The stored card's (data/gameCards.ts, teamRulesOf). */
+  rules: TeamGameRules;
   /** The game inside `game` these are for, when it has cards of its own (#575). */
   part?: string;
-  /** Where the game in progress is kept, when not under `game` (a pad that replaced one written in code). */
+  /** Where the game in progress is kept, when not under `game`. */
   saveAs?: string;
   preview?: boolean;
 }) {
   const { ask, dialog } = useConfirm();
   const newPlay = useNewPlay();
   const storage = useStorage();
-  // A game of the stored cards (data/gameCards.ts) brings its own rules; a code game's are TEAM_GAMES'.
-  const rules = stored ?? TEAM_GAMES[game as TeamGameId];
   const [save, setSave] = useState<TeamSave | null>(() => load(storage, saveAs, rules));
   // The setup's own fields, until Start.
   const [draftSetup, setDraftSetup] = useState<TeamSave>(() => freshSave(rules));

@@ -20,7 +20,6 @@ test("a deck's Hearts is scored hand by hand from its rules page, to the end", a
   await expect(add).toBeDisabled();
   await page.getByRole('spinbutton', { name: 'Ana' }).fill('13');
   await page.getByRole('spinbutton', { name: 'Ben' }).fill('9');
-  await expect(page.getByText("22 of the hand's 26 points so far.")).toBeVisible();
   await page.getByRole('spinbutton', { name: 'Cy' }).fill('3');
   await expect(page.getByRole('status').filter({ hasText: 'These add up to 25' })).toBeVisible();
   await page.getByRole('spinbutton', { name: 'Cy' }).fill('4');
@@ -223,7 +222,7 @@ test('the team pad scores a turn at a time with the timer, ends on equal turns, 
   await expect(page.getByRole('heading', { name: 'Owls' })).toBeVisible();
   await page.getByRole('button', { name: /^Start the timer/ }).click();
   await expect(page.getByRole('button', { name: /^Pause/ })).toBeVisible();
-  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'More Cards guessed' }).click();
+  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'More Guessed' }).click();
   await page.getByRole('button', { name: 'More Squeaked or skipped' }).click();
   await page.getByRole('button', { name: /^End turn/ }).click();
   await expect(page.getByLabel('Owls: 4')).toBeVisible();
@@ -237,7 +236,7 @@ test('the team pad scores a turn at a time with the timer, ends on equal turns, 
   await expect(page.getByRole('button', { name: /^Start the timer/ })).toBeVisible();
   await page.reload();
   await expect(page.getByLabel('Owls: 4')).toBeVisible();
-  await page.getByRole('button', { name: 'More Cards guessed' }).click();
+  await page.getByRole('button', { name: 'More Guessed' }).click();
   await page.getByRole('button', { name: /^End turn/ }).click();
   await expect(page.getByRole('status')).toContainText('Owls won by 2 points.');
 });
@@ -248,7 +247,7 @@ test("Poetry's two-player way adds both players' turns and rates the total", asy
   await page.getByRole('button', { name: 'Fewer turns' }).click();
   await page.getByRole('button', { name: 'Fewer turns' }).click();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
-  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'More 3-point phrases' }).click();
+  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'More 3-point phrase' }).click();
   await page.getByRole('button', { name: 'More Skipped' }).click();
   await page.getByRole('button', { name: /^End turn/ }).click();
   await expect(page.getByLabel('Player 1: 11')).toBeVisible();

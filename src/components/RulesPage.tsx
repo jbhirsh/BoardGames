@@ -27,9 +27,9 @@ import { FactPills, KeywordsLine } from './HeaderFacts';
 import DifficultyMeta from './DifficultyMeta';
 import { difficultyOf } from '../utils/difficulty';
 import { countMatters } from '../data/setupLines';
-import { cardsOf, howtoLinesOf, isNote, isPlayable, ruleLinesOf, setupCardOf, withExtension } from '../data/gameCards';
+import { cardsOf, howtoLinesOf, isNote, ruleLinesOf, setupCardOf, withExtension } from '../data/gameCards';
 import CalculatorNote from './CalculatorNote';
-import { findGame } from '../utils/subPages';
+import { findGame, scoreLink } from '../utils/subPages';
 import {
   cardBooks,
   rulebooks,
@@ -40,7 +40,6 @@ import {
   starterQuestions,
 } from '../utils/rulebooks';
 import { citationsIn, citedPage, linkCitations, mentionedRulebooks } from '../utils/citations';
-import { scorePadLink } from '../data/scoreCalculators';
 import { WORD_CHECKER_GAME } from '../data/wordChecker';
 import { ytURL } from '../utils/urls';
 import { ClockIcon, DiceIcon } from './TimerIcons';
@@ -286,7 +285,7 @@ function RulesPageFor() {
   const [kingdomStep, setKingdomStep] = useState<string | null>(null);
   const cardKey = `${slug}${part === undefined ? '' : `.${part}`}`;
   const [kingdomPicked, setKingdomPicked] = useKingdomPicks();
-  // The cards the owner approved for the game (#517): its setup card, and a score pad that replaces one written in code.
+  // The cards the owner approved for the game (#517): its setup and score cards.
   // A game inside it, or a tab, may have a card of its own (#575), kept under `game.part`; a part with none shows the game's.
   const partCards = games.cards?.get(`${slug}.${part}`);
   const stored = cardsOf(games.cards, slug ?? '', part);
@@ -479,11 +478,8 @@ function RulesPageFor() {
    */
   const askedOn = (tab: string | undefined) => books.find((b) => (b.part ?? '') === tab)!;
 
-  // The pad for this tab's game, a deck's Hearts having its own; else the
-  // game's, which every tab shares (Dominion's Intrigue scores on Dominion's),
-  // set for the tab where it can be (Europe's map).
-  const scorePath =
-    scorePadLink(game.slug, book.part) ?? (isPlayable(stored?.calculator) ? `/score/${game.slug}` : null);
+  // The calculator for this tab's game, a deck's Hearts having its own; else the game's (scoreLink).
+  const scorePath = scoreLink(games.cards, game.slug, book.part);
   // A game with no playable calculator shows its Scoring Rules here, since no pad has them (a co-op's, a game that keeps its own score), under the note of why it has no calculator.
   const noCalculator = scorePath === null;
   const calculatorNote = noCalculator && isNote(stored?.calculator) ? stored.calculator : undefined;

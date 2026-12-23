@@ -1,10 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, within, act, cleanup } from '@testing-library/react';
-import { MemoryRouter, Routes, Route, createMemoryRouter, RouterProvider } from 'react-router';
+import { MemoryRouter, Routes, Route } from 'react-router';
+import CategoryPad from '../components/CategoryPad';
 import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
+import TeamPad from '../components/TeamPad';
 import { CollectionFixture } from './helpers/GamesFixture';
 import type { GamesData } from '../context/gamesContextValue';
 import { SHELF } from './helpers/collection';
+import { CATEGORY_GAMES, TEAM_GAMES, type TeamGameId } from './helpers/padRules';
 import { startPad, showResults } from './helpers/startPad';
 import { removeLast } from './helpers/removeLast';
 
@@ -31,6 +34,14 @@ function renderPage(
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/score/:slug/:part?" element={<ScoreCalculatorPage />} />
+          {/* The team and category pads, handed the rules the pads in code held, as their own tests drive them. */}
+          {(Object.keys(TEAM_GAMES) as TeamGameId[]).map((id) => (
+            <Route key={id} path={`/pad/${id}`} element={<TeamPad game={id} rules={TEAM_GAMES[id]} />} />
+          ))}
+          <Route
+            path="/pad/analyze-me"
+            element={<CategoryPad game="analyze-me" rules={CATEGORY_GAMES['analyze-me']} />}
+          />
         </Routes>
       </MemoryRouter>
     </CollectionFixture>,
@@ -83,8 +94,6 @@ describe('ScoreCalculatorPage names a pad the games query does not bring', () =>
     ['/score/7-wonders', '7 Wonders'],
     ['/score/ticket-to-ride', 'Ticket to Ride'],
     ['/score/dominion', 'Dominion'],
-    ['/score/card-deck/hearts', 'Hearts'],
-    ['/score/love-letter', 'Love Letter'],
   ])('calls %s by its own name', (path, name) => {
     renderPage(path, none);
     expect(screen.getByRole('heading', { level: 1, name: 'Score Calculator' })).toBeInTheDocument();
@@ -701,674 +710,6 @@ describe('Dominion, the details', () => {
   });
 });
 
-describe('the round-by-round pad', () => {
-  it('scores Uno: who went out takes the points left in the other hands', () => {
-    renderPage('/score/uno');
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    const add = screen.getByRole('button', { name: 'Add round 1' });
-    expect(add).toBeDisabled();
-    click('Player 2', group('Who went out?'));
-    expect(screen.queryByRole('spinbutton', { name: 'Player 2' })).not.toBeInTheDocument();
-    type('Player 1', '40');
-    click('Add round 1');
-    expect(
-      within(screen.getByRole('region', { name: 'Standings' }))
-        .getAllByRole('listitem')
-        .map((li) => li.textContent),
-    ).toEqual(['Player 1 0', 'Player 2 40']);
-    expect(cells('Total')).toEqual(['0', '40']);
-    expect(screen.getByRole('heading', { name: 'Round 2' })).toBeInTheDocument();
-    expect(screen.getByText('Round 1 added.')).toBeInTheDocument();
-  });
-
-  it('locks the players in at Start, and crowns no one while the game is on', () => {
-    renderPage('/score/uno', {}, { start: false });
-    expect(screen.getByRole('textbox', { name: 'Player 1 name' })).toBeInTheDocument();
-    expect(screen.queryByText(/Partners sit opposite/)).not.toBeInTheDocument();
-    click('Start');
-    expect(screen.queryByRole('textbox', { name: 'Player 1 name' })).not.toBeInTheDocument();
-    click('Player 2', group('Who went out?'));
-    type('Player 1', '40');
-    click('Add round 1');
-    const [first, second] = within(screen.getByRole('region', { name: 'Standings' })).getAllByRole('listitem');
-    expect(second.firstElementChild).not.toHaveClass('sc-win');
-    expect(second.querySelector('svg')).toBeNull();
-    expect(first.querySelector('svg')).toBeNull();
-  });
-
-  it("marks the round being fixed on the sheet, and says where Spades' partners sit", () => {
-    renderPage('/score/card-deck/golf');
-    type('Player 1', '4');
-    type('Player 2', '5');
-    click('Add hole 1');
-    type('Player 1', '3');
-    type('Player 2', '2');
-    click('Add hole 2');
-    const row = (n: number) => screen.getByRole('button', { name: `Fix hole ${n}` }).closest('tr')!;
-    expect(row(1).querySelector('td')).not.toHaveClass('bg-blue-bg');
-    click('Fix hole 1');
-    expect(row(1).querySelector('td')).toHaveClass('bg-blue-bg');
-    expect(row(1).querySelector('th')).toHaveClass('bg-blue-bg');
-    expect(row(2).querySelector('td')).not.toHaveClass('bg-blue-bg');
-    expect(row(2).querySelector('th')).not.toHaveClass('bg-blue-bg');
-    renderPage('/score/card-deck/spades', {}, { start: false });
-    expect(screen.getByText('Partners sit opposite: players 1 and 3 against 2 and 4.')).toBeInTheDocument();
-  });
-
-  it('adds and removes players only at the setup, and names them', () => {
-    renderPage('/score/card-deck/rummy', {}, { start: false });
-    click('Add player');
-    fireEvent.change(screen.getByLabelText('Player 3 name'), { target: { value: 'Cy' } });
-    removeLast();
-    fireEvent.change(screen.getByLabelText('Player 2 name'), { target: { value: 'Cy' } });
-    expect(screen.getAllByRole('textbox').map((t) => (t as HTMLInputElement).value)).toEqual(['Player 1', 'Cy']);
-    click('Start');
-    expect(screen.queryByRole('button', { name: 'Add player' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Remove/ })).not.toBeInTheDocument();
-    click('Cy', group('Who went out?'));
-    click('Add hand 1');
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-  });
-
-  it("scores Hearts, warning when a hand doesn't add up to 26 but taking it anyway", () => {
-    renderPage('/score/card-deck/hearts');
-    expect(screen.getByRole('button', { name: 'Add hand 1' })).toBeDisabled();
-    // Part-way in, a short hand is only progress.
-    type('Player 1', '10');
-    type('Player 2', '5');
-    expect(screen.getByText("15 of the hand's 26 points so far.")).toBeInTheDocument();
-    expect(screen.queryByText(/These add up to/)).not.toBeInTheDocument();
-    // Every box in, or past 26 already, it's a warning.
-    type('Player 3', '3');
-    expect(screen.getByText(/These add up to 18/)).toBeInTheDocument();
-    expect(screen.queryByText(/so far/)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add hand 1' })).toBeEnabled();
-    type('Player 3', '');
-    type('Player 2', '25');
-    expect(screen.getByText(/These add up to 35/)).toBeInTheDocument();
-    type('Player 2', '5');
-    type('Player 3', '11');
-    expect(screen.queryByText(/These add up to|so far/)).not.toBeInTheDocument();
-    click('Add hand 1');
-    click('Player 3', group('Did anyone shoot the moon?'));
-    expect(screen.getByText('Player 3 scores 0 and everyone else 26.')).toBeInTheDocument();
-    click('Add hand 2');
-    expect(cells('Total')).toEqual(['36', '31', '11']);
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
-  });
-
-  it("asks whether a hand all in one player's hands was a moon shot", () => {
-    renderPage('/score/card-deck/hearts');
-    type('Player 2', '26');
-    expect(screen.getByText(/One player took all 26: did they shoot the moon\?/)).toBeInTheDocument();
-    click('Player 2', group('Did anyone shoot the moon?'));
-    expect(screen.queryByText(/One player took all 26/)).not.toBeInTheDocument();
-  });
-
-  it('ends Hearts when someone reaches 100, crowning the lowest', () => {
-    localStorage.setItem(
-      'gameroom:score:hearts',
-      JSON.stringify({
-        names: ['Ana', 'Ben', 'Cy'],
-        rounds: [
-          { game: 'hearts', moon: null, taken: [26, 0, 0] },
-          { game: 'hearts', moon: null, taken: [26, 0, 0] },
-          { game: 'hearts', moon: null, taken: [26, 0, 0] },
-        ],
-      }),
-    );
-    renderPage('/score/card-deck/hearts');
-    type('Ana', '26');
-    click('Add hand 4');
-    expect(screen.getByRole('status')).toHaveTextContent('Ben and Cy tie for the win.0');
-    // Over: the form gives way to New game, though a hand can still be fixed.
-    expect(screen.queryByRole('heading', { name: 'Hand 5' })).not.toBeInTheDocument();
-    click('Fix hand 2');
-    expect(screen.getByRole('heading', { name: 'Fix hand 2' })).toBeInTheDocument();
-  });
-
-  it('fixes and deletes a round, asking before deleting', () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
-    renderPage('/score/card-deck/golf');
-    type('Player 1', '-4');
-    type('Player 2', '12');
-    click('Add hole 1');
-    type('Player 1', '3');
-    type('Player 2', '0');
-    click('Add hole 2');
-    expect(cells('Total')).toEqual(['−1', '12']);
-    expect(screen.getByRole('status')).toHaveTextContent('2 of 9 played.');
-
-    click('Fix hole 1');
-    expect(screen.getByRole('heading', { name: 'Fix hole 1' })).toHaveFocus();
-    expect(box('Player 1')).toHaveValue(-4);
-    type('Player 2', '10');
-    click('Save');
-    expect(cells('Total')).toEqual(['−1', '10']);
-
-    click('Fix hole 2');
-    click('Cancel');
-    expect(screen.getByRole('heading', { name: 'Hole 3' })).toBeInTheDocument();
-
-    click('Fix hole 1');
-    click('Delete');
-    expect(confirm).toHaveBeenCalledWith('Delete hole 1?');
-    expect(cells('Total')).toEqual(['3', '0']);
-    expect(screen.getByText('Hole 1 deleted.')).toBeInTheDocument();
-  });
-
-  it('keeps a Golf hole between -99 and 99', () => {
-    renderPage('/score/card-deck/golf');
-    type('Player 1', '-999999');
-    type('Player 2', '999');
-    expect(box('Player 1')).toHaveValue(-99);
-    expect(box('Player 2')).toHaveValue(99);
-  });
-
-  it('labels a seat whose name was cleared by its number', () => {
-    renderPage('/score/uno', {}, { start: false });
-    fireEvent.change(screen.getByLabelText('Player 1 name'), { target: { value: ' ' } });
-    click('Start');
-    click('Player 2', group('Who went out?'));
-    expect(box('Player 1')).toBeInTheDocument();
-    expect(within(group('Who went out?')).getByRole('button', { name: 'Player 1' })).toBeInTheDocument();
-  });
-
-  it("keeps each card game's table to itself when Back and Forward move between them", async () => {
-    localStorage.setItem(
-      'gameroom:score:hearts',
-      JSON.stringify({ names: ['Ana', 'Ben', 'Cy'], rounds: [{ game: 'hearts', moon: null, taken: [26, 0, 0] }] }),
-    );
-    const router = createMemoryRouter([{ path: '/score/:slug/:part?', element: <ScoreCalculatorPage /> }], {
-      initialEntries: ['/score/card-deck/hearts'],
-    });
-    render(
-      <CollectionFixture>
-        <RouterProvider router={router} />
-      </CollectionFixture>,
-    );
-    expect(screen.getByRole('region', { name: 'Standings' })).toHaveTextContent('Ana');
-    await act(async () => {
-      await router.navigate('/score/card-deck/golf');
-    });
-    expect(screen.getByLabelText('Player 1 name')).toHaveValue('Player 1');
-    expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem('gameroom:score:golf')!)).toEqual({
-      names: ['Player 1', 'Player 2'],
-      rounds: [],
-      started: false,
-    });
-    expect((JSON.parse(localStorage.getItem('gameroom:score:hearts')!) as { names: string[] }).names).toEqual([
-      'Ana',
-      'Ben',
-      'Cy',
-    ]);
-  });
-
-  it('keeps a round when its deletion is declined', () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
-    renderPage('/score/card-deck/golf');
-    type('Player 1', '1');
-    type('Player 2', '2');
-    click('Add hole 1');
-    click('Fix hole 1');
-    click('Delete');
-    expect(cells('Total')).toEqual(['1', '2']);
-  });
-
-  it('ends Golf after nine holes', () => {
-    localStorage.setItem(
-      'gameroom:score:golf',
-      JSON.stringify({
-        names: ['Ana', 'Ben'],
-        rounds: Array.from({ length: 8 }, () => ({ game: 'golf', scores: [3, 4] })),
-      }),
-    );
-    renderPage('/score/card-deck/golf');
-    type('Ana', '10');
-    type('Ben', '0');
-    click('Add hole 9');
-    expect(screen.getByRole('status')).toHaveTextContent('Ben wins.32');
-  });
-
-  it('scores Spades by partnership, partners sitting opposite, with bags carried', () => {
-    renderPage('/score/card-deck/spades', {}, { start: false });
-    expect(screen.getByText('Partners sit opposite: players 1 and 3 against 2 and 4.')).toBeInTheDocument();
-    click('Start');
-    const bids = [3, 4, 2, 0];
-    const tricks = [4, 5, 2, 2];
-    bids.forEach((b, i) => type(`Player ${i + 1} bid`, String(b)));
-    tricks.forEach((t, i) => type(`Player ${i + 1} tricks`, String(t)));
-    // Players 1 and 3 bid 5 and take 6: 51 and a bag. Player 2 bids 4 and
-    // takes 5 (41, a bag); player 4's nil fails (-100), its 2 tricks bags
-    // that score nothing.
-    click('Add hand 1');
-    const [us, them] = within(screen.getByRole('region', { name: 'Standings' })).getAllByRole('listitem');
-    expect(within(us).getByText('51')).toBeInTheDocument();
-    expect(within(us).getByText('1 bag')).toBeInTheDocument();
-    expect(within(them).getByText('−59')).toBeInTheDocument();
-    expect(within(them).getByText('3 bags')).toBeInTheDocument();
-  });
-
-  it("warns when a Spades hand's tricks aren't 13, and needs every box", () => {
-    renderPage('/score/card-deck/spades');
-    [1, 2, 3].forEach((i) => type(`Player ${i} bid`, '3'));
-    expect(screen.getByRole('button', { name: 'Add hand 1' })).toBeDisabled();
-    type('Player 4 bid', '3');
-    [1, 2, 3, 4].forEach((i) => type(`Player ${i} tricks`, '3'));
-    expect(screen.getByText('The tricks add up to 12. A hand has 13.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add hand 1' })).toBeEnabled();
-  });
-
-  it('scores Euchre for the makers, renaming the partnerships', () => {
-    renderPage('/score/card-deck/euchre', {}, { start: false });
-    fireEvent.change(screen.getByLabelText('Partnership 1 name'), { target: { value: 'Us' } });
-    click('Start');
-    click('Us', group('Who chose trump?'));
-    click('5', group('Tricks they took'));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'One of them went alone' }));
-    click('Add hand 1');
-    click('Team 2', group('Who chose trump?'));
-    click('2', group('Tricks they took'));
-    click('Add hand 2');
-    expect(cells('Total')).toEqual(['6', '0']);
-  });
-
-  it('starts a new game with the same players, asking first', () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
-    renderPage('/score/card-deck/euchre');
-    click('Team 1', group('Who chose trump?'));
-    click('3', group('Tricks they took'));
-    click('Add hand 1');
-    click('New game');
-    expect(cells('Total')).toEqual(['1', '0']);
-    click('New game');
-    expect(confirm).toHaveBeenLastCalledWith('Start a new game?');
-    // Back at the setup, the names kept and the rounds gone.
-    expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Partnership 1 name')).toHaveValue('Team 1');
-    click('Start');
-    expect(screen.getByRole('heading', { name: 'Hand 1' })).toBeInTheDocument();
-  });
-
-  it("starts a new game without asking when nothing is scored yet, or from the finished game's button", () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
-    localStorage.setItem(
-      'gameroom:score:euchre',
-      JSON.stringify({
-        names: ['Us', 'Them'],
-        rounds: Array.from({ length: 5 }, () => ({ game: 'euchre', makers: 0, tricks: 5, alone: false })),
-      }),
-    );
-    renderPage('/score/card-deck/euchre');
-    expect(screen.getByRole('status')).toHaveTextContent('Us wins.10');
-    click('New game');
-    expect(confirm).toHaveBeenCalledTimes(1);
-    click('Start');
-    expect(screen.getByRole('heading', { name: 'Hand 1' })).toBeInTheDocument();
-    click('New game');
-    expect(confirm).toHaveBeenCalledTimes(1);
-  });
-
-  it("restores the game in progress, and starts fresh from anything it didn't write", () => {
-    const { unmount } = renderPage('/score/card-deck/rummy');
-    click('Player 1', group('Who went out?'));
-    type('Player 2', '17');
-    click('Add hand 1');
-    unmount();
-    const again = renderPage('/score/card-deck/rummy');
-    expect(cells('Total')).toEqual(['17', '0']);
-    again.unmount();
-
-    for (const saved of [
-      'not json',
-      '7',
-      JSON.stringify({ names: ['Solo'], rounds: [] }),
-      JSON.stringify({ names: ['A', 'B'], rounds: [{ game: 'uno', out: 0, hands: [0, 1] }] }),
-      JSON.stringify({ names: ['A', 3], rounds: [] }),
-      JSON.stringify({ names: ['A', 'B'], rounds: 'none' }),
-    ]) {
-      localStorage.setItem('gameroom:score:rummy', saved);
-      const { unmount: done } = renderPage('/score/card-deck/rummy', {}, { start: false });
-      expect(screen.queryByRole('table')).not.toBeInTheDocument();
-      expect(screen.getByLabelText('Player 1 name')).toHaveValue('Player 1');
-      done();
-    }
-  });
-
-  it('loads a saved Hearts moon and an Uno round back into the form to fix', () => {
-    localStorage.setItem(
-      'gameroom:score:hearts',
-      JSON.stringify({ names: ['A', 'B', 'C'], rounds: [{ game: 'hearts', moon: 1, taken: [0, 0, 0] }] }),
-    );
-    const { unmount } = renderPage('/score/card-deck/hearts');
-    click('Fix hand 1');
-    expect(within(group('Did anyone shoot the moon?')).getByRole('button', { name: 'B' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    unmount();
-    localStorage.setItem(
-      'gameroom:score:uno',
-      JSON.stringify({ names: ['A', 'B'], rounds: [{ game: 'uno', out: 1, hands: [33, 0] }] }),
-    );
-    renderPage('/score/uno');
-    click('Fix round 1');
-    expect(box('A')).toHaveValue(33);
-    expect(within(group('Who went out?')).getByRole('button', { name: 'B' })).toHaveAttribute('aria-pressed', 'true');
-  });
-});
-
-describe('Love Letter', () => {
-  const tokenOf = (name: string) => screen.getByRole('group', { name: (label) => label.startsWith(`${name} has `) });
-  /** Taps the next heart: the one after the player's last filled one. */
-  const give = (name: string) => {
-    const n = Number(/has (\d+) of/.exec(tokenOf(name).getAttribute('aria-label') ?? '')?.[1]);
-    click(`Set ${name} to ${n + 1} ${n === 0 ? 'token' : 'tokens'}`);
-  };
-  const typeNames = (names: string[]) =>
-    names.forEach((n, i) => fireEvent.change(screen.getByLabelText(`Player ${i + 1} name`), { target: { value: n } }));
-  const save = () => click('Start');
-
-  it('starts with two players as placeholders, adds up to six and takes one away before Start', () => {
-    renderPage('/score/love-letter');
-    expect(screen.getByLabelText('Player 1 name')).toHaveValue('');
-    expect(screen.getByLabelText('Player 1 name')).toHaveAttribute('placeholder', 'Player 1');
-    expect(screen.queryByLabelText('Player 3 name')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument();
-    for (let n = 3; n <= 6; n++) click('Add player');
-    expect(screen.getByLabelText('Player 6 name')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Add player' })).not.toBeInTheDocument();
-    removeLast();
-    expect(screen.queryByLabelText('Player 6 name')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add player' })).toBeEnabled();
-  });
-
-  it('sets the tokens to win by the players, locks the players on Start, and ends there', () => {
-    renderPage('/score/love-letter');
-    click('Add player');
-    click('Add player');
-    typeNames(['Dana', 'Sam']);
-    save();
-    // Saved: names are text, no way to add or remove, and a heart a token to win (4 players).
-    expect(screen.queryByLabelText('Player 1 name')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Add player' })).not.toBeInTheDocument();
-    expect(tokenOf('Dana')).toHaveAccessibleName('Dana has 0 of 4 tokens');
-    give('Dana');
-    give('Dana');
-    give('Sam');
-    expect(tokenOf('Dana')).toHaveAccessibleName('Dana has 2 of 4 tokens');
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    give('Dana');
-    give('Dana');
-    expect(screen.getByRole('status')).toHaveTextContent('Dana wins.4 tokens');
-    // Sam, still short, can take their token for the same round.
-    give('Sam');
-    expect(tokenOf('Sam')).toHaveAccessibleName('Sam has 2 of 4 tokens');
-  });
-
-  it('fills every heart up to the one tapped, and takes the last filled one off', () => {
-    renderPage('/score/love-letter');
-    typeNames(['Ana', 'Ben']);
-    save();
-    click('Set Ana to 3 tokens');
-    expect(tokenOf('Ana')).toHaveAccessibleName('Ana has 3 of 6 tokens');
-    click('Set Ana to 3 tokens');
-    expect(tokenOf('Ana')).toHaveAccessibleName('Ana has 2 of 6 tokens');
-    click('Set Ana to 1 token');
-    click('Set Ana to 1 token');
-    expect(tokenOf('Ana')).toHaveAccessibleName('Ana has 0 of 6 tokens');
-  });
-
-  it('lets two players reach the tokens together', () => {
-    renderPage('/score/love-letter');
-    save();
-    for (let i = 0; i < 5; i++) {
-      give('Player 1');
-      give('Player 2');
-    }
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    give('Player 1');
-    // Player 2 is still a token short, so can take theirs for the same round.
-    give('Player 2');
-    expect(screen.getByRole('status')).toHaveTextContent('Player 1 and Player 2 win.6 tokens');
-  });
-
-  it('keeps the game over a reload, and New game clears the tokens but not the players', () => {
-    const { unmount } = renderPage('/score/love-letter');
-    typeNames(['Priya', 'Sam']);
-    save();
-    give('Priya');
-    unmount();
-    renderPage('/score/love-letter');
-    expect(tokenOf('Priya')).toHaveAccessibleName('Priya has 1 of 6 tokens');
-
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-    click('New game');
-    expect(screen.getByLabelText('Player 1 name')).toHaveValue('Priya');
-    save();
-    expect(tokenOf('Priya')).toHaveAccessibleName('Priya has 0 of 6 tokens');
-  });
-
-  it('takes the last player away before Start, down to two', () => {
-    renderPage('/score/love-letter');
-    click('Add player');
-    typeNames(['Ana', 'Ben', 'Cy']);
-    removeLast();
-    expect(screen.getByLabelText('Player 1 name')).toHaveValue('Ana');
-    expect(screen.getByLabelText('Player 2 name')).toHaveValue('Ben');
-    expect(screen.queryByLabelText('Player 3 name')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument();
-  });
-
-  it('asks before New game once a game has begun, even one that is over, but not before it has begun', () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    renderPage('/score/love-letter');
-    typeNames(['Ana', 'Ben']);
-    save();
-    click('New game');
-    expect(confirm).not.toHaveBeenCalled();
-    save();
-    give('Ana');
-    click('New game');
-    expect(confirm).toHaveBeenCalledTimes(1);
-    expect(tokenOf('Ana')).toHaveAccessibleName('Ana has 1 of 6 tokens');
-    for (let i = 0; i < 5; i++) give('Ana');
-    expect(screen.getByRole('status')).toHaveTextContent('Ana wins.6 tokens');
-    click('New game');
-    expect(confirm).toHaveBeenCalledTimes(2);
-    expect(screen.getByRole('status')).toBeInTheDocument();
-    confirm.mockReturnValue(true);
-    click('New game');
-    expect(screen.getByLabelText('Player 1 name')).toHaveValue('Ana');
-  });
-
-  it("reads a saved game's setup flag, whichever way it was saved", () => {
-    localStorage.setItem(
-      'gameroom:score:love-letter',
-      JSON.stringify({ names: ['A', 'B'], tokens: [0, 0], saved: true }),
-    );
-    renderPage('/score/love-letter');
-    expect(tokenOf('A')).toHaveAccessibleName('A has 0 of 6 tokens');
-  });
-
-  it('keeps a game with no tokens yet in its setup when it was saved before the setup step', () => {
-    localStorage.setItem('gameroom:score:love-letter', JSON.stringify({ names: ['A', 'B'], tokens: [0, 0] }));
-    renderPage('/score/love-letter');
-    expect(screen.getByLabelText('Player 1 name')).toBeInTheDocument();
-  });
-
-  it('Undo takes back the last heart tapped, one at a time, and is gone with none to take', () => {
-    renderPage('/score/love-letter');
-    save();
-    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
-    give('Player 1');
-    give('Player 2');
-    give('Player 2');
-    click('Undo');
-    expect(tokenOf('Player 2')).toHaveAccessibleName('Player 2 has 1 of 6 tokens');
-    click('Undo');
-    expect(tokenOf('Player 2')).toHaveAccessibleName('Player 2 has 0 of 6 tokens');
-    expect(tokenOf('Player 1')).toHaveAccessibleName('Player 1 has 1 of 6 tokens');
-    click('Undo');
-    expect(tokenOf('Player 1')).toHaveAccessibleName('Player 1 has 0 of 6 tokens');
-    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
-  });
-
-  it('Undo is cleared by New game, and takes back a winning heart', () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-    renderPage('/score/love-letter');
-    save();
-    for (let i = 0; i < 6; i++) give('Player 1');
-    expect(screen.getByRole('status')).toHaveTextContent('Player 1 wins.');
-    click('Undo');
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    give('Player 1');
-    click('New game');
-    save();
-    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
-  });
-
-  it('colours each name as its card is on the other pads', () => {
-    renderPage('/score/love-letter');
-    save();
-    expect(screen.getByText('Player 1')).toHaveClass('text-team-text-1');
-    expect(screen.getByText('Player 2')).toHaveClass('text-team-text-2');
-  });
-
-  it('opens its Scoring Rules with the rulebook pages', () => {
-    renderPage('/score/love-letter');
-    const rules = screen.getByRole('region', { name: 'Scoring rules' });
-    expect(within(rules).getByRole('button', { name: 'Scoring Rules' })).toHaveAttribute('aria-expanded', 'false');
-    click('Scoring Rules');
-    expect(within(rules).getByRole('button', { name: 'Scoring Rules' })).toHaveAttribute('aria-expanded', 'true');
-    expect(within(rules).getAllByRole('link', { name: 'Rulebook, p.7' })).toHaveLength(2);
-  });
-
-  const LL = 'gameroom:score:love-letter';
-  const names = () => screen.getAllByRole('textbox').map((n) => (n as HTMLInputElement).value);
-  const crowned = () =>
-    within(screen.getByRole('region', { name: 'Tokens' }))
-      .getAllByRole('listitem')
-      .map((li) => li.querySelector('svg.text-award-fg') !== null);
-  const put = (saved: unknown) => localStorage.setItem(LL, JSON.stringify(saved));
-
-  it('loads a saved game for 2 to 6 players, and no other', () => {
-    put({ names: ['A', 'B'], tokens: [1, 0], saved: true });
-    const two = renderPage('/score/love-letter');
-    expect(tokenOf('A')).toHaveAccessibleName('A has 1 of 6 tokens');
-    two.unmount();
-    const six = ['A', 'B', 'C', 'D', 'E', 'F'];
-    put({ names: six, tokens: [0, 0, 3, 0, 0, 0], saved: true });
-    const full = renderPage('/score/love-letter');
-    expect(tokenOf('C')).toHaveAccessibleName('C has 3 of 3 tokens');
-    full.unmount();
-    put({ names: [], tokens: [], saved: true });
-    renderPage('/score/love-letter');
-    expect(names()).toEqual(['', '']);
-  });
-
-  it.each([
-    ['names that are not all text', { names: ['A', 5], tokens: [0, 0] }],
-    ['a number of names it cannot play', { names: ['A', 'B', 'C', 'D', 'E', 'F', 'G'], tokens: [0, 0, 0, 0, 0, 0, 0] }],
-    ['names that are one text', { names: 'ABCD', tokens: [0, 0, 0, 0] }],
-    ['one name', { names: ['A'], tokens: [0] }],
-  ])('starts fresh from a save with %s', (_what, saved) => {
-    put(saved);
-    renderPage('/score/love-letter');
-    expect(names()).toEqual(['', '']);
-  });
-
-  it.each([
-    ['not JSON', '{'],
-    ['a number', '7'],
-    ['null', 'null'],
-  ])('starts fresh from a save that is %s', (_what, saved) => {
-    localStorage.setItem(LL, saved);
-    renderPage('/score/love-letter');
-    expect(names()).toEqual(['', '']);
-  });
-
-  it('names a player by what is typed, trimmed, or by their place when it is blank', () => {
-    put({ names: ['  Dana ', '   '], tokens: [0, 0], saved: true });
-    renderPage('/score/love-letter');
-    expect(tokenOf('Dana')).toHaveAccessibleName('Dana has 0 of 6 tokens');
-    expect(tokenOf('Player 2')).toHaveAccessibleName('Player 2 has 0 of 6 tokens');
-  });
-
-  it('draws a heart for each token to win, filled for each held', () => {
-    put({ names: ['A', 'B', 'C', 'D'], tokens: [0, 2, 0, 0], saved: true });
-    renderPage('/score/love-letter');
-    const hearts = tokenOf('B').querySelectorAll('svg');
-    expect(hearts).toHaveLength(4);
-    expect(Array.from(hearts).map((h) => h.getAttribute('fill'))).toEqual([
-      'currentColor',
-      'currentColor',
-      'none',
-      'none',
-    ]);
-    expect(Array.from(hearts).map((h) => h.getAttribute('class'))).toEqual([
-      'size-5 flex-none text-vote',
-      'size-5 flex-none text-vote',
-      'size-5 flex-none text-text3',
-      'size-5 flex-none text-text3',
-    ]);
-    expect(hearts[0].querySelector('path')).toHaveAttribute(
-      'd',
-      'M12 21s-8-5.3-8-11a4.5 4.5 0 018-2.8A4.5 4.5 0 0120 10c0 5.7-8 11-8 11z',
-    );
-    expect(
-      within(tokenOf('B'))
-        .getAllByRole('button')
-        .map((b) => b.getAttribute('aria-pressed')),
-    ).toEqual(['true', 'true', 'false', 'false']);
-  });
-
-  it('crowns only the winner, once a player has the tokens to win', () => {
-    put({ names: ['A', 'B', 'C', 'D'], tokens: [0, 0, 0, 0], saved: true });
-    renderPage('/score/love-letter');
-    expect(crowned()).toEqual([false, false, false, false]);
-    give('B');
-    expect(crowned()).toEqual([false, false, false, false]);
-    give('C');
-    give('C');
-    expect(crowned()).toEqual([false, false, false, false]);
-    give('C');
-    give('C');
-    expect(screen.getByRole('status')).toHaveTextContent('C wins.4 tokens');
-    expect(crowned()).toEqual([false, false, true, false]);
-  });
-
-  it('says which clear it asks about, and clears nothing if the answer is no', () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    put({ names: ['A', 'B'], tokens: [0, 0], saved: true });
-    renderPage('/score/love-letter');
-    click('New game');
-    expect(confirm).not.toHaveBeenCalled();
-    click('Start');
-    give('A');
-    click('New game');
-    expect(confirm).toHaveBeenCalledWith('Start a new game?');
-    expect(tokenOf('A')).toHaveAccessibleName('A has 1 of 6 tokens');
-    confirm.mockReturnValue(true);
-    click('New game');
-    expect(screen.getByLabelText('Player 1 name')).toHaveValue('A');
-  });
-
-  it('starts fresh from anything it did not save itself', () => {
-    localStorage.setItem('gameroom:score:love-letter', JSON.stringify({ names: ['A', 'B'], tokens: [9, 0] }));
-    renderPage('/score/love-letter');
-    expect(screen.getByLabelText('Player 1 name')).toHaveValue('');
-    expect(screen.queryByRole('img', { name: /tokens$/ })).not.toBeInTheDocument();
-  });
-
-  it('reads a game saved before the setup step as under way once a token is given', () => {
-    localStorage.setItem('gameroom:score:love-letter', JSON.stringify({ names: ['A', 'B'], tokens: [1, 0] }));
-    renderPage('/score/love-letter');
-    expect(tokenOf('A')).toHaveAccessibleName('A has 1 of 6 tokens');
-  });
-});
-
 describe('the team pad', () => {
   const more = (label: string) => click(`More ${label}`);
   const endTurn = () => fireEvent.click(screen.getByRole('button', { name: /^End (turn|the game)/ }));
@@ -1376,7 +717,7 @@ describe('the team pad', () => {
     screen.getByLabelText((label) => label.startsWith(`${name}: `) && /^\d+$/.test(label.slice(name.length + 2)));
 
   it('asks for the teams and the turns each, then plays Taboo to its winner, and a tie one more turn', () => {
-    renderPage('/score/taboo');
+    renderPage('/pad/taboo');
     expect(screen.getByLabelText('Team 1 name')).toHaveAttribute('placeholder', 'Team 1');
     fireEvent.change(screen.getByLabelText('Team 1 name'), { target: { value: 'Owls' } });
     click('Fewer turns');
@@ -1406,13 +747,13 @@ describe('the team pad', () => {
   });
 
   it('keeps the game over a reload, and New game goes back to the setup', () => {
-    const { unmount } = renderPage('/score/caroling-charades');
+    const { unmount } = renderPage('/pad/caroling-charades');
     click('Start');
     more('Carols guessed');
     more('Carols guessed');
     endTurn();
     unmount();
-    renderPage('/score/caroling-charades');
+    renderPage('/pad/caroling-charades');
     expect(score('Team 2')).toHaveTextContent('0');
     expect(score('Team 1')).toHaveTextContent('2');
     expect(screen.getByText('Round 1 of 3')).toBeInTheDocument();
@@ -1424,7 +765,7 @@ describe('the team pad', () => {
   });
 
   it("scores Poetry's two players on one slate, rates the total, and takes a point off a skip", () => {
-    renderPage('/score/poetry-for-neanderthals');
+    renderPage('/pad/poetry-for-neanderthals');
     fireEvent.click(screen.getByRole('switch', { name: 'Two players' }));
     expect(screen.getByLabelText('Player 1 name')).toHaveAttribute('placeholder', 'Player 1');
     expect(screen.getByText('Turns each as Poet')).toBeInTheDocument();
@@ -1443,7 +784,7 @@ describe('the team pad', () => {
   });
 
   it('lets the timer start, pause and reset, and keeps points addable', () => {
-    renderPage('/score/taboo');
+    renderPage('/pad/taboo');
     click('Start');
     expect(screen.queryByRole('button', { name: /^Reset the timer/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Start the timer/ }));
@@ -1457,7 +798,7 @@ describe('the team pad', () => {
   it("turns the timer amber for its last 10 seconds, then red at time's up", () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'Date'] });
     try {
-      renderPage('/score/taboo');
+      renderPage('/pad/taboo');
       click('Start');
       fireEvent.click(screen.getByRole('button', { name: /^Start the timer/ }));
       const pill = screen.getByRole('group', { name: 'Timer' });
@@ -1475,7 +816,7 @@ describe('the team pad', () => {
   });
 
   it('shows its Scoring Rules closed, with the rulebook pages', () => {
-    renderPage('/score/taboo');
+    renderPage('/pad/taboo');
     click('Start');
     expect(screen.getByRole('button', { name: 'Scoring Rules' })).toHaveAttribute('aria-expanded', 'false');
     click('Scoring Rules');
@@ -1483,7 +824,7 @@ describe('the team pad', () => {
   });
 
   it('keeps the turns between 1 and 9 and a count between 0 and 99', () => {
-    renderPage('/score/taboo');
+    renderPage('/pad/taboo');
     const turns = () => screen.getByRole('button', { name: 'Fewer turns' }).nextElementSibling;
     while (!screen.getByRole('button', { name: 'Fewer turns' }).hasAttribute('disabled')) click('Fewer turns');
     expect(turns()).toHaveTextContent('1');
@@ -1502,7 +843,7 @@ describe('the team pad', () => {
   });
 
   it("names the team that plays next, and the other team in a squeak's note and line", () => {
-    renderPage('/score/taboo');
+    renderPage('/pad/taboo');
     fireEvent.change(screen.getByLabelText('Team 1 name'), { target: { value: 'Owls' } });
     fireEvent.change(screen.getByLabelText('Team 2 name'), { target: { value: 'Cats' } });
     click('Start');
@@ -1517,7 +858,7 @@ describe('the team pad', () => {
 
   it('takes New game back to the setup with the names and turns kept', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
-    renderPage('/score/taboo');
+    renderPage('/pad/taboo');
     fireEvent.change(screen.getByLabelText('Team 1 name'), { target: { value: 'Owls' } });
     click('Fewer turns');
     click('Start');
@@ -1531,7 +872,7 @@ describe('the team pad', () => {
   });
 
   it('takes the last turn back, even a game-ending one, with its counts to change again', () => {
-    renderPage('/score/taboo');
+    renderPage('/pad/taboo');
     fireEvent.change(screen.getByLabelText('Team 1 name'), { target: { value: 'Owls' } });
     click('Fewer turns');
     click('Fewer turns');
@@ -1554,7 +895,7 @@ describe('the team pad', () => {
 
   it('asks before New game once a turn is scored, even when the game is over', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    renderPage('/score/taboo');
+    renderPage('/pad/taboo');
     click('Start');
     click('New game');
     expect(confirm).not.toHaveBeenCalled();
@@ -1579,7 +920,7 @@ describe('the team pad', () => {
   });
 
   it("shows a two-player turn's skips as a minus, and a team's single point in the singular", () => {
-    renderPage('/score/poetry-for-neanderthals');
+    renderPage('/pad/poetry-for-neanderthals');
     fireEvent.click(screen.getByRole('switch', { name: 'Two players' }));
     click('Start');
     expect(screen.getByText('+0')).toBeInTheDocument();
@@ -1589,7 +930,7 @@ describe('the team pad', () => {
   });
 
   it("asks Poetry's teams for turns each, and its two players for turns each as Poet", () => {
-    renderPage('/score/poetry-for-neanderthals');
+    renderPage('/pad/poetry-for-neanderthals');
     expect(screen.queryByText('Turns each as Poet')).not.toBeInTheDocument();
     const toggle = screen.getByRole('switch', { name: 'Two players' });
     fireEvent.click(toggle);
@@ -1601,7 +942,7 @@ describe('the team pad', () => {
 
   it('starts fresh from anything it did not save itself', () => {
     localStorage.setItem('gameroom:score:taboo', JSON.stringify({ names: ['A', 'B'], turns: 3, log: [[1]] }));
-    renderPage('/score/taboo');
+    renderPage('/pad/taboo');
     expect(screen.getByLabelText('Team 1 name')).toHaveValue('');
   });
 });
@@ -1611,7 +952,7 @@ describe('the Analyze Me category pad', () => {
   const chip = (player: string, category: string) => screen.getByRole('button', { name: `${player}: ${category}` });
   const typeNames = (names: string[]) =>
     names.forEach((n, i) => fireEvent.change(screen.getByLabelText(`Player ${i + 1} name`), { target: { value: n } }));
-  const start = (path = '/score/analyze-me') => {
+  const start = (path = '/pad/analyze-me') => {
     localStorage.clear();
     renderPage(path, {}, { start: false });
     typeNames(['Ana', 'Ben', 'Cy']);
@@ -1620,7 +961,7 @@ describe('the Analyze Me category pad', () => {
 
   it('asks for three players to start, adds up to eight and takes one away', () => {
     localStorage.clear();
-    renderPage('/score/analyze-me', {}, { start: false });
+    renderPage('/pad/analyze-me', {}, { start: false });
     expect(screen.getByLabelText('Player 3 name')).toBeInTheDocument();
     expect(screen.queryByLabelText('Player 4 name')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument();
@@ -1651,7 +992,7 @@ describe('the Analyze Me category pad', () => {
 
   it('shows the scoring rule for the players set, with the numbers in blue, before and after Start', () => {
     localStorage.clear();
-    renderPage('/score/analyze-me', {}, { start: false });
+    renderPage('/pad/analyze-me', {}, { start: false });
     const open = () => fireEvent.click(screen.getByRole('button', { name: 'Scoring Rules' }));
     open();
     expect(screen.getByText(/guess every answer right/)).toHaveTextContent(
@@ -1675,7 +1016,7 @@ describe('the Analyze Me category pad', () => {
     start();
     click('Cy: Social');
     cleanup();
-    renderPage('/score/analyze-me', {}, { start: false });
+    renderPage('/pad/analyze-me', {}, { start: false });
     expect(screen.getByRole('group', { name: /^Cy has/ })).toHaveAccessibleName('Cy has 1 of 4 categories');
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     click('New game');
@@ -1689,17 +1030,11 @@ describe('the Analyze Me category pad', () => {
       'gameroom:score:analyze-me',
       JSON.stringify({ names: ['A', 'B', 'C'], won: [[true], [], []], saved: true }),
     );
-    renderPage('/score/analyze-me', {}, { start: false });
+    renderPage('/pad/analyze-me', {}, { start: false });
     expect(screen.getByLabelText('Player 1 name')).toHaveValue('');
     localStorage.setItem('gameroom:score:analyze-me', '7');
     cleanup();
-    renderPage('/score/analyze-me', {}, { start: false });
+    renderPage('/pad/analyze-me', {}, { start: false });
     expect(screen.getByLabelText('Player 1 name')).toBeInTheDocument();
-  });
-
-  it('is named by its own header when the games query has nothing', () => {
-    localStorage.clear();
-    renderPage('/score/analyze-me', { collection: [] }, { start: false });
-    expect(document.title).toBe('Analyze Me score · The Game Room');
   });
 });

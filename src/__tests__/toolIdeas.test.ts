@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { SCORE_PAD_CARDS } from '../../test-fixtures/scorePadCards';
 import { describe, expect, it, vi } from 'vitest';
 import type Anthropic from '@anthropic-ai/sdk';
 import {
@@ -282,11 +283,13 @@ describe('what the site has', () => {
   });
 
   it('is held to the site’s own score pads and word checker', () => {
-    // Written here again, as the script loads this module without src's: each game with a pad, or a deck's card games.
+    // Written here again, as the script loads this module without src's: each game with a pad in code or one from a
+    // score card (test-fixtures/score-pads.json), or a deck's card games.
     // Analyze Me's and Dungeon Crawler Carl's pads are not yet in the suggestions' list: changing it runs the graded tool-suggestions eval,
     // which Jess wants once for all the new pads (decided 2026-12-12), so it waits for that one change.
     const notYetListed = new Set(['analyze-me', 'dungeon-crawler-carl-unstoppable']);
-    const padded = new Set(SCORE_PAD_KEYS.map((key) => key.split('/')[0]).filter((game) => !notYetListed.has(game)));
+    const carded = SCORE_PAD_CARDS.map((c) => c.gameId.split('.')[0]!);
+    const padded = new Set([...SCORE_PAD_KEYS, ...carded].filter((game) => !notYetListed.has(game)));
     expect(new Set(Object.keys(PAD_GAMES))).toEqual(new Set([...padded, WORD_CHECKER_GAME]));
   });
 });

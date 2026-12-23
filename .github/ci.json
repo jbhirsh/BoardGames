@@ -102,7 +102,8 @@
       "e2e/layout-check.ts: the layout lint the visual run ends on, a copy of the file in jbhirsh/ci that its own tests cover, which unit coverage doesn't run",
       "e2e/cards.ts: Playwright support for the e2e suite (the stubbed setup, scoring and calculator cards), which unit coverage doesn't run",
       "e2e/table.ts: Playwright support for the e2e suite (a game's saved table, set before its page opens), which unit coverage doesn't run",
-      "test-fixtures/setupCards.ts: the tests' setup cards (setup-cards.json) in the games answer's shape, which unit tests, e2e and PR GIFs import and unit coverage doesn't measure"
+      "test-fixtures/setupCards.ts: the tests' setup cards (setup-cards.json) in the games answer's shape, which unit tests, e2e and PR GIFs import and unit coverage doesn't measure",
+      "test-fixtures/scorePadCards.ts: the tests' score cards (score-pads.json) in the games answer's shape, which unit tests, e2e and PR GIFs import and unit coverage doesn't measure"
     ]
   },
   "probe": {

@@ -1,7 +1,6 @@
 // A category game's win rule, for the category pad (components/CategoryPad.tsx):
 // a player wins by holding a card from every category. The categories and the
-// players allowed are CATEGORY_GAMES' in data/scoreCalculators.ts, or a stored
-// card's (data/gameCards.ts).
+// players allowed are a stored card's (data/gameCards.ts).
 import type { CategoryGameRules } from '../data/scoreCalculators';
 
 /** Who has won and whether the game is over. */

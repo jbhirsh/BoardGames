@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router';
 import GameCard from '../components/GameCard';
 import RulesLink from '../components/RulesLink';
 import { FilterProvider } from '../context/FilterContext';
-import { SCORE_CALCULATORS } from '../data/scoreCalculators';
+import { SCORE_PAD_KEYS } from '../data/scoreCalculators';
 import type { Game } from '../data/types';
 import { readCollection, type UncheckedGame } from '../utils/collectionAnswer';
 import { ownCovers } from '../utils/heroCovers';
@@ -86,11 +86,11 @@ describe('a moved game on the page', () => {
     const game = movedOwned();
     renderInRouter(<RulesLink game={game} className="r" />);
     expect(screen.getByRole('link', { name: 'Play Sprawl' })).toHaveAttribute('href', '/rules/sprawl');
-    expect(SCORE_CALCULATORS.has(game.slug)).toBe(false);
+    expect(SCORE_PAD_KEYS.includes(game.slug)).toBe(false);
   });
 
   it('never takes a wishlist id that a score pad is named by', () => {
-    for (const item of WISHLIST) expect(SCORE_CALCULATORS.has(item.id)).toBe(false);
+    for (const item of WISHLIST) expect(SCORE_PAD_KEYS.includes(item.id)).toBe(false);
   });
 });
 

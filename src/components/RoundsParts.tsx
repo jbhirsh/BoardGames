@@ -21,7 +21,7 @@ import {
   sheetWrapClass,
 } from './scorePadClasses';
 
-// The parts the round pads share (RoundScorePad, ScoreboardPad): the panel a round is entered in, its buttons, the table of rounds so far, and the footer.
+// The parts the round pads share (ScoreboardPad, HandsPad): the panel a round is entered in, its buttons, the table of rounds so far, and the footer.
 
 /** The panel a round is entered in: its heading (the round, or the one being fixed) and the form's rows. */
 export function RoundForm({

@@ -18,7 +18,7 @@ vi.mock('../components/TeamPad', async (importOriginal) => {
   return {
     ...real,
     default: (props: ComponentProps<typeof Real>) => {
-      teams.rules(props.stored?.rules);
+      teams.rules(props.rules.rules);
       return <Real {...props} />;
     },
   };

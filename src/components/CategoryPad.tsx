@@ -46,8 +46,8 @@ function loadGame(storage: SafeStorage, slug: string, rules: CategoryGameRules, 
 }
 
 /**
- * Analyze Me's category pad (CATEGORY_GAMES in data/scoreCalculators.ts says
- * how it is won; utils/categoryGame.ts applies it). Top to bottom:
+ * The Score Calculator of a game whose stored card is `categories`, as
+ * Analyze Me's is (utils/categoryGame.ts applies it). Top to bottom:
  *   - The setup, until Start: three names to type over, a small − on the last
  *     once there are more than the fewest, and a dashed + to add one.
  *   - Once started, a row a player: their name (the crown before the name of
@@ -68,11 +68,11 @@ export default function CategoryPad({
 }: {
   /** The game's slug: where its game in progress is kept, and whose Scoring Rules page chips open. */
   game: string;
-  /** In code (CATEGORY_GAMES), or a stored card's (data/gameCards.ts, with its Scoring Rules lines as `rules`). */
+  /** The stored card's (data/gameCards.ts), with its Scoring Rules lines as `rules`. */
   rules: CategoryGameRules;
   /** The players a new game starts with (usePadPlayers): the setup card's count, within the seats. */
   startCount?: number;
-  /** Where the game in progress is kept, when not under `game` (a pad that replaced one written in code). */
+  /** Where the game in progress is kept, when not under `game`. */
   saveAs?: string;
 }) {
   const { ask, dialog } = useConfirm();

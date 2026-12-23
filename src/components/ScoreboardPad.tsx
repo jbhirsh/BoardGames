@@ -37,7 +37,7 @@ const SCORE_MAX = 9999;
 
 /**
  * The Score Calculator of a game whose stored card (data/gameCards.ts) is a
- * scoreboard: the same screens as the card games' round pad (RoundScorePad),
+ * scoreboard: round by round, every player's score in one table,
  * with nothing to set up. Everything the rulebook knows (the target, the
  * set rounds, who wins, the start, whether a round can score below zero) is
  * on the card; the target and who wins are said in Scoring Rules, and the

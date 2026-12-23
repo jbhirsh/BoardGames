@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { GAMES_WITH_CARDS } from '../../e2e/cards';
 import { GAMES_ANSWER } from '../../e2e/games';
+import { SCORE_PAD_CARDS } from '../../test-fixtures/scorePadCards';
 
 const cards = GAMES_WITH_CARDS.games.cards;
 const bodies = (kind: string) =>
@@ -14,13 +15,14 @@ const known = new Set(
 );
 
 describe('the default answer’s cards', () => {
-  it('gives every game that has more than a setup card all four, and names only games the answer holds', () => {
+  it('gives every made-up game that has more than a setup card all four, and names only games the answer holds', () => {
     const byGame = new Map<string, string[]>();
     for (const c of cards) byGame.set(c.gameId, [...(byGame.get(c.gameId) ?? []), c.kind]);
     expect([...byGame.values()].filter((own) => own.length === 4).length).toBeGreaterThanOrEqual(5);
     for (const [gameId, own] of byGame) {
       expect(known.has(gameId.split('.')[0]!), gameId).toBe(true);
-      if (own.some((kind) => kind !== 'setup'))
+      // The score cards of the pads once in code are the live ones, which come with no How to play card.
+      if (!SCORE_PAD_CARDS.some((c) => c.gameId === gameId) && own.some((kind) => kind !== 'setup'))
         expect([...own].sort()).toEqual(['calculator', 'howto', 'scoring', 'setup']);
     }
   });
@@ -29,7 +31,7 @@ describe('the default answer’s cards', () => {
     const kinds = new Set(
       bodies('calculator').map((b) => (b as { kind?: string; type?: string }).kind ?? (b as { type?: string }).type),
     );
-    expect(kinds.size).toBe(5);
+    expect(kinds.size).toBe(7);
   });
 
   it('has a win, a loss, an ending that is neither and a point line among its scoring rules', () => {

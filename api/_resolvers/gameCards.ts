@@ -13,9 +13,9 @@
 // be the shape the part has, the shape the page reads, with plain text in
 // every line, and only that shape's fields are stored.
 //
-// An approved card replaces one written in code (#575). The one refusal:
+// Visitors see only approved cards (#575). The one refusal:
 // approving a Dominion setup card with no `kingdom` line, NEEDS_KINGDOM (409),
-// which would drop its Choose Kingdom cards button (src/data/padSwitch.ts has
+// which would drop its Choose Kingdom cards button (src/data/kingdomLine.ts has
 // the page's copy of the check).
 //
 // Refusals: INVALID_CARD (400) for a kind no part has, a body that isn't

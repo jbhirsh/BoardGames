@@ -144,18 +144,17 @@ describe('the sub-pages without the collection', () => {
     expect(reload).toHaveBeenCalledOnce();
   });
 
-  it('runs a score pad with no answer: its header grey while loading, named from the pad if none comes', () => {
+  it('runs a score pad in code with no answer: its header grey while loading, named from the pad if none comes', () => {
     const { unmount } = page(LOADING, '/score/7-wonders');
     expect(screen.getByRole('status')).toHaveTextContent('Loading…');
     expect(screen.queryByRole('heading', { level: 1, name: 'Score Calculator' })).not.toBeInTheDocument();
     expect(screen.getAllByRole('textbox').length).toBeGreaterThan(0);
     unmount();
 
-    page(FAILED, '/score/card-deck/hearts');
+    page(FAILED, '/score/dominion');
     expect(screen.getByRole('heading', { level: 1, name: 'Score Calculator' })).toBeInTheDocument();
-    expect(screen.getByText('Hearts')).toBeInTheDocument();
-    expect(screen.getByLabelText('Player 1 name')).toBeInTheDocument();
-    expect(document.title).toBe('Hearts score · The Game Room');
+    expect(screen.getByText('Dominion')).toBeInTheDocument();
+    expect(document.title).toBe('Dominion score · The Game Room');
   });
 
   it('runs the word checker with no answer: its header grey while the answer is out, naming the game once there is none', () => {

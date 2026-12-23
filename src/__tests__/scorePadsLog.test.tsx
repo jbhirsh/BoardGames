@@ -68,12 +68,8 @@ const typeNames = (names: string[]) =>
 /** Hearts for three, its fourth hand Ana's 26 more, which ends it. */
 const heartsOver = () =>
   localStorage.setItem(
-    'gameroom:score:hearts',
-    JSON.stringify({
-      names: ['Ana', 'Ben', 'Cy'],
-      rounds: Array.from({ length: 4 }, () => ({ game: 'hearts', moon: null, taken: [26, 0, 0] })),
-      started: true,
-    }),
+    'gameroom:score:card:card-deck.hearts',
+    JSON.stringify({ names: ['Ana', 'Ben', 'Cy'], rounds: Array.from({ length: 4 }, () => [26, 0, 0]), started: true }),
   );
 
 describe('who the score page saves for', () => {
@@ -132,6 +128,8 @@ describe('who the score page saves for', () => {
     click('Start');
     for (let i = 0; i < 4; i++) {
       type('Ana', '26');
+      type('Ben', '0');
+      type('Cy', '0');
       click(`Add hand ${i + 1}`);
     }
     expect(log.log).toHaveBeenCalledTimes(2);
@@ -183,7 +181,7 @@ describe('New game on each kind of pad', () => {
     click('Fewer turns');
     click('Start');
     const play = () => {
-      click('More Cards guessed');
+      click('More Guessed');
       click(/^End (turn|the game)/);
       click(/^End (turn|the game)/);
     };
@@ -229,10 +227,13 @@ describe('what each pad saves', () => {
 
   it('Spades: each partner with the partnership’s total', () => {
     localStorage.setItem(
-      'gameroom:score:spades',
+      'gameroom:score:card:card-deck.spades',
       JSON.stringify({
         names: ['Ana', 'Ben', 'Cy', 'Dee'],
-        rounds: Array.from({ length: 4 }, () => ({ game: 'spades', bids: [7, 3, 6, 3], tricks: [7, 0, 6, 0] })),
+        rounds: Array.from({ length: 4 }, () => ({
+          hand: {},
+          seats: [7, 3, 6, 3].map((bid, i) => ({ bid, tricks: [7, 0, 6, 0][i] })),
+        })),
         started: true,
       }),
     );
@@ -240,8 +241,8 @@ describe('what each pad saves', () => {
     expect(savedPlayers(log)).toEqual([
       [
         { name: 'Ana', score: 520, won: true },
-        { name: 'Ben', score: -240, won: false },
         { name: 'Cy', score: 520, won: true },
+        { name: 'Ben', score: -240, won: false },
         { name: 'Dee', score: -240, won: false },
       ],
     ]);
@@ -286,7 +287,7 @@ describe('what each pad saves', () => {
     click('Fewer turns');
     click('Fewer turns');
     click('Start');
-    for (let i = 0; i < 3; i++) click('More Cards guessed');
+    for (let i = 0; i < 3; i++) click('More Guessed');
     click(/^End (turn|the game)/);
     click(/^End (turn|the game)/);
     expect(savedPlayers(log)).toEqual([
@@ -303,7 +304,7 @@ describe('what each pad saves', () => {
     click('Fewer turns');
     click('Fewer turns');
     click('Start');
-    for (let i = 0; i < 7; i++) click('More 3-point phrases');
+    for (let i = 0; i < 7; i++) click('More 3-point phrase');
     click(/^End (turn|the game)/);
     click('End the game');
     expect(savedPlayers(log)).toEqual([
