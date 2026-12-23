@@ -143,7 +143,7 @@ export default function WordChecker() {
   return (
     // It sizes to its answer, with the field on top, where the thumb and the
     // keyboard are (and nowhere near a phone's home indicator).
-    <div className={`${panelClass} h-auto`}>
+    <section className={`${panelClass} h-auto`} aria-label="Word Checker">
       {/* The field row and the answer under it share one 16px inset, so the
           field's and the verdict's edges line up. */}
       <form className={`${fieldRowClass} border-b border-border px-4 py-3`} onSubmit={handleCheck}>
@@ -249,6 +249,6 @@ export default function WordChecker() {
         )}
         {isChecking && <div className={emptyClass}>Checking...</div>}
       </div>
-    </div>
+    </section>
   );
 }

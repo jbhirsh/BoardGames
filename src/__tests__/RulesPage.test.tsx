@@ -210,7 +210,9 @@ describe('RulesPage', () => {
     expect(screen.queryByPlaceholderText('Enter a word...')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Word Checker' }));
-    expect(screen.getByPlaceholderText('Enter a word...')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Word Checker' })).toContainElement(
+      screen.getByPlaceholderText('Enter a word...'),
+    );
     expect(screen.getByRole('button', { name: 'Close Word Checker' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Close Word Checker' }));

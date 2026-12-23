@@ -14,10 +14,10 @@ async function stubDictionary(page: Page, status: number, body: unknown): Promis
 }
 
 async function check(page: Page, word: string) {
-  await page.goto('/word-checker');
-  await expect(page.getByRole('heading', { level: 1, name: 'Word Checker' })).toBeVisible();
+  await page.goto('/rules/bananagrams');
+  await page.getByRole('button', { name: 'Word Checker', exact: true }).click();
   await page.getByPlaceholder('Enter a word...').fill(word);
-  await page.getByRole('button', { name: 'Check' }).click();
+  await page.getByRole('button', { name: 'Check', exact: true }).click();
 }
 
 test('a dictionary word is valid and shows its definition', async ({ page }) => {
@@ -106,14 +106,14 @@ test('a dictionary outage still answers from the word-game list', async ({ page 
   // Newer word-game words come from the bundled additions, not the dictionary.
   for (const word of ['qi', 'za', 'ok']) {
     await page.getByPlaceholder('Enter a word...').fill(word);
-    await page.getByRole('button', { name: 'Check' }).click();
+    await page.getByRole('button', { name: 'Check', exact: true }).click();
     await expect(page.getByText(word, { exact: true })).toBeVisible();
     await expect(page.getByText('Valid word', { exact: true })).toBeVisible();
   }
 
   // Not in the list, and the dictionary can't double-check: a warning, never a red ✗.
   await page.getByPlaceholder('Enter a word...').fill('teh');
-  await page.getByRole('button', { name: 'Check' }).click();
+  await page.getByRole('button', { name: 'Check', exact: true }).click();
   await expect(page.getByText('Not in our word list', { exact: true })).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: "couldn't be reached to double-check" })).toBeVisible();
   await expect(page.getByText('Not a valid word', { exact: true })).toHaveCount(0);

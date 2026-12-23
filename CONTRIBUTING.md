@@ -13,8 +13,8 @@ cp .env.example .env.local   # fill in values for the features you want to run
 npm run dev                  # http://localhost:5173
 ```
 
-The word checker and the score pads written in code (7 Wonders, Ticket to Ride, Dominion, Dungeon Crawler Carl) run with no configuration. The collection (with the other score pads, its filters
-and random picker), the rules assistant, wishlist, suggestions, sign-in and monitoring need the
+The score pads written in code (7 Wonders, Ticket to Ride, Dominion, Dungeon Crawler Carl) run with no configuration. The collection (with the other score pads, the word checker on Bananagrams'
+rules page, its filters and random picker), the rules assistant, wishlist, suggestions, sign-in and monitoring need the
 variables below, in
 `.env.local` (gitignored; no secret belongs in tracked source).
 

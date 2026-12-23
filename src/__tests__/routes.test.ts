@@ -28,7 +28,6 @@ describe('the route list', () => {
     ['/timer/poetry-for-neanderthals', '/timer/:slug'],
     ['/first', '/first/:slug?'],
     ['/first/catan', '/first/:slug?'],
-    ['/word-checker', '/word-checker'],
     ['/sign-in', '/sign-in'],
     ['/approve', '/approve'],
     ['/deny', '/deny'],

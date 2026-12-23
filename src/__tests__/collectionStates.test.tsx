@@ -7,7 +7,6 @@ import GameCollection from '../components/GameCollection';
 import FilterSheet from '../components/FilterBar/FilterSheet';
 import RulesPage from '../components/RulesPage';
 import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
-import WordCheckerPage from '../components/WordCheckerPage';
 import PageFrame from '../components/PageFrame';
 import { RulesFallback } from '../components/RouteFallback';
 import { FilterProvider } from '../context/FilterContext';
@@ -49,7 +48,6 @@ function page(games: Partial<GamesData>, path: string) {
             }
           />
           <Route path="/score/:slug/:part?" element={<ScoreCalculatorPage />} />
-          <Route path="/word-checker" element={<WordCheckerPage />} />
         </Routes>
       </CollectionFixture>
     </MemoryRouter>,
@@ -155,21 +153,5 @@ describe('the sub-pages without the collection', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Score Calculator' })).toBeInTheDocument();
     expect(screen.getByText('Dominion')).toBeInTheDocument();
     expect(document.title).toBe('Dominion score · The Game Room');
-  });
-
-  it('runs the word checker with no answer: its header grey while the answer is out, naming the game once there is none', () => {
-    const { unmount } = page(LOADING, '/word-checker');
-    expect(screen.getByRole('status')).toHaveTextContent('Loading…');
-    expect(screen.getByRole('textbox')).toBeInTheDocument();
-    unmount();
-    const failed = page(FAILED, '/word-checker');
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: 'Word Checker' })).toBeInTheDocument();
-    expect(screen.getByText('Bananagrams')).toBeInTheDocument();
-    expect(screen.getByRole('textbox')).toBeInTheDocument();
-    failed.unmount();
-    page({}, '/word-checker');
-    expect(screen.getByRole('heading', { level: 1, name: 'Word Checker' })).toBeInTheDocument();
-    expect(screen.getByText('Bananagrams')).toBeInTheDocument();
   });
 });
