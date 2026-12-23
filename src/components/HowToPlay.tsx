@@ -3,8 +3,7 @@ import { citesIn, type Cite } from '../data/setupTypes';
 import { howtoLayout, type HowtoBlock } from '../utils/howtoLayout';
 import { CountChips } from './SetupCard';
 import TutorialButton from './TutorialButton';
-import ChipColumn from './ChipColumn';
-import PageChip from './PageChip';
+import LineChips from './LineChips';
 import Segmented from './Segmented';
 
 /** Words with a `**number**` drawn blue, the numbers a count changes (in a line that is for some counts only). */
@@ -189,7 +188,6 @@ export default function HowToPlay({
                 )}
                 <ul>
                   {run.lines.map((l, i) => {
-                    const cites = citesIn(l);
                     return (
                       <li key={l.id} className="flex items-center pl-4">
                         <span className="flex min-w-0 flex-1 items-start gap-3 py-2">
@@ -207,21 +205,13 @@ export default function HowToPlay({
                             </div>
                           </div>
                         </span>
-                        {cites.length > 0 && (
-                          <ChipColumn>
-                            {cites.map((c, i, all) => (
-                              <PageChip
-                                key={`${i} ${c.page}`}
-                                pdf={pdf}
-                                label={label}
-                                page={c.page}
-                                stacked={all.length > 1}
-                                readerFailed={readerFailed}
-                                onOpen={() => onOpen(c)}
-                              />
-                            ))}
-                          </ChipColumn>
-                        )}
+                        <LineChips
+                          cites={citesIn(l)}
+                          pdf={pdf}
+                          label={label}
+                          readerFailed={readerFailed}
+                          onOpen={onOpen}
+                        />
                       </li>
                     );
                   })}
