@@ -886,11 +886,13 @@ function RulesPageFor() {
         onFail={readerFails}
       >
         <Suspense
+          // Named as the reader is, so the rulebook's region is there from the start: the
+          // coverage crawl reads which regions a tap opened before the reader's code has loaded.
           fallback={
-            <>
+            <section aria-label={`${book.name} rules`}>
               {linksRow}
               <p className={pdfNoteClass}>Loading the rulebook…</p>
-            </>
+            </section>
           }
         >
           <PdfReader
