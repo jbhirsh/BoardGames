@@ -47,7 +47,7 @@ vi.mock('../components/PdfReader', async () => {
     }: {
       src: string;
       title: string;
-      jump?: { page: number; key: string; place?: string; quote?: string };
+      jump?: { page: number; key: string; place?: string; quote?: string; endPage?: number };
       warm?: readonly { src: string; page: number }[];
       onFail?: (src: string) => void;
       actions?: import('react').ReactNode;
@@ -69,6 +69,7 @@ vi.mock('../components/PdfReader', async () => {
           data-jump={jump && `${jump.page}:${jump.key}`}
           data-place={jump?.place}
           data-quote={jump?.quote}
+          data-end={jump?.endPage}
           data-warm={warm?.map((w) => `${w.src}:${w.page}`).join(' ')}
         >
           {actions}
@@ -1813,6 +1814,36 @@ describe("RulesPage's pieces", () => {
     cleanup();
     at('roll a 7');
     expect(await screen.findByRole('region', { name: 'Catan rules' })).toHaveAttribute('data-quote', 'roll a 7');
+  });
+
+  it('passes the reader a second page only when it is the one after the jump’s', async () => {
+    headWith();
+    for (const [endPage, passed] of [
+      [4, '4'],
+      [5, null],
+      [2, null],
+      [3, null],
+    ] as const) {
+      render(
+        <CollectionFixture>
+          <MemoryRouter initialEntries={[{ pathname: '/rules/catan', search: '?page=3', state: { endPage } }]}>
+            <Routes>
+              <Route
+                path="/rules/:slug/:part?"
+                element={
+                  <FilterProvider>
+                    <RulesPage />
+                  </FilterProvider>
+                }
+              />
+            </Routes>
+          </MemoryRouter>
+        </CollectionFixture>,
+      );
+      const shown = await screen.findByRole('region', { name: 'Catan rules' });
+      expect(shown.getAttribute('data-end'), `endPage ${endPage}`).toBe(passed);
+      cleanup();
+    }
   });
 
   it('keeps its reader through the network coming back when nothing had failed', async () => {

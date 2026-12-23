@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import ScoringRules from '../components/ScoringRules';
 
 describe('the Scoring Rules card', () => {
@@ -75,6 +75,30 @@ describe('the Scoring Rules card', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Scoring Rules' }));
     expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('names both pages of a quote a page break cuts, and carries the second to the reader', () => {
+    let state: unknown;
+    const Where = () => {
+      const at: { state: unknown } = useLocation();
+      state = at.state;
+      return null;
+    };
+    render(
+      <MemoryRouter>
+        <ScoringRules
+          lines={[{ text: 'Guard a village', page: 9, endPage: 10, quote: 'Every knight guards.' }]}
+          slug="catan"
+        />
+        <Where />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Scoring Rules' }));
+    const chip = screen.getByRole('link', { name: 'Rulebook, pages 9 to 10' });
+    expect(chip).toHaveAttribute('href', '/rules/catan?page=9');
+    expect(within(chip).getByText('pp. 9–10')).toHaveAttribute('aria-hidden', 'true');
+    fireEvent.click(chip);
+    expect(state).toMatchObject({ quote: 'Every knight guards.', endPage: 10 });
   });
 });
 

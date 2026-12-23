@@ -852,7 +852,10 @@ describe('PdfReader', () => {
       vi.useRealTimers();
     });
 
-    async function openAt(pages: string[][], jump: { page: number; key: string; place?: string; quote?: string }) {
+    async function openAt(
+      pages: string[][],
+      jump: { page: number; endPage?: number; key: string; place?: string; quote?: string },
+    ) {
       pdf.pages = pages;
       const view = render(<PdfReader src="/rules/x.pdf" title="X rules" jump={jump} />);
       await screen.findAllByRole('group');
@@ -1571,6 +1574,99 @@ describe('PdfReader', () => {
         await act(async () => {});
         expect(cites()).toHaveLength(2);
         expect(scrolled).toHaveLength(1);
+      });
+
+      // A quote that a page break cuts (#594): page 1's last words and page 2's first.
+      describe('across a page break', () => {
+        const DEAL = 'Shuffle the mission deck and deal five cards.';
+        const DISCARD = 'Afterwards discard every unused trade token.';
+        const SPLIT = [
+          [DEAL, 'Every mounted knight guards one village'],
+          ['and repels barbarian attackers without moving.', DISCARD],
+        ];
+        const KNIGHT = 'Every mounted knight guards one village and repels barbarian attackers without moving.';
+        const HALVES = ['Every mounted knight guards one village', 'and repels barbarian attackers without moving.'];
+        const by = vi.fn();
+        beforeEach(() => {
+          by.mockClear();
+          vi.stubGlobal('scrollBy', by);
+          vi.spyOn(window, 'getComputedStyle').mockReturnValue({ scrollMarginTop: '100px' } as CSSStyleDeclaration);
+          vi.stubGlobal('innerHeight', 800);
+          top = () => 100;
+        });
+        /** Page 1's mark at `first` pixels down the screen and page 2's at `second`, each 20px tall. */
+        const halvesAt = (first: number, second: number) =>
+          vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+            const own = this.tagName === 'MARK' ? this.closest<HTMLElement>('[data-page]')!.dataset.page : null;
+            const y = own === null ? 100 : own === '1' ? first : second;
+            return { top: y, bottom: y + 20, height: 20 } as DOMRect;
+          });
+        const jump = () => ({ page: 1, endPage: 2, key: key(), quote: KNIGHT });
+        const quoted = () => [...document.querySelectorAll('[data-quoted]')].map((e) => e.getAttribute('data-quoted'));
+
+        it('marks each half on its page, says both pages, and centers the whole', async () => {
+          halvesAt(700, 1000);
+          // A third page saying it all again is none of the passage's.
+          await openAt([...SPLIT, [KNIGHT]], jump());
+          await flush();
+          expect(cites()).toEqual(HALVES);
+          expect(quoted()).toEqual(['here next']);
+          // From 700 to 1020 is 320px, in the 700px under the bar: 190px above it.
+          expect(by).toHaveBeenCalledExactlyOnceWith({ top: 410, behavior: 'smooth' });
+          await vi.waitFor(() =>
+            expect(said()).toHaveTextContent(
+              'Page 1. Highlighted across pages 1 and 2: Every mounted knight guards one village…',
+            ),
+          );
+        });
+
+        it('puts the first half under the bar when both cannot fit', async () => {
+          halvesAt(700, 1700);
+          await openAt(SPLIT, jump());
+          await flush();
+          expect(by).toHaveBeenCalledExactlyOnceWith({ top: 600, behavior: 'smooth' });
+        });
+
+        it('waits for the second page to be marked, though it is off screen', async () => {
+          halvesAt(700, 1000);
+          pdf.away = true;
+          await openAt(SPLIT, jump());
+          await flush();
+          expect(cites()).toEqual(HALVES);
+          expect(by).toHaveBeenCalledOnce();
+        });
+
+        it('marks the one page a passage is all on', async () => {
+          halvesAt(700, 1000);
+          await openAt(SPLIT, { ...jump(), quote: DEAL });
+          await flush();
+          expect(cites()).toEqual([DEAL]);
+          await vi.waitFor(() =>
+            expect(said()).toHaveTextContent('Page 1. Highlighted: Shuffle the mission deck and deal…'),
+          );
+        });
+
+        it('marks only the second page for a passage that is all there', async () => {
+          halvesAt(700, 1000);
+          await openAt(SPLIT, { ...jump(), quote: DISCARD });
+          await flush();
+          expect(cites()).toEqual([DISCARD]);
+          expect(quoted()).toEqual(['next']);
+          expect(by).toHaveBeenCalledOnce();
+          await vi.waitFor(() =>
+            expect(said()).toHaveTextContent(
+              'Page 1. Highlighted on page 2: Afterwards discard every unused trade token.',
+            ),
+          );
+        });
+
+        it('searches the one page when the rulebook ends at it', async () => {
+          halvesAt(700, 1000);
+          await openAt(SPLIT.slice(0, 1), jump());
+          await flush();
+          expect(by).not.toHaveBeenCalled();
+          expect(cites()).toEqual(HALVES.slice(0, 1));
+        });
       });
     });
 

@@ -163,7 +163,7 @@ function SetupBody({ card }: { card: SetupCardJson }) {
               )}
               {l.sources[0] && <Quote quote={l.sources[0].quote} line={plainText(l)} />}
             </span>
-            {l.sources[0] && <Chip page={l.sources[0].page} />}
+            {l.sources[0] && <Chip page={l.sources[0].page} endPage={l.sources[0].endPage} />}
             <MoreEvidence sources={l.sources} line={plainText(l)} />
           </li>
         ))}
@@ -200,7 +200,7 @@ function ScoringBody({ card, setupCounts }: { card: ScoringJson; setupCounts: re
               {outcomeNote(r) && <span className={noteClass}>{outcomeNote(r)}</span>}
               {r.sources[0] && <Quote quote={r.sources[0].quote} line={r.text} />}
             </span>
-            {r.sources[0] && <Chip page={r.sources[0].page} />}
+            {r.sources[0] && <Chip page={r.sources[0].page} endPage={r.sources[0].endPage} />}
             <MoreEvidence sources={r.sources} line={r.text} />
           </li>
         ))}
@@ -242,7 +242,7 @@ function HowtoBody({ card, setupCounts }: { card: HowtoJson; setupCounts: readon
                       {l.counts === null ? plainRule(l.text) : <Marked text={l.text} />}
                       {l.sources[0] && <Quote quote={l.sources[0].quote} line={l.text} />}
                     </span>
-                    {l.sources[0] && <Chip page={l.sources[0].page} />}
+                    {l.sources[0] && <Chip page={l.sources[0].page} endPage={l.sources[0].endPage} />}
                     <MoreEvidence sources={l.sources} line={l.text} />
                   </li>
                 ))}
@@ -307,7 +307,7 @@ function CalculatorBody({
                 {input.note !== null && <span className={noteClass}>{input.note}</span>}
                 {input.sources[0] && <Quote quote={input.sources[0].quote} line={input.text} />}
               </span>
-              {input.sources[0] && <Chip page={input.sources[0].page} />}
+              {input.sources[0] && <Chip page={input.sources[0].page} endPage={input.sources[0].endPage} />}
               <MoreEvidence sources={input.sources} line={input.text} />
             </li>
           ))}

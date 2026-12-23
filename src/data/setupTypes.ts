@@ -6,6 +6,8 @@ export type SetupText = readonly (string | { n: string } | { pick: string })[];
 /** One place a line cites: a rulebook page, the rulebook's own words on it (marked in the reader) and, for a rulebook tab, the tab's slug. */
 export interface Cite {
   page: number;
+  /** The page a quote cut by a page break ends on (#594), always `page + 1`. */
+  endPage?: number;
   quote?: string;
   part?: string;
 }
@@ -16,6 +18,8 @@ export interface Cites {
   part?: string;
   /** The rulebook page the line comes from; none for a line the rulebook leaves out. */
   page?: number;
+  /** The page `quote` ends on, when a page break cuts it. */
+  endPage?: number;
   /** The rulebook's own words on `page`, for the reader to mark. */
   quote?: string;
   /** The line's other sources, each on its own page. */
@@ -29,6 +33,7 @@ export const citesIn = (l: Cites): Cite[] =>
     : [
         {
           page: l.page,
+          ...(l.endPage === undefined ? {} : { endPage: l.endPage }),
           ...(l.quote === undefined ? {} : { quote: l.quote }),
           ...(l.part === undefined ? {} : { part: l.part }),
         },

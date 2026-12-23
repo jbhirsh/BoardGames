@@ -15,7 +15,7 @@ import {
 import { TextLayer, type PDFDocumentProxy, type RenderTask } from 'pdfjs-dist';
 import { findMatches, type Match } from '../utils/pdfSearch';
 import { planMarks } from '../utils/pdfMarks';
-import { findCited, lineBreaks, passageStart } from '../utils/citeMatch';
+import { findCited, findCitedAcross, lineBreaks, passageStart } from '../utils/citeMatch';
 import { CANT_SHOW } from './cantShow';
 import { safeSessionStorage } from '../client/safeStorage';
 import { REDUCED_MOTION } from '../hooks/useMediaQuery';
@@ -111,15 +111,31 @@ function offTarget(box: HTMLElement): number {
 
 /**
  * Brings a page's cited passage on screen if the jump to the page left it
- * below the fold (a tall page on a desktop) or under the search bar.
- * False if the passage isn't marked yet.
+ * below the fold (a tall page on a desktop) or under the search bar. A
+ * passage cut by a page break (`data-quoted` names the pages that hold a
+ * part of it: this one, the next) is brought to the middle whole, or, too
+ * tall for that, its first part just under the bar. False if the passage
+ * isn't marked yet.
  */
 function revealPassage(box: HTMLElement): boolean {
-  const mark = box.querySelector<HTMLElement>('mark.pdf-hit--cited');
-  if (!mark) return false;
-  const { top, bottom } = mark.getBoundingClientRect();
-  if (top < scrollMargin(box) || bottom > window.innerHeight)
-    mark.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
+  const marksIn = (page: Element) => [...page.querySelectorAll<HTMLElement>('mark.pdf-hit--cited')];
+  const across = box.dataset.quoted;
+  if (across === undefined) {
+    const [mark] = marksIn(box);
+    if (!mark) return false;
+    const { top, bottom } = mark.getBoundingClientRect();
+    if (top < scrollMargin(box) || bottom > window.innerHeight)
+      mark.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
+    return true;
+  }
+  const parts = across.split(' ').map((part) => marksIn(part === 'here' ? box : box.nextElementSibling!));
+  if (parts.some((marks) => marks.length === 0)) return false;
+  const rects = parts.flat().map((mark) => mark.getBoundingClientRect());
+  const top = Math.min(...rects.map((r) => r.top));
+  const height = Math.max(...rects.map((r) => r.bottom)) - top;
+  const margin = scrollMargin(box);
+  const by = top - margin - Math.max(0, window.innerHeight - margin - height) / 2;
+  window.scrollBy({ top: by, behavior: scrollBehavior() });
   return true;
 }
 
@@ -227,8 +243,12 @@ interface PageProps {
   textOf: (n: number) => Promise<PageTextData>;
   matches: readonly Match[];
   current: Match | null;
-  /** The passage a citation points to, when it is on this page. */
+  /** The passage a citation points to, or the part of it on this page. */
   quoted: Match | null;
+  /** Set on the page jumped to when a page break cuts the passage: the pages holding it (`here`, `next`). */
+  parts: string | undefined;
+  /** The jump's passage still to be brought on screen, tried again as each page is marked. */
+  revealRef: RefObject<(() => boolean) | null>;
   /** How many pages the rulebook has, for the page's name. */
   total: number;
   /** The page's height to width, when the reader has read it ahead of drawing. */
@@ -266,6 +286,8 @@ function PdfPage({
   matches,
   current,
   quoted,
+  parts,
+  revealRef,
   total,
   known,
   cited,
@@ -296,9 +318,6 @@ function PdfPage({
   const [firstPaint] = useState(deferred);
   const painted = useRef(firstPaint);
   const [layer, setLayer] = useState<{ divs: HTMLElement[]; data: PageTextData } | null>(null);
-  // Set once a jump here is over, until the cited passage has been brought
-  // on screen (it may be marked only after: its text layer waits for the jump).
-  const reveal = useRef(false);
 
   // Whether the page is near the screen, followed as the reader scrolls.
   const placed = useEffectEvent(onPlaced);
@@ -402,8 +421,9 @@ function PdfPage({
 
   // The text layer, laid once the page has come near (it is light, so it
   // stays) and again when the width changes; after the page's drawing,
-  // which it would otherwise slow.
-  const wanted = seen || current !== null;
+  // which it would otherwise slow. A page holding part of a cited passage
+  // is laid at once, as the jump waits to bring the whole of it on screen.
+  const wanted = seen || current !== null || quoted !== null;
   useEffect(() => {
     if (!wanted || width === 0) return;
     let cancelled = false;
@@ -459,8 +479,8 @@ function PdfPage({
       divs[item].replaceChildren(...parts);
     }
     currentMark?.scrollIntoView?.({ block: 'center' });
-    if (reveal.current && revealPassage(boxRef.current!)) reveal.current = false;
-  }, [layer, matches, current, quoted]);
+    if (revealRef.current?.()) revealRef.current = null;
+  }, [layer, matches, current, quoted, revealRef]);
 
   // A citation's jump. The reader asks for it once every page above this
   // one has its own height, so none moves the page as the scroll passes:
@@ -492,7 +512,8 @@ function PdfPage({
       const drew = await painted.current.promise;
       if (cancelled) return;
       landed(!ranItsCourse);
-      if (ranItsCourse) reveal.current = !revealPassage(box);
+      // The passage may be marked only after: a text layer waits for the jump.
+      if (ranItsCourse) revealRef.current = revealPassage(box) ? null : () => revealPassage(box);
       if (!drew) return;
       box.classList.add('pdf-page--cited');
       fade = setTimeout(() => box.classList.remove('pdf-page--cited'), RING_MS);
@@ -501,16 +522,17 @@ function PdfPage({
       cancelled = true;
       scroll.cancel();
       clearTimeout(fade);
-      reveal.current = false;
+      revealRef.current = null;
       box.classList.remove('pdf-page--cited');
     };
-  }, [cited]);
+  }, [cited, revealRef]);
 
   return (
     <div
       ref={boxRef}
       className="pdf-page relative w-full scroll-mt-32.5 overflow-hidden bg-paper outline-3 outline-offset-2 outline-transparent [--scale-round-x:1px] [--scale-round-y:1px] [transition:outline-color_0.8s_ease] focus-visible:outline-cite-ring focus-visible:[transition:none] [&_canvas]:block [&_canvas]:size-full [&.pdf-page--cited]:outline-cite-ring [&.pdf-page--cited]:[transition:none]"
       data-page={n}
+      data-quoted={parts}
       role="group"
       aria-label={`Page ${n} of ${total}`}
       tabIndex={-1}
@@ -580,11 +602,14 @@ export interface Jump {
   key: string;
   place?: string;
   quote?: string;
+  /** The page after `page`, for a quote that a page break cuts. */
+  endPage?: number;
 }
 
-/** A cited passage: where it is in its page's text, and its first words. */
+/** A cited passage: where it is in its page's text (and in the next page's, when a page break cuts it), and its first words. */
 interface Passage {
-  match: Match;
+  match: Match | null;
+  next: Match | null;
   start: string;
 }
 
@@ -628,6 +653,7 @@ export default function PdfReader({
   const pixels = usePixelRatio();
   const pagesRef = useRef<HTMLDivElement>(null);
   const texts = useRef(new Map<number, Promise<PageTextData>>());
+  const revealRef = useRef<(() => boolean) | null>(null);
   const place = useRef<{ page: number; into: number } | null>(null);
   const drawnWidth = useRef(0);
   const [queue] = useState(() => renderQueue(RENDERS));
@@ -813,6 +839,7 @@ export default function PdfReader({
   const [found, setFound] = useState<{ id: string | null; passage: Passage | null }>({ id: null, passage: null });
   const upTo = target?.page;
   const quote = target?.quote;
+  const endPage = target?.endPage;
   useEffect(() => {
     // A target has a document, as only one that opened has a page to go to.
     if (upTo === undefined) return;
@@ -838,14 +865,19 @@ export default function PdfReader({
       }));
     });
     if (quote) {
-      void textOf(upTo)
-        .then(
-          ({ runs, text }): Passage | null => {
-            const match = findCited(text.text, quote, lineBreaks(runs, text.starts));
-            return match && { match, start: passageStart(text.text.slice(...match)) };
-          },
-          () => null,
-        )
+      const textAt = (n: number) => textOf(n).then(({ text }) => text.text);
+      const search =
+        endPage !== undefined && endPage <= doc!.numPages
+          ? Promise.all([textAt(upTo), textAt(endPage)]).then(([first, next]): Passage | null => {
+              const at = findCitedAcross(first, next, quote);
+              return at && { match: at.match, next: at.next, start: passageStart(at.passage) };
+            })
+          : textOf(upTo).then(({ runs, text }): Passage | null => {
+              const match = findCited(text.text, quote, lineBreaks(runs, text.starts));
+              return match && { match, next: null, start: passageStart(text.text.slice(...match)) };
+            });
+      void search
+        .catch(() => null)
         .then((passage) => {
           if (!cancelled) setFound({ id: jumpId, passage });
         });
@@ -853,7 +885,7 @@ export default function PdfReader({
     return () => {
       cancelled = true;
     };
-  }, [doc, upTo, jumpId, quote, textOf]);
+  }, [doc, upTo, jumpId, quote, endPage, textOf]);
   const cited = target && known.id === jumpId ? target : null;
   // Marked from the jump until the next jump or search.
   const passage = cited && unmarked !== jumpId && found.id === jumpId ? found.passage : null;
@@ -874,6 +906,11 @@ export default function PdfReader({
   const told = useRef<{ id: string; more: boolean } | null>(null);
   const book = target?.place;
   const marked = passage?.start;
+  const highlighted = !passage?.next
+    ? 'Highlighted'
+    : passage.match
+      ? `Highlighted across pages ${upTo} and ${endPage}`
+      : `Highlighted on page ${endPage}`;
   const [landedId, setLandedId] = useState<string | null>(null);
   // Only the cited page calls these, so there is a jump.
   const onJump = useCallback(() => rememberJump(jumpId!), [jumpId]);
@@ -883,9 +920,9 @@ export default function PdfReader({
       if (told.current?.id === jumpId) return;
       told.current = { id: jumpId!, more: marked === undefined && !takenOver };
       const where = book ? `${book}, page ${upTo}` : `Page ${upTo}`;
-      say(marked ? `${where}. Highlighted: ${marked}` : where);
+      say(marked ? `${where}. ${highlighted}: ${marked}` : where);
     },
-    [jumpId, upTo, book, marked, say],
+    [jumpId, upTo, book, marked, highlighted, say],
   );
   const going = target && landedId !== jumpId ? target.page : null;
   useEffect(() => {
@@ -893,8 +930,8 @@ export default function PdfReader({
     // `more` is set only while no passage was marked at the landing, so one is marked now.
     if (jumped?.id !== jumpId || !jumped.more) return;
     jumped.more = false;
-    add(`Highlighted: ${marked!}`);
-  }, [marked, jumpId, add]);
+    add(`${highlighted}: ${marked!}`);
+  }, [marked, highlighted, jumpId, add]);
 
   // A citation past the end: the model got the page wrong, so say so rather
   // than guess which page it meant, again for each tap.
@@ -998,7 +1035,19 @@ export default function PdfReader({
               textOf={textOf}
               matches={byPage.get(i + 1) ?? NO_MATCHES}
               current={active?.page === i + 1 ? active.match : null}
-              quoted={cited?.page === i + 1 ? (passage?.match ?? null) : null}
+              quoted={
+                cited?.page === i + 1
+                  ? (passage?.match ?? null)
+                  : cited && cited.page + 1 === i + 1
+                    ? (passage?.next ?? null)
+                    : null
+              }
+              parts={
+                cited?.page === i + 1 && passage?.next
+                  ? [passage.match && 'here', 'next'].filter(Boolean).join(' ')
+                  : undefined
+              }
+              revealRef={revealRef}
               total={doc.numPages}
               known={known.ratios[i]}
               cited={cited?.page === i + 1 ? cited.key : null}

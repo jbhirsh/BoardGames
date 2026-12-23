@@ -6,6 +6,7 @@
 // main has neither, so its recording ("before") only holds the page.
 import { GAMES_ADJUSTED } from '../../e2e/cards.ts';
 import { answerGames } from '../gif-setup.ts';
+import { openRuleHelper } from '../gif-shots.ts';
 import type { Scenario } from '../gif-types.ts';
 
 export default {
@@ -15,11 +16,7 @@ export default {
   colorScheme: 'dark',
   setup: (page) => answerGames(page, GAMES_ADJUSTED),
   ready: async (page) => {
-    const toggle = page.getByRole('button', { name: 'Rule Helper', exact: true });
-    const group = page.getByRole('group', { name: 'Rule Helper' });
-    await toggle.or(group).waitFor();
-    if (await toggle.isVisible()) await toggle.click();
-    await group.waitFor();
+    await openRuleHelper(page);
   },
   play: async (page, gif) => {
     if (gif.side === 'before') return page.waitForTimeout(2000);

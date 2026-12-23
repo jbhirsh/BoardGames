@@ -226,6 +226,98 @@ export function findCited(page: string, clause: string, breaks: readonly number[
   return widen(page, all, endsAfter, best.from, best.to);
 }
 
+/** A passage cut by a page break: its part on each page (null where it has none) and its words. */
+export interface Across {
+  match: Match | null;
+  next: Match | null;
+  passage: string;
+}
+
+/** What a word of the quote found, a word of it left out and a word of the page passed over are worth (alignFrom). */
+const FOUND = 2;
+const SKIPPED = -1;
+
+/** How much of a quote must be found, as a share of the most it could score, for its passage to be marked. */
+const ACROSS_SHARE = 0.6;
+
+/**
+ * Where a quote that a page break cuts (#594) sits: its first words on `first`, the rest on `next`. A
+ * stored quote is the rulebook's own words, so the whole of it is matched in order, stopwords and repeats
+ * included (unlike findCited's loose match of an answer's words). Each place to cut the quote is tried,
+ * the words before it matched on the first page and those after it on the next, and the best kept; what
+ * sits between the halves without being the quote's words (a page number, a running foot) is passed over.
+ * A quote that is all on one page has its part there alone. Null when too little of it is found.
+ */
+export function findCitedAcross(first: string, next: string, quote: string): Across | null {
+  const said = words(quote).map((w) => w.stem);
+  const before = words(first);
+  const after = words(next);
+  // The quote's first k words matched on the first page, and its last k, read backwards, on the next.
+  const heads = alignFrom(
+    said,
+    before.map((w) => w.stem),
+  );
+  const tails = alignFrom(said.toReversed(), after.map((w) => w.stem).toReversed());
+  const score = (k: number) => heads[k].score + tails[said.length - k].score;
+  // All on one page before cut, so a stray word of the quote on the other page never wins a tie.
+  let cut = score(0) >= score(said.length) ? 0 : said.length;
+  for (let k = 1; k < said.length; k++) if (score(k) > score(cut)) cut = k;
+  if (said.length === 0 || score(cut) < said.length * FOUND * ACROSS_SHARE) return null;
+  const head = heads[cut];
+  const tail = tails[said.length - cut];
+  const match = head.from === null ? null : spanOf(first, before[head.from], before[head.to!]);
+  const rest =
+    tail.from === null ? null : spanOf(next, after[after.length - 1 - tail.to!], after[after.length - 1 - tail.from]);
+  return {
+    match,
+    next: rest,
+    passage: [match && first.slice(...match), rest && next.slice(...rest)].filter(Boolean).join(' '),
+  };
+}
+
+/** The best match of a run of the quote's words: its score, and the first and last page words it found. */
+interface Run {
+  score: number;
+  from: number | null;
+  to: number | null;
+}
+
+/**
+ * For each k, the best match of the quote's first k words anywhere on the page, in order: a local alignment
+ * in which the page's words before and after it cost nothing. Of equal matches the one ending last wins: read forwards on
+ * the first page and backwards on the next, that is the one nearest the page break.
+ */
+function alignFrom(said: readonly string[], page: readonly string[]): Run[] {
+  const none: Run = { score: 0, from: null, to: null };
+  // row[j]: the best match of the words so far that ends at or before page word j - 1.
+  let row: Run[] = Array.from({ length: page.length + 1 }, () => none);
+  const best: Run[] = [none];
+  for (let i = 0; i < said.length; i++) {
+    const dropped = (run: Run): Run => ({ ...run, score: run.score + SKIPPED });
+    const nextRow: Run[] = [dropped(row[0])];
+    let top = nextRow[0];
+    for (let j = 1; j <= page.length; j++) {
+      const hit = said[i] === page[j - 1];
+      const took: Run = hit
+        ? { score: row[j - 1].score + FOUND, from: row[j - 1].from ?? j - 1, to: j - 1 }
+        : dropped(row[j - 1]);
+      const run = [took, dropped(row[j]), dropped(nextRow[j - 1])].reduce((a, b) => (b.score > a.score ? b : a));
+      nextRow.push(run);
+      if (run.score >= top.score) top = run;
+    }
+    row = nextRow;
+    best.push(top);
+  }
+  return best;
+}
+
+/** From word `a` through word `b` of a page's text, with the quote or bracket it opens with and its full stop. */
+function spanOf(page: string, a: Word, b: Word): Match {
+  let start = a.start;
+  while (OPENERS.includes(page[start - 1])) start--;
+  return [start, b.end + (ENDS.exec(page.slice(b.end))?.[0].length ?? 0)];
+}
+
 /** Whether one candidate passage beats another (see findCited). */
 function better(a: Window, b: Window): boolean {
   const net = (w: Window) => w.found.reduce((sum, s) => sum + (GENERIC.has(s) ? 0.5 : 1), 0) - w.crossed / 2;

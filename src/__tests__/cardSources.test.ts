@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { SOURCES_MAX, upgradeSources as server } from '../../api/_lib/cardSources';
+import { storedCard } from '../../api/_lib/storedCard';
 import { readCard } from '../data/gameCards';
 
 // An older card's single source (#594) reads as a list of one, on the server and in the page, the same way.
@@ -54,6 +55,30 @@ describe('upgradeSources', () => {
     expect(SOURCES_MAX).toBe(6);
     expect(readCard('scoring', JSON.stringify(rules(6)))).not.toBeNull();
     expect(readCard('scoring', JSON.stringify(rules(7)))).toBeNull();
+  });
+
+  it('keeps endPage only for the page after, and the api and the page agree on any sources', () => {
+    const source = fc.record(
+      {
+        book: fc.integer({ min: -1, max: 3 }),
+        page: fc.oneof(fc.integer({ min: -1, max: 12 }), fc.constant('3')),
+        endPage: fc.oneof(fc.integer({ min: -1, max: 13 }), fc.constant(null), fc.constant('4')),
+        quote: fc.constantFrom('Deal five.', 'Draw a card.'),
+      },
+      { requiredKeys: ['book', 'page', 'quote'] },
+    );
+    fc.assert(
+      fc.property(fc.array(source, { maxLength: 7 }), (sources) => {
+        const body = { rules: [{ id: 'a', text: 'x', counts: null, outcome: null, sources }] };
+        const inPage = readCard('scoring', JSON.stringify(body));
+        const onServer = storedCard('scoring', body);
+        expect(inPage !== null).toBe('card' in onServer);
+        if (inPage === null) return;
+        for (const s of sources) expect(s.endPage === undefined || s.endPage === (s.page as number) + 1).toBe(true);
+        // What the server keeps reads back the same, `endPage` and all.
+        expect(readCard('scoring', JSON.stringify((onServer as { card: object }).card))).toEqual(inPage);
+      }),
+    );
   });
 
   it('reads the same in the page as on the server, for any older or newer card', () => {

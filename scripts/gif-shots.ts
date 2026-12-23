@@ -107,3 +107,13 @@ export async function clickInShot(page: Page, gif: Gif, target: Locator) {
   await stopsMoving(page, target);
   await gif.click(page, target, { ms: 0 });
 }
+
+/** Opens a rules page's Rule Helper where it is closed, and waits for its tabs. */
+export async function openRuleHelper(page: Page): Promise<Locator> {
+  const toggle = page.getByRole('button', { name: 'Rule Helper', exact: true });
+  const group = page.getByRole('group', { name: 'Rule Helper' });
+  await toggle.or(group).waitFor();
+  if (await toggle.isVisible()) await toggle.click();
+  await group.waitFor();
+  return group;
+}

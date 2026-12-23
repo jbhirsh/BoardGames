@@ -22,7 +22,13 @@ const CATEGORIES_MAX = 60;
 
 const int = (min: number) => z.number().int().min(min).max(CARD_BOUNDS.intMax);
 const text = (max: number) => z.string().min(1).max(max);
-const source = z.object({ book: int(1), page: int(1), quote: text(QUOTE_MAX) });
+// `endPage` is only for a quote cut by a page break (#594): the page after `page`, where it ends.
+const source = z
+  .object({ book: int(1), page: int(1), endPage: int(2).optional(), quote: text(QUOTE_MAX) })
+  .refine((s) => s.endPage === undefined || s.endPage === s.page + 1, {
+    message: 'a quote crosses one page break',
+    path: ['endPage'],
+  });
 // A line or calculator cites up to six sources, each a place in a rulebook with its words. A line the owner wrote
 // (the review sheet's edit mode) has none.
 const sources = z.array(source).max(SOURCES_MAX);

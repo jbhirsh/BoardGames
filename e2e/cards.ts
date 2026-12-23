@@ -1,3 +1,4 @@
+import { rulebookFile, rulebookPath } from './fixtures/files';
 import { GAMES_ANSWER } from './games';
 import { SETUP_CARDS } from '../test-fixtures/setupCards';
 
@@ -424,3 +425,61 @@ export const GAMES_ADJUSTED = {
     ),
   },
 };
+
+/** A setup step whose one quote a page break cuts, from page 5 to 6 of the page-break stand-in (#594). */
+export const SETUP_ACROSS = {
+  counts: [2, 3, 4],
+  levels: false,
+  lines: [
+    {
+      id: 's1',
+      text: ['Place a knight by each village'],
+      counts: null,
+      level: null,
+      starts: false,
+      sources: [
+        {
+          book: 1,
+          page: 5,
+          endPage: 6,
+          quote: 'Every mounted knight guards one village and repels barbarian attackers without moving.',
+        },
+      ],
+    },
+  ],
+};
+
+const acrossBook = await rulebookFile('page-break');
+const across = withCards(['setup', SETUP_ACROSS]);
+
+/** The Games answer with QUEST carrying SETUP_ACROSS, its rulebook the page-break stand-in. */
+export const GAMES_ACROSS = {
+  games: {
+    ...across.games,
+    collection: across.games.collection.map((g) =>
+      g.id === QUEST
+        ? {
+            ...g,
+            rulebooks: g.rulebooks.map((r) => ({
+              ...r,
+              key: 'page-break',
+              url: rulebookPath('page-break'),
+              size: acrossBook.bytes.length,
+              hash: acrossBook.hash,
+            })),
+          }
+        : g,
+    ),
+  },
+};
+
+/** Six places for one line, each on a page of its own. */
+const SIX = [1, 2, 3, 4, 5, 6].map((page) => ({ book: 1, page, quote: `Rule ${page} of six.` }));
+const line = { id: 'x1', counts: null, level: null, sources: SIX };
+
+/** A setup step, a How to play line and a scoring rule each citing six places (#594). */
+export const SETUP_SIX = { ...SETUP_ACROSS, lines: [{ ...line, starts: false, text: ['Put the board out'] }] };
+export const SCORING_SIX = {
+  rules: [{ id: 'r1', text: 'Guard a village', counts: null, outcome: null, sources: SIX }],
+};
+export const HOWTO_SIX = { lines: [{ ...line, section: 'turn', text: 'Guard a village.' }] };

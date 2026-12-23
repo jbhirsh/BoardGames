@@ -1,5 +1,6 @@
 import { CheckIcon } from './Icons';
 import { tapTargetClass } from './sharedClasses';
+import { pageLabel } from '../utils/pageLabel';
 
 /** A line's rulebook page and the rulebook's own words, as the review sheet draws them in its preview and its editor. */
 
@@ -23,11 +24,11 @@ export function Quote({ quote, line }: { quote: string; line: string }) {
 }
 
 /** A line's page, the way the setup card and Scoring Rules draw it: the rulebook's own words were checked on that page. */
-export function Chip({ page }: { page: number }) {
+export function Chip({ page, endPage }: { page: number; endPage?: number }) {
   return (
     <span className={chipClass}>
       <CheckIcon />
-      <span>p.{page}</span>
+      <span>{pageLabel(page, endPage)}</span>
     </span>
   );
 }
@@ -35,6 +36,7 @@ export function Chip({ page }: { page: number }) {
 /** What the review sheet draws for a source: its page and the rulebook's own words on it. */
 interface Evidence {
   page: number;
+  endPage?: number;
   quote: string;
 }
 
@@ -46,7 +48,7 @@ function EvidenceRow({ source, line }: { source: Evidence; line: string }) {
       <span className="min-w-0 flex-1 [&>q]:mt-0">
         <Quote quote={source.quote} line={line} />
       </span>
-      <Chip page={source.page} />
+      <Chip page={source.page} endPage={source.endPage} />
     </div>
   );
 }

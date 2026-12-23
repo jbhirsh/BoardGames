@@ -16,6 +16,7 @@ import { coverUrl, serveCovers } from './covers';
 import { GAMES, LOST_CITIES_DRAFT, LOST_CITIES_IDEAS, LOST_CITIES_REVIEW, movedAnswer } from './games';
 import {
   CUSTOM,
+  GAMES_ACROSS,
   GAMES_ADJUSTED,
   HOWTO,
   HOWTO_LAID_OUT,
@@ -66,6 +67,14 @@ async function openAdjustedList(page: Page): Promise<void> {
   await firstPageDrawn(page);
   await page.getByRole('button', { name: 'Adjusted for our box' }).click();
   await expect(page.getByRole('dialog', { name: 'Our older box' })).toBeVisible();
+}
+
+/** Fixture Quest's setup card, its one step's quote running from page 5 to page 6. */
+async function openAcross(page: Page): Promise<void> {
+  await stubOperation(page, 'Games', () => GAMES_ACROSS);
+  await page.goto(`/rules/${QUEST}`);
+  await openSetup(page);
+  await firstPageDrawn(page);
 }
 
 /** Dominion's setup card, then its Choose cards pop-up with ten cards picked: the base game's, or on Intrigue's page both sets' (long descriptions, the way it opens, or short). */
@@ -334,6 +343,20 @@ group('CORE', [
     },
   },
   { name: 'rules-adjusted-list', open: (page) => openAdjustedList(page) },
+  // A quote that a page break cuts (#594): its one chip on the setup step, then the reader at the seam.
+  { name: 'rules-quote-pages', open: (page) => openAcross(page) },
+  {
+    name: 'rules-quote-pages-reader',
+    open: async (page) => {
+      await openAcross(page);
+      await page.getByRole('link', { name: /pages 5 to 6/ }).click();
+      const second = page
+        .getByRole('group', { name: 'Page 6 of 6' })
+        .getByText('and repels barbarian attackers without moving.', { exact: true });
+      await expect(second).toBeInViewport();
+      await settle(page);
+    },
+  },
   {
     // Its table saved on a version of its own: the title, line and rulebook are the version's, the picker gone for a Change line.
     name: 'rules-version-saved',
