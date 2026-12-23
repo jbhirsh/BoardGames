@@ -1955,6 +1955,28 @@ group('CARDS', [
     },
   },
   {
+    name: 'cards-rules-count',
+    open: async (page) => {
+      const rule = (id: string, text: string, counts: number[]) => ({
+        id,
+        text,
+        counts,
+        outcome: null,
+        sources: [{ book: 1, page: 2, quote: 'Count your points.' }],
+      });
+      await answer(
+        page,
+        'Games',
+        withCards(['scoring', { rules: [rule('a', 'Two score.', [2]), rule('b', 'Three score.', [3])] }]),
+      );
+      await page.goto(`/rules/${QUEST}`);
+      await openGameEnd(page);
+      await page.getByRole('group', { name: 'Players' }).getByRole('button', { name: '3' }).click();
+      await page.mouse.move(0, 0);
+      await settle(page);
+    },
+  },
+  {
     name: 'cards-scoreboard-setup',
     open: async (page) => {
       await cardsScore(page, SCOREBOARD);

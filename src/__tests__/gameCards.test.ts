@@ -8,7 +8,9 @@ import {
   readCard,
   plainRule,
   readCards,
+  ruleCountsOf,
   ruleLinesOf,
+  seatsOfGame,
   howtoLinesOf,
   seatsOf,
   teamRulesOf,
@@ -233,6 +235,39 @@ describe('count-aware scoring rules', () => {
     const json = read([rule({ counts: [2, 3] }), rule({ id: 's', text: 'Most **9** wins' })])!;
     expect(ruleLinesOf(json, 2).map((l) => l.text)).toEqual(['Most **15** wins', 'Most 9 wins']);
     expect(ruleLinesOf(json, 4).map((l) => l.text)).toEqual(['Most 9 wins']);
+  });
+});
+
+describe('ruleCountsOf', () => {
+  const card = (...counts: (number[] | null)[]) =>
+    ({
+      rules: counts.map((c, i) => ({ id: `r${i}`, text: 'x', counts: c, outcome: null, sources: [] })),
+    }) as ScoringJson;
+
+  it('offers the setup card’s counts and the rules’ own, in order', () => {
+    expect(ruleCountsOf(card([4], null), [3, 2])).toEqual({ counts: [2, 3, 4], differ: true });
+  });
+
+  it('leaves out the counts a game inside a deck does not seat', () => {
+    expect(ruleCountsOf(card([2], [3, 5], [6]), [], { min: 3, max: 5 })).toEqual({ counts: [3, 5], differ: false });
+    expect(ruleCountsOf(card([6], null), [4], { min: 4, max: 4 })).toEqual({ counts: [4], differ: false });
+  });
+
+  it('has nothing to ask where every count reads the same rules', () => {
+    expect(ruleCountsOf(card(null), [2, 3]).differ).toBe(false);
+    expect(ruleCountsOf(card([2, 3])).differ).toBe(false);
+    expect(ruleCountsOf(card(null))).toEqual({ counts: [], differ: false });
+  });
+});
+
+describe('seatsOfGame', () => {
+  it('lists every count from the fewest to the most', () => {
+    expect(seatsOfGame({ min: 5, max: 8 })).toEqual([5, 6, 7, 8]);
+    expect(seatsOfGame({ min: 1, max: 10 })).toHaveLength(10);
+  });
+
+  it('lists none for a range too wide for a row of chips', () => {
+    expect(seatsOfGame({ min: 1, max: 11 })).toEqual([]);
   });
 });
 

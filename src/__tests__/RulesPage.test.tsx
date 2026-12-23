@@ -2077,6 +2077,50 @@ describe("RulesPage's pieces", () => {
       expect(screen.getByRole('region', { name: 'Setup for Card Deck' })).toBeInTheDocument();
     });
 
+    it('sets the table’s count from Game end too', () => {
+      localStorage.setItem('gameroom:players:card-deck.hearts', JSON.stringify({ players: 3, part: null }));
+      const rule = (id: string, counts: number[]) => ({
+        id,
+        text: `${id} score.`,
+        counts,
+        outcome: null,
+        sources: [{ book: 1, page: 2, quote: 'The player with the most points wins' }],
+      });
+      render(
+        <CollectionFixture
+          collection={SHELF}
+          cards={readCards([
+            {
+              gameId: 'card-deck.hearts',
+              kind: 'scoring',
+              body: JSON.stringify({ rules: [rule('Three', [3]), rule('Four', [4, 5]), rule('Six', [6])] }),
+            },
+          ])}
+        >
+          <MemoryRouter initialEntries={['/rules/card-deck/hearts']}>
+            <Routes>
+              <Route
+                path="/rules/:slug/:part?"
+                element={
+                  <FilterProvider>
+                    <RulesPage />
+                  </FilterProvider>
+                }
+              />
+            </Routes>
+          </MemoryRouter>
+        </CollectionFixture>,
+      );
+      openGameEnd();
+      expect(screen.getByText('Three score.')).toBeInTheDocument();
+      // Hearts seats 3 to 5, so a rule for 6 offers no chip for it.
+      expect(within(screen.getByRole('group', { name: 'Players' })).queryByRole('button', { name: '6' })).toBeNull();
+      fireEvent.click(within(screen.getByRole('group', { name: 'Players' })).getByRole('button', { name: '4' }));
+      expect(saved('card-deck.hearts')).toEqual({ players: 4, part: null });
+      expect(screen.getByText('Four score.')).toBeInTheDocument();
+      expect(screen.queryByText('Three score.')).toBeNull();
+    });
+
     it('hands focus to the Rule Helper button when the pop-up closes, as nothing opened it', () => {
       renderAt('/rules/card-deck/hearts');
       expect(screen.getByRole('button', { name: 'Rule Helper' })).not.toHaveFocus();
@@ -2184,7 +2228,7 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
       </CollectionFixture>,
     );
 
-  it('shows the Scoring Rules for the count picked, and every rule where none can be', () => {
+  it('shows the Scoring Rules for the count picked, and every rule until one is', () => {
     const rule = (id: string, text: string, counts: number[]) => ({
       id,
       text,
@@ -2205,10 +2249,81 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
     expect(rules().queryByText(/Three score/)).toBeNull();
     unmount();
     localStorage.clear();
-    renderBare(undefined, false, [scoring], null);
+    // A setup card that reads the same at every count asks for none, so Game end does.
+    renderBare(undefined, false, [scoring], [setupLine('a', null)]);
     openGameEnd();
     expect(rules().getByText(/For 2 players: Two score/)).toBeInTheDocument();
     expect(rules().getByText(/For 3 players: Three score/)).toBeInTheDocument();
+    expect(screen.getByText('How many are playing?')).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('group', { name: 'Players' })).getByRole('button', { name: '3' }));
+    expect(screen.queryByText('How many are playing?')).toBeNull();
+    expect(rules().getByText('Three score.')).toBeInTheDocument();
+    expect(rules().queryByText(/Two score/)).toBeNull();
+  });
+
+  const countRule = (id: string, text: string, counts: number[] | null) => ({
+    id,
+    text,
+    counts,
+    outcome: null,
+    sources: [{ book: 1, page: 2, quote: 'The player with the most points wins' }],
+  });
+  const countRules = (...rules: ReturnType<typeof countRule>[]) => ({
+    kind: 'scoring',
+    body: JSON.stringify({ rules }),
+  });
+  const chip = (n: number) =>
+    within(screen.getByRole('group', { name: 'Players' })).getByRole('button', { name: String(n) });
+
+  it('forgets a count picked on Game end once the Setup card’s own changes, so it never comes back', () => {
+    const rules = countRules(countRule('a', 'Two score.', [2]), countRule('b', 'Three score.', [3]));
+    renderBare(undefined, false, [rules], [setupLine('s2', [2]), setupLine('s3', [3])]);
+    openSetup();
+    fireEvent.click(chip(2));
+    openGameEnd();
+    fireEvent.click(chip(3));
+    openSetup();
+    fireEvent.click(chip(2));
+    openGameEnd();
+    expect(chip(2)).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Two score.')).toBeInTheDocument();
+    expect(screen.queryByText(/Three score/)).toBeNull();
+  });
+
+  it('forgets a count picked on Game end on another rulebook’s tab', () => {
+    const rules = countRules(countRule('a', 'Two score.', [2]), countRule('b', 'Three score.', [3]));
+    renderBare(undefined, false, [rules], [setupLine('a', null)]);
+    openGameEnd();
+    fireEvent.click(chip(3));
+    fireEvent.click(screen.getByRole('button', { name: /^Next: / }));
+    openGameEnd();
+    expect(screen.getByText('How many are playing?')).toBeInTheDocument();
+    expect(chip(3)).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('keeps the Game end tab and its picker where no rule is for the count picked', () => {
+    renderBare(undefined, false, [countRules(countRule('a', 'Two score.', [2]))], [setupLine('a', null)]);
+    openGameEnd();
+    fireEvent.click(chip(3));
+    expect(chip(3)).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByText(/Two score/)).toBeNull();
+  });
+
+  it('offers the counts the game seats where it has no setup card', () => {
+    const rules = countRules(countRule('a', 'Most points.', null), countRule('b', 'Three score.', [3]));
+    renderBare(undefined, false, [rules], null, `/rules/${bare.slug}`, { ...bare, min: 2, max: 4 });
+    openGameEnd();
+    expect(
+      within(screen.getByRole('group', { name: 'Players' }))
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['2', '3', '4']);
+  });
+
+  it('asks no count on Game end where every count reads the same rules', () => {
+    renderBare(undefined, true, [], null);
+    openGameEnd();
+    expect(screen.queryByRole('group', { name: 'Players' })).toBeNull();
   });
 
   it('shows its setup card, and a Score link where the calculator can be played', () => {

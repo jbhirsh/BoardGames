@@ -4,6 +4,7 @@ import type { RuleLine } from '../data/scoreCalculators';
 import { citesIn, type Cite } from '../data/setupTypes';
 import { CalculatorIcon } from './Icons';
 import LineChips from './LineChips';
+import { CountChips } from './SetupCard';
 import { headerButtonClass, headerButtonLiveClass } from './sharedClasses';
 
 /** A line's text with a `**number**` drawn blue, the numbers a count changes. */
@@ -92,6 +93,7 @@ function Line({
  */
 export default function GameEnd({
   lines,
+  picker,
   intro,
   extra,
   score,
@@ -101,6 +103,8 @@ export default function GameEnd({
   onOpen,
 }: {
   lines: readonly RuleLine[];
+  /** The player count to pick, where the Scoring Rules differ by it: the same choice as the other tabs'. */
+  picker?: { counts: readonly number[]; players: number | null; onChoose: (n: number) => void };
   /** The first Scoring Rules line, from a card that says no points are kept. */
   intro?: string;
   /** What follows the Scoring Rules (the link to open an issue for a calculator a game needs). */
@@ -119,6 +123,12 @@ export default function GameEnd({
   const scoring = intro === undefined ? points : [{ text: intro }, ...points];
   return (
     <div aria-label="Game end" className="flex flex-col gap-3 p-4">
+      {picker && (
+        <div>
+          {picker.players === null && <p className="mb-2 text-[14px] text-text2">How many are playing?</p>}
+          <CountChips counts={picker.counts} players={picker.players} onChoose={picker.onChoose} />
+        </div>
+      )}
       {GROUPS.map(({ outcome, title, badge, icon }) => {
         const mine = lines.filter((l) => l.outcome === outcome);
         if (mine.length === 0) return null;

@@ -21,6 +21,7 @@ import {
   stubAuth,
   stubOperation,
   type AuthRequest,
+  openGameEnd,
 } from './fixtures';
 import { REGISTER_OPTIONS } from './visual';
 import { saveTable } from './table';
@@ -355,6 +356,25 @@ test("the rules page's setup card takes taps 44px each way", async ({ page }) =>
   await takesTaps44([page.getByRole('group', { name: 'Rule Helper' }).getByRole('button', { name: 'Setup' })]);
   const card = page.getByRole('region', { name: 'Setup for Catan' });
   await takesTaps44([card.getByRole('checkbox').first(), card.getByRole('link').first()]);
+});
+
+test('Game end asks how many are playing and shows that count’s rule', async ({ page }) => {
+  const rule = (id: string, text: string, counts: number[]) => ({
+    id,
+    text,
+    counts,
+    outcome: null,
+    sources: [{ book: 1, page: 2, quote: 'Count your points.' }],
+  });
+  await stubOperation(page, 'Games', () =>
+    withCards(['scoring', { rules: [rule('a', 'Two score.', [2]), rule('b', 'Three score.', [3])] }]),
+  );
+  await page.goto(`/rules/${QUEST}`);
+  await openGameEnd(page);
+  await expect(page.getByText('How many are playing?')).toBeVisible();
+  await page.getByRole('group', { name: 'Players' }).getByRole('button', { name: '3' }).click();
+  await expect(page.getByText('Three score.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Two score.')).toBeHidden();
 });
 
 test("the rules page's How to play card takes taps 44px each way", async ({ page }) => {
