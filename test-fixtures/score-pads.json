@@ -1,0 +1,1729 @@
+{
+  "poetry-for-neanderthals|calculator": {
+    "type": "teams",
+    "target": null,
+    "turnSeconds": 90,
+    "unit": "points",
+    "turns": 3,
+    "turnsLabel": "Turns each",
+    "kinds": [
+      {
+        "id": "k1",
+        "label": "1-point word",
+        "note": "Easy word guessed",
+        "points": 1,
+        "to": "self",
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "Begin trying to get your team to sayeither the 1-point word (easy) or the 3-point phrase (hard) using only words with one syllable."
+          },
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "When someone 38 is correct say, “YES!” and put the card on the appropriate spot on your Point Slate (1 point or 3 points)."
+          }
+        ]
+      },
+      {
+        "id": "k2",
+        "label": "3-point phrase",
+        "note": "Hard phrase guessed; 3 is the most from one card",
+        "points": 3,
+        "to": "self",
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "Begin trying to get your team to sayeither the 1-point word (easy) or the 3-point phrase (hard) using only words with one syllable."
+          },
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "NOTE: You can never earn more than 3 points from a card."
+          }
+        ]
+      },
+      {
+        "id": "k3",
+        "label": "Skipped card",
+        "note": "Skipped before earning any points",
+        "points": 1,
+        "to": "other",
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "Skipping: If you want to skip a card before earning any points, you can say, “Skip!” and give the card to the other team to put on the 1-point spot on their Point Slate."
+          }
+        ]
+      },
+      {
+        "id": "k4",
+        "label": "Broken rule",
+        "note": "Card goes to the other team's 1-point spot",
+        "points": 1,
+        "to": "other",
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "However, if along the way you accidentally break any rules, you lose the earned point and must put the card on the other team’s 1-point spot."
+          },
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "Then take the N, Poetry Card in the Poet's hand 0, and put it on the 1-point spot on your own Point Slate."
+          }
+        ]
+      }
+    ],
+    "names": ["Team Glad", "Team Mad"],
+    "bands": [
+      {
+        "from": 0,
+        "name": "This Team Bad"
+      },
+      {
+        "from": 11,
+        "name": "Team Is So-So At Make Words"
+      },
+      {
+        "from": 31,
+        "name": "Team Have Much Big Brain"
+      },
+      {
+        "from": 50,
+        "name": "A Stunning Evolutionary Exemplar"
+      }
+    ],
+    "twoPlayer": {
+      "kinds": [
+        {
+          "id": "k1",
+          "label": "1-point word",
+          "note": "Easy word guessed",
+          "points": 1,
+          "to": "self",
+          "sources": [
+            {
+              "book": 1,
+              "page": 1,
+              "quote": "Begin trying to get your team to sayeither the 1-point word (easy) or the 3-point phrase (hard) using only words with one syllable."
+            },
+            {
+              "book": 1,
+              "page": 1,
+              "quote": "When someone 38 is correct say, “YES!” and put the card on the appropriate spot on your Point Slate (1 point or 3 points)."
+            }
+          ]
+        },
+        {
+          "id": "k2",
+          "label": "3-point phrase",
+          "note": "Hard phrase guessed; 3 is the most from one card",
+          "points": 3,
+          "to": "self",
+          "sources": [
+            {
+              "book": 1,
+              "page": 1,
+              "quote": "Begin trying to get your team to sayeither the 1-point word (easy) or the 3-point phrase (hard) using only words with one syllable."
+            },
+            {
+              "book": 1,
+              "page": 1,
+              "quote": "NOTE: You can never earn more than 3 points from a card."
+            }
+          ]
+        },
+        {
+          "id": "k5",
+          "label": "Skipped card",
+          "note": "Each skipped card costs a point",
+          "points": 1,
+          "to": "minus",
+          "sources": [
+            {
+              "book": 1,
+              "page": 2,
+              "quote": "Any cards you skipas -1 point."
+            }
+          ]
+        }
+      ],
+      "turnsLabel": "Turns each as Poet",
+      "bands": [
+        {
+          "from": 0,
+          "name": "This Team Bad"
+        },
+        {
+          "from": 11,
+          "name": "Team Is So-So At Make Words"
+        },
+        {
+          "from": 31,
+          "name": "Team Have Much Big Brain"
+        },
+        {
+          "from": 50,
+          "name": "A Stunning Evolutionary Exemplar"
+        }
+      ]
+    },
+    "sources": [
+      {
+        "book": 1,
+        "page": 1,
+        "quote": "Stick (1) 90 Second Sand Timer (1) Grok’s Words of Point Slates (2) Love Sad Cards (20) GOALI GOAL Score the most points by correctly interpreting words and phrases."
+      },
+      {
+        "book": 1,
+        "page": 2,
+        "quote": "WINNING When all players have had one turn as Poet (or both teams have had the same number of turns as Poet), add up the points on each team’s Point Slate."
+      },
+      {
+        "book": 1,
+        "page": 2,
+        "quote": "The team with the most points wins the game."
+      },
+      {
+        "book": 1,
+        "page": 2,
+        "quote": "After each player has been the Poet three times, add up your points: o 10 points or less: This Team Bad 3 11-30 points: Team Is So-So At Make Words o Oo 31-49 points: Team Have Much Big Brain 2 3 =1 3 50+ points or more: A Stunning Evolutionary Exemplar Players a rotate the three roles: Poet,"
+      }
+    ]
+  },
+  "poetry-for-neanderthals|scoring": {
+    "rules": [
+      {
+        "id": "r1",
+        "text": "A correct 1-point word scores 1 point and a correct 3-point phrase scores 3 points, and the card goes on the matching spot of the Point Slate.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "Begin trying to get your team to sayeither the 1-point word (easy) or the 3-point phrase (hard) using only words with one syllable."
+          },
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "When someone 38 is correct say, “YES!” and put the card on the appropriate spot on your Point Slate (1 point or 3 points)."
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "text": "A single Poetry Card can never earn more than 3 points.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "NOTE: You can never earn more than 3 points from a card."
+          }
+        ]
+      },
+      {
+        "id": "r3",
+        "text": "If the Poet breaks a rule after getting the 1-point word, the earned point is lost and the card goes on the other team's 1-point spot.",
+        "counts": [4, 5, 6, 7, 8, 9, 10, 11, 12],
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "However, if along the way you accidentally break any rules, you lose the earned point and must put the card on the other team’s 1-point spot."
+          }
+        ]
+      },
+      {
+        "id": "r4",
+        "text": "A card the Poet skips before earning any points goes on the other team's 1-point spot.",
+        "counts": [4, 5, 6, 7, 8, 9, 10, 11, 12],
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "Skipping: If you want to skip a card before earning any points, you can say, “Skip!” and give the card to the other team to put on the 1-point spot on their Point Slate."
+          }
+        ]
+      },
+      {
+        "id": "r5",
+        "text": "When the other team catches the Poet breaking a speaking rule, it puts the card in the Poet's hand on its own 1-point spot.",
+        "counts": [4, 5, 6, 7, 8, 9, 10, 11, 12],
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "If they violate With Yo! Stick. any of the rules above shout, “NO!” and hit them gently (ish) MN with the NO!"
+          },
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "Then take the N, Poetry Card in the Poet's hand 0, and put it on the 1-point spot on your own Point Slate."
+          }
+        ]
+      },
+      {
+        "id": "r6",
+        "text": "When the timer ends a turn, a card in the Poet's hand that has earned points goes in the matching space on the Point Slate.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "ENDING YOUR TURN Each Poet's turn continues until the timer runs out. If you've earned any points for the Poetry Card in your hand, put the card in the appropriate space on your Point Slate."
+          }
+        ]
+      },
+      {
+        "id": "r7",
+        "text": "All players have had one turn as Poet, or both teams have had the same number of Poet turns; the team with the most points on its Point Slate wins.",
+        "counts": [4, 5, 6, 7, 8, 9, 10, 11, 12],
+        "outcome": "win",
+        "sources": [
+          {
+            "book": 1,
+            "page": 2,
+            "quote": "WINNING When all players have had one turn as Poet (or both teams have had the same number of turns as Poet), add up the points on each team’s Point Slate."
+          },
+          {
+            "book": 1,
+            "page": 2,
+            "quote": "The team with the most points wins the game."
+          }
+        ]
+      },
+      {
+        "id": "r8",
+        "text": "Each card you skip is worth -1 point.",
+        "counts": [2],
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 2,
+            "quote": "Any cards you skipas -1 point."
+          }
+        ]
+      },
+      {
+        "id": "r9",
+        "text": "Each player has been the Poet three times; then add up your team's points and check your rating.",
+        "counts": [2],
+        "outcome": "neither",
+        "sources": [
+          {
+            "book": 1,
+            "page": 2,
+            "quote": "After each player has been the Poet three times, add up your points: o 10 points or less: This Team Bad 3 11-30 points: Team Is So-So At Make Words o Oo 31-49 points: Team Have Much Big Brain 2 3 =1 3 50+ points or more: A Stunning Evolutionary Exemplar Players a rotate the three roles: Poet,"
+          }
+        ]
+      },
+      {
+        "id": "r10",
+        "text": "Ratings: 10 points or less, Team Bad; 11-30, So-So At Make Words; 31-49, Much Big Brain; 50 or more, A Stunning Evolutionary Exemplar.",
+        "counts": [2],
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 2,
+            "quote": "After each player has been the Poet three times, add up your points: o 10 points or less: This Team Bad 3 11-30 points: Team Is So-So At Make Words o Oo 31-49 points: Team Have Much Big Brain 2 3 =1 3 50+ points or more: A Stunning Evolutionary Exemplar Players a rotate the three roles: Poet,"
+          }
+        ]
+      },
+      {
+        "id": "r11",
+        "text": "The Poet and the Guesser earn points as normal and earn the same number of points each round.",
+        "counts": [3],
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 2,
+            "quote": "The Poet and Guesser have one of the Point Slates, while the Player-with-Stick has the other, 3 3 The Poet and the Guesser earn points as normal and add 1 cards to their Point Slate."
+          },
+          {
+            "book": 1,
+            "page": 2,
+            "quote": "(The Poet and Guesser earn the same ro) J number of points each round.)"
+          }
+        ]
+      },
+      {
+        "id": "r12",
+        "text": "The Player-with-Stick earns points as normal each time the Poet skips or gets caught saying an illegal word.",
+        "counts": [3],
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 2,
+            "quote": "The Player-with-Stick earns points 3 a as normal (i.e., each time the Poet skips or gets caught oO Q. saying an illegal word). o a2 a2 1 mM At the end of a turn, both teams add up the points they've coi 0 =i earned on a piece of paper where each individual scores are kept."
+          }
+        ]
+      },
+      {
+        "id": "r13",
+        "text": "At the end of each turn, add the points earned to the individual scores kept on a piece of paper.",
+        "counts": [3],
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 2,
+            "quote": "The Player-with-Stick earns points 3 a as normal (i.e., each time the Poet skips or gets caught oO Q. saying an illegal word). o a2 a2 1 mM At the end of a turn, both teams add up the points they've coi 0 =i earned on a piece of paper where each individual scores are kept."
+          }
+        ]
+      },
+      {
+        "id": "r14",
+        "text": "Each player has been the Poet three times, and the player with the most points wins.",
+        "counts": [3],
+        "outcome": "win",
+        "sources": [
+          {
+            "book": 1,
+            "page": 2,
+            "quote": "7 Next, discard all the used Poetry Cards from both slates into 24 the box, rotate each player's role, and start the next round.each player has been the Poet three times, player with the most points wins. i ih"
+          }
+        ]
+      }
+    ]
+  },
+  "love-letter|calculator": {
+    "type": "scoreboard",
+    "target": 4,
+    "rounds": null,
+    "direction": "high",
+    "start": 0,
+    "negatives": false,
+    "targetByCount": [
+      {
+        "players": 2,
+        "target": 6
+      },
+      {
+        "players": 3,
+        "target": 5
+      },
+      {
+        "players": 4,
+        "target": 4
+      },
+      {
+        "players": 5,
+        "target": 3
+      },
+      {
+        "players": 6,
+        "target": 3
+      }
+    ],
+    "tokens": "heart",
+    "sources": [
+      {
+        "book": 1,
+        "page": 7,
+        "quote": "Winning the Game The game ends when one player has enough favor tokens to win (based on the number of players—see table below). Multiple players can simultaneously win the game. 2 6 3 5 4 4 5 3 6 3"
+      },
+      {
+        "book": 1,
+        "page": 6,
+        "quote": "If you have the highest-value card, you win the round and gain one favor token; your letter was successfully delivered to the Princess."
+      },
+      {
+        "book": 1,
+        "page": 6,
+        "quote": "If there is a tie, all tied players win the round and each gains one token."
+      },
+      {
+        "book": 1,
+        "page": 6,
+        "quote": "One Player Left If you are the only player still in the round (all other players are out of the round due to card effects), the round immediately ends and you gain one favor token."
+      },
+      {
+        "book": 1,
+        "page": 13,
+        "quote": "At the end of the round, if you are the only player still in the round who played or discarded a Spy, you gain one favor token."
+      }
+    ]
+  },
+  "love-letter|scoring": {
+    "rules": [
+      {
+        "id": "r1",
+        "text": "When the deck is empty after any turn, all players still in the round reveal and compare their hands, and the highest-value card wins the round and 1 favor token.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 6,
+            "quote": "DeckRuns Out After any turn, if the deck is empty, all players still in the round reveal and compare the cards in their hands. If you have the highest-value card, you win the round and gain one favor token; your letter was successfully delivered to the Princess."
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "text": "If players tie for the highest-value card, all tied players win the round and each gains 1 favor token.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 6,
+            "quote": "If there is a tie, all tied players win the round and each gains one token."
+          }
+        ]
+      },
+      {
+        "id": "r3",
+        "text": "When only 1 player is still in the round, the round ends immediately and that player gains 1 favor token.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 6,
+            "quote": "One Player Left If you are the only player still in the round (all other players are out of the round due to card effects), the round immediately ends and you gain one favor token."
+          }
+        ]
+      },
+      {
+        "id": "r4",
+        "text": "At the end of the round, if only 1 player still in the round played or discarded a Spy, that player gains 1 favor token.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 13,
+            "quote": "At the end of the round, if you are the only player still in the round who played or discarded a Spy, you gain one favor token."
+          }
+        ]
+      },
+      {
+        "id": "r5",
+        "text": "The Spy's favor token does not count as winning the round, and the round winner still gains a token, even when both go to the same player.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 13,
+            "quote": "This does not count as winning the round; the winner (even if it is you) still gains their token."
+          }
+        ]
+      },
+      {
+        "id": "r6",
+        "text": "A player who plays or discards two Spies still gains only 1 favor token for them.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 13,
+            "quote": "Even if you play and/or discard two Spies, you still gain only one token."
+          }
+        ]
+      },
+      {
+        "id": "r7",
+        "text": "A player has **6** favor tokens.",
+        "counts": [2],
+        "outcome": "win",
+        "sources": [
+          {
+            "book": 1,
+            "page": 7,
+            "quote": "Winning the Game The game ends when one player has enough favor tokens to win (based on the number of players—see table below)."
+          },
+          {
+            "book": 1,
+            "page": 7,
+            "quote": "2 6 3 5 4 4 5 3 6 3"
+          }
+        ]
+      },
+      {
+        "id": "r8",
+        "text": "A player has **5** favor tokens.",
+        "counts": [3],
+        "outcome": "win",
+        "sources": [
+          {
+            "book": 1,
+            "page": 7,
+            "quote": "Winning the Game The game ends when one player has enough favor tokens to win (based on the number of players—see table below)."
+          },
+          {
+            "book": 1,
+            "page": 7,
+            "quote": "2 6 3 5 4 4 5 3 6 3"
+          }
+        ]
+      },
+      {
+        "id": "r9",
+        "text": "A player has **4** favor tokens.",
+        "counts": [4],
+        "outcome": "win",
+        "sources": [
+          {
+            "book": 1,
+            "page": 7,
+            "quote": "Winning the Game The game ends when one player has enough favor tokens to win (based on the number of players—see table below)."
+          },
+          {
+            "book": 1,
+            "page": 7,
+            "quote": "2 6 3 5 4 4 5 3 6 3"
+          }
+        ]
+      },
+      {
+        "id": "r10",
+        "text": "A player has **3** favor tokens.",
+        "counts": [5, 6],
+        "outcome": "win",
+        "sources": [
+          {
+            "book": 1,
+            "page": 7,
+            "quote": "Winning the Game The game ends when one player has enough favor tokens to win (based on the number of players—see table below)."
+          },
+          {
+            "book": 1,
+            "page": 7,
+            "quote": "2 6 3 5 4 4 5 3 6 3"
+          }
+        ]
+      },
+      {
+        "id": "r11",
+        "text": "Multiple players can win the game at the same time.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 7,
+            "quote": "Multiple players can simultaneously win the game."
+          }
+        ]
+      }
+    ]
+  },
+  "caroling-charades|calculator": {
+    "type": "teams",
+    "target": null,
+    "turnSeconds": 60,
+    "unit": "cards",
+    "turns": 3,
+    "turnsLabel": "Rounds",
+    "kinds": [
+      {
+        "id": "carols",
+        "label": "Carols guessed",
+        "note": "1 card each",
+        "points": 1,
+        "to": "self",
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "A correct guess wins the card; if time runs out, the card goes back under the deck."
+          }
+        ]
+      }
+    ],
+    "names": null,
+    "bands": null,
+    "twoPlayer": null,
+    "sources": [
+      {
+        "book": 1,
+        "page": 1,
+        "quote": "Teams alternate, and the team with the most cards after an agreed number of rounds wins."
+      },
+      {
+        "book": 1,
+        "page": 1,
+        "quote": "On your turn, draw a card and start the timer (a minute works well)."
+      }
+    ]
+  },
+  "caroling-charades|scoring": {
+    "rules": [
+      {
+        "id": "r1",
+        "text": "A correct guess wins the card.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "A correct guess wins the card; if time runs out, the card goes back under the deck."
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "text": "A team has the most cards after the agreed number of rounds.",
+        "counts": null,
+        "outcome": "win",
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "Teams alternate, and the team with the most cards after an agreed number of rounds wins."
+          }
+        ]
+      }
+    ]
+  },
+  "uno|calculator": {
+    "type": "scoreboard",
+    "target": 500,
+    "rounds": null,
+    "direction": "high",
+    "start": 0,
+    "negatives": false,
+    "targetByCount": null,
+    "tokens": null,
+    "sources": [
+      {
+        "book": 1,
+        "page": 1,
+        "quote": "Points in rounds accumulate and the first player to reach 500 points wins."
+      },
+      {
+        "book": 1,
+        "page": 3,
+        "quote": "Winning the Game The WINNER is the first player to reach 500 points."
+      }
+    ],
+    "wentOut": true
+  },
+  "uno|scoring": {
+    "rules": [
+      {
+        "id": "r1",
+        "text": "The first player to get rid of their cards in a round scores points for all the cards left in their opponents' hands.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 3,
+            "quote": "Scoring The first player to get rid of their cards in a round receives points for all of the cards left in their opponents’ hands as follows: All number cards (0-9) Face Value Draw Two 20 Points Reverse 20 Points Skip 20 Points Wild 50 Points Wild Draw Four 50 Points Once the score for the round has"
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "text": "Each number card (0-9) left in an opponent's hand is worth its face value.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 3,
+            "quote": "Scoring The first player to get rid of their cards in a round receives points for all of the cards left in their opponents’ hands as follows: All number cards (0-9) Face Value Draw Two 20 Points Reverse 20 Points Skip 20 Points Wild 50 Points Wild Draw Four 50 Points Once the score for the round has"
+          }
+        ]
+      },
+      {
+        "id": "r3",
+        "text": "Each Draw Two, Reverse and Skip card left in an opponent's hand is worth 20 points.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 3,
+            "quote": "Scoring The first player to get rid of their cards in a round receives points for all of the cards left in their opponents’ hands as follows: All number cards (0-9) Face Value Draw Two 20 Points Reverse 20 Points Skip 20 Points Wild 50 Points Wild Draw Four 50 Points Once the score for the round has"
+          }
+        ]
+      },
+      {
+        "id": "r4",
+        "text": "Each Wild and Wild Draw Four card left in an opponent's hand is worth 50 points.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 3,
+            "quote": "Scoring The first player to get rid of their cards in a round receives points for all of the cards left in their opponents’ hands as follows: All number cards (0-9) Face Value Draw Two 20 Points Reverse 20 Points Skip 20 Points Wild 50 Points Wild Draw Four 50 Points Once the score for the round has"
+          }
+        ]
+      },
+      {
+        "id": "r5",
+        "text": "If the last card played in a round is a Draw Two or Wild Draw Four, the next player draws the 2 or 4 cards, and those cards count in the points total.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 2,
+            "quote": "If the last card played in a round is a Draw Two or Wild Draw Four card, the next player must draw the 2 or 4 cards respectively. These cards are counted when the points are totaled."
+          }
+        ]
+      },
+      {
+        "id": "r6",
+        "text": "Points from each round add up.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "Points in rounds accumulate and the first player to reach 500 points wins."
+          }
+        ]
+      },
+      {
+        "id": "r7",
+        "text": "A player is the first to reach 500 points under the standard round-winner scoring.",
+        "counts": null,
+        "outcome": "win",
+        "sources": [
+          {
+            "book": 1,
+            "page": 3,
+            "quote": "Winning the Game The WINNER is the first player to reach 500 points."
+          }
+        ]
+      },
+      {
+        "id": "r8",
+        "text": "Optional rule: in place of the round winner scoring, keep a running tally of the points each player is left with at the end of each round.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 3,
+            "quote": "Alternative Scoring and Winning Another way to score points is to keep a running tally of the points each player is left with at the end of each round."
+          }
+        ]
+      },
+      {
+        "id": "r9",
+        "text": "Optional rule: with the running tally, one player reaches 500 points, and the player with the lowest points is the winner.",
+        "counts": null,
+        "outcome": "win",
+        "sources": [
+          {
+            "book": 1,
+            "page": 3,
+            "quote": "Alternative Scoring and Winning Another way to score points is to keep a running tally of the points each player is left with at the end of each round. When one player reaches 500 points, the player with the lowest points is the winner. ©2012 Mattel."
+          }
+        ]
+      }
+    ]
+  },
+  "card-deck|rummy|calculator": {
+    "type": "scoreboard",
+    "target": 100,
+    "rounds": null,
+    "direction": "high",
+    "start": 0,
+    "negatives": false,
+    "targetByCount": null,
+    "tokens": null,
+    "sources": [
+      {
+        "book": 1,
+        "page": 1,
+        "quote": "3 First to 100 wins."
+      },
+      {
+        "book": 1,
+        "page": 1,
+        "quote": "The winner scores the cards left in everyone elseʼs hands: face cards 10, aces 1, everything else its face value."
+      }
+    ],
+    "wentOut": true,
+    "roundName": "Hand"
+  },
+  "card-deck|rummy|scoring": {
+    "rules": [
+      {
+        "id": "r1",
+        "text": "The first player to get rid of every card goes out and wins the hand; the last card may be a discard or part of a meld.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "Scoring and winning 1 The first player to get rid of every card goes out and wins the hand; the last card may be a discard or part of a meld."
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "text": "The winner of a hand scores the cards left in everyone else's hands: face cards 10, aces 1, everything else its face value.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "The winner scores the cards left in everyone elseʼs hands: face cards 10, aces 1, everything else its face value."
+          }
+        ]
+      },
+      {
+        "id": "r3",
+        "text": "Gin Rummy: cards outside melds are deadwood; face cards count 10, aces 1, others face value.",
+        "counts": [2],
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "5 Gin Rummy (for two): keep your melds in your hand instead. Cards outside melds are deadwood: face cards count 10, aces 1, others face value."
+          }
+        ]
+      },
+      {
+        "id": "r4",
+        "text": "Gin Rummy: if your deadwood is lower after a knock, you score the difference.",
+        "counts": [2],
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "2 Gin Rummy: if your deadwood is lower after a knock, you score the difference."
+          }
+        ]
+      },
+      {
+        "id": "r5",
+        "text": "Gin Rummy: going gin (every card in a meld, no deadwood) scores the difference plus 25, and your opponent may not add to your melds.",
+        "counts": [2],
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "Going gin (every card in a meld, no deadwood) scores the difference plus 25, and your opponent may not add to your melds."
+          }
+        ]
+      },
+      {
+        "id": "r6",
+        "text": "Gin Rummy: if the opponent's deadwood is equal or lower after a knock, the opponent scores the difference plus 25.",
+        "counts": [2],
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "2 Gin Rummy: if your deadwood is lower after a knock, you score the difference."
+          },
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "If the opponentʼs deadwood is equal or lower, they score the difference plus 25."
+          }
+        ]
+      },
+      {
+        "id": "r7",
+        "text": "A player is the first to reach 100.",
+        "counts": null,
+        "outcome": "win",
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "3 First to 100 wins."
+          }
+        ]
+      },
+      {
+        "id": "r8",
+        "text": "Optional rule: in 500 Rummy, score the melds you lay down.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "Popular variations 500 Rummy: take several cards from the discard pile at once and score the melds you lay down."
+          }
+        ]
+      }
+    ]
+  },
+  "card-deck|hearts|calculator": {
+    "type": "scoreboard",
+    "target": 100,
+    "rounds": null,
+    "direction": "low",
+    "start": 0,
+    "negatives": false,
+    "targetByCount": null,
+    "tokens": null,
+    "sources": [
+      {
+        "book": 1,
+        "page": 1,
+        "quote": "When someone reaches 100 points, the lowest score wins."
+      },
+      {
+        "book": 1,
+        "page": 1,
+        "quote": "Scoring and winning 1 Count the cards in the tricks you took: each heart is 1 point and the queen of spades is 13. A low score is good."
+      }
+    ],
+    "roundName": "Hand",
+    "handTotal": {
+      "points": 26,
+      "moon": true
+    }
+  },
+  "card-deck|hearts|scoring": {
+    "rules": [
+      {
+        "id": "r1",
+        "text": "Each heart in the tricks you took is 1 point, and the queen of spades is 13 points.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "Scoring and winning 1 Count the cards in the tricks you took: each heart is 1 point and the queen of spades is 13."
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "text": "Shooting the moon: if you take every heart and the queen of spades, you score 0 and everyone else scores 26.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "2 Take every heart and the queen of spades (shooting the moon) and you score 0 while everyone else scores 26."
+          }
+        ]
+      },
+      {
+        "id": "r3",
+        "text": "Someone reaches 100 points, and the lowest score wins.",
+        "counts": null,
+        "outcome": "win",
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "3 When someone reaches 100, the lowest score wins."
+          }
+        ]
+      },
+      {
+        "id": "r4",
+        "text": "Optional rule: taking the jack of diamonds scores minus 10 (the Omnibus rule).",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "Popular variations Jack of diamonds : taking it scores minus 10 (the “Omnibusˮ rule)."
+          }
+        ]
+      },
+      {
+        "id": "r5",
+        "text": "Optional rule: shooting the sun means taking every trick for a bigger prize.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "Shooting the sun: take every trick for a bigger prize."
+          }
+        ]
+      }
+    ]
+  },
+  "card-deck|golf|calculator": {
+    "type": "scoreboard",
+    "target": null,
+    "rounds": 9,
+    "direction": "low",
+    "start": 0,
+    "negatives": true,
+    "targetByCount": null,
+    "tokens": null,
+    "sources": [
+      {
+        "book": 1,
+        "page": 1,
+        "quote": "3 Play nine hands; the lowest total wins."
+      },
+      {
+        "book": 1,
+        "page": 1,
+        "quote": "Scoring and winning 1 Card values: ace 1, 2 counts minus 2, number cards 3 to 10 their face value, jacks and queens 10, kings 0."
+      }
+    ],
+    "roundName": "Hole"
+  },
+  "card-deck|golf|scoring": {
+    "rules": [
+      {
+        "id": "r1",
+        "text": "Card values: an ace is 1, a 2 is minus 2, number cards 3 to 10 are their face value, jacks and queens are 10, and kings are 0.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "Scoring and winning 1 Card values: ace 1, 2 counts minus 2, number cards 3 to 10 their face value, jacks and queens 10, kings 0."
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "text": "Add up the six cards in front of you.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "Add up the six cards in front of you."
+          }
+        ]
+      },
+      {
+        "id": "r3",
+        "text": "Two cards of the same rank in the same column cancel out and count 0 together.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "2 Two cards of the same rank in the same column cancel out and count 0 together."
+          }
+        ]
+      },
+      {
+        "id": "r4",
+        "text": "A player has the lowest total score after nine hands.",
+        "counts": null,
+        "outcome": "win",
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "3 Play nine hands; the lowest total wins."
+          }
+        ]
+      },
+      {
+        "id": "r5",
+        "text": "Optional rule: in a longer game of eighteen holes, a player has the lowest total score.",
+        "counts": null,
+        "outcome": "win",
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "Number of holes: play nine holes, or eighteen for a longer game."
+          },
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "3 Play nine hands; the lowest total wins."
+          }
+        ]
+      }
+    ]
+  },
+  "card-deck|spades|calculator": {
+    "type": "hands",
+    "sides": ["Players 1 and 3", "Players 2 and 4"],
+    "seats": [
+      [1, 3],
+      [2, 4]
+    ],
+    "inputs": [
+      {
+        "id": "bid",
+        "kind": "number",
+        "label": "Bid",
+        "per": "seat",
+        "min": 0,
+        "max": 13
+      },
+      {
+        "id": "tricks",
+        "kind": "number",
+        "label": "Tricks",
+        "per": "seat",
+        "min": 0,
+        "max": 13,
+        "total": 13
+      }
+    ],
+    "rules": [
+      {
+        "sources": [],
+        "counters": [],
+        "id": "nil-made",
+        "for": "seat",
+        "when": [
+          {
+            "a": {
+              "in": "bid"
+            },
+            "cmp": "=",
+            "b": 0
+          },
+          {
+            "a": {
+              "in": "tricks"
+            },
+            "cmp": "=",
+            "b": 0
+          }
+        ],
+        "give": [
+          {
+            "to": "self",
+            "points": 100
+          }
+        ]
+      },
+      {
+        "sources": [],
+        "counters": [
+          {
+            "id": "bags",
+            "add": {
+              "in": "tricks"
+            }
+          }
+        ],
+        "id": "nil-failed",
+        "for": "seat",
+        "when": [
+          {
+            "a": {
+              "in": "bid"
+            },
+            "cmp": "=",
+            "b": 0
+          }
+        ],
+        "give": [
+          {
+            "to": "self",
+            "points": -100
+          }
+        ]
+      },
+      {
+        "sources": [],
+        "counters": [
+          {
+            "id": "bags",
+            "add": {
+              "op": "-",
+              "a": {
+                "sum": "tricks",
+                "where": [
+                  {
+                    "a": {
+                      "in": "bid"
+                    },
+                    "cmp": ">",
+                    "b": 0
+                  }
+                ]
+              },
+              "b": {
+                "sum": "bid"
+              }
+            }
+          }
+        ],
+        "id": "made",
+        "for": "side",
+        "when": [
+          {
+            "a": {
+              "sum": "bid"
+            },
+            "cmp": ">",
+            "b": 0
+          },
+          {
+            "a": {
+              "sum": "tricks",
+              "where": [
+                {
+                  "a": {
+                    "in": "bid"
+                  },
+                  "cmp": ">",
+                  "b": 0
+                }
+              ]
+            },
+            "cmp": ">=",
+            "b": {
+              "sum": "bid"
+            }
+          }
+        ],
+        "give": [
+          {
+            "to": "self",
+            "points": {
+              "op": "+",
+              "a": {
+                "op": "*",
+                "a": 10,
+                "b": {
+                  "sum": "bid"
+                }
+              },
+              "b": {
+                "op": "-",
+                "a": {
+                  "sum": "tricks",
+                  "where": [
+                    {
+                      "a": {
+                        "in": "bid"
+                      },
+                      "cmp": ">",
+                      "b": 0
+                    }
+                  ]
+                },
+                "b": {
+                  "sum": "bid"
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "sources": [],
+        "counters": [],
+        "id": "short",
+        "for": "side",
+        "when": [
+          {
+            "a": {
+              "sum": "bid"
+            },
+            "cmp": ">",
+            "b": 0
+          }
+        ],
+        "give": [
+          {
+            "to": "self",
+            "points": {
+              "op": "*",
+              "a": -10,
+              "b": {
+                "sum": "bid"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "counters": [
+      {
+        "id": "bags",
+        "label": "Bags",
+        "at": 10,
+        "points": -100
+      }
+    ],
+    "target": 500,
+    "rounds": null,
+    "direction": "high",
+    "sources": [
+      {
+        "book": 1,
+        "page": 1,
+        "quote": "4 First partnership to 500 wins."
+      },
+      {
+        "book": 1,
+        "page": 1,
+        "quote": "Partners sit across from each other."
+      },
+      {
+        "book": 1,
+        "page": 1,
+        "quote": "Each player bids the number of tricks they expect to take; a partnershipʼs bids add up to its contract. A trick is one round of play (everyone plays a card and one card wins), and the contract is the number of tricks the two partners must win between them."
+      },
+      {
+        "book": 1,
+        "page": 1,
+        "quote": "2 Every 10 bags costs 100 points."
+      }
+    ]
+  },
+  "card-deck|spades|scoring": {
+    "rules": [
+      {
+        "id": "r1",
+        "text": "A partnership that wins at least as many tricks as its contract scores 10 points for each trick it bid.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "Scoring and winning 1 If your partnership wins at least as many tricks as its contract, you score 10 points for each trick you bid, plus 1 for each extra trick (a bag)."
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "text": "A partnership that makes its contract scores 1 point for each extra trick, called a bag.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "Scoring and winning 1 If your partnership wins at least as many tricks as its contract, you score 10 points for each trick you bid, plus 1 for each extra trick (a bag)."
+          }
+        ]
+      },
+      {
+        "id": "r3",
+        "text": "A partnership that wins fewer tricks than its contract loses 10 points for each trick it bid.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "Scoring and winning 1 If your partnership wins at least as many tricks as its contract, you score 10 points for each trick you bid, plus 1 for each extra trick (a bag). If you win fewer, you lose 10 points for each trick you bid."
+          }
+        ]
+      },
+      {
+        "id": "r4",
+        "text": "Every 10 bags costs 100 points.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "2 Every 10 bags costs 100 points."
+          }
+        ]
+      },
+      {
+        "id": "r5",
+        "text": "A successful nil, where the nil bidder wins no tricks, scores 100 points, and the partner's tricks count separately.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "3 A successful nil (the bidder wins no tricks) scores 100 and a failed nil loses 100; the partnerʼs tricks count separately."
+          }
+        ]
+      },
+      {
+        "id": "r6",
+        "text": "A failed nil loses 100 points, and the partner's tricks count separately.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "3 A successful nil (the bidder wins no tricks) scores 100 and a failed nil loses 100; the partnerʼs tricks count separately."
+          }
+        ]
+      },
+      {
+        "id": "r7",
+        "text": "Optional rule: a blind nil, bid without looking at your cards, is for 200 points.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "Popular variations Blind nil: bid nil without looking at your cards for 200 points."
+          }
+        ]
+      },
+      {
+        "id": "r8",
+        "text": "A partnership is the first to reach 500 points.",
+        "counts": null,
+        "outcome": "win",
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "4 First partnership to 500 wins."
+          }
+        ]
+      }
+    ]
+  },
+  "card-deck|euchre|calculator": {
+    "type": "hands",
+    "sides": ["Team 1", "Team 2"],
+    "seats": null,
+    "inputs": [
+      {
+        "id": "makers",
+        "kind": "pick",
+        "label": "Who chose trump?",
+        "per": "hand",
+        "min": 0,
+        "max": 1
+      },
+      {
+        "id": "tricks",
+        "kind": "number",
+        "label": "Tricks they took",
+        "per": "hand",
+        "min": 0,
+        "max": 5,
+        "buttons": true
+      },
+      {
+        "id": "alone",
+        "kind": "tick",
+        "label": "One of them went alone",
+        "per": "hand",
+        "min": 0,
+        "max": 1
+      }
+    ],
+    "rules": [
+      {
+        "sources": [],
+        "counters": [],
+        "id": "euchred",
+        "for": "hand",
+        "when": [
+          {
+            "a": {
+              "in": "tricks"
+            },
+            "cmp": "<",
+            "b": 3
+          }
+        ],
+        "give": [
+          {
+            "to": {
+              "otherThan": "makers"
+            },
+            "points": 2
+          }
+        ]
+      },
+      {
+        "sources": [],
+        "counters": [],
+        "id": "alone",
+        "for": "hand",
+        "when": [
+          {
+            "a": {
+              "in": "tricks"
+            },
+            "cmp": "=",
+            "b": 5
+          },
+          {
+            "a": {
+              "in": "alone"
+            },
+            "cmp": "=",
+            "b": 1
+          }
+        ],
+        "give": [
+          {
+            "to": {
+              "pick": "makers"
+            },
+            "points": 4
+          }
+        ]
+      },
+      {
+        "sources": [],
+        "counters": [],
+        "id": "march",
+        "for": "hand",
+        "when": [
+          {
+            "a": {
+              "in": "tricks"
+            },
+            "cmp": "=",
+            "b": 5
+          }
+        ],
+        "give": [
+          {
+            "to": {
+              "pick": "makers"
+            },
+            "points": 2
+          }
+        ]
+      },
+      {
+        "sources": [],
+        "counters": [],
+        "id": "made",
+        "for": "hand",
+        "when": [],
+        "give": [
+          {
+            "to": {
+              "pick": "makers"
+            },
+            "points": 1
+          }
+        ]
+      }
+    ],
+    "counters": [],
+    "target": 10,
+    "rounds": null,
+    "direction": "high",
+    "sources": [
+      {
+        "book": 1,
+        "page": 1,
+        "quote": "Goal Win at least three of the five tricks in each hand when your team picks trump, and be the first team to reach 10 points."
+      },
+      {
+        "book": 1,
+        "page": 1,
+        "quote": "3 First team to 10 wins."
+      }
+    ]
+  },
+  "card-deck|euchre|scoring": {
+    "rules": [
+      {
+        "id": "r1",
+        "text": "Makers who take 3 or 4 tricks in a hand score 1 point.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "Scoring and winning 1 Makers who take 3 or 4 tricks score 1; all 5 tricks score 2; a lone hand taking all 5 scores 4."
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "text": "Makers who take all 5 tricks in a hand score 2 points, unless it is a lone hand.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "Scoring and winning 1 Makers who take 3 or 4 tricks score 1; all 5 tricks score 2; a lone hand taking all 5 scores 4."
+          }
+        ]
+      },
+      {
+        "id": "r3",
+        "text": "A lone hand that takes all 5 tricks scores 4 points.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "Scoring and winning 1 Makers who take 3 or 4 tricks score 1; all 5 tricks score 2; a lone hand taking all 5 scores 4."
+          }
+        ]
+      },
+      {
+        "id": "r4",
+        "text": "Makers who take fewer than 3 tricks are euchred, and the other team scores 2 points.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "2 Makers who take fewer than 3 are euchred and the other team scores 2."
+          }
+        ]
+      },
+      {
+        "id": "r5",
+        "text": "A team is the first to reach 10 points.",
+        "counts": null,
+        "outcome": "win",
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "3 First team to 10 wins."
+          },
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "Goal Win at least three of the five tricks in each hand when your team picks trump, and be the first team to reach 10 points."
+          }
+        ]
+      }
+    ]
+  }
+}

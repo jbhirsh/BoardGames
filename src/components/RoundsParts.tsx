@@ -1,11 +1,14 @@
-import type { ReactNode, Ref } from 'react';
+import { useId, type ReactNode, type Ref } from 'react';
 import { showScore } from '../utils/scoreInput';
 import {
   finishedNewGameClass,
   formClass,
+  labelClass,
   nextClass,
   panelClass,
   quietButtonClass,
+  segButtonClass,
+  segClass,
   sheetCellClass,
   sheetClass,
   sheetCornerClass,
@@ -25,20 +28,63 @@ export function RoundForm({
   formId,
   title,
   titleRef,
+  aside,
   children,
 }: {
   formId: string;
   title: string;
   titleRef: Ref<HTMLHeadingElement>;
+  /** A number beside the heading: the round's points so far, or left to give out. */
+  aside?: string;
   children: ReactNode;
 }) {
   return (
     <section className={`${panelClass} mt-3`} id={formId} aria-labelledby={`${formId}-title`}>
-      <h2 className="mb-3 text-[16px] font-bold text-text" id={`${formId}-title`} ref={titleRef} tabIndex={-1}>
-        {title}
-      </h2>
+      <div className="mb-3 flex items-baseline justify-between gap-3">
+        <h2 className="text-[16px] font-bold text-text" id={`${formId}-title`} ref={titleRef} tabIndex={-1}>
+          {title}
+        </h2>
+        {aside && <span className="text-[14px] font-semibold text-text2 tabular-nums">{aside}</span>}
+      </div>
       <div className={formClass}>{children}</div>
     </section>
+  );
+}
+
+/** Two-way or many-way choice buttons under their question, one pressed at a time. */
+export function Choice<T extends string | number>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: readonly { value: T; name: string; tone?: string }[];
+  value: T | null;
+  onChange: (value: T) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-2">
+      <span className={labelClass} id={id}>
+        {label}
+      </span>
+      <div className={segClass} role="group" aria-labelledby={id}>
+        {options.map((o) => (
+          <button
+            key={o.value}
+            type="button"
+            className={`${segButtonClass} min-w-fit flex-1`}
+            aria-pressed={value === o.value}
+            onClick={() => onChange(o.value)}
+          >
+            <span className={o.tone} data-lint-input={o.tone ? true : undefined}>
+              {o.name}
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 

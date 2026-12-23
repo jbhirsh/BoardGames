@@ -625,6 +625,8 @@ test('a hearts scoreboard keeps Love Letter’s tokens, a held box moves between
 
   await stubOperation(page, 'Games', () => withCards(['setup', SETUP], ['scoring', SCORING], ['calculator', HANDS]));
   await page.goto(`/score/${QUEST}`);
+  // Named sides and no seats: the two partnerships first.
+  await page.getByRole('button', { name: 'Start' }).click();
   await page.getByRole('button', { name: 'Team 2' }).click();
   await page.getByRole('spinbutton', { name: 'Tricks they took' }).fill('2');
   await page.getByRole('button', { name: 'Add hand 1' }).click();

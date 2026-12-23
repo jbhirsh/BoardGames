@@ -6,9 +6,11 @@ import { useStorage } from '../hooks/useStorage';
 import { readHandsSave, scoreHands, type Hands, type HandEntry } from '../utils/handScore';
 import { cleanInput, num, showScore } from '../utils/scoreInput';
 import { useConfirm } from './ConfirmSheet';
+import { TEAM_TEXT } from './timerClasses';
 import PlayersSetup from './PlayersSetup';
 import { renameSeat } from '../utils/renameSeat';
-import { RoundActions, RoundForm, RoundsFooter, RoundsTable } from './RoundsParts';
+import Notice from './Notice';
+import { Choice, RoundActions, RoundForm, RoundsFooter, RoundsTable } from './RoundsParts';
 import ScoreCards from './ScoreCards';
 import ScoreInput from './ScoreInput';
 import ScoringRules from './ScoringRules';
@@ -17,9 +19,10 @@ import {
   checkClass,
   checkboxClass,
   inputWrapClass,
+  labelClass,
   playerLabelClass,
   rowClass,
-  segButtonClass,
+  sheetSubClass,
 } from './scorePadClasses';
 
 /** What the form holds for a hand: the hand-wide inputs, and each seat's, as typed (a pick is "0" or "1", a tick "1"). */
@@ -30,13 +33,19 @@ interface Draft {
 
 const SCORE_MAX = 9999;
 const round = 'Hand';
+/** A seat's row where each seat enters several numbers: the player, then a box under each column's head. */
+const colHeadClass = 'text-center text-[12px] font-semibold text-text2';
+const toneOf = (i: number) => TEAM_TEXT[i % TEAM_TEXT.length];
+/** A counter as said: "2 bags", "1 bag". */
+const countOf = (n: number, label: string) =>
+  `${n} ${n === 1 ? label.toLowerCase().replace(/s$/, '') : label.toLowerCase()}`;
 
 /**
  * The Score Calculator of a game whose stored card is `hands` (data/gameCards.ts), as Euchre and Spades
  * are: a hand at a time, the card's inputs (who chose trump, tricks taken, a bid for each seat) in a
  * form, and what the card's rules make of them (utils/handScore.ts) added to each side's total, with
  * the counters it keeps (Spades' bags) carried from hand to hand. The same screens as the other round
- * pads: Start (the players' names, for a game with seats), the two sides' totals, the hand to enter,
+ * pads: Start (the players' names, or for a game with no seats the two partnerships'), the two sides' totals, the hand to enter,
  * every hand so far in a table (its number opens it to fix or delete), Undo and New game. The game in
  * progress is kept in localStorage.
  */
@@ -58,6 +67,9 @@ export default function HandsPad({
   const seatCount = Math.max(0, ...(rules.seats?.flat() ?? []));
   // A card with seats is played by four; named sides alone are of any size.
   const lines = ruleLines(rules.seats ? 4 : null);
+  // A game with seats names its players; one without names its two sides, as partnerships.
+  const defaultName = (i: number) => (seatCount ? `Player ${i + 1}` : rules.sides[i]!);
+  const defaults = Array.from({ length: seatCount || rules.sides.length });
   const [initial] = useState(() => {
     try {
       const saved = readHandsSave(JSON.parse(storage.get(key) ?? 'null'), seatCount);
@@ -65,11 +77,11 @@ export default function HandsPad({
     } catch {
       // Unreadable text: a fresh game.
     }
-    return { names: Array.from({ length: seatCount }, (_, i) => `Player ${i + 1}`), rounds: [], started: false };
+    return { names: defaults.map((_, i) => defaultName(i)), rounds: [], started: false };
   });
   const [names, setNames] = useState(initial.names);
   const [rounds, setRounds] = useState<HandEntry[]>(initial.rounds);
-  const [started, setStarted] = useState(initial.started || seatCount === 0);
+  const [started, setStarted] = useState(initial.started);
   const emptyDraft = (): Draft => ({ hand: {}, seats: Array.from({ length: seatCount }, () => ({})) });
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const formId = useId();
@@ -79,11 +91,9 @@ export default function HandsPad({
     storage.set(key, JSON.stringify({ names, rounds, started }));
   }, [storage, key, names, rounds, started]);
 
-  const shown = names.map((n, i) => n.trim() || `Player ${i + 1}`);
+  const shown = names.map((n, i) => n.trim() || defaultName(i));
   // Each side as the table knows it: the players on it, or the card's own name for it.
-  const sides = rules.seats
-    ? rules.seats.map((seats) => seats.map((s) => shown[s - 1]).join(' and '))
-    : [...rules.sides];
+  const sides = rules.seats ? rules.seats.map((seats) => seats.map((s) => shown[s - 1]).join(' & ')) : shown;
   const { rows, totals, carry } = scoreHands(rules, rounds);
   const target = rules.target;
   const over =
@@ -106,7 +116,7 @@ export default function HandsPad({
     roundName,
     rounds,
     setRounds,
-    setStarted: (s) => setStarted(s || seatCount === 0),
+    setStarted,
     setDraft,
     emptyDraft,
     draftOf: (r) => ({
@@ -144,6 +154,22 @@ export default function HandsPad({
   const setSeat = (seat: number, id: string, text: string) =>
     setDraft((d) => ({ ...d, seats: d.seats.map((s, i) => (i === seat ? { ...s, [id]: text } : s)) }));
 
+  // Each seat's numbers in one row a seat, under column heads, where there are several (a bid and tricks).
+  const columns = rules.inputs.filter((i) => i.per === 'seat' && i.kind === 'number');
+  const table = columns.length > 1;
+  const rowStyle = { gridTemplateColumns: `minmax(0,1fr) repeat(${columns.length},80px)` };
+  // What a hand's numbers should add to, said once they are all in.
+  const issues = complete
+    ? rules.inputs.flatMap((input) => {
+        if (input.total === undefined) return [];
+        const values = input.per === 'seat' ? draft.seats.map((s) => s[input.id]) : [draft.hand[input.id]];
+        const sum = values.reduce((total, v) => total + num(v ?? ''), 0);
+        return sum === input.total
+          ? []
+          : [`The ${input.label.toLowerCase()} add up to ${sum}. A hand has ${input.total}.`];
+      })
+    : [];
+
   if (!started) {
     return (
       <>
@@ -152,7 +178,12 @@ export default function HandsPad({
           names={names}
           onRename={(i, name) => setNames(renameSeat(i, name))}
           onStart={() => setStarted(true)}
-          remember
+          remember={seatCount > 0}
+          {...(seatCount === 0 && {
+            label: 'Partnerships',
+            placeholder: defaultName,
+            nameLabel: (i: number) => `Partnership ${i + 1}`,
+          })}
           lines={lines}
           slug={slug}
           part={part}
@@ -161,44 +192,64 @@ export default function HandsPad({
     );
   }
 
-  const box = (
+  const tick = (text: string, onChange: (text: string) => void, label: string) => (
+    <label className={checkClass}>
+      <input
+        type="checkbox"
+        className={checkboxClass}
+        checked={text === '1'}
+        onChange={(e) => onChange(e.target.checked ? '1' : '0')}
+      />
+      <span>{label}</span>
+    </label>
+  );
+  const number = (
     id: string,
     text: string,
     onChange: (text: string) => void,
     input: Hands['inputs'][number],
     label?: string,
+  ) => (
+    <ScoreInput
+      id={id}
+      label={label}
+      value={text}
+      onChange={(e) => onChange(cleanInput(e.target.value, false, Math.min(SCORE_MAX, input.max)))}
+    />
+  );
+  // A pick between the sides, or a number tapped rather than typed.
+  const choice = (text: string, onChange: (text: string) => void, input: Hands['inputs'][number], label: string) => (
+    <Choice
+      label={label}
+      options={
+        input.kind === 'pick'
+          ? sides.map((name, s) => ({ value: String(s), name, tone: toneOf(s) }))
+          : Array.from({ length: input.max - input.min + 1 }, (_, n) => ({
+              value: String(input.min + n),
+              name: String(input.min + n),
+            }))
+      }
+      value={text}
+      onChange={onChange}
+    />
+  );
+  const field = (
+    id: string,
+    text: string,
+    onChange: (text: string) => void,
+    input: Hands['inputs'][number],
+    label: string,
   ) =>
     input.kind === 'tick' ? (
-      <label className={checkClass}>
-        <input
-          type="checkbox"
-          className={checkboxClass}
-          checked={text === '1'}
-          onChange={(e) => onChange(e.target.checked ? '1' : '0')}
-        />
-        <span>{label ?? input.label}</span>
-      </label>
-    ) : input.kind === 'pick' ? (
-      <div role="group" aria-label={input.label} className="flex flex-wrap gap-2">
-        {sides.map((side, s) => (
-          <button
-            key={s}
-            type="button"
-            className={segButtonClass}
-            aria-pressed={text === String(s)}
-            onClick={() => onChange(String(s))}
-          >
-            {side}
-          </button>
-        ))}
-      </div>
+      tick(text, onChange, label)
+    ) : input.kind === 'pick' || input.buttons ? (
+      choice(text, onChange, input, label)
     ) : (
-      <div className={inputWrapClass}>
-        <ScoreInput
-          id={id}
-          value={text}
-          onChange={(e) => onChange(cleanInput(e.target.value, false, Math.min(SCORE_MAX, input.max)))}
-        />
+      <div className={rowClass}>
+        <label className={playerLabelClass} htmlFor={id}>
+          {label}
+        </label>
+        <div className={inputWrapClass}>{number(id, text, onChange, input)}</div>
       </div>
     );
 
@@ -214,8 +265,8 @@ export default function HandsPad({
             leads: over && leaders.includes(i),
             note:
               rules.counters.length > 0 ? (
-                <span className="text-[12px] text-text3">
-                  {rules.counters.map((c) => `${c.label} ${carry[c.id]?.[i] ?? 0}`).join(', ')}
+                <span className={sheetSubClass}>
+                  {rules.counters.map((c) => countOf(carry[c.id]?.[i] ?? 0, c.label)).join(', ')}
                 </span>
               ) : undefined,
           }))}
@@ -248,35 +299,66 @@ export default function HandsPad({
           {rules.inputs
             .filter((i) => i.per === 'hand')
             .map((input) => (
-              <div key={input.id} className={rowClass}>
-                {input.kind !== 'tick' && (
-                  <label className={playerLabelClass} htmlFor={`${formId}-${input.id}`}>
-                    {input.label}
-                  </label>
+              <div key={input.id}>
+                {field(
+                  `${formId}-${input.id}`,
+                  draft.hand[input.id] ?? '',
+                  (t) => setHand(input.id, t),
+                  input,
+                  input.label,
                 )}
-                {box(`${formId}-${input.id}`, draft.hand[input.id] ?? '', (t) => setHand(input.id, t), input)}
               </div>
             ))}
+          {table && (
+            <div className="flex flex-col gap-2">
+              <div className="grid items-center gap-2" style={rowStyle} aria-hidden="true">
+                <span />
+                {columns.map((input) => (
+                  <span key={input.id} className={colHeadClass}>
+                    {input.label}
+                  </span>
+                ))}
+              </div>
+              {draft.seats.map((values, seat) => (
+                <div key={seat} className="grid items-center gap-2" style={rowStyle}>
+                  <span className={`${labelClass} wrap-anywhere`} data-lint-input>
+                    {shown[seat]}
+                  </span>
+                  {columns.map((input) => (
+                    <div key={input.id}>
+                      {number(
+                        `${formId}-${input.id}-${seat}`,
+                        values[input.id] ?? '',
+                        (t) => setSeat(seat, input.id, t),
+                        input,
+                        `${shown[seat]} ${input.label.toLowerCase()}`,
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
           {rules.inputs
-            .filter((i) => i.per === 'seat')
+            .filter((i) => i.per === 'seat' && !(table && i.kind === 'number'))
             .flatMap((input) =>
-              shown.map((n, seat) => (
-                <div key={`${input.id}-${seat}`} className={rowClass}>
-                  {input.kind !== 'tick' && (
-                    <label className={playerLabelClass} htmlFor={`${formId}-${input.id}-${seat}`}>
-                      <span data-lint-input>{n}</span>: {input.label.toLowerCase()}
-                    </label>
-                  )}
-                  {box(
+              draft.seats.map((values, seat) => (
+                <div key={`${input.id}-${seat}`}>
+                  {field(
                     `${formId}-${input.id}-${seat}`,
-                    draft.seats[seat]?.[input.id] ?? '',
+                    values[input.id] ?? '',
                     (t) => setSeat(seat, input.id, t),
                     input,
-                    `${n}: ${input.label.toLowerCase()}`,
+                    `${shown[seat]}: ${input.label.toLowerCase()}`,
                   )}
                 </div>
               )),
             )}
+          {issues.map((issue) => (
+            <Notice key={issue} tone="warning">
+              {issue}
+            </Notice>
+          ))}
           <RoundActions
             editing={editing !== null}
             onDelete={remove}

@@ -47,6 +47,40 @@ export function boardStanding(
   return { totals, over, leaders };
 }
 
+const sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0);
+
+/** Marks who went out in a `wentOut` round as the pad saves it: the others' entries are the points left in their hands. */
+export const WENT_OUT = -1;
+
+/** A saved `wentOut` round as scores: whoever went out takes what the others are left holding. */
+export function wentOutScores(round: readonly number[]): number[] {
+  const left = sum(round.filter((n) => n !== WENT_OUT));
+  return round.map((n) => (n === WENT_OUT ? left : 0));
+}
+
+/** Who shot the moon in a hand's scores (they score nothing and everyone else the whole hand), or null. */
+export function moonShooter(round: readonly number[], points: number): number | null {
+  const at = round.indexOf(0);
+  return at >= 0 && round.every((n, i) => n === (i === at ? 0 : points)) ? at : null;
+}
+
+/** The hand where `shooter` takes every point. */
+export const moonScores = (players: number, shooter: number, points: number): number[] =>
+  Array.from({ length: players }, (_, i) => (i === shooter ? 0 : points));
+
+/**
+ * What doesn't add up in a hand that holds a set number of points, or null:
+ * said once every box is filled or the hand is over its points. The round
+ * can still be saved, for a table with a variation the card doesn't know.
+ */
+export function handIssue(typed: readonly string[], total: { points: number; moon: boolean }): string | null {
+  const so = sum(typed.map(num));
+  if (typed.some((t) => t === '') && so < total.points) return null;
+  if (total.moon && so === total.points && typed.some((t) => num(t) === total.points))
+    return `One player took all ${total.points}: did they shoot the moon? Say who above, and everyone else scores ${total.points} instead.`;
+  return so === total.points ? null : `These add up to ${so}. A hand holds ${total.points}.`;
+}
+
 /** A category's points for what was typed: the box's points, or for a rate the count turned into points. */
 export function categoryPoints(category: SheetCategoryJson, typed: string | undefined): number {
   const n = num(typed ?? '');

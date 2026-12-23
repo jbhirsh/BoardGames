@@ -43,7 +43,7 @@ export default function TokenHearts({
       {names.map((name, i) => (
         <li key={i} className="flex flex-wrap items-center gap-x-2">
           <span
-            className={`min-w-24 flex-1 translate-y-px text-[16px] font-semibold wrap-anywhere ${TEAM_TEXT[i % TEAM_TEXT.length]}`}
+            className={`min-w-12 flex-1 translate-y-px text-[16px] font-semibold wrap-anywhere ${TEAM_TEXT[i % TEAM_TEXT.length]}`}
             data-lint-input
           >
             {name}
@@ -60,7 +60,7 @@ export default function TokenHearts({
               <button
                 key={h}
                 type="button"
-                className="inline-flex size-11 flex-none cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue"
+                className="inline-flex h-11 w-9 flex-none cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue"
                 aria-label={`Set ${name} to ${h + 1} ${h === 0 ? 'token' : 'tokens'}`}
                 aria-pressed={h < tokens[i]}
                 onClick={() => onSet(i, tokens[i] === h + 1 ? h : h + 1)}

@@ -77,3 +77,29 @@ describe('the Scoring Rules card', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 });
+
+describe('the endings in the Scoring Rules card', () => {
+  it('draws the lines that only score first, then each kind of ending under one heading', () => {
+    render(
+      <MemoryRouter>
+        <ScoringRules
+          lines={[
+            { text: 'A player has 6 tokens', outcome: 'win' },
+            { text: 'The deck runs out', outcome: 'neither' },
+            { text: 'Score a card a point' },
+            { text: 'A second way', outcome: 'win' },
+            { text: 'The cat explodes', outcome: 'lose' },
+          ]}
+        />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Scoring Rules' }));
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Score a card a point',
+      'You win whenA player has 6 tokens',
+      'A second way',
+      'You lose whenThe cat explodes',
+      'The game ends whenThe deck runs out',
+    ]);
+  });
+});

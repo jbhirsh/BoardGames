@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import HandsPad from '../components/HandsPad';
+import { TEAM_TEXT } from '../components/timerClasses';
 import { EUCHRE, SPADES } from './helpers/handCards';
 import { fakeLog, savedPlayers, withPadLog } from './helpers/padLog';
 
@@ -18,12 +19,17 @@ vi.mock('../components/ConfirmSheet', () => ({
 }));
 
 const KEY = 'gameroom:score:card:euchre';
-const show = (rules = EUCHRE) =>
-  render(
+const show = (rules = EUCHRE) => {
+  const shown = render(
     <MemoryRouter>
       <HandsPad slug="euchre" rules={rules} ruleLines={() => []} />
     </MemoryRouter>,
   );
+  // With no seats the pad names its two partnerships first.
+  const start = screen.queryByRole('button', { name: 'Start' });
+  if (rules.seats === null && start) fireEvent.click(start);
+  return shown;
+};
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const type = (name: string | RegExp, value: string) =>
   fireEvent.change(screen.getByRole('spinbutton', { name }), { target: { value } });
@@ -36,7 +42,7 @@ beforeEach(() => localStorage.clear());
 afterEach(() => vi.restoreAllMocks());
 
 describe('Euchre, a game with no seats', () => {
-  it('goes straight to the first hand, and scores who chose trump by the tricks they took', () => {
+  it('names two partnerships, and scores who chose trump by the tricks they took', () => {
     show();
     expect(screen.getByRole('heading', { name: 'Hand 1' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Add hand 1/ })).toBeDisabled();
@@ -92,6 +98,7 @@ describe('Euchre, a game with no seats', () => {
     expect((JSON.parse(localStorage.getItem(KEY)!) as { rounds: unknown[] }).rounds).toHaveLength(5);
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     press('New game');
+    press('Start');
     expect(screen.getByRole('heading', { name: 'Hand 1' })).toBeInTheDocument();
   });
 
@@ -134,8 +141,8 @@ describe('Spades, a game with four seats and bags', () => {
   it('scores each partnership from its seats and shows its bags', () => {
     start();
     const seat = (n: number, bid: string, took: string) => {
-      type(`Player ${n}: bid`, bid);
-      type(`Player ${n}: tricks`, took);
+      type(`Player ${n} bid`, bid);
+      type(`Player ${n} tricks`, took);
     };
     seat(1, '3', '4');
     seat(3, '2', '2');
@@ -166,6 +173,7 @@ describe('the play log (#627)', () => {
         log,
       ),
     );
+    press('Start');
     for (let i = 0; i < 5; i++) {
       press('Team 1');
       type('Tricks they took', '5');
@@ -191,8 +199,8 @@ describe('the play log (#627)', () => {
     );
     press('Start');
     const seat = (n: number, bid: string, took: string) => {
-      type(`Player ${n}: bid`, bid);
-      type(`Player ${n}: tricks`, took);
+      type(`Player ${n} bid`, bid);
+      type(`Player ${n} tricks`, took);
     };
     seat(1, '3', '4');
     seat(3, '2', '2');
@@ -223,5 +231,113 @@ describe('the Scoring Rules of a hands pad', () => {
       </MemoryRouter>,
     );
     expect(ruleLines).toHaveBeenLastCalledWith(count);
+  });
+});
+
+describe('inputs drawn as buttons, and a total a hand should add to', () => {
+  const rules = {
+    ...SPADES,
+    inputs: SPADES.inputs.map((i) => (i.id === 'tricks' ? { ...i, total: 13 } : i)),
+  };
+
+  it('says so once every number is in and they do not add up, and lets the hand be added', () => {
+    show(rules);
+    press('Start');
+    for (const n of [1, 2, 3, 4]) {
+      type(`Player ${n} bid`, '3');
+      type(`Player ${n} tricks`, '3');
+    }
+    expect(screen.getByText('The tricks add up to 12. A hand has 13.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add hand 1' })).toBeEnabled();
+    type('Player 4 tricks', '4');
+    expect(screen.queryByText(/A hand has 13/)).toBeNull();
+  });
+
+  it('draws a number with buttons as one button for each, smallest to largest', () => {
+    show({ ...EUCHRE, inputs: EUCHRE.inputs.map((i) => (i.id === 'tricks' ? { ...i, buttons: true } : i)) });
+    const group = screen.getByRole('group', { name: 'Tricks they took' });
+    expect(
+      within(group)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['0', '1', '2', '3', '4', '5']);
+    press('Team 1');
+    fireEvent.click(within(group).getByRole('button', { name: '5' }));
+    press('Add hand 1');
+    expect(totals()[0]).toContain('2');
+  });
+
+  it('says one bag as one', () => {
+    show(SPADES);
+    press('Start');
+    const seat = (n: number, bid: string, took: string) => {
+      type(`Player ${n} bid`, bid);
+      type(`Player ${n} tricks`, took);
+    };
+    seat(1, '3', '4');
+    seat(3, '2', '2');
+    seat(2, '4', '3');
+    seat(4, '3', '4');
+    press('Add hand 1');
+    expect(totals()[0]).toContain('1 bag');
+    expect(totals()[0]).not.toContain('1 bags');
+  });
+});
+
+describe('what a card’s inputs look like', () => {
+  const seatless = (over: Partial<typeof EUCHRE>) => ({ ...EUCHRE, ...over });
+  const [makers, tricks, alone] = EUCHRE.inputs;
+
+  it('warns about a hand-wide number that does not add to its total, and only once it is all in', () => {
+    show(seatless({ inputs: [makers!, { ...tricks!, total: 5 }, alone!] }));
+    type('Tricks they took', '3');
+    expect(screen.queryByRole('status')).toBeNull();
+    press('Team 1');
+    expect(screen.getByRole('status')).toHaveTextContent('The tricks they took add up to 3. A hand has 5.');
+    type('Tricks they took', '5');
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('draws buttons from the smallest the card allows, and each side in its colour', () => {
+    show(seatless({ inputs: [makers!, { ...tricks!, min: 2, buttons: true }, alone!] }));
+    expect(
+      within(screen.getByRole('group', { name: 'Tricks they took' }))
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['2', '3', '4', '5']);
+    const sides = within(screen.getByRole('group', { name: 'Who chose trump?' })).getAllByRole('button');
+    sides.forEach((b, i) => expect(b.firstElementChild).toHaveClass(TEAM_TEXT[i]!));
+  });
+
+  it('says one of a counter by dropping its last s alone', () => {
+    const { unmount } = show(seatless({ counters: [{ id: 'c', label: 'Stars', at: 9, points: 1 }] }));
+    expect(totals()[0]).toContain('0 stars');
+    unmount();
+    show({
+      ...SPADES,
+      counters: SPADES.counters.map((c) => ({ ...c, label: 'Sandbags' })),
+    });
+    press('Start');
+    const seat = (n: number, bid: string, took: string) => {
+      type(`Player ${n} bid`, bid);
+      type(`Player ${n} tricks`, took);
+    };
+    seat(1, '3', '4');
+    seat(3, '2', '2');
+    seat(2, '4', '3');
+    seat(4, '3', '4');
+    press('Add hand 1');
+    expect(screen.getAllByText('1 sandbag')).toHaveLength(1);
+  });
+
+  it('lines the bid and tricks up in columns, with a tick still drawn under the table', () => {
+    show({
+      ...SPADES,
+      inputs: [...SPADES.inputs, { id: 'blind', kind: 'tick', label: 'Blind', per: 'seat', min: 0, max: 1 }],
+    });
+    press('Start');
+    expect(screen.getByText('Bid').parentElement).toHaveStyle({ gridTemplateColumns: 'minmax(0,1fr) repeat(2,80px)' });
+    expect(screen.getAllByRole('checkbox', { name: /: blind$/ })).toHaveLength(4);
+    expect(screen.getAllByRole('spinbutton')).toHaveLength(8);
   });
 });

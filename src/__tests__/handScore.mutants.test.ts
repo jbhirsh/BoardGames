@@ -407,10 +407,11 @@ describe('readHandsSave', () => {
     const r = { hand: { w: -3, z: 0 }, seats: [{}, {}] };
     expect(readHandsSave({ ...good, rounds: [r] }, 2)?.rounds).toEqual([r]);
   });
-  it('reads a card with no seats: no names and a round with no seats', () => {
+  it('reads a card with no seats: a name for each side and a round with no seats', () => {
     const r = { hand: { w: 1 }, seats: [] };
-    expect(readHandsSave({ names: [], rounds: [r], started: true }, 0)).toEqual({
-      names: [],
+    expect(readHandsSave({ names: [], rounds: [r], started: true }, 0)).toBeNull();
+    expect(readHandsSave({ names: ['A', 'B'], rounds: [r], started: true }, 0)).toEqual({
+      names: ['A', 'B'],
       rounds: [r],
       started: true,
     });

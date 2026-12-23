@@ -194,6 +194,7 @@ describe('a categories card', () => {
 describe('a hands card', () => {
   it('opens the hands pad, with the sides as the card names them and the game kept under its key', () => {
     open([scoring, calc(hands())]);
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
     expect(screen.getByRole('heading', { name: 'Hand 1' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Scoring rules' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Reds' }));
@@ -201,7 +202,7 @@ describe('a hands card', () => {
     const table = within(screen.getByRole('table'));
     expect(table.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Hand', 'Reds', 'Blues']);
     expect(JSON.parse(localStorage.getItem('gameroom:score:card:azul')!)).toEqual({
-      names: [],
+      names: ['Reds', 'Blues'],
       rounds: [{ hand: { won: 0 }, seats: [] }],
       started: true,
     });
@@ -225,7 +226,7 @@ describe('a hands card', () => {
 
   it('draws none of the other pads', () => {
     open([calc(hands())]);
-    expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Partnerships' })).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Players' })).toBeNull();
   });
 });
