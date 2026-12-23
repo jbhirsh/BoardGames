@@ -17,13 +17,13 @@
 // that may need none (One Night Werewolf, Exploding Kittens). Love Letter left this list
 // when it got a token pad of its own.
 //
-// Usage: `npm run eval:tools`. Signs in as eval/write-up/run.ts does: the
-// eval's own ANTHROPIC_API_KEY locally (in the environment or .env.local),
-// workload identity in CI (eval.yml's required job, when this eval's code
-// changes), and reads the rulebooks' text from the preview database with a
+// Usage: `npm run eval:tools`. Claude is the owner's plan first (../plan.ts),
+// so it needs Claude Code on the PATH, signed in; the API, past the plan's
+// limit, is signed in as eval/run-eval.ts does. CI runs it in eval.yml's
+// required job when this eval's code changes. It reads the rulebooks' text from the preview database with a
 // read-only token (TURSO_DATABASE_URL and TURSO_READ_TOKEN,
 // eval/rulesDb.ts) or DEV_DB_PATH. Each run is real Claude calls: about 10
-// requests and 10 judgements, all by Sonnet, about half a dollar to a dollar.
+// requests and 10 judgements, all by Sonnet, about half a dollar to a dollar on the API.
 //
 // The run happens only when this file is executed; importing it, as its test
 // does, runs nothing.
@@ -45,6 +45,7 @@ import { writeUpSource } from '../../api/_lib/writeUp.ts';
 import { openRulesText } from '../rulesDb.ts';
 import { askJudge, JUDGE_MODEL } from '../judge.ts';
 import { errorMessage, exitWith, runEach, signedInClient, writeReport } from '../shared.ts';
+import { formatTally, onThePlan, type Plan } from '../plan.ts';
 import {
   buildJudgePrompt,
   formatScorecard,
@@ -127,12 +128,14 @@ async function suggestAndJudge(client: Anthropic, game: SeedGame, reader: RulesT
 export interface ToolsEvalDeps {
   openRulesText?: typeof openRulesText;
   claude?: () => Anthropic;
+  /** Set for a run of the file itself: answer on the owner's plan (../plan.ts). */
+  plan?: Plan;
   writeResults?: (json: string) => void;
 }
 
 /** One eval run; resolves to the exit code. */
 export async function main(argv: string[], deps: ToolsEvalDeps = {}): Promise<number> {
-  const signedIn = await signedInClient('eval:tools', argv, JUDGE_MODEL, deps.claude);
+  const signedIn = await signedInClient('eval:tools', argv, JUDGE_MODEL, deps.claude, deps.plan);
   if (signedIn === 1) return 1;
   const { client, signIn } = signedIn;
   const seed = JSON.parse(readFileSync(SEED_PATH, 'utf8')) as { collection: SeedGame[] };
@@ -160,8 +163,9 @@ export async function main(argv: string[], deps: ToolsEvalDeps = {}): Promise<nu
     summary,
     results,
   };
+  if (deps.plan) console.log(`\n${formatTally(deps.plan.tally)}`);
   writeReport(report, RESULTS_PATH, deps.writeResults);
   return summary.ok ? 0 : 1;
 }
 
-if (import.meta.main) exitWith(() => main(process.argv.slice(2)));
+if (import.meta.main) exitWith(() => main(process.argv.slice(2), { plan: onThePlan() }));

@@ -1,5 +1,5 @@
-// Decides whether a run of the paid answer-quality eval (eval.yml) should grade, so
-// it spends money only when the AI code changed. Prints `run=true|false` for
+// Decides whether a run of the answer-quality eval (eval.yml) should grade, so
+// it spends usage or money only when the AI code changed. Prints `run=true|false` for
 // $GITHUB_OUTPUT and a one-line reason to stderr.
 //
 //   node eval-should-grade.mjs <ai-path>...
@@ -17,7 +17,7 @@
 //     changes the AI code at all;
 //   - a push to a ready PR whose AI changes are the same as at the head of
 //     this workflow's last finished run on the PR is not graded again (each
-//     graded run is paid for, and the same entries can fail from one run to
+//     graded run costs usage or money, and the same entries can fail from one run to
 //     the next). If that run passed, the push is skipped (green). If it
 //     failed, errored or was cancelled, the push is skipped too but prints
 //     `stale=true`, which the workflow turns into a failed check: a push
@@ -59,7 +59,7 @@ export function decide({ event, action, draft, prChanges, last }) {
         grade: false,
         stale: true,
         reason:
-          'push: the AI code is unchanged since the last run, which did not pass. It is not graded again (it costs money): run Rules Assistant Eval by hand to try again',
+          'push: the AI code is unchanged since the last run, which did not pass. It is not graded again (it spends plan usage, or money past the limit): run Rules Assistant Eval by hand to try again',
       };
 }
 
@@ -99,7 +99,7 @@ export function prChangesAt(cwd, sha, baseRef, paths) {
 /**
  * This workflow's last finished run on the PR's branch, other than this one
  * (a manual run of the branch counts: it is how a failed eval is tried
- * again without a paid re-run on every push): `{ sha, passed }`, or null if
+ * again without a re-run on every push): `{ sha, passed }`, or null if
  * there is none. Throws if GitHub can't be
  * read; the caller grades then.
  */

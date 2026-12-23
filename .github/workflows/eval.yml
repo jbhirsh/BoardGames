@@ -18,7 +18,7 @@ on:
   # ready, if the PR touches those paths; and on a later push only if they
   # are not as they were at the head of this workflow's last finished run on
   # the PR. If that run failed, errored or was cancelled and they are as they
-  # were, the push is not graded again (each graded run costs money) but the
+  # were, the push is not graded again (each graded run spends the plan's usage, or money past its limit) but the
   # job fails, saying to run the workflow by hand; it can't turn green
   # without a pass. That run's result is the job's, every eval's.
   # Manual dispatch grades all four, or the ones its `evals` input names;
@@ -27,14 +27,15 @@ on:
   # doesn't grade on its own. A failed gate in any fails the job. Grading
   # every push of any PR touching api/ once hit the Gemini project's monthly
   # spend cap, which then blocked every call, production included; the
-  # evals now sign in to Claude on their own rule and workspace, with a cap
-  # of their own, for that reason (#339).
+  # evals now run on the owner's plan first and, past its limit, sign in to
+  # the API on their own rule and workspace, with a cap of their own, for
+  # that reason (#339).
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
     inputs:
       evals:
-        description: "Which evals to grade: all, or a comma list of rules, write-up, tools, cards. Each graded eval costs money."
+        description: "Which evals to grade: all, or a comma list of rules, write-up, tools, cards. Each runs on the owner's plan first, and costs money only past its limit."
         default: all
 
 concurrency:
@@ -58,9 +59,10 @@ jobs:
     permissions:
       contents: read
       actions: read
-      # The job's OIDC token, traded for a short-lived Claude token
-      # (workload identity federation, below), so no Claude key is stored
-      # here. A fork PR's run never gets one, and skips.
+      # The job's OIDC token, traded for a short-lived Claude API token
+      # (workload identity federation, below) for use past the plan's limit, so
+      # no API key is stored here; the plan's own token is the
+      # CLAUDE_CODE_OAUTH_TOKEN secret. A fork PR's run gets neither, and skips.
       id-token: write
     steps:
       - uses: actions/checkout@v7
@@ -75,7 +77,8 @@ jobs:
       # calls directly), what reads its text (api/_db/rulesText.ts), how the
       # eval asks (eval/ask.ts), the golden set and its judge prompt
       # (eval/golden-set.json, eval/grading.ts) and the judge's own settings
-      # (eval/judge.ts, shared by all three evals) feed the graded answers;
+      # (eval/judge.ts, shared by the three judged evals) and how requests reach
+      # Claude (eval/plan.ts, shared by all four) feed the graded answers;
       # the rest of api/ (auth, votes, mail, rate limits) doesn't, nor does
       # the write-up eval (eval/write-up/). The rules text itself is in the preview database (#384), where a change to it is no
       # change to this PR: run the eval by hand (workflow_dispatch) after
@@ -97,7 +100,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
           node .github/scripts/eval-should-grade.mjs
-          api/_lib/rulesAssistant.ts api/_db/rulesText.ts eval/ask.ts eval/grading.ts eval/golden-set.json eval/judge.ts
+          api/_lib/rulesAssistant.ts api/_db/rulesText.ts eval/ask.ts eval/grading.ts eval/golden-set.json eval/judge.ts eval/plan.ts
           >> "$GITHUB_OUTPUT"
 
       # The write-up drafts: the drafting module (api/_lib/writeUp.ts, its
@@ -121,7 +124,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
           node .github/scripts/eval-should-grade.mjs
-          eval/write-up eval/judge.ts api/_lib/writeUp.ts api/_db/rulesText.ts
+          eval/write-up eval/judge.ts eval/plan.ts api/_lib/writeUp.ts api/_db/rulesText.ts
           test-fixtures/game-room.fixture.json
           >> "$GITHUB_OUTPUT"
 
@@ -148,7 +151,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
           node .github/scripts/eval-should-grade.mjs
-          eval/tools eval/judge.ts api/_lib/toolIdeas.ts api/_lib/writeUp.ts api/_db/rulesText.ts
+          eval/tools eval/judge.ts eval/plan.ts api/_lib/toolIdeas.ts api/_lib/writeUp.ts api/_db/rulesText.ts
           test-fixtures/game-room.fixture.json
           >> "$GITHUB_OUTPUT"
 
@@ -182,9 +185,10 @@ jobs:
           api/_lib/writeUp.ts eval/plan.ts
           >> "$GITHUB_OUTPUT"
 
-      # The answers, the drafts and the judges are Claude's, signed in by the
-      # job's identity token on the evals' own rule and workspace, never the
-      # chat's key (#339). The rulebooks' text is read from the preview
+      # The answers, the drafts and the judges are Claude's, on the owner's plan
+      # first (eval/plan.ts); past its limit, on the API, signed in by the job's
+      # identity token on the evals' own rule and workspace, never the chat's key
+      # (#339). The rulebooks' text is read from the preview
       # database with a read-only token: TURSO_DATABASE_URL is the preview
       # database's address and TURSO_READ_TOKEN a token made with
       # `turso db tokens create <preview-db> --read-only`.
@@ -215,6 +219,14 @@ jobs:
       - run: npm ci
         if: steps.gate.outputs.available == 'true'
 
+      # The evals run on the owner's Claude plan through Claude Code
+      # (eval/plan.ts), and spend API credits only once the plan is at its
+      # usage limit. Claude Code is installed for them alone, at one version,
+      # and leaves the lockfile as it is.
+      - name: Install Claude Code
+        if: steps.gate.outputs.available == 'true'
+        run: npm install --no-save --no-package-lock @anthropic-ai/claude-code@2.1.357
+
       # Each eval's identity token is fetched just before it runs, and written
       # where only this job reads it: the SDK trades it once for a Claude
       # token that lasts an hour, longer than a run, and the Console refuses
@@ -240,6 +252,7 @@ jobs:
           ANTHROPIC_SERVICE_ACCOUNT_ID: svac_01WU7sUmtPabMX6FRkeAhyaS
           ANTHROPIC_WORKSPACE_ID: wrkspc_01EE5J3kTeDnWXbGmR9TaixU
           ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/anthropic-identity.jwt
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_READ_TOKEN: ${{ secrets.TURSO_READ_TOKEN }}
         run: npm run eval
@@ -266,6 +279,7 @@ jobs:
           ANTHROPIC_SERVICE_ACCOUNT_ID: svac_01WU7sUmtPabMX6FRkeAhyaS
           ANTHROPIC_WORKSPACE_ID: wrkspc_01EE5J3kTeDnWXbGmR9TaixU
           ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/anthropic-identity.jwt
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_READ_TOKEN: ${{ secrets.TURSO_READ_TOKEN }}
         run: npm run eval:write-up
@@ -289,20 +303,13 @@ jobs:
           ANTHROPIC_SERVICE_ACCOUNT_ID: svac_01WU7sUmtPabMX6FRkeAhyaS
           ANTHROPIC_WORKSPACE_ID: wrkspc_01EE5J3kTeDnWXbGmR9TaixU
           ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/anthropic-identity.jwt
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_READ_TOKEN: ${{ secrets.TURSO_READ_TOKEN }}
         run: npm run eval:tools
 
       # Likewise after the tools eval; its gate (every game comes out right)
-      # fails the job too. This one runs on the owner's Claude plan, through
-      # Claude Code (eval/plan.ts), with the subscription token Claude
-      # Review signs in with, and spends API credits only once the plan is at its
-      # usage limit, signed in as the others are. Claude Code is installed for
-      # this step alone, at one version, and leaves the lockfile as it is.
-      - name: Install Claude Code for the cards eval
-        if: ${{ !cancelled() && steps.gate.outputs.available == 'true' && steps.cards.outputs.run == 'true' }}
-        run: npm install --no-save --no-package-lock @anthropic-ai/claude-code@2.1.357
-
+      # fails the job too.
       - name: Fetch an identity token for the cards eval, should it need the API
         if: ${{ !cancelled() && steps.gate.outputs.available == 'true' && steps.cards.outputs.run == 'true' }}
         run: |
@@ -325,7 +332,7 @@ jobs:
         run: npm run eval:cards
 
       # A push that leaves an eval's AI code as it was at that eval's last
-      # run, which failed, isn't graded again (each graded run costs money)
+      # run, which failed, isn't graded again (each graded run spends the plan's usage, or money past its limit)
       # and must not turn the check green either: fail it, saying what to do.
       # The next grade comes from changing the AI code, or a manual run of
       # this workflow (Actions, Rules Assistant Eval, Run workflow). It runs last,
@@ -333,5 +340,5 @@ jobs:
       - name: Keep the check red after an eval that failed and was not re-run
         if: always() && (steps.relevant.outputs.stale == 'true' || steps.writeup.outputs.stale == 'true' || steps.tools.outputs.stale == 'true' || steps.cards.outputs.stale == 'true')
         run: |
-          echo "::error::An eval failed on this PR's earlier run, and this push left its AI code as it was, so it was not graded again (a graded run costs money). Run 'Rules Assistant Eval' by hand from the Actions tab to try again."
+          echo "::error::An eval failed on this PR's earlier run, and this push left its AI code as it was, so it was not graded again (a graded run spends the plan's usage, or money past its limit). Run 'Rules Assistant Eval' by hand from the Actions tab to try again."
           exit 1

@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { formatTally, newTally, type Plan } from '../../eval/plan';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type Anthropic from '@anthropic-ai/sdk';
 import seed from '../../test-fixtures/game-room.fixture.json';
@@ -164,8 +165,9 @@ describe('main', () => {
   let judged: Mock<(params: unknown) => Promise<unknown>>;
   let retrieve: Mock<(model: string) => Promise<unknown>>;
   let written: string[];
-  const run = (argv: string[] = []) =>
+  const run = (argv: string[] = [], plan?: Plan) =>
     main(argv, {
+      plan,
       openRulesText: async () => ({ reader, close }),
       claude: () =>
         ({
@@ -262,6 +264,13 @@ describe('main', () => {
       `the judge's answer isn't a verdict: "PASS"`,
       'the judge stopped early (max_tokens)',
     ]);
+  });
+
+  it('says what it spent when run on the plan', async () => {
+    const plan = { run: async () => JSON.stringify({ structured_output: {} }), tally: newTally() };
+    await run([], plan);
+    expect(console.log).toHaveBeenCalledWith(`\n${formatTally(plan.tally)}`);
+    expect(drafts).not.toHaveBeenCalled();
   });
 
   it('refuses arguments, a missing sign-in, and a sign-in Claude turns down, before any draft', async () => {

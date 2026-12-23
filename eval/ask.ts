@@ -1,8 +1,8 @@
 // The complete ask-a-question pipeline, for the eval: the grounding text, read
 // from the database as the chat reads it, and the prompt production sends
 // (api/_lib/rulesAssistant.ts), on the run's one
-// client (run-eval.ts builds it, signed in by the eval's own key or by
-// workload identity, with the SDK's retries off), with the reply collected
+// client (run-eval.ts builds it: plan.ts's, on the owner's plan first, the
+// API's sign-in used only past its limit, with the SDK's retries off), with the reply collected
 // into one string. A failure on Anthropic's side gets one immediate retry, as
 // in the chat. A refusal throws, so the eval counts it as an error, not a
 // wrong answer.

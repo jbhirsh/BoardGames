@@ -1,13 +1,16 @@
-// An eval's Claude, on the owner's plan (the cards eval's so far): a stand-in for the SDK client that answers each request
+// Every graded eval's Claude, on the owner's plan: a stand-in for the SDK client that answers each request
 // through Claude Code's `claude -p`, which signs in with the subscription (CLAUDE_CODE_OAUTH_TOKEN in
-// CI, or a machine's own login), so a run spends the plan's usage and no API credits. requestCards and
-// requestBacks build their requests as they do for the site; only the way they are sent differs.
+// CI, or a machine's own login), so a run spends the plan's usage and no API credits. The site's
+// code builds its requests as it does for the site; only the way they are sent differs.
 // Once the plan is at its usage limit, and only then, the rest of the run goes to the API, on paid
 // credits: any other failure is the run's. Each request's tokens and cost are added to a Tally,
 // which a run prints (formatTally).
 //
 // What that leaves out: Claude Code holds the answer to the tools' JSON schema its own way, so a run
-// doesn't show that the API accepts the strict tools, nor apply max_tokens or tool_choice.
+// doesn't show that the API accepts the strict tools, nor apply max_tokens, tool_choice, betas or
+// refusal fallbacks. A request with no format and no tools (the rules chat's) is answered in text, all
+// at once rather than streamed, and earlier turns lose their roles (the golden set has none). Times
+// are Claude Code's, not the site's, so a request's own time budget binds only the API.
 
 import { spawn } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -68,11 +71,12 @@ export const runClaude: RunClaude = (args, prompt, options) =>
     child.stdin.end(prompt);
   });
 
-/** The environment claude gets: this one, less every API key, so it can only sign in with the plan. */
+/** What claude has no use for: every API key (so it can only sign in with the plan) and the job's other secrets. */
+const WITHHELD = /^(ANTHROPIC_|TURSO_|ACTIONS_ID_TOKEN_|EVAL_ANTHROPIC_KEY$)/;
+
+/** The environment claude gets: this one, less what WITHHELD names. */
 export function planEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  return Object.fromEntries(
-    Object.entries(env).filter(([name]) => !name.startsWith('ANTHROPIC_') && name !== 'EVAL_ANTHROPIC_KEY'),
-  );
+  return Object.fromEntries(Object.entries(env).filter(([name]) => !WITHHELD.test(name)));
 }
 
 type Params = Anthropic.MessageCreateParamsNonStreaming;
@@ -140,9 +144,10 @@ function askedTools(params: Params): Anthropic.Tool[] {
 }
 
 /** The schema claude must answer to: the request's own format, else an object holding each asked tool's input. */
-function schemaOf(params: Params, tools: readonly Anthropic.Tool[]): object {
+function schemaOf(params: Params, tools: readonly Anthropic.Tool[]): object | null {
   const format = params.output_config?.format;
   if (format) return format.schema;
+  if (tools.length === 0) return null;
   if (tools.length === 1 && tools[0]) return tools[0].input_schema;
   return {
     type: 'object',
@@ -152,17 +157,25 @@ function schemaOf(params: Params, tools: readonly Anthropic.Tool[]): object {
   };
 }
 
-/** Claude's structured answer as the message the API would have sent. */
-function messageOf(params: Params, tools: readonly Anthropic.Tool[], answer: unknown): Anthropic.Message {
-  const content = params.output_config?.format
-    ? [{ type: 'text', text: JSON.stringify(answer) }]
-    : tools.map((tool) => ({
+/** Claude's answer (its structured output, or its text) as the message the API would have sent. */
+function messageOf(
+  params: Params,
+  tools: readonly Anthropic.Tool[],
+  answer: unknown,
+  { usage, stop_reason: stopped }: { usage?: Usage; stop_reason?: unknown },
+): Anthropic.Message {
+  const content = tools.length
+    ? tools.map((tool) => ({
         type: 'tool_use',
         id: tool.name,
         name: tool.name,
         input: tools.length === 1 ? answer : (answer as Record<string, unknown>)[tool.name],
-      }));
-  return { content, stop_reason: params.output_config?.format ? 'end_turn' : 'tool_use' } as Anthropic.Message;
+      }))
+    : [{ type: 'text', text: params.output_config?.format ? JSON.stringify(answer) : answer }];
+  // A refusal or a cut answer stays one, so the run sees it as it would from the API.
+  const stop_reason =
+    stopped === 'refusal' || stopped === 'max_tokens' ? stopped : tools.length ? 'tool_use' : 'end_turn';
+  return { content, usage, stop_reason } as Anthropic.Message;
 }
 
 /** The tokens and dollars claude printed, added to the plan's, a failed request's too. */
@@ -175,41 +188,75 @@ function countPrinted(tally: Tally, model: string, printed: string): void {
   }
 }
 
-async function answer(params: Params, timeout: number, run: RunClaude, tally: Tally): Promise<Anthropic.Message> {
-  const tools = params.output_config?.format ? [] : askedTools(params);
-  const dir = await mkdtemp(join(tmpdir(), 'cards-eval-'));
+async function answer(params: Params, run: RunClaude, tally: Tally): Promise<Anthropic.Message> {
+  const tools = params.output_config?.format || !params.tools ? [] : askedTools(params);
+  const dir = await mkdtemp(join(tmpdir(), 'eval-'));
   try {
     const system = join(dir, 'system.txt');
     await writeFile(system, typeof params.system === 'string' ? params.system : '');
     // No tools, settings, skills or servers of this checkout's: the request's words are all it reads.
+    const schema = schemaOf(params, tools);
     const args = [
       '-p',
       ...['--model', params.model, '--effort', params.output_config?.effort ?? 'medium'],
-      ...['--system-prompt-file', system, '--json-schema', JSON.stringify(schemaOf(params, tools))],
+      ...['--system-prompt-file', system],
+      ...(schema ? ['--json-schema', JSON.stringify(schema)] : []),
       ...['--tools', '', '--strict-mcp-config', '--disable-slash-commands', '--setting-sources', 'project'],
       ...['--output-format', 'json'],
     ];
     const prompt = params.messages.map((m) => textOf(m.content)).join('\n\n');
     let printed: string;
     try {
-      printed = await run(args, prompt, { cwd: dir, env: planEnv(process.env), timeout });
+      printed = await run(args, prompt, { cwd: dir, env: planEnv(process.env), timeout: HANG });
     } catch (err) {
       if (err instanceof ClaudeFailed) countPrinted(tally, params.model, err.printed);
       throw err;
     }
     countPrinted(tally, params.model, printed);
-    const { structured_output: structured } = JSON.parse(printed) as { structured_output?: unknown };
-    if (structured === undefined)
-      throw new ClaudeFailed(`claude gave no structured answer: ${printed.slice(0, 500)}`, printed);
-    return messageOf(params, tools, structured);
+    const reply = JSON.parse(printed) as {
+      structured_output?: unknown;
+      result?: unknown;
+      is_error?: unknown;
+      stop_reason?: unknown;
+      usage?: Usage;
+    };
+    const given = schema ? reply.structured_output : reply.result;
+    if (reply.is_error === true || given === undefined) {
+      const why = `claude gave no ${schema ? 'structured ' : ''}answer: ${printed.slice(0, 500)}`;
+      throw new ClaudeFailed(why, printed);
+    }
+    return messageOf(params, tools, given, reply);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
 }
 
+/** A request's options, which only the API's client reads. */
+type Options = { timeout?: number };
+
+/** Ends a claude that hangs: the SDK's own default, well past any answer. */
+const HANG = 600_000;
+
+/** A whole message as the events of its stream, as far as the rules chat reads them (streamRulesAnswer). */
+function eventsOf(message: Anthropic.Message): object[] {
+  const usage = message.usage ?? {};
+  return [
+    { type: 'message_start', message: { usage } },
+    ...message.content.flatMap((block) =>
+      block.type === 'text' ? [{ type: 'content_block_delta', delta: { type: 'text_delta', text: block.text } }] : [],
+    ),
+    {
+      type: 'message_delta',
+      delta: { stop_reason: message.stop_reason, stop_details: message.stop_details },
+      usage,
+    },
+  ];
+}
+
 /**
- * The part of the SDK client that requestCards and requestBacks use, answered on the plan. `paid`
- * signs in to the API, or gives null; it is asked once, the first time the plan is at its limit.
+ * The parts of the SDK client that the evals use (messages.create and .stream, and the judge's
+ * beta.messages.create), answered on the plan. `paid` signs in to the API, or gives null; it is
+ * asked once, the first time the plan is at its limit.
  */
 export function planClient(
   run: RunClaude = runClaude,
@@ -217,10 +264,13 @@ export function planClient(
   tally: Tally = newTally(),
 ): Anthropic {
   let api: Promise<Anthropic | null> | undefined;
-  const create = async (params: Params, options: { timeout: number }): Promise<Anthropic.Message> => {
+  const send = async (
+    params: Params,
+    onApi: (client: Anthropic) => PromiseLike<Anthropic.Message>,
+  ): Promise<Anthropic.Message> => {
     if (!api) {
       try {
-        return await answer(params, options.timeout, run, tally);
+        return await answer(params, run, tally);
       } catch (err) {
         if (!paid || !atPlanLimit(err)) throw err;
         if (!api) console.log('The plan is at its usage limit: the rest goes to the API, on paid credits');
@@ -229,9 +279,33 @@ export function planClient(
     }
     const client = await api;
     if (!client) throw new Error('the plan is at its usage limit, and there is no API sign-in to go on with');
-    const message = await client.messages.create(params, options);
+    const message = await onApi(client);
     count(tally.api, message.usage, params.model);
     return message;
   };
-  return { messages: { create } } as unknown as Anthropic;
+
+  const create = (params: Params, options?: Options) =>
+    send(params, (client) => client.messages.create(params, options));
+  const stream = (params: Params, options?: Options) => {
+    const sent = send(params, (client) => client.messages.stream(params, options).finalMessage());
+    // Read by whoever takes the answer; until then it must not count as unhandled.
+    sent.catch(() => {});
+    return {
+      withResponse: () => sent,
+      abort: () => {},
+      async *[Symbol.asyncIterator]() {
+        yield* eventsOf(await sent);
+      },
+    };
+  };
+  // The judge's: what the API alone does (betas, refusal fallbacks) is left off the plan.
+  const beta = (params: Params, options?: Options) =>
+    send(params, (client) => client.beta.messages.create(params, options) as PromiseLike<Anthropic.Message>);
+
+  return { messages: { create, stream }, beta: { messages: { create: beta } } } as unknown as Anthropic;
 }
+
+/** How a run goes to the plan: how claude is run, and where its requests are counted. */
+export type Plan = { run: RunClaude; tally: Tally };
+
+export const onThePlan = (run: RunClaude = runClaude): Plan => ({ run, tally: newTally() });
