@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { TEAM_GAMES, type TeamGameRules } from '../data/scoreCalculators';
+import { TEAM_GAMES } from './helpers/padRules';
+import { type TeamGameRules } from '../data/scoreCalculators';
 import { bandFor, emptyTurn, freshSave, readTeamSave, teamStanding, turnPoints } from '../utils/teamPad';
 
 const taboo = TEAM_GAMES.taboo;
@@ -112,7 +113,7 @@ describe("Poetry's ratings (p. 2)", () => {
 describe('a saved game', () => {
   it('reads back what a fresh game writes', () => {
     const save = freshSave(taboo);
-    expect(readTeamSave('taboo', JSON.parse(JSON.stringify(save)))).toEqual(save);
+    expect(readTeamSave(taboo, JSON.parse(JSON.stringify(save)))).toEqual(save);
   });
 
   it.each([
@@ -135,12 +136,12 @@ describe('a saved game', () => {
     ['a log that is not a list', { ...freshSave(taboo), log: 'x' }],
     ['a draft of the wrong size', { ...freshSave(taboo), draft: [0] }],
   ])('refuses %s', (_, v) => {
-    expect(readTeamSave('taboo', v)).toBeNull();
+    expect(readTeamSave(taboo, v)).toBeNull();
   });
 
   it('keeps the largest count and the most turns the pad allows', () => {
     const save = { ...freshSave(taboo), turns: 9, draft: [99, 0], log: [[99, 99]] };
-    expect(readTeamSave('taboo', save)).toEqual(save);
+    expect(readTeamSave(taboo, save)).toEqual(save);
   });
 
   it('ends a game for the team that is ahead, whichever it is', () => {
@@ -154,7 +155,7 @@ describe('a saved game', () => {
 
   it("reads Poetry's two-player turns, three kinds like the teams'", () => {
     const save = { ...freshSave(poetry), two: true, draft: emptyTurn(poetry, true) };
-    expect(readTeamSave('poetry-for-neanderthals', save)).toEqual(save);
+    expect(readTeamSave(poetry, save)).toEqual(save);
   });
 });
 
@@ -198,12 +199,12 @@ describe('with rules of its own', () => {
 
 describe('a saved game with names that are not a pair of strings in an array', () => {
   it('refuses a list of names that is not exactly two', () => {
-    expect(readTeamSave('taboo', { ...freshSave(taboo), names: ['a', 'b', 'c'] })).toBeNull();
-    expect(readTeamSave('taboo', { ...freshSave(taboo), names: ['a'] })).toBeNull();
+    expect(readTeamSave(taboo, { ...freshSave(taboo), names: ['a', 'b', 'c'] })).toBeNull();
+    expect(readTeamSave(taboo, { ...freshSave(taboo), names: ['a'] })).toBeNull();
   });
 
   it('refuses names that are a two-letter string', () => {
     const fresh = { ...freshSave(taboo), names: 'ab' };
-    expect(readTeamSave('taboo', fresh)).toBeNull();
+    expect(readTeamSave(taboo, fresh)).toBeNull();
   });
 });

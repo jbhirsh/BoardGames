@@ -2,7 +2,7 @@ import { padNextClass } from './formClasses';
 import { choiceChipClass, tapTargetClass } from './sharedClasses';
 
 /**
- * What the score pads share (PlayerScorePad, RoundScorePad, ScoreInput and
+ * What the score pads share (PlayerScorePad, ScoreboardPad, ScoreInput and
  * the pads they hold): panels, rows of boxes, the table's own choices
  * (a map, a Kingdom), groups, choice buttons and the Results sheet.
  * Written for a phone first: every control is 44px or takes taps out to

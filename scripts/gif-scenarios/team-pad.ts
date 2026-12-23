@@ -19,7 +19,7 @@ export default {
   play: async (page, gif) => {
     await clickInShot(page, gif, page.getByRole('button', { name: 'Start', exact: true }));
     await clickInShot(page, gif, page.getByRole('button', { name: 'Start the timer' }));
-    for (let i = 0; i < 3; i++) await clickInShot(page, gif, page.getByRole('button', { name: 'More Cards guessed' }));
+    for (let i = 0; i < 3; i++) await clickInShot(page, gif, page.getByRole('button', { name: 'More Guessed' }));
     await clickInShot(page, gif, page.getByRole('button', { name: 'More Squeaked or skipped' }));
     await clickInShot(page, gif, page.getByRole('button', { name: /^End turn/ }));
     await page.getByRole('heading', { name: 'Team 2', exact: true }).waitFor();

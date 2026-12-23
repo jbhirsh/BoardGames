@@ -1,51 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { euchreHand, scoreRounds, spadesHand } from '../utils/cardGameScores';
-import { readHandsSave, scoreHand, scoreHands, type HandEntry } from '../utils/handScore';
+import { readHandsSave, scoreHand } from '../utils/handScore';
 import { EUCHRE, SPADES } from './helpers/handCards';
 
-describe('scoreHand against the code the cards replace', () => {
-  it('scores a Euchre hand as euchreHand does', () => {
-    fc.assert(
-      fc.property(
-        fc.integer({ min: 0, max: 1 }),
-        fc.integer({ min: 0, max: 5 }),
-        fc.boolean(),
-        (makers, tricks, alone) => {
-          const { points } = scoreHand(EUCHRE, { hand: { makers, tricks, alone: alone ? 1 : 0 }, seats: [] }, {});
-          const code = euchreHand(tricks, alone);
-          const want: [number, number] = [0, 0];
-          want[makers] = code.makers;
-          want[1 - makers] = code.defenders;
-          expect(points).toEqual(want);
-        },
-      ),
-    );
-  });
-
-  it('scores a run of Spades hands as scoreRounds does, bags and penalties included', () => {
-    const hand = fc.record({
-      bids: fc.array(fc.integer({ min: 0, max: 13 }), { minLength: 4, maxLength: 4 }),
-      tricks: fc.array(fc.integer({ min: 0, max: 13 }), { minLength: 4, maxLength: 4 }),
-    });
-    fc.assert(
-      fc.property(fc.array(hand, { minLength: 1, maxLength: 8 }), (hands) => {
-        const entries: HandEntry[] = hands.map((h) => ({
-          hand: {},
-          seats: h.bids.map((bid, i) => ({ bid, tricks: h.tricks[i]! })),
-        }));
-        const got = scoreHands(SPADES, entries);
-        const want = scoreRounds(
-          hands.map((h) => ({ game: 'spades' as const, bids: h.bids, tricks: h.tricks })),
-          2,
-        );
-        expect(got.rows).toEqual(want.points);
-        expect(got.totals).toEqual(want.totals);
-      }),
-    );
-  });
-
+describe('scoreHand with the card games’ cards', () => {
   it('a made Spades contract scores 10 a trick bid and 1 a bag', () => {
     const { points, carry } = scoreHand(
       SPADES,
@@ -60,7 +19,7 @@ describe('scoreHand against the code the cards replace', () => {
       },
       {},
     );
-    expect(points).toEqual([spadesHand([3, 2], [4, 2]).points, spadesHand([2, 3], [2, 3]).points]);
+    expect(points).toEqual([51, 50]);
     expect(carry.bags).toEqual([1, 0]);
   });
 

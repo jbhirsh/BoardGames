@@ -537,7 +537,7 @@ describe("the unseen copy of a row's pill, which keeps the words clear of it", (
   });
 });
 
-describe('a part the game also has in code (#575)', () => {
+describe('the cards of a game with a pad in code (#575)', () => {
   it('reads like any other draft, and can be approved', () => {
     const sheet = review([owner('setup', 'draft', SETUP)], [], 'azul');
     open(sheet, 'Setup');
@@ -552,31 +552,14 @@ describe('a part the game also has in code (#575)', () => {
     expect(within(part(sheet, 'Setup')).getByRole('button', { name: 'Generate Setup' })).toBeVisible();
   });
 
-  it('says one approved half of a pad waits for the other', () => {
-    const sheet = review([owner('scoring', 'approved', SCORING)], [], 'love-letter');
-    expect(within(part(sheet, 'Scoring Rules')).getByText('Approved · waiting for calculator')).toBeVisible();
-    cleanup();
-    const other = review([owner('calculator', 'approved', BOARD)], [], 'love-letter');
-    expect(within(part(other, 'Score Calculator')).getByText('Approved · waiting for rules')).toBeVisible();
-  });
-
-  it('says a pad that stays in code has neither half on it', () => {
+  it('says a pad in code has neither scoring card on it', () => {
     const sheet = review(
       [owner('scoring', 'approved', SCORING), owner('calculator', 'approved', SHEET)],
       [],
       'dominion',
     );
-    expect(within(part(sheet, 'Scoring Rules')).getByText('Approved · not on the pad yet')).toBeVisible();
-    expect(within(part(sheet, 'Score Calculator')).getByText('Approved · not on the pad yet')).toBeVisible();
-  });
-
-  it('says a pad keeps its own rules once both are approved and the calculator can’t replace it', () => {
-    const sheet = review(
-      [owner('scoring', 'approved', SCORING), owner('calculator', 'approved', NONE)],
-      [],
-      'love-letter',
-    );
-    expect(within(part(sheet, 'Scoring Rules')).getByText('Approved · not on the pad yet')).toBeVisible();
+    expect(within(part(sheet, 'Scoring Rules')).getByText('Approved · not on the pad')).toBeVisible();
+    expect(within(part(sheet, 'Score Calculator')).getByText('Approved · not on the pad')).toBeVisible();
   });
 
   it('keeps a Dominion setup card without its Kingdom step from being approved', () => {
@@ -587,37 +570,20 @@ describe('a part the game also has in code (#575)', () => {
     expect(within(sheet).getByRole('button', { name: 'Approve all' })).toBeDisabled();
   });
 
-  it('counts only approved halves, and only the two of the pad', () => {
-    const sheet = review(
-      [owner('scoring', 'approved', SCORING), owner('calculator', 'draft', BOARD), owner('howto', 'approved', HOWTO)],
-      [],
-      'love-letter',
-    );
-    expect(within(part(sheet, 'Scoring Rules')).getByText('Approved · waiting for calculator')).toBeVisible();
-    expect(within(part(sheet, 'Score Calculator')).getByText('Draft: Scoreboard')).toBeVisible();
-    expect(within(part(sheet, 'How to play')).getByText('Approved: 4 lines')).toBeVisible();
-  });
-
-  it('says both halves plainly once the pad has switched', () => {
-    const sheet = review(
-      [owner('scoring', 'approved', SCORING), owner('calculator', 'approved', BOARD)],
-      [],
-      'love-letter',
-    );
-    expect(within(sheet).queryByText(/waiting for|not on the pad/)).toBeNull();
-  });
-
-  it('knows the pad of a game inside', () => {
-    const sheet = review([owner('scoring', 'approved', SCORING)], [], 'card-deck', { part: 'hearts' });
-    expect(within(part(sheet, 'Scoring Rules')).getByText('Approved · waiting for calculator')).toBeVisible();
+  it('says nothing of a pad for a game with none in code', () => {
+    const sheet = review([owner('scoring', 'approved', SCORING)], [], 'love-letter');
+    expect(within(sheet).queryByText(/not on the pad/)).toBeNull();
+    cleanup();
+    const inside = review([owner('scoring', 'approved', SCORING)], [], 'card-deck', { part: 'hearts' });
+    expect(within(inside).queryByText(/not on the pad/)).toBeNull();
   });
 
   it('says nothing of the pad for a draft, or for a card the page cannot read', () => {
-    const sheet = review([owner('scoring', 'draft', SCORING)], [], 'love-letter');
-    expect(within(sheet).queryByText(/waiting for/)).toBeNull();
+    const sheet = review([owner('scoring', 'draft', SCORING)], [], 'dominion');
+    expect(within(sheet).queryByText(/not on the pad/)).toBeNull();
     cleanup();
-    const unread = review([owner('scoring', 'approved', '{"nope":1}')], [], 'love-letter');
-    expect(within(unread).queryByText(/waiting for/)).toBeNull();
+    const unread = review([owner('scoring', 'approved', '{"nope":1}')], [], 'dominion');
+    expect(within(unread).queryByText(/not on the pad/)).toBeNull();
   });
 
   it('keeps the Kingdom note to a Dominion draft that lacks the step', () => {
@@ -633,29 +599,22 @@ describe('a part the game also has in code (#575)', () => {
     expect(within(unread).queryByText(/Choose Kingdom/)).toBeNull();
   });
 
-  it('says the old version comes back when any discarded card replaced one', () => {
-    const sheet = review([owner('setup', 'approved', SETUP), owner('scoring', 'approved', SCORING)], [], 'love-letter');
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Discard all' }));
-    expect(screen.getByText(/go back to the old version of Setup, Scoring Rules/i)).toBeVisible();
-  });
-
-  it('asks before a discard with words that say the old version comes back', () => {
-    const sheet = review([owner('scoring', 'approved', SCORING)], [], 'love-letter');
-    open(sheet, 'Scoring Rules');
-    fireEvent.click(within(part(sheet, 'Scoring Rules')).getByRole('button', { name: 'Discard rules' }));
-    expect(screen.getByText(/go back to the old version of Scoring Rules/i)).toBeVisible();
-  });
-
-  it('says a discarded setup card has to be generated again, as none is in code', () => {
+  it('asks before discarding a card visitors see', () => {
     const sheet = review([owner('setup', 'approved', SETUP)], [], 'azul');
     open(sheet, 'Setup');
     fireEvent.click(within(part(sheet, 'Setup')).getByRole('button', { name: 'Discard setup' }));
     expect(screen.getByText(/has to be generated again/i)).toBeVisible();
   });
 
+  it('asks before discarding the rules of a pad in code too, which its rules page shows', () => {
+    const sheet = review([owner('scoring', 'approved', SCORING)], [], 'dominion');
+    open(sheet, 'Scoring Rules');
+    fireEvent.click(within(part(sheet, 'Scoring Rules')).getByRole('button', { name: 'Discard rules' }));
+    expect(screen.getByText(/Visitors stop seeing Scoring Rules/i)).toBeVisible();
+  });
+
   it.each([
-    ['love-letter', 'Saved. The pad switches when both are approved.'],
-    ['dominion', 'Saved. The pad keeps its own rules for now.'],
+    ['dominion', 'Saved. The pad keeps its own rules.'],
     ['azul-test', 'Saved. Visitors now see Scoring Rules.'],
   ])('says after approving the rules of %s what visitors now see', async (gameId, said) => {
     const draft = owner('scoring', 'draft', SCORING);

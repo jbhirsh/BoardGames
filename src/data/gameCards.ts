@@ -4,8 +4,8 @@
  * Generate (api/_lib/cardDraft.ts, whose shapes these are) drafts them from the
  * rulebook, the owner approves each part on its own, and the games answer
  * carries the approved ones (GamesProvider), so they work offline. Setup cards
- * are only these; score pads are also written in code (scoreCalculators.ts),
- * and an approved card replaces the code pad (#575).
+ * are only these, and so are score pads but the few written in code
+ * (scoreCalculators.ts).
  *
  * Three parts, one row each (`kind`); `body` is one of:
  *

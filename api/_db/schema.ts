@@ -288,8 +288,7 @@ export const CARD_STATUSES = ['draft', 'approved'] as const;
  * rulebook (#517): one row for each kind, so the owner approves each part on
  * its own. `body` is the card as JSON (its lines with their pages and quotes,
  * or the calculator's type and categories); only an `approved` row reaches
- * the games answer, where it replaces one written in code for the same game
- * (#575). Removing a game deletes its cards (api/_resolvers/removal.ts).
+ * the games answer (#575). Removing a game deletes its cards (api/_resolvers/removal.ts).
  */
 export const gameCards = sqliteTable(
   'game_cards',

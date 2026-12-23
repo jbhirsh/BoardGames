@@ -1,7 +1,6 @@
 import { useParams } from 'react-router';
 import { useGames } from '../context/useGames';
-import { TEAM_GAMES } from '../data/scoreCalculators';
-import { timerPreset } from '../data/timers';
+import { timerPreset, type TimerPreset } from '../data/timers';
 import { useFillHeight } from '../hooks/useFillHeight';
 import { useSavedState } from '../hooks/useSavedState';
 import { findGame } from '../utils/subPages';
@@ -32,18 +31,18 @@ export default function TimerPage() {
       />
     );
   }
-  return <GameTimer slug={slug} seconds={preset.seconds} />;
+  return <GameTimer slug={slug} preset={preset} />;
 }
 
 // Its own component so a slug with no timer saves nothing to localStorage.
-function GameTimer({ slug, seconds }: { slug: string; seconds: number }) {
+function GameTimer({ slug, preset }: { slug: string; preset: TimerPreset }) {
   const games = useGames();
   const [teams, setTeams] = useSavedState(`timer:${slug}:teams`, 2, readCount);
   const [team, setTeam] = useSavedState(`timer:${slug}:team`, 1, readCount);
   const { ref, height } = useFillHeight();
   const game = findGame(games, slug);
   // A team game always has two teams, which its rulebook names: no Teams setting.
-  const teamGame = slug in TEAM_GAMES ? TEAM_GAMES[slug as keyof typeof TEAM_GAMES] : undefined;
+  const teamGame = preset.teams;
   const count = teamGame ? 2 : clampTeams(teams);
   const current = clampTeam(team, count);
   return (
@@ -55,11 +54,11 @@ function GameTimer({ slug, seconds }: { slug: string; seconds: number }) {
     >
       <div ref={ref} className="flex flex-col gap-4" style={{ minHeight: height }}>
         <TableTimer
-          seconds={seconds}
+          seconds={preset.seconds}
           storageKey={`timer:${slug}`}
           team={current}
           teams={count}
-          teamNames={teamGame?.teamNames}
+          teamNames={preset.teamNames}
           onTeams={
             teamGame
               ? undefined

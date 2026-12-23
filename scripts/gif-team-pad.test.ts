@@ -45,9 +45,9 @@ describe('the team pad scenario', () => {
     expect(clicked).toEqual([
       'button Start',
       'button Start the timer',
-      'button More Cards guessed',
-      'button More Cards guessed',
-      'button More Cards guessed',
+      'button More Guessed',
+      'button More Guessed',
+      'button More Guessed',
       'button More Squeaked or skipped',
       'button /^End turn/',
     ]);

@@ -1725,5 +1725,203 @@
         ]
       }
     ]
+  },
+  "taboo|calculator": {
+    "type": "teams",
+    "target": null,
+    "turnSeconds": null,
+    "unit": "points",
+    "turns": 3,
+    "turnsLabel": "Turns each",
+    "kinds": [
+      {
+        "id": "k1",
+        "label": "Guessed",
+        "note": "Card your team guessed correctly",
+        "points": 1,
+        "to": "self",
+        "sources": [
+          {
+            "book": 1,
+            "page": 2,
+            "quote": "Score 1 point for each card your team guessed correctly."
+          }
+        ]
+      },
+      {
+        "id": "k2",
+        "label": "Squeaked or skipped",
+        "note": "Point goes to the other team",
+        "points": 1,
+        "to": "other",
+        "sources": [
+          {
+            "book": 1,
+            "page": 2,
+            "quote": "Give 1 point to the other team for each card squeaked or skipped."
+          }
+        ]
+      }
+    ],
+    "names": null,
+    "bands": null,
+    "twoPlayer": null,
+    "sources": [
+      {
+        "book": 1,
+        "page": 2,
+        "quote": "Score 1 point for each card your team guessed correctly."
+      },
+      {
+        "book": 1,
+        "page": 2,
+        "quote": "Give 1 point to the other team for each card squeaked or skipped."
+      },
+      {
+        "book": 1,
+        "page": 2,
+        "quote": "Once all players have taken equal turns as the describer, the team with the most points wins!"
+      }
+    ]
+  },
+  "taboo|scoring": {
+    "rules": [
+      {
+        "id": "r1",
+        "text": "Each card your team guesses correctly scores your team 1 point, tallied after time runs out.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 2,
+            "quote": "Keep flipping cards and describing words until time runs out! 4 Tally up the points: Score 1 point for each card your team guessed correctly."
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "text": "Each card squeaked or skipped gives 1 point to the other team.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 2,
+            "quote": "Give 1 point to the other team for each card squeaked or skipped."
+          }
+        ]
+      },
+      {
+        "id": "r3",
+        "text": "All players have taken equal turns as the describer, and the team with the most points wins.",
+        "counts": null,
+        "outcome": "win",
+        "sources": [
+          {
+            "book": 1,
+            "page": 2,
+            "quote": "Once all players have taken equal turns as the describer, the team with the most points wins!"
+          }
+        ]
+      },
+      {
+        "id": "r4",
+        "text": "If there is a tie, each team takes one more turn.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 2,
+            "quote": "If there’s a tie, each team takes one more turn."
+          }
+        ]
+      }
+    ]
+  },
+  "analyze-me|calculator": {
+    "type": "categories",
+    "categories": ["Play", "Work", "Social", "Private"],
+    "minPlayers": 3,
+    "maxPlayers": 8,
+    "sources": [
+      {
+        "book": 1,
+        "page": 4,
+        "quote": "Winning the game: If you are the first player to win one Question Card from each category, you are crowned “Best Shrink Apprentice” by the Shrink Academy."
+      },
+      {
+        "book": 1,
+        "page": 3,
+        "quote": "Play Life Work Life • Social Life Private Life"
+      },
+      {
+        "book": 1,
+        "page": 4,
+        "quote": "3 to 5 PlayeRs: The Shrink Apprentice must guess all answers correctly to win the Question Card."
+      },
+      {
+        "book": 1,
+        "page": 4,
+        "quote": "7 to 8 PlayeRs: The Shrink Apprentice must guess at least 4 answers correctly to win the Question Card."
+      }
+    ]
+  },
+  "analyze-me|scoring": {
+    "rules": [
+      {
+        "id": "r1",
+        "text": "The Shrink Apprentice must guess all the Patients' answers correctly to win the Question Card.",
+        "counts": [3, 4, 5],
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "3 to 5 PlayeRs: The Shrink Apprentice must guess all answers correctly to win the Question Card."
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "text": "The Shrink Apprentice must guess at least **3** answers correctly to win the Question Card.",
+        "counts": [6],
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "6 PlayeRs: The Shrink Apprentice must guess at least 3 answers correctly to win the Question Card."
+          }
+        ]
+      },
+      {
+        "id": "r3",
+        "text": "The Shrink Apprentice must guess at least **4** answers correctly to win the Question Card.",
+        "counts": [7, 8],
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "7 to 8 PlayeRs: The Shrink Apprentice must guess at least 4 answers correctly to win the Question Card."
+          }
+        ]
+      },
+      {
+        "id": "r4",
+        "text": "A player is the first to win one Question Card from each category and is crowned Best Shrink Apprentice.",
+        "counts": null,
+        "outcome": "win",
+        "sources": [
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "Winning the game: If you are the first player to win one Question Card from each category, you are crowned “Best Shrink Apprentice” by the Shrink Academy."
+          }
+        ]
+      }
+    ]
   }
 }

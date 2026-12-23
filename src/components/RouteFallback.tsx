@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react';
 import { useParams } from 'react-router';
 import { useGames } from '../context/useGames';
-import { scorePadLink } from '../data/scoreCalculators';
 import { WORD_CHECKER_GAME } from '../data/wordChecker';
 import { rulebooks } from '../utils/rulebooks';
-import { findGame } from '../utils/subPages';
+import { findGame, scoreLink } from '../utils/subPages';
 import PageHeader from './PageHeader';
 import { AiRulesIcon, CalculatorIcon, YouTubeIcon } from './Icons';
 import { headerActionsClass, headerButtonClass } from './sharedClasses';
@@ -55,11 +54,12 @@ const buttonClass = `${headerButtonClass} cursor-default border-transparent bg-b
  */
 export function RulesFallback() {
   const { slug, part } = useParams<{ slug: string; part?: string }>();
-  const game = findGame(useGames(), slug);
+  const games = useGames();
+  const game = findGame(games, slug);
   const book = game && rulebooks(game).find((b) => b.part === part);
   if (!game || !book) return <RouteFallback />;
-  const count =
-    [game.yt, scorePadLink(game.slug, book.part), game.slug === WORD_CHECKER_GAME].filter(Boolean).length + 1;
+  const scorePath = scoreLink(games.cards, game.slug, book.part);
+  const count = [game.yt, scorePath, game.slug === WORD_CHECKER_GAME].filter(Boolean).length + 1;
   return (
     <RouteFallback title={game.name} desc={book.short}>
       <div className={headerActionsClass(count)}>
@@ -68,7 +68,7 @@ export function RulesFallback() {
             <YouTubeIcon /> Tutorial
           </span>
         )}
-        {scorePadLink(game.slug, book.part) && (
+        {scorePath && (
           <span className={buttonClass}>
             <CalculatorIcon /> Score
           </span>

@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import TeamPad from '../components/TeamPad';
-import { TEAM_GAMES, type TeamGameId } from '../data/scoreCalculators';
+import { TEAM_GAMES, type TeamGameId } from './helpers/padRules';
 import { emptyTurn, freshSave, type TeamSave } from '../utils/teamPad';
 
 vi.mock('../client/tableSound', () => ({ playEnd: vi.fn(), playFanfare: vi.fn(), unlockSound: vi.fn(() => true) }));
@@ -14,7 +14,7 @@ function renderPad(game: TeamGameId, over: Partial<TeamSave>) {
   localStorage.setItem(`gameroom:score:${game}`, JSON.stringify(save));
   return render(
     <MemoryRouter>
-      <TeamPad game={game} />
+      <TeamPad game={game} rules={TEAM_GAMES[game]} />
     </MemoryRouter>,
   );
 }

@@ -5,7 +5,7 @@ import TeamPad from '../components/TeamPad';
 import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { startPad } from './helpers/startPad';
-import { TEAM_GAMES, type TeamGameId } from '../data/scoreCalculators';
+import { TEAM_GAMES, type TeamGameId } from './helpers/padRules';
 import { TEAM_TEXT } from '../components/timerClasses';
 import { MAX_COUNT, emptyTurn, freshSave, type TeamSave } from '../utils/teamPad';
 
@@ -30,7 +30,7 @@ const SCORE = (game: TeamGameId) => `gameroom:score:${game}`;
 function renderPad(game: TeamGameId = 'taboo') {
   return render(
     <MemoryRouter>
-      <TeamPad game={game} />
+      <TeamPad game={game} rules={TEAM_GAMES[game]} />
     </MemoryRouter>,
   );
 }
@@ -714,24 +714,5 @@ describe('the score page picks only its own pad', () => {
     page('taboo');
     expect(screen.queryByRole('group', { name: 'Science (Green)' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
-  });
-});
-
-describe('named on the score page when the collection has no such game', () => {
-  it.each([
-    ['taboo', 'Taboo'],
-    ['poetry-for-neanderthals', 'Poetry for Neanderthals'],
-    ['caroling-charades', 'Caroling Charades'],
-  ])('calls /score/%s %s', (slug, name) => {
-    render(
-      <CollectionFixture collection={[]}>
-        <MemoryRouter initialEntries={[`/score/${slug}`]}>
-          <Routes>
-            <Route path="/score/:slug/:part?" element={<ScoreCalculatorPage />} />
-          </Routes>
-        </MemoryRouter>
-      </CollectionFixture>,
-    );
-    expect(document.title).toBe(`${name} score · The Game Room`);
   });
 });

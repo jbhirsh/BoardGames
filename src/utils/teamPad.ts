@@ -1,7 +1,8 @@
-// The team pad's scoring (components/TeamPad.tsx), pure. TEAM_GAMES in
-// data/scoreCalculators.ts says what a turn is worth and where each kind of
-// point goes; a game is its log of turns, each a count for every kind.
-import { TEAM_GAMES, type Band, type TeamGameId, type TeamGameRules } from '../data/scoreCalculators';
+// The team pad's scoring (components/TeamPad.tsx), pure. The game's rules
+// (TeamGameRules, from its stored card) say what a turn is worth and where
+// each kind of point goes; a game is its log of turns, each a count for every
+// kind.
+import type { Band, TeamGameRules } from '../data/scoreCalculators';
 
 /** Most turns each a table can set, and the most of one kind in a turn. */
 export const MAX_TURNS = 9;
@@ -109,8 +110,7 @@ export const freshSave = (rules: TeamGameRules): TeamSave => ({
 const isCount = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= MAX_COUNT;
 
 /** What a saved game must be to be read back: the shape the pad writes, or null. */
-export function readTeamSave(game: TeamGameId | TeamGameRules, v: unknown): TeamSave | null {
-  const rules = typeof game === 'string' ? TEAM_GAMES[game] : game;
+export function readTeamSave(rules: TeamGameRules, v: unknown): TeamSave | null {
   if (typeof v !== 'object' || v === null) return null;
   const { names, two, turns, log, draft } = v as Record<string, unknown>;
   const pair: unknown = names;

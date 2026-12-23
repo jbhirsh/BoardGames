@@ -1,5 +1,5 @@
-// Euchre's and Spades' scoring as `hands` calculator cards (data/gameCards.ts), written to say what
-// utils/cardGameScores.ts does, which the parity tests hold them to. Not rulebook-cited (no sources): the pads' own rules are the rulebook's, said in the Scoring Rules card.
+// Euchre's and Spades' scoring as `hands` calculator cards (data/gameCards.ts), as the pads written
+// in code scored them (#575). Not rulebook-cited (no sources): the pads' own rules are the rulebook's, said in the Scoring Rules card.
 import type { CalculatorJson, HandCondition, HandRuleJson } from '../../data/gameCards';
 
 export type HandsCard = Extract<CalculatorJson, { type: 'hands' }>;

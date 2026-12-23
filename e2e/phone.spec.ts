@@ -332,8 +332,8 @@ test("a score pad's and the rules page's small controls take taps 44px each way"
   await takesTaps44([
     page.getByRole('button', { name: /^Pause/ }),
     page.getByRole('button', { name: 'Reset the timer' }),
-    page.getByRole('button', { name: 'More Cards guessed' }),
-    page.getByRole('button', { name: 'Fewer Cards guessed' }),
+    page.getByRole('button', { name: 'More Guessed' }),
+    page.getByRole('button', { name: 'Fewer Guessed' }),
     page.getByRole('button', { name: /^End turn/ }),
   ]);
   await page.goto('/rules/azul');

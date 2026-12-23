@@ -35,8 +35,8 @@ changing the module.
   `src/client/operations/*.graphql`.
 - The collection lives in the database (`games`, `sub_games`, `rulebooks`) and reaches the page
   only through the games query (`Query.games`'s `collection`, with `bgg_info`'s difficulty,
-  awards and summaries, and the wishlist), read by `GamesProvider`; the score pads and the word
-  checker stay code, by slug (`src/data/`).
+  awards and summaries, and the wishlist), read by `GamesProvider`; the word checker and the
+  few score pads no card can draw stay code, by slug (`src/data/`).
 
 ## Traps that cross files
 

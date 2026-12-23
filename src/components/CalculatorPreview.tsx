@@ -29,7 +29,7 @@ export default function CalculatorPreview({ card, name }: { card: PlayableCalcul
         {card.type === 'sheet' && <SheetPad slug="preview" rules={card} seats={SEATS} ruleLines={() => []} />}
         {card.type === 'hands' && <HandsPad slug="preview" rules={card} ruleLines={() => []} />}
         {card.type === 'categories' && <CategoryPad game="preview" rules={{ ...card, name, rules: () => [] }} />}
-        {card.type === 'teams' && <TeamPad game="preview" stored={teamRulesOf(card, name, () => [])} preview />}
+        {card.type === 'teams' && <TeamPad game="preview" rules={teamRulesOf(card, name, () => [])} preview />}
       </div>
     </StorageContext.Provider>
   );

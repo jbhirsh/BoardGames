@@ -19,7 +19,7 @@ function Heart({ filled }: { filled: boolean }) {
 
 /**
  * A row a player: their name (the crown beside whoever has won) and a heart a
- * token, as Love Letter's favor tokens are kept (TokenPad, and ScoreboardPad
+ * token, as Love Letter's favor tokens are kept (ScoreboardPad
  * for a card whose `tokens` look is hearts). A tap on a heart fills it and
  * every heart before it; the last filled heart, tapped again, comes off.
  */

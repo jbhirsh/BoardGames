@@ -4,7 +4,7 @@
 // the shrunk counterexample.
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { TEAM_GAMES, type TeamGameId } from '../data/scoreCalculators';
+import { TEAM_GAMES, type TeamGameId } from './helpers/padRules';
 import { MAX_COUNT, MAX_TURNS, bandFor, kindsFor, readTeamSave, teamStanding, turnPoints } from '../utils/teamPad';
 
 const ids = Object.keys(TEAM_GAMES) as TeamGameId[];
@@ -75,9 +75,9 @@ describe('the team pad', () => {
       fc.property(played, fc.string({ maxLength: 12 }), ({ id, rules, two, turns, log }, name) => {
         const draft = log[0] ?? kindsFor(rules, two).map(() => 0);
         const save = { names: [name, name] as [string, string], two, turns, log, draft };
-        expect(readTeamSave(id, JSON.parse(JSON.stringify(save)))).toEqual(save);
+        expect(readTeamSave(TEAM_GAMES[id], JSON.parse(JSON.stringify(save)))).toEqual(save);
       }),
     );
-    fc.assert(fc.property(game, fc.anything(), (id, junk) => void readTeamSave(id, junk)));
+    fc.assert(fc.property(game, fc.anything(), (id, junk) => void readTeamSave(TEAM_GAMES[id], junk)));
   });
 });

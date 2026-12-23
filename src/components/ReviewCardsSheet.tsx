@@ -10,8 +10,7 @@ import {
   type ScoringJson,
   type SetupCardJson,
 } from '../data/gameCards';
-import { codeHasPart } from '../data/codeCards';
-import { lacksKingdom, padSwitches, staysInCode } from '../data/padSwitch';
+import { lacksKingdom } from '../data/kingdomLine';
 import { scorePadFor } from '../data/scoreCalculators';
 import { useConfirm } from './ConfirmSheet';
 import { addRow, cardOf, isChanged, outcomeNote, rowsOf, type EditKind, type Row } from '../utils/cardEdit';
@@ -373,26 +372,14 @@ export default function ReviewCardsSheet({
   const [fresh, setFresh] = useState<string | null>(null);
   const byKind = new Map(cards.map((c) => [c.kind, c]));
   // A part the page can't read (card null) is only ever discarded: approving it would show visitors nothing.
-  // Nor is a Dominion setup card that would drop its Choose Kingdom cards button (data/padSwitch.ts).
+  // Nor is a Dominion setup card that would drop its Choose Kingdom cards button (data/kingdomLine.ts).
   const blocked = (c: OwnerCard) =>
     c.kind === 'setup' && c.card !== null && lacksKingdom(gameId, partSlug, c.card as SetupCardJson);
   const drafts = cards.filter((c) => c.status === 'draft' && c.card !== null && !blocked(c));
-  // The pad written in code for this game or part, which an approved card reaches only as data/padSwitch.ts says.
+  // The pad written in code for this game or part, whose screen its approved cards don't change.
   const codePad = scorePadFor(gameId, partSlug || undefined);
-  /** Whether visitors see the approved `kind` card among `list`. */
-  const reaches = (kind: CardKind, list: readonly OwnerCard[]) => {
-    if (!codePad || (kind !== 'scoring' && kind !== 'calculator')) return true;
-    if (staysInCode(codePad)) return false;
-    const approved = Object.fromEntries(list.filter((c) => c.status === 'approved').map((c) => [c.kind, c.card]));
-    return padSwitches(approved);
-  };
-  /** Whether the code pad stays whatever else is approved: it always does, or both halves are in and can't replace it. */
-  const keepsItsPad = (list: readonly OwnerCard[]) =>
-    staysInCode(codePad!) ||
-    ['scoring', 'calculator'].every((k) => list.some((c) => c.kind === k && c.status === 'approved'));
-  /** Why an approved part of a code pad isn't on it yet. */
-  const notOnPad = (kind: CardKind) =>
-    keepsItsPad(cards) ? 'not on the pad yet' : `waiting for ${kind === 'scoring' ? 'calculator' : 'rules'}`;
+  /** Whether the pad shows an approved `kind` card (the rules page shows Scoring Rules either way). */
+  const reaches = (kind: CardKind) => !codePad || (kind !== 'scoring' && kind !== 'calculator');
   const setupCard = byKind.get('setup')?.card as SetupCardJson | null | undefined;
   const setupCounts = setupCard?.counts ?? [];
   const seats = setupCard ? seatsOf(setupCard) : undefined;
@@ -488,13 +475,10 @@ export default function ReviewCardsSheet({
     setBusy(false);
     // After a refusal only the error shows (the parts saved before it are in `onChange`'s cards).
     const named = (list: readonly CardKind[]) => list.map((k) => PART_NAMES[k]).join(', ');
-    const seen = kinds.filter((k) => reaches(k, now));
+    const seen = kinds.filter(reaches);
     let said = `Discarded ${named(kinds)}.`;
     if (approve && seen.length > 0) said = `Saved. Visitors now see ${named(seen)}.`;
-    else if (approve)
-      said = keepsItsPad(now)
-        ? 'Saved. The pad keeps its own rules for now.'
-        : 'Saved. The pad switches when both are approved.';
+    else if (approve) said = 'Saved. The pad keeps its own rules.';
     setStatus(done < kinds.length ? null : said);
     // A part just approved or discarded folds shut: it is done.
     if (done > 0) setOpen(null);
@@ -508,9 +492,7 @@ export default function ReviewCardsSheet({
     const names = shown.map((k) => PART_NAMES[k]).join(', ');
     ask({
       title: kinds.length > 1 ? 'Discard all the cards?' : `Discard ${PART_NAMES[kinds[0]!]}?`,
-      body: shown.some((k) => codeHasPart(gameId, k, partSlug))
-        ? `Visitors go back to the old version of ${names} where there is one, as soon as it is gone.`
-        : `Visitors stop seeing ${names} as soon as it is gone, and it has to be generated again.`,
+      body: `Visitors stop seeing ${names} as soon as it is gone, and it has to be generated again.`,
       yes: 'Discard',
       danger: true,
       run: () => void settle(kinds, false),
@@ -621,8 +603,8 @@ export default function ReviewCardsSheet({
             const left = unsourced.filter((u) => u.kind === kind);
             const panel = `${id}-${kind}`;
             const status: PartStatus =
-              part?.status === 'approved' && part.card !== null && !reaches(kind, cards)
-                ? { tone: 'warn', mark: 'dot', text: `Approved · ${notOnPad(kind)}` }
+              part?.status === 'approved' && part.card !== null && !reaches(kind)
+                ? { tone: 'warn', mark: 'dot', text: 'Approved · not on the pad' }
                 : partStatus(kind, part, left.length);
             const unfolded = open === kind && part !== undefined;
             const custom = part ? customOf([part]) : null;

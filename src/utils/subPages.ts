@@ -1,6 +1,6 @@
 import { isNote, isPlayable, type GameCards } from '../data/gameCards';
 import type { CollectionAnswer, Game } from '../data/types';
-import { scorePadFor } from '../data/scoreCalculators';
+import { scorePadFor, scorePadLink } from '../data/scoreCalculators';
 import { timerPreset } from '../data/timers';
 import { rulebooks } from './rulebooks';
 
@@ -33,10 +33,11 @@ export function opensRulesPage(slug: string | undefined, games: CollectionAnswer
 /**
  * /score/:slug/:part?: a game with a pad, or a game inside it with one of
  * its own. A pad written in code (data/scoreCalculators.ts, by slug) opens
- * with no games query answer at all. Given the answer (`games`), a game with
- * no pad in code opens too when the owner approved a playable Score
- * Calculator for it (data/gameCards.ts), and, until the collection is in,
- * any slug may be one, so the page opens and waits for it, as /rules does.
+ * with no games query answer at all. Given the answer (`games`), a game opens
+ * too when the owner approved a playable Score Calculator for it or a note of
+ * why it has none (data/gameCards.ts), a game inside one when it has a
+ * playable calculator of its own, and, until the collection is in, any
+ * address may be one, so the page opens and waits for it, as /rules does.
  */
 export function opensScorePad(
   slug: string | undefined,
@@ -44,10 +45,28 @@ export function opensScorePad(
   games?: Pick<CollectionAnswer, 'collectionStatus'> & { cards?: ReadonlyMap<string, GameCards> },
 ): boolean {
   if (scorePadFor(slug, part) !== undefined) return true;
-  if (!games || part !== undefined || slug === undefined) return false;
+  if (!games || slug === undefined) return false;
   if (games.collectionStatus !== 'loaded') return true;
+  if (part !== undefined) return isPlayable(games.cards?.get(`${slug}.${part}`)?.calculator);
   const calculator = games.cards?.get(slug)?.calculator;
   return isPlayable(calculator) || isNote(calculator);
+}
+
+/**
+ * Where a rules tab's Score link goes: its game's pad in code, else the
+ * calculator of the game the tab is for when it has one of its own (a deck's
+ * Hearts), else the game's approved card; null when there is neither.
+ */
+export function scoreLink(
+  cards: ReadonlyMap<string, GameCards> | undefined,
+  slug: string,
+  part?: string,
+): string | null {
+  const inCode = scorePadLink(slug, part);
+  if (inCode) return inCode;
+  // No part keys as `<slug>.undefined`, which no card has.
+  if (isPlayable(cards?.get(`${slug}.${part}`)?.calculator)) return `/score/${slug}/${part}`;
+  return isPlayable(cards?.get(slug)?.calculator) ? `/score/${slug}` : null;
 }
 
 /**
