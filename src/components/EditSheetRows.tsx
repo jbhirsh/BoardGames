@@ -417,7 +417,7 @@ const trophyIcon = (
 
 /**
  * The Awards row of the edit sheet: how many honours the game has, and Generate,
- * which has Claude (with web search, a few cents a tap) look for ones
+ * which has Claude (with web search, about 35 cents a tap) look for ones
  * BoardGameGeek lacks, on the owner's tap only. The row opens AwardsSheet, which
  * lists every honour: the owner's own (removable, and Add award) and
  * BoardGameGeek's (read-only). What Generate finds waits there, ticked, to add;

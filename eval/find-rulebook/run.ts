@@ -8,7 +8,7 @@
 // (eval/find-rulebook/overlap.ts says where the line is), and reports the hit
 // rate: the same file or the same game, which the owner would approve. No gate on the first run: it is the baseline.
 //
-// Real Claude calls with web search, about six cents a find and about $4
+// Real Claude calls with web search, about 30 cents a find and about $18
 // for the sixty games the site holds, so it is run once before the rulebook
 // jobs merge and then only by hand, with the owner's yes: `npm run
 // eval:find-rulebook` (add `--limit 5` for a few games, or `--games catan,uno` for named ones). Calls the API
