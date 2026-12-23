@@ -7,7 +7,8 @@
 // It needs this change's fold, so main's recording ("before") fails and PR GIFs leaves it out.
 import { movedAnswer } from '../../e2e/games.ts';
 import { SCORING_QUOTES, owned } from '../../e2e/cards.ts';
-import { IDLE_SHEET, asOwner, clickInShot } from '../gif-shots.ts';
+import { IDLE_SHEET, asOwner } from '../gif-shots.ts';
+import { editButtonReady, openEditSheet } from '../gif-steps.ts';
 import type { Scenario } from '../gif-types.ts';
 
 const GAME = 'Lost Cities';
@@ -24,14 +25,9 @@ export default {
       GameCards: () => ({ gameCards: [owned('scoring', SCORING_QUOTES, 'draft')] }),
     });
   },
-  ready: async (page) => {
-    await page.getByRole('button', { name: `Edit ${GAME}` }).waitFor();
-  },
+  ready: editButtonReady(GAME),
   play: async (page, gif) => {
-    await page.waitForTimeout(1200);
-    await clickInShot(page, gif, page.getByRole('button', { name: `Edit ${GAME}` }));
-    const sheet = page.getByRole('dialog', { name: `Edit ${GAME}` });
-    await sheet.waitFor();
+    const sheet = await openEditSheet(page, gif, GAME, 1200);
     await page.waitForTimeout(1200);
     await gif.click(page, sheet.getByRole('button', { name: 'Review', exact: true }));
     const review = page.getByRole('dialog', { name: `Review cards for ${GAME}` });

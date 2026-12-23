@@ -17,9 +17,14 @@ export async function waitForEditButton(page: Page, game: string) {
   await page.getByRole('button', { name: `Edit ${game}` }).waitFor();
 }
 
-/** Opens a game's edit sheet from its pencil, and returns the sheet. */
-export async function openEditSheet(page: Page, gif: Gif, game: string): Promise<Locator> {
-  await page.waitForTimeout(800);
+/** A scenario's `ready`: the game's pencil is on the page. */
+export function editButtonReady(game: string) {
+  return (page: Page) => waitForEditButton(page, game);
+}
+
+/** Opens a game's edit sheet from its pencil, `pause` ms after the step before, and returns the sheet. */
+export async function openEditSheet(page: Page, gif: Gif, game: string, pause = 800): Promise<Locator> {
+  await page.waitForTimeout(pause);
   await clickInShot(page, gif, page.getByRole('button', { name: `Edit ${game}` }));
   const sheet = page.getByRole('dialog', { name: `Edit ${game}` });
   await sheet.waitFor();
