@@ -22,7 +22,9 @@
 #
 # The shots are taken, never compared here: --update-snapshots=all writes
 # each one fresh into /visual-shots, which git ignores, so a changed look
-# never fails this job, while a page that breaks still does. The last step,
+# alone never fails this job, while a page that breaks does, as does a layout
+# lint finding on a screen of e2e/visual.spec.ts (a desktop's: early wraps
+# only). The last step,
 # jbhirsh/ci's visual-shots, uploads them, and visual-review.yml compares a
 # PR's with main's shots of the commit it's built on. Main's push runs are
 # that reference, so a push run is never cancelled.
@@ -173,13 +175,22 @@ jobs:
       - name: Install browsers
         uses: jbhirsh/ci/playwright-install@main
 
+      # The layout lint (jbhirsh/ci's visual-review/layout-lint) checks the
+      # screens e2e/visual.spec.ts shoots; e2e/layout-check.ts says which widths.
+      # Its setup also gives the runner the font main's shots are drawn in, so a
+      # mockup runs it too and only the lint is off for it.
+      - name: Set up the layout lint
+        uses: jbhirsh/ci/visual-review/layout-lint/setup@main
+
       # playwright.config.ts builds the app and serves it with vite preview.
       # Take mode: each shot is written fresh, never compared. A mockup runs
       # the visual suite alone.
       - name: Run Playwright tests
-        run: npm run test:e2e -- ${{ matrix.shots }} --update-snapshots=all
         env:
           VISUAL_CRAWL_SLICE: ${{ matrix.slice }}
+          # empty for a mockup: e2e/layout-check.ts then does nothing
+          LAYOUT_LINT: ${{ env.MOCKUP != 'true' && env.LAYOUT_LINT || '' }}
+        run: npm run test:e2e -- ${{ matrix.shots }} --update-snapshots=all
 
       # cancelled() too, so a run that hits the timeout still leaves its traces.
       - name: Upload Playwright report
