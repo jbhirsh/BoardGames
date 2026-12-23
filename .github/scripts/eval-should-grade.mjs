@@ -9,7 +9,7 @@
 // (the PR head), WORKFLOW_FILE (this workflow's file name), GITHUB_RUN_ID,
 // and GITHUB_API_URL / GITHUB_REPOSITORY / GITHUB_TOKEN to read this
 // workflow's earlier runs. The rules, in `decide`:
-//   - manual dispatch grades, all three evals unless its `evals` input names
+//   - manual dispatch grades, all of the evals unless its `evals` input names
 //     some (EVALS, a comma list of this eval's EVAL_NAME), so trying one
 //     eval again doesn't pay for the others;
 //   - a draft never does;

@@ -68,7 +68,7 @@ export { DRAFT_KINDS, type CalculatorBody, type Drafted, type DraftKind, type Dr
  * Claude Sonnet 5.6 (#646): Haiku skipped the rules a review was shown it had left out, and its how-to-play draft
  * ran past any token limit on the longest rulebook once the prompt asked for every rule.
  */
-const CARD_MODEL = 'claude-sonnet-5-6';
+export const CARD_MODEL = 'claude-sonnet-5-6';
 /**
  * How long the whole Generate may spend asking Claude: one deadline shared by every request, retry included, so a
  * slow request can use the time the fast ones left. The 270 s `GAME_CARDS` gives `generateGameCards`
