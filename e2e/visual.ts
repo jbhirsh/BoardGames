@@ -1993,6 +1993,8 @@ async function helperOpen(page: Page, ...parts: Parameters<typeof withCards>) {
   await page.goto(`/rules/${QUEST}`);
   // A setup card that asks for a count opens the helper by itself: open it only when it is shut.
   await openRuleHelper(page);
+  // Off the button that was just clicked, so the shot has no hover tint.
+  await page.mouse.move(0, 0);
   await expect(page.getByRole('button', { name: 'Close Rule Helper' })).toBeVisible();
   // The rulebook under the helper draws its first page after the helper opens, and the page
   // font loads with it: a shot before that differed from main's (the pane blank, the text in

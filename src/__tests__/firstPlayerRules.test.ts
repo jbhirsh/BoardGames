@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   FIRST_PLAYER_RULES,
   FIXED_FIRST_PLAYER,
-  deckLeaderFixed,
   TEAM_GAMES,
   fixedFirstPlayer,
   teamPlay,
@@ -60,12 +59,5 @@ describe('teamPlay', () => {
 describe('FIXED_FIRST_PLAYER keys', () => {
   it('are readable game ids, never a suggestion id (a game is named for its title)', () => {
     for (const slug of Object.keys(FIXED_FIRST_PLAYER)) expect(slug.startsWith('sug-'), slug).toBe(false);
-  });
-});
-
-describe('deckLeaderFixed', () => {
-  it('is true for the card games whose rulebook names who leads, and false for the rest', () => {
-    for (const sub of ['euchre', 'spades', 'hearts']) expect(deckLeaderFixed(sub)).toBe(true);
-    for (const sub of ['crazy-eights', 'rummy', 'golf']) expect(deckLeaderFixed(sub)).toBe(false);
   });
 });

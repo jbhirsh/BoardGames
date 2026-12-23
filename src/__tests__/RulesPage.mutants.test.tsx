@@ -11,6 +11,7 @@ import { SHELF, COMING_SOON } from './helpers/collection';
 import type { Game } from '../data/types';
 import { TIMER_PRESETS } from '../data/timers';
 import { readCards } from '../data/gameCards';
+import { SETUP_CARDS } from '../../test-fixtures/setupCards';
 
 // pdf.js needs a real browser; PdfReader.test.tsx covers the reader itself.
 vi.mock('../components/PdfReader', () => ({
@@ -20,6 +21,7 @@ vi.mock('../components/PdfReader', () => ({
 /** A How to play card for a game, so the Rule Helper is there. */
 const howtoCard = (slug: string) =>
   readCards([
+    ...SETUP_CARDS,
     {
       gameId: slug,
       kind: 'howto',

@@ -15,7 +15,7 @@ export interface GamesData {
    */
   collection: Game[];
   comingSoon: Game[];
-  /** The cards the owner approved, by game (its slug), none when absent: the setup card, Scoring Rules and Score Calculator of a game with none in code (data/gameCards.ts). */
+  /** The cards the owner approved, by game (its slug), none when absent: the setup card, Scoring Rules and Score Calculator (data/gameCards.ts). */
   cards?: ReadonlyMap<string, GameCards>;
   /** Whether `collection` and `comingSoon` hold the collection yet. */
   collectionStatus: CollectionStatus;

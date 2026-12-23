@@ -313,6 +313,11 @@ describe('the setup card on the rules page', () => {
     expect(boxes().find((b) => /3 more cards/.test(b.textContent ?? ''))).toHaveAttribute('aria-checked', 'false');
   });
 
+  it('opens by itself on the extension’s own page, asking for the count', () => {
+    renderRules('/rules/catan/5-6-player-extension');
+    expect(screen.getByRole('button', { name: 'Close Rule Helper' })).toBeInTheDocument();
+  });
+
   it('opens a line’s rulebook at its page with the rulebook’s words to mark, as a citation does', () => {
     const router = renderRules('/rules/catan?p=5');
     fireEvent.click(setupButton());

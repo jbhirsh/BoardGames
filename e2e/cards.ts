@@ -1,4 +1,5 @@
 import { GAMES_ANSWER } from './games';
+import { SETUP_CARDS } from '../test-fixtures/setupCards';
 
 /**
  * A game's cards as the API stores them (#517, game_cards): the JSON each part
@@ -381,16 +382,20 @@ const DEFAULT_CARDS: Array<[string, unknown, unknown]> = [
 export const GAMES_WITH_CARDS = {
   games: {
     ...GAMES_ANSWER.games,
-    cards: DEFAULT_CARDS.flatMap(([gameId, calculator, scoring]) =>
-      (
-        [
-          ['setup', SETUP],
-          ['howto', HOWTO],
-          ['scoring', scoring],
-          ['calculator', calculator],
-        ] as const
-      ).map(([kind, body]) => ({ gameId, kind, body: JSON.stringify(body) })),
-    ),
+    cards: [
+      // Every other game's setup card (test-fixtures/setup-cards.json).
+      ...SETUP_CARDS.filter((c) => !DEFAULT_CARDS.some(([id]) => id === c.gameId)),
+      ...DEFAULT_CARDS.flatMap(([gameId, calculator, scoring]) =>
+        (
+          [
+            ['setup', SETUP],
+            ['howto', HOWTO],
+            ['scoring', scoring],
+            ['calculator', calculator],
+          ] as const
+        ).map(([kind, body]) => ({ gameId, kind, body: JSON.stringify(body) })),
+      ),
+    ],
   },
 };
 

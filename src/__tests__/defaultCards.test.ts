@@ -14,13 +14,14 @@ const known = new Set(
 );
 
 describe('the default answer’s cards', () => {
-  it('gives every game that has cards all four of them, and names only games the answer holds', () => {
+  it('gives every game that has more than a setup card all four, and names only games the answer holds', () => {
     const byGame = new Map<string, string[]>();
     for (const c of cards) byGame.set(c.gameId, [...(byGame.get(c.gameId) ?? []), c.kind]);
-    expect(byGame.size).toBeGreaterThanOrEqual(5);
+    expect([...byGame.values()].filter((own) => own.length === 4).length).toBeGreaterThanOrEqual(5);
     for (const [gameId, own] of byGame) {
-      expect(known.has(gameId), gameId).toBe(true);
-      expect([...own].sort()).toEqual(['calculator', 'howto', 'scoring', 'setup']);
+      expect(known.has(gameId.split('.')[0]!), gameId).toBe(true);
+      if (own.some((kind) => kind !== 'setup'))
+        expect([...own].sort()).toEqual(['calculator', 'howto', 'scoring', 'setup']);
     }
   });
 

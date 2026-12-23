@@ -1,4 +1,4 @@
-/** The shapes of a setup card (see setup.ts, which explains them and re-exports them). */
+/** The shapes of a setup card, as the page draws one (setupCardOf, in gameCards.ts, builds it from a stored card). */
 
 /** A line's words: plain text, a number that changes with the count, and `{ pick }`, whose words ("Pick a player") are a link to the game's picker, where the group chooses who does what the line says. */
 export type SetupText = readonly (string | { n: string } | { pick: string })[];

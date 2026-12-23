@@ -1,4 +1,5 @@
 import seed from '../../../test-fixtures/game-room.fixture.json';
+import { SETUP_CARDS } from '../../../test-fixtures/setupCards';
 import { ANSWERED, COLLECTION, COMING_SOON, SHELF } from './collection';
 import type { WishlistItem } from '../../data/types';
 import {
@@ -104,7 +105,7 @@ export const FEW_GAMES = WEIGHED_GAMES.filter((g) => FEW_SLUGS.includes(g.slug))
 export const gamesAnswer = (
   more: ListedGame[] = [],
   bgg: BggEntry[] = FIXTURE_BGG,
-  cards: { gameId: string; kind: string; body: string }[] = [],
+  cards: { gameId: string; kind: string; body: string }[] = SETUP_CARDS,
 ) => ({
   games: { wishlist: [...LISTED, ...more], bgg, collection: ANSWERED, cards },
 });

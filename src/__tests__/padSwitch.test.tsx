@@ -185,32 +185,31 @@ describe('which setup card shows', () => {
   const lines = (slug: string, approved?: ReturnType<typeof card>) =>
     renderHook(() => useSetupCard(slug, 2, approved)).result.current!;
 
-  it('is the approved one over the one written in code', () => {
+  it('is the approved one, or none', () => {
     expect(lines('azul', card('approved-line')).lines.map((l) => l.id)).toEqual(['approved-line']);
-    expect(lines('azul').lines.map((l) => l.id)).not.toContain('approved-line');
+    expect(renderHook(() => useSetupCard('azul', 2)).result.current).toBeNull();
   });
 
-  it('asks for a count on opening only where the code card did', () => {
+  it('keeps a saved tick while the card is on its way', () => {
+    localStorage.setItem('gameroom:setup:azul', JSON.stringify(['approved-line']));
+    const view = renderHook(({ approved }) => useSetupCard('azul', 2, approved), {
+      initialProps: { approved: undefined as ReturnType<typeof card> | undefined },
+    });
+    view.rerender({ approved: card('approved-line') });
+    expect(view.result.current!.ticked.has('approved-line')).toBe(true);
+  });
+
+  it('asks for a count on opening only where the card asks', () => {
     // A step that differs by count, so there is a count to ask for.
     const asking = {
       ...card('approved-line'),
       counts: [2, 3],
       lines: (n = 2) => [{ id: `l${n}`, text: [`${n}`] }],
-      asks: true,
     };
-    const picking = (slug: string, approved: typeof asking) =>
-      renderHook(() => useSetupCard(slug, 0, approved)).result.current!.picking;
-    // Azul’s code card never opens the Rule Helper; Catan’s does, whatever the approved card says.
-    expect(picking('azul', asking)).toBe(false);
-    expect(picking('catan', { ...asking, asks: false })).toBe(true);
-    // A game with no card in code keeps the approved card’s own.
-    expect(picking('no-code-card', asking)).toBe(true);
-  });
-
-  it('keeps the approved card’s ticks while the code card stands in for it', () => {
-    localStorage.setItem('gameroom:setup:azul', JSON.stringify(['approved-line']));
-    expect(lines('azul').ticked.size).toBe(0);
-    expect(lines('azul', card('approved-line')).ticked.has('approved-line')).toBe(true);
+    const picking = (approved: typeof asking & { asks?: boolean }) =>
+      renderHook(() => useSetupCard('azul', 0, approved)).result.current!.picking;
+    expect(picking(asking)).toBe(false);
+    expect(picking({ ...asking, asks: true })).toBe(true);
   });
 });
 
@@ -258,8 +257,8 @@ describe('the rules the sheet and the API share', () => {
   });
 
   it('knows which parts have an old version in code', () => {
-    expect(codeHasPart('azul', 'setup')).toBe(true);
-    expect(codeHasPart('card-deck', 'setup', 'hearts')).toBe(true);
+    expect(codeHasPart('azul', 'setup')).toBe(false);
+    expect(codeHasPart('card-deck', 'setup', 'hearts')).toBe(false);
     expect(codeHasPart('card-deck', 'scoring', 'hearts')).toBe(true);
     expect(codeHasPart('uno', 'calculator')).toBe(true);
     expect(codeHasPart('uno', 'howto')).toBe(false);

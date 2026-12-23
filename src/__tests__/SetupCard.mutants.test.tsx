@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router';
 import SetupCard from '../components/SetupCard';
 import type { Game } from '../data/types';
 import type { SetupCardState } from '../hooks/useSetupCard';
-import type { SetupLine } from '../data/setup';
+import type { SetupLine } from '../data/setupTypes';
 
 afterEach(cleanup);
 

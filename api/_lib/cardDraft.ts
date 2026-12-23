@@ -12,8 +12,7 @@
 //     first and last sentence number; the code copies the words as the `quote`.
 //   - verifyCards() reads the answer as untrusted input and checks every
 //     quote word for word against the cited page (case, punctuation and line
-//     breaks ignored, as src/__tests__/setup.test.ts checks the hand-written
-//     cards). A source whose quote isn't on its page is dropped
+//     breaks ignored). A source whose quote isn't on its page is dropped
 //     alone; a line, rule or category with none left is dropped and listed as
 //     unsourced, never stored, and a calculator with none left is dropped whole.
 //   - What the rulebook knows (target, who wins, the start, negatives, points

@@ -26,7 +26,7 @@ import PopupPager from './PopupPager';
 import { FactPills, KeywordsLine } from './HeaderFacts';
 import DifficultyMeta from './DifficultyMeta';
 import { difficultyOf } from '../utils/difficulty';
-import { countMatters, setupCardFor } from '../data/setup';
+import { countMatters } from '../data/setupLines';
 import { cardsOf, howtoLinesOf, isNote, isPlayable, ruleLinesOf, setupCardOf, withExtension } from '../data/gameCards';
 import CalculatorNote from './CalculatorNote';
 import { findGame } from '../utils/subPages';
@@ -191,6 +191,10 @@ const STRIP_FADE = 48;
 const stripFadeClass =
   '[&.fade-end]:mask-[linear-gradient(to_right,var(--color-black)_calc(100%-var(--strip-fade)),transparent)] [&.fade-start]:mask-[linear-gradient(to_left,var(--color-black)_calc(100%-var(--strip-fade)),transparent)] [&.fade-start.fade-end]:mask-[linear-gradient(to_right,transparent,var(--color-black)_var(--strip-fade),var(--color-black)_calc(100%-var(--strip-fade)),transparent)]';
 
+/** What a setup line's chip calls an add-on's rulebook: its short name, "5–6" for "5–6 Player Extension". */
+const chipName = (addOn: { name: string; rulesLabel?: string }) =>
+  addOn.rulesLabel ?? addOn.name.replace(' Player Extension', '');
+
 /** The step of Dominion's setup card that names the rulebook's first-game cards, by the card's key. */
 const FIRST_GAME_STEPS: Readonly<Record<string, string | undefined>> = { dominion: 'first-game' };
 
@@ -274,8 +278,6 @@ function RulesPageFor() {
     (deckGame && deckCount !== null && deckCount >= deckGame.min && deckCount <= deckGame.max ? deckCount : null);
   const [dismissed, setDismissed] = useState(false);
   const closePopup = () => setDismissed(true);
-  // The game's setup card, for the saved table's count, else the player filter's (null for a game with none). A version with a card of its own has it on its tab (Cities & Knights).
-  const ownCard = setupCardFor(`${slug}.${part}`) !== undefined;
   const [chatOpen, setChatOpen] = useState(false);
   // The Rule Helper card (#624): open when asked, or at first when the setup card asks for a count (Catan's) before anything else.
   const [helperChoice, setHelperChoice] = useState<boolean | null>(null);
@@ -284,7 +286,7 @@ function RulesPageFor() {
   const [kingdomStep, setKingdomStep] = useState<string | null>(null);
   const cardKey = `${slug}${part === undefined ? '' : `.${part}`}`;
   const [kingdomPicked, setKingdomPicked] = useKingdomPicks();
-  // The cards the owner approved for the game (#517): its setup card, which replaces one written in code.
+  // The cards the owner approved for the game (#517): its setup card, and a score pad that replaces one written in code.
   // A game inside it, or a tab, may have a card of its own (#575), kept under `game.part`; a part with none shows the game's.
   const partCards = games.cards?.get(`${slug}.${part}`);
   const stored = cardsOf(games.cards, slug ?? '', part);
@@ -293,16 +295,18 @@ function RulesPageFor() {
   const moreRules = game?.moreRules?.find((r) => r.slug === part);
   const tabAt =
     addOn?.kind === 'expansion' || addOn?.kind === 'extension'
-      ? { slug: addOn.slug, label: addOn.rulesLabel ?? addOn.name }
+      ? { slug: addOn.slug, label: chipName(addOn) }
       : addOn
         ? undefined
         : moreRules && { slug: moreRules.slug, label: moreRules.label };
   const tab = partCards?.setup ? tabAt : undefined;
   // A part with no card of its own shows the game's, drafted from the game's books.
   const booksOf = (own: unknown) => game && cardBooks(game, own ? part : undefined);
-  // A part's own approved card, else (where the part has no card in code) the game's (#575).
-  const approvedSetup = partCards?.setup ?? (ownCard ? undefined : stored?.setup);
-  const ownSetup = approvedSetup ? setupCardOf(approvedSetup, tab, booksOf(partCards?.setup)) : undefined;
+  // A part's own approved card, else the game's, for the saved table's count, else the player filter's (null for a game with none).
+  const approvedSetup = partCards?.setup ?? stored?.setup;
+  const tabSetup = approvedSetup ? setupCardOf(approvedSetup, tab, booksOf(partCards?.setup)) : undefined;
+  // An extension's page asks for the count first, as the base game's does with it (withExtension).
+  const ownSetup = tabSetup && addOn?.kind === 'extension' ? { ...tabSetup, asks: true } : tabSetup;
   // The game's own tab also seats the counts only its extension does, with the extension's steps (Catan's 5 and 6).
   const extension = part === undefined ? game?.subgames?.find((s) => s.kind === 'extension') : undefined;
   const extensionSetup = extension && games.cards?.get(`${slug}.${extension.slug}`)?.setup;
@@ -312,13 +316,13 @@ function RulesPageFor() {
           ownSetup,
           setupCardOf(
             extensionSetup,
-            { slug: extension.slug, label: extension.rulesLabel ?? extension.name },
+            { slug: extension.slug, label: chipName(extension) },
             cardBooks(game!, extension.slug),
           ),
         )
       : ownSetup;
   const setup = useSetupCard(
-    ownCard || partCards?.setup ? `${slug}.${part}` : (slug ?? ''),
+    partCards?.setup ? `${slug}.${part}` : (slug ?? ''),
     deckGame ? (gameCount ?? 0) : filterPlayers,
     storedSetup,
   );
@@ -567,7 +571,7 @@ function RulesPageFor() {
   // own tutorial, and with its own setup card or none (never the base game's).
   const aloneBook = versioned && book.kind !== undefined && book.kind !== 'extension';
   const tutorial = aloneBook ? game.subgames!.find((s) => s.slug === book.part)!.yt || game.yt : game.yt;
-  const setupHere = aloneBook && !ownCard && !partCards?.setup ? null : setup;
+  const setupHere = aloneBook && !partCards?.setup ? null : setup;
   // The How to play tab of the Rule Helper (#426): the game's own approved card, on its own rulebook's tab. Its count and New players / Experienced choice are the Setup card's where the game has one (picked on either, shown on both), else its own count.
   const howtoJson = book.part === undefined ? stored?.howto : undefined;
   const howtoPlayers =
