@@ -9,10 +9,12 @@ import {
   answerStream,
   streamRefusal,
   CHAT_ANSWER,
+  openRuleHelper,
   openSetup,
   openGameEnd,
 } from './fixtures';
 import { saveTable } from './table';
+import { GAMES_ADJUSTED } from './cards';
 
 const GAME = 'Far-Out Questions';
 const SLUG = 'far-out-questions';
@@ -451,4 +453,15 @@ test("a rules page's title keeps its room beside a full row of buttons", async (
     await expect(title).toBeVisible();
     expect((await title.boundingBox())!.width).toBeGreaterThan(200);
   }
+});
+
+test('a rulebook that differs from our box says so, and lists what we use instead', async ({ page }) => {
+  await stubOperation(page, 'Games', () => GAMES_ADJUSTED);
+  await page.goto('/rules/catan');
+  await openRuleHelper(page);
+  await page.getByRole('button', { name: 'Adjusted for our box' }).click();
+  const list = page.getByRole('dialog', { name: 'Our older box' });
+  await expect(list.getByRole('row', { name: 'Player aid Building costs card' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(list).toBeHidden();
 });

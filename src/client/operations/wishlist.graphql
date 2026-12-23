@@ -64,6 +64,10 @@ query Games {
         url
         size
         hash
+        changes {
+          says
+          use
+        }
       }
     }
     bgg {
@@ -124,6 +128,10 @@ query Games {
         url
         size
         hash
+        changes {
+          says
+          use
+        }
       }
       subgames {
         slug

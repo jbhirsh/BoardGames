@@ -74,6 +74,7 @@ interface RulebookFile {
   url: string | null;
   size: number | null;
   hash: string | null;
+  changes?: Array<{ says: string; use: string }>;
 }
 
 /** A game's art, when the store is known and the indexing run has seen its picture. */
@@ -102,6 +103,22 @@ function byGame<T extends { gameId: string }>(rows: T[]): Map<string, T[]> {
   return grouped;
 }
 
+/** A rulebook's stored differences from the owner's box, kept only as far as they have both sides; with none, the answer has no field. */
+function changesOf(stored: string | null): { changes?: Array<{ says: string; use: string }> } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(stored ?? 'null');
+  } catch {
+    // Written by hand: a slip there must not take the whole collection down with it.
+  }
+  if (!Array.isArray(parsed)) return {};
+  const rows = parsed.flatMap((row: unknown) => {
+    const { says, use } = (row ?? {}) as { says?: unknown; use?: unknown };
+    return typeof says === 'string' && typeof use === 'string' && says && use ? [{ says, use }] : [];
+  });
+  return rows.length > 0 ? { changes: rows } : {};
+}
+
 /** A rulebook as the answer gives it: only a file the indexing run has seen (it gave the hash) is linked. */
 const rulebookView = (base: BlobBase | null, r: typeof rulebooks.$inferSelect) => ({
   key: r.key,
@@ -111,6 +128,7 @@ const rulebookView = (base: BlobBase | null, r: typeof rulebooks.$inferSelect) =
   url: base && r.hash ? blobUrl(base, storedRulebookPath(r)) : null,
   size: r.size,
   hash: r.hash,
+  ...changesOf(r.changes),
 });
 
 /** The collection's tables, read at once, as the answer's list; `books` are every game's rulebooks. */

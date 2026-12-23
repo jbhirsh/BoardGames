@@ -1,0 +1,1 @@
+ALTER TABLE `rulebooks` ADD `changes` text;

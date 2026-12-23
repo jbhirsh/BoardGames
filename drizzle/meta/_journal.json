@@ -176,6 +176,13 @@
       "when": 1797736306838,
       "tag": "0024_play_log",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1797981993168,
+      "tag": "0025_rulebook_changes",
+      "breakpoints": true
     }
   ]
 }

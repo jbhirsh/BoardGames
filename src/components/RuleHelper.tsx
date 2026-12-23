@@ -34,6 +34,7 @@ export default function RuleHelper({
   onTab,
   tutorial,
   setupDone,
+  note,
 }: {
   /** The tabs the game has, each with its content. */
   tabs: Partial<Record<HelperTab, ReactNode>>;
@@ -43,6 +44,8 @@ export default function RuleHelper({
   tutorial?: string;
   /** Every Setup step is ticked: a green check on the Setup tab. */
   setupDone?: boolean;
+  /** A row under the tabs, about the rulebook on screen. */
+  note?: ReactNode;
 }) {
   const keys = (Object.keys(TITLES) as HelperTab[]).filter((k) => Boolean(tabs[k]));
   return (
@@ -78,6 +81,7 @@ export default function RuleHelper({
           />
         </div>
       </div>
+      {note}
       {tutorial && (
         <div className="px-4 pt-3 [&_a]:w-full [&_a]:justify-center">
           <TutorialButton href={tutorial} />

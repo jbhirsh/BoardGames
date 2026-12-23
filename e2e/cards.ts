@@ -393,3 +393,29 @@ export const GAMES_WITH_CARDS = {
     ),
   },
 };
+
+/** The default Games answer with what differs from the owner's box stored on Catan's own rulebook. */
+export const GAMES_ADJUSTED = {
+  games: {
+    ...GAMES_WITH_CARDS.games,
+    collection: GAMES_WITH_CARDS.games.collection.map((g) =>
+      g.id === 'catan'
+        ? {
+            ...g,
+            rulebooks: g.rulebooks.map((r) =>
+              r.sub === null && r.slug === null
+                ? {
+                    ...r,
+                    changes: [
+                      { says: 'Player aid', use: 'Building costs card' },
+                      { says: 'Longest Route tile', use: 'Longest Road card' },
+                      { says: 'Card trays', use: 'Loose stacks' },
+                    ],
+                  }
+                : r,
+            ),
+          }
+        : g,
+    ),
+  },
+};

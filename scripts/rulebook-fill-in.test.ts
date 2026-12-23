@@ -388,6 +388,7 @@ describe('publishRulebook', () => {
         size: null,
         hash: null,
         inSite: true,
+        changes: null,
       },
     ]);
     expect(index).toHaveBeenCalledWith('azul');

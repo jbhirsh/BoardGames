@@ -237,6 +237,8 @@ export const rulebooks = sqliteTable(
     size: integer('size'),
     hash: text('hash'),
     inSite: integer('in_site', { mode: 'boolean' }).default(false).notNull(),
+    // Where the owner's box differs from this rulebook (#663), for the site's list; the PDF's own labels say the same. Written by hand, none for most.
+    changes: text('changes'),
   },
   (t) => [index('rulebooks_game_id').on(t.gameId), check('rulebooks_position_counted', sql`${t.position} >= 0`)],
 );

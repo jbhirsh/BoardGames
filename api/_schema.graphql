@@ -665,6 +665,14 @@ type Rulebook {
   url: String
   size: Int
   hash: String
+  "Where the owner's box differs from this rulebook (#663); null for most."
+  changes: [RulebookChange!]
+}
+
+"A piece or card the rulebook names that the owner's box has another for."
+type RulebookChange {
+  says: String!
+  use: String!
 }
 
 """

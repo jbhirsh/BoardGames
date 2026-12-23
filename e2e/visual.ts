@@ -16,6 +16,7 @@ import { coverUrl, serveCovers } from './covers';
 import { GAMES, LOST_CITIES_DRAFT, LOST_CITIES_IDEAS, LOST_CITIES_REVIEW, movedAnswer } from './games';
 import {
   CUSTOM,
+  GAMES_ADJUSTED,
   HOWTO,
   HOWTO_LAID_OUT,
   NONE,
@@ -55,6 +56,16 @@ async function saveCount(page: Page, key: string, players: number): Promise<void
 /** The names this phone remembers (#626), saved before the page opens. */
 async function saveNames(page: Page, names: string[]): Promise<void> {
   await page.addInitScript((list) => localStorage.setItem('gameroom:player-names', JSON.stringify(list)), names);
+}
+
+/** Catan's list of what differs from our box, opened from the Rule Helper row. */
+async function openAdjustedList(page: Page): Promise<void> {
+  await stubOperation(page, 'Games', () => GAMES_ADJUSTED);
+  await page.goto('/rules/catan?p=4');
+  await openRuleHelper(page);
+  await firstPageDrawn(page);
+  await page.getByRole('button', { name: 'Adjusted for our box' }).click();
+  await expect(page.getByRole('dialog', { name: 'Our older box' })).toBeVisible();
 }
 
 /** Dominion's setup card, then its Choose cards pop-up with ten cards picked: the base game's, or on Intrigue's page both sets' (long descriptions, the way it opens, or short). */
@@ -312,6 +323,17 @@ group('CORE', [
       await firstPageDrawn(page);
     },
   },
+  {
+    // Where the owner's box differs from the rulebook: the Rule Helper's row.
+    name: 'rules-adjusted',
+    open: async (page) => {
+      await stubOperation(page, 'Games', () => GAMES_ADJUSTED);
+      await page.goto('/rules/catan?p=4');
+      await openRuleHelper(page);
+      await firstPageDrawn(page);
+    },
+  },
+  { name: 'rules-adjusted-list', open: (page) => openAdjustedList(page) },
   {
     // Its table saved on a version of its own: the title, line and rulebook are the version's, the picker gone for a Change line.
     name: 'rules-version-saved',

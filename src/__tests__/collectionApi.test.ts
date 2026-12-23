@@ -144,3 +144,41 @@ describe('the collection over GraphQL', () => {
     expect(data).toEqual({ games: { collection: indexed } });
   });
 });
+
+describe("a rulebook's differences from the owner's box", () => {
+  let db: TestDb;
+  beforeEach(async () => {
+    db = await testDb();
+    await importCollection(db.db, COLLECTION, { indexed: true });
+  });
+  afterEach(() => db.close());
+  const catan = async () =>
+    (await listGames({ db: async () => db.db }, BASE)).collection.find((g) => g.id === 'catan')!.rulebooks[0];
+  const store = (changes: unknown) =>
+    db.db
+      .update(rulebooks)
+      .set({ changes: typeof changes === 'string' ? changes : JSON.stringify(changes) })
+      .where(eq(rulebooks.key, 'catan'));
+
+  it('answers the stored rows, leaving out any without both sides', async () => {
+    const whole = { says: 'Player aid', use: 'Building costs card' };
+    await store([
+      whole,
+      { says: 'Card trays', use: '' },
+      { says: '', use: 'Loose stacks' },
+      { says: 'Card trays' },
+      { use: 'Two coins' },
+      { says: 1, use: 'Two coins' },
+      { says: 'Card trays', use: 2 },
+      null,
+    ]);
+    expect((await catan()).changes).toEqual([whole]);
+  });
+
+  it('has no field where nothing differs, or the stored value is no list', async () => {
+    for (const stored of [null, [], [{ says: 'Card trays' }], { says: 'a', use: 'b' }, 'Player aid', '[{']) {
+      await store(stored);
+      expect(await catan()).not.toHaveProperty('changes');
+    }
+  });
+});
