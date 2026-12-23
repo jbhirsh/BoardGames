@@ -5,6 +5,12 @@ import type { RuleLine } from '../data/scoreCalculators';
 import { wideNextClass } from './scorePadClasses';
 import { useRememberedNames } from '../hooks/useRememberedNames';
 import { namesToRemember } from '../utils/playerNames';
+import { renameSeat } from '../utils/renameSeat';
+
+/** How typing changes the names: a pad's own `onRename`, else its names setter, which renames that seat. */
+type Rename =
+  | { onRename: (index: number, name: string) => void; setNames?: (update: (names: string[]) => string[]) => void }
+  | { onRename?: undefined; setNames: (update: (names: string[]) => string[]) => void };
 
 /**
  * The setup step every score pad shares: the players' names (PlayerNames,
@@ -21,6 +27,7 @@ import { namesToRemember } from '../utils/playerNames';
 export default function PlayersSetup({
   names,
   onRename,
+  setNames,
   seats,
   onAdd,
   onRemove,
@@ -34,9 +41,8 @@ export default function PlayersSetup({
   before,
   between,
   remember = false,
-}: {
+}: Rename & {
   names: readonly string[];
-  onRename: (index: number, name: string) => void;
   /** The fewest and most players; a pad with no more seats to fill leaves out onAdd and onRemove. */
   seats?: { min: number; max: number };
   onAdd?: () => void;
@@ -70,7 +76,7 @@ export default function PlayersSetup({
           names={names}
           placeholder={placeholder}
           label={nameLabel}
-          onRename={onRename}
+          onRename={onRename ? onRename : (index, name) => setNames(renameSeat(index, name))}
           onAdd={onAdd && seats && names.length < seats.max ? onAdd : undefined}
           onRemove={onRemove && seats && names.length > seats.min ? onRemove : undefined}
           remembered={remember ? remembered : undefined}
