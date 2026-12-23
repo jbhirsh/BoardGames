@@ -233,15 +233,15 @@ describe('SetupCard which box', () => {
 });
 
 describe('SetupCard, a step with several sources', () => {
-  it('draws a 32px chip for each source, the lone chip at 44px, and opens the one pressed', () => {
+  it('draws a 44px chip for each source and for a lone one, and opens the one pressed', () => {
     const onOpen = vi.fn();
     const many: SetupLine = { ...line('a', ['Do the first thing.']), more: [{ page: 7, quote: 'Second.' }] };
     view({ setup: state({ lines: [many, line('b', ['Then.'])] }), onOpen });
     const [first, second, lone] = screen.getAllByRole('link');
     expect(first).toHaveTextContent('p.3');
     expect(second).toHaveTextContent('p.7');
-    expect(first).toHaveClass('h-8');
-    expect(second).toHaveClass('h-8');
+    expect(first).toHaveClass('h-11');
+    expect(second).toHaveClass('h-11');
     expect(lone).toHaveClass('h-11');
     fireEvent.click(second!);
     expect(onOpen).toHaveBeenCalledWith({ page: 7, quote: 'Second.' });
