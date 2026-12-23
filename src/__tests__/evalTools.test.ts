@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { formatTally, newTally, type Plan } from '../../eval/plan';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type Anthropic from '@anthropic-ai/sdk';
 import seed from '../../test-fixtures/game-room.fixture.json';
@@ -178,8 +179,9 @@ describe('main', () => {
   let judged: Mock<(params: unknown) => Promise<unknown>>;
   let retrieve: Mock<(model: string) => Promise<unknown>>;
   let written: string[];
-  const run = (argv: string[] = []) =>
+  const run = (argv: string[] = [], plan?: Plan) =>
     main(argv, {
+      plan,
       openRulesText: async () => ({ reader, close }),
       claude: () =>
         ({
@@ -270,6 +272,13 @@ describe('main', () => {
     // Two skips in a row on one game: one more ask, not a loop; the game stays not judged.
     expect(judged).toHaveBeenCalledTimes(11);
     expect((JSON.parse(written[1]) as { results: GameResult[] }).results[0].verdict?.tools).toHaveLength(0);
+  });
+
+  it('says what it spent when run on the plan', async () => {
+    const plan = { run: async () => JSON.stringify({ structured_output: {} }), tally: newTally() };
+    await run([], plan);
+    expect(console.log).toHaveBeenCalledWith(`\n${formatTally(plan.tally)}`);
+    expect(asked).not.toHaveBeenCalled();
   });
 
   it('refuses arguments, a missing sign-in, and a sign-in Claude turns down, before any request', async () => {

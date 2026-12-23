@@ -54,9 +54,9 @@ variables below, in
 | `npx vitest run` | unit tests (`--coverage` for the per-file 80% gate) |
 | `npm run test:e2e` | build, serve on port 4174 and run the Playwright suite (`npx playwright test --project=phone` for one project) |
 | `npm run test:mutation` | StrykerJS over the whole scope; `npx stryker run --mutate <file>` while iterating, report in `reports/mutation/` |
-| `ANTHROPIC_API_KEY=... TURSO_DATABASE_URL=... TURSO_READ_TOKEN=... npm run eval` | the rules assistant against `eval/golden-set.json`, each entry once (real Claude calls: Sonnet answers, Sonnet judges), on the eval's own key, reading the rules text from the preview database and first checking the golden set's quotes are in it; CI signs in by workload identity instead of a key (`eval.yml`) |
-| `ANTHROPIC_API_KEY=... TURSO_DATABASE_URL=... TURSO_READ_TOKEN=... npm run eval:write-up` | the write-up drafts (`api/_lib/writeUp.ts`) for ten collection games, each judged by Sonnet for grounding, house style and being a summary rather than the rules, against the collection's own write-up; fails when fewer than 8 of the 10 are free of claims their sources don't support, or on any error, and reports the drafts' latency (real Claude calls, about a dollar or two a run). CI runs it in `eval.yml`'s required job when that code changes, by workload identity |
-| `ANTHROPIC_API_KEY=... TURSO_DATABASE_URL=... TURSO_READ_TOKEN=... npm run eval:tools` | the tools Claude suggests (`api/_lib/toolIdeas.ts`) for ten collection games (three with a score pad the site already has), each judged by Sonnet for being useful to that game, buildable by the site and not already there; fails when fewer than 80% of its items (each tool suggested, and each game that got none) are sound, or on any error, and reports the latency (real Claude calls, about a dollar or two a run). CI runs it in `eval.yml`'s required job when that code changes, by workload identity |
+| `ANTHROPIC_API_KEY=... TURSO_DATABASE_URL=... TURSO_READ_TOKEN=... npm run eval` | the rules assistant against `eval/golden-set.json`, each entry once (real Claude calls, on the Claude plan first through Claude Code, signed in first: Sonnet answers, Sonnet judges), with the eval's own key behind it, reading the rules text from the preview database and first checking the golden set's quotes are in it; CI runs it in `eval.yml`'s required job, on the plan by the `CLAUDE_CODE_OAUTH_TOKEN` secret, and past its limit on the API by workload identity instead of a key |
+| `ANTHROPIC_API_KEY=... TURSO_DATABASE_URL=... TURSO_READ_TOKEN=... npm run eval:write-up` | the write-up drafts (`api/_lib/writeUp.ts`) for ten collection games, each judged by Sonnet for grounding, house style and being a summary rather than the rules, against the collection's own write-up; fails when fewer than 8 of the 10 are free of claims their sources don't support, or on any error, and reports the drafts' latency (on the Claude plan first through Claude Code, signed in first; about a dollar or two a run on the API). CI runs it in `eval.yml`'s required job when that code changes, on the plan by the `CLAUDE_CODE_OAUTH_TOKEN` secret, and past its limit on the API by workload identity |
+| `ANTHROPIC_API_KEY=... TURSO_DATABASE_URL=... TURSO_READ_TOKEN=... npm run eval:tools` | the tools Claude suggests (`api/_lib/toolIdeas.ts`) for ten collection games (three with a score pad the site already has), each judged by Sonnet for being useful to that game, buildable by the site and not already there; fails when fewer than 80% of its items (each tool suggested, and each game that got none) are sound, or on any error, and reports the latency (on the Claude plan first through Claude Code, signed in first; about a dollar or two a run on the API). CI runs it in `eval.yml`'s required job when that code changes, on the plan by the `CLAUDE_CODE_OAUTH_TOKEN` secret, and past its limit on the API by workload identity |
 | `npm run eval:cards` | the generated cards (`api/_lib/cardDraft.ts`): Scoring Rules and Score Calculator for a few made-up games (`eval/cards/rulebooks.ts`), and one game's Setup with a sentence cut by a page break; fails unless every game comes out as its rulebook says (on the Claude plan through Claude Code: sign Claude Code in first; API credits only once the plan is at its usage limit). CI runs it in `eval.yml`'s required job when that code changes, with the `CLAUDE_CODE_OAUTH_TOKEN` secret |
 | `npm run bench:cold` | the API's cold start, run under Node 24 as CI does (`npx -y node@24 scripts/bench-cold.ts` when yours differs): `vercel build` offline, then jbhirsh/ci's `probe/node` from a clone of it beside this one, `../ci` (`CI_TOOLING_DIR` names another; `git clone https://github.com/jbhirsh/ci ../ci` once, `git -C ../ci pull` to follow main): the cold phases' medians and the slowest imports. It refuses a `.vercel/` holding a real project link or an `.env.*` file; `bench.yml` runs it in CI |
 | `npm run pr-gif -- <scenario.ts>` | a scenario's before/after GIFs, into `pr-gif/`, to try one before pushing it: `pr-gif.yml` (`PR / Record and Attach GIFs`) records each scenario a PR changes in Actions, and `pr-gif-attach.yml` attaches them to the PR (by hand, `pr-gif-manual.yml` records any scenario) |
@@ -96,13 +96,15 @@ The CI tooling is shared with fog-and-frontier and sift from
   the spend in the Claude Console's Usage and Cost pages, filtered by the key; each answer's tokens
   are also on its `gen_ai` span in Sentry. The owner's write-up drafts (Draft now) use the same key,
   with no cap of the app's (the owner's decision): only the Console's spend cap limits them.
-- **The evals' Claude sign-in** needs no secret: `eval.yml` trades the job's GitHub OIDC token,
+- **The evals' Claude API sign-in** (past the plan's limit, below) needs no secret: `eval.yml` trades the job's GitHub OIDC token,
   once for each eval it grades, for a short-lived Claude token through the Claude Console's
   workload identity rule `boardgames-eval` (issuer `github-actions`, this repository, the
   `pull_request` and `workflow_dispatch` events), which bills a workspace with a spend cap of its
-  own, so a run of evals can't spend the chat's. The rule's IDs are in `eval.yml`. The cards eval alone runs
-  on the Claude plan instead, by the `CLAUDE_CODE_OAUTH_TOKEN` secret (`claude setup-token`), and on
-  the API, as the others do, only once the plan is at its usage limit.
+  own, so a run of evals can't spend the chat's. The rule's IDs are in `eval.yml`. The evals run on the
+  Claude plan first, through Claude Code (`eval/plan.ts`), by the `CLAUDE_CODE_OAUTH_TOKEN` secret
+  (`claude setup-token`), and on the API only once the plan is at its usage limit. A run on the plan
+  doesn't show that the API accepts a request as built (strict tools, `max_tokens`, refusal fallbacks),
+  and the latency a run prints is Claude Code's, not the site's.
 - **The Fill in button's key** (#503): the Fill in run (Find, Approve, Suggest more) runs on the site's
   own function, not a workflow, signing in with `ANTHROPIC_FIND_API_KEY` in Vercel, Production only. Create
   it in the Claude Console as its own key (`boardgames-find`) in the boardgames workspace, so its spend
@@ -152,7 +154,7 @@ The CI tooling is shared with fog-and-frontier and sift from
   autofix still runs claude-code-action, which it doesn't.
 - **`CLAUDE_CODE_OAUTH_TOKEN`**, as an Actions secret and as a Dependabot secret (Dependabot's
   PRs see only Dependabot secrets): the owner's Claude subscription token, from
-  `claude setup-token`. Claude Review retries a pass the API refuses for credit or a limit on it,
+  `claude setup-token`. The evals run on it first (`eval.yml`). Claude Review retries a pass the API refuses for credit or a limit on it,
   once; without it, such a stop fails the check (jbhirsh/ci#57).
 - **The branch rule** (Settings, Rules) requires each check above by name. `Visual changes` is a
   commit status, not a check run: add it by that name, with its integration on any source (or

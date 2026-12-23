@@ -11,10 +11,11 @@
 // Real Claude calls with web search, about six cents a find and about $4
 // for the sixty games the site holds, so it is run once before the rulebook
 // jobs merge and then only by hand, with the owner's yes: `npm run
-// eval:find-rulebook` (add `--limit 5` for a few games, or `--games catan,uno` for named ones). Signs in as the other
-// evals do (the eval's own ANTHROPIC_API_KEY locally, workload identity in
-// CI) and reads the preview database with its read-only token (TURSO_DATABASE_URL
-// and TURSO_READ_TOKEN), or DEV_DB_PATH.
+// eval:find-rulebook` (add `--limit 5` for a few games, or `--games catan,uno` for named ones). Calls the API
+// directly, on paid credits, not the owner's plan as the graded evals do: signed
+// in by the eval's own ANTHROPIC_API_KEY locally, or workload identity. Reads
+// the preview database with its read-only token (TURSO_DATABASE_URL and
+// TURSO_READ_TOKEN), or DEV_DB_PATH.
 //
 // Writes eval/find-rulebook/results.json. Runs only when executed.
 

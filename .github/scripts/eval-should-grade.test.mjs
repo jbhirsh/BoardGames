@@ -262,7 +262,7 @@ describe('evaluate', () => {
     expect(await pushed(cwd, docs, firstAi)).toBe(true);
     expect(await pushed(cwd, firstAi, moreDocs)).toBe(false);
     // The grade on firstAi failed, errored or was cancelled: a docs push
-    // isn't graded again (it costs money), and the workflow keeps the check
+    // isn't graded again (it costs usage or money), and the workflow keeps the check
     // red (`stale`), so it doesn't turn green.
     expect(await pushed(cwd, firstAi, moreDocs, false)).toBe(false);
     expect((await run(cwd, { ACTION: 'synchronize', AFTER: moreDocs }, { sha: firstAi, passed: false })).stale).toBe(
