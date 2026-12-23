@@ -338,7 +338,7 @@ const catan: SetupCard = {
       ),
       line(
         experienced ? 'special-cards-experienced' : 'special-cards',
-        'Put the Longest Route (our Longest Road card) and Largest Army by the board.',
+        'Put the Longest Road card and Largest Army card by the board.',
         experienced ? 11 : 4,
         'Place the Longest Route and Largest Army tiles near the game board.',
       ),
@@ -351,7 +351,7 @@ const catan: SetupCard = {
     );
     const pieces = line(
       experienced ? 'pieces-experienced' : 'pieces',
-      'Each player takes a color: 5 settlements, 4 cities, 15 roads and a player aid (our building costs card).',
+      'Each player takes a color: 5 settlements, 4 cities, 15 roads and a building costs card.',
       experienced ? 12 : 5,
       'takes the roads and buildings (settlements and cities) in that color along with a player aid.',
     );

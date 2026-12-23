@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { collectionGame } from '../data/collection';
+import { rulebooks } from '../utils/rulebooks';
 import { ANSWERED } from './helpers/collection';
 
 describe('collectionGame', () => {
@@ -96,5 +97,38 @@ describe('collectionGame', () => {
       ],
     });
     expect(game.subgames?.map((s) => s.kw)).toEqual([['card-game', 'classic'], undefined, undefined]);
+  });
+});
+
+describe("a rulebook's differences from the owner's box", () => {
+  const changes = [{ says: 'Player aid', use: 'Building costs card' }];
+  const [first] = ANSWERED;
+  const book = (slug: string | null, sub: string | null) => ({
+    key: [first.id, sub, slug].filter(Boolean).join('.'),
+    sub,
+    slug,
+    label: null,
+    url: `/rules/${slug ?? sub ?? first.id}.pdf`,
+    changes,
+  });
+
+  it("reaches every tab of the game's rulebooks, and only those that have any", () => {
+    const inside = { ...ANSWERED.find((g) => g.subgames.length > 0)!.subgames[0], slug: 'inside' };
+    const game = collectionGame({
+      ...first,
+      subgames: [inside],
+      rulebooks: [book(null, null), book('extra', null), book(null, 'inside'), book('more', 'inside')],
+    });
+    expect(rulebooks(game).map((r) => r.changes)).toEqual([changes, changes, changes, changes]);
+    const without = collectionGame({
+      ...first,
+      subgames: [inside],
+      rulebooks: [book(null, null), book('extra', null), book(null, 'inside'), book('more', 'inside')].map((r) => ({
+        ...r,
+        changes: null,
+      })),
+    });
+    expect(rulebooks(without)).toHaveLength(4);
+    for (const r of rulebooks(without)) expect(r).not.toHaveProperty('changes');
   });
 });

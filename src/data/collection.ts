@@ -26,6 +26,8 @@ export interface AnsweredRulebook {
   url?: string | null;
   size?: number | null;
   hash?: string | null;
+  /** Where our box differs from it; null or absent where it doesn't. */
+  changes?: ReadonlyArray<{ says: string; use: string }> | null;
 }
 
 /** A game's box art in storage. */
@@ -80,6 +82,9 @@ export interface AnsweredGame extends AnsweredTable {
   subgames: AnsweredSubGame[];
 }
 
+const changesOf = (book: AnsweredRulebook) =>
+  book.changes ? { changes: book.changes.map(({ says, use }) => ({ says, use })) } : {};
+
 /**
  * A game's or a game inside one's rulebooks (`sub` null for the game's own),
  * as `Game` holds them: only those the answer gives a PDF for, as a tab with
@@ -88,15 +93,24 @@ export interface AnsweredGame extends AnsweredTable {
 export function rulesOf(
   books: AnsweredRulebook[],
   sub: string | null,
-): Pick<SubGame, 'rules' | 'rulesBytes' | 'rulesLabel' | 'moreRules'> {
+): Pick<SubGame, 'rules' | 'rulesBytes' | 'rulesChanges' | 'rulesLabel' | 'moreRules'> {
   const own = books.find((r) => r.sub === sub && r.slug === null && r.url);
   const more = books.flatMap((r): ExtraRulebook[] =>
     r.sub === sub && r.slug !== null && r.url
-      ? [{ slug: r.slug, label: r.label ?? r.slug, pdf: r.url, ...(r.size == null ? {} : { bytes: r.size }) }]
+      ? [
+          {
+            slug: r.slug,
+            label: r.label ?? r.slug,
+            pdf: r.url,
+            ...(r.size == null ? {} : { bytes: r.size }),
+            ...changesOf(r),
+          },
+        ]
       : [],
   );
   return {
     ...(own?.url ? { rules: own.url, ...(own.size == null ? {} : { rulesBytes: own.size }) } : {}),
+    ...(own?.url && own.changes ? { rulesChanges: own.changes.map(({ says, use }) => ({ says, use })) } : {}),
     ...(own?.url && own.label ? { rulesLabel: own.label } : {}),
     ...(more.length > 0 ? { moreRules: more } : {}),
   };

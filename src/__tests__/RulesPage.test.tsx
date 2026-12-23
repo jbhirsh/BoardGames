@@ -2715,3 +2715,28 @@ describe('which rulebook a stored card’s own book is, and what it is called', 
     expect(chip.closest('a')).toHaveAttribute('href', '/rules/azul-second.pdf#page=2');
   });
 });
+
+describe("RulesPage's differences from our box", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const changes = [{ says: 'Player aid', use: 'Building costs card' }];
+  const collection = SHELF.map((g) => (g.name === '7 Wonders' ? { ...g, rulesChanges: changes } : g));
+  const buttons = () => screen.queryAllByRole('button', { name: 'Adjusted for our box' });
+
+  it('says so under the Rule Helper tabs', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, headers: new Headers() } as Response);
+    renderAt('/rules/7-wonders', { collection });
+    await screen.findByRole('region', { name: '7 Wonders rules' });
+    const toggle = screen.queryByRole('button', { name: 'Rule Helper' });
+    if (toggle) fireEvent.click(toggle);
+    expect(buttons()).toHaveLength(1);
+    fireEvent.click(buttons()[0]);
+    expect(screen.getByRole('dialog', { name: 'Our older box' })).toHaveTextContent('Building costs card');
+  });
+
+  it('says nothing for a rulebook with no differences', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, headers: new Headers() } as Response);
+    renderAt('/rules/7-wonders', { collection: SHELF });
+    await screen.findByRole('region', { name: '7 Wonders rules' });
+    expect(buttons()).toHaveLength(0);
+  });
+});

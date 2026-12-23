@@ -48,6 +48,7 @@ import { timerPreset } from '../data/timers';
 import { fixedFirstPlayer } from '../data/firstPlayerRules';
 import { shownKind } from '../utils/subgames';
 import RulesChatProvider, { AskAiPill, RulesChatPanel } from './RulesChat';
+import RulebookChanges from './RulebookChanges';
 import RuleHelper, { RuleHelperToggle, type HelperTab } from './RuleHelper';
 import GameEnd from './GameEnd';
 import WordChecker from './WordChecker';
@@ -694,6 +695,7 @@ function RulesPageFor() {
           <RuleHelper
             tutorial={tutorial && !howtoJson ? ytURL(tutorial) : undefined}
             setupDone={setupHere?.done}
+            note={book.changes && <RulebookChanges key={book.pdf} changes={book.changes} />}
             tab={helperTab}
             onTab={setHelperTab}
             tabs={{

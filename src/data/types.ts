@@ -30,6 +30,12 @@ export type KeywordId =
  */
 export type SubGameKind = 'expansion' | 'extension' | 'version' | 'card-game';
 
+/** A piece or card a rulebook names that our box has another for. */
+export interface RulebookChange {
+  says: string;
+  use: string;
+}
+
 /** A further rulebook for a game or a game inside one; its tab is `label`. */
 export interface ExtraRulebook {
   slug: string;
@@ -37,6 +43,8 @@ export interface ExtraRulebook {
   pdf: string;
   /** The PDF's size in bytes, where the games answer says. */
   bytes?: number;
+  /** Where our box differs from it (#663). */
+  changes?: RulebookChange[];
 }
 
 /** One of our table's changes to a game's printed rules. */
@@ -77,6 +85,8 @@ interface TableInfo extends Pick<Filterable, 'name' | 'min' | 'max' | 'dur' | 'm
   rules?: string;
   /** The size of `rules` in bytes, where the games answer says. */
   rulesBytes?: number;
+  /** Where our box differs from `rules` (#663); absent where it doesn't. */
+  rulesChanges?: RulebookChange[];
   /**
    * The rules page's tab for `rules`; when absent, a game's says "Base
    * game" ("Overview" for a deck) and a game inside one's its name.
@@ -256,6 +266,7 @@ export interface WishlistItem extends Filterable {
   /** Its own rulebook's PDF, once the owner approved one found for it (#456), with its size, tab label and further rulebooks. */
   rules?: string;
   rulesBytes?: number;
+  rulesChanges?: RulebookChange[];
   rulesLabel?: string;
   moreRules?: ExtraRulebook[];
 }

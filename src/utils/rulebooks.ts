@@ -1,4 +1,4 @@
-import type { Game, SubGameKind } from '../data/types';
+import type { Game, RulebookChange, SubGameKind } from '../data/types';
 import { fitsTable, isDeck, tableFiltered, type TableFilter } from './filterGames';
 
 export interface Rulebook {
@@ -11,6 +11,8 @@ export interface Rulebook {
   pdf: string;
   /** The PDF's size in bytes, where the games answer says. */
   bytes?: number;
+  /** Where our box differs from it (#663). */
+  changes?: RulebookChange[];
   /** Set on the rulebooks of a game inside this one. */
   kind?: SubGameKind;
 }
@@ -57,6 +59,7 @@ export function rulebooks(game: Game): Rulebook[] {
             short: game.short,
             pdf: game.rules,
             ...(game.rulesBytes === undefined ? {} : { bytes: game.rulesBytes }),
+            ...(game.rulesChanges === undefined ? {} : { changes: game.rulesChanges }),
           },
         ]
       : []),
@@ -67,6 +70,7 @@ export function rulebooks(game: Game): Rulebook[] {
       short: game.short,
       pdf: r.pdf,
       ...(r.bytes === undefined ? {} : { bytes: r.bytes }),
+      ...(r.changes === undefined ? {} : { changes: r.changes }),
     })),
     ...subs
       .filter((s) => s.rules)
@@ -78,6 +82,7 @@ export function rulebooks(game: Game): Rulebook[] {
           short: s.short,
           pdf: s.rules!,
           ...(s.rulesBytes === undefined ? {} : { bytes: s.rulesBytes }),
+          ...(s.rulesChanges === undefined ? {} : { changes: s.rulesChanges }),
           kind: s.kind,
         },
         ...(s.moreRules ?? []).map((r) => ({
@@ -87,6 +92,7 @@ export function rulebooks(game: Game): Rulebook[] {
           short: s.short,
           pdf: r.pdf,
           ...(r.bytes === undefined ? {} : { bytes: r.bytes }),
+          ...(r.changes === undefined ? {} : { changes: r.changes }),
           kind: s.kind,
         })),
       ]),
