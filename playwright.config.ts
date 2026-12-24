@@ -38,6 +38,8 @@ export default defineConfig({
   reporter: CI
     ? [
         ['github'],
+        // Logs tests done out of all (ci#435).
+        ['./e2e/coverage/progress.ts'],
         ['html', { open: 'never' }],
         [
           'junit',

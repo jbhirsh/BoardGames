@@ -5,6 +5,8 @@
   // the workflows); these are the ones they can't see.
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
+    // A reporter playwright.config.ts names only in CI, which knip reads without.
+    "e2e/coverage/progress.ts",
     // Vercel Functions (a file starting `_` is a module, not a function).
     "api/[^_]*.ts",
     // The API, which vite.config.ts bundles for api/graphql.ts, and the

@@ -296,3 +296,6 @@ jobs:
           context: Visual Shots (Playwright)
           merge-sha: ${{ inputs.merge_sha }}
           results: ${{ toJSON(needs.*.result) }}
+          # The app posts the row once the branch rule takes it only from the app (ci#435).
+          app-client-id: ${{ vars.CI_APP_CLIENT_ID }}
+          app-private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
