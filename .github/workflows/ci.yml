@@ -1,26 +1,18 @@
-# The unit-level gate: commit messages, lint, formatting, layering, types,
-# codegen drift, type coverage, unit tests with coverage, the build and the
-# production dependency audit. It also runs on every push to main, so the
-# job's report (jbhirsh/ci's job-summary) has main's runs to compare a pull
-# request's with; the steps that read a pull request (commit messages,
-# autofix triggers) run only for one.
+# The unit-level gate. It also runs on main pushes, so job-summary can compare PRs with main.
+# PR-only steps (commit messages, autofix triggers) skip otherwise.
 name: CI
 
 on:
   pull_request:
   push:
     branches: [main]
-  # Robot-made branches (semgrep-autofix PRs, claude-autofix force-pushes) are
-  # created with the default Actions token, whose events never trigger
-  # pull_request workflows (recursion guard). workflow_dispatch is exempt from
-  # that guard, so those workflows dispatch CI onto their branch and the check
-  # runs land on the PR's head commit.
+  # Robot branches (semgrep-autofix, claude-autofix) use the default Actions token, whose events
+  # never trigger pull_request workflows. So those workflows dispatch CI, and checks land on the
+  # PR head.
   workflow_dispatch:
 
-# A new push supersedes the run for the old head, whose result no longer
-# gates anything. A dispatched run or a push to main has no PR number and
-# groups by its branch, so it never cancels (or is cancelled by) a PR's own
-# runs; a push to main cancels only main's previous run.
+# A new push supersedes the old head's run. Dispatched and main runs group by branch, so
+# they never cancel a PR's runs. A main push cancels only main's previous run.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -37,8 +29,7 @@ jobs:
   ci:
     name: Lint, Test, Build and Audit
     runs-on: ubuntu-latest
-    # code-quality: write lets the coverage upload below reach GitHub;
-    # actions: read lets the job summary read the run's steps and earlier runs.
+    # code-quality: write for the coverage upload; actions: read for the job summary.
     permissions:
       contents: read
       code-quality: write
@@ -64,15 +55,13 @@ jobs:
       - run: npm ci
 
       - name: Autofix triggers
-        # Every pull-request workflow must wake Claude autofix or be exempt
-        # in .github/ci.json (jbhirsh/ci's autofix/check-triggers.mjs says
-        # why), so a new one can't be left out of claude-autofix.yml.
+        # Every PR workflow must wake Claude autofix or be exempt in .github/ci.json (see
+        # autofix/check-triggers.mjs).
         if: github.event_name == 'pull_request'
         uses: jbhirsh/ci/autofix/check-triggers@main
 
       - name: Pins
-        # A version held below its major needs a reason beside it (jbhirsh/ci's
-        # pins/check.mjs says what counts and where the reason goes).
+        # A version held below its major needs a reason beside it (see jbhirsh/ci's pins/check.mjs).
         uses: jbhirsh/ci/pins@main
 
       - name: Lint (includes jsx-a11y static a11y checks)
@@ -99,14 +88,9 @@ jobs:
           git diff --exit-code src/gql/
           test -z "$(git status --porcelain src/gql/)"
 
-      # The database's schema (api/_db/schema.ts) and its committed
-      # migrations (drizzle/) must agree: drizzle-kit has to answer "No
-      # schema changes". It exits 0 even when it fails (a rename it would ask
-      # about with no terminal to ask on), so its words are checked, not its
-      # status. The journal's entries must also be in time order, as Drizzle
-      # applies only migrations newer than a database's newest: one generated
-      # before another that merged first would never run, so it's generated
-      # again.
+      # The schema and drizzle/ migrations must agree. drizzle-kit exits 0 even on failure, so check
+      # its words. Journal entries must be in time order: Drizzle skips a migration older than the
+      # database's newest.
       - name: Database migrations drift
         run: |
           out=$(npm run db:generate 2>&1 </dev/null) || true
@@ -118,10 +102,8 @@ jobs:
           test -z "$(git status --porcelain drizzle/)"
           node -e "const { entries } = require('./drizzle/meta/_journal.json'); entries.forEach((e, i) => { if (i > 0 && e.when <= entries[i - 1].when) throw new Error(e.tag + ' is older than ' + entries[i - 1].tag + ': delete it and run npm run db:generate again'); });"
 
-      # No `any` anywhere: every identifier in every tsconfig project has a
-      # type (type-coverage at 100%). To fix a failure, give the value its
-      # type where it enters: annotate a JSON.parse, res.json() or req.body
-      # result `unknown` and narrow it, or type the library field.
+      # No `any`: type-coverage at 100%. To fix, type the value where it enters. Annotate JSON.parse,
+      # res.json() or req.body `unknown` and narrow, or type the library field.
       - name: Type coverage
         run: |
           npm run typecov || {
@@ -147,12 +129,10 @@ jobs:
             done
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # The axe-core accessibility suite (src/__tests__/a11y.test.tsx) runs
-      # here with the rest, not in a step of its own that would run it twice.
+      # Includes the axe-core accessibility suite (src/__tests__/a11y.test.tsx).
       #
-      # JUnit for the job summary below; `default` and `github-actions` keep
-      # the log and Vitest's own annotations and summary, which naming any
-      # reporter would otherwise drop.
+      # JUnit feeds the job summary; `default` and `github-actions` keep the log and annotations,
+      # which naming any reporter would drop.
       - name: Unit tests with coverage
         run: npx vitest run --coverage --reporter=default --reporter=github-actions --reporter=junit --outputFile.junit=reports/junit.xml
 
@@ -170,26 +150,19 @@ jobs:
           file: coverage/cobertura-coverage.xml
           language: TypeScript
           label: code-coverage/vitest
-          # Until GitHub code coverage is available on the repo the upload
-          # answers 404; keep that a warning so it can't turn CI red. The
-          # coverage rule on main is the gate, and CI's own 80% per-file
-          # threshold still fails the job above.
+          # Without GitHub code coverage the upload answers 404; keep it a warning. The coverage rule on
+          # main and the 80% per-file threshold still gate.
           fail-on-error: false
 
       - name: Build
         run: npm run build
 
-      # Fail the PR on a known critical vulnerability in the code that
-      # actually ships. Scoped to production deps and critical severity: a
-      # new advisory with no fix (picomatch GHSA-fc5q-39xc-vjpf is high with
-      # no patched release, so Dependabot can't help) would otherwise block
-      # every PR. Dependabot handles the rest on its own cadence.
+      # Only shipped, critical vulnerabilities fail the PR. An unfixable advisory (picomatch
+      # GHSA-fc5q-39xc-vjpf, high, no patch) would otherwise block every PR. Dependabot handles the rest.
       - name: Production dependency audit
         run: npm audit --omit=dev --audit-level=critical
 
-      # The job's summary and report (jbhirsh/ci's job-summary): its steps
-      # and unit tests beside its recent runs, published on the repository's
-      # Pages by the Job reports workflow (job-reports.yml).
+      # Summary and report (jbhirsh/ci's job-summary), published to Pages by job-reports.yml.
       - name: Job summary
         if: ${{ !cancelled() }}
         uses: jbhirsh/ci/job-summary@main

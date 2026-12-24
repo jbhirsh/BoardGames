@@ -1,21 +1,17 @@
 version: 2
 updates:
-  # npm dependencies. An 11-advisory backlog (including a critical react-router
-  # RCE) accumulated silently because nothing watched for vulnerable deps; this
-  # keeps them patched.
+  # npm dependencies. A backlog of 11 advisories (one a critical react-router RCE) built up
+  # unwatched.
   #
-  # Only npm is enabled — not github-actions — because this repo intentionally
-  # tracks floating major action tags (@v5, @v1); Dependabot's actions updater
-  # would pin them to exact versions and fight that convention.
+  # No github-actions updates: this repo tracks floating major tags (@v5, @v1), and Dependabot
+  # would pin exact versions.
   - package-ecosystem: npm
     directory: /
     assignees:
       - jbhirsh
-    # Pinned to the shared Monday 06:00 UTC sweep slot (code-security.yml,
-    # semgrep-autofix.yml, weekly-audit.yml) so all weekly robot output
-    # lands together on Monday morning (mutation-sweep.yml's full sweep is
-    # monthly, at 06:00 UTC on the 1st). Security updates don't wait for it: they
-    # open as soon as an alert does.
+    # Monday 06:00 UTC, the shared sweep slot (code-security.yml, semgrep-autofix.yml,
+    # weekly-audit.yml), so weekly robot output lands together. Security updates open as soon
+    # as an alert does.
     schedule:
       interval: weekly
       day: monday
@@ -26,38 +22,22 @@ updates:
     # or broken release is usually yanked first. Security updates ignore it.
     cooldown:
       default-days: 7
-    # One PR per run for everything, majors included, and one for every
-    # security fix found at once, instead of a PR per package. This also keeps
-    # lockstep packages together (vitest with @vitest/*, eslint with
-    # @eslint/js), which can't pass as separate bumps. The cost: a major that
-    # needs code changes holds the whole bundle until it's fixed.
+    # One PR for all updates, majors included, and one for all security fixes. Lockstep packages
+    # (vitest, eslint) can't pass as separate bumps. The cost: a major needing code changes holds
+    # the bundle.
     groups:
-      # Majors that wait on another package, one group per package: each gets
-      # a PR of its own, red until that package catches up, then green, and
-      # auto-merge takes it, without waiting on another blocked major or
-      # holding the bumps in all-updates. (Dependabot puts an update in the
-      # first group that matches; this package's minors and patches go on to
-      # all-updates.) Autofix leaves their red checks alone: jbhirsh/ci's
-      # autofix/action.yml passes over a branch matching
-      # dependabot/*/blocked-*, so keep the blocked- prefix.
+      # A major waiting on another package gets its own group: red until then, then auto-merged.
+      # Autofix skips `dependabot/*/blocked-*`, so keep the prefix.
       #
-      # `typescript` is an alias of @typescript/typescript6 (the 6.0 API; the
-      # TS 7 compiler is @typescript/native). TS 7 exports no JS API: tried
-      # with typescript 7.0.2 and the latest tools (Oct 2026), eslint fails
-      # with "typescript-eslint does not support TS 7.0", type-coverage with
-      # "needs the TypeScript compiler API (ts.createProgram)", and depcruise
-      # cruises 0 modules.
+      # `typescript` is the 6.0 API: TS 7 has no JS API (Oct 2026).
       blocked-typescript:
         update-types:
           - major
         patterns:
           - typescript
-      # @simplewebauthn/browser and /server are devDependencies only so the
-      # auth tests can mock what @better-auth/passkey calls, so their major
-      # has to be the one the plugin depends on: another at the top level
-      # leaves it a nested copy the mocks never reach, and the passkey tests
-      # run the real WebAuthn checks and fail. The plugin took ^14 in
-      # 1.8.0-beta.13 (1.7.x stays on ^13); wait for it before a 15.
+      # @simplewebauthn/browser and /server are devDependencies only so auth tests can mock them.
+      # Their major must match @better-auth/passkey's, or the mocks miss its nested copy and passkey
+      # tests fail. Wait for it before 15.
       blocked-simplewebauthn:
         update-types:
           - major

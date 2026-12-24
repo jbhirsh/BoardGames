@@ -136,12 +136,9 @@ describe('lastRun', () => {
   });
 });
 
-// Real git histories in throwaway repos: a bare "origin" and a clone that
-// plays the CI checkout. No network: origin is a local directory, and the
-// user's git config is kept out (signing, hooks, aliases), as are inherited
-// GIT_* variables: run from a git hook, GIT_DIR would point every command
-// here, the script's own included, at the repository being pushed instead
-// of the scratch one.
+// Real git histories in throwaway repos: a bare "origin" (no network) and a CI-like clone. The
+// user's git config and inherited GIT_* variables are kept out: a hook's GIT_DIR would hit
+// the pushed repo.
 describe('evaluate', () => {
   const AI = ['api/ai.ts', 'eval'];
   const dirs = [];
@@ -223,8 +220,7 @@ describe('evaluate', () => {
     return { root, origin, cwd, git, commit, lines };
   }
 
-  // The last argument stands in for the GitHub API: this workflow's last
-  // finished run on the PR, `{ sha, passed }`, or null for none.
+  // The last argument stands in for GitHub's API: the last finished run, `{ sha, passed }`, or null.
   const run = (cwd, vars, last = null) =>
     evaluate(
       { GITHUB_EVENT_NAME: 'pull_request', DRAFT: 'false', BASE_REF: 'main', ...vars },
@@ -261,9 +257,8 @@ describe('evaluate', () => {
     const moreAi = commit('eval', { 'eval/run.ts': 'y\n' });
     expect(await pushed(cwd, docs, firstAi)).toBe(true);
     expect(await pushed(cwd, firstAi, moreDocs)).toBe(false);
-    // The grade on firstAi failed, errored or was cancelled: a docs push
-    // isn't graded again (it costs usage or money), and the workflow keeps the check
-    // red (`stale`), so it doesn't turn green.
+    // firstAi's grade failed, errored or was cancelled. A docs push isn't graded again (it costs
+    // money), and `stale` keeps the check red.
     expect(await pushed(cwd, firstAi, moreDocs, false)).toBe(false);
     expect((await run(cwd, { ACTION: 'synchronize', AFTER: moreDocs }, { sha: firstAi, passed: false })).stale).toBe(
       true,
@@ -294,8 +289,7 @@ describe('evaluate', () => {
     const first = commit('ai', { 'api/ai.ts': lines.replace('g\n', 'G\n') });
     git('commit', '-q', '--amend', '-m', 'reworded');
     const amended = git('rev-parse', 'HEAD');
-    // main moves: an AI path the PR doesn't touch, and the PR's own AI file
-    // above its change, adding lines that shift it down.
+    // main moves: an AI path the PR doesn't touch, and lines added above the PR's AI change.
     git('checkout', '-q', 'main');
     commit('main moves', {
       'eval/run.ts': 'z\n',
@@ -371,8 +365,7 @@ describe('evaluate', () => {
     git('commit', '-q', '--amend', '-m', 'reworded');
     git('push', '-q', '-f', 'origin', 'pr');
     const head = git('rev-parse', 'HEAD');
-    // A fresh checkout, like CI's, without the old head (--no-local: a local
-    // clone would copy every object, the old head included).
+    // A fresh checkout like CI's, without the old head (--no-local: a local clone copies every object).
     const ci = path.join(root, 'ci');
     sh(root, 'clone', '-q', '--no-local', origin, ci);
     sh(origin, 'config', 'uploadpack.allowAnySHA1InWant', 'true');

@@ -1,49 +1,25 @@
-// Decides whether a run of the answer-quality eval (eval.yml) should grade, so
-// it spends usage or money only when the AI code changed. Prints `run=true|false` for
-// $GITHUB_OUTPUT and a one-line reason to stderr.
+// Decides whether the answer-quality eval (eval.yml) should grade, so it costs usage or money
+// only when AI code changed. Prints `run=true|false` for $GITHUB_OUTPUT and a reason to stderr.
 //
 //   node eval-should-grade.mjs <ai-path>...
 //
-// Reads the GitHub context from the environment: GITHUB_EVENT_NAME, ACTION
-// (the pull_request action), DRAFT, BASE_REF, HEAD_REF, PR_NUMBER, AFTER
-// (the PR head), WORKFLOW_FILE (this workflow's file name), GITHUB_RUN_ID,
-// and GITHUB_API_URL / GITHUB_REPOSITORY / GITHUB_TOKEN to read this
-// workflow's earlier runs. The rules, in `decide`:
-//   - manual dispatch grades, all of the evals unless its `evals` input names
-//     some (EVALS, a comma list of this eval's EVAL_NAME), so trying one
-//     eval again doesn't pay for the others;
-//   - a draft never does;
-//   - opening ready, reopening, or marking a draft ready grades if the PR
-//     changes the AI code at all;
-//   - a push to a ready PR whose AI changes are the same as at the head of
-//     this workflow's last finished run on the PR is not graded again (each
-//     graded run costs usage or money, and the same entries can fail from one run to
-//     the next). If that run passed, the push is skipped (green). If it
-//     failed, errored or was cancelled, the push is skipped too but prints
-//     `stale=true`, which the workflow turns into a failed check: a push
-//     that leaves the AI code alone must not turn a failed eval green, and
-//     must not pay for another one; run it by hand (a manual dispatch
-//     always grades) to try again. Changed AI code grades. A head that never
-//     got a run (a merge conflict or a skip-ci marker stops one) is passed
-//     over, so the comparison is always with a head that was actually
-//     checked.
-//
-// "The PR's AI changes" is its diff of the AI paths from where it branched
-// off the base, without line numbers or context, so rebasing on (or merging
-// in) a base that moved doesn't count as a change.
+// Reads GITHUB_EVENT_NAME, ACTION (the pull_request action), DRAFT, BASE_REF, HEAD_REF,
+// PR_NUMBER, AFTER (the PR head), WORKFLOW_FILE, GITHUB_RUN_ID, GITHUB_API_URL,
+// GITHUB_REPOSITORY and GITHUB_TOKEN. `decide` holds the rules.
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
 /**
  * @param {{ event: string, action?: string, draft?: boolean, prChanges: string,
  *   last?: { passed: boolean, prChanges: string | null } | null }} input
- *   prChanges: the PR's AI changes at its head ('' for none).
- *   last: this workflow's last finished run on the PR (null if none):
- *   whether it passed, and the PR's AI changes at its head (null when that
- *   commit can't be found).
+ *
+ *   prChanges: AI diff at head.
+ *   last: the last run, or null.
+ *   Its `prChanges` is null if the commit is gone.
  * @returns {{ grade: boolean, reason: string, stale?: boolean }}
  */
 export function decide({ event, action, draft, prChanges, last }) {
+  // A manual run naming `evals` grades only those, so one retry is cheaper.
   if (event !== 'pull_request') return { grade: true, reason: `${event}: always grades` };
   if (draft) return { grade: false, reason: 'draft: grades once marked ready' };
   if (prChanges === '') return { grade: false, reason: 'the PR changes no AI code' };
@@ -53,6 +29,7 @@ export function decide({ event, action, draft, prChanges, last }) {
     return { grade: true, reason: 'push: the last run’s head is gone, so the PR is graded as a whole' };
   }
   if (prChanges !== last.prChanges) return { grade: true, reason: 'push: changed the AI code since the last run' };
+  // Unchanged pushes aren't regraded; `stale` keeps a failed check red.
   return last.passed
     ? { grade: false, reason: 'push: the AI code is unchanged since the last run, which passed' }
     : {
@@ -82,11 +59,8 @@ function exists(cwd, sha) {
   }
 }
 
-// The PR's AI changes at `sha`: its diff of the AI paths from its merge base
-// with the base branch. No context lines (-U0), hunk headers without their
-// line numbers, and no `index` lines (blob hashes), so a base that moved
-// around the PR's edits leaves it unchanged. --binary makes a binary edit
-// show its content rather than "Binary files differ".
+// The PR's AI changes at `sha`, from the merge base. Omits context (-U0), hunk line numbers and
+// `index` lines, so a moved base changes nothing. --binary shows binary edits' content.
 export function prChangesAt(cwd, sha, baseRef, paths) {
   const base = git(cwd, 'merge-base', `origin/${baseRef}`, sha).trim();
   return git(cwd, 'diff', '--no-color', '--binary', '-U0', base, sha, '--', ...paths)
@@ -97,11 +71,9 @@ export function prChangesAt(cwd, sha, baseRef, paths) {
 }
 
 /**
- * This workflow's last finished run on the PR's branch, other than this one
- * (a manual run of the branch counts: it is how a failed eval is tried
- * again without a re-run on every push): `{ sha, passed }`, or null if
- * there is none. Throws if GitHub can't be
- * read; the caller grades then.
+ * This workflow's last finished run on the PR's branch, other than this one, as
+ * `{ sha, passed }`, or null. Manual runs count: that's how a failed eval is retried. Throws
+ * if GitHub can't be read; the caller grades.
  */
 export async function lastRun({ api, repo, token, workflow, branch, pr, runId }, fetchImpl = fetch) {
   const url =
@@ -112,8 +84,9 @@ export async function lastRun({ api, repo, token, workflow, branch, pr, runId },
   });
   if (!r.ok) throw new Error(`runs: HTTP ${r.status}`);
   const { workflow_runs: runs = [] } = await r.json();
-  // Newest first. A run from a fork carries no pull_requests; one from an
-  // earlier PR on a reused branch name names that PR, so it's left out.
+  // Newest first. A fork's run has no pull_requests. An earlier PR on a reused branch name is
+  // left out.
+  // A head with no run (merge conflict, skip-ci) is passed over, so comparison is with a checked head.
   const run = runs.find(
     (x) =>
       String(x.id) !== String(runId) &&
@@ -133,9 +106,8 @@ function asked(evals, name) {
 }
 
 /**
- * Reads the run's context from `env`, the repository at `cwd` and (for a
- * push) this workflow's last finished run, and returns the decision. If
- * either can't be read, it grades rather than block the check or skip blind.
+ * Reads context from `env`, the repo at `cwd` and, on a push, the last finished run. If either
+ * read fails, it grades rather than block the check or skip blind.
  */
 export async function evaluate(env, paths, cwd, findLastRun = lastRun) {
   const { GITHUB_EVENT_NAME: event, ACTION: action, DRAFT, BASE_REF, AFTER } = env;
