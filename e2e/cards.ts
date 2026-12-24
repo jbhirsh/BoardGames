@@ -424,8 +424,8 @@ const SETUP_CUT = {
 };
 
 /**
- * Stored cards (ci#362): each calculator kind and ending, so the coverage crawl (first twelve
- * pages per route) reaches each. A new card or calculator kind needs a game here, or coverage
+ * Stored cards (ci#362): each calculator kind and ending, so the coverage crawl reaches each.
+ * A new card or calculator kind needs a game here, or coverage
  * fails. Quotes are made up.
  */
 const DEFAULT_CARDS: Array<[string, unknown, unknown]> = [
