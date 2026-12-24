@@ -1,26 +1,10 @@
-// Where the site's files live in Vercel Blob, and the names they take there
-// (#384): each rulebook's PDF at `rules/<key>.pdf`, kept at that path for
-// good, or at `site/rules/<key>.pdf` for one the site found itself (#391,
-// `rulebooks.in_site`), kept apart because preview and production share the
-// store while such a rulebook's game is in production's database alone. The
-// path follows from the key alone, so no row can name another's file.
-// Each game's box art is at `art/<game id>-<hash>.webp`, the hash of
-// its contents in its name so a new picture is a new address and an old one
-// is never overwritten. The page links straight to the store's public
-// address, so the API says what that address is, writes one kind of
-// file, a moved game's box art (api/_lib/boxArt.ts), at the path its
-// contents name, and deletes a removed game's files: its pictures and its
-// rulebooks' PDFs (api/_resolvers/removal.ts's removeGame).
+// Where files live in Vercel Blob (#384): rulebooks at `rules/<key>.pdf`. Site-found ones
+// (#391, `in_site`) go to `site/rules/`, as previews share the store. Art is at
+// `art/<id>-<hash>.webp`, never overwritten.
 //
-// The store's public address is derived from the read-write token Vercel
-// sets (BLOB_READ_WRITE_TOKEN, `vercel_blob_rw_<storeId>_<secret>`): the
-// store id, lowercased, is the host's first label. Only the id is read; the
-// token itself never leaves this function's caller, and is never put in an
-// answer or in code the browser runs.
+// Paths follow from the key alone, so no row can name another's file.
 //
-// Imports nothing of the app's own: the indexing and upload scripts load it
-// with Node, which doesn't resolve the API's `./x.js` imports to their `.ts`
-// files.
+// Imports nothing of the app's own: plain Node scripts load it.
 
 import { createHash } from 'node:crypto';
 
@@ -38,10 +22,8 @@ export type BlobBase = string;
 const TOKEN = /^vercel_blob_rw_([A-Za-z0-9]+)_[A-Za-z0-9]+$/;
 
 /**
- * The public address of the store a read-write token belongs to, or null for
- * no token or one that isn't shaped as Vercel's are (the answer then names
- * no files, which the page shows as "no rulebook" and "no art", rather than
- * the API failing).
+ * The store's public address, from the id in BLOB_READ_WRITE_TOKEN. Null for a bad token, so
+ * the page shows no files. The token never goes in an answer or the browser.
  */
 export function blobBaseUrl(token: string | undefined): BlobBase | null {
   const id = token === undefined ? undefined : TOKEN.exec(token)?.[1];
@@ -52,13 +34,13 @@ export function blobBaseUrl(token: string | undefined): BlobBase | null {
 export const blobUrl = (base: BlobBase, path: string): string =>
   `${base}/${path.split('/').map(encodeURIComponent).join('/')}`;
 
-/** How many hex digits of a file's SHA-256 name it and mark it: enough to tell versions apart, short enough to read. */
+/** Hex digits of a file's SHA-256 that name it: enough to tell versions apart, short to read. */
 const HASH_LENGTH = 12;
 
 /** A hash as `contentHash` writes one. */
 export const HASH_RE = /^[0-9a-f]{12}$/;
 
-/** The hash of a file's bytes that names its art and marks a saved copy: the first 12 hex digits of its SHA-256. */
+/** A file's hash for its art name and saved copies: the first 12 hex of SHA-256. */
 export function contentHash(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex').slice(0, HASH_LENGTH);
 }
@@ -77,10 +59,8 @@ export const artPath = (gameId: string, hash: string): string => `art/${gameId}-
 export const subArtId = (gameId: string, slug: string): string => `${gameId}--${slug}`;
 
 /**
- * What every picture of a game's path starts with, `art/<game id>-`: a
- * game's wishlist art, its box art and any it replaced alike. A longer id
- * that starts the same (`seti-2` after `seti`) starts so too, so a listing
- * by it is sorted with parseArtPath.
+ * The prefix of a game's picture paths. Longer ids share it (`seti-2` under `seti`), so
+ * listings are sorted with parseArtPath.
  */
 export const artPrefix = (gameId: string): string => `art/${gameId}-`;
 

@@ -1,18 +1,8 @@
-// Core ask-a-question pipeline for the AI rules assistant, extracted from
-// api/_resolvers/chat.ts so it can be called from plain Node (e.g. the eval harness in
-// eval/run-eval.ts) without going through HTTP. Files under api/_lib are not
-// exposed as Vercel endpoints (underscore-prefixed paths are ignored).
+// The assistant's question pipeline, apart from chat.ts so the eval runs it under plain Node.
+// So it imports only types (no database or Sentry).
 //
-// Node runs the eval's TypeScript as it is, which doesn't rewrite a `.js`
-// import to its `.ts` file, so this file imports no module of its own but
-// types. The caller builds the Anthropic client (api/_api.ts traces it, the
-// eval doesn't), with the SDK's retries off (CLAUDE_MAX_RETRIES,
-// api/_lib/claude.ts), and retries itself.
-//
-// The rulebooks' text is in the database (`rulebook_text`, #384), read
-// through a RulesTextReader the caller passes in (api/_db/rulesText.ts): this
-// module, which the eval loads with plain Node, imports neither the database
-// nor Sentry.
+// The caller builds the client (SDK retries off, CLAUDE_MAX_RETRIES), retries, and passes a
+// RulesTextReader (rulesText.ts) (#384).
 
 import type Anthropic from '@anthropic-ai/sdk';
 import type { MessageParam, MessageStreamEvent } from '@anthropic-ai/sdk/resources/messages';
@@ -21,27 +11,18 @@ import type { TokenUsage } from './spend.js';
 /** Model used for every rules-assistant call (#339). Its rates are in _lib/spend.ts. */
 export const RULES_ASSISTANT_MODEL = 'claude-sonnet-5-6';
 
-/**
- * How long an answer is meant to be, in tokens: about 700 words, ample for a
- * rules answer (the prompt asks for concise ones). The chat's history check
- * is sized from it (MAX_HISTORY_CONTENT in _resolvers/chat.ts).
- */
+/** An answer's intended tokens (about 700 words); chat.ts's MAX_HISTORY_CONTENT is sized from it. */
 export const RULES_ANSWER_TOKENS = 1024;
 
-// The request's output cap. Sonnet 5.6 thinks before it answers (adaptive
-// thinking at its default effort, which the request leaves unset), and the thinking counts against max_tokens, so the
-// cap leaves it room above the answer's own length; the chat's spend limit,
-// not this, bounds what a day of answers costs. Applied to production and
-// the eval alike.
+// The output cap. Sonnet 5.6's adaptive thinking counts against max_tokens, so this leaves room.
+// The spend limit bounds cost. Applies to production and eval alike.
 export const RULES_ASSISTANT_MAX_TOKENS = 4096;
 
 /** System instruction sent with every rules-assistant request. */
 export const RULES_ASSISTANT_SYSTEM_INSTRUCTION =
   "You are a helpful board game rules assistant. Answer questions based only on the provided rules text. If the rules don't cover the question, say so. Keep answers concise and friendly. " +
-  // The rules text marks each page with [Page N] (scripts/extract-rules-text.mjs),
-  // so a player can show the doubter at the table; the chat links "(p. N)" to
-  // that page of the PDF. A number printed on the page itself can differ from
-  // the PDF's, so only the marker's will do.
+  // Pages are marked [Page N] (scripts/extract-rules-text.mjs) and linked "(p. N)". Printed
+  // numbers can differ from the PDF's, so use only the marker.
   'Each page of a rulebook begins with a [Page N] marker. After each rule you give, cite the page it is on as (p. N), ' +
   'taking N from the nearest [Page N] marker above it, never from a page number printed in the text. ' +
   "When the rules text holds more than one rulebook, each opens with a === line naming it; then put the rulebook's name before the page " +
@@ -60,19 +41,14 @@ function rulebookName(part: string): string {
 }
 
 /**
- * Heads the game's own rulebook when others follow it, named from the slug,
- * so every rulebook the model cites by name has one: a citation must say
- * which PDF to open (a deck's games are all on their page 1).
+ * Heads the game's own rulebook when others follow, so each citation says which PDF to open.
+ * A deck's games all start on page 1.
  */
 export function firstRulebookHeader(slug: string): string {
   return `=== First rulebook: ${rulebookName(slug)}. ===\n\n`;
 }
 
-/**
- * Heads each rulebook after the game's own, named from its part ("Cities and
- * Knights" from cities-and-knights), so the model can tell whose rule is
- * whose: Catan wins at 10 points, Cities & Knights at 13.
- */
+/** Heads each further rulebook by part, so rules don't blur (Catan wins at 10, Cities & Knights 13). */
 export function rulebookHeader(part: string): string {
   return `\n\n=== Next rulebook: ${rulebookName(part)}. It goes with the game above; where it differs, say which rulebook a rule comes from. ===\n\n`;
 }
@@ -89,7 +65,7 @@ export interface RulesTextReader {
   partsOf(slug: string): Promise<string[]>;
 }
 
-/** The game has no rules text: the one failure the chat answers with a 404, as a database error is not one. */
+/** No rules text: the chat's one 404, unlike a database error. */
 export class NoRulesText extends Error {
   constructor(slug: string) {
     super(`no rules text for ${slug}`);
@@ -98,11 +74,8 @@ export class NoRulesText extends Error {
 }
 
 /**
- * Tells the assistant which of the game's rulebooks it was not given, by
- * name only (their text would crowd out the answer), so a question that
- * belongs to one gets pointed there ("that's in the 5 6 Player Extension")
- * rather than "the rules don't cover it". The rules page links a tab the
- * answer names. Empty when there are none.
+ * Names the rulebooks not given (their text would crowd the answer), so such questions get
+ * pointed to their tab. Empty if none.
  */
 export function otherRulebooksNote(parts: string[]): string {
   if (parts.length === 0) return '';
@@ -116,16 +89,8 @@ export function otherRulebooksNote(parts: string[]): string {
 }
 
 /**
- * Everything the assistant is told about a game's rules: the game's own text,
- * followed by the rulebooks of any games inside it that the caller names (a
- * game keeps each one's rules beside its own as `<slug>.<part>`), then the
- * names of the ones it doesn't read. The caller picks the parts because more
- * is not better: Catan with both expansions is two and a half times its own
- * rules, and the model spends its answer budget reconciling rules that don't
- * apply. A part with no text is skipped. Chat and the eval harness both send
- * this, so the eval grades the prompt production uses. Throws NoRulesText
- * when the game has none of its own, and whatever the reader throws when the
- * database fails (which is not a missing game).
+ * The game's text, named parts' rulebooks, then unread names. More parts isn't better. Chat and
+ * eval share it. Throws NoRulesText without the game's own; database errors propagate.
  */
 export async function assembleRulesText(read: RulesTextReader, slug: string, parts: string[] = []): Promise<string> {
   const [texts, available] = await Promise.all([
@@ -144,11 +109,8 @@ export async function assembleRulesText(read: RulesTextReader, slug: string, par
 }
 
 /**
- * Builds the conversation: the rules text first, its end a cache breakpoint
- * (a follow-up within five minutes reads it from cache at a tenth of the
- * price), then the history, then the new question. A history entry with no
- * text is left out, as the API refuses an empty text block; the page's
- * `model` turns are the assistant's.
+ * Rules text first (cache breakpoint, cheap follow-ups), history, question. Empty history
+ * entries are dropped, as the API refuses them; `model` turns are the assistant's.
  */
 export function buildMessages(
   rulesText: string,
@@ -175,12 +137,7 @@ export function buildMessages(
   return messages;
 }
 
-/**
- * One piece of a streamed answer: some text, or what the stream has said so
- * far about the tokens it used and why it stopped. The usage arrives at the
- * start (the input) and again at the end (the output), so a reader that
- * stops early still has the input to count.
- */
+/** A streamed piece: text, or usage and stop reason. Usage comes at start too, so early stops still count input. */
 export interface AnswerChunk {
   text?: string;
   usage?: TokenUsage;
@@ -198,12 +155,7 @@ export interface StreamRulesAnswerOptions {
   timeoutMs?: number;
 }
 
-/**
- * Loads the Anthropic SDK. Only a chat uses it, so it's a chunk of its own
- * that a cold start doesn't compile (#385, vite.config.ts's LAZY_PACKAGES);
- * Node keeps it once loaded. The API times the first load as `claude.load`
- * (api/_api.ts), as this file stays free of Sentry.
- */
+/** Loads the SDK lazily, as cold starts shouldn't compile it (#385). api/_api.ts times it as `claude.load`. */
 export function loadClaude(): Promise<typeof import('@anthropic-ai/sdk')> {
   return import('@anthropic-ai/sdk');
 }
@@ -232,10 +184,8 @@ function usageFrom(event: MessageStreamEvent, known: TokenUsage): TokenUsage {
 }
 
 /**
- * Prompt construction and the Claude call on `client`. Resolves once the
- * API has answered the request (so a refusal of the request itself throws
- * here), to the answer's chunks: its text as it is written, and its usage
- * and stop reason (AnswerChunk). Stopping early aborts the request.
+ * Builds the prompt and calls `client`. Resolves once the API accepts (refusals throw here) to
+ * the answer's chunks. Stopping early aborts.
  */
 export async function streamRulesAnswer(
   client: Anthropic,
@@ -252,9 +202,8 @@ export async function streamRulesAnswer(
       ? { timeout: options.timeoutMs, signal: AbortSignal.timeout(options.timeoutMs) }
       : {},
   );
-  // The stream hands its events only to an iterator that exists when they
-  // arrive, so take it before the response does: message_start can come in
-  // the same read as the headers.
+  // Take the iterator before the response: message_start can arrive with the headers, and events
+  // go only to an existing iterator.
   const events = stream[Symbol.asyncIterator]();
   await stream.withResponse();
   return (async function* () {

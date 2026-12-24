@@ -1,5 +1,4 @@
-// Outbound email for the suggestion approvals: one Resend wiring, one place
-// the app's public origin is resolved, and the owner's address.
+// Email for suggestion approvals: Resend wiring, the app's origin and the owner's address.
 
 export interface Mail {
   subject: string;
@@ -16,9 +15,7 @@ export function ownerEmail(): string | null {
   return process.env.SUGGESTIONS_TO || null;
 }
 
-// Long enough for a slow Resend, short enough that a hung one fails inside
-// the function's own time limit: the caller's error path (a suggestion marked
-// unsent so it can be retried) only runs if the send gives up first.
+// A hung Resend must fail within the function's limit, so the suggestion gets marked unsent.
 const RESEND_TIMEOUT_MS = 5000;
 
 /** Resend's REST API; null until RESEND_API_KEY and SUGGESTIONS_TO are configured. */

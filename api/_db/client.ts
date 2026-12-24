@@ -1,14 +1,8 @@
-// The API's database: this deployment's Turso database (connection.ts),
-// opened once per function instance and checked before its first use
-// against the environment it records (environment.ts), so a preview pointed
-// at production's database, or the other way round, reads and writes
-// nothing there. Sign-in (api/_auth.ts) is its first user; #290's part 2b
-// reads the app's tables through it too.
+// This deployment's Turso database, opened once and checked against its recorded environment
+// (environment.ts), so a preview can't touch production's.
 //
-// Each query is a `db.query` span (#354), named by its SQL as drizzle
-// writes it, with `?` for every value: the values themselves are never
-// read. Wrapped here, not in connection.ts, which the build's scripts load
-// with plain Node, and they never import Sentry.
+// Each query is a `db.query` span (#354) named by its SQL, values never read. Wrapped here, not
+// in connection.ts, which scripts load without Sentry.
 
 import * as Sentry from '@sentry/node';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
@@ -82,9 +76,8 @@ export async function openChecked(env: Env): Promise<LibSQLDatabase> {
 let opened: Promise<LibSQLDatabase> | undefined;
 
 /**
- * This instance's database, opened and checked on first use. One that
- * couldn't be opened or was refused is tried afresh by the next request,
- * so a database briefly out of reach doesn't take the instance down with it.
+ * This instance's database, opened and checked on first use. A failed or refused open retries
+ * next request.
  */
 export function database(env: Env = process.env): Promise<LibSQLDatabase> {
   opened ??= phase('db-open', () => openChecked(env)).catch((err: unknown) => {

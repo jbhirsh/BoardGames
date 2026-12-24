@@ -1,9 +1,5 @@
-// A request for tool ideas and what it comes to (#391), the tools job's side
-// of what writeUpRun.ts is for drafts: Claude's reply to a game's sources
-// (api/_lib/toolIdeas.ts), retried once at once if it failed for a moment,
-// each failure a ToolsRefused whose `line` is the one line the run's result
-// step carries ("No ideas: …"). Imports no Sentry, as the script loads it
-// under plain Node, so its siblings come by their `.ts` names.
+// Asks for tool ideas (#391), like writeUpRun.ts: retried once if transient; failures are
+// ToolsRefused with a `line` for the result. No Sentry; `.ts` imports.
 
 import { isSpentLimit, onceMore } from './claude.ts';
 import { parseIdeas, TOOLS_TIMEOUT_MS, type ToolIdea, type ToolSource } from './toolIdeas.ts';
@@ -48,11 +44,8 @@ async function askClaude(ask: AskIdeas, source: ToolSource, { now = Date.now, bu
 }
 
 /**
- * The ideas for `source`, asked of Claude through `ask`. Throws a
- * ToolsRefused for a game with neither a rulebook nor a description, a spent
- * spend cap, a model that declined or took too long, or an answer that is cut
- * off or isn't a list of ideas; an answer with no idea worth keeping is a
- * result, not a refusal. Any other failure passes through.
+ * Ideas for `source` via `ask`. Throws ToolsRefused for no sources, spent cap, refusal,
+ * timeout or bad answer; none worth keeping is a result.
  */
 export async function suggestFrom(ask: AskIdeas, source: ToolSource, options: RunOptions = {}): Promise<Suggested> {
   const hasBook = source.rulebooks.some((text) => text.trim() !== '');

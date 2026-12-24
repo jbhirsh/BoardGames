@@ -1,18 +1,7 @@
-// What a review of a drafted card is shown that no line cites (#646). The first draft reads a whole
-// rulebook and writes a few dozen lines, so it follows the turn and skips what reads like reference:
-// glossary entries, what a board or card kind does, a sidebar's limits. The code can see which
-// sentences no verified line cites, so the review is handed those that look like rules and asked
-// whether any states a rule the part lacks.
+// What a drafted card's review sees that no line cites (#646). The draft skips reference-like
+// text, such as glossaries and sidebar limits. So uncited rule-like sentences go to the review.
 //
-//   - uncitedSentences() lists the rule-like sentences (a rule word or a number, at least
-//     COVERAGE_MIN_CHARS long) that no line's quote holds, by book, page and the [sN] number the
-//     model reads (cardSentences.ts), so a line added for one cites it as it cites any.
-//   - coverageBlock() writes them as ids and first words: the full text is already in the cached
-//     rulebook, so the list stays about a third of its size, and the ask names the part's line
-//     count and its limit so a line added past it is merged rather than lost.
-//   - COVERAGE_PROMPT_TOKENS holds the review prompt to a budget, so the list is trimmed to fit:
-//     the longest rulebooks already fill most of it, and a bigger prompt is slower and costs more.
-// Imports no module of the API: it runs under the evals' and scripts' Node as TypeScript.
+// The list is trimmed to a token budget. No API imports: it runs under Node.
 
 /** A sentence of a rulebook that looks like a rule and that no line cites. */
 export interface Uncited {
@@ -40,14 +29,14 @@ const WORDS_SHOWN = 8;
 
 const RULE_WORD = /\b(?:must|may|cannot|can't|instead|only|never|always|unless)\b|\d/i;
 
-/** The prompt's size in tokens, estimated at three characters a token: the `[sN]` and `[Page n]` markers and the digits tokenize denser than prose, and an over-estimate only trims the list. */
+/** Prompt tokens, at three characters each (markers and digits tokenize densely); overestimating only trims. */
 export const tokensOf = (chars: number): number => Math.ceil(chars / 3);
 
 /** Whether a sentence reads like a rule: long enough, with a rule word or a number. */
 export const isRuleLike = (sentence: string): boolean =>
   sentence.length >= COVERAGE_MIN_CHARS && RULE_WORD.test(sentence);
 
-/** The rule-like sentences of `books` (each a page-to-sentences map, book 1 first) that no quote of `cited` holds, in book and page order. */
+/** Rule-like sentences of `books` (page to sentences, book 1 first) that no quote of `cited` holds. */
 export function uncitedSentences(
   books: readonly ReadonlyMap<number, readonly string[]>[],
   cited: readonly CitedPlace[],
@@ -86,8 +75,8 @@ export interface CoveragePart {
 }
 
 /**
- * The block of the review ask that lists `entries`, as many as fit in `room` tokens (the first, in book and page order,
- * which is the order a rulebook states its rules in), or null when there are none or no room for one.
+ * The review block of `entries` that fits `room` tokens, first in order; null if none fit. Ids and
+ * first words only, as the rulebook is cached. Names the line limit, so extras get merged.
  */
 export function coverageBlock(entries: readonly Uncited[], part: CoveragePart, room: number): string | null {
   const head =

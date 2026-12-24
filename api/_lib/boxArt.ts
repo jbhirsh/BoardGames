@@ -1,34 +1,11 @@
-// A game's box art, fetched when the owner moves it off the wishlist (#384):
-// a game on Coming Soon or the shelf must have its picture in the Blob store,
-// or scripts/index-files.ts refuses every later run. So a move of a game with
-// no art in the store takes BoardGameGeek's picture, full size, cuts it as
-// scripts/fetch-box-art.ts cuts a cover with no pinned crop (coverArt.ts's
-// cutCover, the same cut for both) and puts it at its fingerprinted path,
-// and the move records that path and hash in its own UPDATE
-// (api/_resolvers/moves.ts).
+// A game's box art, fetched when moved off the wishlist (#384), else index-files.ts refuses
+// every later run. Cut as fetch-box-art.ts does, stored under its hash, recorded by the move's
+// UPDATE.
 //
-// Full size: a game's `image` is the lookup's thumbnail (about 200 px,
-// bgg.ts), which cut to 400 px would be blurred, and its address can't be
-// turned into the original's (it carries a signature). So the picture is
-// either an address the XML API already listed for a cover the owner picked
-// (editions.ts, `{ image }`), or the main image of the game's BoardGameGeek
-// entry (`{ item }`), which the XML API's `thing?id=` answers with, using the
-// token the lookups use. BoardGameGeek's website images API
-// (api.geekdo.com/api/images/<id>) is not used: it is unofficial and now
-// answers 404 (2026-12-10).
-//
-// Every address BoardGameGeek answers with is checked where it arrives: only
-// its image host over https (BGG_IMG_RE). Nothing follows a redirect (one
-// could lead anywhere), each request has its time and size capped, and the
-// whole step shares one deadline (ART_BUDGET_MS). Each step that fails on
-// BoardGameGeek's side throws an ArtFailure saying what, in words the owner
-// reads, lasting (no such picture, or not a picture) or of the moment (no
-// answer, a 5xx); storeFailure sorts the store's errors the same way.
-//
-// The outside calls (the lookup, the download, the store's write) and the
-// image library (sharp, loaded on first need) are injected through ArtDeps,
-// wrapped in phase() where api/_api.ts builds them; this module imports no
-// Sentry.
+// The `image` thumbnail would blur, and its signed address can't give
+// the original. So it takes a picked cover or the entry's main image.
+// api.geekdo.com's images API is unused: unofficial, and it answered
+// 404 (2026-12-10).
 
 import type * as Blob from '@vercel/blob';
 import type Sharp from 'sharp';
@@ -39,7 +16,7 @@ import { cutCover, type BoxArtPlace } from './coverArt.js';
 /** Where a game's full-size picture is found: an address BoardGameGeek listed for a cover, or its entry's main image. */
 export type ArtSource = { image: string } | { item: number };
 
-/** What a move needs to put a game's box art in the store. */
+/** What a move needs for box art. Outside calls are injected (wrapped by api/_api.ts), so this imports no Sentry. */
 export interface ArtDeps {
   /** A signal that aborts when the art step's time is up (ART_BUDGET_MS): one deadline for every call below. */
   deadline(): AbortSignal;
@@ -54,11 +31,8 @@ export interface ArtDeps {
 }
 
 /**
- * A step of fetching or saving the art that failed outside the app:
- * `message` says which, for the owner. `lasting` when trying again can't
- * help (BoardGameGeek has no such picture, or what it sends isn't one);
- * otherwise it failed for the moment (no answer, in time or at all, or a
- * 5xx or 429).
+ * A step that failed outside the app, said in `message` for the owner. `lasting` when retrying
+ * can't help, else momentary (no answer, 5xx, 429).
  */
 export class ArtFailure extends Error {
   readonly lasting: boolean;
@@ -69,11 +43,8 @@ export class ArtFailure extends Error {
 }
 
 /**
- * The art step's whole time, from the first lookup to the store's write: the
- * lookups, the download, sharp's first load and cut, and the write, with the
- * move's few database calls, inside the 15 s guarded() gives a move. A step
- * that runs past it is refused before the move's UPDATE, so a late answer
- * never moves the game after the owner has been told it didn't.
+ * The art step's whole time, inside guarded()'s 15 s for a move. Past it, refused before the
+ * UPDATE, so a late answer never moves a game already reported unmoved.
  */
 export const ART_BUDGET_MS = 11_000;
 /** How long BoardGameGeek has to say where the picture is (one or two small answers), at most. */
@@ -135,10 +106,7 @@ async function readCapped(body: ReadableStream<Uint8Array>, max: number, tooLarg
 /** Answers that say BoardGameGeek has no such thing, for good. */
 const GONE = new Set([404, 410]);
 
-/**
- * A request with the rules every one here keeps: no redirect, the deadline
- * and its own time limit, whichever ends first, and the size cap.
- */
+/** A request under the rules every one here keeps: no redirect, deadline and own time limit, size cap. Addresses are BGG's https image host or API. */
 async function attempt(
   url: URL | string,
   request: typeof fetch,
@@ -174,12 +142,7 @@ async function attempt(
   return readCapped(res.body, maxBytes, tooLarge).catch(fail);
 }
 
-/**
- * attempt, once more at once when it failed for the moment (no answer, a 5xx,
- * a 429, a queued 202): a blip of BoardGameGeek's usually clears by itself.
- * No pause, and none once the deadline has passed; a lasting failure (no such
- * picture, too large, not a picture) is final.
- */
+/** attempt, retried once at once after a momentary failure, unless past the deadline; lasting failures are final. */
 async function capped(...args: Parameters<typeof attempt>): Promise<Uint8Array> {
   try {
     return await attempt(...args);
@@ -190,10 +153,8 @@ async function capped(...args: Parameters<typeof attempt>): Promise<Uint8Array> 
 }
 
 /**
- * The full-size picture's address: a cover's own, checked by pictureUrl, or
- * the entry's main image from its XML answer (`token` sent as BoardGameGeek
- * asks). Throws a lasting ArtFailure when BoardGameGeek has none, and one of
- * the moment when it doesn't answer.
+ * The full-size picture's address: the cover's (checked by pictureUrl) or the entry's main
+ * image. Throws a lasting ArtFailure when BGG has none.
  */
 export async function locateArt(
   source: ArtSource,
@@ -250,12 +211,8 @@ export type BlobErrors = Pick<
 const NETWORK = new Set(['fetch failed', 'terminated']);
 
 /**
- * A failed write to the store as the owner should see it: an ArtFailure
- * (a 502, try again) for a failure of the moment, the store down or busy,
- * or not answering in time or at all; anything else as it is, for the
- * operation to report: a refused token, a store that's gone, a bug of ours,
- * and BlobUnknownError, which the client makes of both a 5xx and the
- * store's `not_allowed`, a refusal trying again won't change.
+ * A failed store write as the owner should see it: an ArtFailure if momentary. Else unchanged
+ * (refused token, bugs, BlobUnknownError, which also covers `not_allowed` refusals).
  */
 export function storeFailure(err: unknown, blob: BlobErrors): unknown {
   const moment =
@@ -268,9 +225,8 @@ export function storeFailure(err: unknown, blob: BlobErrors): unknown {
 }
 
 /**
- * A downloaded picture as the site's box art (cutCover, with no pinned
- * crop, or as the owner framed it when `place` is given). Throws a lasting ArtFailure for bytes that aren't a picture sharp
- * reads.
+ * A picture as box art (cutCover, unpinned, or framed by `place`). Throws a lasting ArtFailure
+ * if sharp can't read it.
  */
 export async function toBoxArt(bytes: Uint8Array, sharp: typeof Sharp, place?: BoxArtPlace): Promise<Uint8Array> {
   const cut = await cutCover(bytes, place ? { place } : {}, sharp).catch((err: unknown) => {

@@ -1,10 +1,6 @@
-// How the API says no. A resolver throws an ApiError with the HTTP status
-// the old REST endpoints answered (400, 403, 404, 409, 429, 503), or a 502
-// when a service outside (BoardGameGeek, the file store) failed; GraphQL
-// Yoga answers with that status and the error's message, and the client
-// reads `extensions.code`. Anything else a resolver throws is a fault of
-// ours: guarded() reports it to Sentry under the operation's label and
-// answers a plain "Server error", as every endpoint did.
+// How the API says no: ApiError carries a status and `extensions.code`. Statuses: 400, 403,
+// 404, 409, 429, 503, or 502 for outside failures. Anything else is our fault: guarded()
+// reports it, answering "Server error".
 
 import { GraphQLError } from 'graphql';
 import { reportError } from '../_lib/sentry.js';
@@ -22,12 +18,8 @@ const CODES: Record<number, string> = {
 };
 
 /**
- * A refusal the caller can read: its message, `extensions.code` and the HTTP
- * status Yoga answers with. `cause`, the outside failure behind a 502, is
- * kept as the error's own `cause`, for guarded() to report, and never sent.
- * Not as GraphQL's `originalError`: Yoga masks an error whose
- * originalError isn't a GraphQLError, and the owner would read only
- * "Unexpected error.".
+ * A readable refusal. A 502's `cause` is kept for guarded(), never sent. Not as
+ * `originalError`: Yoga would mask it as "Unexpected error.".
  */
 export class ApiError extends GraphQLError {
   readonly status: number;
@@ -39,12 +31,8 @@ export class ApiError extends GraphQLError {
 }
 
 /**
- * Runs one operation within its time limit. An ApiError passes through; any
- * other failure is reported under `label` and becomes a 500. Past `limitMs`
- * it answers 504, as the platform used to when each endpoint had its own
- * function and maxDuration (votes 10 s, the rest 15 s; the chat has its own
- * budget). The work itself isn't cancelled, any more than a platform
- * timeout cancelled it.
+ * Runs an operation: ApiError passes; else reported under `label` as 500. Past `limitMs` answers
+ * 504 (votes 10 s, rest 15 s). Work isn't cancelled.
  */
 export async function guarded<T>(label: string, limitMs: number, run: () => Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;

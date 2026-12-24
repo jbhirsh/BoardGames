@@ -1,28 +1,7 @@
-// Game night polls (#291): Query.poll and searchPollGames, Mutation.createPoll,
-// setBallot and addPollGame. The owner makes a poll of games from the shelf
-// (JSON, requireAdmin); anyone with its link, whose id is 16 random hex
-// characters, ticks games under a first name, one ballot per browser's
-// anonymous id (the id the wishlist votes use, so a first name is tied to it
-// in the database), and may add a game of their own found on BoardGameGeek.
-//
-// The rules, each decided by the owner:
-//   - A poll is refused on read once its 7 days are up (`closes_at`, checked
-//     with every read and write). Nothing deletes its rows: there is no
-//     sweep, so friends' first names and browser ids stay, unreachable.
-//   - The owner can remove nothing (no ballot, no added game).
-//   - No cap on ballots or added games, and no rate limit of any kind, the
-//     search's included. The one named cost: a loop over the search can get
-//     BoardGameGeek's shared token refused, which would stop the owner's own
-//     lookups too.
-//   - A poll holds its shelf games as a JSON list of slugs with no foreign
-//     key, and a friend's added games live in `poll_games`, keyed by no
-//     `games` id: Remove (removal.ts) has nothing to delete here. A game
-//     removed afterwards is dropped by the page, and a slug reused by a new
-//     game within the 7 days shows that game with the old picks: accepted.
-//   - A voter's id is never answered: `ballots` are everyone's but the
-//     caller's, as name and picks, and `mine` is the caller's.
-//   - Every write is one statement guarded by the poll still being open, so a
-//     poll closing mid-request refuses the write instead of taking it.
+// Game night polls (#291). Anyone with the link (random id) ticks games under a first name.
+// One ballot per browser id; anyone may add BGG games. Owner's choices: closed after 7 days,
+// no sweep, removal, caps or rate limits. Writes need an open poll. A reused slug shows old
+// picks: accepted.
 
 import { randomBytes } from 'node:crypto';
 import { and, eq, gt, inArray, sql } from 'drizzle-orm';
@@ -91,7 +70,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const nowOf = (deps: PollsDeps) => (deps.now ?? Date.now)();
 
-/** A poll with its added games and ballots, as `voterId` sees it: NOT_FOUND for a malformed, missing or closed id, one message for all three. */
+/**
+ * A poll as `voterId` sees it, never answering voter ids: `mine` is theirs, `ballots` others'.
+ * NOT_FOUND alike for malformed, missing or closed.
+ */
 export async function readPoll(deps: PollsDeps, rawId: unknown, rawVoterId: unknown): Promise<PollView> {
   if (typeof rawId !== 'string' || !POLL_ID_RE.test(rawId)) throw new ApiError(404, CLOSED);
   const db = await deps.db();
@@ -258,7 +240,10 @@ function outage(
   );
 }
 
-/** A friend's search for a game of their own: up to ten boardgames with their photo, players, time and a short description. */
+/**
+ * A friend's search: up to ten boardgames. Unlimited by the owner's choice, though a loop could
+ * get the shared BGG token refused, stopping her lookups too.
+ */
 export async function searchPollGames(deps: PollsDeps, rawQuery: unknown): Promise<SearchMatchView[]> {
   const query = typeof rawQuery === 'string' ? rawQuery.trim() : '';
   if (query.length < 2 || query.length > QUERY_MAX) throw new ApiError(400, `Search for 2 to ${QUERY_MAX} characters`);
@@ -282,10 +267,8 @@ export interface AddPollGameInput extends Pick<SetBallotInput, 'pollId' | 'voter
 }
 
 /**
- * A friend adds a game found on BoardGameGeek. One already on the shelf is
- * added as that game's slug (its page uses the shelf's own data); any other as
- * `bgg:<id>` with what the server fetched itself, never what the browser sent.
- * A game already in the poll is a no-op.
+ * A friend adds a BGG game: a shelf game as its slug, else `bgg:<id>` with server-fetched data.
+ * Already added is a no-op.
  */
 export async function addPollGame(deps: PollsDeps, input: AddPollGameInput): Promise<PollView> {
   const id = pollId(input.pollId);

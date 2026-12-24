@@ -1,11 +1,6 @@
-// Times each field with a resolver of its own (api/_lib/timing.ts's
-// timeField), so a request's `Server-Timing` shows which fields its time
-// went to (#354). Done once, on the built schema, by wrapping each such
-// field's resolver in place: Yoga executes with @graphql-tools/executor,
-// which publishes none of GraphQL's own per-field events, and a wrapper
-// works whichever executor runs it. A field without a resolver (a plain
-// property read) is left alone, so it's never timed. Introspection's own
-// types (`__Schema` and the rest) are left alone too.
+// Times each field with its own resolver (timeField) for `Server-Timing` (#354). It wraps the
+// built schema, as the executor publishes no field events. Plain reads and introspection
+// aren't timed.
 
 import { isObjectType, type GraphQLResolveInfo, type GraphQLSchema, type ResponsePath } from 'graphql';
 import { timeField } from '../_lib/timing.js';

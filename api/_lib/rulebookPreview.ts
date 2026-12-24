@@ -1,10 +1,6 @@
-// Fetching the PDF Claude picked (#391, #503), which the owner then looks at
-// in the edit sheet before it goes public. The address is a model's, so the
-// fetch is safeFetch's (https, a public address, a size cap); the pages are
-// drawn by the owner's browser, never here, so nothing in the site's function
-// opens a stranger's PDF before the owner has approved it.
-//
-// Imports only what Node loads as it stands.
+// Fetches Claude's picked PDF (#391, #503) with safeFetch, as a model chose the address. The
+// owner's browser draws pages, so the server never opens a stranger's PDF before approval.
+// Imports only what Node loads.
 
 import { lookup } from 'node:dns/promises';
 import { safeFetch } from './safeFetch.ts';

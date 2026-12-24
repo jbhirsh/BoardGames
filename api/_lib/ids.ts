@@ -1,5 +1,4 @@
-// Input-shape helpers for the votes (api/_resolvers/votes.ts), kept beside
-// SLUG_RE so the anonymous browser id and the id list have one definition.
+// Vote input helpers, beside SLUG_RE so ids have one definition.
 import { SLUG_RE } from './slug.js';
 
 /** Anonymous browser id minted client-side (crypto.randomUUID or similar). */

@@ -1,24 +1,6 @@
-// A game's awards in the edit sheet: what the owner keeps by hand
-// (`owner_awards`, by the game's BGG id) and Generate, which looks for more.
-//
-//   - `checkedAwards` reads the list an edit sends (untrusted input): at most
-//     MAX_OWN, each a plain name, a year of 1900 or later (not past next
-//     year), one of AWARD_RESULTS; a repeat of (name, year) keeps its best
-//     result (a win replaces a nomination of it); one BoardGameGeek already
-//     lists for the game (same name, year and result) is refused, as it would
-//     show twice.
-//   - `awardStatements` replaces the rows of one BGG id with that list. They
-//     are the id's, so two games sharing an id share them (editGame says so).
-//     editGame runs them in its own transaction.
-//   - `findAwards` is Mutation.findAwards, the owner's alone, sent as JSON:
-//     it asks Claude (api/_lib/awardSearch.ts) and answers candidates, never
-//     writing. A game with no BGG match is refused (NO_BGG, 409).
-//
-// Refusals, each with its own `extensions.code`: NO_BGG (409), NOT_LISTED
-// (409: the game was taken off the list), SPEND_LIMIT (429: the Console's
-// spend cap, the draft rule: no cap in the app), AWARDS_UNUSABLE (502: Claude
-// gave no list), AWARDS_TIMEOUT (504), FORBIDDEN (403, context.ts's
-// requireAdmin).
+// Awards in the edit sheet: the owner's hand-kept `owner_awards` (by BGG id) and Generate
+// (`findAwards`, owner only, never writes). Its refusals carry `extensions.code`: NO_BGG,
+// NOT_LISTED, SPEND_LIMIT, AWARDS_UNUSABLE, AWARDS_TIMEOUT, FORBIDDEN.
 
 import { eq } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
@@ -69,7 +51,10 @@ export async function bggHonours(db: LibSQLDatabase, bggId: number): Promise<Kno
   return from?.honours ?? [];
 }
 
-/** The list an edit sends, checked (see the header); `listed` is what BoardGameGeek shows for the game. */
+/**
+ * Checks an edit's list: MAX_OWN at most, years 1900 to next year. A repeated (name, year) keeps
+ * its best result. Ones in `listed`, BoardGameGeek's, would show twice.
+ */
 export function checkedAwards(raw: unknown, listed: readonly KnownAward[], thisYear: number): OwnAward[] {
   if (!Array.isArray(raw)) throw new ApiError(400, 'awards must be a list');
   if (raw.length > MAX_OWN) throw new ApiError(400, `A game keeps at most ${MAX_OWN} awards of your own`);
@@ -85,7 +70,7 @@ export function checkedAwards(raw: unknown, listed: readonly KnownAward[], thisY
       throw new ApiError(400, 'an award has a name of 1 to 200 characters');
     if (!Number.isInteger(year) || year < 1900 || year > thisYear + 1)
       throw new ApiError(400, `${name}: the year is a whole number from 1900 to ${thisYear + 1}`);
-    // One BoardGameGeek lists by now (it may have added it after the owner did) isn't kept: it would show twice.
+    // One BGG lists by now (perhaps added after) isn't kept, or it would show twice.
     if (listed.some((l) => awardKey(l.name, l.year) === awardKey(name, year) && l.result === result)) continue;
     const key = awardKey(name, year);
     const kept = byKey.get(key);
@@ -94,7 +79,7 @@ export function checkedAwards(raw: unknown, listed: readonly KnownAward[], thisY
   return [...byKey.values()];
 }
 
-/** The statements that make `list` the owner's awards for `bggId`, for the caller's transaction. */
+/** Statements making `list` the awards for `bggId`, for the caller's transaction. Games sharing an id share them. */
 export function awardStatements(
   db: Pick<LibSQLDatabase, 'delete' | 'insert'>,
   bggId: number,
@@ -129,7 +114,7 @@ export async function findAwards(deps: AwardsDeps, id: unknown): Promise<FoundAw
   const known: KnownAward[] = [...(await bggHonours(db, game.bggId)), ...own];
   const now = deps.now ?? Date.now;
   let reported: unknown;
-  // One budget for the search, its retry included: a second try gets what is left, so both end inside the guard.
+  // One budget including the retry, so both end inside the guard.
   const deadline = now() + AWARDS_SEARCH_MS;
   try {
     reported = await onceMore(() =>

@@ -1,8 +1,10 @@
-// The odd drafts of a Generate (#517): what the owner should look at before approving, listed after a
-// bulk run (scripts/odd-cards.ts) or for one draft. A draft is odd when it has no rule for when the game
-// ends, a calculator whose source quote doesn't state the target, start or count it is cited for (a
-// draft from before cardDraft.ts held each calculator to its quote), a scoreboard with neither a target
-// nor rounds, a calculator that was asked for and isn't there, or lines left out.
+// Odd drafts to check before approving (#517), for scripts/odd-cards.ts or one draft. Flags:
+//
+// - no game-end rule
+// - a calculator whose quote lacks its figure
+// - a scoreboard without target or rounds
+// - a missing calculator
+// - lines left out
 
 import { missingFigure } from './cardNumbers.ts';
 import { sourceFigures, type Drafted, type DraftKind, type Dropped } from './cardDraft.ts';

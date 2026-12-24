@@ -1,41 +1,10 @@
-// A collection game's write-up drafted by Claude (#391): the sections the
-// card's More and the open list row show, from the game's own sources (its
-// rulebooks' text and its description), for the owner to check, edit and
-// publish. Draft now in the site (api/_resolvers/writeUps.ts) and, later, the
-// fill-in run's script both call it, so the prompt, the schema and the
-// checks are written once, here.
+// A game's write-up drafted by Claude (#391) from its rulebooks and description, for the owner
+// to check and publish. Sonnet 5.6, low effort, structured output.
 //
-//   - The model is Claude Sonnet 5.6 at low effort, its answer held to a JSON
-//     schema ({ sections: [{ heading, body }] }, structured outputs). Its
-//     thinking counts against max_tokens, so the cap leaves room above the
-//     answer's own length.
-//   - Every rulebook the game has goes to the model in full, its own
-//     first, as plain prose (plainRulesText: the PDF's page markers and
-//     broken lines tidied, only spacing changed): nothing is cut (the owner's
-//     decision), though a game with many
-//     rulebooks can send well over 100k tokens.
-//   - The request times out at WRITE_UP_TIMEOUT_MS (#211), within the
-//     function's 300 s; the caller shares that budget with its one immediate
-//     retry, through api/_lib/claude.ts's onceMore.
-//   - parseDraft() reads the model's answer as the owner's own input would
-//     be read: never trusted, never throwing, and held to the section rules
-//     every write-up keeps (collectionRules.ts's) plus this file's caps.
-//   - The sources go in <description> and <rulebook> tags, which the system
-//     prompt says hold data, never instructions; a draft holding a link, an
-//     address or an @name, as a planted instruction might ask for, is
-//     refused.
-//   - ungrounded() lists what in a draft is in none of the sources (a
-//     count of players or a playing time not the game's own, a number, a
-//     name in the middle of a sentence), which the owner's sheet shows under
-//     its section.
-//   - writeUpSource() puts a game's sources together, for the site and the
-//     eval alike.
+// Rulebooks go in full (the owner's decision). Drafts with links, addresses or @names are refused.
 //
-// Imports nothing of the app's own but types: the script runs it as
-// TypeScript under Node, which doesn't map a `.js` import to its `.ts` file.
-// So the section rules are written here again, and a property test holds
-// parseDraft's output to collectionRules.ts's. The caller builds the
-// Anthropic client (api/_api.ts traces it), with the SDK's retries off.
+// Imports only types, as plain Node runs it: section rules are written again, held to
+// collectionRules.ts by a property test. The caller builds the client, SDK retries off.
 
 import type Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
@@ -60,10 +29,8 @@ const HEADING_MAX = 60;
 const BODY_MAX = 1000;
 
 /**
- * The one-line description (a game's `short`) a draft also carries: long enough to say something,
- * short enough that a card, a list row and the pop-up all wrap it to two lines (measured at 402
- * and 1470 px, #516). api/_lib/limits.ts writes the same band again (this file imports nothing
- * of the app's own); a test holds them equal.
+ * A draft's `short` line: two lines on card, row and pop-up (measured at 402 and 1470 px, #516).
+ * limits.ts repeats this band; a test keeps them equal.
  */
 export const SHORT_LINE_MIN = 60;
 export const SHORT_LINE_MAX = 78;
@@ -87,13 +54,8 @@ export interface WriteUpSource {
 }
 
 /**
- * Two of the collection's own write-ups (test-fixtures/game-room.fixture.json's Bananagrams and
- * Codenames), short and good, shown to the model as the house style. Kept
- * here rather than read from the database, so every draft sees the same two.
- * Bananagrams' last section is cut to what a rulebook says: its pouch and
- * its "one of the most versatile small games available" are what no draft
- * may claim, and the model copied them (the eval caught "comes in a small
- * pouch" and claims of who a game suits).
+ * Two collection write-ups as house style, fixed so every draft sees them. Bananagrams' last
+ * section is cut to rulebook facts: the model copied its claims (the eval caught it).
  */
 export const HOUSE_STYLE: readonly { name: string; short: string; sections: readonly Section[] }[] = [
   {
@@ -170,12 +132,7 @@ export const DRAFT_SCHEMA = {
   additionalProperties: false,
 };
 
-/**
- * What a draft of a game is written from: its row, and the text of each of
- * `keys` (its rulebooks' keys in their order, `rulebooks.position`) that
- * has some. The site and the eval both build a source with it, so the eval
- * sends what the site sends.
- */
+/** A draft's source: the game's row and the text of each of `keys` in order. Site and eval share it. */
 export function writeUpSource(
   row: Pick<WriteUpSource, 'name' | 'players' | 'dur' | 'description'>,
   keys: readonly string[],
@@ -194,15 +151,8 @@ export function writeUpSource(
 const descriptionOf = (source: WriteUpSource) => source.description.trim().slice(0, DESCRIPTION_MAX);
 
 /**
- * A rulebook's text as plain prose: what scripts/extract-rules-text.mjs took
- * from the PDF, without its `[Page N]` markers (the chat's, for citing a
- * page) and with the lines the PDF's layout broke joined again. A hyphen
- * ending a line stays, its next line's first word joined to it ("hap-" and
- * "pens" make "hap-pens", "face-" and "up" make "face-up"): fusing them
- * would turn a real compound into a wrong word, and a stray hyphen reads
- * fine. A blank line still ends a paragraph. No letter, digit or hyphen is
- * changed, added or dropped, only the spacing; columns the PDF gave out of
- * order stay out of order.
+ * Rules text without page markers, broken lines joined. A line-end hyphen stays ("face-up"
+ * compounds); only spacing changes. Blank lines end paragraphs; column order stays.
  */
 export function plainRulesText(text: string): string {
   return text
@@ -222,8 +172,7 @@ export function plainRulesText(text: string): string {
 /** The rulebooks with any text, in order, in full, as plain prose. */
 const booksOf = (source: WriteUpSource) => source.rulebooks.map(plainRulesText).filter((text) => text !== '');
 
-// The tags a source is sent in, taken out of the source itself, so its text
-// can't close its own tag and pass for the request's.
+// Source tags are stripped from sources, so their text can't close its tag and pose as the request.
 const SOURCE_TAG_RE = /<\/?\s*(?:description|rulebook)\b[^>]*>/gi;
 const untagged = (text: string) => text.replace(SOURCE_TAG_RE, '');
 
@@ -232,9 +181,7 @@ export const hasSources = (source: WriteUpSource): boolean =>
   descriptionOf(source) !== '' || booksOf(source).length > 0;
 
 /**
- * The request's one message in two blocks: the game's row with its sources
- * (the same each time the game is drafted again, so it is cached and read back
- * at a fraction of the price within the cache's few minutes), then the ask.
+ * The message in two blocks: the game's row and sources (cached, cheap to redraft), then the ask.
  */
 export function draftBlocks(source: WriteUpSource): [string, string] {
   const facts = [
@@ -265,11 +212,8 @@ export interface DraftReply {
 }
 
 /**
- * One draft request on `client`, timing out after `timeoutMs`. Throws what
- * the SDK throws. The SDK takes only whole milliseconds, so the time left is
- * rounded down; with under one left (a first try that spent the whole
- * budget) no request is sent at all, and it fails as a timeout would: a
- * timeout of 0 could read as none, past the function's 300 s.
+ * One request, timing out after `timeoutMs` (floored). Under 1 ms left, none is sent: a timeout
+ * of 0 could mean none.
  */
 export async function requestDraft(
   client: Anthropic,
@@ -320,9 +264,7 @@ const TIMEOUT_ERROR = 'APIConnectionTimeoutError';
 // As collectionRules.ts's `plain`: rendered as text, so markup would show as written.
 const MARKUP_RE = /<\/?[a-z][^>]*>|&[a-z]+;/i;
 
-// What a write-up never holds, as a source's text could plant it: a link (a
-// URL, www., a bare domain or a Markdown link), an e-mail address or an
-// @name.
+// What a write-up never holds, since a source could plant it.
 const LINK_RES = [
   /[a-z][a-z0-9+.-]*:\/\//i,
   /\bwww\./i,
@@ -342,10 +284,8 @@ function textProblem(text: string, what: string, max: number): string | null {
 }
 
 /**
- * What keeps `sections` from being a write-up, or null: 1 to 5 sections,
- * each heading one line of at most HEADING_MAX characters and each body at
- * most BODY_MAX, both non-blank plain text with no link, address or
- * `@name`, each heading once. The sections are taken as already trimmed.
+ * Why trimmed `sections` aren't a write-up, or null. Needs 1 to 5, unique headings, length
+ * caps, non-blank plain text, no links, addresses or `@name`s.
  */
 export function sectionsProblem(sections: readonly Section[]): string | null {
   if (sections.length < SECTIONS_MIN || sections.length > SECTIONS_MAX)
@@ -365,9 +305,8 @@ export const trimmed = (sections: readonly Section[]): Section[] =>
   sections.map(({ heading, body }) => ({ heading: heading.trim(), body: body.trim() }));
 
 /**
- * What keeps `text` from being a one-line description, or null: SHORT_LINE_MIN to SHORT_LINE_MAX
- * characters, one line and one sentence, plain text (no quotes, markdown or markup) with no link,
- * address or `@name`. The line is taken as already trimmed.
+ * Why trimmed `text` isn't a one-line description, or null: SHORT_LINE_MIN to MAX characters, one
+ * sentence, plain, no links or `@name`s.
  */
 export function shortProblem(text: string): string | null {
   if (text.length < SHORT_LINE_MIN || text.length > SHORT_LINE_MAX)
@@ -387,14 +326,10 @@ const answerShape = z.object({
   sections: z.array(z.object({ heading: z.string(), body: z.string() })),
 });
 
-/**
- * A draft read: its sections, or why it can't be one. `short` is the one-line description when
- * it keeps the rules; a line that doesn't is dropped, `shortNote` saying why, and never fails the
- * sections.
- */
+/** A draft read: sections, or why not. A bad `short` is dropped with `shortNote`, never failing sections. */
 export type ParsedDraft = { sections: Section[]; short: string | null; shortNote: string | null } | { refused: string };
 
-/** The model's answer read as a draft (see the header). Never throws. */
+/** The model's answer as an untrusted draft, held to the section rules and caps. Never throws. */
 export function parseDraft(output: string): ParsedDraft {
   let json: unknown;
   try {
@@ -412,10 +347,8 @@ export function parseDraft(output: string): ParsedDraft {
   return { sections, short: lineProblem ? null : line, shortNote: lineProblem };
 }
 
-// What ungrounded() reads: the rules text's page markers, numbers (a
-// thousands comma dropped, so 1,000 is 1000), words, and a count of players
-// or a playing time ("2–4 players", "a 30-minute game"), whose numbers are
-// the game's row's to give, not any the rulebook happens to hold.
+// What ungrounded() reads. Player counts and playing times must be the game's row's, not any
+// the rulebook holds.
 const PAGE_RE = /\[Page \d+\]/g;
 const NUMBER_RE = /\d+(?:[.,]\d+)*/g;
 const WORD_RE = /\p{L}[\p{L}\p{M}\p{N}'’-]*/gu;
@@ -463,15 +396,8 @@ function namesIn(text: string): string[] {
 }
 
 /**
- * For each section, in its heading or its body, what appears in none of the
- * sources, each once, in the order found: what the owner is asked to check.
- *   - A count of players or a playing time whose numbers aren't the game's
- *     own (its row's `players` and `dur`), whatever the rulebook says.
- *   - Any other number in none of the sources, their page markers aside.
- *   - A proper name, roughly: a capitalised word in the body that doesn't
- *     begin a sentence, when neither it nor its lower case (or singular) is
- *     in any source. A heading is title case, every word capitalised, so
- *     only its numbers are checked.
+ * Per section, what no source has, for the owner to check. Covers counts or times unlike the
+ * row's, other numbers, and mid-sentence names. Headings: numbers only.
  */
 export function ungrounded(sections: readonly Section[], source: WriteUpSource): string[][] {
   const all = sourceTexts(source).join('\n').replace(PAGE_RE, ' ');

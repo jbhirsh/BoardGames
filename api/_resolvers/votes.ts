@@ -1,12 +1,5 @@
-// Anonymous wishlist voting (Query.wishlistVotes, Mutation.vote), in the
-// `votes` table: one row per (game, browser), the browser known by an
-// anonymous id it keeps for itself. wishlistVotes reads the counts (and
-// this browser's own votes, given its id), vote adds or takes back one. A
-// vote must name a game on the wishlist, checked again as it is written (a
-// game moved or removed meanwhile is a 404); reading isn't filtered, as an id
-// with no votes simply counts 0. Both are bounded per IP (the resolvers,
-// api/_resolvers/index.ts) so a loop can't inflate counts or grow storage
-// without limit.
+// Anonymous wishlist voting: one `votes` row per game and browser id. A vote's game is checked
+// again as written (else 404); reads aren't filtered. Both are rate limited per IP.
 
 import { and, count, eq, inArray, sql } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
@@ -63,8 +56,7 @@ export async function castVote(
   if (!game) throw new ApiError(404, 'unknown itemId');
 
   if (vote === 1) {
-    // Written only while the game is still on the wishlist: one moved or
-    // removed since the read above is a 404, not a broken foreign key.
+    // Written only while still on the wishlist, else a 404, not a broken foreign key.
     const onList = db
       .select({ gameId: sql<string>`${itemId}`.as('game_id'), anonId: sql<string>`${anonId}`.as('anon_id') })
       .from(games)

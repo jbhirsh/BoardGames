@@ -1,14 +1,8 @@
-// What the fill-in run's rulebook search (api/_lib/rulebookSearch.ts, #391)
-// takes from Claude and keeps: the candidates it reports through its one
-// tool, each read as outside input (a model's answer, built from web pages),
-// and ranked by what our code, not the model, decides: the publisher's own
-// site first, then a site Claude names as the publisher's, then anywhere
-// else. Pure: no network, no clock. Imports nothing of the app's own but
-// zod, as the script loads it under plain Node.
+// What the rulebook search (#391) keeps: Claude's candidates, read as outside input. Our code
+// ranks them: publisher's own site, a site Claude names, then others. Imports only zod.
 //
-// A candidate's text fields are Claude's words about a page: kept short,
-// plain and free of links, markup and @names, because the review shows them
-// to the owner and nothing a web page said reaches the page verbatim.
+// Candidate text is short and free of links, markup and @names: nothing a page said reaches
+// the page verbatim.
 
 import { z } from 'zod';
 
@@ -40,7 +34,7 @@ const candidateShape = z.object({
   edition: judged,
   english: judged,
   complete: judged,
-  /** Whether Claude could not open the PDF to read it, so what it judged of the edition, language and completeness is a guess. */
+  /** Claude couldn't open the PDF, so its edition, language and completeness judgments are guesses. */
   unreadable: z.boolean(),
   pages: z.number().int().min(0).max(2000).nullable(),
 });
@@ -123,7 +117,7 @@ export interface Candidate extends Omit<ReportedCandidate, 'url'> {
   allOk: boolean;
 }
 
-// What a field of Claude's never holds, as a page could plant it, each removed whole: a Markdown link (its text stays), a tag or the start of one, an entity, a link, an address, an @name, a backtick.
+// Planted content removed whole from Claude's fields (a Markdown link keeps its text).
 const PLANTED: Array<[RegExp, string]> = [
   [/\[([^\]]*)\]\([^)]*\)/g, '$1'],
   [/<[^>]*>?/g, ' '],
@@ -135,7 +129,7 @@ const PLANTED: Array<[RegExp, string]> = [
   [/`/g, ' '],
 ];
 
-/** A field as shown to the owner: its line broken to one, planted markup or links removed, its space tidied, cut short. */
+/** A field for the owner: one line, planted markup and links removed, tidied, cut short. */
 export function plain(text: string): string {
   let t = text;
   for (const [re, by] of PLANTED) t = t.replace(re, by);
@@ -168,10 +162,8 @@ function sourceOf(host: string, publisher: string, claimsOwn: boolean, sources: 
 }
 
 /**
- * Whether a candidate may be put up for approval. One Claude couldn't open
- * can't have its edition, language or completeness judged, so it stands on
- * the game alone and the owner judges the rest from its pages; it ranks
- * below any copy Claude did read and pass.
+ * Whether a candidate may be offered. An unopenable one stands on the game alone, for the owner
+ * to judge, ranked below any Claude read and passed.
  */
 const passes = (c: ReportedCandidate): boolean =>
   c.unreadable ? c.game.ok : c.game.ok && c.edition.ok && c.english.ok && c.complete.ok;
@@ -179,11 +171,9 @@ const passes = (c: ReportedCandidate): boolean =>
 const judgement = (j: { ok: boolean; note: string }) => ({ ok: j.ok, note: plain(j.note) });
 
 /**
- * What Claude reported, kept: each candidate https, not on a blocked host,
- * its text plain; ranked publisher list, named publisher, elsewhere, and
- * within a rank those whose every judgement held first; at most CANDIDATES_MAX.
- * A lower-ranked copy leads only because every higher-ranked one failed a
- * judgement (a copy that passes outranks a better-sourced one that fails). Never throws.
+ * Claude's report, kept: https, unblocked, plain text; publisher list, named publisher,
+ * elsewhere, passing ones first per rank, at most CANDIDATES_MAX. A passing copy beats a
+ * better-sourced failing one. Never throws.
  */
 export function rank(reported: unknown, sources: Sources): Candidate[] {
   const shaped = reportShape.safeParse(reported);
@@ -217,13 +207,12 @@ export function rank(reported: unknown, sources: Sources): Candidate[] {
 /** The pick: the first candidate, only if every judgement held; otherwise nothing was right. */
 export const pick = (ranked: readonly Candidate[]): Candidate | null => (ranked[0]?.allOk ? ranked[0] : null);
 
-/** A judgement as read back from `review.json`: its note plain again, as the page shows it. */
+/** A judgement as read back from a stored review: its note plain again, as the page shows it. */
 const readJudged = z.object({ ok: z.boolean(), note: z.string().transform(plain) });
 
 /**
- * What the preview writes to `review.json`, as the site reads it back. The file is an
- * artifact of the job that opens a stranger's PDF, so it is outside input: the link must
- * be https, the host the link's own, and every text plain, however the file came to be.
+ * A stored review as the site reads it. It holds a model's words from web pages, so: https link,
+ * host matching, plain text.
  */
 export const reviewFile = z
   .object({

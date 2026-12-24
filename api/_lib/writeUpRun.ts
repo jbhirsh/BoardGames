@@ -1,15 +1,6 @@
-// A write-up draft's request and what it comes to, shared by the two places
-// that draft (#391): Draft now in the site (api/_resolvers/writeUps.ts) and
-// the tools job's script (api/_lib/toolIdeasJob.ts). Each gets the same
-// sections and checks, or the same refusal with its own words: the long
-// message the owner reads in the box, and `line`, the one line a run's
-// result step carries.
-//
-// A refusal is a DraftRefused, which carries the HTTP status the site
-// answers it with and, for the two the site reports to Sentry (the spend
-// cap, a model that declined), the notice to send: this module imports no
-// Sentry, as the script loads it under plain Node, so it imports its own
-// siblings with their `.ts` names (api/tsconfig.json says why).
+// A write-up draft's request and result, for site and tools job (#391), with the owner's
+// message and a run's `line`. DraftRefused carries HTTP status and Sentry notice. No Sentry
+// import: plain Node loads it.
 
 import { isSpentLimit, onceMore } from './claude.ts';
 import {
@@ -132,10 +123,8 @@ function sectionsOf(reply: DraftReply, name: string) {
 }
 
 /**
- * The draft of `source`, asked of Claude through `ask`. Throws a
- * DraftRefused for a game with neither a rulebook nor a description, a spent
- * spend cap, a model that declined or took too long, or an answer that is
- * cut off or isn't a write-up; any other failure passes through.
+ * The draft of `source` via `ask`. Throws DraftRefused for no sources, spent cap, refusal,
+ * timeout or a bad answer; other errors pass.
  */
 export async function draftFrom(ask: Ask, source: WriteUpSource, options: RunOptions = {}): Promise<Drafted> {
   if (!hasSources(source)) {

@@ -9,10 +9,7 @@ const ID_MAX = 2_147_483_647;
 /** `boardgamegeek.com/boardgame/453740/container`, with or without the scheme, `www.` and slug. */
 const LINK_RE = /^(?:https?:\/\/)?(?:www\.)?boardgamegeek\.com\/(?:boardgame|boardgameexpansion)\/(\d+)(?:[/?#].*)?$/i;
 
-/**
- * The id a pasted BGG game link or a bare number names, or null for anything
- * else (a zero, a negative, a decimal, another site, another kind of page).
- */
+/** The id in a pasted BGG game link or bare number; null otherwise. */
 export function parseBggId(raw: unknown): number | null {
   if (typeof raw !== 'string') return null;
   const text = raw.trim();
@@ -23,9 +20,8 @@ export function parseBggId(raw: unknown): number | null {
 }
 
 /**
- * What a pasted BGG link or number names: a board game (a link or a bare
- * number) or a role-playing game (an /rpg/ or /rpgitem/ link). BGG numbers
- * the two apart, so an RPG's id alone could be another game's.
+ * A pasted link or number: board game or RPG (/rpg/ or /rpgitem/). Ids are numbered apart, so
+ * an RPG id alone could be another game.
  */
 export function parseBggRef(raw: unknown): { id: number; rpg: boolean; family: boolean } | null {
   const id = parseBggId(raw);

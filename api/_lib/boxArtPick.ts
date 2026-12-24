@@ -1,11 +1,6 @@
-// The owner's choice of a cover and how it is framed, as `addGame`,
-// `decideSuggestion` and `editGame` take it: `{ imageId, zoom, x, y }`
-// (BoxArtPick in api/_schema.graphql). GraphQL has typed the fields by the
-// time it arrives; this holds them to the ranges the cut needs, as the API
-// is also called without the page: imageId a positive safe integer, zoom, x
-// and y finite numbers from 0 to 1, each rounded to a thousandth (so -0 and
-// 0.1 + 0.2 store as the same pick). Whether the imageId is one of the
-// game's own editions is the resolver's check (it asks BoardGameGeek).
+// The owner's cover and framing, `{ imageId, zoom, x, y }` (BoxArtPick). Ranges held here, as
+// the API is callable without the page; rounding makes -0 and 0.1 + 0.2 store alike. The
+// resolver checks imageId is one of the game's editions.
 
 import type { BoxArtPlace } from './coverArt.js';
 

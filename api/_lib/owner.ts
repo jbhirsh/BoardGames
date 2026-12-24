@@ -4,11 +4,7 @@
 /** An address as compared: trimmed and case-folded. */
 const normalize = (email: string) => email.trim().toLowerCase();
 
-/**
- * Whether `email` is the owner's address. Anything but a non-empty string
- * on either side is no one's, so a missing setting or a user without an
- * email never matches.
- */
+/** Whether `email` is the owner's; a non-string or empty value on either side matches nothing. */
 export function isOwnerEmail(email: unknown, owner: string | null | undefined): boolean {
   if (typeof email !== 'string' || typeof owner !== 'string') return false;
   const wanted = normalize(owner);

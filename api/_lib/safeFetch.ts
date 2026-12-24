@@ -1,16 +1,7 @@
-// A download of an address a model chose (#503): the rulebook Find picks from
-// web pages, so the address is a stranger's. The function that fetches it
-// holds every secret the site has, so the fetch is held to what a runner with
-// no secrets once made harmless: https on port 443 only, no address that
-// names this machine or its network (a literal one, or a name that resolves
-// to one), each redirect checked as the first address was (never followed on
-// its own), a host on the blocked list refused, and the body read as a
-// stream and stopped at the cap. Pure but for the two calls it is given.
+// Downloads an address a model chose (#503), in a function holding every secret. Https on 443,
+// no private addresses, redirects checked, blocked hosts refused, body capped.
 //
-// One gap a name's check can't close: the fetch resolves the name itself
-// again, so a name that answers differently the second time (DNS rebinding)
-// isn't caught. It reaches only what Vercel's network lets a function reach,
-// and the bytes go nowhere but into a PDF check.
+// Gap: fetch resolves names again, so DNS rebinding isn't caught; bytes only reach a PDF check.
 
 import { isIP } from 'node:net';
 
@@ -33,7 +24,7 @@ export interface SafeFetchOptions {
 /** Why an address, or what answered, was refused: the owner is told the host, not this. */
 export class UnsafeFetch extends Error {}
 
-/** Whether an IP address is one of this machine's or its network's: loopback, private, link-local, unspecified, shared, multicast, or an IPv4 address inside an IPv6 one. */
+/** Whether an IP is this machine's or network's (loopback, private, link-local, multicast, mapped IPv4, etc). */
 export function isPrivateAddress(address: string): boolean {
   const v = isIP(address);
   if (v === 4) {

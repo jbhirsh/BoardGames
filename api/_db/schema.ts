@@ -10,29 +10,19 @@ import {
   type AnySQLiteColumn,
 } from 'drizzle-orm/sqlite-core';
 
-// The API's tables in Turso (libSQL), defined once here for Drizzle: the row
-// types come from these definitions, and `npm run db:generate` writes each
-// change to them as a migration in drizzle/, committed beside them and
-// applied by scripts/db-migrate.ts at deploy, never at a cold start. CI fails
-// when this file and drizzle/ disagree. A migration has to work with the code
-// already deployed (Vercel builds before promoting a deploy, and a rollback
-// runs old code on the new schema) unless its PR says otherwise. What a
-// row may hold beyond its column types (lengths, ranges, the known keyword
-// ids) is validation.ts's, checked before a row is written.
+// The API's Turso tables, for Drizzle. `npm run db:generate` writes migrations into drizzle/,
+// applied at deploy; CI fails on drift. A migration must work with deployed code (rollbacks
+// run old code) unless its PR says otherwise. validation.ts checks rows.
 //
-// Imports nothing of the app's own: the scripts load it with Node, which
-// doesn't resolve the API's `./x.js` imports to their `.ts` files.
+// Imports nothing of the app's own: plain Node scripts load it.
 
 /** A CHECK holding `column` to `values`, so a status or source no code knows can't be written. */
 const oneOf = (name: string, column: AnySQLiteColumn, values: readonly string[]) =>
   check(name, sql`${column} IN (${sql.raw(values.map((v) => `'${v}'`).join(', '))})`);
 
 /**
- * Settings the database keeps about itself. `environment` names the
- * deployment it belongs to (production or preview), written once when a
- * deploy first claims it (scripts/db-migrate.ts); the migrate script and the
- * API refuse a database whose record doesn't match where they run
- * (environment.ts).
+ * Settings the database keeps about itself. `environment` (production or preview) is written
+ * once at first claim; a mismatch is refused (environment.ts).
  */
 export const meta = sqliteTable('meta', {
   key: text('key').primaryKey(),
@@ -59,32 +49,17 @@ interface StoredHouseRule {
 }
 
 /**
- * A game's place: on the wishlist, bought and on its way, or on the shelf.
- * `removed` is no longer written, as Remove deletes a game
- * (api/_resolvers/removal.ts); it stays for the rows an earlier Remove left,
- * which nothing shows, until the owner asks for them to be cleaned up.
+ * A game's place: wishlist, coming, or shelf. `removed` is no longer written (Remove deletes),
+ * but stays for old rows, until the owner asks to clean them up.
  */
 export const GAME_STATUSES = ['wanted', 'arriving', 'owned', 'removed'] as const;
 /** Where a game came from: the hand-written list (test-fixtures/game-room.fixture.json, once src/data/wishlist.ts), a friend, or the owner on the site. */
 export const GAME_SOURCES = ['curated', 'friend', 'owner'] as const;
 
 /**
- * Every game, one row each (#290): today the wishlist's, the hand-written
- * entries and the approved suggestions alike. `id` is the entry's id as the
- * site and the votes know it: a slug (a hand-written entry's, or a name's readable one), `sug-…` for an older
- * suggestion. `players` and `dur` are the words a card shows ("2–4",
- * "30–45 min"), none where they aren't known; `minPlayers`, `maxPlayers`
- * and `minutes` are what the filters read (1, 99 and 0 when unknown, which
- * every filter lets through). Its weight, summary and awards are BoardGameGeek's,
- * kept by BGG id in `bgg_info` (with `owner_awards`), as the collection's are.
- *
- * A collection game (`owned` or `arriving`, #290's part 4) also fills
- * `short`, `bggSummary`, `collectionGroup`, `position`, `detail` and
- * `houseRules`, imported once from test-fixtures/game-room.fixture.json, by a script run by hand; its
- * games inside it are `sub_games` and its rulebooks `rulebooks`. None of
- * these columns has a CHECK: with one on a new column drizzle-kit rebuilds
- * the whole table, and that migration fails. collectionRules.ts holds them
- * to their values instead, as the seed they came from.
+ * Every game (#290). `id` is the site's and votes' slug (`sug-…` for old suggestions).
+ * `players`/`dur` are card words; `minPlayers`, `maxPlayers`, `minutes` feed filters (1, 99, 0
+ * when unknown, passing every filter). BGG data is in `bgg_info`.
  */
 export const games = sqliteTable(
   'games',
@@ -112,21 +87,14 @@ export const games = sqliteTable(
     /** What the video link searches YouTube for. */
     video: text('video'),
     /**
-     * Box art as it was before the files moved to Vercel Blob (#384): a path
-     * the app served, or a BoardGameGeek image link. Never rewritten, so the
-     * code deployed before the move keeps working until it is replaced; the
-     * art now served is `artPath`.
+     * Box art from before the Blob move (#384). Never rewritten, so older deployed code keeps
+     * working. `artPath` is now served.
      */
     image: text('image'),
-    /**
-     * Where its box art is in Vercel Blob, `art/<id>-<hash>.webp`, and the
-     * hash that names it (blobFiles.ts's contentHash); none until the indexing
-     * run (scripts/index-files.ts) has seen the file. The art's address is
-     * the store's base (blobUrl.ts) and this path.
-     */
+    /** Box art in Blob, `art/<id>-<hash>.webp` (blobFiles.ts's contentHash); none until index-files.ts sees it. */
     artPath: text('art_path'),
     artHash: text('art_hash'),
-    /** The colour of the art's outer edge, `#rrggbb`, which a pop-up's cover band takes; set with the hash by the indexing run. */
+    /** The art's outer edge color, `#rrggbb`, for a pop-up's cover band; set by the indexing run. */
     artEdge: text('art_edge'),
     bggId: integer('bgg_id'),
     /** A role-playing game's BoardGameGeek item id: numbered apart from board games, so never in `bggId`. */
@@ -134,13 +102,11 @@ export const games = sqliteTable(
     year: integer('year'),
     /** When it was added on the site, in ms; none for a hand-written entry. */
     createdAt: integer('created_at'),
+    // Collection columns (`short` to `houseRules`) have no CHECK: on a new column drizzle-kit
+    // rebuilds the table and fails. collectionRules.ts holds them.
     /** A collection game's hand-written one line, which its card shows. */
     short: text('short'),
-    /**
-     * The owner's researched difficulty, 1 (light) to 5 (heavy), for a game
-     * BoardGameGeek has no weight for (no entry, or no votes). A weight in
-     * `bgg_info` wins over it; none for every game BGG rates.
-     */
+    /** The owner's difficulty, 1 to 5, where BGG has no weight; `bgg_info`'s wins. */
     weight: real('weight'),
     /** Its card takes BoardGameGeek's summary in place of `short` (the owner's pick). */
     bggSummary: integer('bgg_summary', { mode: 'boolean' }).default(false).notNull(),
@@ -163,16 +129,14 @@ export const games = sqliteTable(
 );
 
 /**
- * What a game inside another one is: an expansion adds rules or pieces, an
- * extension adds seats, a version is a complete game in the same line, and
- * a card game is one played with the parent's deck.
+ * A game inside another. An expansion adds rules or pieces; an extension, seats. A version is
+ * complete; a card game uses the parent's deck.
  */
 export const SUB_GAME_KINDS = ['expansion', 'extension', 'version', 'card-game'] as const;
 
 /**
- * A game inside a collection game (Catan's add-ons, the games a deck of
- * cards plays), in its parent's order. Its slug is unique within the
- * parent, and its rulebooks are `rulebooks` rows naming it as `sub_slug`.
+ * A game inside a collection game, in parent's order. Its slug is unique within the parent; its
+ * rulebooks name it as `sub_slug`.
  */
 export const subGames = sqliteTable(
   'sub_games',
@@ -209,19 +173,9 @@ export const subGames = sqliteTable(
 );
 
 /**
- * One rulebook tab, one PDF in Vercel Blob and its text in `rulebook_text`: a game's own (`key` its id), a further one of the
- * game's (`slug` set), a game inside it's own (`sub_slug` set) or a further
- * one of that game's (both set). The key of any but the game's own is
- * <game>.<slug or sub_slug>. `label` is the tab's name where it isn't the
- * default ("Base game", or the game inside's name). `position` orders the
- * game's tabs. A game or a game inside with no bundled rulebook has no row.
- * `size` (bytes) and `hash` describe the PDF as the indexing run
- * (scripts/index-files.ts) last read it, none before then: the page shows
- * the size before it opens the file, and the service worker keeps a saved
- * copy only while its hash is the one the games answer names. The PDF is at
- * rules/<key>.pdf, the imported rulebooks' place, or, where `in_site`, at
- * site/rules/<key>.pdf: one the site found itself (#391), whose game may be
- * in this database alone though the store is shared (api/_lib/blobFiles.ts).
+ * A rulebook tab: one PDF in Blob, text in `rulebook_text`. `key` is the game id, or
+ * <game>.<slug or sub_slug>. `size` and `hash` are set by scripts/index-files.ts; the service
+ * worker keeps copies only while hashes match.
  */
 export const rulebooks = sqliteTable(
   'rulebooks',
@@ -236,6 +190,8 @@ export const rulebooks = sqliteTable(
     position: integer('position').notNull(),
     size: integer('size'),
     hash: text('hash'),
+    // The PDF is at site/rules/<key>.pdf if set (the site found it, #391), else rules/<key>.pdf.
+    // Previews share the store, but the game may be only in production.
     inSite: integer('in_site', { mode: 'boolean' }).default(false).notNull(),
     // Where the owner's box differs from this rulebook (#663), for the site's list; the PDF's own labels say the same. Written by hand, none for most.
     changes: text('changes'),
@@ -244,11 +200,8 @@ export const rulebooks = sqliteTable(
 );
 
 /**
- * A rulebook's text, what the rules assistant reads (api/_lib/rulesAssistant.ts)
- * and the eval grades against: each page headed `[Page N]`, written by the
- * indexing run once it has checked the text's quality. Apart from `rulebooks`
- * so the games answer, which every visit reads, never carries it (the largest
- * is 114 KB).
+ * A rulebook's quality-checked text, pages headed `[Page N]`, read by the assistant and eval.
+ * Apart so the games answer never carries it (114 KB).
  */
 export const rulebookText = sqliteTable('rulebook_text', {
   key: text('key')
@@ -258,14 +211,9 @@ export const rulebookText = sqliteTable('rulebook_text', {
 });
 
 /**
- * A collection game's write-up as Claude drafted it (api/_lib/writeUp.ts,
- * #391), waiting for the owner to edit and publish (into `games.detail`) or
- * discard it: one a game, a new draft replacing the last. `unsourced` holds,
- * for each section, the numbers and names found in none of the sources,
- * which the owner is asked to check. Apart from `games` so the games answer,
- * which the service worker keeps and every visit reads, never carries a
- * draft; only the owner's query reads it. Removing a game deletes its
- * draft with its other rows (api/_resolvers/removal.ts).
+ * Claude's write-up draft (#391), one per game, for the owner to publish or discard.
+ * `unsourced` lists numbers and names found in no source. Apart from `games` so the cached
+ * answer never carries it.
  */
 export const writeUpDrafts = sqliteTable('write_up_drafts', {
   gameId: text('game_id')
@@ -284,11 +232,8 @@ export const CARD_KINDS = ['setup', 'scoring', 'calculator', 'howto'] as const;
 export const CARD_STATUSES = ['draft', 'approved'] as const;
 
 /**
- * A game's setup card, scoring rules or Score Calculator drafted from its
- * rulebook (#517): one row for each kind, so the owner approves each part on
- * its own. `body` is the card as JSON (its lines with their pages and quotes,
- * or the calculator's type and categories); only an `approved` row reaches
- * the games answer (#575). Removing a game deletes its cards (api/_resolvers/removal.ts).
+ * A game's card drafted from its rulebook (#517), one row per kind, approved separately.
+ * `body` is JSON; only `approved` reaches the games answer (#575). Remove deletes cards.
  */
 export const gameCards = sqliteTable(
   'game_cards',
@@ -312,15 +257,9 @@ export const gameCards = sqliteTable(
 );
 
 /**
- * A tool Claude suggests for a collection game (api/_lib/toolIdeas.ts,
- * #391): what would help at the table (a score pad, a setup checklist, a
- * round tracker), saved by the fill-in run's tools job for the owner to read
- * in the write-up sheet, where each is opened as a GitHub issue by the
- * owner's own hand or dismissed. The site never writes to GitHub. `does` is
- * what the tool does at the table, `how` how it might be built. A dismissed idea stays, hidden, so a later run doesn't suggest it
- * again. Apart from `games` for the same reason as `write_up_drafts`: the
- * games answer never carries it. Removing a game deletes its ideas
- * (api/_resolvers/removal.ts).
+ * A tool Claude suggests for a game (#391), to open as a GitHub issue or dismiss. The site
+ * never writes to GitHub. Dismissed ideas stay, so aren't suggested again. Apart like
+ * `write_up_drafts`.
  */
 export const toolIdeas = sqliteTable(
   'tool_ideas',
@@ -341,13 +280,8 @@ export const toolIdeas = sqliteTable(
 );
 
 /**
- * A game's fill-in run (#391, #503): the latest one the owner's Find, Approve
- * or Suggest more started for it, so one row a game. The server does the work
- * itself, after its answer (api/_resolvers/fillIn.ts): `startedAt` is when it
- * was claimed (so a second tap can't start another), `status` where it stands,
- * `jobs` what each job came to, and a search's review waits in `review` and
- * its PDF in Blob at `pdfPath` until the owner decides. Removing a game
- * deletes its row and the PDF (api/_resolvers/removal.ts).
+ * A game's latest fill-in run (#391, #503). `startedAt` blocks a second tap; a search waits
+ * in `review`, its PDF at `pdfPath`, until decided. Remove deletes both.
  */
 export const fillInRuns = sqliteTable('fill_in_runs', {
   gameId: text('game_id')
@@ -367,13 +301,9 @@ export const fillInRuns = sqliteTable('fill_in_runs', {
 });
 
 /**
- * A game night poll (#291): a title, the games the owner picked from the
- * shelf as slugs (a JSON list, with no foreign key and no row keyed by a
- * `games` id, so Remove (api/_resolvers/removal.ts) has nothing to delete
- * here: a game removed afterwards is dropped by the page), and when it
- * closes. `id` is the link, 16 hex characters of randomness, so the link is
- * the capability. A closed poll is refused on read (polls.ts); nothing
- * deletes its rows (no sweep: the owner's decision), so they stay, unreachable.
+ * A game night poll (#291). `id` (random) is the capability. Games are slugs with no foreign
+ * key, so Remove needn't touch polls. Closed polls are refused on read, never swept (owner's
+ * decision).
  */
 export const polls = sqliteTable('polls', {
   id: text('id').primaryKey(),
@@ -383,7 +313,7 @@ export const polls = sqliteTable('polls', {
   closesAt: integer('closes_at').notNull(),
 });
 
-/** One browser's ballot in a poll: its first name and every game it ticked (a slug, or an added game's key). Replaced whole on each tick. */
+/** One browser's ballot: a first name and ticked games (slugs or added keys), replaced whole on each tick. */
 export const pollBallots = sqliteTable(
   'poll_ballots',
   {
@@ -399,9 +329,8 @@ export const pollBallots = sqliteTable(
 );
 
 /**
- * A game a friend added to a poll from BoardGameGeek's search. `key` is
- * `bgg:<id>`, or, for a game that is already on the shelf, its slug; the
- * details are what the server fetched, never what the browser sent.
+ * A game a friend added from BGG search. `key` is `bgg:<id>`, or the shelf slug; details are
+ * the server's, never the browser's.
  */
 export const pollGames = sqliteTable(
   'poll_games',
@@ -421,19 +350,15 @@ export const pollGames = sqliteTable(
   (t) => [primaryKey({ columns: [t.pollId, t.key] })],
 );
 
-/** Where a friend's suggestion is: waiting, decided, its email failed, or its game removed after approval (the game deleted, `gameId` none). */
+/** A suggestion's state: waiting, decided, email failed, or game removed after approval (`gameId` none). */
 export const SUGGESTION_STATUSES = ['pending', 'approved', 'denied', 'unsent', 'removed'] as const;
 /** Who put a suggestion on the list: a friend, or the owner directly. */
 export const SUGGESTION_SOURCES = ['friend', 'owner'] as const;
 
 /**
- * Every suggestion, kept after it's decided so an old emailed link can
- * still say what became of it. `gameId` is the game an approval put on the
- * wishlist: a row with a readable id from its name (`spirit-island`; older ones kept a `sug-…` id), or the game it duplicates; none before an
- * approval, and none again once Remove has deleted that game. What the game
- * is like (players, time, description, art) lives on that row alone. The
- * emailed links' token isn't kept: from #290's part 2b, the owner's session
- * is what decides a suggestion, from the site or an emailed link.
+ * Every suggestion, kept so old emailed links can say what happened. `gameId` is the wishlist
+ * game an approval made or duplicated; none before, or after Remove. No email token: the
+ * owner's session decides.
  */
 export const suggestions = sqliteTable(
   'suggestions',
@@ -472,14 +397,8 @@ export const votes = sqliteTable(
 );
 
 /**
- * A play of a collection game the owner logged (#627): a pad's result,
- * saved the moment its win shows, or one she logged by hand. Only the owner
- * reads or writes it (api/_resolvers/plays.ts): apart from `games` for the
- * same reason as `write_up_drafts`, as the games answer is the same for every
- * caller. `id` is made on her phone, so a play sent twice (a retry, the
- * offline queue) is saved once. `played_on` is the phone's own date, as
- * `YYYY-MM-DD`, never a UTC day. No note, by the owner's decision. Removing a
- * game deletes its plays (api/_resolvers/removal.ts).
+ * A logged play (#627), owner only, apart from `games`. `id` is made on her phone, so retries
+ * save once. `played_on` is the phone's date, never UTC. No note, by her decision.
  */
 export const plays = sqliteTable(
   'plays',
@@ -498,10 +417,8 @@ export const plays = sqliteTable(
 );
 
 /**
- * One player of a logged play, in the pad's order: a name, a total (none
- * when the play was logged without scores) and whether they won, of whom a
- * play has at least one. Deleted with its play (the cascade), which keeps an
- * edit or a delete one statement.
+ * One player of a play: name, total (none without scores), whether they won; at least one did.
+ * Cascade-deleted with its play.
  */
 export const playPlayers = sqliteTable(
   'play_players',
@@ -521,11 +438,8 @@ export const playPlayers = sqliteTable(
 );
 
 /**
- * What BoardGameGeek says about a game, by its BGG id, for the wishlist's
- * games and the collection's alike (#290's part 2b): its name, its one-line
- * summary, its honours and its weight. Filled when a game is approved or
- * added, and by each production build's refresh (scripts/bgg-refresh.ts),
- * oldest first. None of BGG's data is in the code.
+ * BGG's data by BGG id, for wishlist and collection (#290). Filled on approval and each
+ * production build's refresh, oldest first. None is in code.
  */
 export const bggInfo = sqliteTable('bgg_info', {
   bggId: integer('bgg_id').primaryKey(),
@@ -536,19 +450,15 @@ export const bggInfo = sqliteTable('bgg_info', {
   honours: text('honours', { mode: 'json' }).$type<StoredHonour[]>().notNull(),
   /** The community's weight, 1 (light) to 5 (heavy); none when nobody has rated it. */
   weight: real('weight'),
-  /**
-   * Another BGG id whose honours this game shows: a later edition with none
-   * of its own (Dominion's second edition shows the first's).
-   */
+  /** Another BGG id whose honors this game shows: a later edition with none of its own. */
   honoursFrom: integer('honours_from'),
   /** When BGG was last asked, in ms; zero for a row made without an answer. */
   fetchedAt: integer('fetched_at').notNull(),
 });
 
 /**
- * Honours the owner confirmed by hand that BoardGameGeek doesn't list (the Dice
- * Tower Awards, most Origins Awards), by BGG id so the collection's games keep
- * theirs before they have rows. Each has a result (a row from before the column is a win); the owner edits them in the edit sheet.
+ * Honors the owner confirmed that BGG doesn't list, by BGG id so games keep them before
+ * having rows. A result-less old row is a win.
  */
 export const ownerAwards = sqliteTable(
   'owner_awards',
@@ -563,9 +473,8 @@ export const ownerAwards = sqliteTable(
 );
 
 /**
- * The rate limits' counters (api/_lib/rateLimit.ts): how many requests a key
- * (`votes:<ip>`, `chat-global`) made in the fixed window starting at
- * `windowStart` (ms). A row is swept once `expiresAt` has passed.
+ * Rate limit counters (api/_lib/rateLimit.ts), per key and fixed window from `windowStart`
+ * (ms). Swept after `expiresAt`.
  */
 export const rateLimits = sqliteTable(
   'rate_limits',
@@ -578,12 +487,9 @@ export const rateLimits = sqliteTable(
   (t) => [primaryKey({ columns: [t.key, t.windowStart] }), index('rate_limits_expires_at').on(t.expiresAt)],
 );
 
-// Sign-in (#296): Better Auth's tables (api/_auth.ts), in the shapes its
-// Drizzle adapter reads and its schema check holds them to. Each column's
-// key is Better Auth's field name, which the adapter looks a column up by;
-// the column itself is snake_case, as the app's are. Dates are milliseconds,
-// a new row's taken from the database's clock. A user's sessions, Google
-// account and passkeys go with it.
+// Better Auth's tables (#296): keys are its field names, which the adapter looks up; columns
+// are snake_case. Dates are ms, from the database clock. A user's sessions, accounts and
+// passkeys go with it.
 
 /** When a row was made, in ms, from the database's clock: what Better Auth's `new Date()` defaults become. */
 const createdNow = (name: string) =>

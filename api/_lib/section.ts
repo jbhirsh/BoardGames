@@ -1,17 +1,13 @@
-// Which wishlist section a game goes under (#290's part 2b), worked out from
-// what BoardGameGeek says about it rather than asked of the owner. The rule,
-// first match wins:
+// A wishlist game's section (#290), from BGG, first match:
 //
-//   1. at most 2 players                         → Two-Player
-//   2. BGG's "Party Game" category, or 8+ players → Party & Card
-//   3. weight 3.25 or more                       → Heavy Strategy
-//   4. BGG's "Cooperative Game" mechanic         → Cooperative
-//   5. otherwise                                 → Strategy
+//   1. at most 2 players: Two-Player
+//   2. "Party Game" category or 8+ players: Party & Card
+//   3. weight 3.25+: Heavy Strategy
+//   4. "Cooperative Game": Cooperative
+//   5. else Strategy
 //
-// Run against the 39 entries the owner sorted by hand, it files 37 as she
-// did (3.4 filed 36: Terraforming Mars, at 3.27, fell out of Heavy). The two
-// it misses (Don't Nod Unless, The Mind) no threshold fixes; the owner moves
-// a miss with Edit. Pure: tests drive it directly.
+// Matches 37 of the owner's 39 hand-sorted entries; 3.4 loses Terraforming Mars (3.27). Edit
+// fixes misses.
 
 import type { COLLECTION_GROUPS } from '../_db/collectionRules.js';
 import type { WishlistSection } from './limits.js';
@@ -48,16 +44,13 @@ export interface EditedFacts {
 const HEAVY_MINUTES = 120;
 
 /**
- * The wishlist section of a game the owner edited (#456): no one files a
- * game by hand now, so it follows the same order as `inferSection`, read
- * from what the owner can see on the sheet. First match wins:
+ * The section of an owner-edited game (#456), from the sheet, first match:
  *
- *   1. at most 2 players                          → Two-Player
- *   2. Cooperative                                → Cooperative
- *   3. Party, Family, Word, Social, Bluffing,
- *      Physical, or 8+ players                    → Party & Card
- *   4. Strategy, and 120 minutes or more          → Heavy Strategy
- *   5. otherwise                                  → Strategy
+ *   1. at most 2 players: Two-Player
+ *   2. Cooperative
+ *   3. Party, Family, Word, Social, Bluffing, Physical or 8+: Party & Card
+ *   4. Strategy, 120+ minutes: Heavy Strategy
+ *   5. else Strategy
  */
 export function inferSectionFromEdit({ max, mins, kw }: EditedFacts): WishlistSection {
   const has = (...ids: string[]) => ids.some((id) => kw.includes(id));
@@ -69,14 +62,13 @@ export function inferSectionFromEdit({ max, mins, kw }: EditedFacts): WishlistSe
 }
 
 /**
- * The collection group (the group sort's heading) of a game the owner moves
- * in or edits, from the same facts. First match wins:
+ * The collection group for a moved or edited game, first match:
  *
- *   1. Cooperative                                → Cooperative
- *   2. Word                                       → Word & Clue
- *   3. Deduction, Bluffing, Social                → Social Deduction
- *   4. Party, Family, Physical, Creative, Team    → Party & Active
- *   5. otherwise                                  → Strategy
+ *   1. Cooperative
+ *   2. Word: Word & Clue
+ *   3. Deduction, Bluffing, Social: Social Deduction
+ *   4. Party, Family, Physical, Creative, Team: Party & Active
+ *   5. else Strategy
  */
 export function inferGroup({ kw }: Pick<EditedFacts, 'kw'>): CollectionGroup {
   const has = (...ids: string[]) => ids.some((id) => kw.includes(id));

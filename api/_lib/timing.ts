@@ -1,57 +1,7 @@
-// Where a request's time goes, read straight off its response: each phase
-// timed with phase() during the request, and each GraphQL field that did
-// work, are written into the response's `Server-Timing` header
-// (api/_api.ts), so `curl -i` or the browser's dev tools show it, and
-// jbhirsh/ci's probe (jbhirsh/ci#151) reads it on each deployment (#354).
+// Times each phase and working GraphQL field into `Server-Timing` (api/_api.ts) and Sentry
+// spans. curl, dev tools and jbhirsh/ci's probe (ci#151, #354) read it.
 //
-// An instance's first API request also carries `cold`, and `loaded`: the
-// time from the process's start to the end of loading the function's
-// modules (markLoaded(), called once at load). Which request is first
-// isn't known in advance (Vercel's own health check may start the instance
-// before any of ours), so the flag, not the request's order, says what was
-// cold. Requests that arrive while the first is still starting (Fluid
-// compute shares an instance) aren't cold themselves, and the first-use
-// work they wait on (the database opening) is timed only in the request
-// that started it.
-//
-// Fields are timed by timeField(), which api/_resolvers/index.ts wraps
-// around every field with a resolver of its own when it builds the schema
-// (GraphQL's own `graphql:resolve` events aren't used: Yoga executes with
-// @graphql-tools/executor, which never publishes them). A plain property
-// read has no resolver, so it never shows. A field resolved once per
-// list item is added up by its path without the item numbers
-// (`games.wishlist.0.votes` and `games.wishlist.1.votes` are one entry),
-// with how many times it ran and its slowest call, so a list that makes one
-// database call per item (the N+1 shape) shows as one large entry. The
-// header carries every root field and up to FIELDS_SHOWN others of at least
-// FIELD_SHOWN_MS in all, slowest first, each named by at most
-// FIELD_NAME_LENGTH characters: a path holds the client's own aliases,
-// which GraphQL lets be any length, and the number of root fields is held
-// by limits.ts's cap on aliases, so a large query can't swell the header.
-// Paths and type names are GraphQL names (the parser accepts nothing else),
-// and no field's arguments or value is ever read.
-//
-// Each phase also records when it started, and each field when its first
-// call started, in ms from the request's start (timeRequest()), so the
-// probe's waterfall can place them and show what ran side by side: fields
-// resolved together start together. The header writes it as `start=`, to
-// one decimal; a field that ran more than once also has `span=`, from its
-// first call's start to its last call's end. A part is recorded when it
-// ends, on a clock that only moves forward, so neither reaches past the
-// request's `total`. `loaded` has none: it ends before the request starts.
-//
-// Each phase is also a Sentry span of the same name (op `phase`), and so
-// is each field that does work (op `graphql.field`, named by its
-// `Type.field`, with its path): a root field always, as a span the work
-// under it nests in, and any other only for a call of at least
-// FIELD_SPAN_MS, made once the call has ended, so a list of 30 items
-// doesn't make 30 trivial spans. A span carries its name and path alone,
-// never a field's arguments or value. Spans open only inside a traced
-// request (`onlyIfParent`), never on their own. A cold request's trace
-// carries `loaded` as `instance.loaded_ms`.
-//
-// Imports Node's own modules and Sentry, nothing of the app's: only the API
-// loads it (api/_db/client.ts, api/_api.ts), never the build's scripts.
+// Imports only Node and Sentry: only the API loads it, never build scripts.
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { performance } from 'node:perf_hooks';
@@ -76,11 +26,7 @@ export interface FieldTime {
   slowestMs: number;
   /** When its first call started, in ms from the request's start: timeField() always records it. */
   startMs?: number;
-  /**
-   * From its first call's start to its last call's end, with startMs: less
-   * than `ms` when calls ran side by side (a list's items resolving
-   * together), as `ms` adds every call up.
-   */
+  /** First call's start to last's end; under `ms` (the sum) when calls ran side by side. */
   spanMs?: number;
 }
 
@@ -101,7 +47,7 @@ export interface Timing {
 export const FIELDS_SHOWN = 10;
 /** A field besides a root one shows once its time in a request reaches this. */
 export const FIELD_SHOWN_MS = 1;
-/** The most characters a field's entry name (`field.<path>`) takes in the header. */
+/** The most characters of a `field.<path>` name, as a path holds client aliases of any length. */
 export const FIELD_NAME_LENGTH = 64;
 /** A call of a field besides a root one gets a span once it takes this long. */
 export const FIELD_SPAN_MS = 1;
@@ -120,16 +66,17 @@ const store = new AsyncLocalStorage<Request>();
 let loadedAt: number | undefined;
 let served = false;
 
-/** Notes that the function's modules have loaded: call once, at the end of the entry's module body. */
+/**
+ * Call once, at the end of module load. The instance's first request is flagged `cold` with
+ * `loaded`: a health check may be it. Requests waiting beside it aren't cold.
+ */
 export function markLoaded(now: number = performance.now()): void {
   loadedAt ??= now;
 }
 
 /**
- * Runs one request with a fresh list of phases and fields, and returns what
- * its `Server-Timing` should say so far. The returned function may be called
- * more than once (when headers go out, which can be before the work ends):
- * each call reads what was recorded by then.
+ * Runs a request with fresh phases and fields. The returned function reads them so far, and may
+ * be called again.
  */
 export function timeRequest<T>(work: (timing: () => Timing) => Promise<T>): Promise<T> {
   const start = performance.now();
@@ -151,11 +98,7 @@ export function timeRequest<T>(work: (timing: () => Timing) => Promise<T>): Prom
 /** A phase's span: its name alone. */
 const phaseSpan = (name: string) => ({ name, op: PHASE_OP, onlyIfParent: true });
 
-/**
- * Times `work` as the phase `name` of the request it runs in, as a span of
- * that name too, and passes its result or error through. Outside a request
- * it only runs the work.
- */
+/** Times `work` as phase `name` and a span, passing result or error through; outside a request, just runs it. */
 export async function phase<T>(name: string, work: () => Promise<T> | T): Promise<T> {
   const request = store.getStore();
   const start = performance.now();
@@ -177,7 +120,7 @@ export function phaseSync<T>(name: string, work: () => T): T {
   }
 }
 
-/** A field's response path as the header names it: its list item numbers dropped. */
+/** A field's path without list numbers, so an N+1 list shows as one large entry. */
 export function fieldPath(responsePath: string): string {
   return responsePath
     .split('.')
@@ -185,11 +128,7 @@ export function fieldPath(responsePath: string): string {
     .join('.');
 }
 
-/**
- * Adds one call of a field to a request's totals. Calls are added as they
- * end, which isn't the order they started, so the field keeps the earliest
- * start and the latest end of any call, as its start and span.
- */
+/** Adds a field call. Calls end out of start order, so keep the earliest start and latest end. */
 export function addFieldCall(
   fields: Map<string, FieldTime>,
   call: { responsePath: string; label: string; ms: number; startMs?: number },
@@ -211,7 +150,10 @@ export function addFieldCall(
   }
 }
 
-/** The fields a header shows: every root field, then up to FIELDS_SHOWN others of at least FIELD_SHOWN_MS, slowest first. */
+/**
+ * Every root field, then up to FIELDS_SHOWN others of at least FIELD_SHOWN_MS, slowest first.
+ * limits.ts's alias cap keeps headers small.
+ */
 export function fieldsShown(fields: readonly FieldTime[]): FieldTime[] {
   const isRoot = (field: FieldTime) => !field.path.includes('.');
   const others = fields
@@ -224,7 +166,7 @@ export function fieldsShown(fields: readonly FieldTime[]): FieldTime[] {
 const isThenable = (value: unknown): value is PromiseLike<unknown> =>
   typeof (value as { then?: unknown } | null)?.then === 'function';
 
-/** A field's span: its `Type.field` and its path, nothing else. */
+/** A field's span carries name and path only, never arguments or values, and only inside a traced request. */
 const fieldSpan = (label: string, path: string) => ({
   name: label,
   op: FIELD_OP,
@@ -236,17 +178,16 @@ const fieldSpan = (label: string, path: string) => ({
 const epochMs = (at: number) => performance.timeOrigin + at;
 
 /**
- * Times one call of a field as part of the request it runs in, whether its
- * resolver answers at once or with a promise, and passes its result or
- * error through. Outside a request it only runs the resolver.
+ * Times one field call, sync or async, passing result or error through; outside a request, just
+ * runs the resolver.
  */
 export function timeField<T>(label: string, responsePath: string, resolve: () => T): T {
   const request = store.getStore();
   if (!request) return resolve();
   const path = fieldPath(responsePath);
   const root = !path.includes('.');
-  // Any other field's span is made once its call is known to be worth one,
-  // under the span the call started in.
+  // Root fields always get a span; others only once worth one (FIELD_SPAN_MS), so long lists
+  // don't flood.
   const parent = root ? undefined : Sentry.getActiveSpan();
   const start = performance.now();
   const done = () => {
@@ -300,17 +241,9 @@ export function durationText(ms: number): string {
 }
 
 /**
- * The `Server-Timing` header for a request's timing: `cold, loaded;dur=…`
- * first when cold, then each phase in the order it ended, as
- * `<name>;dur=…;start=…`, then each field shown as
- * `field.<path>;dur=…;desc="<Type.field>";calls=…` (and `;slowest=…;span=…`
- * when it ran more than once) and `;start=…`, then `total`. A repeated
- * field's `dur` adds up its calls, which shows what a list's N+1 calls
- * cost; its `span`, first start to last end, is where it sits in the
- * request's time. The counts are parameters of their own, not words in
- * `desc`, so a comma never appears inside an entry for a reader that splits
- * entries at commas. Browsers show only `dur` and `desc`, so the counts,
- * spans and starts are for raw readers such as the probe.
+ * The header: `cold, loaded` if cold, phases in end order, fields, `total`. Counts are
+ * parameters, not in `desc`, so no comma splits entries. Browsers show `dur` and `desc`; the rest
+ * is for the probe.
  */
 export function serverTimingHeader({ cold, loadedMs, phases, fields, totalMs }: Timing): string {
   const entries: string[] = [];

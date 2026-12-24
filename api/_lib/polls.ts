@@ -1,9 +1,7 @@
 import { timeLabel } from './timeLabel.js';
 
-// What a game night poll's (#291) inputs must look like, as pure functions
-// and patterns, so the resolver (api/_resolvers/polls.ts) and its tests
-// share one definition: the link's id, a game's key within a poll, a title,
-// and how a game's players and time read.
+// A game night poll's (#291) input shapes, shared with tests: link id, game key,
+// title, players and time wording.
 
 /** A poll lasts this long, in days. */
 export const POLL_DAYS = 7;
@@ -20,11 +18,7 @@ export const POLL_GAMES_MAX = 40;
 const TITLE_MAX = 60;
 const TITLE_DEFAULT = 'Game night';
 
-/**
- * A poll's title as one line: control and format characters (newlines,
- * zero-width joiners included) taken out, trimmed, at most 60 characters,
- * and "Game night" when nothing is left.
- */
+/** A title as one line without control or format characters, at most 60; "Game night" if empty. */
 export function cleanTitle(raw: string): string {
   const one = raw.replace(/\p{C}/gu, '').trim();
   const cut = Array.from(one).slice(0, TITLE_MAX).join('').trim();

@@ -1,8 +1,5 @@
-// A write-up draft's rows (#391), read and written the same way by the site
-// (api/_resolvers/writeUps.ts) and the fill-in run's tools job
-// (api/_lib/toolIdeasJob.ts): what a game's draft is written from, and the
-// draft saved in `write_up_drafts`. Imports its siblings with their `.ts`
-// names, as the script loads it under plain Node (api/tsconfig.json says why).
+// A write-up draft's rows (#391), shared by site and tools job: its sources and saving it.
+// Imports with `.ts` names, as plain Node loads it.
 
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
@@ -17,12 +14,9 @@ export const COLLECTION = ['owned', 'arriving'] as const;
 export const WRITE_UP_PLACES = ['wanted', 'arriving', 'owned'] as const;
 
 /**
- * What a draft of `game` is written from: its row, its description and the
- * text of each rulebook of its own (no `sub_slug`: the rules of a game inside
- * it, such as Ticket to Ride Europe or Catan's Cities and Knights, would leak
- * into its write-up) in its tabs' order (`rulebooks.position`), put together
- * by writeUpSource() as the eval puts it together. For a card's `part` (a sub-game
- * or a tab, #575) its own rulebook comes first instead, as below.
+ * A draft's sources: row, description and own rulebooks in tab order, never a sub-game's. They
+ * would leak in. Joined by writeUpSource(), as the eval does. A `part` (#575) reads its own
+ * first.
  */
 export async function sourceOf(
   db: LibSQLDatabase,
@@ -42,13 +36,9 @@ export async function sourceOf(
     .innerJoin(rulebookText, eq(rulebookText.key, rulebooks.key))
     .where(and(eq(rulebooks.gameId, game.id), part === '' ? isNull(rulebooks.subSlug) : undefined))
     .orderBy(asc(rulebooks.position));
-  // A part's own rulebook is book 1: a sub-game's, or a tab's. What adds to the game (a tab, an
-  // expansion, an extension) has the game's own rulebooks after it as book 2, for the steps it sends
-  // you back to; a game inside a deck, or a version that stands alone, reads its own only. A part with
-  // no rulebook text of its own has no source at all, so Generate refuses it (NO_SOURCES).
-  // A game inside it may have tabs of its own that build on each other (the Monster Box's Boxes 2 to
-  // 4): such a tab reads its own book, then the game inside's earlier ones, then the game's; the game
-  // inside itself reads its first book only, without the later tabs.
+  // Part's own rulebook is book 1. Tabs, expansions and extensions add the game's as book 2;
+  // deck games and versions read only their own. Nested tabs read earlier ones too.
+  // No text means NO_SOURCES.
   const tab = rows.some((row) => row.subSlug === null && row.slug === part)
     ? undefined
     : rows.find((row) => row.slug === part);
@@ -74,9 +64,8 @@ export async function sourceOf(
       : own.length > 0 && addsToGame
         ? [...own, ...rows.filter((row) => row.subSlug === null && !own.includes(row))]
         : own;
-  // An expansion kept as a game of its own (Dominion: Prosperity) sends you to the base game for
-  // everything it doesn't change, so a card (not a write-up) has the base game's rulebooks after its
-  // own. A version that stands alone reads its own only.
+  // An expansion kept as its own game (Dominion: Prosperity) refers to the base. So a card,
+  // not a write-up, appends the base's rulebooks. Standalone versions don't.
   if (withBase && part === '' && used.length > 0) used = [...used, ...(await baseBooks(db, game.id))];
   const texts = new Map(used.map((row) => [row.key, row.text] as const));
   // The card is the sub-game's, so the model is told its name, players and time, not the game's.
@@ -119,10 +108,8 @@ export interface DraftRow {
 }
 
 /**
- * Saves the draft, replacing any earlier one, only if its game is still on
- * the wishlist, Coming Soon or the shelf as the statement runs (the game may have been
- * removed or moved while Claude drafted): one INSERT … SELECT. False when it
- * wasn't.
+ * Saves the draft, replacing any earlier one, only if the game is still listed. It may move
+ * while Claude drafts. False otherwise.
  */
 export async function saveDraft(db: LibSQLDatabase, row: DraftRow): Promise<boolean> {
   const saved = await db

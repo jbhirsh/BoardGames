@@ -1,15 +1,8 @@
-// The fill-in run's real parts (#391, #503): what api/_resolvers/fillIn.ts's
-// FillInWork asks for, built from the real services and each outside call a
-// phase (api/_api.ts hands in `phase`, as the services stay free of Sentry).
-// A run is Find (the search, then the pick's PDF into Blob), Approve (that PDF
-// into the site's store and the database, indexed) and Suggest more.
+// The fill-in run's real parts (#391, #503) for FillInWork: Find, Approve and Suggest more.
+// Each outside call is a phase.
 //
-// Present only in production with its store and Find's own key
-// (ANTHROPIC_FIND_API_KEY, the boardgames workspace, apart from the chat's
-// key): a preview shares the store but not the database a run writes, and
-// nothing here runs there. The indexing's code (the PDF's text, the quality
-// check) is loaded on the first Approve, as the Blob client and the SDK are:
-// a start that doesn't need them doesn't compile them.
+// Production only, with its own key (ANTHROPIC_FIND_API_KEY): previews share the store, not the
+// database. Indexing code loads on first Approve.
 
 import { randomBytes } from 'node:crypto';
 import { availableParallelism, tmpdir } from 'node:os';
@@ -91,7 +84,7 @@ export function blobStore(services: FillInServices): BlobStore {
   };
 }
 
-/** The previewed PDFs' place in the store: written once under a path no one guesses, read back by Approve, deleted on a decision. */
+/** The preview PDFs: written once under an unguessable path, read by Approve, deleted on a decision. */
 export function pdfStore(store: BlobStore): PdfStore {
   return {
     write: (path, bytes) => store.write(path, bytes, { contentType: 'application/pdf', maxAge: 0, replace: true }),

@@ -16,38 +16,9 @@ import { hasSessionCookie } from './_session.js';
 import type { OwnerSession } from './_resolvers/context.js';
 import { reportError } from './_lib/sentry.js';
 
-// Files in api/ that start with `_` are not exposed as routes by Vercel.
-//
-// The owner's sign-in (#296), with Better Auth at /api/auth/* (vercel.json
-// rewrites it to the function, api/_api.ts, which hands it here): Google by redirect,
-// then a passkey (Face ID) added once signed in. Any Google account can sign
-// in; only the one whose verified email is SUGGESTIONS_TO is the owner
-// (ownerSessionReader), and everyone else's session counts for nothing, as
-// the public's does. The session is an HttpOnly, SameSite=Lax cookie on
-// this deployment's own origin, kept in Turso's auth_* tables
-// (api/_db/schema.ts) for 30 days from its last use.
-//
-// Only the routes the app uses answer (allowedRoute); every other one is a
-// 404. There's no rate limiter: a sign-in that's started and never
-// finished leaves a verification row that expires, and an account row per
-// Google account.
-//
-// Previews sign in through production (the OAuth proxy): Google calls back
-// only to production's address, which exchanges the code and hands the
-// preview an encrypted profile, and the preview makes the session in its
-// own database. A preview builds any PR's code, Dependabot's included, so
-// it holds nothing that makes a session on the real site: production keeps
-// the real Google client secret (previews get a stand-in, and their build
-// fails if the real one is set for them: scripts/check-auth-env.ts; only
-// production exchanges codes), refuses the proxy's completion route, and
-// takes no Google ID token at sign-in (`disableIdTokenSignIn`), which a
-// preview is handed with each profile and production would otherwise
-// accept for an hour. What OAUTH_PROXY_SECRET still gives whoever holds it:
-// production sends the Google profile (name, email, picture, and Google's
-// access, refresh and ID tokens) of whoever finishes a sign-in it started
-// to any address it names. Whoever crafts that sign-in's state also
-// chooses the scopes it asks Google for, though Google's consent screen
-// still shows them to the person signing in.
+// The owner's sign-in (#296), at /api/auth/*: Google, then a passkey. Only verified
+// SUGGESTIONS_TO is owner. Previews sign in through production, holding nothing that makes a
+// real-site session. `_` files aren't routes.
 
 /** The production site, where Google sends every sign-in back to. */
 export const PRODUCTION_ORIGIN = 'https://board-games-silk.vercel.app';
@@ -58,10 +29,8 @@ export type Env = Record<string, string | undefined>;
 const isProduction = (env: Env) => env.VERCEL_ENV === 'production';
 
 /**
- * This deployment's origin: what cookies and passkeys are bound to. A
- * preview is its branch's address (Vercel's "Preview" link), which stays
- * the same across the branch's pushes, so a passkey made there keeps
- * working. Elsewhere (a test) the Vite dev server's.
+ * The origin cookies and passkeys are bound to. A preview's is its branch address, stable across
+ * pushes, so passkeys keep working. Elsewhere, Vite's.
  */
 export function authOrigin(env: Env): string {
   if (isProduction(env)) return PRODUCTION_ORIGIN;
@@ -70,9 +39,8 @@ export function authOrigin(env: Env): string {
 }
 
 /**
- * The origins sign-in requests and redirects may come from or go to: this
- * deployment's own, and a preview's per-deployment address too. No
- * wildcard: a pattern on vercel.app could match a stranger's project.
+ * Origins sign-in may come from or go to: this deployment's, plus a preview's per-deployment
+ * one. No wildcard: vercel.app patterns could match strangers.
  */
 export function trustedOrigins(env: Env): string[] {
   const own = authOrigin(env);
@@ -81,11 +49,8 @@ export function trustedOrigins(env: Env): string[] {
 }
 
 /**
- * Better Auth's routes the app uses, by route pattern (a hook's `ctx.path`,
- * after Better Auth has parsed the URL, however it was spelled): starting a
- * Google sign-in and Google's return, the passkey's four steps (adding one,
- * signing in with one), signing out, reading the session, and Better Auth's
- * health check and error page.
+ * The Better Auth routes the app uses, by pattern (`ctx.path`, after URL parsing). They cover
+ * Google sign-in and return, passkeys, sign-out, session, health and error.
  */
 const ROUTES = new Set([
   '/sign-in/social',
@@ -101,10 +66,8 @@ const ROUTES = new Set([
 ]);
 
 /**
- * Whether this deployment answers a route: only the app's (ROUTES), and on
- * a preview the proxy's completion too, which turns production's encrypted
- * profile into the preview's session. Production refuses it, and both
- * refuse the proxy's older completion route, which nothing calls.
+ * Only ROUTES answer, plus, on previews, the proxy's completion (production's encrypted profile
+ * into a session). Production refuses it; both refuse the older completion route.
  */
 export function allowedRoute(path: string | undefined, env: Env): boolean {
   if (path === undefined) return false;
@@ -122,11 +85,7 @@ const DAY_S = 24 * 60 * 60;
 /** What Better Auth's logger publishes (warn and up): to the console, as its own logger would. */
 type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
-/**
- * Better Auth's log: an error to Sentry too, so the failures it only logs
- * (an OAuth callback or the proxy's completion that becomes a redirect to
- * /sign-in?error=<code>) are seen; anything else to the console.
- */
+/** Logs errors to Sentry too, as some (OAuth callback redirects to /sign-in?error) are only logged. */
 export function authLog(level: LogLevel, message: string, ...args: unknown[]): void {
   if (level === 'error') {
     const cause = args.find((arg) => arg instanceof Error) ?? new Error(message);
@@ -137,11 +96,7 @@ export function authLog(level: LogLevel, message: string, ...args: unknown[]): v
   else console.log('auth:', message, ...args);
 }
 
-/**
- * Better Auth's handler for an error inside one of its routes, in place of
- * its own logging: a refusal (a 4xx) is the request's fault and goes
- * unreported; anything else, a 5xx or a throw, goes to Sentry.
- */
+/** Better Auth's route error handler: a 4xx is the request's fault and unreported; else Sentry. */
 export async function reportAuthError(error: unknown): Promise<void> {
   if (isAPIError(error) && error.statusCode < 500) return;
   await reportError('auth api error:', error);
@@ -155,9 +110,8 @@ function authOptions(env: Env, db: LibSQLDatabase) {
     baseURL: origin,
     secret: required(env, 'BETTER_AUTH_SECRET'),
     trustedOrigins: trustedOrigins(env),
-    // Keyed by model name, as the adapter looks a table up. Better Auth
-    // checks these against what it writes on first use (its schema check,
-    // left on: with Drizzle it reads this object, not the database).
+    // Keyed by model name, as the adapter looks tables up. Better Auth's schema check reads this,
+    // not the database.
     database: drizzleAdapter(db, {
       provider: 'sqlite',
       schema: {
@@ -169,15 +123,14 @@ function authOptions(env: Env, db: LibSQLDatabase) {
       },
     }),
     user: { modelName: 'auth_user' },
-    // 30 days from the last use: a session older than a day is extended,
-    // its cookie with it (ownerSessionReader passes the new one on). Adding
-    // a passkey needs one signed in within the day (freshAge).
+    // 30 days from last use: a session over a day old is extended, cookie too. Adding a passkey
+    // needs a sign-in within the day.
     session: { modelName: 'auth_session', expiresIn: 30 * DAY_S, updateAge: DAY_S, freshAge: DAY_S },
     // The app never calls Google, so its tokens are never read; they're
     // kept encrypted all the same.
     account: { modelName: 'auth_account', encryptOAuthTokens: true },
     verification: { modelName: 'auth_verification' },
-    // Decided on #296: no rate limiter (see the top of this file).
+    // Decided on #296: no rate limiter. An unfinished sign-in leaves a verification row that expires.
     rateLimit: { enabled: false },
     // Better Auth's errors land on the app's page, as /sign-in?error=<code>,
     // and what goes wrong inside it reaches Sentry.
@@ -198,12 +151,11 @@ function authOptions(env: Env, db: LibSQLDatabase) {
     socialProviders: {
       google: {
         clientId: required(env, 'GOOGLE_CLIENT_ID'),
-        // A preview never exchanges a code (production does, for it), but
-        // the provider won't start a sign-in without some secret: a stand-in,
-        // whatever the environment holds (see the top of this file).
+        // Only production exchanges codes, but the provider needs some secret: previews use a stand-in
+        // whatever the environment holds (scripts/check-auth-env.ts).
         clientSecret: isProduction(env) ? required(env, 'GOOGLE_CLIENT_SECRET') : 'exchanged-by-production',
         prompt: 'select_account' as const,
-        // Sign-in is the redirect only; see the top of this file.
+        // Previews are handed an ID token with each profile; production would accept it for an hour.
         disableIdTokenSignIn: true,
       },
     },
@@ -214,6 +166,9 @@ function authOptions(env: Env, db: LibSQLDatabase) {
         origin,
         schema: { passkey: { modelName: 'auth_passkey' } },
       }),
+      // Google calls back only to production, which sends previews an encrypted profile. An
+      // OAUTH_PROXY_SECRET holder still gets profiles and tokens of sign-ins it starts. It picks
+      // scopes, though Google's consent screen shows them.
       oAuthProxy({ productionURL: PRODUCTION_ORIGIN, secret: required(env, 'OAUTH_PROXY_SECRET') }),
     ],
   };
@@ -241,15 +196,9 @@ export function auth(env: Env = process.env): Promise<Auth> {
 }
 
 /**
- * Reads whether a request's session is the owner's: a live Better Auth
- * session whose user's email is `ownerEmail()` and verified. A request with
- * no session cookie is answered at once, so a plain visit never builds
- * Better Auth or opens the database. A session older than a day is extended
- * as it's read, and the renewed cookie handed back to go out with the
- * answer: the database's row lasting 30 more days is no use if the
- * browser's cookie still expires 30 days after sign-in. A session that
- * can't be read (a setting missing, the database out of reach) is reported
- * and counts as signed out, rather than failing the public's reads with it.
+ * Whether the request's session is the owner's (live, verified `ownerEmail()`). No cookie
+ * answers at once, sparing the database. A renewed cookie is returned, or the browser's
+ * would expire. Unreadable sessions are reported and signed out.
  */
 export function ownerSessionReader(getAuth: () => Promise<Auth>, ownerEmail: () => string | null) {
   return async (headers: Headers): Promise<OwnerSession> => {

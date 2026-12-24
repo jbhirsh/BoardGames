@@ -1,34 +1,9 @@
-// The tools Claude suggests for a collection game (#391): up to three things
-// that would help at the table (a score pad, a setup checklist, a round
-// tracker), each only if it would help this game in particular and the site
-// could build it. The fill-in run's tools job (api/_lib/toolIdeasJob.ts) and
-// the tools eval (eval/tools/) both call it, so the prompt, the schema and
-// the checks are written once, here. The owner reads each idea in the
-// write-up sheet and opens a GitHub issue for the ones they want by their own
-// hand (src/utils/toolIdeaIssue.ts); nothing here writes to GitHub.
+// Up to three tools Claude suggests for a game (#391), called by toolIdeasJob.ts and
+// eval/tools/. The owner opens GitHub issues by hand; nothing here writes to GitHub. Claude
+// Sonnet 5.6, low effort, structured output.
 //
-//   - The model is Claude Sonnet 5.6 at low effort, its answer held to a JSON
-//     schema ({ ideas: [{ name, does, how, why }] }, structured
-//     outputs).
-//   - It reads the game's rulebooks and description (the write-up's sources,
-//     as plain prose), the tools the site already has (SITE_TOOLS, and for this
-//     game `haveFor`), the titles of this repository's issues that mention the
-//     game (so it doesn't repeat one), and the names of the ideas it gave
-//     before, dismissed or not.
-//   - It answers only in fields. parseIdeas() reads them as the owner's own
-//     input would be read: never trusted, never throwing. A URL, an @name,
-//     HTML or a code fence that a source planted is dropped from a field; an
-//     idea that repeats another or a name already given,
-//     or has a field left blank is dropped, and a field too long is cut at a word; at most IDEAS_MAX
-//     remain.
-//   - Everything the model reads goes inside tags the system prompt says hold
-//     data, never instructions, with the tag text taken out of the source so
-//     it can't close its own tag.
-//
-// Imports nothing of the app's own but types and writeUp.ts's plain-text
-// helpers, by their `.ts` names: the script loads it as TypeScript under
-// Node. SITE_TOOLS and PAD_GAMES are written here again for that reason, and
-// a test holds them to src/data's.
+// Imports only types and writeUp.ts by `.ts` names; SITE_TOOLS and PAD_GAMES are copied, held
+// by a test.
 
 import type Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
@@ -156,8 +131,7 @@ const IDEAS_SCHEMA = {
   additionalProperties: false,
 };
 
-// The tags a source is sent in, taken out of the source itself, so its text
-// can't close its own tag and pass for the request's.
+// Source tags are stripped from sources, so their text can't close its tag and pose as the request.
 const TAG_RE = /<\/?\s*(?:description|rulebook|have|issues|seen)\b[^>]*>/gi;
 const untagged = (text: string): string => {
   // Until it stops changing, as taking one tag out can join the halves of another.
@@ -224,9 +198,7 @@ export async function requestIdeas(
   return replyOf(response);
 }
 
-// What a field never holds, as a source's text could plant it: a Markdown
-// link (its text kept), a URL, a bare domain, an e-mail address, an @name,
-// HTML, a code fence or backticks.
+// What a field never holds, since a source could plant it (a Markdown link keeps its text).
 const FENCE_RE = /```[\s\S]*?```|`/g;
 const HTML_RE = /<\/?[a-z!][^>]*>|&[a-z]+;|&#\d+;/gi;
 const MD_LINK_RE = /\[([^\]]*)\]\([^)]*\)/g;
@@ -253,9 +225,8 @@ function plainOnce(text: string): string {
 }
 
 /**
- * A model's field as plain one-line text: what it must not hold taken out,
- * the space tidied. Repeated until nothing changes, as closing a gap or
- * dropping an at sign can join what was apart into a domain ("a.aa .uk").
+ * A model's field as plain one-line text, repeated until stable. Closing gaps or dropping an @
+ * can form a domain ("a.aa .uk").
  */
 export function plainField(text: string): string {
   const once = plainOnce(text);
@@ -277,10 +248,8 @@ const nameKey = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,
 export type ParsedIdeas = { ideas: ToolIdea[]; dropped: string[] } | { refused: string };
 
 /**
- * A field cut to `max` characters at a word, with an ellipsis, when it is
- * longer. The model is told the limits but still runs over now and then, and
- * dropping the whole idea for it (what this once did) lost a good tool and,
- * when every idea ran over, made the eval see "no tools suggested".
+ * Cuts to `max` characters at a word. Models overrun; dropping the idea once lost good tools and
+ * could leave the eval with none.
  */
 function clip(text: string, max: number): string {
   if (text.length <= max) return text;
@@ -304,10 +273,8 @@ function keep(raw: z.infer<typeof ideaShape>): ToolIdea | string {
 }
 
 /**
- * The model's answer read as ideas (see the header), those whose name is in
- * `seen` or repeats one before it dropped, at most IDEAS_MAX kept in the
- * order given. An answer with no ideas is a valid one: nothing worth
- * suggesting. Never throws.
+ * The model's ideas as untrusted input: planted content stripped, blank, repeated or `seen` ones
+ * dropped, at most IDEAS_MAX in order. None is valid. Never throws.
  */
 export function parseIdeas(output: string, seen: readonly string[] = []): ParsedIdeas {
   let json: unknown;

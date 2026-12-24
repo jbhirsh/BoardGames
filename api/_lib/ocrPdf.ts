@@ -1,16 +1,7 @@
-// Reads a scanned rulebook on the site's own function (#503): the pages are
-// drawn one by one (unpdf) and a few tesseract.js workers read them side
-// by side, so a long scan takes a fraction of its single-worker time. Approve
-// uses it when a PDF has too little text to answer from (a scan), where the
-// old job ran the same engine in a child process on a runner.
-//
-// The engine and the page renderer are injected (the real ones load on first
-// use, so nothing but a scan pays for them), and a rulebook past MAX_PAGES is
-// refused before any page is drawn: a scan that long would not finish inside
-// the function's time (measured: about 4 seconds a page for one worker, and
-// three workers on four cores read twelve pages in 40% of the time). The
-// pages are drawn by unpdf's PDF.js, as a second one can't run beside it.
-// Imports only what Node loads as it stands.
+// Reads a scanned rulebook on the function (#503): pages drawn one by one (unpdf), OCR'd by
+// parallel tesseract.js workers. Engine and renderer are injected and lazy. Past MAX_PAGES is
+// refused up front: about 4 s a page per worker would exceed the time limit. Imports only what
+// Node loads.
 
 import { readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
@@ -73,7 +64,10 @@ export async function ocrFiles(
   }
 }
 
-/** The real renderer and engine, loaded now; the engine's language data lands in `cachePath` (a function's disk is read-only but for its temp folder). The pages are drawn with unpdf's own PDF.js, the one that read the text: a second PDF.js in the process refuses to start beside it (its API and worker versions differ). */
+/**
+ * The real renderer and engine. Language data goes to `cachePath` (only temp is writable).
+ * Uses unpdf's PDF.js: a second one refuses to start beside it.
+ */
 export async function realOcr(cachePath: string): Promise<OcrDeps> {
   const [{ getDocumentProxy, renderPageAsImage }, { createScheduler, createWorker }] = await Promise.all([
     import('unpdf'),

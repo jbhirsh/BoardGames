@@ -1,15 +1,9 @@
-// BoardGameGeek, for a game's details when the owner approves or adds it.
+// BoardGameGeek, for a game's details on approve or add.
 //
-// - The search and the `thing` lookup are BGG's documented XML API 2, which
-//   needs a registered token (sent as a bearer header); the XML is small
-//   enough to read with a few targeted regexes rather than a parser
-//   dependency. `thing` with stats gives players, time, the description,
-//   the weight, and the categories and mechanics the keywords and the
-//   section (section.ts) come from.
-// - BGG's site answers by id with no token for the summary and honours
-//   (bggSite.ts, asked beside `thing`): a failure there never costs a
-//   lookup: the game is still found, and the summary and honours wait for
-//   the next refresh (scripts/bgg-refresh.ts).
+// - XML API 2 (bearer token), read with regexes rather than a parser: players, time,
+//   description, weight, categories and mechanics.
+// - BGG's site, tokenless, for summary and honors (bggSite.ts): failures never cost a lookup;
+//   the refresh fills them later.
 
 import { inferSection } from './section.js';
 import { DESC_MAX, MINS_MAX, PLAYERS_MAX, type WishlistSection } from './limits.js';
@@ -53,25 +47,17 @@ export interface GameDetails {
   summary?: string;
   /** Its honours (geekitems), absent when that didn't answer. */
   honours?: Honour[];
-  /**
-   * True for a role-playing game (BGG's `rpgitem`), whose id is numbered apart
-   * from board games': it is never stored, so no board game is mistaken for it.
-   */
+  /** True for an RPG (`rpgitem`), numbered apart from board games; its id is never stored. */
   rpg?: true;
 }
 
 /**
- * Box art an entry can show: BGG's image CDN only. The lookup keeps no
- * other thumbnail, and details the owner sends back are held to it, so the
- * site and the emailed pages never load an image from anywhere else.
+ * Box art must be BGG's image CDN, including details the owner sends back, so pages never load
+ * images from elsewhere.
  */
 export const BGG_IMG_RE = /^https:\/\/cf\.geekdo-images\.com\/\S+$/;
 
-/**
- * BGG's whole description as plain text: entities decoded, markup and
- * control characters gone, whitespace collapsed, and shortened to the whole
- * sentences that fit DESC_MAX.
- */
+/** BGG's description as plain text, collapsed and cut to whole sentences within DESC_MAX. */
 export const cleanDescription = (raw: string, max = DESC_MAX): string => cleanText(raw, max);
 
 const BASE = 'https://boardgamegeek.com/xmlapi2';
@@ -119,9 +105,7 @@ export function parseThing(xml: string): GameDetails | null {
     }
     return undefined;
   };
-  // BGG writes value="0" for fields it doesn't know, so 0 means unset.
-  // It also lists some party games for 999 players and some campaigns at
-  // 720 minutes or more, past what an entry holds, so those are capped.
+  // BGG writes 0 for unknown, and 999 players or 720+ minutes past an entry's limits, so those are capped.
   const lo = num('minplayers') || 1;
   const max = Math.min(PLAYERS_MAX, Math.max(lo, num('maxplayers') || lo));
   const min = Math.min(lo, max);
@@ -183,14 +167,8 @@ export interface SearchMatch {
 }
 
 /**
- * Every search hit whose name matches what was typed, ignoring case and
- * punctuation: the whole-name matches, or, with none, those matching the part
- * before a colon ("Ticket to Ride: Europe" for "ticket to ride europe"). A
- * whole-name match anywhere in the list beats a before-the-colon one, so
- * "wingspan" resolves to Wingspan even when an expansion is listed first.
- * Several games can share a name (Container has three), which is why this is
- * a list: the caller asks the owner. None means no details: attributing
- * another game's data would be worse than none.
+ * Hits whose name matches (ignoring case and punctuation): whole names, else before a colon.
+ * Several can share a name, so it's a list and the owner picks. None beats another game's data.
  */
 export function searchMatches(xml: string, wanted: string): SearchMatch[] {
   const items = xml.match(/<item\b[\s\S]*?<\/item>/g) ?? [];
@@ -216,13 +194,8 @@ export function searchMatches(xml: string, wanted: string): SearchMatch[] {
 const RETRY_MS = 1500;
 
 /**
- * Why a lookup came back the way it did, so the owner hears about a miss
- * instead of finding an empty card: `no-match` (BGG answered, nothing fits
- * the name), `no-token` (BGG_API_TOKEN unset, so BGG was never called),
- * `refused` (BGG answered 401 or 403 to the token), `unavailable` (an
- * error status, a network failure, or 202s until the budget ran out) and
- * `ambiguous` (several games have the name: their details, for the owner to
- * pick from).
+ * Why a lookup ended: `no-match`, `no-token` (never called), `refused` (401/403) or
+ * `unavailable` (errors, or 202s past budget). `ambiguous` lists several games to pick.
  */
 export type LookupResult =
   | { outcome: 'found'; details: GameDetails }
@@ -267,12 +240,7 @@ async function get(fetchLike: FetchLike, url: string, deadline: number, token: s
 /** The most games a name can offer the owner to pick from. */
 const MATCHES_MAX = 5;
 
-/**
- * One game's details by id, with its summary and honours from BGG's site
- * beside them. A role-playing game (`rpg`) is another kind of entry: its
- * id means nothing to the board games' site API, so it has no summary or
- * honours.
- */
+/** One game's details by id, with summary and honors; an RPG gets neither, as its id means nothing there. */
 async function detailsOf(
   id: number,
   token: string,
@@ -296,14 +264,9 @@ async function detailsOf(
 }
 
 /**
- * Look a game up by name within `budgetMs` overall (the caller runs inside a
- * serverless function with its own limit), saying why when it finds
- * nothing. BGG answers 401 to a request without a token, so with none set
- * this returns `no-token` without calling it at all. Several games with the
- * name come back as `ambiguous`, never as the first of them. With `similar`
- * (the owner's preview, where she picks), a long name nothing has exactly
- * also offers the games whose names start with its first words, so a slip in
- * the last ones ("Role Player Game" for "Role Playing Game") still finds them.
+ * Looks a game up by name within `budgetMs` (serverless limit). Without a token, returns
+ * `no-token`. Same names give `ambiguous`, never the first. `similar` also offers prefix
+ * matches, catching slips.
  */
 export async function lookupGame(
   name: string,
@@ -324,17 +287,14 @@ export async function lookupGame(
   if (!exact.ok && exact.result.outcome === 'refused') return exact.result;
   let hits = exact.ok ? searchMatches(exact.body, name) : [];
   if (hits.length === 0) {
-    // The loose search also catches what a failed exact search would have,
-    // so its answer decides between "no match" and "BGG didn't answer".
+    // The loose search covers a failed exact one, so it decides "no match" versus "no answer".
     const loose = await get(fetchLike, `${BASE}/search?type=boardgame,boardgameexpansion&query=${q}`, deadline, token);
     if (!loose.ok) return loose.result;
     hits = searchMatches(loose.body, name);
   }
   let rpg = false;
   if (hits.length === 0) {
-    // No board game has the name: a role-playing game (BGG's rpgitem, which
-    // its board game search doesn't cover) may. Only asked then, so a name
-    // both have stays the board game.
+    // Only now try a role-playing game (not covered by board game search), so shared names stay board games.
     const rpgs = await get(fetchLike, `${BASE}/search?type=rpgitem&query=${q}`, deadline, token);
     if (!rpgs.ok) return rpgs.result;
     hits = searchMatches(rpgs.body, name);
@@ -357,8 +317,7 @@ export async function lookupGame(
         .map((h) => ({ ...h, rpg: isRpg }));
     tagged = [...starting(boards.body, false), ...starting(rpgs.body, true)];
   }
-  // The newest games are offered when there are more than fit; the rest can
-  // still be reached by pasting their id.
+  // Offer the newest when too many; others can be reached by pasting their id.
   const newest = tagged.sort((a, b) => (b.year ?? 0) - (a.year ?? 0)).slice(0, MATCHES_MAX);
   return offerEach(
     newest.map((h) => ({ id: h.id, rpg: h.rpg })),
@@ -369,9 +328,8 @@ export async function lookupGame(
 }
 
 /**
- * Reads each item and answers as a lookup by name does. A game that didn't answer is not "the one there is":
- * offering the others alone could attach the wrong edition, so the lookup fails as BGG's. One BGG has nothing in
- * (an empty item) is skipped: there is no such game.
+ * Reads each item, answering like a name lookup. One that fails fails the lookup, as offering
+ * others could attach the wrong edition. Empty items are skipped.
  */
 async function offerEach(
   items: { id: number; rpg: boolean }[],
@@ -388,7 +346,7 @@ async function offerEach(
   return others.length === 0 ? { outcome: 'found', details: only } : { outcome: 'ambiguous', matches: found };
 }
 
-/** A game's details by BGG id (`rpg`: a role-playing game's), with the same outcomes as a lookup by name (never `ambiguous`). */
+/** Details by BGG id (`rpg` for RPGs), with a name lookup's outcomes, never `ambiguous`. */
 export async function lookupById(
   id: number,
   token: string | undefined,
@@ -401,9 +359,8 @@ export async function lookupById(
 }
 
 /**
- * The items of a role-playing line (BGG's `/rpg/<id>` page, a family), offered
- * to pick from: its first `MATCHES_MAX` in the order BGG's site API (which
- * needs no token) lists them, each read as any role-playing item is.
+ * A role-playing family's items (`/rpg/<id>`): the first `MATCHES_MAX` from BGG's tokenless
+ * site API, each read as usual.
  */
 export async function lookupRpgFamily(
   id: number,
@@ -436,7 +393,7 @@ interface PollSearchHit {
   img?: string;
 }
 
-/** Every `<item>` of a search answer, with its BGG id, name and year (boardgames only: the search asks for no other type). */
+/** Every `<item>` of a search answer: id, name, year (board games only). */
 export function parseSearchItems(xml: string): SearchMatch[] {
   return (xml.match(/<item\b[\s\S]*?<\/item>/g) ?? []).flatMap((item) => {
     const id = Number(attr(item, 'id') ?? NaN);
@@ -463,10 +420,8 @@ export type PollSearchResult =
   { outcome: 'found'; hits: PollSearchHit[] } | Exclude<LookupResult, { outcome: 'found' | 'ambiguous' }>;
 
 /**
- * What a friend's search for a game of their own finds: BGG's search for
- * boardgames by name, then one `thing` call for the first ten, so each hit
- * has its photo, players, time and description to be picked by. The same
- * outcomes as a lookup, `no-match` for no hits.
+ * A friend's search: boardgames by name, then one `thing` call for the first ten, for photo,
+ * players, time and description.
  */
 export async function searchGames(
   query: string,

@@ -27,48 +27,31 @@ import { lazyOwnerSession } from './_session.js';
 
 initSentry();
 
-// The whole API: one Vercel function serving GraphQL (Yoga) at /api/graphql,
-// the schema in _schema.graphql and the resolvers in _resolvers/, and the
-// owner's sign-in (Better Auth, _auth.ts) at /api/auth/*, which vercel.json
-// rewrites here. This file only wires in the real services: the database,
-// Resend, BoardGameGeek, Claude, the Blob store, the rate limiters and the
-// owner check.
-// The function Vercel deploys is api/graphql.ts, which re-exports this
-// bundled with its packages (vite.config.ts's `api` environment).
-// vercel.json gives it the chat's 60 s, which the rules chat reads its text
-// from the database for (api/_db/rulesText.ts);
-// every other operation keeps its own, tighter limit in its resolver.
+// The one Vercel function: GraphQL (Yoga) and sign-in (_auth.ts). This file only wires in real
+// services; api/graphql.ts re-exports it bundled.
+//
+// vercel.json allows 60 s for the rules chat; other resolvers keep tighter limits.
 
-// Per IP, each failing open: votes (reads and writes, so a loop can't
-// inflate counts or grow storage), new suggestions (each sends an email),
-// the rules chat (a paid AI call).
+// Per IP, failing open: votes (so loops can't inflate them), suggestions (each
+// sends an email) and the rules chat (paid).
 const limiters = {
   votes: getLimiter('votes', 30, 60),
   suggest: getLimiter('suggestions', 5, 3600),
 };
 const chatLimiter = getLimiter('chat', 10, 60);
 
-// Per-IP limits alone don't cap a day's spend (many IPs), so every caller
-// also shares one daily budget, set well above a busy game night.
-// Hard-coded: changing an env var on Vercel needs a redeploy anyway. It
-// alone fails closed, so it alone carries the spend guarantee: a database
-// that doesn't answer within 2 s refuses the question, and so does a
-// production deployment with no database (getLimiter). Its window is a UTC
-// day, so the budget frees at midnight UTC.
+// One shared daily budget, as per-IP limits don't cap spend. Alone fails closed, so it guarantees
+// spend: no database answer in 2 s, or none in production, refuses. Resets at midnight UTC.
+// Hard-coded: env changes need a redeploy anyway.
 const chatDailyLimiter = getLimiter('chat-global', CHAT_DAILY_LIMIT, 86400, { timeoutMs: 2000, failClosed: true });
 
-// A day's questions can still cost more than the chat should spend, so it
-// also has a budget in dollars (#339): the month's, with a daily ceiling of
-// a quarter of it, production's and the previews' apart (_lib/spend.ts).
-// It fails closed like the daily count, within the same 2 s.
+// Also a dollar budget (#339): monthly, a quarter of it daily, production and previews apart
+// (_lib/spend.ts). Fails closed within 2 s too.
 const chatSpend = getSpendMeter('chat-spend', spendBudget(process.env.VERCEL_ENV), { timeoutMs: 2000 });
 
 /**
- * A module loaded on first use, that load timed as the phase `name`; later
- * calls reuse it, untimed. A failed load isn't kept here, so the next call
- * tries again (though Node keeps a module's own error as it ran).
- * Sign-in and the Anthropic SDK load this way: each is a chunk of the bundle that a
- * cold start doesn't compile (#385).
+ * Loads a module on first use, timed as phase `name`. A failed load isn't kept, so the next
+ * call retries. Sign-in and the Anthropic SDK load so a cold start skips compiling them (#385).
  */
 function onFirstUse<T>(name: string, load: () => Promise<T>): () => Promise<T> {
   let loaded: Promise<T> | undefined;
@@ -83,16 +66,15 @@ const signInCode = onFirstUse('auth.load', () => import('./_auth.js'));
 const claudeCode = onFirstUse('claude.load', loadClaude);
 
 /**
- * A Claude client for one call, traced (instrumentClaude), on the chat's key,
- * with the SDK's own retries off: they pause between tries, so the callers
- * retry at once instead (api/_lib/claude.ts).
+ * A traced Claude client for one call, on the chat's key. SDK retries are off: they pause,
+ * so callers retry at once (api/_lib/claude.ts).
  */
 async function claudeClient(apiKey = process.env.ANTHROPIC_API_KEY) {
   const { default: Claude } = await claudeCode();
   return instrumentClaude(new Claude({ apiKey: apiKey ?? '', maxRetries: CLAUDE_MAX_RETRIES }));
 }
 
-// Only a move of a game with no box art in the store needs these, and Blob's client a removal too.
+// Only moving a game with no stored box art needs these (Blob's client also serves removal).
 const sharpCode = onFirstUse('sharp.load', async () => (await import('sharp')).default);
 const blobCode = onFirstUse('blob.load', () => import('@vercel/blob'));
 
@@ -100,13 +82,9 @@ const blobCode = onFirstUse('blob.load', () => import('@vercel/blob'));
 const BLOB_PUT_MS = 4000;
 
 /**
- * Fetching a moved game's box art into the store (api/_lib/boxArt.ts), each
- * outside call a phase; null with no store token, which refuses such a move.
- * The store's client retries a failed write ten times, pausing longer each
- * time, unless VERCEL_BLOB_RETRIES says otherwise: it is set to none here, so
- * a failure answers the owner at once (they try again) rather than after a
- * wait. The write may overwrite: the path names its contents' hash, so what
- * is there already is the same picture (an earlier try's, or a double tap's).
+ * Fetches a moved game's box art into the store; null without a token. Retries are off (the
+ * client's pause longer each time), so failures answer at once. Overwriting is safe: the path
+ * names the content's hash.
  */
 function boxArtDeps(token: string | undefined): ArtDeps | null {
   if (!token) return null;
@@ -143,13 +121,8 @@ function boxArtDeps(token: string | undefined): ArtDeps | null {
 const BLOB_REMOVE_MS = 4000;
 
 /**
- * Deleting a removed game's files from the store (api/_resolvers/removal.ts),
- * each call a phase; null with no store token, and on any deployment but
- * production. The store is shared by production and every preview, whose
- * databases name the same imported rulebooks and pictures, so a removal on a
- * preview deletes nothing: production's database still names the files. As
- * for a move's art, the client's retries, which pause between tries, are
- * off.
+ * Deletes a removed game's files, production only: previews share the store, and production's
+ * database still names them. Null without a token. The client's pausing retries are off.
  */
 function fileDeps(token: string | undefined, environment: string | undefined): FileStoreDeps | null {
   if (!token || environment !== 'production') return null;
@@ -204,12 +177,8 @@ function timedMailer(mailer: Mailer | null): Mailer | null {
   return mailer && { send: (mail) => phase('mail.send', () => mailer.send(mail)) };
 }
 
-// Every call out of the function (BoardGameGeek, Resend, the limiters'
-// counts, Claude for the chat and the write-ups, the fill-in run's search and store, a
-// moved game's box art, a removed game's files and the store) is a phase here, where it's injected,
-// so each is a span and a Server-Timing entry of its own (#354); the
-// services themselves stay free of Sentry, as the build's scripts and the
-// eval load some of them.
+// Outside calls are phases here, at injection, so each gets a span and Server-Timing entry
+// (#354). Services stay free of Sentry, as build scripts and the eval load some.
 function buildDeps(): ApiDeps {
   const mailer = timedMailer(resendMailer());
   const db = () => database();
@@ -318,12 +287,8 @@ const isAuthRequest = (req: IncomingMessage) => (req.url ?? '').startsWith('/api
 const badJson = () => Response.json({ errors: [{ message: 'Requests must be valid JSON' }] }, { status: 400 });
 
 /**
- * Hands a sign-in request to Better Auth, which reads its own body and
- * checks its own requests' origin (Google's callback is a GET, and a
- * passkey's steps aren't GraphQL). A body Vercel's getter can't parse is a
- * plain 400, as below; anything else that throws on the way (a missing
- * setting, the database out of reach) is reported and answered with a
- * plain error.
+ * Hands sign-in to Better Auth, which reads its own body and checks origin. An unparsable
+ * body is a 400; other failures are reported and answered plainly.
  */
 async function signIn(req: IncomingMessage, res: ServerResponse): Promise<void> {
   try {
@@ -339,16 +304,12 @@ async function signIn(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
 }
 
-// How long the handler waits for its response to close before flushing
-// anyway: only ends a hang, never the usual path.
+// Only ends a hang waiting for the response to close before flushing.
 const CLOSE_WAIT_MS = 2000;
 
 /**
- * The Node-style handler Vercel calls. Sign-in goes to Better Auth, ahead
- * of the rest. A POST that isn't JSON, or whose JSON doesn't parse, is
- * refused here. It resolves only once work left running after the answer (a
- * suggestion's email) has finished, and what Sentry holds of the request
- * has been sent, so the function isn't frozen with either half done.
+ * The handler Vercel calls: sign-in first, then bad JSON is refused. Resolves only once
+ * work after the answer and Sentry's flush finish, so the function isn't frozen midway.
  */
 export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
   tagSynthetic(req.headers);
@@ -358,14 +319,10 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       return answer(req, res);
     });
   } finally {
-    // The request's own span ends on the response's close, a tick or more
-    // after it was ended: flushed before then, it would wait behind the
-    // SDK's 5 s timer, which a frozen instance may never reach. The wait
-    // is bounded only so a socket that never closes can't hold the
-    // function: the flush goes ahead either way.
-    // The limit's timer neither keeps the process up nor outlives the wait:
-    // aborted once the close wins, its rejection settles the finished race.
+    // The request's span ends on close, after end(). Flushed sooner, it waits on the SDK's 5 s timer,
+    // which a frozen instance may never reach. The limit only guards a socket that never closes.
     if (res.writableEnded && !res.closed) {
+      // The timer neither keeps the process up nor outlives the wait; aborting settles the race.
       const limit = new AbortController();
       await Promise.race([
         once(res, 'close').catch(() => {}),
@@ -378,11 +335,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
 }
 
 /**
- * Has the response carry its request's `Server-Timing` (api/_lib/timing.ts),
- * read when its headers go out: Node sends them through writeHead, called
- * by every way of answering here (refuse(), Better Auth, Yoga) or implicitly
- * by the first write. A streamed answer's header holds the phases before
- * its stream began.
+ * Adds `Server-Timing` to the response when headers go out: all answers pass writeHead. A
+ * stream's header holds only phases before it began.
  */
 function withServerTiming(res: ServerResponse, timing: () => Timing): void {
   const writeHead = res.writeHead.bind(res);
@@ -394,12 +348,10 @@ function withServerTiming(res: ServerResponse, timing: () => Timing): void {
 
 async function answer(req: IncomingMessage, res: ServerResponse): Promise<void> {
   if (isAuthRequest(req)) return signIn(req, res);
-  // Every POST must be JSON, judged on the headers as they arrived (see
-  // jsonOnly in _resolvers/index.ts for why Yoga's own view isn't enough).
+  // Every POST must be JSON, judged on headers as they arrived (see jsonOnly in _resolvers/index.ts).
   if (req.method === 'POST' && !isJsonRequest(req.headers)) return refuse(res, notJson());
-  // On Vercel `req.body` is a getter that parses the JSON, and throws on a
-  // malformed body; Yoga's adapter would answer that with a 500 carrying the
-  // stack. Read it once here, so a bad body is a plain 400.
+  // `req.body` is a Vercel getter that throws on bad JSON, which Yoga would answer with a 500
+  // and stack. Read it once for a plain 400.
   if (req.method === 'POST') {
     try {
       const body: unknown = Reflect.get(req, 'body');

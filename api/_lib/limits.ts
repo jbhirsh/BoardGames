@@ -1,9 +1,5 @@
-// What a wishlist entry may hold, for every part of the API that writes one:
-// the BoardGameGeek lookup (bgg.ts), which caps what it finds to these, the
-// resolvers' checks (_resolvers/) and the tables' (Zod, _db/validation.ts),
-// which would otherwise import a resolver. The client's
-// forms mirror these (src/data/suggestionLimits.ts and src/data/keywords.ts):
-// the two trees can't import each other, so tests keep them in step.
+// What a wishlist entry may hold, shared by every API writer (bgg.ts, resolvers, validation.ts).
+// The client mirrors these (suggestionLimits.ts, keywords.ts), held in step by tests.
 
 /** The most players an entry can list (BGG has party games at 100 and more). */
 export const PLAYERS_MAX = 99;

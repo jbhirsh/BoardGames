@@ -1,25 +1,18 @@
 /**
- * Shared slug/id shape: lowercase alphanumeric plus hyphens, 1–64 chars,
- * leading alphanumeric. Used for the chat rules-text lookup (its rows are named by it) and for
- * game ids (the ones votes, edits and removals name) alike, kept in one place
- * so the endpoints can't drift apart (each feeds user input into a path or a
- * query).
+ * The slug/id shape for rules rows and game ids: lowercase, digits, hyphens, 1–64,
+ * alphanumeric first. One place, since user input reaches paths and queries.
  */
 export const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
 /**
- * Whether an id can name a friend's suggestion. Every one is minted as
- * `sug-…`; the prefix also keeps a request from naming one of the id lists
- * that share the `suggestions:` key space (`suggestions:active` and the
- * rest), which a hash read would answer with a WRONGTYPE error.
+ * Whether an id can name a suggestion (`sug-…`). The prefix keeps requests from naming the id
+ * lists in the `suggestions:` space, which would give WRONGTYPE.
  */
 export const isSuggestionId = (id: string): boolean => id.startsWith('sug-');
 
 /**
- * A readable game id from a game's name: lowercase words joined by hyphens, accents
- * dropped ("Cat in the Box" is `cat-in-the-box`). A run of symbols is one hyphen, so at most
- * one can lead or trail. At most 60 characters, so a number for a clash still fits `SLUG_RE`.
- * Empty when the name has no letter or digit.
+ * A readable id from a name: lowercase, hyphenated, accents dropped, at most 60 so a clash
+ * number fits `SLUG_RE`. Empty without letters or digits.
  */
 export function slugOfName(name: string): string {
   const words = name

@@ -1,35 +1,6 @@
-// Query.games: the wishlist, the collection and what BoardGameGeek says
-// about every game the site knows (#290's parts 2b and 4). Both lists take
-// their awards, difficulty and, for the games the owner picked, BGG's
-// summary from `bgg`, by BGG id.
-//
-// The collection is every game on the shelf or on its way, in the owner's
-// order, with its games inside it and its rulebooks: the three tables
-// imported once from test-fixtures/game-room.fixture.json, answered in the seed's
-// own shape (CollectionGame), so e2e can stub the seed as it is. The page
-// reads the collection from here alone (src/context/GamesContext.tsx).
-//
-// A game's honours are its BGG id's, or those of the id `honours_from`
-// names (a later edition with none of its own shows the original's), plus
-// the wins the owner confirmed that BGG doesn't list (`owner_awards`),
-// which count as wins.
-//
-// The files are in Vercel Blob (#384): a rulebook carries its PDF's address,
-// size and hash and a game its box art's address and hash, each once the
-// indexing run (scripts/index-files.ts) has seen the file, and the page
-// links straight to them. The address is the store's public one
-// (api/_lib/blobFiles.ts) and a path: `site/rules/<key>.pdf` for a rulebook
-// the site found itself (`rulebooks.in_site`), else `rules/<key>.pdf`. A rulebook's text is never in the
-// answer: the rules assistant reads it from its own table.
-//
-// The cards the owner approved (#517, game_cards) ride along, so a game gets
-// its setup card, Scoring Rules and Score Calculator from them, offline too;
-// a draft never leaves the table.
-//
-// The answer is the same for every caller, signed in or not, so it can be
-// served over GET and kept by the service worker; it reads no session.
-// Deliberately no rate limit: it's one read with no write, and a per-IP
-// counter would add a database write to every page load.
+// Query.games (#290): wishlist, collection (seed's shape, so e2e stubs it) and BGG data.
+// Honors are the BGG id's, or `honours_from`'s, plus the owner's. Every caller gets the same,
+// cacheable over GET. No rate limit, which would add a write per load.
 
 import { asc, eq, inArray } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
@@ -49,12 +20,7 @@ interface BggView {
 
 type GameRow = typeof games.$inferSelect;
 
-/**
- * A collection game as the answer gives it. Its columns are shared with
- * the wishlist's, so some may be null in the row's type; the import fills
- * them for every collection game, and the schema's non-null fields would
- * refuse an answer without one.
- */
+/** A collection game as answered. Shared columns are nullable in type, but the import fills them for the collection. */
 type CollectionView = Omit<CollectionGame, 'players' | 'dur' | 'short' | 'group' | 'video' | 'image' | 'rulebooks'> &
   Pick<GameRow, 'players' | 'dur' | 'short' | 'video' | 'image'> & {
     group: string | null;
@@ -103,7 +69,7 @@ function byGame<T extends { gameId: string }>(rows: T[]): Map<string, T[]> {
   return grouped;
 }
 
-/** A rulebook's stored differences from the owner's box, kept only as far as they have both sides; with none, the answer has no field. */
+/** A rulebook's differences from the owner's box, kept only with both sides; else no field. */
 function changesOf(stored: string | null): { changes?: Array<{ says: string; use: string }> } {
   let parsed: unknown;
   try {
@@ -119,7 +85,10 @@ function changesOf(stored: string | null): { changes?: Array<{ says: string; use
   return rows.length > 0 ? { changes: rows } : {};
 }
 
-/** A rulebook as the answer gives it: only a file the indexing run has seen (it gave the hash) is linked. */
+/**
+ * A rulebook as answered, at `site/rules/` if `in_site` else `rules/`: only files the indexing
+ * run has hashed are linked. Text is never answered.
+ */
 const rulebookView = (base: BlobBase | null, r: typeof rulebooks.$inferSelect) => ({
   key: r.key,
   sub: r.subSlug,
@@ -156,7 +125,7 @@ async function collection(
     players: g.players,
     minPlayers: g.minPlayers,
     maxPlayers: g.maxPlayers,
-    // A game moved from the wishlist can have no time yet; the answer says blank, since one null here would fail the whole games query.
+    // A moved game may lack a time; answer blank, as null would fail the whole query.
     dur: g.dur ?? '',
     minutes: g.minutes,
     short: g.short,
@@ -219,8 +188,7 @@ export async function listGames(deps: Pick<SuggestionsDeps, 'db'>, base: BlobBas
       ...(owned.get(i.bggId) ?? []),
     ],
   }));
-  // The owner's awards show even for an id BGG hasn't been asked about yet
-  // (its row comes with the next production build's refresh).
+  // Owner awards show even before BGG has been asked about an id (next production refresh).
   const listed = new Set(infos.map((i) => i.bggId));
   for (const [bggId, honours] of owned) {
     if (listed.has(bggId)) continue;

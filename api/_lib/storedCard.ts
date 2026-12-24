@@ -1,11 +1,6 @@
-// The check a saved card passes before it is stored (#517), at the one
-// boundary where the owner's browser hands the API a card to keep
-// (api/_resolvers/gameCards.ts's saveGameCard): the shape each part has,
-// which is the shape the page reads (src/data/gameCards.ts's readers, whose
-// bounds are CARD_BOUNDS, held equal by a test), and plain text in every
-// line of it (cardText.ts), since the visitors' page draws these as written.
-// What it keeps is only the fields the part has. Imports its siblings with
-// their `.ts` names, as the scripts load it under plain Node.
+// The check on a card the browser saves (saveGameCard). It must be the shape
+// src/data/gameCards.ts reads, in plain text (cardText.ts), since visitors see it. Keeps only
+// the part's fields. Imports with `.ts` names.
 
 import { z } from 'zod';
 import { CARD_BOUNDS } from './cardDraft.ts';
@@ -63,7 +58,7 @@ const pointKind = cited({
 });
 // A team game's skill band: from this score up, this name.
 const band = z.object({ from: int(0), name: text(LABEL_MAX) });
-/** Hands are played by four in two partnerships: each side seats two, and together they seat 1 to 4 once each. */
+/** Hands: four players in two partnerships, two per side, seats 1 to 4 once each. */
 const partnerships = (sides: [number[], number[]]) =>
   sides[0].length === 2 && [...sides[0], ...sides[1]].sort().join() === '1,2,3,4';
 const handInput = z
@@ -303,10 +298,7 @@ function wordsOf(kind: keyof typeof SHAPES, card: Record<string, unknown>): [str
   return [];
 }
 
-/**
- * The card `body` is as `kind` has it, with only that kind's fields, or why it
- * can't be stored: not the part's shape, or a line of it not plain text.
- */
+/** `body` as `kind`, with only its fields, or why it can't be stored. */
 export function storedCard(kind: keyof typeof SHAPES, body: unknown): { card: object } | { problem: string } {
   const shaped = SHAPES[kind].safeParse(upgradeSources(body));
   if (!shaped.success) {
