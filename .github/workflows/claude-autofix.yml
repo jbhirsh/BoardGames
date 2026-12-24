@@ -36,10 +36,16 @@ jobs:
   autofix:
     name: Auto-Fix Unresolved Review Comments
     # Or a screenshot run a PR's job started, which names the PR in its title.
+    # The action leaves a person's PR alone, so this skips theirs without taking
+    # a runner. It runs for Dependabot's and the audit's branches, and for any
+    # run a bot started.
     if: >-
-      github.event.workflow_run.event == 'pull_request' ||
+      (github.event.workflow_run.event == 'pull_request' ||
       (github.event.workflow_run.event == 'workflow_dispatch' &&
-      contains(github.event.workflow_run.display_title, ' · PR #'))
+      contains(github.event.workflow_run.display_title, ' · PR #'))) &&
+      (startsWith(github.event.workflow_run.head_branch, 'dependabot/') ||
+      startsWith(github.event.workflow_run.head_branch, 'autofix/') ||
+      github.event.workflow_run.actor.type == 'Bot')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
