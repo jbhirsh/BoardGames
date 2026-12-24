@@ -1,10 +1,8 @@
 import { safeStorage, type SafeStorage } from './safeStorage';
 import { mergeNames, readNames, withoutName } from '../utils/playerNames';
 
-// The names of the people this phone plays with (#626), newest first, kept in
-// localStorage only: nothing here is sent to the API, and the list never
-// reaches Sentry (src/instrument.ts scrubs names out of breadcrumbs). This is
-// the one module that reads or writes the key.
+// Names this phone plays with (#626), newest first, localStorage only: never
+// sent to the API or Sentry. Only this module touches the key.
 export const PLAYERS_KEY = 'gameroom:player-names';
 
 function read(store: SafeStorage): string[] {

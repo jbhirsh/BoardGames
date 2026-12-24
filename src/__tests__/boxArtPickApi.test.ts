@@ -23,10 +23,8 @@ import {
 import { curated, pendingRow, seed } from './helpers/rows';
 import { testDb, type TestDb } from './helpers/testDb';
 
-// Picking a game's box art from its English editions (#408), on a real
-// migrated database: the pick is checked against the game's own editions, cut
-// as framed and stored before one transaction, and the stored file is dropped
-// when that write doesn't happen.
+// Picking box art from English editions (#408): checked, cut and stored
+// before one transaction, file dropped if it fails.
 
 let db: TestDb;
 beforeEach(async () => {

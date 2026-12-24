@@ -224,9 +224,8 @@ describe('askRules', () => {
     expect(vi.mocked(Sentry.captureException)).toHaveBeenCalledWith(boom);
   });
 
-  // Anthropic failing for a moment (a 529 is overloaded, or any other 5xx,
-  // or a dropped connection) gets one retry, at once, with no pause: the
-  // shared rules ban a wait, and the SDK's own retries (which pause) are off.
+  // A momentary Anthropic failure (529, other 5xx, dropped connection) gets
+  // one immediate retry, no pause; SDK retries off.
   describe('when Anthropic fails for a moment', () => {
     const overloaded = Object.assign(new Error('Overloaded'), { status: 529, type: 'overloaded_error' });
 
@@ -299,8 +298,8 @@ describe('askRules', () => {
     });
   });
 
-  // A spent cap or credit is money, not a fault: the chat says it's resting,
-  // as at its own daily cap, matched on the error's type and code.
+  // A spent cap or credit isn't a fault: the chat says it's resting, matched
+  // on type and code.
   it('answers a spent spend cap or credit as the daily cap, reported as a warning, not an error', async () => {
     for (const spent of [
       Object.assign(new Error('billing'), { status: 402, type: 'billing_error' }),
@@ -386,9 +385,8 @@ describe('askRules', () => {
     });
   });
 
-  // Once the first chunk is out the 200 and its headers are sent, so a
-  // status can no longer be set; the stream ends with a note instead, so
-  // the partial reply doesn't read as a finished answer.
+  // After the first chunk, status can't change; the stream ends with a
+  // note so partial replies don't look finished.
   it('ends a reply already streaming with a cut-off note when the pipeline fails mid-stream', async () => {
     const boom = new Error('stream reset');
     async function* failing() {
@@ -670,9 +668,8 @@ describe('the rules assistant spend budget', () => {
   });
 });
 
-// askRules called as the resolver calls it, so what the API's own typed
-// arguments keep out (a history entry that is not an object, a part that is
-// not a string) and what it adds (a deferred charge) can be seen.
+// askRules as the resolver calls it, showing what typed arguments exclude
+// (bad history, parts) and a deferred charge.
 describe('askRules called directly', () => {
   beforeEach(() => {
     vi.clearAllMocks();

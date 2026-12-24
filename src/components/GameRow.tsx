@@ -16,18 +16,15 @@ interface Props {
   /** Its pop-up is open. */
   isOpen: boolean;
   /**
-   * Called with the game's name, so the list can pass one callback to every
-   * row and a row it leaves alone isn't redrawn for a new one.
+   * Given the name, so one callback serves every row, keeping memoized rows
+   * still.
    */
   onToggle: (name: string) => void;
 }
 
 /**
- * A collection game in the list: its art with the honours' mark, name,
- * players, time, difficulty, one-line pitch and tiny keyword pills, and the
- * small Play at the right. A tap on the row opens its pop-up (GamePopup),
- * which shows the rest. Memoized: a filter change that leaves this game as it
- * was doesn't redraw it.
+ * A collection list row: art, facts, pitch, keywords, Play; tap opens
+ * GamePopup. Memoized.
  */
 export default memo(GameRow);
 

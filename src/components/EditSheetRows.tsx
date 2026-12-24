@@ -55,14 +55,9 @@ const magnifier = (
 );
 
 /**
- * The Descriptions row of the edit sheet (#516, which replaced #456's Long
- * description row): where the game's long write-up stands, and Generate,
- * which has Claude write the long description and the one-line one together
- * on the owner's tap, never on its own. The one-line description goes to
- * `onShort` (the sheet's Short description field, unsaved until Save); the
- * long one opens in WriteUpSheet, which publishes it or throws it away. The
- * row itself opens the long description (a draft, else the published one),
- * with no View button. Read once, when the sheet opens.
+ * The Descriptions row (#516, replacing #456's): write-up status; Generate
+ * writes long and one-line on tap. The line goes to `onShort` (unsaved);
+ * the long opens in WriteUpSheet, as does the row. Read on open.
  */
 export function DescriptionsRow({
   target,
@@ -148,8 +143,7 @@ export function DescriptionsRow({
           </div>
         )}
         {drafting ? (
-          // A button still, aria-disabled and not removed or disabled: a button that goes drops focus to the
-          // page, so the review that opens when the draft arrives would hand focus back to nothing on close.
+          // aria-disabled, not removed: a removed button drops focus, leaving the review nowhere to return.
           <button
             type="button"
             className={`flex size-8 flex-none cursor-wait items-center justify-center text-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass}`}
@@ -206,11 +200,8 @@ const RUN_LOOK_MS = 10_000;
 const NO_RUN: FillInRun = { available: true, state: 'none', jobs: [], url: null };
 
 /**
- * The Rulebook row of the edit sheet (#456): Find has Claude search the web
- * for the game's rulebook (a run on the site's own function, about 6¢), and what it found
- * opens as a review to Approve (which publishes it) or Turn down (which only
- * closes it). The owner's tap starts each; nothing runs on its own. Read when
- * the sheet opens, then again every RUN_LOOK_MS while a search is running. A game that has a rulebook shows its size.
+ * The Rulebook row (#456): Find runs a web search on the site's function (~6¢); Approve publishes, Turn down closes.
+ * Owner-initiated. Polls every RUN_LOOK_MS while running; shows size when present.
  */
 export function RulebookRow({ target }: { target: EditTarget }) {
   const [run, setRun] = useState<FillInRun | null>(null);
@@ -234,8 +225,7 @@ export function RulebookRow({ target }: { target: EditTarget }) {
     return () => abort.abort();
   }, [target.id]);
 
-  // A run takes a few minutes and ends on the site's side, so while one is going the sheet asks again: it
-  // shows the result when it lands, never a spinner that waits for the sheet to be reopened.
+  // Runs take minutes and end server-side, so poll and show results without reopening.
   const [looks, setLooks] = useState(0);
   const running = run?.state === 'running';
   useEffect(() => {
@@ -416,13 +406,9 @@ const trophyIcon = (
 );
 
 /**
- * The Awards row of the edit sheet: how many honours the game has, and Generate,
- * which has Claude (with web search, about 35 cents a tap) look for ones
- * BoardGameGeek lacks, on the owner's tap only. The row opens AwardsSheet, which
- * lists every honour: the owner's own (removable, and Add award) and
- * BoardGameGeek's (read-only). What Generate finds waits there, ticked, to add;
- * nothing is saved until the edit sheet's Save. Generate needs the game's
- * BoardGameGeek match saved first, as the search runs on the saved game.
+ * The Awards row: honor count and Generate (web search, ~35¢, on tap only) for
+ * ones BGG lacks. Its sheet lists owner and BGG honors; finds arrive ticked.
+ * Save saves. Needs a saved BGG match.
  */
 export function AwardsRow({
   target,
@@ -438,7 +424,7 @@ export function AwardsRow({
   onChange: (own: OwnAward[]) => void;
   /** Whether the game has a BoardGameGeek match (saved or just picked): awards are kept under its id. */
   matched: boolean;
-  /** Whether Generate can run: it searches the saved game, so a match picked in this sheet has to be saved first. */
+  /** Generate searches the saved game, so save a picked match first. */
   canGenerate: boolean;
   thisYear: number;
 }) {
@@ -472,7 +458,7 @@ export function AwardsRow({
         onClick={() => !generating && matched && setOpen(true)}
       >
         {trophyIcon}
-        {/* The row's way in for a keyboard or a screen reader: its name and state are the button, so no arrow is needed. */}
+        {/* Keyboard and screen reader entry: name and state are the button. */}
         <button
           type="button"
           className={`${wayInClass} disabled:cursor-default`}
@@ -548,11 +534,8 @@ const wrenchIcon = (
 );
 
 /**
- * The Ideas for tools row of the edit sheet: how many tool ideas Claude has
- * suggested for the game (a score pad, a setup checklist, a round tracker),
- * and the whole row opens them in a sheet (ToolIdeas), where each is opened
- * in GitHub or dismissed. A wishlist game has none and no row: it has no
- * score pad, and the tool-ideas path refuses it.
+ * The Ideas for tools row: idea count, opening ToolIdeas to open in GitHub
+ * or dismiss. Wishlist games lack score pads, so no row.
  */
 export function ToolIdeasRow({ target }: { target: EditTarget }) {
   const [open, setOpen] = useState(false);
@@ -567,7 +550,7 @@ export function ToolIdeasRow({ target }: { target: EditTarget }) {
     return () => abort.abort();
   }, [target.id]);
 
-  // A blank line, as tall as a word, until the saved ideas are read: reading them is not a search, so it says nothing.
+  // A word-high blank until ideas are read, as reading isn't searching.
   const state = count === null ? '\u00A0' : count === 0 ? 'None yet' : `${count} ${count === 1 ? 'idea' : 'ideas'}`;
   return (
     <>

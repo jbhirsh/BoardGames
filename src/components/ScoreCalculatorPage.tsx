@@ -38,32 +38,9 @@ const WAS_IN_CODE: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * /score/:slug/:part?: the score pad written in code for a game
- * (data/scoreCalculators.ts), else the Score Calculator the owner approved for
- * the game, or (`part`) for a game inside one, a deck's Hearts at
- * /score/card-deck/hearts (data/gameCards.ts: a scoreboard, a score sheet,
- * teams, hands or categories, or the note of a game with none,
- * CalculatorNote); anything else gets the not-found page. Each pad sits in
- * the same frame (ScorePadFrame: the header, the screen kept on) and keeps
- * the game in progress in localStorage, so it survives a reload. The pads in
- * code:
- *   - 7 Wonders, Ticket to Ride and Dominion are scored a player at a time,
- *     the phone passed round the table, then Results, a sheet like the
- *     printed pad (PlayerScorePad).
- *   - Dungeon Crawler Carl keeps the party's campaign sheet from session to
- *     session (CampaignSheetPad).
- *
- * A pad in code works with no games query answer at all: its header waits
- * for the game (its name and box art), grey while the answer is out, and
- * named from the pad itself if none comes, and its Scoring Rules, an
- * approved card's, show once the answer brings them. A pad from an approved
- * card needs the answer for everything.
- *
- * For the owner, a collection game's pad saves its result to her play log
- * (#627): the page gives the frame the pad's game, which WinBanner's line
- * reads, marked as logging once the session (asked only in a browser that
- * was hers, main.tsx) says she's signed in and the answer has the game in
- * the collection. Coming Soon's games aren't logged.
+ * /score/:slug/:part?: a coded pad (data/scoreCalculators.ts), the owner's approved calculator, or
+ * an inner game's pad (data/gameCards.ts); else not-found. Pads persist in localStorage. Coded pads
+ * need no games answer.
  */
 export default function ScoreCalculatorPage() {
   const { slug = '', part } = useParams<{ slug: string; part?: string }>();
@@ -76,11 +53,12 @@ export default function ScoreCalculatorPage() {
   const stored = pad === undefined && isPlayable(cards?.calculator) ? cards.calculator : undefined;
   const note = pad === undefined && isNote(cards?.calculator) ? cards.calculator : undefined;
   const seats = seatsOf(cards?.setup);
-  // A team or category pad that replaced one written in code keeps its game under the card's own key, as it has since.
+  // A team or category pad replacing a coded one keeps its game under the card's own key.
   const saveAs = WAS_IN_CODE.has(slug) ? `card:${slug}` : undefined;
   // The rules for the table's own count, which each pad knows (null: not known, so every rule shows).
   const ruleLines = useScoringLines(slug, part);
   const { admin } = useAuth();
+  // Coming Soon's games aren't in the collection, so their plays aren't logged.
   const owned = games.collection.some((g) => g.slug === slug);
   const padGame = { gameId: slug, part: part ?? '', logs: admin && owned };
   const startCount = usePadPlayers(

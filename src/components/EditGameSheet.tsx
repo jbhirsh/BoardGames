@@ -48,9 +48,8 @@ function arrivesLabel(iso: string) {
 }
 
 /**
- * Sizes a textarea to its text, line by line, as it is typed in, where the
- * browser has no `field-sizing` to do it (an older Safari left the short
- * description as one line that scrolled sideways).
+ * Autosizes a textarea where `field-sizing` is missing (older Safari
+ * scrolled sideways).
  */
 function useAutosize(value: string) {
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -65,19 +64,8 @@ function useAutosize(value: string) {
 }
 
 /**
- * The one edit sheet for any game (#456), on the wishlist, Coming Soon or in
- * the collection: the cover with its pencil, the name as the title with a
- * link icon right after it, on its line, for the BoardGameGeek match (green when matched, yellow
- * when not), a chip each for players and minutes (small stepper sheets), a
- * Where switch (Wishlist, Coming soon, Collection: a game only moves on),
- * Arrives under it for Coming soon (a row that opens the phone's own date picker), the card's one line, keywords, and two
- * rows with a button each: Descriptions (Generate) and Rulebook (Find),
- * a row with a light Delete on the left (it asks first) and Save on the right (the ✕ is the way out) (ConfirmDeleteDialog).
- *
- * Nothing here saves until Save, which sends the edit and then, if Where
- * changed, the move; a refused move leaves the edit saved and says why. The
- * sheets the rows open only change what this sheet holds. Claude runs only on
- * a tap of Generate or Find.
+ * The one edit sheet (#456) for any game, Where moving one way only. Only Save saves: the edit, then any move (a
+ * refused move keeps the edit). Claude runs only on Generate or Find.
  */
 export default function EditGameSheet({ target, onClose }: Props) {
   const { reload } = useGames();
@@ -148,7 +136,7 @@ export default function EditGameSheet({ target, onClose }: Props) {
           : {}),
         ...(art ? { art } : {}),
       },
-      // A game already on its way keeps its date unless it was changed; one moving there takes it with the move.
+      // An arriving game keeps its date unless changed; moves carry theirs.
       ...(target.place === 'arriving' && dateChanged ? { arriving } : {}),
       ...(sameAwards(awards, savedAwards) ? {} : { awards }),
     });
@@ -208,7 +196,7 @@ export default function EditGameSheet({ target, onClose }: Props) {
         title="Edit game"
         label={`Edit ${target.name}`}
         onClose={() => {
-          // A save or a delete in flight finishes first, so a refusal still has the sheet to show its reason in.
+          // Wait out in-flight saves or deletes, so refusals can show.
           if (!busy) onClose();
         }}
         footer={

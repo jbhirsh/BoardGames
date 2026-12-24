@@ -39,8 +39,8 @@ describe('ListView', () => {
     const header = screen.getByRole('columnheader', { name: /Level/ });
     const firstRowName = () => screen.getAllByRole('row')[1].querySelector('span.col-name')!.textContent;
     fireEvent.click(header);
-    // The order is sortItems' (tested on its own), a deck placed by its
-    // games; the group order plays no part in a weight sort.
+    // sortItems' order (tested separately), decks by their games; group
+    // order ignored.
     expect(firstRowName()).toBe(sortItems(GAMES, 'weight-asc', () => 0)[0].name);
     expect(header).toHaveClass('sort-asc');
     fireEvent.click(header);
@@ -205,9 +205,8 @@ function PlayersFilter() {
 }
 
 /**
- * The list at `/` with the rules and score pages beside it, each with its
- * Back link, under one FilterProvider as in App, so a row's links can leave
- * the list and come back to it.
+ * The list at `/` with rules and score pages, one FilterProvider as in App,
+ * so links return.
  */
 function renderListRoutes(entries: string[] = ['/']) {
   const router = createMemoryRouter(

@@ -79,9 +79,8 @@ describe('linkCitations', () => {
   const book = (slug: string, label: string) => rulebooks(game(slug)).find((b) => b.label === label)!;
   const gameOf = (b: Rulebook) => COLLECTION.find((g) => rulebooks(g).some((r) => r.pdf === b.pdf))!;
   /**
-   * A citation link as linkCitations writes it. Given its text (which then
-   * names the rulebook), just that; else "p. N", with a title for its
-   * accessible name that starts with its text and adds the rulebook.
+   * A linkCitations link: given text only, else "p. N" titled with that
+   * and the rulebook.
    */
   const cite = (b: Rulebook, page: number, text?: string) => {
     if (text) return `[${text}](${b.pdf}#page=${page})`;

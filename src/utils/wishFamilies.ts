@@ -4,11 +4,8 @@ import type { WishlistItem } from '../data/types';
 const MOST_HOPS = 5;
 
 /**
- * The name a wishlist game's family hangs on: the game it expands, followed
- * up while that game is itself an expansion on the wishlist (Dragon Academy
- * of Wyrmspan of Wingspan); a game that expands nothing is its own family's
- * name. The name may be a game in the collection (Dominion), which has no
- * entry here: its wished expansions are still one family.
+ * A family's name: the base game followed up wished expansions (Dragon Academy, Wyrmspan,
+ * Wingspan). It may be in the collection (Dominion) without an entry.
  */
 function familyName(item: WishlistItem, byName: ReadonlyMap<string, WishlistItem>): string {
   let name = item.expands ?? item.name;
@@ -22,7 +19,7 @@ function familyName(item: WishlistItem, byName: ReadonlyMap<string, WishlistItem
 
 /** Which games are one family, worked out from the whole wishlist so it holds whatever the filters hide. */
 export interface FamilyIndex {
-  /** The pages of each family of more than one, by the id of its first page: the base game first, then the rest in list order. */
+  /** Multi-page families by first page id: base first, then list order. */
   pagesOf: ReadonlyMap<string, readonly WishlistItem[]>;
   /** The id of the first page of the family each game of more than one is in. */
   headOf: ReadonlyMap<string, string>;
@@ -55,9 +52,8 @@ export interface CollapsedWishlist {
 }
 
 /**
- * One entry a family: Wyrmspan and Dragon Academy fold into Wingspan,
- * Seaside and Prosperity into one entry for Dominion's wished expansions.
- * `shown` is what the filters leave; the index is of every wishlist game.
+ * One entry per family (Dominion's wished expansions together). `shown` is filtered; the index
+ * covers all.
  */
 export function collapseWith(shown: readonly WishlistItem[], index: FamilyIndex): CollapsedWishlist {
   const items: WishlistItem[] = [];
@@ -84,9 +80,8 @@ export function familyOf(item: WishlistItem, all: readonly WishlistItem[]): read
 }
 
 /**
- * A page's name as its family's picker words it: without the name of the game
- * it belongs to ("Dominion: Seaside" is Seaside, "Wyrmspan: Dragon Academy"
- * is Dragon Academy), so three of them fit one line.
+ * A family picker's page name, without the base game's ("Dominion: Seaside" is Seaside), so three
+ * fit a line.
  */
 export function versionLabel(item: WishlistItem, pages: readonly WishlistItem[]): string {
   for (const lead of [item.expands, ...pages.map((p) => p.name)]) {

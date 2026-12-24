@@ -47,8 +47,8 @@ describe('getAnonId', () => {
     expect(getAnonId()).toBe('anon-abcdefgh');
   });
 
-  // The API ignores a malformed id on GET and answers 400 to every vote, so
-  // a stored value it would reject is replaced rather than sent.
+  // The API ignores bad ids on GET but 400s votes, so bad stored ids are
+  // replaced.
   it.each(['short', 'has spaces in it', 'x'.repeat(65), 'semi;colon-id'])(
     'replaces a stored id the API would reject (%s) with a fresh one',
     (bad) => {
@@ -70,9 +70,8 @@ describe('getAnonId', () => {
 });
 
 describe('getAnonId without storage', () => {
-  // The in-memory id lives at module level, so each test loads the hook
-  // module afresh; otherwise one test's id would carry into the next and a
-  // test could pass without generating an id at all.
+  // The id is module state, so reload per test or one could pass without
+  // generating.
   let freshGetAnonId: typeof getAnonId;
   let freshUseWishlistVotes: typeof useWishlistVotes;
 

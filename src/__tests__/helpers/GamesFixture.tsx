@@ -33,9 +33,8 @@ export function GamesFixture({ children, games = WEIGHED_GAMES }: { children: Re
 }
 
 /**
- * The seed's collection as it is, with nothing of BoardGameGeek's and no
- * wishlist, already in, for a component's own test; `over` sets a state of
- * its own (the collection still loading, or failed).
+ * The seed's collection without BGG or wishlist, loaded; `over` sets
+ * loading or failed.
  */
 export function CollectionFixture({ children, ...over }: { children: ReactNode } & Partial<GamesData>) {
   return (

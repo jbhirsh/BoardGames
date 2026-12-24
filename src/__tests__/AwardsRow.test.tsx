@@ -6,8 +6,8 @@ import type { WishlistItem } from '../data/types';
 import { fromWishlist } from '../utils/editTarget';
 import { gqlError, operations, stubGraphql } from './helpers/graphqlFetch';
 
-// The Awards row and sheet of the edit sheet: every honour listed, the owner's own
-// editable, Generate's candidates ticked in the same sheet, and Save sending only a change.
+// The edit sheet's Awards row and sheet: listing honours, editing own, ticking Generate's
+// candidates, saving only changes.
 
 const item: WishlistItem = {
   id: 'catan',

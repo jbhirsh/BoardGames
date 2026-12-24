@@ -4,10 +4,8 @@ import { ClockIcon } from '../TimerIcons';
 import { timerMainClass } from '../timerClasses';
 
 /**
- * A panel's button row (#422). Alone it is the panel's one button, full
- * width. After a pick, on a game that has a table timer, it holds that
- * button (quiet, as Pick again) beside a full-size "Start the timer" link to
- * the game's timer: the two things a table does next.
+ * A panel's button row (#422): one full-width button. After a pick on a timer game: quiet Pick
+ * again beside "Start the timer".
  */
 export default function ActionRow({ timerHref, children }: { timerHref?: string; children: ReactNode }) {
   if (!timerHref) return children;

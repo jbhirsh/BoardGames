@@ -7,18 +7,9 @@ const FOCUSABLE =
   '[tabindex]:not([tabindex="-1"])';
 
 /**
- * Keyboard handling for a modal dialog while it is open (the topmost one, when
- * several are): focus moves to the
- * dialog, Escape closes it, and Tab and Shift+Tab cycle through what is
- * inside rather than leaving it. The dialog itself takes tabIndex={-1} so it
- * can hold focus before anything inside does.
- *
- * A layout effect, so the dialog holds focus from the commit that puts it
- * in the DOM. A passive effect runs a task later when the render was not
- * an input's (a dialog opened once a request answers): anything focused
- * in between, a card button tapped as the sheet appeared, would have focus
- * taken back by the dialog when the effect caught up. Without scrolling:
- * the page stays where it was under the dialog.
+ * Modal keyboard handling (topmost): focus the dialog (tabIndex={-1}), Escape closes, Tab cycles
+ * inside. A layout effect, since a passive one could steal focus from a tap made meanwhile. No
+ * scrolling.
  */
 export function useDialogFocus(ref: RefObject<HTMLElement | null>, open: boolean, onClose: () => void) {
   useLayoutEffect(() => {

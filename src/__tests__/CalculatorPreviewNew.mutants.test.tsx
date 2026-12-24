@@ -5,8 +5,7 @@ import CalculatorPreview from '../components/CalculatorPreview';
 import type { PlayableCalculator } from '../data/gameCards';
 import { EUCHRE, SPADES } from './helpers/handCards';
 
-// components/CalculatorPreview.tsx (#517, #575): a hands card and a categories card drawn live in the
-// review sheet, as the pad for each plays them, in memory.
+// CalculatorPreview (#517, #575): hands and categories cards live in the review sheet, in memory.
 
 vi.mock('../client/tableSound', () => ({ playEnd: vi.fn(), playFanfare: vi.fn(), unlockSound: vi.fn(() => true) }));
 

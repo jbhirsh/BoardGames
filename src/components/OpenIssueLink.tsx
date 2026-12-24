@@ -3,12 +3,8 @@ import { pillBaseClass } from './editRowParts';
 import { GitHubIcon, OutArrowIcon } from './Icons';
 
 /**
- * A link that opens GitHub's new-issue page, prefilled (the site never writes
- * to GitHub and needs no token): the GitHub mark, `label` and the out arrow
- * in the edit sheet's pill (as wide as its words and icons make it), or in
- * `className`'s own look. A tool idea's is the
- * two icons alone (`label` null). The page opens in a new tab through
- * ExternalLink, so the row or card it sits in doesn't toggle too.
+ * A prefilled GitHub new-issue link (no token): mark, `label` and arrow; tool
+ * ideas pass null. New tab via ExternalLink, so parents don't toggle.
  */
 export default function OpenIssueLink({
   href,

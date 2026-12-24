@@ -1,11 +1,8 @@
 import { pageLabel, pageSpoken } from '../utils/pageLabel';
 
 /**
- * A rulebook page's chip (`p.4`) as a link that opens the reader there, the
- * one the Setup card and the How to play card share: a plain click opens the
- * reader through `onOpen`, a modified one or a failed reader leaves it to the
- * browser (the PDF in a new tab). `tag` names a rulebook when a card draws
- * more than one.
+ * A page chip (`p.4`) link: plain clicks open the reader (`onOpen`); modified
+ * or failed leave the browser the PDF. `tag` names a rulebook.
  */
 export default function PageChip({
   pdf,

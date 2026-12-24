@@ -3,8 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import PlayerScorePad, { type PadPlayer } from '../components/PlayerScorePad';
 import { removeLast } from './helpers/removeLast';
 
-// components/PlayerScorePad.tsx: the two calls a pad can ask for, `onPlayers` (who is at the table, whenever
-// that changes) and `onClear` (whose scores were just cleared).
+// PlayerScorePad: a pad's two calls, `onPlayers` (table changes) and `onClear` (cleared scores).
 
 vi.mock('../components/ConfirmSheet', () => ({
   useConfirm: () => ({

@@ -3,8 +3,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import AddGameSheet from '../components/AddGameSheet';
 import { gqlError, operations, stubGraphql, type Handlers } from './helpers/graphqlFetch';
 
-// "Add a game" on a game night poll: a search of BoardGameGeek on Search,
-// results with their details, and the first name asked until it is known.
+// "Add a game" on a poll: BGG search with details, asking first name
+// until known.
 
 const WINGSPAN = {
   id: 266192,

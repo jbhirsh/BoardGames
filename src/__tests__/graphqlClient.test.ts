@@ -294,8 +294,8 @@ describe("the page's start-up trace", () => {
     const [traceId] = sentHeaders(spy.mock.calls[0][1])['sentry-trace'].split('-');
     expect(traceId).toBe(trace!.split('-')[0]);
     expect(sentHeaders(spy.mock.calls[0][1])['sentry-trace']).toBe(trace);
-    // Its sampling context, so neither side freezes an empty one: the trace,
-    // the DSN's public key and a number to sample by, and no decision.
+    // Sampling context, so neither freezes an empty one: trace, DSN key and
+    // sample number.
     const baggage = document.head.querySelector<HTMLMetaElement>('meta[name="baggage"]')?.content;
     expect(sentHeaders(spy.mock.calls[0][1]).baggage).toBe(baggage);
     const context: Record<string, string> = Object.fromEntries(

@@ -1,9 +1,6 @@
 /**
- * What the pages behind the owner's emailed links say
- * (components/EmailedDecisionPage.tsx), in the words the API's own
- * confirmation pages used before they moved into the app: why a link can't
- * be used, why BoardGameGeek has nothing for a game and what approving does
- * about it, and what an approval did.
+ * Wording for emailed-link pages (EmailedDecisionPage.tsx), from the API's old confirmation pages:
+ * unusable links, missing BGG data and approval outcomes.
  */
 import type { LookupOutcome, PreviewDetails } from './lookupNotice';
 
@@ -32,9 +29,8 @@ const PREVIEW_MISSES: Record<Miss, (game: string) => string> = {
 };
 
 /**
- * Why the approve page has nothing to show for `game`, and what approving
- * does about it: after an outage the approval tries the lookup again;
- * otherwise it adds the game without details.
+ * Why the approve page shows nothing, and what approving does: retry the lookup after an outage,
+ * else add without details.
  */
 export function missText(game: string, outcome: Miss): string {
   const advice =
@@ -47,11 +43,8 @@ export function missText(game: string, outcome: Miss): string {
 }
 
 /**
- * The details an approval from the page sends: what the preview showed
- * (the caller drops BGG's name for it), null when it found nothing, so the
- * game is approved without any rather than looked up again, and none at
- * all (undefined) when BoardGameGeek didn't answer or no preview came, so
- * the approval looks it up itself.
+ * The preview's details for approval (BGG name dropped). Null if not found: no re-lookup. Undefined
+ * if BGG didn't answer or no preview: approval looks up.
  */
 export function approvalDetails(
   preview: { outcome: LookupOutcome; details?: PreviewDetails } | null,
@@ -60,8 +53,7 @@ export function approvalDetails(
   return preview.outcome === 'found' && preview.details ? preview.details : null;
 }
 
-// What the approval says when the lookup filled nothing in, so the owner
-// hears about it where they approved rather than from an empty card.
+// Approval says when the lookup filled nothing, telling the owner there, not via an empty card.
 const LOOKUP_NOTES: Record<Miss, string> = {
   ambiguous:
     'BoardGameGeek has several games with that name, so it was not approved. Sign in on the site and choose the one you mean.',
@@ -87,13 +79,12 @@ export function approvedText(
   return `${game} is now on the wishlist, credited to ${name}.${note}`;
 }
 
-// A game night poll's address (#291): `/poll/` and its 16 hex characters, which
-// are the whole capability, plain or as a path inside another URL's parameter
-// (`%2Fpoll%2F…`, once or twice encoded). Page views and error reports name the page, never the poll.
+// A poll address (#291): `/poll/` plus 16 hex, the whole capability, also URL-encoded once or twice
+// in parameters. Views and errors never carry it.
 const POLL_ADDRESS = /(\/|%2F|%252F)poll(\/|%2F|%252F)[0-9a-f]{16}(?![0-9a-f])/gi;
 const POLL_ROUTE = '$1poll$2:id';
 
-/** A link's token and a poll's id taken out of a URL, so page views and error reports never carry one. */
+/** Strips link tokens and poll ids from a URL, keeping them from views and errors. */
 export function withoutToken(address: string): string {
   const url = address.replace(POLL_ADDRESS, POLL_ROUTE);
   const parsed = new URL(url, 'https://x.invalid');
@@ -104,18 +95,11 @@ export function withoutToken(address: string): string {
   return parsed.origin === 'https://x.invalid' ? path : `${parsed.origin}${path}`;
 }
 
-// A `token` parameter's value in any text, up to the next separator:
-// plain (`token=`), or URL-encoded once (`token%3D`, as a link inside
-// another's parameter, such as sign-in's `callbackURL`, carries it, its `&`
-// as `%26`) or twice.
+// A `token` value up to the next separator: plain or URL-encoded once or twice (as in sign-in's
+// `callbackURL`).
 const TOKEN_VALUE = /(^|[?&#;\s]|%26|%3F|%23|%2526|%253F)(token(?:=|%3D|%253D))(?:(?!%26|%2526)[^&#\s"'])*/gi;
 
-/**
- * Text with every link token's value replaced by `[Filtered]`, wherever it
- * sits: withoutToken works on a URL, this on any text, as span names and
- * log lines carry URLs among other words. Sentry marks what it filters the
- * same way.
- */
+/** Filters link tokens anywhere in text (span names, logs), marked `[Filtered]` as Sentry does. */
 export function filterTokens(text: string): string {
   return text.replace(TOKEN_VALUE, '$1$2[Filtered]').replace(POLL_ADDRESS, POLL_ROUTE);
 }

@@ -10,8 +10,8 @@ import { OWNER_COOKIE, testApi } from './helpers/api';
 import { curated, seed } from './helpers/rows';
 import { testDb, type TestDb } from './helpers/testDb';
 
-// A game's awards in the edit sheet: what Save keeps (editGame's `awards`) and what
-// Generate answers (findAwards), on a real migrated database with Claude faked.
+// The edit sheet's awards: what Save keeps and Generate answers, on a migrated
+// database, Claude faked.
 
 const NOW = Date.UTC(2026, 11, 10);
 const GAME = { id: 'catan', name: 'Catan', bggId: 13 };

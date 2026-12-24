@@ -35,23 +35,17 @@ const sizeOf = (bytes: number) =>
   bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 
 /**
- * The labels of two checks the panel adds to (api/_resolvers/rulebookReview.ts
- * writes them, `api` and `src` not importing each other): Source links its
- * words to the site, and a failed one shows a warning rather than a cross; the
- * full rules says how long the PDF is.
+ * Labels of two checks the panel adds to (mirrors api/_resolvers/rulebookReview.ts; `api` and `src`
+ * can't import each other). Source links to the site and warns on failure. Full rules shows the
+ * PDF's length.
  */
 const SOURCE = 'Source';
 const FULL_RULES = 'Full rules';
 
 /**
- * A rulebook a fill-in run found, for the owner to look at before it goes
- * public (#391): the PDF's first pages to turn through, with a small icon on
- * the page that opens the PDF at its source; what Claude checked about it
- * (the source, this game, its edition, English, the full rules and how long
- * they are); and Approve or Turn down. Nothing here is public: Approve is
- * what puts it on the site. The words are Claude's, kept plain by the API,
- * and shown as text; the pages are drawn in the browser from the PDF the site saved, so nothing
- * loads from the web but that.
+ * A fill-in rulebook awaiting the owner (#391): first pages, a source link, Claude's checks,
+ * Approve or Turn down. Only Approve publishes. Claude's words are plain text from the API. Pages
+ * are drawn from the site's saved PDF, loading nothing else.
  */
 export default function RulebookReviewPanel({ review, name, busy, onApprove, onTurnDown }: Props) {
   const [page, setPage] = useState(0);

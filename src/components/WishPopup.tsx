@@ -28,10 +28,8 @@ interface Props {
 }
 
 /**
- * A wishlist entry's pop-up (CardPopup), shared by its card, row and line: the
- * full description, the base game an expansion needs and who suggested it,
- * the owner's controls, and, in the pinned bar, the vote and the arrow to the
- * game's own page, where Buy and Tutorial are.
+ * A wishlist entry's pop-up (CardPopup): description, base game, suggester, owner controls; pinned
+ * vote and page arrow (Buy and Tutorial there).
  */
 export default function WishPopup({
   item: head,

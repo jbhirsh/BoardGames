@@ -1,5 +1,5 @@
-// The score pad's icons, all drawn the same way (a 1.8px line in the
-// category's colour) so no row mixes emoji, line art and filled shapes.
+// The score pad's icons: one 1.8px line style in category colors, so rows don't mix emoji and
+// shapes.
 
 const PATHS = {
   military: <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" />,
@@ -16,8 +16,7 @@ const PATHS = {
   ),
   guilds: <path d="M6 3h12v12l-6 5-6-5zM9 8h6M9 11.5h6" />,
   science: <path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3M7.3 15h9.4" />,
-  // The three science symbols, drawn with more of the cards' detail: a
-  // carved stone tablet, a drafting compass, a toothed cog.
+  // Science symbols with more card detail: stone tablet, drafting compass, cog.
   tablets: (
     <g transform="translate(0 0.75)">
       <path d="M5.5 21.5V7.5a6.5 6.5 0 0 1 13 0v14z" />

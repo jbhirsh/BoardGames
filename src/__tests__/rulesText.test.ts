@@ -9,9 +9,8 @@ import { assembleRulesText, NoRulesText } from '../../api/_lib/rulesAssistant';
 import { importCollection } from './helpers/importCollection';
 import { testDb, type TestDb } from './helpers/testDb';
 
-// The rules text read from a migrated database (api/_db/rulesText.ts): the
-// seed's Catan and its two further rulebooks, Azul, and a game whose id
-// starts with another's.
+// Rules text from a migrated database: Catan and two extra books, Azul, a
+// prefix-named game.
 
 const COLLECTION = (seed.collection as CollectionGame[]).filter((g) => ['catan', 'azul', 'cranium'].includes(g.id));
 const KEYS = COLLECTION.flatMap((g) => g.rulebooks.map((r) => r.key));

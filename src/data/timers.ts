@@ -1,13 +1,7 @@
 /**
- * The turn lengths a game's own rules give, for the table timer at
- * /timer/<slug>. A game is listed only when its publisher's rules state the
- * length in seconds, with the source beside it: a wrong preset is worse than
- * none, and a game without one has no Timer button (the page itself still
- * takes any length from 5 seconds to 10 minutes).
- *   - Taboo and Cranium come with a one-minute sand timer that the owner's
- *     rulebooks don't give in numbers, so theirs is the box's standard one
- *     minute (the owner's decision). Codenames' timer is optional and has no
- *     length anywhere, so it has none.
+ * Turn lengths for /timer/<slug>, only where publisher rules give seconds, with source; wrong
+ * presets are worse than none. No entry, no Timer button (page takes 5s–10min). Taboo and Cranium
+ * use their one-minute sand timers (owner's decision); Codenames' optional timer has no length.
  */
 export interface TimerPreset {
   /** Turn length, in seconds. */

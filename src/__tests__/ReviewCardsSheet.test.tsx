@@ -659,7 +659,7 @@ describe('the How to play part', () => {
         .map((h) => h.textContent),
     ).toEqual(['Goal', 'A turn', 'First game']);
     expect(within(card).getByText('Take tiles from one factory.')).toBeInTheDocument();
-    // A line for some counts shows only for the count picked, its number blue; the owner's own line has no page.
+    // Count lines show only for the picked count (blue); the owner's has no page.
     expect(within(card).getByText('Fill your rows first.')).toBeInTheDocument();
     expect(within(card).getByText('2', { selector: 'b' })).toHaveClass('text-blue');
     expect(within(card).getAllByText(/^p\./)).toHaveLength(3);
@@ -793,7 +793,7 @@ describe('a part with no card', () => {
   });
 });
 
-// Mutation tests (#517): the pickers' edges, what a save or a discard hands back, and each part's open and approve states.
+// Mutation tests (#517): picker edges, save/discard results, part open and approve states.
 
 function reviewWith(
   cards: OwnerCard[],

@@ -22,10 +22,9 @@ function XpRow({ item, on, locked, onToggle }: { item: XpItem; on: boolean; lock
 const toggled = (list: number[], i: number) => (list.includes(i) ? list.filter((t) => t !== i) : [...list, i]);
 
 /**
- * One floor: "Did you clear the floor?", then its achievements and (cleared)
- * its bosses or quests to tick, and what that scores. A defeat shows what it
- * costs and a Repeat button; a floor already cleared opens read-only with an
- * Edit button (a cleared floor stays cleared, so its answer is locked).
+ * One floor: cleared?, achievements and bosses to tick, and score. Defeat
+ * shows cost and Repeat; cleared floors open read-only with Edit, answer
+ * locked.
  */
 export default function CampaignFloorSheet({
   campaign,

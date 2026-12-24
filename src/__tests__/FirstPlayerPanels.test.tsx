@@ -9,9 +9,8 @@ import Dropdown from '../components/Dropdown';
 import ScorePadFrame from '../components/ScorePadFrame';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 
-// The picker's cards, hot potato and fingers, the dropdown they share, and
-// the page around them (the wheel is in WheelPanel.test.tsx).
-// Sounds are spies, time is the fake clock's, and chance is the test's.
+// Picker cards, hot potato, fingers, dropdown and page (wheel:
+// WheelPanel.test.tsx). Sounds are spies; time and chance faked.
 
 const sounds = vi.hoisted(() => ({
   playFanfare: vi.fn(),
@@ -886,7 +885,7 @@ describe('the Who goes first page', () => {
     expect(screen.getByText('Pick who starts, for any game')).toBeInTheDocument();
     expect(wakeRequest).toHaveBeenCalledWith('screen');
     expect(container.querySelector('.rules-box-art')).toBeNull();
-    // The window's 900px less the 46px at the bottom, from the top of a page that jsdom lays out at 0.
+    // 900px window less 46px bottom, from a page jsdom puts at 0.
     expect(container.querySelector<HTMLElement>('.flex-col')!.style.minHeight).toBe('854px');
   });
 

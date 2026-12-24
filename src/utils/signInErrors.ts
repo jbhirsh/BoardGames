@@ -1,11 +1,6 @@
 /**
- * What /sign-in (components/SignInPage.tsx) says when signing in or out,
- * or adding a passkey, fails, by the code it failed with: Better Auth's, on
- * a Google sign-in that lands back on /sign-in?error=<code>, or the passkey
- * client's
- * (WebAuthn's codes among them). Always the page's own words: a code it
- * doesn't know gets a general line, and nothing from the address
- * (error_description included) is ever shown.
+ * /sign-in's error lines by code (Better Auth's ?error, or passkey/WebAuthn). Own words only;
+ * unknown codes get a general line; nothing from the address is shown.
  */
 
 /** A passkey prompt the person closed, or that timed out (the browser's NotAllowedError) or was replaced. */

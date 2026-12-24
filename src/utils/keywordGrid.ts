@@ -1,11 +1,6 @@
 /**
- * How a list row lays its keyword pills out in two equal columns and at most
- * two rows: which pills show, and which take a whole row. A pill too wide for
- * half the row (`cell`) takes a whole row, and so does one left alone on its
- * row; when some are left out the "+N" takes the next free half, or a whole
- * row (`moreFull`) when it would be alone on it.
- *
- * `widths` are the pills' own widths, in the order they are drawn.
+ * Keyword pills in two equal columns and two rows. Wide (`cell`) or lone pills take a row. "+N"
+ * takes a free half or row (`moreFull`). `widths` are in draw order.
  */
 export function gridLayout(
   widths: readonly number[],

@@ -10,12 +10,12 @@ export interface GamesData {
   /** What BoardGameGeek says about every game the site knows, by BGG id. */
   bgg: BggIndex;
   /**
-   * The collection on the shelf, and Coming Soon, with BGG's difficulty,
-   * awards and the owner's picked summaries; empty until the query answers.
+   * The shelf collection and Coming Soon, with BGG difficulty, awards and summaries; empty until
+   * answered.
    */
   collection: Game[];
   comingSoon: Game[];
-  /** The cards the owner approved, by game (its slug), none when absent: the setup card, Scoring Rules and Score Calculator (data/gameCards.ts). */
+  /** Owner-approved cards by game slug (data/gameCards.ts); absent means none. */
   cards?: ReadonlyMap<string, GameCards>;
   /** Whether `collection` and `comingSoon` hold the collection yet. */
   collectionStatus: CollectionStatus;
@@ -28,9 +28,8 @@ export interface GamesData {
 }
 
 /**
- * Outside the provider (a component's own test, a page without it), nothing
- * at all, already loaded: a test that needs the collection wraps its page in
- * one (src/__tests__/helpers/GamesFixture.tsx).
+ * Outside the provider, nothing, already loaded; tests needing the collection use GamesFixture
+ * (src/__tests__/helpers/).
  */
 export const GamesContext = createContext<GamesData>({
   wishlist: [],

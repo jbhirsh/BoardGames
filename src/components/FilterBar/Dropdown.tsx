@@ -42,9 +42,8 @@ export default function Dropdown({
 
   useClickOutside(ref, close);
 
-  // Escape shuts an open panel and puts focus back on its pill. It stops there:
-  // a dialog around the panel (the phone's filters) listens on the window for the
-  // same key and would shut with it.
+  // Escape closes the panel, focusing its pill, and stops, or the surrounding
+  // dialog would close.
   const pillRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!isOpen) return;
@@ -64,8 +63,7 @@ export default function Dropdown({
       className={`relative ${className ?? 'shrink-0'}`}
       ref={ref}
       style={style}
-      // Tabbing out of an open dropdown shuts it, as a click elsewhere does,
-      // so it never sits open behind something else (the picker's dialog).
+      // Tabbing out closes it, as clicking away does.
       onBlur={(e) => {
         const next = e.relatedTarget as Node | null;
         if (isOpen && next && !e.currentTarget.contains(next)) onToggle();

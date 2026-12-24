@@ -4,9 +4,8 @@ import { useOwnedGames } from './useGames';
 import { useWishlistItems } from './useWishlistItems';
 
 /**
- * Why a game typed into a form needn't be added (utils/alreadyListed.ts),
- * against the collection and the wishlist as the page has them: what
- * SuggestForm and the owner's forms check before asking the API.
+ * Why a typed game needn't be added (utils/alreadyListed.ts), checked by SuggestForm and owner
+ * forms before the API.
  */
 export function useAlreadyListed(): (game: string) => string | null {
   const { items: wishlist } = useWishlistItems();

@@ -9,9 +9,8 @@ import { citesIn } from '../data/setupTypes';
 const ENDINGS = { win: 'You win when', lose: 'You lose when', neither: 'The game ends when' } as const;
 
 /**
- * The lines in the order drawn: those that only score, then each kind of
- * ending under its heading (on its first line), as the rules page's game end
- * card heads them, so a condition reads as one ("A player has 6 tokens").
+ * Draw order: scoring lines, then endings under headings, as the game end card does, so conditions
+ * read as one.
  */
 function grouped(lines: readonly RuleLine[]): [RuleLine, string | null][] {
   return [
@@ -25,14 +24,9 @@ function grouped(lines: readonly RuleLine[]): [RuleLine, string | null][] {
 }
 
 /**
- * How a pad scores, in a card every score pad shares: closed to a title
- * and a chevron, open to a line a rule, each with the rulebook page it
- * comes from as a chip that opens the reader there (a line with no page,
- * a rule the pad applies itself, has no chip). The chips are one
- * width and end where the chevron's visible edge does. The title is the
- * type scale's header size (16px, semibold) and the lines its body (16px).
- * A **number** between stars in a line is drawn blue, as the setup card's
- * numbers are, for the rules that change with the players.
+ * The "how a pad scores" card: opens to a line per rule with its page chip (none for pad-applied
+ * rules). Chips share a width, ending at the chevron. **Starred** numbers draw blue for
+ * player-count rules.
  */
 export default function ScoringRules({
   lines,
@@ -112,11 +106,8 @@ export default function ScoringRules({
 }
 
 /**
- * A rule's page chip. Back on the rules page comes home to the pad it was
- * opened from, and the quote is what the reader marks there (a router
- * hook, so only a pad that has a rulebook to link to renders it). It is 44px
- * tall alone or one of several in a column, so stacked chips (20px apart)
- * never share a tap.
+ * A rule's page chip. Back returns to the pad; the reader marks the quote. 44px tall, so stacked
+ * chips (20px apart) never share a tap.
  */
 function RuleChip({
   slug,

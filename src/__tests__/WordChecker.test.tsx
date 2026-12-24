@@ -8,8 +8,8 @@ vi.mock('../client/sentry', () => ({
   captureMessage: vi.fn(),
 }));
 
-// Without a word list (null: it couldn't load) the checker asks only the
-// dictionary, which is what the tests in the first block exercise.
+// With no word list (null) the checker asks only the dictionary, as the
+// first block tests.
 vi.mock('../client/wordList', () => ({ loadWordList: vi.fn(async () => null) }));
 
 beforeEach(() => {

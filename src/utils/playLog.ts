@@ -1,14 +1,11 @@
 /**
- * The play log as the owner reads it (#627): the log page's list
- * (components/PlaysPage.tsx) and a game's pop-up line (GamePopup). Pure:
- * the plays the server answered, what this phone still has to send
- * (utils/playQueue.ts) laid over them, and how a day reads, from the day
- * the caller says is today. No clock, storage or network.
+ * The owner's play log view (#627), for PlaysPage and GamePopup. Server plays are overlaid with
+ * unsent ones (utils/playQueue.ts). Days read against a passed-in today. Pure.
  */
 
 import { idOf, type LoggedPlay, type LoggedPlayer, type QueueItem } from './playQueue';
 
-/** A play as the log page lists it: the server's, with when it was first saved (ms), or one still on the phone. */
+/** A log page play: the server's, with first-save ms, or one still on the phone. */
 export interface ShownPlay extends LoggedPlay {
   /** When the server first saved it; none for a play this phone hasn't sent yet. */
   createdAt: number | null;
@@ -23,18 +20,15 @@ export interface PlayMonth {
   plays: ShownPlay[];
 }
 
-/** Newest first: the later day, then on one day the later save, a play not sent yet before any that was. */
+/** Newest first: later day, then later save, unsent before sent. */
 function newestFirst(a: ShownPlay, b: ShownPlay): number {
   if (a.playedOn !== b.playedOn) return b.playedOn.localeCompare(a.playedOn);
   return (b.createdAt ?? Infinity) - (a.createdAt ?? Infinity);
 }
 
 /**
- * The server's plays with what this phone hasn't sent yet laid over them, in
- * the queue's order: a save adds its play (or replaces it, when the server
- * already has it: it was sent, and its answer hasn't been read), an edit
- * replaces its play's date, part and players, and a delete takes its play
- * away. Newest first.
+ * Server plays with the queue overlaid in order. Saves add or replace (sent, answer unread). Edits
+ * change date, part and players; deletes remove. Newest first.
  */
 export function withPending(plays: readonly ShownPlay[], pending: readonly QueueItem[]): ShownPlay[] {
   const byId = new Map(plays.map((p) => [p.id, p]));

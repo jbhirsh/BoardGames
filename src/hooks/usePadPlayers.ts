@@ -3,11 +3,9 @@ import { safeStorage } from '../client/safeStorage';
 import { ItemFilterContext } from '../context/filterContextValue';
 
 /**
- * How many players a score pad starts with: the player filter's count, else
- * the one the game's setup card last used on this device
- * (`gameroom:setup:<slug>:players`, useSetupCard's), kept inside the pad's own
- * seats; the pad's fewest where neither is known. A count tapped on the pad
- * is the pad's alone and is never written back. Read once, as the pad opens.
+ * A pad's starting player count: the filter's, else the setup card's saved
+ * (`gameroom:setup:<slug>:players`), within seats, else fewest. Read once; pad taps aren't written
+ * back.
  */
 export function usePadPlayers(slug: string, seats: { min: number; max: number }): number {
   const filter = useContext(ItemFilterContext)?.players ?? 0;

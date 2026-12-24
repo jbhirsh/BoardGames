@@ -3,9 +3,8 @@ import { usePageSwipe } from '../hooks/usePageSwipe';
 import type { PagerControls } from '../hooks/useVersionPager';
 
 /**
- * A small arrow on the art's side, shown while a pointer is over the picture. It
- * turns the page itself, above the half-button under it: the owner's pencil has a
- * tap area over the art's middle (z-30) that would otherwise take the click.
+ * A hover arrow on the art, above the half-button: the owner's pencil tap area
+ * (z-30) would take clicks.
  */
 function PagerArrow({ dir, onTurn }: { dir: 'left' | 'right'; onTurn: () => void }) {
   return (
@@ -33,20 +32,17 @@ function PagerArrow({ dir, onTurn }: { dir: 'left' | 'right'; onTurn: () => void
   );
 }
 
-// A dot is 24px square (WCAG 2.5.8) and its tap area reaches 44px up and down
-// but only to its own 24px cell across: two dots side by side would otherwise
-// overlap, and a tap on one could land on the next.
+// A dot is 24px (WCAG 2.5.8), 44px tall to tap but 24px wide, so neighbors
+// don't overlap.
 const dotTapClass =
   "max-sm:relative max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:inset-y-[min(0px,calc(50%-22px))] max-sm:after:content-['']";
 
 const pageLabel = (p: PagerControls, i: number) => (i === 0 ? p.name : (p.fitting[i - 1]?.name ?? ''));
 
 /**
- * The pager's controls over a picture (its parent is `relative group/art`):
- * its right and left halves (buttons, on a card, a line or a row alike), and
- * its dots, or a count past four pages. The dots are
- * white on a dark scrim in both themes, since they sit on box art, never on
- * the page's colour. Nothing for a game with nothing inside it.
+ * Picture pager: half-buttons, dots (count past four), parent
+ * `relative group/art`. White on a dark scrim in both themes, as on box art.
+ * Nothing for childless games.
  */
 export default function ArtPager({ pager }: { pager: PagerControls }) {
   const { pages, at, go } = pager;

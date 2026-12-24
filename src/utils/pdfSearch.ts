@@ -1,14 +1,11 @@
-// Find-in-rulebook for the rulebook reader. A PDF page's text arrives as a list
-// of items (runs of text in one font), and the reader draws one transparent
-// span per item over the page image. Search runs over the page's items joined
-// into one string, so a phrase split across items still matches, and each
-// match maps back to the items it covers so it can be highlighted in place.
+// Rulebook find: PDF text items, one transparent span each. Joined into one string so split phrases
+// match, then mapped back for highlighting.
 
 /** One text item: what pdf.js's getTextContent returns for a run of text. */
 export interface TextRun {
   str: string;
   hasEOL?: boolean;
-  /** The run's height in the page's units; a run under MIN_SEARCH_HEIGHT is hidden print (a barcode's digits, a legal line) and is never searched. */
+  /** Run height in page units; below MIN_SEARCH_HEIGHT is hidden print (barcodes, legal lines), unsearched. */
   height?: number;
 }
 
@@ -43,9 +40,8 @@ export function pageText(runs: readonly TextRun[]): PageText {
 }
 
 /**
- * The string in lower case, a letter at a time, keeping any letter whose
- * lower case is longer (`İ` becomes two code units): offsets in the result
- * are offsets in the original, and the query and the text fold the same way.
+ * Letter-by-letter lowercase, keeping letters whose lowercase is longer (`İ`), so offsets match the
+ * original.
  */
 function fold(text: string): string {
   return [...text]
@@ -57,9 +53,8 @@ function fold(text: string): string {
 }
 
 /**
- * Every place the query occurs, ignoring case. Spaces in the query match any
- * run of whitespace, or none, since PDFs often drop or split the space
- * between words across items.
+ * All case-insensitive occurrences; query spaces match any or no whitespace, as PDFs drop or split
+ * spaces.
  */
 export function findMatches(text: string, query: string): Match[] {
   const words = query.split(/\s+/).filter(Boolean).map(fold);
@@ -77,7 +72,7 @@ export function findMatches(text: string, query: string): Match[] {
   return found;
 }
 
-/** Where a match of the words starting at `from` ends, or -1: each word in turn, with any whitespace, or none, between. */
+/** End of a word sequence match from `from`, or -1, allowing any or no whitespace. */
 function matchEnd(text: string, from: number, words: string[]): number {
   let at = from;
   for (const [i, word] of words.entries()) {

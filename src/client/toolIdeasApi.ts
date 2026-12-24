@@ -1,9 +1,6 @@
-// The owner's tool ideas for a collection game (#391), through
-// client/graphql.ts: the ideas the fill-in run's tools job saved, read when
-// the write-up sheet opens, and one dismissed. Each is a JSON POST the API
-// keeps to the owner. As writeUpApi.ts, every failure resolves to the API's
-// own message, never a throw into React. The site never writes to GitHub: an
-// idea is opened as an issue by a link (utils/toolIdeaIssue.ts).
+// The owner's tool ideas (#391): read on sheet open, dismissed. Failures
+// resolve to messages. The site never writes to GitHub; issues open by link
+// (toolIdeaIssue.ts).
 
 import { DismissToolIdeaDocument, ToolIdeasDocument } from '../gql/graphql';
 import { request } from './graphql';

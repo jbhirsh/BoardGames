@@ -1,12 +1,8 @@
 // @vitest-environment node
 /**
- * Holds the app's type scale: every font size in `src/` is 12 (subtext), 14 (body), 16 (emphasis
- * and inputs), 22 (H2 and sheet titles) or 30 (H1), the scale Jess approved. A new size means a
- * decision about the scale, not a one-off class.
- *
- * It reads source text, so it sees `text-[Npx]` classes (with any variant prefix), the px sizes
- * inside an arbitrary `text-[clamp(...)]`, `font-size:` declarations and SVG/JSX `fontSize`
- * values. A `clamp()` title may use only scale sizes, so its smallest and largest are 22 and 30.
+ * The type scale Jess approved for `src/`: 12, 14, 16, 22 or 30px. A new size needs a scale
+ * decision. Checks `text-[Npx]`, clamp(), `font-size:` and `fontSize`. clamp() titles span 22
+ * to 30.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';

@@ -1,19 +1,11 @@
 /**
- * How a How to play line lays itself out: a line's text can carry a list on
- * the lines under its first sentence, which the card draws as numbered steps,
- * a table of labels and what each does, a small table with headings, or
- * bullets, so a rule with several cases reads at a glance instead of as one
- * long sentence. The text stays plain words (the owner edits it as text, and
- * nothing in it is markup the page runs): each item line starts with what says
- * its kind.
+ * How to play line layout from plain text prefixes:
  *
- * - `1. Roll the dice` lines are steps, drawn numbered in order.
- * - `- Label: what it does` lines, each with a short label before its colon,
- *   are a table of labels; `- ` lines without one are bullets.
- * - `| a | b |` lines are a table whose first row is its headings.
+ * - `1.` numbered steps;
+ * - `- Label: text` a label table, bare `- ` bullets;
+ * - `| a | b |` a table, first row headings.
  *
- * A line whose item lines mix kinds, or that has none, is paragraphs: each of
- * its lines as written. Pure: no clock, network or storage.
+ * Mixed or none: paragraphs. Pure.
  */
 
 export type HowtoBlock =
@@ -33,7 +25,7 @@ export interface HowtoLayout {
 const STEP = /^\d{1,2}[.)]\s+(.+)/;
 const ITEM = /^[-•]\s+(.+)/;
 const ROW = /^\|(.+)\|$/;
-// A label before a colon is a table's label only when it is short (at most 40 characters) and no sentence of its own.
+// A table label is short (≤40 characters), not its own sentence.
 const LABEL = /^([^:.!?]{1,40}):\s+(.+)/;
 
 const cellsOf = (row: string) => row.split('|').map((c) => c.trim());

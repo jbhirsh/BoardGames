@@ -1,6 +1,4 @@
-// What the score pads' number boxes hold: the text as typed, so an empty
-// box or a lone "-" survives while someone is mid-entry, read as a number
-// through num().
+// Number box text, kept as typed so empty or "-" survive mid-entry; num() reads it.
 
 export function num(text: string): number {
   const n = parseInt(text, 10);
@@ -8,11 +6,8 @@ export function num(text: string): number {
 }
 
 /**
- * Typed text to stored text: drops leading zeros ("07" -> "7"), allows a
- * sign only where `allowNeg` (down to -`max`), floors anything else at 0,
- * and caps it at `max`. A number input reports a half-typed "-" as "", so that arrives
- * here as empty and the browser keeps showing the minus until the digit
- * follows.
+ * Stored text from typed: strips leading zeros, sign only if `allowNeg`, floors otherwise at 0,
+ * caps at `max`. A half-typed "-" arrives empty; the browser keeps showing it.
  */
 export function cleanInput(text: string, allowNeg: boolean, max = Infinity): string {
   const n = parseInt(text, 10);

@@ -44,24 +44,9 @@ function load(storage: SafeStorage, game: string, rules: TeamGameRules): TeamSav
 }
 
 /**
- * The Score Calculator of a game whose stored card is `teams`, as Taboo's,
- * Poetry for Neanderthals' and Caroling Charades' are (utils/teamPad.ts
- * scores it). Top to bottom:
- *   - Setup, until Start: the names (faded placeholders to type over), the
- *     turns each team plays, and for Poetry a switch to its two-player way
- *     (one slate, each player the Poet in turn, a rating by the total).
- *   - The scoreboard: the two teams' scores, the team whose turn it is
- *     outlined.
- *   - The turn: the table timer's Start and Reset, a stepper for each kind
- *     of point, what the turn comes to for each team, and End turn, which
- *     hands the turn on. Points can still be added after the timer ends.
- *   - Scoring Rules, a closed card with the rulebook pages.
- *   - The result: a banner (the crown stays on the winning team's pill),
- *     with the total beneath; New game starts over at the setup.
- * Equal turns end it: most points wins and a tie is one more turn each.
- * The game in progress is kept in localStorage (StorageContext's storage).
- * A `preview` (the review sheet's) plays without a sound, the table timer's
- * end included, and without Scoring Rules, which its sheet already shows.
+ * The stored `teams` calculator (Taboo, utils/teamPad.ts). Equal turns end it; ties add a turn
+ * each. Late points are allowed. Saved in StorageContext's storage. `preview` is silent, without
+ * Scoring Rules.
  */
 export default function TeamPad({
   game,

@@ -12,9 +12,8 @@ interface Props {
 }
 
 /**
- * Log a play's first step on the log page (#627): which game, from the
- * shelf, a game inside a box by its own name (Hearts, not the Card Deck),
- * with a search box over the list.
+ * Log a play's first step (#627): pick a game, inner games by name, with
+ * search.
  */
 export default function PlayGamePicker({ games, onPick, onClose }: Props) {
   const uid = useId();

@@ -9,10 +9,7 @@ import { useVersionPager } from '../hooks/useVersionPager';
 import { gameAnchor } from '../utils/heroCovers';
 import type { Game } from '../data/types';
 
-/**
- * A shelf game on a poll's page from the tablet up: the collection's own card
- * (CollectionCard, as GameCard draws it) with the vote tick where Play sits.
- */
+/** A shelf game on a poll (tablet up): CollectionCard with the vote tick. */
 export default function PollGameCard({
   game,
   entry,

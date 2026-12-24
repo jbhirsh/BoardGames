@@ -5,12 +5,8 @@ import { rulebooks, type Rulebook } from './rulebooks';
 const MOST_COUNTS = 8;
 
 /**
- * Whether a game's rulebooks are a base game with add-ons (Catan's Cities &
- * Knights and 5–6 Player Extension, Dominion's expansions): its page turns
- * between them with the dots and arrows the card pop-up has, instead of a tab
- * strip (an add-on with no rulebook of its own is one more page, blankVersions).
- * A deck of separate games, or a game with box after box of rules,
- * keeps its tabs.
+ * Whether a game is base plus add-ons (Catan, Dominion), paged with dots and arrows, not tabs.
+ * Add-ons without books count (blankVersions). Decks and box series keep tabs.
  */
 export function hasVersionPager(game: Game): boolean {
   const subs = game.subgames ?? [];
@@ -26,11 +22,7 @@ export function hasVersionPager(game: Game): boolean {
   return Array.from({ length: hi - lo + 1 }, (_, i) => lo + i).every(seated);
 }
 
-/**
- * The add-ons of a game with a rulebook that have none of their own (Arkham
- * Horror's Dunwich Horror): each is a page of its game's pager with its header
- * and a line saying its rulebook isn't here yet, as a game on its way is.
- */
+/** Add-ons without rulebooks (Dunwich Horror): pager pages saying it isn't here yet. */
 export function blankVersions(game: Game): SubGame[] {
   if (!game.rules || game.moreRules?.length) return [];
   return (game.subgames ?? []).filter((s) => !s.rules && (s.kind === 'expansion' || s.kind === 'version'));
@@ -44,7 +36,7 @@ export function versionPages(game: Game): { part: string | undefined; label: str
   ];
 }
 
-/** A group of a series' rulebooks: the game's own box after box (Games 1 to 7), or an add-on's (Boxes 1 to 4). */
+/** A series group: the game's boxes (Games 1–7), or an add-on's (Boxes 1–4). */
 export interface BookGroup {
   /** What the header's pager calls it. */
   name: string;
@@ -54,11 +46,8 @@ export interface BookGroup {
 }
 
 /**
- * The rulebooks of a game that plays on box after box (Hogwarts Battle's
- * Games 1 to 7, the Monster Box's Boxes 1 to 4), in one group each: the game
- * itself, then each add-on that has rulebooks. The header's pager turns
- * between the groups, and the setup card asks which game or box of the one on
- * screen. A game with no further rulebooks is no series.
+ * A box-series game's rulebooks by group (Hogwarts Battle, Monster Box): the pager switches groups;
+ * setup asks which. None without further books.
  */
 export function bookGroups(game: Game): BookGroup[] | null {
   if (!game.moreRules?.length || isDeck(game.subgames)) return null;

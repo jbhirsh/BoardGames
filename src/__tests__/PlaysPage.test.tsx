@@ -10,8 +10,8 @@ import { gqlError, operations, stubGraphql } from './helpers/graphqlFetch';
 import { fakeLog } from './helpers/padLog';
 import { SHELF } from './helpers/collection';
 
-// The owner's log page (#627): her plays by month, one game's from a pop-up,
-// what the phone hasn't sent laid over them, and nobody else's way in.
+// The owner's log page (#627): plays by month, one game's, unsent ones, and
+// nobody else.
 
 const P = (name: string, score: number | null, won = false) => ({ name, score, won });
 const play = (id: string, gameId: string, playedOn: string, players: ShownPlay['players'], part = ''): ShownPlay => ({

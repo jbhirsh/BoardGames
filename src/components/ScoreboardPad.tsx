@@ -36,21 +36,9 @@ const toneOf = (i: number) => TEAM_TEXT[i % TEAM_TEXT.length];
 const SCORE_MAX = 9999;
 
 /**
- * The Score Calculator of a game whose stored card (data/gameCards.ts) is a
- * scoreboard: round by round, every player's score in one table,
- * with nothing to set up. Everything the rulebook knows (the target, the
- * set rounds, who wins, the start, whether a round can score below zero) is
- * on the card; the target and who wins are said in Scoring Rules, and the
- * player only types names and scores. A card can also name its rounds
- * (`roundName`), ask who went out, that player scoring what the others are
- * left holding (`wentOut`, saved as WENT_OUT in their place), and hold a set
- * number of points a hand, one player perhaps taking them all (`handTotal`).
- *   - Setup: the players' names, Start, and Scoring Rules.
- *   - Play: each player's total (the leader crowned once it is over), the
- *     round to enter, every round so far in a table (a round's number opens
- *     it to fix or delete) and Total.
- * New game keeps the players and clears the rounds, asking first. The game
- * in progress is kept in localStorage.
+ * A stored scoreboard card's calculator (data/gameCards.ts): every round's scores. The card holds
+ * the rules; players type names and scores. New game keeps players, asking first. localStorage
+ * keeps progress.
  */
 export default function ScoreboardPad({
   slug,
@@ -134,7 +122,7 @@ export default function ScoreboardPad({
   }, [editing]);
 
   const celebrate = useJustWon(over && editing === null);
-  // Asked who went out, a hand left blank is worth nothing; a hand with a set total needs one box filled in.
+  // With who-went-out, a blank hand counts zero; a set-total hand needs one box filled.
   const shot = draft.moon >= 0;
   const complete = rules.wentOut
     ? draft.out !== null
@@ -151,7 +139,7 @@ export default function ScoreboardPad({
       ? `${rules.handTotal.points - typed} pts left`
       : undefined;
   const issue = rules.handTotal && !shot && complete ? handIssue(draft.boxes, rules.handTotal) : null;
-  // A card with the hearts look keeps tokens, not rounds: a tap on a heart is a round of its own, which Undo takes back.
+  // Hearts-look cards keep tokens: each heart tap is its own round, undoable.
   const target = boardTarget(rules, players);
   // Hearts need a target for these players to draw, and no set rounds to end them early.
   const hearts = rules.tokens === 'heart' && target !== null && target <= 20 && rules.rounds === null;

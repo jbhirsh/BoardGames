@@ -1,11 +1,6 @@
-// The app's pages, by the path each is routed at: main.tsx builds its router
-// from appRoutes(), and src/instrument.ts names each page load and
-// navigation's trace by routeName(), the route's pattern rather than the
-// address (`/rules/:slug/:part?`, not `/rules/catan`), so every visit to a
-// page shares a name and no address's parameters reach Sentry (#354).
-// React Router's own matchRoutes picks the route, over the same list the
-// router uses, so the two can't disagree. Nothing of Sentry's here: this is
-// in the bundle every visit downloads.
+// Pages by route: main.tsx builds the router from appRoutes(). instrument.ts names traces by
+// routeName()'s pattern, keeping parameters from Sentry (#354). matchRoutes over the router's list
+// keeps them agreeing. No Sentry here: every visit downloads this.
 
 import type { ReactNode } from 'react';
 import { matchRoutes, type RouteObject } from 'react-router';

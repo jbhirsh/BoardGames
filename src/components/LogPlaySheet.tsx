@@ -40,7 +40,7 @@ interface Props {
   game: PlayGame;
   /** The play to edit (a row of the log page): its date, players and scores, with Delete. A new play without it. */
   play?: ShownPlay;
-  /** Told the play's id once Save or Delete has queued it, for the log page to say if it doesn't go. */
+  /** Gets the play's id once queued, so the log page can report failures. */
   onQueued?: (id: string) => void;
   onClose: () => void;
 }
@@ -61,7 +61,7 @@ function Row({ label, value, onClick }: { label: string; value: ReactNode; onCli
 /** A total as a box shows it: none is empty. */
 const scoreText = (score: number | null) => (score === null ? '' : String(score));
 
-/** A box's text as a total, its thousands' commas and spaces aside: empty, or anything that isn't a number, is none. */
+/** A box's total, ignoring commas and spaces; empty or non-numbers are none. */
 function scoreOf(text: string): number | null {
   const bare = text.replace(/[,\s]/g, '');
   const n = Number(bare);
@@ -69,18 +69,9 @@ function scoreOf(text: string): number | null {
 }
 
 /**
- * Logging a play by hand (#627), or editing one from the log page: the
- * game's art and name, then rows that open sheets (Date opens the phone's
- * own date picker, Players the name boxes with the names this phone
- * remembers, #626, Winner a tick for each player, and Scores, on a play that
- * has them, a total for each), and Save. Edit play has Delete play too, asked
- * first. Nothing is sent from here: Save and Delete go to the play log's
- * queue (context/PlayLogContext.tsx), which sends them when it can, so a
- * play logged at a table with no signal is kept.
- *
- * A blank name box is left out of the play, and the play needs a player and
- * a winner before it saves. The players' names are text on the page, never
- * an aria-label, so none reaches Sentry's breadcrumbs (#354).
+ * Log or edit a play (#627): art, rows opening sheets (date, names, winner,
+ * scores), Save, Delete (asked). Save and Delete only queue (PlayLogContext),
+ * so offline plays are kept.
  */
 export default function LogPlaySheet({ game, play, onQueued, onClose }: Props) {
   const log = usePlayLog();
@@ -94,6 +85,8 @@ export default function LogPlaySheet({ game, play, onQueued, onClose }: Props) {
   );
   const [open, setOpen] = useState<'players' | 'scores' | null>(null);
 
+  // Blank name boxes are left out; saving needs a player and winner. Names are page text, never aria-labels,
+  // so none reaches Sentry's breadcrumbs (#354).
   const named = seats.filter((s) => logName(s.name) !== '');
   const shown = winnersFirst(named);
   const winners = named.filter((s) => s.won);

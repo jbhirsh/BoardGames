@@ -5,8 +5,7 @@ import type { DraftReply } from '../../api/_lib/writeUp';
 import { storedCard } from '../../api/_lib/storedCard';
 import type { WriteUpSource } from '../../api/_lib/writeUp';
 
-// The richer calculators a draft can hold (api/_lib/cardDraft.ts): a scoreboard's target for each count, a
-// held box, a team game's kinds of point, the categories calculator and the hands calculator.
+// Richer calculators: per-count targets, held box, team point kinds, categories and hands.
 
 const BOOK = [
   '[Page 1]',

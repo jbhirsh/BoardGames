@@ -6,8 +6,8 @@ import { TEAM_TEXT } from '../components/timerClasses';
 import { EUCHRE, SPADES } from './helpers/handCards';
 import { fakeLog, savedPlayers, withPadLog } from './helpers/padLog';
 
-// components/HandsPad.tsx (#575): the Score Calculator of a game whose stored card is `hands`,
-// drawn on its own, with Euchre's and Spades' cards (the ones utils/handScore.ts is held to).
+// HandsPad (#575) for `hands` cards, with Euchre's and Spades' (as utils/handScore.ts is
+// tested).
 
 vi.mock('../components/ConfirmSheet', () => ({
   useConfirm: () => ({

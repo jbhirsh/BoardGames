@@ -6,8 +6,7 @@ import type { CalculatorJson } from '../data/gameCards';
 import type { RuleLine } from '../data/scoreCalculators';
 import { fakeLog, savedPlayers, withPadLog } from './helpers/padLog';
 
-// components/ScoreboardPad.tsx (#517): the Score Calculator of a game whose approved card is a
-// scoreboard, drawn on its own so each rule of the card shows in what the pad does.
+// ScoreboardPad (#517) for approved scoreboard cards, alone, so each card rule shows.
 
 vi.mock('../components/ConfirmSheet', () => ({
   useConfirm: () => ({

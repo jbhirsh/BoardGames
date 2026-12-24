@@ -3,9 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { placement as clientPlacement, zoomed, moved, canMove, maxZoom, nearSquare } from '../utils/boxArtPlacement';
 import { placement as serverPlacement } from '../../api/_lib/coverArt';
 
-// The picker's preview and the server's cut frame a cover by one rule,
-// written on both sides (src/utils/boxArtPlacement.ts, api/_lib/coverArt.ts):
-// these tests state it and hold the two copies to one answer.
+// Picker preview and server cut share one rule, written twice
+// (boxArtPlacement.ts, coverArt.ts). Tests hold them equal.
 
 const TALL = [600, 900] as const;
 const WIDE = [900, 600] as const;

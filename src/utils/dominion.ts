@@ -1,6 +1,5 @@
-// Dominion's final count, for the score pad (components/DominionPad.tsx),
-// from the second-edition rulebooks (the PDFs in Blob, #384): the base game
-// (dominion.pdf) and Intrigue (dominion.intrigue.pdf).
+// Dominion's final count (DominionPad), from the second-edition PDFs (#384): dominion.pdf and
+// dominion.intrigue.pdf.
 
 /** The cards every game has that score: the basic Victory cards, and Curses. */
 export const BASE_CARDS = [
@@ -11,9 +10,8 @@ export const BASE_CARDS = [
 ] as const;
 
 /**
- * The Kingdom cards that score, which count only in a game that has them
- * in its Supply: Gardens from the base game, the rest from Intrigue (whose
- * Harem is printed as Farm since 2023).
+ * Scoring Kingdom cards, counted only if in the Supply: Gardens (base), rest from Intrigue (Harem
+ * prints as Farm since 2023).
  */
 export const KINGDOM_CARDS = [
   { key: 'gardens', name: 'Gardens', worth: '1 VP per 10 cards in your deck' },

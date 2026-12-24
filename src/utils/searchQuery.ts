@@ -4,11 +4,8 @@ import { MAX_PLAYERS } from './playersPad';
 import { timeLabel } from './timeLabel';
 
 /**
- * What the search box understands besides a game's name: a keyword's label
- * ("party", "hidden roles"), a player count ("4 players", "4p", "for 4") and an
- * exact play time ("60 min", "1 hour"). Whatever is left is searched in the
- * games' names and descriptions as before. A number alone is never read as
- * either, so "7 wonders" and "5 minutes" in a title stay searchable.
+ * Search also reads keywords ("party"), player counts ("4p") and play times ("60 min"). The rest
+ * searches names and descriptions. Bare numbers aren't read, so "7 wonders" stays searchable.
  */
 interface SearchChip {
   kind: 'keyword' | 'players' | 'time';

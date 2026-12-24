@@ -3,9 +3,8 @@ import { GridIcon, ListIcon } from './Icons';
 import { iconButtonClass } from './sharedClasses';
 
 /**
- * A phone's rows-or-cards switch: one quiet icon button at the end of the
- * heading's line, showing the view it switches to and named for it ("Show
- * as cards", "Show as rows"). A wider screen has the two-button ViewToggle.
+ * A phone's rows-or-cards icon button at the heading's end, named for the view it switches to.
+ * Wider screens use ViewToggle.
  */
 export default function ViewFlip() {
   const { view } = useFilterLayout();

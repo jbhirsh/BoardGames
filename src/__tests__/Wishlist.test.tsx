@@ -19,8 +19,8 @@ import { operations, stubGraphql } from './helpers/graphqlFetch';
 type Suggested = { id: string; game: string; name: string; note: string };
 
 /**
- * The API for the wishlist: stored vote counts and this browser's votes,
- * approved suggestions, the owner's queue, and what a vote's count becomes.
+ * Wishlist API: vote counts, this browser's votes, suggestions, owner
+ * queue, vote results.
  */
 function mockVotes(
   counts: Record<string, number>,
@@ -102,8 +102,7 @@ describe('Wishlist', () => {
     renderWishlist();
     await screen.findByText(WISHLIST[0].name);
     for (const item of ENTRIES) {
-      // Scoped to the item's own rows: the same check, but each lookup walks
-      // one entry rather than the whole list, which grows with every entry.
+      // Scoped to the item's rows, so lookups don't grow with the list.
       const row = document.querySelector(`[data-item-id="${item.id}"]`) as HTMLElement;
       expect(within(row).getByText(item.name)).toBeInTheDocument();
       // The full description is in the row's pop-up, which a tap opens.
@@ -120,10 +119,8 @@ describe('Wishlist', () => {
     await screen.findByText(WISHLIST[0].name);
     await waitFor(() => {
       for (const item of ENTRIES) {
-        // Match the full label: an unanchored prefix would also hit an item
-        // whose name extends this one (e.g. a base game and its expansion).
-        // Scoped to the item's own row so the accessible-name computation
-        // covers a handful of elements, not every control on the page.
+        // Match the full label, or a prefix hits expansions. Scoped to the
+        // item's row, keeping name computation small.
         const n = counts[item.id];
         const row = document.querySelector(`[data-item-id="${item.id}"]`) as HTMLElement;
         const btn = within(row).getByRole('button', {
@@ -384,9 +381,8 @@ describe('Wishlist', () => {
     expect(screen.getByRole('heading', { level: 3, name: 'Suggested by friends' })).toBeInTheDocument();
     expect(screen.getByText('“Mean fun”')).toBeInTheDocument();
     expect(screen.getByText(`${ENTRIES.length + 1} games`)).toBeInTheDocument();
-    // Votes were requested for the suggestion too. The request goes out
-    // from a passive effect after the body mounts, so wait for it rather
-    // than reading the calls the instant the name appears.
+    // A passive effect requests the suggestion's votes after mount, so
+    // wait, don't read instantly.
     const voteCall = () => operations(fetchSpy).find((o) => o.operationName === 'WishlistVotes');
     await waitFor(() => expect(voteCall()).toBeDefined());
     expect(voteCall()?.variables.ids).toContain('sug-abc123');
@@ -442,8 +438,8 @@ describe('Wishlist engagement', () => {
   it('sorts by most votes, ties in name order, as one flat list', async () => {
     mockVotes({ splendor: 3, wingspan: 5, 'lost-cities': 3 });
     renderWishlist('/?c=want&s=votes&v=grid');
-    // Polled in Wingspan's own card: a role query over all 39 takes up to
-    // half a second, and on a loaded machine the 3 s wait fitted too few.
+    // Poll Wingspan's card only: a role query over all 39 takes half a
+    // second.
     await waitFor(() => {
       const card = document.querySelector<HTMLElement>('[data-item-id="wingspan"]');
       expect(card && within(card).getByRole('button', { name: 'Vote for Wingspan (5 votes)' })).toBeInTheDocument();
@@ -486,7 +482,7 @@ describe('Wishlist engagement', () => {
     expect(within(seafarers).getByText('Expansion')).toBeInTheDocument();
     expect(within(seafarers).getByText(/Needs Catan, which you already own\./)).toBeInTheDocument();
     fireEvent.keyDown(document, { key: 'Escape' });
-    // Wingspan is itself on the wishlist, not in the collection, and Dragon Academy is one of its versions: a page of its card.
+    // Wingspan is wishlisted; Dragon Academy is one of its versions, a card page.
     const wingspan = await open('Wingspan');
     const dots = within(within(wingspan).getByRole('group', { name: 'Versions' }));
     fireEvent.click(dots.getByRole('button', { name: 'Wyrmspan' }));

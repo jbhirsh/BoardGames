@@ -1,4 +1,3 @@
-// pdf.js's worker, with the polyfills it needs installed first (imports run
-// in order, so they are in place before the worker's code does).
+// pdf.js's worker, polyfills installed first by import order.
 import './polyfills';
 import 'pdfjs-dist/build/pdf.worker.mjs';

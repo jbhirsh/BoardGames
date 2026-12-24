@@ -6,14 +6,12 @@ import { collectionGame, type AnsweredGame } from '../../data/collection';
 import type { GamesData } from '../../context/gamesContextValue';
 import type { Game } from '../../data/types';
 
-// The collection the tests render: test-fixtures/game-room.fixture.json's, the games query's
-// answer as e2e stubs it too, through the client's own adapter
-// (src/data/collection.ts), split by status as GamesProvider splits it.
+// Tests' collection: the fixture answer (as e2e stubs it) through the real adapter, split as
+// GamesProvider splits.
 
 /**
- * The sizes of the real rulebooks' PDFs when they moved to storage (#384), so
- * the tests that show or compare a size (RulesPage's "4.6 MB", the 3 MB below
- * which a rulebook saves itself) keep the numbers they were written with.
+ * Real PDF sizes at the storage move (#384), keeping tests' numbers ("4.6
+ * MB", the 3 MB self-save threshold).
  */
 const SIZES: Record<string, number> = {
   '7-wonders': 4616897,
@@ -81,10 +79,8 @@ const SIZES: Record<string, number> = {
 const hashOf = (what: string) => contentHash(new TextEncoder().encode(what));
 
 /**
- * The seed's collection as the games answer gives it once the indexing run
- * has seen the files: each game's art at /art/<id>.webp and each rulebook at
- * /rules/<key>.pdf, with a size and a made-up hash. On this site's own paths,
- * which are the store's too.
+ * The answer after indexing: art at /art/<id>.webp, rulebooks at
+ * /rules/<key>.pdf with sizes and fake hashes, on this origin.
  */
 export const answeredWithFiles = (games: AnsweredGame[]): AnsweredGame[] =>
   games.map((g) => ({
@@ -103,7 +99,7 @@ export const answeredWithFiles = (games: AnsweredGame[]): AnsweredGame[] =>
 /** The seed's collection as the games query answers it, files and all. Its group and kind are plain strings to TypeScript; the API holds them to the app's lists. */
 export const ANSWERED = answeredWithFiles(seed.collection as AnsweredGame[]);
 
-/** Every game, on the shelf and on its way, in the seed's order: what a slug or a name is looked up in. */
+/** Every shelf and arriving game, seed order, for slug or name lookup. */
 export const COLLECTION: Game[] = ANSWERED.map(collectionGame);
 
 /** The games on the shelf, as `collection` in GamesProvider's value. */

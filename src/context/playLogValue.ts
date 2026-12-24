@@ -2,15 +2,14 @@ import { createContext } from 'react';
 import type { LoggedPlay, QueueItem } from '../utils/playQueue';
 
 /**
- * Where a play the page saved stands (#627), as its pad's line says it:
- *   - sending: on its way, and saying nothing yet;
- *   - saved: the server has it (or, after a delete, has let it go: undone);
- *   - queued: kept on the phone, which is offline, and sent when it's back;
- *   - failed: the server didn't answer as it should, and Try again sends it;
- *   - signin: the owner's session has lapsed, and it waits for her to sign in;
- *   - dropped: the server will never take it, as its game is gone: not kept;
- *   - refused: the server will never take it for another reason (the play
- *     breaks one of its rules): not kept either.
+ * A saved play's status (#627):
+ * - sending: silent;
+ * - saved: server has it (after delete: undone);
+ * - queued: offline, sent later;
+ * - failed: bad server answer, Try again;
+ * - signin: session lapsed, awaiting sign-in;
+ * - dropped: game gone, not kept;
+ * - refused: breaks a rule, not kept.
  */
 export type PlayStatus = 'sending' | 'saved' | 'undone' | 'queued' | 'failed' | 'signin' | 'dropped' | 'refused';
 
@@ -46,9 +45,8 @@ export const PlayLogContext = createContext<PlayLog>({
 });
 
 /**
- * The game a pad scores, for the log: its id, the part played ('' for the
- * game itself), and whether its results go to the log now: a collection
- * game, with the owner signed in.
+ * A pad's game for the log: id, part ('' is the game), and whether results log (collection game,
+ * owner signed in).
  */
 export interface PadGame {
   gameId: string;
@@ -57,9 +55,7 @@ export interface PadGame {
 }
 
 /**
- * Set by the score page around every pad (ScoreCalculatorPage), so New game
- * forgets the game's play even while `logs` is false (the session still being
- * asked): a play logged earlier is never edited by the next game's result.
- * Null everywhere else, a pad's preview included, so nothing there is saved.
+ * Set around pads by ScoreCalculatorPage, so New game forgets the play even while `logs` is false.
+ * That avoids editing an earlier play. Null elsewhere (previews), saving nothing.
  */
 export const PadGameContext = createContext<PadGame | null>(null);

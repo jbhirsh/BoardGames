@@ -13,23 +13,9 @@ const TABS: { mode: CollectionMode; label: string; Icon: ComponentType }[] = [
 ];
 
 /**
- * The phone's bar along the bottom of the screen, where a thumb rests:
- * Collection and Wishlist either side (the Own/Want toggle, which the section
- * headings carry on a wider screen), and between them the list's own
- * action, Pick for us under the collection and Suggest a game under the
- * wishlist. It stays on screen down the list (sticky, last in the page, so
- * the page's end scrolls clear of it rather than under it) and steps aside
- * while a text field has focus (a variant on the page's body), when the on-screen keyboard
- * leaves no room for it. Its buttons stay where they are on a switch, so
- * focus needs no handing over as the toggle's does. Suggest a game waits,
- * disabled, for the wishlist's entries, which bring the form it goes to.
- *
- * Its foot pads 8px, or the home indicator's inset where that is more. On
- * iOS (the one platform with `-webkit-touch-callout`) it pads 8px less,
- * none at all in Safari: there Safari's toolbar band, tinted the bar's
- * colour, runs on below it, and an installed app's home indicator sits in
- * the inset's bottom third, so the full padding left the buttons sitting
- * visibly high.
+ * The phone's bottom bar: Collection/Wishlist toggle, with Pick for us or Suggest a game
+ * between. Sticky; hidden while a text field has focus. Suggest waits disabled for
+ * wishlist entries.
  */
 export default function PhoneNav() {
   const { collection } = useFilterLayout();
@@ -48,6 +34,8 @@ export default function PhoneNav() {
     </button>
   );
 
+  // Foot padding is 8px or the home indicator inset. iOS pads 8px less (none in Safari), as Safari's tinted
+  // toolbar and apps' indicator placement made buttons sit high.
   return (
     <nav
       className="sticky bottom-0 z-150 grid grid-cols-[1fr_auto_1fr] items-center gap-1 bg-bg px-gutter pt-2 pb-[max(8px,env(safe-area-inset-bottom))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-[linear-gradient(to_bottom,transparent,var(--color-bg))] before:content-[''] supports-[-webkit-touch-callout:none]:pb-[max(0px,env(safe-area-inset-bottom)-8px)] [body:has(:is(input:not([type=checkbox],[type=radio]),textarea):focus)_&]:invisible"

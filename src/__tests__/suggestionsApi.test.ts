@@ -105,8 +105,8 @@ const rows = async () => ({
 });
 
 /**
- * editGame answers only the game's id and name: what the tests check is the
- * row it left, with the note, as the wishlist answers it.
+ * editGame answers only id and name, so tests check the row via the
+ * wishlist.
  */
 async function editedRow(d: SuggestionsDeps, input: EditInput) {
   const answer = await editGame(d, input);

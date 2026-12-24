@@ -9,10 +9,9 @@ import { TEAM_GAMES, type TeamGameId } from './helpers/padRules';
 import { TEAM_TEXT } from '../components/timerClasses';
 import { MAX_COUNT, emptyTurn, freshSave, type TeamSave } from '../utils/teamPad';
 
-// The team pad (components/TeamPad.tsx) on its own, with saved games put
-// straight into storage to reach the late turns, and the clock faked.
+// TeamPad with saved games in storage for late turns, and a fake clock.
 
-// The pads ask through useConfirm (a sheet); these tests are about what each pad asks and does with the answer, so the sheet is answered by window.confirm's spy. The sheet itself is ConfirmSheet.test.tsx's.
+// Pads ask through useConfirm; here window.confirm's spy answers. ConfirmSheet.test.tsx covers the sheet.
 vi.mock('../components/ConfirmSheet', () => ({
   useConfirm: () => ({
     ask: (a: { title: string; run: () => void }) => {

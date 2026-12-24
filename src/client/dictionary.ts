@@ -2,17 +2,14 @@ import * as Sentry from './sentry';
 import { isMissingPage, readDefinitions } from '../utils/wiktionary';
 import type { Meaning } from '../utils/wiktionary';
 
-// Wiktionary's REST definition API: Wikimedia-hosted, keyless, and open to
-// any origin. It answers in well under a second; past this the checker stops
-// waiting, since the dictionary only adds meanings or a second opinion.
+// Wiktionary's keyless REST definition API; past this wait stop, as it only
+// adds meanings.
 const DICTIONARY_URL = 'https://en.wiktionary.org/api/rest_v1/page/definition/';
 const DICTIONARY_TIMEOUT_MS = 5000;
 
 /**
- * Playable with the meanings to show, not playable (the API's 404 for a
- * missing page, or no sense that counts: see utils/wiktionary.ts), or null
- * when the dictionary couldn't answer: offline, timed out, any other HTTP
- * error, or a body that isn't usable.
+ * Playable with meanings, not playable (404 or nothing counts,
+ * utils/wiktionary.ts), or null if the dictionary failed.
  */
 export type Lookup = { found: true; meanings: Meaning[] } | { found: false } | null;
 
@@ -20,12 +17,8 @@ let reportedUnreachable = false;
 let reportedUnexpected = false;
 
 /**
- * Tells Sentry, once per page load, that the dictionary couldn't be reached
- * (a timeout, a network error, or any status but ok, a missing page's 404
- * and 429), so an outage like dictionaryapi.dev's (#186) shows up instead of
- * only reading as amber notices. A 429 is Wikimedia limiting this one
- * visitor, and an offline device says nothing about the service; neither is
- * reported.
+ * Reports the dictionary unreachable to Sentry once per load, so outages
+ * show (#186). 404s, 429s (one visitor limited) and offline aren't reported.
  */
 function reportUnreachable(status: number | 'timeout' | 'network error') {
   if (reportedUnreachable || status === 429 || navigator.onLine === false) return;

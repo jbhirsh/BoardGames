@@ -47,19 +47,12 @@ function load(game: CampaignGameId): Campaign {
 }
 
 /**
- * Dungeon Crawler Carl's campaign sheet (data/campaignSheet.ts has its lists,
- * utils/campaignSheet.ts its rules): the paper sheet the rulebook has players
- * keep from session to session, with nothing typed but the party's name.
- * Top to bottom:
- *   - Where the party is: its name, difficulty and crawlers, the next floor,
- *     the campaign score so far and a tile for each floor cleared and the next.
- *     A tile opens that floor to record it, or to look at it and edit it.
- *   - A card of rows opening sheets: the party, each crawler (their starting
- *     health, mana and gold until Floor 2 brings race and class) and the
- *     benefits (XP left to spend).
- *   - Scoring Rules and Win or lose, two closed cards with the rulebook pages.
- *   - New campaign, which asks first.
- * Kept in localStorage, so it is there next session.
+ * Dungeon Crawler Carl's campaign sheet (campaignSheet.ts), typing only the party name.
+ *   - Party, next floor, score and floor tiles.
+ *   - Rows: party, crawlers (health, mana, gold until Floor 2), benefits.
+ *   - Scoring Rules, Win or lose.
+ *   - New campaign (asks).
+ * Kept in localStorage.
  */
 export default function CampaignSheetPad({ game }: { game: CampaignGameId }) {
   const { ask, dialog } = useConfirm();

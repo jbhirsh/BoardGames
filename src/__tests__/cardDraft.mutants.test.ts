@@ -18,9 +18,8 @@ import {
 import { DraftRefused } from '../../api/_lib/writeUpRun';
 import type { WriteUpSource } from '../../api/_lib/writeUp';
 
-// The edges of api/_lib/cardDraft.ts's checks, each held on both sides: the longest and shortest a
-// quote, a count or a number may be, how a page is cut from a book, and what a prompt leaves out.
-// The drafting flow itself is cardDraft.test.ts's.
+// cardDraft.ts check edges, both sides: lengths, page cutting, prompt omissions. The flow is in
+// cardDraft.test.ts.
 
 const BOOK = [
   '[Page 1]',

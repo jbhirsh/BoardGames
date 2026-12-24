@@ -1,6 +1,5 @@
-// The game night polls' calls to the API (#291), each a typed document from
-// src/gql/ sent as a JSON POST by request(): a poll's id and a voter's are
-// never in a URL. The owner's createPoll is in adminApi.ts.
+// Poll API calls (#291) as JSON POSTs, so poll and voter ids never appear
+// in URLs. createPoll: adminApi.ts.
 
 import {
   AddPollGameDocument,

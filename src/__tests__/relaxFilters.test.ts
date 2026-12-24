@@ -30,8 +30,8 @@ describe('activeFilters', () => {
     expect(filters[1].without.players).toBe(0);
     expect(filters[2].without.keywords).toEqual(new Set(['party']));
     expect(filters[4].without.search).toBe('');
-    // Each change names its own field and nothing else, so dropping a filter
-    // can't carry a stale sort, view or list along with it.
+    // Each change names only its field, carrying no stale sort, view or
+    // list.
     expect(filters.map((f) => Object.keys(f.without))).toEqual([
       ['duration'],
       ['players'],

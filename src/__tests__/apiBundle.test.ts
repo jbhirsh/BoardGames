@@ -21,16 +21,13 @@ import {
 import { GamesDocument, SessionDocument } from '../gql/graphql';
 import { testDb, type TestDb } from './helpers/testDb';
 
-// The bundle Vercel deploys (#379): vite.config.ts's `api` environment,
-// built here as `npm run build` builds it, then loaded in a Node process of
-// its own and asked over loopback, as the function is. A bundle that builds
-// but can't load or answer fails here, not on a deployment.
+// The Vercel bundle (#379), built as `npm run build` does, run in its own
+// Node over loopback. Load or answer failures fail here, not on deployment.
 
 /**
- * A node_modules/ holding only what the bundle leaves to Node
- * (API_EXTERNALS), as the deployed function's does: a package bundled by
- * mistake that still requires another at run time (a native addon's
- * binary, say) finds nothing here, and fails as it would on Vercel.
+ * A node_modules/ with only API_EXTERNALS, like the deployed function's.
+ * A wrongly bundled package needing another (a native binary) fails as
+ * on Vercel.
  */
 function externalsOnly(into: string): void {
   for (const name of API_EXTERNALS) {
@@ -110,8 +107,8 @@ beforeAll(async () => {
     process.execPath,
     ['--input-type=module', '-e', SERVE, pathToFileURL(join(outDir, 'graphql.mjs')).href],
     {
-      // From the checkout, as Vercel runs the function from its root: the
-      // schema and the rules text are read from the working directory.
+      // Run from the checkout: schema and rules text are read from the
+      // working directory.
       cwd: process.cwd(),
       env: {
         PATH: process.env.PATH,
@@ -188,8 +185,8 @@ describe('the API bundle', () => {
   });
 
   it('traces what it answers, as the unbundled API does: the request, GraphQL, its fields, the database, the phases', async () => {
-    // Spans an integration patching a package as it loads would lose once
-    // the package is bundled; the handler sends them before it resolves.
+    // Spans bundling would lose from load-time patching; the handler
+    // sends them before resolving.
     await vi.waitFor(
       () =>
         expect([...sentOps]).toEqual(
@@ -215,9 +212,8 @@ describe('the API bundle', () => {
   });
 
   it('loads every chunk beside only API_EXTERNALS, as the first chat or sign-in loads its own', async () => {
-    // A request that loads one fails the same way whether its chunk is
-    // missing or its call fails after (a chat with no key), so each is
-    // imported here directly, in a process of its own.
+    // A missing chunk and a failed call (no key) look alike, so import
+    // each directly, in its own process.
     const files = chunks
       .filter((chunk) => !chunk.isEntry)
       .map((chunk) => pathToFileURL(join(dir, 'api/_bundle', chunk.fileName)).href);

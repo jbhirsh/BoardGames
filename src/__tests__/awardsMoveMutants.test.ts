@@ -7,8 +7,7 @@ import { editGame, type SuggestionsDeps } from '../../api/_resolvers/suggestions
 import { curated, seed } from './helpers/rows';
 import { testDb, type TestDb } from './helpers/testDb';
 
-// A save that moves a game to another BoardGameGeek entry and sends awards with it checks them
-// against the honours of the entry it moves to: the lookup's, or the stored ones when it has none.
+// Moving BGG entry with awards checks them against the new entry's honors, looked up or stored.
 
 let db: TestDb;
 beforeEach(async () => {

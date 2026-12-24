@@ -11,10 +11,8 @@ interface Props {
 }
 
 /**
- * The short line under a name on a phone's list (PhoneLine), a collection
- * game's and a wishlist entry's alike: its players, time and difficulty with
- * the same icons a card has, leaving out what isn't known. A part never
- * breaks inside itself.
+ * The phone list line under names: players, time, difficulty with card
+ * icons, omitting unknowns, unbroken parts.
  */
 export default function LineMeta({ players, dur, difficulty }: Props) {
   return (

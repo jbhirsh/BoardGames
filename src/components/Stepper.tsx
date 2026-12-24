@@ -2,10 +2,8 @@ const roundClass =
   "relative grid size-7 cursor-pointer place-items-center rounded-full border border-border2 text-text after:absolute after:-inset-2.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-default disabled:opacity-40";
 
 /**
- * A number with a minus and a plus either side (the timer's length and
- * teams, the picker's players): 28px round buttons with a 44px tap area
- * around each. A button whose handler is missing is disabled, which is how
- * the ends of a range show.
+ * A number with minus and plus (timer length, teams, picker players): 28px buttons, 44px tap. A
+ * missing handler disables one, marking range ends.
  */
 export default function Stepper({
   value,

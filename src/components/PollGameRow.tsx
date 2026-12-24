@@ -11,10 +11,8 @@ import { fromGame } from '../utils/editTarget';
 import { gameAnchor } from '../utils/heroCovers';
 
 /**
- * One game on a poll's page (#291): the collection's own phone row (PhoneLine,
- * as GameLine draws it) with the vote tick where Play is, and under the meta
- * line who ticked it. A tap opens the collection's pop-up (GamePopup); a game
- * a friend added has none, and says who added it, from BoardGameGeek.
+ * A poll game's phone row (#291): PhoneLine with tick and voters. Tap opens
+ * GamePopup; friends' games say who added them.
  */
 export default function PollGameRow({
   entry,

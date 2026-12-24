@@ -19,18 +19,16 @@ import { focusTarget } from '../client/focus';
 import { ownCovers, wantCovers, SECONDS_PER_COVER, STILL_COUNT, type HeroCover } from '../utils/heroCovers';
 import { PauseIcon, PlayIcon } from './Icons';
 
-// The first covers on screen load with the page. The rest wait (lazy)
-// until it has settled, then all load: a lazy image in the clipped row
-// only starts once it is already gliding into view, and would show its
-// blank matte for a moment. The row's list carries data-warm once they
-// have all been asked for, which the screenshot tests wait on.
+// On-screen covers load with the page; others after settle, as lazy
+// clipped ones flash blank. data-warm marks all requested (screenshot
+// tests wait).
 const EAGER = 8;
 const WARM_MS = 1500;
 // How far a press must move sideways before it drags the row rather than
 // clicking the cover under it.
 const DRAG_PX = 5;
 
-/** A press on the row, from pointer down to up: where it began and, once it has moved far enough, the drag. */
+/** A press, down to up: start, then drag once far enough. */
 interface Press {
   id: number;
   x: number;
@@ -38,12 +36,8 @@ interface Press {
 }
 
 /**
- * Takes the reader to a game's card or row: scrolled to the top of the
- * view, under the sticky bar (their scroll-margin), with focus on its name
- * or its row's toggle so a keyboard user carries on from there, and a
- * brief ring to show which one it is. Should its card not be on the page,
- * the section itself stands in. (The wishlist's covers are the games
- * query's entries, so none shows before the entries can render.)
+ * Takes the reader to a game's card or row under the sticky bar, focused
+ * with a brief ring. Missing cards fall back to the section.
  */
 function jumpTo(anchor: string) {
   const target = document.getElementById(anchor);
@@ -59,30 +53,9 @@ function jumpTo(anchor: string) {
 }
 
 /**
- * The hero's covers, gliding sideways in an endless row: every game in the
- * collection, or on the wishlist while the Own/Want toggle shows it. The
- * row is drawn twice side by side and slid left by one copy's width, so
- * the loop never jumps; the second copy is hidden from screen readers and
- * the Tab order, so each game is met once. Each cover takes the reader to
- * its game in the list below. The row is one Tab stop, as a toolbar is,
- * with the arrow keys (and Home, End) between its covers, so the filters
- * stay a few Tabs from the top rather than thirty.
- *
- * It holds still while the pointer is on a cover (not merely near one,
- * in the gaps or the room around the row), while pressed, while a cover
- * has focus, while off screen or in a background tab, and for good with
- * its pause button (WCAG 2.2.2). The row can be dragged sideways, by
- * mouse or finger, to wind it back or on; let go, it glides on from
- * there, the way it was pulled: pulled right, it turns to glide right
- * until pulled left again (or a switch between Own and Want starts the
- * new row afresh). A press that hardly moves is still a click on its
- * cover. For
- * people who ask for less motion it doesn't move at all: the list's first
- * STILL_COUNT covers (the favourites, in Own mode; the list shows five on a
- * phone) stand in a still row, as the shelf did, and there is nothing to
- * pause or drag. A lap takes SECONDS_PER_COVER a cover, and the row's ends
- * fade (the reel's --reel-fade). A cover whose game the filters hide clears
- * them first, so it has a card or row to land on.
+ * The hero's covers (wishlist in Want), drawn twice to loop without jumps;
+ * screen readers and Tab skip the copy. One Tab stop. Holds on a hovered
+ * cover (not gaps), press, focus, off screen, or paused (WCAG 2.2.2).
  */
 export default function CoverCarousel({ want }: { want: boolean }) {
   const { dispatch, filteredGames } = useFilter();
@@ -98,8 +71,8 @@ export default function CoverCarousel({ want }: { want: boolean }) {
   const [dragging, setDragging] = useState(false);
   // The cover the row's Tab stop is on: the last one a key moved to.
   const [active, setActive] = useState(0);
-  // The cover whose hidden twin stands in for it on screen (see reveal), by
-  // id, so a row rebuilt under it can't ring another cover.
+  // The cover whose hidden twin stands in (see reveal), by id, so rebuilds
+  // ring no other.
   const [twin, setTwin] = useState<string | null>(null);
   const reelRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<HTMLDivElement>(null);
@@ -109,6 +82,7 @@ export default function CoverCarousel({ want }: { want: boolean }) {
   const dragged = useRef(false);
 
   const covers = useMemo(() => (want ? wantCovers(items) : ownCovers(collection)), [want, items, collection]);
+  // Reduced motion: a still row of the first few, with nothing to pause.
   const shown = still ? covers.slice(0, STILL_COUNT) : covers;
   const stop = Math.min(active, shown.length - 1);
 
@@ -135,8 +109,8 @@ export default function CoverCarousel({ want }: { want: boolean }) {
   }, []);
 
   const show = (cover: HeroCover) => {
-    // A game the filters hide has no card to go to: clear them (as the
-    // bar's Clear all does, keeping the view and the list) so it has one.
+    // Filtered-out games lack cards: clear filters like Clear all,
+    // keeping view and list.
     const listed = want
       ? filteredWishlist.some((w) => w.id === cover.id)
       : filteredGames.some((g) => g.slug === cover.id);
@@ -144,18 +118,9 @@ export default function CoverCarousel({ want }: { want: boolean }) {
     jumpTo(cover.anchor);
   };
 
-  // A cover Tabbed to may be off the visible stretch, or under its faded
-  // ends. The row can't scroll (it clips), so wind the animation, which
-  // focus has paused, to the time that puts the cover in the middle. Not
-  // for a click's focus, though: the row would jump out from under the
-  // pointer between press and release, and the click would go nowhere.
-  //
-  // The row only ever sits up to a copy's width left of where it starts, so
-  // a cover near the start of the list can't itself be brought to the
-  // middle: its twin in the hidden copy is, a copy's width further on, and
-  // the cover with focus is left off the screen. Its twin then wears the
-  // focus ring, so the keyboard's place shows where the cover is seen
-  // (focus itself stays put, for screen readers, which don't see the copy).
+  // A Tabbed cover may be off screen or faded: wind the focus-paused
+  // animation to center it. Not for click focus, or the row jumps between
+  // press and release, losing the click.
   const reveal = (e: FocusEvent<HTMLElement>) => {
     const anim = trackRef.current!.getAnimations?.()[0];
     if (!anim || !e.currentTarget.matches(':focus-visible')) return;
@@ -170,12 +135,13 @@ export default function CoverCarousel({ want }: { want: boolean }) {
     const offset = li.offsetLeft + li.offsetWidth / 2 - view.width / 2;
     const lap = Number(anim.effect!.getComputedTiming().duration);
     anim.currentTime = ((((-offset % half) + half) % half) / half) * lap;
+    // The row can't center a start cover, so its twin shows, ringed. Focus stays, as screen readers skip
+    // copies.
     if (offset < 0) setTwin(shown[[...li.parentElement!.children].indexOf(li)].id);
   };
 
-  // A press holds the row still, so the cover under it stays put for a
-  // click; moved far enough sideways, it becomes a drag that winds the
-  // animation with the pointer: a pixel right sets the row a pixel right.
+  // A press holds the row for a click; moving sideways drags the
+  // animation with the pointer.
   const grab = (e: PointerEvent<HTMLDivElement>) => {
     // Control-click is a right-click on a Mac: its menu can swallow the
     // release, which would leave the row held.
@@ -196,9 +162,8 @@ export default function CoverCarousel({ want }: { want: boolean }) {
       const half = trackRef.current!.scrollWidth / 2;
       const lap = Number(anim.effect!.getComputedTiming().duration);
       p.drag = { anim, time: Number(anim.currentTime), half, lap, dx: 0 };
-      // Keep the drag when the pointer strays off the row, and let go of
-      // the focus the press gave its cover, which would hold the row still
-      // after the drag.
+      // Keep the drag off-row, and drop the press's focus, which would
+      // hold the row.
       e.currentTarget.setPointerCapture(e.pointerId);
       if (e.currentTarget.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
       setDragging(true);
@@ -206,8 +171,7 @@ export default function CoverCarousel({ want }: { want: boolean }) {
     const { anim, time, half, lap } = p.drag;
     p.drag.dx = e.clientX - p.x;
     const t = time + (p.drag.dx / half) * lap;
-    // Wound past either end of a lap, it comes round to the same covers
-    // in the other copy, so the loop never jumps.
+    // Past a lap's end it wraps to the other copy's covers: no jump.
     anim.currentTime = ((t % lap) + lap) % lap;
   };
 
@@ -220,19 +184,16 @@ export default function CoverCarousel({ want }: { want: boolean }) {
     if (!p.drag) return;
     turn(p.drag.anim, p.drag.dx);
     if (e.type !== 'pointerup') return;
-    // The click comes straight after the pointer's release, in the same
-    // task; if it lands outside the row, the flag mustn't outlive it and
-    // swallow the next click from the keyboard.
+    // The click follows release in the same task; off-row, don't let the
+    // flag swallow the next keyboard click.
     dragged.current = true;
     setTimeout(() => {
       dragged.current = false;
     });
   };
 
-  // Let go, the row glides on the way it was pulled. Played backwards, the
-  // animation would finish on reaching the start of its first lap: it
-  // comes round to the end of the lap instead, where the covers are the
-  // same, and carries on.
+  // Let go, it glides as pulled, until pulled back or Own/Want switches.
+  // Reversed, it would finish at lap start, so wrap to the lap's end.
   const turn = (anim: Animation, dx: number) => {
     if (dx === 0) return;
     anim.playbackRate = dx > 0 ? 1 : -1;
@@ -241,8 +202,8 @@ export default function CoverCarousel({ want }: { want: boolean }) {
     };
   };
 
-  // A press that leaves the row before it has moved far enough to drag
-  // has its release out of reach: let go of the row now.
+  // A press leaving before drag distance never sees its release: let go
+  // now.
   const leave = (e: PointerEvent<HTMLDivElement>) => {
     if (!press.current?.drag) release(e);
   };
@@ -319,9 +280,10 @@ export default function CoverCarousel({ want }: { want: boolean }) {
 
   return (
     <div ref={reelRef} className={classes} style={lap}>
-      {/* First in the Tab order, ahead of the covers; set over the row's right end, a glass circle on the covers.
-          Not before there are covers to pause: a Tab from it would land past the row's covers, which
-          arrive a moment after it (the games query), leaving them behind the keyboard. */}
+      {/*
+       * First in Tab order, a glass button over the row's right end. Only once covers exist, else they arrive
+       * behind the keyboard.
+       */}
       {!still && shown.length > 0 && (
         <button
           type="button"

@@ -1,10 +1,7 @@
 import { useState } from 'react';
 import PollTick from './PollTick';
 
-/**
- * A poll game's vote tick with a bubble over it that names who voted: shown on
- * hover with a mouse, or on a press and hold on a phone (the context menu).
- */
+/** A vote tick with a voters' bubble on hover or phone press-and-hold. */
 export default function PollVote({
   name,
   voters,

@@ -1,5 +1,5 @@
-// What the edit sheet's "Setup and score" row and the review sheet say of a
-// game's cards (#517), from the parts as the owner has them. Pure.
+// The "Setup and score" row and review sheet's wording for a game's card parts (#517), as the owner
+// has them. Pure.
 import {
   CARD_KINDS,
   type CalculatorJson,
@@ -19,7 +19,7 @@ export interface PartView {
   card: SetupCardJson | ScoringJson | CalculatorJson | HowtoJson | null;
 }
 
-/** Where the row stands: nothing drafted, a draft waiting, all that exists approved, or a game that needs a calculator written. */
+/** Row status: nothing, draft waiting, all approved, or needs a custom calculator. */
 export type RowState = 'none' | 'draft' | 'approved' | 'custom';
 
 /** The calculator, if the game needs a custom one (a draft or an approved card says so). */
@@ -31,9 +31,7 @@ export function customOf(parts: readonly PartView[]): Extract<CalculatorJson, { 
 }
 
 /**
- * A draft waiting is what the owner must act on, so it comes first; then a
- * game that needs a custom calculator (its row opens an issue); then
- * approved; then nothing.
+ * Priority: waiting draft (owner must act), custom calculator (opens an issue), approved, nothing.
  */
 export function rowState(parts: readonly PartView[]): RowState {
   if (parts.some((p) => p.status === 'draft')) return 'draft';
@@ -42,9 +40,8 @@ export function rowState(parts: readonly PartView[]): RowState {
 }
 
 /**
- * The parts with no card at all (nothing was sourced for them, or the owner
- * discarded them): what Generate can still ask Claude for without replacing
- * a draft the owner is reviewing or touching an approved part.
+ * Parts with no card (unsourced or discarded), which Generate may draft without touching drafts or
+ * approvals.
  */
 export function missingKinds(parts: readonly PartView[]): CardKind[] {
   return CARD_KINDS.filter((kind) => !parts.some((p) => p.kind === kind));
@@ -92,12 +89,8 @@ export interface PartStatus {
 }
 
 /**
- * The line under a part's name in the review sheet, folded: whether the part
- * was written (a part with no card, or one the page can't read, was not), how
- * much is in it and how many lines were dropped for a quote not found on its
- * page (`left`, known only for the run that drafted them: a stored line has
- * always been checked). A game that needs a custom calculator says so, in
- * the same line.
+ * The folded line under a part's name: written or not, size, lines dropped for unfound quotes
+ * (`left`, drafting run only). Or needs a custom calculator.
  */
 export function partStatus(kind: CardKind, part: PartView | undefined, left: number): PartStatus {
   if (!part) return { tone: 'warn', mark: 'alert', text: 'Not written' };
@@ -131,7 +124,7 @@ export interface CalcInput {
 const FROM_RULES = 'From the scoring rules';
 const TYPED = 'Typed in by the players';
 
-/** A value the rules give, with the rulebook's words for it; with none (a score sheet's winner), the note says it is the rules'. */
+/** A rule-given value with its rulebook words; without (score sheet winner), noted as the rules'. */
 const given = (text: string, sources: readonly Source[], note: string | null = null): CalcInput => ({
   text,
   fromRules: true,
@@ -141,11 +134,8 @@ const given = (text: string, sources: readonly Source[], note: string | null = n
 const typed = (text: string): CalcInput => ({ text, fromRules: false, note: TYPED, sources: [] });
 
 /**
- * What a playable calculator is given, a line each, for the review sheet's
- * Inputs: the values the card holds from the scoring rules (a scoreboard's
- * end, who wins and start, a score sheet's categories, a team game's turn)
- * and what the players type in, so the owner sees what is worked out and what
- * is left to the table.
+ * The review sheet's Inputs: card values from scoring rules (end, winner, start, categories, turns)
+ * and what players type.
  */
 export function calculatorInputs(card: PlayableCalculator, seats?: { min: number; max: number }): CalcInput[] {
   // The seats a scoreboard or a score sheet offers: the setup card's counts, else two to six (data/gameCards.ts seatsOf).

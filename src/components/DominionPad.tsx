@@ -117,14 +117,9 @@ function Results({ kingdom, players }: { kingdom: ReadonlySet<KingdomCard>; play
 }
 
 /**
- * Dominion's pad. The ten Kingdom cards in the table's Supply are picked
- * on the setup card (Choose Kingdom cards) and kept with the game; the ones
- * that score (Gardens from the base game; Duke, Harem, Mill and Nobles
- * from Intrigue) get a box. Each player then counts their Estates,
- * Duchies, Provinces and Curses and those Kingdom cards, with the size of
- * their deck where Gardens is in play; the pad does the arithmetic, Dukes
- * counting the player's Duchies. Turns aren't counted, so a tie on points
- * is left to the table, as the rulebook settles it on turns taken.
+ * Dominion's pad: Kingdom cards picked on setup; scoring ones (Gardens,
+ * Duke, Harem, Mill, Nobles) get boxes. Players count Estates, Duchies,
+ * Provinces, Curses and deck size; ties are left to the table (turns).
  */
 export default function DominionPad() {
   const [picked, setPicked] = useKingdomPicks();

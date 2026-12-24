@@ -19,17 +19,13 @@ interface Message {
   content: string;
   /** A failed request's notice; never sent back as history. */
   error?: boolean;
-  /**
-   * For an answer, the tab it was asked on: its links are read against
-   * what was sent then, not the tab on screen now.
-   */
+  /** An answer's asked-on tab: links resolve against it, not the current tab. */
   tab?: string;
 }
 
-// Give up when the reply hasn't started, or has stalled, for this long. It
-// starts only once the model has done its thinking, so this outlasts the
-// time the server gives the model (MODEL_BUDGET_MS, api/_resolvers/chat.ts):
-// giving up sooner would drop an answer that is still coming, and paid for.
+// Give up when a reply hasn't started, or stalls, this long. It starts after the model thinks, so
+// this outlasts MODEL_BUDGET_MS (api/_resolvers/chat.ts). Giving up sooner drops a paid answer
+// still coming.
 const STALL_MS = 50_000;
 
 // The most earlier messages sent with a question (the last three
@@ -42,10 +38,8 @@ const RATE_LIMITED = 'Too many questions just now. Wait a minute, then try again
 const TIMED_OUT = 'That took too long to answer. Please try again.';
 
 /**
- * Why the assistant can't answer at all just now, as against a question
- * that failed: no network (the browser says so, or a request found none),
- * or the site's daily cap (api/_resolvers/chat.ts). Said by the box, not in the
- * conversation, and nothing to report.
+ * Why the assistant can't answer at all (not one failed question): no network, or the daily cap
+ * (api/_resolvers/chat.ts). Shown by the box, unreported.
  */
 type Unavailable = 'offline' | 'resting';
 
@@ -53,9 +47,8 @@ const UNAVAILABLE: Record<Unavailable, string> = {
   offline: "You're offline — the assistant needs a connection.",
   resting: 'The assistant is resting for today.',
 };
-// What still works: at the cap, the rulebook, unless it can't be shown
-// either; offline, only a rulebook saved on this device, since one opened
-// online but not saved can't draw the pages it hasn't fetched.
+// What still works: at the cap, a showable rulebook; offline, only a saved one, as unsaved pages
+// can't draw.
 const STILL_WORKS = ' The rulebook below still works.';
 
 interface RulesChatContext {
@@ -66,9 +59,8 @@ interface RulesChatContext {
 const ChatContext = createContext<RulesChatContext>({ isOpen: false, toggle: () => {} });
 
 /**
- * The Ask AI pill (#624): floats in the page column, bottom right, while the
- * chat is closed (the chat has its own ✕). Inside the column, not the window's
- * edge, so on a wide screen it stays by the content.
+ * The Ask AI pill (#624): bottom right of the page column while chat is closed. In the column so it
+ * stays by content on wide screens.
  */
 export function AskAiPill() {
   const { isOpen, toggle } = useContext(ChatContext);
@@ -97,9 +89,8 @@ export function AskAiPill() {
 }
 
 /**
- * A tab an answer points to: what it is called and where it opens. It opens
- * the way the tab strip does, in place in history, with the router `state`
- * the page was reached with (see BackLink).
+ * A tab an answer points to. Opens like the tab strip: replacing history, keeping router `state`
+ * (see BackLink).
  */
 export interface RulebookLink {
   label: string;
@@ -107,9 +98,8 @@ export interface RulebookLink {
   state?: unknown;
 }
 
-// The panel's link handlers, for its answers' links. A context rather than
-// a components map built per render: a new component each render would
-// mount every link afresh, losing focus on one mid-answer.
+// Answer link handlers. A context, not per-render components, which would remount links and lose
+// focus mid-answer.
 const CitationContext = createContext<{
   isCitation: (href: string) => boolean;
   onCite?: (href: string, quote: string) => boolean;
@@ -135,14 +125,9 @@ function textBefore(link: HTMLElement): string {
 }
 
 /**
- * An answer's link, which opens in a tab of its own, so the chat stays
- * where it was. Most are page citations, opening a rulebook PDF at the page,
- * unless the page takes one (onCite returns true), given the words of the
- * answer the citation closes, so it can mark them on the page. A link opened in a new
- * tab on purpose (a modifier key, a middle click) is left to the browser.
- * A citation's title, if it has one, is its accessible name: "p. 11, Base
- * game" says which rulebook where "p. 11" alone doesn't. Any other link the
- * answer holds keeps its title as a title, and is never taken.
+ * An answer's link opens in a new tab. Page citations open the PDF there unless `onCite` shows the
+ * page; modified or middle clicks go to the browser. A citation's title is its accessible name ("p.
+ * 11, Base game"); other links are never intercepted.
  */
 function AnswerLink({ href, title, children }: ComponentProps<'a'>) {
   const { isCitation, onCite } = useContext(CitationContext);
@@ -171,9 +156,8 @@ function AnswerLink({ href, title, children }: ComponentProps<'a'>) {
 const citationChipClass = `mx-0.5 my-1 inline-flex h-6 items-center rounded-control bg-blue-bg px-2.5 align-middle text-[12px] font-semibold text-blue no-underline! [word-spacing:-0.2em] ${tapTargetClass}`;
 
 /**
- * An answer's citation links drawn as chips: the parentheses `linkCitations`
- * left round them go, and the full stop after them: the chips sit on a line of
- * their own under the sentence they close.
+ * Citation links as chips: drops `linkCitations`'s parentheses and trailing full stop, since chips
+ * sit on their own line.
  */
 function chipCitations(markdown: string): string {
   const link = /\[[^\]]+\]\([^()\s]+(?:\s+"[^"]*")?\)/y;
@@ -207,10 +191,8 @@ function chipCitations(markdown: string): string {
 
 const ANSWER_COMPONENTS: Components = { a: AnswerLink };
 
-// A message's bubble: the visitor's in blue on the right, the assistant's
-// in grey on the left, each with its near bottom corner squared. The
-// assistant's answer is Markdown, its parts spaced here; its page citations
-// are the site's link blue, underlined in running text.
+// Bubbles: the visitor's blue at right, the assistant's grey at left, near bottom corner squared.
+// The Markdown answer is spaced here; citations are link blue.
 const bubbleBaseClass =
   'rules-chat-bubble max-w-[80%] rounded-[14px] px-3.5 py-2.5 text-[14px] leading-normal wrap-break-word [&_:is(ol,ul)]:mt-1 [&_:is(ol,ul)]:mb-2 [&_:is(ol,ul)]:pl-5 [&_a]:text-blue [&_a]:underline [&_a]:underline-offset-2 [&_code]:rounded-[3px] [&_code]:bg-code-bg [&_code]:px-1 [&_code]:py-px [&_code]:font-[monospace] [&_code]:text-[14px] [&_li]:mb-0.5 [&_ol]:list-decimal [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:font-semibold [&_ul]:list-disc';
 
@@ -219,35 +201,9 @@ function bubbleClass(role: 'user' | 'assistant'): string {
 }
 
 /**
- * `parts` names the extra rulebooks the assistant reads along with the game's
- * own, and `scope` says in words what it is reading. `linksFor` finds the
- * other tabs an answer names, so "that's in the 5–6 Player Extension" comes
- * with a way there. `citeLinks` turns the answer's page citations ("p. 5")
- * into links to that page, which `isCitation` tells from any other link the
- * answer holds, and `onCite`, given one of those and the words of the
- * answer it closes, shows the page in place and returns true, or returns
- * false to let it open the PDF. `starters` are
- * offered as one-tap questions until the first one is asked. `tab` names
- * the tab on screen; each answer keeps the one it was asked on and hands it
- * to `linksFor` and `citeLinks`, since the panel stays as tabs change.
- * `onAnswer` hears each answer once it has come in whole, with its tab.
- * `rulebookFailed` says the rulebook below can't be shown, so a notice that
- * the assistant can't answer doesn't point to it, and `rulebookSaved`
- * whether it is saved on this device, without which the offline notice
- * doesn't either: 'asking' while the page asks again, which holds back a
- * notice about to appear until it can be said whole.
- *
- * When the assistant can't answer at all (Unavailable), an info Notice on a
- * strip above the box says why, not a red error in the conversation. The
- * strip is the one live region for it, kept in the panel while empty, so
- * its Notice passes live={false}. Offline (useOnline), Send, the starters
- * and an error's Retry are off and described by it, and focus on one of
- * them moves to the box. A request that finds no network though the
- * browser says online (fetch or the stream's read rejecting with a
- * TypeError before any bytes) says the same, with Retry, unreported; any
- * other error, a TypeError of our own included, goes to Sentry. The daily
- * cap says the assistant is resting for today. Every other failure keeps
- * the red error and Retry (#198).
+ * The chat panel: `parts` extra books, `scope` what's read, `linksFor` tab links, `citeLinks`,
+ * `isCitation` and `onCite` citations. Answers keep their `tab`; `onAnswer` hears each.
+ * `rulebookFailed` and `rulebookSaved` keep notices off unavailable books.
  */
 export function RulesChatPanel({
   slug,
@@ -296,10 +252,8 @@ export function RulesChatPanel({
   const inputRef = useRef<HTMLInputElement>(null);
   // Asked for as an answer ends; done once the box is enabled again.
   const refocusRef = useRef(false);
-  // Gone offline with Send, a starter or Retry in focus, which going offline
-  // turns off, the person goes to the box, rather than left on a button
-  // that does nothing (or, as the browser moves focus off it, nowhere).
-  // Before paint, while focus is still on the button.
+  // Going offline disables a focused Send, starter or Retry, so focus moves to the box. Before
+  // paint, while the button still has focus.
   useLayoutEffect(() => {
     const at = document.activeElement;
     if (!online && at instanceof HTMLButtonElement && at.disabled && panelRef.current?.contains(at)) {
@@ -309,11 +263,8 @@ export function RulesChatPanel({
   // The request in flight, aborted if the page goes away under it.
   const requestRef = useRef<AbortController | null>(null);
   useEffect(() => () => requestRef.current?.abort(), []);
-  // The input was disabled while waiting; put the person back in it, a frame
-  // after the re-render that enables it (a frame asked for before that render
-  // could run first and focus a disabled box), unless they have moved on
-  // meanwhile (a citation tapped mid-answer put focus on its page). Without
-  // scrolling, which would take them back up from wherever they are reading.
+  // Refocus the input once re-enabled (earlier it'd be disabled), unless the person moved on (a
+  // citation). Without scrolling, keeping their reading place.
   useEffect(() => {
     if (isLoading || !refocusRef.current) return;
     refocusRef.current = false;
@@ -381,8 +332,7 @@ export function RulesChatPanel({
       timer = setTimeout(giveUp, STALL_MS);
     };
 
-    // On any failure the question goes back in the box and the half answer,
-    // if one started, comes out, so Retry or Send asks it again cleanly.
+    // On failure the question returns to the box and any half answer is removed, for a clean retry.
     let failed = false;
     const fail = (notice: string) => {
       setMessages([...prior, { role: 'assistant', content: notice, error: true }]);
@@ -396,12 +346,10 @@ export function RulesChatPanel({
       setUnavailable(why);
       failed = true;
     };
-    // Whether any of the answer has come in: a network lost before it did
-    // is no network at all, one lost after it is a broken answer.
+    // A network lost before any answer means no network; after, a broken answer.
     let received = false;
-    // Whether the request itself failed (fetch, or reading the stream), the
-    // only failure the network can be blamed for: any other is a fault of
-    // ours, and goes to Sentry.
+    // Only request failures (fetch or stream reading) can be blamed on the network; others are our
+    // faults, for Sentry.
     let lost = false;
     const network = <T,>(request: Promise<T>) =>
       request.catch((err: unknown) => {
@@ -462,8 +410,7 @@ export function RulesChatPanel({
     } catch (err) {
       // Aborted by leaving the page: nobody is waiting for an answer.
       if (controller.signal.aborted && !timedOut) return;
-      // fetch rejects with a TypeError when there is no network, as a
-      // stream cut off does; offline, whatever the request met, that is why.
+      // fetch and cut streams reject with TypeError without network; offline, that is why.
       if (lost && (!navigator.onLine || (!received && err instanceof TypeError))) {
         refuse('offline');
       } else if (timedOut) {
@@ -489,12 +436,11 @@ export function RulesChatPanel({
 
   // Before the first question the panel shrinks to the greeting and starters.
   const fresh = messages.length === 1 && !isLoading;
-  // Gone offline while the page asks whether the rulebook is saved: said
-  // once that is known, not said and then added to. A no-network notice
-  // already up keeps what it said meanwhile.
+  // Offline while asking if the rulebook is saved: say it once known, not twice. A shown no-network
+  // notice stays meanwhile.
   const holding = shown === 'offline' && rulebookSaved === 'asking' && unavailable !== 'offline';
   const stillWorks = !rulebookFailed && (shown === 'resting' || rulebookSaved === true);
-  // A phone's chat is a sheet over the page, so a link that goes to the rulebook closes it (the conversation stays for when it opens again).
+  // A phone's chat is a sheet, so rulebook links close it (conversation kept).
   const stepAside = () => {
     if (phone) toggle();
   };
@@ -599,10 +545,8 @@ export function RulesChatPanel({
           </div>
         )}
       </div>
-      {/* In the panel while empty too, so what it comes to say is read out:
-          the one live region for it, so its notice isn't one as well. */}
-      {/* Why the assistant can't answer, on the box's own strip above it;
-          empty, it takes no room but stays in the page, a live region. */}
+      {/* Kept in the panel while empty so new text is read out: the sole live region. */}
+      {/* The unavailability notice strip; empty, it takes no room but stays as a live region. */}
       <div
         id={statusId}
         className="border-t border-border bg-bg px-4 pt-2.5 empty:border-t-0 empty:p-0 sm:px-5 sm:pt-3"
@@ -612,9 +556,8 @@ export function RulesChatPanel({
           <Notice
             tone="info"
             live={false}
-            // Retry for a request that found no network while the browser
-            // said it had one (a captive or dead Wi-Fi), which may come back
-            // without telling it.
+            // Retry for a browser claiming a network it lacks (captive or dead Wi-Fi), which may
+            // return silently.
             action={
               shown === 'offline' && online && input.trim()
                 ? { label: 'Retry', onClick: () => void ask(input.trim()) }
@@ -675,8 +618,8 @@ export function RulesChatPanel({
 }
 
 /**
- * Holds the chat's open state, or, given `isOpen` and `toggle`, lets the page
- * own it, which keeps the chat and the setup card from being open together.
+ * Holds the chat's open state. `isOpen` and `toggle` let the page own it. That keeps chat and setup
+ * card from both opening.
  */
 export default function RulesChatProvider({
   children,

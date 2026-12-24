@@ -3,11 +3,8 @@ import { pageHeaderClass, pageTitleClass } from './sharedClasses';
 import { signInPanelClass } from './signInClasses';
 
 /**
- * The page an emailed link opens (EmailedDecisionPage):
- * its heading and one panel, centred as one column the panel's width
- * (440px at most) under the back link, which stays at the page's left edge
- * where every page has it. Its link carried a token, so it asks
- * not to be indexed and sends no referrer, as the API's own pages did.
+ * The page emailed links open: heading and panel (≤440px) under the back
+ * link. Its link had a token, so no indexing or referrer.
  */
 export default function EmailedLinkPage({ title, children }: { title: string; children: ReactNode }) {
   return (

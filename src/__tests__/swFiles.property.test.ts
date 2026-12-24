@@ -4,9 +4,8 @@ import fc from 'fast-check';
 import { filesIn, legacyKey } from '../sw/shell';
 import { routeFor } from '../utils/offline';
 
-// What the service worker takes from the saved games answer (sw/shell.ts's
-// filesIn), which came over the network and is read as untrusted, and what
-// it does with any request (utils/offline.ts's routeFor).
+// filesIn (sw/shell.ts) over an untrusted saved answer, and routeFor
+// (utils/offline.ts) over any request.
 
 const ORIGIN = 'https://game-room.example';
 const hash = fc.stringMatching(/^[0-9a-f]{12}$/);

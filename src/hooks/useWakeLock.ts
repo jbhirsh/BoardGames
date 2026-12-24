@@ -1,14 +1,9 @@
 import { useEffect } from 'react';
 
 /**
- * Keeps the screen on while `active`, so a phone left on the table between
- * turns doesn't lock. The browser drops the lock whenever the page is
- * hidden, so it is asked for again each time the page comes back, and the
- * system can drop it while the page is in view (battery saver turning on),
- * so it is asked for again then too. Where the Screen Wake Lock API is
- * missing, or the request is refused (battery saver, a browser policy), the
- * screen just sleeps as usual; a refusal grants no lock, so there is
- * nothing to drop and nothing asks again until the page next comes back.
+ * Keeps the screen on while `active`. The lock drops when hidden or by the system (battery saver),
+ * so it's re-requested then. Unsupported or refused, the screen sleeps; nothing retries until the
+ * page returns.
  */
 export function useWakeLock(active: boolean): void {
   useEffect(() => {

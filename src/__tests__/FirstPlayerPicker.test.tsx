@@ -4,10 +4,8 @@ import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import FirstPlayerPicker from '../components/FirstPlayerPicker';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 
-// The first-player picker (components/FirstPlayerPicker.tsx and its four
-// panels). Chance comes from a `random` the test passes, time from fake
-// timers, and the wheel jumps to its result as for someone who asked for
-// less motion, so nothing here waits.
+// The first-player picker and panels. Chance, time and reduced motion
+// are faked, so nothing waits.
 
 const sounds = vi.hoisted(() => ({
   playFanfare: vi.fn(),

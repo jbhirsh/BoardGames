@@ -8,9 +8,8 @@ const LEVEL_CLASS: Record<string, string> = { Light: 'text-ok-fg', Medium: 'text
 const LEVELS = ['Light', 'Medium', 'Heavy'];
 
 /**
- * How hard a game is to learn, beside its players and time on a card or in
- * a list of the games inside one: "Medium"; nothing when it isn't known.
- * (BoardGameGeek's weight comes in the same answer as the games.)
+ * Learning difficulty on cards and inner lists ("Medium"), if known.
+ * (BGG's weight comes with the games.)
  */
 export default function DifficultyMeta({
   item,
@@ -18,18 +17,19 @@ export default function DifficultyMeta({
   labelled = false,
 }: {
   item: Pick<Filterable, 'weight' | 'subgames'>;
-  /** A card's icon-only form: three signal bars lit to the level, in its colour (a deck shows its two ends); the words and score are the tooltip and the screen reader's, so a tight line never wraps for them. */
+  /** Card form: three lit bars in level color (decks: both ends), words in tooltip and screen reader. */
   bars?: boolean;
-  /** With `bars`, for a pop-up with room: the level and score are written beside the bars, so nothing waits on a hover. */
+  /** With `bars` (roomy pop-ups): level and score beside bars, no hover needed. */
   labelled?: boolean;
 }) {
-  // A mouse over it shows the words from sm: up (a card's or table row's bars) whatever the page thinks the device can do; a phone's list has no level tooltip, and a finger's tap shows nothing, so a tap goes to the card. A labelled pill that shrank to its bars still gets one.
+  // From sm:, mouse hover shows words on card and table bars; phones and taps show none. Shrunk labelled pills get one
+  // too.
   const [hover, setHover] = useState(false);
-  // Which edge the bubble hangs from: the icon's right one past the page's middle, so it never runs off the screen.
+  // The bubble hangs from the icon's right past mid-page, staying on screen.
   const [end, setEnd] = useState(false);
   const box = useRef<HTMLSpanElement>(null);
   const word = useRef<HTMLSpanElement>(null);
-  // A labelled pill that would wrap onto a line of its own shrinks to its bars, the level then a hover away like a card's.
+  // A labelled pill that would wrap shrinks to bars, level on hover.
   const [compact, setCompact] = useState(false);
   const full = difficultyOf(item);
   useLayoutEffect(() => {
@@ -45,7 +45,7 @@ export default function DifficultyMeta({
       setCompact(wraps);
     };
     fit();
-    // Fitting reflows the row it watches, so it waits for the next frame: inside the observer it would end the frame with "ResizeObserver loop completed with undelivered notifications".
+    // Fitting reflows the watched row, so next frame, avoiding "ResizeObserver loop" errors.
     let frame = 0;
     const ro = new ResizeObserver(() => {
       cancelAnimationFrame(frame);
@@ -61,7 +61,7 @@ export default function DifficultyMeta({
   }, [labelled, full]);
   const still = labelled && !compact;
   if (!full) return null;
-  // The level alone: a score like 2.3 means little to most people, so it is left out of what is shown and read.
+  // Level only: scores like 2.3 mean little to most.
   const label = full.split(' · ')[0] ?? full;
   if (bars) {
     const ends = label.split('–');

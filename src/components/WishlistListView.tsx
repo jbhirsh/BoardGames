@@ -17,12 +17,8 @@ interface Props {
 }
 
 /**
- * The wishlist as the collection's table (GamesTableHead, GroupedRows),
- * with a vote column and an expanded row for the full blurb, awards, owner
- * controls and links; a collapsed row shows the blurb's first sentence
- * (shortDesc) where a collection row has its hand-written short line. Its
- * rows link only to other sites, in new tabs, so the open row is plain
- * local state rather than the history entry's (useOpenRow).
+ * The wishlist as the collection's table, with a vote column and expanded rows; collapsed shows
+ * shortDesc. Links leave the site in new tabs, so the open row is local state (useOpenRow).
  */
 export default function WishlistListView({ groups, families, counts, myVotes, onVote, disabled }: Props) {
   const [openRow, setOpenRow] = useState<string | null>(null);

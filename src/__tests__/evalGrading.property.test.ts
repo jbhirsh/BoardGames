@@ -7,8 +7,8 @@ import { citations, parseJudgeVerdict, withoutCitations } from '../../eval/gradi
 // model's output: whatever text it writes.
 
 const text = fc.oneof(fc.string(), fc.json(), fc.string({ unit: 'grapheme' }));
-// One citation as the chat writes them: an optional rulebook, "p." or "pp.",
-// then pages and runs of pages; several of them in one pair of brackets.
+// A citation as written: optional rulebook, "p."/"pp.", pages and ranges,
+// several per bracket.
 const page = fc.integer({ min: 1, max: 999 });
 const pages = fc
   .array(

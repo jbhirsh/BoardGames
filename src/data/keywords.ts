@@ -57,9 +57,8 @@ export const KW_HINT: Record<KeywordId, string> = {
 };
 
 /**
- * The keywords in the labelled groups every picker and filter shows them in:
- * each keyword is in exactly one (a test holds that). The order is the order
- * on screen: each group's keywords alphabetically by what they say (a test holds that).
+ * Keywords in labelled groups for pickers and filters, each in exactly one, alphabetical by label
+ * within groups (both tested).
  */
 export const KEYWORD_GROUPS: readonly { id: 'how' | 'kind' | 'who'; title: string; keywords: readonly KeywordId[] }[] =
   [

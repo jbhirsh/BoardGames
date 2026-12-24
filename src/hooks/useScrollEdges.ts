@@ -10,9 +10,8 @@ export interface ScrollEdges {
 const NONE: ScrollEdges = { start: false, end: false };
 
 /**
- * Which ends of a sideways-scrolling strip have more hidden past them, so
- * the strip can fade there and show that it scrolls. Pass the returned
- * callback as the strip's ref; it follows scrolling and resizing.
+ * Which strip ends have more hidden, to fade them. Use the returned callback ref; follows scroll
+ * and resize.
  */
 export function useScrollEdges(): [ScrollEdges, (el: HTMLElement | null) => void, HTMLElement | null] {
   const [el, setEl] = useState<HTMLElement | null>(null);

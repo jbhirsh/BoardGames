@@ -206,8 +206,8 @@ describe('main', () => {
     expect(prompt).toContain('<rulebook>\nthe game rulebook\n</rulebook>');
     expect(assembleRulesText).toHaveBeenCalledOnce();
     expect(assembleRulesText).toHaveBeenCalledWith(READER, 'azul', undefined);
-    // One client for the run, answers and judge alike, signing in from the
-    // environment with its retries off: a federated sign-in can't be repeated.
+    // One client for answers and judge, retries off: federated sign-in can't
+    // repeat.
     expect(anthropicOptions).toEqual([{ maxRetries: 0 }]);
     const [client] = anthropicClients;
     expect(vi.mocked(askRulesAssistant).mock.calls.every(([c]) => c === client)).toBe(true);

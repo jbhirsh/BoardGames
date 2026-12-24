@@ -5,7 +5,7 @@ import { SOURCES_MAX, upgradeSources as server } from '../../api/_lib/cardSource
 import { storedCard } from '../../api/_lib/storedCard';
 import { readCard } from '../data/gameCards';
 
-// An older card's single source (#594) reads as a list of one, on the server and in the page, the same way.
+// An older card's single source (#594) reads as a one-item list, server and page.
 
 const SRC = { book: 1, page: 3, quote: 'Deal five tiles.' };
 

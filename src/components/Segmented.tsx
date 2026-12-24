@@ -13,10 +13,8 @@ interface Item<K extends string> {
 }
 
 /**
- * The one switch between a few choices (Grid or List, Collection or Wishlist,
- * New players or Experienced, Wishlist, Coming soon or Collection): an inset
- * track with the chosen one raised in it. 28px visible with a 44px tap area;
- * `fill` makes the choices share the track's width.
+ * The switch between a few choices: an inset track, chosen raised. 28px visible, 44px tap; `fill`
+ * shares the width.
  */
 export default function Segmented<K extends string>({
   items,
@@ -27,7 +25,7 @@ export default function Segmented<K extends string>({
   radio = false,
 }: {
   items: readonly Item<K>[];
-  /** The chosen one; a list is a set of toggles that can each be on, each tap flipping its own (`onChange` gets that key). */
+  /** The chosen one; a list is independent toggles, `onChange` getting the flipped key. */
   value: K | readonly K[];
   onChange: (key: K) => void;
   /** Names the group. */

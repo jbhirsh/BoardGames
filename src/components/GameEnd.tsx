@@ -59,7 +59,7 @@ function conditionOf(line: RuleLine): string {
   return rest.charAt(0).toUpperCase() + rest.slice(1);
 }
 
-/** One line of a group: its condition and the rulebook pages it comes from as chips that open the reader there. */
+/** A group line: condition and rulebook page chips. */
 function Line({
   line,
   pdf,
@@ -84,12 +84,8 @@ function Line({
 }
 
 /**
- * The Rule Helper's Game end tab (#624): every way the game ends, in a card for
- * the ways the players win ("You win when"), one for the ways they lose ("You
- * lose when") and, for a card that only says the game ends, one for those,
- * each line with the rulebook page it comes from. Then the Scoring Rules, the
- * lines that give or take points, folded to their title; where a co-operative
- * game keeps no points, `intro` is the first of them.
+ * Rule Helper's Game end tab (#624): win, lose and end cards with pages, then folded Scoring Rules. A
+ * co-operative game that keeps no points puts `intro` first.
  */
 export default function GameEnd({
   lines,

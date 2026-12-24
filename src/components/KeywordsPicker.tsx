@@ -16,10 +16,8 @@ const chosenIds = (value: ReadonlySet<KeywordId>) =>
   KEYWORD_GROUPS.flatMap((group) => group.keywords).filter((id) => value.has(id));
 
 /**
- * The game's keywords on the owner's edit form: one row that shows which it
- * has as pills, opening a sheet of every keyword as an icon tile to switch on or off, in
- * the groups of KEYWORD_GROUPS, three to a row, drawn as the filter's own tiles
- * are. A tile is a toggle button (aria-pressed), not a checkbox.
+ * The edit form's keywords: pills row opening a sheet of filter-style toggle tiles
+ * (aria-pressed) by KEYWORD_GROUPS.
  */
 export default function KeywordsPicker({ value, onToggle }: Props) {
   const [open, setOpen] = useState(false);

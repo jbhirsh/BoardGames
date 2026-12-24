@@ -13,8 +13,7 @@ import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { AuthContext } from '../context/authContextValue';
 import { gqlError, operations, stubGraphql, type Handlers } from './helpers/graphqlFetch';
 
-// The poll page (#291): the games a poll holds, who ticked what, the first
-// tick's name, and what it says when something goes wrong.
+// The poll page (#291): games, ticks, the first tick's name and errors.
 
 const ID = '0123456789abcdef';
 const [first, second, third, fourth] = SHELF;
@@ -413,7 +412,7 @@ describe('the poll page', () => {
     const card = screen.getByText('Added by Dana').closest('.game-card');
     expect(card).toHaveClass('row-span-4', 'mt-4');
     expect(card).toContainElement(screen.getByRole('heading', { level: 2, name: 'Wingspan' }));
-    // Nothing on it but the vote tick: no keyword pills, pager, pencil or "More" button, and a tap on it opens nothing.
+    // Only the vote tick: no pills, pager, pencil or "More"; tapping opens nothing.
     const buttons = within(card as HTMLElement).getAllByRole('button');
     expect(buttons).toHaveLength(1);
     expect(buttons[0]).toHaveAccessibleName(/^Vote for Wingspan/);

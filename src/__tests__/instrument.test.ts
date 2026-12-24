@@ -48,9 +48,8 @@ const warning: ErrorEvent = {
 const failed: ErrorEvent = { type: undefined, level: 'error', message: 'rules chat request failed: HTTP 502' };
 
 /**
- * Lets a dynamic import and the promises after it settle: Vitest waits on
- * every import still loading, however long it takes, so "nothing loaded"
- * holds rather than "nothing loaded yet".
+ * Settles imports and promises: Vitest waits on loading imports, so
+ * "nothing loaded" holds.
  */
 const settle = () => vi.dynamicImportSettled();
 

@@ -1,7 +1,5 @@
-// The one edit sheet's view of a game (#456): the wishlist's items and the
-// collection's games carry the same facts under different names, so the
-// sheet reads them as an EditTarget and the server tells them apart by
-// status. Pure: nothing here touches the network or the clock.
+// The edit sheet's view of a game (#456). Wishlist and collection facts differ in names, so
+// EditTarget unifies them. The server uses status. Pure.
 
 import type { Award, Game, KeywordId, WishlistItem } from '../data/types';
 import { timeLabel } from './timeLabel';
@@ -19,7 +17,7 @@ export const PLACES: readonly { place: Place; label: string }[] = [
 export interface EditTarget {
   id: string;
   name: string;
-  /** The sub-game the card showed when the pencil was tapped (a slug), whose cards the Setup and score row opens; none for the game itself. */
+  /** The sub-game shown when the pencil was tapped, whose cards Setup and score opens. */
   part?: { slug: string; name: string };
   place: Place;
   /** Players, fewest and most. */
@@ -51,7 +49,7 @@ export interface EditTarget {
   awards: Award[];
 }
 
-/** The short end of a playing time label ("30–45 min" is 30, "1–2 hrs" is 60), or the long end when it names one number. */
+/** A time label's short end ("30–45 min" is 30, "1–2 hrs" 60), or the lone number. */
 export function minutesFrom(dur: string, mins: number): number {
   const m = /^(\d+(?:\.\d+)?)\s*[–-]\s*\d+(?:\.\d+)?\s*(min|hrs?)/.exec(dur);
   return m ? Math.round(Number(m[1]) * (m[2] === 'min' ? 1 : 60)) : mins;

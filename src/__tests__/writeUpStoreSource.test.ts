@@ -8,8 +8,7 @@ import { sourceOf } from '../../api/_db/writeUpStore';
 import { testApi, type TestApi } from './helpers/api';
 import { importCollection } from './helpers/importCollection';
 
-// What a draft of a game or of one of its parts is written from (sourceOf), read straight off the
-// database: which rulebooks, in which order, for a tab, an expansion and a part with no text.
+// A draft's sources (sourceOf): rulebooks and order for tabs, expansions and textless parts.
 
 const COLLECTION = seed.collection as CollectionGame[];
 const GAME = { id: 'catan', name: 'Catan', players: '3–4', dur: '60', description: 'Trade and build.' };

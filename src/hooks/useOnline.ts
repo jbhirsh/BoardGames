@@ -10,10 +10,8 @@ function subscribe(changed: () => void) {
 }
 
 /**
- * Whether the browser says it is online, kept current by its online and
- * offline events. Its word is good for "offline" only: on a Wi-Fi with no
- * way out (a captive portal, a dead router) it still says online, so a
- * request that fails for want of a network needs handling as well.
+ * The browser's online flag, event-updated. Only trust "offline": captive portals and dead routers
+ * read online, so failed requests need handling too.
  */
 export function useOnline(): boolean {
   return useSyncExternalStore(

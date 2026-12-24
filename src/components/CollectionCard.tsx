@@ -46,13 +46,13 @@ interface Props {
   awards?: Award[];
   /** The picture's pages; none for a card with one (a friend's added game). */
   pager?: PagerControls;
-  /** Where the owner's pencil leads; none for a game that isn't the shelf's own (a friend's added one), which has no pencil. */
+  /** The owner's pencil target; none for friends' added games. */
   editTarget?: () => EditTarget;
   /** The short description, whose last word shares a line with the card's tap button. */
   short: string;
-  /** The row under the description at the right (Play, the vote heart, the calendar); none for a card with no actions. */
+  /** The row under the description (Play, heart, calendar); none without actions. */
   actions?: ReactNode;
-  /** The card's pop-up, drawn while it is open; none for a game with nothing more to say (a friend's added one), whose card then opens nothing. */
+  /** The pop-up while open; games with nothing more (friends' adds) open nothing. */
   popup?: (close: () => void) => ReactNode;
   /** Extra attributes of the root (a test id). */
   rootProps?: Record<string, string>;
@@ -62,13 +62,9 @@ interface Props {
 const NAME_SIZES = ['text-[16px]!', 'text-[14px]!', 'text-[12px]!'];
 
 /**
- * The one card of the collection and the wishlist (GameCard and WishlistCard
- * only say what differs: their data, the row under the description, their
- * pop-up). Its picture is on the left at every width, with the trophy on its
- * top-left corner. The card spans
- * four subgrid rows of the grid (sharedClasses.ts' cardClass), so heads and
- * footers line up across a row. A tap on the card anywhere but a control
- * opens its pop-up (onBackgroundTap); the description's button is the keyboard's way in.
+ * The one card for collection and wishlist: art left, trophy, four subgrid rows aligning
+ * heads and footers. Background taps open the pop-up (onBackgroundTap); the description
+ * button serves keyboards.
  */
 export default function CollectionCard({
   anchor,
@@ -91,7 +87,7 @@ export default function CollectionCard({
 }: Props) {
   const [moreOpen, setMoreOpen] = useState(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
-  // Every name starts at 16px and may take two lines; one that would need a third takes the next size down until it fits in two.
+  // Names start at 16px, shrinking until they fit two lines.
   useLayoutEffect(() => {
     const el = titleRef.current;
     if (!el) return;
@@ -114,7 +110,7 @@ export default function CollectionCard({
       frame = requestAnimationFrame(fit);
     });
     ro.observe(el);
-    // A name measured in the fallback font is measured again once the real one is in: its box may not change size (the card's rows are a subgrid), so the observer never sees it.
+    // Names measured in fallback fonts are re-measured, as subgrid sizes may not change for the observer.
     document.fonts.addEventListener('loadingdone', fit);
     return () => {
       cancelAnimationFrame(frame);
@@ -173,7 +169,7 @@ export default function CollectionCard({
           ) : (
             <span className={`${cornerArtClass} block`} aria-hidden="true" />
           )}
-          {/* The picture is the pager: its right and left halves, its dots and a swipe move between the game and what is inside it. */}
+          {/* The picture pages: halves, dots and swipe move between the game and its contents. */}
           {pager && <ArtPager pager={pager} />}
           <span
             className={cardAwardCornerClass}
@@ -187,7 +183,7 @@ export default function CollectionCard({
       <div className={cardBodyClass}>
         <p className={cardDescClass}>
           {shortLead} {shortTail}
-          {/* The one control a keyboard and a screen reader meet; a tap anywhere else on the card opens it too (onBackgroundTap). */}
+          {/* The keyboard and screen reader control; background taps open too. */}
           {popup && (
             <button
               type="button"

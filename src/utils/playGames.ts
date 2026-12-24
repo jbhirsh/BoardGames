@@ -1,15 +1,13 @@
 /**
- * The games a play can be logged for (#627), as the log's sheet and page
- * name them: each game on the shelf, and in a box of games (the Card Deck)
- * each game inside it instead of the box, as a play records the game that
- * was played (`part`, its slug). Pure, over the collection.
+ * Games a play can log (#627): shelf games, with a box (Card Deck) replaced by its inner games
+ * (`part`). Pure.
  */
 
 import type { Game } from '../data/types';
 import { pageArt } from '../data/deckIcons';
 import { isDeck } from './filterGames';
 
-/** A game to log a play of: its id, the part played ('' for the game itself), and how the log shows it. */
+/** A loggable game: id, part ('' is the game) and display. */
 export interface PlayGame {
   gameId: string;
   part: string;
@@ -28,11 +26,7 @@ export function playGames(collection: readonly Game[]): PlayGame[] {
     .sort((a, b) => a.name.localeCompare(b.name, 'en'));
 }
 
-/**
- * How the log shows a play of `gameId`'s `part`: the part's own name and art
- * where the game has it, else the game's; the id alone for a game the
- * collection doesn't hold (yet, or any more).
- */
+/** A play's display: the part's name and art, else the game's; bare id if not in the collection. */
 export function playGameOf(collection: readonly Game[], gameId: string, part: string): PlayGame {
   const game = collection.find((g) => g.slug === gameId);
   if (!game) return { gameId, part, name: gameId };

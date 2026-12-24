@@ -11,9 +11,8 @@ const ENDED: Partial<Record<SaveState, string>> = {
 };
 
 /**
- * Words that a phone (600px and narrower, where the row's three items keep
- * one line) shows `short`, with `full` read out in their place (the row's
- * fewerWordsClass).
+ * Phones (600px and narrower) show `short` to keep one line, reading out `full` instead
+ * (fewerWordsClass).
  */
 function Said({ full, short }: { full: string; short: string }) {
   return (
@@ -49,16 +48,9 @@ const STATUS: Partial<Record<SaveState, ReactNode>> = {
 };
 
 /**
- * The rulebook's Save for offline item, the first in the reader's toolbar,
- * before Download PDF (whose size, `sized`, is what saving costs, so the
- * button is described by it) and Open PDF, styled as they are. A button to
- * save it, or to try again after a failure; otherwise a
- * status: Saving…, Saved on this device, or that there is no room (on a
- * phone, in fewer words: Save offline, Saved, No space, Try again). `hidden`
- * holds its place unseen (useOfflineSave). Focus on the button moves to the
- * status that replaces it (and back, to Try again), and the live region
- * says how a save ended, only as it ends: not for a tab whose rulebook was
- * saved already.
+ * Save for offline, first in the reader's toolbar, described by cost (`sized`). A button or status,
+ * shortened on phones. `hidden` holds its place. Focus follows the swap. Only fresh results are
+ * announced.
  */
 export default function SaveOffline({
   pdf,
@@ -73,8 +65,7 @@ export default function SaveOffline({
   sized: boolean;
   onSave: () => void;
 }) {
-  // Saving… shown, not only predicted unseen: a saved rulebook's item can
-  // hold its place as Saving… until the saved check says Saved.
+  // Saving… shown, not just sizing: a saved item may show it until the check says Saved.
   const [last, setLast] = useState({ pdf, state, hidden });
   const [ended, setEnded] = useState<string | null>(null);
   if (last.pdf !== pdf || last.state !== state || last.hidden !== hidden) {
@@ -85,8 +76,7 @@ export default function SaveOffline({
   }
 
   const item = useRef<HTMLElement | null>(null);
-  // Whether the item has focus, which it loses when a button gives way to
-  // a status, or a status to a button: kept on what took its place.
+  // Focus is lost when button and status swap; keep it on the replacement.
   const focused = useRef(false);
   const button = state === 'unsaved' || state === 'failed';
   useEffect(() => {
@@ -116,9 +106,8 @@ export default function SaveOffline({
           onClick={onSave}
         >
           <SaveOfflineIcon />
-          {/* On a phone, Save offline, named so (a name read out must hold
-              the words on screen, and "for" would split them), and Try
-              again, with what came before read out still. */}
+          {/* Phones: "Save offline", named as shown (spoken names must hold visible words), and
+              Try again, prior state read unseen. */}
           {state === 'unsaved' ? (
             <span>
               Save <span className="rules-wide">for</span> offline

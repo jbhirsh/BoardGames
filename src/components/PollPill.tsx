@@ -6,10 +6,8 @@ import StartPollSheet from './StartPollSheet';
 import { tapTargetClass } from './sharedClasses';
 
 /**
- * The owner's Poll pill on the collection's heading line, quiet and outlined
- * so Pick for us stays the one filled button: it opens "Start a poll" with
- * the games the filters show. Nothing for anyone else, or before the
- * collection has loaded, or when the filters leave no game.
+ * The owner's quiet Poll pill, starting a poll with filtered games. Hidden
+ * otherwise, or with none.
  */
 export default function PollPill() {
   const { admin } = useAuth();

@@ -6,7 +6,7 @@ export interface FakeStore extends BlobStore {
   writes: Array<{ path: string; replace: boolean; contentType: string; maxAge: number }>;
 }
 
-/** A fake store holding `files` (path to bytes, each a string or bytes), written at time 1, 2, … in the order given. */
+/** A fake store of `files`, timestamped 1, 2, … in order. */
 export function fakeStore(files: Record<string, string | Uint8Array> = {}): FakeStore {
   const held = new Map<string, { bytes: Uint8Array; uploadedAt: number }>();
   let clock = 0;

@@ -5,8 +5,8 @@ import { FIRST_PLAYER_RULES, firstPlayerRule } from '../data/firstPlayerRules';
 import { TIMER_PRESETS, timerPreset } from '../data/timers';
 import { MAX_LENGTH, MIN_LENGTH, clampLength } from '../utils/tableTimer';
 
-// What the rulebooks say (data/timers.ts, data/firstPlayerRules.ts): each
-// entry is for a game on the shelf, in range, with its source cited.
+// Rulebook data (timers.ts, firstPlayerRules.ts): shelf games, in range,
+// sourced.
 
 const slugs = new Set(COLLECTION.map((g) => g.slug));
 

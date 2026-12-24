@@ -430,7 +430,7 @@ describe('LineEditor', () => {
       layOut();
       const h = handle(1);
       h.setPointerCapture = vi.fn();
-      // One batch: React has not rendered the press or the move when the next event arrives, as in a slow browser.
+      // One batch: React renders neither press nor move before the next event.
       act(() => {
         fireEvent.pointerDown(h, { pointerId: 7, clientY: 0 });
         fireEvent.pointerMove(h, { pointerId: 7, clientY: 130 });

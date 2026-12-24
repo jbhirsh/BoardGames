@@ -5,26 +5,20 @@ import { findGame } from '../utils/subPages';
 import { tapTargetClass } from './sharedClasses';
 
 /**
- * "← The Game Room" on every sub-page (always the parent's name). Reached from the list (a link
- * there carries FROM_LIST), a plain click goes back in history, so the
- * filters (in the URL) and the scroll position (ScrollRestoration) come
- * back with it; the installed app has no browser Back to do that. Reached
- * any other way (a deep link, a fresh launch, the score page from a rules
- * page) it goes to the home page. It stays a real link to "/" either way,
- * so a middle or modified click opens a fresh home page and copying the
- * link works. A tool page a game's rules page opened (who starts, the timer,
- * the score pad) goes back to that page and just says Back. A game inside the
- * Card Deck goes back to the deck instead (`to`, `label`): back in history when
- * the overview opened it, else a plain link to the deck whose own Back goes home.
+ * "← The Game Room" on every sub-page, named for the parent. From the list (FROM_LIST) it goes
+ * back in history, restoring filters and scroll, as installed apps lack Back. Else home. Always
+ * a real link, so new tabs and copying work.
  */
 
-/** A game's tool opened any other way (a card, a link, a reload) still goes back to the game's own page. */
+/** A tool opened any other way still goes back to its game's page. */
 function toolGamePage(pathname: string): string | undefined {
   const slug = /^\/(?:score|first|timer)\/([^/]+)/.exec(pathname)?.[1];
   return slug === undefined ? undefined : `/rules/${slug}`;
 }
 
 export default function BackLink({ to = '/', label = 'The Game Room' }: { to?: string; label?: string }) {
+  // A tool page opened from rules goes back there, saying just Back. A Card Deck game (`to`, `label`) goes
+  // back to the deck: history, else a link whose Back goes home.
   const location: Location<unknown> = useLocation();
   const fromList = cameFromList(location.state);
   // A game's tool (who starts, the timer, the score pad) opened from its rules page goes back to that page.
@@ -42,7 +36,7 @@ export default function BackLink({ to = '/', label = 'The Game Room' }: { to?: s
       onClick={(e) => {
         if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         if (to !== '/') {
-          // A deck game opened from the deck's overview goes back in history, so the overview's own Back still lands on the list rather than on this game.
+          // A deck game from the overview goes back in history, so the overview's Back reaches the list.
           if (cameFromDeck(location.state) && location.key !== 'default') {
             e.preventDefault();
             navigate(-1);
@@ -50,7 +44,7 @@ export default function BackLink({ to = '/', label = 'The Game Room' }: { to?: s
           return;
         }
         if (backTo !== undefined) {
-          // Opened by a click on the rules page, the entry before is that page; a reload or a deep link has no such entry.
+          // Only a click from the rules page leaves it as the previous entry.
           e.preventDefault();
           if (location.key === 'default') navigate(backTo);
           else navigate(-1);

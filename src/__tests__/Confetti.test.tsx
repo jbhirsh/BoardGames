@@ -2,8 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
 import Confetti from '../components/firstPlayer/Confetti';
 
-// The burst of confetti on a pick (components/firstPlayer/Confetti.tsx):
-// its ring, its 56 pieces, and the numbers each piece's motion comes from.
+// The pick's confetti: ring, 56 pieces and each piece's motion numbers.
 
 const burst = (c: HTMLElement) => c.firstElementChild as HTMLElement;
 const pieces = (c: HTMLElement) => Array.from(burst(c).children).slice(1) as HTMLElement[];

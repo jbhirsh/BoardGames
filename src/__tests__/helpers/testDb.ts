@@ -12,10 +12,9 @@ export interface TestDb extends Opened {
 }
 
 /**
- * A fresh database with every committed migration (drizzle/) applied, as a
- * deploy would leave it: a SQLite file in its own temporary folder, since an
- * in-memory libSQL database isn't guaranteed to survive a transaction.
- * Tests using it run in Node (`@vitest-environment node`), not jsdom.
+ * A fresh, fully migrated SQLite file in a temp folder: in-memory libSQL may
+ * not survive transactions. Such tests run in Node
+ * (`@vitest-environment node`).
  */
 export async function testDb(): Promise<TestDb> {
   const dir = mkdtempSync(join(tmpdir(), 'db-'));

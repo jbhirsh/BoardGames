@@ -2,7 +2,7 @@ import { CheckIcon } from './Icons';
 import { tapTargetClass } from './sharedClasses';
 import { pageLabel } from '../utils/pageLabel';
 
-/** A line's rulebook page and the rulebook's own words, as the review sheet draws them in its preview and its editor. */
+/** A line's rulebook page and words, as the review sheet's preview and editor show. */
 
 const chipClass =
   'inline-flex h-6 w-22 flex-none items-center justify-center gap-1 rounded-control bg-blue-bg text-[12px] font-semibold text-blue [&_svg]:size-3 [&_svg]:fill-none [&_svg]:stroke-current [&_svg]:stroke-2 [&_svg]:text-ok-fg';
@@ -14,16 +14,15 @@ export const noteClass = 'block text-[12px] leading-4 text-text2';
 const words = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
 /**
- * The rulebook's words under a line: when the line is that very sentence, it
- * says "Direct quote" instead of printing it twice; when the line is
- * paraphrased, the full sentence it comes from.
+ * The rulebook's words under a line: "Direct quote" when identical, else the
+ * full source sentence.
  */
 export function Quote({ quote, line }: { quote: string; line: string }) {
   if (words(quote) === words(line)) return <span className={noteClass}>Direct quote</span>;
   return <q className={quoteClass}>{quote}</q>;
 }
 
-/** A line's page, the way the setup card and Scoring Rules draw it: the rulebook's own words were checked on that page. */
+/** A line's page, as setup card and Scoring Rules draw it; words were checked there. */
 export function Chip({ page, endPage }: { page: number; endPage?: number }) {
   return (
     <span className={chipClass}>
@@ -53,11 +52,7 @@ function EvidenceRow({ source, line }: { source: Evidence; line: string }) {
   );
 }
 
-/**
- * The sources after a line's first, each a quote with its own page chip beside it (the first sits in the line's own
- * row, as a line with one source always has). The second shows; the rest fold under "N more quotes". Goes inside a
- * row that wraps (`flex-wrap`), so each takes a row of its own.
- */
+/** A line's further sources, each with a page chip: the second shows, the rest fold. Needs a `flex-wrap` parent. */
 export function MoreEvidence({ sources, line }: { sources: readonly Evidence[]; line: string }) {
   const [, second, ...rest] = sources;
   if (!second) return null;

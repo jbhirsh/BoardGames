@@ -5,8 +5,8 @@ import SheetPad from '../components/SheetPad';
 import type { CalculatorJson } from '../data/gameCards';
 import { removeLast } from './helpers/removeLast';
 
-// components/SheetPad.tsx: the held categories (Longest Road, Largest Army) and what the pad keeps of them
-// beside the game, in `<key>:held`: who holds each, read back, kept for the players still at the table.
+// SheetPad's held categories (Longest Road, Largest Army): holders kept in `<key>:held` for seated
+// players.
 
 vi.mock('../components/ConfirmSheet', () => ({
   useConfirm: () => ({

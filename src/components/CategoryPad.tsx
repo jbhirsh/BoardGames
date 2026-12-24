@@ -46,19 +46,11 @@ function loadGame(storage: SafeStorage, slug: string, rules: CategoryGameRules, 
 }
 
 /**
- * The Score Calculator of a game whose stored card is `categories`, as
- * Analyze Me's is (utils/categoryGame.ts applies it). Top to bottom:
- *   - The setup, until Start: three names to type over, a small − on the last
- *     once there are more than the fewest, and a dashed + to add one.
- *   - Once started, a row a player: their name (the crown before the name of
- *     whoever has won) and a chip a category. A tap on a chip marks that card won, and a
- *     tap again takes it off, so there is no Undo. The game is over when
- *     anyone holds all four.
- *   - The result, a banner like every pad's, with confetti and the fanfare
- *     the moment it is won, then no Scoring Rules.
- *   - Scoring Rules, a closed card with the rulebook pages.
- * New game goes back to the setup with the players kept. The game in
- * progress is kept in localStorage.
+ * The `categories` calculator (Analyze Me's; utils/categoryGame.ts).
+ *   - Setup: names, add and remove.
+ *   - Rows: name (crown for winner) and category chips; taps toggle, so no Undo.
+ *   - All four wins, with confetti and fanfare.
+ * New game keeps players. Saved in localStorage.
  */
 export default function CategoryPad({
   game,

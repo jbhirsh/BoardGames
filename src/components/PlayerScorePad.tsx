@@ -128,18 +128,8 @@ interface Props<P extends PadPlayer> {
 }
 
 /**
- * A score pad scored a player at a time, its phone passed round the table:
- * 7 Wonders, Ticket to Ride, Dominion. It asks for the names first
- * (PlayersSetup: names, then Start, which locks them in until New game, with the game's Scoring Rules
- * card closed under it, and again under the player's form and the Results); then each
- * player is a score card (ScoreCards, as on the team pads) that opens
- * their form, the pad's boxes (`form`) and their total, then Next, which
- * hands on to the next player and after the last shows Results, the pad's
- * own sheet (ScoreSheet, mostly). Clear empties the player on screen. New game
- * keeps the names and asks before clearing any score. The game in progress
- * is kept in localStorage (safeStorage, so private mode just doesn't
- * remember; a preview's StorageContext keeps it in memory), and a saved game only loads if it's one this pad could have
- * written.
+ * Player-at-a-time pad (7 Wonders, Ticket to Ride, Dominion): names, then score cards, forms, Next, Results. Clear
+ * empties a player; New game asks. Saved in localStorage (memory in previews), loading only valid games.
  */
 export default function PlayerScorePad<P extends PadPlayer>({
   storageKey,
@@ -167,8 +157,7 @@ export default function PlayerScorePad<P extends PadPlayer>({
   useEffect(() => onPlayers?.(players.map((p) => p.id)), [players, onPlayers]);
   const [started, setStarted] = useState(initial.started);
   const [showSummary, setShowSummary] = useState(false);
-  // Set when Next hands the phone on, so the next player's form starts at
-  // its top rather than wherever the last player left off.
+  // Set by Next, so the next form starts at its top.
   const handedOn = useRef(false);
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -353,9 +342,8 @@ interface SheetProps {
 }
 
 /**
- * The Results sheet, like a printed score pad: a row per category and a
- * column per player, then Total and Place. The category column stays put
- * while the players scroll sideways on a phone.
+ * Results like a paper pad: categories by players, then Total and Place;
+ * category column stays.
  */
 export function ScoreSheet({ players, rows, totals, scores, places, won, unit }: SheetProps) {
   const win = (i: number) => (won[i] ? winClass : '');

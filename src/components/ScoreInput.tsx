@@ -29,14 +29,8 @@ interface Props {
 }
 
 /**
- * A score pad's number box, with its unit inside in muted text that screen
- * readers get as the box's description. A phone opens its number pad for
- * it; a box that takes a minus asks for the number-and-punctuation
- * keyboard instead (no inputMode), whose minus key the number pad lacks.
- * With a unit, the box is a wrapper holding the score's input, as wide as its
- * text, then a space and the unit: "7 coins" reads as one line of text centred
- * in the box. --chars sizes the input where the browser can't size it to its text
- * (scorePadClasses.ts' fieldClass).
+ * A score pad's number box, unit muted inside and read as description. Phones open the number pad.
+ * Minus boxes use the punctuation keyboard (no inputMode), since number pads lack minus.
  */
 export default function ScoreInput({
   id,
@@ -98,10 +92,8 @@ interface CountProps {
 }
 
 /**
- * A row of a pad that counts things (cards, routes): the name, what one is
- * worth and what they come to (a quiet line under the name on a phone),
- * then the box. The worth and points are out
- * of the box's name and in its description, as 7 Wonders' Treasury has.
+ * A counting row: name, worth and total (quiet line on phones), then box. Worth and points are
+ * description, not name, as in 7 Wonders' Treasury.
  */
 export function CountRow({ id, label, worth, unit, value, points, className = '', onChange }: CountProps) {
   return (
@@ -131,9 +123,8 @@ export function CountRow({ id, label, worth, unit, value, points, className = ''
 }
 
 /**
- * A box the pad works out (a rate's points): drawn as a score box but grey,
- * dashed and with a padlock, so it never reads as a field to type in.
- * Its text is the box's whole name to a screen reader.
+ * A worked-out box: grey, dashed, padlocked, never looking typeable. Its text is its whole
+ * accessible name.
  */
 export function LockedField({ id, text, label }: { id: string; text: string; label: string }) {
   return (

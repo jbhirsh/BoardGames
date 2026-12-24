@@ -6,11 +6,9 @@ import { initSentry } from '../../api/_lib/sentry';
 import { FIELD_SPAN_MS, phase, phaseSync, timeField, timeRequest } from '../../api/_lib/timing';
 import { sentryCapture, type SentSpan } from './helpers/sentry';
 
-// The spans api/_lib/timing.ts opens beside each Server-Timing entry
-// (#354), through the API's real Sentry setup with a fake transport: each
-// phase, each root field, any other field only for a call of at least
-// FIELD_SPAN_MS, and none outside a traced request. A field's span carries
-// its Type.field and path, nothing else of its own.
+// timing.ts spans (#354) via real Sentry with fake transport: phases, root
+// fields, slow others (FIELD_SPAN_MS). None outside traces. Field spans
+// carry only Type.field and path.
 
 const capture = sentryCapture();
 

@@ -15,9 +15,8 @@ const buttonClass =
   'h-11 w-full cursor-pointer rounded-xl border px-4 text-[16px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-wait disabled:opacity-60';
 
 /**
- * The warning the edit sheet's Delete opens: a small centred dialog over the
- * sheet that names the game and what goes with it, with Keep it first and
- * Delete in red. Escape, a tap on the dimmed sheet and Keep it all keep the game.
+ * Delete's warning dialog: names the game and losses; Escape, backdrop or Keep it
+ * keep it.
  */
 export default function ConfirmDeleteDialog({ name, busy, onDelete, onKeep }: Props) {
   const ref = useModalSheet(onKeep);

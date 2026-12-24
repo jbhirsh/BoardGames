@@ -3,8 +3,8 @@ import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/re
 import BggLinkSheet from '../components/BggLinkSheet';
 import { gqlError, operations, stubGraphql } from './helpers/graphqlFetch';
 
-// The sheet behind the title's link icon (#456): one field for a name, a link
-// or an id; Enter searches; a pick fills the form.
+// The title link icon's sheet (#456): name, link or id; Enter searches; a
+// pick fills.
 
 afterEach(() => vi.restoreAllMocks());
 

@@ -1,12 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 
 /**
- * A column that fills the screen from where it starts down to the page's
- * bottom (less `bottom` px), so a tool's panel takes the space between its
- * controls and the buttons at the bottom of the phone (the table timer, the
- * first-player picker). Measured as the page's body changes size, as the
- * header above it can (a loading header, a wrapped title), and never
- * shorter than 480px, so a short screen scrolls instead of squashing it.
+ * A column filling to the page bottom (less `bottom` px), for tool panels. Remeasured as the body
+ * resizes; at least 480px, so short screens scroll.
  */
 export function useFillHeight(bottom = 46) {
   const ref = useRef<HTMLDivElement>(null);

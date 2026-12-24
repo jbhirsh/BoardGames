@@ -9,10 +9,8 @@ const GAP = 8;
 const EDGE = 12;
 
 /**
- * The card that says what a keyword means: its icon, its name and one line,
- * floating above the tile it belongs to (below when there is no room). It is
- * on the body with fixed positioning, above the sheet (z-1000), as Popover is, so the sheet's scroll
- * area can't clip it, and it takes no pointer, so it never covers a tile.
+ * A keyword's meaning card, above or below the tile. Fixed on body (z-1000) like Popover, unclipped
+ * and pointer-less, never covering a tile.
  */
 export default function KeywordTip({ id, anchor, tipId }: { id: KeywordId; anchor: HTMLElement; tipId: string }) {
   const ref = useRef<HTMLDivElement>(null);

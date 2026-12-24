@@ -10,9 +10,8 @@ import { curated, seed as seedRows } from './helpers/rows';
 /** `expect.arrayContaining` answers `any`; this hands the matcher over as `unknown`. */
 const containing = (items: unknown[]): unknown => expect.arrayContaining(items);
 
-// A game's cards drafted from its rulebook (#517), through the whole API:
-// read, saved as a draft or approved, and discarded by the owner alone, as
-// JSON, one part at a time.
+// Drafted cards (#517) through the API: read, draft, approve, discard by
+// owner only, JSON, per part.
 
 const COLLECTION = seed.collection as CollectionGame[];
 const AT = { sources: [{ book: 1, page: 2, quote: 'You score 1 point for every 3 coins' }] };

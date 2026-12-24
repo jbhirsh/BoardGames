@@ -20,8 +20,7 @@ vi.mock('@sentry/node', async (importOriginal) => ({
   flush: vi.fn(async () => true),
 }));
 
-// Better Auth (api/_auth.ts) as a handler of the test's own: what reaches
-// it, and how the function answers when it throws.
+// A test handler for Better Auth: what reaches it and throwing behavior.
 const signIn = vi.hoisted(() => ({
   requests: [] as Request[],
   fail: undefined as Error | undefined,
@@ -254,8 +253,8 @@ describe('api/_api.ts', () => {
     expect(yoga.calls).toHaveLength(2);
   });
 
-  // Outcome-equivalent mutants (an undefined or a stray entry in the list) change nothing
-  // a caller can see, since allSettled takes anything: only the list itself shows them.
+  // Outcome-equivalent mutants (undefined or stray entries) only show in the list, since
+  // allSettled takes anything.
   it('hands exactly the work it was given to allSettled, and an empty list for a call with nothing', async () => {
     const settled = vi.spyOn(Promise, 'allSettled');
     try {

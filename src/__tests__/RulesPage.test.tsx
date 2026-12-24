@@ -106,9 +106,8 @@ function renderAt(path: string, over: boolean | { collection: typeof SHELF } = t
 }
 
 /**
- * A service worker in charge of the page, as the browser gives it: a
- * container that tells of a new one taking charge, and the one in charge,
- * which takes messages (`postMessage`).
+ * A service worker container: announces new controllers; the controller
+ * takes `postMessage`.
  */
 function controlledBy(postMessage: (message: never, transfer: Transferable[]) => void = () => {}) {
   const container = Object.assign(new EventTarget(), { controller: { postMessage } });
@@ -127,8 +126,7 @@ const sse = (text: string) => `event: next\ndata: ${JSON.stringify({ data: { ask
 
 describe('RulesPage', () => {
   it('shows a not-found message when the slug matches no game', () => {
-    // Guards the `if (!game)` branch and the SHELF.find lookup: an unknown slug
-    // must render the not-found view, and only an unknown slug.
+    // Guards `if (!game)` and SHELF.find: only unknown slugs show not-found.
     renderAt('/rules/does-not-exist');
     expect(screen.getByText('Game not found')).toBeInTheDocument();
   });
@@ -142,9 +140,8 @@ describe('RulesPage', () => {
   });
 
   it('renders the game for a known slug and no Word Checker button for non-word games', () => {
-    // Kills the inverse of the not-found branch (a real game must NOT be treated
-    // as missing) and the `game.slug === 'bananagrams'` guard on the Word Checker
-    // button (7 Wonders is not a word game, so the button must be absent).
+    // Kills the inverse not-found branch and the Word Checker's `bananagrams`
+    // guard (7 Wonders shows none).
     renderAt('/rules/7-wonders');
     expect(screen.getByRole('heading', { name: '7 Wonders' })).toBeInTheDocument();
     expect(screen.queryByText('Game not found')).not.toBeInTheDocument();
@@ -1009,8 +1006,8 @@ describe("RulesPage's reader", () => {
       renderAt('/rules/one-night-werewolf/vampire');
       expect(await screen.findByText(NOT_SAVED)).toBeInTheDocument();
 
-      // The reader still can't show it, but now for want of nothing the
-      // network could give: the note that says to download it, and the links.
+      // The reader still can't show it, though the network could: download
+      // note and links.
       goOnline(true);
       expect(await screen.findByText(/couldn’t be shown here/)).toBeInTheDocument();
       expect(screen.queryByText(NOT_SAVED)).not.toBeInTheDocument();
@@ -1171,15 +1168,13 @@ describe("RulesPage's reader", () => {
     const reader = await screen.findByRole('region', { name: 'Catan rules' });
     expect(reader).toHaveAttribute('data-jump', `5:${router.state.location.key}`);
     expect(reader).toHaveAttribute('data-place', 'Base game');
-    // With the words of the answer the citation closes, to mark on the page;
-    // in the router state, not the URL.
+    // The closing citation's words go to the page in router state, not URL.
     expect(reader).toHaveAttribute('data-quote', 'A 7 moves the robber');
     expect(entryState(router)).toEqual({ fromList: true, quote: 'A 7 moves the robber' });
     expect(screen.getByText(/A 7 moves the robber/)).toBeInTheDocument();
     expect(screen.getByText('Reading Base game…')).toBeInTheDocument();
-    // The answer still reads as it was asked, on Cities & Knights: its own
-    // page stays a link, and a bare page, which could have been either
-    // rulebook there, stays text rather than turning into Catan's.
+    // The answer reads as asked: Cities & Knights' page stays a link; a
+    // bare page stays text, not Catan's.
     expect(screen.getByRole('link', { name: 'Cities & Knights p. 4' })).toHaveAttribute(
       'href',
       '/rules/catan.cities-and-knights.pdf#page=4',
@@ -1457,10 +1452,8 @@ describe("RulesPage's reader", () => {
   describe('Save for offline', () => {
     const SEVEN = '/rules/7-wonders.pdf';
     /**
-     * A service worker in charge of the page, answering a page's question
-     * about a rulebook with `asked(path)` and a request to save one with
-     * `saving(path)`, each a list of answers sent at once, or a function
-     * that gets the port to answer on later.
+     * A controlling service worker answers rulebook questions
+     * (`asked(path)`, `saving(path)`): answer lists, or a port function.
      */
     function worker({
       asked = () => ['unsaved'],
@@ -1526,7 +1519,7 @@ describe("RulesPage's reader", () => {
     it('points the button at the download size only where the build knows one', async () => {
       vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}));
       savedHere();
-      // Its size unknown, a small one is asked to save at once, and the worker says it still waits for a tap.
+      // Unknown size, small: save is asked at once; the worker awaits a tap.
       worker({ saving: () => ['unsaved'] });
       const seven = SHELF.find((g) => g.slug === '7-wonders')!;
       renderAt('/rules/7-wonders', {
@@ -2812,7 +2805,7 @@ describe('which rulebook a stored card’s own book is, and what it is called', 
   // Renamed, so no setup card in code answers for it or its tabs.
   const werewolf = { ...SHELF.find((g) => g.slug === 'one-night-werewolf')!, slug: 'night' };
   const [daybreak, vampire] = werewolf.subgames!;
-  // An extension is played on top of the game; an expansion has no setup card on its tab but one in code.
+  // Extensions play atop the game; an expansion's tab shows a setup card only if code has one.
   const extended = { ...werewolf, subgames: [daybreak!, { ...vampire!, kind: 'extension' as const }] };
   const open = (
     path: string,

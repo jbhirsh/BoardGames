@@ -14,10 +14,8 @@ export interface RememberedNames {
 }
 
 /**
- * The names this phone remembers (#626), from localStorage whatever the pad
- * saves its game in: a preview of a pad (StorageContext holding memory
- * storage) still offers them, but remembers and forgets nothing, like the rest
- * of a preview. Another tab's change shows here through the storage event.
+ * This phone's remembered names (#626), from localStorage even in pad previews, which show but
+ * never remember or forget. Storage events sync tabs.
  */
 export function useRememberedNames(): RememberedNames {
   const writable = useStorage() === safeStorage;

@@ -1,6 +1,5 @@
-// Reading a rules assistant's answer: the rulebooks it names (to link
-// their tabs) and the pages it cites (to link those pages). The rulebook
-// list itself, and which of them the assistant reads, are in rulebooks.ts.
+// Reads an assistant answer's named rulebooks (tab links) and cited pages (page links). The
+// rulebook list is in rulebooks.ts.
 
 import type { Game } from '../data/types';
 import { chatParts, rulebooks, type Rulebook } from './rulebooks';
@@ -15,11 +14,8 @@ function bareWords(text: string): string {
 }
 
 /**
- * The tabs an assistant answer points to by name, in tab order: the
- * rulebooks it was told about but not sent (the game's own and those
- * chatParts sends are on its desk already). A tab counts as named by its
- * label or by the name the server gives it, built from its part
- * ("Monster Box Of Monsters" for the tab labelled "Monster Box 1").
+ * Tabs an answer names, in order, among rulebooks it wasn't sent. Named by label or the server's
+ * part name ("Monster Box Of Monsters" for "Monster Box 1").
  */
 export function mentionedRulebooks(answer: string, game: Game, shown: Rulebook): Rulebook[] {
   const text = bareWords(answer);
@@ -33,18 +29,12 @@ export function mentionedRulebooks(answer: string, game: Game, shown: Rulebook):
   );
 }
 
-// The assistant's page citations (api/_lib/rulesAssistant.ts asks for
-// them), each page being the [Page N] marker in the rules text, which is the
-// PDF's own page. The parentheses hold one or more citations, each an
-// optional rulebook name, "p." or "pp." and one or more pages or runs of
-// pages: "(p. 5)", "(see p. 3)", "(Cities And Knights p. 5)", "(p. 2, 4)",
-// "(p. 2 and 4)", "(pp. 6–9)", "(Catan p. 5, Catan p. 11)", "(Catan p. 5;
-// Cities And Knights p. 2)". Anything else in the parentheses leaves them
-// as they are.
+// Page citations (asked by api/_lib/rulesAssistant.ts); pages are PDF [Page N] markers. Parentheses
+// hold optional names, "p."/"pp." and pages or runs, e.g. "(see p. 3)", "(p. 2 and 4)", "(Catan p.
+// 5; Cities And Knights p. 2)". Other content leaves them unchanged.
 const GROUP = /\(([^()\n]{1,200})\)/g;
-// A page or a run of them ("6–9", "6-9", "6 to 9"), which must end at a
-// separator or the closing parenthesis: in "(Catan p. 5, 5–6 Player
-// Extension p. 2)" the 5–6 is the next rulebook's name, not a run.
+// A page or run ("6–9", "6 to 9") must end at a separator or ")". In "(Catan p. 5, 5–6 Player
+// Extension p. 2)", 5–6 is a name.
 const PAGES = String.raw`\d{1,4}(?:\s*(?:[-–—]|to)\s*\d{1,4})?(?=\s*(?:$|[,;&]|\band\b))`;
 // Between pages: "2, 4", "2 and 4", "2, and 4", "2 & 4".
 const AND = String.raw`\s*(?:,\s*(?:and\b)?|&|\band\b)\s*`;
@@ -55,17 +45,13 @@ const CITE = new RegExp(
   'y',
 );
 const PAGE_OR_RUN = /(\d{1,4})(?:\s*(?:[-–—]|to)\s*(\d{1,4}))?/g;
-// A run longer than this links its first and last pages only: "pp. 6–40" as
-// 35 links would bury the answer, and its ends say where the rule is.
+// Longer runs link only ends, since "pp. 6–40" as 35 links buries the answer.
 const LONGEST_RUN = 5;
 
 /** A page to link, or the two ends of a long run. */
 type Cited = { page: number } | { from: number; to: number };
 
-/**
- * The citations inside one pair of parentheses, each with the separator
- * written before it, or null if the parentheses hold anything else.
- */
+/** One parenthesis's citations with preceding separators, or null if it holds anything else. */
 function citesIn(inner: string): { sep: string; raw: string; name: string; pages: string }[] | null {
   const cites = [];
   let at = 0;
@@ -80,9 +66,8 @@ function citesIn(inner: string): { sep: string; raw: string; name: string; pages
 }
 
 /**
- * A citation's pages, each run of up to LONGEST_RUN pages spread into its
- * pages. Null when a page is 0 or a run goes backwards: the citation is
- * garbled, so it stays as it was written.
+ * A citation's pages, runs up to LONGEST_RUN expanded. Null for page 0 or backwards runs, left as
+ * written.
  */
 function citedPages(list: string): Cited[] | null {
   const out: Cited[] = [];
@@ -96,10 +81,7 @@ function citedPages(list: string): Cited[] | null {
   return out;
 }
 
-/**
- * A citation's rulebook name as said, without "see", "also" or "see also"
- * before it or "rulebook" after: "(p. 3, see also p. 5)" is one rulebook.
- */
+/** A citation's rulebook name without "see", "also" or "see also" before, or "rulebook" after. */
 function citedName(text: string): string {
   return bareWords(text)
     .replace(/^ (see )?(also )?/, ' ')
@@ -110,39 +92,21 @@ function citedName(text: string): string {
 const linkText = (text: string) => text.replace(/[\\[\]*_`]/g, '\\$&');
 
 /**
- * An answer's page citations as links, one per page, to that page of the
- * rulebook they cite. The assistant names the rulebook whenever it was sent
- * more than one (a deck's games are all on their page 1, so "p. 1" alone
- * says nothing); a bare "(p. 5)" is the game's own rulebook only when it was
- * the one sent, and a bare page after a named one is in that same rulebook.
- * A name is a sent rulebook's tab label, game name or the server's name for
- * it (its part, or the game's slug for the game's own), and may carry the
- * game's name before it: "Ticket to Ride Europe" is Europe. A named
- * citation shows the tab label, which is what the tab strip calls it,
- * rather than the model's spelling.
- *
- * A link whose text doesn't say its rulebook ("p. 11") carries a title
- * that does, which the chat makes its accessible name: the text first, so
- * the name holds what is on screen (WCAG 2.5.3), then the tab label, or
- * for a game with one rulebook its name: "p. 11, Base game", "p. 4, Azul
- * rulebook". "Base game p. 5" says it already and has no title.
- *
- * A citation that names a rulebook it wasn't sent, or a page 0, stays as
- * written, with the separators written beside it, as does anything else in
- * parentheses. A page past the end of its rulebook is linked all the same:
- * the page count isn't known here, and the reader says so when it is asked
- * for one.
+ * Links each cited page. A bare "(p. 5)" is the own book if sent alone, or the last named one.
+ * Unnamed links get an accessible title, text first (WCAG 2.5.3). Unsent books or page 0 stay as
+ * written.
  */
 export function linkCitations(answer: string, game: Game, shown: Rulebook): string {
   const books = rulebooks(game);
   const read = new Set(chatParts(game, shown));
   const sent = books.filter((b) => b.part === undefined || read.has(b.part));
+  // Names may carry the game's name first ("Ticket to Ride Europe" is Europe).
   const names = (b: Rulebook) => [b.label, b.name, b.part ?? game.slug].map(bareWords);
   return answer.replace(GROUP, (whole, inner: string) => {
     const cites = citesIn(inner);
     if (!cites) return whole;
-    // Each citation's rulebook and pages, a run of the same rulebook as one,
-    // or its words as written; each after the separator written before it.
+    // Each citation's rulebook and pages, same-rulebook runs merged, or its raw words; with
+    // preceding separators.
     type Linked = { book: Rulebook; named: boolean; pages: Cited[] };
     const parts: { sep: string; cite: Linked | string }[] = [];
     let last: Rulebook | undefined;
@@ -161,6 +125,7 @@ export function linkCitations(answer: string, game: Game, shown: Rulebook): stri
     if (parts.every((p) => typeof p.cite === 'string')) return whole;
     const linked = ({ book, named, pages }: Linked) => {
       const where = books.length > 1 ? book.label : `${book.name} rulebook`;
+      // A page past the end still links: the count isn't known here, and the reader says so.
       const link = (page: number, text: string, says: boolean) => {
         const title = says ? '' : ` "${`${text}, ${where}`.replace(/["\\]/g, '\\$&')}"`;
         return `[${linkText(text)}](${book.pdf}#page=${page}${title})`;
@@ -193,9 +158,8 @@ export function linkCitations(answer: string, game: Game, shown: Rulebook): stri
 }
 
 /**
- * The rulebook and page a citation link (from linkCitations) opens, among
- * the game's own rulebooks; null for any other link, and for a page no
- * citation gives (0, or past 9999).
+ * The rulebook and page a linkCitations link opens, among the game's own; null otherwise or for
+ * page 0 or >9999.
  */
 export function citedPage(href: string, game: Game): { book: Rulebook; page: number } | null {
   const m = /^(.+)#page=([1-9]\d{0,3})$/.exec(href);
@@ -204,10 +168,7 @@ export function citedPage(href: string, game: Game): { book: Rulebook; page: num
   return book ? { book, page: Number(m[2]) } : null;
 }
 
-/**
- * The rulebooks and pages an answer's citations open, each once, in the
- * order the answer cites them: the links linkCitations makes of them.
- */
+/** Rulebooks and pages an answer's citations open, deduplicated, in cite order. */
 export function citationsIn(answer: string, game: Game, shown: Rulebook): { book: Rulebook; page: number }[] {
   const found = new Map<string, { book: Rulebook; page: number }>();
   for (const [, href] of linkCitations(answer, game, shown).matchAll(/\]\(([^\s)]+)/g)) {

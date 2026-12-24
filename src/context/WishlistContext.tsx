@@ -5,11 +5,8 @@ import { FilteredWishlistContext, FilterResultsContext } from './filterContextVa
 import { useGames } from './useGames';
 
 /**
- * One definition of "the wishlist" for the whole page: the games query's
- * (GamesProvider). The wishlist section renders it, the keyword counts
- * tally it and the hero counts it. It also works out once what the filters
- * leave of it, for the section, the filter sheet's count, the empty state
- * and the hero's covers.
+ * The page's one "wishlist", from GamesProvider, used by the section, keyword counts and hero.
+ * Filtered once for section, filter sheet count, empty state and hero covers.
  */
 export function WishlistProvider({ children }: { children: ReactNode }) {
   const { wishlist: items, loaded, failed, reload } = useGames();

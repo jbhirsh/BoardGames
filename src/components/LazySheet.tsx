@@ -4,8 +4,8 @@ import Notice from './Notice';
 import SheetFrame from './SheetFrame';
 
 /**
- * A sheet whose code failed to load (offline, or gone after a deploy) says so, rather than taking the
- * page with it. Any other error goes on to the route's error page, which reports it.
+ * A sheet whose code won't load (offline, redeployed) says so; other errors reach the route's error
+ * page.
  */
 class LoadBoundary extends Component<{ children: ReactNode; onClose: () => void }, { error: unknown }> {
   state: { error: unknown } = { error: null };
@@ -24,10 +24,7 @@ class LoadBoundary extends Component<{ children: ReactNode; onClose: () => void 
   }
 }
 
-/**
- * The shell around a sheet whose code is fetched when it is first opened (React.lazy), so the pages every
- * visitor loads don't carry it. Nothing shows for the moment the code takes to arrive.
- */
+/** A shell for lazy sheets (React.lazy), keeping them off visitor pages. Nothing shows while loading. */
 export default function LazySheet({ children, onClose }: { children: ReactNode; onClose: () => void }) {
   return (
     <LoadBoundary onClose={onClose}>

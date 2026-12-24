@@ -2,9 +2,7 @@
 import { performance } from 'node:perf_hooks';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// The module keeps one instance's state (whether it has served a request,
-// when it finished loading), so each test loads a fresh copy, as a new
-// instance would.
+// The module keeps instance state, so each test loads it fresh.
 let timing: typeof import('../../api/_lib/timing');
 
 beforeEach(async () => {

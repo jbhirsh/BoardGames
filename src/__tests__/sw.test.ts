@@ -11,16 +11,12 @@ import {
   SHELL_PREFIX,
 } from '../sw/shell';
 
-// sw.ts as the browser runs it: loaded into a worker's global scope, with the
-// three constants vite.config.ts writes, its handlers driven by the events the
-// browser sends. swShell.test.ts covers what each cache keeps, and when; here
-// is how the events reach it, and how each request is answered. Its scope,
-// caches and network are fakes over Maps, as there. In Node, not jsdom: a
-// worker has no DOM, and jsdom's Blob isn't the one Node 24's Response takes,
-// so a range cut from a saved rulebook would read as "[object Blob]".
+// sw.ts in a worker scope with vite's constants, driven by browser events.
+// swShell.test.ts covers caches. Fakes over Maps. Node, not jsdom: no DOM in
+// workers, and jsdom's Blob breaks Node 24's Response ("[object Blob]").
 
-// sw.ts has the WebWorker library (tsconfig.sw.json), which can't share a
-// program with the DOM's, so it is loaded by a path TypeScript doesn't follow.
+// sw.ts uses WebWorker types, incompatible with DOM, so it's loaded by an
+// untyped path.
 const SW = '../sw/sw';
 
 const ORIGIN = 'https://game-room.example';
@@ -34,9 +30,8 @@ const STORE = 'https://store1.public.blob.vercel-storage.com';
 const ART_PATHS = ['/art/azul-aaaaaaaaaaaa.webp', '/art/ark-nova-cccccccccccc.webp'];
 
 /**
- * The games answer the worker has saved (#384): the hashes and addresses of
- * the files come from it. Azul's rulebook and box art are in the store, Catan's
- * rulebook on this site's own path, and a wishlist game has art too.
+ * The worker's saved answer (#384) gives file hashes and addresses: Azul in the
+ * store, Catan local, wishlist art.
  */
 const ANSWER = {
   data: {

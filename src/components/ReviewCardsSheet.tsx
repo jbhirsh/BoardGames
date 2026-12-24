@@ -123,7 +123,7 @@ function Marked({ text }: { text: string }) {
 }
 
 function SetupBody({ card }: { card: SetupCardJson }) {
-  // The picker the setup card has in the app: the player count, and New players or Experienced where a line differs.
+  // The app setup card's picker: player count, and New players or Experienced where lines differ.
   const counts = [...card.counts].sort((x, y) => x - y);
   // Lines for some counts only are what the picker changes; with none, it would change nothing.
   const byCount = card.lines.some((l) => l.counts !== null) && counts.length > 1;
@@ -172,9 +172,8 @@ function SetupBody({ card }: { card: SetupCardJson }) {
 }
 
 /**
- * The Scoring Rules, with the count picker the setup card has where some rule
- * is for some counts only (the counts of the rules and of the setup card):
- * the rules for the chosen count, and a blue number only in such a rule.
+ * Scoring Rules, with a count picker when some rule is count-specific (counts from rules and setup
+ * card). Blue numbers mark only those rules.
  */
 function ScoringBody({ card, setupCounts }: { card: ScoringJson; setupCounts: readonly number[] }) {
   const counts = useMemo(
@@ -209,9 +208,8 @@ function ScoringBody({ card, setupCounts }: { card: ScoringJson; setupCounts: re
 }
 
 /**
- * The How to play lines, a heading for each section with its lines under it,
- * with the count picker where some line is for some counts only (a blue number
- * only in such a line), as the page draws them.
+ * How to play lines by section, with a count picker when some line is count-specific (blue numbers
+ * only there).
  */
 function HowtoBody({ card, setupCounts }: { card: HowtoJson; setupCounts: readonly number[] }) {
   const counts = [...new Set([...setupCounts, ...card.lines.flatMap((l) => l.counts ?? [])])].sort((x, y) => x - y);
@@ -258,10 +256,8 @@ const headingClass = 'text-[14px] leading-5 font-semibold text-text';
 const hintClass = 'text-[14px] leading-5 text-text2';
 
 /**
- * What the Score Calculator would be: for a playable type, the calculator
- * itself running on sample players (a preview that keeps nothing) and the
- * inputs it is given, each saying whether the scoring rules give its value or
- * the players type it; for a game with none, why, as the page shows it.
+ * Previews the Score Calculator: playable types run on sample players, keeping nothing. It says
+ * which inputs rules give or players type. Otherwise, why not.
  */
 function CalculatorBody({
   card,
@@ -317,14 +313,9 @@ function CalculatorBody({
 }
 
 /**
- * The review sheet (#517) the Setup and score row opens: the game's three
- * parts folded to a name and one line each, a chevron to open one, and each
- * part approved or discarded on its own (Approve all and Discard all stay
- * pinned). Every line carries the page whose words the server checked; a
- * line whose quote wasn't found was dropped before it got here (`unsourced`,
- * said under its part). The Score Calculator row previews the type
- * the card chose, and a game that needs a custom one says why and opens a
- * prefilled GitHub issue. Nothing shows to visitors until a part is approved.
+ * The review sheet (#517): three folded parts, each approved or discarded alone. Lines carry
+ * server-checked pages; unfound quotes were dropped (`unsourced`). Custom calculators open a
+ * prefilled GitHub issue. Visitors see nothing until approved.
  */
 export default function ReviewCardsSheet({
   gameId,
@@ -358,7 +349,7 @@ export default function ReviewCardsSheet({
   const [busy, setBusy] = useState(false);
   /** Nothing is saved, approved or discarded while Claude drafts: its answer would be laid over the older cards. */
   const locked = busy || generating;
-  // The wait cursor only while a save runs; a button disabled for want of anything to do keeps the ordinary one.
+  // Wait cursor only while saving; other disabled buttons keep the ordinary one.
   const cursor = busy ? 'disabled:cursor-wait' : 'disabled:cursor-default';
   const [error, setError] = useState<string | null>(null);
   /** What the sheet is doing, or has just done: "Saving 2 of 3…", then "Saved…". */
@@ -376,7 +367,7 @@ export default function ReviewCardsSheet({
   const blocked = (c: OwnerCard) =>
     c.kind === 'setup' && c.card !== null && lacksKingdom(gameId, partSlug, c.card as SetupCardJson);
   const drafts = cards.filter((c) => c.status === 'draft' && c.card !== null && !blocked(c));
-  // The pad written in code for this game or part, which shows its Scoring Rules but scores by its own code.
+  // A hand-coded pad, showing Scoring Rules but scoring by its own code.
   const codePad = scorePadFor(gameId, partSlug || undefined);
   /** Whether the pad shows an approved `kind` card. */
   const reaches = (kind: CardKind) => !codePad || kind !== 'calculator';
@@ -628,9 +619,8 @@ export default function ReviewCardsSheet({
                         {status.text}
                       </StatusLine>
                     </span>
-                    {/* The Regenerate pill sits left of the chevron, and Generate at the row's end, laid over the row:
-                        an unseen copy of it here keeps the words clear of it at any text size, 8px from it
-                        (the row's gap less 4px) so a short status such as "Needs a custom calculator" stays on one line. */}
+                    {/* The Regenerate pill sits left of the chevron, Generate at the row's end. An unseen copy keeps
+                        words 8px clear at any text size. That keeps "Needs a custom calculator" on one line. */}
                     {(regenerates || !part) && (
                       <span
                         aria-hidden="true"

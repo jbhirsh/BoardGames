@@ -1,7 +1,6 @@
 /**
- * How the API's BoardGameGeek lookup went for a game the owner is adding or
- * approved (`outcome` and `lookup` in api/_lib/bgg.ts, mirrored here
- * since the two trees can't import each other).
+ * BGG lookup outcome for added or approved games (`outcome`, `lookup` in api/_lib/bgg.ts, mirrored;
+ * no cross-imports).
  */
 export type LookupOutcome = 'found' | 'ambiguous' | 'no-match' | 'no-token' | 'refused' | 'unavailable';
 
@@ -23,7 +22,7 @@ export interface PreviewDetails {
   section: string;
   /** BoardGameGeek's one-line summary. */
   summary?: string;
-  /** A role-playing game: its id is BGG's own for those, so it is never saved or compared with a board game's. */
+  /** An RPG's id is in BGG's RPG space, never saved or compared with board games. */
   rpg?: boolean;
   honours: Array<{ name: string; year?: number; result: string }>;
 }
@@ -37,9 +36,7 @@ const CAUSE: Record<Exclude<LookupOutcome, 'found'>, (game: string) => string> =
   unavailable: (game) => `BoardGameGeek didn't answer for “${game}”.`,
 };
 
-// Before the add or the approval, the owner can still change the name or
-// go ahead without details (`act`); after an approval the entry is stored,
-// so Edit is what is left.
+// Before add or approval the owner can rename or skip details (`act`); after, only Edit.
 const ACT: Record<'preview' | 'queue', string> = { preview: 'add it anyway', queue: 'approve it' };
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const PREVIEW_ADVICE: Record<Exclude<LookupOutcome, 'found'>, (act: string) => string> = {
@@ -52,10 +49,8 @@ const PREVIEW_ADVICE: Record<Exclude<LookupOutcome, 'found'>, (act: string) => s
 };
 
 /**
- * What to tell the owner when a lookup filled nothing in, and what to do
- * about it: on the add form's preview, a queued suggestion's preview, or
- * after an approval. Null when it found the game or none ran, so success
- * stays quiet.
+ * What to tell the owner when lookup filled nothing, on add preview, queued preview or
+ * post-approval. Null on success or no lookup.
  */
 export function lookupNotice(
   outcome: LookupOutcome | undefined,

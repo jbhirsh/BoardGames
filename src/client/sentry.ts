@@ -1,26 +1,6 @@
-// Error reporting, with Sentry's SDK (src/instrument.ts) loaded once the page
-// is up rather than in the main bundle: it was the largest part of it, ahead
-// of React. Report through here, never '@sentry/react' directly, or the SDK
-// is pulled back into the bundle every visit downloads (vite.config.ts fails
-// the build if it is).
-//   - startSentry(), run before the app's own modules (src/startSentry.ts),
-//     catches uncaught errors and rejections, and fetches the SDK when the
-//     browser is next idle (after the first render, which it comes before;
-//     a few seconds on at most), or at once on the first report, so a page
-//     in trouble isn't kept waiting.
-//   - What happens before the SDK is in, a report or an uncaught error, is
-//     queued and sent once it is, the uncaught ones marked unhandled as
-//     Sentry's own handlers would; from then on its handlers take over.
-//   - The SDK's breadcrumbs (clicks, fetches, console) start when it does,
-//     so an error in the first moments carries fewer of them, and the page
-//     load's trace is measured from the navigation's timings, which the
-//     browser keeps.
-//   - Without a DSN (dev, tests, a preview without one) nothing loads and
-//     every report is dropped. A failed fetch of the SDK (offline, or a newer
-//     deploy replaced its chunk) keeps the queue for a report to try again,
-//     once 10 seconds have passed: an error repeating every frame mustn't
-//     fetch every frame. The queue keeps the first 20 reports, the ones most
-//     likely to say what went wrong, and drops any after.
+// Error reporting, loading Sentry's SDK after the page: it was the bundle's
+// largest part. Report here, never import '@sentry/react', or it returns to
+// the bundle (the build fails). Without a DSN nothing loads.
 
 import { reportFailuresTo } from './graphql';
 
@@ -29,11 +9,13 @@ type Report = (sdk: Sdk) => void;
 
 // How long the SDK waits for the browser to be idle before loading anyway.
 const IDLE_WAIT_MS = 3000;
-// How long after a failed fetch of the SDK before another is tried.
+// After a failed fetch of the SDK (offline, redeployed), so a repeating error doesn't fetch every time.
 const RETRY_MS = 10_000;
 // The most reports kept while the SDK isn't in.
 const MAX_QUEUED = 20;
 
+// startSentry() (src/startSentry.ts) catches errors first; the SDK loads when idle or on first report.
+// Until then the first 20 reports queue, uncaught ones sent as unhandled. Early breadcrumbs are lost.
 let started = false;
 const queue: Report[] = [];
 let sdk: Sdk | undefined;

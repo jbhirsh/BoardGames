@@ -15,9 +15,8 @@ interface Props {
 }
 
 /**
- * The wishlist's list on a phone, a WishLine an entry, under the group
- * headings its grid uses. As in the desktop table (WishlistListView), its
- * lines link only to other sites, so the open one is plain local state.
+ * The phone wishlist: WishLines under the grid's group headings. Links leave the site, so the open
+ * line is local state.
  */
 export default function WishlistPhoneListView({ groups, families, counts, myVotes, onVote, disabled }: Props) {
   const [openRow, setOpenRow] = useState<string | null>(null);

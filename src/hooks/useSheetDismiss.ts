@@ -9,7 +9,7 @@ const LEAVE_GUARD = 600;
 
 /** The blurred backdrop fades as the sheet leaves, however it was sent away (a swipe, a tap). */
 const sendAway = (el: HTMLElement, ease: 'ease-in' | 'ease-out') => {
-  // A phone's sheet slides down off the screen; the centred dialog from sm: up has nowhere to slide to, so it dissolves.
+  // Phone sheets slide down; desktop dialogs dissolve.
   if (window.matchMedia('(max-width: 768px)').matches) {
     el.style.transition = `transform .2s ${ease}`;
     el.style.transform = 'translateY(110%)';
@@ -32,16 +32,10 @@ const NOT_A_GRAB =
   'a,button,input,textarea,select,label,summary,[role=button],[role=radio],[role=checkbox],[contenteditable]';
 
 /**
- * How a bottom sheet or pop-up is dismissed by hand, the same for every one
- * (CardPopup, SheetFrame): a swipe down on a phone, and a tap or Escape, slide
- * it away (a centred dialog from sm: up dissolves) before `onClose` runs. A mouse
- * drag or a wheel or trackpad pull never closes it: on a desktop it closes only
- * by the ✕ or a click outside. `animated: false`
- * leaves a tap and Escape closing at once (a sheet whose X is instant); `drag: false`
- * is for a sheet that scrolls itself and has no handle. The panel takes
- * `panelRef`/`modalRef` and the handlers returned here; its scroller takes
- * `scrollRef` and `data-sheet-scroll`, and a grab handle `data-sheet-grab`,
- * which drags even when the body is scrolled.
+ * Shared manual dismissal (CardPopup, SheetFrame): swipe down, tap or Escape animate before
+ * `onClose`. Mouse drags and wheel never close. `animated: false` closes instantly; `drag: false`
+ * for self-scrolling sheets. Spread handlers on the panel; scroller takes `scrollRef`,
+ * `data-sheet-scroll`; handle `data-sheet-grab`.
  */
 export function useSheetDismiss(onClose: () => void, { animated = true, drag: draggable = true } = {}) {
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -49,9 +43,8 @@ export function useSheetDismiss(onClose: () => void, { animated = true, drag: dr
   const leaving = useRef(false);
   const guard = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(guard.current), []);
-  // The sheet is on its way out: closes on the panel's own transitionend, or, if
-  // that never comes (a transition cancelled by a late touch or wheel event
-  // leaves none), this hang guard, so the fade can't linger.
+  // Closes on the panel's transitionend, or this hang guard if a cancelled transition never fires
+  // it.
   const closeRef = useRef(onClose);
   useEffect(() => {
     closeRef.current = onClose;
@@ -61,9 +54,8 @@ export function useSheetDismiss(onClose: () => void, { animated = true, drag: dr
     sendAway(el, ease);
     guard.current = setTimeout(() => closeRef.current(), LEAVE_GUARD);
   }, []);
-  // Every way of closing slides the sheet away and fades the blurred backdrop
-  // out first (onTransitionEnd then unmounts): taking a blurred layer off in
-  // one frame made the page behind seem to reload in Safari.
+  // Fade the blurred backdrop before unmounting; removing it in one frame looked like a Safari
+  // reload.
   const animClose = () => {
     const el = panelRef.current;
     if (leaving.current || !el) return;

@@ -79,12 +79,9 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 /**
- * Who goes first (#422): three dropdown buttons in a row (the way, individual
- * or team, and the players menu) over one panel and its button. The choices
- * are kept in localStorage. A game's own rule from its rulebook, when it has
- * one, sits above the panel with its page. Changing the players or the way
- * starts the panel afresh (it is keyed on them), so a result never outlives
- * what it was picked for.
+ * Who goes first (#422): way, individual/team and players menus over one
+ * panel, kept in localStorage. The game's rulebook rule shows with its page.
+ * Changes remount the panel, clearing results.
  */
 export default function FirstPlayerPicker({
   rule,
@@ -154,7 +151,7 @@ export default function FirstPlayerPicker({
   const key = `${shownWay}-${seats}-${teamCount}-${round}`;
   return (
     <>
-      {/* equal widths in one row; a button whose words would not fit its share, as at a large text size, takes the next line */}
+      {/* Equal widths in a row; words too long (large text) push a button down. */}
       <div className="flex flex-wrap items-center gap-2 *:min-w-fit *:flex-1 *:basis-0">
         <Dropdown label={`Way to pick: ${WAY_NAMES[shownWay]}`} trigger={WAY_NAMES[shownWay]} width="w-full" fill>
           {(close) =>

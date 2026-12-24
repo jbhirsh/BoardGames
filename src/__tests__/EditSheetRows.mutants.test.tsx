@@ -5,8 +5,8 @@ import { fromWishlist, type EditTarget } from '../utils/editTarget';
 import type { WishlistItem } from '../data/types';
 import { gqlError, operations, stubGraphql } from './helpers/graphqlFetch';
 
-// What the edit sheet's three rows do that a tap-through alone doesn't pin: where a tap goes (a button's own
-// tap never reaches the row behind it), what the row opens, and how the search asks again while it runs.
+// Beyond tap-through: where taps go (buttons don't reach the row), what opens, and search repeats while
+// running.
 
 vi.mock('../hooks/useRulebookPages', () => ({
   useRulebookPages: () => ({ pictures: ['data:image/webp;base64,AA=='], pages: 1, failed: false }),

@@ -4,12 +4,8 @@ import Popover from './Popover';
 import { tapTargetClass } from './sharedClasses';
 
 /**
- * A game on its way's calendar (a card's, a row's, a line's), a gold pill the size of the Play arrow, which sits
- * beside it (PlayActions): hovering it (a tap on touch) shows "Arriving Dec 2" in a panel, so the date never takes
- * a line under the name.
- * `arriving` is the Arrives date the owner picked ("Dec 2"), a label written
- * before the date picker as it was written, or empty for none, which says
- * "Arriving soon".
+ * The gold calendar pill beside Play: hover or tap shows "Arriving Dec 2", saving a line. `arriving` is the
+ * Arrives date or older label; empty says "Arriving soon".
  */
 export default function ArrivingPill({ name, arriving }: { name: string; arriving: string }) {
   return (

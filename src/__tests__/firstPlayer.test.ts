@@ -75,7 +75,7 @@ describe('the wheel', () => {
   it('stops with the middle of the winning slice under the pointer at the top', () => {
     const { index, degrees } = spin(4, seq(0.3, 0));
     expect(index).toBe(1);
-    // Four slices of 90 degrees: slice 1's middle is 135 degrees clockwise of the top, so the wheel turns the rest of the way round.
+    // Four 90-degree slices: slice 1's middle is 135 clockwise, so turn the rest.
     expect(degrees % 360).toBe(360 - 135);
     expect(degrees).toBeGreaterThanOrEqual(4 * 360);
   });

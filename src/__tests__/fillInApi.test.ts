@@ -20,10 +20,9 @@ import { importCollection } from './helpers/importCollection';
 import { meanwhile } from './helpers/meanwhile';
 import { curated, seed as seedRows } from './helpers/rows';
 
-// The owner's Find, Approve and Suggest more (#391, #503) through the whole
-// API over a fake of the work: who may start a run, one run per game at a
-// time, what a row says of a run, a run that throws or is cut off, and a game
-// removed meanwhile.
+// Owner's Find, Approve, Suggest more (#391, #503) via the API over fake
+// work: who runs, one per game. Also run status, failures, cut-offs and
+// removal.
 
 const COLLECTION = seed.collection as CollectionGame[];
 const START = `mutation($id: String!) { startFillIn(id: $id) { available state url jobs { name state summary } } }`;

@@ -1,13 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
 
 /**
- * The state of a button that opens a small menu (Dropdown, the Kingdom
- * picker's Sort and Deal 10): open or shut, Escape or a press outside
- * closes it, and focus goes back to the button when a choice shuts it.
- * Put `wrap` on the element holding both the button and the menu, `button`
- * on the button and `id` on the menu. A dialog opened over the menu (a
- * confirm sheet from inside it, which a portal puts outside `wrap`) is the
- * menu's own: a press or Escape there leaves the menu open.
+ * A small menu's button state (Dropdown, Kingdom Sort and Deal 10). Escape or outside press closes;
+ * a choice refocuses the button. `wrap`, `button`, `id` are refs. A dialog opened from the menu
+ * keeps it open.
  */
 export function useMenu() {
   const [open, setOpen] = useState(false);

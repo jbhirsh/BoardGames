@@ -1,8 +1,5 @@
-// Which parts of a rulebook page's text items the reader highlights: every
-// search match, the current one stronger, and the passage a citation points
-// to like a match. Planned here, apart from the text layer, so the overlap
-// rules can be tested without pdf.js; the reader then wraps each planned
-// stretch of an item's text in a <mark>.
+// Plans page highlights: search matches (current stronger) and the citation passage. Apart from the
+// text layer, so overlaps test without pdf.js.
 
 import { piecesOf, type Match, type PageText, type TextRun } from './pdfSearch';
 
@@ -16,12 +13,8 @@ export interface Marked {
 }
 
 /**
- * The marks for each item of a page, keyed by item index, each item's in
- * text order. The items come in the order the matches reach them (so the
- * first current mark met is the current match's start), then any only the
- * cited passage reaches. The passage only fills the gaps between matches,
- * so a search's matches inside it stay marked as matches, the current one
- * too.
+ * Marks per item index, in text order; items as matches reach them (first current is its start),
+ * then passage-only. The passage fills gaps only, keeping matches.
  */
 export function planMarks(
   page: PageText,

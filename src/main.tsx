@@ -26,40 +26,11 @@ import { captureException } from './client/sentry';
 import { reportWorkerFailures } from './client/swFailures';
 import { opensFirstPlayer, opensRulesPage, opensScorePad, opensTimer } from './utils/subPages';
 
-// The app's entry: error reporting first (./startSentry; client/sentry.ts
-// fetches Sentry's SDK once the page is up), then the router, built from the
-// route list in routes.ts (which also names the traces). Its pages:
-//   /                    HomePage (App.tsx): the hero, the filter bar, then the
-//                        collection or the wishlist
-//   /rules/:slug/:part?  a game's rulebooks and the Rule Helper
-//                        (components/RulesPage.tsx)
-//   /timer/:slug         a game's table timer, data/timers.ts
-//                        (components/TimerPage.tsx)
-//   /first/:slug?        who goes first, a game's own or for any (components/FirstPlayerPage.tsx)
-//   /score/:slug/:part?  the score pad for a game, or a game inside one (a
-//                        deck's Hearts), in data/scoreCalculators.ts
-//                        (components/ScoreCalculatorPage.tsx)
-//   /sign-in             the owner's sign-in, with Google or a passkey
-//                        (components/SignInPage.tsx), which nothing on the
-//                        site links to: the owner keeps it bookmarked
-//   /approve, /deny      where a suggestion email's links lead
-//                        (components/EmailedDecisionPage.tsx)
-//   /wish/:id            a wishlist game's own page (components/WishPage.tsx)
-//   /plays               the owner's play log (components/PlaysPage.tsx), which
-//                        a game's Log a play sheet links to; the not-found page for anyone else
-//   /poll/:id            a game night poll (components/PollPage.tsx): its id is
-//                        the link, so it is no-referrer, noindex and scrubbed
-//                        from analytics and Sentry (see vercel.json, routes.ts)
-// The emailed links' pages read with a query and act only when their button
-// is pressed, since mail scanners follow every link. They and /sign-in each
-// sit in an AuthProvider (context/AuthContext.tsx), as the score pads do in a
-// remembered one, which asks only in a browser that was the owner's (#627).
-// Only the home page, and the not-found page the router's error page needs,
-// are in the main bundle. The rest load on first open (lazyPages.ts) in their
-// frame, the column and Back link (components/PageFrame.tsx), behind their
-// header in grey (components/RouteFallback.tsx; the sign-in page's words come
-// from data/signIn.ts for both), and code that won't load
-// reaches RouteError (components/NotFoundPage.tsx), which reloads once.
+// The app's entry: error reporting (./startSentry), then the router from routes.ts. Home and
+// not-found are in the main bundle; others lazy (lazyPages.ts) in PageFrame behind RouteFallback.
+// /sign-in is bookmarked, unlinked. Emailed links act only on button press (mail scanners). They,
+// /sign-in and score pads (remembered, #627) have AuthProviders. /poll/:id is secret (vercel.json,
+// routes.ts).
 
 // The games query, which every page's collection waits for, asked now
 // rather than from GamesProvider's effect after the first render.
@@ -149,8 +120,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', reportWorkerFailures);
 }
 
-// React recovers from some errors by itself (a mismatch it re-renders past);
-// they reach Sentry through client/sentry.ts like any other (#358).
+// React's self-recovered errors reach Sentry too (#358).
 createRoot(document.getElementById('root')!, {
   onRecoverableError: (error) => captureException(error, { tags: { kind: 'recoverable' } }),
 }).render(

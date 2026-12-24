@@ -1,14 +1,9 @@
 import { HOWTO_SECTIONS, type HowtoJson, type ScoringJson, type SetupCardJson } from '../data/gameCards';
 
 /**
- * The review sheet's edit mode (#517): a setup card's steps and the Scoring
- * Rules' rules as lines of text the owner changes, adds, deletes and drags
- * into order, then turns back into the stored card. Pure: no clock, network or
- * storage, so the rules of editing are tested without the sheet.
- *
- * An edited line keeps what the owner didn't touch (its player counts, level,
- * sources); a new one is the owner's own words, so it has no rulebook
- * source (an empty list) and is for every count.
+ * The review sheet's edit mode (#517): steps and rules as editable, draggable lines, converted
+ * back. Pure, tested without the sheet. Edited lines keep untouched counts, level and sources; new
+ * ones have no source and apply to all counts.
  */
 
 /** The parts the owner edits as lines; the calculator is a type, not text. */
@@ -19,10 +14,7 @@ type Rule = ScoringJson['rules'][number];
 type HowtoLine = HowtoJson['lines'][number];
 type Part = SetupCardJson | ScoringJson | HowtoJson;
 
-/**
- * One line while it is edited: its key (its id, or a new one's), its words as one string, the player
- * counts it is for (null for every count) and the stored line it was (null for a new one).
- */
+/** A line being edited: key, words, player counts (null: all) and stored origin (null: new). */
 export interface Row {
   key: string;
   text: string;
@@ -33,10 +25,7 @@ export interface Row {
 /** The words of the link to the first-player picker, as the stored `{ pick }` has them. */
 const PICK_WORDS = 'Pick a player';
 
-/**
- * A setup line's pieces as one string, with every piece that is not plain words in braces: a number
- * the player count changes (`Take {5} tokens.`) and the pick link (`{pick}`).
- */
+/** Setup line pieces as one string, non-plain ones braced: `{5}` numbers, `{pick}`. */
 export function setupToText(text: SetupLine['text']): string {
   return text.map((t) => (typeof t === 'string' ? t : 'n' in t ? `{${t.n}}` : '{pick}')).join('');
 }
@@ -54,13 +43,13 @@ export function textToSetup(text: string): SetupLine['text'] {
     .filter((part) => part !== '');
 }
 
-/** A scoring rule as the owner edits it: the same braces a setup line has, where it is stored with stars (`**5**`). */
+/** A scoring rule as edited, with braces where stored with stars (`**5**`). */
 export const ruleToText = (text: string): string => text.replace(/\*\*(.+?)\*\*/g, '{$1}');
 
 /** The inverse of `ruleToText`. */
 export const textToRule = (text: string): string => text.replace(/\{([^{}]+)\}/g, '**$1**');
 
-/** The counts a toggle leaves: `n` added or removed among `all`, null once every count is on, and the same counts when it would leave none. */
+/** Toggles `n` among `all`: null when all on, unchanged if none would remain. */
 export function toggleCount(counts: readonly number[] | null, all: readonly number[], n: number): number[] | null {
   const on = counts ?? all;
   const next = on.includes(n) ? on.filter((c) => c !== n) : [...on, n].toSorted((x, y) => x - y);
@@ -94,7 +83,7 @@ export function newId(kind: EditKind, taken: readonly string[]): string {
   return `${letter}${top + 1}`;
 }
 
-/** The rows with a blank one at the end; its id is above every id the part's stored lines and these rows have. */
+/** Appends a blank row with an id above all stored and current ids. */
 export function addRow(kind: EditKind, rows: readonly Row[], stored: Part): Row[] {
   const taken = [...linesOf(kind, stored).map((l) => l.id), ...rows.map((r) => r.key)];
   return [...rows, { key: newId(kind, taken), text: '', counts: null, was: null }];
@@ -126,15 +115,13 @@ export const setRowText = (rows: readonly Row[], at: number, text: string): Row[
   rows.map((r, i) => (i === at ? { ...r, text } : r));
 
 /**
- * Where a dragged row lands: its index once it is dropped with the pointer at
- * `y`, given each row's vertical centre before the drag. It lands after every
- * other row whose centre is above the pointer.
+ * A dragged row's drop index for pointer `y`, from pre-drag row centers: after all others above it.
  */
 export function dropIndex(centers: readonly number[], from: number, y: number): number {
   return centers.filter((c, i) => i !== from && c < y).length;
 }
 
-/** The part as stored once its rows are saved, or why it can't be: a blank row is dropped, and none left is no part. */
+/** The stored part from saved rows, or why not: blanks drop; none left is no part. */
 export function cardOf(kind: EditKind, stored: Part, rows: readonly Row[]): { card: Part } | { problem: string } {
   const kept = rows.filter((r) => r.text.trim() !== '');
   if (kept.length === 0)
@@ -152,7 +139,7 @@ export function cardOf(kind: EditKind, stored: Part, rows: readonly Row[]): { ca
     return { card: { ...(stored as ScoringJson), rules } };
   }
   if (kind === 'howto') {
-    // A new line joins the section and phase of the line above it (the first, Goal), so it reads in place.
+    // A new line takes the section and phase above (first: Goal), reading in place.
     let section: HowtoLine['section'] = HOWTO_SECTIONS[0].key;
     let phase: string | null = null;
     const howto = kept.map((r): HowtoLine => {
@@ -181,7 +168,7 @@ export function isChanged(kind: EditKind, stored: Part, rows: readonly Row[]): b
   return !('card' in next) || JSON.stringify(linesOf(kind, next.card)) !== JSON.stringify(linesOf(kind, stored));
 }
 
-/** What a rule says about the game's end, for a line of the Scoring Rules: null for a rule that only gives points. */
+/** A scoring rule's game-ending meaning; null if only points. */
 export function outcomeNote(rule: Pick<Rule, 'outcome' | 'end'>): string | null {
   const outcome = rule.outcome ?? (rule.end ? 'neither' : null);
   if (outcome === null) return null;

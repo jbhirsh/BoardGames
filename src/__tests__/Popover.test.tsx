@@ -2,9 +2,8 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, within, cleanup } from '@testing-library/react';
 import Popover from '../components/Popover';
 
-// components/Popover.tsx: the small button whose list floats over the page.
-// jsdom has no layout, so the button's box, the panel's height and the
-// window's size are stubbed, and the panel's computed place is read back.
+// Popover: a floating list button. Layout is stubbed and the panel's place
+// read back.
 
 const sized = (innerWidth: number, innerHeight: number) => {
   vi.stubGlobal('innerWidth', innerWidth);

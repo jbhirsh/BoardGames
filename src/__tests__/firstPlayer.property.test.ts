@@ -4,7 +4,7 @@ import fc from 'fast-check';
 import { MAX_PLAYERS, MIN_PLAYERS, pickFinger, pickIndex, spin } from '../utils/firstPlayer';
 import { nextTeam, turnOrder } from '../utils/turns';
 
-// The picker (utils/firstPlayer.ts) over any count and any random: it always lands on someone, and nobody is left out of a team.
+// firstPlayer.ts over any count and random: always someone, nobody left off a team.
 
 const players = fc.integer({ min: MIN_PLAYERS, max: MAX_PLAYERS });
 const random = fc.double({ min: 0, max: 1, maxExcluded: true, noNaN: true });

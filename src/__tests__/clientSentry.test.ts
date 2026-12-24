@@ -33,8 +33,8 @@ const uncaught = (error: unknown, message = '') => window.dispatchEvent(new Erro
 const rejected = (reason: unknown) => window.dispatchEvent(Object.assign(new Event('unhandledrejection'), { reason }));
 
 describe('client/sentry', () => {
-  // Every listener a test adds and doesn't take off itself, taken off after
-  // it, so one test's module never sees the next one's events.
+  // Removes listeners a test leaves, so modules don't see the next test's
+  // events.
   const added = new Set<[string, EventListenerOrEventListenerObject]>();
   let idle: (() => void) | undefined;
 

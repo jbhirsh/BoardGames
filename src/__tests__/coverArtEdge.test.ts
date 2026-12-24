@@ -4,8 +4,7 @@ import { crc32 } from 'node:zlib';
 import sharp from 'sharp';
 import { edgeColour } from '../../api/_lib/coverArt';
 
-// The edge colour's reading, pinned pixel by pixel: how deep the ring is, which
-// strips it takes, and which of its colours wins.
+// Edge color pinned by pixel: ring depth, strips and winning color.
 
 type Rgb = [number, number, number];
 const RED: Rgb = [220, 0, 0];
@@ -53,7 +52,7 @@ describe('edgeColour', () => {
   });
 
   it('reads a ring of two on a picture five wide, whose middle column is left out', async () => {
-    // Its rim holds 4 columns of green and the 4 end pixels of the middle one; the middle column's other 36 stay out.
+    // Rim: 4 green columns and the middle's 4 ends; its other 36 are out.
     const narrow = await picture(5, 40, (x) => (x === 2 ? RED : GREEN));
     expect(await edgeColour(narrow, sharp)).toBe('#00c800');
   });
@@ -64,7 +63,7 @@ describe('edgeColour', () => {
   });
 
   it('does not count the first pixel of the next row among the edge', async () => {
-    // 12 x 12 has a rim of 108 pixels: 55 of them are red and 53 blue, the blue ones holding the whole first column.
+    // 12 x 12 rim: 108 pixels, 55 red, 53 blue including the whole first column.
     const blueFrom = new Set<string>();
     for (let y = 0; y < 12; y++) blueFrom.add(`0,${y}`);
     let extra = 41;
@@ -80,7 +79,7 @@ describe('edgeColour', () => {
   });
 
   it('takes all four strips of the rim, each only as deep as the ring', async () => {
-    // Top and bottom are red, the sides blue, and the middle green; 20 x 24 gives 120 red against 108 blue.
+    // Top/bottom red, sides blue, middle green: 20 x 24 gives 120 red, 108 blue.
     const wide = await picture(20, 24, (x, y) => {
       if (y < 3 || y >= 21) return RED;
       return x < 3 || x >= 17 ? BLUE : GREEN;
@@ -111,7 +110,7 @@ describe('edgeColour', () => {
 
   it('keeps the first of two equally common colours', async () => {
     const png = await picture(10, 10, (_x, y) => (y < 5 ? RED : BLUE));
-    // The rim holds 30 + 24 red pixels... but the bottom half is blue: 30 + 24 against the same: red is met first.
+    // 30 + 24 red against equal blue below: red is met first.
     expect(await edgeColour(png, sharp)).toBe('#dc0000');
   });
 
@@ -149,7 +148,7 @@ describe('edgeColour', () => {
       if (y === 20 && x !== 2) return Z;
       return [A, B, X, C, D][x]!;
     });
-    // A ring of three would take the middle column in whole, 40 of X against 39 of each; of two, it holds 4.
+    // A 3-ring takes the whole middle (40 X against 39 each); 2 holds 4.
     expect(await edgeColour(png, sharp)).toBe('#dc0000');
   });
 

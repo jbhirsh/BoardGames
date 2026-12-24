@@ -1,10 +1,8 @@
 import { tapTargetClass } from './sharedClasses';
 
 /**
- * The owner's sign-in page (SignInPage) and the pages the owner's emails
- * link to (EmailedLinkPage and the pages in it): one panel holding a line
- * of status, a field and its buttons. A button's or field's height is the
- * caller's: 44px (a thumb's) on the sign-in page and on an emailed page.
+ * The sign-in page and emailed-link pages: one panel with status, field and buttons. Callers set
+ * heights (44px for both).
  */
 
 /** The panel, 440px at most. */

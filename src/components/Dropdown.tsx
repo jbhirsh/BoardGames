@@ -4,11 +4,8 @@ import { DownIcon } from './TimerIcons';
 import { dropdownClass } from './timerClasses';
 
 /**
- * A button that opens a small menu under it (the first-player picker's
- * three: the way, individual or team, and the players menu). Escape or a
- * press outside closes it; the button carries aria-expanded and
- * aria-controls. `children` is a function of `close` so a menu row that
- * chooses can shut it. `align` says which edge of the button the menu hangs from.
+ * A button with a menu (first-player picker's three). Escape or outside press
+ * closes. `children` gets `close`; `align` picks the hanging edge.
  */
 export default function Dropdown({
   label,

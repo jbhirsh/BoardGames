@@ -2,10 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiDeps } from '../../api/_resolvers/context';
 
-// api/_api.ts's wiring of the services that need an outside client: the
-// chat's spend meter, Claude, a moved game's box art and the store, GitHub's
-// token and the owner-session report. Each is a spy here, so the test sees
-// what the function hands it and the phase each call is timed as.
+// api/_api.ts's outside-client wiring: spend meter, Claude, box art, store,
+// GitHub token, owner report. Spies show what's passed and each call's
+// phase.
 const fake = vi.hoisted(() => ({
   meter: { allowed: vi.fn(async () => true), add: vi.fn(async () => {}) },
   getSpendMeter: vi.fn(),

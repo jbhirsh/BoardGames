@@ -12,13 +12,9 @@ import TableTimer from './TableTimer';
 const readCount = (stored: unknown) => (Number.isFinite(stored) ? (stored as number) : null);
 
 /**
- * /timer/:slug (#422): a game's table timer, for a game whose rulebook states
- * a turn length (data/timers.ts), in the score pads' frame with the box art
- * and "Table Timer" as the heading; any other slug gets the not-found page.
- * The timer is preset to the rulebook's length and keeps turns for teams
- * (their count and whose turn it is are saved with the game). It fills the
- * screen, so on a phone the buttons sit in thumb's reach. Who goes first is
- * its own page (FirstPlayerPage).
+ * /timer/:slug (#422): a table timer for games whose rulebook states turn length (data/timers.ts),
+ * else not-found. Preset to it, keeping team turns, filling the screen for thumb reach. Who goes
+ * first is FirstPlayerPage.
  */
 export default function TimerPage() {
   const { slug = '' } = useParams<{ slug: string }>();

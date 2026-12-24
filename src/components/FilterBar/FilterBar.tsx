@@ -13,10 +13,10 @@ type OpenDD = 'duration' | 'keywords' | 'sort' | null;
 /** Each pill: an equal share of what the fixed-width search leaves, shrinking with the row. */
 const pillWidth = 'min-w-0 flex-1';
 
-/** Sort and Time open a menu at least as wide as its words: from the pill's left edge, or as wide as the pill once it is. */
+/** Sort and Time menus are at least word-wide: from the pill's left, or pill width. */
 const menuClass = 'left-0 min-w-55 xl:right-0 xl:min-w-0';
 
-/** The bar's strip runs the page's width; what is in it is held to the collection's own column (main's `max-w-340` and gutters). */
+/** The strip spans the page; content holds the collection column (main's `max-w-340` and gutters). */
 function Bar({ children }: { children: ReactNode }) {
   return (
     <div className="filterbar relative border-b border-border bg-bg sm:static">
@@ -31,13 +31,9 @@ function Bar({ children }: { children: ReactNode }) {
 }
 
 /**
- * The sticky filter bar both lists share. Its choices are drawn once
- * (FilterOptions.tsx) for two homes: dropdown pills on a wide screen, and
- * at phone widths (useIsPhone) a "Filters · N" button
- * beside the search that opens a bottom sheet (FilterSheet), so the bar
- * stays one row; there the active tags scroll away with the page (App.tsx).
- * The single-choice dropdowns are radio groups (RadioOptions); Players is a
- * field you type a number into.
+ * The sticky filter bar, choices drawn once (FilterOptions.tsx): pills on
+ * wide screens, a "Filters · N" sheet on phones. Single choices are radio
+ * groups; Players is a number field.
  */
 export default function FilterBar() {
   const [openDD, setOpenDD] = useState<OpenDD>(null);
@@ -47,8 +43,7 @@ export default function FilterBar() {
     setOpenDD((prev) => (prev === id ? null : id));
   }
 
-  // The bar collapsing into the Filters button (the window narrowing) with a menu open opens the sheet, at that menu: the
-  // menu is carried across, and let go of on the way back, so widening again leaves nothing open.
+  // Narrowing with a menu open opens the sheet at it; widening back leaves nothing open.
   const [wasCompact, setWasCompact] = useState(isCompact);
   const [carried, setCarried] = useState<OpenDD>(null);
   if (wasCompact !== isCompact) {
@@ -57,8 +52,8 @@ export default function FilterBar() {
     setOpenDD(null);
   }
 
-  // On a phone the pills wrapped onto two rows of a sticky bar; there, one
-  // button opens a sheet holding all of them.
+  // Phone pills wrapped to two sticky rows; one button opens a sheet
+  // instead.
   if (isCompact) {
     return (
       <Bar>
@@ -73,8 +68,10 @@ export default function FilterBar() {
 
   return (
     <Bar>
-      {/* Search leads on the left: it is the fastest way to a known game; the
-          pills sit at the right, each a fixed width with its menu as wide. */}
+      {/*
+       * Search left, being fastest to a known game; fixed-width pills right,
+       * menus as wide.
+       */}
       <SearchInput />
       <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-2">
         <SortDropdown

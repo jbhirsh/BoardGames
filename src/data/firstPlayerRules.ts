@@ -1,21 +1,13 @@
 /**
- * What a game's own rulebook says about who starts, shown above the picker
- * on that game's Pick a player page (/first/:slug, FirstPlayerPage). Filled only
- * from the rulebook's text, with its page; a game whose book says nothing has
- * no entry. An entry needs no timer. Read but not listed, for now:
- * Codenames (the key card's lights show the starting team, page 3),
- * Cranium (the team whose player's birthday is next, page 6) and Taboo
- * (the teams decide, page 2).
+ * Who starts, per a game's own rulebook, shown on /first/:slug. Only from rulebook text, with page;
+ * silent books get no entry. Not listed for now: Codenames (p. 3), Cranium (p. 6), Taboo (p. 2).
  */
 export interface FirstPlayerRule {
   /** The rule, in the rulebook's own sense. */
   rule: string;
   /** The page it is on, for whoever checks it. */
   page: number;
-  /**
-   * Set when the book names the team that starts and leaves only a player of
-   * it to pick: the picker then picks among that team's players, not teams.
-   */
+  /** Set when the book names the starting team: pick among its players, not teams. */
   within?: string;
 }
 
@@ -33,11 +25,8 @@ export function firstPlayerRule(slug: string): FirstPlayerRule | undefined {
 }
 
 /**
- * Games whose rulebook fixes who goes first, so nothing is left to pick and
- * their page has no Pick a player button; the rule goes on the game's setup
- * card instead (`page` is the rulebook page, as for FIRST_PLAYER_RULES).
- * A game whose book rolls, draws, lets the players choose, or fixes only the
- * team (Poetry for Neanderthals) keeps its picker.
+ * Rulebook fixes the first player: no Pick button; the rule goes on the setup card (`page` as
+ * FIRST_PLAYER_RULES). Rolls, draws, choices or team-only rules keep the picker.
  */
 export const FIXED_FIRST_PLAYER: Record<string, FirstPlayerRule> = {
   'ticket-to-ride': { rule: 'The most experienced traveler goes first.', page: 2 },
@@ -70,12 +59,8 @@ export function fixedFirstPlayer(slug: string): FirstPlayerRule | undefined {
 }
 
 /**
- * Games whose rulebook can be played in teams or partnerships, so their Who
- * starts? page offers Team beside Individual; every other game's page offers
- * Individual only (a game is one by one unless its rulebook says teams, and
- * a hidden side such as One Night Werewolf's village or Two Rooms' rooms is
- * not a team that takes turns). Poetry for Neanderthals names its team
- * (`within`) and picks a player of it. `page` is the rulebook page that says so.
+ * Rulebooks with teams get Team beside Individual; others Individual only (hidden sides aren't turn
+ * teams). Poetry for Neanderthals picks within its team (`within`). `page` cites it.
  */
 export const TEAM_GAMES: Record<string, number> = {
   taboo: 2,

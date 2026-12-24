@@ -1,12 +1,7 @@
 /**
- * A playing time as every card, row, pill and poll says it: minutes under an
- * hour ("45 min", "30–45 min"), and hours once the whole time is an hour or
- * more and a whole or half hour ("1 hr", "1.5 hrs", "1–2 hrs"), so the same
- * time never reads two ways. A range that starts under an hour stays in
- * minutes ("30–90 min"), and so does a time that is not a half hour ("75 min").
- * `from` is the short end (0 or the same as `mins` for a single time); ""
- * while the time is unknown. api/_lib/timeLabel.ts says it the same way, and
- * a test holds the two together (the API and the app can't import each other).
+ * Play time labels: minutes under an hour, hours for whole or half hours ("1.5 hrs"). Ranges
+ * starting under an hour stay minutes, as does "75 min". `from` is the short end; "" if unknown.
+ * Matches api/_lib/timeLabel.ts (tested).
  */
 // jscpd:ignore-start (written twice on purpose: `api` and `src` can't import each other; a test keeps them in step)
 export function timeLabel(from: number, mins: number): string {

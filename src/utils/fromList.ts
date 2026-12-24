@@ -1,7 +1,6 @@
 /**
- * Router state a home-page link carries into a sub-page. It marks the
- * history entry before that page as the list, so the page's Back link can
- * return to it as it was left (see BackLink).
+ * Router state from home links, marking the previous entry as the list so Back returns to it
+ * (BackLink).
  */
 export const FROM_LIST = { fromList: true } as const;
 
@@ -10,11 +9,7 @@ export function cameFromList(state: unknown): boolean {
   return (state as { fromList?: unknown } | null)?.fromList === true;
 }
 
-/**
- * Router state a game's rules page puts on its links to the game's tools (who
- * starts, the timer, the score pad): the page to come back to. Without it
- * those pages' Back link goes to the home page.
- */
+/** Router state from a rules page's tool links, giving their Back target; without it, home. */
 export function cameFromPage(path: string) {
   return { backTo: path } as const;
 }

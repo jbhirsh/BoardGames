@@ -4,9 +4,7 @@ import { ArrowRightIcon } from './TimerIcons';
 import { tapTargetClass } from './sharedClasses';
 
 /**
- * The small round arrow that opens a wishlist game's own page (/wish/:id):
- * 32 by 24px drawn, 44px to tap on a phone. It carries FROM_LIST, so the
- * page's Back link returns to the list as it was left.
+ * The round arrow to /wish/:id: 32×24 drawn, 44px phone tap. FROM_LIST makes Back restore the list.
  */
 export default function WishPageLink({ id, name, className = '' }: { id: string; name: string; className?: string }) {
   return (

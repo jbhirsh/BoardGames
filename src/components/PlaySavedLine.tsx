@@ -41,15 +41,9 @@ function fadeLater(timer: MutableRefObject<number>, focused: MutableRefObject<bo
 }
 
 /**
- * The line under a pad's result that says it went to the owner's play log
- * (#627, useSaveToLog): "Saved to the log" with Undo, which fades after
- * SAVED_LINE_MS (and is simply gone under reduced motion), and once gone
- * stays gone while the result shows, a later edit saying nothing (a save
- * that failed first says it again once it's in). A play kept on the phone
- * while it's offline, one that failed, one waiting for a sign-in and one
- * the server won't take each keep their line until that changes, worded
- * for an Undo where it was one. Nothing at all where the pad's results
- * aren't kept.
+ * "Saved to the log" with Undo under a result (#627), fading after
+ * SAVED_LINE_MS, then staying gone. Offline, failed, signed-out or
+ * refused plays keep their lines. Nothing where results aren't kept.
  */
 export default function PlaySavedLine({ players }: { players: readonly LoggedPlayer[] }) {
   const pad = usePadGame();
@@ -64,7 +58,7 @@ function SavedLine({ pad, players }: { pad: PadGame; players: readonly LoggedPla
   // Cleared only by the next status, so a failure or an edit in between doesn't keep a line up.
   // One left when the banner goes sets the state of nothing.
   const timer = useRef(0);
-  // While focus is in the line its words don't fade, so a keyboard or screen reader user isn't left on nothing.
+  // Focused, the words don't fade, leaving keyboard users something.
   const focused = useRef(false);
   // A new status shows its line afresh (React's way to reset state from a value).
   const [was, setWas] = useState(status);

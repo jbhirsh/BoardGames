@@ -1,11 +1,9 @@
 import { query, type Result } from './graphql';
 import { GamesDocument, type GamesQuery } from '../gql/graphql';
 
-// The games query (Query.games), which every page's collection waits for:
-// asked by GamesProvider, and the first time sooner, as the page's code loads
-// (main.tsx), since an ask from the provider's effect would wait for the
-// whole first render. Over GET (query()), so the service worker keeps its
-// last answer for offline use.
+// The games query every page awaits: asked by GamesProvider, first at code
+// load (main.tsx) to skip first render. Over GET, so the service worker keeps
+// it offline.
 
 /** One ask; `fresh` waits for the network's answer rather than the service worker's saved one. */
 export const askGames = (signal?: AbortSignal, fresh = false): Promise<Result<GamesQuery>> =>

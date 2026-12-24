@@ -9,10 +9,7 @@ function isKeywordLit(state: FilterState, kw: KeywordId): boolean {
 
 const KEYWORD_IDS = Object.keys(KW) as KeywordId[];
 
-/**
- * Every keyword that lights for this state, so a card or row checks its own
- * against one set rather than reading the whole state.
- */
+/** All lit keywords, so cards check one set. */
 export function litKeywords(state: FilterState): Set<KeywordId> {
   const named = parseSearch(state.search).keywords;
   return new Set(KEYWORD_IDS.filter((kw) => isKeywordLit(state, kw) || named.includes(kw)));

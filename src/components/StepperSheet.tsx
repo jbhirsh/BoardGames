@@ -38,10 +38,8 @@ function Column({ stepper }: { stepper: StepperProps }) {
 }
 
 /**
- * The small sheet behind the players and minutes chips (#456): two numbers
- * side by side, each with a minus and a plus, with the low end never over the
- * high one (the caller keeps them in step). Nothing here saves; the form's
- * Save does.
+ * The players and minutes chips' sheet (#456): two steppers, the caller keeping low ≤ high. Only
+ * the form's Save saves.
  */
 export default function StepperSheet({ title, low, high, onClose }: Props) {
   return (

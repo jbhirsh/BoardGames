@@ -23,9 +23,8 @@ interface Props {
   onLeave: (closing: boolean) => void;
 }
 
-// A press on a row keeps the focus in the name box: on a phone a tap on a
-// button doesn't focus it, so the box's blur would close the list before the
-// tap's click landed.
+// A row press keeps focus in the name box. On phones, tapping a button doesn't focus it, so blur
+// would close the list before the click.
 const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault();
 
 /** The list's names and Clear all, in order: what the arrow keys move between. */
@@ -34,13 +33,9 @@ const stopsOf = (el: Element) => [
 ];
 
 /**
- * The names this phone remembers (#626), under the name box that was tapped:
- * a row for each, its name to pick and a × to forget it, and Clear all at
- * the foot. Each name is the row's own text, never an aria-label, so a name
- * can't reach Sentry's breadcrumbs (src/instrument.ts scrubs those too); the
- * × reads "Forget Priya" by aria-labelledby. None of it is a Tab stop, so Tab
- * goes on to the next seat: the arrow keys move from the box into the list
- * and between its names, Enter picks, Delete forgets, and Escape goes back.
+ * This phone's remembered names (#626) under the tapped box. Names are row text, never aria-labels,
+ * so Sentry breadcrumbs miss them. × reads "Forget Priya" by aria-labelledby. No Tab stops: arrows
+ * move, Enter picks, Delete forgets, Escape returns.
  */
 export default function RecentNames({ id, names, onPick, onForget, onClearAll, onLeave }: Props) {
   const base = useId();

@@ -11,9 +11,8 @@ import {
   type ListedGame,
 } from '../../utils/bggInfo';
 
-// The wishlist the tests render: the 39 written entries (test-fixtures/game-room.fixture.json), as the
-// games query answers them and GamesProvider shapes them, and the games
-// query's whole answer, the seed's collection with them (./collection.ts).
+// The tests' wishlist: the fixture's 39 entries as the query answers, plus the seed's collection
+// (./collection.ts).
 
 const SOURCES = { curated: 'CURATED', friend: 'FRIEND', owner: 'OWNER' } as const;
 
@@ -51,9 +50,8 @@ export const suggested = (over: Partial<ListedGame> = {}): ListedGame => ({
 });
 
 /**
- * Made-up BoardGameGeek data for a few games, none of it BGG's: wins and a
- * nomination for Ticket to Ride (in the collection) and Lost Cities (on
- * the wishlist), so pages show award pills.
+ * Made-up BGG wins and a nomination for Ticket to Ride and Lost Cities, so
+ * pages show award pills.
  */
 const FIXTURE_BGG: BggEntry[] = [
   { bggId: 50, weight: 1.5, honours: [{ name: 'Fixture Award Best Card Game', year: 2000, result: 'Winner' }] },
@@ -82,7 +80,7 @@ export const COLLECTION_BGG: BggEntry[] = [
 export const WEIGHED_GAMES = collectionWithBgg(SHELF, indexBgg(COLLECTION_BGG));
 export const WEIGHED_COMING_SOON = collectionWithBgg(COMING_SOON, indexBgg(COLLECTION_BGG));
 
-/** The slugs of FEW_GAMES, a handful of the collection for a test that doesn't depend on how many games there are. */
+/** FEW_GAMES' slugs, for tests independent of game count. */
 const FEW_SLUGS = [
   'catan',
   'uno',
@@ -95,9 +93,8 @@ const FEW_SLUGS = [
 ];
 
 /**
- * A handful of the weighed collection: it renders 8 games rather than 30. It holds Catan (a weight and games
- * inside it), Uno, Pandemic, Azul, a game of the Social group, Far Out Questions, which BoardGameGeek has not
- * rated, and Ticket to Ride, which has the fixture's awards, and Hogwarts Battle, whose rulebook plays box after box.
+ * 8 games, not 30: Catan, Uno, Pandemic, Azul, a Social one, Far Out Questions (unrated). Also Ticket to Ride
+ * (awards) and Hogwarts Battle (box-after-box rulebook).
  */
 export const FEW_GAMES = WEIGHED_GAMES.filter((g) => FEW_SLUGS.includes(g.slug));
 
@@ -110,7 +107,7 @@ export const gamesAnswer = (
   games: { wishlist: [...LISTED, ...more], bgg, collection: ANSWERED, cards },
 });
 
-/** The games query's answer with only FEW_GAMES' games in the collection, for a page whose test doesn't depend on how many there are. */
+/** The query's answer with only FEW_GAMES, for count-independent pages. */
 export const fewGamesAnswer = () => {
   const answer = gamesAnswer();
   return {

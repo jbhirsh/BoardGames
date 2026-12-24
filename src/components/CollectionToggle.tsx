@@ -10,9 +10,8 @@ export default function CollectionToggle() {
 
   function choose(next: CollectionMode) {
     dispatch({ type: 'SET_COLLECTION', payload: next });
-    // This control sits inside the section it just hid, which would drop
-    // keyboard focus to the body; hand it to the twin control in the section
-    // now showing (the one carrying the anchor id) once it has rendered.
+    // This control hides its own section, dropping focus to body; hand it to
+    // the shown twin after render.
     focusSection(`${next}-toggle`);
   }
 

@@ -1,13 +1,6 @@
-// How the box art picker frames a cover in its square preview, the rule the
-// server cuts by (api/_lib/coverArt.ts's placement(), written again there as
-// `api` and `src` can't import each other; boxArtPlacement.test.ts holds the
-// two to one answer).
-//
-// A cover's `zoom` runs 0 to 1: 0 shows the whole cover inside the square (a
-// border shows beside the shorter side), 0.5 fills the square (the start),
-// 1 is twice that. `x` and `y` (0 to 1) say where the scaled cover sits along
-// an axis it overflows; on an axis it doesn't, it is centred and they are
-// ignored. A cover within 3% of square zooms out only.
+// Box art framing in the square preview, matching the server's cut (api/_lib/coverArt.ts
+// placement(); tested equal). `zoom` 0–1: whole cover, 0.5 fills, 1 doubles. `x`, `y` place
+// overflowing axes only. Near-square covers (3%) only zoom out.
 
 export interface Place {
   zoom: number;
@@ -69,9 +62,8 @@ export function zoomed(width: number, height: number, place: Place, by: number):
 }
 
 /**
- * `place` moved by `dx` and `dy` (in fractions of the frame, the cover moving
- * with the pointer), on the axes it overflows. Moving the cover right shows
- * more of its left, so x falls.
+ * `place` moved by `dx`, `dy` (frame fractions) on overflowing axes. Moving right shows more left,
+ * so x falls.
  */
 export function moved(width: number, height: number, place: Place, dx: number, dy: number): Place {
   const now = placement(width, height, place, 1);

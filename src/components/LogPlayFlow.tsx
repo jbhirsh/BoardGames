@@ -11,9 +11,8 @@ interface Props {
 }
 
 /**
- * Log a play (#627), wherever it starts: the play's sheet (LogPlaySheet),
- * after the game picker when more than one game could be meant (the log
- * page's whole shelf, or a box of games, whose play is of a game inside it).
+ * Log a play (#627): LogPlaySheet, after a game picker when several games
+ * could be meant.
  */
 export default function LogPlayFlow({ games, onQueued, onClose }: Props) {
   const [picked, setPicked] = useState<PlayGame | null>(games.length === 1 ? games[0] : null);

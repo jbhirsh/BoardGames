@@ -1,7 +1,6 @@
 /**
- * Made-up rulebook text for tests of the rules-text checks: ordinary words,
- * marked page by page, the same every run for a given seed, and with next to
- * nothing in common with another seed's.
+ * Deterministic made-up rulebook text, page-marked; different seeds share
+ * almost nothing.
  */
 
 const VOCABULARY = (

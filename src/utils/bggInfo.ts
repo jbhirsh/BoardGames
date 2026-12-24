@@ -4,9 +4,8 @@ import { rulesOf, type AnsweredRulebook } from '../data/collection';
 import { shortDesc } from './shortDesc';
 
 /**
- * What BoardGameGeek says about a game, by its BGG id, as the games query
- * answers it (Query.games's `bgg`): the collection's games and the
- * wishlist's alike take their difficulty, awards and summary from here.
+ * BoardGameGeek data by id (Query.games's `bgg`), giving collection and wishlist games difficulty,
+ * awards and summaries.
  */
 export interface BggEntry {
   bggId: number;
@@ -33,7 +32,7 @@ export interface ListedGame {
   expands?: string | null;
   expandsKind?: string | null;
   video?: string | null;
-  /** Box art as it was before the files moved to storage (#384): a path no longer served, or a BoardGameGeek link, which still shows. */
+  /** Pre-storage (#384) box art: a dead path, or a working BGG link. */
   image?: string | null;
   /** Its box art in storage, once the indexing run has seen the file. */
   art?: { url: string; edge?: string | null } | null;
@@ -65,10 +64,8 @@ const isSection = (v: unknown): v is WishlistSection =>
   typeof v === 'string' && v !== 'suggested' && Object.hasOwn(WISHLIST_TYPES, v);
 
 /**
- * A game or a game inside one with what BoardGameGeek says about its id:
- * its weight and awards, and, for a game the owner picked (`bggSummary`),
- * BGG's summary in place of its own line. Anything BGG hasn't got leaves
- * the game as it is.
+ * A game or inner game with BGG's weight and awards, plus its summary if picked (`bggSummary`).
+ * Missing data changes nothing.
  */
 function withBggInfo<T extends Game | SubGame>(game: T, info: BggIndex): T {
   const entry = game.bgg === undefined ? undefined : info.get(game.bgg);
@@ -92,19 +89,15 @@ export function collectionWithBgg(games: readonly Game[], info: BggIndex): Game[
 const SOURCES = { CURATED: 'curated', FRIEND: 'friend', OWNER: 'owner' } as const;
 
 /**
- * The art a game shows: its file in storage, else a link to another server
- * (a friend's suggestion's BoardGameGeek thumbnail), and not the path the
- * site served the art at before the files moved, which it no longer does.
+ * A game's art: its stored file, else an external link (suggestion's BGG thumbnail), never the old
+ * site path.
  */
 const imageOf = (g: ListedGame): string | undefined =>
   g.art?.url ?? (g.image && /^https:\/\//.test(g.image) ? g.image : undefined);
 
 /**
- * A wishlist game as the cards and rows take it. Its line is BGG's summary,
- * else the description's first sentence; a friend's note follows the
- * description, quoted. Unknown details match every filter rather than none:
- * min 1, max 99, mins 0 (which the duration filter treats as "any"), no
- * keywords.
+ * A wishlist game for cards: BGG summary else first sentence; friend's note quoted after. Unknowns
+ * match every filter: min 1, max 99, mins 0 ("any"), no keywords.
  */
 export function toWishlistItem(g: ListedGame, info: BggIndex): WishlistItem {
   const img = imageOf(g);

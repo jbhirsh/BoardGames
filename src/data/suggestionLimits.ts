@@ -1,7 +1,5 @@
-// The bounds api/_lib/limits.ts puts on a wishlist entry, for the forms that
-// send one. The two trees can't import each other, so these are mirrored by
-// hand and a test keeps them in step: a form looser than the API lets the
-// API reject what was typed, a stricter one blocks what the API would take.
+// Mirrors api/_lib/limits.ts wishlist bounds (no cross-imports), tested: looser forms get API
+// rejections, stricter block valid input.
 
 /** A game's name, in characters. */
 export const GAME_MIN = 2;

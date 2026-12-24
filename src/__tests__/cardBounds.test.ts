@@ -6,9 +6,8 @@ import { parseCards, verifyCards, type DraftKind } from '../../api/_lib/cardDraf
 import type { WriteUpSource } from '../../api/_lib/writeUp';
 import { CARD_BOUNDS as CLIENT, readCard } from '../data/gameCards';
 
-// The bounds a card is verified against on the server and read within on the
-// page are two copies of one list (`api` and `src` can't import each other),
-// and whatever the server stores the page must read.
+// Server verify bounds and page read bounds are copies (no api/src imports);
+// the page reads what's stored.
 
 const BOOK = [
   '[Page 1]',

@@ -3,8 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { calculatorInputs, partSummary, type CalcInput } from '../utils/cardsRow';
 import type { CalculatorJson, PlayableCalculator } from '../data/gameCards';
 
-// utils/cardsRow.ts (#517, #575): the lines the review sheet's Inputs say of the newer calculator types,
-// word for word, and the parts' names.
+// cardsRow.ts (#517, #575): exact Inputs lines for newer calculators, and part names.
 
 const SRC = { sources: [{ book: 1, page: 4, quote: 'the words' }] };
 const NONE = { sources: [] };

@@ -5,10 +5,8 @@ import { DrizzleQueryError } from 'drizzle-orm';
 import { initSentry, reportError } from '../../api/_lib/sentry';
 import { sentryCapture } from './helpers/sentry';
 
-// What reaches Sentry from the API's error path and console lines, through
-// its real setup (initSentry) with a fake transport: an address, a token,
-// plain or URL-encoded, and a failed query's values never arrive, whether
-// in an event, a log's message or an error logged as one of its values.
+// What reaches Sentry from API errors and console, via real initSentry: no
+// addresses, tokens or query values, however encoded.
 
 const capture = sentryCapture();
 let consoleError: MockInstance<typeof console.error>;
@@ -27,8 +25,8 @@ beforeEach(() => {
   capture.clear();
 });
 
-// Joined at run time: an event carries the source lines around each frame,
-// and these must reach Sentry only if a scrub fails.
+// Joined at runtime: events carry source lines, so these reach Sentry only
+// if scrubbing fails.
 const secret = (...parts: string[]) => parts.join('-');
 const ADDRESS = `${secret('someone', 'private')}@example.com`;
 const TOKEN = secret('tok', 'secret', '0123456789');

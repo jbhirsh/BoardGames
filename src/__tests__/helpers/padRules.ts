@@ -1,5 +1,4 @@
-// The team and category games' rules as the pads' tests drive them: what the pads written in code once held
-// (#575), now what a stored card says.
+// Team and category game rules for pad tests: formerly in code (#575), now stored cards.
 import type { Band, CategoryGameRules, TeamGameRules } from '../../data/scoreCalculators';
 
 export type TeamGameId = 'taboo' | 'poetry-for-neanderthals' | 'caroling-charades';
@@ -12,11 +11,10 @@ const POETRY_BANDS: readonly Band[] = [
 ];
 
 /**
- * The team games, scored as their rulebooks have them (the PDFs in Blob,
- * #384; page numbers are the PDF's own). Taboo p. 2 and Poetry pp. 1–2 are
- * the publishers'; Caroling Charades is The Game Room's own house sheet.
- * Applying Poetry's ratings to a team game is the pad's own addition: the
- * rulebook gives them for two players only.
+ * Team games scored per rulebook (Blob PDFs, #384; PDF page numbers).
+ * Taboo p. 2 and Poetry pp. 1–2 are publishers'; Caroling Charades is a
+ * house sheet. Using Poetry's two-player ratings for teams is the pad's
+ * addition.
  */
 export const TEAM_GAMES: Record<TeamGameId, TeamGameRules> = {
   taboo: {

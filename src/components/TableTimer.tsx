@@ -95,7 +95,7 @@ function Dial({
         )}
       </svg>
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-        {/* 96px is a display override Jess approved, not part of the type scale; it shrinks with the ring so a zoomed page keeps the digits inside it. */}
+        {/* 96px is a Jess-approved display override; it shrinks with the ring so zoomed digits fit. */}
         <span
           role="timer"
           aria-label={time}
@@ -128,17 +128,9 @@ function Row({ label, note, children }: { label: string; note?: string; children
 }
 
 /**
- * The table timer (#422): a dial, Start and Pause, and an end that can't be
- * missed across a table. Built to be dropped into other pages (a team score
- * pad, the Werewolf narrator): the page gives it the length, where to keep
- * its state and, with teams, whose turn it is; the timer owns the clock.
- *   - The state keeps the moment the turn ends, so a locked or hidden page
- *     shows "Time's up" the moment it is back (hooks/useTableTimer).
- *   - Time's up is always a full-screen red flash, a slow pulse that holds
- *     steady with reduced motion, and a beep (the audio is unlocked by
- *     the Start tap, client/tableSound).
- *   - A screen reader hears the time at 15-second steps and every second
- *     from 5, and "Time's up" at the end.
+ * The table timer (#422), embeddable: the page gives length, storage and turn. State keeps the end
+ * time, so hidden pages show "Time's up" on return. Red pulse, steady with reduced motion; beep
+ * unlocked by Start. Screen readers hear key seconds.
  */
 export default function TableTimer({
   seconds,

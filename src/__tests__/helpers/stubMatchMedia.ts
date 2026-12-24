@@ -3,10 +3,8 @@ import { vi } from 'vitest';
 type Answer = boolean | ((query: string) => boolean);
 
 /**
- * Stands in for window.matchMedia, which jsdom lacks: each query matches as
- * `answer` says, the same for every query or by the query. `set` changes
- * the answer and tells every listener, as a resize or a changed setting
- * does. Undone by vi.unstubAllGlobals().
+ * Fakes matchMedia, answering by `answer`. `set` changes it and notifies
+ * listeners. vi.unstubAllGlobals() undoes it.
  */
 export function stubMatchMedia(answer: Answer) {
   let matches = typeof answer === 'function' ? answer : () => answer;

@@ -25,18 +25,8 @@ interface Props {
 }
 
 /**
- * Who's playing, the way every score pad asks before it starts: a name box
- * for each, two to a row where two fit (one, `stacked`, in the play log's sheet), a small − on each while the table can
- * shrink and a dashed + after it while it can grow. The team pads, the card
- * games and the player-at-a-time pads all draw this, so asking for names
- * looks the same on each. Once the game starts the pad hides it: the names
- * are locked in until New game.
- *
- * Given the names this phone remembers, tapping a box opens them in a list
- * under it (RecentNames, #626): the names not already in another seat, and,
- * once a name is typed there, those that start with it. Tapping one puts it
- * in that box. With names to offer each box is a combobox; the list closes
- * on a pick, Escape, a tap or the focus anywhere else.
+ * Name boxes every score pad asks before starting, with − and + for table size. Hidden once started until New game.
+ * With remembered names (#626), boxes are comboboxes listing unused matches (RecentNames).
  */
 export default function PlayerNames({
   names,
@@ -70,8 +60,8 @@ export default function PlayerNames({
     return () => document.removeEventListener('pointerdown', outside);
   }, [open]);
 
-  // The list closes once the focus has left the box and its list (it may be
-  // moving between them, where a browser can report no relatedTarget).
+  // Closes once focus leaves box and list (relatedTarget may be missing
+  // between).
   const close = (e: FocusEvent<HTMLDivElement>, i: number) => {
     const wrap = e.currentTarget;
     if (wrap.contains(e.relatedTarget as Node | null)) return;
@@ -96,7 +86,7 @@ export default function PlayerNames({
 
   return (
     <div
-      // two to a row, or one where a name box would be under 7 letter-heights wide, as at a large text size
+      // Two a row, one if boxes would be under 7ch (large text).
       className={`grid gap-3 ${stacked ? 'grid-cols-1' : 'grid-cols-[repeat(auto-fill,minmax(max(7em,40%),1fr))]'}`}
     >
       {names.map((name, i) => {

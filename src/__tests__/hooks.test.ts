@@ -67,8 +67,8 @@ describe('useStickyOffset', () => {
     const ref = { current: div };
 
     const { unmount } = renderHook(() => useStickyOffset(ref));
-    // Border box, not content box: the offset must include the bar's padding
-    // and bottom border or the sticky <thead> hides behind it.
+    // Border box: the offset includes padding and border, or the sticky
+    // <thead> hides.
     expect(observeSpy).toHaveBeenCalledWith(div, { box: 'border-box' });
 
     capturedCb!(

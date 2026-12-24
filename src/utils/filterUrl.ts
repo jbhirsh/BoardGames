@@ -12,14 +12,12 @@ import { KW, TIME_BUDGETS } from '../data/keywords';
 import { initialFilterState } from '../data/initialFilterState';
 import { filterOn, sortAllowed } from './filterState';
 
-// Links from before the duration filter became a time budget name a bucket
-// (d=quick|medium|long). Each opens the budget that still shows its games;
-// "long" (60+ min) had no upper end, so it opens with no time filter.
+// Old bucket links (d=quick|medium|long) map to budgets still showing their games; "long" had no
+// upper end, so no time filter.
 const LEGACY_DURATIONS: Record<string, DurationFilter> = { quick: 15, medium: 60, long: 'all' };
 /**
- * Every value of `K`, from an object naming each one by itself: one left
- * out fails to typecheck, so a value added to the type and forgotten here
- * can't slip into links unread.
+ * All values of `K`, listed as an object so a missing one fails typecheck instead of going unread
+ * in links.
  */
 function every<K extends string>(all: { [V in K]: V }): K[] {
   return Object.values(all) as K[];
@@ -35,8 +33,7 @@ const VALID_KEYWORDS = new Set(Object.keys(KW) as KeywordId[]);
 const MAX_PLAYERS = 99;
 
 export function filterToSearchParams(state: FilterState): URLSearchParams {
-  // Each value is written only when it differs from the one a bare URL
-  // reads as (initialFilterState), so the shortest link opens the same view.
+  // Written only when differing from initialFilterState, giving the shortest link.
   const params = new URLSearchParams();
   const initial = initialFilterState;
   if (filterOn(state, 'duration')) params.set('d', String(state.duration));

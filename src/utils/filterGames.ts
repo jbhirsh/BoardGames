@@ -15,13 +15,9 @@ import { GROUP_ORDER, KW, TIME_BUDGETS, WISHLIST_TYPE_ORDER } from '../data/keyw
 import { anyFilterOn } from './filterState';
 import { parseSearch } from './searchQuery';
 
-// The filter pipeline, generic over Filterable so one pipeline serves the
-// collection and the wishlist: filterItems, with filterGames and
-// filterWishlist deciding their own grouping, then groupItems to split the
-// result under its headings. The players and time filters keep a game when
-// it fits on its own or one of the games inside it fits both (a deck only
-// by its games, since it is never played on its own), and search matches
-// their names too.
+// One Filterable pipeline for collection and wishlist: filterItems, own grouping, groupItems.
+// Players and time keep a game if it or one inner game fits both (decks only inner). Search matches
+// inner names too.
 
 /**
  * Apply the filter bar to any Filterable list. `groupIndex` orders items for
@@ -30,10 +26,8 @@ import { parseSearch } from './searchQuery';
 function filterItems<T extends Filterable>(items: T[], state: FilterState, groupIndex: (item: T) => number): T[] {
   const parsed = parseSearch(state.search);
   const table = tableOf(state);
-  // Players and time are checked together per game: a card deck stays when
-  // one of its games fits both, not when one fits the players and another
-  // the time. A deck is never played on its own, so its own players and time
-  // (a summary of its games) never keep it; a base game with add-ons is.
+  // Players and time must fit the same game. Decks are never played alone, so their summary values
+  // don't count; base games do.
   let list = items.filter(
     (g) => (!isDeck(g.subgames) && fitsTable(g, table)) || (g.subgames ?? []).some((s) => fitsTable(s, table)),
   );
@@ -43,8 +37,8 @@ function filterItems<T extends Filterable>(items: T[], state: FilterState, group
     list = list.filter((g) => [...state.keywords][match]((k) => g.kw.includes(k)));
   }
 
-  // A keyword named in the search fits a game that carries it or says the word itself ("cards" in a name or
-  // description); the words between the parts are searched as phrases, and every part must fit.
+  // A named keyword matches games carrying it or saying the word; other words are phrase searches, all
+  // required.
   list = list.filter((g) => parsed.keywords.every((k) => g.kw.includes(k) || mentions(g, KW[k].toLowerCase())));
   for (const q of parsed.phrases) list = list.filter((g) => mentions(g, q));
 
@@ -68,19 +62,13 @@ export function isDeck(subs: SubGame[] = []): boolean {
   return subs.length > 0 && subs.every((s) => s.kind === 'card-game');
 }
 
-/**
- * The players and time filters, the ones a game inside another is held to:
- * all a card or row needs of the state to say which of its games fit.
- */
+/** Players and time filters, which inner games must pass. */
 export interface TableFilter extends Pick<FilterState, 'players' | 'duration'> {
   /** A play time of exactly this many minutes, named in the search; it stands in for `duration`. */
   exactMins?: number;
 }
 
-/**
- * The players and time the lists are held to: the pills', unless the search
- * names a player count or a time, which then stand in for the pill's.
- */
+/** The pills' players and time, unless the search names them. */
 export function tableOf(state: Pick<FilterState, 'players' | 'duration' | 'search'>): TableFilter {
   const { players, mins } = parseSearch(state.search);
   return { players: players || state.players, duration: mins ? 'all' : state.duration, exactMins: mins || undefined };
@@ -92,12 +80,8 @@ export function tableFiltered(state: TableFilter): boolean {
 }
 
 /**
- * Whether a game (or a game inside one) fits the players and time filters.
- * The duration filter is a time budget: "we have an hour" keeps every game
- * that takes an hour or less, quick ones included, judged by its own minutes
- * (the long end of its range). An item with no known play time (mins 0, e.g.
- * a suggestion BGG didn't resolve) can't be excluded by duration, so it stays
- * under every budget.
+ * Fits players and time. Duration is a budget, judged by a game's long end. Unknown time (mins 0,
+ * e.g. unresolved suggestions) passes every budget.
  */
 export function fitsTable(g: Table, state: TableFilter): boolean {
   if (state.exactMins !== undefined) {
@@ -106,10 +90,7 @@ export function fitsTable(g: Table, state: TableFilter): boolean {
   return state.players === 0 || (g.min <= state.players && g.max >= state.players);
 }
 
-/**
- * The smallest budget a play time fits, which a game's time pill filters to;
- * none for a game longer than every budget or with no known time.
- */
+/** The smallest budget a time fits, the pill's filter; none if too long or unknown. */
 export function budgetFor(mins: number): TimeBudget | undefined {
   return mins > 0 ? TIME_BUDGETS.find((b) => mins <= b) : undefined;
 }
@@ -132,13 +113,9 @@ export type GameGroup = ItemGroup<Game, GroupId>;
 export type WishlistGroup = ItemGroup<WishlistItem, WishlistType>;
 
 /**
- * Splits a list into its groups in `order`, each keeping the list's own
- * order (so a column sort on top of the group sort orders within each
- * group), and leaves out the groups with nothing in them. The views render
- * the groups they are handed and never group a list themselves: the
- * collection's come from groupGames, served ready-made as `gameGroups` by
- * the filter context; the wishlist (Wishlist.tsx) groups by type. Both
- * tables draw them with GroupedRows.
+ * Splits into groups in `order`, keeping list order (column sorts apply within), dropping empty
+ * ones. Views never group: collection from groupGames (`gameGroups`), wishlist by type; both use
+ * GroupedRows.
  */
 export function groupItems<T, K extends string>(
   list: T[],
@@ -151,19 +128,16 @@ export function groupItems<T, K extends string>(
 }
 
 /**
- * The filtered collection as both its views show it: under the group sort
- * (chosen, or the base under a column sort) a group per kind of game, in
- * the groups' order; under any other sort one flat list.
+ * The filtered collection: grouped by game kind under the group sort (even below column sorts),
+ * else flat.
  */
 export function groupGames(games: Game[], state: FilterState): GameGroup[] {
   return isGrouped(state) ? groupItems(games, GROUP_ORDER, (g) => g.group) : [{ key: null, items: games }];
 }
 
-// mins 0 means the play time is unknown (the filter matches it everywhere);
-// sorting by time puts it last in both directions rather than first as 0 min.
+// mins 0 is unknown; time sorts put it last both ways.
 const mins = (g: Filterable) => g.mins || Number.MAX_SAFE_INTEGER;
-// A deck has no weight of its own: by the end of its games' span the sort
-// looks for, its lightest game lightest first and its heaviest heaviest first.
+// A deck has no weight: sort by its lightest game ascending, heaviest descending.
 const weightOf = (g: Filterable, dir: 1 | -1) => {
   if (g.weight !== undefined) return g.weight;
   const known = (g.subgames ?? []).flatMap((s) => (s.weight === undefined ? [] : [s.weight]));
@@ -185,10 +159,8 @@ export function isColumnSort(sort: SortMode): sort is ColumnSort {
   return sort.endsWith('-asc') || sort.endsWith('-desc');
 }
 
-// The filter bar's orders other than by group are the Name and Duration
-// columns' under their own names (so a column's arrow shows only for a
-// column sort). 'votes' starts from A→Z: the wishlist puts the most voted
-// first from there, since the counts live outside the filter.
+// Other bar orders are the Name and Duration column sorts, so arrows show only for columns. 'votes'
+// starts A→Z. The wishlist reorders, as counts live outside.
 const AS_COLUMN: Record<Exclude<BaseSort, 'group'>, ColumnSort> = {
   az: 'name-asc',
   votes: 'name-asc',

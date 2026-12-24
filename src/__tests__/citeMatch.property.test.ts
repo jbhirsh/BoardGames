@@ -3,8 +3,7 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { findCitedAcross } from '../utils/citeMatch';
 
-// A passage cut at the seam (#594): wherever a quote is cut, and whatever stands around it (page numbers,
-// running feet and heads, the rest of the page), its two halves are what is marked, and they rejoin to it.
+// A seam-cut quote (#594), whatever surrounds it, marks both halves, which rejoin.
 
 const some = (of: string[], min: number, max: number) =>
   fc.array(fc.constantFrom(...of), { minLength: min, maxLength: max }).map((w) => w.join(' '));

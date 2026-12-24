@@ -1,10 +1,7 @@
-// Whether a rulebook is saved on this device, for the reader's warming
-// (documents.ts) and for the rules page, which says so when one that isn't
-// can't be had. Apart from documents.ts so the rules page can ask without
-// loading pdf.js.
+// Whether a rulebook is saved here, for warming (documents.ts) and the rules page's notice.
+// Separate so that page needn't load pdf.js.
 
-// The service worker's saved rulebooks (RULEBOOKS in src/sw/shell.ts),
-// written out here since the service worker may share no code with the app
+// RULEBOOKS from src/sw/shell.ts, duplicated since the service worker shares no code
 // (vite.config.ts).
 const SAVED = 'gameroom-rulebooks';
 
@@ -18,11 +15,8 @@ export interface Online {
 }
 
 /**
- * Where a rulebook saved before the files moved to storage (#384) was kept:
- * the same path on this site, which is the one on the store too. The service
- * worker reads such a copy for the rulebook's new address (legacyKey in
- * src/sw/shell.ts, written out here likewise), kept while its hash is the
- * one the games answer gives. Null for an address already on this site.
+ * A pre-storage (#384) saved copy's path on this site; the worker serves it while its hash matches
+ * (legacyKey, src/sw/shell.ts). Null for on-site addresses.
  */
 function legacyKey(src: string): string | null {
   try {
@@ -34,11 +28,8 @@ function legacyKey(src: string): string | null {
 }
 
 /**
- * Whether the service worker has the rulebook saved, so reading it costs no
- * data and works offline, under its address or under the one it had before
- * the files moved. Without a service worker in charge of the page, nothing
- * would answer from the copy, so none counts. Matched as the service worker
- * matches (MATCH in src/sw/shell.ts).
+ * Whether the worker has it saved (free, offline), at either address. Without a controlling worker,
+ * none counts. Matches as MATCH in src/sw/shell.ts.
  */
 export async function savedCopy(
   src: string,
@@ -58,9 +49,8 @@ export async function savedCopy(
 }
 
 /**
- * The rulebook's HEAD, or null if the network gave no answer: it failed, or
- * didn't answer within `ms` (a dead Wi-Fi can leave a request hanging for
- * a minute), or `signal` called it off.
+ * The rulebook's HEAD, or null: failed, timed out after `ms` (dead Wi-Fi hangs), or `signal`
+ * aborted.
  */
 export function head(
   src: string,
@@ -88,12 +78,8 @@ export function head(
 }
 
 /**
- * Whether a rulebook that wouldn't load is out of reach without a network:
- * not saved, and the browser offline or the network not answering (a
- * captive or dead Wi-Fi, where the browser still says it is online), which
- * `reached` asks: by default a HEAD of its own, though the rules page hands
- * over the one it made for the file's size. Asked once it has failed, so
- * its Download and Open links, which point at the same file, can go too.
+ * Whether a failed rulebook is unreachable: unsaved and offline or network silent (`reached`: own
+ * HEAD, or the rules page's). Then its links go too.
  */
 export async function outOfReach(
   src: string,
@@ -107,18 +93,14 @@ export async function outOfReach(
 }
 
 /**
- * Rulebooks below this many bytes save themselves the first time they are
- * opened; larger ones wait for Save for offline. The service worker decides
- * (SAVE_ON_OPEN_BELOW in utils/offline.ts, written out here likewise); the
- * page needs it only to say so when one can't be had.
+ * Rulebooks under this size save on first open (SAVE_ON_OPEN_BELOW, utils/offline.ts, copied). The
+ * page only needs it for messaging.
  */
 export const SAVE_ON_OPEN_BELOW = 3_000_000;
 
 /**
- * Whether opening a rulebook leaves it unsaved until Save for offline is
- * tapped: it is too large to save itself on opening (`bytes`, its size from
- * the games answer, null where that has none), or the browser is asked to
- * save data (savingData in utils/offline.ts), when none does.
+ * Whether opening leaves it unsaved: too large (`bytes`, null if unknown), or data saver
+ * (savingData, utils/offline.ts).
  */
 export function waitsForSave(bytes: number | null, nav: object = navigator): boolean {
   return (
@@ -131,9 +113,8 @@ export function waitsForSave(bytes: number | null, nav: object = navigator): boo
 const SAVE_MESSAGE = 'gameroom-rulebook';
 
 /**
- * Where a rulebook stands, as the service worker says (SaveState in
- * src/sw/shell.ts): 'saved' or 'unsaved', or 'saving' and then how the save
- * ended: 'saved', 'full' (no room left on the device) or 'failed'.
+ * The worker's SaveState (src/sw/shell.ts): 'saved', 'unsaved', or 'saving' then 'saved', 'full' or
+ * 'failed'.
  */
 export type SaveState = 'saved' | 'unsaved' | 'saving' | 'failed' | 'full';
 
@@ -143,10 +124,8 @@ export interface Controller {
 }
 
 /**
- * Asks the service worker in charge where a rulebook stands, and with
- * `save` to save it, the reader's files with it. `heard` hears each answer,
- * up to the last ('saving' is the only one that has another after it).
- * Returns a function that stops listening sooner (a save goes on).
+ * Asks the worker a rulebook's state, saving with `save` (reader files too). `heard` gets answers;
+ * only 'saving' is followed. Returns an unsubscribe.
  */
 export function askWorker(
   worker: Controller,

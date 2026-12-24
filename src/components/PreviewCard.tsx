@@ -8,11 +8,8 @@ import { timeLabel } from '../utils/timeLabel';
 const playersText = (min: number, max: number) => (min === max ? `${min}` : max >= 99 ? `${min}+` : `${min}–${max}`);
 
 /**
- * What BoardGameGeek has for a game, shown before anything is stored: on
- * the owner's add form and queue (AdminPanel) and on the page an emailed
- * approve link opens (EmailedDecisionPage). In a queued suggestion's row
- * it sits close under the name, on grey; `className` sets its margin
- * where the page spaces it (14px above it otherwise).
+ * BoardGameGeek's data for a game, shown before anything is stored (AdminPanel,
+ * EmailedDecisionPage). `className` sets the margin (14px above otherwise).
  */
 export default function PreviewCard({
   details,

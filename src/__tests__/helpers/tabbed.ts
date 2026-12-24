@@ -2,10 +2,9 @@ import { SHELF } from './collection';
 import { hasVersionPager } from '../../utils/versions';
 
 /**
- * The collection with the tab strip back on the games that have a table
- * pager instead (hasVersionPager): such a game's last add-on is made a card
- * game, which is no version to choose. For the tests of what the strip and
- * the setup card do on a game, as Catan and Dominion once showed them.
+ * The collection with tab strips restored to table-pager games
+ * (hasVersionPager), last add-on made a card game. For strip and setup-card
+ * tests, as Catan and Dominion once showed.
  */
 export const TABBED = SHELF.map((g) =>
   hasVersionPager(g)

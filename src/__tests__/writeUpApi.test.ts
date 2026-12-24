@@ -13,9 +13,8 @@ import { discardWriteUp, draftWriteUp, publishWriteUp, writeUpDraft } from '../.
 import { meanwhile } from './helpers/meanwhile';
 import { curated, seed as seedRows } from './helpers/rows';
 
-// A collection game's write-up drafted by Claude (#391), through the whole
-// API over a fake model: the owner's alone, as JSON, on a collection game,
-// from its rulebooks and description, saved apart from the games answer.
+// Drafted write-ups (#391) through the API: owner-only, JSON, from
+// rulebooks and description, stored apart.
 
 const sentry = vi.hoisted(() => ({ captureMessage: vi.fn() }));
 vi.mock('@sentry/node', async (importOriginal) => ({

@@ -1,11 +1,8 @@
 import { tapTargetClass } from './sharedClasses';
 
 /**
- * The rules assistant's panel (RulesChat) and the word checker (WordChecker),
- * which is built like it: a panel, a row with a text field and a button, and
- * what comes back. The field is 16px, a functional minimum rather than a
- * style choice: iOS Safari zooms the whole page when a focused field computes
- * below it, and doesn't zoom back.
+ * Shared by the rules assistant (RulesChat) and WordChecker panels. The field is 16px: iOS Safari
+ * zooms on focusing smaller fields and doesn't zoom back.
  */
 
 /** The panel; its height is the caller's. */

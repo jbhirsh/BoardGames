@@ -4,8 +4,7 @@ import { MemoryRouter } from 'react-router';
 import ScoreboardPad from '../components/ScoreboardPad';
 import type { CalculatorJson } from '../data/gameCards';
 
-// components/ScoreboardPad.tsx: the starting count of players, a target for each count and the hearts look
-// (Love Letter's tokens), pinned by what the pad draws and keeps.
+// ScoreboardPad: starting player count, per-count targets and the hearts look.
 
 vi.mock('../components/ConfirmSheet', () => ({
   useConfirm: () => ({

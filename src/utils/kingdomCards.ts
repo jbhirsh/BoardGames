@@ -1,11 +1,8 @@
 import type { KingdomCard } from './dominion';
 
 /**
- * The 52 Kingdom cards of Dominion's second-edition base game and
- * Intrigue, written as the little pills the Kingdom picker draws (a card's
- * bonuses, as icons and numbers, read from the rulebooks) and the dealer
- * that picks ten of them. Pure data and logic: the pad's pictures live in
- * `KingdomPicker` and `KingdomPills`.
+ * Dominion's 52 second-edition base and Intrigue Kingdom cards as picker pills, plus the ten-card
+ * dealer. Pure; pictures in `KingdomPicker` and `KingdomPills`.
  */
 
 export type DominionSet = 'base' | 'intrigue';
@@ -358,10 +355,8 @@ function shuffled<T>(items: readonly T[], random: () => number): T[] {
 }
 
 /**
- * Ten cards of `pool`, or all of them when there are fewer. `evenCosts`
- * spreads them over the cost bands 2, 3, 4, 5 and 6+: it takes one card
- * from each band in a fresh order, round after round, until ten are
- * picked. `random` returns [0, 1).
+ * Ten `pool` cards, or all if fewer. `evenCosts` picks round-robin across cost bands 2–6+ in fresh
+ * order. `random` returns [0, 1).
  */
 export function dealKingdom(pool: readonly KingdomCardInfo[], evenCosts: boolean, random: () => number): string[] {
   if (!evenCosts)
@@ -383,7 +378,7 @@ export function dealKingdom(pool: readonly KingdomCardInfo[], evenCosts: boolean
   return picked;
 }
 
-/** The sets a picker draws from: the base game alone, or with Intrigue where the table is on that expansion's page. */
+/** Picker sets: base, or with Intrigue on its page. */
 export const setsFor = (expansion: boolean): readonly DominionSet[] => (expansion ? ['base', 'intrigue'] : ['base']);
 
 /** How many of the picked cards are in those sets, as the picker counts them. */

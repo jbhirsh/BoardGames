@@ -16,9 +16,8 @@ interface Ask {
 }
 
 /**
- * "Are you sure?" on the shared sheet, in place of the browser's own box: a
- * title, one line, Cancel and the action in equal halves. `ask` opens it;
- * render `dialog` once in the component.
+ * "Are you sure?" sheet: title, line, two equal buttons. `ask` opens;
+ * render `dialog` once.
  */
 export function useConfirm(): { ask: (a: Ask) => void; dialog: ReactNode } {
   const [pending, setPending] = useState<Ask | null>(null);

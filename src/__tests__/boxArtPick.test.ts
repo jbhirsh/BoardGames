@@ -2,9 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { parsePick } from '../../api/_lib/boxArtPick';
 
-// The pick the owner sends with an add, an approval or an edit: held to its
-// ranges where it enters the API (the resolvers check the cover is the
-// game's own).
+// The owner's pick, range-checked at the API; resolvers check the cover is
+// the game's.
 
 const ok = { imageId: 123, zoom: 0.5, x: 0.25, y: 1 };
 

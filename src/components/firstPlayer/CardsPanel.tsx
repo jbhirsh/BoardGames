@@ -7,10 +7,8 @@ import Confetti from './Confetti';
 import { playerName, type PanelProps } from './panelTypes';
 
 /**
- * Cards: one face-down card a player, one of them secretly 1st. Each player
- * taps a card in turn; it flips to "Pass it on" or, once, to "1st", which
- * ends the round. The first card is dealt before anyone taps, so the order
- * of picking can't change who is first.
+ * Cards: a face-down card per player, one secretly 1st, flipped in turn to "Pass it on" or "1st".
+ * It's dealt before any tap, so pick order can't matter.
  */
 export default function CardsPanel({ players, sound, random, timerHref, names, onPicked }: PanelProps) {
   const [first, setFirst] = useState(() => dealCards(players, random));

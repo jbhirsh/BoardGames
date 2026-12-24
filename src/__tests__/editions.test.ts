@@ -9,11 +9,9 @@ import {
   selectCovers,
 } from '../../api/_lib/editions';
 
-// The covers the picker offers (#408): BoardGameGeek's `thing?versions=1`
-// answer read down to the English editions with a picture. The answers here
-// are written in the shape BoardGameGeek sends (its own entities, attribute
-// order and self-closing tags), small, and a generated one the size of the
-// biggest game's (Catan, 148 editions) to hold the byte cap to a real size.
+// Picker covers (#408): `thing?versions=1` filtered to English editions
+// with pictures. Fixtures mimic BGG's format, including one Catan-sized
+// (148 editions) for the byte cap.
 
 const img = (id: number, kind: 'image' | 'thumb' = 'image') =>
   kind === 'image'

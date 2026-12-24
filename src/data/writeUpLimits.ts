@@ -1,8 +1,5 @@
-// The bounds api/_lib/writeUp.ts puts on a write-up (sectionsProblem), for
-// the owner's write-up sheet. The two trees can't import each other, so these
-// are mirrored by hand and writeUpLimits.test.ts holds them to the API's
-// own check: a sheet looser than the API lets it refuse what was typed, a
-// stricter one blocks what it would take.
+// Write-up bounds mirroring api/_lib/writeUp.ts (sectionsProblem; no cross-imports), tested by
+// writeUpLimits.test.ts: looser lets the API refuse input, stricter blocks valid input.
 
 /** The fewest and most sections a write-up has. */
 export const SECTIONS_MIN = 1;

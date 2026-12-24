@@ -65,8 +65,8 @@ function setup(parts?: string[], scope?: string) {
 }
 
 /**
- * The live region by the box, where the chat says why it can't answer: the
- * one live region for that, so the notice in it isn't one as well.
+ * The chat's one can't-answer live region, so the notice inside isn't
+ * another.
  */
 function statusRegion(): HTMLElement {
   return screen.getByPlaceholderText('Ask a question').closest('form')!.previousElementSibling as HTMLElement;
@@ -88,8 +88,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-// A frame can run before React has re-rendered the chat box enabled, as it
-// can under load; a frame run at once is that order every time.
+// Under load a frame can precede the box's re-enable; running at once
+// forces that.
 function frameAtOnce() {
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
     cb(0);
@@ -219,8 +219,8 @@ describe('RulesChat', () => {
     expect(onAnswer).not.toHaveBeenCalled();
   });
 
-  // The network splits the stream wherever it likes, including inside a
-  // multi-byte character, which must be joined, not decoded half at a time.
+  // The stream splits anywhere, even mid multi-byte character, which must
+  // be joined.
   it('joins a character split across two chunks', async () => {
     const bytes = new TextEncoder().encode(sse('Lead the 10 of ♠ — café rules.'));
     const cut = bytes.indexOf(0xe2) + 1; // one byte into the three-byte ♠
@@ -599,8 +599,7 @@ describe('RulesChat', () => {
     expect(onCite).toHaveBeenLastCalledWith('/rules/catan.pdf#page=4', 'Roll');
     expect(fireEvent.click(nine)).toBe(true);
     expect(onCite).toHaveBeenLastCalledWith('/rules/catan.pdf#page=9', 'trade');
-    // Opening it in a new tab on purpose is left to the browser, as is any
-    // link that isn't a citation.
+    // Deliberate new tabs, and non-citation links, go to the browser.
     onCite.mockClear();
     for (const how of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }, { button: 1 }]) {
       expect(fireEvent.click(four, how)).toBe(true);
@@ -843,8 +842,8 @@ describe('RulesChat', () => {
     );
     expect(statusRegion().firstElementChild).toHaveClass('notice-info');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    // Asking again today won't help, so there is no Retry; the question
-    // is back in the box, and Send stays for later in the day.
+    // Retrying today won't help: no Retry; question returns, Send
+    // remains.
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
     expect(screen.getByPlaceholderText('Ask a question')).toHaveValue('How many players?');
     expect(screen.queryByText('How many players?', { selector: '.rules-chat-bubble' })).not.toBeInTheDocument();
@@ -1002,8 +1001,8 @@ describe('RulesChat', () => {
 
   it('hands focus back without scrolling, and not when it has gone elsewhere meanwhile', async () => {
     const focus = vi.spyOn(HTMLElement.prototype, 'focus');
-    // Focus goes back a frame after the answer; frames run only when the
-    // test runs them, so focus left alone is known, not waited for.
+    // Focus returns a frame after the answer; test-run frames make
+    // unmoved focus certain.
     const frames: FrameRequestCallback[] = [];
     vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
     const runFrames = async () => {
@@ -1040,8 +1039,7 @@ describe('RulesChat', () => {
     await runFrames();
     expect(screen.getByRole('button', { name: 'Elsewhere' })).toHaveFocus();
 
-    // Asked from the box, which a browser blurs while it is disabled (focus
-    // on the page itself), a failure puts them back in it, where they are.
+    // A browser blurs the disabled box, so a failure puts focus back there.
     send('How many players?');
     screen.getByRole('button', { name: 'Elsewhere' }).blur();
     expect(document.activeElement).toBe(document.body);
@@ -1498,10 +1496,7 @@ describe("RulesChat when the assistant can't answer", () => {
   });
 });
 
-/**
- * A reply whose answer comes in as the test sends it, and whose read ends
- * when the request is aborted, as a real stream's does.
- */
+/** A test-driven reply whose read ends on abort, like a real stream. */
 function liveStream(signal: AbortSignal) {
   const encoder = new TextEncoder();
   let waiting: { resolve: (r: ReadableStreamReadResult<Uint8Array>) => void; reject: (e: unknown) => void } | null =

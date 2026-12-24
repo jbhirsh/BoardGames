@@ -79,9 +79,8 @@ describe('FilterProvider URL sync', () => {
   });
 
   it('dispatch wins and navigate params are dropped when both fire in the same handler', () => {
-    // Simulates a caller that dispatches a filter change AND navigates in
-    // the same commit — exercises the effect-ordering invariant between
-    // the ref updates and the two sync effects.
+    // A caller dispatching a filter and navigating in one commit: checks
+    // effect ordering between refs and both sync effects.
     function DualAction() {
       const { dispatch } = useFilter();
       const navigate = useNavigate();
@@ -112,11 +111,9 @@ describe('FilterProvider URL sync', () => {
 
     act(() => fireEvent.click(screen.getByText('dual')));
 
-    // The wroteUrlRef guard makes the local dispatch win: state→URL writes
-    // the filter-state URL first, and URL→state skips the pending HYDRATE.
-    // NOTE: this is a lossy operation — the navigate target's p=3 is dropped
-    // entirely, not merged. Callers mixing dispatch+navigate in one handler
-    // lose the navigate's query params.
+    // The wroteUrlRef guard lets dispatch win: state writes the URL first,
+    // skipping HYDRATE. Lossy: the navigation's p=3 is dropped, so don't mix
+    // dispatch and navigate.
     expect(screen.getByTestId('url').textContent).toBe('/?d=60');
     expect(screen.getByTestId('state-duration').textContent).toBe('60');
     expect(screen.getByTestId('state-players').textContent).toBe('0');

@@ -16,7 +16,8 @@ export function useFilterUrlSync(state: FilterState, dispatch: Dispatch<FilterAc
   stateRef.current = state;
   locationRef.current = location;
 
-  // state → URL: React guarantees same-component effects flush in declaration order (spec-stable); state→URL must be declared first so wroteUrlRef is set before the URL→state effect checks it in the same flush.
+  // state → URL must be declared first: same-component effects flush in declaration order, so wroteUrlRef is set before
+  // URL→state checks it.
   useEffect(() => {
     const loc = locationRef.current;
     if (loc.pathname !== '/') return;
@@ -26,10 +27,8 @@ export function useFilterUrlSync(state: FilterState, dispatch: Dispatch<FilterAc
     const current = loc.pathname + (currentQuery ? `?${currentQuery}` : '');
     if (current === target) return;
     wroteUrlRef.current = true;
-    // The URL mirrors state; it is never a page the user moved to, so
-    // ScrollRestoration must not reset the window on each filter change.
-    // The entry's state (the list's open row) is kept, so a filter set with
-    // a row open doesn't close it for the next Back.
+    // The URL mirrors state, not a new page, so ScrollRestoration mustn't reset. Entry state (open
+    // list row) is kept for Back.
     navigate(target, { replace: true, preventScrollReset: true, state: loc.state });
   }, [state, navigate]);
 

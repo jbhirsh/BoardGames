@@ -7,12 +7,9 @@ import Notice from './Notice';
 import ScoringRules from './ScoringRules';
 
 /**
- * What a game with no playable Score Calculator shows in its place (#517):
- * for `none` a line saying why (a co-op, a game that keeps its own score),
- * for `needs-custom` the reason no generic calculator fits and an Open issue link,
- * which opens GitHub's new-issue page with the game and the reason already
- * filled in (the site never writes to GitHub, and needs no token); then the
- * game's Scoring Rules, folded as on every pad.
+ * Replaces an unplayable Score Calculator (#517): `none` says why; `needs-custom`
+ * gives the reason and a prefilled issue link. The site never writes to GitHub.
+ * Scoring Rules follow, folded.
  */
 export default function CalculatorNote({
   game,

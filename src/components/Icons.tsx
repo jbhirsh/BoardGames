@@ -88,11 +88,8 @@ export function GridIcon() {
 }
 
 /**
- * The page's rounded corners are cubic Béziers, never arc (`A`/`a`)
- * commands: with arcs, WebKit drew this icon one of two ways from one visual
- * shot to the next, so visual review flagged screens nothing had changed.
- * Six reruns of the visual suite turned up both renders until the arcs went
- * (removing the overflow, the opacity or the stroke didn't help).
+ * Corners are cubic Béziers, never arcs: WebKit drew arcs two ways, flaking
+ * visual review. Removing overflow, opacity or stroke didn't help.
  */
 export function AiRulesIcon({ size = 16 }: { size?: number }) {
   return (

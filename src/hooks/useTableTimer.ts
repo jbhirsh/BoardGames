@@ -11,14 +11,12 @@ import {
 } from '../utils/tableTimer';
 import { useSavedState } from './useSavedState';
 
-/** How long after its end a saved turn still shows Time's up on opening: a turn left a day ago is not one. */
+/** How long after ending a saved turn still shows Time's up. */
 const STALE_MS = 5 * 60 * 1000;
 
 /**
- * A saved timer for opening the page: a running turn that ended long ago, or
- * ends further off than its length (a stored value edited by hand), and a
- * finished turn, all come back idle; one that ended a moment ago still shows
- * Time's up (a phone that slept through the end).
+ * A saved timer on open: long-ended, hand-edited overlong, or finished turns come back idle;
+ * just-ended (slept phone) shows Time's up.
  */
 function readFresh(stored: unknown): TimerState | null {
   const timer = readTimer(stored);
@@ -31,13 +29,9 @@ function readFresh(stored: unknown): TimerState | null {
 }
 
 /**
- * The table timer's state for a component (#422): the pure state machine in
- * utils/tableTimer, kept in localStorage under `storageKey` (so a reload or
- * a phone that slept comes back to the same time), with the page's clock
- * read four times a second while it runs and again the moment the page
- * comes back, so a hidden tab shows "Time's up" at once. `onEnd` runs once,
- * when a running timer reaches zero here (not for one that had already
- * ended before the page opened).
+ * The table timer's component state (#422): utils/tableTimer in localStorage (`storageKey`). Read
+ * four times a second and on return, so hidden tabs show "Time's up" at once. `onEnd` fires once on
+ * reaching zero here.
  */
 export function useTableTimer(storageKey: string, length: number, onEnd: () => void) {
   const [timer, setTimer] = useSavedState<TimerState>(storageKey, idle(length), readFresh);
@@ -73,7 +67,7 @@ export function useTableTimer(storageKey: string, length: number, onEnd: () => v
   const endsAt = timer.status === 'running' ? timer.endsAt : 0;
   useEffect(() => {
     if (wasRunning.current && status === 'done') endRef.current();
-    // Running with its end already past (a turn that ended while the page was shut) ends nothing here.
+    // A turn that ended while the page was shut ends nothing here.
     wasRunning.current = status === 'running' && endsAt > Date.now();
   }, [status, endsAt]);
 

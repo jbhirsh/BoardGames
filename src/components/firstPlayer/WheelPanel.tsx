@@ -28,11 +28,8 @@ const point = (deg: number, radius: number) => {
 };
 
 /**
- * The wheel: one slice a player, turning 3.5 to 7 seconds (a different time each spin, slowing for the last stretch) with a tick as each
- * slice passes the pointer and a chime when it stops. In a team game the
- * slices take their team's colour, and as individuals each takes the next of six. Someone who asked for less motion sees
- * it jump to the result. The angle is driven by hand each frame (not a CSS
- * transition) so a tick can sound exactly when a slice crosses the pointer.
+ * The wheel: a slice per player, spinning 3.5–7 seconds, varying, ticking past the pointer and chiming. Team colors, or
+ * six in turn. Reduced motion jumps to the result. Frames are hand-driven, not CSS, so ticks align with slices.
  */
 export default function WheelPanel({
   players,
@@ -129,8 +126,7 @@ export default function WheelPanel({
                 const [x0, y0] = point(i * slice, R);
                 const [x1, y1] = point((i + 1) * slice, R);
                 const [tx, ty] = point((i + 0.5) * slice, R * 0.6);
-                // A team game's slices take their team's colour; as individuals each
-                // takes the next of the six, and once someone wins the others dim.
+                // Team games: team colors; individuals cycle six. Others dim once one wins.
                 const colour = split ? split[i]! : i;
                 const faded = !split && winner !== null && winner !== i;
                 const fill = (faded ? TEAM_DIM : TEAM_FILLS)[colour % TEAM_FILLS.length]!;
@@ -166,7 +162,7 @@ export default function WheelPanel({
         <b className="flex h-6 items-center justify-center text-center text-[16px]" role="status">
           {words}
         </b>
-        {/* Before a pick, Spin is the panel's one full-size button; after it, a game with a timer gets the compact pair. */}
+        {/* Before a pick, Spin is full-size; after, timer games get the compact pair. */}
         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-4">
           <button
             type="button"

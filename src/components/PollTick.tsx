@@ -2,11 +2,8 @@ import { CheckIcon } from './Icons';
 import { tapTargetBorderedClass } from './sharedClasses';
 
 /**
- * A poll game's vote button: a small rounded button with a check and, once
- * anyone has voted, the count beside it, drawn from `data-count` so the button's
- * name (which says the count in words) is its only text. Pale blue until ticked, then solid
- * blue with a white check; its tap area is 44px on a phone. Named for the
- * verb, with its state in `aria-pressed`.
+ * A vote button: check and `data-count`, so its name is its only text. `aria-pressed`; 44px
+ * tap on phones.
  */
 export default function PollTick({
   count,

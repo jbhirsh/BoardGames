@@ -23,13 +23,9 @@ import {
 } from './sharedClasses';
 
 /**
- * A game night poll (#291), at /poll/:id: the games the owner picked and any a
- * friend added, each a card (PollGameCard) to tick, who ticked what, and the
- * leader. Anyone with the link may tick any number: the first tick asks for a
- * first name. The poll's id is its capability, so the page asks not to be
- * indexed and sends no referrer. It waits for the games query (GamesContext),
- * since the games' names and art are the collection's, and says so when the
- * poll is closed, the link wrong, the phone offline or the API failing.
+ * A game night poll (#291), /poll/:id: cards to tick, voters and leader. First
+ * tick asks a first name. The id is the capability: no indexing or referrer.
+ * Waits for games; reports closed, wrong, offline or failing.
  */
 export default function PollPage() {
   const { id = '' } = useParams();

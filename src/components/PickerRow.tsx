@@ -9,11 +9,7 @@ interface Props {
   onClick: () => void;
 }
 
-/**
- * A row of the owner's edit form that opens a sheet (Box art, Keywords): the
- * label and what it holds now to its right, with no arrow. A button that fills the
- * row, so the whole row is the tap target.
- */
+/** An edit-form row opening a sheet: label, value, no arrow; whole row taps. */
 export function PickerRow({ label, trailing, leading, onClick }: Props) {
   return (
     <button

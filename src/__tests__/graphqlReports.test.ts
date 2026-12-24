@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { GamesDocument, VoteDocument } from '../gql/graphql';
 
-// #358: a call the visitor saw fail is told to Sentry, by operation name and
-// status only, once for each in a visit.
+// #358: visible failures reach Sentry by operation and status only, once per
+// visit.
 
 const captureMessage = vi.fn<(message: string, context?: Record<string, unknown>) => void>();
 const tagVisit = vi.fn<(key: string, value: string) => void>();

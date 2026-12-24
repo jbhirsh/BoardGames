@@ -4,12 +4,8 @@ import { useEffect, type RefObject } from 'react';
 const SWIPE_PX = 30;
 
 /**
- * A swipe or a mouse drag across a picture's box turns the page (`go` takes
- * the page to show): on a card, a line, a row and the pop-up alike. The box is
- * the parent of the element `marker` is on, so a control that already lives
- * inside it (ArtPager, PopupPager) brings the swipe with it; a pop-up marks its
- * whole body `data-swipe-box`, so a swipe anywhere on it turns the page. The drag's own
- * click, which would open whatever the box opens, is dropped.
+ * Swipe or mouse drag turns the page (`go`). The box is `marker`'s parent, so inner controls bring
+ * swiping; pop-ups mark `data-swipe-box`. The drag's click is dropped.
  */
 export function usePageSwipe(
   marker: RefObject<HTMLElement | null>,
@@ -36,7 +32,7 @@ export function usePageSwipe(
       if (Math.abs(dx) <= SWIPE_PX) return;
       window.getSelection()?.removeAllRanges();
       go(at + (dx < 0 ? 1 : -1));
-      // The click a mouse drag may leave on the picture is swallowed; a touch drag leaves none, so the next press clears it too.
+      // Swallow a mouse drag's click; touch drags leave none, so the next press clears it.
       const swallow = (c: Event) => c.stopPropagation();
       const clear = () => box.removeEventListener('click', swallow, { capture: true });
       box.addEventListener('click', swallow, { capture: true, once: true });

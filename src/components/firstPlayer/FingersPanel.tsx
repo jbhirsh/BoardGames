@@ -22,11 +22,8 @@ const FINGER_RADIUS = 40;
 const COLOURS = ['bg-team-1', 'bg-team-2', 'bg-team-3', 'bg-team-4', 'bg-team-5'];
 
 /**
- * Fingers: everyone puts a finger down on the panel; once the count has
- * held still for about 3 seconds, a highlight runs round the fingers with a
- * tick each, slowing down, and lands on the one picked, with a fanfare. It
- * waits for every player's finger. More than 5 won't fit on a phone, so the
- * picker offers this way only up to 5 players, and never in a team game.
+ * Fingers: once the count holds about 3 seconds, a ticking highlight slows onto one, with fanfare.
+ * It waits for all players. Offered only up to 5 players (phone room), never in team games.
  */
 export default function FingersPanel({ players, sound, random, timerHref, onPicked }: PanelProps) {
   const [fingers, setFingers] = useState<Finger[]>([]);

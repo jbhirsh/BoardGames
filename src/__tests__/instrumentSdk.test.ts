@@ -1,11 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { BrowserOptions } from '@sentry/react';
 
-// The browser's Sentry setup (src/instrument.ts) on the real SDK, with only
-// its transport a fake, after the page's start-up trace
-// (src/client/graphql.ts): the page load continues that trace, with a full
-// sampling context, under the route the visit began on, and an emailed
-// link's token logged in an error never arrives.
+// The browser's Sentry setup on the real SDK with a fake transport. The
+// page load continues the start-up trace (graphql.ts) with full sampling
+// context, and emailed tokens never arrive.
 
 const bodies = vi.hoisted(() => [] as string[]);
 vi.mock('@sentry/react', async (importOriginal) => {

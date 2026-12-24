@@ -1,10 +1,6 @@
-// The owner's calls to the API (api/graphql.ts, through client/graphql.ts),
-// each a typed document from src/gql/: on the site and on the pages the
-// emailed approve and deny links open, signed in. Every failure resolves to a message
-// the form can show rather than throwing into React. The API's shapes are
-// turned into the ones the admin controls work with: BoardGameGeek's
-// outcome in utils/lookupNotice.ts's words, and absent fields undefined
-// rather than null.
+// The owner's typed API calls (src/gql/), on site and emailed-link pages. Failures
+// become form messages, never throws. Shapes become the admin controls', with
+// lookupNotice.ts wording and undefined for null.
 
 import {
   AddGameDocument,
@@ -48,9 +44,8 @@ function map<T, U>(result: Result<T>, shape: (data: T) => U): Outcome<U> {
 const done = () => undefined;
 
 /**
- * The parts of a preview an entry keeps, the section it inferred among
- * them: BGG's name for the match was for the owner to see, and its summary
- * and honours the server asks BGG for itself.
+ * The preview fields an entry keeps, inferred section included; BGG's
+ * name, summary and honors the server refetches.
  */
 const storedDetails = (d: PreviewDetails) => ({
   bggId: d.rpg ? undefined : d.bggId,
@@ -246,9 +241,8 @@ export type MoveTarget = 'arriving' | 'owned';
 const TARGETS = { arriving: 'ARRIVING', owned: 'OWNED' } as const;
 
 /**
- * Moves a game one step: "Coming soon" (to `arriving`, with the group it
- * files under and an optional due label) or "It's arrived" (`owned`, with
- * the group, saved with the move). A refusal comes back as its message.
+ * Moves a game a step: "Coming soon" (to `arriving`) or "It's arrived"
+ * (`owned`), with its group. Refusals return messages.
  */
 export const moveGame = async (
   id: string,

@@ -17,11 +17,8 @@ interface Props {
 }
 
 /**
- * A collection game in the grid: CollectionCard with this game's data (the wishlist's card is the same one). Its
- * picture is on the left with the trophy on its top-left corner, and a tap on the card opens its pop-up
- * (GamePopup). Under the description, at the right, is the small Play arrow, only for a game with a rulebook, and for a game on its
- * way its calendar beside it. Memoized: a filter change that leaves this game as it was doesn't
- * redraw it.
+ * A collection game's grid card (CollectionCard). Play only with a rulebook, calendar when arriving. Memoized against
+ * filter changes.
  */
 export default memo(GameCard);
 

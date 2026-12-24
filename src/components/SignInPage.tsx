@@ -44,17 +44,8 @@ const ALREADY_HERE = 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED';
 const PROBLEMS = { google: signInProblem, passkey: signInProblem, add: addPasskeyProblem, out: signOutProblem };
 
 /**
- * /sign-in: the owner's way into admin mode (api/_auth.ts). Signed out, it
- * offers Google and a passkey; a Google sign-in leaves for Google and comes
- * back here (with ?error=<code> when it failed, which the page reads once,
- * in its own words, and takes out of the address). Signed in with another
- * Google account, it says whose and that the site works as it does for
- * everyone. Signed in as the owner, it offers the wishlist, a passkey on
- * this device (until the browser learns the device has one,
- * client/passkeyHere.ts; on a session over a day old, a Notice asks for
- * Google again first) and signing out, which asks first while plays saved
- * on this phone are still to send to her log (#627), as it deletes them. Nothing on the site links here: the owner
- * keeps it bookmarked.
+ * /sign-in: the owner's admin entry (api/_auth.ts), unlinked and bookmarked. Google or passkey signed out; a
+ * failed return's ?error is read once. Owner: wishlist, passkeys, sign out.
  */
 export default function SignInPage() {
   const { admin, loaded, refresh } = useAuth();
@@ -67,8 +58,7 @@ export default function SignInPage() {
   });
   const [busy, setBusy] = useState<Busy>(null);
   const [passkeyHere, setPasskeyHere] = useState(hasPasskeyHere);
-  // Whose account is signed in, read for a session that isn't the owner's;
-  // `asked` counts the actions that could have changed it.
+  // The account for a non-owner session; `asked` counts actions that could change it.
   const [asked, setAsked] = useState(0);
   const [account, setAccount] = useState<{ asked: number; email: string | null } | null>(null);
 
@@ -85,8 +75,7 @@ export default function SignInPage() {
     );
   }, [params, setParams]);
 
-  // Back from Google's page, a browser may show this page as it was left,
-  // from its cache: the Google button would still say it's opening Google.
+  // Back from Google, a cached page would still say it's opening Google.
   useEffect(() => {
     const shown = (event: PageTransitionEvent) => {
       if (event.persisted) setBusy(null);
@@ -156,6 +145,7 @@ export default function SignInPage() {
       log.clear();
       await reread();
     });
+  // Signing out deletes unsent plays (#627), so it asks first.
   const out = () => {
     if (log.waiting === 0) return signOutNow();
     ask({

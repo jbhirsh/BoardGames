@@ -25,7 +25,7 @@ describe('collectionGame', () => {
       ],
     });
     expect(game.kw).toEqual(['social']);
-    // A further rulebook with no file (not indexed yet, or from an older saved answer) has no tab.
+    // A further rulebook without a file (unindexed, or old) has no tab.
     expect(game.moreRules).toEqual([{ slug: 'extra', label: 'extra', pdf: `/rules/${first.id}.extra.pdf`, bytes: 9 }]);
   });
 

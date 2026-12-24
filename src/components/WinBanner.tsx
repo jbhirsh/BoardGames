@@ -4,14 +4,9 @@ import Confetti from './firstPlayer/Confetti';
 import PlaySavedLine from './PlaySavedLine';
 
 /**
- * The result of every score pad: a gold-edged banner, centred, with the
- * result in the display size (22px bold) and the total beneath in the body
- * size, and confetti when the game has just been won (`celebrate`, from
- * useJustWon). No crown: that stays on the winner's own pill or row.
- * `result`, each player's name, total and win, is the play the owner's log
- * keeps (#627): it's saved as the banner shows, with its line beneath
- * (PlaySavedLine), on the score page for a collection game she's signed in
- * for, and nowhere else.
+ * Every score pad's result banner with confetti when just won (`celebrate`, useJustWon); no crown
+ * here. `result` is the owner's logged play (#627), saved as shown (PlaySavedLine) only on her
+ * signed-in collection score pages.
  */
 export default function WinBanner({
   headline,

@@ -3,9 +3,8 @@ import ChipColumn from './ChipColumn';
 import PageChip from './PageChip';
 
 /**
- * The page chips of one Rule Helper line (Game end and How to play): a chip for
- * each cited page, in a column that folds, and nothing for a line with no
- * cites. The Setup card draws its own, as it looks up a rulebook per cite.
+ * A Rule Helper line's page chips (Game end, How to play), folding. Setup draws
+ * its own, per-cite rulebooks.
  */
 export default function LineChips({
   cites,

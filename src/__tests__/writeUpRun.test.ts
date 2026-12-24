@@ -3,9 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { draftFrom, DraftRefused } from '../../api/_lib/writeUpRun';
 import type { DraftReply, WriteUpSource } from '../../api/_lib/writeUp';
 
-// A draft's request and its refusals (api/_lib/writeUpRun.ts), which Draft
-// now and the fill-in run share; the site's answers to each are
-// writeUpApi.test.ts's.
+// Draft request and refusals (writeUpRun.ts), shared by Draft and fill-in;
+// site answers: writeUpApi.test.ts.
 
 const SOURCE: WriteUpSource = {
   name: 'Azul',

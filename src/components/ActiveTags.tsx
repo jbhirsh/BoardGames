@@ -20,7 +20,7 @@ export default function ActiveTags() {
 
   return (
     <div className={`atags border-b border-border bg-bg2 py-2 ${hasAny ? 'show block' : 'hidden'}`}>
-      {/* The strip runs the page's width; the tags are held to the filter bar's own column, so they line up with it. */}
+      {/* The strip spans the page; tags align to the filter bar's column. */}
       <div className="mx-auto flex w-full max-w-340 flex-wrap items-center gap-2 px-gutter">
         {hasDuration && (
           <button className={tagClass} onClick={() => dispatch({ type: 'SET_DURATION', payload: 'all' })}>

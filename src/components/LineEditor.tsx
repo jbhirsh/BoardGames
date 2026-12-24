@@ -61,7 +61,7 @@ function Field({
     if (autoFocus) ref.current!.focus();
   }, [autoFocus]);
   return (
-    // A transparent text box over a layer that draws the same words, the braced ones blue: the box itself still edits plain text.
+    // A transparent textarea over a layer drawing braced words blue; editing stays plain.
     <div className="relative">
       <div
         aria-hidden="true"
@@ -92,10 +92,8 @@ const grip = (
 );
 
 /**
- * A part's lines to edit (#517): each a text area with a handle to drag it
- * (or ArrowUp and ArrowDown on the handle) and a delete button, and a full-width
- * button under them to add one. A line from the rulebook says what it is for
- * (a count, a level) under its text; none of it changes here.
+ * Editable lines (#517): textarea, drag handle (arrows work), delete, add
+ * button. Rulebook lines show their purpose, unchanged here.
  */
 export default function LineEditor({
   kind,
@@ -119,10 +117,7 @@ export default function LineEditor({
   const [cursor, setCursor] = useState<{ key: string; at: number } | null>(null);
   /** The line being dragged and the index it would land at. */
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
-  /**
-   * The same drag, read by the handlers: a pointer move's render can land after the next event
-   * (React renders a move at its own pace), so a drop must not trust what the last render saw.
-   */
+  /** Handlers' drag state: React may render late, so drops can't trust the last render. */
   const dragging = useRef<{ from: number; to: number } | null>(null);
   const track = (next: { from: number; to: number } | null) => {
     dragging.current = next;
@@ -167,7 +162,7 @@ export default function LineEditor({
         {rows.map((row, i) => {
           const notes = notesOf(kind, row.was);
           const name = `${word} ${i + 1}`;
-          // The blue line shows where the dragged one will land: above the row it lands before, below the one it lands after.
+          // The blue line marks landing: above when before, below when after.
           const mark =
             drag && drag.to === i && drag.from !== i
               ? drag.to < drag.from

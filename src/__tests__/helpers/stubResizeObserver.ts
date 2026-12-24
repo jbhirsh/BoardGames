@@ -1,9 +1,8 @@
 import { vi } from 'vitest';
 
 /**
- * Stands in for ResizeObserver, which jsdom lacks: `resize(width)` tells the
- * last observed element's observer its content box is now `width` wide, as
- * the component reads it. Undone by vi.unstubAllGlobals().
+ * Fakes ResizeObserver: `resize(width)` reports a new content width to the
+ * last observed element. vi.unstubAllGlobals() undoes it.
  */
 export function stubResizeObserver(): { resize: (width: number) => void } {
   let resize: ((width: number) => void) | undefined;

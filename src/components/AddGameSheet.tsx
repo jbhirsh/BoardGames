@@ -6,10 +6,8 @@ import Notice from './Notice';
 import { fieldLabelClass, sheetFieldClass, sheetMainClass, sheetQuietClass } from './formClasses';
 
 /**
- * "Add a game": a friend searches BoardGameGeek for a game of their own (on
- * Search, never as they type: no timed wait) and adds one of up to ten
- * results, each with its photo, full name, year, players, time and a
- * two-line description. The first name is asked here too, until it is known.
+ * "Add a game": a friend searches BGG on Search (never while typing: no
+ * timed wait) and picks from ten. First name asked until known.
  */
 export default function AddGameSheet({
   name: known,

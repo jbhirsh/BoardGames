@@ -1,8 +1,6 @@
 /**
- * The first-player picker's choices, pure (#422): who goes first, and how the
- * players split into teams. Every function takes `random`, a number in [0, 1)
- * as Math.random gives, so a test can pass its own and the page its own; none
- * reads a clock or a global.
+ * The first-player picker's pure choices (#422): who starts and team splits. Functions take
+ * `random` in [0, 1); no clocks or globals.
  */
 
 /** A source of numbers in [0, 1). */
@@ -12,14 +10,14 @@ export type Random = () => number;
 export const WAYS = ['wheel', 'potato', 'cards', 'fingers'] as const;
 export type Way = (typeof WAYS)[number];
 
-/** How many players the picker takes, and how many fingers a phone can be trusted to track (an iPhone follows about five touches). */
+/** Picker player limits, and trackable fingers (iPhones follow about five). */
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 20;
 export const MAX_FINGERS = 5;
 
 export const clampPlayers = (n: number): number => Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, Math.round(n)));
 
-/** The ways offered for this many players: Fingers only when a phone can hold them all, and never in a team game, which picks a team rather than a finger. */
+/** Offered ways: Fingers only if the phone holds all, never in team games. */
 export const waysFor = (players: number, team = false): readonly Way[] =>
   players <= MAX_FINGERS && !team ? WAYS : WAYS.filter((w) => w !== 'fingers');
 
@@ -37,11 +35,7 @@ export interface Spin {
   degrees: number;
 }
 
-/**
- * A spin of a wheel of `players` equal slices, slice 0 starting at the top
- * and the rest following clockwise. It turns 4 to 7 whole turns, then the
- * rest of the way so the middle of the winning slice ends under the pointer.
- */
+/** A wheel spin: slice 0 at top, clockwise; 4–7 turns, ending mid-winning-slice at the pointer. */
 export function spin(players: number, random: Random): Spin {
   const index = below(players, random);
   const slice = 360 / players;
@@ -58,11 +52,7 @@ export const spinEase = (t: number): number => 1 - (1 - t) ** 5;
 /** How long a hot potato runs, in milliseconds: between `min` and `max`, not announced. */
 export const potatoMs = (random: Random, min = 10000, max = 40000): number => min + Math.floor(random() * (max - min));
 
-/**
- * The gap between hot potato's beats `elapsed` milliseconds in: 440 at the
- * start, quickening to 150 over the first 8 seconds, then steady, so the pace
- * never says how long is left.
- */
+/** Hot potato's beat gap: 440ms quickening to 150 over 8 seconds, then steady, hinting nothing. */
 export const potatoBeatMs = (elapsed: number): number => 440 - 290 * Math.min(1, Math.max(0, elapsed) / 8000);
 
 /** Which card is the 1st of a deal of `players` face-down cards. */

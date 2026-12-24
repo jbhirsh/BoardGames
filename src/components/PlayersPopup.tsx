@@ -5,10 +5,8 @@ import { choiceChipClass } from './sharedClasses';
 const columns = ['grid-cols-1', 'grid-cols-2', 'grid-cols-3', 'grid-cols-4'] as const;
 
 /**
- * "How many are playing?" as a pop-up in the middle of the screen, over the
- * dimmed page, on a phone and a desktop alike: tapping a count keeps it and
- * closes. Escape, the ✕ and a tap on the dim close it with nothing chosen
- * (useModalSheet).
+ * "How many are playing?" pop-up: a count keeps and closes; Escape, ✕ or
+ * dim choose nothing.
  */
 export default function PlayersPopup({
   counts,

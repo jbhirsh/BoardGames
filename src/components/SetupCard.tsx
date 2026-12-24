@@ -38,12 +38,8 @@ export function CountChips({
 }
 
 /**
- * The card under a game's header (#424): the setup lines for the player
- * count, each a checkbox, with the rulebook page it comes from; with the count to pick in a row above them (and alone, with no
- * count to go on).
- * The page chip does what a rules chat citation does: opens that rulebook at
- * the page and marks the quote the line holds (`onOpen`), or, where the
- * reader can't show it (`readerFailed`), the PDF itself.
+ * The card under a game's header (#424): checkable setup lines for the player count. Page chips act like chat
+ * citations (`onOpen`), or open the PDF where the reader can't (`readerFailed`).
  */
 export default function SetupCard({
   game,
@@ -63,7 +59,7 @@ export default function SetupCard({
   readerFailed: boolean;
   /** The count is the rules page's own table, set there: no count row here. */
   fixedCount?: boolean;
-  /** A Card Deck game's own counts and the one chosen: the same row of counts as any card's, the first thing in it, setting the table's count. */
+  /** A Card Deck game's counts and choice: the usual count row, first, setting the table's count. */
   deckCount?: { counts: readonly number[]; players: number | null; onChoose: (n: number) => void };
   /**
    * Where Pick a player goes, for a game that has the page: the link inside the step that says so.
@@ -78,9 +74,9 @@ export default function SetupCard({
   };
   /** A step that hands the choice to a pop-up (Dominion's Kingdom cards): the step's id and the button's tap. */
   chooseCards?: { lineId: string | undefined; onOpen: () => void };
-  /** A step that names a ready-made choice (Dominion's first game): the step's id and what the button under its words does. */
+  /** A step naming a ready-made choice (Dominion's first game): step id and the button's action. */
   firstGame?: { lineId: string | undefined; onUse: () => void };
-  /** Where to go once every step is ticked (the How to play tab), when there is one: the button on the Setup done card. */
+  /** The Setup done button's destination (How to play), if any. */
   onNext?: () => void;
   onOpen: (cite: Cite) => void;
 }) {
@@ -179,8 +175,8 @@ export default function SetupCard({
               return (
                 <li key={l.id} className="flex items-center border-t border-border py-2 first:border-t-0">
                   {picks ? (
-                    // A line with Pick a player in its words: the link can't sit inside the checkbox button, so the
-                    // box is its own button and a tap on the words ticks it too.
+                    // A link can't nest in the checkbox button, so the box is separate and tapping words ticks
+                    // too.
                     <div
                       role="presentation"
                       onClick={onBackgroundTap(() => setup.tick(l.id))}

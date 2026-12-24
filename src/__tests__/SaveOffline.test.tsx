@@ -89,10 +89,8 @@ describe('SaveOffline', () => {
     );
   });
 
-  // On a phone (fewerWordsClass, 600px and narrower) the row's three items keep one
-  // line in fewer words: rules-more goes from sight but is still read out,
-  // rules-short stands in for it unread, and rules-wide goes altogether, so
-  // a button's name holds the words it shows.
+  // On phones (≤600px) rules-more is screen-reader only, rules-short shows unread,
+  // rules-wide is gone. Names match visible words.
   it.each([
     ['unsaved', 'Save for offline', 'for', 'rules-wide', 'Save offline'],
     ['failed', 'Couldn’t save. Try again', 'Couldn’t save.', 'rules-more', 'Try again'],
@@ -224,8 +222,7 @@ describe('SaveOffline', () => {
   it('does not pull focus back from an element that has it, though the item thinks it does', () => {
     const { update } = renderItem({ state: 'unsaved' });
     const button = screen.getByRole('button', { name: 'Save for offline' });
-    // The item was told of focus, which is really elsewhere, as when focus
-    // moved without the item's blur being seen.
+    // The item was told of focus elsewhere, as when its blur goes unseen.
     fireEvent.focus(button);
     const other = document.createElement('input');
     document.body.append(other);

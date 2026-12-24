@@ -29,12 +29,8 @@ interface Props {
 }
 
 /**
- * A wishlist entry on a phone's list: its players, time and difficulty
- * (LineMeta, as a collection game's line has them; the blurb's first
- * sentence for a suggestion BGG gave neither), its vote on the line,
- * compact, and under it the small arrow to the game's own page. A tap opens its pop-up (WishPopup), which shows the rest.
- * Memoized: a filter change that leaves this entry as it was doesn't redraw
- * it.
+ * A wishlist entry on a phone's list: players, time, difficulty (LineMeta; else blurb's first sentence), compact
+ * vote, page arrow. Tap opens WishPopup. Memoized.
  */
 export default memo(WishLine);
 

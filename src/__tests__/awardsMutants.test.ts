@@ -7,8 +7,7 @@ import { ApiError } from '../../api/_resolvers/errors';
 import { curated, seed } from './helpers/rows';
 import { testDb, type TestDb } from './helpers/testDb';
 
-// What awards.ts decides, pinned at its edges: which honours a game borrows, the list's limits,
-// which of two repeats is kept, and how Generate's failures are told.
+// awards.ts edges: borrowed honors, list limits, which repeat wins, and Generate failures.
 
 let db: TestDb;
 beforeEach(async () => {

@@ -21,12 +21,9 @@ interface Props<T> {
 }
 
 /**
- * A dropdown's single-choice options: a radio group, so assistive tech
- * announces one choice out of several (the multi-choice keywords list keeps
- * its checkboxes), drawn with round marks to match. The group is one Tab
- * stop, on the chosen option; the arrow keys, Home and End move between
- * options and Enter or Space picks one. Unlike a standalone radio group,
- * moving doesn't pick, because picking closes the dropdown.
+ * A dropdown's radio group (keywords use checkboxes): one Tab stop; arrows,
+ * Home, End move; Enter or Space picks. Moving doesn't pick, as picking
+ * closes.
  */
 export default function RadioOptions<T extends string | number>({
   label,

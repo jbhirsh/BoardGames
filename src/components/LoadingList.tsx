@@ -1,8 +1,7 @@
 import { cardGridClass } from './sharedClasses';
 
-// A list while the games query is out (a first visit: a later one has the
-// service worker's last answer at once), pulsing grey as the routes'
-// fallback does, and named for a screen reader, which hears it is busy.
+// A pulsing list while the query is out (first visit), named busy for
+// screen readers.
 
 /** Grey cards in the grid: the collection's or the wishlist's. */
 export function LoadingCards({ label }: { label: string }) {

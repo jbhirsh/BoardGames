@@ -2,11 +2,8 @@ import type { Game, WishlistItem } from '../data/types';
 import { normalizeName } from './normalizeName';
 
 /**
- * Why a game doesn't need adding: we own it (`owned`, the collection on the
- * shelf and on its way), or the wishlist (`wishlist`) already has it, each as
- * the page loaded it: before the games query answers, neither, and the API
- * refuses a duplicate anyway. Names match the loose way the API checks for
- * one, so the forms refuse what it would refuse.
+ * Why a game needn't be added: `owned` (shelf and coming) or `wishlist`, as loaded. Before that,
+ * the API refuses duplicates anyway. Names match as loosely as the API's check.
  */
 export function alreadyListed(
   game: string,

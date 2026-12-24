@@ -22,12 +22,8 @@ interface Props {
 }
 
 /**
- * What a page shows while its code loads (main.tsx loads every page but the
- * home page when it is first opened): its header in grey, under the Back
- * link its frame already draws (PageFrame), so a slow connection shows where the page is going rather than a
- * blank screen. The bars are the header's own text, laid out in the page's
- * fonts and hidden, so they wrap where the page's would and the page drops in
- * without moving.
+ * What a lazy page shows while loading: its header in grey under PageFrame's Back link. Hidden header text
+ * in the page's fonts wraps identically, so nothing moves when it loads.
  */
 export default function RouteFallback({
   title = 'The Game Room',
@@ -47,10 +43,8 @@ export default function RouteFallback({
 const buttonClass = `${headerButtonClass} cursor-default border-transparent bg-bg3 text-transparent [&_svg]:invisible`;
 
 /**
- * The rules page's, sized by its game's name and rulebook line and the
- * buttons RulesPage puts beside them, since on a phone a long name wraps and
- * two buttons may stack. Until the games query brings the collection (which
- * RulesPage also waits for behind this), the plain grey header.
+ * The rules page's, sized by name, rulebook line and RulesPage's buttons, which may wrap or stack
+ * on phones. Plain grey until the games query brings the collection, which RulesPage also awaits.
  */
 export function RulesFallback() {
   const { slug, part } = useParams<{ slug: string; part?: string }>();

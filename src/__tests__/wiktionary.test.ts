@@ -5,13 +5,9 @@ import { join } from 'node:path';
 import { htmlToText, isMissingPage, readDefinitions, wiktionaryPage } from '../utils/wiktionary';
 
 /**
- * fixtures/wiktionary/ holds real bodies from the definition API, saved on
- * 2026-10-10 (en.wiktionary.org/api/rest_v1/page/definition/<word>), named
- * by word. Paris-capitalised is the page "Paris" (named apart from paris for
- * case-insensitive file systems). To stay small, game and Paris-capitalised
- * keep only their English group, Paris-capitalised only its first three
- * senses and their first four definitions, and it and a lose their usage
- * examples. The rest are as served.
+ * fixtures/wiktionary/ holds real definition API bodies (2026-10-10), by
+ * word; Paris-capitalised is "Paris". Some are trimmed to English or fewer
+ * senses; rest as served.
  */
 function fixture(name: string): unknown {
   return JSON.parse(

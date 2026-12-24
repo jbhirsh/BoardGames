@@ -8,10 +8,8 @@ import type { GamesData } from '../context/gamesContextValue';
 import { SIGN_IN_TITLE } from '../data/signIn';
 import { operations, stubGraphql } from './helpers/graphqlFetch';
 
-// main.tsx renders the app and wires the service worker as it loads, so each
-// test sets the address, then loads a fresh copy. What it adds is the routes:
-// the layout and the pages stand in by name (lazyPages.test.tsx loads the
-// real pages' code), showing the route's params.
+// main.tsx runs on load, so each test sets the address and loads fresh. It
+// adds routes; stand-ins show params (lazyPages.test.tsx covers real pages).
 const state = vi.hoisted(() => ({
   /** While set, every page waits on it: its route's loading header shows. */
   loading: null as Promise<unknown> | null,
@@ -53,9 +51,8 @@ const stand = vi.hoisted(() => (name: string) => {
   }
   return Page;
 });
-// The layout stands in with the games query's answer in, as App's
-// GamesProvider gives it: the seed's collection, in the context the fresh
-// main.tsx's modules read (a mocked module outlives vi.resetModules).
+// Stands in for the layout with the answer in the context the fresh
+// main.tsx reads (mocks outlive vi.resetModules).
 vi.mock('../App', async () => {
   const { COMING_SOON, SHELF } = await import('./helpers/collection');
   function Layout() {
@@ -237,8 +234,8 @@ describe("a page's frame", () => {
     expect(before).toHaveAttribute('href', href);
     await act(async () => arrive());
     expect(await heading()).toBeInTheDocument();
-    // The same element: a press begun on the loading page's Back and ended
-    // on the page's would otherwise reach neither link.
+    // The same element, else a press across the loading and loaded Back
+    // reaches neither.
     expect(back()).toBe(before);
   });
 

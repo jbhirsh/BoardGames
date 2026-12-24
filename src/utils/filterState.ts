@@ -1,10 +1,7 @@
 import type { CollectionMode, FilterState, SortMode } from '../data/types';
 import { initialFilterState } from '../data/initialFilterState';
 
-/**
- * The parts of the state that narrow the list, as against how it is sorted,
- * laid out or which list it is. Each is off at its initialFilterState value.
- */
+/** The state fields that narrow the list, off at initialFilterState values. */
 export type FilterField = 'duration' | 'players' | 'keywords' | 'search';
 export const FILTER_FIELDS: readonly FilterField[] = ['duration', 'players', 'keywords', 'search'];
 
@@ -51,10 +48,7 @@ export function clearFilters(state: FilterState, fields: readonly FilterField[] 
 }
 
 /**
- * Whether a list can be put in this order: only the wishlist has votes to
- * sort by, and only the collection's table has the difficulty column the
- * sort is chosen from (a wishlist entry shows its difficulty on its card
- * and phone line, not in the table).
+ * Whether a sort applies: votes are wishlist-only; difficulty needs the collection table's column.
  */
 export function sortAllowed(sort: SortMode, collection: CollectionMode): boolean {
   if (sort === 'votes') return collection === 'want';

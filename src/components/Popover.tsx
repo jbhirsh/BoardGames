@@ -10,7 +10,7 @@ interface Props {
   label: string;
   /** The panel's heading. */
   title: string;
-  /** The heading is for screen readers only and the panel is as narrow as its text (a trophy's counts, which name nothing the button hasn't). */
+  /** Screen-reader heading, panel as narrow as its text (trophy counts). */
   quiet?: boolean;
   /** Opens above the button when there is room (a badge that sits on a control the panel must not cover). */
   above?: boolean;
@@ -19,9 +19,8 @@ interface Props {
   /** The panel's body. */
   children: ReactNode;
   /**
-   * For a button that already does something on click (the card's add-ons
-   * button opens its full list): the panel becomes a hover-only preview,
-   * described by the button rather than pinned, and the click is this.
+   * For click-acting buttons: the panel is a hover preview describing the
+   * button.
    */
   activate?: { onClick: () => void; expanded: boolean; controls: string };
 }
@@ -30,13 +29,8 @@ const POP_WIDTH = 260;
 const GAP = 6;
 
 /**
- * A small button that opens a short list in a panel floating over the page
- * (hover on a pointer, tap on touch), so revealing it never shifts what is
- * around it. The button carries the disclosure semantics (aria-expanded and
- * aria-controls) and the panel is a labelled group, not a tooltip: a tooltip
- * is hover-only supplementary text, and this one stays pinned after a click.
- * Clicks on the button and in the panel stop there, so a table row behind
- * them doesn't toggle.
+ * A button opening a floating list (hover or tap): disclosure semantics, a
+ * pinned labelled group, not a tooltip. Clicks don't reach rows behind.
  */
 export default function Popover({
   className,
@@ -59,13 +53,8 @@ export default function Popover({
   // A preview has nothing to add once the full list it previews is open.
   const open = pinned || (hover && !activate?.expanded);
 
-  // Rendered on the body with fixed positioning measured from the button, so
-  // neither a card's overflow clip nor its hover transform (which would make
-  // the card the containing block) can cut the list off, and nothing below
-  // the button moves.
-  // It sits below the button unless that would run off the bottom of the
-  // viewport and there is room above; scrolling closes it, so a panel that
-  // opened out of view could never be reached.
+  // Fixed on body from the button's measure, escaping card clips and
+  // transforms. Below unless only above fits; scroll closes it.
   useLayoutEffect(() => {
     if (!open) return;
     const r = btnRef.current!.getBoundingClientRect();
@@ -80,8 +69,7 @@ export default function Popover({
     setPos({ position: 'fixed', top, left });
   }, [open, quiet, preferAbove]);
 
-  // The list is anchored to where the button was; once the page moves, or
-  // the user clicks elsewhere or presses Escape, it goes away.
+  // Anchored to the button, so scroll, outside clicks or Escape close it.
   useEffect(() => {
     if (!open) return;
     const close = () => {
@@ -107,8 +95,7 @@ export default function Popover({
     };
   }, [open]);
 
-  // What the panel is measured as before it is placed: as wide as it will be, so the
-  // measure that keeps it on screen (and above or below the button) is of the panel itself.
+  // Measured at its final width before placement.
   const maxWidth = Math.min(POP_WIDTH, window.innerWidth - 16);
   const firstPaint: CSSProperties = {
     position: 'fixed',
@@ -127,8 +114,8 @@ export default function Popover({
         aria-expanded={activate ? activate.expanded : open}
         aria-controls={activate ? activate.controls : open ? id : undefined}
         aria-describedby={activate && open ? id : undefined}
-        // A tap fires mouseenter before click and never mouseleave, so the
-        // click owns the state from then on: hover must not keep it open.
+        // Taps fire mouseenter then click, never mouseleave, so click owns
+        // state after.
         onClick={(e) => {
           e.stopPropagation();
           setHover(false);
@@ -142,10 +129,8 @@ export default function Popover({
       </button>
       {open &&
         createPortal(
-          // React bubbles a click inside a portal up the component tree, not the
-          // page, so one on the panel would still reach a table row behind it.
-          // The wrapper only stops it; it means nothing to assistive tech. The panel sits on <body>, outside the page's main, so
-          // an aside holds it: page content must be in a landmark.
+          // Portal clicks bubble up the React tree to rows, so the wrapper stops them. An aside holds the body-level
+          // panel in a landmark.
           <aside>
             <div role="presentation" onClick={(e) => e.stopPropagation()}>
               <div

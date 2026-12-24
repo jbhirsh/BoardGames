@@ -19,11 +19,8 @@ export interface Auth extends AuthState {
 }
 
 /**
- * Whether this browser was last seen signed in as the owner (#627): set by
- * each check that says so and cleared by each that says not, never by one
- * that got no answer. A flag only, which opens nothing: the API checks the
- * session on every request. It lets the owner's controls stay while she's
- * offline, and lets a page that doesn't ask everyone ask her.
+ * Last seen as owner (#627): set or cleared by answered checks only. Grants nothing (the API checks
+ * each request); keeps her controls offline and lets selective pages ask.
  */
 export const OWNER_KEY = 'gameroom:owner';
 
@@ -43,9 +40,8 @@ async function readAdmin(signal?: AbortSignal): Promise<boolean | null> {
 }
 
 /**
- * Owner session state, checked once per page load and on refresh().
- * `remembered` asks only where this browser was the owner's (wasOwner), as a
- * score pad does, so a visitor's page never asks: it reads as signed out.
+ * Owner session, checked per load and on refresh(). `remembered` asks only where wasOwner, so
+ * visitor score pads never ask and read signed out.
  */
 export function useAuthState({ remembered = false }: { remembered?: boolean } = {}): Auth {
   const [skip] = useState(() => remembered && !wasOwner());

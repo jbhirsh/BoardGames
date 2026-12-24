@@ -6,7 +6,7 @@ import { mountPad, showResults } from './helpers/startPad';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { removeLast } from './helpers/removeLast';
 
-// The pads ask through useConfirm (a sheet); these tests are about what each pad asks and does with the answer, so the sheet is answered by window.confirm's spy. The sheet itself is ConfirmSheet.test.tsx's.
+// Pads ask through useConfirm; here window.confirm's spy answers. ConfirmSheet.test.tsx covers the sheet.
 vi.mock('../components/ConfirmSheet', () => ({
   useConfirm: () => ({
     ask: (a: { title: string; run: () => void }) => {
@@ -35,8 +35,8 @@ describe('ScoreCalculatorPage', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('shows the not-found page for a game with no score calculator', () => {
-    // Catan is in the collection but has no calculator: the slug must decide
-    // the page, not fall back to 7 Wonders.
+    // Catan has no calculator: the slug decides, without falling back to 7
+    // Wonders.
     renderPage('/score/catan');
     expect(screen.getByRole('heading', { level: 1, name: 'No score calculator' })).toBeInTheDocument();
     expect(screen.getByText(/There's no score calculator for that game/)).toBeInTheDocument();
@@ -471,8 +471,8 @@ describe('ScoreCalculatorPage', () => {
     const boxes = screen.getAllByRole('spinbutton');
     expect(boxes).toHaveLength(9);
     for (const box of boxes.filter((b) => b.id !== 'sc-military')) expect(box).toHaveAttribute('inputmode', 'numeric');
-    // Military can go below zero, which [0-9]* would call invalid and a number
-    // pad can't type: it asks for the keyboard with a minus key instead.
+    // Military goes negative; [0-9]* rejects that and number pads lack minus,
+    // so use a minus keyboard.
     expect(screen.getByRole('spinbutton', { name: 'Military' })).not.toHaveAttribute('inputmode');
     for (const box of boxes.filter((b) => b.id !== 'sc-military')) expect(box).toHaveAttribute('pattern', '[0-9]*');
     expect(screen.getByRole('spinbutton', { name: 'Military' })).not.toHaveAttribute('pattern');

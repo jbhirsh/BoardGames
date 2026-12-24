@@ -22,13 +22,7 @@ interface Props {
   onToggle: (name: string) => void;
 }
 
-/**
- * A collection game on a phone's list: its art with the honours' mark, its
- * name, players, time and difficulty (LineMeta) and a line of tiny keyword
- * pills. A tap opens its pop-up (GamePopup), which shows the rest; Play
- * (a game with a rulebook) is the small arrow at the right. Memoized: a filter change that leaves this game as it was
- * doesn't redraw it.
- */
+/** A phone list game: art, facts and tiny keywords; tap opens GamePopup, arrow plays. Memoized. */
 export default memo(GameLine);
 
 function GameLine({ game, isOpen, onToggle }: Props) {
@@ -47,7 +41,7 @@ function GameLine({ game, isOpen, onToggle }: Props) {
         <LineMeta players={shown.players} dur={shown.dur} difficulty={<DifficultyMeta item={cur ?? game} bars />} />
       }
       awards={game.awards}
-      // The line runs 44px under the Play arrow, which sits above it, so one more pill fits at 375px (a short column from 600px takes that room).
+      // Runs 44px under the Play arrow, fitting one more pill at 375px.
       tags={<KeywordRow tiny keywords={cur?.kw ?? game.kw} className="mt-2 -mr-11 min-[600px]:mr-0" />}
       short={shown.short}
       action={hasPlayPage(game) && <PlayActions game={game} />}

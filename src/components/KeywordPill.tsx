@@ -11,7 +11,7 @@ interface Props {
   small?: boolean;
   /** A tile: the icon above the name, as the filter's keyword tiles have it. */
   stacked?: boolean;
-  /** A list row's one-line pill: 20px tall, icon and word; filters like any pill, its tap area reaching 32px with the line above it still opening the pop-up. */
+  /** A row's 20px keyword pill: filters; its tap area reaches 32px, line above opens the pop-up. */
   tiny?: boolean;
 }
 

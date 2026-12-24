@@ -5,10 +5,8 @@ import { tapTargetClass } from './sharedClasses';
 const SHOWN = 2;
 
 /**
- * The page chips of one line (`p.4`, `p.6`, …) in a column: the first two, then
- * a "+N" chip that opens the rest, and "Fewer" to fold them again. Used by
- * every card that cites rulebook pages, so a line with many sources keeps a
- * bounded height.
+ * A line's page chips: two, then "+N" and "Fewer", keeping height bounded on
+ * all cards.
  */
 export default function ChipColumn({ children }: { children: ReactNode }) {
   const chips = Children.toArray(children);

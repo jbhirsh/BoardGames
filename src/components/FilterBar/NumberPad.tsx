@@ -35,12 +35,11 @@ function Key({
   );
 }
 
-/** The player count's number pad: 1 to 9, Any (clears), 0 and delete, on a 40px key with a 44px pitch. */
+/** The number pad: 1-9, Any (clears), 0, delete; 40px keys at 44px pitch. */
 export function NumberPad() {
   const { state, dispatch } = useFilter();
   const n = state.players;
-  // The field keeps focus (below), and its text is selected again once the count is in, so a digit typed next
-  // replaces what a key set, as a key would, rather than appending to it.
+  // Text is reselected after entry, so the next digit replaces, not appends.
   const set = (value: number) => {
     flushSync(() => dispatch({ type: 'SET_PLAYERS', payload: value }));
     if (document.activeElement instanceof HTMLInputElement) document.activeElement.select();

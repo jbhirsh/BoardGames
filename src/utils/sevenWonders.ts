@@ -56,10 +56,7 @@ export interface Standing {
   place: number;
 }
 
-/**
- * Places by total, ties broken by coins left in the treasury (the rulebook's
- * rule); players level on both share the place.
- */
+/** Places by total, ties by treasury coins (rulebook); level on both share. */
 export function standings(scores: readonly { total: number; coins: number }[]): Standing[] {
   const order = scores.map((s, player) => ({ ...s, player })).sort((a, b) => b.total - a.total || b.coins - a.coins);
   return order.map((s) => ({

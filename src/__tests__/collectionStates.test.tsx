@@ -17,8 +17,8 @@ import { WishlistFixture } from './helpers/WishlistFixture';
 import { FAILED, LOADING, SHELF } from './helpers/collection';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 
-// Each screen that reads the collection, while the games query is out
-// (LOADING), and with no answer at all (FAILED), as #376's plan (e) has them.
+// Each collection screen while the query is LOADING, and FAILED, per #376's
+// plan (e).
 
 function home(games: Partial<GamesData>, children: ReactNode, url = '/') {
   return render(

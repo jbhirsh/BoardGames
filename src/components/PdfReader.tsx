@@ -1,4 +1,5 @@
-// First, so the methods pdf.js expects are there before its code runs.
+// First, so the methods pdf.js's modern build expects are there before its code
+// runs (its worker loads them too, pdfjs/worker.ts).
 import '../pdfjs/polyfills';
 import {
   useCallback,
@@ -33,30 +34,15 @@ import { pdfNoteClass, tapTargetClass, toolButtonClass } from './sharedClasses';
 import { SearchIcon } from './Icons';
 import { CloseIcon } from './RulebookIcons';
 
-// The rules page draws the rulebook itself with pdf.js rather than leaving
-// it to the browser's viewer (which a phone hasn't got: Android draws
-// nothing, iOS only the first page): each page as an image with its text
-// laid over it, which makes it selectable and searchable, and lets a
-// citation open it at its page with the passage it cites marked. This
-// module is loaded only when it is needed.
-//
-// Each page is a canvas under its text layer, drawn at the column's width
-// (the rules page's, 912px at most) and the screen's pixel ratio, followed
-// so browser zoom redraws it sharp, and only near the screen; the search
-// marks its matches in place. Pages draw through one queue
-// (pdfjs/renderQueue.ts), the most visible first. pdf.js's modern build
-// runs with the few newer methods it calls polyfilled (pdfjs/polyfills.ts,
-// loaded first here and in its worker, pdfjs/worker.ts); its image decoders
-// and fonts are served from /pdfjs/ (vite.config.ts). The shared worker,
-// the rulebooks kept open and the warming of a cited page in another tab's
-// rulebook are pdfjs/documents.ts's.
+// The rules page's pdf.js viewer (phone browsers can't): selectable,
+// searchable, citation-marked. Loaded on demand. Pages are canvases under
+// text at column width and device ratio, drawn near screen.
 
-// Pages within this distance of the screen are drawn; further ones give
-// their canvas back, which keeps a 50-page rulebook within a phone's memory.
+// Pages this near are drawn; others free canvases, fitting 50 pages in phone
+// memory.
 const NEAR = '1000px 0px';
-// How many pages a reader draws at once, besides the one a citation or a
-// search asks for: the worker draws one page at a time, so drawing more at
-// once only finishes the one most on screen later.
+// Concurrent draws besides requested ones: the worker draws one at a time,
+// so more delays the visible.
 const RENDERS = 1;
 // A cap on one page's canvas, in pixels: iOS refuses canvases past its
 // memory budget and draws them blank.
@@ -64,14 +50,12 @@ const MAX_PIXELS = 4_000_000;
 // How long a page jumped to from a citation keeps its ring before it fades
 // (the page's pdf-page--cited outline).
 const RING_MS = 1600;
-// How long a jump's smooth scroll may take before the reader stops waiting
-// for its scrollend (a browser without the event, or a scroll cut short).
+// Max smooth-scroll wait for scrollend (missing event, cut short).
 const SCROLL_WAIT_MS = 2000;
 // Someone taking the scroll over: the jump then leaves the page where they put it.
 const TAKEOVER = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
-// The jumps already made, by location key, rulebook and page, so going Back
-// to a rules page (or reloading it) leaves it where it was rather than
-// jumping again. Kept for the tab's session, which a reload outlives.
+// Jumps made (location key, book, page), so Back or reload doesn't rejump;
+// per session.
 const JUMPS = 'pdf-reader:jumps';
 const jumpsMade = new Set<string>();
 
@@ -99,7 +83,7 @@ function scrollBehavior(): ScrollBehavior {
   return typeof window.matchMedia === 'function' && window.matchMedia(REDUCED_MOTION).matches ? 'instant' : 'smooth';
 }
 
-/** How far below the top of the screen a jump puts a page: its scroll margin, clear of the search bar. */
+/** A jumped page's scroll margin, clear of search bar. */
 function scrollMargin(box: HTMLElement): number {
   return parseFloat(getComputedStyle(box).scrollMarginTop) || 0;
 }
@@ -110,12 +94,8 @@ function offTarget(box: HTMLElement): number {
 }
 
 /**
- * Brings a page's cited passage on screen if the jump to the page left it
- * below the fold (a tall page on a desktop) or under the search bar. A
- * passage cut by a page break (`data-quoted` names the pages that hold a
- * part of it: this one, the next) is brought to the middle whole, or, too
- * tall for that, its first part just under the bar. False if the passage
- * isn't marked yet.
+ * Brings the cited passage on screen if below fold or under the bar;
+ * page-cut ones centered or topped. False if unmarked.
  */
 function revealPassage(box: HTMLElement): boolean {
   const marksIn = (page: Element) => [...page.querySelectorAll<HTMLElement>('mark.pdf-hit--cited')];
@@ -140,9 +120,7 @@ function revealPassage(box: HTMLElement): boolean {
 }
 
 /**
- * Scrolls a page to the top of the screen. `ended` resolves when the scroll
- * is over: true if it ran its course, false if someone took it over or it
- * was cancelled.
+ * Scrolls a page to the top; `ended` is false if taken over or cancelled.
  */
 function scrollToPage(box: HTMLElement): { ended: Promise<boolean>; cancel: () => void } {
   const behavior = scrollBehavior();
@@ -186,9 +164,8 @@ function deferred(): Deferred {
 }
 
 /**
- * The screen's device pixel ratio, followed as it changes: browser zoom
- * (ctrl-plus) changes it, often without changing the column's width in CSS
- * pixels, and pages drawn for the old ratio would be blurred.
+ * Follows device pixel ratio: zoom changes it without CSS width, blurring
+ * pages.
  */
 function usePixelRatio(): number {
   const [ratio, setRatio] = useState(() => window.devicePixelRatio || 1);
@@ -204,10 +181,8 @@ function usePixelRatio(): number {
 }
 
 /**
- * Text for a live region, a way to say it, and a way to add to it: said
- * by emptying the region first and setting it a frame later, so the same
- * words said twice are read out twice. What is added joins words not yet
- * said, as one update, or follows them as an update of its own.
+ * A live region empties and sets a frame later, so repeats are read.
+ * Additions join unsaid words or follow separately.
  */
 function useAnnouncement(): [string, (text: string) => void, (more: string) => void] {
   const [text, setText] = useState('');
@@ -258,14 +233,13 @@ interface PageProps {
   /** Called as a jump to this page starts. */
   onJump: () => void;
   /**
-   * Called once a jump to this page is over: scrolled there with the page
-   * drawn (or failed to draw), or the scroll taken over (`takenOver`).
+   * Called when a jump here ends: drawn (or failed), or taken over
+   * (`takenOver`).
    */
   onLanded: (takenOver: boolean) => void;
   /**
-   * Set while a jump is on its way: the page starts no drawing for coming
-   * near, nor lays its text, so neither the pages on screen as a tab opens
-   * nor those the scroll passes hold up the one asked for.
+   * During a jump pages draw and lay nothing for nearness, so none delays
+   * the target.
    */
   held: boolean;
   /** Set while a jump to this page is on its way: drawn at once, wherever it is. */
@@ -302,9 +276,7 @@ function PdfPage({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
-  // Whether the page is near, as far as drawing goes: kept as it was while
-  // the page is held, so one already drawn stays drawn and one that isn't
-  // waits, then caught up once the jump is over.
+  // Drawing nearness, frozen while held, caught up after the jump.
   const [live, setLive] = useState(false);
   const [seen, setSeen] = useState(false);
   if (!held && live !== near) {
@@ -313,8 +285,8 @@ function PdfPage({
     setSeen(true);
   }
   const [height, setHeight] = useState(ratio);
-  // Settled once the canvas holds the page's image (true) or the drawing
-  // failed (false), and afresh each time it is given back and drawn again.
+  // Resolves once the canvas has the image (true) or failed (false), anew
+  // after redraws.
   const [firstPaint] = useState(deferred);
   const painted = useRef(firstPaint);
   const [layer, setLayer] = useState<{ divs: HTMLElement[]; data: PageTextData } | null>(null);
@@ -334,18 +306,14 @@ function PdfPage({
     return () => io.disconnect();
   }, []);
 
-  // The page image, drawn while the page is near the screen (or holds the
-  // match being shown, or was cited, or a jump is on its way to it) and
-  // given back when it moves away. It waits its turn in the reader's queue:
-  // the page asked for first, then those on screen, then the nearest. Its
-  // text is read in the same turn, before the next page starts, since it
-  // is laid over this one. `drawing` settles once the turn is over (or the
-  // drawing called off).
+  // The page image, drawn when near, matched, cited or jumped to; freed
+  // when far. Queued: asked, on-screen, nearest; text read in turn.
+  // `drawing` settles when done or cancelled.
   const asked = leads || current !== null || cited !== null;
   const drawn = live || asked;
   const drawing = useRef<Promise<unknown>>(Promise.resolve());
-  // A page gone (its reader closing) is asked its place no more; until its
-  // job is taken out, it goes after those on screen.
+  // A closing page isn't asked its place; until removed it sorts after
+  // on-screen ones.
   const order = useEffectEvent(() => {
     const box = boxRef.current;
     return box ? drawOrder(box.getBoundingClientRect(), window.innerHeight, asked) : OFF_SCREEN;
@@ -365,8 +333,8 @@ function PdfPage({
     drawing.current = new Promise((resolve) => {
       over = () => resolve(undefined);
     });
-    // Called off while loading its page, before there is a drawing to
-    // cancel, it gives its place in the queue back at once all the same.
+    // Cancelled while loading, before drawing, it still frees its queue
+    // slot.
     let stop = () => {};
     const stopped = new Promise<void>((resolve) => {
       stop = resolve;
@@ -419,10 +387,8 @@ function PdfPage({
     if (asked) queue.next();
   }, [asked, queue]);
 
-  // The text layer, laid once the page has come near (it is light, so it
-  // stays) and again when the width changes; after the page's drawing,
-  // which it would otherwise slow. A page holding part of a cited passage
-  // is laid at once, as the jump waits to bring the whole of it on screen.
+  // Text layer laid once near (cheap, stays) and on width change, after
+  // drawing. Cited-passage pages lay at once, for the jump.
   const wanted = seen || current !== null || quoted !== null;
   useEffect(() => {
     if (!wanted || width === 0) return;
@@ -449,8 +415,7 @@ function PdfPage({
     };
   }, [doc, n, width, wanted, textOf]);
 
-  // Mark this page's matches in its text layer, the current one stronger,
-  // and the passage a citation points to like a match.
+  // Marks page matches (current stronger) and the cited passage.
   useEffect(() => {
     if (!layer) {
       if (current) boxRef.current!.scrollIntoView?.({ block: 'start' });
@@ -482,24 +447,16 @@ function PdfPage({
     if (revealRef.current?.()) revealRef.current = null;
   }, [layer, matches, current, quoted, revealRef]);
 
-  // A citation's jump. The reader asks for it once every page above this
-  // one has its own height, so none moves the page as the scroll passes:
-  // focus goes to the page first, without scrolling, so a screen reader
-  // says where the reader went ("Page 5 of 16"); then the scroll, by the
-  // path a search takes, put right at the end if something above shifted
-  // anyway (unless someone took the scroll over). Once the scroll is over
-  // and the page's image is drawn, it is ringed for a moment. Until then
-  // the other pages draw nothing new (this one was started first, as soon
-  // as the jump was asked for), unless someone takes the scroll over: they
-  // are going somewhere else. Then the passage the citation points to, if
-  // one was found and the page is tall enough to hide it, is brought on
-  // screen, unless someone took the scroll over.
+  // A citation's jump, once pages above have heights: focus first
+  // (announces "Page 5 of 16"), then scroll, corrected. Ringed once drawn.
+  // Meanwhile others don't draw, unless the user scrolls away.
   const jumped = useEffectEvent(onJump);
   const landed = useEffectEvent(onLanded);
   useEffect(() => {
     const box = boxRef.current;
     if (cited === null || !box) return;
     jumped();
+    // The cited passage is then scrolled into view if the page hides it, unless the user took over.
     box.focus({ preventScroll: true });
     const scroll = scrollToPage(box);
     let cancelled = false;
@@ -545,10 +502,8 @@ function PdfPage({
 }
 
 /**
- * True while the page has been scrolled down and not yet back up, once the
- * reader's top edge has gone off the screen (until then the bar is in view
- * anyway): the bar hides on a scroll down and returns on any scroll up.
- * `on` false keeps it showing.
+ * True after scrolling down past the reader's top, until scrolling up,
+ * hiding the bar; `on` false shows it.
  */
 function useScrollHidden(on: boolean, reader: RefObject<HTMLElement | null>) {
   const [hidden, setHidden] = useState(false);
@@ -570,11 +525,9 @@ function useScrollHidden(on: boolean, reader: RefObject<HTMLElement | null>) {
 
 const NO_MATCHES: readonly Match[] = [];
 
-// The matches marked in a page's text layer (pdfMarks.ts names them): the
-// search's in yellow, the one it's on in orange, and the passage a citation
-// points to opaque orange, multiplied into the page (the layer's blend), so
-// it shows on a yellow page as on white and the print stays dark, underlined
-// for those who can't tell the hue. The text itself stays transparent.
+// Text-layer marks (pdfMarks.ts): search yellow, current orange, citation
+// opaque orange and underlined (color-blind), multiplied so print stays
+// dark. Text stays transparent.
 const markClasses: Readonly<Record<string, string>> = {
   'pdf-hit': 'rounded-xs bg-search-hit text-transparent shadow-[0_0_0_2px_var(--color-search-hit)]',
   'pdf-hit pdf-hit--current':
@@ -593,9 +546,8 @@ function readingPlace(pages: HTMLElement): { page: number; into: number } | null
 }
 
 /**
- * A citation's request for a page: `key` is new for each tap, `place` names
- * the rulebook, and `quote` is the answer's words the citation closes, whose
- * passage on the page is marked when it can be found.
+ * A citation's page request: `key` per tap, `place` the book, `quote` the
+ * cited words to mark.
  */
 export interface Jump {
   page: number;
@@ -606,7 +558,7 @@ export interface Jump {
   endPage?: number;
 }
 
-/** A cited passage: where it is in its page's text (and in the next page's, when a page break cuts it), and its first words. */
+/** A passage: its offset (and next page's if cut) and first words. */
 interface Passage {
   match: Match | null;
   next: Match | null;
@@ -620,12 +572,9 @@ export interface Warm {
 }
 
 /**
- * `jump` asks for a page, from a citation: the reader scrolls there once the
- * page is laid out, again for each new `key`, but not for one it has
- * already made (Back, a reload). `warm` names pages in other rulebooks an
- * answer cites, opened and drawn out of sight ahead of a tap (each once).
- * `onFail` hears that the rulebook at `src` can't be shown, and `failNote`, if
- * given, is what is shown instead (null for nothing yet).
+ * `jump` scrolls to a cited page once per `key` (not on Back). `warm`
+ * pre-draws cited pages in other books. `onFail` hears load failure;
+ * `failNote` replaces it (null: nothing yet).
  */
 export default function PdfReader({
   src,
@@ -678,8 +627,7 @@ export default function PdfReader({
   // The jump whose marked passage a search has since cleared.
   const [unmarked, setUnmarked] = useState<string | null>(null);
 
-  // The rules page keys this component by the PDF, so a new rulebook gets a
-  // fresh reader rather than resetting this one.
+  // Keyed by PDF, so each book gets a fresh reader.
   useEffect(() => {
     let cancelled = false;
     const fail = () => {
@@ -691,10 +639,8 @@ export default function PdfReader({
     // A worker that never started never answers, which would leave the
     // reader loading for good.
     port.addEventListener('error', fail);
-    // A rulebook opened ahead of a tap (warmPage) is shown as it is, with
-    // the text already read, and left open for the rules page to close. If
-    // it won't load after all (the warm's network gave out), it is opened
-    // afresh, once.
+    // A warmed book (warmPage) is shown as is, left open for the page. If
+    // it failed, reopen once.
     const held = heldDocument(src);
     let task = held ? null : openDocument(src);
     if (held) texts.current = held.texts;
@@ -724,15 +670,11 @@ export default function PdfReader({
   // The rulebooks kept open are closed once the rules page is left.
   useEffect(() => readerOpens(), []);
 
-  // As an answer citing other rulebooks lands, rather than when one is
-  // tapped: in the queue, after the pages on screen but before those near
-  // it, which the visitor reading the answer isn't looking at. Not before
-  // this reader's own rulebook is open and its pages know where they are,
-  // so those on screen are in the queue ahead of it.
+  // Warm cited books when the answer lands: after on-screen pages, before
+  // near ones, once own book is laid out.
   const [placed, setPlaced] = useState(false);
   const onPlaced = useCallback(() => setPlaced(true), []);
-  // The rulebook is opened and the page loaded first, outside the queue,
-  // where a network that stalls holds none of this reader's pages up.
+  // Open and load outside the queue, so network stalls hold nothing.
   useEffect(() => {
     if (!placed) return;
     let cancelled = false;
@@ -749,14 +691,11 @@ export default function PdfReader({
     };
   }, [placed, warm, src, queue]);
 
-  // Pages are drawn to the column's width and redrawn if it changes (a phone
-  // turned sideways). Every page's height changes with it, so the reader
-  // keeps its place: the page at the top stays at the top.
+  // Redraw on width change (rotation), keeping the top page at top.
   useEffect(() => {
     const box = pagesRef.current!;
     const remember = () => {
-      // Turning the phone scrolls the page as it reflows; that isn't the
-      // reader's place, so only remember it at the width pages were drawn at.
+      // Rotation reflow scrolls; remember place only at the drawn width.
       if (Math.floor(box.getBoundingClientRect().width) === drawnWidth.current) place.current = readingPlace(box);
     };
     window.addEventListener('scroll', remember, { passive: true });
@@ -828,13 +767,9 @@ export default function PdfReader({
   const missing = doc && wanted && wanted.page > doc.numPages ? wanted.page : null;
   const pageCount = doc?.numPages ?? 0;
 
-  // The heights of the pages up to the one jumped to, read before the jump
-  // (a page is otherwise sized like the first until it is drawn), so a
-  // rulebook of mixed page sizes doesn't move the page as the scroll passes.
-  // Meanwhile the cited page's text is searched for the passage the
-  // citation points to, which is marked when it is found: the jump doesn't
-  // wait for it, since the worker reads the text only once it has worked
-  // out how to draw the page, a second or more on a phone.
+  // Page heights up to the target are read first, so mixed sizes don't shift
+  // the scroll. The passage search runs meanwhile, unawaited, as text takes
+  // a second on phones.
   const [known, setKnown] = useState<{ id: string | null; ratios: (number | undefined)[] }>({ id: null, ratios: [] });
   const [found, setFound] = useState<{ id: string | null; passage: Passage | null }>({ id: null, passage: null });
   const upTo = target?.page;
@@ -889,18 +824,9 @@ export default function PdfReader({
   const cited = target && known.id === jumpId ? target : null;
   // Marked from the jump until the next jump or search.
   const passage = cited && unmarked !== jumpId && found.id === jumpId ? found.passage : null;
-  // From the moment a jump is asked for until it is over, the page it goes
-  // to is drawn first, and no other page starts drawing: the pages on
-  // screen as a tab opens, and those the scroll passes, would otherwise be
-  // drawn ahead of it (and slow the reading of the heights above), and the
-  // ring waits for its image.
-  //
-  // Where a jump went is said politely once it is there (or the scroll is
-  // taken over), with the first words of the passage it marked: "Base game,
-  // page 5. Highlighted: roll a 7…". The page's text is read by then, as a
-  // rule; a passage found only after adds its words then: to the place, if
-  // that is still to be said, or after it, unless the visitor took the
-  // scroll over, and has gone on to read something else.
+  // During a jump only its page draws, ahead of others and the height
+  // reads; the ring awaits it. Arrival is announced politely with the
+  // passage's first words.
   const [said, say, add] = useAnnouncement();
   // The jump whose place has been said, and whether its passage may still be.
   const told = useRef<{ id: string; more: boolean } | null>(null);
@@ -919,6 +845,8 @@ export default function PdfReader({
       setLandedId(jumpId);
       if (told.current?.id === jumpId) return;
       told.current = { id: jumpId!, more: marked === undefined && !takenOver };
+      // The page's text is usually read by now. A passage found later is added, unless the visitor scrolled
+      // away.
       const where = book ? `${book}, page ${upTo}` : `Page ${upTo}`;
       say(marked ? `${where}. ${highlighted}: ${marked}` : where);
     },
@@ -933,8 +861,7 @@ export default function PdfReader({
     add(`${highlighted}: ${marked!}`);
   }, [marked, highlighted, jumpId, add]);
 
-  // A citation past the end: the model got the page wrong, so say so rather
-  // than guess which page it meant, again for each tap.
+  // Past-the-end citations (model error) say so, per tap.
   const [noted, note] = useAnnouncement();
   const missingId = missing === null ? null : jumpId;
   useEffect(() => {
@@ -959,11 +886,8 @@ export default function PdfReader({
     >
       {/* Not once the rulebook has failed, with nothing to search. */}
       {!failed && (
-        // A slim bar on the card's top edge: it slides away as the pages
-        // scroll down and returns on the first scroll up, and stays while
-        // the search is open. Hidden, it is inert, so a tab doesn't land on
-        // a bar nobody can see. What a search finds is told on a second,
-        // smaller bar along the bottom (below), so this one stays one line.
+        // A slim top bar hiding on scroll down, back on up, kept during
+        // search; inert when hidden. Results show in a bottom bar.
         <div
           className={`pdf-search sticky top-[env(safe-area-inset-top,0px)] z-2 border-b border-border bg-surface [transition:transform_0.2s] motion-reduce:transition-none ${barHidden ? '-translate-y-full' : ''}`}
           inert={barHidden}
@@ -1060,8 +984,9 @@ export default function PdfReader({
             />
           ))}
       </div>
-      {/* Kept in the page while empty (a live region that arrives with its
-          first message often isn't read out), but taking no room. */}
+      {/*
+       * Kept while empty (late live regions go unread), taking no room.
+       */}
       {!failed && (
         <div
           className={`pdf-search-results flex items-center justify-between gap-2 ${status ? 'sticky bottom-[env(safe-area-inset-bottom,0px)] z-2 min-h-10 border-t border-border bg-surface px-3 py-1' : 'pdf-search-results--idle'}`}

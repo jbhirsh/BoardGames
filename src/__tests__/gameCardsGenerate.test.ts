@@ -14,10 +14,9 @@ import { curated, seed as seedRows } from './helpers/rows';
 const containing = (items: unknown[]): unknown => expect.arrayContaining(items);
 const anyString: unknown = expect.any(String);
 
-// Generate for a game's cards (#517), through the whole API over a fake
-// model: the owner's alone, as JSON, from the rulebook text, each part saved
-// as a draft, an approved part never overwritten, a line whose quote isn't on
-// its page left out.
+// Generate (#517) over a fake model: owner, JSON, from rulebook text, drafts
+// saved, approved never overwritten. Lines with quotes off their page are
+// dropped.
 
 const sentry = vi.hoisted(() => ({ captureMessage: vi.fn() }));
 vi.mock('@sentry/node', async (importOriginal) => ({
@@ -104,7 +103,7 @@ type Ask = (
   timeoutMs: number,
   draft?: string,
 ) => Promise<DraftReply>;
-/** The requests for a first draft: each part is then asked again with that draft (the review), which these tests leave be. */
+/** First-draft requests; review re-asks with the draft, left alone here. */
 const firsts = (draftCards: { mock: { calls: Parameters<Ask>[] } }) =>
   draftCards.mock.calls.filter((c) => c[3] === undefined);
 
@@ -147,7 +146,7 @@ describe('generateGameCards', () => {
     expect(res.errors).toEqual([]);
     const [source, kinds, ms] = firsts(draftCards)[0]!;
     expect(source.rulebooks).toEqual([BOOK]);
-    // Each part is asked for on its own: three together can outgrow one answer, and all four are too large a grammar.
+    // Parts are asked separately: combined they outgrow an answer or make too large a grammar.
     expect(kinds).toEqual(['setup']);
     expect(
       firsts(draftCards)

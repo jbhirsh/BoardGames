@@ -112,14 +112,9 @@ function runsOf(lines: readonly HowtoLine[]): { phase: string | null; lines: How
 }
 
 /**
- * The How to play card (#426), the Rule Helper panel's first tab: a heading for
- * each section (Goal, A turn, Don't forget, First game) and its lines, A turn
- * numbered, each with the rulebook page it comes from as a chip that opens the
- * reader there (a line the owner wrote has none). A turn's lines in a phase sit
- * under its heading, numbered again from 1 in each, and a line can lay out a list
- * (steps, a table) under its first sentence (`howtoLayout`). The players row is the Setup
- * card's own (`setup.choose` sets the same count) where some line is for some
- * counts only; New players / Experienced is its switch too.
+ * How to play card (#426): sections with page chips (none for owner lines), turns
+ * numbered per phase. `howtoLayout` lays out lists. Players and experience switches are
+ * the Setup card's.
  */
 export default function HowToPlay({
   lines,

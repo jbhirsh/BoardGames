@@ -1,7 +1,6 @@
 /**
- * The icons of the keywords and of the time options, as the inner markup of a
- * 24px stroke icon (Lucide's, ISC, and a few drawn to match). Static strings of
- * our own, rendered by KeywordIcon; never built from data.
+ * Keyword and time-option icons as inner 24px stroke SVG (Lucide ISC, some matching). Our static
+ * strings, rendered by KeywordIcon, never from data.
  */
 import type { KeywordId } from '../data/types';
 
@@ -35,9 +34,8 @@ export const KEYWORD_ICON_PATHS: Record<KeywordId, string> = {
 };
 
 /**
- * Where a drawing's ink sits off the 24px box's middle (Lucide draws some icons low or high), as units to
- * move it back by: a pill centres the box, so an icon with its ink off the middle reads as off-centre.
- * Measured on the rendered ink, at 10x.
+ * How far a drawing's ink sits off the 24px middle (Lucide draws some low or high). Corrected so pills
+ * look centered. Measured at 10x.
  */
 const INK_OFFSETS: Partial<Record<KeywordId, readonly [number, number]>> = {
   deduction: [-0.75, -0.75],

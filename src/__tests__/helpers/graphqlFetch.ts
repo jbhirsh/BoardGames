@@ -26,15 +26,14 @@ export const gqlError = (
 ) => new Reply(status, { errors: [{ message, extensions: { code, ...extensions } }] });
 
 /**
- * Each stub answers its operation's variables (and the request, for its
- * abort signal) with the `data` to send, a Reply, or a Response; a stub
- * that throws makes the fetch fail, as a lost network does.
+ * Stubs answer variables (and request) with `data`, Reply or Response;
+ * throwing fails fetch like a lost network.
  */
 export type Handlers = Record<string, (variables: Record<string, unknown>, init?: RequestInit) => unknown>;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
-/** The operation a fetch call posted to /api/graphql, or sent there by GET (client/graphql.ts's query()), or null for any other call. */
+/** The operation of a POST or GET to /api/graphql (client/graphql.ts's query()), else null. */
 function operationOf(input: RequestInfo | URL, init?: RequestInit): Operation | null {
   const url = String(input);
   if (url.startsWith('/api/graphql?')) {
@@ -63,9 +62,8 @@ export const operations = (spy: { mock: { calls: Array<[RequestInfo | URL, Reque
   });
 
 /**
- * A fetch that answers the API's operations from `handlers` and anything
- * else from `other` (a test that makes another call says how to answer it).
- * An operation with no stub gets a GraphQL error, as an unknown field would.
+ * Answers operations from `handlers`, else `other`. Unstubbed operations get
+ * a GraphQL error.
  */
 export function graphqlFetch(handlers: Handlers, other?: (url: string, init?: RequestInit) => Response) {
   return vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {

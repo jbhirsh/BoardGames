@@ -8,8 +8,8 @@ import type { ShownPlay } from '../utils/playLog';
 import { localDay } from '../utils/playQueue';
 import { fakeLog } from './helpers/padLog';
 
-// Logging a play by hand, and editing one, in the log's sheet (#627): what
-// Save and Delete send to the queue, and what the sheet asks first.
+// Logging and editing a play by hand (#627): what Save and Delete queue
+// and ask.
 
 const GAME = { gameId: 'azul', part: '', name: 'Azul', img: '/art/azul.webp' };
 const PLAY: ShownPlay = {

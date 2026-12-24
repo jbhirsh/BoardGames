@@ -3,10 +3,8 @@ import { YouTubeIcon } from './Icons';
 import { headerButtonClass, headerButtonLiveClass } from './sharedClasses';
 
 /**
- * The header's "Tutorial" button, the same on a collection game's rules
- * page and a wishlist game's page: a blue YouTube mark and label, never a
- * look-alike of its own. `label` is the accessible name where the page needs
- * one more specific than the words.
+ * The header's "Tutorial" button, same on rules and wishlist pages: blue YouTube mark. `label`
+ * gives a more specific accessible name.
  */
 export default function TutorialButton({ href, label }: { href: string; label?: string }) {
   return (

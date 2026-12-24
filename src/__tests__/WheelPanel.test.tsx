@@ -5,9 +5,8 @@ import WheelPanel from '../components/firstPlayer/WheelPanel';
 import { spin } from '../utils/firstPlayer';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 
-// The wheel (components/firstPlayer/WheelPanel.tsx): its slices' geometry
-// and colours, the result it lands on, and the frame-by-frame turn, with
-// the frames and the clock under the test's hand.
+// WheelPanel: slice geometry and colors, landing result, frame turns
+// under test control.
 
 const sounds = vi.hoisted(() => ({
   playFanfare: vi.fn(),

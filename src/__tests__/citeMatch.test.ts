@@ -14,9 +14,8 @@ import {
 import { pageText } from '../utils/pdfSearch';
 
 /**
- * One page of a rulebook's extracted text, as the reader's text layer reads
- * it: an excerpt kept in fixtures/rules-text/ (the books' text is in the
- * database, #384), from the page the cases below name.
+ * One page's extracted text, as the reader reads it: fixtures/rules-text/
+ * excerpts (book text is in the database, #384).
  */
 function page(file: string, n: number): string {
   return readFileSync(`${import.meta.dirname}/fixtures/rules-text/${file}-page-${n}.txt`, 'utf8');
@@ -289,7 +288,7 @@ describe('findCited', () => {
   });
 
   it('does not count a heading break that ends where a word ends', () => {
-    // A break at the very end of "robber" is not between it and "steals".
+    // A break at the end of "robber" isn't between it and "steals".
     const text = 'robber steals dragon';
     expect(findCited(text, 'robber steals dragon', [6])).toEqual([0, text.length]);
     expect(findCited(text, 'robber steals dragon', [7])).toBeNull();
@@ -297,8 +296,8 @@ describe('findCited', () => {
 
   it('prefers the passage that crosses fewer sentences, though it spans more words', () => {
     const filler = Array.from({ length: 14 }, () => 'x').join(' ');
-    // The first holds four words over a sentence end, the second three in one
-    // sentence, spread wider: as many words, half a word's worth crossed.
+    // First: four words over a sentence end. Second: three in one, wider.
+    // Same words, half a word crossed.
     const near = 'alpha beta gamma. The player.';
     const far = 'alpha x x x beta x x x gamma';
     expect(cited(`${near} ${filler} ${far}`, 'alpha beta gamma player')).toBe(far);

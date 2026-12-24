@@ -7,8 +7,7 @@ import { parseGoldenSet, type GoldenEntry } from '../../eval/grading';
 import { quoteProblems } from '../../eval/quotes';
 import type { RulesTextReader } from '../../api/_lib/rulesAssistant';
 
-// The golden set's quote check (eval/quotes.ts), which the eval run makes
-// against the rules text in the database, and the golden set itself.
+// The golden set's quote check (eval/quotes.ts) and the set itself.
 
 const entry = (over: Partial<GoldenEntry> & Pick<GoldenEntry, 'id'>): GoldenEntry => ({
   game: 'azul',

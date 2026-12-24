@@ -12,13 +12,9 @@ import TeamPad from './TeamPad';
 const SEATS = { min: 2, max: 4 };
 
 /**
- * A card's Score Calculator drawn live in the review sheet (#517): the real
- * pad for its type (a scoreboard, a score sheet, two teams, hands or categories), with sample
- * players. It plays in memory
- * (StorageContext), so it never reads or writes the game saved for the
- * page, and a team pad's `preview` leaves the table's sound and its own
- * Scoring Rules out. It has no Scoring Rules of its own: the review sheet
- * shows them in their own part.
+ * The review sheet's live calculator (#517) with sample players, in memory (StorageContext),
+ * never touching saved games. `preview` drops table sound and Scoring Rules, shown
+ * separately.
  */
 export default function CalculatorPreview({ card, name }: { card: PlayableCalculator; name: string }) {
   const [memory] = useState(createMemoryStorage);

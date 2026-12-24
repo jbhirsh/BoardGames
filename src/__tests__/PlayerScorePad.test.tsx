@@ -4,7 +4,7 @@ import { mountPad, startPad, showResults } from './helpers/startPad';
 import PlayerScorePad, { ScoreSheet, type PadPlayer } from '../components/PlayerScorePad';
 import { removeLast, removeButtons } from './helpers/removeLast';
 
-// The pads ask through useConfirm (a sheet); these tests are about what each pad asks and does with the answer, so the sheet is answered by window.confirm's spy. The sheet itself is ConfirmSheet.test.tsx's.
+// Pads ask through useConfirm; here window.confirm's spy answers. ConfirmSheet.test.tsx covers the sheet.
 vi.mock('../components/ConfirmSheet', () => ({
   useConfirm: () => ({
     ask: (a: { title: string; run: () => void }) => {
@@ -19,9 +19,8 @@ vi.mock('../client/revealInStrip', () => ({ revealInStrip: reveal }));
 const fanfare = vi.hoisted(() => vi.fn<() => void>());
 vi.mock('../client/tableSound', () => ({ playFanfare: fanfare }));
 
-// The score pads' shared frame (components/PlayerScorePad.tsx), driven with a
-// one-box pad of its own so the saved game, the setup, the score cards and the
-// hand-on are held without a game's rules in the way.
+// PlayerScorePad's frame with a one-box pad: saved game, setup, score cards
+// and hand-on.
 
 interface Pl extends PadPlayer {
   score: string;

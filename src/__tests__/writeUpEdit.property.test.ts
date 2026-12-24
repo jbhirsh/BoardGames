@@ -4,11 +4,8 @@ import fc from 'fast-check';
 import { sectionsProblem, trimmed } from '../../api/_lib/writeUp';
 import { flagsStillThere, publishProblem, type EditSection } from '../utils/writeUpEdit';
 
-// What the owner types in the write-up sheet is outside input: any text, in
-// any number of sections. The sheet's check before Publish must agree with
-// the API's on everything they both check, so a write-up the sheet passes
-// isn't refused for its count, lengths or headings, and one the API takes
-// isn't blocked.
+// Typed write-ups are outside input. The sheet's pre-Publish check must
+// agree with the API's.
 
 /** Text as the owner might type it: words and spaces, blanks, line breaks, now and then past a limit. */
 const typed = fc.oneof(

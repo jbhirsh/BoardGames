@@ -3,8 +3,8 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import { startTransition } from 'react';
 import { createRoot } from 'react-dom/client';
 
-// A stand-in for pdf.js, which needs a real browser: pages of text items,
-// and a text layer that draws one span per item as the real one does.
+// A pdf.js stand-in (needs a real browser): text items and one span each
+// in the text layer.
 const pdf = vi.hoisted(() => ({
   pages: [] as string[][],
   fail: false,
@@ -19,8 +19,8 @@ const pdf = vi.hoisted(() => ({
   // A page that takes until the test says so to load.
   slowPage: 0,
   slowUntil: Promise.resolve(),
-  // Each page's height at a width of 100 (130 if not given), and a render
-  // that finishes only when the test says so.
+  // Page heights at width 100 (default 130); renders finish on the test's
+  // cue.
   heights: [] as number[],
   paint: null as Promise<void> | null,
   // Whether pages start away from the screen, as all but the first few do.
@@ -255,9 +255,8 @@ afterEach(() => vi.unstubAllGlobals());
 async function open(pages: string[][]) {
   pdf.pages = pages;
   const view = render(<PdfReader src="/rules/x.pdf" title="X rules" />);
-  // The pages are in place once the rulebook has loaded; their drawing and
-  // text follow as promises, which a flush lets settle (even a page with
-  // no text, or one that fails, which waiting on a page's words could not).
+  // Once loaded, drawing and text follow as promises; a flush settles them,
+  // even textless or failed pages.
   await screen.findAllByRole('group');
   await flush();
   return view;
@@ -389,9 +388,8 @@ describe('PdfReader', () => {
     const root = createRoot(host);
     await act(async () => root.render(<PdfReader src="/rules/x.pdf" title="X rules" />));
     await screen.findAllByRole('group');
-    // A page change commits in a transition: the reader leaves the page and
-    // React clears its ref at once, but drops the scroll listener a task
-    // later. A scroll between the two finds no reader.
+    // A page change commits in a transition. React clears the ref a task before
+    // dropping the scroll listener. A scroll between finds no reader.
     actEnv.IS_REACT_ACT_ENVIRONMENT = false;
     const gone = new Promise<void>((resolve) => {
       new MutationObserver((_, watch) => {
@@ -475,8 +473,7 @@ describe('PdfReader', () => {
     // The drawings that were waiting are gone, and their text no longer waits for them.
     expect(screen.getByText('Two')).toBeInTheDocument();
     expect(screen.getByText('Three')).toBeInTheDocument();
-    // A drawing called off before its turn is taken out of the queue, never started: page 2 was asked for
-    // by its text and its new drawing, not by the old one.
+    // A drawing cancelled before its turn never starts: page 2 was wanted by text and new drawing only.
     expect(pdf.pageAsks.filter((n) => n === 2)).toHaveLength(2);
   });
 
@@ -502,8 +499,8 @@ describe('PdfReader', () => {
   });
 
   it('draws one page at a time: the most on screen first, then the nearest, each with its text before the next', async () => {
-    // jsdom's screen is 768px tall. Page 3 shows 400px of itself, 2 shows
-    // 300, 4 shows 68; 1 is 100px above the screen, 5 is 332px below it.
+    // 768px screen: page 3 shows 400px, 2 300, 4 68; 1 is 100px above, 5
+    // 332px below.
     const boxes: Record<string, [number, number]> = {
       1: [-900, -100],
       2: [-100, 300],
@@ -685,13 +682,9 @@ describe('PdfReader', () => {
     });
 
     it("gives its own pages their turn back when the drawing out of sight doesn't finish", async () => {
-      // The warm's turn is timed from when it starts drawing, so the clock is
-      // fake from the outset. Timeouts only: the flushes below yield to the
-      // real event loop (as advancing the fake clock does), and RTL's async
-      // queries, which wait on a real timeout, aren't used. Animation frames
-      // are faked with them: jsdom 31.2 starts its frame timer from the global
-      // setTimeout on first use, so left real it would start on this fake
-      // clock, which stops with the test.
+      // The warm is timed from drawing start, so fake timeouts from the
+      // outset. The flushes yield to the real loop; avoid RTL's async queries.
+      // Fake frames too, as jsdom times them off setTimeout.
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] });
       const tick = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
       pdf.hangFrom = '/rules/y.pdf';
@@ -924,8 +917,8 @@ describe('PdfReader', () => {
         paint = resolve;
       });
       await openAt([['One'], ['Two'], ['Three']], { page: 3, key: key() });
-      // Every page is on screen, yet only the cited one is drawn while the
-      // jump is on its way, and the others' text waits too.
+      // All pages are on screen, but only the cited one draws during the
+      // jump; text waits.
       expect(pdf.rendered).toEqual([3]);
       expect(screen.queryByText('One')).not.toBeInTheDocument();
       expect(ringed()).toEqual([]);
@@ -1075,13 +1068,10 @@ describe('PdfReader', () => {
     });
 
     it('stops waiting for a scroll that never says it ended', async () => {
-      // Timeouts and frames only (no setInterval), here and in the ring tests
-      // below: jsdom runs every animation frame and focus fixup from one timer
-      // it starts on first use, from the global setTimeout (jsdom 31.2) or
-      // setInterval (older). Left real, a frame asked for here would start
-      // that timer on a clock that stops with the test, and no later test's
-      // frame (the jump's announcement) would ever run, so frames are faked
-      // with the timeouts.
+      // Fake timeouts and frames only, here and in the ring tests. jsdom
+      // starts its frame timer from global setTimeout (31.2) or setInterval
+      // (older). Real frames would start it on a clock that dies with the
+      // test.
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] });
       top = (p) => (p === '2' ? 400 : 0);
       pdf.pages = [['One'], ['Two']];
@@ -1258,8 +1248,8 @@ describe('PdfReader', () => {
     });
 
     it('says when the rulebook has no such page, again on each tap, and goes nowhere', async () => {
-      // Frames run only when the test runs them: on a busy machine a real
-      // frame can land before the emptied region is checked.
+      // Frames run on demand: a busy machine's real frame could precede
+      // the empty-region check.
       const frames = new Map<number, FrameRequestCallback>();
       let id = 0;
       vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
@@ -1412,8 +1402,8 @@ describe('PdfReader', () => {
       });
 
       it('says nothing more of a passage found after someone took the scroll over, but marks it', async () => {
-        // Frames run only when the test runs them, so "nothing more" is
-        // nothing waiting for a frame, not nothing said within a while.
+        // Frames run on demand, so "nothing more" means no pending
+        // frame, not silence.
         const frames = new Map<number, FrameRequestCallback>();
         let id = 0;
         vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
@@ -2391,8 +2381,8 @@ describe('PdfReader', () => {
       ports[0].dispatchEvent(new Event('error'));
     });
     expect(await screen.findByText(/couldn’t be shown here/)).toBeInTheDocument();
-    // A reader opened afterwards (the rules page's, once the network is
-    // back) doesn't inherit it, and fails only if its own worker does.
+    // A later reader (rules page, network back) doesn't inherit it;
+    // only its worker can fail it.
     pdf.pages = [['Second worker']];
     render(<PdfReader key="again" src="/rules/z.pdf" title="Z rules" />);
     expect(await screen.findByText('Second worker')).toBeInTheDocument();

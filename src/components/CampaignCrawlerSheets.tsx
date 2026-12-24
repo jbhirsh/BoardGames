@@ -74,7 +74,7 @@ export function CrawlerSheet({
   );
 }
 
-/** The 8 races, each with the health, mana and gold its card sets (the icons once at the top) and what it changes at setup. */
+/** The 8 races with their health, mana, gold and setup changes. */
 export function RaceSheet({
   chosen,
   onChoose,

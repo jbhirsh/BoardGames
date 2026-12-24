@@ -6,10 +6,8 @@ import GameLine from './GameLine';
 import { groupHeadingClass, linesClass } from './sharedClasses';
 
 /**
- * The collection's list on a phone, a GameLine a game, under the group
- * headings the grid uses. One line opens at a time, kept in the page's
- * history entry as the desktop table's open row is, so Back from its Rules
- * finds it open.
+ * The phone collection list, GameLines by group; one open line persists in
+ * history.
  */
 export default function PhoneListView() {
   const { filteredGames, gameGroups } = useFilterResults();

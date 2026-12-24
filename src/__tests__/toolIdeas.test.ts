@@ -20,9 +20,8 @@ import { DESCRIPTION_MAX, type DraftReply } from '../../api/_lib/writeUp';
 import { SCORE_PAD_KEYS } from '../data/scoreCalculators';
 import { WORD_CHECKER_GAME } from '../data/wordChecker';
 
-// The tools Claude suggests for a game (api/_lib/toolIdeas.ts, #391): what it
-// is asked, how its answer is read and what is dropped from it, and the
-// refusals a request comes to (toolIdeasRun.ts).
+// Suggested tools (toolIdeas.ts, #391): prompt, parsing, drops and refusals
+// (toolIdeasRun.ts).
 
 const SOURCE: ToolSource = {
   name: 'Lost Cities',
@@ -283,10 +282,8 @@ describe('what the site has', () => {
   });
 
   it('is held to the site’s own score pads and word checker', () => {
-    // Written here again, as the script loads this module without src's: each game with a pad in code or one from a
-    // score card (test-fixtures/score-pads.json), or a deck's card games.
-    // Analyze Me's and Dungeon Crawler Carl's pads are not yet in the suggestions' list: changing it runs the graded tool-suggestions eval,
-    // which Jess wants once for all the new pads (decided 2026-12-12), so it waits for that one change.
+    // Written again, as the script can't load src: games with code or score-card pads, or deck games. Analyze Me's and
+    // Dungeon Crawler Carl's pads await one graded eval run for all new pads (Jess, 2026-12-12).
     const notYetListed = new Set(['analyze-me', 'dungeon-crawler-carl-unstoppable']);
     const carded = SCORE_PAD_CARDS.map((c) => c.gameId.split('.')[0]!);
     const padded = new Set([...SCORE_PAD_KEYS, ...carded].filter((game) => !notYetListed.has(game)));

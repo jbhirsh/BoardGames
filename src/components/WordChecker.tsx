@@ -9,14 +9,10 @@ import Notice from './Notice';
 import { checkClass, fieldClass, fieldRowClass, panelClass } from './chatClasses';
 
 /**
- * The verdict comes from the word-game list (public/words/: ENABLE and the
- * newer words it lacks) at once, with no network wait. A word the list lacks
- * is `unlisted` while the dictionary (Wiktionary) is asked, and stays so if
- * it can't be reached: that says nothing against the word, so it is never a
- * red ✗. The dictionary turns it `valid` when it has a playable sense and
- * `invalid` only when it answers that it has none. `meanings` are the
- * dictionary's definitions: undefined while they load, null when it couldn't
- * give any. `unchecked` means neither the list nor the dictionary could be had.
+ * The verdict comes instantly from public/words/ (ENABLE plus newer words). Missing words are
+ * `unlisted` while Wiktionary is asked, never a red ✗ if unreachable. It says `valid` for a
+ * playable sense, `invalid` only when it has none. `meanings`: undefined loading, null unavailable.
+ * `unchecked`: neither list nor dictionary.
  */
 type Verdict =
   | { status: 'valid'; word: string; source: 'list' | 'dictionary'; meanings?: Meaning[] | null }
@@ -25,17 +21,15 @@ type Verdict =
   | { status: 'unchecked'; word: string };
 
 /**
- * A verdict on a word, or a note instead of one: `letters`, what was typed
- * isn't one word of letters; `short`, it's a lone letter, which no word game
- * here plays (Wiktionary would call "a" and "x" words).
+ * A verdict or a note. `letters` means not one word of letters. `short` is a lone letter,
+ * unplayable here though Wiktionary has "a".
  */
 type Result = Verdict | { status: 'letters' } | { status: 'short' };
 
 /** Bananagrams' shortest word, and ENABLE's. */
 const MIN_LETTERS = 2;
 
-// Wiktionary's text is CC BY-SA 4.0: credit, the source, the licence, and
-// that it was shortened (only playable senses, two definitions each, plain text).
+// Wiktionary text is CC BY-SA 4.0: credit, source, licence, and that it was shortened.
 const LICENCE_URL = 'https://creativecommons.org/licenses/by-sa/4.0/';
 
 const STATUS_TEXT: Record<Verdict['status'], string> = {
@@ -46,8 +40,7 @@ const STATUS_TEXT: Record<Verdict['status'], string> = {
 };
 
 const STATUS_ICON: Record<Verdict['status'], string> = { valid: '✓', unlisted: '?', invalid: '✗', unchecked: '?' };
-// The verdict's badge: green for a word, red for none, the info tone for one
-// the list doesn't know, grey for one nothing could check.
+// Badge: green word, red none, info unlisted, grey unchecked.
 const verdictClasses: Record<Verdict['status'], string> = {
   valid: 'border-ok-tint/25 bg-ok-tint/12 text-ok-fg',
   invalid: 'border-bad-tint/20 bg-bad-tint/10 text-bad-fg',
@@ -61,9 +54,8 @@ const emptyClass = 'px-5 py-10 text-center text-[14px] text-text3';
 
 export default function WordChecker() {
   const [input, setInput] = useState('');
-  // Checking: waiting for the word list. Locked: waiting on the dictionary
-  // with no list, the one wait that keeps the box (the list is in memory
-  // after the first check, and locking the box would close a phone's keyboard).
+  // Checking: awaiting the list. Locked: awaiting the dictionary without a list, the only locking
+  // wait, since locking closes phone keyboards.
   const [isChecking, setIsChecking] = useState(false);
   const [isLocked, setIsLocked] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
@@ -107,8 +99,7 @@ export default function WordChecker() {
       return;
     }
 
-    // No list (offline on a first visit, or it wouldn't load): the dictionary
-    // is all there is, so wait for it.
+    // No list (offline first visit, or load failure): wait for the dictionary.
     setIsChecking(true);
     setIsLocked(true);
     const lookup = await lookUp(word);
@@ -141,14 +132,11 @@ export default function WordChecker() {
   }
 
   return (
-    // It sizes to its answer, with the field on top, where the thumb and the
-    // keyboard are (and nowhere near a phone's home indicator).
+    // Sizes to its answer, field on top, near thumb and keyboard, away from the home indicator.
     <section className={`${panelClass} h-auto`} aria-label="Word Checker">
-      {/* The field row and the answer under it share one 16px inset, so the
-          field's and the verdict's edges line up. */}
+      {/* Field and answer share a 16px inset so edges align. */}
       <form className={`${fieldRowClass} border-b border-border px-4 py-3`} onSubmit={handleCheck}>
-        {/* iOS would otherwise capitalise and autocorrect the word being
-            looked up, which is the one thing this tool must not do. */}
+        {/* iOS would otherwise capitalize and autocorrect the looked-up word. */}
         <input
           className={fieldClass}
           ref={inputRef}

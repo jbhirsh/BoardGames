@@ -14,10 +14,8 @@ import { useFilterUrlSync } from './useFilterUrlSync';
 import { useGames } from './useGames';
 
 /**
- * The same set as last time while its members are the same, so most search
- * keystrokes (which light no new keyword) leave every card and row alone.
- * Adjusting state during render, React's pattern for state that follows a
- * value.
+ * The same set while members match, so most search keystrokes redraw nothing. State adjusted during
+ * render, React's pattern.
  */
 function useSameSet<T>(next: Set<T>): ReadonlySet<T> {
   const [held, setHeld] = useState(next);

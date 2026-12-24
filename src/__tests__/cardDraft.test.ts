@@ -28,10 +28,8 @@ import { CARD_BOUNDS } from '../data/gameCards';
 import { DraftRefused } from '../../api/_lib/writeUpRun';
 import type { DraftReply, WriteUpSource } from '../../api/_lib/writeUp';
 
-// A game's cards drafted from its rulebook (api/_lib/cardDraft.ts), over a
-// fake model: what is asked, how the answer is read, and above all that no
-// line is kept whose quote isn't on the page it cites. The site's answers are
-// gameCardsGenerate.test.ts's.
+// cardDraft.ts over a fake model: prompts, parsing, and dropping lines whose
+// quote isn't on the cited page. Site answers: gameCardsGenerate.test.ts.
 
 const BOOK = [
   '[Page 1]',

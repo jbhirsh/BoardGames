@@ -9,10 +9,8 @@ export const TABLE_COLUMNS = 6;
 export const COLLECTION_COLUMNS = TABLE_COLUMNS + 1;
 
 /**
- * The column headers both list views share. Name, players and duration sort
- * on click; `difficulty` adds the collection's sortable difficulty column
- * after duration, and `extra` slots any list-specific column in before the
- * actions.
+ * Shared list headers: sortable name, players, duration; `difficulty` and
+ * `extra` add columns.
  */
 export default function GamesTableHead({ extra, difficulty = false }: { extra?: ReactNode; difficulty?: boolean }) {
   const { state, dispatch } = useFilter();
