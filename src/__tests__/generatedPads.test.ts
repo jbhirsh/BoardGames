@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import {
   boardStanding,
   boardTarget,
@@ -78,8 +78,8 @@ describe('boardStanding', () => {
     expect(boardStanding(board(), [[1, 2]], 2).over).toBe(false);
   });
 
-  it('has totals of the start plus the rounds, for any rounds', () => {
-    fc.assert(
+  it('has totals of the start plus the rounds, for any rounds', async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.array(fc.integer({ min: -50, max: 50 }), { minLength: 3, maxLength: 3 })),
         fc.integer({ min: -9, max: 9 }),
@@ -144,8 +144,8 @@ describe('score sheet points', () => {
     expect(rateNote({ ...dear, rate: { count: 3, points: 2 }, held: null })).toBe('3 gold = 2 pts');
   });
 
-  it('never gives negative points for a rate', () => {
-    fc.assert(
+  it('never gives negative points for a rate', async () => {
+    await fc.assert(
       fc.property(fc.integer(), (n) => {
         expect(categoryPoints(rate, String(n))).toBeGreaterThanOrEqual(0);
       }),
@@ -155,12 +155,12 @@ describe('score sheet points', () => {
 
 describe('readBoardSave', () => {
   const seats = { min: 2, max: 4 };
-  it('reads what the pad writes and nothing else, never throwing', () => {
+  it('reads what the pad writes and nothing else, never throwing', async () => {
     expect(readBoardSave({ names: ['a', 'b'], rounds: [[1, 2]], started: true }, seats)).not.toBeNull();
     expect(readBoardSave({ names: ['a'], rounds: [], started: true }, seats)).toBeNull();
     expect(readBoardSave({ names: ['a', 'b'], rounds: [[1]], started: true }, seats)).toBeNull();
     expect(readBoardSave(null, seats)).toBeNull();
-    fc.assert(fc.property(fc.anything(), (v) => void readBoardSave(v, seats)));
+    await fc.assert(fc.property(fc.anything(), (v) => void readBoardSave(v, seats)));
   });
 
   it('takes as many players as the game seats, and no more', () => {

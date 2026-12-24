@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { moved, placement, zoomed } from '../utils/boxArtPlacement';
 import { placement as serverPlacement } from '../../api/_lib/coverArt';
 
@@ -12,8 +12,8 @@ const unit = fc.double({ min: 0, max: 1, noNaN: true });
 const place = fc.record({ zoom: unit, x: unit, y: unit });
 
 describe('boxArtPlacement (properties)', () => {
-  it('never leaves a gap on an axis the cover overflows, and centres one it does not', () => {
-    fc.assert(
+  it('never leaves a gap on an axis the cover overflows, and centres one it does not', async () => {
+    await fc.assert(
       fc.property(dim, dim, place, (w, h, p) => {
         const at = placement(w, h, p, 1);
         for (const [size, start] of [
@@ -29,8 +29,8 @@ describe('boxArtPlacement (properties)', () => {
     );
   });
 
-  it('agrees with the server rule', () => {
-    fc.assert(
+  it('agrees with the server rule', async () => {
+    await fc.assert(
       fc.property(dim, dim, place, (w, h, p) => {
         const a = placement(w, h, p, 400);
         const b = serverPlacement(w, h, p, 400);
@@ -40,8 +40,8 @@ describe('boxArtPlacement (properties)', () => {
     );
   });
 
-  it('keeps zoom, x and y in range through any zoom or drag', () => {
-    fc.assert(
+  it('keeps zoom, x and y in range through any zoom or drag', async () => {
+    await fc.assert(
       fc.property(
         dim,
         dim,

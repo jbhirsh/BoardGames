@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { dealKingdom, KINGDOM_LIST, sortCards } from '../utils/kingdomCards';
 
 const pool = fc.subarray([...KINGDOM_LIST]);
@@ -12,8 +12,8 @@ const source = (values: number[]) => {
 const unit = fc.array(fc.double({ min: 0, max: 1, maxExcluded: true, noNaN: true }), { minLength: 1, maxLength: 40 });
 
 describe('dealKingdom, for any pool and any luck', () => {
-  it('picks at most ten different cards, all from the pool, and ten when it can', () => {
-    fc.assert(
+  it('picks at most ten different cards, all from the pool, and ten when it can', async () => {
+    await fc.assert(
       fc.property(pool, fc.boolean(), unit, (cards, even, values) => {
         const names = dealKingdom(cards, even, source(values));
         expect(names.length).toBe(Math.min(10, cards.length));
@@ -23,8 +23,8 @@ describe('dealKingdom, for any pool and any luck', () => {
     );
   });
 
-  it('with even costs, takes a card from every cost band before a second from any', () => {
-    fc.assert(
+  it('with even costs, takes a card from every cost band before a second from any', async () => {
+    await fc.assert(
       fc.property(pool, unit, (cards, values) => {
         const band = (n: string) => Math.min(Math.max(cards.find((c) => c.name === n)!.cost, 2), 6);
         const bands = new Set(cards.map((c) => Math.min(Math.max(c.cost, 2), 6)));
@@ -37,8 +37,8 @@ describe('dealKingdom, for any pool and any luck', () => {
 });
 
 describe('sortCards, for any pool and order', () => {
-  it('keeps every card once, whichever way it sorts', () => {
-    fc.assert(
+  it('keeps every card once, whichever way it sorts', async () => {
+    await fc.assert(
       fc.property(pool, fc.constantFrom('name', 'bonus', 'set', 'cost'), (cards, sort) => {
         const sorted = sortCards(cards, sort);
         expect(sorted).toHaveLength(cards.length);

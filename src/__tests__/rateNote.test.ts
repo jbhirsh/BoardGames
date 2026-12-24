@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { rateNote } from '../utils/generatedPads';
 
 const note = (label: string, count: number, points: number) =>
@@ -44,8 +44,8 @@ describe('rateNote', () => {
     expect(note('Eggs', 1, -1)).toContain('= -1 pts');
   });
 
-  it('never throws and only changes the end of the label for a count of one', () => {
-    fc.assert(
+  it('never throws and only changes the end of the label for a count of one', async () => {
+    await fc.assert(
       fc.property(
         fc.string({ minLength: 1 }),
         fc.integer({ min: 2, max: 99 }),

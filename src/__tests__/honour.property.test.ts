@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { parseHonour } from '../../api/_lib/bgg';
 
 // The honour parse (api/_lib/bgg.ts) over whatever name BoardGameGeek might
@@ -10,8 +10,8 @@ const year = fc.integer({ min: 1900, max: 2099 });
 const word = fc.constantFrom('Winner', 'Nominee', 'Finalist', 'Recommended', '2nd Place', "d'Argent", 'de Bronze', '');
 
 describe('parseHonour, for any name', () => {
-  it('never throws, and answers a name, a result, and a year or none', () => {
-    fc.assert(
+  it('never throws, and answers a name, a result, and a year or none', async () => {
+    await fc.assert(
       fc.property(fc.string(), (raw) => {
         const h = parseHonour(raw);
         expect(typeof h.name).toBe('string');
@@ -25,8 +25,8 @@ describe('parseHonour, for any name', () => {
   // word, isn't one.
   const award = fc.string({ minLength: 1 }).filter((s) => s.trim() !== '');
 
-  it('reads back the leading year of any honour that has one', () => {
-    fc.assert(
+  it('reads back the leading year of any honour that has one', async () => {
+    await fc.assert(
       fc.property(year, award, word, (y, award, result) => {
         expect(parseHonour(`${y} ${award} ${result}`).year).toBe(y);
       }),

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import {
   KEPT_NAMES,
   NAME_MAX,
@@ -107,10 +107,10 @@ describe('player names', () => {
     expect(() => forgetAllNames(blocked)).not.toThrow();
   });
 
-  it('reads back any name a person can type, as it was kept', () => {
+  it('reads back any name a person can type, as it was kept', async () => {
     // Anything a box takes: up to 24 UTF-16 code units, quotes, emoji and right-to-left text included.
     const typed = fc.string({ unit: 'grapheme', maxLength: 12 }).filter((s) => s.length <= NAME_MAX);
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(typed, { maxLength: 30 }), (names) => {
         const store = createMemoryStorage();
         rememberNames(names, store);
