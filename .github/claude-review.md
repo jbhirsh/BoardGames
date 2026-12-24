@@ -5,8 +5,11 @@ Router) for a personal board game collection. It has one Vercel Function in
 ### Focus
 
 - Logic errors and edge cases in filtering and sorting.
-- The `FilterContext` reducer pattern, and `src/data/` as the collection's
-  compiled-in source of truth (no database on the read path).
+- The `FilterContext` reducer pattern.
+- The collection lives in the database and reaches the page only through the
+  games query. Some of what the app knows about a game is still code, keyed by
+  slug (`src/data/`). Examples are the word checker, a few score pads, the
+  first-player rules and the timers.
 - Pure utilities: `src/utils/` and `src/context/filterReducer.ts` have no
   side effects. That is yours to check, as dependency-cruiser sees only what
   they import. A `Date.now()` or a `localStorage` read gets past it.
@@ -39,9 +42,11 @@ the trust boundary. Flag:
 - A new endpoint or parameter that takes untrusted input without validating
   it (slug format, lengths, counts, allowed values).
 - A new public (unauthenticated) path that writes data, sends mail or calls
-  a paid API without a per-IP limit. That limit is `enforceRateLimit` from
-  `_lib/rateLimit.ts`, as voting, chat and suggesting have. Sign-in has
-  none, by the owner's decision on #296.
+  a paid API without a per-IP limit. That limit is `rateLimitRefusal` in
+  `_lib/rateLimit.ts`. Resolvers reach it through `limit` in
+  `_resolvers/context.ts`, as voting and suggesting do. The chat calls it
+  directly. Sign-in (#296) and the game night polls (#291) have none, by the
+  owner's decision.
 - A caught error in a handler that isn't reported to Sentry.
 - The session cookie losing `HttpOnly`, `Secure` or `SameSite=Lax`, or
   Better Auth's origin check being turned off (`disableOriginCheck`).
@@ -54,19 +59,25 @@ the trust boundary. Flag:
 
 Turso holds live production data that outlives every deploy:
 
-- the wishlist's `games`, the `suggestions` and the `votes`;
+- the collection and the wishlist (`games`, `sub_games`, `rulebooks`), the
+  `suggestions` and the `votes`;
+- each game's cards (`game_cards`), both Generate's drafts and the ones the
+  owner approved. Only approved rows may reach visitors;
+- the owner's play log (`plays`, `play_players`) and the game night polls;
 - BoardGameGeek's `bgg_info` and the owner's own `owner_awards`;
 - the `rate_limits` counters;
 - the `meta` markers (the old one-time copy's `redis-copied`);
 - the owner's sign-in (Better Auth's `auth_*` tables).
 
-It changes only through migrations (`drizzle/`), which must work with the
-code already deployed.
+Its shape changes only through migrations (`drizzle/`), which must work with
+the code already deployed.
 
 Each browser also keeps localStorage:
 
 - the anonymous voter id (`wishlist:anonId`), which dedupes votes;
 - the remembered display name (`gameroom:name`);
+- what a game's pads, setup cards and timers saved (`gameroom:score:*`,
+  `gameroom:setup:*`, `gameroom:players:*`, `gameroom:timer:*`, `timer:*`);
 - for the owner's play log (#627), which signing out clears:
   - the flag that this browser was hers (`gameroom:owner`);
   - the plays still to send (`gameroom:plays:queue`);
