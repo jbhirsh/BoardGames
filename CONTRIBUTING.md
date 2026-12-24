@@ -178,15 +178,15 @@ The CI tooling is shared with fog-and-frontier and sift from
   requests and Issues read and write. It writes the PR's description, and starts the screenshot run.
   It needs the variable `CI_APP_CLIENT_ID`, and the secret `CI_APP_PRIVATE_KEY` in both the Actions
   and the Dependabot secrets.
-- **Claude Review, the autofix workflows and the weekly Semgrep autofix** sign in by workload
-  identity federation. They pass the IDs of a rule in the Anthropic Console (Workload identity). The
-  IDs aren't secret. Review and autofix run on the Agent SDK (`"engine": "sdk"` in
-  `.github/ci.json`), which the Max plan's API credit pays for (jbhirsh/ci#68). The Semgrep autofix
-  still runs claude-code-action, which it doesn't pay for.
+- **Claude Review, the autofix workflows and the weekly Semgrep autofix** run on the Agent SDK. They
+  sign in to the API by workload identity federation. They pass the IDs of a rule in the Anthropic
+  Console (Workload identity). The IDs aren't secret. Claude Review uses the API only as a backup,
+  after the subscription token (next bullet).
 - **`CLAUDE_CODE_OAUTH_TOKEN`** is the owner's Claude subscription token, from `claude setup-token`.
   Keep it as an Actions secret and as a Dependabot secret. Dependabot's PRs see only Dependabot
-  secrets. When the API refuses a pass for credit or a limit, Claude Review retries it on this
-  token, once. Without it, such a stop fails the check (jbhirsh/ci#57).
+  secrets. The evals and each Claude Review pass sign in with it first. A pass stopped at its limit,
+  or whose token is refused, runs once more on the API. Without it, every pass runs on the API alone
+  (jbhirsh/ci#57).
 - **The branch rule** (Settings, Rules) requires each check above by name. `Visual changes` is a
   commit status, not a check run. Add it by that name, with its integration on any source (or GitHub
   Actions).
