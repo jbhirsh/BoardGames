@@ -174,7 +174,8 @@ the module.
   - The build fails on:
     - an import left to Node, except a built-in or a package in `API_EXTERNALS`;
     - a free `__dirname` or `__filename` in the bundle's code;
-    - a require there of a computed path, or of anything except those two;
+    - a require there of a computed path, or of anything except a built-in or a package in
+      `API_EXTERNALS`;
     - a package of `LAZY_PACKAGES` (the Anthropic SDK, Better Auth) in a chunk every start loads.
   - Each of `LAZY_PACKAGES` is reached only by an `import()`. So nothing a start loads may import
     one, or `api/_auth.ts`, statically.
@@ -219,9 +220,9 @@ the module.
   `e2e/theme.spec.ts` holds both themes to AA. Messages use `Notice`, not a one-off coloured box.
   Focus is handed over by `data-focus-target`, never a class (`src/client/focus.ts`).
 - **Visual review compares each PR's screenshots with main's** (`visual-review.yml`, from
-  jbhirsh/ci), not with committed images. Merging accepts a change. A changed screen fails
-  `Visual changes` on a PR that merges itself. The exception is the owner's own PR, when they turned
-  auto-merge on after the table appeared.
+  jbhirsh/ci), not with committed images. A changed screen fails `Visual changes` until the owner
+  ticks "Screens approved" in the PR's Checklist. A bot's PR has no box: it fails while auto-merge
+  is on, and a person merges it.
 - **Every field resolver is timed into `Server-Timing`** by `api/_resolvers/timed.ts`, wrapped round
   the schema `createSchema` builds in `api/_resolvers/index.ts`. A resolver added any other way (a
   second schema, a Yoga plugin) isn't timed.
