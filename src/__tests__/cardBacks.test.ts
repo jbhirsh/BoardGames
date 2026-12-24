@@ -497,3 +497,28 @@ describe('the review pass, a second answer to the first draft', () => {
     for (const ask of [fail, cut, declined, junk]) expect(await setupOf(ask)).toHaveLength(3);
   });
 });
+
+describe('the setup card’s sentences beside its steps', () => {
+  const source = { book: 1, page: 1, quote: 'Shuffle the deck.' };
+  const line = { id: 's1', text: ['Shuffle.'], counts: null, level: null, starts: false, sources: [source] };
+  const fact = { text: 'The youngest begins.', sources: [source, source] };
+  const cards = { setup: { counts: [2], levels: false, lines: [line], starter: fact, startingTeam: fact } };
+
+  it('are claims like the steps', () => {
+    expect(claimsOf(cards).map((c) => c.id)).toEqual([
+      'setup:s1#0',
+      'setup:starter#0',
+      'setup:starter#1',
+      'setup:startingTeam#0',
+      'setup:startingTeam#1',
+    ]);
+  });
+
+  it('lose an unbacked quote, and go with their last one', () => {
+    const unbacked = new Set(['setup:starter#0', 'setup:startingTeam#0', 'setup:startingTeam#1']);
+    const out = keepBacked(cards, unbacked, claimsOf(cards));
+    expect(out.cards.setup?.starter).toEqual({ ...fact, sources: [source] });
+    expect(out.cards.setup).not.toHaveProperty('startingTeam');
+    expect(out.dropped).toEqual([{ kind: 'setup', text: fact.text, reason: UNBACKED }]);
+  });
+});

@@ -50,6 +50,9 @@ const spoken = (line: SetupLineCard) => line.text.map((p) => (typeof p === 'stri
 const claimsFor = (kind: DraftKind, line: string, text: string, sources: readonly Source[]): Claim[] =>
   sources.map((s, i) => ({ id: `${line}#${i}`, line, kind, text, quote: s.quote }));
 
+/** The setup card's sentences beside its steps. */
+const FACTS = ['starter', 'startingTeam'] as const;
+
 /**
  * Every cited quote of the drafted lines, each asked alone. Scoreboard, teams and hands
  * calculator sources are held to figures instead (cardDraft.ts). Hands rules are JSON no quote echoes.
@@ -57,6 +60,10 @@ const claimsFor = (kind: DraftKind, line: string, text: string, sources: readonl
 export function claimsOf(cards: Drafted['cards']): Claim[] {
   const claims: Claim[] = [];
   for (const l of cards.setup?.lines ?? []) claims.push(...claimsFor('setup', `setup:${l.id}`, spoken(l), l.sources));
+  for (const fact of FACTS) {
+    const f = cards.setup?.[fact];
+    if (f) claims.push(...claimsFor('setup', `setup:${fact}`, f.text, f.sources));
+  }
   for (const r of cards.scoring?.rules ?? [])
     claims.push(...claimsFor('scoring', `scoring:${r.id}`, plain(r.text), r.sources));
   for (const l of cards.howto?.lines ?? [])
@@ -121,8 +128,17 @@ export function keepBacked(
   const missing: DraftKind[] = [];
   if (cards.setup) {
     const lines = kept(cards.setup.lines, 'setup', unbacked, 's');
-    if (lines.length > 0) out.setup = { ...cards.setup, levels: lines.some((l) => l.level !== null), lines };
-    else gone('setup');
+    if (lines.length > 0) {
+      const setup = { ...cards.setup, levels: lines.some((l) => l.level !== null), lines };
+      for (const fact of FACTS) {
+        const f = setup[fact];
+        if (!f) continue;
+        const sources = f.sources.filter((_, i) => !unbacked.has(`setup:${fact}#${i}`));
+        if (sources.length > 0) setup[fact] = { ...f, sources };
+        else delete setup[fact];
+      }
+      out.setup = setup;
+    } else gone('setup');
   }
   if (cards.scoring) {
     const rules = kept(cards.scoring.rules, 'scoring', unbacked, 'r');
